@@ -43,7 +43,7 @@
       "max_length": 50
     }
   },
-  "torch_dtype": "float32",
+  "torch_dtype": "bfloat16",
   "transformers_version": "4.52.4",
   "use_cache": true,
   "vocab_size": 51201

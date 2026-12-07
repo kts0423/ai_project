@@ -15,6 +15,7 @@ var time_label: Label
 var kill_label: Label
 var coin_label: Label
 var boss_box: VBoxContainer
+var boss_name_label: Label
 var boss_bar: ProgressBar
 var banner_label: Label
 var pause_panel: Control
@@ -152,10 +153,9 @@ func _ready() -> void:
 	boss_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	boss_box.visible = false
 	top.add_child(boss_box)
-	var boss_name := _label(28, Color("5b6475"))
-	boss_name.text = "먹구름 대왕"
-	boss_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	boss_box.add_child(boss_name)
+	boss_name_label = _label(28, Color("5b6475"))
+	boss_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	boss_box.add_child(boss_name_label)
 	boss_bar = _make_bar(Color("ff6b81"), 26)
 	boss_box.add_child(boss_bar)
 
@@ -270,7 +270,12 @@ func update_info(r) -> void:
 	xp_bar.max_value = r.xp_next
 	xp_bar.value = r.xp
 	lv_label.text = "Lv.%d" % r.level
-	if r.boss_spawned:
+	if r.mode == "endless":
+		if r.boss != null:
+			time_label.text = "%s · 보스전!" % GameData.format_time(r.time)
+		else:
+			time_label.text = "%s · 보스 %s" % [GameData.format_time(r.time), GameData.format_time(r.time_to_boss())]
+	elif r.boss_spawned:
 		time_label.text = GameData.format_time(r.time)
 	else:
 		time_label.text = "보스까지 %s" % GameData.format_time(r.time_to_boss())
@@ -278,6 +283,7 @@ func update_info(r) -> void:
 	coin_label.text = "코인 %d" % r.coins
 	if r.boss != null and not r.boss.dead:
 		boss_box.visible = true
+		boss_name_label.text = r.boss.TYPES[r.boss.kind]["name"]
 		boss_bar.max_value = r.boss.max_hp
 		boss_bar.value = r.boss.hp
 	else:

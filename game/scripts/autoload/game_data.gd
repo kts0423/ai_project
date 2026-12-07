@@ -23,6 +23,8 @@ var best_level: int = 0
 var best_kills: int = 0
 var total_runs: int = 0
 var clears: int = 0
+var best_endless_time: float = 0.0
+var best_endless_bosses: int = 0
 
 var ui_theme: Theme
 
@@ -61,12 +63,18 @@ func buy(id: String) -> bool:
 
 
 ## 한 판 결과를 기록하고, 신기록 여부를 돌려줍니다.
-func record_run(earned_coins: int, time: float, level: int, kills: int, cleared: bool) -> Dictionary:
+func record_run(earned_coins: int, time: float, level: int, kills: int, cleared: bool,
+		mode: String = "normal", bosses: int = 0) -> Dictionary:
 	coins += earned_coins
 	total_runs += 1
 	if cleared:
 		clears += 1
 	var rec := {"time": time > best_time, "level": level > best_level, "kills": kills > best_kills}
+	if mode == "endless":
+		rec["endless_time"] = time > best_endless_time
+		rec["endless_bosses"] = bosses > best_endless_bosses
+		best_endless_time = max(best_endless_time, time)
+		best_endless_bosses = max(best_endless_bosses, bosses)
 	best_time = max(best_time, time)
 	best_level = max(best_level, level)
 	best_kills = max(best_kills, kills)
@@ -83,6 +91,8 @@ func save_game() -> void:
 		"best_kills": best_kills,
 		"total_runs": total_runs,
 		"clears": clears,
+		"best_endless_time": best_endless_time,
+		"best_endless_bosses": best_endless_bosses,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f == null:
@@ -106,6 +116,8 @@ func load_game() -> void:
 	best_kills = int(parsed.get("best_kills", 0))
 	total_runs = int(parsed.get("total_runs", 0))
 	clears = int(parsed.get("clears", 0))
+	best_endless_time = float(parsed.get("best_endless_time", 0.0))
+	best_endless_bosses = int(parsed.get("best_endless_bosses", 0))
 	meta_levels = {}
 	var ml = parsed.get("meta_levels", {})
 	if typeof(ml) == TYPE_DICTIONARY:
@@ -122,6 +134,8 @@ func reset_save() -> void:
 	best_kills = 0
 	total_runs = 0
 	clears = 0
+	best_endless_time = 0.0
+	best_endless_bosses = 0
 	save_game()
 
 

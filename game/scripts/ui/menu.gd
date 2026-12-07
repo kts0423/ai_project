@@ -2,6 +2,7 @@ extends Control
 ## 메인 메뉴 + 영구 강화 상점
 
 signal start_pressed
+signal endless_pressed
 
 
 var coin_label: Label
@@ -73,8 +74,29 @@ func _ready() -> void:
 	start.pressed.connect(func(): start_pressed.emit())
 	box.add_child(start)
 
+	var endless := Button.new()
+	endless.text = "무한 모드"
+	endless.custom_minimum_size = Vector2(460, 90)
+	endless.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	endless.add_theme_font_size_override("font_size", 38)
+	var esb := StyleBoxFlat.new()
+	esb.bg_color = Color("f3e3ff")
+	esb.border_color = Color("8a5fbf")
+	esb.set_border_width_all(4)
+	esb.set_corner_radius_all(22)
+	esb.anti_aliasing = true
+	endless.add_theme_stylebox_override("normal", esb)
+	var esb_h := esb.duplicate()
+	esb_h.bg_color = Color("e8d0ff")
+	endless.add_theme_stylebox_override("hover", esb_h)
+	endless.add_theme_stylebox_override("pressed", esb_h)
+	endless.add_theme_color_override("font_color", Color("6a3f9c"))
+	endless.add_theme_color_override("font_hover_color", Color("6a3f9c"))
+	endless.pressed.connect(func(): endless_pressed.emit())
+	box.add_child(endless)
+
 	var hint := Label.new()
-	hint.text = "Enter 키로도 시작할 수 있어요"
+	hint.text = "Enter: 모험 시작 · E: 무한 모드"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_font_size_override("font_size", 22)
 	hint.add_theme_color_override("font_color", Color("7f9a72"))
@@ -101,12 +123,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER:
 			get_viewport().set_input_as_handled()
 			start_pressed.emit()
+		elif event.keycode == KEY_E:
+			get_viewport().set_input_as_handled()
+			endless_pressed.emit()
 
 
 func _refresh() -> void:
 	coin_label.text = "보유 코인 %d" % GameData.coins
-	record_label.text = "최고 기록  생존 %s · Lv.%d · 처치 %d\n플레이 %d판 · 클리어 %d회" % [
+	record_label.text = "최고 기록  생존 %s · Lv.%d · 처치 %d\n무한 모드  생존 %s · 보스 %d마리\n플레이 %d판 · 클리어 %d회" % [
 		GameData.format_time(GameData.best_time), GameData.best_level, GameData.best_kills,
+		GameData.format_time(GameData.best_endless_time), GameData.best_endless_bosses,
 		GameData.total_runs, GameData.clears]
 	for c in shop_box.get_children():
 		c.queue_free()

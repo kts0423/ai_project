@@ -58,7 +58,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	root = Control.new()
 	root.theme = GameData.ui_theme
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 
@@ -139,11 +139,11 @@ func _ready() -> void:
 func _build_pause_panel() -> void:
 	pause_panel = ColorRect.new()
 	pause_panel.color = Color(0.2, 0.15, 0.12, 0.55)
-	pause_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pause_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	pause_panel.visible = false
 	root.add_child(pause_panel)
 	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	pause_panel.add_child(center)
 	var panel := PanelContainer.new()
 	center.add_child(panel)

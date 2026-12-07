@@ -32,6 +32,10 @@ var anim_t := 0.0
 var orbit_cd := 0.0
 var dead := false
 var is_boss := false
+var slow_t := 0.0
+var slow_amt := 0.0
+var freeze_t := 0.0
+var squash := 0.0
 
 # 보스 패턴
 var dash_t := 0.0
@@ -60,17 +64,25 @@ func setup(k: String, hp_scale: float, tgt: Node2D) -> void:
 func _process(delta: float) -> void:
 	if dead:
 		return
-	anim_t += delta
 	flash = max(0.0, flash - delta)
 	orbit_cd = max(0.0, orbit_cd - delta)
+	squash = max(0.0, squash - delta * 5.0)
+	slow_t = max(0.0, slow_t - delta)
+	freeze_t = max(0.0, freeze_t - delta)
+	var mult := 1.0
+	if freeze_t > 0.0:
+		mult = 0.5 if is_boss else 0.0
+	elif slow_t > 0.0:
+		mult = 1.0 - slow_amt * (0.5 if is_boss else 1.0)
+	anim_t += delta * maxf(mult, 0.1)
 	var v := Vector2.ZERO
 	if target:
 		var to := target.position - position
 		var dir := to.normalized() if to.length() > 1.0 else Vector2.ZERO
 		v = dir * speed
 		if is_boss:
-			v = _boss_update(delta, dir, v)
-	position += (v + knock + sep) * delta
+			v = _boss_update(delta * maxf(mult, 0.3), dir, v)
+	position += (v * mult + knock + sep) * delta
 	knock = knock.move_toward(Vector2.ZERO, 1100.0 * delta)
 	queue_redraw()
 
@@ -96,8 +108,37 @@ func _boss_update(delta: float, dir: Vector2, v: Vector2) -> Vector2:
 	return v
 
 
+func apply_slow(amount: float, dur: float) -> void:
+	slow_amt = maxf(slow_amt if slow_t > 0.0 else 0.0, amount)
+	slow_t = maxf(slow_t, dur)
+
+
 func _draw() -> void:
+	# 맞으면 납작해졌다가 돌아오는 말랑한 타격감
+	var sq := squash * 0.35
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0 + sq, 1.0 - sq))
+	_draw_body()
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if freeze_t > 0.0:
+		draw_circle(Vector2.ZERO, radius * 1.15, Color(0.75, 0.93, 1.0, 0.55), true, -1.0, true)
+		draw_arc(Vector2.ZERO, radius * 1.15, 0.0, TAU, 24, Color(1, 1, 1, 0.9), 2.5, true)
+		for i in 3:
+			var a := TAU * i / 3.0 + 0.4
+			var p := Vector2(cos(a), sin(a)) * radius * 0.7
+			draw_line(p - Vector2(5, 0), p + Vector2(5, 0), Color.WHITE, 2.0)
+			draw_line(p - Vector2(0, 5), p + Vector2(0, 5), Color.WHITE, 2.0)
+	elif slow_t > 0.0:
+		draw_arc(Vector2.ZERO, radius * 1.05, 0.0, TAU, 24, Color(0.6, 0.88, 1.0, 0.7), 3.0, true)
+	if not is_boss and hp < max_hp:
+		var w := radius * 1.6
+		draw_rect(Rect2(Vector2(-w / 2.0, -radius - 12.0), Vector2(w, 4)), Color(0, 0, 0, 0.25))
+		draw_rect(Rect2(Vector2(-w / 2.0, -radius - 12.0), Vector2(w * hp / max_hp, 4)), Color("ff6b81"))
+
+
+func _draw_body() -> void:
 	var col := Color.WHITE if flash > 0.0 else color
+	if freeze_t > 0.0:
+		col = col.lerp(Color("cdefff"), 0.6)
 	if is_boss and telegraph > 0.0 and int(telegraph * 12.0) % 2 == 0:
 		col = Color("ff9a9a")
 	var look := Vector2.ZERO
@@ -157,7 +198,3 @@ func _draw() -> void:
 			for p in puffs:
 				Shapes.circle(self, p + Vector2(0, wob * 2.0), r * 0.55 - 3.5, col)
 			Shapes.face(self, Vector2(0, 6), r / 24.0, look * 0.5, "angry")
-	if not is_boss and hp < max_hp:
-		var w := radius * 1.6
-		draw_rect(Rect2(Vector2(-w / 2.0, -radius - 12.0), Vector2(w, 4)), Color(0, 0, 0, 0.25))
-		draw_rect(Rect2(Vector2(-w / 2.0, -radius - 12.0), Vector2(w * hp / max_hp, 4)), Color("ff6b81"))

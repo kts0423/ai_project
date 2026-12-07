@@ -45,7 +45,7 @@ var kills := 0
 var coins := 0
 var spawn_acc := 0.0
 var next_swarm := 40.0
-var next_elite := 50.0
+var next_elite := 45.0
 var boss = null
 var boss_spawned := false
 var boss_dead := false
@@ -53,6 +53,7 @@ var finished := false
 var levelup_queue: Array[String] = []
 var rerolls := 0
 var shake := 0.0
+var bot_move = null  # 자동 테스트용 이동 입력
 
 
 func _ready() -> void:
@@ -105,7 +106,7 @@ func time_to_boss() -> float:
 
 
 func _xp_for(lv: int) -> int:
-	return int(5 + lv * 4 + pow(lv, 1.6))
+	return int(3 + lv * 2.0 + pow(lv, 1.3))
 
 
 func _process(delta: float) -> void:
@@ -125,6 +126,8 @@ func _process(delta: float) -> void:
 
 
 func _read_move_input() -> Vector2:
+	if bot_move != null:
+		return bot_move
 	if joystick.vector.length() > 0.05:
 		return joystick.vector
 	var v := Vector2.ZERO
@@ -197,7 +200,7 @@ func _spawn(delta: float) -> void:
 		next_swarm += 45.0
 		_swarm()
 	if time >= next_elite and not boss_spawned:
-		next_elite += 60.0
+		next_elite += 45.0
 		_spawn_enemy("elite", _spawn_pos())
 		hud.banner("왕관 젤리 등장! 보물상자를 노려요", Color("ffb627"))
 	if not boss_spawned and time >= BOSS_TIME:
@@ -209,7 +212,7 @@ func _spawn(delta: float) -> void:
 
 
 func _hp_scale() -> float:
-	return 1.0 + time / 80.0
+	return 1.0 + time / 110.0
 
 
 func _pick_kind() -> String:
@@ -354,7 +357,7 @@ func _hurt_player(amount: float) -> void:
 		_finish(false)
 
 
-func deal_damage(e, base: float, kb_dir: Vector2, kb: float) -> void:
+func deal_damage(e, base: float, kb_dir: Vector2, kb: float, quiet: bool = false) -> void:
 	if e.dead or finished:
 		return
 	var dmg: float = base * player.damage_mult
@@ -364,8 +367,12 @@ func deal_damage(e, base: float, kb_dir: Vector2, kb: float) -> void:
 	dmg = max(1.0, round(dmg))
 	e.hp -= dmg
 	e.flash = 0.1
+	e.squash = 1.0
 	e.knock += kb_dir * kb * (0.05 if e.is_boss else 1.0)
-	fx.damage_number(e.position + Vector2(randf_range(-12, 12), -e.radius - 6.0), dmg, crit)
+	if crit or not quiet:
+		fx.damage_number(e.position + Vector2(randf_range(-12, 12), -e.radius - 6.0), dmg, crit)
+	if crit:
+		fx.hit(e.position, Color("ffd36e"))
 	if e.hp <= 0.0:
 		_kill(e)
 
@@ -374,7 +381,13 @@ func _kill(e) -> void:
 	e.dead = true
 	e.visible = false
 	kills += 1
-	fx.burst(e.position, e.color, 12 if e.radius > 30.0 else 7)
+	# 퐁! 하고 터지는 처치 연출
+	var big: bool = e.radius > 30.0
+	fx.burst(e.position, e.color, 14 if big else 8, 260.0)
+	fx.orb(e.position, e.radius * 1.6, e.color.lightened(0.3), 0.25)
+	fx.ring(e.position, e.radius * 2.2, e.color.lightened(0.4), 0.3, 3.0)
+	if big:
+		fx.spark(e.position, Color.WHITE, 5, 22.0, 260.0)
 	if e.xp > 0:
 		_drop_xp(e.position, e.xp)
 	if randf() < e.coin_chance:
@@ -419,7 +432,11 @@ func _on_boss_killed(pos: Vector2) -> void:
 	boss_dead = true
 	hud.banner("먹구름 대왕을 물리쳤다!", Color("ffb627"))
 	add_shake(18.0)
-	fx.ring(pos, 400.0, Color("ffd36e"), 0.8)
+	fx.ring(pos, 400.0, Color("ffd36e"), 0.8, 10.0)
+	fx.ring(pos, 250.0, Color.WHITE, 0.6, 6.0)
+	fx.orb(pos, 260.0, Color("ffd36e"), 0.7)
+	fx.confetti_burst(pos, 80, 700.0)
+	hud.flash(Color.WHITE, 0.9)
 	# 보스 보상: 코인 40개 + 바닥에 남은 코인 자동 획득
 	var bonus := 40
 	for k in pickups:
@@ -441,7 +458,7 @@ func _on_boss_killed(pos: Vector2) -> void:
 
 # ---------------------------------------------------------------- 탄환 / 아이템
 
-func spawn_projectile(pos: Vector2, vel: Vector2, dmg: float, pierce: int) -> void:
+func spawn_projectile(pos: Vector2, vel: Vector2, dmg: float, pierce: int):
 	var p := Projectile.new()
 	p.position = pos
 	p.vel = vel
@@ -449,23 +466,57 @@ func spawn_projectile(pos: Vector2, vel: Vector2, dmg: float, pierce: int) -> vo
 	p.pierce = pierce
 	proj_layer.add_child(p)
 	projectiles.append(p)
+	return p
+
+
+func spawn_boomerang(dir: Vector2, st: Dictionary, ev: bool) -> void:
+	var p := Projectile.new()
+	p.kind = "boomerang"
+	p.position = player.position
+	p.owner_node = player
+	p.out_dir = dir
+	p.range_dist = st["range"]
+	p.dmg = st["dmg"]
+	p.radius = st["size"]
+	p.pierce = 9999
+	p.rehit = 0.35
+	p.life = 3.0
+	p.evolved = ev
+	p.col = Color("ff9edb") if not ev else Color("ff7bc9")
+	proj_layer.add_child(p)
+	projectiles.append(p)
 
 
 func _update_projectiles() -> void:
+	var spawn_minis: Array = []
 	for p in projectiles:
 		if p.dead:
 			continue
 		for e in enemies_in_radius(p.position, p.radius):
 			var id: int = e.get_instance_id()
-			if p.hit_ids.has(id):
+			if not p.can_hit(id, time):
 				continue
-			p.hit_ids[id] = true
-			deal_damage(e, p.dmg, p.vel.normalized(), 150.0)
+			p.mark_hit(id, time)
+			var dir: Vector2 = p.vel.normalized() if p.kind != "boomerang" else (e.position - p.position).normalized()
+			deal_damage(e, p.dmg, dir, 150.0)
+			fx.hit(p.position, p.col)
+			if p.split:
+				spawn_minis.append([p.position, p.dmg * 0.4, id])
 			if p.pierce <= 0:
 				p.dead = true
 				p.visible = false
 				break
 			p.pierce -= 1
+	# 은하수 별사탕: 맞은 자리에서 작은 별 3개로 분열
+	for m in spawn_minis:
+		var base := randf() * TAU
+		for i in 3:
+			var mp = spawn_projectile(m[0], Vector2.from_angle(base + TAU * i / 3.0) * 520.0, m[1], 0)
+			mp.kind = "mini"
+			mp.radius = 7.0
+			mp.life = 0.45
+			mp.col = Color("fff6c8")
+			mp.hit_ids[m[2]] = INF
 
 
 func _update_pickups(delta: float) -> void:
@@ -504,6 +555,7 @@ func _collect(k) -> void:
 			coins += 10
 			fx.burst(player.position, Color("ffd36e"), 24, 320.0)
 			add_shake(6.0)
+			fx.confetti_burst(player.position, 30, 420.0)
 			levelup_queue.append("보물상자!")
 			_try_open_levelup()
 
@@ -515,8 +567,9 @@ func _gain_xp(v: int) -> void:
 		level += 1
 		xp_next = _xp_for(level)
 		levelup_queue.append("레벨 업!")
-		fx.ring(player.position, 140.0, Color("fff07a"), 0.5)
-		fx.burst(player.position, Color("fff07a"), 16, 300.0)
+		fx.ring(player.position, 160.0, Color("fff07a"), 0.5, 7.0)
+		fx.orb(player.position, 90.0, Color("fff07a"), 0.4)
+		fx.spark(player.position, Color("fff7b0"), 10, 22.0, 340.0)
 	_try_open_levelup()
 
 
@@ -527,7 +580,7 @@ func _try_open_levelup() -> void:
 		return
 	var title: String = levelup_queue.pop_front()
 	get_tree().paused = true
-	levelup.open(title, U.roll_choices(player), rerolls)
+	levelup.open(title, U.roll_choices(player, 3, title == "보물상자!"), rerolls)
 
 
 func _on_reroll() -> void:
@@ -541,12 +594,29 @@ func _on_choice(ch: Dictionary) -> void:
 	U.apply_choice(player, ch)
 	if ch["type"] == "snack":
 		coins += 10
+	if ch["type"] == "evolve":
+		_celebrate_evolution(ch)
 	levelup.close()
 	joystick.reset()
 	if levelup_queue.is_empty():
 		get_tree().paused = false
 	else:
 		_try_open_levelup()
+
+
+func _celebrate_evolution(ch: Dictionary) -> void:
+	var col: Color = ch["color"]
+	hud.flash(Color.WHITE, 0.8)
+	hud.banner("조합 성공! %s" % ch["name"], Color("ff6fd8"))
+	add_shake(12.0)
+	fx.ring(player.position, 420.0, col, 0.8, 10.0)
+	fx.ring(player.position, 260.0, Color.WHITE, 0.6, 6.0)
+	fx.orb(player.position, 200.0, col, 0.6)
+	fx.spark(player.position, col.lightened(0.4), 24, 30.0, 520.0)
+	fx.confetti_burst(player.position, 50, 560.0)
+	# 주변 적을 한 번 밀어내 숨 돌릴 틈을 줍니다.
+	for e in enemies_in_radius(player.position, 300.0):
+		deal_damage(e, 40.0, (e.position - player.position).normalized(), 700.0)
 
 
 # ---------------------------------------------------------------- 일시정지 / 종료

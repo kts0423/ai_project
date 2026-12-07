@@ -11,6 +11,8 @@ var title_label: Label
 var cards_box: VBoxContainer
 var reroll_btn: Button
 var lock_t := 0.0
+var evo_styles: Array[StyleBoxFlat] = []
+var anim_t := 0.0
 
 
 func _ready() -> void:
@@ -59,6 +61,7 @@ func open(title: String, chs: Array, rerolls: int) -> void:
 	title_label.text = title
 	for c in cards_box.get_children():
 		c.queue_free()
+	evo_styles.clear()
 	for i in chs.size():
 		var card := _make_card(chs[i], i)
 		cards_box.add_child(card)
@@ -83,6 +86,12 @@ func close() -> void:
 
 func _process(delta: float) -> void:
 	lock_t = max(0.0, lock_t - delta)
+	anim_t += delta
+	# 조합 진화 카드: 무지개빛으로 흐르는 테두리
+	for i in evo_styles.size():
+		var sb := evo_styles[i]
+		sb.border_color = Color.from_hsv(fmod(anim_t * 0.6 + i * 0.05, 1.0), 0.6, 1.0)
+		sb.shadow_color = Color(sb.border_color, 0.6)
 
 
 func _input(event: InputEvent) -> void:
@@ -132,10 +141,17 @@ func _make_card(ch: Dictionary, i: int) -> Button:
 	btn.custom_minimum_size = Vector2(620, 150)
 	btn.focus_mode = Control.FOCUS_NONE
 	btn.pivot_offset = Vector2(310, 75)
-	var bw := 7 if rar["id"] == "legend" else 5
+	var is_evo: bool = ch["type"] == "evolve"
+	var bw := 8 if is_evo else (7 if rar["id"] == "legend" else 5)
+	if is_evo:
+		btn.custom_minimum_size = Vector2(620, 170)
 	for state in ["normal", "hover", "pressed"]:
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color("fffaf2") if state == "normal" else (Color("fff0d0") if state == "hover" else Color("ffe2a8"))
+		if is_evo:
+			sb.bg_color = sb.bg_color.lerp(Color("ffe6f7"), 0.6)
+			sb.shadow_size = 14
+			evo_styles.append(sb)
 		sb.border_color = rar["color"] if ch["type"] == "passive" else Color("6b4f3f")
 		sb.set_border_width_all(bw)
 		sb.set_corner_radius_all(26)
@@ -185,8 +201,11 @@ func _make_card(ch: Dictionary, i: int) -> Button:
 	name_l.add_theme_font_size_override("font_size", 34)
 	top.add_child(name_l)
 	var tag := Label.new()
-	if ch["type"] == "weapon":
-		tag.text = " [무기]"
+	if is_evo:
+		tag.text = " [조합 진화!]"
+		tag.add_theme_color_override("font_color", Color("ff6fd8"))
+	elif ch["type"] == "weapon":
+		tag.text = " [스킬]"
 		tag.add_theme_color_override("font_color", Color("e0912f"))
 	elif ch["type"] == "passive":
 		tag.text = " [%s]" % rar["name"]

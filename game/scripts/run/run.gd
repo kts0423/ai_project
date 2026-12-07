@@ -2,7 +2,6 @@ extends Node2D
 ## 한 판(Run)의 진행: 적 생성, 충돌/피해, 아이템, 경험치/레벨업, 보스, 종료.
 
 signal run_finished(stats: Dictionary)
-signal quit_to_menu
 
 const Player := preload("res://scripts/run/player.gd")
 const Enemy := preload("res://scripts/run/enemy.gd")

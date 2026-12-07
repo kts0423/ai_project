@@ -16,6 +16,7 @@ var radius := 24.0
 
 var weapons := {}   # id -> level
 var passives := {}  # id -> level
+var evolved := {}   # id -> true (조합 진화 완료)
 
 var move_input := Vector2.ZERO
 var facing := Vector2.RIGHT

@@ -23,7 +23,8 @@ func _ready() -> void:
 	center.add_child(box)
 
 	var title := Label.new()
-	title.text = "모험 성공!" if stats.get("victory", false) else "말랑이가 지쳤어요"
+	var endless: bool = stats.get("mode", "normal") == "endless"
+	title.text = "모험 성공!" if stats.get("victory", false) else ("무한 모드 종료" if endless else "말랑이가 지쳤어요")
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 72)
 	title.add_theme_color_override("font_color", Color("ffb627") if stats.get("victory", false) else Color("8e9aaf"))
@@ -32,13 +33,19 @@ func _ready() -> void:
 	box.add_child(title)
 
 	var rec: Dictionary = stats.get("records", {})
-	_stat_line(box, "생존 시간", GameData.format_time(stats.get("time", 0.0)), rec.get("time", false))
+	if endless:
+		_stat_line(box, "생존 시간", GameData.format_time(stats.get("time", 0.0)), rec.get("endless_time", false))
+		_stat_line(box, "처치한 보스", "%d마리" % stats.get("bosses", 0), rec.get("endless_bosses", false))
+	else:
+		_stat_line(box, "생존 시간", GameData.format_time(stats.get("time", 0.0)), rec.get("time", false))
 	_stat_line(box, "도달 레벨", "Lv.%d" % stats.get("level", 1), rec.get("level", false))
 	_stat_line(box, "처치 수", str(stats.get("kills", 0)), rec.get("kills", false))
 
 	var bonus_text := "주운 코인 %d" % stats.get("coins_raw", 0)
 	if stats.get("victory", false):
 		bonus_text += " + 클리어 보너스 50"
+	elif endless and int(stats.get("bonus", 0)) > 0:
+		bonus_text += " + 보스 보너스 %d" % stats.get("bonus", 0)
 	var bonus := Label.new()
 	bonus.text = bonus_text
 	bonus.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

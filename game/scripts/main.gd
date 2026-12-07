@@ -29,12 +29,19 @@ func _wrap_ui(c: Control) -> CanvasLayer:
 
 func show_menu() -> void:
 	var m := MenuScreen.new()
-	m.start_pressed.connect(start_run)
+	m.start_pressed.connect(start_run.bind("normal"))
+	m.endless_pressed.connect(start_run.bind("endless"))
 	_swap(_wrap_ui(m))
 
 
-func start_run() -> void:
+var last_mode := "normal"
+
+
+func start_run(mode: String = "") -> void:
+	if mode != "":
+		last_mode = mode
 	var r := RunScene.new()
+	r.mode = last_mode
 	r.run_finished.connect(show_result)
 	_swap(r)
 
@@ -42,6 +49,6 @@ func start_run() -> void:
 func show_result(stats: Dictionary) -> void:
 	var res := ResultScreen.new()
 	res.stats = stats
-	res.retry_pressed.connect(start_run)
+	res.retry_pressed.connect(start_run.bind(""))
 	res.menu_pressed.connect(show_menu)
 	_swap(_wrap_ui(res))

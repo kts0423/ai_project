@@ -1,0 +1,233 @@
+extends CanvasLayer
+## 전투 화면 UI: 경험치바, 레벨, 시간, 처치 수, 코인, 보스 체력, 알림 배너, 일시정지 메뉴
+
+signal pause_toggled(paused: bool)
+signal give_up
+
+var run  # run.gd
+
+var root: Control
+var xp_bar: ProgressBar
+var lv_label: Label
+var time_label: Label
+var kill_label: Label
+var coin_label: Label
+var boss_box: VBoxContainer
+var boss_bar: ProgressBar
+var banner_label: Label
+var pause_panel: Control
+var is_paused := false
+var banner_tween: Tween
+
+
+func _bar_style(bg: Color, fill: Color) -> Array:
+	var b := StyleBoxFlat.new()
+	b.bg_color = bg
+	b.set_corner_radius_all(10)
+	b.border_color = Color("6b4f3f")
+	b.set_border_width_all(3)
+	var f := StyleBoxFlat.new()
+	f.bg_color = fill
+	f.set_corner_radius_all(10)
+	return [b, f]
+
+
+func _make_bar(fill: Color, h: float) -> ProgressBar:
+	var bar := ProgressBar.new()
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(0, h)
+	var st := _bar_style(Color("fff3e6"), fill)
+	bar.add_theme_stylebox_override("background", st[0])
+	bar.add_theme_stylebox_override("fill", st[1])
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return bar
+
+
+func _label(size: int, col := Color("6b4f3f")) -> Label:
+	var l := Label.new()
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", col)
+	l.add_theme_color_override("font_outline_color", Color.WHITE)
+	l.add_theme_constant_override("outline_size", 8)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+
+func _ready() -> void:
+	layer = 5
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	root = Control.new()
+	root.theme = GameData.ui_theme
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(root)
+
+	var top := VBoxContainer.new()
+	top.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	top.offset_left = 20
+	top.offset_right = -20
+	top.offset_top = 16
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(top)
+
+	xp_bar = _make_bar(Color("6ec6ff"), 22)
+	top.add_child(xp_bar)
+
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_child(row)
+	lv_label = _label(34)
+	row.add_child(lv_label)
+	var sp1 := Control.new()
+	sp1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sp1.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(sp1)
+	time_label = _label(34)
+	row.add_child(time_label)
+	var sp2 := Control.new()
+	sp2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sp2.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(sp2)
+	var pause_btn := Button.new()
+	pause_btn.text = "| |"
+	pause_btn.custom_minimum_size = Vector2(70, 60)
+	pause_btn.focus_mode = Control.FOCUS_NONE
+	pause_btn.pressed.connect(toggle_pause)
+	row.add_child(pause_btn)
+
+	var row2 := HBoxContainer.new()
+	row2.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_child(row2)
+	kill_label = _label(26)
+	row2.add_child(kill_label)
+	var sp3 := Control.new()
+	sp3.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sp3.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row2.add_child(sp3)
+	coin_label = _label(28, Color("c98a12"))
+	coin_label.pivot_offset = Vector2(60, 16)
+	row2.add_child(coin_label)
+
+	boss_box = VBoxContainer.new()
+	boss_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	boss_box.visible = false
+	top.add_child(boss_box)
+	var boss_name := _label(28, Color("5b6475"))
+	boss_name.text = "먹구름 대왕"
+	boss_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	boss_box.add_child(boss_name)
+	boss_bar = _make_bar(Color("ff6b81"), 26)
+	boss_box.add_child(boss_bar)
+
+	banner_label = _label(48)
+	banner_label.set_anchors_preset(Control.PRESET_CENTER)
+	banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	banner_label.anchor_left = 0.0
+	banner_label.anchor_right = 1.0
+	banner_label.anchor_top = 0.3
+	banner_label.anchor_bottom = 0.3
+	banner_label.offset_left = 0
+	banner_label.offset_right = 0
+	banner_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	banner_label.add_theme_constant_override("outline_size", 14)
+	banner_label.modulate.a = 0.0
+	root.add_child(banner_label)
+
+	_build_pause_panel()
+
+
+func _build_pause_panel() -> void:
+	pause_panel = ColorRect.new()
+	pause_panel.color = Color(0.2, 0.15, 0.12, 0.55)
+	pause_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pause_panel.visible = false
+	root.add_child(pause_panel)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pause_panel.add_child(center)
+	var panel := PanelContainer.new()
+	center.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 18)
+	panel.add_child(box)
+	var title := _label(44)
+	title.text = "잠깐 쉬는 중"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(title)
+	var hint := _label(22, Color("9a8070"))
+	hint.text = "이동: WASD / 방향키 / 마우스 드래그\n선택: 1·2·3 키 또는 클릭, 다시뽑기: R\n일시정지: Esc / P"
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(hint)
+	var resume := Button.new()
+	resume.text = "계속하기"
+	resume.custom_minimum_size = Vector2(360, 80)
+	resume.pressed.connect(toggle_pause)
+	box.add_child(resume)
+	var quit := Button.new()
+	quit.text = "포기하고 결과 보기"
+	quit.custom_minimum_size = Vector2(360, 80)
+	quit.pressed.connect(_on_give_up)
+	box.add_child(quit)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_ESCAPE or event.keycode == KEY_P:
+			if run and (run.levelup.visible or run.finished):
+				return
+			toggle_pause()
+			get_viewport().set_input_as_handled()
+
+
+func toggle_pause() -> void:
+	if run and (run.levelup.visible or run.finished):
+		return
+	is_paused = not is_paused
+	pause_panel.visible = is_paused
+	pause_toggled.emit(is_paused)
+
+
+func _on_give_up() -> void:
+	is_paused = false
+	pause_panel.visible = false
+	give_up.emit()
+
+
+func update_info(r) -> void:
+	xp_bar.max_value = r.xp_next
+	xp_bar.value = r.xp
+	lv_label.text = "Lv.%d" % r.level
+	if r.boss_spawned:
+		time_label.text = GameData.format_time(r.time)
+	else:
+		time_label.text = "보스까지 %s" % GameData.format_time(r.time_to_boss())
+	kill_label.text = "처치 %d" % r.kills
+	coin_label.text = "코인 %d" % r.coins
+	if r.boss != null and not r.boss.dead:
+		boss_box.visible = true
+		boss_bar.max_value = r.boss.max_hp
+		boss_bar.value = r.boss.hp
+	else:
+		boss_box.visible = false
+
+
+func pulse_coins() -> void:
+	coin_label.scale = Vector2(1.25, 1.25)
+	var tw := create_tween()
+	tw.tween_property(coin_label, "scale", Vector2.ONE, 0.15)
+
+
+func banner(text: String, col: Color) -> void:
+	banner_label.text = text
+	banner_label.add_theme_color_override("font_color", col.darkened(0.25))
+	if banner_tween:
+		banner_tween.kill()
+	banner_label.modulate.a = 0.0
+	banner_label.scale = Vector2(0.7, 0.7)
+	banner_label.pivot_offset = Vector2(banner_label.size.x / 2.0, 30)
+	banner_tween = create_tween()
+	banner_tween.set_parallel(true)
+	banner_tween.tween_property(banner_label, "modulate:a", 1.0, 0.2)
+	banner_tween.tween_property(banner_label, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	banner_tween.chain().tween_interval(1.4)
+	banner_tween.chain().tween_property(banner_label, "modulate:a", 0.0, 0.4)

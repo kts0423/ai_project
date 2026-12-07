@@ -1,7 +1,6 @@
 extends Node2D
 ## 데미지 숫자, 파티클, 파동, 번개 등 잠깐 보였다 사라지는 효과를 한 노드에서 그립니다.
 
-const FONT := preload("res://assets/fonts/Jua-Regular.ttf")
 
 var texts: Array = []
 var parts: Array = []
@@ -79,5 +78,5 @@ func _draw() -> void:
 		var a := 1.0 if k < 0.6 else 1.0 - (k - 0.6) / 0.4
 		var sz: int = t["size"]
 		var pos: Vector2 = t["pos"] - Vector2(sz * 0.5 * t["s"].length() * 0.5, 0)
-		draw_string_outline(FONT, pos, t["s"], HORIZONTAL_ALIGNMENT_LEFT, -1, sz, 6, Color(0.42, 0.31, 0.25, a))
-		draw_string(FONT, pos, t["s"], HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color(t["col"], a))
+		draw_string_outline(GameData.font, pos, t["s"], HORIZONTAL_ALIGNMENT_LEFT, -1, sz, 6, Color(0.42, 0.31, 0.25, a))
+		draw_string(GameData.font, pos, t["s"], HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color(t["col"], a))

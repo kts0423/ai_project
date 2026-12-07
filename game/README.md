@@ -57,6 +57,15 @@ game/
 - 보스 등장 시간, 적 생성 속도, 경험치 곡선: `scripts/run/run.gd`의 `BOSS_TIME`, `_spawn()`, `_xp_for()`
 - 영구 강화 가격·효과: `scripts/autoload/game_data.gd`의 `META_UPGRADES`
 
+## 자동 점검 (선택)
+
+```
+godot --headless --path game res://tests/smoke_test.tscn    # 메뉴→전투→레벨업→보스→결과 흐름
+godot --headless --path game res://tests/stress_test.tscn   # 4배속 2분 30초 부하 점검
+```
+
+마지막 줄에 `RESULT OK`가 나오면 통과입니다. 테스트는 저장 데이터를 초기화하니 주의하세요.
+
 ## 다음 단계
 
 - Android APK 내보내기 설정(export preset, 키스토어)은 데스크톱 검증 후 추가합니다.

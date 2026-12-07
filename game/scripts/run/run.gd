@@ -118,7 +118,6 @@ func _process(delta: float) -> void:
 	time += delta
 	player.move_input = _read_move_input()
 	_spawn(delta)
-	_build_grid()
 	_update_enemies(delta)
 	_update_projectiles()
 	_update_pickups(delta)
@@ -178,6 +177,8 @@ func _cleanup() -> void:
 		else:
 			ak.append(k)
 	pickups = ak
+	# 해제된 적이 격자에 남지 않도록 항상 다시 만듭니다.
+	_build_grid()
 
 
 # ---------------------------------------------------------------- 적 생성
@@ -358,7 +359,7 @@ func deal_damage(e, base: float, kb_dir: Vector2, kb: float) -> void:
 	if e.dead or finished:
 		return
 	var dmg: float = base * player.damage_mult
-	var crit := randf() < player.crit_chance
+	var crit: bool = randf() < player.crit_chance
 	if crit:
 		dmg *= 2.0
 	dmg = max(1.0, round(dmg))

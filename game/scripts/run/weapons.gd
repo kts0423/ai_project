@@ -13,7 +13,7 @@ var cookie_pos: Array[Vector2] = []
 
 func _process(delta: float) -> void:
 	cookie_pos.clear()
-	if player == null or player.dead:
+	if player == null or player.dead or run.finished:
 		queue_redraw()
 		return
 	for id in player.weapons:

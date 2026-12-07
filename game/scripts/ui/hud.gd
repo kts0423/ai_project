@@ -4,6 +4,8 @@ extends CanvasLayer
 signal pause_toggled(paused: bool)
 signal give_up
 
+const U := preload("res://scripts/run/upgrades.gd")
+
 var run  # run.gd
 
 var root: Control
@@ -18,6 +20,44 @@ var banner_label: Label
 var pause_panel: Control
 var is_paused := false
 var banner_tween: Tween
+var flash_rect: ColorRect
+var slots: SkillSlots
+var combo_label: RichTextLabel
+
+
+## 화면 하단의 보유 스킬 아이콘 (진화하면 반짝이는 테두리)
+class SkillSlots extends Control:
+	var run
+	var t := 0.0
+
+	func _process(delta: float) -> void:
+		t += delta
+		queue_redraw()
+
+	func _draw() -> void:
+		if run == null or run.player == null:
+			return
+		var font: Font = GameData.font
+		var x := 0.0
+		var r := 26.0
+		for id in U.WEAPON_ORDER:
+			if not run.player.weapons.has(id):
+				continue
+			var c := Vector2(x + r + 4.0, size.y / 2.0)
+			var col: Color = U.WEAPONS[id]["color"]
+			var ev: bool = run.player.evolved.has(id)
+			if ev:
+				var rainbow := Color.from_hsv(fmod(t * 0.5 + x * 0.002, 1.0), 0.55, 1.0)
+				draw_circle(c, r + 7.0, Color(rainbow, 0.55), true, -1.0, true)
+			draw_circle(c, r, col, true, -1.0, true)
+			draw_arc(c, r, 0.0, TAU, 32, Color("6b4f3f"), 3.0, true)
+			if font:
+				var lv: int = run.player.weapons[id]
+				var s := "★" if ev else str(lv)
+				var w := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x
+				draw_string_outline(font, c + Vector2(-w / 2.0, 9), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, 6, Color("6b4f3f"))
+				draw_string(font, c + Vector2(-w / 2.0, 9), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color.WHITE)
+			x += r * 2.0 + 14.0
 
 
 func _bar_style(bg: Color, fill: Color) -> Array:
@@ -133,6 +173,25 @@ func _ready() -> void:
 	banner_label.modulate.a = 0.0
 	root.add_child(banner_label)
 
+	slots = SkillSlots.new()
+	slots.run = run
+	slots.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	slots.anchor_left = 0.0
+	slots.anchor_right = 1.0
+	slots.anchor_top = 1.0
+	slots.anchor_bottom = 1.0
+	slots.offset_left = 20
+	slots.offset_right = -20
+	slots.offset_top = -86
+	slots.offset_bottom = -20
+	root.add_child(slots)
+
+	flash_rect = ColorRect.new()
+	flash_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	flash_rect.color = Color(1, 1, 1, 0)
+	root.add_child(flash_rect)
+
 	_build_pause_panel()
 
 
@@ -158,6 +217,18 @@ func _build_pause_panel() -> void:
 	hint.text = "이동: WASD / 방향키 / 마우스 드래그\n선택: 1·2·3 키 또는 클릭, 다시뽑기: R\n일시정지: Esc / P"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(hint)
+	var ctitle := _label(30, Color("ff6fd8"))
+	ctitle.text = "스킬 조합 도감"
+	ctitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(ctitle)
+	combo_label = RichTextLabel.new()
+	combo_label.bbcode_enabled = true
+	combo_label.fit_content = true
+	combo_label.custom_minimum_size = Vector2(560, 0)
+	combo_label.add_theme_font_size_override("normal_font_size", 21)
+	combo_label.add_theme_color_override("default_color", Color("6b4f3f"))
+	combo_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(combo_label)
 	var resume := Button.new()
 	resume.text = "계속하기"
 	resume.custom_minimum_size = Vector2(360, 80)
@@ -184,6 +255,8 @@ func toggle_pause() -> void:
 		return
 	is_paused = not is_paused
 	pause_panel.visible = is_paused
+	if is_paused:
+		_refresh_combos()
 	pause_toggled.emit(is_paused)
 
 
@@ -209,6 +282,28 @@ func update_info(r) -> void:
 		boss_bar.value = r.boss.hp
 	else:
 		boss_box.visible = false
+
+
+func _refresh_combos() -> void:
+	var lines: Array[String] = []
+	for id in U.WEAPON_ORDER:
+		var w: Dictionary = U.WEAPONS[id]
+		var p: Dictionary = U.PASSIVES[w["partner"]]
+		var lv: int = run.player.weapons.get(id, 0) if run else 0
+		var plv: int = run.player.passives.get(w["partner"], 0) if run else 0
+		var state := ""
+		if run and run.player.evolved.has(id):
+			state = "[color=#ff6fd8]완성![/color]"
+		else:
+			state = "[color=#9a8070](Lv.%d/%d, %s %s)[/color]" % [lv, w["max"], p["name"], "O" if plv > 0 else "X"]
+		lines.append("%s Lv.%d + %s → [b]%s[/b] %s" % [w["name"], w["max"], p["name"], w["evo"], state])
+	combo_label.text = "\n".join(lines)
+
+
+func flash(col: Color, strength: float = 0.7) -> void:
+	flash_rect.color = Color(col, strength)
+	var tw := create_tween()
+	tw.tween_property(flash_rect, "color:a", 0.0, 0.45).set_ease(Tween.EASE_OUT)
 
 
 func pulse_coins() -> void:

@@ -1,13 +1,36 @@
 extends RefCounted
-## 판 안에서 레벨업 때 고르는 강화(무기 / 패시브) 데이터와 적용 로직.
+## 판 안에서 레벨업 때 고르는 강화(무기 / 패시브 / 조합 진화) 데이터와 적용 로직.
 
+const MAX_WEAPON_SLOTS := 6
+
+## partner: 진화에 필요한 패시브. evo: 진화 후 이름
 const WEAPONS := {
-	"star": {"name": "별사탕 톡톡", "max": 8, "color": Color("ffd36e"), "desc": "가장 가까운 적에게 별사탕을 쏴요"},
-	"orbit": {"name": "빙글 쿠키", "max": 6, "color": Color("e9a86b"), "desc": "쿠키가 주위를 빙글빙글 돌며 부딪혀요"},
-	"pulse": {"name": "콩콩 파동", "max": 6, "color": Color("8fd3ff"), "desc": "주변에 파동을 퍼뜨려 피해를 주고 밀어내요"},
-	"bolt": {"name": "번개 도토리", "max": 6, "color": Color("c7a2ff"), "desc": "근처의 무작위 적에게 번개가 떨어져요"},
+	"star": {"name": "별사탕 톡톡", "max": 5, "color": Color("ffd36e"), "partner": "lucky",
+		"desc": "가장 가까운 적에게 별사탕을 쏴요",
+		"evo": "은하수 별사탕", "evo_desc": "별사탕이 더 많이, 더 세게! 맞히면 작은 별 3개로 분열해요"},
+	"orbit": {"name": "빙글 쿠키", "max": 5, "color": Color("e9a86b"), "partner": "heart",
+		"desc": "쿠키가 주위를 빙글빙글 돌며 부딪혀요",
+		"evo": "하트 쿠키 성벽", "evo_desc": "쿠키 8개가 두 겹으로 돌고, 부딪힐 때마다 체력을 회복해요"},
+	"pulse": {"name": "콩콩 파동", "max": 5, "color": Color("8fd3ff"), "partner": "might",
+		"desc": "주변에 파동을 퍼뜨려 피해를 주고 밀어내요",
+		"evo": "대지의 북소리", "evo_desc": "파동이 두 번 연달아 울리고, 맞은 적을 잠시 기절시켜요"},
+	"bolt": {"name": "번개 도토리", "max": 5, "color": Color("c7a2ff"), "partner": "haste",
+		"desc": "근처의 무작위 적에게 번개가 떨어져요",
+		"evo": "천둥 폭풍", "evo_desc": "번개가 적 사이를 4번 튕기며 연쇄 감전시켜요"},
+	"balloon": {"name": "팡팡 풍선", "max": 5, "color": Color("ff8fab"), "partner": "regen",
+		"desc": "풍선 폭탄을 던져 넓은 범위에 폭발을 일으켜요",
+		"evo": "축제 폭죽", "evo_desc": "폭발이 작은 폭죽 4개로 다시 터져요"},
+	"boomerang": {"name": "리본 부메랑", "max": 5, "color": Color("ff9edb"), "partner": "swift",
+		"desc": "이동 방향으로 날아갔다 돌아오며 모두 관통해요",
+		"evo": "회오리 리본", "evo_desc": "커다란 리본 4개가 사방으로 회오리치며 날아가요"},
+	"frost": {"name": "눈송이 오라", "max": 5, "color": Color("a8e6ff"), "partner": "magnet",
+		"desc": "주변 적을 느리게 만들고 계속 피해를 줘요",
+		"evo": "눈보라 결계", "evo_desc": "범위가 넓어지고, 주기적으로 적을 꽁꽁 얼려요"},
+	"beam": {"name": "무지개 빔", "max": 5, "color": Color("b8f2a0"), "partner": "wisdom",
+		"desc": "가까운 적 방향으로 관통하는 빔을 쏴요",
+		"evo": "프리즘 레이저", "evo_desc": "세 갈래 무지개 레이저를 한꺼번에 발사해요"},
 }
-const WEAPON_ORDER := ["star", "orbit", "pulse", "bolt"]
+const WEAPON_ORDER := ["star", "orbit", "pulse", "bolt", "balloon", "boomerang", "frost", "beam"]
 
 ## amount: 일반 등급 1회 적용량. pct: 표시할 때 % 로 보여줄지
 const PASSIVES := {
@@ -26,27 +49,71 @@ const RARITIES := [
 	{"id": "rare", "name": "희귀", "mult": 1.5, "chance": 0.24, "color": Color("4fa3ff")},
 	{"id": "normal", "name": "일반", "mult": 1.0, "chance": 1.0, "color": Color("b9a89a")},
 ]
+const EVO_RARITY := {"id": "evo", "name": "조합", "mult": 1.0, "chance": 0.0, "color": Color("ff6fd8")}
 
-const STAT_LABELS := {"dmg": "피해", "cd": "쿨타임", "count": "개수", "pierce": "관통", "radius": "범위"}
+const STAT_LABELS := {"dmg": "피해", "cd": "쿨타임", "count": "개수", "pierce": "관통", "radius": "범위",
+	"range": "사거리", "slow": "감속", "length": "길이"}
 
 
-static func weapon_stats(id: String, lv: int) -> Dictionary:
+static func weapon_stats(id: String, lv: int, evolved: bool = false) -> Dictionary:
 	var l := float(lv - 1)
+	var s: Dictionary = {}
 	match id:
 		"star":
-			return {"dmg": 10.0 * (1.0 + 0.3 * l), "cd": 0.85 * pow(0.9, l), "count": 1 + int(lv / 3.0), "pierce": int(lv / 4.0), "speed": 640.0}
+			s = {"dmg": 12.0 * (1.0 + 0.35 * l), "cd": 0.7 * pow(0.88, l), "count": 1 + int(lv >= 3) + int(lv >= 5),
+				"pierce": int(lv >= 4), "speed": 660.0}
+			if evolved:
+				s["dmg"] *= 1.6
+				s["count"] += 2
+				s["pierce"] = 2
+				s["cd"] *= 0.8
 		"orbit":
-			return {"dmg": 8.0 * (1.0 + 0.25 * l), "count": 1 + lv, "radius": 90.0 + 8.0 * l, "spin": 3.0 + 0.2 * l}
+			s = {"dmg": 8.0 * (1.0 + 0.3 * l), "count": 1 + lv, "radius": 90.0 + 10.0 * l, "spin": 3.0 + 0.25 * l, "size": 15.0}
+			if evolved:
+				s["dmg"] *= 1.5
+				s["count"] = 8
+				s["radius"] *= 1.15
+				s["size"] = 19.0
 		"pulse":
-			return {"dmg": 15.0 * (1.0 + 0.3 * l), "cd": 3.0 * pow(0.9, l), "radius": 150.0 + 22.0 * l}
+			s = {"dmg": 15.0 * (1.0 + 0.35 * l), "cd": 3.0 * pow(0.88, l), "radius": 150.0 + 25.0 * l}
+			if evolved:
+				s["dmg"] *= 1.6
+				s["radius"] *= 1.2
 		"bolt":
-			return {"dmg": 25.0 * (1.0 + 0.3 * l), "cd": 2.2 * pow(0.92, l), "count": 1 + int(lv / 2.0)}
-	return {}
+			s = {"dmg": 25.0 * (1.0 + 0.35 * l), "cd": 2.2 * pow(0.9, l), "count": 1 + int(lv / 2.0)}
+			if evolved:
+				s["dmg"] *= 1.5
+				s["cd"] *= 0.8
+		"balloon":
+			s = {"dmg": 30.0 * (1.0 + 0.35 * l), "cd": 2.6 * pow(0.9, l), "count": 1 + int(lv / 3.0), "radius": 90.0 + 10.0 * l}
+			if evolved:
+				s["count"] += 1
+				s["dmg"] *= 1.3
+		"boomerang":
+			s = {"dmg": 14.0 * (1.0 + 0.3 * l), "cd": 1.8 * pow(0.9, l), "count": 1 + int(lv / 3.0), "range": 320.0 + 20.0 * l, "size": 18.0}
+			if evolved:
+				s["dmg"] *= 1.5
+				s["count"] = 4
+				s["range"] *= 1.2
+				s["size"] = 28.0
+		"frost":
+			s = {"dmg": 5.0 * (1.0 + 0.3 * l), "radius": 110.0 + 15.0 * l, "slow": 0.35 + 0.05 * l}
+			if evolved:
+				s["dmg"] *= 1.5
+				s["radius"] *= 1.35
+		"beam":
+			s = {"dmg": 22.0 * (1.0 + 0.35 * l), "cd": 2.8 * pow(0.9, l), "length": 520.0 + 30.0 * l, "width": 22.0 + 3.0 * l}
+			if evolved:
+				s["dmg"] *= 1.4
+				s["width"] *= 1.5
+	return s
 
 
 static func _fmt_stat(key: String, v) -> String:
 	if key == "cd":
 		return "%.2f초" % v
+	if key == "slow":
+		return "%d%%" % int(round(v * 100.0))
 	if typeof(v) == TYPE_FLOAT:
 		return str(int(round(v)))
 	return str(v)
@@ -62,7 +129,10 @@ static func weapon_desc(id: String, next_lv: int) -> String:
 	for k in STAT_LABELS:
 		if a.has(k) and _fmt_stat(k, a[k]) != _fmt_stat(k, b[k]):
 			parts.append("%s %s→%s" % [STAT_LABELS[k], _fmt_stat(k, a[k]), _fmt_stat(k, b[k])])
-	return ", ".join(parts)
+	var txt := ", ".join(parts)
+	if next_lv == int(WEAPONS[id]["max"]):
+		txt += "\n최대 레벨! %s 보유 시 조합 가능" % PASSIVES[WEAPONS[id]["partner"]]["name"]
+	return txt
 
 
 static func passive_desc(id: String, mult: float) -> String:
@@ -75,7 +145,11 @@ static func passive_desc(id: String, mult: float) -> String:
 		s = str(int(v))
 	else:
 		s = "%.1f" % v
-	return d["fmt"] % s
+	var txt: String = d["fmt"] % s
+	for wid in WEAPON_ORDER:
+		if WEAPONS[wid]["partner"] == id:
+			txt += "\n조합 재료: %s" % WEAPONS[wid]["name"]
+	return txt
 
 
 static func _roll_rarity() -> Dictionary:
@@ -88,18 +162,49 @@ static func _roll_rarity() -> Dictionary:
 	return RARITIES[RARITIES.size() - 1]
 
 
-## 레벨업 선택지 n개를 뽑습니다. 각 선택지는 Dictionary.
-static func roll_choices(player, n: int = 3) -> Array:
+## 조합 진화가 가능한 무기 목록
+static func available_evolutions(player) -> Array[String]:
+	var out: Array[String] = []
+	for id in WEAPON_ORDER:
+		if player.evolved.has(id):
+			continue
+		var lv: int = player.weapons.get(id, 0)
+		if lv >= int(WEAPONS[id]["max"]) and int(player.passives.get(WEAPONS[id]["partner"], 0)) > 0:
+			out.append(id)
+	return out
+
+
+static func evolution_choice(id: String) -> Dictionary:
+	var w: Dictionary = WEAPONS[id]
+	return {"type": "evolve", "id": id, "name": w["evo"], "color": w["color"],
+		"desc": "%s + %s\n%s" % [w["name"], PASSIVES[w["partner"]]["name"], w["evo_desc"]],
+		"rarity": EVO_RARITY, "level_text": "진화!"}
+
+
+## 레벨업 선택지 n개를 뽑습니다. 진화 가능하면 1장은 반드시 진화 카드입니다.
+static func roll_choices(player, n: int = 3, force_evo: bool = false) -> Array:
+	var out: Array = []
+	var evos := available_evolutions(player)
+	if not evos.is_empty() and (force_evo or randf() < 0.85):
+		evos.shuffle()
+		out.append(evolution_choice(evos[0]))
+	var owned_weapons: int = player.weapons.size()
 	var pool: Array = []
 	for id in WEAPON_ORDER:
 		var lv: int = player.weapons.get(id, 0)
-		if lv < WEAPONS[id]["max"]:
-			pool.append({"type": "weapon", "id": id, "w": 1.4 if lv > 0 else 1.0})
+		if lv == 0 and owned_weapons >= MAX_WEAPON_SLOTS:
+			continue
+		if lv < int(WEAPONS[id]["max"]):
+			pool.append({"type": "weapon", "id": id, "w": 1.5 if lv > 0 else 1.0})
 	for id in PASSIVES:
 		var lv: int = player.passives.get(id, 0)
-		if lv < PASSIVES[id]["max"]:
-			pool.append({"type": "passive", "id": id, "w": 1.0})
-	var out: Array = []
+		if lv < int(PASSIVES[id]["max"]):
+			var w := 1.0
+			# 진화 재료가 되는 패시브는 조금 더 잘 나오게
+			for wid in player.weapons:
+				if WEAPONS[wid]["partner"] == id and lv == 0:
+					w = 1.6
+			pool.append({"type": "passive", "id": id, "w": w})
 	while out.size() < n and not pool.is_empty():
 		var total := 0.0
 		for p in pool:
@@ -126,7 +231,7 @@ static func _make_choice(player, p: Dictionary) -> Dictionary:
 		var w: Dictionary = WEAPONS[id]
 		return {"type": "weapon", "id": id, "name": w["name"], "color": w["color"],
 			"desc": weapon_desc(id, cur + 1), "rarity": RARITIES[2],
-			"level_text": "새 무기!" if cur == 0 else "Lv.%d → %d" % [cur, cur + 1]}
+			"level_text": "새 스킬!" if cur == 0 else "Lv.%d → %d" % [cur, cur + 1]}
 	var curp: int = player.passives.get(id, 0)
 	var rar := _roll_rarity()
 	var pd: Dictionary = PASSIVES[id]
@@ -142,6 +247,8 @@ static func apply_choice(player, ch: Dictionary) -> void:
 		"passive":
 			player.passives[ch["id"]] = int(player.passives.get(ch["id"], 0)) + 1
 			apply_passive(player, ch["id"], ch["mult"])
+		"evolve":
+			player.evolved[ch["id"]] = true
 		"snack":
 			player.heal(40.0)
 

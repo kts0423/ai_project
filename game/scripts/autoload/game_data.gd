@@ -2,7 +2,9 @@ extends Node
 ## 판과 판 사이에 유지되는 데이터(코인, 영구 강화, 기록)를 저장/불러오기 합니다.
 
 const SAVE_PATH := "user://save.json"
-const FONT := preload("res://assets/fonts/Jua-Regular.ttf")
+const FONT_PATH := "res://assets/fonts/Jua-Regular.ttf"
+
+var font: Font
 
 const META_UPGRADES := {
 	"hp": {"name": "튼튼한 몸", "desc": "시작 최대 체력 +15", "max": 10, "base_cost": 20},
@@ -26,6 +28,8 @@ var ui_theme: Theme
 
 
 func _ready() -> void:
+	# preload 대신 load: 첫 임포트 전에 스크립트가 컴파일돼도 오류가 나지 않게 합니다.
+	font = load(FONT_PATH) as Font
 	ui_theme = _build_theme()
 	load_game()
 
@@ -142,7 +146,8 @@ func _box(bg: Color, border: Color, radius: int = 22, bw: int = 4) -> StyleBoxFl
 
 func _build_theme() -> Theme:
 	var th := Theme.new()
-	th.default_font = FONT
+	if font:
+		th.default_font = font
 	th.default_font_size = 30
 	var brown := Color("6b4f3f")
 	th.set_color("font_color", "Label", brown)

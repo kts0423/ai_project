@@ -20,10 +20,10 @@ func _ready() -> void:
 	root = ColorRect.new()
 	root.color = Color(0.2, 0.15, 0.12, 0.6)
 	root.theme = GameData.ui_theme
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(root)
 	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.add_child(center)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 20)
@@ -144,7 +144,7 @@ func _make_card(ch: Dictionary, i: int) -> Button:
 	btn.pressed.connect(_pick.bind(i))
 
 	var margin := MarginContainer.new()
-	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for side in ["left", "right", "top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 18)
 	btn.add_child(margin)
@@ -165,7 +165,7 @@ func _make_card(ch: Dictionary, i: int) -> Button:
 	hb.add_child(icon)
 	var key_l := Label.new()
 	key_l.text = str(i + 1)
-	key_l.set_anchors_preset(Control.PRESET_FULL_RECT)
+	key_l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	key_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	key_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	key_l.add_theme_font_size_override("font_size", 40)

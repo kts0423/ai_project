@@ -20,3 +20,8 @@ results/checkpoint-*/
 *.safetensors
 *.pt
 *.bin
+# Godot
+game/.godot/
+game/export/
+*.apk
+*.aab

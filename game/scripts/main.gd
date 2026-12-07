@@ -36,7 +36,6 @@ func show_menu() -> void:
 func start_run() -> void:
 	var r := RunScene.new()
 	r.run_finished.connect(show_result)
-	r.quit_to_menu.connect(show_menu)
 	_swap(r)
 
 

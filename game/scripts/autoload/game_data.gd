@@ -96,6 +96,7 @@ const ACHIEVEMENTS := [
 	["boss1", "보스 퇴치", "bosses", 1, 50],
 	["boss2", "보스 사냥꾼", "bosses", 10, 200],
 	["boss3", "보스 도감 완성", "bossdex", 6, 300],
+	["daily1", "도전의 달인", "daily", 5, 250],
 	["evo1", "첫 조합", "evos", 1, 50],
 	["evo2", "조합 연구가", "evos", 6, 200],
 	["evo3", "조합 박사", "evos", 13, 500],
@@ -247,6 +248,7 @@ const DAILY_MODS := {
 }
 const DAILY_ORDER := ["glass", "swarm", "giant", "speedy", "lucky"]
 var daily_clear_date := ""
+var daily_wins := 0  # 오늘의 도전 성공 날 수 (업적)
 
 
 func _day_hash() -> int:
@@ -269,6 +271,7 @@ func take_daily_clear() -> bool:
 	if daily_cleared():
 		return false
 	daily_clear_date = today()
+	daily_wins += 1
 	save_game()
 	return true
 
@@ -535,6 +538,7 @@ func ach_progress(kind: String) -> int:
 		"thief": return int(kills_by_kind.get("thief", 0))
 		"pets": return owned_pets.size()
 		"account": return account_level
+		"daily": return daily_wins
 		"bossdex":
 			var n := 0
 			for b in BOSS_IDS:
@@ -738,6 +742,7 @@ func save_game() -> void:
 		"account_level": account_level,
 		"first_win_date": first_win_date,
 		"daily_clear_date": daily_clear_date,
+		"daily_wins": daily_wins,
 		"best_combo": best_combo,
 		"owned_pets": owned_pets,
 		"selected_pet": selected_pet,
@@ -828,6 +833,7 @@ func load_game() -> void:
 	account_level = maxi(1, int(parsed.get("account_level", 1)))
 	first_win_date = str(parsed.get("first_win_date", ""))
 	daily_clear_date = str(parsed.get("daily_clear_date", ""))
+	daily_wins = int(parsed.get("daily_wins", 0))
 	best_combo = int(parsed.get("best_combo", 0))
 	var op = parsed.get("owned_pets", {})
 	owned_pets = op if typeof(op) == TYPE_DICTIONARY else {}
@@ -917,6 +923,7 @@ func reset_save() -> void:
 	selected_pet = ""
 	first_win_date = ""
 	daily_clear_date = ""
+	daily_wins = 0
 	best_combo = 0
 	save_game()
 

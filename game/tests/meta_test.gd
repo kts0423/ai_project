@@ -144,7 +144,7 @@ func _ready() -> void:
 	G.save_game()
 	G.daily_clear_date = ""
 	G.load_game()
-	_check(G.daily_cleared(), "오늘의 도전 성공 기록 저장")
+	_check(G.daily_cleared() and G.daily_wins == 1 and G.ach_progress("daily") == 1, "오늘의 도전 성공 기록·횟수 저장")
 	var mods := {}
 	for d in 40:
 		G.date_override = "2026-04-%02d" % (d % 28 + 1) if d < 28 else "2026-05-%02d" % (d - 27)

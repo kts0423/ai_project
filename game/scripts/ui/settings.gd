@@ -26,6 +26,9 @@ static func build(box: VBoxContainer, on_change: Callable = Callable()) -> void:
 	box.add_child(vib)
 	_toggle(box, "화면 흔들림", GameData.screen_shake, func(on): GameData.screen_shake = on)
 	_toggle(box, "피해 숫자 표시", GameData.damage_numbers, func(on): GameData.damage_numbers = on)
+	_toggle(box, "배터리 절약 (30fps)", GameData.battery_saver, func(on):
+		GameData.battery_saver = on
+		GameData.apply_fps())
 	var ql := Label.new()
 	ql.text = "그래픽 품질 (낮음: 화면 효과 끔, 보통: 입자 줄임)"
 	ql.add_theme_font_size_override("font_size", 22)

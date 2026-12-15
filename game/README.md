@@ -142,7 +142,7 @@
 | 오늘의 미션 | 날짜마다 6종 중 3개(처치 수, 판 수, 조합 진화, 보스, 코인 줍기, 도달 레벨). 개당 60코인, 3개 모두 받으면 +150 |
 | 순찰 보상 | 게임을 꺼 둔 동안에도 코인이 쌓임. 1분당 0.5 + 0.25×(열린 스테이지) 코인, 최대 8시간치 |
 | 업적 | 25개 (누적 처치, 보스, 보스 도감, 오늘의 도전, 캐릭터, 조합 진화 종류, 몬스터 종류, 별, 무한 모드 생존, 출석, 콤보, 보물 다람쥐, 펫, 계정 레벨, 어려움). 달성하면 코인 50~800 |
-| 도감 | 몬스터 23종(처치하면 그림·이름·처치 수 공개), 조합 진화 13종(한 번 진화하면 공개) |
+| 도감 | 몬스터 25종(보스 6종 포함, 처치하면 그림·이름·처치 수 공개), 조합 진화 13종(한 번 진화하면 공개) |
 | 알림 점 | 받을 보상이 있으면 버튼 오른쪽 위에 빨간 점 |
 
 ## 게임 흐름
@@ -233,8 +233,8 @@ godot --headless --path game res://tests/balance_sim.tscn -- <스테이지> <시
 godot --headless --path game res://tests/mobile_test.tscn   # 뒤로가기·앱 전환, 대시, 부활, 보스 2페이즈, 콤보, 정예 특성, 폭탄·얼음 아이템
 godot --headless --path game res://tests/data_test.tscn     # 스킬·패시브·영구 강화·업적·몬스터 표 정합성
 godot --headless --path game res://tests/meta_test.tscn     # 스테이지·별, 출석, 미션, 순찰 보상, 저장/불러오기
-godot --path game --rendering-driver opengl3 res://tests/visual_tour.tscn -- <폴더>  # 메뉴·출석·미션·바이옴 4종·레벨업·결과 캡처
-godot --headless --path game res://tests/content_test.tscn  # 새 스킬 4종(기본·진화)과 새 잡몹 6종 행동 확인
+godot --path game --rendering-driver opengl3 res://tests/visual_tour.tscn -- <폴더>  # 메뉴·출석·미션·설정·업적·도감·펫·오늘의 도전·최근 기록·바이옴 4종·레벨업·결과 캡처
+godot --headless --path game res://tests/content_test.tscn  # 새 스킬(기본·진화)·새 잡몹·보물 다람쥐·펫, 카드 제외, 새 보스 2종 패턴, 대시 회피 확인
 godot --path game res://tests/bench2.tscn -- 1000 300 [none|fx,proj,...] [base]   # 적 N마리 + 스킬 13종(진화) 부하 측정. 3번째: 숨길 레이어(dash, edge 포함), 4번째 base: 진화 없이
 ```
 

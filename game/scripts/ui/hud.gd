@@ -501,6 +501,9 @@ func toggle_pause() -> void:
 		if run:
 			pause_stats.text = "%s · Lv.%d · 처치 %d · 코인 %d\n%s" % [GameData.format_time(run.time), run.level, run.kills, run.coins,
 				stat_summary(run.player)]
+			if run.daily_mod != "":
+				var dm: Dictionary = GameData.DAILY_MODS[run.daily_mod]
+				pause_stats.text = "오늘의 도전 · %s\n%s\n%s" % [dm["name"], dm["desc"], pause_stats.text]
 	pause_toggled.emit(is_paused)
 
 

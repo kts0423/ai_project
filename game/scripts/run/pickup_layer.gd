@@ -39,7 +39,7 @@ func _draw() -> void:
 				"coin":
 					var sx := absf(cos(t * 4.0)) * 0.8 + 0.2
 					draw_texture_rect(tex, Rect2(k.position - Vector2(ts.x * sx, ts.y) / 2.0, Vector2(ts.x * sx, ts.y)), false)
-				"heart", "magnet":
+				"heart", "magnet", "bomb", "clock":
 					var b := 1.0 + 0.08 * sin(t * 6.0)
 					draw_texture_rect(tex, Rect2(k.position - ts * b / 2.0, ts * b), false)
 				"chest":
@@ -89,6 +89,20 @@ static func draw_pickup(ci: CanvasItem, kind: String, value: int, p: Vector2, t:
 			ci.draw_line(p + Vector2(8, 0), p + Vector2(8, 8), Color("ff5d73"), 6.0)
 			ci.draw_line(p + Vector2(-8, 6), p + Vector2(-8, 10), Color.WHITE, 6.0)
 			ci.draw_line(p + Vector2(8, 6), p + Vector2(8, 10), Color.WHITE, 6.0)
+		"bomb":
+			ci.draw_circle(p, 18.0, Color(1, 0.6, 0.4, 0.35))
+			ci.draw_circle(p + Vector2(0, 2), 12.0, Color("4a3f4f"))
+			ci.draw_circle(p + Vector2(-4, -2), 3.5, Color(1, 1, 1, 0.5))
+			ci.draw_line(p + Vector2(5, -8), p + Vector2(10, -15), Color("c98a4b"), 3.0)
+			ci.draw_circle(p + Vector2(11, -16), 4.0, Color("ffb627"))
+			ci.draw_circle(p + Vector2(11, -16), 2.0, Color("fff3a8"))
+		"clock":
+			ci.draw_circle(p, 18.0, Color(0.7, 0.9, 1.0, 0.4))
+			ci.draw_circle(p, 12.5, Color("6ec6ff"))
+			ci.draw_circle(p, 9.5, Color("f2fbff"))
+			ci.draw_line(p, p + Vector2(0, -7), Color("3f6fa0"), 2.5)
+			ci.draw_line(p, p + Vector2(5, 2), Color("3f6fa0"), 2.5)
+			ci.draw_rect(Rect2(p + Vector2(-3, -17), Vector2(6, 4)), Color("6ec6ff"))
 		"chest":
 			var y := sin(t * 3.0) * 3.0
 			ci.draw_circle(p + Vector2(0, y), 30.0 + 4.0 * sin(t * 4.0), Color(1, 0.9, 0.4, 0.35))

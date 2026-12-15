@@ -770,6 +770,31 @@ func _hurt_player(amount: float) -> void:
 		_finish(false)
 
 
+## 폭탄 사탕: 화면 안의 잡몹에게 큰 피해, 보스에게는 최대 체력 4%
+func _screen_bomb() -> void:
+	Sound.play("boss_kill", 1.3)
+	GameData.vibrate(80)
+	add_shake(14.0)
+	hud.flash(Color(1.0, 0.85, 0.6), 0.8)
+	fx.ring(player.position, 700.0, Color("ffb627"), 0.6, 12.0)
+	fx.orb(player.position, 260.0, Color(1.0, 0.8, 0.5), 0.4)
+	dmg_src = ""
+	var half := get_viewport().get_visible_rect().size / 2.0
+	for e in enemies:
+		if e.dead:
+			continue
+		var d: Vector2 = e.position - camera.position
+		if absf(d.x) > half.x + 40.0 or absf(d.y) > half.y + 40.0:
+			continue
+		if e.is_boss:
+			e.hp -= e.max_hp * 0.04
+			e.flash = 0.15
+			if e.hp <= 0.0:
+				e.hp = 1.0
+		else:
+			deal_damage(e, 150.0 * _hp_scale(), d.normalized(), 500.0, true)
+
+
 func on_boss_enraged(e) -> void:
 	hud.banner("%s 화났다! 더 빨라져요" % e.TYPES[e.kind]["name"], Color("ff5d73"))
 	Sound.play("boss", 1.15)
@@ -867,6 +892,10 @@ func _kill(e) -> void:
 		_drop("heart", e.position, 1)
 	elif r < 0.018:
 		_drop("magnet", e.position, 1)
+	elif r < 0.0215:
+		_drop("bomb", e.position, 1)
+	elif r < 0.025:
+		_drop("clock", e.position, 1)
 	if e.kind == "thief":
 		for i in 10:
 			_drop("coin", e.position + Vector2.from_angle(TAU * i / 10.0) * randf_range(20, 60), 1)
@@ -929,6 +958,8 @@ func _drop(kind: String, pos: Vector2, value: int) -> void:
 			best.value += value
 			return
 	if (kind == "heart" or kind == "magnet") and _count_pickups(kind) >= 4:
+		return
+	if (kind == "bomb" or kind == "clock") and _count_pickups(kind) >= 2:
 		return
 	var p := Pickup.new()
 	p.kind = kind
@@ -1092,6 +1123,16 @@ func _collect(k) -> void:
 			for o in pickups:
 				if o.kind == "xp":
 					o.attracted = true
+		"bomb":
+			_screen_bomb()
+		"clock":
+			Sound.play("evolve", 0.7)
+			hud.flash(Color(0.75, 0.92, 1.0), 0.5)
+			hud.banner("얼음 시계! 3초 동안 꽁꽁", Color("6ec6ff"))
+			fx.ring(player.position, 600.0, Color("bfe8ff"), 0.6, 8.0)
+			for e in enemies:
+				if not e.dead:
+					e.freeze_t = maxf(e.freeze_t, 3.0)
 		"chest":
 			Sound.play("chest")
 			coins += 10

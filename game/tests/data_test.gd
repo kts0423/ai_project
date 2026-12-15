@@ -94,6 +94,9 @@ func _ready() -> void:
 	_check(GameData.TIPS.size() >= 8, "도움말 개수")
 	for tp in GameData.TIPS:
 		_check(tp.length() > 5 and tp.length() <= 60, "도움말 길이: " + tp)
+	# 한글 줄 나누기
+	var UKs = load("res://scripts/ui/ui_kit.gd")
+	_check(UKs.wrap_ko("가나 다라 마바", 5) == "가나 다라\n마바" and UKs.wrap_ko("가\n나", 5) == "가\n나", "wrap_ko 줄 나누기")
 	# 조사
 	_check(GameData.josa("부엉 박사", "을", "를") == "부엉 박사를" and GameData.josa("젤리 여왕", "을", "를") == "젤리 여왕을", "조사 을/를")
 	# 캐릭터

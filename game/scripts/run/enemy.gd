@@ -446,6 +446,7 @@ func _hive(delta: float, dir: Vector2, v: Vector2) -> Vector2:
 	if ai_t2 > 7.0 and run:
 		ai_t2 = 0.0
 		run.boss_summon(position, "bee", 6)
+		Sound.play("buzz")
 		for i in 3:
 			run.add_hazard(target.position + Vector2.from_angle(randf() * TAU) * randf_range(0.0, 140.0), 60.0, 6.0, 0.0, "slime")
 	return v * 0.85
@@ -465,6 +466,7 @@ func _frost(delta: float, dir: Vector2, v: Vector2) -> Vector2:
 	if ai_t2 > 6.0 and run:
 		ai_t2 = 0.0
 		squash = 1.0
+		Sound.play("ice")
 		for i in 6:
 			run.add_hazard(position + dir * (radius + 70.0 + i * 85.0), 50.0, 1.1 + i * 0.12, dmg * 0.6, "slam")
 	return v * (0.4 if spiral else 1.0)

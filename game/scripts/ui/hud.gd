@@ -135,13 +135,14 @@ func _ready() -> void:
 	gsb.shadow_size = 10
 	top_bg.add_theme_stylebox_override("panel", gsb)
 	top_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top_bg.position = Vector2(8, 6)
+	top_bg.position = Vector2(8, 6 + GameData.safe_margins(get_viewport())["top"])
 	root.add_child(top_bg)
 	var top := VBoxContainer.new()
 	top.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	top.offset_left = 20
 	top.offset_right = -20
-	top.offset_top = 16
+	var safe := GameData.safe_margins(get_viewport())
+	top.offset_top = 16 + safe["top"]
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(top)
 
@@ -218,8 +219,8 @@ func _ready() -> void:
 	slots.anchor_bottom = 1.0
 	slots.offset_left = 20
 	slots.offset_right = -20
-	slots.offset_top = -86
-	slots.offset_bottom = -20
+	slots.offset_top = -86 - safe["bottom"]
+	slots.offset_bottom = -20 - safe["bottom"]
 	root.add_child(slots)
 
 	flash_rect = ColorRect.new()

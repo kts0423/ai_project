@@ -136,6 +136,7 @@ godot --path game --rendering-driver opengl3 res://tests/screenshot.tscn -- <폴
 godot --path game --rendering-driver opengl3 res://tests/gallery.tscn -- <폴더>     # 몬스터 도감 캡처
 godot --path game res://tests/bench.tscn                                          # 고정 장면 성능(드로우콜/도형 수)
 godot --path game res://tests/profile_test.tscn -- endless 420 2                  # 시간대별 성능 기록
+godot --headless --path game res://tests/mobile_test.tscn   # 뒤로가기·앱 전환 처리
 godot --headless --path game res://tests/meta_test.tscn     # 스테이지·별, 출석, 미션, 순찰 보상, 저장/불러오기
 godot --path game --rendering-driver opengl3 res://tests/visual_tour.tscn -- <폴더>  # 메뉴·출석·미션·바이옴 4종·레벨업·결과 캡처
 godot --headless --path game res://tests/content_test.tscn  # 새 스킬 4종(기본·진화)과 새 잡몹 6종 행동 확인
@@ -156,6 +157,11 @@ godot --path game res://tests/bench2.tscn -- 1000 300 [none|fx,proj,...] [base] 
 - 화면 분위기 셰이더는 텍스처를 읽지 않는 계산만 하는 전체 화면 1장입니다. 떠다니는 입자와 하단 스킬 아이콘은 같은 종류의 그리기끼리 몰아서 그려 배칭을 유지합니다(적 600마리 기준 드로우콜 370 → 325).
 - 적 충돌·밀어내기는 플레이어 중심 64x64 평면 격자를 씁니다. 밀어내기는 적이 많을수록 2~4프레임마다, 이웃 최대 10마리만 봅니다.
 
-## 다음 단계
+## Android APK 만들기
 
-- Android APK 내보내기 설정(export preset, 키스토어)은 데스크톱 검증 후 추가합니다.
+`export_presets.cfg`에 "Android" 설정(패키지 `com.mallang.adventure`, arm64, 전체 화면, 진동 권한)이 들어 있습니다.
+1. Godot 에디터 → 편집기 → **내보내기 템플릿 관리**에서 4.7.2 템플릿 설치
+2. 편집기 설정 → 내보내기 → Android에 **Android SDK 경로** 지정(Android Studio 설치 시 자동 생성), 디버그 키스토어는 Godot가 자동 생성
+3. 프로젝트 → 내보내기 → Android → **프로젝트 내보내기** → `build/mallang.apk` (build/는 git에서 제외)
+
+휴대폰 대응: 뒤로가기 = 전투 중 일시정지/계속, 메뉴 창 닫기, 메뉴에서 2초 안에 두 번 누르면 종료. 앱을 벗어나면 자동 일시정지·저장. 노치·홈바 영역만큼 HUD와 메뉴를 안쪽으로 밀어 줍니다.

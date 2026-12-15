@@ -87,8 +87,9 @@ func _ready() -> void:
 	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for side in ["left", "right"]:
 		margin.add_theme_constant_override("margin_" + side, 30)
-	margin.add_theme_constant_override("margin_top", 24)
-	margin.add_theme_constant_override("margin_bottom", 40)
+	var safe := GameData.safe_margins(get_viewport())
+	margin.add_theme_constant_override("margin_top", 24 + int(safe["top"]))
+	margin.add_theme_constant_override("margin_bottom", 40 + int(safe["bottom"]))
 	scroll.add_child(margin)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 16)
@@ -487,6 +488,18 @@ func _pulse_coin() -> void:
 	coin_label.pivot_offset = coin_label.size / 2.0
 	coin_label.scale = Vector2(1.35, 1.35)
 	tw.tween_property(coin_label, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK)
+
+
+## 뒤로가기: 열린 창이 있으면 닫고 true
+func handle_back() -> bool:
+	if popup != null:
+		_close_popup()
+		return true
+	return false
+
+
+func show_toast(text: String) -> void:
+	_toast(text)
 
 
 func _toast(text: String) -> void:

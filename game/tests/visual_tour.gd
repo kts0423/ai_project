@@ -28,7 +28,7 @@ func _ready() -> void:
 	GameData.idle_last = GameData.now() - 3600.0
 	GameData.ensure_daily()
 	GameData.daily_missions[0]["progress"] = GameData.daily_missions[0]["goal"]
-	GameData.record_collection({"jelly": 600, "bat": 40, "mush": 12, "bee": 30, "boss": 1, "elite": 2}, {"star": true, "orbit": true}, 1)
+	GameData.record_collection({"jelly": 600, "bat": 40, "mush": 12, "bee": 30, "boss": 1, "elite": 2, "thief": 1}, {"star": true, "orbit": true}, 1)
 	main = load("res://scripts/main.gd").new()
 	add_child(main)
 

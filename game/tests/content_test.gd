@@ -9,6 +9,7 @@ var run
 var frames := 0
 var seen := {}
 var phase := 0
+var thief
 
 
 func _ready() -> void:
@@ -66,13 +67,36 @@ func _process(_delta: float) -> void:
 	var out := OS.get_cmdline_user_args()
 	if not out.is_empty() and (frames == 400 or frames == 1500 or frames == 1560):
 		get_viewport().get_texture().get_image().save_png(out[0] + "/content_%d.png" % frames)
+	# 보물 다람쥐: 멀어지는지, 잡으면 코인 10개, 오래 두면 도망
+	if frames == 10:
+		thief = run._spawn_enemy("thief", run.player.position + Vector2(120, 0))
+		thief.max_hp = 1e9
+		thief.hp = 1e9
+	if frames == 60 and thief.position.distance_to(run.player.position) > 160.0:
+		seen["thief_flee"] = true
+	if frames == 61:
+		var coins0 := 0
+		for k in run.pickups:
+			if k.kind == "coin" and not k.dead:
+				coins0 += 1
+		var t2 = run._spawn_enemy("thief", run.player.position + Vector2(0, 2000))
+		run._kill(t2)
+		var coins1 := 0
+		for k in run.pickups:
+			if k.kind == "coin" and not k.dead:
+				coins1 += 1
+		if coins1 - coins0 >= 10 and run.special_enemies().has(thief) and not run.special_enemies().has(t2):
+			seen["thief_coins"] = true
+		thief.ai_t2 = run.THIEF_LIFE + 1.0
+	if frames == 64 and thief.dead and not run.special_enemies().has(thief):
+		seen["thief_escape"] = true
 	if frames == 900 and phase == 0:
 		phase = 1
 		for id in ["petal", "meteor", "bubble", "spirit"]:
 			run.player.evolved[id] = true
 	if frames == 1800:
 		var need := ["petal", "meteor", "bubble", "bubble_trap", "meteor_burn", "spirit", "zone_slime", "zone_zap",
-			"frog_jump", "healer_heal"]
+			"frog_jump", "healer_heal", "thief_flee", "thief_coins", "thief_escape"]
 		var missing: Array = []
 		for k in need:
 			if not seen.has(k):

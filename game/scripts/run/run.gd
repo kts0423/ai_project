@@ -76,6 +76,8 @@ var coins := 0
 var spawn_acc := 0.0
 var next_swarm := 40.0
 var next_elite := 45.0
+var next_thief := 70.0
+const THIEF_LIFE := 14.0
 var boss = null
 var boss_spawned := false
 var boss_dead := false
@@ -356,6 +358,12 @@ func _spawn(delta: float) -> void:
 	if time >= next_swarm:
 		next_swarm += 45.0
 		_swarm()
+	if time >= next_thief and boss == null:
+		next_thief += 100.0
+		var th = _spawn_enemy("thief", _spawn_pos())
+		th.max_hp *= 0.6
+		th.hp = th.max_hp
+		hud.banner("보물 다람쥐다! 도망가기 전에 잡아요", Color("e8a25c"))
 	if time >= next_elite and boss == null:
 		next_elite += 45.0
 		_spawn_enemy("elite", _spawn_pos())
@@ -438,6 +446,8 @@ func _spawn_enemy(kind: String, pos: Vector2):
 		art.sync(e)
 		enemy_layer.add_child(art)
 		e.art_node = art
+	elif kind == "elite" or kind == "thief":
+		_specials.append(e)
 	enemies.append(e)
 	return e
 
@@ -699,10 +709,34 @@ func _update_enemies(delta: float) -> void:
 				e.sep = push.limit_length(160.0)
 			else:
 				e.sep = Vector2.ZERO
+		if e.kind == "thief" and e.ai_t2 > THIEF_LIFE:
+			_thief_escape(e)
+			continue
 		# 플레이어와 접촉
 		var cr: float = pr + e.radius * 0.8
-		if not player.dead and e.position.distance_squared_to(pp) < cr * cr:
+		if e.dmg > 0.0 and not player.dead and e.position.distance_squared_to(pp) < cr * cr:
 			_hurt_player(e.dmg)
+
+
+## 화면 가장자리에 위치를 표시할 정예·보물 몬스터 (보스 제외). 적 목록을 훑지 않도록 따로 관리합니다.
+var _specials: Array = []
+
+
+func special_enemies() -> Array:
+	var out: Array = []
+	for e in _specials:
+		if not e.dead:
+			out.append(e)
+	_specials = out
+	return out
+
+
+func _thief_escape(e) -> void:
+	e.dead = true
+	e.visible = false
+	fx.burst(e.position, Color("e8a25c"), fx.q(10), 200.0)
+	fx.text(e.position + Vector2(-40, -40), "휘리릭~", Color("e8a25c"), 26)
+	hud.banner("보물 다람쥐가 도망쳤어요…", Color("c9a06a"))
 
 
 func _hurt_player(amount: float) -> void:
@@ -777,6 +811,12 @@ func _kill(e) -> void:
 		_drop("heart", e.position, 1)
 	elif r < 0.018:
 		_drop("magnet", e.position, 1)
+	if e.kind == "thief":
+		for i in 10:
+			_drop("coin", e.position + Vector2.from_angle(TAU * i / 10.0) * randf_range(20, 60), 1)
+		fx.confetti_burst(e.position, fx.q(18))
+		Sound.play("reward")
+		hud.banner("보물 획득! 코인 +10", Color("ffb627"))
 	if e.kind == "elite":
 		_drop("chest", e.position, 1)
 		add_shake(8.0)

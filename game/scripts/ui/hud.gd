@@ -93,6 +93,8 @@ class EdgeMarks extends Control:
 		var targets: Array = []
 		if run.boss != null and not run.boss.dead:
 			targets.append([run.boss.position, Color("ff5d73")])
+		for e in run.special_enemies():
+			targets.append([e.position, Color("ffb627") if e.kind == "elite" else Color("e8a25c")])
 		var half := size / 2.0
 		var margin := 46.0
 		for t in targets:

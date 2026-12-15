@@ -23,6 +23,7 @@ const Atmosphere := preload("res://scripts/run/atmosphere.gd")
 const Tutorial := preload("res://scripts/ui/tutorial.gd")
 
 const BOSS_TIME := 180.0
+const BOSS_HP_MULT := 1.6
 const ENDLESS_BOSS_INTERVAL := 150.0
 const MAX_BULLETS := 260
 
@@ -180,6 +181,15 @@ func time_to_boss() -> float:
 	return max(0.0, next_boss_time - time)
 
 
+## 높은 스테이지는 적이 단단한 만큼 경험치도 더 줍니다(스테이지당 +9%, 소수점은 확률로).
+## 자동 플레이 측정: 9스테이지에서 3분에 Lv.12로 성장이 정체돼서 추가.
+func _xp_value(base: int) -> int:
+	if mode == "endless" or stage <= 1:
+		return base
+	var v := base * (1.0 + 0.09 * (stage - 1))
+	return floori(v) + (1 if randf() < v - floorf(v) else 0)
+
+
 func _xp_for(lv: int) -> int:
 	return int(3 + lv * 2.0 + pow(lv, 1.3))
 
@@ -324,6 +334,11 @@ func _spawn_boss() -> void:
 	boss_spawned = true
 	var kind: String = boss_order[bosses_killed % boss_order.size()]
 	boss = _spawn_enemy(kind, player.position + Vector2(0, -560))
+	# 모험 모드: 보스 체력은 시간 배율 대신 고정 배율(1.6) × 스테이지 배율.
+	# 자동 플레이 측정에서 시간 배율(3분에 ×2.6)을 그대로 쓰면 보스전이 2분 넘게 늘어져서 바꿨습니다.
+	if mode != "endless":
+		boss.max_hp = float(Enemy.TYPES[kind]["hp"]) * BOSS_HP_MULT * GameData.stage_hp_scale(stage)
+		boss.hp = boss.max_hp
 	# 무한 모드: 보스를 잡을수록 더 단단해집니다.
 	if mode == "endless":
 		boss.max_hp *= 1.0 + 0.35 * bosses_killed
@@ -716,7 +731,7 @@ func _kill(e) -> void:
 	if e.kind == "elite":
 		hitstop(0.06)
 	if e.xp > 0:
-		_drop_xp(e.position, e.xp)
+		_drop_xp(e.position, _xp_value(e.xp))
 	if randf() < e.coin_chance:
 		_drop("coin", e.position + Vector2(randf_range(-14, 14), randf_range(-14, 14)), 1)
 	var r := randf()

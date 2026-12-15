@@ -225,11 +225,11 @@ static func biome_for_stage(stage: int) -> int:
 
 
 static func stage_hp_scale(stage: int) -> float:
-	return 1.0 + 0.4 * (stage - 1)
+	return 1.0 + 0.25 * (stage - 1)
 
 
 static func stage_dmg_scale(stage: int) -> float:
-	return 1.0 + 0.12 * (stage - 1)
+	return 1.0 + 0.08 * (stage - 1)
 
 
 static func stage_clear_bonus(stage: int) -> int:

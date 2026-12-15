@@ -37,6 +37,7 @@ var streak_label: Label
 var coin_fly: CoinFly
 var buff_label: Label
 var pause_stats: Label
+var tip_label: Label
 var _last_streak := 0
 var edge_marks: EdgeMarks
 
@@ -426,9 +427,14 @@ func _build_pause_panel() -> void:
 	title.text = "잠깐 쉬는 중"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
+	tip_label = _label(20, Color("3f8ac9"))
+	tip_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tip_label.custom_minimum_size = Vector2(540, 0)
+	tip_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pause_stats = _label(24, Color("c2506f"))
 	pause_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(pause_stats)
+	box.add_child(tip_label)
 	var hint := _label(22, Color("9a8070"))
 	hint.text = "대시: Space / Shift\n이동: WASD / 방향키 / 마우스 드래그\n선택: 1·2·3 키 또는 클릭, 다시뽑기: R, 카드 제외: B\n일시정지: Esc / P"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -498,6 +504,7 @@ func toggle_pause() -> void:
 	_disarm_give_up()
 	if is_paused:
 		_refresh_combos()
+		tip_label.text = "도움말: " + GameData.TIPS[randi() % GameData.TIPS.size()]
 		if run:
 			pause_stats.text = "%s · Lv.%d · 처치 %d · 코인 %d\n%s" % [GameData.format_time(run.time), run.level, run.kills, run.coins,
 				stat_summary(run.player)]

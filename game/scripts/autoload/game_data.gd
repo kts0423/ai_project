@@ -55,7 +55,12 @@ var daily_bonus_claimed := false
 var attend_count: int = 0       # 지금까지 받은 출석 보상 횟수
 var attend_last := ""           # 마지막으로 받은 날짜
 var idle_last: float = 0.0      # 순찰 보상을 마지막으로 받은 시각 (유닉스 초)
-var now_override: float = -1.0  # 테스트용 현재 시각
+var now_override: float = -1.0
+# 설정
+var sfx_volume: float = 0.8
+var music_volume: float = 0.6
+var vibration := true
+var gfx_quality: int = 2  # 0 낮음(분위기 효과 끔), 1 보통(입자 절반), 2 높음  # 테스트용 현재 시각
 var date_override := ""         # 테스트용 오늘 날짜
 
 var ui_theme: Theme
@@ -443,6 +448,10 @@ func save_game() -> void:
 		"attend_count": attend_count,
 		"attend_last": attend_last,
 		"idle_last": idle_last,
+		"sfx_volume": sfx_volume,
+		"music_volume": music_volume,
+		"vibration": vibration,
+		"gfx_quality": gfx_quality,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f == null:
@@ -487,6 +496,10 @@ func load_game() -> void:
 	attend_count = int(parsed.get("attend_count", 0))
 	attend_last = str(parsed.get("attend_last", ""))
 	idle_last = float(parsed.get("idle_last", 0.0))
+	sfx_volume = clampf(float(parsed.get("sfx_volume", 0.8)), 0.0, 1.0)
+	music_volume = clampf(float(parsed.get("music_volume", 0.6)), 0.0, 1.0)
+	vibration = bool(parsed.get("vibration", true))
+	gfx_quality = clampi(int(parsed.get("gfx_quality", 2)), 0, 2)
 	meta_levels = {}
 	var ml = parsed.get("meta_levels", {})
 	if typeof(ml) == TYPE_DICTIONARY:

@@ -244,7 +244,7 @@ GitHub에 올리면 `.github/workflows/game-tests.yml`이 같은 점검을 자�
 
 ## Android APK 만들기
 
-`export_presets.cfg`에 "Android" 설정(패키지 `com.mallang.adventure`, arm64, 전체 화면, 진동 권한)이 들어 있습니다.
+`export_presets.cfg`에 "Android" 설정(패키지 `com.mallang.adventure`, 버전 0.4.0/코드 4, arm64, 전체 화면, 진동 권한, 앱 아이콘 192·적응형 432)이 들어 있습니다. 아이콘과 시작 화면 그림(`art/`)은 말랑이 코드 그림으로 만든 것이며 `tests/make_icons.tscn`(화면 필요, xvfb-run 가능)으로 다시 만들 수 있습니다.
 1. Godot 에디터 → 편집기 → **내보내기 템플릿 관리**에서 4.7.2 템플릿 설치
 2. 편집기 설정 → 내보내기 → Android에 **Android SDK 경로** 지정(Android Studio 설치 시 자동 생성), 디버그 키스토어는 Godot가 자동 생성
 3. 프로젝트 → 내보내기 → Android → **프로젝트 내보내기** → `build/mallang.apk` (build/는 git에서 제외)

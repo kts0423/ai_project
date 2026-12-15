@@ -32,6 +32,81 @@ var slots: SkillSlots
 var combo_label: RichTextLabel
 var top_bg: Panel
 var top_box: VBoxContainer
+var dash_btn: DashButton
+var edge_marks: EdgeMarks
+
+
+## 오른쪽 아래 대시 버튼 (Space/Shift 와 같음). 쿨타임은 시계방향으로 차오름.
+class DashButton extends Control:
+	var run
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_STOP
+
+	func _gui_input(event: InputEvent) -> void:
+		var down: bool = (event is InputEventScreenTouch and event.pressed) \
+			or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT)
+		if down and run:
+			run.try_dash()
+			accept_event()
+
+	func _process(_d: float) -> void:
+		queue_redraw()
+
+	func _draw() -> void:
+		if run == null:
+			return
+		var c := size / 2.0
+		var r := minf(size.x, size.y) / 2.0 - 4.0
+		var p = run.player
+		var can: bool = p.dash_cd <= 0.0
+		draw_circle(c + Vector2(0, 5), r, Color(0.25, 0.15, 0.12, 0.35), true, -1.0, true)
+		draw_circle(c, r, Color(1.0, 0.82, 0.9, 0.9) if can else Color(0.85, 0.8, 0.8, 0.75), true, -1.0, true)
+		if not can:
+			var k: float = 1.0 - p.dash_cd / maxf(0.01, p.DASH_CD * p.cooldown_mult)
+			var pts := PackedVector2Array([c])
+			var n := 28
+			for i in n + 1:
+				var a := -PI / 2.0 + TAU * k * i / n
+				pts.append(c + Vector2(cos(a), sin(a)) * r)
+			if pts.size() >= 3 and k > 0.01:
+				draw_colored_polygon(pts, Color(1.0, 0.7, 0.85, 0.75))
+		draw_arc(c, r, 0.0, TAU, 40, Color("6b4f3f"), 4.0, true)
+		# 바람 세 줄 모양 아이콘
+		for i in 3:
+			var y := (i - 1) * r * 0.32
+			var x0 := -r * 0.45 + absf(i - 1) * r * 0.15
+			draw_line(c + Vector2(x0, y), c + Vector2(r * 0.4, y), Color("6b4f3f"), 6.0, true)
+		draw_string(ThemeDB.fallback_font, c + Vector2(-r, r + 22), "대시", HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, 20, Color("6b4f3f"))
+
+
+## 화면 밖에 있는 보스·정예 몬스터를 가장자리 화살표로 알려줌
+class EdgeMarks extends Control:
+	var run
+
+	func _process(_d: float) -> void:
+		queue_redraw()
+
+	func _draw() -> void:
+		if run == null or run.finished:
+			return
+		var targets: Array = []
+		if run.boss != null and not run.boss.dead:
+			targets.append([run.boss.position, Color("ff5d73")])
+		var half := size / 2.0
+		var margin := 46.0
+		for t in targets:
+			var d: Vector2 = t[0] - run.camera.position
+			if absf(d.x) < half.x - 10.0 and absf(d.y) < half.y - 10.0:
+				continue
+			var k := minf((half.x - margin) / maxf(0.001, absf(d.x)), (half.y - margin - 60.0) / maxf(0.001, absf(d.y)))
+			var p: Vector2 = half + d * k
+			var dir := d.normalized()
+			var side := Vector2(-dir.y, dir.x)
+			var pulse := 0.75 + 0.25 * sin(Time.get_ticks_msec() * 0.01)
+			var tip := p + dir * 26.0
+			draw_colored_polygon(PackedVector2Array([tip, p - dir * 10.0 + side * 20.0, p - dir * 10.0 - side * 20.0]), Color(t[1], pulse))
+			draw_polyline(PackedVector2Array([tip, p - dir * 10.0 + side * 20.0, p - dir * 10.0 - side * 20.0, tip]), Color("6b4f3f"), 3.0, true)
 
 
 ## 화면 하단의 보유 스킬 아이콘 (진화하면 반짝이는 테두리)
@@ -224,6 +299,24 @@ func _ready() -> void:
 	slots.offset_top = -86 - safe["bottom"]
 	slots.offset_bottom = -20 - safe["bottom"]
 	root.add_child(slots)
+
+	edge_marks = EdgeMarks.new()
+	edge_marks.run = run
+	edge_marks.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	edge_marks.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(edge_marks)
+
+	dash_btn = DashButton.new()
+	dash_btn.run = run
+	dash_btn.anchor_left = 1.0
+	dash_btn.anchor_right = 1.0
+	dash_btn.anchor_top = 1.0
+	dash_btn.anchor_bottom = 1.0
+	dash_btn.offset_left = -150
+	dash_btn.offset_right = -30
+	dash_btn.offset_top = -250 - safe["bottom"]
+	dash_btn.offset_bottom = -130 - safe["bottom"]
+	root.add_child(dash_btn)
 
 	flash_rect = ColorRect.new()
 	flash_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

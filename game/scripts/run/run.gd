@@ -95,6 +95,7 @@ var stage := 1  # 모험 모드 스테이지 (1~12)
 var evolutions := 0
 var combo_pitch := 0.0
 var boss_warned := false
+var heart_t := 0.0
 var kills_by_kind := {}  # 도감 기록용  # 경험치 사탕을 연달아 먹으면 소리가 점점 높아짐
 var atmosphere
 
@@ -159,6 +160,7 @@ func _ready() -> void:
 	hud.give_up.connect(_on_give_up)
 	joystick = Joystick.new()
 	add_child(joystick)
+	joystick.blockers.append(hud.dash_btn)
 	levelup = LevelUp.new()
 	add_child(levelup)
 	levelup.chosen.connect(_on_choice)
@@ -215,6 +217,14 @@ func _process(delta: float) -> void:
 		return
 	time += delta
 	combo_pitch = maxf(0.0, combo_pitch - delta * 0.8)
+	# 체력 30% 미만: 심장 박동 소리로 위험을 알림 (낮을수록 빠르게)
+	if not player.dead and player.hp < player.max_hp * 0.3:
+		heart_t -= delta
+		if heart_t <= 0.0:
+			Sound.play("heart")
+			heart_t = lerpf(0.55, 1.0, player.hp / (player.max_hp * 0.3))
+	else:
+		heart_t = 0.0
 	player.move_input = _read_move_input()
 	var t0 := Time.get_ticks_usec()
 	_spawn(delta)
@@ -231,6 +241,21 @@ func _process(delta: float) -> void:
 		prof["enemies"] = prof.get("enemies", 0) + t1 - t0
 		prof["projectiles"] = prof.get("projectiles", 0) + t2 - t1
 		prof["pickups"] = prof.get("pickups", 0) + t3 - t2
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.physical_keycode in [KEY_SPACE, KEY_SHIFT]:
+			try_dash()
+			get_viewport().set_input_as_handled()
+
+
+func try_dash() -> void:
+	if finished or get_tree().paused or not player.try_dash():
+		return
+	Sound.play("dash")
+	fx.ring(player.position, 46.0, Color(1.0, 0.85, 0.95, 0.8), 0.25, 4.0)
+	fx.burst(player.position, Color(1.0, 0.9, 0.97), fx.q(8))
 
 
 func _read_move_input() -> Vector2:
@@ -681,7 +706,7 @@ func _update_enemies(delta: float) -> void:
 
 
 func _hurt_player(amount: float) -> void:
-	if player.invuln > 0.0 or player.dead or finished:
+	if player.invuln > 0.0 or player.is_dashing() or player.dead or finished:
 		return
 	amount *= 1.0 - player.armor
 	player.hp -= amount

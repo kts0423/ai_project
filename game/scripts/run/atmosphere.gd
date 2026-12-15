@@ -156,6 +156,19 @@ func set_biome(b: int) -> void:
 	mat.set_shader_parameter("vig_col", bd["vignette"])
 	mat.set_shader_parameter("light_col", bd["light"])
 	parts_node.setup(bd["ambient"], bd["ambient_col"], get_viewport().get_visible_rect().size)
+	apply_quality()
+
+
+## 그래픽 품질: 낮음 = 화면 효과·입자 끔, 보통 = 입자 절반, 높음 = 전부
+func apply_quality() -> void:
+	var gq: int = GameData.gfx_quality
+	overlay.visible = gq >= 1
+	parts_node.visible = gq >= 1
+	if gq == 2 and parts_node.items.size() < N_PARTS:
+		set_biome(biome)
+		return
+	if gq == 1 and parts_node.items.size() > (N_PARTS >> 1):
+		parts_node.items.resize((N_PARTS >> 1))
 
 
 func _process(delta: float) -> void:
@@ -166,4 +179,5 @@ func _process(delta: float) -> void:
 	var ratio: float = run.player.hp / maxf(1.0, run.player.max_hp)
 	var target := clampf((0.35 - ratio) / 0.35, 0.0, 1.0) * 0.55 if not run.player.dead else 0.0
 	_danger = lerpf(_danger, target, minf(1.0, delta * 4.0))
-	(overlay.material as ShaderMaterial).set_shader_parameter("danger", _danger)
+	if overlay.visible:
+		(overlay.material as ShaderMaterial).set_shader_parameter("danger", _danger)

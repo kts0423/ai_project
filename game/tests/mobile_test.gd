@@ -43,6 +43,12 @@ func _process(delta: float) -> void:
 				main._notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
 				_check(run.hud.is_paused, "앱 전환 시 자동 일시정지")
 				run.hud.toggle_pause()
+				for gq in [0, 1, 2]:
+					GameData.gfx_quality = gq
+					run.atmosphere.apply_quality()
+					run.fx.burst(Vector2.ZERO, Color.WHITE, 10)
+				_check(run.atmosphere.parts_node.items.size() == run.atmosphere.N_PARTS and run.atmosphere.overlay.visible, "그래픽 품질 낮음→높음 복귀")
+				GameData.vibrate(10)
 				_check(GameData.safe_margins(get_viewport())["top"] == 0.0, "데스크톱 안전 영역 0")
 				print("RESULT OK" if errors.is_empty() else "RESULT FAIL %s" % str(errors))
 				get_tree().quit()

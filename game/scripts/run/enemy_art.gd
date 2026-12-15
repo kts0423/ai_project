@@ -69,6 +69,11 @@ func _draw() -> void:
 
 
 func _draw_overlays() -> void:
+	if is_boss and src != null and src.enraged:
+		# 2페이즈: 몸 주위로 붉은 기운이 일렁임
+		var k := 0.5 + 0.5 * sin(anim_t * 8.0)
+		draw_arc(Vector2.ZERO, radius * (1.18 + 0.06 * k), 0.0, TAU, 40, Color(1.0, 0.3, 0.35, 0.35 + 0.3 * k), 6.0, true)
+		draw_arc(Vector2.ZERO, radius * (1.32 + 0.08 * k), 0.0, TAU, 40, Color(1.0, 0.55, 0.4, 0.2 + 0.2 * k), 3.0, true)
 	if kind == "dasher" and telegraph > 0.0:
 		draw_arc(Vector2.ZERO, radius * 1.4, 0.0, TAU, 24, Color(1, 0.4, 0.4, 0.8), 3.0)
 	if freeze_t > 0.0:

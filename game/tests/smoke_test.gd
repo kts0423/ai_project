@@ -96,6 +96,8 @@ func _process(delta: float) -> void:
 		6:
 			var run = main.current
 			if t > 0.5:
+				_check(run.revives == GameData.get_level("revive"), "부활 깃털 강화가 판에 적용")
+				run.revives = 0
 				run.player.hp = 1.0
 				run.player.invuln = 0.0
 				run._hurt_player(999.0)

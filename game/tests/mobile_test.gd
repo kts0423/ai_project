@@ -63,6 +63,22 @@ func _process(delta: float) -> void:
 				run.joystick._input(tev)
 				_check(run.joystick.touch_index == -1, "대시 버튼 터치는 조이스틱 무시")
 				run.player.position = p0
+				# 부활 깃털 + 보스 2페이즈 + 콤보
+				run.revives = 1
+				run.player.invuln = 0.0
+				run.player.dash_t = 0.0
+				run._hurt_player(1e6)
+				_check(not run.player.dead and not run.finished and absf(run.player.hp - run.player.max_hp * 0.4) < 0.01 and run.revives == 0, "부활 깃털로 한 번 부활")
+				var b = run._spawn_enemy("queen", run.player.position + Vector2(0, -900))
+				b.hp = b.max_hp * 0.4
+				b.update(0.016, run.player.position)
+				_check(b.enraged, "보스 체력 50% 미만이면 2페이즈")
+				b.dead = true
+				for i in 12:
+					var j = run._spawn_enemy("jelly", run.player.position + Vector2(0, 2000))
+					run._kill(j)
+				run.hud.update_info(run)
+				_check(run.streak == 12 and run.hud.streak_label.visible, "연속 처치 콤보 표시")
 				GameData.vibrate(10)
 				_check(GameData.safe_margins(get_viewport())["top"] == 0.0, "데스크톱 안전 영역 0")
 				print("RESULT OK" if errors.is_empty() else "RESULT FAIL %s" % str(errors))

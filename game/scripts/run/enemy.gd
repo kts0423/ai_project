@@ -57,6 +57,7 @@ var slow_amt := 0.0
 var freeze_t := 0.0
 var squash := 0.0
 var knock_resist := 1.0
+var enraged := false  # 보스 2페이즈 (체력 50% 미만): 더 빠르고 패턴 주기가 짧아짐
 
 # 행동 패턴 공용 상태
 var ai_t := 0.0
@@ -116,8 +117,13 @@ func update(delta: float, pp: Vector2) -> void:
 	var dist := to.length()
 	var dir := to / dist if dist > 1.0 else Vector2.ZERO
 	var v := dir * speed
+	if is_boss and not enraged and hp < max_hp * 0.5 and hp > 0.0:
+		enraged = true
+		speed *= 1.25
+		if run and run.has_method("on_boss_enraged"):
+			run.on_boss_enraged(self)
 	if has_ai:
-		var d2 := delta * maxf(mult, 0.3 if is_boss else 0.0)
+		var d2 := delta * maxf(mult, 0.3 if is_boss else 0.0) * (1.3 if enraged else 1.0)
 		match kind:
 			"dasher":
 				v = _dasher(d2, dir, v)

@@ -86,6 +86,7 @@ func show_menu() -> void:
 	var m := MenuScreen.new()
 	m.start_pressed.connect(start_run.bind("normal"))
 	m.endless_pressed.connect(start_run.bind("endless"))
+	m.daily_pressed.connect(start_run.bind("daily"))
 	_swap(_wrap_ui(m))
 
 
@@ -97,8 +98,8 @@ func start_run(mode: String = "") -> void:
 		last_mode = mode
 	var r := RunScene.new()
 	r.mode = last_mode
-	r.stage = GameData.selected_stage
-	r.hard = last_mode != "endless" and GameData.hard_active(r.stage)
+	r.stage = GameData.daily_stage() if last_mode == "daily" else GameData.selected_stage
+	r.hard = last_mode == "normal" and GameData.hard_active(r.stage)
 	r.run_finished.connect(show_result)
 	_swap(r)
 

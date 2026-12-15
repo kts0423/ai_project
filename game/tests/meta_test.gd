@@ -135,6 +135,21 @@ func _ready() -> void:
 	_check(G.owned_pets.has("starling") and G.selected_pet == "starling", "펫 저장")
 	# 저장 파일 손상 → 백업 복구
 	G.save_game()
+	# 오늘의 도전: 같은 날은 같은 규칙·스테이지, 성공 보상은 하루 한 번, 저장됨, 열린 스테이지 안에서만
+	G.date_override = "2026-03-03"
+	var m1 := G.daily_mod()
+	var st1 := G.daily_stage()
+	_check(G.daily_mod() == m1 and G.DAILY_MODS.has(m1) and st1 >= 1 and st1 <= G.max_stage, "오늘의 도전 규칙·스테이지 고정")
+	_check(G.take_daily_clear() and not G.take_daily_clear() and G.daily_cleared(), "오늘의 도전 보상은 하루 한 번")
+	G.save_game()
+	G.daily_clear_date = ""
+	G.load_game()
+	_check(G.daily_cleared(), "오늘의 도전 성공 기록 저장")
+	var mods := {}
+	for d in 40:
+		G.date_override = "2026-04-%02d" % (d % 28 + 1) if d < 28 else "2026-05-%02d" % (d - 27)
+		mods[G.daily_mod()] = true
+	_check(mods.size() >= 4 and not G.daily_cleared(), "날짜마다 규칙이 바뀜 (%d종)" % mods.size())
 	var good_coins: int = G.coins
 	G.coins = good_coins + 999
 	G.save_game()

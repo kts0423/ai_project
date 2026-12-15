@@ -506,9 +506,9 @@ func toggle_pause() -> void:
 
 ## 일시정지 화면에 보여 줄 지금 능력치 요약 (빌드 확인용)
 static func stat_summary(p) -> String:
-	return "공격 %d%% · 쿨타임 %d%% · 치명 %d%% (×%.1f)\n범위 %d%% · 받는 피해 -%d%% · 재생 %.1f/초 · 이동 %d" % [
+	return "공격 %d%% · 쿨타임 %d%% · 치명 %d%% (×%.1f)\n범위 %d%% · 받는 피해 %+d%% · 재생 %.1f/초 · 이동 %d" % [
 		roundi(p.damage_mult * 100.0), roundi(p.cooldown_mult * 100.0), roundi(p.crit_chance * 100.0), p.crit_mult,
-		roundi(p.area_mult * 100.0), roundi(p.armor * 100.0), p.regen, roundi(p.speed)]
+		roundi(p.area_mult * 100.0), roundi(-p.armor * 100.0), p.regen, roundi(p.speed)]
 
 
 # Two-step give up: the first press arms the button, the second confirms.

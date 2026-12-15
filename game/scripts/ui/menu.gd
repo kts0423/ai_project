@@ -180,6 +180,7 @@ func _ready() -> void:
 	_refresh()
 	_apply_stage(false)
 	_title_bob()
+	Sound.music("menu")
 
 
 func _top_bar() -> Control:
@@ -515,6 +516,7 @@ func _reward(amount: int) -> void:
 	if amount <= 0:
 		return
 	_toast("+%d 코인!" % amount)
+	Sound.play("reward")
 	confetti.burst(Vector2(size.x / 2.0, 560), 40, 900.0)
 	_refresh()
 	_pulse_coin()

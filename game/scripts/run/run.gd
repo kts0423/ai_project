@@ -91,6 +91,7 @@ var boss_order: Array = []
 var hazards
 var stage := 1  # 모험 모드 스테이지 (1~12)
 var evolutions := 0
+var combo_pitch := 0.0  # 경험치 사탕을 연달아 먹으면 소리가 점점 높아짐
 var atmosphere
 
 
@@ -150,6 +151,7 @@ func _ready() -> void:
 	levelup.reroll_requested.connect(_on_reroll)
 	boss_order = Enemy.BOSSES.duplicate()
 	boss_order.shuffle()
+	Sound.music("battle")
 	if mode == "endless":
 		next_boss_time = ENDLESS_BOSS_INTERVAL
 		hud.banner("무한 모드! 얼마나 버틸까요?", Color("ff6fd8"))
@@ -182,6 +184,7 @@ func _process(delta: float) -> void:
 		hud.update_info(self)
 		return
 	time += delta
+	combo_pitch = maxf(0.0, combo_pitch - delta * 0.8)
 	player.move_input = _read_move_input()
 	var t0 := Time.get_ticks_usec()
 	_spawn(delta)
@@ -316,6 +319,7 @@ func _spawn_boss() -> void:
 	var title := "" if bosses_killed < boss_order.size() else " (강화 %d단계)" % floori(bosses_killed / float(boss_order.size()))
 	hud.banner("%s이(가) 나타났다!%s" % [boss.TYPES[kind]["name"], title], boss.color.darkened(0.2))
 	hud.flash(Color(0.2, 0.15, 0.3), 0.35)
+	Sound.play("boss")
 	add_shake(14.0)
 
 
@@ -442,6 +446,7 @@ func kill_silent(e) -> void:
 	e.dead = true
 	e.visible = false
 	kills += 1
+	Sound.play("kill", 1.0 if e.radius < 30.0 else 0.7)
 	_drop_xp(e.position, e.xp)
 
 
@@ -641,6 +646,7 @@ func _hurt_player(amount: float) -> void:
 	player.hp -= amount
 	player.invuln = 0.6
 	player.hurt_flash = 0.3
+	Sound.play("hurt")
 	add_shake(9.0)
 	fx.text(player.position + Vector2(-10, -50), "-%d" % int(amount), Color("ff5d73"), 30)
 	if player.hp <= 0.0:
@@ -667,6 +673,8 @@ func deal_damage(e, base: float, kb_dir: Vector2, kb: float, quiet: bool = false
 	e.flash = 0.1
 	e.squash = 1.0
 	e.knock += kb_dir * kb * (0.05 if e.is_boss else 1.0)
+	if not quiet:
+		Sound.play("crit" if crit else "hit")
 	if crit or not quiet:
 		fx.damage_number(e.position + Vector2(randf_range(-12, 12), -e.radius - 6.0), dmg, crit)
 	if crit:
@@ -771,6 +779,7 @@ func _on_boss_killed(pos: Vector2) -> void:
 	if mode != "endless":
 		boss_dead = true
 	hud.banner("%s을(를) 물리쳤다!" % boss_name, Color("ffb627"))
+	Sound.play("boss_kill")
 	add_shake(18.0)
 	hitstop(0.2)
 	fx.pillar(pos, Color("ffd36e"), 1100.0, 110.0, 1.3)
@@ -896,14 +905,18 @@ func _collect(k) -> void:
 	match k.kind:
 		"xp":
 			xp_on_ground -= 1
+			Sound.play("xp", 1.0 + minf(0.5, combo_pitch))
+			combo_pitch += 0.02
 			_gain_xp(k.value)
 		"coin":
 			# 복주머니: 소수점 부분은 확률로 1개 더
 			var v: float = k.value * player.coin_mult
 			coins += floori(v) + (1 if randf() < v - floorf(v) else 0)
+			Sound.play("coin")
 			hud.pulse_coins()
 		"heart":
 			player.heal(30.0)
+			Sound.play("heal")
 			fx.text(player.position + Vector2(-20, -50), "+30", Color("7ee081"), 30)
 		"magnet":
 			fx.ring(player.position, 500.0, Color("ff5d73"), 0.5)
@@ -911,6 +924,7 @@ func _collect(k) -> void:
 				if o.kind == "xp":
 					o.attracted = true
 		"chest":
+			Sound.play("chest")
 			coins += 10
 			fx.burst(player.position, Color("ffd36e"), 24, 320.0)
 			add_shake(6.0)
@@ -926,6 +940,7 @@ func _gain_xp(v: int) -> void:
 		level += 1
 		xp_next = _xp_for(level)
 		levelup_queue.append("레벨 업!")
+		Sound.play("levelup")
 		fx.ring(player.position, 160.0, Color("fff07a"), 0.5, 7.0)
 		fx.orb(player.position, 90.0, Color("fff07a"), 0.4)
 		fx.spark(player.position, Color("fff7b0"), 10, 22.0, 340.0)
@@ -968,6 +983,7 @@ func _on_choice(ch: Dictionary) -> void:
 func _celebrate_evolution(ch: Dictionary) -> void:
 	var col: Color = ch["color"]
 	evolutions += 1
+	Sound.play("evolve")
 	hud.flash(Color.WHITE, 0.8)
 	hud.banner("조합 성공! %s" % ch["name"], Color("ff6fd8"))
 	add_shake(12.0)
@@ -1008,6 +1024,7 @@ func _finish(victory: bool) -> void:
 	hazards.zones.clear()
 	if not victory:
 		hud.banner("말랑이가 지쳤어요…", Color("9aa5b1"))
+		Sound.play("lose")
 	await get_tree().create_timer(2.0).timeout
 	var greed := 1.0 + 0.15 * GameData.get_level("greed")
 	var bonus := GameData.stage_clear_bonus(stage) if victory else 0

@@ -31,6 +31,27 @@ var invuln := 0.0
 var hurt_flash := 0.0
 var anim_t := 0.0
 var dead := false
+# 대시: 짧게 빠르게 미끄러지며 그동안은 무적
+const DASH_TIME := 0.2
+const DASH_CD := 2.4
+const DASH_SPEED := 3.4
+var dash_t := 0.0
+var dash_cd := 0.0
+var dash_dir := Vector2.RIGHT
+var dash_trail: Array = []  # 잔상 위치 (로컬 좌표가 아닌 월드 좌표)
+
+
+func try_dash() -> bool:
+	if dead or dash_cd > 0.0:
+		return false
+	dash_dir = move_input.normalized() if move_input.length() > 0.1 else facing
+	dash_t = DASH_TIME
+	dash_cd = DASH_CD * cooldown_mult
+	return true
+
+
+func is_dashing() -> bool:
+	return dash_t > 0.0
 
 
 func heal(amount: float) -> void:
@@ -47,6 +68,17 @@ func _process(delta: float) -> void:
 	slow_t = max(0.0, slow_t - delta)
 	if regen > 0.0 and hp < max_hp:
 		hp = min(max_hp, hp + regen * delta)
+	dash_cd = max(0.0, dash_cd - delta)
+	if dash_t > 0.0:
+		dash_t -= delta
+		position += dash_dir * speed * DASH_SPEED * delta
+		dash_trail.push_front(position)
+		if dash_trail.size() > 5:
+			dash_trail.pop_back()
+		queue_redraw()
+		return
+	if not dash_trail.is_empty():
+		dash_trail.pop_back()
 	var dir := move_input
 	if dir.length() > 1.0:
 		dir = dir.normalized()
@@ -69,6 +101,9 @@ func _draw() -> void:
 			var a := anim_t * 1.4 + TAU * i / 3.0
 			var sp := Vector2(cos(a) * radius * 1.75, radius * 0.95 + sin(a) * radius * 0.56)
 			A.quad(self, tex, A.STAR, sp, Vector2(6, 0), Vector2(0, 6), Color(1, 1, 0.85, 0.8))
+	for i in dash_trail.size():
+		var tp: Vector2 = dash_trail[i] - position
+		A.glow_at(self, A.texture(), tp, radius * (2.0 - i * 0.25), Color(1.0, 0.85, 0.95, 0.45 - i * 0.08))
 	if not blink:
 		Shapes.draw_mallang(self, Vector2.ZERO, radius, anim_t, facing, move_input.length() > 0.1, hurt_flash, dead, skin)
 	# 체력바

@@ -18,7 +18,7 @@ var _task := -1
 const LIMIT := {"hit": 45, "kill": 40, "xp": 35, "coin": 50, "crit": 60}
 const VOL := {"hit": -14.0, "kill": -10.0, "xp": -16.0, "coin": -9.0, "crit": -9.0, "click": -8.0,
 	"levelup": -4.0, "evolve": -3.0, "hurt": -6.0, "boss": -3.0, "boss_kill": -3.0, "win": -4.0,
-	"lose": -5.0, "reward": -5.0, "chest": -5.0, "heal": -8.0}
+	"lose": -5.0, "reward": -5.0, "chest": -5.0, "heal": -8.0, "dash": -9.0, "heart": -4.0}
 
 
 func _ready() -> void:
@@ -163,6 +163,8 @@ func _build_sfx() -> void:
 	sfx["win"] = sfx["boss_kill"]
 	sfx["lose"] = _tone([[392, 392, 0.18, "tri", 0.55], [330, 330, 0.18, "tri", 0.55], [262, 220, 0.5, "tri", 0.55]], 0.0, 2.0)
 	sfx["reward"] = _tone([[1046, 1046, 0.06, "sine", 0.6], [1318, 1318, 0.06, "sine", 0.6], [1568, 1568, 0.06, "sine", 0.6], [2093, 2093, 0.25, "sine", 0.6]], 0.0, 2.5)
+	sfx["dash"] = _tone([[500, 1400, 0.09, "sine", 0.45]], 0.3, 5.0)
+	sfx["heart"] = _tone([[70, 50, 0.09, "sine", 0.9], [0, 0, 0.08, "sine", 0.0], [65, 45, 0.11, "sine", 0.8]], 0.0, 3.0)
 	sfx["chest"] = _tone([[300, 600, 0.12, "sq25", 0.45], [784, 784, 0.08, "sq25", 0.4], [1046, 1046, 0.2, "sq25", 0.4]], 0.1, 2.5)
 
 

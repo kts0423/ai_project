@@ -10,6 +10,7 @@ var touch_index := -1
 var origin := Vector2.ZERO
 var knob := Vector2.ZERO
 var pad: Node2D
+var blockers: Array[Control] = []  # 이 영역의 터치는 조이스틱이 가져가지 않음 (대시 버튼 등)
 
 
 class Pad extends Node2D:
@@ -43,6 +44,9 @@ func _input(event: InputEvent) -> void:
 		if event.pressed and touch_index == -1:
 			if get_tree().paused or event.position.y < TOP_DEADZONE + GameData.safe_margins(get_viewport())["top"]:
 				return
+			for b in blockers:
+				if is_instance_valid(b) and b.is_visible_in_tree() and b.get_global_rect().has_point(event.position):
+					return
 			touch_index = event.index
 			origin = event.position
 			knob = origin

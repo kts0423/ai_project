@@ -48,6 +48,21 @@ func _process(delta: float) -> void:
 					run.atmosphere.apply_quality()
 					run.fx.burst(Vector2.ZERO, Color.WHITE, 10)
 				_check(run.atmosphere.parts_node.items.size() == run.atmosphere.N_PARTS and run.atmosphere.overlay.visible, "그래픽 품질 낮음→높음 복귀")
+				# 대시: 이동 + 무적 + 쿨타임, 대시 버튼 위 터치는 조이스틱이 가져가지 않음
+				var p0: Vector2 = run.player.position
+				run.try_dash()
+				var hp0: float = run.player.hp
+				run._hurt_player(10.0)
+				_check(run.player.is_dashing() and run.player.hp == hp0 and run.player.dash_cd > 0.0, "대시 중 무적 + 쿨타임")
+				run.try_dash()
+				_check(run.player.dash_cd > 2.0, "쿨타임 중 대시 불가")
+				var tev := InputEventScreenTouch.new()
+				tev.pressed = true
+				tev.index = 3
+				tev.position = run.hud.dash_btn.get_global_rect().get_center()
+				run.joystick._input(tev)
+				_check(run.joystick.touch_index == -1, "대시 버튼 터치는 조이스틱 무시")
+				run.player.position = p0
 				GameData.vibrate(10)
 				_check(GameData.safe_margins(get_viewport())["top"] == 0.0, "데스크톱 안전 영역 0")
 				print("RESULT OK" if errors.is_empty() else "RESULT FAIL %s" % str(errors))

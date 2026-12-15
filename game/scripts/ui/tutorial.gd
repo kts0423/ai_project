@@ -95,7 +95,7 @@ func _show(s: int) -> void:
 			label.text = "화면을 누른 채 끌거나 WASD·방향키로 말랑이를 움직여 봐요!"
 			hand.visible = true
 		1:
-			label.text = "공격은 자동이에요! 적을 물리치면 나오는 파란 경험치 사탕을 모으면 레벨이 올라요."
+			label.text = "공격은 자동이에요! 파란 경험치 사탕을 모으면 레벨업. 위험하면 대시(Space·오른쪽 아래 버튼)로 피해요!"
 			hand.visible = false
 		2:
 			label.text = "강화 카드를 하나 골라요 (1·2·3 키 / 터치). 스킬을 Lv.5까지 올리고 짝 패시브를 얻으면 '조합 진화'!"

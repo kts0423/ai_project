@@ -66,6 +66,8 @@ func _ready() -> void:
 			_check(int(a[3]) == Enemy.TYPES.size(), "몬스터 박사 목표 = 몬스터 종류 수 (%d)" % Enemy.TYPES.size())
 		if a[0] == "boss3":
 			_check(int(a[3]) == Enemy.BOSSES.size() and GameData.BOSS_IDS.size() == Enemy.BOSSES.size(), "보스 도감 목표 = 보스 수")
+		if a[0] == "char1":
+			_check(int(a[3]) == GameData.CHAR_ORDER.size(), "캐릭터 업적 목표 = 캐릭터 수")
 		if a[0] == "evo3":
 			_check(int(a[3]) == U.WEAPONS.size(), "조합 박사 목표 = 스킬 수")
 		if a[0] == "star3":
@@ -81,6 +83,12 @@ func _ready() -> void:
 		var d: Dictionary = Enemy.TYPES[k]
 		for key in ["name", "hp", "speed", "dmg", "r", "xp", "coin", "color"]:
 			_check(d.has(key), "%s 에 %s 없음" % [k, key])
+	# 지형별 단골 잡몹은 등장표에 있어야 함
+	var RunS = load("res://scripts/run/run.gd")
+	_check(RunS.BIOME_FAVORS.size() == 4, "지형 4종 단골 잡몹")
+	for fav in RunS.BIOME_FAVORS:
+		for k in fav:
+			_check(RunS.SPAWN_TABLE.has(k), "단골 잡몹이 등장표에 없음 " + k)
 	# 조사
 	_check(GameData.josa("부엉 박사", "을", "를") == "부엉 박사를" and GameData.josa("젤리 여왕", "을", "를") == "젤리 여왕을", "조사 을/를")
 	# 캐릭터

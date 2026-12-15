@@ -2,6 +2,10 @@ extends Node
 ## 판과 판 사이에 유지되는 데이터(코인, 영구 강화, 기록)를 저장/불러오기 합니다.
 
 const SAVE_PATH := "user://save.json"
+const BACKUP_PATH := "user://save.bak.json"
+const SAVE_VERSION := 2
+
+var recovered_from_backup := false
 const FONT_PATH := "res://assets/fonts/Jua-Regular.ttf"
 const ArtBaker := preload("res://scripts/autoload/art_baker.gd")
 
@@ -471,6 +475,7 @@ func record_run(earned_coins: int, time: float, level: int, kills: int, cleared:
 
 func save_game() -> void:
 	var data := {
+		"version": SAVE_VERSION,
 		"coins": coins,
 		"meta_levels": meta_levels,
 		"best_time": best_time,
@@ -502,22 +507,40 @@ func save_game() -> void:
 		"total_bosses": total_bosses,
 		"ach_claimed": ach_claimed,
 	}
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	# Write to a temp file first, keep the previous save as a backup, then swap.
+	# A crash mid-write can no longer wipe progress.
+	var tmp := SAVE_PATH + ".tmp"
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
 		push_warning("저장 실패: %s" % FileAccess.get_open_error())
 		return
 	f.store_string(JSON.stringify(data))
+	f.close()
+	if FileAccess.file_exists(SAVE_PATH) and _read_save(SAVE_PATH) != null:
+		DirAccess.copy_absolute(SAVE_PATH, BACKUP_PATH)
+	DirAccess.rename_absolute(tmp, SAVE_PATH)
+
+
+static func _read_save(path: String) -> Variant:
+	if not FileAccess.file_exists(path):
+		return null
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return null
+	var json := JSON.new()
+	if json.parse(f.get_as_text()) != OK or typeof(json.data) != TYPE_DICTIONARY:
+		return null
+	return json.data
 
 
 func load_game() -> void:
-	if not FileAccess.file_exists(SAVE_PATH):
-		return
-	var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
-	if f == null:
-		return
-	var parsed = JSON.parse_string(f.get_as_text())
-	if typeof(parsed) != TYPE_DICTIONARY:
-		return
+	var parsed = _read_save(SAVE_PATH)
+	if parsed == null:
+		# Main save missing or corrupted: fall back to the last good backup.
+		parsed = _read_save(BACKUP_PATH)
+		if parsed == null:
+			return
+		recovered_from_backup = FileAccess.file_exists(SAVE_PATH)
 	coins = int(parsed.get("coins", 0))
 	best_time = float(parsed.get("best_time", 0.0))
 	best_level = int(parsed.get("best_level", 0))

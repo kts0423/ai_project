@@ -150,6 +150,14 @@ func _ready() -> void:
 		G.date_override = "2026-04-%02d" % (d % 28 + 1) if d < 28 else "2026-05-%02d" % (d - 27)
 		mods[G.daily_mod()] = true
 	_check(mods.size() >= 4 and not G.daily_cleared(), "날짜마다 규칙이 바뀜 (%d종)" % mods.size())
+	# 최근 기록: 최신이 앞, 10개까지, 저장됨
+	G.run_history = []
+	for i in 12:
+		G.record_run(0, float(i), 1, i, false, "normal", 0, 1)
+	G.save_game()
+	G.run_history = []
+	G.load_game()
+	_check(G.run_history.size() == G.HISTORY_MAX and int(G.run_history[0]["kills"]) == 11, "최근 기록 10개·최신 먼저·저장")
 	var good_coins: int = G.coins
 	G.coins = good_coins + 999
 	G.save_game()

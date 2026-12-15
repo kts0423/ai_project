@@ -1463,7 +1463,7 @@ func _finish(victory: bool) -> void:
 		first_win = bonus
 		bonus += first_win
 	var earned := int(round(coins * greed)) + bonus
-	var rec := GameData.record_run(earned, time, level, kills, victory, mode, bosses_killed)
+	var rec := GameData.record_run(earned, time, level, kills, victory, mode, bosses_killed, stage)
 	# 별 3개: 보스 처치 / 남은 체력 50% 이상 / 조합 진화 1회 이상
 	var stars: Array[bool] = [victory, victory and player.hp >= player.max_hp * 0.5, victory and evolutions >= 1]
 	var star_n := 0

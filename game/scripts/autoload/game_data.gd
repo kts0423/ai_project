@@ -728,8 +728,21 @@ func add_account_xp(x: int) -> Dictionary:
 	return {"xp": x, "levels": ups, "coins": got, "level": account_level}
 
 
+## 최근 판 기록 (최신이 앞, 최대 HISTORY_MAX개)
+const HISTORY_MAX := 10
+var run_history: Array = []
+
+
+func add_history(entry: Dictionary) -> void:
+	run_history.push_front(entry)
+	while run_history.size() > HISTORY_MAX:
+		run_history.pop_back()
+
+
 func record_run(earned_coins: int, time: float, level: int, kills: int, cleared: bool,
-		mode: String = "normal", bosses: int = 0) -> Dictionary:
+		mode: String = "normal", bosses: int = 0, stage: int = 0) -> Dictionary:
+	add_history({"date": today(), "mode": mode, "stage": stage, "win": cleared, "time": int(time),
+		"kills": kills, "level": level, "coins": earned_coins, "char": selected_char, "bosses": bosses})
 	coins += earned_coins
 	total_runs += 1
 	if cleared:
@@ -779,6 +792,7 @@ func save_game() -> void:
 		"first_win_date": first_win_date,
 		"daily_clear_date": daily_clear_date,
 		"daily_wins": daily_wins,
+		"run_history": run_history,
 		"best_combo": best_combo,
 		"owned_pets": owned_pets,
 		"selected_pet": selected_pet,
@@ -870,6 +884,14 @@ func load_game() -> void:
 	first_win_date = str(parsed.get("first_win_date", ""))
 	daily_clear_date = str(parsed.get("daily_clear_date", ""))
 	daily_wins = int(parsed.get("daily_wins", 0))
+	run_history = []
+	var rh = parsed.get("run_history", [])
+	if typeof(rh) == TYPE_ARRAY:
+		for e in rh:
+			if typeof(e) == TYPE_DICTIONARY:
+				run_history.append(e)
+				if run_history.size() >= HISTORY_MAX:
+					break
 	best_combo = int(parsed.get("best_combo", 0))
 	var op = parsed.get("owned_pets", {})
 	owned_pets = op if typeof(op) == TYPE_DICTIONARY else {}
@@ -960,6 +982,7 @@ func reset_save() -> void:
 	first_win_date = ""
 	daily_clear_date = ""
 	daily_wins = 0
+	run_history = []
 	best_combo = 0
 	save_game()
 

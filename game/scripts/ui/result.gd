@@ -148,6 +148,8 @@ func _ready() -> void:
 			al.text += "  ·  계정 레벨 업! Lv.%d (+%d코인)" % [acc["level"], acc["coins"]]
 		if int(stats.get("best_streak", 0)) >= 10:
 			al.text += "\n최고 콤보 %d" % stats["best_streak"]
+		if int(stats.get("dodges", 0)) > 0:
+			al.text += ("  ·  " if int(stats.get("best_streak", 0)) >= 10 else "\n") + "대시 회피 %d회" % stats["dodges"]
 		al.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		al.add_theme_font_size_override("font_size", 21)
 		al.add_theme_color_override("font_color", Color("3f8ac9") if int(acc["levels"]) == 0 else Color("e0912f"))

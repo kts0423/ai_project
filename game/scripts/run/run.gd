@@ -611,7 +611,10 @@ func _hazard_explode(pos: Vector2, r: float, dmg: float, col: Color) -> void:
 	fx.burst(pos, col.darkened(0.2), 12, 300.0)
 	add_shake(6.0)
 	if dmg > 0.0 and player.position.distance_to(pos) < r + player.radius * 0.6:
-		_hurt_player(dmg)
+		if player.is_dashing():
+			_on_dodge()
+		else:
+			_hurt_player(dmg)
 
 
 ## 간호 토끼: 반경 안 적의 체력을 최대치의 ratio 만큼 회복
@@ -646,6 +649,10 @@ func _update_hazards(delta: float) -> void:
 		if b["life"] <= 0.0:
 			continue
 		if pp.distance_to(b["pos"]) < player.radius * 0.7 + b["r"]:
+			if player.is_dashing():
+				_on_dodge()
+				keep.append(b)  # 대시 중에는 탄이 그대로 통과
+				continue
 			_hurt_player(b["dmg"])
 			fx.burst(b["pos"], b["col"], 5, 160.0)
 			continue
@@ -867,7 +874,26 @@ func _hurt_player(amount: float) -> void:
 			return
 		player.hp = 0.0
 		player.dead = true
+		hitstop(0.45)  # 쓰러지는 순간 잠깐 멈칫
+		add_shake(16.0)
+		fx.flare(player.position, 90.0, Color(1.0, 0.6, 0.65), 0.5)
 		_finish(false)
+
+
+## 대시로 탄·폭발을 피하면: "회피!" + 대시 쿨타임 DODGE_REFUND초 돌려받기 (대시 1번에 1회)
+const DODGE_REFUND := 0.6
+var dodges := 0
+
+
+func _on_dodge() -> void:
+	if player.dodged:
+		return
+	player.dodged = true
+	dodges += 1
+	player.dash_cd = maxf(0.0, player.dash_cd - DODGE_REFUND)
+	fx.text(player.position + Vector2(-24, -64), "회피!", Color("7ad3ff"), 30, 0.6)
+	fx.ring(player.position, 46.0, Color("bfe9ff"), 0.3, 4.0)
+	Sound.play("dash", 1.5)
 
 
 ## 행운의 제단: 20초 동안 무작위 강화 하나
@@ -1451,7 +1477,7 @@ func _finish(victory: bool) -> void:
 		"coins_raw": coins, "coins": earned, "records": rec, "mode": mode,
 		"bosses": bosses_killed, "bonus": bonus, "stage": stage, "stars": stars,
 		"new_stars": new_stars, "evolutions": evolutions, "dmg_by_src": dmg_by_src.duplicate(), "best_streak": best_streak, "hard": hard, "hard_first": hard_first, "first_win": first_win,
-		"daily_reward": daily_reward, "daily_mod": daily_mod,
+		"daily_reward": daily_reward, "daily_mod": daily_mod, "dodges": dodges,
 		"boss_left": (boss.hp / boss.max_hp) if (not victory and boss != null and not boss.dead) else -1.0,
 		"unlocked": GameData.max_stage > prev_max,
 	}

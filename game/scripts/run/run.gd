@@ -77,6 +77,13 @@ var spawn_acc := 0.0
 var next_swarm := 40.0
 var next_elite := 45.0
 var next_thief := 70.0
+var next_shrine := 50.0
+var shrine = null  # 지금 바닥에 있는 행운의 제단 (Pickup)
+var buff_id := ""
+var buff_t := 0.0
+const BUFF_TIME := 20.0
+const BUFFS := {"might": ["힘이 솟아요! 공격력 +50%", Color("ff6b81")], "swift": ["바람처럼! 이동 속도 +30%", Color("6ee7ff")],
+	"magnet": ["자석 몸! 줍기 범위 ×3", Color("ffb627")], "wisdom": ["똑똑해져요! 경험치 ×2", Color("7ee081")]}
 const THIEF_LIFE := 14.0
 var boss = null
 var boss_spawned := false
@@ -229,6 +236,10 @@ func _process(delta: float) -> void:
 		return
 	time += delta
 	combo_pitch = maxf(0.0, combo_pitch - delta * 0.8)
+	if buff_t > 0.0:
+		buff_t -= delta
+		if buff_t <= 0.0:
+			_end_buff()
 	if streak > 0:
 		streak_t -= delta
 		if streak_t <= 0.0:
@@ -381,6 +392,11 @@ func _spawn(delta: float) -> void:
 	if time >= next_swarm:
 		next_swarm += 45.0
 		_swarm()
+	if time >= next_shrine and boss == null:
+		next_shrine += 80.0
+		var sp: Vector2 = player.position + Vector2.from_angle(randf() * TAU) * 380.0
+		shrine = _drop("shrine", sp, 1)
+		hud.banner("근처에 행운의 제단이 나타났어요!", Color("b28bff"))
 	if time >= next_thief and boss == null:
 		next_thief += 100.0
 		var th = _spawn_enemy("thief", _spawn_pos())
@@ -789,6 +805,41 @@ func _hurt_player(amount: float) -> void:
 		_finish(false)
 
 
+## 행운의 제단: 20초 동안 무작위 강화 하나
+func _start_buff(id: String) -> void:
+	if buff_id != "":
+		_end_buff()
+	buff_id = id
+	buff_t = BUFF_TIME
+	match id:
+		"might":
+			player.damage_mult += 0.5
+		"swift":
+			player.speed *= 1.3
+		"magnet":
+			player.magnet *= 3.0
+		"wisdom":
+			player.xp_mult += 1.0
+	Sound.play("levelup", 1.2)
+	hud.banner(BUFFS[id][0], BUFFS[id][1])
+	fx.pillar(player.position, BUFFS[id][1], 700.0, 60.0, 0.8)
+	fx.ring(player.position, 220.0, BUFFS[id][1], 0.5, 8.0)
+
+
+func _end_buff() -> void:
+	match buff_id:
+		"might":
+			player.damage_mult -= 0.5
+		"swift":
+			player.speed /= 1.3
+		"magnet":
+			player.magnet /= 3.0
+		"wisdom":
+			player.xp_mult -= 1.0
+	buff_id = ""
+	buff_t = 0.0
+
+
 ## 폭탄 사탕: 화면 안의 잡몹에게 큰 피해, 보스에게는 최대 체력 4%
 func _screen_bomb() -> void:
 	Sound.play("boss_kill", 1.3)
@@ -962,7 +1013,7 @@ func _count_pickups(kind: String) -> int:
 	return n
 
 
-func _drop(kind: String, pos: Vector2, value: int) -> void:
+func _drop(kind: String, pos: Vector2, value: int):
 	# 줍지 않은 코인이 너무 많으면 가장 가까운 코인에 합칩니다 (코인 손실 없음).
 	if kind == "coin" and _count_pickups("coin") >= 60:
 		var best = null
@@ -985,6 +1036,7 @@ func _drop(kind: String, pos: Vector2, value: int) -> void:
 	p.value = value
 	p.position = pos
 	pickups.append(p)
+	return p
 
 
 func _on_boss_killed(pos: Vector2) -> void:
@@ -1109,7 +1161,7 @@ func _update_pickups(delta: float) -> void:
 		if k.dead:
 			continue
 		var d: float = k.position.distance_to(player.position)
-		if not k.attracted and d < player.magnet:
+		if not k.attracted and d < player.magnet and k.kind != "shrine":
 			k.attracted = true
 			k.pull_speed = -180.0  # 살짝 튕겨나갔다가 빨려오는 느낌
 		if k.attracted:
@@ -1146,6 +1198,8 @@ func _collect(k) -> void:
 					o.attracted = true
 		"bomb":
 			_screen_bomb()
+		"shrine":
+			_start_buff(BUFFS.keys()[randi() % BUFFS.size()])
 		"clock":
 			Sound.play("evolve", 0.7)
 			hud.flash(Color(0.75, 0.92, 1.0), 0.5)

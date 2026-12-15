@@ -35,6 +35,7 @@ var top_box: VBoxContainer
 var dash_btn: DashButton
 var streak_label: Label
 var coin_fly: CoinFly
+var buff_label: Label
 var _last_streak := 0
 var edge_marks: EdgeMarks
 
@@ -100,6 +101,8 @@ class EdgeMarks extends Control:
 		var targets: Array = []
 		if run.boss != null and not run.boss.dead:
 			targets.append([run.boss.position, Color("ff5d73")])
+		if run.shrine != null and not run.shrine.dead:
+			targets.append([run.shrine.position, Color("b28bff")])
 		for e in run.special_enemies():
 			targets.append([e.position, Color("ffb627") if e.kind == "elite" else Color("e8a25c")])
 		var half := size / 2.0
@@ -358,6 +361,13 @@ func _ready() -> void:
 	streak_label.visible = false
 	root.add_child(streak_label)
 
+	buff_label = UK.outlined_label("", 26, Color.WHITE, Color("6b4f3f"), 8)
+	buff_label.offset_left = 24
+	buff_label.offset_right = 420
+	buff_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	buff_label.visible = false
+	root.add_child(buff_label)
+
 	coin_fly = CoinFly.new()
 	coin_fly.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	coin_fly.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -517,6 +527,11 @@ func update_info(r) -> void:
 	else:
 		time_label.text = "보스까지 %s" % GameData.format_time(r.time_to_boss())
 	kill_label.text = "처치 %d" % r.kills
+	buff_label.visible = r.buff_id != ""
+	if buff_label.visible:
+		buff_label.position.y = top_bg.position.y + top_bg.size.y + 8.0
+		buff_label.text = "%s  %d초" % [r.BUFFS[r.buff_id][0].get_slice("! ", 1), ceili(r.buff_t)]
+		buff_label.add_theme_color_override("font_color", r.BUFFS[r.buff_id][1])
 	var st: int = r.streak
 	streak_label.visible = st >= 10
 	if streak_label.visible:

@@ -39,6 +39,9 @@ func _draw() -> void:
 				"coin":
 					var sx := absf(cos(t * 4.0)) * 0.8 + 0.2
 					draw_texture_rect(tex, Rect2(k.position - Vector2(ts.x * sx, ts.y) / 2.0, Vector2(ts.x * sx, ts.y)), false)
+				"shrine":
+					var big := ts * 1.5
+					draw_texture_rect(tex, Rect2(k.position - big / 2.0 + Vector2(0, sin(t * 2.0) * 3.0), big), false)
 				"heart", "magnet", "bomb", "clock":
 					var b := 1.0 + 0.08 * sin(t * 6.0)
 					draw_texture_rect(tex, Rect2(k.position - ts * b / 2.0, ts * b), false)
@@ -89,6 +92,15 @@ static func draw_pickup(ci: CanvasItem, kind: String, value: int, p: Vector2, t:
 			ci.draw_line(p + Vector2(8, 0), p + Vector2(8, 8), Color("ff5d73"), 6.0)
 			ci.draw_line(p + Vector2(-8, 6), p + Vector2(-8, 10), Color.WHITE, 6.0)
 			ci.draw_line(p + Vector2(8, 6), p + Vector2(8, 10), Color.WHITE, 6.0)
+		"shrine":
+			ci.draw_circle(p + Vector2(0, -6), 34.0, Color(0.75, 0.6, 1.0, 0.25))
+			ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-24, 26), p + Vector2(24, 26), p + Vector2(18, 14), p + Vector2(-18, 14)]), Color("b9ad9f"))
+			ci.draw_rect(Rect2(p + Vector2(-14, 4), Vector2(28, 10)), Color("d8cfc4"))
+			var cr := PackedVector2Array([p + Vector2(0, -30), p + Vector2(11, -12), p + Vector2(0, 4), p + Vector2(-11, -12)])
+			ci.draw_colored_polygon(cr, Color("b28bff"))
+			ci.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -30), p + Vector2(5, -12), p + Vector2(0, 0), p + Vector2(-3, -14)]), Color("e3d4ff"))
+			cr.append(cr[0])
+			ci.draw_polyline(cr, Shapes.OUTLINE, 2.5)
 		"bomb":
 			ci.draw_circle(p, 18.0, Color(1, 0.6, 0.4, 0.35))
 			ci.draw_circle(p + Vector2(0, 2), 12.0, Color("4a3f4f"))

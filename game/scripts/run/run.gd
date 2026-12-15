@@ -47,6 +47,10 @@ const SPAWN_TABLE := {
 	"healer": [150.0, 1.2, 0.008],
 	"knight": [170.0, 1.5, 0.01],
 }
+## 지형마다 자주 나오는 잡몹 (가중치 ×BIOME_FAVOR_MULT): 풀밭 / 벚꽃 언덕 / 모래언덕 / 별빛 숲
+const BIOME_FAVORS := [["jelly", "bee", "frog"], ["bat", "spitter", "healer"], ["rock", "snail", "bomber", "dasher"],
+	["ghost", "cloudlet", "knight"]]
+const BIOME_FAVOR_MULT := 1.8
 const MAX_ENEMIES := 260
 const MAX_XP_PICKUPS := 120
 const CELL := 64.0
@@ -498,6 +502,8 @@ func _pick_kind() -> String:
 		var row: Array = SPAWN_TABLE[k]
 		if time >= row[0]:
 			w[k] = float(row[1]) + (time - float(row[0])) * float(row[2])
+			if mode != "endless" and BIOME_FAVORS[GameData.biome_for_stage(stage)].has(k):
+				w[k] *= BIOME_FAVOR_MULT
 	var total := 0.0
 	for k in w:
 		total += w[k]

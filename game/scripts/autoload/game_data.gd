@@ -101,6 +101,7 @@ const ACHIEVEMENTS := [
 	["boss2", "보스 사냥꾼", "bosses", 10, 200],
 	["boss3", "보스 도감 완성", "bossdex", 6, 300],
 	["daily1", "도전의 달인", "daily", 5, 250],
+	["char1", "말랑 친구들", "chars", 6, 300],
 	["evo1", "첫 조합", "evos", 1, 50],
 	["evo2", "조합 연구가", "evos", 6, 200],
 	["evo3", "조합 박사", "evos", 13, 500],
@@ -543,6 +544,7 @@ func ach_progress(kind: String) -> int:
 		"pets": return owned_pets.size()
 		"account": return account_level
 		"daily": return daily_wins
+		"chars": return owned_chars.size()
 		"bossdex":
 			var n := 0
 			for b in BOSS_IDS:

@@ -105,12 +105,15 @@ func _draw() -> void:
 	for i in dash_trail.size():
 		var tp: Vector2 = dash_trail[i] - position
 		A.glow_at(self, A.texture(), tp, radius * (2.0 - i * 0.25), Color(1.0, 0.85, 0.95, 0.45 - i * 0.08))
+	# 체력바: 몸통보다 먼저 아틀라스로 그려 위의 빛·고리와 같은 묶음에 넣습니다 (몸통과 겹치지 않는 위치).
+	if not dead:
+		var at := A.texture()
+		var w := 54.0
+		var bp := Vector2(0, radius + 17.0)
+		A.quad(self, at, A.SQUARE, bp, Vector2(w / 2.0 + 2.0, 0), Vector2(0, 5), Color("6b4f3f"))
+		A.quad(self, at, A.SQUARE, bp, Vector2(w / 2.0, 0), Vector2(0, 3), Color("f3e1d6"))
+		var fw := w * clampf(hp / max_hp, 0.0, 1.0)
+		A.quad(self, at, A.SQUARE, bp + Vector2((fw - w) / 2.0, 0), Vector2(fw / 2.0, 0), Vector2(0, 3), Color("ff6b81"))
 	if not blink:
 		Shapes.draw_mallang(self, Vector2.ZERO, radius, anim_t, facing, move_input.length() > 0.1, hurt_flash, dead, skin)
-	# 체력바
-	if not dead:
-		var w := 54.0
-		var p := Vector2(-w / 2.0, radius + 14.0)
-		draw_rect(Rect2(p - Vector2(2, 2), Vector2(w + 4, 10)), Color("6b4f3f"))
-		draw_rect(Rect2(p, Vector2(w, 6)), Color("f3e1d6"))
-		draw_rect(Rect2(p, Vector2(w * clamp(hp / max_hp, 0.0, 1.0), 6)), Color("ff6b81"))
+

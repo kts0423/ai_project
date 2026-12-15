@@ -1229,7 +1229,7 @@ func _collect(k) -> void:
 		"magnet":
 			fx.ring(player.position, 500.0, Color("ff5d73"), 0.5)
 			for o in pickups:
-				if o.kind == "xp":
+				if o.kind == "xp" or o.kind == "coin":
 					o.attracted = true
 		"bomb":
 			_screen_bomb()

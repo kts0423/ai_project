@@ -1081,6 +1081,12 @@ func _open_settings() -> void:
 	_popup_kind = "settings"
 	var box := _make_popup("설정")
 	Settings.build(box)
+	var ver := Label.new()
+	ver.text = "말랑 대모험 v%s" % ProjectSettings.get_setting("application/config/version", "?")
+	ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ver.add_theme_font_size_override("font_size", 18)
+	ver.add_theme_color_override("font_color", Color("a8968a"))
+	box.add_child(ver)
 	_close_btn(box)
 
 

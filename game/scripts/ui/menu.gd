@@ -315,7 +315,7 @@ func _apply_char() -> void:
 	mascot.skin = c["skin"]
 	mascot.locked = not owned
 	char_name_label.text = c["name"] + ("" if owned else " (잠김)")
-	char_desc_label.text = c["desc"]
+	char_desc_label.text = String(c["desc"]).replace(" · 시작 스킬", "\n시작 스킬")  # 한글은 글자 단위로 줄이 바뀌어 스킬 이름이 잘리지 않게
 	char_buy_btn.visible = not owned
 	if not owned:
 		if int(c["cost"]) > 0:
@@ -575,15 +575,16 @@ func _apply_stage(animate: bool) -> void:
 	stage_stars.queue_redraw()
 	var bk := GameData.stage_boss(s)
 	boss_badge.set_kind(bk, GameData.kills_by_kind.has(bk))
-	var next_hint := "" if GameData.max_stage > s or s == GameData.STAGE_COUNT else "  ·  깨면 다음 스테이지 열림"
+	var next_hint := "" if GameData.max_stage > s or s == GameData.STAGE_COUNT else " · 깨면 다음 열림"
 	var hard := GameData.hard_active(s)
 	var hm := GameData.HARD_HP if hard else 1.0
 	var dm := GameData.HARD_DMG if hard else 1.0
 	var bm := GameData.HARD_BONUS if hard else 1.0
-	stage_info_label.text = "보스: %s · 적 체력 ×%.1f · 공격 ×%.2f · 클리어 +%d코인%s\n별: %s" % [
-		Enemy.TYPES[GameData.stage_boss(s)]["name"],
-		GameData.stage_hp_scale(s) * hm, GameData.stage_dmg_scale(s) * dm, int(GameData.stage_clear_bonus(s) * bm), next_hint,
-		" / ".join(GameData.STAR_DESC)]
+	# 한글은 글자 단위로 줄이 바뀌므로 의미 단위로 직접 줄을 나눕니다.
+	stage_info_label.text = "보스: %s · 클리어 +%d코인\n적 체력 ×%.1f · 공격 ×%.2f%s\n별: %s" % [
+		Enemy.TYPES[GameData.stage_boss(s)]["name"], int(GameData.stage_clear_bonus(s) * bm),
+		GameData.stage_hp_scale(s) * hm, GameData.stage_dmg_scale(s) * dm, next_hint,
+		" / ".join(GameData.STAR_DESC_SHORT)]
 	hard_btn.visible = GameData.hard_unlocked(s)
 	var cleared := "  ✓" if GameData.hard_clears.has(str(s)) else ""
 	hard_btn.text = ("어려움 모드 켜짐%s (H)" if hard else "어려움 모드 꺼짐%s (H)") % cleared

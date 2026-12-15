@@ -71,7 +71,7 @@ func _ready() -> void:
 
 	var stage: int = stats.get("stage", 1)
 	if not endless:
-		var sl := UK.outlined_label("STAGE %d · %s" % [stage, GameData.STAGE_NAMES[stage - 1]], 30, Color.WHITE, BROWN, 10)
+		var sl := UK.outlined_label("STAGE %d · %s%s" % [stage, GameData.STAGE_NAMES[stage - 1], "  (어려움)" if stats.get("hard", false) else ""], 30, Color.WHITE, BROWN, 10)
 		sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(sl)
 
@@ -147,6 +147,10 @@ func _ready() -> void:
 	coin_label = UK.outlined_label("+0", 60, Color("ffd34d"), BROWN, 14)
 	ch.add_child(coin_label)
 
+	if stats.get("hard_first", false):
+		var hl := UK.outlined_label("어려움 첫 클리어! 보상 2배", 34, Color("ff5d73"), Color.WHITE, 10)
+		hl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		box.add_child(hl)
 	if stats.get("unlocked", false):
 		var ul := UK.outlined_label("새 스테이지가 열렸어요!", 36, Color("ff6fa0"), Color.WHITE, 10)
 		ul.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -256,6 +260,8 @@ func _next_goal() -> String:
 		return "체력 50% 이상 남기고 클리어 (회복·방패 강화 추천)"
 	if st.size() >= 3 and not st[2]:
 		return "스킬 최대 레벨 + 짝 패시브로 조합 진화하기"
+	if not stats.get("hard", false) and not GameData.hard_clears.has(str(stage)):
+		return "이 스테이지 어려움 모드 도전 (메뉴에서 H, 보상 2배)"
 	if stage < GameData.STAGE_COUNT:
 		return "스테이지 %d 별 3개 도전" % (stage + 1)
 	return "무한 모드에서 최고 기록 세우기"

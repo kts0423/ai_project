@@ -24,6 +24,7 @@ var sky: ColorRect
 var stage_num_label: Label
 var stage_name_label: Label
 var stage_info_label: Label
+var hard_btn: Button
 var stage_stars: MW.StarsRow
 var prev_btn: Button
 var next_btn: Button
@@ -324,6 +325,13 @@ func _stage_panel() -> Control:
 	stage_info_label.add_theme_font_size_override("font_size", 21)
 	stage_info_label.add_theme_color_override("font_color", Color("8a6f60"))
 	vb.add_child(stage_info_label)
+	hard_btn = Button.new()
+	hard_btn.custom_minimum_size = Vector2(300, 58)
+	hard_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	hard_btn.focus_mode = Control.FOCUS_NONE
+	hard_btn.add_theme_font_size_override("font_size", 22)
+	hard_btn.pressed.connect(_toggle_hard)
+	vb.add_child(hard_btn)
 	next_btn = _arrow_btn("▶")
 	next_btn.pressed.connect(_change_stage.bind(1))
 	hb.add_child(next_btn)
@@ -450,6 +458,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_E:
 			if GameData.endless_unlocked():
 				endless_pressed.emit()
+		KEY_H:
+			_toggle_hard()
 		KEY_LEFT, KEY_A:
 			_change_stage(-1)
 		KEY_RIGHT, KEY_D:
@@ -477,6 +487,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+func _toggle_hard() -> void:
+	if not GameData.hard_unlocked(GameData.selected_stage):
+		return
+	GameData.hard_mode = not GameData.hard_mode
+	GameData.save_game()
+	_apply_stage(false)
+	show_toast("어려움 모드: 적 체력 ×1.8, 공격 ×1.4, 클리어 보상 ×2" if GameData.hard_mode else "보통 모드로 돌아왔어요")
+
+
 func _change_stage(d: int) -> void:
 	var n := clampi(GameData.selected_stage + d, 1, GameData.max_stage)
 	if n == GameData.selected_stage:
@@ -496,10 +515,21 @@ func _apply_stage(animate: bool) -> void:
 	stage_stars.stars = GameData.get_stars(s)
 	stage_stars.queue_redraw()
 	var next_hint := "" if GameData.max_stage > s or s == GameData.STAGE_COUNT else "  ·  깨면 다음 스테이지 열림"
+	var hard := GameData.hard_active(s)
+	var hm := GameData.HARD_HP if hard else 1.0
+	var dm := GameData.HARD_DMG if hard else 1.0
+	var bm := GameData.HARD_BONUS if hard else 1.0
 	stage_info_label.text = "보스: %s · 적 체력 ×%.1f · 공격 ×%.2f · 클리어 +%d코인%s\n별: %s" % [
 		Enemy.TYPES[GameData.stage_boss(s)]["name"],
-		GameData.stage_hp_scale(s), GameData.stage_dmg_scale(s), GameData.stage_clear_bonus(s), next_hint,
+		GameData.stage_hp_scale(s) * hm, GameData.stage_dmg_scale(s) * dm, int(GameData.stage_clear_bonus(s) * bm), next_hint,
 		" / ".join(GameData.STAR_DESC)]
+	hard_btn.visible = GameData.hard_unlocked(s)
+	var cleared := "  ✓" if GameData.hard_clears.has(str(s)) else ""
+	hard_btn.text = ("어려움 모드 켜짐%s (H)" if hard else "어려움 모드 꺼짐%s (H)") % cleared
+	if hard:
+		UK.style_button(hard_btn, Color("ff7a8a"), Color("a33a4a"), Color.WHITE, 20)
+	else:
+		UK.style_button(hard_btn, Color("fff3d6"), BROWN, BROWN, 20)
 	prev_btn.disabled = s <= 1
 	next_btn.disabled = s >= GameData.max_stage
 	var sky_cols: Array = bd["sky"]

@@ -99,6 +99,7 @@ var combo_pitch := 0.0
 var boss_warned := false
 var heart_t := 0.0
 var revives := 0
+var hard := false  # 어려움 모드 (main 이 정함)
 var streak := 0       # 연속 처치 콤보 (2초 안에 다음 처치)
 var streak_t := 0.0
 var best_streak := 0
@@ -186,7 +187,10 @@ func _ready() -> void:
 		next_boss_time = ENDLESS_BOSS_INTERVAL
 		hud.banner("무한 모드! 얼마나 버틸까요?", Color("ff6fd8"))
 	else:
-		hud.banner("스테이지 %d · %s" % [stage, GameData.STAGE_NAMES[stage - 1]], Color("ff9fb2"))
+		if hard:
+			hud.banner("어려움 · 스테이지 %d · %s" % [stage, GameData.STAGE_NAMES[stage - 1]], Color("ff5d73"))
+		else:
+			hud.banner("스테이지 %d · %s" % [stage, GameData.STAGE_NAMES[stage - 1]], Color("ff9fb2"))
 
 
 func enemy_count() -> int:
@@ -399,7 +403,7 @@ func _spawn_boss() -> void:
 	# 모험 모드: 보스 체력은 시간 배율 대신 고정 배율(1.6) × 스테이지 배율.
 	# 자동 플레이 측정에서 시간 배율(3분에 ×2.6)을 그대로 쓰면 보스전이 2분 넘게 늘어져서 바꿨습니다.
 	if mode != "endless":
-		boss.max_hp = float(Enemy.TYPES[kind]["hp"]) * BOSS_HP_MULT * GameData.stage_hp_scale(stage)
+		boss.max_hp = float(Enemy.TYPES[kind]["hp"]) * BOSS_HP_MULT * GameData.stage_hp_scale(stage) * (GameData.HARD_HP if hard else 1.0)
 		boss.hp = boss.max_hp
 	# 무한 모드: 보스를 잡을수록 더 단단해집니다.
 	if mode == "endless":
@@ -420,14 +424,14 @@ func _hp_scale() -> float:
 	if mode == "endless" and time > 180.0:
 		s += pow((time - 180.0) / 200.0, 2.0)
 	if mode != "endless":
-		s *= GameData.stage_hp_scale(stage)
+		s *= GameData.stage_hp_scale(stage) * (GameData.HARD_HP if hard else 1.0)
 	return s
 
 
 func _dmg_scale() -> float:
 	var s := 1.0 + maxf(0.0, time - 180.0) / 360.0
 	if mode != "endless":
-		s *= GameData.stage_dmg_scale(stage)
+		s *= GameData.stage_dmg_scale(stage) * (GameData.HARD_DMG if hard else 1.0)
 	return s
 
 
@@ -1248,6 +1252,10 @@ func _finish(victory: bool) -> void:
 	await get_tree().create_timer(2.0).timeout
 	var greed := 1.0 + 0.15 * GameData.get_level("greed")
 	var bonus := GameData.stage_clear_bonus(stage) if victory else 0
+	var hard_first := false
+	if hard and victory:
+		bonus = int(bonus * GameData.HARD_BONUS)
+		hard_first = GameData.record_hard(stage)
 	if mode == "endless":
 		bonus = 30 * bosses_killed
 	var earned := int(round(coins * greed)) + bonus
@@ -1266,7 +1274,7 @@ func _finish(victory: bool) -> void:
 		"victory": victory, "time": time, "level": level, "kills": kills,
 		"coins_raw": coins, "coins": earned, "records": rec, "mode": mode,
 		"bosses": bosses_killed, "bonus": bonus, "stage": stage, "stars": stars,
-		"new_stars": new_stars, "evolutions": evolutions, "dmg_by_src": dmg_by_src.duplicate(), "best_streak": best_streak,
+		"new_stars": new_stars, "evolutions": evolutions, "dmg_by_src": dmg_by_src.duplicate(), "best_streak": best_streak, "hard": hard, "hard_first": hard_first,
 		"unlocked": GameData.max_stage > prev_max,
 	}
 	GameData.add_mission_progress(stats)

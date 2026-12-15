@@ -96,6 +96,7 @@ func start_run(mode: String = "") -> void:
 	var r := RunScene.new()
 	r.mode = last_mode
 	r.stage = GameData.selected_stage
+	r.hard = last_mode != "endless" and GameData.hard_active(r.stage)
 	r.run_finished.connect(show_result)
 	_swap(r)
 

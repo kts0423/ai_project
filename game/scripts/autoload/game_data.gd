@@ -106,6 +106,8 @@ const ACHIEVEMENTS := [
 	["endless1", "끈기", "endless", 300, 100],
 	["endless2", "불굴의 말랑이", "endless", 600, 300],
 	["attend", "개근상", "attend", 7, 150],
+	["hard1", "도전자", "hard", 1, 150],
+	["hard2", "어려움 정복", "hard", 12, 1000],
 ]
 var gfx_quality: int = 2  # 0 낮음(분위기 효과 끔), 1 보통(입자 절반), 2 높음
 var screen_shake := true
@@ -184,6 +186,30 @@ func total_stars() -> int:
 
 
 ## 스테이지 결과 기록. 새로 얻은 별 수를 돌려줍니다(별 1개당 STAR_REWARD 코인).
+# ---------------------------------------------------------------- 어려움 모드
+# 스테이지에서 별 3개를 모으면 그 스테이지의 어려움 모드가 열립니다.
+const HARD_HP := 1.8
+const HARD_DMG := 1.4
+const HARD_BONUS := 2.0
+var hard_mode := false      # 메뉴에서 켠 상태 (열린 스테이지에서만 적용)
+var hard_clears: Dictionary = {}  # "스테이지 번호" -> true
+
+
+func hard_unlocked(stage: int) -> bool:
+	return get_stars(stage) >= 3
+
+
+func hard_active(stage: int) -> bool:
+	return hard_mode and hard_unlocked(stage)
+
+
+func record_hard(stage: int) -> bool:
+	var first := not hard_clears.has(str(stage))
+	hard_clears[str(stage)] = true
+	save_game()
+	return first
+
+
 func record_stage(stage: int, stars: int) -> int:
 	var old := get_stars(stage)
 	var gained := maxi(0, stars - old)
@@ -363,6 +389,7 @@ func ach_progress(kind: String) -> int:
 		"stars": return total_stars()
 		"endless": return int(best_endless_time)
 		"attend": return attend_count
+		"hard": return hard_clears.size()
 	return 0
 
 
@@ -522,6 +549,8 @@ func save_game() -> void:
 		"vibration": vibration,
 		"gfx_quality": gfx_quality,
 		"screen_shake": screen_shake,
+		"hard_mode": hard_mode,
+		"hard_clears": hard_clears,
 		"damage_numbers": damage_numbers,
 		"tutorial_done": tutorial_done,
 		"selected_char": selected_char,
@@ -598,6 +627,9 @@ func load_game() -> void:
 	vibration = bool(parsed.get("vibration", true))
 	gfx_quality = clampi(int(parsed.get("gfx_quality", 2)), 0, 2)
 	screen_shake = bool(parsed.get("screen_shake", true))
+	hard_mode = bool(parsed.get("hard_mode", false))
+	var hc = parsed.get("hard_clears", {})
+	hard_clears = hc if typeof(hc) == TYPE_DICTIONARY else {}
 	damage_numbers = bool(parsed.get("damage_numbers", true))
 	tutorial_done = bool(parsed.get("tutorial_done", total_runs > 0))
 	owned_chars = {"mallang": true}
@@ -661,6 +693,8 @@ func reset_save() -> void:
 	total_kills = 0
 	total_bosses = 0
 	ach_claimed = {}
+	hard_mode = false
+	hard_clears = {}
 	save_game()
 
 

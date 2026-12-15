@@ -94,7 +94,8 @@ var hazards
 var stage := 1  # 모험 모드 스테이지 (1~12)
 var evolutions := 0
 var combo_pitch := 0.0
-var boss_warned := false  # 경험치 사탕을 연달아 먹으면 소리가 점점 높아짐
+var boss_warned := false
+var kills_by_kind := {}  # 도감 기록용  # 경험치 사탕을 연달아 먹으면 소리가 점점 높아짐
 var atmosphere
 
 
@@ -730,6 +731,7 @@ func _kill(e) -> void:
 			fx.spark(e.position, Color.WHITE, 5, 22.0, 260.0)
 	if e.kind == "elite":
 		hitstop(0.06)
+	kills_by_kind[e.kind] = int(kills_by_kind.get(e.kind, 0)) + 1
 	if e.xp > 0:
 		_drop_xp(e.position, _xp_value(e.xp))
 	if randf() < e.coin_chance:
@@ -1082,4 +1084,5 @@ func _finish(victory: bool) -> void:
 		"unlocked": GameData.max_stage > prev_max,
 	}
 	GameData.add_mission_progress(stats)
+	GameData.record_collection(kills_by_kind, player.evolved, bosses_killed)
 	run_finished.emit(stats)

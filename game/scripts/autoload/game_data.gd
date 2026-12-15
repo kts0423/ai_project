@@ -61,6 +61,32 @@ var sfx_volume: float = 0.8
 var music_volume: float = 0.6
 var vibration := true
 var tutorial_done := false
+# 도감·업적
+var kills_by_kind: Dictionary = {}   # 몬스터 종류 -> 누적 처치 수
+var evolved_seen: Dictionary = {}    # 진화해 본 스킬 id -> true
+var total_kills: int = 0
+var total_bosses: int = 0
+var ach_claimed: Dictionary = {}     # 업적 id -> true
+
+## 업적: [id, 이름, 종류, 목표, 보상 코인]
+const ACHIEVEMENTS := [
+	["kill1", "첫 사냥꾼", "kills", 500, 50],
+	["kill2", "말랑 용사", "kills", 3000, 150],
+	["kill3", "전설의 말랑이", "kills", 15000, 500],
+	["boss1", "보스 퇴치", "bosses", 1, 50],
+	["boss2", "보스 사냥꾼", "bosses", 10, 200],
+	["evo1", "첫 조합", "evos", 1, 50],
+	["evo2", "조합 연구가", "evos", 6, 200],
+	["evo3", "조합 박사", "evos", 12, 500],
+	["mob1", "몬스터 관찰", "mobs", 10, 80],
+	["mob2", "몬스터 박사", "mobs", 22, 300],
+	["star1", "별 모으기", "stars", 9, 100],
+	["star2", "별 부자", "stars", 24, 250],
+	["star3", "모든 별", "stars", 36, 800],
+	["endless1", "끈기", "endless", 300, 100],
+	["endless2", "불굴의 말랑이", "endless", 600, 300],
+	["attend", "개근상", "attend", 7, 150],
+]
 var gfx_quality: int = 2  # 0 낮음(분위기 효과 끔), 1 보통(입자 절반), 2 높음  # 테스트용 현재 시각
 var date_override := ""         # 테스트용 오늘 날짜
 
@@ -405,6 +431,53 @@ func claim_idle() -> int:
 	return r
 
 
+# ---------------------------------------------------------------- 도감 / 업적
+
+## 한 판 끝: 몬스터 처치 기록, 진화한 스킬을 도감에 반영
+func record_collection(kinds: Dictionary, evolved: Dictionary, bosses: int) -> void:
+	for k in kinds:
+		kills_by_kind[k] = int(kills_by_kind.get(k, 0)) + int(kinds[k])
+		total_kills += int(kinds[k])
+	for id in evolved:
+		evolved_seen[id] = true
+	total_bosses += bosses
+	save_game()
+
+
+func ach_progress(kind: String) -> int:
+	match kind:
+		"kills": return total_kills
+		"bosses": return total_bosses
+		"evos": return evolved_seen.size()
+		"mobs": return kills_by_kind.size()
+		"stars": return total_stars()
+		"endless": return int(best_endless_time)
+		"attend": return attend_count
+	return 0
+
+
+func ach_done(a: Array) -> bool:
+	return ach_progress(a[2]) >= int(a[3])
+
+
+func claimable_achievements() -> int:
+	var n := 0
+	for a in ACHIEVEMENTS:
+		if ach_done(a) and not ach_claimed.has(a[0]):
+			n += 1
+	return n
+
+
+func claim_achievement(id: String) -> int:
+	for a in ACHIEVEMENTS:
+		if a[0] == id and ach_done(a) and not ach_claimed.has(id):
+			ach_claimed[id] = true
+			coins += int(a[4])
+			save_game()
+			return int(a[4])
+	return 0
+
+
 func ground_texture(biome: int) -> Texture2D:
 	return ground_texs.get(biome, null)
 
@@ -489,6 +562,11 @@ func save_game() -> void:
 		"vibration": vibration,
 		"gfx_quality": gfx_quality,
 		"tutorial_done": tutorial_done,
+		"kills_by_kind": kills_by_kind,
+		"evolved_seen": evolved_seen,
+		"total_kills": total_kills,
+		"total_bosses": total_bosses,
+		"ach_claimed": ach_claimed,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f == null:
@@ -538,6 +616,23 @@ func load_game() -> void:
 	vibration = bool(parsed.get("vibration", true))
 	gfx_quality = clampi(int(parsed.get("gfx_quality", 2)), 0, 2)
 	tutorial_done = bool(parsed.get("tutorial_done", total_runs > 0))
+	kills_by_kind = {}
+	var kk = parsed.get("kills_by_kind", {})
+	if typeof(kk) == TYPE_DICTIONARY:
+		for k in kk:
+			kills_by_kind[str(k)] = int(kk[k])
+	evolved_seen = {}
+	var es = parsed.get("evolved_seen", {})
+	if typeof(es) == TYPE_DICTIONARY:
+		for k in es:
+			evolved_seen[str(k)] = true
+	total_kills = int(parsed.get("total_kills", 0))
+	total_bosses = int(parsed.get("total_bosses", 0))
+	ach_claimed = {}
+	var ac = parsed.get("ach_claimed", {})
+	if typeof(ac) == TYPE_DICTIONARY:
+		for k in ac:
+			ach_claimed[str(k)] = true
 	meta_levels = {}
 	var ml = parsed.get("meta_levels", {})
 	if typeof(ml) == TYPE_DICTIONARY:
@@ -566,6 +661,11 @@ func reset_save() -> void:
 	attend_last = ""
 	idle_last = now()
 	tutorial_done = false
+	kills_by_kind = {}
+	evolved_seen = {}
+	total_kills = 0
+	total_bosses = 0
+	ach_claimed = {}
 	save_game()
 
 

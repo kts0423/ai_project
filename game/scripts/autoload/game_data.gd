@@ -99,7 +99,7 @@ const ACHIEVEMENTS := [
 	["evo2", "조합 연구가", "evos", 6, 200],
 	["evo3", "조합 박사", "evos", 13, 500],
 	["mob1", "몬스터 관찰", "mobs", 10, 80],
-	["mob2", "몬스터 박사", "mobs", 23, 300],
+	["mob2", "몬스터 박사", "mobs", 25, 300],
 	["star1", "별 모으기", "stars", 9, 100],
 	["star2", "별 부자", "stars", 24, 250],
 	["star3", "모든 별", "stars", 36, 800],
@@ -151,16 +151,18 @@ func _bake_enemy_art() -> void:
 
 # ---------------------------------------------------------------- 스테이지
 
-const BOSS_IDS := ["boss", "queen", "golem", "owl"]
+const BOSS_IDS := ["boss", "queen", "golem", "owl", "hive", "frost"]
 const BOSS_HINTS := {
 	"boss": "붉게 깜빡이면 돌진! 옆으로 피해요",
 	"queen": "원형 탄막은 틈 사이로 빠져나가요",
 	"golem": "빨간 원이 보이면 밖으로 나가요",
 	"owl": "회전 탄막과 순간이동을 조심해요",
+	"hive": "부채꼴 꿀탄은 옆으로, 꿀 웅덩이는 밟지 마요",
+	"frost": "나선 탄막 땐 같이 돌고, 얼음 가시 줄 밖으로!",
 }
 
 
-## 스테이지마다 정해진 보스 (1 먹구름 대왕, 2 젤리 여왕, 3 바위 거인, 4 부엉 박사, 5부터 반복)
+## 스테이지마다 정해진 보스 (1 먹구름 대왕, 2 젤리 여왕, 3 바위 거인, 4 부엉 박사, 5 벌집 장군, 6 눈꽃 요정, 7부터 반복)
 static func stage_boss(stage: int) -> String:
 	return BOSS_IDS[(stage - 1) % BOSS_IDS.size()]
 

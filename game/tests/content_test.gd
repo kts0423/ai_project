@@ -118,13 +118,31 @@ func _process(_delta: float) -> void:
 				and ids.has("lucky") and ids.size() == 2 and not run.levelup.banish_mode:
 			seen["banish"] = true
 		run.levelup.close()
+	# 새 보스 2종: 패턴을 한 번씩 강제로 돌려 탄·소환·장판이 생기는지
+	if frames == 6:
+		var b0: int = run.hazards.bullets.size()
+		var z0: int = run.hazards.zones.size()
+		var n0: int = run.enemy_count()
+		var hive = run._spawn_enemy("hive", run.player.position + Vector2(0, 2400))
+		var dir: Vector2 = (run.player.position - hive.position).normalized()
+		hive._hive(7.5, dir, Vector2.ZERO)
+		if run.hazards.bullets.size() >= b0 + 5 and run.enemy_count() >= n0 + 6 and run.hazards.zones.size() >= z0 + 3:
+			seen["boss_hive"] = true
+		var b1: int = run.hazards.bullets.size()
+		var z1: int = run.hazards.zones.size()
+		var fr = run._spawn_enemy("frost", run.player.position + Vector2(0, -2400))
+		fr._frost(6.5, dir, Vector2.ZERO)
+		if run.hazards.bullets.size() >= b1 + 3 and run.hazards.zones.size() >= z1 + 6:
+			seen["boss_frost"] = true
+		run.kill_silent(hive)
+		run.kill_silent(fr)
 	if frames == 900 and phase == 0:
 		phase = 1
 		for id in ["petal", "meteor", "bubble", "spirit", "honey"]:
 			run.player.evolved[id] = true
 	if frames == 1800:
 		var need := ["petal", "meteor", "bubble", "bubble_trap", "meteor_burn", "spirit", "zone_slime", "zone_zap",
-			"frog_jump", "healer_heal", "thief_flee", "thief_coins", "thief_escape", "pet_shot", "honey", "honey_dmg", "banish"]
+			"frog_jump", "healer_heal", "thief_flee", "thief_coins", "thief_escape", "pet_shot", "honey", "honey_dmg", "banish", "boss_hive", "boss_frost"]
 		var missing: Array = []
 		for k in need:
 			if not seen.has(k):

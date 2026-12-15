@@ -355,6 +355,43 @@ func _draw_body() -> void:
 			Shapes.ellipse(self, Vector2(-r * 0.1, -r * 0.75), r * 0.55, r * 0.16, Color("8fcf8a"))
 			Shapes.circle(self, Vector2(r * 0.45, r * 0.35), r * 0.1, col.darkened(0.2))
 			Shapes.face(self, Vector2(0, -r * 0.05), r / 26.0, look * 0.4, "angry")
+		"hive":
+			var r := radius
+			Shapes.ellipse(self, Vector2(0, r * 0.92), r * 1.05, r * 0.3, Color(0, 0, 0, 0.2))
+			# 등 뒤 투명 날개 (파닥파닥)
+			for sx in [-1.0, 1.0]:
+				var wa := 0.25 * sin(anim_t * 22.0)
+				Shapes.ellipse(self, Vector2(sx * r * 0.85, -r * 0.55).rotated(sx * wa), r * 0.42, r * 0.26, Color(1, 1, 1, 0.55), Shapes.OUTLINE, 2.5)
+			# 층층이 쌓인 벌집 몸통
+			Shapes.ellipse(self, Vector2(0, r * 0.35 + wob * 1.5), r * 0.98, r * 0.52, col.darkened(0.08), Shapes.OUTLINE, 4.0)
+			Shapes.ellipse(self, Vector2(0, -r * 0.05 + wob), r * 0.86, r * 0.46, col, Shapes.OUTLINE, 4.0)
+			Shapes.ellipse(self, Vector2(0, -r * 0.45 + wob * 0.5), r * 0.62, r * 0.36, col.lightened(0.1), Shapes.OUTLINE, 4.0)
+			# 장군 투구 끝 + 꿀 방울
+			draw_colored_polygon(PackedVector2Array([Vector2(-r * 0.2, -r * 0.74), Vector2(0, -r * 1.12), Vector2(r * 0.2, -r * 0.74)]), Color("6b4f3f"))
+			Shapes.ellipse(self, Vector2(r * 0.55, r * 0.72), r * 0.09, r * 0.14, Color("ffb627"))
+			Shapes.face(self, Vector2(0, -r * 0.02), r / 26.0, look * 0.5, "angry")
+		"frost":
+			var r := radius
+			Shapes.ellipse(self, Vector2(0, r * 0.95), r * 0.95, r * 0.28, Color(0, 0, 0, 0.18))
+			# 등 뒤 눈꽃 (천천히 회전)
+			for i in 6:
+				var a := anim_t * 0.8 + TAU * i / 6.0
+				var tip := Vector2.from_angle(a) * r * 1.3
+				draw_line(Vector2.ZERO, tip, Color("e8f6ff"), 6.0)
+				draw_line(tip * 0.7, tip * 0.7 + Vector2.from_angle(a + 0.7) * r * 0.22, Color("e8f6ff"), 4.0)
+				draw_line(tip * 0.7, tip * 0.7 + Vector2.from_angle(a - 0.7) * r * 0.22, Color("e8f6ff"), 4.0)
+			Shapes.circle(self, Vector2(0, wob * 1.5), r * 0.92, col, Shapes.OUTLINE, 4.0)
+			Shapes.ellipse(self, Vector2(-r * 0.38, -r * 0.4), r * 0.2, r * 0.12, Color(1, 1, 1, 0.7))
+			# 얼음 왕관
+			var c := Vector2(0, -r * 0.82)
+			var crown := PackedVector2Array([c + Vector2(-26, 8), c + Vector2(-20, -16), c + Vector2(-8, 0), c + Vector2(0, -26),
+				c + Vector2(8, 0), c + Vector2(20, -16), c + Vector2(26, 8)])
+			draw_colored_polygon(crown, Color("8fd3ff"))
+			crown.append(crown[0])
+			draw_polyline(crown, Shapes.OUTLINE, 3.0, true)
+			for sx in [-1.0, 1.0]:
+				Shapes.circle(self, Vector2(sx * r * 0.5, r * 0.2), r * 0.1, Color(1.0, 0.7, 0.8, 0.6))
+			Shapes.face(self, Vector2(0, 4), r / 24.0, look * 0.5, "angry")
 		"owl":
 			var r := radius
 			Shapes.ellipse(self, Vector2(0, r * 0.95), r, r * 0.28, Color(0, 0, 0, 0.2 * fade))

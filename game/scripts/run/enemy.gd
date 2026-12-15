@@ -29,8 +29,10 @@ const TYPES := {
 	"queen": {"name": "젤리 여왕", "hp": 3000.0, "speed": 58.0, "dmg": 28.0, "r": 74.0, "xp": 0, "coin": 1.0, "color": Color("ff9ecf")},
 	"golem": {"name": "바위 거인", "hp": 4200.0, "speed": 42.0, "dmg": 36.0, "r": 84.0, "xp": 0, "coin": 1.0, "color": Color("b3a99c")},
 	"owl": {"name": "부엉 박사", "hp": 2800.0, "speed": 74.0, "dmg": 26.0, "r": 70.0, "xp": 0, "coin": 1.0, "color": Color("c9a77c")},
+	"hive": {"name": "벌집 장군", "hp": 3400.0, "speed": 54.0, "dmg": 28.0, "r": 76.0, "xp": 0, "coin": 1.0, "color": Color("ffc94d")},
+	"frost": {"name": "눈꽃 요정", "hp": 3000.0, "speed": 64.0, "dmg": 26.0, "r": 68.0, "xp": 0, "coin": 1.0, "color": Color("bfe6ff")},
 }
-const BOSSES := ["boss", "queen", "golem", "owl"]
+const BOSSES := ["boss", "queen", "golem", "owl", "hive", "frost"]
 const AI_KINDS := {"dasher": 1, "spitter": 1, "ghost": 1, "bomber": 1, "bee": 1, "frog": 1, "snail": 1, "cloudlet": 1,
 	"healer": 1, "thief": 1}
 
@@ -174,6 +176,10 @@ func update(delta: float, pp: Vector2) -> void:
 				v = _golem(d2, v)
 			"owl":
 				v = _owl(d2, dir, v)
+			"hive":
+				v = _hive(d2, dir, v)
+			"frost":
+				v = _frost(d2, dir, v)
 	if affix == "regen" and hp < max_hp:
 		hp = minf(max_hp, hp + max_hp * 0.03 * delta)
 	position += (v * mult + knock + sep) * delta
@@ -425,6 +431,43 @@ func _owl(delta: float, dir: Vector2, v: Vector2) -> Vector2:
 		run.fx.ring(position, radius * 1.5, Color("c7a2ff"), 0.4, 5.0)
 		fade = 0.0
 	return v * 0.7
+
+
+## 벌집 장군: 플레이어 쪽 부채꼴 꿀탄 + 꿀벌 소환 + 발밑 끈적 꿀 웅덩이
+func _hive(delta: float, dir: Vector2, v: Vector2) -> Vector2:
+	ai_t -= delta
+	ai_t2 += delta
+	if ai_t <= 0.0 and run:
+		ai_t = 3.0
+		squash = 1.0
+		for i in 5:
+			var a := dir.angle() + (i - 2) * 0.22
+			run.enemy_shoot(position + dir * radius * 0.8, Vector2.from_angle(a) * 240.0, 11.0, dmg * 0.45, Color("ffb627"))
+	if ai_t2 > 7.0 and run:
+		ai_t2 = 0.0
+		run.boss_summon(position, "bee", 6)
+		for i in 3:
+			run.add_hazard(target.position + Vector2.from_angle(randf() * TAU) * randf_range(0.0, 140.0), 60.0, 6.0, 0.0, "slime")
+	return v * 0.85
+
+
+## 눈꽃 요정: 빙글빙글 나선 탄막(2.4초) → 쉬기, 주기적으로 플레이어 쪽 일직선 얼음 가시
+func _frost(delta: float, dir: Vector2, v: Vector2) -> Vector2:
+	ai_t -= delta
+	ai_t2 += delta
+	dash_t += delta  # 나선 패턴 주기 (보스는 돌진하지 않으므로 재사용)
+	var spiral := fmod(dash_t, 4.4) < 2.4
+	if spiral and ai_t <= 0.0 and run:
+		ai_t = 0.24
+		var a := dash_t * 2.2
+		for k in 3:
+			run.enemy_shoot(position, Vector2.from_angle(a + TAU * k / 3.0) * 160.0, 9.0, dmg * 0.3, Color("8fd3ff"))
+	if ai_t2 > 6.0 and run:
+		ai_t2 = 0.0
+		squash = 1.0
+		for i in 6:
+			run.add_hazard(position + dir * (radius + 70.0 + i * 85.0), 50.0, 1.1 + i * 0.12, dmg * 0.6, "slam")
+	return v * (0.4 if spiral else 1.0)
 
 
 func apply_slow(amount: float, dur: float) -> void:

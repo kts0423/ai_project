@@ -377,8 +377,14 @@ func _spawn(delta: float) -> void:
 		hud.banner("보물 다람쥐다! 도망가기 전에 잡아요", Color("e8a25c"))
 	if time >= next_elite and boss == null:
 		next_elite += 45.0
-		_spawn_enemy("elite", _spawn_pos())
-		hud.banner("왕관 젤리 등장! 보물상자를 노려요", Color("ffb627"))
+		var el = _spawn_enemy("elite", _spawn_pos())
+		# 두 번째 정예부터는 특성이 붙습니다 (날쌘 / 거대 / 재생)
+		if time > 80.0:
+			var keys: Array = el.AFFIXES.keys()
+			el.apply_affix(keys[randi() % keys.size()])
+			hud.banner("%s 왕관 젤리 등장! 보물상자를 노려요" % el.AFFIXES[el.affix]["name"], el.AFFIXES[el.affix]["col"].darkened(0.2))
+		else:
+			hud.banner("왕관 젤리 등장! 보물상자를 노려요", Color("ffb627"))
 	if boss == null and not boss_spawned and time >= next_boss_time:
 		_spawn_boss()
 	elif boss == null and not boss_spawned and not boss_warned and time >= next_boss_time - 4.0:
@@ -404,6 +410,7 @@ func _spawn_boss() -> void:
 	hud.boss_cutin(kind, boss.TYPES[kind]["name"] + title, GameData.BOSS_HINTS.get(kind, ""), boss.color)
 	hud.flash(Color(0.2, 0.15, 0.3), 0.35)
 	Sound.play("boss")
+	Sound.music("boss")
 	GameData.vibrate(100)
 	add_shake(14.0)
 
@@ -970,6 +977,7 @@ func _drop(kind: String, pos: Vector2, value: int) -> void:
 
 func _on_boss_killed(pos: Vector2) -> void:
 	var boss_name: String = boss.TYPES[boss.kind]["name"]
+	Sound.music("battle")
 	bosses_killed += 1
 	if mode != "endless":
 		boss_dead = true

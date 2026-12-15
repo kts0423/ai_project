@@ -73,7 +73,7 @@ func _exit_tree() -> void:
 
 
 func _gen_songs() -> void:
-	var d := {"menu": _song(false), "battle": _song(true)}
+	var d := {"menu": _song(false), "battle": _song(true), "boss": _song(true, true)}
 	_songs_ready.call_deferred(d)
 
 
@@ -169,8 +169,8 @@ func _build_sfx() -> void:
 
 
 ## 간단한 8마디 반복곡. battle=true 면 빠르고 통통 튀는 박자 + 드럼.
-static func _song(battle: bool) -> AudioStreamWAV:
-	var bpm := 132.0 if battle else 96.0
+static func _song(battle: bool, boss: bool = false) -> AudioStreamWAV:
+	var bpm := 148.0 if boss else (132.0 if battle else 96.0)
 	var step := 60.0 / bpm / 2.0  # 8분음표
 	var steps := 64
 	var n := int(step * steps * RATE)
@@ -178,6 +178,9 @@ static func _song(battle: bool) -> AudioStreamWAV:
 	var chords := [[-9, -5, -2], [-12, -9, -5], [-16, -12, -9], [-14, -10, -7]]
 	if battle:
 		chords = [[-9, -5, -2], [-14, -10, -7], [-12, -9, -5], [-16, -12, -9]]
+	if boss:
+		# 보스전: 단조 진행 Am - F - Dm - E (긴장감)
+		chords = [[-12, -9, -5], [-16, -12, -9], [-19, -16, -12], [-17, -13, -10]]
 	# 멜로디 (8분음표 64칸, -99 = 쉼표)
 	var mel_a := [3, -99, 7, 3, 10, -99, 7, -99, 3, 5, 7, -99, 5, 3, 0, -99]
 	var mel_b := [0, -99, 3, 0, 8, -99, 7, 5, 3, -99, 5, 7, 10, -99, -99, -99]
@@ -200,12 +203,12 @@ static func _song(battle: bool) -> AudioStreamWAV:
 		if note != -99:
 			var f := 440.0 * pow(2.0, (note + 3) / 12.0) / 2.0 * (2.0 if battle else 1.0)
 			ph_m += f / RATE
-			v += _wave("sq25" if battle else "tri", ph_m) * 0.16 * exp(-st * 2.2)
+			v += _wave("saw" if boss else ("sq25" if battle else "tri"), ph_m) * (0.12 if boss else 0.16) * exp(-st * 2.2)
 		# 베이스: 4분음표마다
 		var bf := 440.0 * pow(2.0, (ch[0] - 12) / 12.0)
 		ph_b += bf / RATE
-		var bst := fmod(t, step * 2.0) / (step * 2.0)
-		v += _wave("tri", ph_b) * 0.22 * (1.0 - 0.6 * bst)
+		var bst := fmod(t, step * (1.0 if boss else 2.0)) / (step * (1.0 if boss else 2.0))
+		v += _wave("sq" if boss else "tri", ph_b) * (0.12 if boss else 0.22) * (1.0 - 0.6 * bst)
 		# 반주 아르페지오
 		var cf := 440.0 * pow(2.0, ch[si % 3] / 12.0)
 		ph_c += cf / RATE

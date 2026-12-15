@@ -81,6 +81,18 @@ func _process(delta: float) -> void:
 					run._kill(j)
 				run.hud.update_info(run)
 				_check(run.streak == 12 and run.hud.streak_label.visible, "연속 처치 콤보 표시")
+				# 정예 특성
+				var el = run._spawn_enemy("elite", run.player.position + Vector2(0, 3000))
+				var hp0e: float = el.max_hp
+				el.apply_affix("giant")
+				_check(el.max_hp > hp0e * 2.0 and el.visual_scale().x > 1.2, "거대 정예: 체력·크기 증가")
+				var el2 = run._spawn_enemy("elite", run.player.position + Vector2(0, 3000))
+				el2.apply_affix("regen")
+				el2.hp = el2.max_hp * 0.5
+				el2.update(1.0, run.player.position)
+				_check(el2.hp > el2.max_hp * 0.52, "재생 정예: 체력 회복")
+				el.dead = true
+				el2.dead = true
 				# 폭탄 사탕 / 얼음 시계
 				var near = run._spawn_enemy("mush", run.player.position + Vector2(150, 0))
 				var far = run._spawn_enemy("mush", run.player.position + Vector2(3000, 0))

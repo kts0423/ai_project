@@ -21,7 +21,7 @@ func _stats(w: AudioStreamWAV) -> Array:
 
 func _process(delta: float) -> void:
 	t += delta
-	if Sound.tracks.size() < 2 and t < 20.0:
+	if Sound.tracks.size() < 3 and t < 20.0:
 		return
 	var args := OS.get_cmdline_user_args()
 	var all := Sound.sfx.duplicate()
@@ -38,5 +38,5 @@ func _process(delta: float) -> void:
 			all[k].save_to_wav(args[0].path_join(k + ".wav"))
 	Sound.play("coin")
 	Sound.music("battle")
-	print("RESULT OK" if errors.is_empty() and Sound.tracks.size() == 2 else "RESULT FAIL %s" % str(errors))
+	print("RESULT OK" if errors.is_empty() and Sound.tracks.size() == 3 else "RESULT FAIL %s" % str(errors))
 	get_tree().quit()

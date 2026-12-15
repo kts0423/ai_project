@@ -61,6 +61,20 @@ var sfx_volume: float = 0.8
 var music_volume: float = 0.6
 var vibration := true
 var tutorial_done := false
+# 캐릭터
+const CHARACTERS := {
+	"mallang": {"name": "말랑이", "desc": "균형형 · 시작 스킬 별사탕 톡톡", "weapon": "star", "hp": 0.0, "power": 0.0, "speed": 0.0, "magnet": 0.0,
+		"cost": 0, "stars": 0, "skin": {}},
+	"kong": {"name": "콩떡이", "desc": "튼튼형 · 체력 +30, 이동 -8% · 시작 스킬 콩콩 파동", "weapon": "pulse", "hp": 30.0, "power": 0.0, "speed": -0.08, "magnet": 0.0,
+		"cost": 300, "stars": 0, "skin": {"body": Color("e9d9b8"), "top": "bean", "pattern": "beans"}},
+	"berry": {"name": "딸기찹쌀", "desc": "공격형 · 공격 +15%, 체력 -15 · 시작 스킬 팡팡 풍선", "weapon": "balloon", "hp": -15.0, "power": 0.15, "speed": 0.0, "magnet": 0.0,
+		"cost": 600, "stars": 0, "skin": {"body": Color("ffc8d6"), "top": "strawberry", "pattern": "seeds"}},
+	"cloud": {"name": "구름솜이", "desc": "날쌘형 · 이동 +12%, 획득 범위 +30% · 시작 스킬 번개 도토리", "weapon": "bolt", "hp": -10.0, "power": 0.0, "speed": 0.12, "magnet": 0.3,
+		"cost": 0, "stars": 12, "skin": {"body": Color("dcecff"), "top": "cloud"}},
+}
+const CHAR_ORDER := ["mallang", "kong", "berry", "cloud"]
+var selected_char := "mallang"
+var owned_chars: Dictionary = {"mallang": true}
 # 도감·업적
 var kills_by_kind: Dictionary = {}   # 몬스터 종류 -> 누적 처치 수
 var evolved_seen: Dictionary = {}    # 진화해 본 스킬 id -> true
@@ -478,6 +492,35 @@ func claim_achievement(id: String) -> int:
 	return 0
 
 
+# ---------------------------------------------------------------- 캐릭터
+
+func char_owned(id: String) -> bool:
+	if owned_chars.has(id):
+		return true
+	# 별로 여는 캐릭터는 조건을 채우면 자동으로 열림
+	var c: Dictionary = CHARACTERS[id]
+	if int(c["stars"]) > 0 and int(c["cost"]) == 0 and total_stars() >= int(c["stars"]):
+		owned_chars[id] = true
+		save_game()
+		return true
+	return false
+
+
+func buy_char(id: String) -> bool:
+	var c: Dictionary = CHARACTERS[id]
+	if char_owned(id) or int(c["cost"]) <= 0 or coins < int(c["cost"]):
+		return false
+	coins -= int(c["cost"])
+	owned_chars[id] = true
+	selected_char = id
+	save_game()
+	return true
+
+
+func char_skin() -> Dictionary:
+	return CHARACTERS[selected_char]["skin"]
+
+
 func ground_texture(biome: int) -> Texture2D:
 	return ground_texs.get(biome, null)
 
@@ -562,6 +605,8 @@ func save_game() -> void:
 		"vibration": vibration,
 		"gfx_quality": gfx_quality,
 		"tutorial_done": tutorial_done,
+		"selected_char": selected_char,
+		"owned_chars": owned_chars,
 		"kills_by_kind": kills_by_kind,
 		"evolved_seen": evolved_seen,
 		"total_kills": total_kills,
@@ -616,6 +661,15 @@ func load_game() -> void:
 	vibration = bool(parsed.get("vibration", true))
 	gfx_quality = clampi(int(parsed.get("gfx_quality", 2)), 0, 2)
 	tutorial_done = bool(parsed.get("tutorial_done", total_runs > 0))
+	owned_chars = {"mallang": true}
+	var oc = parsed.get("owned_chars", {})
+	if typeof(oc) == TYPE_DICTIONARY:
+		for k in oc:
+			if CHARACTERS.has(k):
+				owned_chars[k] = true
+	selected_char = str(parsed.get("selected_char", "mallang"))
+	if not owned_chars.has(selected_char):
+		selected_char = "mallang"
 	kills_by_kind = {}
 	var kk = parsed.get("kills_by_kind", {})
 	if typeof(kk) == TYPE_DICTIONARY:
@@ -661,6 +715,8 @@ func reset_save() -> void:
 	attend_last = ""
 	idle_last = now()
 	tutorial_done = false
+	selected_char = "mallang"
+	owned_chars = {"mallang": true}
 	kills_by_kind = {}
 	evolved_seen = {}
 	total_kills = 0

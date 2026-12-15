@@ -43,6 +43,8 @@ class Mascot extends Control:
 	const A := preload("res://scripts/run/fx_atlas.gd")
 	var t := 0.0
 	var hop := 0.0
+	var skin: Dictionary = {}
+	var locked := false
 
 	func _process(delta: float) -> void:
 		t += delta
@@ -60,7 +62,15 @@ class Mascot extends Control:
 			A.quad(self, tex, A.STAR, p, Vector2(10 * tw + 4, 0), Vector2(0, 10 * tw + 4), Color(1, 1, 0.8, 0.9))
 		var jump := -sin(hop * PI) * 50.0
 		var look := Vector2(sin(t * 0.8), 0.2) * 0.8
-		S.draw_mallang(self, c + Vector2(0, jump), 72.0, t, look, hop > 0.0, 0.0, false)
+		if locked:
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		S.draw_mallang(self, c + Vector2(0, jump), 72.0, t, look, hop > 0.0, 0.0, false, skin)
+		if locked:
+			# 잠긴 캐릭터: 반투명 회색 막 + 자물쇠
+			A.glow_at(self, tex, c, 120.0, Color(0.35, 0.3, 0.3, 0.6))
+			draw_rect(Rect2(c + Vector2(-22, -6), Vector2(44, 36)), Color("6b4f3f"))
+			draw_arc(c + Vector2(0, -8), 16.0, PI, TAU, 16, Color("6b4f3f"), 7.0, true)
+			draw_circle(c + Vector2(0, 10), 5.0, Color("ffd34d"), true, -1.0, true)
 
 
 class StarsRow extends Control:
@@ -118,6 +128,7 @@ func _ready() -> void:
 		if e is InputEventMouseButton and e.pressed:
 			mascot.hop = 1.0)
 	box.add_child(mascot)
+	box.add_child(_char_row())
 
 	box.add_child(_stage_panel())
 
@@ -245,6 +256,86 @@ func _top_bar() -> Control:
 	sh.add_child(star_label)
 	hb.add_child(sp2)
 	return hb
+
+
+var char_idx := 0
+var char_name_label: Label
+var char_desc_label: Label
+var char_buy_btn: Button
+
+
+func _char_row() -> Control:
+	char_idx = GameData.CHAR_ORDER.find(GameData.selected_char)
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 10)
+	hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	var l := _arrow_btn("◀")
+	l.custom_minimum_size = Vector2(64, 70)
+	l.pressed.connect(_change_char.bind(-1))
+	hb.add_child(l)
+	var vb := VBoxContainer.new()
+	vb.custom_minimum_size = Vector2(440, 0)
+	vb.add_theme_constant_override("separation", 0)
+	hb.add_child(vb)
+	char_name_label = UK.outlined_label("", 34, BROWN, Color.WHITE, 8)
+	char_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(char_name_label)
+	char_desc_label = Label.new()
+	char_desc_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	char_desc_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	char_desc_label.add_theme_font_size_override("font_size", 20)
+	char_desc_label.add_theme_color_override("font_color", Color("7a5f50"))
+	vb.add_child(char_desc_label)
+	char_buy_btn = Button.new()
+	char_buy_btn.custom_minimum_size = Vector2(260, 60)
+	char_buy_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	char_buy_btn.focus_mode = Control.FOCUS_NONE
+	char_buy_btn.add_theme_font_size_override("font_size", 24)
+	UK.style_button(char_buy_btn, Color("9be39f"), Color("3f7a45"), Color.WHITE, 20)
+	char_buy_btn.pressed.connect(_buy_char)
+	vb.add_child(char_buy_btn)
+	var r := _arrow_btn("▶")
+	r.custom_minimum_size = Vector2(64, 70)
+	r.pressed.connect(_change_char.bind(1))
+	hb.add_child(r)
+	_apply_char()
+	return hb
+
+
+func _change_char(d: int) -> void:
+	char_idx = posmod(char_idx + d, GameData.CHAR_ORDER.size())
+	_apply_char()
+	mascot.hop = 1.0
+
+
+func _apply_char() -> void:
+	var id: String = GameData.CHAR_ORDER[char_idx]
+	var c: Dictionary = GameData.CHARACTERS[id]
+	var owned := GameData.char_owned(id)
+	if owned and GameData.selected_char != id:
+		GameData.selected_char = id
+		GameData.save_game()
+	mascot.skin = c["skin"]
+	mascot.locked = not owned
+	char_name_label.text = c["name"] + ("" if owned else " (잠김)")
+	char_desc_label.text = c["desc"]
+	char_buy_btn.visible = not owned
+	if not owned:
+		if int(c["cost"]) > 0:
+			char_buy_btn.text = "%d 코인으로 열기" % c["cost"]
+			char_buy_btn.disabled = GameData.coins < int(c["cost"])
+		else:
+			char_buy_btn.text = "별 %d개 모으면 열림 (%d/%d)" % [c["stars"], GameData.total_stars(), c["stars"]]
+			char_buy_btn.disabled = true
+
+
+func _buy_char() -> void:
+	var id: String = GameData.CHAR_ORDER[char_idx]
+	if GameData.buy_char(id):
+		Sound.play("reward")
+		confetti.burst(mascot.global_position + mascot.size / 2.0, 50, 900.0)
+		_refresh()
+		_apply_char()
 
 
 func _stage_panel() -> Control:

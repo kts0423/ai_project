@@ -100,6 +100,8 @@ var atmosphere
 
 
 func _ready() -> void:
+	# Phones should not dim mid-fight; menus let the screen sleep again.
+	DisplayServer.screen_set_keep_on(true)
 	if mode != "endless":
 		stage = clampi(stage, 1, GameData.STAGE_COUNT)
 	ground = Ground.new()
@@ -276,6 +278,7 @@ func _end_hitstop() -> void:
 
 func _exit_tree() -> void:
 	_end_hitstop()
+	DisplayServer.screen_set_keep_on(false)
 
 
 func add_shake(amount: float) -> void:

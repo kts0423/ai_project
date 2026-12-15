@@ -85,6 +85,18 @@ func _ready() -> void:
 	G.load_game()
 	_check(G.max_stage == ms and G.get_stars(1) == st and G.attend_count == ac, "저장 후 불러오기")
 	_check(G.total_kills == 551 and G.ach_claimed.has("kill1"), "도감·업적 저장")
+	# 저장 파일 손상 → 백업 복구
+	G.save_game()
+	var good_coins: int = G.coins
+	G.coins = good_coins + 999
+	G.save_game()
+	var f := FileAccess.open(G.SAVE_PATH, FileAccess.WRITE)
+	f.store_string("{broken")
+	f.close()
+	G.coins = 0
+	G.load_game()
+	_check(G.coins == good_coins and G.recovered_from_backup, "손상된 저장은 백업에서 복구")
+	G.recovered_from_backup = false
 	G.date_override = ""
 	G.now_override = -1.0
 	G.reset_save()

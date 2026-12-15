@@ -24,6 +24,8 @@ var boss_bar: ProgressBar
 var banner_label: Label
 var pause_panel: Control
 var is_paused := false
+var give_up_btn: Button
+var give_up_armed := false
 var banner_tween: Tween
 var flash_rect: ColorRect
 var slots: SkillSlots
@@ -290,8 +292,9 @@ func _build_pause_panel() -> void:
 	var quit := Button.new()
 	quit.text = "포기하고 결과 보기"
 	quit.custom_minimum_size = Vector2(360, 80)
-	quit.pressed.connect(_on_give_up)
+	quit.pressed.connect(func(): _ask_give_up(quit))
 	box.add_child(quit)
+	give_up_btn = quit
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -308,12 +311,36 @@ func toggle_pause() -> void:
 		return
 	is_paused = not is_paused
 	pause_panel.visible = is_paused
+	_disarm_give_up()
 	if is_paused:
 		_refresh_combos()
 	pause_toggled.emit(is_paused)
 
 
+# Two-step give up: the first press arms the button, the second confirms.
+func _ask_give_up(btn: Button) -> void:
+	if give_up_armed:
+		_on_give_up()
+		return
+	give_up_armed = true
+	btn.text = "정말 포기할까요? (한 번 더 누르기)"
+	UK.style_button(btn, Color(0.95, 0.45, 0.4), Color(0.7, 0.25, 0.22), Color.WHITE, 22)
+	get_tree().create_timer(3.0, true).timeout.connect(_disarm_give_up)
+
+
+func _disarm_give_up() -> void:
+	if not give_up_armed or give_up_btn == null:
+		return
+	give_up_armed = false
+	give_up_btn.text = "포기하고 결과 보기"
+	for k in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+		give_up_btn.remove_theme_stylebox_override(k)
+	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+		give_up_btn.remove_theme_color_override(k)
+
+
 func _on_give_up() -> void:
+	give_up_armed = false
 	is_paused = false
 	pause_panel.visible = false
 	give_up.emit()

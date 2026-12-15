@@ -170,6 +170,9 @@ func _ready() -> void:
 	add_child(toast_label)
 
 	_refresh()
+	if GameData.recovered_from_backup:
+		GameData.recovered_from_backup = false
+		show_toast.call_deferred("저장 파일이 손상되어 백업에서 복구했어요")
 	_apply_stage(false)
 	_title_bob()
 	Sound.music("menu")

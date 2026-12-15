@@ -90,6 +90,11 @@ func _ready() -> void:
 	G.date_override = prev_date
 	G.ensure_weekly()
 	_check(next_ok, "다음 주 월요일에 주간 미션 초기화")
+	# 펫
+	G.coins = 500
+	_check(not G.buy_pet("puff") and G.buy_pet("starling") and G.coins == 100 and G.selected_pet == "starling", "펫 코인으로 열기")
+	G.select_pet("puff")
+	_check(G.selected_pet == "starling", "안 가진 펫은 못 고름")
 	# 계정 레벨
 	var cbefore: int = G.coins
 	var res: Dictionary = G.add_account_xp(G.account_need(1) + G.account_need(2) + 5)
@@ -114,11 +119,14 @@ func _ready() -> void:
 	G.hard_clears = {}
 	G.account_level = 1
 	G.account_xp = 0
+	G.owned_pets = {}
+	G.selected_pet = ""
 	G.load_game()
 	_check(G.max_stage == ms and G.get_stars(1) == st and G.attend_count == ac, "저장 후 불러오기")
 	_check(G.total_kills == 551 and G.ach_claimed.has("kill1"), "도감·업적 저장")
 	_check(G.hard_clears.has("1") and G.hard_mode, "어려움 기록 저장")
 	_check(G.account_level == 3 and G.account_xp == 5, "계정 레벨 저장")
+	_check(G.owned_pets.has("starling") and G.selected_pet == "starling", "펫 저장")
 	# 저장 파일 손상 → 백업 복구
 	G.save_game()
 	var good_coins: int = G.coins

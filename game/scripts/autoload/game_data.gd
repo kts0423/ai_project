@@ -197,6 +197,31 @@ var hard_mode := false      # 메뉴에서 켠 상태 (열린 스테이지에서
 var hard_clears: Dictionary = {}  # "스테이지 번호" -> true
 
 
+# ---------------------------------------------------------------- 펫
+var owned_pets: Dictionary = {}
+var selected_pet := ""
+
+
+func buy_pet(id: String) -> bool:
+	var Pet := load("res://scripts/run/pet.gd")
+	if owned_pets.has(id) or not Pet.PETS.has(id):
+		return false
+	var cost: int = Pet.PETS[id]["cost"]
+	if coins < cost:
+		return false
+	coins -= cost
+	owned_pets[id] = true
+	selected_pet = id
+	save_game()
+	return true
+
+
+func select_pet(id: String) -> void:
+	if id == "" or owned_pets.has(id):
+		selected_pet = id
+		save_game()
+
+
 func apply_fps() -> void:
 	Engine.max_fps = 30 if battery_saver else 0
 
@@ -641,6 +666,8 @@ func save_game() -> void:
 		"screen_shake": screen_shake,
 		"battery_saver": battery_saver,
 		"account_level": account_level,
+		"owned_pets": owned_pets,
+		"selected_pet": selected_pet,
 		"weekly_key": weekly_key,
 		"weekly_progress": weekly_progress,
 		"weekly_claimed": weekly_claimed,
@@ -725,6 +752,11 @@ func load_game() -> void:
 	screen_shake = bool(parsed.get("screen_shake", true))
 	battery_saver = bool(parsed.get("battery_saver", false))
 	account_level = maxi(1, int(parsed.get("account_level", 1)))
+	var op = parsed.get("owned_pets", {})
+	owned_pets = op if typeof(op) == TYPE_DICTIONARY else {}
+	selected_pet = str(parsed.get("selected_pet", ""))
+	if not owned_pets.has(selected_pet):
+		selected_pet = ""
 	weekly_key = int(parsed.get("weekly_key", -1))
 	var wp = parsed.get("weekly_progress", {})
 	weekly_progress = wp if typeof(wp) == TYPE_DICTIONARY else {}
@@ -804,6 +836,8 @@ func reset_save() -> void:
 	weekly_key = -1
 	weekly_progress = {}
 	weekly_claimed = {}
+	owned_pets = {}
+	selected_pet = ""
 	save_game()
 
 

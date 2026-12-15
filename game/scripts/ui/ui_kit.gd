@@ -228,6 +228,12 @@ class Icon extends Control:
 				draw_line(c + Vector2(-r * 0.6, r), c + Vector2(-r * 0.6, -r), UK.BROWN, maxf(3.0, r * 0.14), true)
 				draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 0.55, -r), c + Vector2(r * 0.9, -r * 0.6), c + Vector2(-r * 0.55, -r * 0.15)]), Color("6ec6ff"))
 				draw_circle(c + Vector2(-r * 0.6, -r * 1.05), r * 0.16, Color("ffd34d"), true, -1.0, true)
+			"paw":
+				draw_circle(c + Vector2(0, r * 0.35), r * 0.55, Color("ffb3c7"), true, -1.0, true)
+				for i in 4:
+					var a := -PI * 0.85 + i * PI * 0.233
+					draw_circle(c + Vector2(cos(a), sin(a)) * r * 0.85 + Vector2(0, r * 0.2), r * 0.24, Color("ffb3c7"), true, -1.0, true)
+				draw_arc(c + Vector2(0, r * 0.35), r * 0.55, 0.0, TAU, 24, UK.BROWN, maxf(2.0, r * 0.08), true)
 			"bag":
 				draw_circle(c + Vector2(0, r * 0.2), r * 0.85, Color("c9a2ff"), true, -1.0, true)
 				draw_arc(c + Vector2(0, r * 0.2), r * 0.85, 0.0, TAU, 28, UK.BROWN, maxf(2.0, r * 0.1), true)

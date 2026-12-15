@@ -19,6 +19,7 @@ const LevelUp := preload("res://scripts/ui/levelup.gd")
 const Joystick := preload("res://scripts/ui/joystick.gd")
 const U := preload("res://scripts/run/upgrades.gd")
 const Hazards := preload("res://scripts/run/hazards.gd")
+const Pet := preload("res://scripts/run/pet.gd")
 const Atmosphere := preload("res://scripts/run/atmosphere.gd")
 const Tutorial := preload("res://scripts/ui/tutorial.gd")
 
@@ -107,6 +108,7 @@ var boss_warned := false
 var heart_t := 0.0
 var step_t := 0.0
 var revives := 0
+var pet = null
 var hard := false  # 어려움 모드 (main 이 정함)
 var streak := 0       # 연속 처치 콤보 (2초 안에 다음 처치)
 var streak_t := 0.0
@@ -154,6 +156,13 @@ func _ready() -> void:
 	player.magnet *= 1.0 + 0.12 * GameData.get_level("magnet")
 	rerolls = GameData.get_level("reroll")
 	revives = GameData.get_level("revive")
+	if GameData.selected_pet != "":
+		pet = Pet.new()
+		pet.id = GameData.selected_pet
+		pet.run = self
+		pet.position = player.position
+		add_child(pet)
+		pet.apply_passive(player)
 	# 캐릭터 특성
 	var ch: Dictionary = GameData.CHARACTERS[GameData.selected_char]
 	player.skin = ch["skin"]

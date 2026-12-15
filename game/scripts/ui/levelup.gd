@@ -2,6 +2,8 @@ extends CanvasLayer
 ## 레벨업 / 보물상자 강화 선택 화면. 게임이 멈춘 동안에도 동작합니다.
 
 signal chosen(choice: Dictionary)
+
+const UK := preload("res://scripts/ui/ui_kit.gd")
 signal reroll_requested
 
 var current_title := ""
@@ -24,6 +26,11 @@ func _ready() -> void:
 	root.theme = GameData.ui_theme
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(root)
+	var rays := ColorRect.new()
+	rays.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	rays.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rays.material = UK.material(UK.SUNBURST, {"ray_col": Color(1.0, 0.9, 0.55, 0.32), "center": Vector2(0.5, 0.2), "spin": 0.2})
+	root.add_child(rays)
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.add_child(center)
@@ -156,7 +163,13 @@ func _make_card(ch: Dictionary, i: int) -> Button:
 		sb.set_border_width_all(bw)
 		sb.set_corner_radius_all(26)
 		sb.anti_aliasing = true
+		sb.shadow_color = sb.shadow_color if is_evo else Color(0.15, 0.1, 0.05, 0.3)
+		sb.shadow_size = sb.shadow_size if is_evo else 10
+		sb.shadow_offset = Vector2(0, 6)
+		sb.border_width_bottom = bw + 5
 		btn.add_theme_stylebox_override(state, sb)
+	# 카드 위로 반짝 지나가는 빛 (전설·진화 카드는 더 밝게)
+	btn.material = UK.shine(0.12 * i, 0.65 if (is_evo or rar["id"] == "legend") else 0.35, 0.45)
 	btn.pressed.connect(_pick.bind(i))
 
 	var margin := MarginContainer.new()

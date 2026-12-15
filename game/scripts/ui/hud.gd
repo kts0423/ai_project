@@ -5,6 +5,8 @@ signal pause_toggled(paused: bool)
 signal give_up
 
 const U := preload("res://scripts/run/upgrades.gd")
+const UK := preload("res://scripts/ui/ui_kit.gd")
+const A := preload("res://scripts/run/fx_atlas.gd")
 
 var run  # run.gd
 
@@ -24,6 +26,8 @@ var banner_tween: Tween
 var flash_rect: ColorRect
 var slots: SkillSlots
 var combo_label: RichTextLabel
+var top_bg: Panel
+var top_box: VBoxContainer
 
 
 ## 화면 하단의 보유 스킬 아이콘 (진화하면 반짝이는 테두리)
@@ -38,27 +42,42 @@ class SkillSlots extends Control:
 	func _draw() -> void:
 		if run == null or run.player == null:
 			return
+		# 성능: 같은 종류끼리 몰아서 그립니다(그림자·후광 → 몸통 → 테두리 → 광택 → 글자). 슬롯마다 번갈아 그리면 배칭이 끊깁니다.
 		var font: Font = GameData.font
-		var x := 0.0
+		var tex := A.texture()
 		var r := 26.0
+		var slots_list: Array = []
+		var x := 0.0
 		for id in U.WEAPON_ORDER:
 			if not run.player.weapons.has(id):
 				continue
-			var c := Vector2(x + r + 4.0, size.y / 2.0)
-			var col: Color = U.WEAPONS[id]["color"]
-			var ev: bool = run.player.evolved.has(id)
-			if ev:
-				var rainbow := Color.from_hsv(fmod(t * 0.5 + x * 0.002, 1.0), 0.55, 1.0)
-				draw_circle(c, r + 7.0, Color(rainbow, 0.55), true, -1.0, true)
-			draw_circle(c, r, col, true, -1.0, true)
-			draw_arc(c, r, 0.0, TAU, 32, Color("6b4f3f"), 3.0, true)
-			if font:
-				var lv: int = run.player.weapons[id]
-				var s := "★" if ev else str(lv)
-				var w := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x
-				draw_string_outline(font, c + Vector2(-w / 2.0, 9), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, 6, Color("6b4f3f"))
-				draw_string(font, c + Vector2(-w / 2.0, 9), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color.WHITE)
+			slots_list.append([id, Vector2(x + r + 4.0, size.y / 2.0)])
 			x += r * 2.0 + 14.0
+		for e in slots_list:
+			var c: Vector2 = e[1]
+			A.ellipse(self, tex, c + Vector2(0, 5), r, r, Color(0, 0, 0, 0.18))
+			if run.player.evolved.has(e[0]):
+				var rainbow := Color.from_hsv(fmod(t * 0.5 + c.x * 0.002, 1.0), 0.55, 1.0)
+				A.glow_at(self, tex, c, r * 1.9, Color(rainbow, 0.9))
+		for e in slots_list:
+			draw_circle(e[1], r, U.WEAPONS[e[0]]["color"], true, -1.0, true)
+		for e in slots_list:
+			draw_arc(e[1], r, 0.0, TAU, 32, Color("6b4f3f"), 3.0, true)
+		for e in slots_list:
+			var c: Vector2 = e[1]
+			A.ellipse(self, tex, c + Vector2(-r * 0.3, -r * 0.4), r * 0.36, r * 0.24, Color(1, 1, 1, 0.5))
+		if font == null:
+			return
+		var labels: Array = []
+		for e in slots_list:
+			var ev: bool = run.player.evolved.has(e[0])
+			var s := "★" if ev else str(run.player.weapons[e[0]])
+			var w := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x
+			labels.append([s, e[1] + Vector2(-w / 2.0, 9)])
+		for l in labels:
+			draw_string_outline(font, l[1], l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 26, 6, Color("6b4f3f"))
+		for l in labels:
+			draw_string(font, l[1], l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color.WHITE)
 
 
 func _bar_style(bg: Color, fill: Color) -> Array:
@@ -70,6 +89,9 @@ func _bar_style(bg: Color, fill: Color) -> Array:
 	var f := StyleBoxFlat.new()
 	f.bg_color = fill
 	f.set_corner_radius_all(10)
+	# 윗부분 밝은 띠로 유리알 같은 광택
+	f.border_color = fill.lightened(0.5)
+	f.border_width_top = 6
 	return [b, f]
 
 
@@ -103,6 +125,18 @@ func _ready() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 
+	top_bg = Panel.new()
+	var gsb := StyleBoxFlat.new()
+	gsb.bg_color = Color(1, 0.99, 0.96, 0.55)
+	gsb.set_corner_radius_all(26)
+	gsb.border_color = Color(1, 1, 1, 0.8)
+	gsb.set_border_width_all(2)
+	gsb.shadow_color = Color(0, 0, 0, 0.12)
+	gsb.shadow_size = 10
+	top_bg.add_theme_stylebox_override("panel", gsb)
+	top_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_bg.position = Vector2(8, 6)
+	root.add_child(top_bg)
 	var top := VBoxContainer.new()
 	top.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	top.offset_left = 20
@@ -111,7 +145,9 @@ func _ready() -> void:
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(top)
 
+	top_box = top
 	xp_bar = _make_bar(Color("6ec6ff"), 22)
+	xp_bar.material = UK.shine(0.0, 0.6, 0.5)
 	top.add_child(xp_bar)
 
 	var row := HBoxContainer.new()
@@ -267,6 +303,7 @@ func _on_give_up() -> void:
 
 
 func update_info(r) -> void:
+	top_bg.size = Vector2(root.size.x - 16.0, top_box.size.y + 22.0)
 	xp_bar.max_value = r.xp_next
 	xp_bar.value = r.xp
 	lv_label.text = "Lv.%d" % r.level

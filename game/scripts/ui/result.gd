@@ -1,93 +1,216 @@
 extends Control
-## 한 판 결과 화면. 획득 코인이 촤라락 올라가는 연출로 보상감을 줍니다.
+## 한 판 결과 화면: 회전하는 햇살, 별 3개가 하나씩 쾅! 박히는 연출, 코인이 촤라락 올라가는 보상감.
 
 signal retry_pressed
 signal menu_pressed
 
+const UK := preload("res://scripts/ui/ui_kit.gd")
+const UD := preload("res://scripts/ui/ui_draw.gd")
+const BROWN := Color("6b4f3f")
+
 var stats: Dictionary = {}
 var coin_label: Label
+var stars_ctl: BigStars
+var confetti
+
+
+class BigStars extends Control:
+	const UD := preload("res://scripts/ui/ui_draw.gd")
+	const A := preload("res://scripts/run/fx_atlas.gd")
+	var got: Array = [false, false, false]
+	var shown: Array = [0.0, 0.0, 0.0]  # 0..1 등장 진행도
+	var t := 0.0
+
+	func _process(delta: float) -> void:
+		t += delta
+		queue_redraw()
+
+	func _draw() -> void:
+		var gap := 150.0
+		var cx := size.x / 2.0
+		for i in 3:
+			var c := Vector2(cx + (i - 1) * gap, size.y / 2.0 + (0.0 if i == 1 else 18.0))
+			var r := 62.0 if i == 1 else 50.0
+			UD.draw_star(self, c, r, false)
+			var k: float = shown[i]
+			if got[i] and k > 0.0:
+				var s := 1.0 + (1.0 - k) * 1.6
+				var tex := A.texture()
+				A.glow_at(self, tex, c, r * 2.2, Color(1, 0.9, 0.4, 0.5 * k))
+				UD.draw_star(self, c, r * s, true)
+				var tw := 0.5 + 0.5 * sin(t * 4.0 + i)
+				A.quad(self, tex, A.STAR, c + Vector2(r * 0.55, -r * 0.6), Vector2(14 * tw, 0), Vector2(0, 14 * tw), Color(1, 1, 1, k))
 
 
 func _ready() -> void:
 	theme = GameData.ui_theme
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var victory: bool = stats.get("victory", false)
+	var endless: bool = stats.get("mode", "normal") == "endless"
 	var bg := ColorRect.new()
-	bg.color = Color("fff3d6") if stats.get("victory", false) else Color("e6e1f0")
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if victory:
+		bg.material = UK.material(UK.SKY, {"top_col": Color("ffd98a"), "bottom_col": Color("fff3d6"), "glow_col": Color(1, 1, 0.92, 0.5)})
+	else:
+		bg.material = UK.material(UK.SKY, {"top_col": Color("b9c3e8"), "bottom_col": Color("ece6f4"), "glow_col": Color(1, 1, 1, 0.25)})
 	add_child(bg)
+	var rays := ColorRect.new()
+	rays.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	rays.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rays.material = UK.material(UK.SUNBURST, {"ray_col": Color(1, 1, 1, 0.55 if victory else 0.25), "center": Vector2(0.5, 0.24)})
+	add_child(rays)
+
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 18)
+	box.add_theme_constant_override("separation", 14)
 	center.add_child(box)
 
-	var title := Label.new()
-	var endless: bool = stats.get("mode", "normal") == "endless"
-	title.text = "모험 성공!" if stats.get("victory", false) else ("무한 모드 종료" if endless else "말랑이가 지쳤어요")
+	var stage: int = stats.get("stage", 1)
+	if not endless:
+		var sl := UK.outlined_label("STAGE %d · %s" % [stage, GameData.STAGE_NAMES[stage - 1]], 30, Color.WHITE, BROWN, 10)
+		sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		box.add_child(sl)
+
+	var title := UK.outlined_label("", 84, Color("ffb627") if victory else Color("9aa5c8"), BROWN, 20)
+	title.text = "모험 성공!" if victory else ("무한 모드 종료" if endless else "말랑이가 지쳤어요")
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 72)
-	title.add_theme_color_override("font_color", Color("ffb627") if stats.get("victory", false) else Color("8e9aaf"))
-	title.add_theme_color_override("font_outline_color", Color("6b4f3f"))
-	title.add_theme_constant_override("outline_size", 16)
+	title.add_theme_color_override("font_shadow_color", Color(0.3, 0.2, 0.1, 0.35))
+	title.add_theme_constant_override("shadow_offset_y", 8)
+	if victory:
+		title.material = UK.shine(0.0, 0.7, 0.45)
 	box.add_child(title)
 
+	if not endless:
+		stars_ctl = BigStars.new()
+		stars_ctl.custom_minimum_size = Vector2(560, 160)
+		stars_ctl.got = stats.get("stars", [false, false, false])
+		box.add_child(stars_ctl)
+		var sd := Label.new()
+		var parts: Array[String] = []
+		for i in 3:
+			parts.append(("★ " if stars_ctl.got[i] else "☆ ") + GameData.STAR_DESC[i])
+		sd.text = "   ".join(parts)
+		sd.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		sd.add_theme_font_size_override("font_size", 20)
+		sd.add_theme_color_override("font_color", Color("7a5f50"))
+		box.add_child(sd)
+
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", UK.glass(0.85, 30))
+	box.add_child(card)
+	var cbox := VBoxContainer.new()
+	cbox.add_theme_constant_override("separation", 6)
+	card.add_child(cbox)
 	var rec: Dictionary = stats.get("records", {})
 	if endless:
-		_stat_line(box, "생존 시간", GameData.format_time(stats.get("time", 0.0)), rec.get("endless_time", false))
-		_stat_line(box, "처치한 보스", "%d마리" % stats.get("bosses", 0), rec.get("endless_bosses", false))
+		_stat_line(cbox, "생존 시간", GameData.format_time(stats.get("time", 0.0)), rec.get("endless_time", false))
+		_stat_line(cbox, "처치한 보스", "%d마리" % stats.get("bosses", 0), rec.get("endless_bosses", false))
 	else:
-		_stat_line(box, "생존 시간", GameData.format_time(stats.get("time", 0.0)), rec.get("time", false))
-	_stat_line(box, "도달 레벨", "Lv.%d" % stats.get("level", 1), rec.get("level", false))
-	_stat_line(box, "처치 수", str(stats.get("kills", 0)), rec.get("kills", false))
+		_stat_line(cbox, "생존 시간", GameData.format_time(stats.get("time", 0.0)), rec.get("time", false))
+	_stat_line(cbox, "도달 레벨", "Lv.%d" % stats.get("level", 1), rec.get("level", false))
+	_stat_line(cbox, "처치 수", str(stats.get("kills", 0)), rec.get("kills", false))
 
 	var bonus_text := "주운 코인 %d" % stats.get("coins_raw", 0)
-	if stats.get("victory", false):
-		bonus_text += " + 클리어 보너스 50"
+	if victory:
+		bonus_text += " + 클리어 보너스 %d" % stats.get("bonus", 0)
 	elif endless and int(stats.get("bonus", 0)) > 0:
 		bonus_text += " + 보스 보너스 %d" % stats.get("bonus", 0)
+	if int(stats.get("new_stars", 0)) > 0:
+		bonus_text += "\n새 별 %d개 → +%d코인" % [stats["new_stars"], stats["new_stars"] * GameData.STAR_REWARD]
 	var bonus := Label.new()
 	bonus.text = bonus_text
 	bonus.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bonus.add_theme_font_size_override("font_size", 24)
 	bonus.add_theme_color_override("font_color", Color("9a8070"))
-	box.add_child(bonus)
+	cbox.add_child(bonus)
 
-	coin_label = Label.new()
-	coin_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	coin_label.add_theme_font_size_override("font_size", 52)
-	coin_label.add_theme_color_override("font_color", Color("c98a12"))
-	coin_label.text = "+0 코인"
-	box.add_child(coin_label)
+	var ch := HBoxContainer.new()
+	ch.alignment = BoxContainer.ALIGNMENT_CENTER
+	ch.add_theme_constant_override("separation", 10)
+	box.add_child(ch)
+	ch.add_child(UK.Icon.new("coin", 64.0, true))
+	coin_label = UK.outlined_label("+0", 60, Color("ffd34d"), BROWN, 14)
+	ch.add_child(coin_label)
+
+	if stats.get("unlocked", false):
+		var ul := UK.outlined_label("새 스테이지가 열렸어요!", 36, Color("ff6fa0"), Color.WHITE, 10)
+		ul.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		ul.material = UK.shine(0.3, 0.6, 0.6)
+		box.add_child(ul)
+	var mdone := GameData.claimable_missions()
+	if mdone > 0:
+		var ml := Label.new()
+		ml.text = "받을 수 있는 미션 보상 %d개 (메뉴 → 미션)" % mdone
+		ml.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		ml.add_theme_font_size_override("font_size", 24)
+		ml.add_theme_color_override("font_color", Color("3f8ac9"))
+		box.add_child(ml)
 
 	var retry := Button.new()
-	retry.text = "다시 도전 (Enter)"
-	retry.custom_minimum_size = Vector2(460, 96)
+	retry.text = "다음 스테이지 (Enter)" if stats.get("unlocked", false) else "다시 도전 (Enter)"
+	retry.custom_minimum_size = Vector2(480, 100)
+	retry.add_theme_font_size_override("font_size", 38)
+	UK.style_button(retry, Color("ff8fab"), BROWN, Color.WHITE, 30)
+	retry.add_theme_color_override("font_outline_color", Color("c2506f"))
+	retry.add_theme_constant_override("outline_size", 8)
+	retry.material = UK.shine(0.2, 0.5, 0.3)
 	retry.pressed.connect(func(): retry_pressed.emit())
 	box.add_child(retry)
 	var menu := Button.new()
 	menu.text = "메인으로 (Esc)"
-	menu.custom_minimum_size = Vector2(460, 96)
+	menu.custom_minimum_size = Vector2(480, 90)
 	menu.pressed.connect(func(): menu_pressed.emit())
 	box.add_child(menu)
 
+	confetti = UK.Confetti.new()
+	confetti.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(confetti)
+
+	# 등장 연출: 제목 쿵 → 별 하나씩 → 코인 카운트
+	title.pivot_offset = Vector2(300, 50)
+	title.resized.connect(func(): title.pivot_offset = title.size / 2.0)
+	title.scale = Vector2(2.0, 2.0)
+	title.modulate.a = 0.0
 	var tw := create_tween()
-	tw.tween_interval(0.3)
+	tw.tween_property(title, "modulate:a", 1.0, 0.12)
+	tw.parallel().tween_property(title, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if victory:
+		tw.tween_callback(func(): confetti.burst(Vector2(size.x / 2.0, size.y * 0.3), 70, 1000.0))
+	if stars_ctl:
+		for i in 3:
+			tw.tween_interval(0.12)
+			tw.tween_method(func(v): stars_ctl.shown[i] = v, 0.0, 1.0, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			if stars_ctl.got[i]:
+				tw.tween_callback(func(): confetti.burst(stars_ctl.global_position + Vector2(stars_ctl.size.x / 2.0 + (i - 1) * 150.0, 80), 16, 520.0))
 	tw.tween_method(_set_coins, 0.0, float(stats.get("coins", 0)), 1.0).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_callback(func():
+		coin_label.pivot_offset = coin_label.size / 2.0
+		coin_label.scale = Vector2(1.3, 1.3)
+		create_tween().tween_property(coin_label, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK))
 
 
 func _set_coins(v) -> void:
-	coin_label.text = "+%d 코인" % int(v)
+	coin_label.text = "+%d" % int(v)
 
 
 func _stat_line(box: VBoxContainer, label: String, value: String, is_record: bool) -> void:
+	var hb := HBoxContainer.new()
+	hb.custom_minimum_size = Vector2(500, 0)
+	box.add_child(hb)
 	var l := Label.new()
-	l.text = "%s   %s%s" % [label, value, "   신기록!" if is_record else ""]
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.add_theme_font_size_override("font_size", 34)
+	l.text = label
+	l.add_theme_font_size_override("font_size", 32)
+	l.add_theme_color_override("font_color", Color("8a6f60"))
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hb.add_child(l)
+	var v := Label.new()
+	v.text = value + ("  신기록!" if is_record else "")
+	v.add_theme_font_size_override("font_size", 34)
 	if is_record:
-		l.add_theme_color_override("font_color", Color("ff6b81"))
-	box.add_child(l)
+		v.add_theme_color_override("font_color", Color("ff6b81"))
+	hb.add_child(v)
 
 
 func _unhandled_input(event: InputEvent) -> void:

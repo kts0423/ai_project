@@ -136,13 +136,28 @@ func _process(_delta: float) -> void:
 			seen["boss_frost"] = true
 		run.kill_silent(hive)
 		run.kill_silent(fr)
+	# 대시 회피: 탄이 통과하고, 대시 1번에 1회만 쿨타임 환급
+	if frames == 70:
+		var pl = run.player
+		pl.dash_cd = 0.0
+		pl.try_dash()
+		var cd0: float = pl.dash_cd
+		var hp0: float = pl.hp
+		var nb: int = run.hazards.bullets.size()
+		run.enemy_shoot(pl.position, Vector2.ZERO, 10.0, 50.0, Color.WHITE)
+		run.enemy_shoot(pl.position, Vector2.ZERO, 10.0, 50.0, Color.WHITE)
+		run._update_hazards(0.001)
+		if run.dodges == 1 and is_equal_approx(pl.dash_cd, cd0 - run.DODGE_REFUND) and pl.hp == hp0 \
+				and run.hazards.bullets.size() == nb + 2:
+			seen["dodge"] = true
+		run.hazards.bullets.clear()
 	if frames == 900 and phase == 0:
 		phase = 1
 		for id in ["petal", "meteor", "bubble", "spirit", "honey"]:
 			run.player.evolved[id] = true
 	if frames == 1800:
 		var need := ["petal", "meteor", "bubble", "bubble_trap", "meteor_burn", "spirit", "zone_slime", "zone_zap",
-			"frog_jump", "healer_heal", "thief_flee", "thief_coins", "thief_escape", "pet_shot", "honey", "honey_dmg", "banish", "boss_hive", "boss_frost"]
+			"frog_jump", "healer_heal", "thief_flee", "thief_coins", "thief_escape", "pet_shot", "honey", "honey_dmg", "banish", "boss_hive", "boss_frost", "dodge"]
 		var missing: Array = []
 		for k in need:
 			if not seen.has(k):

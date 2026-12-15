@@ -26,6 +26,7 @@ var weapons := {}   # id -> level
 var passives := {}  # id -> level
 var evolved := {}   # id -> true (조합 진화 완료)
 var banned := {}    # id -> true (이번 판에서 제외한 카드)
+var dodged := false  # 이번 대시로 이미 회피 보상을 받았는지
 
 var move_input := Vector2.ZERO
 var facing := Vector2.RIGHT
@@ -49,6 +50,7 @@ func try_dash() -> bool:
 	dash_dir = move_input.normalized() if move_input.length() > 0.1 else facing
 	dash_t = DASH_TIME
 	dash_cd = DASH_CD * cooldown_mult
+	dodged = false
 	return true
 
 

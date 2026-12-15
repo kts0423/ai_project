@@ -323,6 +323,16 @@ func _ready() -> void:
 	boss_box.add_child(boss_name_label)
 	boss_bar = _make_bar(Color("ff6b81"), 26)
 	boss_box.add_child(boss_bar)
+	# 50% 지점 눈금: 여기서 보스가 화나요 (2페이즈)
+	var tick := ColorRect.new()
+	tick.color = Color("6b4f3f")
+	tick.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tick.anchor_left = 0.5
+	tick.anchor_right = 0.5
+	tick.anchor_bottom = 1.0
+	tick.offset_left = -2
+	tick.offset_right = 2
+	boss_bar.add_child(tick)
 
 	banner_label = _label(48)
 	banner_label.set_anchors_preset(Control.PRESET_CENTER)
@@ -559,7 +569,7 @@ func update_info(r) -> void:
 	coin_label.text = "코인 %d" % r.coins
 	if r.boss != null and not r.boss.dead:
 		boss_box.visible = true
-		boss_name_label.text = r.boss.TYPES[r.boss.kind]["name"]
+		boss_name_label.text = r.boss.TYPES[r.boss.kind]["name"] + ("  (화남!)" if r.boss.enraged else "")
 		boss_bar.max_value = r.boss.max_hp
 		boss_bar.value = r.boss.hp
 	else:

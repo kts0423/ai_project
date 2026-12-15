@@ -135,7 +135,15 @@ func _ready() -> void:
 	player.speed *= 1.0 + 0.04 * GameData.get_level("speed")
 	player.magnet *= 1.0 + 0.12 * GameData.get_level("magnet")
 	rerolls = GameData.get_level("reroll")
-	player.weapons["star"] = 1
+	# 캐릭터 특성
+	var ch: Dictionary = GameData.CHARACTERS[GameData.selected_char]
+	player.skin = ch["skin"]
+	player.max_hp = maxf(40.0, player.max_hp + float(ch["hp"]))
+	player.hp = player.max_hp
+	player.damage_mult += float(ch["power"])
+	player.speed *= 1.0 + float(ch["speed"])
+	player.magnet *= 1.0 + float(ch["magnet"])
+	player.weapons[ch["weapon"]] = 1
 	xp_next = _xp_for(level)
 
 	atmosphere = Atmosphere.new()

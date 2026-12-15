@@ -107,6 +107,18 @@ func _process(delta: float) -> void:
 		61:
 			if t > 0.6:
 				_shot("pets.png")
+				_menu()._open_daily()
+				step = 62
+				t = 0.0
+		62:
+			if t > 0.6:
+				_shot("daily.png")
+				_menu()._open_history()
+				step = 63
+				t = 0.0
+		63:
+			if t > 0.6:
+				_shot("history.png")
 				_menu()._close_popup()
 				GameData.selected_stage = 11
 				_menu()._apply_stage(false)

@@ -1105,6 +1105,17 @@ func _on_boss_killed(pos: Vector2) -> void:
 			e.dead = true
 			e.visible = false
 			fx.burst(e.position, e.color, 6)
+	# 바닥에 남은 코인은 자동으로 회수 (이겼는데 코인을 못 줍는 아쉬움 방지)
+	var swept := 0
+	for k in pickups:
+		if not k.dead and k.kind == "coin":
+			swept += int(k.value)
+			k.dead = true
+			k.visible = false
+			hud.fly_coin(k.position)
+	if swept > 0:
+		coins += swept
+		fx.text(player.position + Vector2(-70, -90), "남은 코인 +%d" % swept, Color("ffd34d"), 32, 1.4)
 	_finish(true)
 
 
@@ -1366,6 +1377,7 @@ func _finish(victory: bool) -> void:
 		"coins_raw": coins, "coins": earned, "records": rec, "mode": mode,
 		"bosses": bosses_killed, "bonus": bonus, "stage": stage, "stars": stars,
 		"new_stars": new_stars, "evolutions": evolutions, "dmg_by_src": dmg_by_src.duplicate(), "best_streak": best_streak, "hard": hard, "hard_first": hard_first, "first_win": first_win,
+		"boss_left": (boss.hp / boss.max_hp) if (not victory and boss != null and not boss.dead) else -1.0,
 		"unlocked": GameData.max_stage > prev_max,
 	}
 	stats["account"] = GameData.add_account_xp(GameData.run_account_xp(kills, time, victory, bosses_killed if mode == "endless" else 0))

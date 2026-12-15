@@ -951,10 +951,14 @@ func _open_achievements() -> void:
 		vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		hb.add_child(vb)
 		var tl := Label.new()
-		var unit := "초" if a[2] == "endless" else ""
-		tl.text = "%s  (%d%s)" % [a[1], a[3], unit]
+		tl.text = a[1]
 		tl.add_theme_font_size_override("font_size", 26)
 		vb.add_child(tl)
+		var gl := Label.new()
+		gl.text = "%s  (%d / %d)" % [GameData.ach_goal_text(a), mini(GameData.ach_progress(a[2]), a[3]), a[3]]
+		gl.add_theme_font_size_override("font_size", 19)
+		gl.add_theme_color_override("font_color", Color("8a6f60"))
+		vb.add_child(gl)
 		var bar := ProgressBar.new()
 		bar.show_percentage = false
 		bar.custom_minimum_size = Vector2(0, 16)

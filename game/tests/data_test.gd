@@ -61,6 +61,7 @@ func _ready() -> void:
 		_check(not ids.has(a[0]), "업적 id 중복 " + a[0])
 		ids[a[0]] = true
 		_check(int(a[3]) > 0 and int(a[4]) > 0, "업적 목표/보상 " + a[0])
+		_check(GameData.ACH_GOAL_TEXT.has(a[2]), "업적 설명 없음 " + a[2])
 	for a in GameData.ACHIEVEMENTS:
 		if a[0] == "mob2":
 			_check(int(a[3]) == Enemy.TYPES.size(), "몬스터 박사 목표 = 몬스터 종류 수 (%d)" % Enemy.TYPES.size())

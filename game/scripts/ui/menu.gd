@@ -138,8 +138,10 @@ func _ready() -> void:
 	box.add_child(quick)
 
 	var hint := Label.new()
-	hint.text = "Enter 모험 · E 무한 · ←/→ 스테이지 · 1 출석 · 2 미션 · 3 순찰 · 4 설정 · 5 업적 · 6 도감 · 7 펫"
+	hint.text = "Enter 모험 · E 무한 · ←/→ 스테이지 · H 어려움\n1 출석 · 2 미션 · 3 순찰 · 4 설정 · 5 업적 · 6 도감 · 7 펫"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.custom_minimum_size.x = 560
 	hint.add_theme_font_size_override("font_size", 20)
 	hint.add_theme_color_override("font_color", Color(BROWN, 0.6))
 	box.add_child(hint)
@@ -193,7 +195,7 @@ func _top_bar() -> Control:
 	cp.add_child(ch)
 	ch.add_child(UK.Icon.new("coin", 44.0))
 	coin_label = UK.outlined_label("0", 34, Color("c98a12"), Color.WHITE, 6)
-	coin_label.custom_minimum_size = Vector2(110, 0)
+	coin_label.custom_minimum_size = Vector2(96, 0)
 	ch.add_child(coin_label)
 	hb.add_child(cp)
 	var sp := Control.new()

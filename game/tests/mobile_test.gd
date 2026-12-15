@@ -19,6 +19,7 @@ func _check(cond: bool, msg: String) -> void:
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	GameData.reset_save()
+	GameData.total_runs = 1  # 출석·미션 등 모든 메뉴 칸이 보이는 상태로 폭 점검
 	main = load("res://scripts/main.gd").new()
 	add_child(main)
 
@@ -29,6 +30,9 @@ func _process(delta: float) -> void:
 		0:
 			if t > 0.3:
 				var menu = main.current.get_child(0)
+				# 메뉴 내용이 화면 폭(720)을 넘으면 옆으로 밀려 잘림 (예전 버그 재발 방지)
+				var mw: float = menu.get_child(1).get_child(0).get_combined_minimum_size().x
+				_check(mw <= 720.0, "메뉴 내용 폭 %.0f ≤ 720" % mw)
 				menu._open_attend()
 				main._notification(NOTIFICATION_WM_GO_BACK_REQUEST)
 				_check(menu.popup == null, "메뉴: 뒤로가기로 창 닫기")
@@ -65,6 +69,12 @@ func _process(delta: float) -> void:
 				run.joystick._input(tev)
 				_check(run.joystick.touch_index == -1, "대시 버튼 터치는 조이스틱 무시")
 				run.player.position = p0
+				GameData.left_hand = true
+				run.hud.place_dash_button()
+				var lx: float = run.hud.dash_btn.get_global_rect().position.x
+				GameData.left_hand = false
+				run.hud.place_dash_button()
+				_check(lx < 100.0 and run.hud.dash_btn.get_global_rect().position.x > 400.0, "왼손 모드: 대시 버튼 위치 바뀜")
 				# 부활 깃털 + 보스 2페이즈 + 콤보
 				run.revives = 1
 				run.player.invuln = 0.0

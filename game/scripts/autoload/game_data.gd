@@ -111,6 +111,7 @@ const ACHIEVEMENTS := [
 ]
 var gfx_quality: int = 2  # 0 낮음(분위기 효과 끔), 1 보통(입자 절반), 2 높음
 var screen_shake := true
+var left_hand := false  # 왼손 모드: 대시 버튼을 왼쪽 아래로
 var battery_saver := false  # 켜면 30fps로 제한 (휴대폰 배터리·발열 절약)
 var damage_numbers := true
 var date_override := ""         # 테스트용 오늘 날짜
@@ -677,6 +678,7 @@ func save_game() -> void:
 		"gfx_quality": gfx_quality,
 		"screen_shake": screen_shake,
 		"battery_saver": battery_saver,
+		"left_hand": left_hand,
 		"account_level": account_level,
 		"first_win_date": first_win_date,
 		"owned_pets": owned_pets,
@@ -764,6 +766,7 @@ func load_game() -> void:
 	gfx_quality = clampi(int(parsed.get("gfx_quality", 2)), 0, 2)
 	screen_shake = bool(parsed.get("screen_shake", true))
 	battery_saver = bool(parsed.get("battery_saver", false))
+	left_hand = bool(parsed.get("left_hand", false))
 	account_level = maxi(1, int(parsed.get("account_level", 1)))
 	first_win_date = str(parsed.get("first_win_date", ""))
 	var op = parsed.get("owned_pets", {})

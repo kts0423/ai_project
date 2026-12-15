@@ -752,6 +752,8 @@ func _claim_all_in_popup() -> void:
 		for i in GameData.daily_missions.size():
 			total += GameData.claim_mission(i)
 		total += GameData.claim_mission_bonus()
+		for i in GameData.WEEKLY.size():
+			total += GameData.claim_weekly(i)
 		_reward(total)
 		_open_missions()
 
@@ -1037,4 +1039,39 @@ func _open_missions() -> void:
 		_reward(GameData.claim_mission_bonus())
 		_open_missions())
 	box.add_child(bonus)
+	# 주간 미션: 한 줄짜리 작은 칸
+	GameData.ensure_weekly()
+	var wt := UK.outlined_label("주간 미션 (월요일마다 초기화)", 26, Color("3f8ac9"), Color.WHITE, 6)
+	wt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(wt)
+	for i in GameData.WEEKLY.size():
+		var wm: Array = GameData.WEEKLY[i]
+		var prog: int = int(GameData.weekly_progress.get(wm[0], 0))
+		var claimed: bool = GameData.weekly_claimed.has(wm[0])
+		var wp := PanelContainer.new()
+		wp.add_theme_stylebox_override("panel", UK.chunky(Color("eaf6ff") if not claimed else Color("ece6dc"), BROWN, 18, 4, false))
+		var whb := HBoxContainer.new()
+		whb.add_theme_constant_override("separation", 10)
+		wp.add_child(whb)
+		var wl := Label.new()
+		wl.text = "%s  %d/%d" % [String(wm[1]) % int(wm[2]), prog, int(wm[2])]
+		wl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		wl.add_theme_font_size_override("font_size", 22)
+		whb.add_child(wl)
+		var wb := Button.new()
+		wb.custom_minimum_size = Vector2(120, 56)
+		wb.focus_mode = Control.FOCUS_NONE
+		wb.add_theme_font_size_override("font_size", 22)
+		UK.style_button(wb, Color("9be39f"), Color("3f7a45"), Color.WHITE, 16)
+		if claimed:
+			wb.text = "완료"
+			wb.disabled = true
+		else:
+			wb.text = "+%d" % int(wm[3])
+			wb.disabled = not GameData.weekly_done(i)
+		wb.pressed.connect(func():
+			_reward(GameData.claim_weekly(i))
+			_open_missions())
+		whb.add_child(wb)
+		box.add_child(wp)
 	_close_btn(box)

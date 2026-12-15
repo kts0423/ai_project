@@ -267,6 +267,14 @@ func mission_done(m: Dictionary) -> bool:
 ## 한 판이 끝나면 미션 진행도를 올립니다.
 func add_mission_progress(stats: Dictionary) -> void:
 	ensure_daily()
+	ensure_weekly()
+	for wm in WEEKLY:
+		var wv := 0
+		match String(wm[0]):
+			"kills": wv = int(stats.get("kills", 0))
+			"boss": wv = int(stats.get("bosses", 0))
+			"runs": wv = 1
+		weekly_progress[wm[0]] = mini(int(wm[2]), int(weekly_progress.get(wm[0], 0)) + wv)
 	for m in daily_missions:
 		var id: String = m["id"]
 		if id == "level":
@@ -285,7 +293,11 @@ func add_mission_progress(stats: Dictionary) -> void:
 
 func claimable_missions() -> int:
 	ensure_daily()
+	ensure_weekly()
 	var n := 0
+	for i in WEEKLY.size():
+		if weekly_done(i) and not weekly_claimed.has(WEEKLY[i][0]):
+			n += 1
 	for m in daily_missions:
 		if mission_done(m) and not m["claimed"]:
 			n += 1
@@ -309,6 +321,45 @@ func all_missions_claimed() -> bool:
 		if not m["claimed"]:
 			return false
 	return daily_missions.size() > 0
+
+
+# ---------------------------------------------------------------- 주간 미션 (월요일마다 새로 시작)
+const WEEKLY := [["kills", "이번 주 적 %d마리 처치", 2500, 200], ["boss", "이번 주 보스 %d마리 처치", 6, 200],
+	["runs", "이번 주 %d판 하기", 12, 200]]
+var weekly_key := -1
+var weekly_progress: Dictionary = {}
+var weekly_claimed: Dictionary = {}
+
+
+## 1970-01-05(월요일)부터 센 주 번호
+func week_index() -> int:
+	var unix := Time.get_unix_time_from_datetime_string(today() + "T00:00:00")
+	return int(floor((unix - 345600) / 604800.0))
+
+
+func ensure_weekly() -> void:
+	var w := week_index()
+	if w == weekly_key:
+		return
+	weekly_key = w
+	weekly_progress = {}
+	weekly_claimed = {}
+	save_game()
+
+
+func weekly_done(i: int) -> bool:
+	return int(weekly_progress.get(WEEKLY[i][0], 0)) >= int(WEEKLY[i][2])
+
+
+func claim_weekly(i: int) -> int:
+	ensure_weekly()
+	var id: String = WEEKLY[i][0]
+	if weekly_claimed.has(id) or not weekly_done(i):
+		return 0
+	weekly_claimed[id] = true
+	coins += int(WEEKLY[i][3])
+	save_game()
+	return int(WEEKLY[i][3])
 
 
 func claim_mission_bonus() -> int:
@@ -583,6 +634,9 @@ func save_game() -> void:
 		"gfx_quality": gfx_quality,
 		"screen_shake": screen_shake,
 		"account_level": account_level,
+		"weekly_key": weekly_key,
+		"weekly_progress": weekly_progress,
+		"weekly_claimed": weekly_claimed,
 		"account_xp": account_xp,
 		"hard_mode": hard_mode,
 		"hard_clears": hard_clears,
@@ -663,6 +717,11 @@ func load_game() -> void:
 	gfx_quality = clampi(int(parsed.get("gfx_quality", 2)), 0, 2)
 	screen_shake = bool(parsed.get("screen_shake", true))
 	account_level = maxi(1, int(parsed.get("account_level", 1)))
+	weekly_key = int(parsed.get("weekly_key", -1))
+	var wp = parsed.get("weekly_progress", {})
+	weekly_progress = wp if typeof(wp) == TYPE_DICTIONARY else {}
+	var wc = parsed.get("weekly_claimed", {})
+	weekly_claimed = wc if typeof(wc) == TYPE_DICTIONARY else {}
 	account_xp = maxi(0, int(parsed.get("account_xp", 0)))
 	hard_mode = bool(parsed.get("hard_mode", false))
 	var hc = parsed.get("hard_clears", {})
@@ -734,6 +793,9 @@ func reset_save() -> void:
 	hard_clears = {}
 	account_level = 1
 	account_xp = 0
+	weekly_key = -1
+	weekly_progress = {}
+	weekly_claimed = {}
 	save_game()
 
 

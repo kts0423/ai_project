@@ -268,7 +268,7 @@ func _make_card(ch: Dictionary, i: int) -> Button:
 	lv_l.add_theme_color_override("font_color", Color("9a8070"))
 	top.add_child(lv_l)
 	var desc := Label.new()
-	desc.text = ch["desc"]
+	desc.text = UK.wrap_ko(ch["desc"], 22)
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.add_theme_font_size_override("font_size", 24)
 	desc.add_theme_color_override("font_color", Color("7a5f50"))

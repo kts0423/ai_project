@@ -84,6 +84,22 @@ void fragment() {
 static var _cache := {}
 
 
+## 한글은 글자 단위로 줄이 바뀌어 한 글자만 다음 줄로 넘어가곤 합니다.
+## 띄어쓰기 단위로 max_chars 글자 안쪽에서 직접 줄을 나눕니다 (원래 줄바꿈은 유지).
+static func wrap_ko(text: String, max_chars: int) -> String:
+	var out: Array[String] = []
+	for para in text.split("\n"):
+		var line := ""
+		for w in para.split(" "):
+			if line != "" and line.length() + 1 + w.length() > max_chars:
+				out.append(line)
+				line = w
+			else:
+				line = w if line == "" else line + " " + w
+		out.append(line)
+	return "\n".join(out)
+
+
 static func shader(code: String) -> Shader:
 	if not _cache.has(code):
 		var s := Shader.new()

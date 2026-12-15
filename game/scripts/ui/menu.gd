@@ -8,6 +8,7 @@ signal endless_pressed
 const UK := preload("res://scripts/ui/ui_kit.gd")
 const UD := preload("res://scripts/ui/ui_draw.gd")
 const Ground := preload("res://scripts/run/ground.gd")
+const Enemy := preload("res://scripts/run/enemy.gd")
 const BROWN := Color("6b4f3f")
 const Settings := preload("res://scripts/ui/settings.gd")
 
@@ -421,7 +422,8 @@ func _apply_stage(animate: bool) -> void:
 	stage_stars.stars = GameData.get_stars(s)
 	stage_stars.queue_redraw()
 	var next_hint := "" if GameData.max_stage > s or s == GameData.STAGE_COUNT else "  ·  깨면 다음 스테이지 열림"
-	stage_info_label.text = "적 체력 ×%.1f · 공격 ×%.2f · 클리어 +%d코인%s\n별: %s" % [
+	stage_info_label.text = "보스: %s · 적 체력 ×%.1f · 공격 ×%.2f · 클리어 +%d코인%s\n별: %s" % [
+		Enemy.TYPES[GameData.stage_boss(s)]["name"],
 		GameData.stage_hp_scale(s), GameData.stage_dmg_scale(s), GameData.stage_clear_bonus(s), next_hint,
 		" / ".join(GameData.STAR_DESC)]
 	prev_btn.disabled = s <= 1

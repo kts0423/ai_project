@@ -92,7 +92,8 @@ var boss_order: Array = []
 var hazards
 var stage := 1  # 모험 모드 스테이지 (1~12)
 var evolutions := 0
-var combo_pitch := 0.0  # 경험치 사탕을 연달아 먹으면 소리가 점점 높아짐
+var combo_pitch := 0.0
+var boss_warned := false  # 경험치 사탕을 연달아 먹으면 소리가 점점 높아짐
 var atmosphere
 
 
@@ -152,6 +153,8 @@ func _ready() -> void:
 	levelup.reroll_requested.connect(_on_reroll)
 	boss_order = Enemy.BOSSES.duplicate()
 	boss_order.shuffle()
+	if mode != "endless":
+		boss_order = [GameData.stage_boss(stage)]
 	Sound.music("battle")
 	if mode != "endless" and stage == 1 and not GameData.tutorial_done:
 		var tut := Tutorial.new()
@@ -312,6 +315,9 @@ func _spawn(delta: float) -> void:
 		hud.banner("왕관 젤리 등장! 보물상자를 노려요", Color("ffb627"))
 	if boss == null and not boss_spawned and time >= next_boss_time:
 		_spawn_boss()
+	elif boss == null and not boss_spawned and not boss_warned and time >= next_boss_time - 4.0:
+		boss_warned = true
+		hud.boss_warning()
 
 
 func _spawn_boss() -> void:
@@ -323,7 +329,8 @@ func _spawn_boss() -> void:
 		boss.max_hp *= 1.0 + 0.35 * bosses_killed
 		boss.hp = boss.max_hp
 	var title := "" if bosses_killed < boss_order.size() else " (강화 %d단계)" % floori(bosses_killed / float(boss_order.size()))
-	hud.banner("%s이(가) 나타났다!%s" % [boss.TYPES[kind]["name"], title], boss.color.darkened(0.2))
+	boss_warned = false
+	hud.boss_cutin(kind, boss.TYPES[kind]["name"] + title, GameData.BOSS_HINTS.get(kind, ""), boss.color)
 	hud.flash(Color(0.2, 0.15, 0.3), 0.35)
 	Sound.play("boss")
 	GameData.vibrate(100)

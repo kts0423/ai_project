@@ -194,6 +194,20 @@ func _bake_enemy_art() -> void:
 
 # ---------------------------------------------------------------- 스테이지
 
+const BOSS_IDS := ["boss", "queen", "golem", "owl"]
+const BOSS_HINTS := {
+	"boss": "붉게 깜빡이면 돌진! 옆으로 피해요",
+	"queen": "원형 탄막은 틈 사이로 빠져나가요",
+	"golem": "빨간 원이 보이면 밖으로 나가요",
+	"owl": "회전 탄막과 순간이동을 조심해요",
+}
+
+
+## 스테이지마다 정해진 보스 (1 먹구름 대왕, 2 젤리 여왕, 3 바위 거인, 4 부엉 박사, 5부터 반복)
+static func stage_boss(stage: int) -> String:
+	return BOSS_IDS[(stage - 1) % BOSS_IDS.size()]
+
+
 static func biome_for_stage(stage: int) -> int:
 	return clampi(floori((stage - 1) / 3.0), 0, 3)
 

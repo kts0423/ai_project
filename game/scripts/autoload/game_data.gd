@@ -235,6 +235,44 @@ var first_win_date := ""
 var best_combo := 0  # 지금까지 최고 연속 처치
 
 
+# ---------------------------------------------------------------- 오늘의 도전
+## 날짜마다 정해지는 규칙 1개 + 열린 스테이지 중 1곳. 하루 첫 클리어에 DAILY_REWARD 코인.
+const DAILY_REWARD := 200
+const DAILY_MODS := {
+	"glass": {"name": "유리 대포", "desc": "공격력 ×1.5, 최대 체력 ×0.6"},
+	"swarm": {"name": "몬스터 대행진", "desc": "적이 1.5배 자주 나옴, 경험치 +30%"},
+	"giant": {"name": "거인의 날", "desc": "적 크기·체력 ×1.3, 코인 ×1.5"},
+	"speedy": {"name": "빨리빨리", "desc": "나와 적 모두 이동 속도 +25%"},
+	"lucky": {"name": "도박사", "desc": "치명타 확률 +25%, 받는 피해 +25%"},
+}
+const DAILY_ORDER := ["glass", "swarm", "giant", "speedy", "lucky"]
+var daily_clear_date := ""
+
+
+func _day_hash() -> int:
+	return absi(("mallang-" + today()).hash())
+
+
+func daily_mod() -> String:
+	return DAILY_ORDER[_day_hash() % DAILY_ORDER.size()]
+
+
+func daily_stage() -> int:
+	return 1 + (_day_hash() / 7) % maxi(1, mini(max_stage, STAGE_COUNT))
+
+
+func daily_cleared() -> bool:
+	return daily_clear_date == today()
+
+
+func take_daily_clear() -> bool:
+	if daily_cleared():
+		return false
+	daily_clear_date = today()
+	save_game()
+	return true
+
+
 func take_first_win() -> bool:
 	if first_win_date == today():
 		return false
@@ -699,6 +737,7 @@ func save_game() -> void:
 		"left_hand": left_hand,
 		"account_level": account_level,
 		"first_win_date": first_win_date,
+		"daily_clear_date": daily_clear_date,
 		"best_combo": best_combo,
 		"owned_pets": owned_pets,
 		"selected_pet": selected_pet,
@@ -788,6 +827,7 @@ func load_game() -> void:
 	left_hand = bool(parsed.get("left_hand", false))
 	account_level = maxi(1, int(parsed.get("account_level", 1)))
 	first_win_date = str(parsed.get("first_win_date", ""))
+	daily_clear_date = str(parsed.get("daily_clear_date", ""))
 	best_combo = int(parsed.get("best_combo", 0))
 	var op = parsed.get("owned_pets", {})
 	owned_pets = op if typeof(op) == TYPE_DICTIONARY else {}
@@ -876,6 +916,7 @@ func reset_save() -> void:
 	owned_pets = {}
 	selected_pet = ""
 	first_win_date = ""
+	daily_clear_date = ""
 	best_combo = 0
 	save_game()
 

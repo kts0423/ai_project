@@ -98,7 +98,8 @@ var shake := 0.0
 var bot_move = null  # 자동 테스트용 이동 입력
 var profile := false  # 성능 측정용 (tests/profile_test)
 var prof := {}
-var mode := "normal"  # "normal" 또는 "endless"
+var mode := "normal"  # "normal", "endless", "daily"(오늘의 도전: 모험 규칙 + 하루 규칙 1개)
+var daily_mod := ""  # 오늘의 도전 규칙 id (GameData.DAILY_MODS)
 var bosses_killed := 0
 var next_boss_time := BOSS_TIME
 var boss_order: Array = []
@@ -174,6 +175,9 @@ func _ready() -> void:
 	player.speed *= 1.0 + float(ch["speed"])
 	player.magnet *= 1.0 + float(ch["magnet"])
 	player.weapons[ch["weapon"]] = 1
+	if mode == "daily":
+		daily_mod = GameData.daily_mod()
+		_apply_daily_player()
 	xp_next = _xp_for(level)
 
 	atmosphere = Atmosphere.new()
@@ -206,6 +210,9 @@ func _ready() -> void:
 	if mode == "endless":
 		next_boss_time = ENDLESS_BOSS_INTERVAL
 		hud.banner("무한 모드! 얼마나 버틸까요?", Color("ff6fd8"))
+	elif mode == "daily":
+		var dm: Dictionary = GameData.DAILY_MODS[daily_mod]
+		hud.banner("오늘의 도전 · %s\n%s" % [dm["name"], dm["desc"]], Color("7ad3ff"))
 	else:
 		if hard:
 			hud.banner("어려움 · 스테이지 %d · %s" % [stage, GameData.STAGE_NAMES[stage - 1]], Color("ff5d73"))
@@ -403,6 +410,8 @@ func _spawn(delta: float) -> void:
 	if boss_dead:
 		return
 	var rate := 1.4 + time * 0.035
+	if daily_mod == "swarm":
+		rate *= 1.5
 	if boss != null:
 		rate *= 0.5
 	spawn_acc += rate * delta
@@ -503,11 +512,36 @@ func _spawn_pos() -> Vector2:
 	return player.position + Vector2(cos(a), sin(a)) * (half.length() + 60.0)
 
 
+## 오늘의 도전 규칙 중 플레이어 쪽 효과
+func _apply_daily_player() -> void:
+	match daily_mod:
+		"glass":
+			player.damage_mult *= 1.5
+			player.max_hp = maxf(30.0, player.max_hp * 0.6)
+			player.hp = player.max_hp
+		"swarm":
+			player.xp_mult += 0.3
+		"giant":
+			player.coin_mult *= 1.5
+		"speedy":
+			player.speed *= 1.25
+		"lucky":
+			player.crit_chance += 0.25
+			player.armor -= 0.25
+
+
 func _spawn_enemy(kind: String, pos: Vector2):
 	var e := Enemy.new()
 	e.run = self
 	e.setup(kind, _hp_scale(), player, _dmg_scale())
 	e.position = pos
+	if daily_mod == "speedy":
+		e.speed *= 1.25
+	elif daily_mod == "giant" and not e.is_boss:
+		e.max_hp *= 1.3
+		e.hp = e.max_hp
+		e.size_mult *= 1.3
+		e.radius *= 1.3
 	if e.is_boss:
 		var art := EnemyArt.new()
 		art.sync(e)
@@ -1383,8 +1417,12 @@ func _finish(victory: bool) -> void:
 		hard_first = GameData.record_hard(stage)
 	if mode == "endless":
 		bonus = 30 * bosses_killed
+	var daily_reward := 0
+	if mode == "daily" and victory and GameData.take_daily_clear():
+		daily_reward = GameData.DAILY_REWARD
+		bonus += daily_reward
 	var first_win := 0
-	if victory and mode != "endless" and GameData.take_first_win():
+	if victory and mode == "normal" and GameData.take_first_win():
 		first_win = bonus
 		bonus += first_win
 	var earned := int(round(coins * greed)) + bonus
@@ -1397,13 +1435,14 @@ func _finish(victory: bool) -> void:
 			star_n += 1
 	var new_stars := 0
 	var prev_max := GameData.max_stage
-	if mode != "endless":
+	if mode == "normal":
 		new_stars = GameData.record_stage(stage, star_n)
 	var stats := {
 		"victory": victory, "time": time, "level": level, "kills": kills,
 		"coins_raw": coins, "coins": earned, "records": rec, "mode": mode,
 		"bosses": bosses_killed, "bonus": bonus, "stage": stage, "stars": stars,
 		"new_stars": new_stars, "evolutions": evolutions, "dmg_by_src": dmg_by_src.duplicate(), "best_streak": best_streak, "hard": hard, "hard_first": hard_first, "first_win": first_win,
+		"daily_reward": daily_reward, "daily_mod": daily_mod,
 		"boss_left": (boss.hp / boss.max_hp) if (not victory and boss != null and not boss.dead) else -1.0,
 		"unlocked": GameData.max_stage > prev_max,
 	}

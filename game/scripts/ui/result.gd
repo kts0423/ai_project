@@ -49,6 +49,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var victory: bool = stats.get("victory", false)
 	var endless: bool = stats.get("mode", "normal") == "endless"
+	var daily: bool = stats.get("mode", "normal") == "daily"
 	var bg := ColorRect.new()
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if victory:
@@ -70,7 +71,12 @@ func _ready() -> void:
 	center.add_child(box)
 
 	var stage: int = stats.get("stage", 1)
-	if not endless:
+	if daily:
+		var dm: Dictionary = GameData.DAILY_MODS.get(stats.get("daily_mod", ""), {"name": "?"})
+		var dl := UK.outlined_label("오늘의 도전 · %s · STAGE %d" % [dm["name"], stage], 30, Color.WHITE, BROWN, 10)
+		dl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		box.add_child(dl)
+	elif not endless:
 		var sl := UK.outlined_label("STAGE %d · %s%s" % [stage, GameData.STAGE_NAMES[stage - 1], "  (어려움)" if stats.get("hard", false) else ""], 30, Color.WHITE, BROWN, 10)
 		sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(sl)
@@ -84,7 +90,7 @@ func _ready() -> void:
 		title.material = UK.shine(0.0, 0.7, 0.45)
 	box.add_child(title)
 
-	if not endless:
+	if not endless and not daily:
 		stars_ctl = BigStars.new()
 		stars_ctl.custom_minimum_size = Vector2(560, 160)
 		stars_ctl.got = stats.get("stars", [false, false, false])
@@ -117,9 +123,12 @@ func _ready() -> void:
 	var bonus_text := "주운 코인 %d" % stats.get("coins_raw", 0)
 	if victory:
 		var fw: int = int(stats.get("first_win", 0))
-		bonus_text += " + 클리어 보너스 %d" % (int(stats.get("bonus", 0)) - fw)
+		var dr: int = int(stats.get("daily_reward", 0))
+		bonus_text += " + 클리어 보너스 %d" % (int(stats.get("bonus", 0)) - fw - dr)
 		if fw > 0:
 			bonus_text += "\n오늘 첫 클리어 보너스 +%d" % fw
+		if dr > 0:
+			bonus_text += "\n오늘의 도전 성공 보상 +%d" % dr
 	elif endless and int(stats.get("bonus", 0)) > 0:
 		bonus_text += " + 보스 보너스 %d" % stats.get("bonus", 0)
 	if int(stats.get("new_stars", 0)) > 0:
@@ -273,6 +282,8 @@ func _next_goal() -> String:
 		return "보스 %d마리 처치 (최고 %d마리)" % [int(stats.get("bosses", 0)) + 1, GameData.best_endless_bosses]
 	var st: Array = stats.get("stars", [])
 	var stage: int = stats.get("stage", 1)
+	if stats.get("mode", "normal") == "daily" and stats.get("victory", false):
+		return "내일은 새 규칙의 도전이 열려요"
 	if not stats.get("victory", false):
 		var bl: float = float(stats.get("boss_left", -1.0))
 		if bl >= 0.0:

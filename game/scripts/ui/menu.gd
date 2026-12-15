@@ -1,9 +1,10 @@
 extends Control
 ## 메인 메뉴: 스테이지 선택(별 3개), 출석·일일 미션·순찰 보상, 영구 강화 상점
-## 키보드: ←/→ 스테이지, Enter 모험, E 무한 모드, 1 출석, 2 미션, 3 순찰 보상 받기, Esc 창 닫기
+## 키보드: ←/→ 스테이지, Enter 모험, E 무한 모드, C 오늘의 도전, 1 출석, 2 미션, 3 순찰 보상 받기, Esc 창 닫기
 
 signal start_pressed
 signal endless_pressed
+signal daily_pressed
 
 const UK := preload("res://scripts/ui/ui_kit.gd")
 const UD := preload("res://scripts/ui/ui_draw.gd")
@@ -31,6 +32,7 @@ var stage_info_label: Label
 var hard_btn: Button
 var stage_stars: MW.StarsRow
 var boss_badge: MW.BossBadge
+var daily_btn: Button
 var prev_btn: Button
 var next_btn: Button
 var attend_badge
@@ -104,22 +106,39 @@ func _ready() -> void:
 	box.add_child(start)
 	_breathe(start)
 
+	var mode_row := HBoxContainer.new()
+	mode_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	mode_row.add_theme_constant_override("separation", 14)
+	box.add_child(mode_row)
 	var endless := Button.new()
-	endless.text = "무한 모드"
-	endless.custom_minimum_size = Vector2(520, 94)
-	endless.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	endless.add_theme_font_size_override("font_size", 38)
+	endless.text = "무한 모드 (E)"
+	endless.custom_minimum_size = Vector2(300, 94)
+	endless.add_theme_font_size_override("font_size", 32)
 	UK.style_button(endless, Color("c9a2ff"), Color("5b3d8a"), Color.WHITE, 30)
 	endless.add_theme_color_override("font_outline_color", Color("7a52b8"))
 	endless.add_theme_constant_override("outline_size", 8)
 	endless.material = UK.shine(0.5, 0.45, 0.3)
 	endless.pressed.connect(func(): endless_pressed.emit())
-	box.add_child(endless)
+	mode_row.add_child(endless)
+	# 오늘의 도전: 날짜마다 규칙 1개, 하루 첫 성공에 보상
+	daily_btn = Button.new()
+	var dm: Dictionary = GameData.DAILY_MODS[GameData.daily_mod()]
+	daily_btn.text = "오늘의 도전 (C)\n%s%s" % [dm["name"], " ✓" if GameData.daily_cleared() else " · +%d" % GameData.DAILY_REWARD]
+	daily_btn.tooltip_text = "%s · 스테이지 %d" % [dm["desc"], GameData.daily_stage()]
+	daily_btn.custom_minimum_size = Vector2(300, 94)
+	daily_btn.add_theme_font_size_override("font_size", 24)
+	UK.style_button(daily_btn, Color("7ad3ff"), Color("2f6f99"), Color.WHITE, 30)
+	daily_btn.add_theme_color_override("font_outline_color", Color("3d8bbf"))
+	daily_btn.add_theme_constant_override("outline_size", 6)
+	daily_btn.pressed.connect(func(): daily_pressed.emit())
+	mode_row.add_child(daily_btn)
 	if not GameData.endless_unlocked():
 		endless.disabled = true
-		endless.text = "무한 모드 (스테이지 1 클리어 시)"
-		endless.add_theme_font_size_override("font_size", 30)
+		endless.text = "무한 모드\n(스테이지 1 클리어)"
+		endless.add_theme_font_size_override("font_size", 24)
 		endless.material = null
+		daily_btn.disabled = true
+		daily_btn.text = "오늘의 도전\n(스테이지 1 클리어)"
 
 	var meta_on := GameData.meta_unlocked()
 	if not meta_on:
@@ -139,7 +158,7 @@ func _ready() -> void:
 	box.add_child(quick)
 
 	var hint := Label.new()
-	hint.text = "Enter 모험 · E 무한 · ←/→ 스테이지 · H 어려움\n1 출석 · 2 미션 · 3 순찰 · 4 설정 · 5 업적 · 6 도감 · 7 펫"
+	hint.text = "Enter 모험 · E 무한 · C 도전 · ←/→ 스테이지 · H 어려움\n1 출석 · 2 미션 · 3 순찰 · 4 설정 · 5 업적 · 6 도감 · 7 펫"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.custom_minimum_size.x = 560
@@ -488,6 +507,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_E:
 			if GameData.endless_unlocked():
 				endless_pressed.emit()
+		KEY_C:
+			if GameData.endless_unlocked():
+				daily_pressed.emit()
 		KEY_H:
 			_toggle_hard()
 		KEY_LEFT, KEY_A:

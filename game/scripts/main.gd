@@ -63,6 +63,7 @@ func _on_back() -> void:
 
 func _swap(n: Node) -> void:
 	get_tree().paused = false
+	Engine.time_scale = 1.0  # 멈칫 연출 중에 화면이 바뀌어도 느린 시간이 남지 않게
 	if current:
 		current.queue_free()
 	current = n

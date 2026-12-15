@@ -130,7 +130,7 @@ func _ready() -> void:
 	UK.style_button(daily_btn, Color("7ad3ff"), Color("2f6f99"), Color.WHITE, 30)
 	daily_btn.add_theme_color_override("font_outline_color", Color("3d8bbf"))
 	daily_btn.add_theme_constant_override("outline_size", 6)
-	daily_btn.pressed.connect(func(): daily_pressed.emit())
+	daily_btn.pressed.connect(_open_daily)
 	mode_row.add_child(daily_btn)
 	if not GameData.endless_unlocked():
 		endless.disabled = true
@@ -493,6 +493,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	if popup != null:
+		if popup.has_meta("daily") and (event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER):
+			get_viewport().set_input_as_handled()
+			daily_pressed.emit()
+			return
 		if event.keycode == KEY_ESCAPE or event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER:
 			get_viewport().set_input_as_handled()
 			_close_popup()
@@ -509,7 +513,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				endless_pressed.emit()
 		KEY_C:
 			if GameData.endless_unlocked():
-				daily_pressed.emit()
+				_open_daily()
 		KEY_H:
 			_toggle_hard()
 		KEY_LEFT, KEY_A:
@@ -759,6 +763,35 @@ func _make_popup(title_text: String) -> VBoxContainer:
 	tw.tween_property(panel, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(panel, "modulate:a", 1.0, 0.15)
 	return box
+
+
+## 오늘의 도전 안내 창: 휴대폰에서도 규칙을 읽고 시작하도록 (툴팁은 터치로 안 보임)
+func _open_daily() -> void:
+	_popup_kind = "daily"
+	var box := _make_popup("오늘의 도전")
+	popup.set_meta("daily", true)
+	var dm: Dictionary = GameData.DAILY_MODS[GameData.daily_mod()]
+	var st := GameData.daily_stage()
+	var l := Label.new()
+	l.text = "규칙: %s\n%s\n\n스테이지 %d · %s\n보스: %s\n\n%s" % [dm["name"], dm["desc"], st, GameData.STAGE_NAMES[st - 1],
+		Enemy.TYPES[GameData.stage_boss(st)]["name"],
+		"오늘 보상은 이미 받았어요 (연습은 언제든 가능)" if GameData.daily_cleared() else "보스를 잡으면 성공! 오늘 첫 성공 보상 +%d코인" % GameData.DAILY_REWARD]
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(560, 0)
+	l.add_theme_font_size_override("font_size", 26)
+	l.add_theme_color_override("font_color", BROWN)
+	box.add_child(l)
+	var go := Button.new()
+	go.text = "도전 시작 (Enter)"
+	go.custom_minimum_size = Vector2(360, 88)
+	go.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	go.focus_mode = Control.FOCUS_NONE
+	go.add_theme_font_size_override("font_size", 30)
+	UK.style_button(go, Color("7ad3ff"), Color("2f6f99"), Color.WHITE, 30)
+	go.pressed.connect(func(): daily_pressed.emit())
+	box.add_child(go)
+	_close_btn(box)
 
 
 func _close_btn(box: VBoxContainer) -> void:

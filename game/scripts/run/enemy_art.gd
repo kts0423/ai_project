@@ -3,6 +3,7 @@ extends Node2D
 ## 상태는 sync() 로 enemy.gd 데이터에서 복사해 옵니다.
 
 const Shapes := preload("res://scripts/util/shapes.gd")
+const A := preload("res://scripts/run/fx_atlas.gd")
 
 var kind := "jelly"
 var max_hp := 10.0
@@ -54,6 +55,11 @@ func _draw() -> void:
 		return
 	# 맞으면 납작해졌다가 돌아오는 말랑한 타격감
 	if is_boss:
+		# 보스 발밑의 그림자 + 은은하게 맥박치는 후광 (이펙트 아틀라스 2장)
+		var at := A.texture()
+		var k := 0.5 + 0.5 * sin(anim_t * 2.5)
+		A.ellipse(self, at, Vector2(0, radius * 0.95), radius * 1.05, radius * 0.3, Color(0, 0, 0, 0.18))
+		A.glow_at(self, at, Vector2.ZERO, radius * (2.0 + 0.15 * k), Color(color.lightened(0.3), 0.22 + 0.12 * k))
 		var sq := squash * 0.35
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0 + sq, 1.0 - sq))
 		_draw_body()

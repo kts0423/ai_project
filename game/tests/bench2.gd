@@ -43,7 +43,8 @@ func _ready() -> void:
 			run.player.evolved[id] = true
 	if args.size() > 2:
 		var m := {"ground": run.ground, "pickup": run.pickup_layer, "enemy": run.enemy_layer, "player": run.player,
-			"weapons": run.weapons, "proj": run.proj_layer, "hazards": run.hazards, "fx": run.fx, "hud": run.hud, "atmo": run.atmosphere}
+			"weapons": run.weapons, "proj": run.proj_layer, "hazards": run.hazards, "fx": run.fx, "hud": run.hud, "atmo": run.atmosphere,
+			"dash": run.hud.dash_btn, "edge": run.hud.edge_marks}
 		for nm in args[2].split(","):
 			if m.has(nm):
 				m[nm].visible = false

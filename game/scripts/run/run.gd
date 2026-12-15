@@ -20,6 +20,7 @@ const Joystick := preload("res://scripts/ui/joystick.gd")
 const U := preload("res://scripts/run/upgrades.gd")
 const Hazards := preload("res://scripts/run/hazards.gd")
 const Atmosphere := preload("res://scripts/run/atmosphere.gd")
+const Tutorial := preload("res://scripts/ui/tutorial.gd")
 
 const BOSS_TIME := 180.0
 const ENDLESS_BOSS_INTERVAL := 150.0
@@ -152,6 +153,11 @@ func _ready() -> void:
 	boss_order = Enemy.BOSSES.duplicate()
 	boss_order.shuffle()
 	Sound.music("battle")
+	if mode != "endless" and stage == 1 and not GameData.tutorial_done:
+		var tut := Tutorial.new()
+		tut.run = self
+		tut.last_pos = player.position
+		add_child(tut)
 	if mode == "endless":
 		next_boss_time = ENDLESS_BOSS_INTERVAL
 		hud.banner("무한 모드! 얼마나 버틸까요?", Color("ff6fd8"))

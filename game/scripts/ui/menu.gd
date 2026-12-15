@@ -140,8 +140,28 @@ func _ready() -> void:
 	endless.material = UK.shine(0.5, 0.45, 0.3)
 	endless.pressed.connect(func(): endless_pressed.emit())
 	box.add_child(endless)
+	if not GameData.endless_unlocked():
+		endless.disabled = true
+		endless.text = "무한 모드 (스테이지 1 클리어 시)"
+		endless.add_theme_font_size_override("font_size", 30)
+		endless.material = null
 
-	box.add_child(_quick_row())
+	var meta_on := GameData.meta_unlocked()
+	if not meta_on:
+		var lock := Label.new()
+		lock.text = "첫 모험을 마치면 출석 · 미션 · 순찰 보상 · 영구 강화가 열려요!"
+		lock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lock.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lock.add_theme_font_size_override("font_size", 26)
+		lock.add_theme_color_override("font_color", BROWN)
+		lock.custom_minimum_size = Vector2(560, 0)
+		var lp := PanelContainer.new()
+		lp.add_theme_stylebox_override("panel", UK.glass(0.7))
+		lp.add_child(lock)
+		box.add_child(lp)
+	var quick := _quick_row()
+	quick.visible = meta_on
+	box.add_child(quick)
 
 	var hint := Label.new()
 	hint.text = "Enter 모험 · E 무한 · ←/→ 스테이지 · 1 출석 · 2 미션 · 3 순찰 · 4 설정"
@@ -151,9 +171,11 @@ func _ready() -> void:
 	box.add_child(hint)
 
 	var shop_title := UK.outlined_label("영구 강화", 42, Color.WHITE, BROWN, 12)
+	shop_title.visible = meta_on
 	box.add_child(shop_title)
 	shop_box = VBoxContainer.new()
 	shop_box.add_theme_constant_override("separation", 12)
+	shop_box.visible = meta_on
 	box.add_child(shop_box)
 
 	record_label = Label.new()
@@ -238,12 +260,15 @@ func _stage_panel() -> Control:
 	vb.add_child(stage_num_label)
 	stage_name_label = UK.outlined_label("", 44, BROWN, Color.WHITE, 8)
 	stage_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stage_name_label.clip_text = true
 	vb.add_child(stage_name_label)
 	stage_stars = StarsRow.new()
 	stage_stars.custom_minimum_size = Vector2(0, 58)
 	vb.add_child(stage_stars)
 	stage_info_label = Label.new()
 	stage_info_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stage_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	stage_info_label.custom_minimum_size = Vector2(380, 0)
 	stage_info_label.add_theme_font_size_override("font_size", 21)
 	stage_info_label.add_theme_color_override("font_color", Color("8a6f60"))
 	vb.add_child(stage_info_label)
@@ -354,17 +379,21 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_ENTER, KEY_KP_ENTER:
 			start_pressed.emit()
 		KEY_E:
-			endless_pressed.emit()
+			if GameData.endless_unlocked():
+				endless_pressed.emit()
 		KEY_LEFT, KEY_A:
 			_change_stage(-1)
 		KEY_RIGHT, KEY_D:
 			_change_stage(1)
 		KEY_1:
-			_open_attend()
+			if GameData.meta_unlocked():
+				_open_attend()
 		KEY_2:
-			_open_missions()
+			if GameData.meta_unlocked():
+				_open_missions()
 		KEY_3:
-			_claim_idle()
+			if GameData.meta_unlocked():
+				_claim_idle()
 		KEY_4:
 			_open_settings()
 		_:

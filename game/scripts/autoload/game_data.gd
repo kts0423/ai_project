@@ -60,6 +60,7 @@ var now_override: float = -1.0
 var sfx_volume: float = 0.8
 var music_volume: float = 0.6
 var vibration := true
+var tutorial_done := false
 var gfx_quality: int = 2  # 0 낮음(분위기 효과 끔), 1 보통(입자 절반), 2 높음  # 테스트용 현재 시각
 var date_override := ""         # 테스트용 오늘 날짜
 
@@ -382,6 +383,15 @@ func ground_texture(biome: int) -> Texture2D:
 	return ground_texs.get(biome, null)
 
 
+## 처음엔 단순하게: 첫 모험을 마쳐야 출석·미션·순찰·강화가, 스테이지 1을 깨야 무한 모드가 열립니다.
+func meta_unlocked() -> bool:
+	return total_runs >= 1
+
+
+func endless_unlocked() -> bool:
+	return max_stage >= 2 or best_endless_time > 0.0
+
+
 func get_level(id: String) -> int:
 	return int(meta_levels.get(id, 0))
 
@@ -452,6 +462,7 @@ func save_game() -> void:
 		"music_volume": music_volume,
 		"vibration": vibration,
 		"gfx_quality": gfx_quality,
+		"tutorial_done": tutorial_done,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f == null:
@@ -500,6 +511,7 @@ func load_game() -> void:
 	music_volume = clampf(float(parsed.get("music_volume", 0.6)), 0.0, 1.0)
 	vibration = bool(parsed.get("vibration", true))
 	gfx_quality = clampi(int(parsed.get("gfx_quality", 2)), 0, 2)
+	tutorial_done = bool(parsed.get("tutorial_done", total_runs > 0))
 	meta_levels = {}
 	var ml = parsed.get("meta_levels", {})
 	if typeof(ml) == TYPE_DICTIONARY:
@@ -527,6 +539,7 @@ func reset_save() -> void:
 	attend_count = 0
 	attend_last = ""
 	idle_last = now()
+	tutorial_done = false
 	save_game()
 
 

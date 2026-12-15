@@ -61,6 +61,11 @@
 | 바위 거인 | 발밑에 빨간 예고 원 → 1초 뒤 충격파, 주변 낙석 |
 | 부엉 박사 | 3겹 회전 탄막, 순간이동 |
 
+## 처음 하는 사람
+
+- 첫 판(스테이지 1)에는 안내가 나옵니다: 이동 → 자동 공격·경험치 → 강화 카드 고르기 → 보스와 별 조건. 직접 해 보면 다음 안내로 넘어가고, "건너뛰기"로 끌 수 있습니다. 한 번 끝나면 다시 나오지 않습니다.
+- 처음엔 메뉴를 단순하게: 첫 모험을 마치면 출석·미션·순찰 보상·영구 강화가, 스테이지 1을 깨면 무한 모드가 열립니다.
+
 ## 설정
 
 메뉴 오른쪽 위 **설정**(키 4) 또는 전투 중 일시정지 화면의 **설정 열기**: 효과음·배경음악 음량, 진동(휴대폰에서 피격·보스·진화 때), 그래픽 품질(낮음 = 화면 분위기 효과와 떠다니는 입자 끔·이펙트 입자 40%, 보통 = 입자 절반·이펙트 70%, 높음 = 전부). 설정은 저장됩니다.
@@ -145,6 +150,7 @@ godot --path game --rendering-driver opengl3 res://tests/gallery.tscn -- <폴더
 godot --path game res://tests/bench.tscn                                          # 고정 장면 성능(드로우콜/도형 수)
 godot --path game res://tests/profile_test.tscn -- endless 420 2                  # 시간대별 성능 기록
 godot --headless --path game res://tests/sound_test.tscn -- <폴더>  # 소리 합성 점검(무음·클리핑), 폴더에 wav 저장
+godot --headless --path game res://tests/tutorial_test.tscn # 첫 판 안내 진행, 처음 메뉴 잠금
 godot --headless --path game res://tests/mobile_test.tscn   # 뒤로가기·앱 전환 처리
 godot --headless --path game res://tests/meta_test.tscn     # 스테이지·별, 출석, 미션, 순찰 보상, 저장/불러오기
 godot --path game --rendering-driver opengl3 res://tests/visual_tour.tscn -- <폴더>  # 메뉴·출석·미션·바이옴 4종·레벨업·결과 캡처

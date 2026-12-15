@@ -18,6 +18,8 @@ func _ready() -> void:
 		out_dir = args[0]
 	GameData.reset_save()
 	GameData.coins = 1234
+	GameData.total_runs = 5
+	GameData.tutorial_done = true
 	GameData.max_stage = 12
 	GameData.selected_stage = 1
 	GameData.stage_stars = {"1": 3, "2": 2, "3": 1}

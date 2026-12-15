@@ -26,6 +26,38 @@ var clears: int = 0
 var best_endless_time: float = 0.0
 var best_endless_bosses: int = 0
 
+# ---------------------------------------------------------------- 성장·복귀 루프 (시장 분석 반영)
+# 스테이지(챕터) + 별 3개, 일일 미션 3개, 7일 출석, 방치 순찰 보상
+const STAGE_COUNT := 12
+const STAGE_NAMES := ["첫 나들이", "풀잎 오솔길", "꿀벌 들판", "분홍 꽃길", "꽃비 내리는 언덕", "벚꽃 축제",
+	"모래바람 길", "선인장 마을", "노을 사막", "반딧불 숲길", "별똥별 호수", "꿈나라 숲"]
+const STAR_DESC := ["보스 처치", "남은 체력 50% 이상", "조합 진화 1회 이상"]
+const STAR_REWARD := 30
+const ATTEND_REWARDS := [50, 80, 100, 150, 200, 250, 500]
+const IDLE_CAP_MIN := 480.0  # 순찰 보상은 최대 8시간치 쌓임
+const MISSION_REWARD := 60
+const MISSION_ALL_BONUS := 150
+const MISSION_POOL := {
+	"kills": {"text": "적 %d마리 처치", "goals": [300, 600]},
+	"runs": {"text": "모험 %d판 하기", "goals": [2, 3]},
+	"evolve": {"text": "조합 진화 %d회", "goals": [1, 2]},
+	"boss": {"text": "보스 %d마리 처치", "goals": [1, 2]},
+	"coins": {"text": "코인 %d개 줍기", "goals": [80, 150]},
+	"level": {"text": "한 판에서 Lv.%d 달성", "goals": [12, 16]},
+}
+
+var max_stage: int = 1          # 도전 가능한 가장 높은 스테이지
+var selected_stage: int = 1
+var stage_stars: Dictionary = {}  # "번호" -> 별 개수(0~3)
+var daily_date := ""
+var daily_missions: Array = []  # [{"id", "goal", "progress", "claimed"}]
+var daily_bonus_claimed := false
+var attend_count: int = 0       # 지금까지 받은 출석 보상 횟수
+var attend_last := ""           # 마지막으로 받은 날짜
+var idle_last: float = 0.0      # 순찰 보상을 마지막으로 받은 시각 (유닉스 초)
+var now_override: float = -1.0  # 테스트용 현재 시각
+var date_override := ""         # 테스트용 오늘 날짜
+
 var ui_theme: Theme
 
 ## 성능: 잡몹 그림을 시작할 때 한 번 텍스처로 구워 두고, 전투 중에는 그 텍스처만 찍습니다.
@@ -33,7 +65,7 @@ var ui_theme: Theme
 var enemy_art := {}
 var enemy_tex := {}  # kind -> {"n": [Texture2D...], "f": [...], "r": [...]}
 var pickup_art := {}
-var ground_tex: Texture2D  # 반복되는 풀밭 타일
+var ground_texs := {}  # 바이옴 번호 -> 반복되는 바닥 타일
 var proj_art := {}  # "star:색" / "boom:색" -> Texture2D (기준 반지름 Projectile.BAKE_R)
 const PROJ_BAKE := [["star", "ffe27a"], ["star", "ffe9a8"], ["star", "fff6c8"], ["star", "fff0a0"], ["boomerang", "ff9edb"], ["boomerang", "ff7bc9"]]
 const BAKE_FRAMES := {"bat": 4, "bomber": 2, "bee": 2}
@@ -44,6 +76,9 @@ func _ready() -> void:
 	font = load(FONT_PATH) as Font
 	ui_theme = _build_theme()
 	load_game()
+	if idle_last <= 0.0:
+		idle_last = now()
+	ensure_daily()
 	_bake_enemy_art.call_deferred()
 
 
@@ -117,15 +152,17 @@ func _bake_enemy_art() -> void:
 		add_child(vp)
 		jobs.append(["proj:" + ("boom:" if pj[0] == "boomerang" else "star:") + pj[1], vp])
 	var Ground := load("res://scripts/run/ground.gd")
-	var gvp := SubViewport.new()
-	var gsz := int(Ground.CELL * Ground.PERIOD)
-	gvp.size = Vector2i(gsz, gsz)
-	gvp.render_target_update_mode = SubViewport.UPDATE_ONCE
-	var gb := GroundBaker.new()
-	gb.ground_script = Ground
-	gvp.add_child(gb)
-	add_child(gvp)
-	jobs.append(["ground", gvp])
+	for bi in Ground.BIOMES.size():
+		var gvp := SubViewport.new()
+		var gsz := int(Ground.CELL * Ground.PERIOD)
+		gvp.size = Vector2i(gsz, gsz)
+		gvp.render_target_update_mode = SubViewport.UPDATE_ONCE
+		var gb := GroundBaker.new()
+		gb.ground_script = Ground
+		gb.biome = bi
+		gvp.add_child(gb)
+		add_child(gvp)
+		jobs.append(["ground:%d" % bi, gvp])
 	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
 	for j in jobs:
@@ -133,8 +170,8 @@ func _bake_enemy_art() -> void:
 		var img := vp.get_texture().get_image()
 		if img != null and not img.is_empty():
 			var key: String = j[0]
-			if key == "ground":
-				ground_tex = ImageTexture.create_from_image(img)
+			if key.begins_with("ground:"):
+				ground_texs[int(key.substr(7))] = ImageTexture.create_from_image(img)
 			elif key.begins_with("pickup:"):
 				pickup_art[key.substr(7)] = ImageTexture.create_from_image(img)
 			elif key.begins_with("proj:"):
@@ -147,6 +184,197 @@ func _bake_enemy_art() -> void:
 					enemy_tex[parts[0]] = {"n": [], "f": [], "r": []}
 				enemy_tex[parts[0]][parts[1]].append(tex)
 		vp.queue_free()
+
+
+# ---------------------------------------------------------------- 스테이지
+
+static func biome_for_stage(stage: int) -> int:
+	return clampi(floori((stage - 1) / 3.0), 0, 3)
+
+
+static func stage_hp_scale(stage: int) -> float:
+	return 1.0 + 0.4 * (stage - 1)
+
+
+static func stage_dmg_scale(stage: int) -> float:
+	return 1.0 + 0.12 * (stage - 1)
+
+
+static func stage_clear_bonus(stage: int) -> int:
+	return 50 + 10 * (stage - 1)
+
+
+func get_stars(stage: int) -> int:
+	return int(stage_stars.get(str(stage), 0))
+
+
+func total_stars() -> int:
+	var n := 0
+	for k in stage_stars:
+		n += int(stage_stars[k])
+	return n
+
+
+## 스테이지 결과 기록. 새로 얻은 별 수를 돌려줍니다(별 1개당 STAR_REWARD 코인).
+func record_stage(stage: int, stars: int) -> int:
+	var old := get_stars(stage)
+	var gained := maxi(0, stars - old)
+	if stars > old:
+		stage_stars[str(stage)] = stars
+	if stars >= 1 and stage == max_stage and max_stage < STAGE_COUNT:
+		max_stage += 1
+		selected_stage = max_stage
+	coins += gained * STAR_REWARD
+	save_game()
+	return gained
+
+
+# ---------------------------------------------------------------- 시간 / 날짜
+
+func now() -> float:
+	return now_override if now_override >= 0.0 else Time.get_unix_time_from_system()
+
+
+func today() -> String:
+	return date_override if date_override != "" else Time.get_date_string_from_system()
+
+
+# ---------------------------------------------------------------- 일일 미션
+
+func ensure_daily() -> void:
+	if daily_date == today() and daily_missions.size() == 3:
+		return
+	daily_date = today()
+	daily_bonus_claimed = false
+	daily_missions = []
+	var ids := MISSION_POOL.keys()
+	# 날짜로 섞어서 같은 날에는 같은 미션이 나오게 합니다.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(daily_date)
+	for i in range(ids.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp = ids[i]
+		ids[i] = ids[j]
+		ids[j] = tmp
+	for i in 3:
+		var goals: Array = MISSION_POOL[ids[i]]["goals"]
+		daily_missions.append({"id": ids[i], "goal": goals[rng.randi_range(0, goals.size() - 1)], "progress": 0, "claimed": false})
+	save_game()
+
+
+func mission_text(m: Dictionary) -> String:
+	return MISSION_POOL[m["id"]]["text"] % m["goal"]
+
+
+func mission_done(m: Dictionary) -> bool:
+	return int(m["progress"]) >= int(m["goal"])
+
+
+## 한 판이 끝나면 미션 진행도를 올립니다.
+func add_mission_progress(stats: Dictionary) -> void:
+	ensure_daily()
+	for m in daily_missions:
+		var id: String = m["id"]
+		if id == "level":
+			m["progress"] = mini(int(m["goal"]), maxi(int(m["progress"]), int(stats.get("level", 0))))
+			continue
+		var v := 0
+		match id:
+			"kills": v = int(stats.get("kills", 0))
+			"runs": v = 1
+			"evolve": v = int(stats.get("evolutions", 0))
+			"boss": v = int(stats.get("bosses", 0))
+			"coins": v = int(stats.get("coins_raw", 0))
+		m["progress"] = mini(int(m["goal"]), int(m["progress"]) + v)
+	save_game()
+
+
+func claimable_missions() -> int:
+	ensure_daily()
+	var n := 0
+	for m in daily_missions:
+		if mission_done(m) and not m["claimed"]:
+			n += 1
+	if all_missions_claimed() and not daily_bonus_claimed:
+		n += 1
+	return n
+
+
+func claim_mission(i: int) -> int:
+	var m: Dictionary = daily_missions[i]
+	if m["claimed"] or not mission_done(m):
+		return 0
+	m["claimed"] = true
+	coins += MISSION_REWARD
+	save_game()
+	return MISSION_REWARD
+
+
+func all_missions_claimed() -> bool:
+	for m in daily_missions:
+		if not m["claimed"]:
+			return false
+	return daily_missions.size() > 0
+
+
+func claim_mission_bonus() -> int:
+	if daily_bonus_claimed or not all_missions_claimed():
+		return 0
+	daily_bonus_claimed = true
+	coins += MISSION_ALL_BONUS
+	save_game()
+	return MISSION_ALL_BONUS
+
+
+# ---------------------------------------------------------------- 7일 출석
+
+func can_attend() -> bool:
+	return attend_last != today()
+
+
+## 오늘 받을 출석 보상 칸 (0~6)
+func attend_slot() -> int:
+	return attend_count % ATTEND_REWARDS.size()
+
+
+func claim_attend() -> int:
+	if not can_attend():
+		return 0
+	var r: int = ATTEND_REWARDS[attend_slot()]
+	attend_count += 1
+	attend_last = today()
+	coins += r
+	save_game()
+	return r
+
+
+# ---------------------------------------------------------------- 방치 순찰 보상
+
+## 1분당 코인: 진행한 스테이지가 높을수록 많이 쌓입니다.
+func idle_rate() -> float:
+	return 0.5 + 0.25 * max_stage
+
+
+func idle_minutes() -> float:
+	if idle_last <= 0.0:
+		return 0.0
+	return clampf((now() - idle_last) / 60.0, 0.0, IDLE_CAP_MIN)
+
+
+func idle_pending() -> int:
+	return int(floor(idle_minutes() * idle_rate()))
+
+
+func claim_idle() -> int:
+	var r := idle_pending()
+	idle_last = now()
+	coins += r
+	save_game()
+	return r
+
+
+func ground_texture(biome: int) -> Texture2D:
+	return ground_texs.get(biome, null)
 
 
 func get_level(id: String) -> int:
@@ -206,6 +434,15 @@ func save_game() -> void:
 		"clears": clears,
 		"best_endless_time": best_endless_time,
 		"best_endless_bosses": best_endless_bosses,
+		"max_stage": max_stage,
+		"selected_stage": selected_stage,
+		"stage_stars": stage_stars,
+		"daily_date": daily_date,
+		"daily_missions": daily_missions,
+		"daily_bonus_claimed": daily_bonus_claimed,
+		"attend_count": attend_count,
+		"attend_last": attend_last,
+		"idle_last": idle_last,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f == null:
@@ -231,6 +468,25 @@ func load_game() -> void:
 	clears = int(parsed.get("clears", 0))
 	best_endless_time = float(parsed.get("best_endless_time", 0.0))
 	best_endless_bosses = int(parsed.get("best_endless_bosses", 0))
+	max_stage = clampi(int(parsed.get("max_stage", 1)), 1, STAGE_COUNT)
+	selected_stage = clampi(int(parsed.get("selected_stage", max_stage)), 1, max_stage)
+	stage_stars = {}
+	var ss = parsed.get("stage_stars", {})
+	if typeof(ss) == TYPE_DICTIONARY:
+		for k in ss:
+			stage_stars[str(k)] = clampi(int(ss[k]), 0, 3)
+	daily_date = str(parsed.get("daily_date", ""))
+	daily_missions = []
+	var dm = parsed.get("daily_missions", [])
+	if typeof(dm) == TYPE_ARRAY:
+		for m in dm:
+			if typeof(m) == TYPE_DICTIONARY and MISSION_POOL.has(m.get("id", "")):
+				daily_missions.append({"id": m["id"], "goal": int(m.get("goal", 1)),
+					"progress": int(m.get("progress", 0)), "claimed": bool(m.get("claimed", false))})
+	daily_bonus_claimed = bool(parsed.get("daily_bonus_claimed", false))
+	attend_count = int(parsed.get("attend_count", 0))
+	attend_last = str(parsed.get("attend_last", ""))
+	idle_last = float(parsed.get("idle_last", 0.0))
 	meta_levels = {}
 	var ml = parsed.get("meta_levels", {})
 	if typeof(ml) == TYPE_DICTIONARY:
@@ -249,6 +505,15 @@ func reset_save() -> void:
 	clears = 0
 	best_endless_time = 0.0
 	best_endless_bosses = 0
+	max_stage = 1
+	selected_stage = 1
+	stage_stars = {}
+	daily_date = ""
+	daily_missions = []
+	daily_bonus_claimed = false
+	attend_count = 0
+	attend_last = ""
+	idle_last = now()
 	save_game()
 
 
@@ -283,12 +548,18 @@ func _build_theme() -> Theme:
 	th.set_color("font_pressed_color", "Button", brown)
 	th.set_color("font_focus_color", "Button", brown)
 	th.set_color("font_disabled_color", "Button", Color(brown, 0.45))
-	th.set_stylebox("normal", "Button", _box(Color("fff3d6"), brown))
-	th.set_stylebox("hover", "Button", _box(Color("ffe8b0"), brown))
-	th.set_stylebox("pressed", "Button", _box(Color("ffd780"), brown))
-	th.set_stylebox("focus", "Button", _box(Color(0, 0, 0, 0), Color("ff9fb2"), 22, 4))
-	th.set_stylebox("disabled", "Button", _box(Color("eee6da"), Color(brown, 0.4)))
-	th.set_stylebox("panel", "PanelContainer", _box(Color("fffaf2"), brown, 28))
+	var UK := load("res://scripts/ui/ui_kit.gd")
+	th.set_stylebox("normal", "Button", UK.chunky(Color("fff3d6"), brown, 24))
+	th.set_stylebox("hover", "Button", UK.chunky(Color("fff8e6"), brown, 24))
+	var pressed: StyleBoxFlat = UK.chunky(Color("ffe3a0"), brown, 24, 4)
+	pressed.content_margin_top = 16
+	pressed.shadow_size = 4
+	th.set_stylebox("pressed", "Button", pressed)
+	th.set_stylebox("hover_pressed", "Button", pressed)
+	th.set_stylebox("focus", "Button", StyleBoxEmpty.new())
+	th.set_stylebox("disabled", "Button", UK.chunky(Color("eee6da"), Color(brown, 0.4), 24, 6, false))
+	var panel: StyleBoxFlat = UK.chunky(Color("fffaf2"), brown, 28, 8)
+	th.set_stylebox("panel", "PanelContainer", panel)
 	return th
 
 
@@ -312,8 +583,10 @@ class ProjBaker extends Node2D:
 
 class GroundBaker extends Node2D:
 	var ground_script
+	var biome := 0
 
 	func _draw() -> void:
 		var n: int = ground_script.PERIOD
-		draw_rect(Rect2(0, 0, n * ground_script.CELL, n * ground_script.CELL), ground_script.BG)
-		ground_script.draw_cells(self, 0, n - 1, 0, n - 1)
+		draw_rect(Rect2(0, 0, n * ground_script.CELL, n * ground_script.CELL), ground_script.BIOMES[biome]["bg"])
+		# 가장자리에 걸친 장식도 이어지도록 바깥 한 칸씩 더 그림 (무늬가 주기적이라 이음매가 없음)
+		ground_script.draw_cells(self, -1, n, -1, n, biome)

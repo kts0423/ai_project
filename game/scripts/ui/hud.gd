@@ -430,7 +430,7 @@ func _build_pause_panel() -> void:
 	pause_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(pause_stats)
 	var hint := _label(22, Color("9a8070"))
-	hint.text = "대시: Space / Shift\n이동: WASD / 방향키 / 마우스 드래그\n선택: 1·2·3 키 또는 클릭, 다시뽑기: R\n일시정지: Esc / P"
+	hint.text = "대시: Space / Shift\n이동: WASD / 방향키 / 마우스 드래그\n선택: 1·2·3 키 또는 클릭, 다시뽑기: R, 카드 제외: B\n일시정지: Esc / P"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(hint)
 	var ctitle := _label(30, Color("ff6fd8"))
@@ -447,7 +447,7 @@ func _build_pause_panel() -> void:
 	# 조합 도감은 길어서 스크롤 상자에 담습니다 (작은 화면에서 버튼이 밀려나지 않게).
 	var cscroll := ScrollContainer.new()
 	cscroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	cscroll.custom_minimum_size = Vector2(570, 400)
+	cscroll.custom_minimum_size = Vector2(570, 360)
 	cscroll.add_child(combo_label)
 	box.add_child(cscroll)
 	var sbtn := Button.new()
@@ -499,8 +499,16 @@ func toggle_pause() -> void:
 	if is_paused:
 		_refresh_combos()
 		if run:
-			pause_stats.text = "%s · Lv.%d · 처치 %d · 코인 %d" % [GameData.format_time(run.time), run.level, run.kills, run.coins]
+			pause_stats.text = "%s · Lv.%d · 처치 %d · 코인 %d\n%s" % [GameData.format_time(run.time), run.level, run.kills, run.coins,
+				stat_summary(run.player)]
 	pause_toggled.emit(is_paused)
+
+
+## 일시정지 화면에 보여 줄 지금 능력치 요약 (빌드 확인용)
+static func stat_summary(p) -> String:
+	return "공격 %d%% · 쿨타임 %d%% · 치명 %d%% (×%.1f)\n범위 %d%% · 받는 피해 -%d%% · 재생 %.1f/초 · 이동 %d" % [
+		roundi(p.damage_mult * 100.0), roundi(p.cooldown_mult * 100.0), roundi(p.crit_chance * 100.0), p.crit_mult,
+		roundi(p.area_mult * 100.0), roundi(p.armor * 100.0), p.regen, roundi(p.speed)]
 
 
 # Two-step give up: the first press arms the button, the second confirms.

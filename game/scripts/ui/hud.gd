@@ -8,6 +8,7 @@ const U := preload("res://scripts/run/upgrades.gd")
 const Settings := preload("res://scripts/ui/settings.gd")
 const UK := preload("res://scripts/ui/ui_kit.gd")
 const A := preload("res://scripts/run/fx_atlas.gd")
+const SI := preload("res://scripts/ui/skill_icons.gd")
 
 var run  # run.gd
 
@@ -60,25 +61,23 @@ class SkillSlots extends Control:
 			if run.player.evolved.has(e[0]):
 				var rainbow := Color.from_hsv(fmod(t * 0.5 + c.x * 0.002, 1.0), 0.55, 1.0)
 				A.glow_at(self, tex, c, r * 1.9, Color(rainbow, 0.9))
+		var at: Texture2D = SI.atlas
 		for e in slots_list:
-			draw_circle(e[1], r, U.WEAPONS[e[0]]["color"], true, -1.0, true)
+			if at != null:
+				var rr := r * SI.CELL / (SI.CELL - 8.0)
+				draw_texture_rect_region(at, Rect2(e[1] - Vector2(rr, rr), Vector2(rr, rr) * 2.0), SI.region(e[0]))
+			else:
+				SI.draw(self, e[0], e[1], r, U.WEAPONS[e[0]]["color"])
+		# 레벨 배지 (오른쪽 아래)
 		for e in slots_list:
-			draw_arc(e[1], r, 0.0, TAU, 32, Color("6b4f3f"), 3.0, true)
-		for e in slots_list:
-			var c: Vector2 = e[1]
-			A.ellipse(self, tex, c + Vector2(-r * 0.3, -r * 0.4), r * 0.36, r * 0.24, Color(1, 1, 1, 0.5))
+			A.ellipse(self, tex, e[1] + Vector2(r * 0.72, r * 0.62), 12.0, 12.0, Color("6b4f3f"))
 		if font == null:
 			return
-		var labels: Array = []
 		for e in slots_list:
 			var ev: bool = run.player.evolved.has(e[0])
 			var s := "★" if ev else str(run.player.weapons[e[0]])
-			var w := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x
-			labels.append([s, e[1] + Vector2(-w / 2.0, 9)])
-		for l in labels:
-			draw_string_outline(font, l[1], l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 26, 6, Color("6b4f3f"))
-		for l in labels:
-			draw_string(font, l[1], l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color.WHITE)
+			var w := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+			draw_string(font, e[1] + Vector2(r * 0.72 - w / 2.0, r * 0.62 + 6.0), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("ffd34d") if ev else Color.WHITE)
 
 
 func _bar_style(bg: Color, fill: Color) -> Array:

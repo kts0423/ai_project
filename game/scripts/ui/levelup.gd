@@ -4,6 +4,7 @@ extends CanvasLayer
 signal chosen(choice: Dictionary)
 
 const UK := preload("res://scripts/ui/ui_kit.gd")
+const SI := preload("res://scripts/ui/skill_icons.gd")
 signal reroll_requested
 
 var current_title := ""
@@ -181,27 +182,14 @@ func _make_card(ch: Dictionary, i: int) -> Button:
 	hb.add_theme_constant_override("separation", 18)
 	margin.add_child(hb)
 
-	var icon := Panel.new()
-	icon.custom_minimum_size = Vector2(84, 84)
+	var icon := SI.IconBox.new()
+	icon.custom_minimum_size = Vector2(92, 92)
 	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var isb := StyleBoxFlat.new()
-	isb.bg_color = ch["color"]
-	isb.set_corner_radius_all(42)
-	isb.border_color = Color("6b4f3f")
-	isb.set_border_width_all(4)
-	isb.anti_aliasing = true
-	icon.add_theme_stylebox_override("panel", isb)
+	icon.id = ch["id"]
+	icon.col = ch["color"]
+	icon.key = str(i + 1)
+	icon.shine = is_evo
 	hb.add_child(icon)
-	var key_l := Label.new()
-	key_l.text = str(i + 1)
-	key_l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	key_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	key_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	key_l.add_theme_font_size_override("font_size", 40)
-	key_l.add_theme_color_override("font_color", Color.WHITE)
-	key_l.add_theme_color_override("font_outline_color", Color("6b4f3f"))
-	key_l.add_theme_constant_override("outline_size", 8)
-	icon.add_child(key_l)
 
 	var vb := VBoxContainer.new()
 	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL

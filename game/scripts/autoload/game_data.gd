@@ -222,6 +222,18 @@ func select_pet(id: String) -> void:
 		save_game()
 
 
+# 하루 첫 클리어: 클리어 보너스 +100% (매일 한 판은 꼭 해볼 이유)
+var first_win_date := ""
+
+
+func take_first_win() -> bool:
+	if first_win_date == today():
+		return false
+	first_win_date = today()
+	save_game()
+	return true
+
+
 func apply_fps() -> void:
 	Engine.max_fps = 30 if battery_saver else 0
 
@@ -666,6 +678,7 @@ func save_game() -> void:
 		"screen_shake": screen_shake,
 		"battery_saver": battery_saver,
 		"account_level": account_level,
+		"first_win_date": first_win_date,
 		"owned_pets": owned_pets,
 		"selected_pet": selected_pet,
 		"weekly_key": weekly_key,
@@ -752,6 +765,7 @@ func load_game() -> void:
 	screen_shake = bool(parsed.get("screen_shake", true))
 	battery_saver = bool(parsed.get("battery_saver", false))
 	account_level = maxi(1, int(parsed.get("account_level", 1)))
+	first_win_date = str(parsed.get("first_win_date", ""))
 	var op = parsed.get("owned_pets", {})
 	owned_pets = op if typeof(op) == TYPE_DICTIONARY else {}
 	selected_pet = str(parsed.get("selected_pet", ""))
@@ -838,6 +852,7 @@ func reset_save() -> void:
 	weekly_claimed = {}
 	owned_pets = {}
 	selected_pet = ""
+	first_win_date = ""
 	save_game()
 
 

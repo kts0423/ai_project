@@ -116,7 +116,10 @@ func _ready() -> void:
 
 	var bonus_text := "주운 코인 %d" % stats.get("coins_raw", 0)
 	if victory:
-		bonus_text += " + 클리어 보너스 %d" % stats.get("bonus", 0)
+		var fw: int = int(stats.get("first_win", 0))
+		bonus_text += " + 클리어 보너스 %d" % (int(stats.get("bonus", 0)) - fw)
+		if fw > 0:
+			bonus_text += "\n오늘 첫 클리어 보너스 +%d" % fw
 	elif endless and int(stats.get("bonus", 0)) > 0:
 		bonus_text += " + 보스 보너스 %d" % stats.get("bonus", 0)
 	if int(stats.get("new_stars", 0)) > 0:

@@ -1331,6 +1331,10 @@ func _finish(victory: bool) -> void:
 		hard_first = GameData.record_hard(stage)
 	if mode == "endless":
 		bonus = 30 * bosses_killed
+	var first_win := 0
+	if victory and mode != "endless" and GameData.take_first_win():
+		first_win = bonus
+		bonus += first_win
 	var earned := int(round(coins * greed)) + bonus
 	var rec := GameData.record_run(earned, time, level, kills, victory, mode, bosses_killed)
 	# 별 3개: 보스 처치 / 남은 체력 50% 이상 / 조합 진화 1회 이상
@@ -1347,7 +1351,7 @@ func _finish(victory: bool) -> void:
 		"victory": victory, "time": time, "level": level, "kills": kills,
 		"coins_raw": coins, "coins": earned, "records": rec, "mode": mode,
 		"bosses": bosses_killed, "bonus": bonus, "stage": stage, "stars": stars,
-		"new_stars": new_stars, "evolutions": evolutions, "dmg_by_src": dmg_by_src.duplicate(), "best_streak": best_streak, "hard": hard, "hard_first": hard_first,
+		"new_stars": new_stars, "evolutions": evolutions, "dmg_by_src": dmg_by_src.duplicate(), "best_streak": best_streak, "hard": hard, "hard_first": hard_first, "first_win": first_win,
 		"unlocked": GameData.max_stage > prev_max,
 	}
 	stats["account"] = GameData.add_account_xp(GameData.run_account_xp(kills, time, victory, bosses_killed if mode == "endless" else 0))

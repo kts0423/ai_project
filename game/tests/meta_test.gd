@@ -90,6 +90,9 @@ func _ready() -> void:
 	G.date_override = prev_date
 	G.ensure_weekly()
 	_check(next_ok, "다음 주 월요일에 주간 미션 초기화")
+	# 하루 첫 클리어
+	G.first_win_date = ""
+	_check(G.take_first_win() and not G.take_first_win(), "하루 첫 클리어 보너스는 하루 1번")
 	# 펫
 	G.coins = 500
 	_check(not G.buy_pet("puff") and G.buy_pet("starling") and G.coins == 100 and G.selected_pet == "starling", "펫 코인으로 열기")

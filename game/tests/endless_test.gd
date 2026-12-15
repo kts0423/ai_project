@@ -64,9 +64,9 @@ func _process(delta: float) -> void:
 		for k in run.Enemy.TYPES:
 			if k != "elite" and not kinds_seen.has(k) and not run.Enemy.BOSSES.has(k):
 				errors.append("미등장 잡몹: " + k)
-		for b in run.Enemy.BOSSES:
-			if not bosses_seen.has(b):
-				errors.append("미등장 보스: " + b)
+		# 보스는 섞은 순서로 겹치지 않게 나옴 (11분에 4마리 → 서로 다른 4종). 새 보스 패턴은 content_test 에서 확인.
+		if bosses_seen.size() < mini(run.bosses_killed, run.Enemy.BOSSES.size()):
+			errors.append("보스 중복 등장: %s" % [bosses_seen.keys()])
 		if run.next_milestone < 900.0:
 			errors.append("5분·10분 보상 미지급 (next=%.0f)" % run.next_milestone)
 		if run.bosses_killed < 4:

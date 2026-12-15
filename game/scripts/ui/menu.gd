@@ -9,6 +9,9 @@ const UK := preload("res://scripts/ui/ui_kit.gd")
 const UD := preload("res://scripts/ui/ui_draw.gd")
 const Ground := preload("res://scripts/run/ground.gd")
 const Enemy := preload("res://scripts/run/enemy.gd")
+const EnemyArt := preload("res://scripts/run/enemy_art.gd")
+const SI := preload("res://scripts/ui/skill_icons.gd")
+const U := preload("res://scripts/run/upgrades.gd")
 const BROWN := Color("6b4f3f")
 const Settings := preload("res://scripts/ui/settings.gd")
 
@@ -27,6 +30,7 @@ var attend_badge
 var mission_badge
 var idle_badge
 var idle_sub: Label
+var ach_badge
 var popup: Control
 var toast_label: Label
 var confetti
@@ -165,7 +169,7 @@ func _ready() -> void:
 	box.add_child(quick)
 
 	var hint := Label.new()
-	hint.text = "Enter 모험 · E 무한 · ←/→ 스테이지 · 1 출석 · 2 미션 · 3 순찰 · 4 설정"
+	hint.text = "Enter 모험 · E 무한 · ←/→ 스테이지 · 1 출석 · 2 미션 · 3 순찰 · 4 설정 · 5 업적 · 6 도감"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_font_size_override("font_size", 20)
 	hint.add_theme_color_override("font_color", Color(BROWN, 0.6))
@@ -304,7 +308,24 @@ func _quick_row() -> Control:
 	idle_badge = i[1]
 	idle_sub = i[2]
 	hb.add_child(i[0])
-	return hb
+	var hb2 := HBoxContainer.new()
+	hb2.add_theme_constant_override("separation", 14)
+	hb2.alignment = BoxContainer.ALIGNMENT_CENTER
+	var ac := _tile("star", "업적", Color("fff1c4"), _open_achievements)
+	ac[0].custom_minimum_size = Vector2(307, 130)
+	ac[1].position.x = 307 - 30
+	ach_badge = ac[1]
+	hb2.add_child(ac[0])
+	var co := _tile("gift", "도감", Color("e2f7dc"), _open_collection)
+	co[0].custom_minimum_size = Vector2(307, 130)
+	co[1].position.x = 307 - 30
+	co[2].text = "%d/%d" % [GameData.kills_by_kind.size(), Enemy.TYPES.size()]
+	hb2.add_child(co[0])
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 14)
+	vb.add_child(hb)
+	vb.add_child(hb2)
+	return vb
 
 
 func _tile(icon: String, text: String, col: Color, cb: Callable) -> Array:
@@ -397,6 +418,12 @@ func _unhandled_input(event: InputEvent) -> void:
 				_claim_idle()
 		KEY_4:
 			_open_settings()
+		KEY_5:
+			if GameData.meta_unlocked():
+				_open_achievements()
+		KEY_6:
+			if GameData.meta_unlocked():
+				_open_collection()
 		_:
 			handled = false
 	if handled:
@@ -456,6 +483,8 @@ func _refresh() -> void:
 	attend_badge.queue_redraw()
 	mission_badge.count = GameData.claimable_missions()
 	mission_badge.queue_redraw()
+	ach_badge.count = GameData.claimable_achievements()
+	ach_badge.queue_redraw()
 	for c in shop_box.get_children():
 		c.queue_free()
 	for id in GameData.META_ORDER:
@@ -626,6 +655,12 @@ var _popup_kind := ""
 func _claim_all_in_popup() -> void:
 	if _popup_kind == "attend":
 		_on_attend()
+	elif _popup_kind == "achievements":
+		var total := 0
+		for a in GameData.ACHIEVEMENTS:
+			total += GameData.claim_achievement(a[0])
+		_reward(total)
+		_open_achievements()
 	elif _popup_kind == "missions":
 		var total := 0
 		for i in GameData.daily_missions.size():
@@ -633,6 +668,186 @@ func _claim_all_in_popup() -> void:
 		total += GameData.claim_mission_bonus()
 		_reward(total)
 		_open_missions()
+
+
+func _open_achievements() -> void:
+	_popup_kind = "achievements"
+	var box := _make_popup("업적")
+	var sub := Label.new()
+	sub.text = "Space: 받을 수 있는 보상 모두 받기"
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.add_theme_font_size_override("font_size", 20)
+	sub.add_theme_color_override("font_color", Color("8a6f60"))
+	box.add_child(sub)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(620, 760)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 8)
+	scroll.add_child(list)
+	# 받을 수 있는 것 → 진행 중 → 받은 것 순서
+	var rows: Array = GameData.ACHIEVEMENTS.duplicate()
+	rows.sort_custom(func(a, b):
+		var ka := 0 if (GameData.ach_done(a) and not GameData.ach_claimed.has(a[0])) else (2 if GameData.ach_claimed.has(a[0]) else 1)
+		var kb := 0 if (GameData.ach_done(b) and not GameData.ach_claimed.has(b[0])) else (2 if GameData.ach_claimed.has(b[0]) else 1)
+		return ka < kb)
+	for a in rows:
+		var claimed: bool = GameData.ach_claimed.has(a[0])
+		var done := GameData.ach_done(a)
+		var p := PanelContainer.new()
+		p.add_theme_stylebox_override("panel", UK.chunky(Color("ece6dc") if claimed else (Color("fff1c4") if done else Color("fff3d6")), BROWN, 20, 5, false))
+		var hb := HBoxContainer.new()
+		hb.add_theme_constant_override("separation", 10)
+		p.add_child(hb)
+		var vb := VBoxContainer.new()
+		vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hb.add_child(vb)
+		var tl := Label.new()
+		var unit := "초" if a[2] == "endless" else ""
+		tl.text = "%s  (%d%s)" % [a[1], a[3], unit]
+		tl.add_theme_font_size_override("font_size", 26)
+		vb.add_child(tl)
+		var bar := ProgressBar.new()
+		bar.show_percentage = false
+		bar.custom_minimum_size = Vector2(0, 16)
+		bar.max_value = a[3]
+		bar.value = mini(GameData.ach_progress(a[2]), a[3])
+		var bg := StyleBoxFlat.new()
+		bg.bg_color = Color("ece3d6")
+		bg.set_corner_radius_all(8)
+		var fg := StyleBoxFlat.new()
+		fg.bg_color = Color("ffb84d") if not done else Color("8be08f")
+		fg.set_corner_radius_all(8)
+		bar.add_theme_stylebox_override("background", bg)
+		bar.add_theme_stylebox_override("fill", fg)
+		vb.add_child(bar)
+		var btn := Button.new()
+		btn.custom_minimum_size = Vector2(140, 70)
+		btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		btn.focus_mode = Control.FOCUS_NONE
+		btn.add_theme_font_size_override("font_size", 22)
+		UK.style_button(btn, Color("9be39f"), Color("3f7a45"), Color.WHITE, 18)
+		if claimed:
+			btn.text = "완료"
+			btn.disabled = true
+		elif done:
+			btn.text = "+%d" % a[4]
+			btn.material = UK.shine(0.0, 0.5, 0.5)
+		else:
+			btn.text = "%d코인" % a[4]
+			btn.disabled = true
+		var aid: String = a[0]
+		btn.pressed.connect(func():
+			_reward(GameData.claim_achievement(aid))
+			_open_achievements())
+		hb.add_child(btn)
+		list.add_child(p)
+	_close_btn(box)
+
+
+class MobCard extends Control:
+	const EA := preload("res://scripts/run/enemy_art.gd")
+	const EN := preload("res://scripts/run/enemy.gd")
+	var kind := "jelly"
+	var seen := false
+
+	func _ready() -> void:
+		var art := EA.new()
+		var r: float = EN.TYPES[kind]["r"]
+		art.kind = kind
+		art.radius = r
+		art.color = EN.TYPES[kind]["color"]
+		art.is_boss = EN.BOSSES.has(kind)
+		art.baking = true
+		art.set_process(false)
+		art.position = Vector2(size.x / 2.0 if size.x > 0 else 70.0, 62)
+		var sc := minf(1.0, 38.0 / r)
+		art.scale = Vector2(sc, sc)
+		if not seen:
+			art.modulate = Color(0, 0, 0, 0.35)
+		add_child(art)
+
+	func _draw() -> void:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color("fffaf2") if seen else Color("e8e2da")
+		sb.set_corner_radius_all(16)
+		sb.border_color = Color("6b4f3f")
+		sb.set_border_width_all(3)
+		draw_style_box(sb, Rect2(Vector2.ZERO, size))
+		var f: Font = GameData.font
+		if f:
+			var nm: String = EN.TYPES[kind]["name"] if seen else "???"
+			var w := f.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+			draw_string(f, Vector2((size.x - w) / 2.0, size.y - 30), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("6b4f3f"))
+			if seen:
+				var n := "처치 %d" % int(GameData.kills_by_kind.get(kind, 0))
+				var w2 := f.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+				draw_string(f, Vector2((size.x - w2) / 2.0, size.y - 10), n, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("9a8070"))
+
+
+class EvoCard extends Control:
+	const SI := preload("res://scripts/ui/skill_icons.gd")
+	const U := preload("res://scripts/run/upgrades.gd")
+	var id := "star"
+	var seen := false
+
+	func _draw() -> void:
+		var w: Dictionary = U.WEAPONS[id]
+		var c := Vector2(size.x / 2.0, 44)
+		if seen:
+			draw_circle(c, 40.0, Color(Color.from_hsv(fmod(id.hash() * 0.001, 1.0), 0.35, 1.0), 0.8), true, -1.0, true)
+		SI.draw(self, id, c, 34.0, w["color"] if seen else Color("cfc6bb"))
+		var f: Font = GameData.font
+		if f:
+			var nm: String = w["evo"] if seen else "???"
+			var tw := f.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+			draw_string(f, Vector2((size.x - tw) / 2.0, size.y - 8), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color("6b4f3f"))
+
+
+func _open_collection() -> void:
+	_popup_kind = "collection"
+	var box := _make_popup("도감")
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(620, 820)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(scroll)
+	var inner := VBoxContainer.new()
+	inner.add_theme_constant_override("separation", 10)
+	scroll.add_child(inner)
+	var ml := Label.new()
+	ml.text = "몬스터 %d / %d" % [GameData.kills_by_kind.size(), Enemy.TYPES.size()]
+	ml.add_theme_font_size_override("font_size", 28)
+	inner.add_child(ml)
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	inner.add_child(grid)
+	for k in Enemy.TYPES:
+		var mc := MobCard.new()
+		mc.kind = k
+		mc.seen = GameData.kills_by_kind.has(k)
+		mc.custom_minimum_size = Vector2(140, 150)
+		mc.size = Vector2(140, 150)
+		grid.add_child(mc)
+	var el := Label.new()
+	el.text = "조합 진화 %d / %d" % [GameData.evolved_seen.size(), U.WEAPON_ORDER.size()]
+	el.add_theme_font_size_override("font_size", 28)
+	inner.add_child(el)
+	var grid2 := GridContainer.new()
+	grid2.columns = 4
+	grid2.add_theme_constant_override("h_separation", 8)
+	grid2.add_theme_constant_override("v_separation", 8)
+	inner.add_child(grid2)
+	for id in U.WEAPON_ORDER:
+		var ec := EvoCard.new()
+		ec.id = id
+		ec.seen = GameData.evolved_seen.has(id)
+		ec.custom_minimum_size = Vector2(140, 116)
+		grid2.add_child(ec)
+	_close_btn(box)
 
 
 func _open_settings() -> void:

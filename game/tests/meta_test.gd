@@ -57,6 +57,15 @@ func _ready() -> void:
 	G.date_override = "2026-01-03"
 	G.ensure_daily()
 	_check(not G.daily_missions[0]["claimed"] and int(G.daily_missions[0]["progress"]) == 0, "날짜가 바뀌면 미션 새로 고침")
+	# 도감 / 업적
+	G.record_collection({"jelly": 400, "bat": 150, "boss": 1}, {"star": true}, 1)
+	_check(G.total_kills == 551 and G.kills_by_kind.size() == 3 and G.evolved_seen.has("star"), "도감 기록")
+	var ca: int = G.claimable_achievements()
+	_check(ca >= 3, "업적 달성: 처치 500·보스 1·첫 조합 (%d개)" % ca)
+	var cb: int = G.coins
+	var got_a: int = G.claim_achievement("kill1")
+	_check(got_a == 50 and G.coins == cb + 50 and G.claim_achievement("kill1") == 0, "업적 보상 한 번만")
+	_check(G.claim_achievement("kill3") == 0, "미달성 업적은 못 받음")
 	# 저장/불러오기
 	G.save_game()
 	var ms: int = G.max_stage
@@ -65,8 +74,11 @@ func _ready() -> void:
 	G.max_stage = 1
 	G.stage_stars = {}
 	G.attend_count = 0
+	G.total_kills = 0
+	G.ach_claimed = {}
 	G.load_game()
 	_check(G.max_stage == ms and G.get_stars(1) == st and G.attend_count == ac, "저장 후 불러오기")
+	_check(G.total_kills == 551 and G.ach_claimed.has("kill1"), "도감·업적 저장")
 	G.date_override = ""
 	G.now_override = -1.0
 	G.reset_save()

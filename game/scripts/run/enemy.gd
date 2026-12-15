@@ -57,6 +57,8 @@ var slow_amt := 0.0
 var freeze_t := 0.0
 var squash := 0.0
 var knock_resist := 1.0
+var affix := ""       # 정예 특성: swift(날쌘) / giant(거대) / regen(재생)
+var size_mult := 1.0
 var enraged := false  # 보스 2페이즈 (체력 50% 미만): 더 빠르고 패턴 주기가 짧아짐
 
 # 행동 패턴 공용 상태
@@ -74,6 +76,25 @@ var art_node  # 보스 전용 그림 노드
 var cell := -1  # run 의 격자 칸 번호
 var has_ai := false  # 특수 행동이 있는 종류만 패턴 함수 호출
 var tex_set  # GameData.enemy_tex[kind]: {"n": [프레임...], "f": [...], "r": [...]}
+
+
+const AFFIXES := {"swift": {"name": "날쌘", "col": Color("6ee7ff")}, "giant": {"name": "거대", "col": Color("ff9f43")},
+	"regen": {"name": "재생", "col": Color("7ee081")}}
+
+
+func apply_affix(a: String) -> void:
+	affix = a
+	match a:
+		"swift":
+			speed *= 1.7
+		"giant":
+			max_hp *= 2.2
+			hp = max_hp
+			size_mult = 1.35
+			radius *= 1.35
+			knock_resist = 0.4
+		"regen":
+			pass
 
 
 func setup(k: String, hp_scale: float, tgt: Node2D, dmg_scale: float = 1.0) -> void:
@@ -153,6 +174,8 @@ func update(delta: float, pp: Vector2) -> void:
 				v = _golem(d2, v)
 			"owl":
 				v = _owl(d2, dir, v)
+	if affix == "regen" and hp < max_hp:
+		hp = minf(max_hp, hp + max_hp * 0.03 * delta)
 	position += (v * mult + knock + sep) * delta
 	if knock.x != 0.0 or knock.y != 0.0:
 		knock = knock.move_toward(Vector2.ZERO, 1100.0 * delta)
@@ -160,6 +183,10 @@ func update(delta: float, pp: Vector2) -> void:
 
 ## EnemyLayer 가 화면 안의 적에 대해서만 호출합니다.
 func visual_scale() -> Vector2:
+	return _shape_scale() * size_mult
+
+
+func _shape_scale() -> Vector2:
 	if kind == "frog":
 		if telegraph > 0.0:
 			return Vector2(1.18, 0.78)  # 웅크리기

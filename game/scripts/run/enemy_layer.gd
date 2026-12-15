@@ -28,6 +28,7 @@ func _draw() -> void:
 		_groups[k].clear()
 	var damaged: Array = []
 	var knights: Array = []
+	var affixed: Array = []
 	var fallback: Array = []
 	for e in run.enemies:
 		if e.dead or e.is_boss:
@@ -44,6 +45,8 @@ func _draw() -> void:
 			_groups[tex] = [e]
 		if e.kind == "knight":
 			knights.append(e)
+		elif e.affix != "":
+			affixed.append(e)
 		if e.hp < e.max_hp or e.freeze_t > 0.0 or e.slow_t > 0.0 or (e.kind == "dasher" and e.telegraph > 0.0):
 			damaged.append(e)
 	# 1) 몸통: 텍스처별로 모아서
@@ -77,6 +80,9 @@ func _draw() -> void:
 		A.quad(self, at, A.DOT, c, ax * 1.12, ay * 1.35, SHIELD_EDGE)
 		A.quad(self, at, A.DOT, c, ax, ay, SHIELD_COL)
 		A.quad(self, at, A.DOT, c - ax * 0.25 - ay * 0.2, ax * 0.25, ay * 0.35, Color(1, 1, 1, 0.6))
+	for e in affixed:
+		var k := 0.5 + 0.5 * sin(e.anim_t * 6.0)
+		A.ring(self, at, e.position, e.radius * (1.12 + 0.05 * k), 4.0, Color(e.AFFIXES[e.affix]["col"], 0.55 + 0.35 * k))
 	for e in damaged:
 		var p: Vector2 = e.position
 		var r: float = e.radius

@@ -113,6 +113,20 @@ func _draw_body() -> void:
 				draw_colored_polygon(crown, Color("ffb627"))
 				crown.append(crown[0])
 				draw_polyline(crown, Shapes.OUTLINE, 2.5, true)
+		"thief":
+			var r := radius
+			Shapes.ellipse(self, Vector2(0, r * 0.95), r * 0.85, r * 0.28, Color(0, 0, 0, 0.15))
+			# 동그랗게 말린 큰 꼬리
+			Shapes.ellipse(self, Vector2(-r * 0.85, -r * 0.35), r * 0.62, r * 0.85, col.lightened(0.15), Shapes.OUTLINE, 3.0)
+			Shapes.ellipse(self, Vector2(-r * 0.8, -r * 0.45), r * 0.3, r * 0.45, col.lightened(0.35))
+			# 등에 멘 보물 자루
+			Shapes.circle(self, Vector2(r * 0.75, -r * 0.1), r * 0.5, Color("c9a06a"), Shapes.OUTLINE, 2.5)
+			Shapes.circle(self, Vector2(r * 0.75, -r * 0.62), r * 0.16, Color("ffd84d"), Shapes.OUTLINE, 2.0)
+			for sx in [-1.0, 1.0]:
+				Shapes.circle(self, Vector2(sx * r * 0.45, -r * 0.78), r * 0.22, col, Shapes.OUTLINE, 2.5)
+			Shapes.ellipse(self, Vector2.ZERO, r * 0.82, r * 0.86, col, Shapes.OUTLINE, 3.0)
+			Shapes.ellipse(self, Vector2(0, r * 0.3), r * 0.48, r * 0.4, Color("fff1dc"))
+			Shapes.face(self, Vector2(0, -r * 0.05), r / 24.0, look * 0.5, "happy")
 		"bat":
 			var r := radius
 			var flap := sin(anim_t * 18.0) * 6.0

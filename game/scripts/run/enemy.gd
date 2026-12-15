@@ -23,6 +23,7 @@ const TYPES := {
 	"cloudlet": {"name": "꼬마 먹구름", "hp": 24.0, "speed": 82.0, "dmg": 14.0, "r": 22.0, "xp": 3, "coin": 0.14, "color": Color("b8c4d6")},
 	"healer": {"name": "간호 토끼", "hp": 34.0, "speed": 76.0, "dmg": 6.0, "r": 21.0, "xp": 3, "coin": 0.2, "color": Color("fff0f5")},
 	"knight": {"name": "방패 도토리", "hp": 60.0, "speed": 60.0, "dmg": 14.0, "r": 25.0, "xp": 4, "coin": 0.2, "color": Color("c98b52")},
+	"thief": {"name": "보물 다람쥐", "hp": 70.0, "speed": 150.0, "dmg": 0.0, "r": 22.0, "xp": 4, "coin": 0.0, "color": Color("e8a25c")},
 	"elite": {"name": "왕관 젤리", "hp": 420.0, "speed": 72.0, "dmg": 20.0, "r": 40.0, "xp": 15, "coin": 1.0, "color": Color("ffd36e")},
 	"boss": {"name": "먹구름 대왕", "hp": 3200.0, "speed": 66.0, "dmg": 30.0, "r": 78.0, "xp": 0, "coin": 1.0, "color": Color("8e9aaf")},
 	"queen": {"name": "젤리 여왕", "hp": 3000.0, "speed": 58.0, "dmg": 28.0, "r": 74.0, "xp": 0, "coin": 1.0, "color": Color("ff9ecf")},
@@ -31,7 +32,7 @@ const TYPES := {
 }
 const BOSSES := ["boss", "queen", "golem", "owl"]
 const AI_KINDS := {"dasher": 1, "spitter": 1, "ghost": 1, "bomber": 1, "bee": 1, "frog": 1, "snail": 1, "cloudlet": 1,
-	"healer": 1}
+	"healer": 1, "thief": 1}
 
 var run  # run.gd: 공격 패턴(탄환, 장판, 소환)을 요청할 때 사용
 var kind := "jelly"
@@ -134,6 +135,8 @@ func update(delta: float, pp: Vector2) -> void:
 				v = _cloudlet(d2, dir, dist, v)
 			"healer":
 				v = _healer(d2, dir, dist, v)
+			"thief":
+				v = _thief(d2, dir, dist)
 			"bomber":
 				v = _bomber(d2, dist, v)
 			"boss":
@@ -199,6 +202,13 @@ func queue_redraw() -> void:
 # ---------------------------------------------------------------- 잡몹 패턴
 
 ## 씽씽 꿀꿀이: 잠깐 몸을 떨며 준비하다가 일직선으로 돌진
+## 보물 다람쥐: 플레이어에게서 도망치며 지그재그. 일정 시간이 지나면 사라집니다 (run 에서 처리).
+func _thief(delta: float, dir: Vector2, dist: float) -> Vector2:
+	ai_t2 += delta
+	var away := -dir if dist < 520.0 else dir.rotated(PI / 2.0)
+	return away.rotated(sin(anim_t * 4.0) * 0.7) * speed * (1.0 if dist < 520.0 else 0.6)
+
+
 func _dasher(delta: float, dir: Vector2, v: Vector2) -> Vector2:
 	if telegraph > 0.0:
 		telegraph -= delta

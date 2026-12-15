@@ -72,6 +72,11 @@ func _ready() -> void:
 	_check(not G.buy_char("cloud"), "별 캐릭터는 코인으로 못 삼")
 	G.stage_stars = {"1": 3, "2": 3, "3": 3, "4": 3}
 	_check(G.char_owned("cloud"), "별 12개 모으면 구름솜이 자동 해금")
+	# 계정 레벨
+	var cbefore: int = G.coins
+	var res: Dictionary = G.add_account_xp(G.account_need(1) + G.account_need(2) + 5)
+	_check(res["levels"] == 2 and G.account_level == 3 and G.account_xp == 5, "계정 경험치로 2레벨 상승")
+	_check(G.coins == cbefore + G.account_reward(2) + G.account_reward(3), "계정 레벨 보상 코인")
 	# 어려움 모드
 	G.stage_stars["5"] = 2
 	G.hard_mode = true
@@ -89,10 +94,13 @@ func _ready() -> void:
 	G.total_kills = 0
 	G.ach_claimed = {}
 	G.hard_clears = {}
+	G.account_level = 1
+	G.account_xp = 0
 	G.load_game()
 	_check(G.max_stage == ms and G.get_stars(1) == st and G.attend_count == ac, "저장 후 불러오기")
 	_check(G.total_kills == 551 and G.ach_claimed.has("kill1"), "도감·업적 저장")
 	_check(G.hard_clears.has("1") and G.hard_mode, "어려움 기록 저장")
+	_check(G.account_level == 3 and G.account_xp == 5, "계정 레벨 저장")
 	# 저장 파일 손상 → 백업 복구
 	G.save_game()
 	var good_coins: int = G.coins

@@ -18,6 +18,8 @@ const Settings := preload("res://scripts/ui/settings.gd")
 
 var coin_label: Label
 var star_label: Label
+var acc_label: Label
+var acc_bar: ProgressBar
 var record_label: Label
 var shop_box: VBoxContainer
 var sky: ColorRect
@@ -195,6 +197,20 @@ func _top_bar() -> Control:
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hb.add_child(sp)
+	# 계정 레벨 배지: 숫자 + 다음 레벨까지 막대
+	var lp := PanelContainer.new()
+	lp.add_theme_stylebox_override("panel", UK.glass(0.85, 30))
+	var lv := VBoxContainer.new()
+	lv.add_theme_constant_override("separation", 2)
+	lp.add_child(lv)
+	acc_label = UK.outlined_label("Lv.1", 26, Color("3f8ac9"), Color.WHITE, 6)
+	acc_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lv.add_child(acc_label)
+	acc_bar = ProgressBar.new()
+	acc_bar.show_percentage = false
+	acc_bar.custom_minimum_size = Vector2(96, 10)
+	lv.add_child(acc_bar)
+	hb.add_child(lp)
 	var gear := Button.new()
 	gear.text = "설정"
 	gear.custom_minimum_size = Vector2(110, 70)
@@ -552,6 +568,9 @@ func _refresh() -> void:
 	GameData.ensure_daily()
 	coin_label.text = str(GameData.coins)
 	star_label.text = "%d/%d" % [GameData.total_stars(), GameData.STAGE_COUNT * 3]
+	acc_label.text = "Lv.%d" % GameData.account_level
+	acc_bar.max_value = GameData.account_need(GameData.account_level)
+	acc_bar.value = GameData.account_xp
 	record_label.text = "최고 기록  생존 %s · Lv.%d · 처치 %d\n무한 모드  생존 %s · 보스 %d마리\n플레이 %d판 · 클리어 %d회" % [
 		GameData.format_time(GameData.best_time), GameData.best_level, GameData.best_kills,
 		GameData.format_time(GameData.best_endless_time), GameData.best_endless_bosses,

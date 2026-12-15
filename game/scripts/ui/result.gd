@@ -128,6 +128,18 @@ func _ready() -> void:
 	bonus.add_theme_color_override("font_color", Color("9a8070"))
 	cbox.add_child(bonus)
 	_add_top_skills(cbox)
+	var acc: Dictionary = stats.get("account", {})
+	if not acc.is_empty():
+		var al := Label.new()
+		al.text = "계정 경험치 +%d" % acc["xp"]
+		if int(acc["levels"]) > 0:
+			al.text += "  ·  계정 레벨 업! Lv.%d (+%d코인)" % [acc["level"], acc["coins"]]
+		if int(stats.get("best_streak", 0)) >= 10:
+			al.text += "\n최고 콤보 %d" % stats["best_streak"]
+		al.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		al.add_theme_font_size_override("font_size", 21)
+		al.add_theme_color_override("font_color", Color("3f8ac9") if int(acc["levels"]) == 0 else Color("e0912f"))
+		cbox.add_child(al)
 	var goal := _next_goal()
 	if goal != "":
 		var gl := Label.new()

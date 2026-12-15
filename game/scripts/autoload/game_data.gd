@@ -504,6 +504,39 @@ func buy(id: String) -> bool:
 
 
 ## 한 판 결과를 기록하고, 신기록 여부를 돌려줍니다.
+# ---------------------------------------------------------------- 계정 레벨
+# 판을 할 때마다 경험치가 쌓이고, 레벨이 오를 때마다 코인 보상 (꾸준히 하는 맛)
+var account_level := 1
+var account_xp := 0
+
+
+static func account_need(lv: int) -> int:
+	return 100 + 60 * (lv - 1)
+
+
+static func account_reward(lv: int) -> int:
+	return 40 + 10 * lv
+
+
+static func run_account_xp(kills: int, time: float, victory: bool, bosses: int) -> int:
+	return int(kills / 8.0 + time / 6.0) + (60 if victory else 0) + 30 * bosses
+
+
+## 경험치를 더하고 오른 레벨 수와 받은 코인을 돌려줍니다.
+func add_account_xp(x: int) -> Dictionary:
+	account_xp += maxi(0, x)
+	var ups := 0
+	var got := 0
+	while account_xp >= account_need(account_level):
+		account_xp -= account_need(account_level)
+		account_level += 1
+		ups += 1
+		got += account_reward(account_level)
+	coins += got
+	save_game()
+	return {"xp": x, "levels": ups, "coins": got, "level": account_level}
+
+
 func record_run(earned_coins: int, time: float, level: int, kills: int, cleared: bool,
 		mode: String = "normal", bosses: int = 0) -> Dictionary:
 	coins += earned_coins
@@ -549,6 +582,8 @@ func save_game() -> void:
 		"vibration": vibration,
 		"gfx_quality": gfx_quality,
 		"screen_shake": screen_shake,
+		"account_level": account_level,
+		"account_xp": account_xp,
 		"hard_mode": hard_mode,
 		"hard_clears": hard_clears,
 		"damage_numbers": damage_numbers,
@@ -627,6 +662,8 @@ func load_game() -> void:
 	vibration = bool(parsed.get("vibration", true))
 	gfx_quality = clampi(int(parsed.get("gfx_quality", 2)), 0, 2)
 	screen_shake = bool(parsed.get("screen_shake", true))
+	account_level = maxi(1, int(parsed.get("account_level", 1)))
+	account_xp = maxi(0, int(parsed.get("account_xp", 0)))
 	hard_mode = bool(parsed.get("hard_mode", false))
 	var hc = parsed.get("hard_clears", {})
 	hard_clears = hc if typeof(hc) == TYPE_DICTIONARY else {}
@@ -695,6 +732,8 @@ func reset_save() -> void:
 	ach_claimed = {}
 	hard_mode = false
 	hard_clears = {}
+	account_level = 1
+	account_xp = 0
 	save_game()
 
 

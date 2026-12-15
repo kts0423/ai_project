@@ -361,6 +361,104 @@ func _refresh_combos() -> void:
 	combo_label.text = "\n".join(lines)
 
 
+## 보스 4초 전: 화면 가장자리 붉은 깜빡임 + 경고 문구
+func boss_warning() -> void:
+	banner("보스가 다가와요!", Color("ff5d73"))
+	var tw := create_tween()
+	for i in 3:
+		tw.tween_callback(flash.bind(Color(1, 0.2, 0.3), 0.25))
+		tw.tween_interval(0.5)
+
+
+## 보스 등장 컷인: 화면을 가로지르는 띠 + 경고 줄무늬 + 보스 얼굴 + 이름·공략 한 줄
+func boss_cutin(kind: String, boss_name: String, hint: String, col: Color) -> void:
+	var c := BossCutin.new()
+	c.kind = kind
+	c.boss_name = boss_name
+	c.hint = hint
+	c.col = col
+	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(c)
+
+
+class BossCutin extends Control:
+	const EnemyArt := preload("res://scripts/run/enemy_art.gd")
+	const Enemy := preload("res://scripts/run/enemy.gd")
+	var kind := "boss"
+	var boss_name := ""
+	var hint := ""
+	var col := Color.WHITE
+	var t := 0.0
+	var art: Node2D
+	const LIFE := 2.2
+
+	func _ready() -> void:
+		art = EnemyArt.new()
+		art.kind = kind
+		art.radius = 70.0
+		art.color = col
+		art.is_boss = true
+		art.baking = true
+		art.set_process(false)
+		add_child(art)
+
+	func _process(delta: float) -> void:
+		t += delta
+		if t >= LIFE:
+			queue_free()
+			return
+		queue_redraw()
+
+	func _ease_in(k: float) -> float:
+		return 1.0 - pow(1.0 - clampf(k, 0.0, 1.0), 3.0)
+
+	func _draw() -> void:
+		var w := size.x
+		var cy := size.y * 0.42
+		var h := 230.0
+		var k_in := _ease_in(t / 0.25)
+		var k_out := clampf((t - (LIFE - 0.3)) / 0.3, 0.0, 1.0)
+		var hh := h * 0.5 * k_in * (1.0 - k_out)
+		draw_rect(Rect2(0, 0, w, size.y), Color(0.05, 0.02, 0.08, 0.35 * (1.0 - k_out)))
+		# 띠
+		draw_rect(Rect2(0, cy - hh, w, hh * 2.0), Color(col.darkened(0.55), 0.92))
+		draw_rect(Rect2(0, cy - hh, w, 6), Color(1, 0.85, 0.3, 0.9))
+		draw_rect(Rect2(0, cy + hh - 6, w, 6), Color(1, 0.85, 0.3, 0.9))
+		# 경고 줄무늬 (위·아래로 흐름)
+		var sw := 34.0
+		var off := fmod(t * 180.0, sw * 2.0)
+		for side in [-1.0, 1.0]:
+			var y0: float = cy + side * (hh + 6.0) - (26.0 if side < 0 else 0.0)
+			if hh < 10.0:
+				continue
+			draw_rect(Rect2(0, y0, w, 26), Color(0.12, 0.1, 0.1, 0.9 * (1.0 - k_out)))
+			var x: float = -sw * 2.0 + off * side
+			while x < w + sw:
+				draw_colored_polygon(PackedVector2Array([Vector2(x, y0 + 26), Vector2(x + sw, y0 + 26), Vector2(x + sw * 2.0, y0), Vector2(x + sw, y0)]),
+					Color(1, 0.8, 0.2, 0.95 * (1.0 - k_out)))
+				x += sw * 2.0
+		if hh < 40.0:
+			art.visible = false
+			return
+		# 보스 얼굴: 왼쪽에서 미끄러져 들어옴
+		art.visible = true
+		var slide := _ease_in((t - 0.1) / 0.35)
+		art.position = Vector2(lerpf(-150.0, 150.0, slide), cy + 10.0)
+		art.scale = Vector2.ONE * (1.0 + 0.04 * sin(t * 10.0))
+		art.anim_t = t
+		art.queue_redraw()
+		var f: Font = GameData.font
+		if f == null:
+			return
+		var tx := lerpf(w + 50.0, 270.0, _ease_in((t - 0.15) / 0.35))
+		draw_string_outline(f, Vector2(tx, cy - 40), "WARNING", HORIZONTAL_ALIGNMENT_LEFT, -1, 30, 8, Color(0.1, 0.05, 0.05))
+		draw_string(f, Vector2(tx, cy - 40), "WARNING", HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color("ff5d73"))
+		draw_string_outline(f, Vector2(tx, cy + 22), boss_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 56, 14, Color(0.15, 0.08, 0.05))
+		draw_string(f, Vector2(tx, cy + 22), boss_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 56, Color.WHITE)
+		draw_string(f, Vector2(tx, cy + 70), hint, HORIZONTAL_ALIGNMENT_LEFT, w - tx - 20.0, 24, Color(1, 0.93, 0.75))
+
+
 func flash(col: Color, strength: float = 0.7) -> void:
 	flash_rect.color = Color(col, strength)
 	var tw := create_tween()

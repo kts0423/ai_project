@@ -93,6 +93,18 @@ func _process(delta: float) -> void:
 				_check(el2.hp > el2.max_hp * 0.52, "재생 정예: 체력 회복")
 				el.dead = true
 				el2.dead = true
+				# 행운의 제단: 버프 적용 → 시간이 지나면 원래대로
+				var dm0: float = run.player.damage_mult
+				run._start_buff("might")
+				_check(absf(run.player.damage_mult - dm0 - 0.5) < 0.001 and run.buff_t > 19.0, "제단 버프 적용")
+				run.hud.update_info(run)
+				_check(run.hud.buff_label.visible, "버프 남은 시간 표시")
+				run._start_buff("swift")
+				_check(absf(run.player.damage_mult - dm0) < 0.001, "버프 교체 시 이전 버프 해제")
+				run._end_buff()
+				var sh = run._drop("shrine", run.player.position + Vector2(0, 2000), 1)
+				_check(sh != null and sh.kind == "shrine", "제단 생성")
+				sh.dead = true
 				# 폭탄 사탕 / 얼음 시계
 				var near = run._spawn_enemy("mush", run.player.position + Vector2(150, 0))
 				var far = run._spawn_enemy("mush", run.player.position + Vector2(3000, 0))

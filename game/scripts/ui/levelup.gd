@@ -5,7 +5,10 @@ signal chosen(choice: Dictionary)
 
 const UK := preload("res://scripts/ui/ui_kit.gd")
 const SI := preload("res://scripts/ui/skill_icons.gd")
+const SUB_TEXT := "강화를 하나 골라요  (1·2·3 키 / 클릭)"
+const BANISH_TEXT := "이번 판에서 뺄 카드를 골라요  (B 취소)"
 signal reroll_requested
+signal banish_requested(index: int)
 
 var current_title := ""
 var choices: Array = []
@@ -13,6 +16,9 @@ var root: Control
 var title_label: Label
 var cards_box: VBoxContainer
 var reroll_btn: Button
+var banish_btn: Button
+var banish_mode := false
+var sub_label: Label
 var lock_t := 0.0
 var evo_styles: Array[StyleBoxFlat] = []
 var anim_t := 0.0
@@ -47,7 +53,8 @@ func _ready() -> void:
 	title_label.pivot_offset = Vector2(310, 40)
 	box.add_child(title_label)
 	var sub := Label.new()
-	sub.text = "강화를 하나 골라요  (1·2·3 키 / 클릭)"
+	sub_label = sub
+	sub.text = SUB_TEXT
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.add_theme_font_size_override("font_size", 24)
 	sub.add_theme_color_override("font_color", Color.WHITE)
@@ -55,15 +62,24 @@ func _ready() -> void:
 	cards_box = VBoxContainer.new()
 	cards_box.add_theme_constant_override("separation", 16)
 	box.add_child(cards_box)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 16)
+	box.add_child(row)
 	reroll_btn = Button.new()
-	reroll_btn.custom_minimum_size = Vector2(320, 72)
-	reroll_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	reroll_btn.custom_minimum_size = Vector2(300, 72)
 	reroll_btn.focus_mode = Control.FOCUS_NONE
 	reroll_btn.pressed.connect(_on_reroll)
-	box.add_child(reroll_btn)
+	row.add_child(reroll_btn)
+	banish_btn = Button.new()
+	banish_btn.custom_minimum_size = Vector2(300, 72)
+	banish_btn.focus_mode = Control.FOCUS_NONE
+	banish_btn.toggle_mode = true
+	banish_btn.toggled.connect(_set_banish_mode)
+	row.add_child(banish_btn)
 
 
-func open(title: String, chs: Array, rerolls: int) -> void:
+func open(title: String, chs: Array, rerolls: int, banishes: int = 0) -> void:
 	current_title = title
 	choices = chs
 	title_label.text = title
@@ -82,8 +98,16 @@ func open(title: String, chs: Array, rerolls: int) -> void:
 		tw.tween_callback(func(): Sound.play("xp", 1.1 + 0.15 * i))
 		tw.tween_property(card, "modulate:a", 1.0, 0.1)
 		tw.parallel().tween_property(card, "scale", Vector2.ONE, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	reroll_btn.text = "다시 뽑기 (%d회 남음)" % rerolls
+	reroll_btn.text = "다시 뽑기 (R) %d회" % rerolls
 	reroll_btn.disabled = rerolls <= 0
+	var can_ban := false
+	for c in chs:
+		if c["type"] == "weapon" or c["type"] == "passive":
+			can_ban = true
+	banish_btn.text = "카드 제외 (B) %d회" % banishes
+	banish_btn.disabled = banishes <= 0 or not can_ban
+	banish_btn.set_pressed_no_signal(false)
+	_set_banish_mode(false)
 	visible = true
 	lock_t = 0.35  # 실수로 연타해서 고르는 것을 막습니다.
 	title_label.scale = Vector2(1.3, 1.3)
@@ -117,6 +141,11 @@ func _input(event: InputEvent) -> void:
 				idx = 1
 			KEY_3, KEY_KP_3:
 				idx = 2
+			KEY_B:
+				get_viewport().set_input_as_handled()
+				if not banish_btn.disabled:
+					banish_btn.button_pressed = not banish_btn.button_pressed
+				return
 			KEY_R:
 				get_viewport().set_input_as_handled()
 				if not reroll_btn.disabled:
@@ -130,7 +159,21 @@ func _input(event: InputEvent) -> void:
 func _pick(i: int) -> void:
 	if lock_t > 0.0 or not visible:
 		return
+	if banish_mode:
+		var t: String = choices[i]["type"]
+		if t == "weapon" or t == "passive":
+			banish_requested.emit(i)
+		return
 	chosen.emit(choices[i])
+
+
+func _set_banish_mode(on: bool) -> void:
+	banish_mode = on
+	sub_label.text = BANISH_TEXT if on else SUB_TEXT
+	sub_label.add_theme_color_override("font_color", Color("ffb3b3") if on else Color.WHITE)
+	for c in cards_box.get_children():
+		if c is CanvasItem:
+			c.self_modulate = Color(1.0, 0.75, 0.75) if on else Color.WHITE
 
 
 func _on_reroll() -> void:

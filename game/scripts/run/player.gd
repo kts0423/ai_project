@@ -25,6 +25,7 @@ var skin: Dictionary = {}
 var weapons := {}   # id -> level
 var passives := {}  # id -> level
 var evolved := {}   # id -> true (조합 진화 완료)
+var banned := {}    # id -> true (이번 판에서 제외한 카드)
 
 var move_input := Vector2.ZERO
 var facing := Vector2.RIGHT

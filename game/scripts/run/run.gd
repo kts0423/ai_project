@@ -93,6 +93,7 @@ var boss_dead := false
 var finished := false
 var levelup_queue: Array[String] = []
 var rerolls := 0
+var banishes := 2  # 판마다 카드 제외 2회
 var shake := 0.0
 var bot_move = null  # 자동 테스트용 이동 입력
 var profile := false  # 성능 측정용 (tests/profile_test)
@@ -191,6 +192,7 @@ func _ready() -> void:
 	add_child(levelup)
 	levelup.chosen.connect(_on_choice)
 	levelup.reroll_requested.connect(_on_reroll)
+	levelup.banish_requested.connect(_on_banish)
 	boss_order = Enemy.BOSSES.duplicate()
 	boss_order.shuffle()
 	if mode != "endless":
@@ -1276,14 +1278,39 @@ func _try_open_levelup() -> void:
 		return
 	var title: String = levelup_queue.pop_front()
 	get_tree().paused = true
-	levelup.open(title, U.roll_choices(player, 3, title == "보물상자!"), rerolls)
+	levelup.open(title, U.roll_choices(player, 3, title == "보물상자!"), rerolls, banishes)
 
 
 func _on_reroll() -> void:
 	if rerolls <= 0:
 		return
 	rerolls -= 1
-	levelup.open(levelup.current_title, U.roll_choices(player), rerolls)
+	var t: String = levelup.current_title
+	levelup.open(t, U.roll_choices(player, 3, t == "보물상자!"), rerolls, banishes)
+
+
+## 카드 한 장을 이번 판에서 빼고, 그 자리에 다른 카드를 채웁니다.
+func _on_banish(i: int) -> void:
+	if banishes <= 0 or i < 0 or i >= levelup.choices.size():
+		return
+	var ch: Dictionary = levelup.choices[i]
+	if ch["type"] != "weapon" and ch["type"] != "passive":
+		return
+	banishes -= 1
+	player.banned[ch["id"]] = true
+	var chs: Array = levelup.choices.duplicate()
+	chs.remove_at(i)
+	var have := {}
+	for c in chs:
+		have[c["id"]] = true
+	for c in U.roll_choices(player, 6):
+		if not have.has(c["id"]) and c["type"] != "evolve":
+			chs.insert(i, c)
+			break
+	if chs.is_empty():
+		chs = U.roll_choices(player)
+	Sound.play("click")
+	levelup.open(levelup.current_title, chs, rerolls, banishes)
 
 
 func _on_choice(ch: Dictionary) -> void:

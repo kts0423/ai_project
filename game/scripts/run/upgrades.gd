@@ -294,12 +294,16 @@ static func roll_choices(player, n: int = 3, force_evo: bool = false) -> Array:
 	var pool: Array = []
 	for id in WEAPON_ORDER:
 		var lv: int = player.weapons.get(id, 0)
+		if player.banned.has(id):
+			continue
 		if lv == 0 and owned_weapons >= MAX_WEAPON_SLOTS:
 			continue
 		if lv < int(WEAPONS[id]["max"]):
 			pool.append({"type": "weapon", "id": id, "w": 1.5 if lv > 0 else 1.0})
 	for id in PASSIVES:
 		var lv: int = player.passives.get(id, 0)
+		if player.banned.has(id):
+			continue
 		if lv < int(PASSIVES[id]["max"]):
 			var w := 1.0
 			# 진화 재료가 되는 패시브는 조금 더 잘 나오게

@@ -67,6 +67,8 @@ func _process(delta: float) -> void:
 		for b in run.Enemy.BOSSES:
 			if not bosses_seen.has(b):
 				errors.append("미등장 보스: " + b)
+		if run.next_milestone < 900.0:
+			errors.append("5분·10분 보상 미지급 (next=%.0f)" % run.next_milestone)
 		if run.bosses_killed < 4:
 			errors.append("보스 처치 수 %d" % run.bosses_killed)
 		if not saw_bullets:

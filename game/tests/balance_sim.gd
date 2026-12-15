@@ -11,6 +11,8 @@ var t := 0.0
 var stage := 1
 var meta := 0
 var done := false
+var use_dash := true
+var dashes := 0
 
 
 func _ready() -> void:
@@ -19,6 +21,7 @@ func _ready() -> void:
 	stage = int(a[0]) if a.size() > 0 else 1
 	seed(int(a[1]) if a.size() > 1 else 1)
 	meta = int(a[2]) if a.size() > 2 else 0
+	use_dash = not (a.size() > 3 and a[3] == "nodash")
 	GameData.reset_save()
 	GameData.tutorial_done = true
 	for id in GameData.META_ORDER:
@@ -78,6 +81,22 @@ func _process(delta: float) -> void:
 	if done or run == null or not is_instance_valid(run):
 		return
 	run.bot_move = _steer()
+	# 대시: 탄이나 적이 바로 옆까지 오면 피함 (4번째 인자 nodash 면 안 씀)
+	if use_dash and run.player.dash_cd <= 0.0 and not run.cells.is_empty():
+		var p: Vector2 = run.player.position
+		var danger := false
+		for b in run.hazards.bullets:
+			if p.distance_to(b["pos"]) < 60.0:
+				danger = true
+				break
+		if not danger:
+			for e in run.enemies_in_radius(p, 70.0):
+				if e.dmg > 0.0:
+					danger = true
+					break
+		if danger:
+			run.try_dash()
+			dashes += 1
 	if run.levelup.visible:
 		run.levelup.lock_t = 0.0
 		var idx := 0
@@ -111,7 +130,7 @@ func _on_finished(st: Dictionary) -> void:
 	for s in st["stars"]:
 		if s:
 			stars += 1
-	print("SIM stage=%d meta=%d win=%d time=%.0f hp=%.0f/%.0f lv=%d evo=%d stars=%d kills=%d" % [stage, meta, 1 if st["victory"] else 0,
-		st["time"], run.player.hp, run.player.max_hp, st["level"], st["evolutions"], stars, st["kills"]])
+	print("SIM stage=%d meta=%d win=%d time=%.0f hp=%.0f/%.0f lv=%d evo=%d stars=%d kills=%d dashes=%d" % [stage, meta, 1 if st["victory"] else 0,
+		st["time"], run.player.hp, run.player.max_hp, st["level"], st["evolutions"], stars, st["kills"], dashes])
 	Engine.time_scale = 1.0
 	get_tree().quit()

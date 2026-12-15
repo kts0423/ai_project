@@ -157,6 +157,16 @@ func _bake_enemy_art() -> void:
 		vp.add_child(d)
 		add_child(vp)
 		jobs.append(["proj:" + ("boom:" if pj[0] == "boomerang" else "star:") + pj[1], vp])
+	var SI := load("res://scripts/ui/skill_icons.gd")
+	var ivp := SubViewport.new()
+	ivp.transparent_bg = true
+	ivp.size = Vector2i(SI.CELL * SI.COLS, SI.CELL * ceili(SI.ATLAS_IDS.size() / float(SI.COLS)))
+	ivp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var ib := IconBaker.new()
+	ib.si = SI
+	ivp.add_child(ib)
+	add_child(ivp)
+	jobs.append(["icons", ivp])
 	var Ground := load("res://scripts/run/ground.gd")
 	for bi in Ground.BIOMES.size():
 		var gvp := SubViewport.new()
@@ -176,7 +186,9 @@ func _bake_enemy_art() -> void:
 		var img := vp.get_texture().get_image()
 		if img != null and not img.is_empty():
 			var key: String = j[0]
-			if key.begins_with("ground:"):
+			if key == "icons":
+				SI.atlas = ImageTexture.create_from_image(img)
+			elif key.begins_with("ground:"):
 				ground_texs[int(key.substr(7))] = ImageTexture.create_from_image(img)
 			elif key.begins_with("pickup:"):
 				pickup_art[key.substr(7)] = ImageTexture.create_from_image(img)
@@ -643,6 +655,13 @@ class ProjBaker extends Node2D:
 
 	func _draw() -> void:
 		proj_script.draw_body(self, kind, Vector2.ZERO, proj_script.BAKE_R, col, 0.0, false)
+
+
+class IconBaker extends Node2D:
+	var si
+
+	func _draw() -> void:
+		si.draw_atlas(self)
 
 
 class GroundBaker extends Node2D:

@@ -93,6 +93,9 @@ func _ready() -> void:
 	# 하루 첫 클리어
 	G.first_win_date = ""
 	_check(G.take_first_win() and not G.take_first_win(), "하루 첫 클리어 보너스는 하루 1번")
+	# 새 업적 진행 종류
+	G.best_combo = 120
+	_check(G.ach_progress("combo") == 120 and G.ach_progress("account") == G.account_level, "콤보·계정 업적 진행")
 	# 펫
 	G.coins = 500
 	_check(not G.buy_pet("puff") and G.buy_pet("starling") and G.coins == 100 and G.selected_pet == "starling", "펫 코인으로 열기")

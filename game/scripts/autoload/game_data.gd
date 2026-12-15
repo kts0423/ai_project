@@ -106,6 +106,10 @@ const ACHIEVEMENTS := [
 	["endless1", "끈기", "endless", 300, 100],
 	["endless2", "불굴의 말랑이", "endless", 600, 300],
 	["attend", "개근상", "attend", 7, 150],
+	["combo1", "콤보 장인", "combo", 100, 150],
+	["thief1", "보물 사냥꾼", "thief", 5, 150],
+	["pet1", "첫 친구", "pets", 1, 100],
+	["acc1", "꾸준한 말랑이", "account", 10, 300],
 	["hard1", "도전자", "hard", 1, 150],
 	["hard2", "어려움 정복", "hard", 12, 1000],
 ]
@@ -225,6 +229,7 @@ func select_pet(id: String) -> void:
 
 # 하루 첫 클리어: 클리어 보너스 +100% (매일 한 판은 꼭 해볼 이유)
 var first_win_date := ""
+var best_combo := 0  # 지금까지 최고 연속 처치
 
 
 func take_first_win() -> bool:
@@ -485,6 +490,10 @@ func ach_progress(kind: String) -> int:
 		"endless": return int(best_endless_time)
 		"attend": return attend_count
 		"hard": return hard_clears.size()
+		"combo": return best_combo
+		"thief": return int(kills_by_kind.get("thief", 0))
+		"pets": return owned_pets.size()
+		"account": return account_level
 	return 0
 
 
@@ -681,6 +690,7 @@ func save_game() -> void:
 		"left_hand": left_hand,
 		"account_level": account_level,
 		"first_win_date": first_win_date,
+		"best_combo": best_combo,
 		"owned_pets": owned_pets,
 		"selected_pet": selected_pet,
 		"weekly_key": weekly_key,
@@ -769,6 +779,7 @@ func load_game() -> void:
 	left_hand = bool(parsed.get("left_hand", false))
 	account_level = maxi(1, int(parsed.get("account_level", 1)))
 	first_win_date = str(parsed.get("first_win_date", ""))
+	best_combo = int(parsed.get("best_combo", 0))
 	var op = parsed.get("owned_pets", {})
 	owned_pets = op if typeof(op) == TYPE_DICTIONARY else {}
 	selected_pet = str(parsed.get("selected_pet", ""))
@@ -856,6 +867,7 @@ func reset_save() -> void:
 	owned_pets = {}
 	selected_pet = ""
 	first_win_date = ""
+	best_combo = 0
 	save_game()
 
 

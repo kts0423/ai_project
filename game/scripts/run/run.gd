@@ -892,6 +892,8 @@ func _on_dodge() -> void:
 	dodges += 1
 	player.dash_cd = maxf(0.0, player.dash_cd - DODGE_REFUND)
 	fx.text(player.position + Vector2(-24, -64), "회피!", Color("7ad3ff"), 30, 0.6)
+	hud.dash_btn.glow = 1.0
+	GameData.vibrate(15)
 	fx.ring(player.position, 46.0, Color("bfe9ff"), 0.3, 4.0)
 	Sound.play("dash", 1.5)
 

@@ -47,6 +47,7 @@ class DashButton extends Control:
 	const A := preload("res://scripts/run/fx_atlas.gd")
 	const BROWN_C := Color("6b4f3f")
 	var run
+	var glow := 0.0  # 회피로 쿨타임을 돌려받았을 때 잠깐 빛나는 테두리
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_STOP
@@ -58,7 +59,8 @@ class DashButton extends Control:
 			run.try_dash()
 			accept_event()
 
-	func _process(_d: float) -> void:
+	func _process(d: float) -> void:
+		glow = maxf(0.0, glow - d * 2.0)
 		queue_redraw()
 
 	func _draw() -> void:
@@ -81,6 +83,8 @@ class DashButton extends Control:
 				var cur := c + Vector2(cos(a), sin(a)) * (r - 4.0)
 				A.tri(self, tex, c, prev, cur, Color(1.0, 0.7, 0.85, 0.75))
 				prev = cur
+		if glow > 0.0:
+			A.ring(self, tex, c, r + 6.0 + (1.0 - glow) * 10.0, 6.0, Color(0.48, 0.83, 1.0, glow))
 		# 바람 세 줄 모양 아이콘
 		for i in 3:
 			var y := (i - 1) * r * 0.32

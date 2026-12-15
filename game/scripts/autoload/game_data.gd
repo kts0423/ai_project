@@ -106,7 +106,9 @@ const ACHIEVEMENTS := [
 	["endless2", "불굴의 말랑이", "endless", 600, 300],
 	["attend", "개근상", "attend", 7, 150],
 ]
-var gfx_quality: int = 2  # 0 낮음(분위기 효과 끔), 1 보통(입자 절반), 2 높음  # 테스트용 현재 시각
+var gfx_quality: int = 2  # 0 낮음(분위기 효과 끔), 1 보통(입자 절반), 2 높음
+var screen_shake := true
+var damage_numbers := true
 var date_override := ""         # 테스트용 오늘 날짜
 
 var ui_theme: Theme
@@ -498,6 +500,8 @@ func save_game() -> void:
 		"music_volume": music_volume,
 		"vibration": vibration,
 		"gfx_quality": gfx_quality,
+		"screen_shake": screen_shake,
+		"damage_numbers": damage_numbers,
 		"tutorial_done": tutorial_done,
 		"selected_char": selected_char,
 		"owned_chars": owned_chars,
@@ -572,6 +576,8 @@ func load_game() -> void:
 	music_volume = clampf(float(parsed.get("music_volume", 0.6)), 0.0, 1.0)
 	vibration = bool(parsed.get("vibration", true))
 	gfx_quality = clampi(int(parsed.get("gfx_quality", 2)), 0, 2)
+	screen_shake = bool(parsed.get("screen_shake", true))
+	damage_numbers = bool(parsed.get("damage_numbers", true))
 	tutorial_done = bool(parsed.get("tutorial_done", total_runs > 0))
 	owned_chars = {"mallang": true}
 	var oc = parsed.get("owned_chars", {})

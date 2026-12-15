@@ -24,6 +24,8 @@ static func build(box: VBoxContainer, on_change: Callable = Callable()) -> void:
 		GameData.vibrate(60)
 		GameData.save_game())
 	box.add_child(vib)
+	_toggle(box, "화면 흔들림", GameData.screen_shake, func(on): GameData.screen_shake = on)
+	_toggle(box, "피해 숫자 표시", GameData.damage_numbers, func(on): GameData.damage_numbers = on)
 	var ql := Label.new()
 	ql.text = "그래픽 품질 (낮음: 화면 효과 끔, 보통: 입자 줄임)"
 	ql.add_theme_font_size_override("font_size", 22)
@@ -52,6 +54,18 @@ static func build(box: VBoxContainer, on_change: Callable = Callable()) -> void:
 			paint.call()
 			if on_change.is_valid():
 				on_change.call())
+
+
+static func _toggle(box: VBoxContainer, text: String, value: bool, cb: Callable) -> void:
+	var t := CheckButton.new()
+	t.text = text
+	t.button_pressed = value
+	t.add_theme_font_size_override("font_size", 28)
+	t.focus_mode = Control.FOCUS_NONE
+	t.toggled.connect(func(on):
+		cb.call(on)
+		GameData.save_game())
+	box.add_child(t)
 
 
 static func _slider_row(box: VBoxContainer, text: String, value: float, cb: Callable) -> void:

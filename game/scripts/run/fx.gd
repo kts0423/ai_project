@@ -149,6 +149,8 @@ func text(pos: Vector2, s: String, col: Color, size: int = 26, life: float = 0.7
 
 
 func damage_number(pos: Vector2, amount: float, crit: bool) -> void:
+	if not GameData.damage_numbers:
+		return
 	if crit:
 		text(pos, "%d!" % int(amount), Color("ffb627"), 38, 0.85)
 		spark(pos, Color("ffd36e"), 3, 26.0)

@@ -1366,5 +1366,6 @@ func _finish(victory: bool) -> void:
 	}
 	stats["account"] = GameData.add_account_xp(GameData.run_account_xp(kills, time, victory, bosses_killed if mode == "endless" else 0))
 	GameData.add_mission_progress(stats)
+	GameData.best_combo = maxi(GameData.best_combo, best_streak)
 	GameData.record_collection(kills_by_kind, player.evolved, bosses_killed)
 	run_finished.emit(stats)

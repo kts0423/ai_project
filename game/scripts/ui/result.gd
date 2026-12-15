@@ -172,9 +172,15 @@ func _ready() -> void:
 		ul.material = UK.shine(0.3, 0.6, 0.6)
 		box.add_child(ul)
 	var mdone := GameData.claimable_missions()
-	if mdone > 0:
+	var adone := GameData.claimable_achievements()
+	if mdone > 0 or adone > 0:
+		var parts: Array[String] = []
+		if mdone > 0:
+			parts.append("미션 보상 %d개" % mdone)
+		if adone > 0:
+			parts.append("업적 보상 %d개" % adone)
 		var ml := Label.new()
-		ml.text = "받을 수 있는 미션 보상 %d개 (메뉴 → 미션)" % mdone
+		ml.text = "받을 수 있는 %s (메뉴에서 받기)" % " · ".join(parts)
 		ml.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		ml.add_theme_font_size_override("font_size", 24)
 		ml.add_theme_color_override("font_color", Color("3f8ac9"))

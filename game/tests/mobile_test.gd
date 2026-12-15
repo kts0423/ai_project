@@ -8,6 +8,7 @@ var main
 var errors: Array[String] = []
 var step := 0
 var t := 0.0
+var _coin_probe
 
 
 func _check(cond: bool, msg: String) -> void:
@@ -115,6 +116,13 @@ func _process(delta: float) -> void:
 				var sh = run._drop("shrine", run.player.position + Vector2(0, 2000), 1)
 				_check(sh != null and sh.kind == "shrine", "제단 생성")
 				sh.dead = true
+				# 승리 시 바닥 코인 자동 회수 (보스 처치 함수 직접 호출 전에 코인만 확인)
+				var cpk := Pickup.new()
+				cpk.kind = "coin"
+				cpk.value = 7
+				cpk.position = run.player.position + Vector2(3000, 0)
+				run.pickups.append(cpk)
+				_coin_probe = cpk
 				# 폭탄 사탕 / 얼음 시계
 				var near = run._spawn_enemy("mush", run.player.position + Vector2(150, 0))
 				var far = run._spawn_enemy("mush", run.player.position + Vector2(3000, 0))
@@ -128,5 +136,10 @@ func _process(delta: float) -> void:
 				_check(far.freeze_t >= 2.9, "얼음 시계: 모든 적 얼림")
 				GameData.vibrate(10)
 				_check(GameData.safe_margins(get_viewport())["top"] == 0.0, "데스크톱 안전 영역 0")
+				var c0: int = run.coins
+				run.boss = run._spawn_enemy("boss", run.player.position + Vector2(0, -2000))
+				run.boss.hp = 1.0
+				run.deal_damage(run.boss, 100.0, Vector2.ZERO, 0.0)
+				_check(run.finished and _coin_probe.dead and run.coins >= c0 + 7, "승리하면 바닥 코인 자동 회수")
 				print("RESULT OK" if errors.is_empty() else "RESULT FAIL %s" % str(errors))
 				get_tree().quit()

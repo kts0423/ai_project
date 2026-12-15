@@ -274,6 +274,9 @@ func _next_goal() -> String:
 	var st: Array = stats.get("stars", [])
 	var stage: int = stats.get("stage", 1)
 	if not stats.get("victory", false):
+		var bl: float = float(stats.get("boss_left", -1.0))
+		if bl >= 0.0:
+			return "보스 체력 %d%% 남았어요! 대시로 피하며 한 번 더" % ceili(bl * 100.0)
 		if float(stats.get("time", 0.0)) < 170.0:
 			return "상점에서 체력·공격력을 올리고 보스까지 버티기"
 		return "대시(Space)로 보스 공격을 피하며 보스 처치하기"

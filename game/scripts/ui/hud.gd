@@ -36,6 +36,7 @@ var dash_btn: DashButton
 var streak_label: Label
 var coin_fly: CoinFly
 var buff_label: Label
+var pause_stats: Label
 var _last_streak := 0
 var edge_marks: EdgeMarks
 
@@ -418,8 +419,11 @@ func _build_pause_panel() -> void:
 	title.text = "잠깐 쉬는 중"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
+	pause_stats = _label(24, Color("c2506f"))
+	pause_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(pause_stats)
 	var hint := _label(22, Color("9a8070"))
-	hint.text = "이동: WASD / 방향키 / 마우스 드래그\n선택: 1·2·3 키 또는 클릭, 다시뽑기: R\n일시정지: Esc / P"
+	hint.text = "대시: Space / Shift\n이동: WASD / 방향키 / 마우스 드래그\n선택: 1·2·3 키 또는 클릭, 다시뽑기: R\n일시정지: Esc / P"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(hint)
 	var ctitle := _label(30, Color("ff6fd8"))
@@ -433,7 +437,12 @@ func _build_pause_panel() -> void:
 	combo_label.add_theme_font_size_override("normal_font_size", 21)
 	combo_label.add_theme_color_override("default_color", Color("6b4f3f"))
 	combo_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(combo_label)
+	# 조합 도감은 길어서 스크롤 상자에 담습니다 (작은 화면에서 버튼이 밀려나지 않게).
+	var cscroll := ScrollContainer.new()
+	cscroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	cscroll.custom_minimum_size = Vector2(570, 400)
+	cscroll.add_child(combo_label)
+	box.add_child(cscroll)
 	var sbtn := Button.new()
 	sbtn.text = "설정 열기"
 	sbtn.custom_minimum_size = Vector2(360, 70)
@@ -448,7 +457,8 @@ func _build_pause_panel() -> void:
 			run.atmosphere.apply_quality())
 	sbtn.pressed.connect(func():
 		sbox.visible = not sbox.visible
-		combo_label.visible = not sbox.visible
+		cscroll.visible = not sbox.visible
+		ctitle.visible = not sbox.visible
 		sbtn.text = "설정 닫기" if sbox.visible else "설정 열기")
 	var resume := Button.new()
 	resume.text = "계속하기"
@@ -480,6 +490,8 @@ func toggle_pause() -> void:
 	_disarm_give_up()
 	if is_paused:
 		_refresh_combos()
+		if run:
+			pause_stats.text = "%s · Lv.%d · 처치 %d · 코인 %d" % [GameData.format_time(run.time), run.level, run.kills, run.coins]
 	pause_toggled.emit(is_paused)
 
 

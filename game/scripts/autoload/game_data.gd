@@ -111,6 +111,7 @@ const ACHIEVEMENTS := [
 ]
 var gfx_quality: int = 2  # 0 낮음(분위기 효과 끔), 1 보통(입자 절반), 2 높음
 var screen_shake := true
+var battery_saver := false  # 켜면 30fps로 제한 (휴대폰 배터리·발열 절약)
 var damage_numbers := true
 var date_override := ""         # 테스트용 오늘 날짜
 
@@ -132,6 +133,7 @@ func _ready() -> void:
 	font = load(FONT_PATH) as Font
 	ui_theme = _build_theme()
 	load_game()
+	apply_fps()
 	if idle_last <= 0.0:
 		idle_last = now()
 	ensure_daily()
@@ -193,6 +195,10 @@ const HARD_DMG := 1.4
 const HARD_BONUS := 2.0
 var hard_mode := false      # 메뉴에서 켠 상태 (열린 스테이지에서만 적용)
 var hard_clears: Dictionary = {}  # "스테이지 번호" -> true
+
+
+func apply_fps() -> void:
+	Engine.max_fps = 30 if battery_saver else 0
 
 
 func hard_unlocked(stage: int) -> bool:
@@ -633,6 +639,7 @@ func save_game() -> void:
 		"vibration": vibration,
 		"gfx_quality": gfx_quality,
 		"screen_shake": screen_shake,
+		"battery_saver": battery_saver,
 		"account_level": account_level,
 		"weekly_key": weekly_key,
 		"weekly_progress": weekly_progress,
@@ -716,6 +723,7 @@ func load_game() -> void:
 	vibration = bool(parsed.get("vibration", true))
 	gfx_quality = clampi(int(parsed.get("gfx_quality", 2)), 0, 2)
 	screen_shake = bool(parsed.get("screen_shake", true))
+	battery_saver = bool(parsed.get("battery_saver", false))
 	account_level = maxi(1, int(parsed.get("account_level", 1)))
 	weekly_key = int(parsed.get("weekly_key", -1))
 	var wp = parsed.get("weekly_progress", {})

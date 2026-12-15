@@ -568,6 +568,7 @@ func kill_silent(e) -> void:
 	e.dead = true
 	e.visible = false
 	kills += 1
+	kills_by_kind[e.kind] = int(kills_by_kind.get(e.kind, 0)) + 1  # 스스로 터진 밤송이도 도감에 기록
 	Sound.play("kill", 1.0 if e.radius < 30.0 else 0.7)
 	_drop_xp(e.position, e.xp)
 

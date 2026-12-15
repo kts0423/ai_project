@@ -98,13 +98,33 @@ func _process(_delta: float) -> void:
 		thief.ai_t2 = run.THIEF_LIFE + 1.0
 	if frames == 64 and thief.dead and not run.special_enemies().has(thief):
 		seen["thief_escape"] = true
+	# 카드 제외: 뺀 카드는 다시 안 나오고, 횟수가 줄고, 남은 카드는 유지
+	if frames == 5:
+		var chs: Array = [U._make_choice(run.player, {"type": "passive", "id": "greed"}),
+			U._make_choice(run.player, {"type": "passive", "id": "lucky"})]
+		run.levelup.open("레벨 업!", chs, 0, run.banishes)
+		run.levelup.lock_t = 0.0
+		run.levelup.banish_btn.button_pressed = true
+		run.levelup._pick(0)
+		var again := false
+		for n in 300:
+			for c in U.roll_choices(run.player, 3):
+				if c["id"] == "greed":
+					again = true
+		var ids: Array = []
+		for c in run.levelup.choices:
+			ids.append(c["id"])
+		if run.banishes == 1 and run.player.banned.has("greed") and not again and not ids.has("greed") \
+				and ids.has("lucky") and ids.size() == 2 and not run.levelup.banish_mode:
+			seen["banish"] = true
+		run.levelup.close()
 	if frames == 900 and phase == 0:
 		phase = 1
 		for id in ["petal", "meteor", "bubble", "spirit", "honey"]:
 			run.player.evolved[id] = true
 	if frames == 1800:
 		var need := ["petal", "meteor", "bubble", "bubble_trap", "meteor_burn", "spirit", "zone_slime", "zone_zap",
-			"frog_jump", "healer_heal", "thief_flee", "thief_coins", "thief_escape", "pet_shot", "honey", "honey_dmg"]
+			"frog_jump", "healer_heal", "thief_flee", "thief_coins", "thief_escape", "pet_shot", "honey", "honey_dmg", "banish"]
 		var missing: Array = []
 		for k in need:
 			if not seen.has(k):

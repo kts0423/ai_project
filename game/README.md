@@ -134,12 +134,18 @@ game/
   assets/fonts/           Jua 폰트 (SIL OFL 1.1, OFL.txt 참고)
   scripts/
     main.gd               화면 전환 (메뉴 → 전투 → 결과)
-    autoload/game_data.gd 저장/불러오기, 영구 강화, UI 테마
+    autoload/game_data.gd 저장/불러오기, 영구 강화, 스테이지·미션·출석·순찰·업적·도감·캐릭터, UI 테마
+    autoload/art_baker.gd 시작할 때 그림을 텍스처로 굽기
+    autoload/sound.gd     효과음·배경음악 합성
     run/                  전투: run(진행), player, enemy, weapons, upgrades, projectile, pickup, fx, ground
     run/atmosphere.gd     화면 분위기: 비네트·빛줄기·저체력 붉은 맥박 셰이더 + 바이옴별 떠다니는 입자
     ui/                   hud, levelup, joystick, menu(스테이지·출석·미션·순찰), result
     ui/ui_kit.gd          입체 버튼, 반짝 지나가는 빛·하늘·회전 햇살 셰이더, 아이콘, 색종이
     ui/ui_draw.gd         별·동전 그리기
+    ui/menu_widgets.gd    메뉴 그림 위젯 (마스코트, 별, 도감 카드)
+    ui/skill_icons.gd     스킬·패시브 아이콘
+    ui/settings.gd        설정 항목
+    ui/tutorial.gd        첫 판 안내
     util/shapes.gd        캐릭터 그리기 함수
 ```
 
@@ -179,7 +185,8 @@ godot --headless --path game res://tests/content_test.tscn  # 새 스킬 4종(�
 godot --path game res://tests/bench2.tscn -- 1000 300 [none|fx,proj,...] [base]   # 적 N마리 + 스킬 12종(진화) 부하 측정. 3번째: 숨길 레이어, 4번째 base: 진화 없이
 ```
 
-마지막 줄에 `RESULT OK`가 나오면 통과입니다. 테스트는 저장 데이터를 초기화하니 주의하세요.
+마지막 줄에 `RESULT OK`가 나오면 통과입니다. 전부 한 번에: `GODOT=<godot 경로> game/tests/run_all.sh` (약 3분 30초).
+GitHub에 올리면 `.github/workflows/game-tests.yml`이 같은 점검을 자동으로 돌립니다. 테스트는 저장 데이터를 초기화하니 주의하세요.
 
 ## 성능 메모
 

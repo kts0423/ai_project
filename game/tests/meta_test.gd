@@ -49,6 +49,8 @@ func _ready() -> void:
 	_check(ids.size() == 3, "미션 종류 중복 없음")
 	for i in 3:  # "모험 N판 하기"는 판 수만큼 올라감
 		G.add_mission_progress({"kills": 9999, "evolutions": 9, "bosses": 9, "coins_raw": 9999, "level": 99})
+	for i in G.WEEKLY.size():  # 주간 미션은 아래에서 따로 점검
+		G.weekly_claimed[G.WEEKLY[i][0]] = true
 	_check(G.claimable_missions() == 3, "미션 3개 완료 → 받을 보상 3개")
 	for i in 3:
 		G.claim_mission(i)
@@ -72,6 +74,22 @@ func _ready() -> void:
 	_check(not G.buy_char("cloud"), "별 캐릭터는 코인으로 못 삼")
 	G.stage_stars = {"1": 3, "2": 3, "3": 3, "4": 3}
 	_check(G.char_owned("cloud"), "별 12개 모으면 구름솜이 자동 해금")
+	# 주간 미션: 진행 → 받기 → 다음 주에 초기화
+	G.weekly_key = -1
+	G.ensure_weekly()
+	var wk: int = G.week_index()
+	for i in 12:
+		G.add_mission_progress({"kills": 300, "bosses": 1, "level": 1})
+	_check(G.weekly_done(0) and G.weekly_done(1) and G.weekly_done(2), "주간 미션 진행")
+	var cw: int = G.coins
+	_check(G.claim_weekly(0) == 200 and G.claim_weekly(0) == 0 and G.coins == cw + 200, "주간 미션 보상 1번만")
+	var prev_date: String = G.date_override
+	G.date_override = "2026-01-08"
+	G.ensure_weekly()
+	var next_ok: bool = G.week_index() == wk + 1 and G.weekly_progress.is_empty()
+	G.date_override = prev_date
+	G.ensure_weekly()
+	_check(next_ok, "다음 주 월요일에 주간 미션 초기화")
 	# 계정 레벨
 	var cbefore: int = G.coins
 	var res: Dictionary = G.add_account_xp(G.account_need(1) + G.account_need(2) + 5)

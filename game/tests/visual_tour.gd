@@ -26,6 +26,7 @@ func _ready() -> void:
 	GameData.idle_last = GameData.now() - 3600.0
 	GameData.ensure_daily()
 	GameData.daily_missions[0]["progress"] = GameData.daily_missions[0]["goal"]
+	GameData.record_collection({"jelly": 600, "bat": 40, "mush": 12, "bee": 30, "boss": 1, "elite": 2}, {"star": true, "orbit": true}, 1)
 	main = load("res://scripts/main.gd").new()
 	add_child(main)
 
@@ -84,6 +85,18 @@ func _process(delta: float) -> void:
 		4:
 			if t > 0.6:
 				_shot("settings.png")
+				_menu()._open_achievements()
+				step = 5
+				t = 0.0
+		5:
+			if t > 0.6:
+				_shot("achievements.png")
+				_menu()._open_collection()
+				step = 6
+				t = 0.0
+		6:
+			if t > 0.6:
+				_shot("collection.png")
 				_menu()._close_popup()
 				GameData.selected_stage = 11
 				_menu()._apply_stage(false)

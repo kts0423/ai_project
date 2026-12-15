@@ -64,6 +64,8 @@ func _ready() -> void:
 	for a in GameData.ACHIEVEMENTS:
 		if a[0] == "mob2":
 			_check(int(a[3]) == Enemy.TYPES.size(), "몬스터 박사 목표 = 몬스터 종류 수 (%d)" % Enemy.TYPES.size())
+		if a[0] == "evo3":
+			_check(int(a[3]) == U.WEAPONS.size(), "조합 박사 목표 = 스킬 수")
 		if a[0] == "star3":
 			_check(int(a[3]) == GameData.STAGE_COUNT * 3, "모든 별 목표 = 스테이지 × 3")
 	# 스테이지 표

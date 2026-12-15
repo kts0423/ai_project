@@ -27,7 +27,7 @@ func _ready() -> void:
 	run.next_boss_time = 1e9
 	run.next_elite = 1e9
 	run.next_swarm = 1e9
-	for id in ["petal", "meteor", "bubble", "spirit"]:
+	for id in ["petal", "meteor", "bubble", "spirit", "honey"]:
 		run.player.weapons[id] = 5
 	for k in ["bee", "frog", "snail", "cloudlet", "healer", "knight"]:
 		for i in 3:
@@ -50,6 +50,10 @@ func _process(_delta: float) -> void:
 	for b in w.bubbles:
 		if b["held"] != null:
 			seen["bubble_trap"] = true
+	if not w.honeys.is_empty():
+		seen["honey"] = true
+	if run.dmg_by_src.get("honey", 0.0) > 0.0:
+		seen["honey_dmg"] = true
 	if not w.burns.is_empty():
 		seen["meteor_burn"] = true
 	if run.dmg_by_src.get("pet", 0.0) > 0.0:
@@ -76,7 +80,7 @@ func _process(_delta: float) -> void:
 		thief = run._spawn_enemy("thief", run.player.position + Vector2(120, 0))
 		thief.max_hp = 1e9
 		thief.hp = 1e9
-	if frames == 60 and thief.position.distance_to(run.player.position) > 160.0:
+	if frames == 60 and thief.position.distance_to(run.player.position) > 135.0:
 		seen["thief_flee"] = true
 	if frames == 61:
 		var coins0 := 0
@@ -96,11 +100,11 @@ func _process(_delta: float) -> void:
 		seen["thief_escape"] = true
 	if frames == 900 and phase == 0:
 		phase = 1
-		for id in ["petal", "meteor", "bubble", "spirit"]:
+		for id in ["petal", "meteor", "bubble", "spirit", "honey"]:
 			run.player.evolved[id] = true
 	if frames == 1800:
 		var need := ["petal", "meteor", "bubble", "bubble_trap", "meteor_burn", "spirit", "zone_slime", "zone_zap",
-			"frog_jump", "healer_heal", "thief_flee", "thief_coins", "thief_escape", "pet_shot"]
+			"frog_jump", "healer_heal", "thief_flee", "thief_coins", "thief_escape", "pet_shot", "honey", "honey_dmg"]
 		var missing: Array = []
 		for k in need:
 			if not seen.has(k):

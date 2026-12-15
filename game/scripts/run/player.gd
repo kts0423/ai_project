@@ -16,6 +16,7 @@ var regen := 0.0
 var area_mult := 1.0   # 스킬 범위 (꽃내음)
 var crit_mult := 2.0   # 치명타 피해 배율 (반짝 눈빛)
 var armor := 0.0       # 받는 피해 감소 비율 (말랑 방패)
+var heal_mult := 1.0  # 회복량 (달콤 사탕)
 var coin_mult := 1.0   # 코인 획득 (복주머니)
 var slow_t := 0.0      # 끈적 점액 위에서 느려짐
 var radius := 24.0
@@ -67,7 +68,7 @@ func _process(delta: float) -> void:
 	hurt_flash = max(0.0, hurt_flash - delta)
 	slow_t = max(0.0, slow_t - delta)
 	if regen > 0.0 and hp < max_hp:
-		hp = min(max_hp, hp + regen * delta)
+		hp = min(max_hp, hp + regen * heal_mult * delta)
 	dash_cd = max(0.0, dash_cd - delta)
 	if dash_t > 0.0:
 		dash_t -= delta

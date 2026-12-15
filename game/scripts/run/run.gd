@@ -1208,9 +1208,10 @@ func _collect(k) -> void:
 			hud.pulse_coins()
 			hud.fly_coin(k.position)
 		"heart":
-			player.heal(30.0)
+			var hv: float = 30.0 * player.heal_mult
+			player.heal(hv)
 			Sound.play("heal")
-			fx.text(player.position + Vector2(-20, -50), "+30", Color("7ee081"), 30)
+			fx.text(player.position + Vector2(-20, -50), "+%d" % int(hv), Color("7ee081"), 30)
 		"magnet":
 			fx.ring(player.position, 500.0, Color("ff5d73"), 0.5)
 			for o in pickups:

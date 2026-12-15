@@ -5,7 +5,7 @@ const W := Color.WHITE
 ## 성능: 하단 스킬 칸은 매 프레임 그려지므로, 아이콘을 시작할 때 아틀라스 한 장으로 구워 두고 그 조각만 찍습니다.
 const CELL := 96
 const COLS := 6
-const ATLAS_IDS := ["star", "orbit", "pulse", "bolt", "balloon", "boomerang", "frost", "beam", "petal", "meteor", "bubble", "spirit"]
+const ATLAS_IDS := ["star", "orbit", "pulse", "bolt", "balloon", "boomerang", "frost", "beam", "petal", "meteor", "bubble", "spirit", "honey"]
 static var atlas: Texture2D
 
 
@@ -109,7 +109,17 @@ static func draw(ci: CanvasItem, id: String, c: Vector2, r: float, col: Color, w
 				c + Vector2(0.1, 0.6) * s, c + Vector2(-0.15, 0.9) * s, c + Vector2(-0.4, 0.6) * s]), W)
 			ci.draw_circle(c + Vector2(-s * 0.22, -s * 0.2), s * 0.1, ink, true, -1.0, true)
 			ci.draw_circle(c + Vector2(s * 0.22, -s * 0.2), s * 0.1, ink, true, -1.0, true)
+		"honey":
+			ci.draw_rect(Rect2(c + Vector2(-0.55, -0.35) * s, Vector2(1.1, 1.15) * s), W)
+			ci.draw_rect(Rect2(c + Vector2(-0.7, -0.6) * s, Vector2(1.4, 0.3) * s), W)
+			ci.draw_rect(Rect2(c + Vector2(-0.35, -0.05) * s, Vector2(0.7, 0.35) * s), ink)
+			ci.draw_circle(c + Vector2(0.75, 0.75) * s, s * 0.2, W, true, -1.0, true)
 		# ---- 패시브
+		"sweet":
+			ci.draw_circle(c, s * 0.55, W, true, -1.0, true)
+			for sx in [-1.0, 1.0]:
+				ci.draw_colored_polygon(PackedVector2Array([c + Vector2(sx * 0.5, 0) * s, c + Vector2(sx * 1.0, -0.4) * s, c + Vector2(sx * 1.0, 0.4) * s]), W)
+			ci.draw_arc(c, s * 0.3, 0.3, PI * 1.5, 12, ink, lw * 0.6, true)
 		"might":
 			ci.draw_circle(c + Vector2(0, -s * 0.15), s * 0.55, W, true, -1.0, true)
 			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-0.85, 0.05) * s, c + Vector2(0.85, 0.05) * s, c + Vector2(0.55, 0.8) * s, c + Vector2(-0.55, 0.8) * s]), W)

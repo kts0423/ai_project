@@ -41,9 +41,12 @@ const WEAPONS := {
 	"spirit": {"name": "꼬마 정령", "max": 5, "color": Color("fff0a0"), "partner": "greed",
 		"desc": "정령이 따라다니며 적을 쫓아가는 별빛을 쏴요",
 		"evo": "정령 합창단", "evo_desc": "정령 4마리가 관통하는 별빛을 쏘고, 맞히면 분열해요"},
+	"honey": {"name": "꿀단지", "max": 5, "color": Color("ffc24d"), "partner": "sweet",
+		"desc": "꿀단지를 던져 끈적한 꿀 웅덩이를 만들어요. 밟은 적은 느려지고 계속 피해를 받아요",
+		"evo": "꿀 폭포", "evo_desc": "커다란 꿀 웅덩이가 주변 적을 가운데로 끌어당겨요"},
 }
 const WEAPON_ORDER := ["star", "orbit", "pulse", "bolt", "balloon", "boomerang", "frost", "beam",
-	"petal", "meteor", "bubble", "spirit"]
+	"petal", "meteor", "bubble", "spirit", "honey"]
 
 ## amount: 일반 등급 1회 적용량. pct: 표시할 때 % 로 보여줄지
 const PASSIVES := {
@@ -59,6 +62,7 @@ const PASSIVES := {
 	"focus": {"name": "반짝 눈빛", "max": 5, "color": Color("ffcf8a"), "amount": 0.25, "fmt": "치명타 피해 +%s%%", "pct": true},
 	"armor": {"name": "말랑 방패", "max": 5, "color": Color("b5d8f5"), "amount": 0.06, "fmt": "받는 피해 -%s%%", "pct": true},
 	"greed": {"name": "복주머니", "max": 5, "color": Color("ffe08a"), "amount": 0.15, "fmt": "코인 획득 +%s%%", "pct": true},
+	"sweet": {"name": "달콤 사탕", "max": 5, "color": Color("ffb3d9"), "amount": 0.25, "fmt": "회복량 +%s%% (하트·간식·재생)", "pct": true},
 }
 
 const RARITIES := [
@@ -142,6 +146,12 @@ static func weapon_stats(id: String, lv: int, evolved: bool = false) -> Dictiona
 			if evolved:
 				s["dmg"] *= 1.4
 				s["size"] *= 1.3
+		"honey":
+			s = {"dmg": 6.0 * (1.0 + 0.3 * l), "cd": 3.2 * pow(0.9, l), "count": 1 + int(lv / 3.0), "radius": 70.0 + 8.0 * l,
+				"slow": 0.4 + 0.04 * l}
+			if evolved:
+				s["radius"] *= 1.5
+				s["dmg"] *= 1.5
 		"spirit":
 			s = {"dmg": 10.0 * (1.0 + 0.3 * l), "cd": 1.1 * pow(0.9, l), "count": 1 + int(lv / 3.0), "pierce": 0, "speed": 520.0}
 			if evolved:
@@ -226,6 +236,8 @@ static func passive_preview(player, id: String, mult: float) -> String:
 			row = ["치명타 피해", x.call(player.crit_mult), x.call(player.crit_mult + a)]
 		"armor":
 			row = ["피해 감소", pc.call(player.armor), pc.call(minf(0.6, player.armor + a))]
+		"sweet":
+			row = ["회복량", x.call(player.heal_mult), x.call(player.heal_mult + a)]
 		"greed":
 			row = ["코인 획득", x.call(player.coin_mult), x.call(player.coin_mult + a)]
 		_:
@@ -331,7 +343,7 @@ static func apply_choice(player, ch: Dictionary) -> void:
 		"evolve":
 			player.evolved[ch["id"]] = true
 		"snack":
-			player.heal(40.0)
+			player.heal(40.0 * player.heal_mult)
 
 
 static func apply_passive(player, id: String, mult: float) -> void:
@@ -362,3 +374,5 @@ static func apply_passive(player, id: String, mult: float) -> void:
 			player.armor = minf(0.6, player.armor + a)
 		"greed":
 			player.coin_mult += a
+		"sweet":
+			player.heal_mult += a

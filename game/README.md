@@ -201,11 +201,12 @@ godot --path game res://tests/profile_test.tscn -- endless 420 2                
 godot --headless --path game res://tests/sound_test.tscn -- <폴더>  # 소리 합성 점검(무음·클리핑), 폴더에 wav 저장
 godot --headless --path game res://tests/tutorial_test.tscn # 첫 판 안내 진행, 처음 메뉴 잠금
 godot --headless --path game res://tests/balance_sim.tscn -- <스테이지> <시드> <영구강화Lv>  # 회피 봇이 무적 없이 한 판 플레이 → SIM 줄 출력
-godot --headless --path game res://tests/mobile_test.tscn   # 뒤로가기·앱 전환 처리
+godot --headless --path game res://tests/mobile_test.tscn   # 뒤로가기·앱 전환, 대시, 부활, 보스 2페이즈, 콤보, 정예 특성, 폭탄·얼음 아이템
+godot --headless --path game res://tests/data_test.tscn     # 스킬·패시브·영구 강화·업적·몬스터 표 정합성
 godot --headless --path game res://tests/meta_test.tscn     # 스테이지·별, 출석, 미션, 순찰 보상, 저장/불러오기
 godot --path game --rendering-driver opengl3 res://tests/visual_tour.tscn -- <폴더>  # 메뉴·출석·미션·바이옴 4종·레벨업·결과 캡처
 godot --headless --path game res://tests/content_test.tscn  # 새 스킬 4종(기본·진화)과 새 잡몹 6종 행동 확인
-godot --path game res://tests/bench2.tscn -- 1000 300 [none|fx,proj,...] [base]   # 적 N마리 + 스킬 12종(진화) 부하 측정. 3번째: 숨길 레이어, 4번째 base: 진화 없이
+godot --path game res://tests/bench2.tscn -- 1000 300 [none|fx,proj,...] [base]   # 적 N마리 + 스킬 12종(진화) 부하 측정. 3번째: 숨길 레이어(dash, edge 포함), 4번째 base: 진화 없이
 ```
 
 마지막 줄에 `RESULT OK`가 나오면 통과입니다. 전부 한 번에: `GODOT=<godot 경로> game/tests/run_all.sh` (약 3분 30초).

@@ -6,7 +6,7 @@ GODOT="${GODOT:-godot}"
 cd "$(dirname "$0")/.."
 "$GODOT" --headless --path . --import >/dev/null 2>&1 || true
 fail=0
-for t in smoke_test meta_test mobile_test tutorial_test sound_test content_test endless_test stress_test; do
+for t in data_test smoke_test meta_test mobile_test tutorial_test sound_test content_test endless_test stress_test; do
   out="$(timeout 600 "$GODOT" --headless --path . "res://tests/$t.tscn" 2>&1)"
   if echo "$out" | grep -q "^RESULT OK" && ! echo "$out" | grep -q "SCRIPT ERROR"; then
     echo "PASS $t"

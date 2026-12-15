@@ -69,8 +69,10 @@ func _swap(n: Node) -> void:
 	add_child(n)
 	if fade:
 		fade.modulate.a = 1.0
+		fade.visible = true
 		var tw := fade.create_tween()
 		tw.tween_property(fade, "modulate:a", 0.0, 0.3).set_ease(Tween.EASE_OUT)
+		tw.tween_callback(func(): fade.visible = false)  # 다 걷히면 그리지 않음
 
 
 ## UI 화면은 CanvasLayer 에 담아 이전 판의 카메라 위치에 영향받지 않게 합니다.

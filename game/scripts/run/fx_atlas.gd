@@ -100,8 +100,9 @@ static func disc(ci: CanvasItem, tex: Texture2D, c: Vector2, r: float, col: Colo
 ## 꽉 찬 삼각형
 static func tri(ci: CanvasItem, tex: Texture2D, a: Vector2, b: Vector2, c: Vector2, col: Color) -> void:
 	var u := (SQUARE.position + SQUARE.size * 0.5) / float(SIZE)
-	ci.draw_primitive(PackedVector2Array([a, b, c]), PackedColorArray([col, col, col]),
-		PackedVector2Array([u, u, u]), tex)
+	# 꼭짓점 4개(마지막 중복)로 보내 사각형(quad)들과 같은 묶음으로 그려지게 합니다.
+	ci.draw_primitive(PackedVector2Array([a, b, c, c]), PackedColorArray([col, col, col, col]),
+		PackedVector2Array([u, u, u, u]), tex)
 
 
 static func polyline(ci: CanvasItem, tex: Texture2D, pts: PackedVector2Array, width: float, col: Color) -> void:

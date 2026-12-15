@@ -13,6 +13,7 @@ shader_type canvas_item;
 uniform vec4 vig_col : source_color = vec4(0.2, 0.3, 0.2, 0.3);
 uniform vec4 light_col : source_color = vec4(1.0, 1.0, 0.9, 0.15);
 uniform float danger = 0.0;
+uniform float night = 0.0;  // 별빛 숲: 말랑이 주변만 밝은 등불 느낌
 
 void fragment() {
 	vec2 d = UV - vec2(0.5);
@@ -22,8 +23,10 @@ void fragment() {
 	float band = 0.5 + 0.5 * sin(s * 10.0 + TIME * 0.35 + sin(s * 3.3 - TIME * 0.21) * 2.2);
 	float light = pow(band, 7.0) * pow(max(0.0, 1.0 - UV.y * 1.25), 1.6) * light_col.a;
 	float dang = smoothstep(0.3, 1.05, r) * danger * (0.65 + 0.35 * sin(TIME * 7.0));
-	float a = vig + light + dang;
-	vec3 col = (vig_col.rgb * vig + light_col.rgb * light + vec3(1.0, 0.18, 0.28) * dang) / max(a, 0.0001);
+	float rn = length(d * vec2(0.5625, 1.0));
+	float dark = night * 0.42 * smoothstep(0.1, 0.42, rn);
+	float a = vig + light + dang + dark;
+	vec3 col = (vig_col.rgb * vig + light_col.rgb * light + vec3(1.0, 0.18, 0.28) * dang + vec3(0.04, 0.05, 0.16) * dark) / max(a, 0.0001);
 	COLOR = vec4(col, clamp(a, 0.0, 0.85));
 }
 """
@@ -155,6 +158,7 @@ func set_biome(b: int) -> void:
 	var mat: ShaderMaterial = overlay.material
 	mat.set_shader_parameter("vig_col", bd["vignette"])
 	mat.set_shader_parameter("light_col", bd["light"])
+	mat.set_shader_parameter("night", 1.0 if bd["deco"] == "night" else 0.0)
 	parts_node.setup(bd["ambient"], bd["ambient_col"], get_viewport().get_visible_rect().size)
 	apply_quality()
 

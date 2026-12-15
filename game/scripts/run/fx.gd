@@ -158,8 +158,13 @@ func damage_number(pos: Vector2, amount: float, crit: bool) -> void:
 		text(pos, str(int(amount)), Color.WHITE, 24, 0.55)
 
 
+## 그래픽 품질 설정에 따라 입자 수를 줄입니다 (낮음 40%, 보통 70%, 높음 100%).
+static func q(n: int) -> int:
+	return maxi(1, int(round(n * [0.4, 0.7, 1.0][GameData.gfx_quality])))
+
+
 func burst(pos: Vector2, col: Color, n: int = 8, spd: float = 220.0) -> void:
-	for i in n:
+	for i in q(n):
 		if parts.size() >= MAX_PARTS:
 			return
 		var a := randf() * TAU
@@ -171,7 +176,7 @@ const CONFETTI_COLS := [Color("ff8fab"), Color("ffd36e"), Color("8fd3ff"), Color
 
 
 func confetti_burst(pos: Vector2, n: int = 20, spd: float = 360.0) -> void:
-	for i in n:
+	for i in q(n):
 		if confetti.size() >= 350:
 			return
 		var a := randf() * TAU
@@ -189,7 +194,7 @@ func flare(pos: Vector2, radius: float, col: Color, life: float = 0.2, star: boo
 
 ## 사방으로 튀는 속도선
 func streak_burst(pos: Vector2, col: Color, n: int = 6, spd: float = 420.0) -> void:
-	for i in n:
+	for i in q(n):
 		if streaks_list_full():
 			return
 		var a := randf() * TAU
@@ -202,7 +207,7 @@ func streaks_list_full() -> bool:
 
 
 func petal_burst(pos: Vector2, col: Color, n: int = 8, spd: float = 200.0) -> void:
-	for i in n:
+	for i in q(n):
 		if petals.size() >= MAX_PETALS:
 			return
 		var a := randf() * TAU
@@ -239,7 +244,7 @@ func orb(pos: Vector2, radius: float, col: Color, life: float = 0.35) -> void:
 
 
 func spark(pos: Vector2, col: Color, n: int = 4, size: float = 16.0, spd: float = 160.0) -> void:
-	for i in n:
+	for i in q(n):
 		if glow.sparks.size() >= 300:
 			return
 		var a := randf() * TAU

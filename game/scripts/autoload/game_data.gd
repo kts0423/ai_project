@@ -548,6 +548,12 @@ func safe_margins(vp: Viewport) -> Dictionary:
 	return out
 
 
+## 휴대폰 진동 (설정에서 끌 수 있음). 데스크톱에서는 아무 일도 안 합니다.
+func vibrate(ms: int) -> void:
+	if vibration and OS.has_feature("mobile"):
+		Input.vibrate_handheld(ms)
+
+
 func format_time(t: float) -> String:
 	var s := int(t)
 	return "%d:%02d" % [floori(s / 60.0), s % 60]

@@ -5,6 +5,7 @@ signal pause_toggled(paused: bool)
 signal give_up
 
 const U := preload("res://scripts/run/upgrades.gd")
+const Settings := preload("res://scripts/ui/settings.gd")
 const UK := preload("res://scripts/ui/ui_kit.gd")
 const A := preload("res://scripts/run/fx_atlas.gd")
 
@@ -266,6 +267,22 @@ func _build_pause_panel() -> void:
 	combo_label.add_theme_color_override("default_color", Color("6b4f3f"))
 	combo_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(combo_label)
+	var sbtn := Button.new()
+	sbtn.text = "설정 열기"
+	sbtn.custom_minimum_size = Vector2(360, 70)
+	sbtn.focus_mode = Control.FOCUS_NONE
+	box.add_child(sbtn)
+	var sbox := VBoxContainer.new()
+	sbox.visible = false
+	sbox.add_theme_constant_override("separation", 10)
+	box.add_child(sbox)
+	Settings.build(sbox, func():
+		if run and run.atmosphere:
+			run.atmosphere.apply_quality())
+	sbtn.pressed.connect(func():
+		sbox.visible = not sbox.visible
+		combo_label.visible = not sbox.visible
+		sbtn.text = "설정 닫기" if sbox.visible else "설정 열기")
 	var resume := Button.new()
 	resume.text = "계속하기"
 	resume.custom_minimum_size = Vector2(360, 80)

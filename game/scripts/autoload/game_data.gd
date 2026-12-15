@@ -38,6 +38,7 @@ const STAGE_COUNT := 12
 const STAGE_NAMES := ["첫 나들이", "풀잎 오솔길", "꿀벌 들판", "분홍 꽃길", "꽃비 내리는 언덕", "벚꽃 축제",
 	"모래바람 길", "선인장 마을", "노을 사막", "반딧불 숲길", "별똥별 호수", "꿈나라 숲"]
 const STAR_DESC := ["보스 처치", "남은 체력 50% 이상", "조합 진화 1회 이상"]
+const STAR_DESC_SHORT := ["보스 처치", "체력 50% 이상", "조합 진화"]
 const STAR_REWARD := 30
 const ATTEND_REWARDS := [50, 80, 100, 150, 200, 250, 500]
 const IDLE_CAP_MIN := 480.0  # 순찰 보상은 최대 8시간치 쌓임

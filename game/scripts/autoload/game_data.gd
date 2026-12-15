@@ -51,6 +51,7 @@ const MISSION_POOL := {
 	"boss": {"text": "보스 %d마리 처치", "goals": [1, 2]},
 	"coins": {"text": "코인 %d개 줍기", "goals": [80, 150]},
 	"level": {"text": "한 판에서 Lv.%d 달성", "goals": [12, 16]},
+	"dodge": {"text": "대시로 탄·폭발 %d번 회피", "goals": [3, 6]},
 }
 
 var max_stage: int = 1          # 도전 가능한 가장 높은 스테이지
@@ -401,6 +402,7 @@ func add_mission_progress(stats: Dictionary) -> void:
 			"evolve": v = int(stats.get("evolutions", 0))
 			"boss": v = int(stats.get("bosses", 0))
 			"coins": v = int(stats.get("coins_raw", 0))
+			"dodge": v = int(stats.get("dodges", 0))
 		m["progress"] = mini(int(m["goal"]), int(m["progress"]) + v)
 	save_game()
 

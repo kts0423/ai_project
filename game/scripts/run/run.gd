@@ -1177,11 +1177,14 @@ func _update_projectiles(delta: float) -> void:
 
 
 func _update_pickups(delta: float) -> void:
+	var low_hp: bool = player.hp < player.max_hp * 0.3
 	for k in pickups:
 		if k.dead:
 			continue
 		var d: float = k.position.distance_to(player.position)
-		if not k.attracted and d < player.magnet and k.kind != "shrine":
+		# 체력 30% 미만이면 하트는 2.5배 먼 곳에서도 끌려옴 (위기 때 회복 기회)
+		var reach: float = player.magnet * (2.5 if k.kind == "heart" and low_hp else 1.0)
+		if not k.attracted and d < reach and k.kind != "shrine":
 			k.attracted = true
 			k.pull_speed = -180.0  # 살짝 튕겨나갔다가 빨려오는 느낌
 		if k.attracted:

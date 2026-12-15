@@ -50,8 +50,10 @@ static func ring_center(i: int) -> float:
 # 전부 같은 텍스처 + 사각형/사각 프리미티브라서 GPU가 한 번에 묶어 그립니다.
 
 ## 축 정렬 사각형: 칸 region을 center 중심, 반지름 half 크기로
+## 모든 아틀라스 그리기를 draw_primitive(사각형 4꼭짓점) 한 종류로 통일합니다.
+## draw_texture_rect_region 과 draw_primitive 가 번갈아 나오면 GPU 묶음이 끊겨 드로우콜이 늘어납니다.
 static func rect(ci: CanvasItem, tex: Texture2D, region: Rect2, center: Vector2, half: float, col: Color) -> void:
-	ci.draw_texture_rect_region(tex, Rect2(center.x - half, center.y - half, half * 2.0, half * 2.0), region, col)
+	quad(ci, tex, region, center, Vector2(half, 0), Vector2(0, half), col)
 
 
 ## 기존 '여러 겹 원' 후광과 같은 모양의 부드러운 빛
@@ -88,7 +90,7 @@ static func line(ci: CanvasItem, tex: Texture2D, a: Vector2, b: Vector2, width: 
 
 ## 타원 (rx, ry 반지름)
 static func ellipse(ci: CanvasItem, tex: Texture2D, c: Vector2, rx: float, ry: float, col: Color) -> void:
-	ci.draw_texture_rect_region(tex, Rect2(c.x - rx / 0.94, c.y - ry / 0.94, rx / 0.47, ry / 0.47), DOT, col)
+	quad(ci, tex, DOT, c, Vector2(rx / 0.94, 0), Vector2(0, ry / 0.94), col)
 
 
 ## 테두리 있는 원: 바깥 테두리색 원 위에 안쪽 채움 원

@@ -48,7 +48,7 @@ func _ready() -> void:
 		ids[m["id"]] = true
 	_check(ids.size() == 3, "미션 종류 중복 없음")
 	for i in 3:  # "모험 N판 하기"는 판 수만큼 올라감
-		G.add_mission_progress({"kills": 9999, "evolutions": 9, "bosses": 9, "coins_raw": 9999, "level": 99})
+		G.add_mission_progress({"kills": 9999, "evolutions": 9, "bosses": 9, "coins_raw": 9999, "level": 99, "dodges": 99})
 	for i in G.WEEKLY.size():  # 주간 미션은 아래에서 따로 점검
 		G.weekly_claimed[G.WEEKLY[i][0]] = true
 	_check(G.claimable_missions() == 3, "미션 3개 완료 → 받을 보상 3개")

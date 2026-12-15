@@ -24,6 +24,7 @@ var winds: Array = []       # 꽃잎 회오리
 var meteors: Array = []     # 떨어지는 별똥별
 var burns: Array = []       # 유성우가 남긴 불타는 자리
 var bubbles: Array = []     # 비눗방울
+var honeys: Array = []      # 꿀 웅덩이 {pos, r, t, life, tick, dmg, slow, ev}
 var spirit_pos: Array[Vector2] = []
 var spirit_evolved := false
 var anim_t := 0.0
@@ -51,6 +52,7 @@ func _tick(delta: float) -> void:
 		winds.clear()
 		meteors.clear()
 		burns.clear()
+		honeys.clear()
 		bubbles.clear()
 		queue_redraw()
 		return
@@ -94,6 +96,8 @@ func _tick(delta: float) -> void:
 					tm = _bubble(st, ev)
 				"spirit":
 					tm = _spirit_fire(st, ev)
+				"honey":
+					tm = _honey(st, ev)
 		timers[id] = tm
 	run.dmg_src = "petal"
 	_update_winds(delta)
@@ -103,6 +107,8 @@ func _tick(delta: float) -> void:
 	_update_bubbles(delta)
 	run.dmg_src = "balloon"
 	_update_bombs(delta)
+	run.dmg_src = "honey"
+	_update_honey(delta)
 	_update_pending(delta)
 	queue_redraw()
 
@@ -576,6 +582,54 @@ func _update_pending(delta: float) -> void:
 	pending = keep
 
 
+# ---------------------------------------------------------------- 꿀단지 / 꿀 폭포
+
+func _honey(st: Dictionary, ev: bool) -> float:
+	var cands: Array = run.enemies_in_radius(player.position, 420.0)
+	for i in int(st["count"]):
+		var to: Vector2
+		if cands.is_empty():
+			to = player.position + Vector2.from_angle(randf() * TAU) * randf_range(100, 260)
+		else:
+			to = cands[randi() % cands.size()].position
+		if honeys.size() >= 12:
+			honeys.pop_front()
+		honeys.append({"pos": to, "r": float(st["radius"]), "t": 0.0, "life": 4.5 if ev else 3.5, "tick": 0.0,
+			"dmg": float(st["dmg"]), "slow": float(st["slow"]), "ev": ev})
+		run.fx.droplets(to, 6, 160.0)
+	return _cd(st["cd"])
+
+
+func _update_honey(delta: float) -> void:
+	var keep: Array = []
+	for h in honeys:
+		h["t"] += delta
+		h["tick"] -= delta
+		var tick: bool = h["tick"] <= 0.0
+		if tick:
+			h["tick"] = 0.25
+		for e in run.enemies_in_radius(h["pos"], h["r"]):
+			e.apply_slow(h["slow"], 0.4)
+			if h["ev"] and not e.is_boss:
+				# 꿀 폭포: 가운데로 천천히 끌어당김
+				e.knock += (h["pos"] - e.position).normalized() * 220.0 * delta * 10.0
+			if tick:
+				run.deal_damage(e, h["dmg"], Vector2.ZERO, 0.0, true)
+		if h["t"] < h["life"]:
+			keep.append(h)
+	honeys = keep
+
+
+func _draw_honey(tex: Texture2D) -> void:
+	for h in honeys:
+		var k: float = h["t"] / h["life"]
+		var a := minf(1.0, h["t"] * 6.0) * (1.0 - k * k)
+		var r: float = h["r"]
+		A.ellipse(self, tex, h["pos"], r, r * 0.78, Color(1.0, 0.72, 0.2, 0.45 * a))
+		A.ellipse(self, tex, h["pos"] + Vector2(-r * 0.25, -r * 0.2), r * 0.35, r * 0.18, Color(1.0, 0.95, 0.7, 0.5 * a))
+		A.ring(self, tex, h["pos"], r, 3.0, Color(0.85, 0.5, 0.1, 0.55 * a))
+
+
 # ---------------------------------------------------------------- 그리기
 
 func _draw() -> void:
@@ -614,6 +668,7 @@ func _draw() -> void:
 		A.ellipse(self, tex, p, 11.75, 14.75, col)
 		A.ellipse(self, tex, p + Vector2(-4, -6), 3.5, 5.0, Color(1, 1, 1, 0.75))
 		A.tri(self, tex, p + Vector2(-3, 15), p + Vector2(3, 15), p + Vector2(0, 19), col.darkened(0.2))
+	_draw_honey(tex)
 	_draw_burns(tex)
 	_draw_winds(tex)
 	_draw_bubbles(tex)

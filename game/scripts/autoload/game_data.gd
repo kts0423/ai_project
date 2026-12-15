@@ -952,6 +952,16 @@ func vibrate(ms: int) -> void:
 		Input.vibrate_handheld(ms)
 
 
+## 한국어 조사: 마지막 글자에 받침이 있으면 a(을/이/은), 없으면 b(를/가/는)
+static func josa(word: String, a: String, b: String) -> String:
+	if word.is_empty():
+		return word + a
+	var c := word.unicode_at(word.length() - 1)
+	if c < 0xAC00 or c > 0xD7A3:
+		return word + a
+	return word + (a if (c - 0xAC00) % 28 != 0 else b)
+
+
 func format_time(t: float) -> String:
 	var s := int(t)
 	return "%d:%02d" % [floori(s / 60.0), s % 60]

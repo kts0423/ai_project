@@ -1101,7 +1101,7 @@ func _on_boss_killed(pos: Vector2) -> void:
 	bosses_killed += 1
 	if mode != "endless":
 		boss_dead = true
-	hud.banner("%s을(를) 물리쳤다!" % boss_name, Color("ffb627"))
+	hud.banner("%s 물리쳤다!" % GameData.josa(boss_name, "을", "를"), Color("ffb627"))
 	Sound.play("boss_kill")
 	GameData.vibrate(150)
 	add_shake(18.0)

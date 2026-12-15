@@ -33,6 +33,8 @@ var combo_label: RichTextLabel
 var top_bg: Panel
 var top_box: VBoxContainer
 var dash_btn: DashButton
+var streak_label: Label
+var _last_streak := 0
 var edge_marks: EdgeMarks
 
 
@@ -302,6 +304,17 @@ func _ready() -> void:
 	slots.offset_bottom = -20 - safe["bottom"]
 	root.add_child(slots)
 
+	streak_label = UK.outlined_label("", 34, Color("ff6fd8"), Color.WHITE, 10)
+	streak_label.anchor_left = 1.0
+	streak_label.anchor_right = 1.0
+	streak_label.offset_left = -260
+	streak_label.offset_right = -24
+	streak_label.offset_top = 210 + safe["top"]
+	streak_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	streak_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	streak_label.visible = false
+	root.add_child(streak_label)
+
 	edge_marks = EdgeMarks.new()
 	edge_marks.run = run
 	edge_marks.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -456,6 +469,18 @@ func update_info(r) -> void:
 	else:
 		time_label.text = "보스까지 %s" % GameData.format_time(r.time_to_boss())
 	kill_label.text = "처치 %d" % r.kills
+	var st: int = r.streak
+	streak_label.visible = st >= 10
+	if streak_label.visible:
+		streak_label.position.y = top_bg.position.y + top_bg.size.y + 8.0
+	if st != _last_streak:
+		if st >= 10:
+			streak_label.text = "%d 콤보" % st
+			if st / 10 != _last_streak / 10:
+				streak_label.pivot_offset = streak_label.size * Vector2(1.0, 0.5)
+				streak_label.scale = Vector2(1.35, 1.35)
+				streak_label.create_tween().tween_property(streak_label, "scale", Vector2.ONE, 0.2)
+		_last_streak = st
 	coin_label.text = "코인 %d" % r.coins
 	if r.boss != null and not r.boss.dead:
 		boss_box.visible = true

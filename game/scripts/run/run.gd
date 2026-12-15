@@ -98,6 +98,10 @@ var evolutions := 0
 var combo_pitch := 0.0
 var boss_warned := false
 var heart_t := 0.0
+var revives := 0
+var streak := 0       # 연속 처치 콤보 (2초 안에 다음 처치)
+var streak_t := 0.0
+var best_streak := 0
 var kills_by_kind := {}  # 도감 기록용  # 경험치 사탕을 연달아 먹으면 소리가 점점 높아짐
 var atmosphere
 
@@ -140,6 +144,7 @@ func _ready() -> void:
 	player.speed *= 1.0 + 0.04 * GameData.get_level("speed")
 	player.magnet *= 1.0 + 0.12 * GameData.get_level("magnet")
 	rerolls = GameData.get_level("reroll")
+	revives = GameData.get_level("revive")
 	# 캐릭터 특성
 	var ch: Dictionary = GameData.CHARACTERS[GameData.selected_char]
 	player.skin = ch["skin"]
@@ -219,6 +224,10 @@ func _process(delta: float) -> void:
 		return
 	time += delta
 	combo_pitch = maxf(0.0, combo_pitch - delta * 0.8)
+	if streak > 0:
+		streak_t -= delta
+		if streak_t <= 0.0:
+			streak = 0
 	# 체력 30% 미만: 심장 박동 소리로 위험을 알림 (낮을수록 빠르게)
 	if not player.dead and player.hp < player.max_hp * 0.3:
 		heart_t -= delta
@@ -753,9 +762,41 @@ func _hurt_player(amount: float) -> void:
 	add_shake(9.0)
 	fx.text(player.position + Vector2(-10, -50), "-%d" % int(amount), Color("ff5d73"), 30)
 	if player.hp <= 0.0:
+		if revives > 0:
+			_revive()
+			return
 		player.hp = 0.0
 		player.dead = true
 		_finish(false)
+
+
+func on_boss_enraged(e) -> void:
+	hud.banner("%s 화났다! 더 빨라져요" % e.TYPES[e.kind]["name"], Color("ff5d73"))
+	Sound.play("boss", 1.15)
+	add_shake(10.0)
+	fx.ring(e.position, e.radius * 3.0, Color(1.0, 0.35, 0.35), 0.5, 8.0)
+	GameData.vibrate(60)
+
+
+## 부활 깃털: 체력 40%로 일어나며 주변 적과 탄을 날려 버립니다.
+func _revive() -> void:
+	revives -= 1
+	player.hp = player.max_hp * 0.4
+	player.invuln = 2.5
+	Sound.play("evolve")
+	GameData.vibrate(120)
+	hud.flash(Color(1.0, 0.95, 0.8), 0.9)
+	hud.banner("부활 깃털! 다시 일어났어요", Color("ffb627"))
+	fx.pillar(player.position, Color("ffe08a"), 900.0, 80.0, 1.0)
+	fx.ring(player.position, 380.0, Color("ffe08a"), 0.7, 10.0)
+	fx.confetti_burst(player.position, fx.q(40), 520.0)
+	hazards.bullets.clear()
+	dmg_src = ""
+	for e in enemies_in_radius(player.position, 380.0):
+		if not e.is_boss:
+			deal_damage(e, 60.0, (e.position - player.position).normalized(), 900.0, true)
+		else:
+			e.knock += (e.position - player.position).normalized() * 600.0
 
 
 ## 스킬별 누적 피해 (결과 화면 "활약한 스킬"). 무기 코드가 피해를 주기 전에 dmg_src 를 정합니다.
@@ -797,6 +838,12 @@ func _kill(e) -> void:
 	e.dead = true
 	e.visible = false
 	kills += 1
+	streak += 1
+	streak_t = 2.0
+	best_streak = maxi(best_streak, streak)
+	if streak > 0 and streak % 50 == 0:
+		hud.banner("%d 콤보!" % streak, Color("ff6fd8"))
+		Sound.play("reward", 1.0 + minf(0.5, streak / 400.0))
 	# 퐁! 하고 터지는 처치 연출 (화면 밖이면 생략)
 	var big: bool = e.radius > 30.0
 	var dc: Vector2 = e.position - camera.position
@@ -1170,7 +1217,7 @@ func _finish(victory: bool) -> void:
 		"victory": victory, "time": time, "level": level, "kills": kills,
 		"coins_raw": coins, "coins": earned, "records": rec, "mode": mode,
 		"bosses": bosses_killed, "bonus": bonus, "stage": stage, "stars": stars,
-		"new_stars": new_stars, "evolutions": evolutions, "dmg_by_src": dmg_by_src.duplicate(),
+		"new_stars": new_stars, "evolutions": evolutions, "dmg_by_src": dmg_by_src.duplicate(), "best_streak": best_streak,
 		"unlocked": GameData.max_stage > prev_max,
 	}
 	GameData.add_mission_progress(stats)

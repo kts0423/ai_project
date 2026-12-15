@@ -18,8 +18,9 @@ const META_UPGRADES := {
 	"greed": {"name": "반짝 주머니", "desc": "코인 획득량 +15%", "max": 10, "base_cost": 30},
 	"magnet": {"name": "끌림 자석", "desc": "아이템 획득 범위 +12%", "max": 5, "base_cost": 20},
 	"reroll": {"name": "다시 뽑기", "desc": "판마다 강화 다시 뽑기 +1회", "max": 3, "base_cost": 80},
+	"revive": {"name": "부활 깃털", "desc": "판마다 한 번, 쓰러지면 체력 40%로 부활", "max": 1, "base_cost": 300},
 }
-const META_ORDER := ["hp", "power", "speed", "greed", "magnet", "reroll"]
+const META_ORDER := ["hp", "power", "speed", "greed", "magnet", "reroll", "revive"]
 
 var coins: int = 0
 var meta_levels: Dictionary = {}

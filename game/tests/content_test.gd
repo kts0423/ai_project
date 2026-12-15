@@ -16,6 +16,8 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	seed(5)
 	GameData.reset_save()
+	GameData.owned_pets = {"starling": true}
+	GameData.selected_pet = "starling"
 	main = load("res://scripts/main.gd").new()
 	add_child(main)
 	main.start_run("normal")
@@ -50,6 +52,8 @@ func _process(_delta: float) -> void:
 			seen["bubble_trap"] = true
 	if not w.burns.is_empty():
 		seen["meteor_burn"] = true
+	if run.dmg_by_src.get("pet", 0.0) > 0.0:
+		seen["pet_shot"] = true
 	for p in run.projectiles:
 		if p.kind == "homing":
 			seen["spirit"] = true
@@ -96,7 +100,7 @@ func _process(_delta: float) -> void:
 			run.player.evolved[id] = true
 	if frames == 1800:
 		var need := ["petal", "meteor", "bubble", "bubble_trap", "meteor_burn", "spirit", "zone_slime", "zone_zap",
-			"frog_jump", "healer_heal", "thief_flee", "thief_coins", "thief_escape"]
+			"frog_jump", "healer_heal", "thief_flee", "thief_coins", "thief_escape", "pet_shot"]
 		var missing: Array = []
 		for k in need:
 			if not seen.has(k):

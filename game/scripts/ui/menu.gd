@@ -7,6 +7,7 @@ signal endless_pressed
 
 const UK := preload("res://scripts/ui/ui_kit.gd")
 const UD := preload("res://scripts/ui/ui_draw.gd")
+const Pet := preload("res://scripts/run/pet.gd")
 const Ground := preload("res://scripts/run/ground.gd")
 const Enemy := preload("res://scripts/run/enemy.gd")
 const EnemyArt := preload("res://scripts/run/enemy_art.gd")
@@ -19,6 +20,7 @@ const Settings := preload("res://scripts/ui/settings.gd")
 var coin_label: Label
 var star_label: Label
 var acc_label: Label
+var pet_sub: Label
 var acc_bar: ProgressBar
 var record_label: Label
 var shop_box: VBoxContainer
@@ -136,7 +138,7 @@ func _ready() -> void:
 	box.add_child(quick)
 
 	var hint := Label.new()
-	hint.text = "Enter 모험 · E 무한 · ←/→ 스테이지 · 1 출석 · 2 미션 · 3 순찰 · 4 설정 · 5 업적 · 6 도감"
+	hint.text = "Enter 모험 · E 무한 · ←/→ 스테이지 · 1 출석 · 2 미션 · 3 순찰 · 4 설정 · 5 업적 · 6 도감 · 7 펫"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_font_size_override("font_size", 20)
 	hint.add_theme_color_override("font_color", Color(BROWN, 0.6))
@@ -383,15 +385,17 @@ func _quick_row() -> Control:
 	hb2.add_theme_constant_override("separation", 14)
 	hb2.alignment = BoxContainer.ALIGNMENT_CENTER
 	var ac := _tile("star", "업적", Color("fff1c4"), _open_achievements)
-	ac[0].custom_minimum_size = Vector2(307, 130)
-	ac[1].position.x = 307 - 30
+	ac[0].custom_minimum_size = Vector2(200, 130)
 	ach_badge = ac[1]
 	hb2.add_child(ac[0])
 	var co := _tile("gift", "도감", Color("e2f7dc"), _open_collection)
-	co[0].custom_minimum_size = Vector2(307, 130)
-	co[1].position.x = 307 - 30
+	co[0].custom_minimum_size = Vector2(200, 130)
 	co[2].text = "%d/%d" % [GameData.kills_by_kind.size(), Enemy.TYPES.size()]
 	hb2.add_child(co[0])
+	var pt := _tile("paw", "펫", Color("ffe6f0"), _open_pets)
+	pt[0].custom_minimum_size = Vector2(200, 130)
+	pet_sub = pt[2]
+	hb2.add_child(pt[0])
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 14)
 	vb.add_child(hb)
@@ -497,6 +501,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_6:
 			if GameData.meta_unlocked():
 				_open_collection()
+		KEY_7:
+			if GameData.meta_unlocked():
+				_open_pets()
 		_:
 			handled = false
 	if handled:
@@ -569,6 +576,8 @@ func _refresh() -> void:
 	coin_label.text = str(GameData.coins)
 	star_label.text = "%d/%d" % [GameData.total_stars(), GameData.STAGE_COUNT * 3]
 	acc_label.text = "Lv.%d" % GameData.account_level
+	if pet_sub:
+		pet_sub.text = Pet.PETS[GameData.selected_pet]["name"] if GameData.selected_pet != "" else "없음"
 	acc_bar.max_value = GameData.account_need(GameData.account_level)
 	acc_bar.value = GameData.account_xp
 	record_label.text = "최고 기록  생존 %s · Lv.%d · 처치 %d\n무한 모드  생존 %s · 보스 %d마리\n플레이 %d판 · 클리어 %d회" % [
@@ -756,6 +765,87 @@ func _claim_all_in_popup() -> void:
 			total += GameData.claim_weekly(i)
 		_reward(total)
 		_open_missions()
+
+
+## 펫 그림 미리보기 칸
+class PetView extends Control:
+	const Pet := preload("res://scripts/run/pet.gd")
+	var pid := "starling"
+	var t := 0.0
+
+	func _process(d: float) -> void:
+		t += d
+		queue_redraw()
+
+	func _draw() -> void:
+		Pet.draw_pet(self, pid, size / 2.0 + Vector2(0, sin(t * 3.0) * 3.0), minf(size.x, size.y) * 0.32, t)
+
+
+func _open_pets() -> void:
+	_popup_kind = "pets"
+	var box := _make_popup("펫")
+	var sub := Label.new()
+	sub.text = "한 마리를 데려가면 판마다 함께 싸워요"
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.add_theme_font_size_override("font_size", 22)
+	sub.add_theme_color_override("font_color", Color("8a6f60"))
+	box.add_child(sub)
+	for pid in Pet.ORDER:
+		var d: Dictionary = Pet.PETS[pid]
+		var owned: bool = GameData.owned_pets.has(pid)
+		var sel: bool = GameData.selected_pet == pid
+		var p := PanelContainer.new()
+		p.add_theme_stylebox_override("panel", UK.chunky(Color("fff3d6") if not sel else Color("ffe6f0"), BROWN, 22, 6, false))
+		var hb := HBoxContainer.new()
+		hb.add_theme_constant_override("separation", 12)
+		p.add_child(hb)
+		var pv := PetView.new()
+		pv.pid = pid
+		pv.custom_minimum_size = Vector2(90, 90)
+		pv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hb.add_child(pv)
+		var vb := VBoxContainer.new()
+		vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hb.add_child(vb)
+		var nl := Label.new()
+		nl.text = d["name"]
+		nl.add_theme_font_size_override("font_size", 28)
+		vb.add_child(nl)
+		var dl := Label.new()
+		dl.text = d["desc"]
+		dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		dl.add_theme_font_size_override("font_size", 20)
+		dl.add_theme_color_override("font_color", Color("8a6f60"))
+		vb.add_child(dl)
+		var btn := Button.new()
+		btn.custom_minimum_size = Vector2(150, 80)
+		btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		btn.focus_mode = Control.FOCUS_NONE
+		btn.add_theme_font_size_override("font_size", 22)
+		if sel:
+			btn.text = "함께하는 중"
+			UK.style_button(btn, Color("ffb3c7"), BROWN, BROWN, 20)
+			btn.pressed.connect(func():
+				GameData.select_pet("")
+				_open_pets())
+		elif owned:
+			btn.text = "데려가기"
+			UK.style_button(btn, Color("9be39f"), Color("3f7a45"), Color.WHITE, 20)
+			btn.pressed.connect(func():
+				GameData.select_pet(pid)
+				_open_pets())
+		else:
+			btn.text = "%d 코인" % d["cost"]
+			UK.style_button(btn, Color("ffd34d"), BROWN, BROWN, 20)
+			btn.disabled = GameData.coins < int(d["cost"])
+			btn.pressed.connect(func():
+				if GameData.buy_pet(pid):
+					Sound.play("reward")
+				_refresh()
+				_open_pets())
+		hb.add_child(btn)
+		box.add_child(p)
+	_close_btn(box)
 
 
 func _open_achievements() -> void:

@@ -99,6 +99,14 @@ func _process(delta: float) -> void:
 		6:
 			if t > 0.6:
 				_shot("collection.png")
+				GameData.owned_pets = {"starling": true}
+				GameData.selected_pet = "starling"
+				_menu()._open_pets()
+				step = 61
+				t = 0.0
+		61:
+			if t > 0.6:
+				_shot("pets.png")
 				_menu()._close_popup()
 				GameData.selected_stage = 11
 				_menu()._apply_stage(false)

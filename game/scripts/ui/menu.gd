@@ -9,6 +9,7 @@ const UK := preload("res://scripts/ui/ui_kit.gd")
 const UD := preload("res://scripts/ui/ui_draw.gd")
 const Ground := preload("res://scripts/run/ground.gd")
 const BROWN := Color("6b4f3f")
+const Settings := preload("res://scripts/ui/settings.gd")
 
 var coin_label: Label
 var star_label: Label
@@ -143,7 +144,7 @@ func _ready() -> void:
 	box.add_child(_quick_row())
 
 	var hint := Label.new()
-	hint.text = "Enter 모험 · E 무한 · ←/→ 스테이지 · 1 출석 · 2 미션 · 3 순찰"
+	hint.text = "Enter 모험 · E 무한 · ←/→ 스테이지 · 1 출석 · 2 미션 · 3 순찰 · 4 설정"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_font_size_override("font_size", 20)
 	hint.add_theme_color_override("font_color", Color(BROWN, 0.6))
@@ -199,6 +200,14 @@ func _top_bar() -> Control:
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hb.add_child(sp)
+	var gear := Button.new()
+	gear.text = "설정"
+	gear.custom_minimum_size = Vector2(110, 70)
+	gear.focus_mode = Control.FOCUS_NONE
+	gear.add_theme_font_size_override("font_size", 26)
+	UK.style_button(gear, Color("fff3d6"), BROWN, BROWN, 24)
+	gear.pressed.connect(_open_settings)
+	hb.add_child(gear)
 	var sp2 := PanelContainer.new()
 	sp2.add_theme_stylebox_override("panel", UK.glass(0.85, 40))
 	var sh := HBoxContainer.new()
@@ -356,6 +365,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_open_missions()
 		KEY_3:
 			_claim_idle()
+		KEY_4:
+			_open_settings()
 		_:
 			handled = false
 	if handled:
@@ -591,6 +602,13 @@ func _claim_all_in_popup() -> void:
 		total += GameData.claim_mission_bonus()
 		_reward(total)
 		_open_missions()
+
+
+func _open_settings() -> void:
+	_popup_kind = "settings"
+	var box := _make_popup("설정")
+	Settings.build(box)
+	_close_btn(box)
 
 
 func _open_attend() -> void:

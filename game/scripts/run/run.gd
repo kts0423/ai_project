@@ -320,6 +320,7 @@ func _spawn_boss() -> void:
 	hud.banner("%s이(가) 나타났다!%s" % [boss.TYPES[kind]["name"], title], boss.color.darkened(0.2))
 	hud.flash(Color(0.2, 0.15, 0.3), 0.35)
 	Sound.play("boss")
+	GameData.vibrate(100)
 	add_shake(14.0)
 
 
@@ -647,6 +648,7 @@ func _hurt_player(amount: float) -> void:
 	player.invuln = 0.6
 	player.hurt_flash = 0.3
 	Sound.play("hurt")
+	GameData.vibrate(40)
 	add_shake(9.0)
 	fx.text(player.position + Vector2(-10, -50), "-%d" % int(amount), Color("ff5d73"), 30)
 	if player.hp <= 0.0:
@@ -780,6 +782,7 @@ func _on_boss_killed(pos: Vector2) -> void:
 		boss_dead = true
 	hud.banner("%s을(를) 물리쳤다!" % boss_name, Color("ffb627"))
 	Sound.play("boss_kill")
+	GameData.vibrate(150)
 	add_shake(18.0)
 	hitstop(0.2)
 	fx.pillar(pos, Color("ffd36e"), 1100.0, 110.0, 1.3)
@@ -984,6 +987,7 @@ func _celebrate_evolution(ch: Dictionary) -> void:
 	var col: Color = ch["color"]
 	evolutions += 1
 	Sound.play("evolve")
+	GameData.vibrate(80)
 	hud.flash(Color.WHITE, 0.8)
 	hud.banner("조합 성공! %s" % ch["name"], Color("ff6fd8"))
 	add_shake(12.0)

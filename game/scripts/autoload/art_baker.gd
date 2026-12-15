@@ -43,7 +43,7 @@ static func bake(gd: Node) -> void:
 				jobs.append(["%s:%s:%d" % [kind, state, fr], vp])
 	var PL := load("res://scripts/run/pickup_layer.gd")
 	for pk in [["xp1", "xp", 1], ["xp3", "xp", 3], ["xp10", "xp", 10], ["coin", "coin", 1], ["heart", "heart", 1],
-			["magnet", "magnet", 1], ["chest", "chest", 1]]:
+			["magnet", "magnet", 1], ["chest", "chest", 1], ["bomb", "bomb", 1], ["clock", "clock", 1]]:
 		var vp := SubViewport.new()
 		vp.transparent_bg = true
 		vp.size = Vector2i(80, 80)

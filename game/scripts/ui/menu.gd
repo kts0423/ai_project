@@ -560,6 +560,10 @@ func _shop_row(id: String) -> Control:
 	vb.add_child(pips)
 	var desc := Label.new()
 	desc.text = d["desc"]
+	if GameData.is_maxed(id):
+		desc.text += "\n지금 %s (최대)" % GameData.meta_effect(id, lv)
+	else:
+		desc.text += "\n지금 %s → 다음 %s" % [GameData.meta_effect(id, lv), GameData.meta_effect(id, lv + 1)]
 	desc.add_theme_font_size_override("font_size", 22)
 	desc.add_theme_color_override("font_color", Color("9a8070"))
 	vb.add_child(desc)

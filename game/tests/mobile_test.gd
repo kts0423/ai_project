@@ -1,4 +1,6 @@
 extends Node
+
+const Pickup := preload("res://scripts/run/pickup.gd")
 ## 헤드리스 점검: 휴대폰 뒤로가기·앱 전환 처리
 ## 실행: godot --headless --path . res://tests/mobile_test.tscn
 
@@ -79,6 +81,17 @@ func _process(delta: float) -> void:
 					run._kill(j)
 				run.hud.update_info(run)
 				_check(run.streak == 12 and run.hud.streak_label.visible, "연속 처치 콤보 표시")
+				# 폭탄 사탕 / 얼음 시계
+				var near = run._spawn_enemy("mush", run.player.position + Vector2(150, 0))
+				var far = run._spawn_enemy("mush", run.player.position + Vector2(3000, 0))
+				var pk := Pickup.new()
+				pk.kind = "bomb"
+				run._collect(pk)
+				_check(near.dead and not far.dead, "폭탄 사탕: 화면 안 적만 처치")
+				pk = Pickup.new()
+				pk.kind = "clock"
+				run._collect(pk)
+				_check(far.freeze_t >= 2.9, "얼음 시계: 모든 적 얼림")
 				GameData.vibrate(10)
 				_check(GameData.safe_margins(get_viewport())["top"] == 0.0, "데스크톱 안전 영역 0")
 				print("RESULT OK" if errors.is_empty() else "RESULT FAIL %s" % str(errors))

@@ -434,6 +434,26 @@ func get_level(id: String) -> int:
 	return int(meta_levels.get(id, 0))
 
 
+## 영구 강화의 레벨별 실제 효과 (상점에서 "지금 → 다음" 표시)
+static func meta_effect(id: String, lv: int) -> String:
+	match id:
+		"hp":
+			return "체력 +%d" % (15 * lv)
+		"power":
+			return "공격력 +%d%%" % (8 * lv)
+		"speed":
+			return "속도 +%d%%" % (4 * lv)
+		"greed":
+			return "코인 +%d%%" % (15 * lv)
+		"magnet":
+			return "범위 +%d%%" % (12 * lv)
+		"reroll":
+			return "%d회" % lv
+		"revive":
+			return "부활 %d회" % lv
+	return str(lv)
+
+
 func get_cost(id: String) -> int:
 	var lv := get_level(id)
 	return int(round(META_UPGRADES[id]["base_cost"] * pow(1.6, lv)))

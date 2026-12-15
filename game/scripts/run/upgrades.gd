@@ -29,8 +29,21 @@ const WEAPONS := {
 	"beam": {"name": "무지개 빔", "max": 5, "color": Color("b8f2a0"), "partner": "wisdom",
 		"desc": "가까운 적 방향으로 관통하는 빔을 쏴요",
 		"evo": "프리즘 레이저", "evo_desc": "세 갈래 무지개 레이저를 한꺼번에 발사해요"},
+	"petal": {"name": "꽃잎 회오리", "max": 5, "color": Color("ffb7d5"), "partner": "bloom",
+		"desc": "꽃잎 회오리가 앞으로 나아가며 적을 빨아들이고 계속 베어요",
+		"evo": "벚꽃 폭풍", "evo_desc": "커다란 회오리가 주위를 소용돌이치며 넓게 휩쓸어요"},
+	"meteor": {"name": "별똥별", "max": 5, "color": Color("ffa36e"), "partner": "focus",
+		"desc": "하늘에서 별똥별이 떨어져 넓게 폭발해요",
+		"evo": "유성우", "evo_desc": "별똥별이 두 배로 쏟아지고, 떨어진 자리가 불타며 작은 별이 튀어요"},
+	"bubble": {"name": "비눗방울 감옥", "max": 5, "color": Color("9fe6ff"), "partner": "armor",
+		"desc": "비눗방울이 적을 가둬 멈추게 한 뒤 퐁! 터져요",
+		"evo": "무지개 거품", "evo_desc": "더 큰 방울이 터지면서 작은 방울 3개가 다시 퍼져요"},
+	"spirit": {"name": "꼬마 정령", "max": 5, "color": Color("fff0a0"), "partner": "greed",
+		"desc": "정령이 따라다니며 적을 쫓아가는 별빛을 쏴요",
+		"evo": "정령 합창단", "evo_desc": "정령 4마리가 관통하는 별빛을 쏘고, 맞히면 분열해요"},
 }
-const WEAPON_ORDER := ["star", "orbit", "pulse", "bolt", "balloon", "boomerang", "frost", "beam"]
+const WEAPON_ORDER := ["star", "orbit", "pulse", "bolt", "balloon", "boomerang", "frost", "beam",
+	"petal", "meteor", "bubble", "spirit"]
 
 ## amount: 일반 등급 1회 적용량. pct: 표시할 때 % 로 보여줄지
 const PASSIVES := {
@@ -42,6 +55,10 @@ const PASSIVES := {
 	"lucky": {"name": "네잎클로버", "max": 5, "color": Color("b6e388"), "amount": 0.08, "fmt": "치명타 확률 +%s%%", "pct": true},
 	"regen": {"name": "따끈한 차", "max": 5, "color": Color("f7c59f"), "amount": 0.6, "fmt": "초당 체력 회복 +%s", "pct": false},
 	"wisdom": {"name": "반짝 지혜", "max": 5, "color": Color("fff07a"), "amount": 0.12, "fmt": "경험치 획득 +%s%%", "pct": true},
+	"bloom": {"name": "꽃내음", "max": 5, "color": Color("ffc4e1"), "amount": 0.10, "fmt": "스킬 범위 +%s%%", "pct": true},
+	"focus": {"name": "반짝 눈빛", "max": 5, "color": Color("ffcf8a"), "amount": 0.25, "fmt": "치명타 피해 +%s%%", "pct": true},
+	"armor": {"name": "말랑 방패", "max": 5, "color": Color("b5d8f5"), "amount": 0.06, "fmt": "받는 피해 -%s%%", "pct": true},
+	"greed": {"name": "복주머니", "max": 5, "color": Color("ffe08a"), "amount": 0.15, "fmt": "코인 획득 +%s%%", "pct": true},
 }
 
 const RARITIES := [
@@ -52,7 +69,7 @@ const RARITIES := [
 const EVO_RARITY := {"id": "evo", "name": "조합", "mult": 1.0, "chance": 0.0, "color": Color("ff6fd8")}
 
 const STAT_LABELS := {"dmg": "피해", "cd": "쿨타임", "count": "개수", "pierce": "관통", "radius": "범위",
-	"range": "사거리", "slow": "감속", "length": "길이"}
+	"range": "사거리", "slow": "감속", "length": "길이", "size": "크기", "trap": "가두기"}
 
 
 static func weapon_stats(id: String, lv: int, evolved: bool = false) -> Dictionary:
@@ -106,6 +123,31 @@ static func weapon_stats(id: String, lv: int, evolved: bool = false) -> Dictiona
 			if evolved:
 				s["dmg"] *= 1.4
 				s["width"] *= 1.5
+		"petal":
+			s = {"dmg": 7.0 * (1.0 + 0.3 * l), "cd": 3.0 * pow(0.9, l), "count": 1 + int(lv / 2.0), "radius": 62.0 + 6.0 * l,
+				"life": 3.0}
+			if evolved:
+				s["dmg"] *= 1.5
+				s["count"] += 1
+				s["radius"] *= 1.4
+				s["life"] = 4.0
+		"meteor":
+			s = {"dmg": 38.0 * (1.0 + 0.35 * l), "cd": 3.0 * pow(0.9, l), "count": 1 + int(lv / 2.0), "radius": 85.0 + 8.0 * l}
+			if evolved:
+				s["count"] *= 2
+				s["dmg"] *= 1.3
+		"bubble":
+			s = {"dmg": 20.0 * (1.0 + 0.3 * l), "cd": 2.4 * pow(0.9, l), "count": 1 + int(lv / 2.0), "size": 22.0 + 2.0 * l,
+				"trap": 1.2 + 0.1 * l}
+			if evolved:
+				s["dmg"] *= 1.4
+				s["size"] *= 1.3
+		"spirit":
+			s = {"dmg": 10.0 * (1.0 + 0.3 * l), "cd": 1.1 * pow(0.9, l), "count": 1 + int(lv / 3.0), "pierce": 0, "speed": 520.0}
+			if evolved:
+				s["dmg"] *= 1.4
+				s["count"] = 4
+				s["pierce"] = 2
 	return s
 
 
@@ -273,3 +315,11 @@ static func apply_passive(player, id: String, mult: float) -> void:
 			player.regen += a
 		"wisdom":
 			player.xp_mult += a
+		"bloom":
+			player.area_mult += a
+		"focus":
+			player.crit_mult += a
+		"armor":
+			player.armor = minf(0.6, player.armor + a)
+		"greed":
+			player.coin_mult += a

@@ -28,12 +28,125 @@ var best_endless_bosses: int = 0
 
 var ui_theme: Theme
 
+## 성능: 잡몹 그림을 시작할 때 한 번 텍스처로 구워 두고, 전투 중에는 그 텍스처만 찍습니다.
+## key: "종류:상태:프레임" (상태 n=보통, f=맞았을 때 흰색, r=공격 예고 빨강)
+var enemy_art := {}
+var enemy_tex := {}  # kind -> {"n": [Texture2D...], "f": [...], "r": [...]}
+var pickup_art := {}
+var ground_tex: Texture2D  # 반복되는 풀밭 타일
+var proj_art := {}  # "star:색" / "boom:색" -> Texture2D (기준 반지름 Projectile.BAKE_R)
+const PROJ_BAKE := [["star", "ffe27a"], ["star", "ffe9a8"], ["star", "fff6c8"], ["star", "fff0a0"], ["boomerang", "ff9edb"], ["boomerang", "ff7bc9"]]
+const BAKE_FRAMES := {"bat": 4, "bomber": 2, "bee": 2}
+
 
 func _ready() -> void:
 	# preload 대신 load: 첫 임포트 전에 스크립트가 컴파일돼도 오류가 나지 않게 합니다.
 	font = load(FONT_PATH) as Font
 	ui_theme = _build_theme()
 	load_game()
+	_bake_enemy_art.call_deferred()
+
+
+func _bake_enemy_art() -> void:
+	if DisplayServer.get_name() == "headless":
+		return  # 화면이 없으면 굽지 않고 도형으로 그립니다.
+	var Enemy := load("res://scripts/run/enemy.gd")
+	var EnemyArt := load("res://scripts/run/enemy_art.gd")
+	var jobs: Array = []
+	for kind in Enemy.TYPES:
+		if Enemy.BOSSES.has(kind):
+			continue
+		var r: float = Enemy.TYPES[kind]["r"]
+		var sz := int(ceil(r * 4.4)) + 8
+		var nframes: int = BAKE_FRAMES.get(kind, 1)
+		for state in ["n", "f", "r"]:
+			for fr in nframes:
+				var vp := SubViewport.new()
+				vp.transparent_bg = true
+				vp.size = Vector2i(sz, sz)
+				vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+				var e = EnemyArt.new()
+				e.kind = kind
+				e.radius = r
+				e.color = Enemy.TYPES[kind]["color"]
+				e.baking = true
+				e.set_process(false)
+				e.position = Vector2(sz, sz) / 2.0
+				e.anim_t = 0.0
+				if kind == "bat":
+					e.anim_t = (TAU / 18.0) * float(fr) / float(nframes)
+				elif kind == "bee":
+					e.anim_t = (PI / 60.0) * float(2 * fr - 1)
+				elif kind == "bomber":
+					e.anim_t = 0.1 * fr
+				if state == "f":
+					e.flash = 1.0
+				elif state == "r":
+					e.telegraph = 0.01
+				vp.add_child(e)
+				add_child(vp)
+				jobs.append(["%s:%s:%d" % [kind, state, fr], vp])
+	var PL := load("res://scripts/run/pickup_layer.gd")
+	for pk in [["xp1", "xp", 1], ["xp3", "xp", 3], ["xp10", "xp", 10], ["coin", "coin", 1], ["heart", "heart", 1],
+			["magnet", "magnet", 1], ["chest", "chest", 1]]:
+		var vp := SubViewport.new()
+		vp.transparent_bg = true
+		vp.size = Vector2i(80, 80)
+		vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+		var d := PickupBaker.new()
+		d.layer_script = PL
+		d.kind = pk[1]
+		d.value = pk[2]
+		d.position = Vector2(40, 40)
+		vp.add_child(d)
+		add_child(vp)
+		jobs.append(["pickup:" + pk[0], vp])
+	var Proj := load("res://scripts/run/projectile.gd")
+	for pj in PROJ_BAKE:
+		var vp := SubViewport.new()
+		vp.transparent_bg = true
+		var psz := int(ceil(Proj.BAKE_R * 3.6))
+		vp.size = Vector2i(psz, psz)
+		vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+		var d := ProjBaker.new()
+		d.proj_script = Proj
+		d.kind = pj[0]
+		d.col = Color(pj[1])
+		d.position = Vector2(psz, psz) / 2.0
+		vp.add_child(d)
+		add_child(vp)
+		jobs.append(["proj:" + ("boom:" if pj[0] == "boomerang" else "star:") + pj[1], vp])
+	var Ground := load("res://scripts/run/ground.gd")
+	var gvp := SubViewport.new()
+	var gsz := int(Ground.CELL * Ground.PERIOD)
+	gvp.size = Vector2i(gsz, gsz)
+	gvp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var gb := GroundBaker.new()
+	gb.ground_script = Ground
+	gvp.add_child(gb)
+	add_child(gvp)
+	jobs.append(["ground", gvp])
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	for j in jobs:
+		var vp: SubViewport = j[1]
+		var img := vp.get_texture().get_image()
+		if img != null and not img.is_empty():
+			var key: String = j[0]
+			if key == "ground":
+				ground_tex = ImageTexture.create_from_image(img)
+			elif key.begins_with("pickup:"):
+				pickup_art[key.substr(7)] = ImageTexture.create_from_image(img)
+			elif key.begins_with("proj:"):
+				proj_art[key.substr(5)] = ImageTexture.create_from_image(img)
+			else:
+				var tex := ImageTexture.create_from_image(img)
+				enemy_art[key] = tex
+				var parts := key.split(":")
+				if not enemy_tex.has(parts[0]):
+					enemy_tex[parts[0]] = {"n": [], "f": [], "r": []}
+				enemy_tex[parts[0]][parts[1]].append(tex)
+		vp.queue_free()
 
 
 func get_level(id: String) -> int:
@@ -177,3 +290,30 @@ func _build_theme() -> Theme:
 	th.set_stylebox("disabled", "Button", _box(Color("eee6da"), Color(brown, 0.4)))
 	th.set_stylebox("panel", "PanelContainer", _box(Color("fffaf2"), brown, 28))
 	return th
+
+
+class PickupBaker extends Node2D:
+	var layer_script
+	var kind := "xp"
+	var value := 1
+
+	func _draw() -> void:
+		layer_script.draw_pickup(self, kind, value, Vector2.ZERO, 0.0)
+
+
+class ProjBaker extends Node2D:
+	var proj_script
+	var kind := "star"
+	var col := Color.WHITE
+
+	func _draw() -> void:
+		proj_script.draw_body(self, kind, Vector2.ZERO, proj_script.BAKE_R, col, 0.0, false)
+
+
+class GroundBaker extends Node2D:
+	var ground_script
+
+	func _draw() -> void:
+		var n: int = ground_script.PERIOD
+		draw_rect(Rect2(0, 0, n * ground_script.CELL, n * ground_script.CELL), ground_script.BG)
+		ground_script.draw_cells(self, 0, n - 1, 0, n - 1)

@@ -30,6 +30,7 @@ var stage_name_label: Label
 var stage_info_label: Label
 var hard_btn: Button
 var stage_stars: MW.StarsRow
+var boss_badge: MW.BossBadge
 var prev_btn: Button
 var next_btn: Button
 var attend_badge
@@ -338,6 +339,13 @@ func _stage_panel() -> Control:
 	stage_stars = MW.StarsRow.new()
 	stage_stars.custom_minimum_size = Vector2(0, 58)
 	vb.add_child(stage_stars)
+	boss_badge = MW.BossBadge.new()
+	boss_badge.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+	boss_badge.offset_left = -62
+	boss_badge.offset_right = -4
+	boss_badge.offset_top = -29
+	boss_badge.offset_bottom = 29
+	stage_stars.add_child(boss_badge)
 	stage_info_label = Label.new()
 	stage_info_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stage_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -539,6 +547,8 @@ func _apply_stage(animate: bool) -> void:
 	stage_name_label.text = GameData.STAGE_NAMES[s - 1]
 	stage_stars.stars = GameData.get_stars(s)
 	stage_stars.queue_redraw()
+	var bk := GameData.stage_boss(s)
+	boss_badge.set_kind(bk, GameData.kills_by_kind.has(bk))
 	var next_hint := "" if GameData.max_stage > s or s == GameData.STAGE_COUNT else "  ·  깨면 다음 스테이지 열림"
 	var hard := GameData.hard_active(s)
 	var hm := GameData.HARD_HP if hard else 1.0

@@ -121,3 +121,35 @@ class EvoCard extends Control:
 			var nm: String = w["evo"] if seen else "???"
 			var tw := f.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
 			draw_string(f, Vector2((size.x - tw) / 2.0, size.y - 8), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color("6b4f3f"))
+
+
+## 스테이지 카드 오른쪽의 작은 보스 얼굴 (아직 못 잡은 보스는 그림자)
+class BossBadge extends Control:
+	const EA := preload("res://scripts/run/enemy_art.gd")
+	const EN := preload("res://scripts/run/enemy.gd")
+	var art: Node2D
+
+	func set_kind(kind: String, seen: bool) -> void:
+		if art:
+			art.queue_free()
+		art = EA.new()
+		var r: float = EN.TYPES[kind]["r"]
+		art.kind = kind
+		art.radius = r
+		art.color = EN.TYPES[kind]["color"]
+		art.is_boss = true
+		art.baking = true
+		art.set_process(false)
+		art.position = size / 2.0 + Vector2(0, 2)
+		var sc := 24.0 / r
+		art.scale = Vector2(sc, sc)
+		art.modulate = Color.WHITE if seen else Color(0, 0, 0, 0.4)
+		add_child(art)
+		tooltip_text = EN.TYPES[kind]["name"] if seen else "???"
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_RESIZED and art:
+			art.position = size / 2.0 + Vector2(0, 2)
+
+	func _draw() -> void:
+		draw_circle(size / 2.0, minf(size.x, size.y) / 2.0, Color(1, 1, 1, 0.55), true, -1.0, true)

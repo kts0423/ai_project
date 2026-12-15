@@ -95,5 +95,6 @@ func _draw() -> void:
 		if e.hp < e.max_hp:
 			var w := r * 1.6
 			var top := p + Vector2(-w / 2.0, -r - 12.0)
-			draw_texture_rect_region(at, Rect2(top, Vector2(w, 4)), A.SQUARE, Color(0, 0, 0, 0.25))
-			draw_texture_rect_region(at, Rect2(top, Vector2(w * clampf(e.hp / e.max_hp, 0.0, 1.0), 4)), A.SQUARE, HP_COL)
+			A.quad(self, at, A.SQUARE, top + Vector2(w / 2.0, 2), Vector2(w / 2.0, 0), Vector2(0, 2), Color(0, 0, 0, 0.25))
+			var fw := w * clampf(e.hp / e.max_hp, 0.0, 1.0)
+			A.quad(self, at, A.SQUARE, top + Vector2(fw / 2.0, 2), Vector2(fw / 2.0, 0), Vector2(0, 2), HP_COL)

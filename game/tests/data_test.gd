@@ -97,6 +97,12 @@ func _ready() -> void:
 	# 한글 줄 나누기
 	var UKs = load("res://scripts/ui/ui_kit.gd")
 	_check(UKs.wrap_ko("가나 다라 마바", 5) == "가나 다라\n마바" and UKs.wrap_ko("가\n나", 5) == "가\n나", "wrap_ko 줄 나누기")
+	# 버전: 프로젝트 설정과 안드로이드 내보내기 설정이 같아야 함
+	var ep := ConfigFile.new()
+	var ep_ok := ep.load("res://export_presets.cfg") == OK
+	_check(ep_ok, "export_presets.cfg 읽기")
+	if ep_ok:
+		_check(str(ep.get_value("preset.0.options", "version/name", "")) == str(ProjectSettings.get_setting("application/config/version")), "버전 이름 일치")
 	# 조사
 	_check(GameData.josa("부엉 박사", "을", "를") == "부엉 박사를" and GameData.josa("젤리 여왕", "을", "를") == "젤리 여왕을", "조사 을/를")
 	# 캐릭터

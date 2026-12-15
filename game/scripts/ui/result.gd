@@ -213,6 +213,11 @@ func _stat_line(box: VBoxContainer, label: String, value: String, is_record: boo
 	hb.add_child(v)
 
 
+func handle_back() -> bool:
+	menu_pressed.emit()
+	return true
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER:

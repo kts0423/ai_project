@@ -517,6 +517,24 @@ func reset_save() -> void:
 	save_game()
 
 
+## 노치·홈바 등 화면 가장자리의 가려지는 영역을 게임 해상도(720 기준) 단위로 돌려줍니다.
+## 데스크톱에서는 0입니다.
+func safe_margins(vp: Viewport) -> Dictionary:
+	var out := {"top": 0.0, "bottom": 0.0, "left": 0.0, "right": 0.0}
+	if not OS.has_feature("mobile"):
+		return out
+	var win := Vector2(DisplayServer.window_get_size())
+	var safe := Rect2(DisplayServer.get_display_safe_area())
+	if win.x <= 0.0 or safe.size.x <= 0.0:
+		return out
+	var k := vp.get_visible_rect().size.x / win.x
+	out["top"] = maxf(0.0, safe.position.y) * k
+	out["left"] = maxf(0.0, safe.position.x) * k
+	out["bottom"] = maxf(0.0, win.y - safe.end.y) * k
+	out["right"] = maxf(0.0, win.x - safe.end.x) * k
+	return out
+
+
 func format_time(t: float) -> String:
 	var s := int(t)
 	return "%d:%02d" % [floori(s / 60.0), s % 60]

@@ -187,6 +187,15 @@ static func weapon_desc(id: String, next_lv: int) -> String:
 	return txt
 
 
+## 새 스킬 카드에 짝 패시브(진화 재료)와 보유 여부를 붙입니다.
+static func _partner_hint(player, id: String, cur: int) -> String:
+	if cur > 0:
+		return ""
+	var pid: String = WEAPONS[id]["partner"]
+	var has: bool = player != null and int(player.passives.get(pid, 0)) > 0
+	return "\n짝 패시브: %s %s" % [PASSIVES[pid]["name"], "(보유 중!)" if has else ""]
+
+
 static func passive_desc(id: String, mult: float) -> String:
 	var d: Dictionary = PASSIVES[id]
 	var v: float = d["amount"] * mult
@@ -323,7 +332,7 @@ static func _make_choice(player, p: Dictionary) -> Dictionary:
 		var cur: int = player.weapons.get(id, 0)
 		var w: Dictionary = WEAPONS[id]
 		return {"type": "weapon", "id": id, "name": w["name"], "color": w["color"],
-			"desc": weapon_desc(id, cur + 1), "rarity": RARITIES[2],
+			"desc": weapon_desc(id, cur + 1) + _partner_hint(player, id, cur), "rarity": RARITIES[2],
 			"level_text": "새 스킬!" if cur == 0 else "Lv.%d → %d" % [cur, cur + 1]}
 	var curp: int = player.passives.get(id, 0)
 	var rar := _roll_rarity()

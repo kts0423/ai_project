@@ -158,7 +158,7 @@ func _ready() -> void:
 	box.add_child(quick)
 
 	var hint := Label.new()
-	hint.text = "Enter 모험 · E 무한 · C 도전 · ←/→ 스테이지 · H 어려움\n1 출석 · 2 미션 · 3 순찰 · 4 설정 · 5 업적 · 6 도감 · 7 펫"
+	hint.text = "Enter 모험 · E 무한 · C 도전 · ←/→ 스테이지 · H 어려움\n1 출석 · 2 미션 · 3 순찰 · 4 설정 · 5 업적 · 6 도감 · 7 펫 · 8 기록"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.custom_minimum_size.x = 560
@@ -180,7 +180,18 @@ func _ready() -> void:
 	record_label.add_theme_color_override("font_color", Color("7a5f50"))
 	var rp := PanelContainer.new()
 	rp.add_theme_stylebox_override("panel", UK.glass(0.6))
-	rp.add_child(record_label)
+	var rvb := VBoxContainer.new()
+	rvb.add_theme_constant_override("separation", 6)
+	rp.add_child(rvb)
+	rvb.add_child(record_label)
+	var hist_btn := Button.new()
+	hist_btn.text = "최근 10판 기록 보기 (8)"
+	hist_btn.custom_minimum_size = Vector2(320, 56)
+	hist_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	hist_btn.focus_mode = Control.FOCUS_NONE
+	hist_btn.add_theme_font_size_override("font_size", 20)
+	hist_btn.pressed.connect(_open_history)
+	rvb.add_child(hist_btn)
 	box.add_child(rp)
 
 	confetti = UK.Confetti.new()
@@ -540,6 +551,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_7:
 			if GameData.meta_unlocked():
 				_open_pets()
+		KEY_8:
+			_open_history()
 		_:
 			handled = false
 	if handled:
@@ -764,6 +777,29 @@ func _make_popup(title_text: String) -> VBoxContainer:
 	tw.tween_property(panel, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(panel, "modulate:a", 1.0, 0.15)
 	return box
+
+
+## 최근 판 기록 창
+func _open_history() -> void:
+	_popup_kind = "history"
+	var box := _make_popup("최근 기록")
+	var l := Label.new()
+	if GameData.run_history.is_empty():
+		l.text = "아직 기록이 없어요. 한 판 해 볼까요?"
+	else:
+		var lines: Array[String] = []
+		for e in GameData.run_history:
+			var m: String = e.get("mode", "normal")
+			var where := "무한 모드" if m == "endless" else ("도전 · %d" % int(e.get("stage", 0)) if m == "daily" else "스테이지 %d" % int(e.get("stage", 0)))
+			var res := ("보스 %d" % int(e.get("bosses", 0))) if m == "endless" else ("성공" if e.get("win", false) else "실패")
+			lines.append("%s  %s  %s  %s · Lv.%d · 처치 %d" % [str(e.get("date", "")).substr(5), where, res,
+				GameData.format_time(float(e.get("time", 0))), int(e.get("level", 0)), int(e.get("kills", 0))])
+		l.text = "\n".join(lines)
+	l.add_theme_font_size_override("font_size", 22)
+	l.add_theme_color_override("font_color", BROWN)
+	l.add_theme_constant_override("line_spacing", 8)
+	box.add_child(l)
+	_close_btn(box)
 
 
 ## 오늘의 도전 안내 창: 휴대폰에서도 규칙을 읽고 시작하도록 (툴팁은 터치로 안 보임)

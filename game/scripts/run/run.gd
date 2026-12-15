@@ -19,6 +19,7 @@ const LevelUp := preload("res://scripts/ui/levelup.gd")
 const Joystick := preload("res://scripts/ui/joystick.gd")
 const U := preload("res://scripts/run/upgrades.gd")
 const Hazards := preload("res://scripts/run/hazards.gd")
+const Atmosphere := preload("res://scripts/run/atmosphere.gd")
 
 const BOSS_TIME := 180.0
 const ENDLESS_BOSS_INTERVAL := 150.0
@@ -88,11 +89,17 @@ var bosses_killed := 0
 var next_boss_time := BOSS_TIME
 var boss_order: Array = []
 var hazards
+var stage := 1  # 모험 모드 스테이지 (1~12)
+var evolutions := 0
+var atmosphere
 
 
 func _ready() -> void:
+	if mode != "endless":
+		stage = clampi(stage, 1, GameData.STAGE_COUNT)
 	ground = Ground.new()
 	add_child(ground)
+	ground.set_biome(GameData.biome_for_stage(stage) if mode != "endless" else 0)
 	pickup_layer = PickupLayer.new()
 	pickup_layer.run = self
 	add_child(pickup_layer)
@@ -126,6 +133,10 @@ func _ready() -> void:
 	player.weapons["star"] = 1
 	xp_next = _xp_for(level)
 
+	atmosphere = Atmosphere.new()
+	atmosphere.run = self
+	add_child(atmosphere)
+	atmosphere.set_biome(ground.biome)
 	hud = HUD.new()
 	hud.run = self
 	add_child(hud)
@@ -143,7 +154,7 @@ func _ready() -> void:
 		next_boss_time = ENDLESS_BOSS_INTERVAL
 		hud.banner("무한 모드! 얼마나 버틸까요?", Color("ff6fd8"))
 	else:
-		hud.banner("말랑이의 모험 시작!", Color("ff9fb2"))
+		hud.banner("스테이지 %d · %s" % [stage, GameData.STAGE_NAMES[stage - 1]], Color("ff9fb2"))
 
 
 func enemy_count() -> int:
@@ -312,11 +323,16 @@ func _hp_scale() -> float:
 	var s := 1.0 + time / 110.0
 	if mode == "endless" and time > 180.0:
 		s += pow((time - 180.0) / 200.0, 2.0)
+	if mode != "endless":
+		s *= GameData.stage_hp_scale(stage)
 	return s
 
 
 func _dmg_scale() -> float:
-	return 1.0 + maxf(0.0, time - 180.0) / 360.0
+	var s := 1.0 + maxf(0.0, time - 180.0) / 360.0
+	if mode != "endless":
+		s *= GameData.stage_dmg_scale(stage)
+	return s
 
 
 func _pick_kind() -> String:
@@ -777,8 +793,12 @@ func _on_boss_killed(pos: Vector2) -> void:
 	hazards.bullets.clear()
 	hazards.zones.clear()
 	if mode == "endless":
-		# 무한 모드: 보물상자 보상 후 다음 보스 예약
+		# 무한 모드: 보물상자 보상 후 다음 보스 예약, 지형 테마가 바뀝니다.
 		_drop("chest", pos, 1)
+		var nb := bosses_killed % Ground.BIOMES.size()
+		ground.set_biome(nb)
+		atmosphere.set_biome(nb)
+		hud.flash(Ground.BIOMES[nb]["ambient_col"], 0.6)
 		boss_spawned = false
 		next_boss_time = time + ENDLESS_BOSS_INTERVAL
 		return
@@ -947,6 +967,7 @@ func _on_choice(ch: Dictionary) -> void:
 
 func _celebrate_evolution(ch: Dictionary) -> void:
 	var col: Color = ch["color"]
+	evolutions += 1
 	hud.flash(Color.WHITE, 0.8)
 	hud.banner("조합 성공! %s" % ch["name"], Color("ff6fd8"))
 	add_shake(12.0)
@@ -989,13 +1010,27 @@ func _finish(victory: bool) -> void:
 		hud.banner("말랑이가 지쳤어요…", Color("9aa5b1"))
 	await get_tree().create_timer(2.0).timeout
 	var greed := 1.0 + 0.15 * GameData.get_level("greed")
-	var bonus := 50 if victory else 0
+	var bonus := GameData.stage_clear_bonus(stage) if victory else 0
 	if mode == "endless":
 		bonus = 30 * bosses_killed
 	var earned := int(round(coins * greed)) + bonus
 	var rec := GameData.record_run(earned, time, level, kills, victory, mode, bosses_killed)
-	run_finished.emit({
+	# 별 3개: 보스 처치 / 남은 체력 50% 이상 / 조합 진화 1회 이상
+	var stars: Array[bool] = [victory, victory and player.hp >= player.max_hp * 0.5, victory and evolutions >= 1]
+	var star_n := 0
+	for st in stars:
+		if st:
+			star_n += 1
+	var new_stars := 0
+	var prev_max := GameData.max_stage
+	if mode != "endless":
+		new_stars = GameData.record_stage(stage, star_n)
+	var stats := {
 		"victory": victory, "time": time, "level": level, "kills": kills,
 		"coins_raw": coins, "coins": earned, "records": rec, "mode": mode,
-		"bosses": bosses_killed, "bonus": bonus,
-	})
+		"bosses": bosses_killed, "bonus": bonus, "stage": stage, "stars": stars,
+		"new_stars": new_stars, "evolutions": evolutions,
+		"unlocked": GameData.max_stage > prev_max,
+	}
+	GameData.add_mission_progress(stats)
+	run_finished.emit(stats)

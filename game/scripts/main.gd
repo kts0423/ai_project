@@ -42,6 +42,7 @@ func start_run(mode: String = "") -> void:
 		last_mode = mode
 	var r := RunScene.new()
 	r.mode = last_mode
+	r.stage = GameData.selected_stage
 	r.run_finished.connect(show_result)
 	_swap(r)
 

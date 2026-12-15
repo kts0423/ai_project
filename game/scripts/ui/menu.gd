@@ -1,36 +1,83 @@
 extends Control
-## 메인 메뉴 + 영구 강화 상점
+## 메인 메뉴: 스테이지 선택(별 3개), 출석·일일 미션·순찰 보상, 영구 강화 상점
+## 키보드: ←/→ 스테이지, Enter 모험, E 무한 모드, 1 출석, 2 미션, 3 순찰 보상 받기, Esc 창 닫기
 
 signal start_pressed
 signal endless_pressed
 
+const UK := preload("res://scripts/ui/ui_kit.gd")
+const UD := preload("res://scripts/ui/ui_draw.gd")
+const Ground := preload("res://scripts/run/ground.gd")
+const BROWN := Color("6b4f3f")
 
 var coin_label: Label
+var star_label: Label
 var record_label: Label
 var shop_box: VBoxContainer
+var sky: ColorRect
+var stage_num_label: Label
+var stage_name_label: Label
+var stage_info_label: Label
+var stage_stars: StarsRow
+var prev_btn: Button
+var next_btn: Button
+var attend_badge
+var mission_badge
+var idle_badge
+var idle_sub: Label
+var popup: Control
+var toast_label: Label
+var confetti
+var title: Label
+var mascot: Mascot
 
 
 class Mascot extends Control:
 	const S := preload("res://scripts/util/shapes.gd")
+	const A := preload("res://scripts/run/fx_atlas.gd")
 	var t := 0.0
+	var hop := 0.0
 
 	func _process(delta: float) -> void:
 		t += delta
+		hop = maxf(0.0, hop - delta * 2.5)
 		queue_redraw()
 
 	func _draw() -> void:
-		var c := size / 2.0 + Vector2(0, 10)
+		var c := size / 2.0 + Vector2(0, 20)
+		var tex := A.texture()
+		A.glow_at(self, tex, c + Vector2(0, 10), 190.0, Color(1, 1, 0.9, 0.55))
+		for i in 6:
+			var a := t * 0.6 + TAU * i / 6.0
+			var p := c + Vector2(cos(a) * 140.0, sin(a) * 46.0 + 40.0)
+			var tw := 0.5 + 0.5 * sin(t * 3.0 + i)
+			A.quad(self, tex, A.STAR, p, Vector2(10 * tw + 4, 0), Vector2(0, 10 * tw + 4), Color(1, 1, 0.8, 0.9))
+		var jump := -sin(hop * PI) * 50.0
 		var look := Vector2(sin(t * 0.8), 0.2) * 0.8
-		S.draw_mallang(self, c, 70.0, t, look, false, 0.0, false)
+		S.draw_mallang(self, c + Vector2(0, jump), 72.0, t, look, hop > 0.0, 0.0, false)
+
+
+class StarsRow extends Control:
+	const UD := preload("res://scripts/ui/ui_draw.gd")
+	var stars := 0
+	var r := 22.0
+
+	func _draw() -> void:
+		var gap := r * 2.4
+		var x0 := size.x / 2.0 - gap
+		for i in 3:
+			var big := 1.15 if i == 1 else 1.0
+			UD.draw_star(self, Vector2(x0 + gap * i, size.y / 2.0 - (4.0 if i == 1 else 0.0)), r * big, i < stars)
 
 
 func _ready() -> void:
 	theme = GameData.ui_theme
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var bg := ColorRect.new()
-	bg.color = Color("cfeec0")
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(bg)
+	sky = ColorRect.new()
+	sky.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	sky.material = UK.material(UK.SKY)
+	sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(sky)
 
 	var scroll := ScrollContainer.new()
 	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -39,72 +86,69 @@ func _ready() -> void:
 	var margin := MarginContainer.new()
 	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for side in ["left", "right"]:
-		margin.add_theme_constant_override("margin_" + side, 36)
-	margin.add_theme_constant_override("margin_top", 40)
+		margin.add_theme_constant_override("margin_" + side, 30)
+	margin.add_theme_constant_override("margin_top", 24)
 	margin.add_theme_constant_override("margin_bottom", 40)
 	scroll.add_child(margin)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 16)
 	margin.add_child(box)
 
-	var title := Label.new()
-	title.text = "말랑 대모험"
+	box.add_child(_top_bar())
+
+	title = UK.outlined_label("말랑 대모험", 92, Color("ff8fab"), BROWN, 20)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 84)
-	title.add_theme_color_override("font_color", Color("ff8fab"))
-	title.add_theme_color_override("font_outline_color", Color("6b4f3f"))
-	title.add_theme_constant_override("outline_size", 18)
+	title.material = UK.shine(0.0, 0.65, 0.3)
+	title.add_theme_color_override("font_shadow_color", Color(0.35, 0.2, 0.15, 0.35))
+	title.add_theme_constant_override("shadow_offset_y", 8)
+	title.add_theme_constant_override("shadow_offset_x", 0)
 	box.add_child(title)
 
-	var mascot := Mascot.new()
-	mascot.custom_minimum_size = Vector2(0, 200)
+	mascot = Mascot.new()
+	mascot.custom_minimum_size = Vector2(0, 230)
+	mascot.mouse_filter = Control.MOUSE_FILTER_STOP
+	mascot.gui_input.connect(func(e):
+		if e is InputEventMouseButton and e.pressed:
+			mascot.hop = 1.0)
 	box.add_child(mascot)
 
-	coin_label = Label.new()
-	coin_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	coin_label.add_theme_font_size_override("font_size", 36)
-	coin_label.add_theme_color_override("font_color", Color("c98a12"))
-	box.add_child(coin_label)
+	box.add_child(_stage_panel())
 
 	var start := Button.new()
 	start.text = "모험 시작!"
-	start.custom_minimum_size = Vector2(460, 110)
+	start.custom_minimum_size = Vector2(520, 124)
 	start.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	start.add_theme_font_size_override("font_size", 46)
+	start.add_theme_font_size_override("font_size", 52)
+	UK.style_button(start, Color("ff8fab"), BROWN, Color.WHITE, 34)
+	start.add_theme_color_override("font_outline_color", Color("c2506f"))
+	start.add_theme_constant_override("outline_size", 10)
+	start.material = UK.shine(0.2, 0.55, 0.3)
 	start.pressed.connect(func(): start_pressed.emit())
 	box.add_child(start)
+	_breathe(start)
 
 	var endless := Button.new()
 	endless.text = "무한 모드"
-	endless.custom_minimum_size = Vector2(460, 90)
+	endless.custom_minimum_size = Vector2(520, 94)
 	endless.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	endless.add_theme_font_size_override("font_size", 38)
-	var esb := StyleBoxFlat.new()
-	esb.bg_color = Color("f3e3ff")
-	esb.border_color = Color("8a5fbf")
-	esb.set_border_width_all(4)
-	esb.set_corner_radius_all(22)
-	esb.anti_aliasing = true
-	endless.add_theme_stylebox_override("normal", esb)
-	var esb_h := esb.duplicate()
-	esb_h.bg_color = Color("e8d0ff")
-	endless.add_theme_stylebox_override("hover", esb_h)
-	endless.add_theme_stylebox_override("pressed", esb_h)
-	endless.add_theme_color_override("font_color", Color("6a3f9c"))
-	endless.add_theme_color_override("font_hover_color", Color("6a3f9c"))
+	UK.style_button(endless, Color("c9a2ff"), Color("5b3d8a"), Color.WHITE, 30)
+	endless.add_theme_color_override("font_outline_color", Color("7a52b8"))
+	endless.add_theme_constant_override("outline_size", 8)
+	endless.material = UK.shine(0.5, 0.45, 0.3)
 	endless.pressed.connect(func(): endless_pressed.emit())
 	box.add_child(endless)
 
+	box.add_child(_quick_row())
+
 	var hint := Label.new()
-	hint.text = "Enter: 모험 시작 · E: 무한 모드"
+	hint.text = "Enter 모험 · E 무한 · ←/→ 스테이지 · 1 출석 · 2 미션 · 3 순찰"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.add_theme_font_size_override("font_size", 22)
-	hint.add_theme_color_override("font_color", Color("7f9a72"))
+	hint.add_theme_font_size_override("font_size", 20)
+	hint.add_theme_color_override("font_color", Color(BROWN, 0.6))
 	box.add_child(hint)
 
-	var shop_title := Label.new()
-	shop_title.text = "영구 강화"
-	shop_title.add_theme_font_size_override("font_size", 40)
+	var shop_title := UK.outlined_label("영구 강화", 42, Color.WHITE, BROWN, 12)
 	box.add_child(shop_title)
 	shop_box = VBoxContainer.new()
 	shop_box.add_theme_constant_override("separation", 12)
@@ -114,26 +158,260 @@ func _ready() -> void:
 	record_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	record_label.add_theme_font_size_override("font_size", 24)
 	record_label.add_theme_color_override("font_color", Color("7a5f50"))
-	box.add_child(record_label)
+	var rp := PanelContainer.new()
+	rp.add_theme_stylebox_override("panel", UK.glass(0.6))
+	rp.add_child(record_label)
+	box.add_child(rp)
+
+	confetti = UK.Confetti.new()
+	confetti.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(confetti)
+	toast_label = UK.outlined_label("", 48, Color("ffd34d"), BROWN, 14)
+	toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	toast_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	toast_label.anchor_left = 0.0
+	toast_label.anchor_right = 1.0
+	toast_label.offset_top = 420
+	toast_label.modulate.a = 0.0
+	toast_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(toast_label)
+
 	_refresh()
+	_apply_stage(false)
+	_title_bob()
+
+
+func _top_bar() -> Control:
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 12)
+	var cp := PanelContainer.new()
+	cp.add_theme_stylebox_override("panel", UK.glass(0.85, 40))
+	var ch := HBoxContainer.new()
+	ch.add_theme_constant_override("separation", 8)
+	cp.add_child(ch)
+	ch.add_child(UK.Icon.new("coin", 44.0))
+	coin_label = UK.outlined_label("0", 34, Color("c98a12"), Color.WHITE, 6)
+	coin_label.custom_minimum_size = Vector2(110, 0)
+	ch.add_child(coin_label)
+	hb.add_child(cp)
+	var sp := Control.new()
+	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hb.add_child(sp)
+	var sp2 := PanelContainer.new()
+	sp2.add_theme_stylebox_override("panel", UK.glass(0.85, 40))
+	var sh := HBoxContainer.new()
+	sh.add_theme_constant_override("separation", 8)
+	sp2.add_child(sh)
+	sh.add_child(UK.Icon.new("star", 44.0))
+	star_label = UK.outlined_label("0", 34, Color("e0912f"), Color.WHITE, 6)
+	sh.add_child(star_label)
+	hb.add_child(sp2)
+	return hb
+
+
+func _stage_panel() -> Control:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", UK.glass(0.82, 34))
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 10)
+	panel.add_child(hb)
+	prev_btn = _arrow_btn("◀")
+	prev_btn.pressed.connect(_change_stage.bind(-1))
+	hb.add_child(prev_btn)
+	var vb := VBoxContainer.new()
+	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vb.add_theme_constant_override("separation", 2)
+	hb.add_child(vb)
+	stage_num_label = UK.outlined_label("", 26, Color("ff6fa0"), Color.WHITE, 6)
+	stage_num_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(stage_num_label)
+	stage_name_label = UK.outlined_label("", 44, BROWN, Color.WHITE, 8)
+	stage_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(stage_name_label)
+	stage_stars = StarsRow.new()
+	stage_stars.custom_minimum_size = Vector2(0, 58)
+	vb.add_child(stage_stars)
+	stage_info_label = Label.new()
+	stage_info_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stage_info_label.add_theme_font_size_override("font_size", 21)
+	stage_info_label.add_theme_color_override("font_color", Color("8a6f60"))
+	vb.add_child(stage_info_label)
+	next_btn = _arrow_btn("▶")
+	next_btn.pressed.connect(_change_stage.bind(1))
+	hb.add_child(next_btn)
+	return panel
+
+
+func _arrow_btn(t: String) -> Button:
+	var b := Button.new()
+	b.text = t
+	b.custom_minimum_size = Vector2(76, 96)
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", 32)
+	UK.style_button(b, Color("fff3d6"), BROWN, BROWN, 22)
+	return b
+
+
+func _quick_row() -> Control:
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 14)
+	hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	var a := _tile("calendar", "출석", Color("ffe0e6"), _open_attend)
+	attend_badge = a[1]
+	hb.add_child(a[0])
+	var m := _tile("flag", "미션", Color("dff1ff"), _open_missions)
+	mission_badge = m[1]
+	hb.add_child(m[0])
+	var i := _tile("bag", "순찰 보상", Color("efe4ff"), _claim_idle)
+	idle_badge = i[1]
+	idle_sub = i[2]
+	hb.add_child(i[0])
+	return hb
+
+
+func _tile(icon: String, text: String, col: Color, cb: Callable) -> Array:
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(200, 150)
+	b.focus_mode = Control.FOCUS_NONE
+	UK.style_button(b, col, BROWN, BROWN, 26)
+	b.pressed.connect(cb)
+	var vb := VBoxContainer.new()
+	vb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	vb.offset_bottom = -8
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb.add_theme_constant_override("separation", 0)
+	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(vb)
+	var ic := UK.Icon.new(icon, 62.0, true)
+	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	vb.add_child(ic)
+	var l := Label.new()
+	l.text = text
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", 28)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb.add_child(l)
+	var sub := Label.new()
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.add_theme_font_size_override("font_size", 18)
+	sub.add_theme_color_override("font_color", Color("8a6f60"))
+	sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb.add_child(sub)
+	var badge = UK.Badge.new()
+	badge.position = Vector2(200 - 30, -6)
+	b.add_child(badge)
+	return [b, badge, sub]
+
+
+func _breathe(c: Control) -> void:
+	c.pivot_offset = c.custom_minimum_size / 2.0
+	var tw := create_tween().set_loops()
+	tw.tween_property(c, "scale", Vector2(1.04, 1.04), 0.7).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(c, "scale", Vector2.ONE, 0.7).set_trans(Tween.TRANS_SINE)
+
+
+func _title_bob() -> void:
+	var tw := create_tween().set_loops()
+	tw.tween_property(title, "rotation", 0.025, 1.2).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(title, "rotation", -0.025, 1.2).set_trans(Tween.TRANS_SINE)
+	title.resized.connect(func(): title.pivot_offset = title.size / 2.0)
+
+
+func _process(_delta: float) -> void:
+	# 순찰 보상은 시간이 지나며 쌓이므로 계속 갱신
+	if idle_sub:
+		var p := GameData.idle_pending()
+		idle_sub.text = "%d 코인" % p
+		idle_badge.count = 1 if p >= 10 else 0
+		idle_badge.queue_redraw()
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER:
+	if not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	if popup != null:
+		if event.keycode == KEY_ESCAPE or event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER:
 			get_viewport().set_input_as_handled()
+			_close_popup()
+		elif event.keycode == KEY_SPACE:
+			get_viewport().set_input_as_handled()
+			_claim_all_in_popup()
+		return
+	var handled := true
+	match event.keycode:
+		KEY_ENTER, KEY_KP_ENTER:
 			start_pressed.emit()
-		elif event.keycode == KEY_E:
-			get_viewport().set_input_as_handled()
+		KEY_E:
 			endless_pressed.emit()
+		KEY_LEFT, KEY_A:
+			_change_stage(-1)
+		KEY_RIGHT, KEY_D:
+			_change_stage(1)
+		KEY_1:
+			_open_attend()
+		KEY_2:
+			_open_missions()
+		KEY_3:
+			_claim_idle()
+		_:
+			handled = false
+	if handled:
+		get_viewport().set_input_as_handled()
+
+
+func _change_stage(d: int) -> void:
+	var n := clampi(GameData.selected_stage + d, 1, GameData.max_stage)
+	if n == GameData.selected_stage:
+		return
+	GameData.selected_stage = n
+	GameData.save_game()
+	_apply_stage(true)
+	mascot.hop = 1.0
+
+
+func _apply_stage(animate: bool) -> void:
+	var s := GameData.selected_stage
+	var b := GameData.biome_for_stage(s)
+	var bd: Dictionary = Ground.BIOMES[b]
+	stage_num_label.text = "STAGE %d / %d  ·  %s" % [s, GameData.STAGE_COUNT, bd["name"]]
+	stage_name_label.text = GameData.STAGE_NAMES[s - 1]
+	stage_stars.stars = GameData.get_stars(s)
+	stage_stars.queue_redraw()
+	var next_hint := "" if GameData.max_stage > s or s == GameData.STAGE_COUNT else "  ·  깨면 다음 스테이지 열림"
+	stage_info_label.text = "적 체력 ×%.1f · 공격 ×%.2f · 클리어 +%d코인%s\n별: %s" % [
+		GameData.stage_hp_scale(s), GameData.stage_dmg_scale(s), GameData.stage_clear_bonus(s), next_hint,
+		" / ".join(GameData.STAR_DESC)]
+	prev_btn.disabled = s <= 1
+	next_btn.disabled = s >= GameData.max_stage
+	var sky_cols: Array = bd["sky"]
+	var mat: ShaderMaterial = sky.material
+	var glow := Color(1, 1, 0.9, 0.45) if b != 3 else Color(0.8, 0.85, 1.0, 0.3)
+	if animate:
+		var tw := create_tween().set_parallel(true)
+		tw.tween_method(func(c): mat.set_shader_parameter("top_col", c), mat.get_shader_parameter("top_col"), sky_cols[0], 0.4)
+		tw.tween_method(func(c): mat.set_shader_parameter("bottom_col", c), mat.get_shader_parameter("bottom_col"), sky_cols[1], 0.4)
+		stage_name_label.pivot_offset = stage_name_label.size / 2.0
+		stage_name_label.scale = Vector2(1.2, 1.2)
+		tw.tween_property(stage_name_label, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK)
+	else:
+		mat.set_shader_parameter("top_col", sky_cols[0])
+		mat.set_shader_parameter("bottom_col", sky_cols[1])
+	mat.set_shader_parameter("glow_col", glow)
 
 
 func _refresh() -> void:
-	coin_label.text = "보유 코인 %d" % GameData.coins
+	GameData.ensure_daily()
+	coin_label.text = str(GameData.coins)
+	star_label.text = "%d/%d" % [GameData.total_stars(), GameData.STAGE_COUNT * 3]
 	record_label.text = "최고 기록  생존 %s · Lv.%d · 처치 %d\n무한 모드  생존 %s · 보스 %d마리\n플레이 %d판 · 클리어 %d회" % [
 		GameData.format_time(GameData.best_time), GameData.best_level, GameData.best_kills,
 		GameData.format_time(GameData.best_endless_time), GameData.best_endless_bosses,
 		GameData.total_runs, GameData.clears]
+	attend_badge.count = 1 if GameData.can_attend() else 0
+	attend_badge.queue_redraw()
+	mission_badge.count = GameData.claimable_missions()
+	mission_badge.queue_redraw()
 	for c in shop_box.get_children():
 		c.queue_free()
 	for id in GameData.META_ORDER:
@@ -144,6 +422,7 @@ func _shop_row(id: String) -> Control:
 	var d: Dictionary = GameData.META_UPGRADES[id]
 	var lv := GameData.get_level(id)
 	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", UK.glass(0.82, 26))
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 12)
 	panel.add_child(hb)
@@ -154,15 +433,24 @@ func _shop_row(id: String) -> Control:
 	name_l.text = "%s  Lv.%d/%d" % [d["name"], lv, d["max"]]
 	name_l.add_theme_font_size_override("font_size", 30)
 	vb.add_child(name_l)
+	var pips := LevelPips.new()
+	pips.level = lv
+	pips.max_level = d["max"]
+	pips.custom_minimum_size = Vector2(0, 16)
+	vb.add_child(pips)
 	var desc := Label.new()
 	desc.text = d["desc"]
 	desc.add_theme_font_size_override("font_size", 22)
 	desc.add_theme_color_override("font_color", Color("9a8070"))
 	vb.add_child(desc)
 	var btn := Button.new()
-	btn.custom_minimum_size = Vector2(170, 76)
+	btn.custom_minimum_size = Vector2(170, 80)
 	btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	btn.add_theme_font_size_override("font_size", 26)
+	btn.focus_mode = Control.FOCUS_NONE
+	UK.style_button(btn, Color("9be39f"), Color("3f7a45"), Color.WHITE, 22)
+	btn.add_theme_color_override("font_outline_color", Color("3f7a45"))
+	btn.add_theme_constant_override("outline_size", 6)
 	if GameData.is_maxed(id):
 		btn.text = "최대"
 		btn.disabled = true
@@ -174,10 +462,273 @@ func _shop_row(id: String) -> Control:
 	return panel
 
 
+class LevelPips extends Control:
+	var level := 0
+	var max_level := 5
+
+	func _draw() -> void:
+		var w := minf(30.0, (size.x - 8.0) / float(max_level) - 4.0)
+		for i in max_level:
+			var r := Rect2(Vector2(i * (w + 4.0), 2), Vector2(w, size.y - 4.0))
+			var sb := StyleBoxFlat.new()
+			sb.set_corner_radius_all(5)
+			sb.bg_color = Color("ffb84d") if i < level else Color("ece3d6")
+			draw_style_box(sb, r)
+
+
 func _on_buy(id: String) -> void:
 	if GameData.buy(id):
 		_refresh()
-		var tw := create_tween()
-		coin_label.pivot_offset = coin_label.size / 2.0
-		coin_label.scale = Vector2(1.3, 1.3)
-		tw.tween_property(coin_label, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK)
+		_pulse_coin()
+
+
+func _pulse_coin() -> void:
+	var tw := create_tween()
+	coin_label.pivot_offset = coin_label.size / 2.0
+	coin_label.scale = Vector2(1.35, 1.35)
+	tw.tween_property(coin_label, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK)
+
+
+func _toast(text: String) -> void:
+	toast_label.text = text
+	toast_label.modulate.a = 1.0
+	toast_label.offset_top = 420
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(toast_label, "offset_top", 340.0, 0.9).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_property(toast_label, "modulate:a", 0.0, 0.5).set_delay(0.7)
+
+
+func _reward(amount: int) -> void:
+	if amount <= 0:
+		return
+	_toast("+%d 코인!" % amount)
+	confetti.burst(Vector2(size.x / 2.0, 560), 40, 900.0)
+	_refresh()
+	_pulse_coin()
+
+
+func _claim_idle() -> void:
+	var r := GameData.claim_idle()
+	if r > 0:
+		_reward(r)
+	else:
+		_toast("아직 순찰 중이에요 (1분당 %.2f코인)" % GameData.idle_rate())
+
+
+# ---------------------------------------------------------------- 팝업 (출석 / 미션)
+
+func _make_popup(title_text: String) -> VBoxContainer:
+	_close_popup()
+	popup = ColorRect.new()
+	(popup as ColorRect).color = Color(0.15, 0.1, 0.1, 0.55)
+	popup.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(popup)
+	move_child(popup, get_child_count() - 3)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	popup.add_child(center)
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", UK.chunky(Color("fffaf2"), BROWN, 34, 10))
+	panel.custom_minimum_size = Vector2(640, 0)
+	center.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 14)
+	panel.add_child(box)
+	var t := UK.outlined_label(title_text, 52, Color("ff8fab"), BROWN, 14)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(t)
+	panel.pivot_offset = Vector2(320, 300)
+	panel.scale = Vector2(0.8, 0.8)
+	panel.modulate.a = 0.0
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(panel, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(panel, "modulate:a", 1.0, 0.15)
+	return box
+
+
+func _close_btn(box: VBoxContainer) -> void:
+	var close := Button.new()
+	close.text = "닫기 (Esc)"
+	close.custom_minimum_size = Vector2(300, 80)
+	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	close.focus_mode = Control.FOCUS_NONE
+	close.pressed.connect(_close_popup)
+	box.add_child(close)
+
+
+func _close_popup() -> void:
+	if popup != null:
+		popup.queue_free()
+		popup = null
+	_refresh()
+
+
+var _popup_kind := ""
+
+
+func _claim_all_in_popup() -> void:
+	if _popup_kind == "attend":
+		_on_attend()
+	elif _popup_kind == "missions":
+		var total := 0
+		for i in GameData.daily_missions.size():
+			total += GameData.claim_mission(i)
+		total += GameData.claim_mission_bonus()
+		_reward(total)
+		_open_missions()
+
+
+func _open_attend() -> void:
+	_popup_kind = "attend"
+	var box := _make_popup("7일 출석 보상")
+	var sub := Label.new()
+	sub.text = "매일 접속해서 선물을 받아요! 7일째는 왕 보상"
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.add_theme_font_size_override("font_size", 22)
+	sub.add_theme_color_override("font_color", Color("8a6f60"))
+	box.add_child(sub)
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	box.add_child(grid)
+	var slot := GameData.attend_slot()
+	var can := GameData.can_attend()
+	var done_in_cycle := slot
+	if not can and slot == 0 and GameData.attend_count > 0:
+		done_in_cycle = 7  # 오늘 7일째를 받아서 한 바퀴를 다 채운 상태
+	for i in GameData.ATTEND_REWARDS.size():
+		var claimed := i < done_in_cycle
+		var today := can and i == slot
+		var p := PanelContainer.new()
+		var col := Color("fff3d6")
+		if today:
+			col = Color("ffd1dc")
+		elif claimed:
+			col = Color("e8e2da")
+		if i == 6:
+			col = col.lerp(Color("ffe68a"), 0.5)
+		p.add_theme_stylebox_override("panel", UK.chunky(col, Color("ff6b81") if today else BROWN, 20, 6, false))
+		p.custom_minimum_size = Vector2(138, 150)
+		var vb := VBoxContainer.new()
+		vb.alignment = BoxContainer.ALIGNMENT_CENTER
+		p.add_child(vb)
+		var dl := Label.new()
+		dl.text = "%d일" % (i + 1)
+		dl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		dl.add_theme_font_size_override("font_size", 24)
+		vb.add_child(dl)
+		var ic := UK.Icon.new("gift" if i == 6 else "coin", 50.0, today)
+		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		vb.add_child(ic)
+		var rl := Label.new()
+		rl.text = "받음" if claimed else str(GameData.ATTEND_REWARDS[i])
+		rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		rl.add_theme_font_size_override("font_size", 24)
+		rl.add_theme_color_override("font_color", Color("9a8a7a") if claimed else Color("c98a12"))
+		vb.add_child(rl)
+		grid.add_child(p)
+	var claim := Button.new()
+	claim.text = "오늘 보상 받기 (Space)" if can else "내일 또 만나요!"
+	claim.disabled = not can
+	claim.custom_minimum_size = Vector2(420, 90)
+	claim.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	claim.focus_mode = Control.FOCUS_NONE
+	UK.style_button(claim, Color("ff8fab"), BROWN, Color.WHITE, 28)
+	claim.add_theme_color_override("font_outline_color", Color("c2506f"))
+	claim.add_theme_constant_override("outline_size", 8)
+	if can:
+		claim.material = UK.shine(0.0, 0.5, 0.5)
+	claim.pressed.connect(_on_attend)
+	box.add_child(claim)
+	_close_btn(box)
+
+
+func _on_attend() -> void:
+	var r := GameData.claim_attend()
+	if r > 0:
+		_reward(r)
+		_open_attend()
+
+
+func _open_missions() -> void:
+	_popup_kind = "missions"
+	GameData.ensure_daily()
+	var box := _make_popup("오늘의 미션")
+	var sub := Label.new()
+	sub.text = "매일 자정에 새 미션 3개 · 개당 %d코인, 모두 받으면 +%d" % [GameData.MISSION_REWARD, GameData.MISSION_ALL_BONUS]
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.add_theme_font_size_override("font_size", 22)
+	sub.add_theme_color_override("font_color", Color("8a6f60"))
+	box.add_child(sub)
+	for i in GameData.daily_missions.size():
+		var m: Dictionary = GameData.daily_missions[i]
+		var p := PanelContainer.new()
+		p.add_theme_stylebox_override("panel", UK.chunky(Color("fff3d6") if not m["claimed"] else Color("ece6dc"), BROWN, 22, 6, false))
+		var hb := HBoxContainer.new()
+		hb.add_theme_constant_override("separation", 12)
+		p.add_child(hb)
+		var vb := VBoxContainer.new()
+		vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hb.add_child(vb)
+		var tl := Label.new()
+		tl.text = GameData.mission_text(m)
+		tl.add_theme_font_size_override("font_size", 28)
+		vb.add_child(tl)
+		var bar := ProgressBar.new()
+		bar.show_percentage = false
+		bar.custom_minimum_size = Vector2(0, 22)
+		bar.max_value = m["goal"]
+		bar.value = m["progress"]
+		var bg := StyleBoxFlat.new()
+		bg.bg_color = Color("ece3d6")
+		bg.set_corner_radius_all(11)
+		var fg := StyleBoxFlat.new()
+		fg.bg_color = Color("6ec6ff") if not GameData.mission_done(m) else Color("8be08f")
+		fg.set_corner_radius_all(11)
+		fg.border_color = fg.bg_color.lightened(0.45)
+		fg.border_width_top = 5
+		bar.add_theme_stylebox_override("background", bg)
+		bar.add_theme_stylebox_override("fill", fg)
+		vb.add_child(bar)
+		var pl := Label.new()
+		pl.text = "%d / %d" % [m["progress"], m["goal"]]
+		pl.add_theme_font_size_override("font_size", 20)
+		pl.add_theme_color_override("font_color", Color("8a6f60"))
+		vb.add_child(pl)
+		var btn := Button.new()
+		btn.custom_minimum_size = Vector2(150, 80)
+		btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		btn.focus_mode = Control.FOCUS_NONE
+		btn.add_theme_font_size_override("font_size", 24)
+		UK.style_button(btn, Color("9be39f"), Color("3f7a45"), Color.WHITE, 20)
+		if m["claimed"]:
+			btn.text = "완료"
+			btn.disabled = true
+		elif GameData.mission_done(m):
+			btn.text = "+%d" % GameData.MISSION_REWARD
+			btn.material = UK.shine(i * 0.2, 0.5, 0.5)
+		else:
+			btn.text = "진행 중"
+			btn.disabled = true
+		btn.pressed.connect(func():
+			_reward(GameData.claim_mission(i))
+			_open_missions())
+		hb.add_child(btn)
+		box.add_child(p)
+	var bonus := Button.new()
+	bonus.custom_minimum_size = Vector2(460, 86)
+	bonus.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	bonus.focus_mode = Control.FOCUS_NONE
+	UK.style_button(bonus, Color("ffd34d"), BROWN, BROWN, 26)
+	if GameData.daily_bonus_claimed:
+		bonus.text = "오늘 미션 완료!"
+		bonus.disabled = true
+	else:
+		bonus.text = "모두 완료 보너스 +%d" % GameData.MISSION_ALL_BONUS
+		bonus.disabled = not GameData.all_missions_claimed()
+	bonus.pressed.connect(func():
+		_reward(GameData.claim_mission_bonus())
+		_open_missions())
+	box.add_child(bonus)
+	_close_btn(box)

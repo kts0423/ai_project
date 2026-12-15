@@ -1,0 +1,74 @@
+extends Node
+## 헤드리스 점검: 스테이지·별, 일일 미션, 7일 출석, 순찰 보상, 저장/불러오기
+## 실행: godot --headless --path . res://tests/meta_test.tscn
+
+var errors: Array[String] = []
+
+
+func _check(cond: bool, msg: String) -> void:
+	print(("PASS " if cond else "FAIL ") + msg)
+	if not cond:
+		errors.append(msg)
+
+
+func _ready() -> void:
+	var G = GameData
+	G.reset_save()
+	G.date_override = "2026-01-01"
+	G.now_override = 1000000.0
+	G.idle_last = G.now()
+	# 스테이지 / 별
+	_check(G.max_stage == 1, "처음엔 스테이지 1만 열림")
+	var c0: int = G.coins
+	var gained: int = G.record_stage(1, 2)
+	_check(gained == 2 and G.coins == c0 + 2 * G.STAR_REWARD, "새 별 2개 → 별 보상 코인")
+	_check(G.max_stage == 2 and G.selected_stage == 2, "클리어하면 다음 스테이지 열림")
+	_check(G.record_stage(1, 1) == 0 and G.get_stars(1) == 2, "더 적은 별은 기록을 덮어쓰지 않음")
+	_check(G.record_stage(2, 0) == 0 and G.max_stage == 2, "실패하면 다음 스테이지 안 열림")
+	_check(G.biome_for_stage(1) == 0 and G.biome_for_stage(4) == 1 and G.biome_for_stage(12) == 3, "스테이지별 지형 테마")
+	# 출석
+	_check(G.can_attend(), "오늘 출석 가능")
+	_check(G.claim_attend() == G.ATTEND_REWARDS[0], "1일째 보상")
+	_check(not G.can_attend() and G.claim_attend() == 0, "같은 날 두 번 못 받음")
+	G.date_override = "2026-01-02"
+	_check(G.claim_attend() == G.ATTEND_REWARDS[1], "다음 날 2일째 보상")
+	# 순찰
+	G.now_override += 600.0
+	_check(G.idle_pending() == int(floor(10.0 * G.idle_rate())), "10분 순찰 보상 = %d" % G.idle_pending())
+	G.now_override += 3600.0 * 24
+	_check(G.idle_pending() == int(floor(G.IDLE_CAP_MIN * G.idle_rate())), "순찰 보상 8시간 상한")
+	var before: int = G.coins
+	var got: int = G.claim_idle()
+	_check(got > 0 and G.coins == before + got and G.idle_pending() == 0, "순찰 보상 받기")
+	# 미션
+	G.ensure_daily()
+	_check(G.daily_missions.size() == 3, "일일 미션 3개")
+	var ids := {}
+	for m in G.daily_missions:
+		ids[m["id"]] = true
+	_check(ids.size() == 3, "미션 종류 중복 없음")
+	for i in 3:  # "모험 N판 하기"는 판 수만큼 올라감
+		G.add_mission_progress({"kills": 9999, "evolutions": 9, "bosses": 9, "coins_raw": 9999, "level": 99})
+	_check(G.claimable_missions() == 3, "미션 3개 완료 → 받을 보상 3개")
+	for i in 3:
+		G.claim_mission(i)
+	_check(G.claimable_missions() == 1, "모두 받으면 보너스 1개 남음")
+	_check(G.claim_mission_bonus() == G.MISSION_ALL_BONUS and G.claimable_missions() == 0, "완료 보너스")
+	G.date_override = "2026-01-03"
+	G.ensure_daily()
+	_check(not G.daily_missions[0]["claimed"] and int(G.daily_missions[0]["progress"]) == 0, "날짜가 바뀌면 미션 새로 고침")
+	# 저장/불러오기
+	G.save_game()
+	var ms: int = G.max_stage
+	var st: int = G.get_stars(1)
+	var ac: int = G.attend_count
+	G.max_stage = 1
+	G.stage_stars = {}
+	G.attend_count = 0
+	G.load_game()
+	_check(G.max_stage == ms and G.get_stars(1) == st and G.attend_count == ac, "저장 후 불러오기")
+	G.date_override = ""
+	G.now_override = -1.0
+	G.reset_save()
+	print("RESULT OK" if errors.is_empty() else "RESULT FAIL %s" % str(errors))
+	get_tree().quit()

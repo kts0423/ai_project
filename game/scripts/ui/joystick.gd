@@ -41,7 +41,7 @@ func reset() -> void:
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed and touch_index == -1:
-			if get_tree().paused or event.position.y < TOP_DEADZONE:
+			if get_tree().paused or event.position.y < TOP_DEADZONE + GameData.safe_margins(get_viewport())["top"]:
 				return
 			touch_index = event.index
 			origin = event.position

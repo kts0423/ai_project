@@ -89,6 +89,10 @@ func _ready() -> void:
 	for fav in RunS.BIOME_FAVORS:
 		for k in fav:
 			_check(RunS.SPAWN_TABLE.has(k), "단골 잡몹이 등장표에 없음 " + k)
+	# 도움말: 비어 있지 않고 한 줄 길이 제한 (일시정지 창 폭)
+	_check(GameData.TIPS.size() >= 8, "도움말 개수")
+	for tp in GameData.TIPS:
+		_check(tp.length() > 5 and tp.length() <= 60, "도움말 길이: " + tp)
 	# 조사
 	_check(GameData.josa("부엉 박사", "을", "를") == "부엉 박사를" and GameData.josa("젤리 여왕", "을", "를") == "젤리 여왕을", "조사 을/를")
 	# 캐릭터

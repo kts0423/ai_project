@@ -79,6 +79,7 @@ var next_swarm := 40.0
 var next_elite := 45.0
 var next_thief := 70.0
 var next_shrine := 50.0
+var next_milestone := 300.0  # 무한 모드 5분마다 보상
 var shrine = null  # 지금 바닥에 있는 행운의 제단 (Pickup)
 var buff_id := ""
 var buff_t := 0.0
@@ -245,6 +246,15 @@ func _process(delta: float) -> void:
 		return
 	time += delta
 	combo_pitch = maxf(0.0, combo_pitch - delta * 0.8)
+	# 무한 모드: 5분마다 보물상자 + 코인
+	if mode == "endless" and time >= next_milestone:
+		var mins := int(next_milestone / 60.0)
+		next_milestone += 300.0
+		_drop("chest", player.position + Vector2(0, -90), 1)
+		coins += 50
+		hud.banner("%d분 돌파! 보물상자 + 코인 50" % mins, Color("ffb627"))
+		Sound.play("reward")
+		fx.confetti_burst(player.position, fx.q(40), 520.0)
 	if buff_t > 0.0:
 		buff_t -= delta
 		if buff_t <= 0.0:

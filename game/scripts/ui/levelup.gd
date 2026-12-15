@@ -73,12 +73,15 @@ func open(title: String, chs: Array, rerolls: int) -> void:
 	for i in chs.size():
 		var card := _make_card(chs[i], i)
 		cards_box.add_child(card)
+		# 카드가 한 장씩 뒤집히며 나타남 (가로 폭 0 → 1)
 		card.modulate.a = 0.0
-		card.scale = Vector2(0.85, 0.85)
+		card.scale = Vector2(0.0, 1.0)
+		card.resized.connect(func(): card.pivot_offset = card.size / 2.0)
 		var tw := create_tween()
-		tw.tween_interval(0.06 * i)
-		tw.tween_property(card, "modulate:a", 1.0, 0.15)
-		tw.parallel().tween_property(card, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_interval(0.08 * i)
+		tw.tween_callback(func(): Sound.play("xp", 1.1 + 0.15 * i))
+		tw.tween_property(card, "modulate:a", 1.0, 0.1)
+		tw.parallel().tween_property(card, "scale", Vector2.ONE, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	reroll_btn.text = "다시 뽑기 (%d회 남음)" % rerolls
 	reroll_btn.disabled = rerolls <= 0
 	visible = true

@@ -392,15 +392,12 @@ func _ready() -> void:
 
 	dash_btn = DashButton.new()
 	dash_btn.run = run
-	dash_btn.anchor_left = 1.0
-	dash_btn.anchor_right = 1.0
 	dash_btn.anchor_top = 1.0
 	dash_btn.anchor_bottom = 1.0
-	dash_btn.offset_left = -150
-	dash_btn.offset_right = -30
 	dash_btn.offset_top = -250 - safe["bottom"]
 	dash_btn.offset_bottom = -130 - safe["bottom"]
 	root.add_child(dash_btn)
+	place_dash_button()
 
 	flash_rect = ColorRect.new()
 	flash_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -463,6 +460,7 @@ func _build_pause_panel() -> void:
 	sbox.add_theme_constant_override("separation", 10)
 	box.add_child(sbox)
 	Settings.build(sbox, func():
+		place_dash_button()
 		if run and run.atmosphere:
 			run.atmosphere.apply_quality())
 	sbtn.pressed.connect(func():
@@ -694,6 +692,15 @@ func flash(col: Color, strength: float = 0.7) -> void:
 	flash_rect.color = Color(col, strength)
 	var tw := create_tween()
 	tw.tween_property(flash_rect, "color:a", 0.0, 0.45).set_ease(Tween.EASE_OUT)
+
+
+## 왼손 모드면 왼쪽 아래, 아니면 오른쪽 아래
+func place_dash_button() -> void:
+	var left: bool = GameData.left_hand
+	dash_btn.anchor_left = 0.0 if left else 1.0
+	dash_btn.anchor_right = 0.0 if left else 1.0
+	dash_btn.offset_left = 30 if left else -150
+	dash_btn.offset_right = 150 if left else -30
 
 
 ## world_pos: 코인을 주운 월드 좌표. 화면 좌표로 바꿔 코인 숫자 쪽으로 날립니다.

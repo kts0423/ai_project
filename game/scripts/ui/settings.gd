@@ -26,6 +26,10 @@ static func build(box: VBoxContainer, on_change: Callable = Callable()) -> void:
 	box.add_child(vib)
 	_toggle(box, "화면 흔들림", GameData.screen_shake, func(on): GameData.screen_shake = on)
 	_toggle(box, "피해 숫자 표시", GameData.damage_numbers, func(on): GameData.damage_numbers = on)
+	_toggle(box, "왼손 모드 (대시 버튼 왼쪽)", GameData.left_hand, func(on):
+		GameData.left_hand = on
+		if on_change.is_valid():
+			on_change.call())
 	_toggle(box, "배터리 절약 (30fps)", GameData.battery_saver, func(on):
 		GameData.battery_saver = on
 		GameData.apply_fps())

@@ -81,6 +81,8 @@ func _ready() -> void:
 		var d: Dictionary = Enemy.TYPES[k]
 		for key in ["name", "hp", "speed", "dmg", "r", "xp", "coin", "color"]:
 			_check(d.has(key), "%s 에 %s 없음" % [k, key])
+	# 조사
+	_check(GameData.josa("부엉 박사", "을", "를") == "부엉 박사를" and GameData.josa("젤리 여왕", "을", "를") == "젤리 여왕을", "조사 을/를")
 	# 캐릭터
 	for c in GameData.CHAR_ORDER:
 		_check(GameData.CHARACTERS.has(c), "캐릭터 정의 없음 " + c)

@@ -447,7 +447,7 @@ func _build_pause_panel() -> void:
 	# 조합 도감은 길어서 스크롤 상자에 담습니다 (작은 화면에서 버튼이 밀려나지 않게).
 	var cscroll := ScrollContainer.new()
 	cscroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	cscroll.custom_minimum_size = Vector2(570, 360)
+	cscroll.custom_minimum_size = Vector2(570, 300)
 	cscroll.add_child(combo_label)
 	box.add_child(cscroll)
 	var sbtn := Button.new()
@@ -501,6 +501,11 @@ func toggle_pause() -> void:
 		if run:
 			pause_stats.text = "%s · Lv.%d · 처치 %d · 코인 %d\n%s" % [GameData.format_time(run.time), run.level, run.kills, run.coins,
 				stat_summary(run.player)]
+			if not run.player.banned.is_empty():
+				var names: Array[String] = []
+				for id in run.player.banned:
+					names.append(U.WEAPONS[id]["name"] if U.WEAPONS.has(id) else U.PASSIVES[id]["name"])
+				pause_stats.text += "\n제외한 카드: " + ", ".join(names)
 			if run.daily_mod != "":
 				var dm: Dictionary = GameData.DAILY_MODS[run.daily_mod]
 				pause_stats.text = "오늘의 도전 · %s\n%s\n%s" % [dm["name"], dm["desc"], pause_stats.text]

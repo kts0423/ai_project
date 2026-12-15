@@ -12,6 +12,44 @@ func _ready() -> void:
 	show_menu()
 
 
+## 휴대폰 뒤로가기 버튼과 앱 전환 처리
+func _notification(what: int) -> void:
+	match what:
+		NOTIFICATION_WM_GO_BACK_REQUEST:
+			_on_back()
+		NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED:
+			# 전화가 오거나 홈으로 나가면 자동으로 일시정지하고 저장합니다.
+			if current is RunScene and not current.finished and not current.hud.is_paused and not current.levelup.visible:
+				current.hud.toggle_pause()
+			GameData.save_game()
+		NOTIFICATION_WM_CLOSE_REQUEST:
+			GameData.save_game()
+
+
+var _back_t := 0
+
+
+func _on_back() -> void:
+	if current is RunScene:
+		var r = current
+		if r.finished or r.levelup.visible:
+			return
+		r.hud.toggle_pause()
+		return
+	var ui: Node = current.get_child(0) if current and current.get_child_count() > 0 else null
+	if ui != null and ui.has_method("handle_back") and ui.handle_back():
+		return
+	# 메뉴에서 2초 안에 두 번 누르면 종료
+	var now := Time.get_ticks_msec()
+	if now - _back_t < 2000:
+		GameData.save_game()
+		get_tree().quit()
+		return
+	_back_t = now
+	if ui != null and ui.has_method("show_toast"):
+		ui.show_toast("한 번 더 누르면 종료돼요")
+
+
 func _swap(n: Node) -> void:
 	get_tree().paused = false
 	if current:
@@ -29,12 +67,20 @@ func _wrap_ui(c: Control) -> CanvasLayer:
 
 func show_menu() -> void:
 	var m := MenuScreen.new()
-	m.start_pressed.connect(start_run)
+	m.start_pressed.connect(start_run.bind("normal"))
+	m.endless_pressed.connect(start_run.bind("endless"))
 	_swap(_wrap_ui(m))
 
 
-func start_run() -> void:
+var last_mode := "normal"
+
+
+func start_run(mode: String = "") -> void:
+	if mode != "":
+		last_mode = mode
 	var r := RunScene.new()
+	r.mode = last_mode
+	r.stage = GameData.selected_stage
 	r.run_finished.connect(show_result)
 	_swap(r)
 
@@ -42,6 +88,6 @@ func start_run() -> void:
 func show_result(stats: Dictionary) -> void:
 	var res := ResultScreen.new()
 	res.stats = stats
-	res.retry_pressed.connect(start_run)
+	res.retry_pressed.connect(start_run.bind(""))
 	res.menu_pressed.connect(show_menu)
 	_swap(_wrap_ui(res))

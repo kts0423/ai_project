@@ -1,0 +1,54 @@
+extends Node
+## 헤드리스 점검: 휴대폰 뒤로가기·앱 전환 처리
+## 실행: godot --headless --path . res://tests/mobile_test.tscn
+
+var main
+var errors: Array[String] = []
+var step := 0
+var t := 0.0
+
+
+func _check(cond: bool, msg: String) -> void:
+	print(("PASS " if cond else "FAIL ") + msg)
+	if not cond:
+		errors.append(msg)
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	GameData.reset_save()
+	main = load("res://scripts/main.gd").new()
+	add_child(main)
+
+
+func _process(delta: float) -> void:
+	t += delta
+	match step:
+		0:
+			if t > 0.3:
+				var menu = main.current.get_child(0)
+				menu._open_attend()
+				main._notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+				_check(menu.popup == null, "메뉴: 뒤로가기로 창 닫기")
+				main.start_run("normal")
+				step = 1
+				t = 0.0
+		1:
+			if t > 0.5:
+				var run = main.current
+				main._notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+				_check(run.hud.is_paused and get_tree().paused, "전투: 뒤로가기로 일시정지")
+				main._notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+				_check(not run.hud.is_paused and not get_tree().paused, "전투: 다시 뒤로가기로 계속")
+				main._notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+				_check(run.hud.is_paused, "앱 전환 시 자동 일시정지")
+				run.hud.toggle_pause()
+				for gq in [0, 1, 2]:
+					GameData.gfx_quality = gq
+					run.atmosphere.apply_quality()
+					run.fx.burst(Vector2.ZERO, Color.WHITE, 10)
+				_check(run.atmosphere.parts_node.items.size() == run.atmosphere.N_PARTS and run.atmosphere.overlay.visible, "그래픽 품질 낮음→높음 복귀")
+				GameData.vibrate(10)
+				_check(GameData.safe_margins(get_viewport())["top"] == 0.0, "데스크톱 안전 영역 0")
+				print("RESULT OK" if errors.is_empty() else "RESULT FAIL %s" % str(errors))
+				get_tree().quit()

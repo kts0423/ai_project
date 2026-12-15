@@ -66,6 +66,12 @@ func _ready() -> void:
 	var got_a: int = G.claim_achievement("kill1")
 	_check(got_a == 50 and G.coins == cb + 50 and G.claim_achievement("kill1") == 0, "업적 보상 한 번만")
 	_check(G.claim_achievement("kill3") == 0, "미달성 업적은 못 받음")
+	# 캐릭터
+	G.coins = 1000
+	_check(not G.char_owned("kong") and G.buy_char("kong") and G.coins == 700 and G.selected_char == "kong", "캐릭터 코인으로 열기")
+	_check(not G.buy_char("cloud"), "별 캐릭터는 코인으로 못 삼")
+	G.stage_stars = {"1": 3, "2": 3, "3": 3, "4": 3}
+	_check(G.char_owned("cloud"), "별 12개 모으면 구름솜이 자동 해금")
 	# 저장/불러오기
 	G.save_game()
 	var ms: int = G.max_stage

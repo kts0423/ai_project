@@ -19,6 +19,7 @@ var armor := 0.0       # 받는 피해 감소 비율 (말랑 방패)
 var coin_mult := 1.0   # 코인 획득 (복주머니)
 var slow_t := 0.0      # 끈적 점액 위에서 느려짐
 var radius := 24.0
+var skin: Dictionary = {}
 
 var weapons := {}   # id -> level
 var passives := {}  # id -> level
@@ -69,7 +70,7 @@ func _draw() -> void:
 			var sp := Vector2(cos(a) * radius * 1.75, radius * 0.95 + sin(a) * radius * 0.56)
 			A.quad(self, tex, A.STAR, sp, Vector2(6, 0), Vector2(0, 6), Color(1, 1, 0.85, 0.8))
 	if not blink:
-		Shapes.draw_mallang(self, Vector2.ZERO, radius, anim_t, facing, move_input.length() > 0.1, hurt_flash, dead)
+		Shapes.draw_mallang(self, Vector2.ZERO, radius, anim_t, facing, move_input.length() > 0.1, hurt_flash, dead, skin)
 	# 체력바
 	if not dead:
 		var w := 54.0

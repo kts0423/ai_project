@@ -19,6 +19,8 @@ func _ready() -> void:
 	GameData.reset_save()
 	GameData.coins = 1234
 	GameData.total_runs = 5
+	GameData.owned_chars["berry"] = true
+	GameData.selected_char = "berry"
 	GameData.tutorial_done = true
 	GameData.max_stage = 12
 	GameData.selected_stage = 1

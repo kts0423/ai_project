@@ -5,8 +5,12 @@ signal run_finished(stats: Dictionary)
 
 const Player := preload("res://scripts/run/player.gd")
 const Enemy := preload("res://scripts/run/enemy.gd")
+const EnemyArt := preload("res://scripts/run/enemy_art.gd")
+const EnemyLayer := preload("res://scripts/run/enemy_layer.gd")
 const Projectile := preload("res://scripts/run/projectile.gd")
+const ProjLayer := preload("res://scripts/run/proj_layer.gd")
 const Pickup := preload("res://scripts/run/pickup.gd")
+const PickupLayer := preload("res://scripts/run/pickup_layer.gd")
 const FX := preload("res://scripts/run/fx.gd")
 const Weapons := preload("res://scripts/run/weapons.gd")
 const Ground := preload("res://scripts/run/ground.gd")
@@ -32,9 +36,15 @@ const SPAWN_TABLE := {
 	"ghost": [135.0, 2.5, 0.012],
 	"bomber": [160.0, 1.8, 0.01],
 	"tank": [200.0, 1.0, 0.006],
+	"bee": [30.0, 3.0, 0.02],
+	"frog": [60.0, 2.0, 0.012],
+	"snail": [90.0, 1.5, 0.01],
+	"cloudlet": [120.0, 1.5, 0.01],
+	"healer": [150.0, 1.2, 0.008],
+	"knight": [170.0, 1.5, 0.01],
 }
 const MAX_ENEMIES := 260
-const MAX_XP_PICKUPS := 300
+const MAX_XP_PICKUPS := 120
 const CELL := 64.0
 
 var player
@@ -45,9 +55,9 @@ var ground
 var hud
 var levelup
 var joystick
-var pickup_layer: Node2D
-var enemy_layer: Node2D
-var proj_layer: Node2D
+var pickup_layer
+var enemy_layer
+var proj_layer
 
 var enemies: Array = []
 var projectiles: Array = []
@@ -71,6 +81,8 @@ var levelup_queue: Array[String] = []
 var rerolls := 0
 var shake := 0.0
 var bot_move = null  # 자동 테스트용 이동 입력
+var profile := false  # 성능 측정용 (tests/profile_test)
+var prof := {}
 var mode := "normal"  # "normal" 또는 "endless"
 var bosses_killed := 0
 var next_boss_time := BOSS_TIME
@@ -81,9 +93,11 @@ var hazards
 func _ready() -> void:
 	ground = Ground.new()
 	add_child(ground)
-	pickup_layer = Node2D.new()
+	pickup_layer = PickupLayer.new()
+	pickup_layer.run = self
 	add_child(pickup_layer)
-	enemy_layer = Node2D.new()
+	enemy_layer = EnemyLayer.new()
+	enemy_layer.run = self
 	add_child(enemy_layer)
 	player = Player.new()
 	add_child(player)
@@ -91,7 +105,8 @@ func _ready() -> void:
 	weapons.run = self
 	weapons.player = player
 	add_child(weapons)
-	proj_layer = Node2D.new()
+	proj_layer = ProjLayer.new()
+	proj_layer.run = self
 	add_child(proj_layer)
 	hazards = Hazards.new()
 	add_child(hazards)
@@ -131,6 +146,14 @@ func _ready() -> void:
 		hud.banner("말랑이의 모험 시작!", Color("ff9fb2"))
 
 
+func enemy_count() -> int:
+	var n := 0
+	for e in enemies:
+		if not e.dead:
+			n += 1
+	return n
+
+
 func time_to_boss() -> float:
 	return max(0.0, next_boss_time - time)
 
@@ -140,6 +163,8 @@ func _xp_for(lv: int) -> int:
 
 
 func _process(delta: float) -> void:
+	if _hitstop_until > 0 and Time.get_ticks_msec() >= _hitstop_until:
+		_end_hitstop()
 	_cleanup()
 	if finished:
 		_update_camera(delta)
@@ -147,13 +172,21 @@ func _process(delta: float) -> void:
 		return
 	time += delta
 	player.move_input = _read_move_input()
+	var t0 := Time.get_ticks_usec()
 	_spawn(delta)
 	_update_enemies(delta)
-	_update_projectiles()
+	var t1 := Time.get_ticks_usec()
+	_update_projectiles(delta)
+	var t2 := Time.get_ticks_usec()
 	_update_hazards(delta)
 	_update_pickups(delta)
+	var t3 := Time.get_ticks_usec()
 	_update_camera(delta)
 	hud.update_info(self)
+	if profile:
+		prof["enemies"] = prof.get("enemies", 0) + t1 - t0
+		prof["projectiles"] = prof.get("projectiles", 0) + t2 - t1
+		prof["pickups"] = prof.get("pickups", 0) + t3 - t2
 
 
 func _read_move_input() -> Vector2:
@@ -180,6 +213,29 @@ func _update_camera(delta: float) -> void:
 	ground.focus = player.position
 
 
+## 아주 짧게 시간을 멈춰 묵직한 손맛을 줍니다 (실제 시간 기준).
+var _hitstop_until := 0  # 밀리초 (실제 시간)
+var _hitstop_prev := 1.0
+
+
+func hitstop(dur: float) -> void:
+	if _hitstop_until > 0 or profile:
+		return
+	_hitstop_prev = Engine.time_scale
+	_hitstop_until = Time.get_ticks_msec() + int(dur * 1000.0)
+	Engine.time_scale = _hitstop_prev * 0.08
+
+
+func _end_hitstop() -> void:
+	if _hitstop_until > 0:
+		_hitstop_until = 0
+		Engine.time_scale = _hitstop_prev
+
+
+func _exit_tree() -> void:
+	_end_hitstop()
+
+
 func add_shake(amount: float) -> void:
 	shake = min(18.0, max(shake, amount))
 
@@ -192,21 +248,21 @@ func _cleanup() -> void:
 	var alive: Array = []
 	for e in enemies:
 		if e.dead:
-			e.queue_free()
+			if e.art_node != null:
+				e.art_node.queue_free()
+				e.art_node = null
 		else:
 			alive.append(e)
 	enemies = alive
 	var ap: Array = []
 	for p in projectiles:
-		if p.dead:
-			p.queue_free()
-		else:
+		if not p.dead:
 			ap.append(p)
 	projectiles = ap
 	var ak: Array = []
 	for k in pickups:
 		if k.dead:
-			k.queue_free()
+			pass
 		else:
 			ak.append(k)
 	pickups = ak
@@ -291,7 +347,11 @@ func _spawn_enemy(kind: String, pos: Vector2):
 	e.run = self
 	e.setup(kind, _hp_scale(), player, _dmg_scale())
 	e.position = pos
-	enemy_layer.add_child(e)
+	if e.is_boss:
+		var art := EnemyArt.new()
+		art.sync(e)
+		enemy_layer.add_child(art)
+		e.art_node = art
 	enemies.append(e)
 	return e
 
@@ -334,6 +394,8 @@ func add_hazard(pos: Vector2, r: float, delay: float, dmg: float, kind: String) 
 	if kind == "boom":
 		_hazard_explode(pos, r, dmg, Color("ff9f43"))
 		return
+	if kind == "slime" and hazards.zones.size() >= 80:
+		return
 	hazards.zones.append({"pos": pos, "r": r, "t": 0.0, "T": delay, "dmg": dmg, "kind": kind})
 
 
@@ -344,6 +406,17 @@ func _hazard_explode(pos: Vector2, r: float, dmg: float, col: Color) -> void:
 	add_shake(6.0)
 	if dmg > 0.0 and player.position.distance_to(pos) < r + player.radius * 0.6:
 		_hurt_player(dmg)
+
+
+## 간호 토끼: 반경 안 적의 체력을 최대치의 ratio 만큼 회복
+func heal_enemies(src, r: float, ratio: float) -> void:
+	fx.ring(src.position, r, Color("8fe388"), 0.5, 4.0)
+	fx.flare(src.position, 30.0, Color(0.6, 1.0, 0.6), 0.25)
+	for e in enemies_in_radius(src.position, r):
+		if e.is_boss or e.hp >= e.max_hp:
+			continue
+		e.hp = minf(e.max_hp, e.hp + e.max_hp * ratio)
+		fx.text(e.position + Vector2(0, -e.radius - 10), "+", Color("5fd35f"), 26, 0.5)
 
 
 ## 자폭처럼 보상 없이 사라질 때 (경험치는 줍니다)
@@ -373,94 +446,182 @@ func _update_hazards(delta: float) -> void:
 	var kz: Array = []
 	for z in hazards.zones:
 		z["t"] += delta
+		if z["kind"] == "slime":
+			# 점액: 밟으면 잠시 느려짐 (피해 없음)
+			if pp.distance_squared_to(z["pos"]) < float(z["r"]) * float(z["r"]):
+				player.slow_t = 0.25
+			if z["t"] < z["T"]:
+				kz.append(z)
+			continue
 		if z["t"] < z["T"]:
 			kz.append(z)
 		elif z["kind"] == "slam":
 			_hazard_explode(z["pos"], z["r"], z["dmg"], Color("c9b8a6"))
+		elif z["kind"] == "zap":
+			fx.bolt(z["pos"], Color("8fb8ff"))
+			_hazard_explode(z["pos"], z["r"], z["dmg"], Color("8fb8ff"))
 	hazards.zones = kz
 
 
 # ---------------------------------------------------------------- 공간 분할(충돌 최적화)
 
+## 플레이어 주변 64x64칸(한 칸 64px)만 다루는 평면 격자. 사전(Dictionary)보다 훨씬 빠릅니다.
+const GW := 64
+var cells: Array = []
+var used_cells := PackedInt32Array()
+var g_ox := 0
+var g_oy := 0
+var frame_no := 0
+
+
 func _cell(p: Vector2) -> Vector2i:
-	return Vector2i(int(floor(p.x / CELL)), int(floor(p.y / CELL)))
+	return Vector2i(floori(p.x / CELL), floori(p.y / CELL))
 
 
 func _build_grid() -> void:
-	grid.clear()
+	if cells.is_empty():
+		cells.resize(GW * GW)
+		for i in GW * GW:
+			cells[i] = []
+	for i in used_cells:
+		cells[i].clear()
+	used_cells.clear()
+	g_ox = floori(player.position.x / CELL) - 32  # GW 의 절반
+	g_oy = floori(player.position.y / CELL) - 32
 	for e in enemies:
 		if e.dead or e.is_boss:
+			e.cell = -1
 			continue
-		var k := _cell(e.position)
-		if grid.has(k):
-			grid[k].append(e)
-		else:
-			grid[k] = [e]
+		var cx := floori(e.position.x / CELL) - g_ox
+		var cy := floori(e.position.y / CELL) - g_oy
+		if cx < 0 or cy < 0 or cx >= GW or cy >= GW:
+			e.cell = -1
+			continue
+		var idx := cx + cy * GW
+		var arr: Array = cells[idx]
+		if arr.is_empty():
+			used_cells.append(idx)
+		arr.append(e)
+		e.cell = idx
 
 
 ## 반경 안에 닿는 살아있는 적 목록 (적의 반지름 포함)
 func enemies_in_radius(pos: Vector2, r: float) -> Array:
 	var res: Array = []
-	var rc := int(ceil((r + 40.0) / CELL))
-	var c := _cell(pos)
-	for x in range(c.x - rc, c.x + rc + 1):
-		for y in range(c.y - rc, c.y + rc + 1):
-			var k := Vector2i(x, y)
-			if not grid.has(k):
-				continue
-			for e in grid[k]:
-				if not e.dead and e.position.distance_to(pos) <= r + e.radius:
+	var reach := r + 40.0
+	var x0 := maxi(0, floori((pos.x - reach) / CELL) - g_ox)
+	var x1 := mini(GW - 1, floori((pos.x + reach) / CELL) - g_ox)
+	var y0 := maxi(0, floori((pos.y - reach) / CELL) - g_oy)
+	var y1 := mini(GW - 1, floori((pos.y + reach) / CELL) - g_oy)
+	for y in range(y0, y1 + 1):
+		var row := y * GW
+		for x in range(x0, x1 + 1):
+			for e in cells[row + x]:
+				var rr: float = r + e.radius
+				if not e.dead and e.position.distance_squared_to(pos) <= rr * rr:
 					res.append(e)
 	if boss != null and not boss.dead and boss.position.distance_to(pos) <= r + boss.radius:
 		res.append(boss)
 	return res
 
 
+## 가장 가까운 적: 격자를 안쪽부터 한 겹씩 넓혀 가며 찾습니다.
 func nearest_enemy(pos: Vector2, max_dist: float):
 	var best = null
-	var bd := max_dist
-	for e in enemies:
-		if e.dead:
-			continue
-		var d: float = e.position.distance_to(pos)
-		if d < bd:
-			bd = d
-			best = e
+	var bd := max_dist * max_dist
+	if boss != null and not boss.dead:
+		var d0: float = boss.position.distance_squared_to(pos)
+		if d0 < bd:
+			bd = d0
+			best = boss
+	var cx := floori(pos.x / CELL) - g_ox
+	var cy := floori(pos.y / CELL) - g_oy
+	var max_ring := int(ceil(max_dist / CELL)) + 1
+	for ring in max_ring + 1:
+		# 이미 찾은 것보다 먼 고리는 볼 필요가 없습니다.
+		if best != null and float(ring - 1) * CELL > sqrt(bd):
+			break
+		for y in range(cy - ring, cy + ring + 1):
+			if y < 0 or y >= GW:
+				continue
+			var edge := y == cy - ring or y == cy + ring
+			var step := 1 if edge else maxi(1, ring * 2)
+			var x := cx - ring
+			while x <= cx + ring:
+				if x >= 0 and x < GW:
+					for e in cells[x + y * GW]:
+						var d: float = e.position.distance_squared_to(pos)
+						if d < bd and not e.dead:
+							bd = d
+							best = e
+				x += step
 	return best
 
 
 # ---------------------------------------------------------------- 적 갱신 / 충돌
 
-func _update_enemies(_delta: float) -> void:
+const SEP_DX := [0, -1, 1, 0, 0, -1, 1, -1, 1]
+const SEP_DY := [0, 0, 0, -1, 1, -1, -1, 1, 1]
+const SEP_LOOK := 10
+
+
+func _update_enemies(delta: float) -> void:
+	frame_no += 1
+	var n_alive := enemies.size()
+	var sep_every := 2 if n_alive < 500 else (3 if n_alive < 1200 else 4)
+	var pp: Vector2 = player.position
+	var pr: float = player.radius
+	var i := 0
 	for e in enemies:
+		i += 1
 		if e.dead:
 			continue
-		# 적끼리 겹치지 않게 살짝 밀어내기
-		var push := Vector2.ZERO
-		if not e.is_boss:
-			var c := _cell(e.position)
-			for x in range(c.x - 1, c.x + 2):
-				for y in range(c.y - 1, c.y + 2):
-					var k := Vector2i(x, y)
-					if not grid.has(k):
+		e.update(delta, pp)
+		# 적끼리 겹치지 않게 살짝 밀어내기: 화면 근처 적만, 프레임마다 일부만 번갈아 계산.
+		# 적이 많을수록 더 드문드문(2~4프레임마다), 이웃도 최대 SEP_LOOK 마리까지만 봅니다.
+		if not e.is_boss and e.cell >= 0 and (i + frame_no) % sep_every == 0:
+			var dpl: Vector2 = e.position - pp
+			if absf(dpl.x) < 700.0 and absf(dpl.y) < 1000.0:
+				var push := Vector2.ZERO
+				var looked := 0
+				var c: int = e.cell
+				var cx: int = c & (GW - 1)
+				var cy: int = c >> 6  # GW = 64
+				var ep: Vector2 = e.position
+				var er: float = e.radius
+				# 자기 칸부터, 그다음 이웃 8칸
+				for n in 9:
+					var xx: int = cx + SEP_DX[n]
+					var yy: int = cy + SEP_DY[n]
+					if xx < 0 or yy < 0 or xx >= GW or yy >= GW:
 						continue
-					for o in grid[k]:
+					for o in cells[xx + yy * GW]:
 						if o == e:
 							continue
-						var d: Vector2 = e.position - o.position
-						var min_d: float = e.radius + o.radius
-						var l := d.length()
-						if l < min_d and l > 0.01:
+						looked += 1
+						var d: Vector2 = ep - o.position
+						var min_d: float = er + o.radius
+						var l2 := d.length_squared()
+						if l2 < min_d * min_d and l2 > 0.0001:
+							var l := sqrt(l2)
 							push += d / l * (min_d - l) * 6.0
-		e.sep = push.limit_length(160.0)
+						if looked >= SEP_LOOK:
+							break
+					if looked >= SEP_LOOK:
+						break
+				e.sep = push.limit_length(160.0)
+			else:
+				e.sep = Vector2.ZERO
 		# 플레이어와 접촉
-		if not player.dead and e.position.distance_to(player.position) < player.radius + e.radius * 0.8:
+		var cr: float = pr + e.radius * 0.8
+		if not player.dead and e.position.distance_squared_to(pp) < cr * cr:
 			_hurt_player(e.dmg)
 
 
 func _hurt_player(amount: float) -> void:
 	if player.invuln > 0.0 or player.dead or finished:
 		return
+	amount *= 1.0 - player.armor
 	player.hp -= amount
 	player.invuln = 0.6
 	player.hurt_flash = 0.3
@@ -478,7 +639,13 @@ func deal_damage(e, base: float, kb_dir: Vector2, kb: float, quiet: bool = false
 	var dmg: float = base * player.damage_mult
 	var crit: bool = randf() < player.crit_chance
 	if crit:
-		dmg *= 2.0
+		dmg *= player.crit_mult
+	# 방패 도토리: 정면(플레이어 쪽)에서 밀려오는 공격은 70% 막음. 번개·얼음처럼 밀어내지 않는 공격은 못 막음
+	if e.kind == "knight" and kb_dir != Vector2.ZERO:
+		if kb_dir.dot((e.position - player.position).normalized()) > 0.3:
+			dmg *= 0.3
+			if not quiet:
+				fx.ring(e.position + (player.position - e.position).normalized() * e.radius, 16.0, Color("dfe8ff"), 0.15, 3.0)
 	dmg = max(1.0, round(dmg))
 	e.hp -= dmg
 	e.flash = 0.1
@@ -496,13 +663,19 @@ func _kill(e) -> void:
 	e.dead = true
 	e.visible = false
 	kills += 1
-	# 퐁! 하고 터지는 처치 연출
+	# 퐁! 하고 터지는 처치 연출 (화면 밖이면 생략)
 	var big: bool = e.radius > 30.0
-	fx.burst(e.position, e.color, 14 if big else 8, 260.0)
-	fx.orb(e.position, e.radius * 1.6, e.color.lightened(0.3), 0.25)
-	fx.ring(e.position, e.radius * 2.2, e.color.lightened(0.4), 0.3, 3.0)
-	if big:
-		fx.spark(e.position, Color.WHITE, 5, 22.0, 260.0)
+	var dc: Vector2 = e.position - camera.position
+	if absf(dc.x) < 460.0 and absf(dc.y) < 760.0:
+		fx.burst(e.position, e.color, 14 if big else 8, 260.0)
+		fx.orb(e.position, e.radius * 1.6, e.color.lightened(0.3), 0.25)
+		fx.ring(e.position, e.radius * 2.2, e.color.lightened(0.4), 0.3, 3.0)
+		fx.streak_burst(e.position, e.color.lightened(0.5), 6 if big else 3, 380.0)
+		fx.flare(e.position, e.radius * 1.2, e.color.lightened(0.6), 0.16, big)
+		if big:
+			fx.spark(e.position, Color.WHITE, 5, 22.0, 260.0)
+	if e.kind == "elite":
+		hitstop(0.06)
 	if e.xp > 0:
 		_drop_xp(e.position, e.xp)
 	if randf() < e.coin_chance:
@@ -523,27 +696,56 @@ func _kill(e) -> void:
 		_on_boss_killed(e.position)
 
 
+var xp_on_ground := 0
+
+
 func _drop_xp(pos: Vector2, value: int) -> void:
-	var xp_count := 0
-	for k in pickups:
-		if k.kind == "xp" and not k.dead:
-			xp_count += 1
-	if xp_count >= MAX_XP_PICKUPS:
-		# 너무 많으면 기존 사탕 하나에 경험치를 합쳐서 성능을 지킵니다.
+	if xp_on_ground >= MAX_XP_PICKUPS:
+		# 바닥 사탕이 너무 많으면 가장 가까운 사탕에 경험치를 합칩니다 (경험치 손실 없음).
+		var best = null
+		var bd := INF
 		for k in pickups:
-			if k.kind == "xp" and not k.dead:
-				k.value += value
-				k.queue_redraw()
-				return
+			if k.kind == "xp" and not k.dead and not k.attracted:
+				var d: float = k.position.distance_squared_to(pos)
+				if d < bd:
+					bd = d
+					best = k
+		if best != null:
+			best.value += value
+			best.queue_redraw()
+			return
+	xp_on_ground += 1
 	_drop("xp", pos, value)
 
 
+func _count_pickups(kind: String) -> int:
+	var n := 0
+	for k in pickups:
+		if k.kind == kind and not k.dead:
+			n += 1
+	return n
+
+
 func _drop(kind: String, pos: Vector2, value: int) -> void:
+	# 줍지 않은 코인이 너무 많으면 가장 가까운 코인에 합칩니다 (코인 손실 없음).
+	if kind == "coin" and _count_pickups("coin") >= 60:
+		var best = null
+		var bd := INF
+		for k in pickups:
+			if k.kind == "coin" and not k.dead:
+				var d: float = k.position.distance_squared_to(pos)
+				if d < bd:
+					bd = d
+					best = k
+		if best != null:
+			best.value += value
+			return
+	if (kind == "heart" or kind == "magnet") and _count_pickups(kind) >= 4:
+		return
 	var p := Pickup.new()
 	p.kind = kind
 	p.value = value
 	p.position = pos
-	pickup_layer.add_child(p)
 	pickups.append(p)
 
 
@@ -554,6 +756,9 @@ func _on_boss_killed(pos: Vector2) -> void:
 		boss_dead = true
 	hud.banner("%s을(를) 물리쳤다!" % boss_name, Color("ffb627"))
 	add_shake(18.0)
+	hitstop(0.2)
+	fx.pillar(pos, Color("ffd36e"), 1100.0, 110.0, 1.3)
+	fx.streak_burst(pos, Color("fff3c4"), 40, 1100.0)
 	fx.ring(pos, 400.0, Color("ffd36e"), 0.8, 10.0)
 	fx.ring(pos, 250.0, Color.WHITE, 0.6, 6.0)
 	fx.orb(pos, 260.0, Color("ffd36e"), 0.7)
@@ -594,7 +799,6 @@ func spawn_projectile(pos: Vector2, vel: Vector2, dmg: float, pierce: int):
 	p.vel = vel
 	p.dmg = dmg
 	p.pierce = pierce
-	proj_layer.add_child(p)
 	projectiles.append(p)
 	return p
 
@@ -613,13 +817,15 @@ func spawn_boomerang(dir: Vector2, st: Dictionary, ev: bool) -> void:
 	p.life = 3.0
 	p.evolved = ev
 	p.col = Color("ff9edb") if not ev else Color("ff7bc9")
-	proj_layer.add_child(p)
 	projectiles.append(p)
 
 
-func _update_projectiles() -> void:
+func _update_projectiles(delta: float) -> void:
 	var spawn_minis: Array = []
 	for p in projectiles:
+		if p.dead:
+			continue
+		p.update(delta)
 		if p.dead:
 			continue
 		for e in enemies_in_radius(p.position, p.radius):
@@ -669,9 +875,12 @@ func _collect(k) -> void:
 	k.visible = false
 	match k.kind:
 		"xp":
+			xp_on_ground -= 1
 			_gain_xp(k.value)
 		"coin":
-			coins += k.value
+			# 복주머니: 소수점 부분은 확률로 1개 더
+			var v: float = k.value * player.coin_mult
+			coins += floori(v) + (1 if randf() < v - floorf(v) else 0)
 			hud.pulse_coins()
 		"heart":
 			player.heal(30.0)
@@ -700,6 +909,8 @@ func _gain_xp(v: int) -> void:
 		fx.ring(player.position, 160.0, Color("fff07a"), 0.5, 7.0)
 		fx.orb(player.position, 90.0, Color("fff07a"), 0.4)
 		fx.spark(player.position, Color("fff7b0"), 10, 22.0, 340.0)
+		fx.pillar(player.position, Color("fff07a"))
+		fx.flare(player.position, 60.0, Color(1.0, 0.95, 0.6), 0.3)
 	_try_open_levelup()
 
 
@@ -744,6 +955,10 @@ func _celebrate_evolution(ch: Dictionary) -> void:
 	fx.orb(player.position, 200.0, col, 0.6)
 	fx.spark(player.position, col.lightened(0.4), 24, 30.0, 520.0)
 	fx.confetti_burst(player.position, 50, 560.0)
+	fx.pillar(player.position, col, 900.0, 70.0, 1.1)
+	fx.streak_burst(player.position, col.lightened(0.5), 24, 900.0)
+	fx.flare(player.position, 110.0, Color(1, 1, 1, 0.9), 0.4)
+	hitstop(0.12)
 	# 주변 적을 한 번 밀어내 숨 돌릴 틈을 줍니다.
 	for e in enemies_in_radius(player.position, 300.0):
 		deal_damage(e, 40.0, (e.position - player.position).normalized(), 700.0)

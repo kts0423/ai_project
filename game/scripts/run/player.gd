@@ -12,6 +12,11 @@ var magnet := 110.0
 var crit_chance := 0.05
 var xp_mult := 1.0
 var regen := 0.0
+var area_mult := 1.0   # 스킬 범위 (꽃내음)
+var crit_mult := 2.0   # 치명타 피해 배율 (반짝 눈빛)
+var armor := 0.0       # 받는 피해 감소 비율 (말랑 방패)
+var coin_mult := 1.0   # 코인 획득 (복주머니)
+var slow_t := 0.0      # 끈적 점액 위에서 느려짐
 var radius := 24.0
 
 var weapons := {}   # id -> level
@@ -37,12 +42,13 @@ func _process(delta: float) -> void:
 		return
 	invuln = max(0.0, invuln - delta)
 	hurt_flash = max(0.0, hurt_flash - delta)
+	slow_t = max(0.0, slow_t - delta)
 	if regen > 0.0 and hp < max_hp:
 		hp = min(max_hp, hp + regen * delta)
 	var dir := move_input
 	if dir.length() > 1.0:
 		dir = dir.normalized()
-	position += dir * speed * delta
+	position += dir * speed * (0.6 if slow_t > 0.0 else 1.0) * delta
 	if dir.length() > 0.1:
 		facing = dir.normalized()
 	queue_redraw()

@@ -6,21 +6,33 @@ const EYE := Color("3b2a22")
 const BLUSH := Color(1.0, 0.7, 0.76, 0.85)
 
 
-static func ellipse_pts(c: Vector2, rx: float, ry: float, seg: int = 28) -> PackedVector2Array:
-	var pts := PackedVector2Array()
-	for i in seg:
-		var a := TAU * float(i) / float(seg)
-		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
-	return pts
+## 단위 원 점 목록 캐시 (분할 수별). 매번 cos/sin 을 계산하지 않도록 한 번만 만듭니다.
+static var _unit_cache := {}
+static var _unit_closed_cache := {}
+
+
+static func _unit(seg: int, closed: bool) -> PackedVector2Array:
+	var cache: Dictionary = _unit_closed_cache if closed else _unit_cache
+	if not cache.has(seg):
+		var pts := PackedVector2Array()
+		for i in seg:
+			var a := TAU * float(i) / float(seg)
+			pts.append(Vector2(cos(a), sin(a)))
+		if closed:
+			pts.append(pts[0])
+		cache[seg] = pts
+	return cache[seg]
+
+
+static func ellipse_pts(c: Vector2, rx: float, ry: float, seg: int = 24) -> PackedVector2Array:
+	return Transform2D(Vector2(rx, 0), Vector2(0, ry), c) * _unit(seg, false)
 
 
 static func ellipse(ci: CanvasItem, c: Vector2, rx: float, ry: float, col: Color, outline := Color(0, 0, 0, 0), width := 3.0) -> void:
-	var pts := ellipse_pts(c, rx, ry)
-	ci.draw_colored_polygon(pts, col)
+	var xf := Transform2D(Vector2(rx, 0), Vector2(0, ry), c)
+	ci.draw_colored_polygon(xf * _unit(24, false), col)
 	if outline.a > 0.0:
-		var closed := pts.duplicate()
-		closed.append(pts[0])
-		ci.draw_polyline(closed, outline, width, true)
+		ci.draw_polyline(xf * _unit(24, true), outline, width, true)
 
 
 static func circle(ci: CanvasItem, c: Vector2, r: float, col: Color, outline := Color(0, 0, 0, 0), width := 3.0) -> void:

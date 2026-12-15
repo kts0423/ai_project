@@ -10,6 +10,7 @@ const BAKE_R := 24.0  # 구운 텍스처의 기준 반지름
 var position := Vector2.ZERO
 var visible := true
 var kind := "star"
+var src := ""  # 어느 스킬이 쏜 탄인지 (피해 통계)
 var vel := Vector2.ZERO
 var dmg := 10.0
 var pierce := 0

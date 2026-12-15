@@ -7,6 +7,8 @@ signal menu_pressed
 const UK := preload("res://scripts/ui/ui_kit.gd")
 const UD := preload("res://scripts/ui/ui_draw.gd")
 const BROWN := Color("6b4f3f")
+const U := preload("res://scripts/run/upgrades.gd")
+const SI := preload("res://scripts/ui/skill_icons.gd")
 
 var stats: Dictionary = {}
 var coin_label: Label
@@ -125,6 +127,17 @@ func _ready() -> void:
 	bonus.add_theme_font_size_override("font_size", 24)
 	bonus.add_theme_color_override("font_color", Color("9a8070"))
 	cbox.add_child(bonus)
+	_add_top_skills(cbox)
+	var goal := _next_goal()
+	if goal != "":
+		var gl := Label.new()
+		gl.text = "다음 목표: " + goal
+		gl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		gl.custom_minimum_size.x = 520
+		gl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		gl.add_theme_font_size_override("font_size", 22)
+		gl.add_theme_color_override("font_color", Color("c2506f"))
+		cbox.add_child(gl)
 
 	var ch := HBoxContainer.new()
 	ch.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -192,6 +205,60 @@ func _ready() -> void:
 		coin_label.pivot_offset = coin_label.size / 2.0
 		coin_label.scale = Vector2(1.3, 1.3)
 		create_tween().tween_property(coin_label, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK))
+
+
+## 피해를 가장 많이 준 스킬 3개를 아이콘 + 비율로 보여줍니다.
+func _add_top_skills(parent: VBoxContainer) -> void:
+	var by: Dictionary = stats.get("dmg_by_src", {})
+	var total := 0.0
+	var ids: Array = []
+	for k in by:
+		if U.WEAPONS.has(k) and float(by[k]) > 0.0:
+			total += float(by[k])
+			ids.append(k)
+	if ids.is_empty() or total <= 0.0:
+		return
+	ids.sort_custom(func(a, b): return float(by[a]) > float(by[b]))
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 14)
+	parent.add_child(row)
+	var cap := Label.new()
+	cap.text = "활약"
+	cap.add_theme_font_size_override("font_size", 22)
+	cap.add_theme_color_override("font_color", Color("9a8070"))
+	row.add_child(cap)
+	for i in mini(3, ids.size()):
+		var id: String = ids[i]
+		var ib := SI.IconBox.new()
+		ib.id = id
+		ib.col = U.WEAPONS[id]["color"]
+		ib.custom_minimum_size = Vector2(46, 46)
+		row.add_child(ib)
+		var l := Label.new()
+		l.text = "%s %d%%" % [U.WEAPONS[id]["name"], int(round(float(by[id]) / total * 100.0))]
+		l.add_theme_font_size_override("font_size", 20)
+		l.add_theme_color_override("font_color", BROWN)
+		row.add_child(l)
+
+
+## 이번 결과를 보고 다음에 노릴 만한 목표 한 줄
+func _next_goal() -> String:
+	if stats.get("mode", "normal") == "endless":
+		return "보스 %d마리 처치 (최고 %d마리)" % [int(stats.get("bosses", 0)) + 1, GameData.best_endless_bosses]
+	var st: Array = stats.get("stars", [])
+	var stage: int = stats.get("stage", 1)
+	if not stats.get("victory", false):
+		if float(stats.get("time", 0.0)) < 170.0:
+			return "상점에서 체력·공격력을 올리고 보스까지 버티기"
+		return "대시(Space)로 보스 공격을 피하며 보스 처치하기"
+	if st.size() >= 3 and not st[1]:
+		return "체력 50% 이상 남기고 클리어 (회복·방패 강화 추천)"
+	if st.size() >= 3 and not st[2]:
+		return "스킬 최대 레벨 + 짝 패시브로 조합 진화하기"
+	if stage < GameData.STAGE_COUNT:
+		return "스테이지 %d 별 3개 도전" % (stage + 1)
+	return "무한 모드에서 최고 기록 세우기"
 
 
 func _set_coins(v) -> void:

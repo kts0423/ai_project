@@ -756,6 +756,11 @@ func _hurt_player(amount: float) -> void:
 		_finish(false)
 
 
+## 스킬별 누적 피해 (결과 화면 "활약한 스킬"). 무기 코드가 피해를 주기 전에 dmg_src 를 정합니다.
+var dmg_src := ""
+var dmg_by_src := {}
+
+
 func deal_damage(e, base: float, kb_dir: Vector2, kb: float, quiet: bool = false) -> void:
 	if e.dead or finished:
 		return
@@ -770,6 +775,8 @@ func deal_damage(e, base: float, kb_dir: Vector2, kb: float, quiet: bool = false
 			if not quiet:
 				fx.ring(e.position + (player.position - e.position).normalized() * e.radius, 16.0, Color("dfe8ff"), 0.15, 3.0)
 	dmg = max(1.0, round(dmg))
+	if dmg_src != "":
+		dmg_by_src[dmg_src] = float(dmg_by_src.get(dmg_src, 0.0)) + minf(dmg, maxf(e.hp, 0.0))
 	e.hp -= dmg
 	e.flash = 0.1
 	e.squash = 1.0
@@ -937,6 +944,7 @@ func spawn_projectile(pos: Vector2, vel: Vector2, dmg: float, pierce: int):
 	p.vel = vel
 	p.dmg = dmg
 	p.pierce = pierce
+	p.src = dmg_src
 	projectiles.append(p)
 	return p
 
@@ -944,6 +952,7 @@ func spawn_projectile(pos: Vector2, vel: Vector2, dmg: float, pierce: int):
 func spawn_boomerang(dir: Vector2, st: Dictionary, ev: bool) -> void:
 	var p := Projectile.new()
 	p.kind = "boomerang"
+	p.src = "boomerang"
 	p.position = player.position
 	p.owner_node = player
 	p.out_dir = dir
@@ -972,10 +981,11 @@ func _update_projectiles(delta: float) -> void:
 				continue
 			p.mark_hit(id, time)
 			var dir: Vector2 = p.vel.normalized() if p.kind != "boomerang" else (e.position - p.position).normalized()
+			dmg_src = p.src
 			deal_damage(e, p.dmg, dir, 150.0)
 			fx.hit(p.position, p.col)
 			if p.split:
-				spawn_minis.append([p.position, p.dmg * 0.4, id])
+				spawn_minis.append([p.position, p.dmg * 0.4, id, p.src])
 			if p.pierce <= 0:
 				p.dead = true
 				p.visible = false
@@ -983,6 +993,7 @@ func _update_projectiles(delta: float) -> void:
 			p.pierce -= 1
 	# 은하수 별사탕: 맞은 자리에서 작은 별 3개로 분열
 	for m in spawn_minis:
+		dmg_src = m[3]
 		var base := randf() * TAU
 		for i in 3:
 			var mp = spawn_projectile(m[0], Vector2.from_angle(base + TAU * i / 3.0) * 520.0, m[1], 0)
@@ -1107,6 +1118,7 @@ func _celebrate_evolution(ch: Dictionary) -> void:
 	fx.flare(player.position, 110.0, Color(1, 1, 1, 0.9), 0.4)
 	hitstop(0.12)
 	# 주변 적을 한 번 밀어내 숨 돌릴 틈을 줍니다.
+	dmg_src = ""
 	for e in enemies_in_radius(player.position, 300.0):
 		deal_damage(e, 40.0, (e.position - player.position).normalized(), 700.0)
 
@@ -1156,7 +1168,7 @@ func _finish(victory: bool) -> void:
 		"victory": victory, "time": time, "level": level, "kills": kills,
 		"coins_raw": coins, "coins": earned, "records": rec, "mode": mode,
 		"bosses": bosses_killed, "bonus": bonus, "stage": stage, "stars": stars,
-		"new_stars": new_stars, "evolutions": evolutions,
+		"new_stars": new_stars, "evolutions": evolutions, "dmg_by_src": dmg_by_src.duplicate(),
 		"unlocked": GameData.max_stage > prev_max,
 	}
 	GameData.add_mission_progress(stats)

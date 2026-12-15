@@ -62,6 +62,7 @@ func _tick(delta: float) -> void:
 			for key in ["radius", "size"]:
 				if st.has(key):
 					st[key] = float(st[key]) * player.area_mult
+		run.dmg_src = id
 		if id == "orbit":
 			_orbit(delta, st, ev)
 			continue
@@ -94,9 +95,13 @@ func _tick(delta: float) -> void:
 				"spirit":
 					tm = _spirit_fire(st, ev)
 		timers[id] = tm
+	run.dmg_src = "petal"
 	_update_winds(delta)
+	run.dmg_src = "meteor"
 	_update_meteors(delta)
+	run.dmg_src = "bubble"
 	_update_bubbles(delta)
+	run.dmg_src = "balloon"
 	_update_bombs(delta)
 	_update_pending(delta)
 	queue_redraw()
@@ -562,6 +567,7 @@ func _update_pending(delta: float) -> void:
 		if p["t"] > 0.0:
 			keep.append(p)
 			continue
+		run.dmg_src = "pulse" if p["fn"] == "pulse" else "balloon"
 		match p["fn"]:
 			"pulse":
 				_do_pulse(player.position, p["r"], p["dmg"], true)

@@ -194,6 +194,45 @@ static func passive_desc(id: String, mult: float) -> String:
 	return txt
 
 
+## 지금 능력치 → 고른 뒤 능력치 (예: "\n공격력 ×1.20 → ×1.32")
+static func passive_preview(player, id: String, mult: float) -> String:
+	if player == null:
+		return ""
+	var a: float = PASSIVES[id]["amount"] * mult
+	var x := func(v: float) -> String: return "×%.2f" % v
+	var pc := func(v: float) -> String: return "%d%%" % int(round(v * 100.0))
+	var n := func(v: float) -> String: return str(int(round(v)))
+	var row: Array
+	match id:
+		"might":
+			row = ["공격력", x.call(player.damage_mult), x.call(player.damage_mult + a)]
+		"haste":
+			row = ["재사용 감소", pc.call(1.0 - player.cooldown_mult), pc.call(1.0 - player.cooldown_mult * (1.0 - a))]
+		"swift":
+			row = ["이동 속도", n.call(player.speed), n.call(player.speed * (1.0 + a))]
+		"heart":
+			row = ["최대 체력", n.call(player.max_hp), n.call(player.max_hp + a)]
+		"magnet":
+			row = ["줍기 범위", n.call(player.magnet), n.call(player.magnet * (1.0 + a))]
+		"lucky":
+			row = ["치명타 확률", pc.call(player.crit_chance), pc.call(player.crit_chance + a)]
+		"regen":
+			row = ["초당 회복", "%.1f" % player.regen, "%.1f" % (player.regen + a)]
+		"wisdom":
+			row = ["경험치", x.call(player.xp_mult), x.call(player.xp_mult + a)]
+		"bloom":
+			row = ["스킬 범위", x.call(player.area_mult), x.call(player.area_mult + a)]
+		"focus":
+			row = ["치명타 피해", x.call(player.crit_mult), x.call(player.crit_mult + a)]
+		"armor":
+			row = ["피해 감소", pc.call(player.armor), pc.call(minf(0.6, player.armor + a))]
+		"greed":
+			row = ["코인 획득", x.call(player.coin_mult), x.call(player.coin_mult + a)]
+		_:
+			return ""
+	return "\n%s %s → %s" % row
+
+
 static func _roll_rarity() -> Dictionary:
 	var r := randf()
 	var acc := 0.0
@@ -278,7 +317,7 @@ static func _make_choice(player, p: Dictionary) -> Dictionary:
 	var rar := _roll_rarity()
 	var pd: Dictionary = PASSIVES[id]
 	return {"type": "passive", "id": id, "name": pd["name"], "color": pd["color"],
-		"desc": passive_desc(id, rar["mult"]), "rarity": rar, "mult": rar["mult"],
+		"desc": passive_desc(id, rar["mult"]) + passive_preview(player, id, rar["mult"]), "rarity": rar, "mult": rar["mult"],
 		"level_text": "Lv.%d → %d" % [curp, curp + 1]}
 
 

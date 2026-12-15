@@ -6,9 +6,20 @@ const RunScene := preload("res://scripts/run/run.gd")
 const ResultScreen := preload("res://scripts/ui/result.gd")
 
 var current: Node
+var fade: ColorRect
 
 
 func _ready() -> void:
+	# 화면이 바뀔 때 크림색으로 덮였다가 부드럽게 걷히는 전환 효과
+	var fl := CanvasLayer.new()
+	fl.layer = 60
+	add_child(fl)
+	fade = ColorRect.new()
+	fade.color = Color("fff6ea")
+	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	fade.process_mode = Node.PROCESS_MODE_ALWAYS
+	fl.add_child(fade)
 	show_menu()
 
 
@@ -56,6 +67,10 @@ func _swap(n: Node) -> void:
 		current.queue_free()
 	current = n
 	add_child(n)
+	if fade:
+		fade.modulate.a = 1.0
+		var tw := fade.create_tween()
+		tw.tween_property(fade, "modulate:a", 0.0, 0.3).set_ease(Tween.EASE_OUT)
 
 
 ## UI 화면은 CanvasLayer 에 담아 이전 판의 카메라 위치에 영향받지 않게 합니다.

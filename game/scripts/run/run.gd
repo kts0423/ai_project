@@ -309,6 +309,8 @@ func _exit_tree() -> void:
 
 
 func add_shake(amount: float) -> void:
+	if not GameData.screen_shake:
+		return
 	shake = min(18.0, max(shake, amount))
 
 

@@ -176,13 +176,16 @@ func _ready() -> void:
 	var tw := create_tween()
 	tw.tween_property(title, "modulate:a", 1.0, 0.12)
 	tw.parallel().tween_property(title, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	Sound.music("menu")
 	if victory:
+		tw.tween_callback(func(): Sound.play("win"))
 		tw.tween_callback(func(): confetti.burst(Vector2(size.x / 2.0, size.y * 0.3), 70, 1000.0))
 	if stars_ctl:
 		for i in 3:
 			tw.tween_interval(0.12)
 			tw.tween_method(func(v): stars_ctl.shown[i] = v, 0.0, 1.0, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			if stars_ctl.got[i]:
+				tw.tween_callback(func(): Sound.play("reward", 1.0 + 0.15 * i))
 				tw.tween_callback(func(): confetti.burst(stars_ctl.global_position + Vector2(stars_ctl.size.x / 2.0 + (i - 1) * 150.0, 80), 16, 520.0))
 	tw.tween_method(_set_coins, 0.0, float(stats.get("coins", 0)), 1.0).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	tw.tween_callback(func():

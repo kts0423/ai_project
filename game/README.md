@@ -61,6 +61,10 @@
 | 바위 거인 | 발밑에 빨간 예고 원 → 1초 뒤 충격파, 주변 낙석 |
 | 부엉 박사 | 3겹 회전 탄막, 순간이동 |
 
+## 소리
+
+소리 파일 없이 `scripts/autoload/sound.gd`가 시작할 때 파형을 합성해 만듭니다. 효과음 16종(타격·치명타·처치·경험치·코인·레벨업·진화·피격·보스 등장/처치·승리/패배·보상·보물상자·회복·버튼)과 배경음악 2곡(메뉴, 전투)이 있습니다. 배경음악 합성(약 1초)은 별도 스레드에서 해서 시작이 느려지지 않습니다. 같은 소리가 너무 촘촘히 겹치지 않게 종류별 최소 간격을 두고, 경험치 사탕을 연달아 먹으면 음이 점점 올라갑니다.
+
 ## 매일 돌아올 이유 (메인 메뉴)
 
 | 기능 | 내용 |
@@ -136,6 +140,7 @@ godot --path game --rendering-driver opengl3 res://tests/screenshot.tscn -- <폴
 godot --path game --rendering-driver opengl3 res://tests/gallery.tscn -- <폴더>     # 몬스터 도감 캡처
 godot --path game res://tests/bench.tscn                                          # 고정 장면 성능(드로우콜/도형 수)
 godot --path game res://tests/profile_test.tscn -- endless 420 2                  # 시간대별 성능 기록
+godot --headless --path game res://tests/sound_test.tscn -- <폴더>  # 소리 합성 점검(무음·클리핑), 폴더에 wav 저장
 godot --headless --path game res://tests/mobile_test.tscn   # 뒤로가기·앱 전환 처리
 godot --headless --path game res://tests/meta_test.tscn     # 스테이지·별, 출석, 미션, 순찰 보상, 저장/불러오기
 godot --path game --rendering-driver opengl3 res://tests/visual_tour.tscn -- <폴더>  # 메뉴·출석·미션·바이옴 4종·레벨업·결과 캡처

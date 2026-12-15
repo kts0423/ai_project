@@ -98,6 +98,7 @@ var evolutions := 0
 var combo_pitch := 0.0
 var boss_warned := false
 var heart_t := 0.0
+var step_t := 0.0
 var revives := 0
 var hard := false  # 어려움 모드 (main 이 정함)
 var streak := 0       # 연속 처치 콤보 (2초 안에 다음 처치)
@@ -241,6 +242,13 @@ func _process(delta: float) -> void:
 	else:
 		heart_t = 0.0
 	player.move_input = _read_move_input()
+	# 걸을 때 발밑에 작은 흙먼지
+	if player.move_input.length() > 0.3 and not player.dead:
+		step_t -= delta
+		if step_t <= 0.0:
+			step_t = 0.16
+			if GameData.gfx_quality >= 1:
+				fx.spark(player.position + Vector2(randf_range(-8, 8), player.radius * 0.8), Color(1, 1, 1, 0.55), 1, 9.0, 40.0)
 	var t0 := Time.get_ticks_usec()
 	_spawn(delta)
 	_update_enemies(delta)
@@ -1126,6 +1134,7 @@ func _collect(k) -> void:
 			coins += floori(v) + (1 if randf() < v - floorf(v) else 0)
 			Sound.play("coin")
 			hud.pulse_coins()
+			hud.fly_coin(k.position)
 		"heart":
 			player.heal(30.0)
 			Sound.play("heal")

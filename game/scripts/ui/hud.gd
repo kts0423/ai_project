@@ -34,6 +34,7 @@ var top_bg: Panel
 var top_box: VBoxContainer
 var dash_btn: DashButton
 var streak_label: Label
+var coin_fly: CoinFly
 var _last_streak := 0
 var edge_marks: EdgeMarks
 
@@ -121,6 +122,41 @@ class EdgeMarks extends Control:
 
 
 ## 화면 하단의 보유 스킬 아이콘 (진화하면 반짝이는 테두리)
+## 주운 코인이 화면 위 코인 숫자로 날아가는 연출 (최대 14개, 아틀라스 한 장)
+class CoinFly extends Control:
+	const A := preload("res://scripts/run/fx_atlas.gd")
+	var items: Array = []  # [from, to, t, dur]
+
+	func add(from: Vector2, to: Vector2) -> void:
+		if items.size() >= 14:
+			return
+		items.append([from, to, 0.0, randf_range(0.45, 0.6)])
+
+	func _process(delta: float) -> void:
+		if items.is_empty():
+			return
+		var keep: Array = []
+		for it in items:
+			it[2] += delta
+			if it[2] < it[3]:
+				keep.append(it)
+		items = keep
+		queue_redraw()
+
+	func _draw() -> void:
+		var tex := A.texture()
+		for it in items:
+			var k: float = it[2] / it[3]
+			var e := k * k * (3.0 - 2.0 * k)
+			var a: Vector2 = it[0]
+			var b: Vector2 = it[1]
+			# 살짝 휘어서 날아가도록 중간점을 옆으로 띄움
+			var mid := (a + b) * 0.5 + Vector2(-120.0, 60.0)
+			var p := a.lerp(mid, e).lerp(mid.lerp(b, e), e)
+			var r := lerpf(11.0, 8.0, k)
+			A.disc(self, tex, p, r, Color("ffd34d"), Color("c98a12"), 3.0)
+
+
 class SkillSlots extends Control:
 	var run
 	var t := 0.0
@@ -321,6 +357,11 @@ func _ready() -> void:
 	streak_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	streak_label.visible = false
 	root.add_child(streak_label)
+
+	coin_fly = CoinFly.new()
+	coin_fly.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	coin_fly.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(coin_fly)
 
 	edge_marks = EdgeMarks.new()
 	edge_marks.run = run
@@ -616,6 +657,16 @@ func flash(col: Color, strength: float = 0.7) -> void:
 	flash_rect.color = Color(col, strength)
 	var tw := create_tween()
 	tw.tween_property(flash_rect, "color:a", 0.0, 0.45).set_ease(Tween.EASE_OUT)
+
+
+## world_pos: 코인을 주운 월드 좌표. 화면 좌표로 바꿔 코인 숫자 쪽으로 날립니다.
+func fly_coin(world_pos: Vector2) -> void:
+	if run == null or GameData.gfx_quality == 0:
+		return
+	var half := root.size / 2.0
+	var from: Vector2 = world_pos - run.camera.position + half
+	var to := coin_label.get_global_rect().get_center()
+	coin_fly.add(from, to)
 
 
 func pulse_coins() -> void:

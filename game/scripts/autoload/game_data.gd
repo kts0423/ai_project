@@ -545,6 +545,20 @@ func record_collection(kinds: Dictionary, evolved: Dictionary, bosses: int) -> v
 	save_game()
 
 
+## 업적 목표 설명 (%d = 목표 수)
+const ACH_GOAL_TEXT := {
+	"kills": "몬스터 누적 %d마리 처치", "bosses": "보스 누적 %d번 처치", "bossdex": "보스 %d종 모두 처치",
+	"evos": "서로 다른 조합 진화 %d종", "mobs": "몬스터 %d종 도감 채우기", "stars": "별 %d개 모으기",
+	"endless": "무한 모드 %d초 버티기", "attend": "출석 %d일", "hard": "어려움 모드 스테이지 %d곳 클리어",
+	"combo": "한 판에서 %d 연속 처치", "thief": "보물 다람쥐 %d마리 잡기", "pets": "펫 %d마리 데려오기",
+	"account": "계정 Lv.%d 달성", "daily": "오늘의 도전 %d번 성공", "chars": "캐릭터 %d종 모두 열기",
+}
+
+
+func ach_goal_text(a: Array) -> String:
+	return ACH_GOAL_TEXT.get(a[2], "%d") % int(a[3])
+
+
 func ach_progress(kind: String) -> int:
 	match kind:
 		"kills": return total_kills

@@ -77,8 +77,12 @@ const CHARACTERS := {
 		"cost": 600, "stars": 0, "skin": {"body": Color("ffc8d6"), "top": "strawberry", "pattern": "seeds"}},
 	"cloud": {"name": "구름솜이", "desc": "날쌘형 · 이동 +12%, 획득 범위 +30% · 시작 스킬 번개 도토리", "weapon": "bolt", "hp": -10.0, "power": 0.0, "speed": 0.12, "magnet": 0.3,
 		"cost": 0, "stars": 12, "skin": {"body": Color("dcecff"), "top": "cloud"}},
+	"honey": {"name": "꿀떡이", "desc": "지원형 · 체력 +10, 회복량 +30%, 코인 +10% · 시작 스킬 꿀단지", "weapon": "honey", "hp": 10.0, "power": 0.0, "speed": 0.0, "magnet": 0.0,
+		"heal": 0.3, "coin": 0.1, "cost": 900, "stars": 0, "skin": {"body": Color("ffe7a8"), "top": "honey", "pattern": "drip"}},
+	"mint": {"name": "민트설기", "desc": "치명형 · 치명타 +10%, 체력 -10 · 시작 스킬 눈송이 오라", "weapon": "frost", "hp": -10.0, "power": 0.0, "speed": 0.0, "magnet": 0.0,
+		"crit": 0.1, "cost": 0, "stars": 24, "skin": {"body": Color("d4f5e6"), "top": "mint"}},
 }
-const CHAR_ORDER := ["mallang", "kong", "berry", "cloud"]
+const CHAR_ORDER := ["mallang", "kong", "berry", "cloud", "honey", "mint"]
 var selected_char := "mallang"
 var owned_chars: Dictionary = {"mallang": true}
 # 도감·업적

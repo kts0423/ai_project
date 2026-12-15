@@ -105,6 +105,11 @@ static func draw_mallang(ci: CanvasItem, pos: Vector2, r: float, t: float, look:
 		"seeds":
 			for p in [Vector2(-0.6, 0.15), Vector2(0.62, 0.2), Vector2(-0.3, 0.6), Vector2(0.32, 0.62), Vector2(0.0, 0.42)]:
 				ellipse(ci, body_c + p * r, r * 0.05, r * 0.08, Color("fff3a8"))
+		"drip":
+			# 머리에서 흘러내린 꿀 자국
+			for p in [Vector2(-0.8, -0.3), Vector2(0.78, -0.22)]:
+				ellipse(ci, body_c + p * r, r * 0.11, r * 0.2, Color("ffc24d"))
+				ellipse(ci, body_c + (p + Vector2(0, 0.22)) * r, r * 0.08, r * 0.08, Color("ffc24d"))
 	var top := body_c + Vector2(0, -r * sy + 2.0)
 	var sway := sin(t * 3.0) * 0.25
 	match skin.get("top", "sprout"):
@@ -122,6 +127,18 @@ static func draw_mallang(ci: CanvasItem, pos: Vector2, r: float, t: float, look:
 			for p in [Vector2(-7, 2), Vector2(0, -3), Vector2(7, 2), Vector2(0, 3)]:
 				ci.draw_circle(cc + p * k, 6.5 * k, Color("ffffff"), true, -1.0, true)
 			ci.draw_arc(cc, 13.0 * k, PI * 1.1, PI * 1.9, 10, Color("9bb7d6"), 2.0, true)
+		"honey":
+			# 머리 위 꿀 한 방울 (말랑말랑 흔들림)
+			var hc := top + Vector2(sin(sway) * 3.0 * k, -5.0 * k)
+			ci.draw_colored_polygon(ellipse_pts(hc, 11.0 * k, 7.5 * k * (1.0 + 0.08 * sin(t * 5.0)), 18), Color("ffc24d"))
+			ci.draw_colored_polygon(ellipse_pts(hc + Vector2(-3.5, -2.5) * k, 3.0 * k, 2.0 * k, 10), Color(1, 1, 1, 0.7))
+		"mint":
+			# 민트 잎 두 장 (끝이 뾰족)
+			var me := top + Vector2(sin(sway) * 4.0 * k, -7.0 * k)
+			ci.draw_line(top, me, Color("3f9f7f"), 3.0 * k, true)
+			for side in [-1.0, 1.0]:
+				var xm := Transform2D(side * (0.7 + sway), me + Vector2(side * 7.0, -2.0) * k)
+				ci.draw_colored_polygon(xm * PackedVector2Array([Vector2(-9, 0) * k, Vector2(0, -5) * k, Vector2(10, 0) * k, Vector2(0, 5) * k]), Color("5fd3a8"))
 		"bean":
 			# 콩 잎 하나
 			var be := top + Vector2(sin(sway) * 6.0 * k, -10.0 * k)

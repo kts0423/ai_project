@@ -174,6 +174,9 @@ func _ready() -> void:
 	player.damage_mult += float(ch["power"])
 	player.speed *= 1.0 + float(ch["speed"])
 	player.magnet *= 1.0 + float(ch["magnet"])
+	player.heal_mult += float(ch.get("heal", 0.0))
+	player.coin_mult += float(ch.get("coin", 0.0))
+	player.crit_chance += float(ch.get("crit", 0.0))
 	player.weapons[ch["weapon"]] = 1
 	if mode == "daily":
 		daily_mod = GameData.daily_mod()

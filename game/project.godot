@@ -21,6 +21,7 @@ config/quit_on_go_back=false
 
 GameData="*res://scripts/autoload/game_data.gd"
 Sound="*res://scripts/autoload/sound.gd"
+Online="*res://scripts/autoload/online.gd"
 
 [display]
 

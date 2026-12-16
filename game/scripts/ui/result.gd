@@ -14,6 +14,7 @@ var stats: Dictionary = {}
 var coin_label: Label
 var stars_ctl: BigStars
 var confetti
+var rank_label: Label
 
 
 class BigStars extends Control:
@@ -165,6 +166,17 @@ func _ready() -> void:
 		gl.add_theme_color_override("font_color", Color("c2506f"))
 		cbox.add_child(gl)
 
+	if endless and Online.is_configured():
+		rank_label = Label.new()
+		rank_label.text = "온라인 랭킹 확인 중…"
+		rank_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		rank_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		rank_label.custom_minimum_size.x = 520
+		rank_label.add_theme_font_size_override("font_size", 24)
+		rank_label.add_theme_color_override("font_color", Color("7a52b8"))
+		cbox.add_child(rank_label)
+		_report_rank.call_deferred()
+
 	var ch := HBoxContainer.new()
 	ch.alignment = BoxContainer.ALIGNMENT_CENTER
 	ch.add_theme_constant_override("separation", 10)
@@ -241,6 +253,23 @@ func _ready() -> void:
 		coin_label.pivot_offset = coin_label.size / 2.0
 		coin_label.scale = Vector2(1.3, 1.3)
 		create_tween().tween_property(coin_label, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK))
+
+
+## 무한 모드 기록을 온라인 랭킹에 올리고 결과를 한 줄로 보여줍니다.
+func _report_rank() -> void:
+	var r: Dictionary = await Online.report_endless(stats)
+	if not is_instance_valid(rank_label):
+		return
+	match str(r.get("status", "")):
+		"submitted":
+			rank_label.text = "온라인 랭킹 %d위에 올랐어요!" % int(r.get("rank", 0)) if int(r.get("rank", 0)) > 0 else "온라인 랭킹에 기록을 올렸어요!"
+			rank_label.add_theme_color_override("font_color", Color("e0912f"))
+		"not_joined":
+			rank_label.text = "메뉴의 무한 모드 랭킹(9)에서 게스트로 참여하면 이 기록이 랭킹에 올라가요"
+		"queued":
+			rank_label.text = "지금은 서버에 연결할 수 없어요. 다음에 접속하면 기록을 올릴게요"
+		_:
+			rank_label.visible = false
 
 
 ## 피해를 가장 많이 준 스킬 3개를 아이콘 + 비율로 보여줍니다.

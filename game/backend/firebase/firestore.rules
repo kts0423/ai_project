@@ -1,0 +1,41 @@
+rules_version = '2';
+
+// Endless-mode leaderboard.
+// One document per guest account: endless_scores/{uid}
+// - The board is public to read (nicknames and scores only).
+// - A guest can only write their own document, only with valid fields,
+//   and the stored survival time can never go down.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function validScore() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['nickname', 'time_ds', 'bosses', 'level', 'kills', 'char', 'ver', 'updated'])
+        && d.keys().hasAll(['nickname', 'time_ds', 'bosses', 'level', 'kills', 'char', 'ver', 'updated'])
+        && d.nickname is string && d.nickname.size() >= 2 && d.nickname.size() <= 12
+        && d.time_ds is int && d.time_ds > 0 && d.time_ds <= 360000
+        && d.bosses is int && d.bosses >= 0 && d.bosses <= d.time_ds / 1500 + 1
+        && d.level is int && d.level >= 1 && d.level <= 999
+        && d.kills is int && d.kills >= 0 && d.kills <= 10000000
+        && d.char is string && d.char.size() <= 20
+        && d.ver is string && d.ver.size() <= 20
+        && d.updated == request.time;
+    }
+
+    match /endless_scores/{uid} {
+      allow read: if true;
+      allow create: if isOwner(uid) && validScore();
+      allow update: if isOwner(uid) && validScore()
+        && request.resource.data.time_ds >= resource.data.time_ds;
+      allow delete: if isOwner(uid);
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

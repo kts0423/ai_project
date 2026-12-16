@@ -158,7 +158,7 @@ func _ready() -> void:
 	box.add_child(quick)
 
 	var hint := Label.new()
-	hint.text = "Enter 모험 · E 무한 · C 도전 · ←/→ 스테이지 · H 어려움\n1 출석 · 2 미션 · 3 순찰 · 4 설정 · 5 업적 · 6 도감 · 7 펫 · 8 기록"
+	hint.text = "Enter 모험 · E 무한 · C 도전 · ←/→ 스테이지 · H 어려움\n1 출석 · 2 미션 · 3 순찰 · 4 설정 · 5 업적 · 6 도감 · 7 펫 · 8 기록 · 9 랭킹"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.custom_minimum_size.x = 560
@@ -184,14 +184,25 @@ func _ready() -> void:
 	rvb.add_theme_constant_override("separation", 6)
 	rp.add_child(rvb)
 	rvb.add_child(record_label)
+	var rec_row := HBoxContainer.new()
+	rec_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	rec_row.add_theme_constant_override("separation", 12)
+	rvb.add_child(rec_row)
 	var hist_btn := Button.new()
-	hist_btn.text = "최근 10판 기록 보기 (8)"
-	hist_btn.custom_minimum_size = Vector2(320, 56)
-	hist_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	hist_btn.text = "최근 10판 기록 (8)"
+	hist_btn.custom_minimum_size = Vector2(290, 56)
 	hist_btn.focus_mode = Control.FOCUS_NONE
 	hist_btn.add_theme_font_size_override("font_size", 20)
 	hist_btn.pressed.connect(_open_history)
-	rvb.add_child(hist_btn)
+	rec_row.add_child(hist_btn)
+	var rank_btn := Button.new()
+	rank_btn.text = "무한 모드 랭킹 (9)"
+	rank_btn.custom_minimum_size = Vector2(290, 56)
+	rank_btn.focus_mode = Control.FOCUS_NONE
+	rank_btn.add_theme_font_size_override("font_size", 20)
+	UK.style_button(rank_btn, Color("c9a2ff"), Color("5b3d8a"), Color.WHITE, 22)
+	rank_btn.pressed.connect(_open_ranking)
+	rec_row.add_child(rank_btn)
 	box.add_child(rp)
 
 	confetti = UK.Confetti.new()
@@ -553,6 +564,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_open_pets()
 		KEY_8:
 			_open_history()
+		KEY_9:
+			_open_ranking()
 		_:
 			handled = false
 	if handled:
@@ -800,6 +813,294 @@ func _open_history() -> void:
 	l.add_theme_constant_override("line_spacing", 8)
 	box.add_child(l)
 	_close_btn(box)
+
+
+# ---------------------------------------------------------------- 무한 모드 온라인 랭킹
+
+var _rank_list: VBoxContainer
+var _rank_status: Label
+var _rank_me: VBoxContainer
+var _rank_delete_armed := false
+
+
+func _open_ranking() -> void:
+	_popup_kind = "ranking"
+	_rank_delete_armed = false
+	var box := _make_popup("무한 모드 랭킹")
+	_rank_me = VBoxContainer.new()
+	_rank_me.add_theme_constant_override("separation", 10)
+	box.add_child(_rank_me)
+	_rank_status = Label.new()
+	_rank_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_rank_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_rank_status.custom_minimum_size = Vector2(580, 0)
+	_rank_status.add_theme_font_size_override("font_size", 22)
+	_rank_status.add_theme_color_override("font_color", Color("9a8070"))
+	box.add_child(_rank_status)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(600, 520)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var sp := PanelContainer.new()
+	sp.add_theme_stylebox_override("panel", UK.glass(0.55, 20, Color(BROWN, 0.25)))
+	sp.add_child(scroll)
+	box.add_child(sp)
+	_rank_list = VBoxContainer.new()
+	_rank_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_rank_list.add_theme_constant_override("separation", 4)
+	scroll.add_child(_rank_list)
+	_close_btn(box)
+	if not Online.is_configured():
+		_rank_status.text = Online.error_text({"error": "not_configured"})
+		sp.visible = false
+		return
+	_build_rank_me()
+	_load_ranking()
+
+
+## 위쪽 영역: 참여 전이면 닉네임 입력, 참여 후면 내 정보와 관리 버튼
+func _build_rank_me(info: String = "") -> void:
+	if not is_instance_valid(_rank_me):
+		return
+	for c in _rank_me.get_children():
+		c.queue_free()
+	if not Online.is_joined():
+		var l := Label.new()
+		l.text = "닉네임만 정하면 게스트로 참여할 수 있어요.\n이메일·이름 같은 개인정보는 받지 않아요."
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size = Vector2(580, 0)
+		l.add_theme_font_size_override("font_size", 22)
+		l.add_theme_color_override("font_color", BROWN)
+		_rank_me.add_child(l)
+		_nick_form("게스트로 참여", func(n: String): return await Online.join(n, _local_endless_best()))
+	else:
+		var me := Label.new()
+		me.text = "내 닉네임: %s" % Online.nickname
+		me.name = "MeLabel"
+		me.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		me.add_theme_font_size_override("font_size", 26)
+		me.add_theme_color_override("font_color", BROWN)
+		_rank_me.add_child(me)
+		var row := HBoxContainer.new()
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.add_theme_constant_override("separation", 12)
+		_rank_me.add_child(row)
+		var rename := _small_btn("닉네임 변경")
+		rename.pressed.connect(func():
+			for c in _rank_me.get_children():
+				c.queue_free()
+			_nick_form("변경하기", func(n: String): return await Online.change_nickname(n), Online.nickname))
+		row.add_child(rename)
+		var del := _small_btn("내 기록 삭제")
+		del.pressed.connect(func():
+			if not _rank_delete_armed:
+				_rank_delete_armed = true
+				del.text = "한 번 더 누르면 삭제"
+				return
+			del.disabled = true
+			var r: Dictionary = await Online.delete_account()
+			if not is_instance_valid(_rank_me):
+				return
+			_rank_delete_armed = false
+			_build_rank_me("기록과 게스트 계정을 삭제했어요" if r["ok"] else Online.error_text(r))
+			if r["ok"]:
+				_load_ranking())
+		row.add_child(del)
+	if info != "":
+		var il := Label.new()
+		il.text = info
+		il.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		il.add_theme_font_size_override("font_size", 22)
+		il.add_theme_color_override("font_color", Color("c2506f"))
+		_rank_me.add_child(il)
+
+
+func _small_btn(t: String) -> Button:
+	var b := Button.new()
+	b.text = t
+	b.custom_minimum_size = Vector2(250, 64)
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", 22)
+	return b
+
+
+## 닉네임 입력칸 + 확인 버튼. action(닉네임) 은 Online 의 결과 사전을 돌려줍니다.
+func _nick_form(btn_text: String, action: Callable, initial: String = "") -> void:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 10)
+	_rank_me.add_child(row)
+	var edit := LineEdit.new()
+	edit.name = "NickEdit"
+	edit.text = initial
+	edit.placeholder_text = "닉네임 (%d~%d자)" % [Online.NICK_MIN, Online.NICK_MAX]
+	edit.max_length = Online.NICK_MAX
+	edit.custom_minimum_size = Vector2(330, 72)
+	edit.add_theme_font_size_override("font_size", 28)
+	edit.add_theme_color_override("font_color", BROWN)
+	edit.add_theme_color_override("font_placeholder_color", Color(BROWN, 0.45))
+	edit.add_theme_color_override("caret_color", BROWN)
+	var es := UK.chunky(Color.WHITE, Color("c9b3a3"), 20, 4, false)
+	es.content_margin_left = 18
+	es.content_margin_right = 18
+	edit.add_theme_stylebox_override("normal", es)
+	var ef := es.duplicate() as StyleBoxFlat
+	ef.border_color = Color("a77bdb")
+	edit.add_theme_stylebox_override("focus", ef)
+	edit.add_theme_stylebox_override("read_only", es)
+	row.add_child(edit)
+	var ok := Button.new()
+	ok.name = "NickOk"
+	ok.text = btn_text
+	ok.custom_minimum_size = Vector2(230, 72)
+	ok.focus_mode = Control.FOCUS_NONE
+	ok.add_theme_font_size_override("font_size", 26)
+	UK.style_button(ok, Color("c9a2ff"), Color("5b3d8a"), Color.WHITE, 24)
+	row.add_child(ok)
+	var err := Label.new()
+	err.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	err.add_theme_font_size_override("font_size", 22)
+	err.add_theme_color_override("font_color", Color("e0475f"))
+	_rank_me.add_child(err)
+	var submit := func(_t: String = "") -> void:
+		var msg := Online.nickname_error(edit.text)
+		if msg != "":
+			err.text = msg
+			return
+		ok.disabled = true
+		edit.editable = false
+		err.text = "서버에 연결하는 중…"
+		var r: Dictionary = await action.call(edit.text)
+		if not is_instance_valid(_rank_me):
+			return
+		if r["ok"]:
+			_build_rank_me()
+			_load_ranking()
+		else:
+			ok.disabled = false
+			edit.editable = true
+			err.text = Online.error_text(r)
+	ok.pressed.connect(submit)
+	edit.text_submitted.connect(submit)
+
+
+## 이 기능이 생기기 전에 세운 최고 기록도 참여할 때 올릴 수 있게 정리합니다.
+func _local_endless_best() -> Dictionary:
+	if GameData.best_endless_time <= 0.0:
+		return {}
+	var lv := 1
+	var kills := 0
+	var bosses := GameData.best_endless_bosses
+	var ch := GameData.selected_char
+	for e in GameData.run_history:
+		if e.get("mode", "") == "endless" and int(e.get("time", 0)) == int(GameData.best_endless_time):
+			lv = int(e.get("level", 1))
+			kills = int(e.get("kills", 0))
+			bosses = int(e.get("bosses", 0))
+			ch = str(e.get("char", ch))
+			break
+	return Online.make_record(GameData.best_endless_time, bosses, lv, kills, ch)
+
+
+func _load_ranking() -> void:
+	if not is_instance_valid(_rank_list):
+		return
+	_rank_status.text = "랭킹을 불러오는 중…"
+	if Online.is_joined() and not Online.pending.is_empty():
+		await Online.flush_pending()
+	var r: Dictionary = await Online.fetch_top()
+	if not is_instance_valid(_rank_list):
+		return
+	for c in _rank_list.get_children():
+		c.queue_free()
+	if not r["ok"]:
+		_rank_status.text = Online.error_text(r)
+		return
+	var rows: Array = r["rows"]
+	if rows.is_empty():
+		_rank_status.text = "아직 등록된 기록이 없어요. 첫 번째 주인공이 되어 보세요!"
+		return
+	_rank_status.text = "생존 시간 순 · 상위 %d명" % rows.size()
+	var me_shown := false
+	var me_ctl: Control = null
+	for row in rows:
+		var rc := _rank_row(row)
+		_rank_list.add_child(rc)
+		if row.get("me", false):
+			me_shown = true
+			me_ctl = rc
+	if Online.is_joined() and not Online.submitted.is_empty():
+		var mr: Dictionary = await Online.fetch_my_rank()
+		if not is_instance_valid(_rank_status) or not mr["ok"]:
+			return
+		_rank_status.text = "내 순위 %d위 / %d명 · 최고 %s" % [mr["rank"], mr["total"], GameData.format_time(int(Online.submitted["time_ds"]) / 10.0)]
+		if not me_shown:
+			var mine: Dictionary = Online.submitted.duplicate()
+			mine["rank"] = mr["rank"]
+			mine["nickname"] = Online.nickname
+			mine["me"] = true
+			me_ctl = _rank_row(mine)
+			_rank_list.add_child(me_ctl)
+		if me_ctl != null:
+			_scroll_to.call_deferred(me_ctl)
+	elif Online.is_joined():
+		_rank_status.text += "\n무한 모드 기록을 세우면 여기에 올라가요"
+
+
+## 내 줄이 목록 아래쪽에 있으면 보이도록 스크롤합니다.
+func _scroll_to(c: Control) -> void:
+	await get_tree().process_frame
+	if is_instance_valid(c) and c.get_parent() and c.get_parent().get_parent() is ScrollContainer:
+		(c.get_parent().get_parent() as ScrollContainer).ensure_control_visible(c)
+
+
+func _rank_row(row: Dictionary) -> Control:
+	var panel := PanelContainer.new()
+	var me: bool = row.get("me", false)
+	var rank := int(row.get("rank", 0))
+	var bg := Color("ffe8f0") if me else (Color("fff6d6") if rank <= 3 else Color(1, 1, 1, 0.0))
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.set_corner_radius_all(14)
+	sb.content_margin_left = 12
+	sb.content_margin_right = 12
+	sb.content_margin_top = 6
+	sb.content_margin_bottom = 6
+	panel.add_theme_stylebox_override("panel", sb)
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 10)
+	panel.add_child(hb)
+	var rl := Label.new()
+	rl.text = str(rank)
+	rl.custom_minimum_size = Vector2(56, 0)
+	rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rl.add_theme_font_size_override("font_size", 28 if rank <= 3 else 24)
+	rl.add_theme_color_override("font_color", [Color("6b4f3f"), Color("e0a100"), Color("8f9aa8"), Color("c07a45")][rank] if rank <= 3 and rank > 0 else Color("8a6f60"))
+	hb.add_child(rl)
+	var nl := Label.new()
+	var ch := str(row.get("char", ""))
+	var ch_name: String = GameData.CHARACTERS[ch]["name"] if GameData.CHARACTERS.has(ch) else ""
+	nl.text = str(row.get("nickname", "?")) + (" (나)" if me else "")
+	nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nl.clip_text = true
+	nl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	nl.add_theme_font_size_override("font_size", 24)
+	nl.add_theme_color_override("font_color", Color("c2506f") if me else BROWN)
+	nl.tooltip_text = ch_name
+	hb.add_child(nl)
+	var cl := Label.new()
+	cl.text = ch_name
+	cl.add_theme_font_size_override("font_size", 18)
+	cl.add_theme_color_override("font_color", Color("9a8070"))
+	hb.add_child(cl)
+	var tl := Label.new()
+	tl.text = "%s · 보스 %d" % [GameData.format_time(int(row.get("time_ds", 0)) / 10.0), int(row.get("bosses", 0))]
+	tl.custom_minimum_size = Vector2(170, 0)
+	tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	tl.add_theme_font_size_override("font_size", 22)
+	tl.add_theme_color_override("font_color", BROWN)
+	hb.add_child(tl)
+	return panel
 
 
 ## 오늘의 도전 안내 창: 휴대폰에서도 규칙을 읽고 시작하도록 (툴팁은 터치로 안 보임)

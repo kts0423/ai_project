@@ -28,3 +28,4 @@ game/export/
 game/build/
 # Online leaderboard server settings (per developer; see game/online_config.example.cfg)
 game/online_config.cfg
+game/backend/firebase/*-debug.log

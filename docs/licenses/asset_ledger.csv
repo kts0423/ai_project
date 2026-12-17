@@ -1,0 +1,4 @@
+asset,path,source_url,license,commercial_use,modify,redistribute_in_game,attribution_required,verified_on,notes
+Godot Engine 4.7.2,(engine/export templates),https://godotengine.org/license,MIT,yes,yes,yes,"yes: license text in credits/docs",2026-12-17,"SHA-512 of editor zip and export templates matched official SHA512-SUMS.txt"
+godot-cpp 10.0.1-stable,native/godot-cpp (submodule 7d69bf2),https://github.com/godotengine/godot-cpp,MIT,yes,yes,yes,"yes: license text in credits/docs",2026-12-17,"used to build bin/libzsnative.*"
+Noto Sans KR (variable),assets/thirdparty/fonts/noto_sans_kr/NotoSansKR-Variable.ttf,https://github.com/google/fonts/tree/main/ofl/notosanskr,SIL OFL 1.1,yes,"yes (renamed derivatives may not use Reserved Font Name 'Source')",yes (bundled with software; not sold alone),"yes: include OFL.txt (copied next to font)",2026-12-17,"sha256 194018e6b2b293a7964f037b25c0249ce1418bc9ab3c971060a03aa57861e252; unmodified"

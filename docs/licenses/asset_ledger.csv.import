@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://chp27x4mcevv8"
+
+[deps]
+
+files=["res://docs/licenses/asset_ledger.path.translation", "res://docs/licenses/asset_ledger.source.translation", "res://docs/licenses/asset_ledger.license.translation", "res://docs/licenses/asset_ledger.commercial.translation", "res://docs/licenses/asset_ledger.modify.translation", "res://docs/licenses/asset_ledger.redistribute.translation", "res://docs/licenses/asset_ledger.attribution.translation", "res://docs/licenses/asset_ledger.verified.translation", "res://docs/licenses/asset_ledger.notes.translation"]
+
+source_file="res://docs/licenses/asset_ledger.csv"
+dest_files=["res://docs/licenses/asset_ledger.path.translation", "res://docs/licenses/asset_ledger.source.translation", "res://docs/licenses/asset_ledger.license.translation", "res://docs/licenses/asset_ledger.commercial.translation", "res://docs/licenses/asset_ledger.modify.translation", "res://docs/licenses/asset_ledger.redistribute.translation", "res://docs/licenses/asset_ledger.attribution.translation", "res://docs/licenses/asset_ledger.verified.translation", "res://docs/licenses/asset_ledger.notes.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

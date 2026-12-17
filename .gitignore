@@ -1,6 +1,6 @@
 .godot/
 *.import.tmp
-/build/
+build/
 /native/build/
 *.o
 *.os

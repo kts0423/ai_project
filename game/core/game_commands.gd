@@ -174,6 +174,10 @@ func request_melee(player: Node) -> Dictionary:
 
 # --- 건축 ---
 
+func _factory() -> FactorySystem:
+	return get_tree().get_first_node_in_group("factory_system") as FactorySystem
+
+
 func _building_system() -> BuildingSystem:
 	return get_tree().get_first_node_in_group("building_system") as BuildingSystem
 
@@ -211,7 +215,7 @@ func request_place(player: Node, type: String, aim: Dictionary, rot_steps := 0) 
 		EventBus.notification.emit(out["reason"])
 		return out
 	_take_all(player, c)
-	out["piece"] = bs.place(type, ev["xform"], ev["depth"])
+	out["piece"] = bs.place(type, ev["xform"], ev["depth"], "", 0, bool(ev.get("grounded", false)))
 	out["ok"] = true
 	EventBus.noise_emitted.emit(player.global_position, BUILD_NOISE)
 	return out
@@ -269,14 +273,157 @@ func request_demolish(player: Node, piece: Node) -> bool:
 	var bs := _building_system()
 	var back := bs.refund(piece)
 	var pname: String = piece.display_name()
-	for k: String in back:
-		var left: int = player.inventory.add_item(k, int(back[k]))
+	# 기계 안의 물건(붙은 컨베이어 위 물건 포함)도 돌려받는다
+	var fs := _factory()
+	if fs != null and piece.is_machine():
+		FactorySim._merge(back, fs.detach_machine(piece.piece_id))
+	_give_or_drop(player, back, piece.global_position + Vector3.UP * 0.5)
+	var fell := bs.destroy(piece)
+	EventBus.notification.emit("%s 철거%s" % [pname, (" (받침 잃은 %d개 붕괴)" % fell) if fell > 0 else ""])
+	return true
+
+
+func _give_or_drop(player: Node, items: Dictionary, pos: Vector3) -> void:
+	for k: String in items:
+		var left: int = player.inventory.add_item(k, int(items[k]))
 		if left > 0:
 			var root := get_tree().get_first_node_in_group("dynamic_pickups_root")
 			if root != null:
-				root.spawn(k, left, piece.global_position + Vector3.UP * 0.5)
-	var fell := bs.destroy(piece)
-	EventBus.notification.emit("%s 철거%s" % [pname, (" (받침 잃은 %d개 붕괴)" % fell) if fell > 0 else ""])
+				root.spawn(k, left, pos)
+
+
+# --- 자동화 ---
+
+func _machine_ok(player: Node, piece: Node, reach := MAX_INTERACT_DISTANCE + 1.0) -> FactorySim.Machine:
+	if not _alive(player) or not is_instance_valid(piece) or not piece is StructurePiece or not piece.is_machine():
+		return null
+	var fs := _factory()
+	if fs == null or fs.machine_piece(piece.piece_id) != piece:
+		return null
+	var center: Vector3 = piece.global_position + Vector3.UP * (MachineDB.size_of(piece.type).y * 0.5)
+	if player.get_eye_position().distance_to(center) > reach:
+		return null
+	return fs.sim.get_machine(piece.piece_id)
+
+
+## 기계 창 열기(상태는 바꾸지 않음).
+func request_open_machine(player: Node, piece: Node) -> bool:
+	if _machine_ok(player, piece) == null:
+		return false
+	EventBus.machine_opened.emit(piece)
+	return true
+
+
+## 플레이어 → 기계. 넣은 개수.
+func request_machine_insert(player: Node, piece: Node, item: String, qty := -1) -> int:
+	var m := _machine_ok(player, piece)
+	if m == null:
+		return 0
+	var have: int = player.inventory.count_item(item)
+	var want := have if qty < 0 else mini(qty, have)
+	var n := _factory().sim.insert(m, item, want)
+	if n > 0:
+		player.inventory.remove_item(item, n)
+		EventBus.notification.emit("%s x%d 넣음" % [ItemDB.get_display_name(item), n])
+	elif want > 0:
+		EventBus.notification.emit("넣을 수 없습니다(가득 참 또는 받지 않음)")
+	return n
+
+
+## 기계 → 플레이어. 꺼낸 개수(인벤토리가 차면 나머지는 기계에 남음).
+func request_machine_take(player: Node, piece: Node, item: String, qty := -1) -> int:
+	var m := _machine_ok(player, piece)
+	if m == null:
+		return 0
+	var fs := _factory()
+	var have := int(m.outputs.get(item, 0)) + int(m.inputs.get(item, 0))
+	var want := have if qty < 0 else mini(qty, have)
+	if want <= 0:
+		return 0
+	# 들어가는 만큼만 꺼낸다
+	var left: int = player.inventory.add_item(item, want)
+	var n := want - left
+	fs.sim.take(m, item, n)
+	if n > 0:
+		EventBus.notification.emit("%s x%d 꺼냄" % [ItemDB.get_display_name(item), n])
+	else:
+		EventBus.notification.emit("인벤토리가 가득 찼습니다")
+	return n
+
+
+func request_machine_recipe(player: Node, piece: Node, recipe_id: String) -> bool:
+	var m := _machine_ok(player, piece)
+	if m == null:
+		return false
+	if not _factory().sim.set_recipe(m, recipe_id):
+		return false
+	EventBus.notification.emit("제작법: %s" % CraftingDB.get_display_name(recipe_id))
+	return true
+
+
+func request_machine_toggle(player: Node, piece: Node) -> bool:
+	var m := _machine_ok(player, piece)
+	if m == null:
+		return false
+	m.enabled = not m.enabled
+	EventBus.notification.emit("%s %s" % [MachineDB.machine_name(m.type), "켬" if m.enabled else "끔"])
+	return true
+
+
+## 컨베이어 설치: from 기계에서 to 기계로. 결과 {ok, reason, link_id}
+func request_link(player: Node, from: Node, to: Node) -> Dictionary:
+	var out := {"ok": false, "reason": "", "link_id": 0}
+	var fs := _factory()
+	if not _alive(player) or fs == null:
+		out["reason"] = "지금은 지을 수 없습니다"
+		return out
+	if not (from is StructurePiece and to is StructurePiece and is_instance_valid(from) and is_instance_valid(to)):
+		out["reason"] = "기계를 바라보세요"
+		return out
+	if fs.machine_piece(from.piece_id) != from or fs.machine_piece(to.piece_id) != to:
+		out["reason"] = "기계에만 연결할 수 있습니다"
+		return out
+	if player.get_eye_position().distance_to(to.global_position) > MAX_BUILD_DISTANCE + 1.5:
+		out["reason"] = "너무 멉니다"
+		return out
+	var ev := fs.evaluate_link(from, to)
+	if not ev["ok"]:
+		out["reason"] = ev["reason"]
+		EventBus.notification.emit(ev["reason"])
+		return out
+	var c: Dictionary = ev["cost"]
+	if not _has_all(player, c):
+		out["reason"] = "재료 부족: %s" % StructureDB.cost_text(c)
+		EventBus.notification.emit(out["reason"])
+		return out
+	_take_all(player, c)
+	out["link_id"] = fs.create_link(from, to)
+	out["ok"] = true
+	EventBus.notification.emit("컨베이어 연결: %s → %s (%.1fm)" % [from.display_name(), to.display_name(), ev["length"]])
+	EventBus.noise_emitted.emit(player.global_position, BUILD_NOISE)
+	return out
+
+
+## 컨베이어 철거: 재료 절반과 위에 있던 물건을 돌려받는다.
+func request_unlink(player: Node, link_id: int) -> bool:
+	var fs := _factory()
+	if not _alive(player) or fs == null:
+		return false
+	var v := fs.link_view(link_id)
+	if v == null:
+		return false
+	var mid := (v.start + v.end) * 0.5
+	if player.get_eye_position().distance_to(mid) > MAX_BUILD_DISTANCE + v.length * 0.5:
+		return false
+	var back := {}
+	var c := fs.link_cost(link_id)
+	for k: String in c:
+		var n := floori(int(c[k]) * StructureDB.refund_ratio)
+		if n > 0:
+			back[k] = n
+	FactorySim._merge(back, fs.remove_link(link_id))
+	_give_or_drop(player, back, mid + Vector3.UP * 0.3)
+	EventBus.notification.emit("컨베이어 철거")
 	return true
 
 

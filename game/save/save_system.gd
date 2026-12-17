@@ -72,12 +72,27 @@ func apply_save_data(data: Dictionary) -> Error:
 	var nodes: Variant = migrated.get("nodes")
 	if typeof(nodes) != TYPE_DICTIONARY:
 		return ERR_FILE_CORRUPT
-	for n in get_tree().get_nodes_in_group("persist"):
+	for n in _persist_nodes_in_load_order():
 		if n.has_method("get_persist_key") and n.has_method("load_state"):
 			var key: String = n.get_persist_key()
 			if nodes.has(key) and typeof(nodes[key]) == TYPE_DICTIONARY:
 				n.load_state(nodes[key])
 	return OK
+
+
+## 불러오는 순서: persist_order가 작은 것부터(없으면 0), 같으면 트리 순서.
+## 예) 기계(FactorySystem, 10)는 건축물(BuildingSystem, 0)이 다시 만들어진 뒤에 불러온다.
+func _persist_nodes_in_load_order() -> Array:
+	var nodes := get_tree().get_nodes_in_group("persist")
+	var keyed: Array = []
+	for i in nodes.size():
+		var o: Variant = nodes[i].get("persist_order")
+		keyed.append([int(o) if o != null else 0, i, nodes[i]])
+	keyed.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
+	var out: Array = []
+	for k: Array in keyed:
+		out.append(k[2])
+	return out
 
 
 ## 예전 버전 세이브를 현재 형식으로 올린다. 처리할 수 없으면 빈 Dictionary.

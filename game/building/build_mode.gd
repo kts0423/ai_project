@@ -1,25 +1,35 @@
-## 건축 모드(플레이어의 자식). B로 켜고 끈다.
+## 건축 모드(플레이어의 자식). B로 켜고 끈다. T로 건축/기계 메뉴를 바꾼다.
 ## 켜져 있으면 바라보는 곳에 반투명 미리보기(놓을 수 있으면 초록, 없으면 빨강)를 보여 주고,
 ## 좌클릭 배치, 휠·숫자키 부품 선택, R 회전, U 강화, G 수리, X 철거를 처리한다.
+## 컨베이어: 출발 기계를 좌클릭 → 도착 기계를 좌클릭(R 취소).
 class_name BuildMode
 extends Node
 
 const REACH := 6.5
 const AIM_MASK := 1 | 16
+## 철거 대상 찾기(컨베이어는 2번 층)
+const TARGET_MASK := 1 | 2 | 16
+const CATEGORY_NAMES := ["건축", "기계"]
 
 signal changed
 
 var active := false
+var category := 0
 var selected := 0
 var rot_steps := 0
 ## 마지막 판정 결과(HUD 표시용)
 var last_eval: Dictionary = {}
 ## 바라보는 건축 부품(강화·수리·철거 대상)
 var target_piece: StructurePiece
+## 바라보는 컨베이어(철거 대상), 없으면 0
+var target_link := 0
+## 컨베이어 출발 기계(고른 뒤 도착 기계를 기다리는 중)
+var link_from: StructurePiece
 
 var _ghost: Node3D
 var _ghost_type := ""
 var _ghost_depth := -1.0
+var _ghost_len := -1.0
 var _mat_ok: StandardMaterial3D
 var _mat_bad: StandardMaterial3D
 
@@ -47,8 +57,12 @@ func player() -> Player:
 	return get_parent() as Player
 
 
+func menu_list() -> Array:
+	return StructureDB.machine_menu if category == 1 else StructureDB.menu
+
+
 func selected_type() -> String:
-	var menu := StructureDB.menu
+	var menu := menu_list()
 	return menu[selected] if selected >= 0 and selected < menu.size() else ""
 
 
@@ -56,17 +70,40 @@ func set_active(on: bool) -> void:
 	active = on
 	_ghost.visible = false
 	target_piece = null
+	target_link = 0
+	link_from = null
 	last_eval = {}
 	changed.emit()
 
 
 func select(index: int) -> void:
-	var n := StructureDB.menu.size()
+	var n := menu_list().size()
 	if n == 0:
 		return
 	selected = posmod(index, n)
 	rot_steps = 0
+	link_from = null
 	changed.emit()
+
+
+func set_category(c: int) -> void:
+	category = posmod(c, CATEGORY_NAMES.size())
+	selected = 0
+	rot_steps = 0
+	link_from = null
+	changed.emit()
+
+
+## 이름으로 고른다(메뉴가 바뀌어도 테스트·도구가 쓰기 쉽게).
+func select_type(type: String) -> bool:
+	for c in CATEGORY_NAMES.size():
+		var list: Array = StructureDB.machine_menu if c == 1 else StructureDB.menu
+		var i := list.find(type)
+		if i >= 0:
+			set_category(c)
+			select(i)
+			return true
+	return false
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -84,8 +121,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		select(selected + 1)
 	elif event.is_action_pressed("build_prev"):
 		select(selected - 1)
+	elif event.is_action_pressed("build_category"):
+		set_category(category + 1)
 	elif event.is_action_pressed("rotate_piece"):
-		rot_steps = (rot_steps + 1) % 4
+		if link_from != null:
+			link_from = null
+		else:
+			rot_steps = (rot_steps + 1) % 4
 	elif event.is_action_pressed("attack") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		place_now()
 	elif event.is_action_pressed("upgrade_piece"):
@@ -95,12 +137,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		if target_piece != null:
 			GameCommands.request_repair(p, target_piece)
 	elif event.is_action_pressed("demolish_piece"):
-		if target_piece != null:
+		if target_link > 0:
+			GameCommands.request_unlink(p, target_link)
+			target_link = 0
+		elif target_piece != null:
 			GameCommands.request_demolish(p, target_piece)
 			target_piece = null
 	else:
 		handled = false
-		for i in 8:
+		for i in 9:
 			if event.is_action_pressed("build_slot_%d" % (i + 1)):
 				select(i)
 				handled = true
@@ -109,19 +154,54 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## 지금 바라보는 곳에 선택한 부품을 놓는다. 결과는 GameCommands.request_place와 같다.
+## 지금 바라보는 곳에 선택한 부품을 놓는다(컨베이어는 출발·도착 기계 고르기).
 func place_now() -> Dictionary:
 	var p := player()
 	var aim := aim_hit()
+	if selected_type() == StructureDB.CONVEYOR:
+		return _conveyor_click(p, aim)
 	return GameCommands.request_place(p, selected_type(), aim, rot_steps)
 
 
+func _conveyor_click(p: Player, aim: Dictionary) -> Dictionary:
+	var target := _machine_at(aim)
+	if link_from == null or not is_instance_valid(link_from):
+		link_from = null
+		if target == null:
+			EventBus.notification.emit("출발 기계를 바라보세요")
+			return {"ok": false, "reason": "출발 기계를 바라보세요"}
+		var fs := _factory()
+		var m: FactorySim.Machine = fs.sim.get_machine(target.piece_id) if fs != null else null
+		if m == null or not fs.sim.can_offer(m):
+			var why := "%s에서는 꺼낼 것이 없습니다" % target.display_name()
+			EventBus.notification.emit(why)
+			return {"ok": false, "reason": why}
+		link_from = target
+		EventBus.notification.emit("출발: %s → 도착 기계를 바라보고 좌클릭 (R 취소)" % target.display_name())
+		return {"ok": true, "reason": "", "started": true}
+	var res := GameCommands.request_link(p, link_from, target)
+	if res["ok"]:
+		link_from = null
+	return res
+
+
+func _machine_at(aim: Dictionary) -> StructurePiece:
+	var col: Object = aim.get("collider")
+	if col is StructurePiece and (col as StructurePiece).is_machine():
+		return col
+	return null
+
+
+func _factory() -> FactorySystem:
+	return get_tree().get_first_node_in_group("factory_system") as FactorySystem
+
+
 ## 카메라 시선 레이캐스트(지형·건물·구조물).
-func aim_hit() -> Dictionary:
+func aim_hit(mask := AIM_MASK) -> Dictionary:
 	var p := player()
 	var from := p.get_eye_position()
 	var to := from + p.get_aim_direction() * REACH
-	var q := PhysicsRayQueryParameters3D.create(from, to, AIM_MASK, [p.get_rid()])
+	var q := PhysicsRayQueryParameters3D.create(from, to, mask, [p.get_rid()])
 	return p.get_world_3d().direct_space_state.intersect_ray(q)
 
 
@@ -133,10 +213,16 @@ func _physics_process(_delta: float) -> void:
 	if bs == null or p.stats.dead:
 		_ghost.visible = false
 		return
+	var tgt := aim_hit(TARGET_MASK)
+	var tcol: Object = tgt.get("collider")
+	target_link = (tcol as ConveyorBody).link_id if tcol is ConveyorBody else 0
 	var aim := aim_hit()
 	var col: Object = aim.get("collider")
-	target_piece = col as StructurePiece if col is StructurePiece else null
+	target_piece = col as StructurePiece if col is StructurePiece and target_link == 0 else null
 	var type := selected_type()
+	if type == StructureDB.CONVEYOR:
+		_update_conveyor_ghost(aim)
+		return
 	if aim.is_empty() or type.is_empty():
 		last_eval = {"ok": false, "reason": "놓을 곳을 바라보세요"}
 		_ghost.visible = false
@@ -148,6 +234,47 @@ func _physics_process(_delta: float) -> void:
 		return
 	_update_ghost(type, float(last_eval.get("depth", 1.0)), last_eval["ok"])
 	_ghost.global_transform = xf
+	_ghost.visible = true
+
+
+func _update_conveyor_ghost(aim: Dictionary) -> void:
+	var fs := _factory()
+	var target := _machine_at(aim)
+	if fs == null:
+		_ghost.visible = false
+		return
+	if link_from == null or not is_instance_valid(link_from):
+		link_from = null
+		_ghost.visible = false
+		last_eval = {"ok": target != null, "reason": "출발 기계를 바라보고 좌클릭" if target == null else ""}
+		return
+	if target == null or target == link_from:
+		_ghost.visible = false
+		last_eval = {"ok": false, "reason": "도착 기계를 바라보세요"}
+		return
+	last_eval = fs.evaluate_link(link_from, target)
+	var ends: Array = last_eval.get("ends", [])
+	if ends.size() != 2:
+		_ghost.visible = false
+		return
+	var a: Vector3 = ends[0]
+	var b: Vector3 = ends[1]
+	var length := a.distance_to(b)
+	if _ghost_type != StructureDB.CONVEYOR or absf(length - _ghost_len) > 0.05:
+		for c in _ghost.get_children():
+			c.queue_free()
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(ConveyorView.WIDTH, ConveyorView.THICK, maxf(length, 0.1))
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_ghost.add_child(mi)
+		_ghost_type = StructureDB.CONVEYOR
+		_ghost_len = length
+	for c in _ghost.get_children():
+		if c is MeshInstance3D:
+			c.material_override = _mat_ok if last_eval["ok"] else _mat_bad
+	_ghost.global_transform = Transform3D(ConveyorView._basis_along(b - a), (a + b) * 0.5)
 	_ghost.visible = true
 
 
@@ -175,20 +302,31 @@ func status_lines() -> PackedStringArray:
 	var out: PackedStringArray = []
 	var p := player()
 	var parts: PackedStringArray = []
-	for i in StructureDB.menu.size():
-		var t: String = StructureDB.menu[i]
+	var menu := menu_list()
+	for i in menu.size():
+		var t: String = menu[i]
 		var label := "%d %s" % [i + 1, StructureDB.piece_name(t)]
 		parts.append("[%s]" % label if i == selected else label)
-	out.append("건축 모드 · " + "  ".join(parts))
+	out.append("%s · %s" % [CATEGORY_NAMES[category], "  ".join(parts)])
 	var type := selected_type()
-	if not type.is_empty():
+	var fs := _factory()
+	if type == StructureDB.CONVEYOR:
+		var line := "컨베이어: "
+		if link_from != null and is_instance_valid(link_from):
+			line += "%s에서 → " % link_from.display_name()
+			if last_eval.has("cost") and not (last_eval["cost"] as Dictionary).is_empty():
+				line += "%.1fm, %s · " % [float(last_eval.get("length", 0.0)), _have_text(p, last_eval["cost"])]
+			line += "연결 가능" if last_eval.get("ok", false) else str(last_eval.get("reason", ""))
+		else:
+			line += "출발 기계(채굴기·제작기·보관함)를 바라보고 좌클릭"
+		out.append(line)
+	elif not type.is_empty():
 		var c := StructureDB.cost(type, StructureDB.first_tier(type))
-		var have: PackedStringArray = []
-		for k: String in c:
-			have.append("%s %d/%d" % [ItemDB.get_display_name(k), p.inventory.count_item(k), c[k]])
 		var state := "놓을 수 있음" if last_eval.get("ok", false) else str(last_eval.get("reason", ""))
-		out.append("%s: %s · %s" % [StructureDB.piece_name(type), ", ".join(have), state])
-	if target_piece != null and is_instance_valid(target_piece):
+		out.append("%s: %s · %s" % [StructureDB.piece_name(type), _have_text(p, c), state])
+	if target_link > 0 and fs != null:
+		out.append("컨베이어 · X 철거")
+	elif target_piece != null and is_instance_valid(target_piece):
 		var bs := get_tree().get_first_node_in_group("building_system") as BuildingSystem
 		var line := "%s 내구도 %d/%d" % [target_piece.display_name(), roundi(target_piece.hp), roundi(target_piece.max_hp())]
 		if bs != null:
@@ -200,5 +338,12 @@ func status_lines() -> PackedStringArray:
 				line += " · G 수리(%s)" % StructureDB.cost_text(rep)
 			line += " · X 철거"
 		out.append(line)
-	out.append("좌클릭 놓기 · 휠/1~8 부품 · R 회전 · B 끄기")
+	out.append("좌클릭 놓기 · 휠/1~9 부품 · T 건축/기계 · R 회전 · B 끄기")
 	return out
+
+
+static func _have_text(p: Player, c: Dictionary) -> String:
+	var have: PackedStringArray = []
+	for k: String in c:
+		have.append("%s %d/%d" % [ItemDB.get_display_name(k), p.inventory.count_item(k), c[k]])
+	return ", ".join(have)

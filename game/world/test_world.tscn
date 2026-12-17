@@ -9,6 +9,7 @@
 [ext_resource type="Script" path="res://game/world/dynamic_pickups.gd" id="7_dyn"]
 [ext_resource type="Script" path="res://game/world/environment_controller.gd" id="8_envctl"]
 [ext_resource type="Script" path="res://game/building/building_system.gd" id="9_bsys"]
+[ext_resource type="Script" path="res://game/factory/factory_system.gd" id="10_fsys"]
 
 [sub_resource type="ProceduralSkyMaterial" id="Sky_mat"]
 sky_top_color = Color(0.16, 0.19, 0.24, 1)
@@ -508,6 +509,9 @@ quantity = 1
 
 [node name="BuildingSystem" type="Node3D" parent="."]
 script = ExtResource("9_bsys")
+
+[node name="FactorySystem" type="Node3D" parent="."]
+script = ExtResource("10_fsys")
 
 [node name="Player" parent="." instance=ExtResource("2_player")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 2)

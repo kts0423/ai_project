@@ -245,3 +245,39 @@ func test_hud_clock() -> void:
 	await get_tree().process_frame
 	assert_true(hud.get_clock_text().contains("13:30"), hud.get_clock_text())
 	assert_true(hud.get_clock_text().contains("맑음"))
+
+
+func test_hud_machine_panel() -> void:
+	var bs: BuildingSystem = world.get_node("BuildingSystem")
+	var fs: FactorySystem = world.get_node("FactorySystem")
+	var at := player.global_position + Vector3(0, 0, -2.6)
+	var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 5, at + Vector3.DOWN * 5, 1)
+	var hit := world.get_world_3d().direct_space_state.intersect_ray(q)
+	var ev := bs.evaluate("generator", hit, player.global_position, 0.0)
+	assert_true(ev["ok"], "발전기 배치: %s" % ev.get("reason", ""))
+	if not ev["ok"]:
+		return
+	var gen := bs.place("generator", ev["xform"], ev["depth"], "", 0, ev["grounded"])
+	await physics_frames(2)
+	player.inventory.add_item("wood", 5)
+	assert_true(GameCommands.request_open_machine(player, gen))
+	assert_true(hud.machine_open, "기계 창 열림")
+	assert_true(player._ui_blocking, "창이 열리면 조작 막힘")
+	var lines: PackedStringArray = hud.get_machine_lines()
+	var idx := -1
+	for i in lines.size():
+		if lines[i].begins_with("넣기 ▶ 나무"):
+			idx = i
+	assert_true(idx >= 0, "넣기 동작 표시: %s" % ", ".join(lines))
+	hud._on_machine_action(idx)
+	assert_eq(int(fs.sim.get_machine(gen.piece_id).inputs.get("wood", 0)), 5, "창에서 넣기")
+	assert_eq(player.inventory.count_item("wood"), 0)
+	assert_true(hud._mach_info.text.contains("연료"), "상태 문구")
+	hud.set_inventory_open(true)
+	assert_false(hud.machine_open, "창은 하나만")
+	hud.set_inventory_open(false)
+	GameCommands.request_open_machine(player, gen)
+	bs.destroy(gen)
+	await physics_frames(2)
+	hud.refresh_machine()
+	assert_false(hud.machine_open, "기계가 사라지면 창 닫힘")

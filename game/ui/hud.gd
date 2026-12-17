@@ -7,6 +7,7 @@ const NOTIFY_SECONDS := 3.0
 var debug_visible := true
 var inventory_open := false
 var crafting_open := false
+var machine_open := false
 
 var _prompt: Label
 var _notify_box: VBoxContainer
@@ -25,6 +26,14 @@ var _clock_label: Label
 var _build_label: Label
 var _temp_label: Label
 var _damage_flash: ColorRect
+var _mach_panel: PanelContainer
+var _mach_title: Label
+var _mach_info: Label
+var _mach_list: ItemList
+var _mach_piece: StructurePiece
+var _mach_actions: Array = []
+var _mach_refresh := 0.0
+var _mach_opened_frame := -1
 
 
 func _ready() -> void:
@@ -37,6 +46,7 @@ func _ready() -> void:
 	EventBus.player_died.connect(func() -> void: _set_dead(true))
 	EventBus.player_respawned.connect(func() -> void: _set_dead(false))
 	EventBus.equipped_changed.connect(_on_equipped_changed)
+	EventBus.machine_opened.connect(open_machine)
 	if not DisplayServer.get_name() == "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -116,6 +126,30 @@ func _build() -> void:
 	_craft_list.add_theme_font_size_override("font_size", 17)
 	_craft_list.item_activated.connect(_on_recipe_activated)
 	cvb.add_child(_craft_list)
+
+	_mach_panel = PanelContainer.new()
+	_mach_panel.name = "MachinePanel"
+	_place(_mach_panel, Vector2(0.5, 0.5), Rect2(-300, -250, 600, 500))
+	_mach_panel.visible = false
+	root.add_child(_mach_panel)
+	var mvb := VBoxContainer.new()
+	_mach_panel.add_child(mvb)
+	_mach_title = Label.new()
+	_mach_title.add_theme_font_size_override("font_size", 20)
+	mvb.add_child(_mach_title)
+	_mach_info = Label.new()
+	_mach_info.add_theme_font_size_override("font_size", 16)
+	_mach_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	mvb.add_child(_mach_info)
+	_mach_list = ItemList.new()
+	_mach_list.name = "MachineActions"
+	_mach_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_mach_list.add_theme_font_size_override("font_size", 17)
+	_mach_list.item_activated.connect(_on_machine_action)
+	mvb.add_child(_mach_list)
+	var mhint := Label.new()
+	mhint.text = "더블클릭/Enter: 실행 · E/Esc: 닫기"
+	mvb.add_child(mhint)
 
 	var bars := VBoxContainer.new()
 	bars.name = "Bars"
@@ -212,6 +246,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		SaveSystem.save_game("quicksave")
 	elif event.is_action_pressed("quick_load"):
 		SaveSystem.load_game("quicksave")
+	elif machine_open and (event.is_action_pressed("interact") or event.is_action_pressed("release_mouse") or event.is_action_pressed("toggle_inventory")):
+		if Engine.get_process_frames() != _mach_opened_frame:
+			close_machine()
+		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("toggle_inventory"):
 		set_inventory_open(not inventory_open)
 		get_viewport().set_input_as_handled()
@@ -228,13 +266,15 @@ func _unhandled_input(event: InputEvent) -> void:
 			set_crafting_open(false)
 		else:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	elif event is InputEventMouseButton and event.pressed and not inventory_open and not crafting_open:
+	elif event is InputEventMouseButton and event.pressed and not inventory_open and not crafting_open and not machine_open:
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 			get_viewport().set_input_as_handled()
 
 
 func set_inventory_open(open: bool) -> void:
+	if open and machine_open:
+		close_machine()
 	if open and crafting_open:
 		set_crafting_open(false)
 	inventory_open = open
@@ -246,6 +286,8 @@ func set_inventory_open(open: bool) -> void:
 
 
 func set_crafting_open(open: bool) -> void:
+	if open and machine_open:
+		close_machine()
 	if open and inventory_open:
 		set_inventory_open(false)
 	crafting_open = open
@@ -257,10 +299,79 @@ func set_crafting_open(open: bool) -> void:
 
 
 func _update_ui_blocking() -> void:
-	var blocking := inventory_open or crafting_open
+	var blocking := inventory_open or crafting_open or machine_open
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if blocking else Input.MOUSE_MODE_CAPTURED
 	EventBus.ui_blocking_changed.emit(blocking)
+
+
+# --- 기계 창 ---
+
+func open_machine(piece: Node) -> void:
+	if not piece is StructurePiece:
+		return
+	if inventory_open:
+		set_inventory_open(false)
+	if crafting_open:
+		set_crafting_open(false)
+	_mach_piece = piece
+	machine_open = true
+	_mach_opened_frame = Engine.get_process_frames()
+	_mach_panel.visible = true
+	refresh_machine()
+	_mach_list.grab_focus()
+	_update_ui_blocking()
+
+
+func close_machine() -> void:
+	machine_open = false
+	_mach_piece = null
+	_mach_panel.visible = false
+	_update_ui_blocking()
+
+
+func refresh_machine() -> void:
+	var fs := get_tree().get_first_node_in_group("factory_system") as FactorySystem
+	var p := _player()
+	if fs == null or _mach_piece == null or not is_instance_valid(_mach_piece) or fs.machine_piece(_mach_piece.piece_id) != _mach_piece:
+		close_machine()
+		return
+	var info := fs.panel_info(_mach_piece.piece_id, p.inventory if p != null else null)
+	_mach_title.text = "%s  (내구도 %d/%d)" % [info.get("title", ""), roundi(_mach_piece.hp), roundi(_mach_piece.max_hp())]
+	_mach_info.text = "\n".join(info.get("lines", PackedStringArray()))
+	var sel := _mach_list.get_selected_items()
+	var keep := sel[0] if not sel.is_empty() else -1
+	_mach_actions = info.get("actions", [])
+	_mach_list.clear()
+	for a: Dictionary in _mach_actions:
+		_mach_list.add_item(str(a["label"]))
+	if keep >= 0 and keep < _mach_list.item_count:
+		_mach_list.select(keep)
+
+
+## 기계 창 동작 문구들(테스트·도구용).
+func get_machine_lines() -> PackedStringArray:
+	var out: PackedStringArray = []
+	for i in _mach_list.item_count:
+		out.append(_mach_list.get_item_text(i))
+	return out
+
+
+func _on_machine_action(index: int) -> void:
+	var p := _player()
+	if p == null or index < 0 or index >= _mach_actions.size() or _mach_piece == null:
+		return
+	var a: Dictionary = _mach_actions[index]
+	match str(a.get("kind", "")):
+		"insert":
+			GameCommands.request_machine_insert(p, _mach_piece, str(a["item"]))
+		"take":
+			GameCommands.request_machine_take(p, _mach_piece, str(a["item"]))
+		"recipe":
+			GameCommands.request_machine_recipe(p, _mach_piece, str(a["recipe"]))
+		"toggle":
+			GameCommands.request_machine_toggle(p, _mach_piece)
+	refresh_machine()
 
 
 func _player() -> Node:
@@ -380,8 +491,16 @@ func _refresh_inventory() -> void:
 			_inv_list.set_item_custom_fg_color(i, ItemDB.get_color(s["id"]).lightened(0.35))
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	var pl := _player()
+	if machine_open:
+		_mach_refresh -= delta
+		if _mach_refresh <= 0.0:
+			_mach_refresh = 0.3
+			if pl != null and _mach_piece != null and is_instance_valid(_mach_piece) and pl.get_eye_position().distance_to(_mach_piece.global_position) > 6.0:
+				close_machine()
+			else:
+				refresh_machine()
 	var bm: BuildMode = pl.get("build") if pl != null else null
 	_build_label.visible = bm != null and bm.active
 	if _build_label.visible:

@@ -12,11 +12,14 @@ const DOOR_W := 1.2
 const DOOR_H := 2.2
 const STAIR_STEPS := 10
 const STAIR_W := 2.2
+const CONVEYOR := "conveyor"
 
 var pieces: Dictionary = {}
 var tiers: Dictionary = {}
 var tier_order: Array = []
 var menu: Array = []
+## 기계 메뉴(자동화). "conveyor"는 부품이 아니라 기계 사이 연결 도구.
+var machine_menu: Array = []
 var refund_ratio := 0.5
 var repair_cost_ratio := 0.5
 var load_errors: PackedStringArray = []
@@ -44,6 +47,9 @@ func load_from_dict(d: Dictionary) -> bool:
 		var p: Dictionary = d["pieces"][id]
 		var cost: Dictionary = p.get("cost", {})
 		var ok := not cost.is_empty() and float(p.get("base_hp", 0)) > 0.0
+		if str(p.get("class", "")) == "machine" and not MachineDB.has_machine(id):
+			load_errors.append("%s: machines.json에 정의 없음" % id)
+			ok = false
 		for t: String in cost:
 			if not tiers.has(t):
 				load_errors.append("%s: 없는 등급 %s" % [id, t])
@@ -60,6 +66,10 @@ func load_from_dict(d: Dictionary) -> bool:
 	for id: Variant in d.get("menu", []):
 		if pieces.has(id):
 			menu.append(id)
+	machine_menu = []
+	for id: Variant in d.get("machine_menu", []):
+		if pieces.has(id) or (id == CONVEYOR and not MachineDB.conveyor.is_empty()):
+			machine_menu.append(id)
 	for e in load_errors:
 		push_warning(e)
 	return load_errors.is_empty()
@@ -70,6 +80,10 @@ func has_piece(type: String) -> bool:
 
 
 func piece_name(type: String) -> String:
+	if type == CONVEYOR:
+		return str(MachineDB.conveyor.get("name", "컨베이어"))
+	if piece_class(type) == "machine":
+		return MachineDB.machine_name(type)
 	return str(pieces.get(type, {}).get("name", type))
 
 
@@ -165,7 +179,19 @@ func boxes(type: String, depth := 1.0) -> Array:
 			return [_b(Vector3(DOOR_W - 0.02, DOOR_H - 0.02, 0.08), Vector3((DOOR_W - 0.02) * 0.5 + 0.01, (DOOR_H - 0.02) * 0.5, 0))]
 		"spikes":
 			return [_b(Vector3(2.4, 0.9, 0.5), Vector3(0, 0.45, 0))]
+	if piece_class(type) == "machine":
+		return machine_boxes(type)
 	return []
+
+
+## 기계 충돌 상자(기준점 = 바닥 가운데).
+func machine_boxes(type: String) -> Array:
+	var sz := MachineDB.size_of(type)
+	match type:
+		"solar_panel":
+			return [_b(Vector3(0.25, sz.y - 0.15, 0.25), Vector3(0, (sz.y - 0.15) * 0.5, 0)),
+				_b(Vector3(sz.x, 0.12, sz.z), Vector3(0, sz.y - 0.06, 0))]
+	return [_b(sz, Vector3(0, sz.y * 0.5, 0))]
 
 
 ## 겹침 검사용 상자(이웃 부품과 맞닿는 면은 피하도록 조금 줄임).
@@ -184,6 +210,11 @@ func query_box(type: String) -> Dictionary:
 			return _b(Vector3(DOOR_W - 0.1, DOOR_H - 0.1, 0.06), Vector3(DOOR_W * 0.5, DOOR_H * 0.5, 0))
 		"spikes":
 			return _b(Vector3(2.3, 0.6, 0.45), Vector3(0, 0.6, 0))
+	if piece_class(type) == "machine":
+		# 아래 0.45m는 비움(바닥·완만한 경사와 닿지 않게)
+		var sz := MachineDB.size_of(type)
+		var h := maxf(sz.y - 0.5, 0.2)
+		return _b(Vector3(maxf(sz.x - 0.1, 0.2), h, maxf(sz.z - 0.1, 0.2)), Vector3(0, 0.45 + h * 0.5, 0))
 	return {}
 
 
@@ -218,7 +249,7 @@ func sockets(type: String, cls: String) -> Array:
 
 ## 지형(또는 건물이 아닌 바닥) 위에 자유롭게 놓을 수 있는 부품.
 func is_free_placeable(type: String) -> bool:
-	return piece_class(type) in ["foundation", "spikes"]
+	return piece_class(type) in ["foundation", "spikes", "machine"]
 
 
 ## 다른 부품의 지지 없이 서는 부품(땅에 박힘).

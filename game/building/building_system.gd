@@ -13,6 +13,9 @@ const GROUND_MASK := 1
 
 signal piece_placed(piece: StructurePiece)
 signal piece_removed(piece_id: int, collapsed: bool)
+## 모두 지움(불러오기 직전 등) / 불러오기로 한꺼번에 다시 만듦. 개별 신호는 보내지 않는다.
+signal pieces_cleared
+signal pieces_reloaded
 
 var pieces: Dictionary = {}  # id -> StructurePiece
 var next_id := 1
@@ -26,7 +29,7 @@ func _ready() -> void:
 ## 배치 판정. aim = 레이캐스트 결과(collider, position, normal).
 ## 결과: {ok, reason, xform, depth, supporters}
 func evaluate(type: String, aim: Dictionary, viewer_pos: Vector3, viewer_yaw: float, rot_steps := 0) -> Dictionary:
-	var res := {"ok": false, "reason": "", "xform": Transform3D.IDENTITY, "depth": 1.0, "supporters": []}
+	var res := {"ok": false, "reason": "", "xform": Transform3D.IDENTITY, "depth": 1.0, "supporters": [], "grounded": false}
 	if not StructureDB.has_piece(type):
 		res["reason"] = "알 수 없는 부품"
 		return res
@@ -39,7 +42,29 @@ func evaluate(type: String, aim: Dictionary, viewer_pos: Vector3, viewer_yaw: fl
 	var normal: Vector3 = aim.get("normal", Vector3.UP)
 	var xf := Transform3D.IDENTITY
 	var snapped := false
-	if col is StructurePiece and not StructureDB.sockets(col.type, cls).is_empty():
+	if cls == "machine":
+		var face_yaw := viewer_yaw + PI + rot_steps * PI * 0.5
+		if col is StructurePiece:
+			if not StructureDB.piece_class(col.type) in ["foundation", "floor"] or normal.y < 0.9:
+				res["reason"] = "토대·바닥 위나 평평한 땅에 놓아야 합니다"
+				return res
+			if bool(MachineDB.get_def(type).get("ground_only", false)):
+				res["reason"] = "땅에만 설치할 수 있습니다"
+				return res
+			# 토대 방향에 맞춰 90도 단위로
+			var base_yaw := _yaw_of(col.global_transform.basis)
+			var k := roundi(wrapf(face_yaw - base_yaw, -PI, PI) / (PI * 0.5))
+			xf = Transform3D(Basis(Vector3.UP, base_yaw + k * PI * 0.5), hit)
+		else:
+			if col is ResourceNode or col is LootContainer or (col is Node and (col as Node).is_in_group("no_build")):
+				res["reason"] = "여기에는 놓을 수 없습니다"
+				return res
+			if normal.y < 0.9:
+				res["reason"] = "너무 가파른 곳"
+				return res
+			xf = Transform3D(Basis(Vector3.UP, face_yaw), hit)
+			res["grounded"] = true
+	elif col is StructurePiece and not StructureDB.sockets(col.type, cls).is_empty():
 		xf = _pick_socket(col, cls, hit, viewer_pos, viewer_yaw, rot_steps)
 		snapped = true
 	elif StructureDB.is_free_placeable(type) and (cls == "spikes" or not col is StructurePiece):
@@ -92,7 +117,7 @@ func evaluate(type: String, aim: Dictionary, viewer_pos: Vector3, viewer_yaw: fl
 	# 지지
 	var sup := find_supporters(type, xf)
 	res["supporters"] = sup
-	if not StructureDB.is_grounded(type):
+	if not StructureDB.is_grounded(type) and not res["grounded"]:
 		if sup.is_empty():
 			res["reason"] = "받칠 것이 없습니다"
 			return res
@@ -159,9 +184,29 @@ func find_supporters(type: String, xf: Transform3D) -> Array[int]:
 		var p: StructurePiece = pieces[id]
 		if p.global_position.distance_to(xf.origin) > NEIGHBOR_RADIUS:
 			continue
-		if _offers(p, cls, type, xf):
+		if cls == "machine":
+			if _carries_machine(p, xf.origin):
+				out.append(id)
+		elif _offers(p, cls, type, xf):
 			out.append(id)
 	return out
+
+
+## 토대·바닥 윗면에 기계 기준점이 올라가 있는가.
+func _carries_machine(p: StructurePiece, point: Vector3) -> bool:
+	if not StructureDB.piece_class(p.type) in ["foundation", "floor"]:
+		return false
+	var local := p.global_transform.affine_inverse() * point
+	var h := StructureDB.G * 0.5 + 0.05
+	return absf(local.x) <= h and absf(local.z) <= h and absf(local.y) <= 0.1
+
+
+static func _yaw_of(b: Basis) -> float:
+	return atan2(-b.z.x, -b.z.z)
+
+
+func _grounded(p: StructurePiece) -> bool:
+	return StructureDB.is_grounded(p.type) or p.grounded
 
 
 func _offers(p: StructurePiece, cls: String, type: String, xf: Transform3D) -> bool:
@@ -206,11 +251,12 @@ func _floor_hops_from(sup: Array[int]) -> int:
 
 
 ## 실제 배치(판정은 이미 통과했다고 가정).
-func place(type: String, xf: Transform3D, depth := 1.0, tier := "", p_id := 0) -> StructurePiece:
+func place(type: String, xf: Transform3D, depth := 1.0, tier := "", p_id := 0, grounded := false) -> StructurePiece:
 	var piece := StructurePiece.new()
 	var id := p_id if p_id > 0 else next_id
 	next_id = maxi(next_id, id + 1)
 	piece.setup(id, type, tier if not tier.is_empty() else StructureDB.first_tier(type), depth)
+	piece.grounded = grounded
 	piece.transform = xf
 	add_child(piece)
 	pieces[id] = piece
@@ -240,7 +286,7 @@ func _link(piece: StructurePiece) -> void:
 func recompute_stability(collapse := true) -> Array[StructurePiece]:
 	var state := {}  # id -> hops
 	for id: int in pieces:
-		if StructureDB.is_grounded(pieces[id].type):
+		if _grounded(pieces[id]):
 			state[id] = 0
 	var changed := true
 	var guard := 0
@@ -249,7 +295,7 @@ func recompute_stability(collapse := true) -> Array[StructurePiece]:
 		guard += 1
 		for id: int in pieces:
 			var p: StructurePiece = pieces[id]
-			if StructureDB.is_grounded(p.type):
+			if _grounded(p):
 				continue
 			var is_floor := StructureDB.piece_class(p.type) == "floor"
 			var best := 1 << 20
@@ -341,6 +387,7 @@ func clear_all() -> void:
 			p.get_parent().remove_child(p)
 		p.queue_free()
 	pieces.clear()
+	pieces_cleared.emit()
 
 
 # --- 저장 ---
@@ -377,6 +424,7 @@ func load_state(d: Dictionary) -> void:
 		piece.transform = StructurePiece.xform_from_state(e)
 		piece.hp = clampf(float(e.get("hp", piece.max_hp())), 1.0, piece.max_hp())
 		piece.is_open = bool(e.get("open", false))
+		piece.grounded = bool(e.get("grounded", false))
 		add_child(piece)
 		pieces[id] = piece
 		piece.destroyed.connect(_on_piece_destroyed)
@@ -384,3 +432,4 @@ func load_state(d: Dictionary) -> void:
 	for id: int in pieces:
 		pieces[id].supporters = find_supporters(pieces[id].type, pieces[id].global_transform)
 	recompute_stability(true)
+	pieces_reloaded.emit()

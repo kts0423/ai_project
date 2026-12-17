@@ -30,6 +30,8 @@ const DEFAULT_KEYS := {
 	"build_slot_6": [KEY_6],
 	"build_slot_7": [KEY_7],
 	"build_slot_8": [KEY_8],
+	"build_slot_9": [KEY_9],
+	"build_category": [KEY_T],
 }
 
 const DEFAULT_MOUSE := {

@@ -1,5 +1,6 @@
-## 플레이어가 지은 건축 부품 하나(토대·벽·바닥·계단·문·가시 등).
+## 플레이어가 지은 건축 부품 하나(토대·벽·바닥·계단·문·가시·자동화 기계).
 ## 모양은 StructureDB.boxes()로 만들고, 등급(나무·돌·철)에 따라 색과 내구도가 달라진다.
+## 기계의 동작(전력·생산)은 FactorySystem이 맡고, 여기서는 모양·내구도·상태등만 다룬다.
 class_name StructurePiece
 extends StaticBody3D
 
@@ -16,6 +17,11 @@ var depth := 1.0  # 토대 깊이
 var is_open := false  # 문
 var supporters: Array[int] = []
 var hops := 0  # 바닥이 벽에서 몇 칸 떨어져 지지되는가
+var grounded := false  # 땅에 바로 놓인 기계(토대 없이 섬)
+## 기계: 상태등, 포탑 머리
+var lamp: MeshInstance3D
+var turret_head: Node3D
+var muzzle_flash: MeshInstance3D
 var _shapes: Array[CollisionShape3D] = []
 var _meshes: Array[MeshInstance3D] = []
 var _closed_xforms: Array[Transform3D] = []
@@ -56,6 +62,8 @@ func _ready() -> void:
 		_closed_xforms.append(b["xform"])
 	if StructureDB.piece_class(type) == "spikes":
 		_build_spikes()
+	if is_machine():
+		_build_machine_visual()
 	_update_look()
 	_apply_door()
 
@@ -65,7 +73,13 @@ func max_hp() -> float:
 
 
 func display_name() -> String:
+	if is_machine():
+		return StructureDB.piece_name(type)
 	return "%s %s" % [StructureDB.tier_name(tier), StructureDB.piece_name(type)]
+
+
+func is_machine() -> bool:
+	return StructureDB.piece_class(type) == "machine"
 
 
 func set_tier(new_tier: String) -> void:
@@ -94,6 +108,8 @@ func _update_look() -> void:
 	var c := StructureDB.tier_color(tier)
 	if type == "door":
 		c = c.darkened(0.15)
+	elif is_machine():
+		c = MachineDB.color_of(type)
 	# 많이 부서질수록 어둡게
 	var dmg := 1.0 - (hp / max_hp() if max_hp() > 0.0 else 1.0)
 	var key := "%s|%d" % [c.to_html(), int(dmg * 4.0)]
@@ -109,16 +125,23 @@ func _update_look() -> void:
 # --- 문 ---
 
 func can_interact() -> bool:
-	return type == "door"
+	return type == "door" or (is_machine() and type != "power_pole")
 
 
 func get_interaction_prompt() -> String:
+	if is_machine():
+		var fs := get_tree().get_first_node_in_group("factory_system") if is_inside_tree() else null
+		var st: String = fs.short_status(piece_id) if fs != null else ""
+		return "[E] %s%s" % [display_name(), (" · " + st) if not st.is_empty() else ""]
 	if type != "door":
 		return ""
 	return "[E] 문 %s" % ("닫기" if is_open else "열기")
 
 
 func interact(player: Node) -> void:
+	if is_machine():
+		GameCommands.request_open_machine(player, self)
+		return
 	GameCommands.request_toggle_door(player, self)
 
 
@@ -180,12 +203,142 @@ func _physics_process(delta: float) -> void:
 			apply_damage(float(def.get("wear_per_hit", 5.0)))
 
 
+# --- 기계 모양(보이기만 함) ---
+
+static var _lamp_mats: Dictionary = {}
+static var _detail_mats: Dictionary = {}
+
+
+static func _flat_mat(c: Color, emissive := false) -> StandardMaterial3D:
+	var cache := _lamp_mats if emissive else _detail_mats
+	var key := c.to_html()
+	if not cache.has(key):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = c
+		m.roughness = 0.8
+		if emissive:
+			m.emission_enabled = true
+			m.emission = c
+			m.emission_energy_multiplier = 1.5
+		cache[key] = m
+	return cache[key]
+
+
+func _detail(mesh: Mesh, xf: Transform3D, c: Color, parent: Node3D = null) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.transform = xf
+	mi.material_override = _flat_mat(c)
+	(parent if parent != null else self).add_child(mi)
+	return mi
+
+
+func _build_machine_visual() -> void:
+	var sz := MachineDB.size_of(type)
+	var dark := Color(0.16, 0.16, 0.17)
+	var metal := Color(0.42, 0.45, 0.48)
+	if grounded:
+		# 땅에 놓인 기계: 경사진 곳에서 바닥 틈이 보이지 않게 받침을 땅속까지
+		var foot := BoxMesh.new()
+		foot.size = Vector3(sz.x * 0.96, 0.7, sz.z * 0.96)
+		_detail(foot, Transform3D(Basis(), Vector3(0, -0.3, 0)), dark)
+	match type:
+		"generator":
+			var pipe := CylinderMesh.new()
+			pipe.top_radius = 0.09
+			pipe.bottom_radius = 0.09
+			pipe.height = 0.7
+			_detail(pipe, Transform3D(Basis(), Vector3(sz.x * 0.3, sz.y + 0.35, 0)), dark)
+			var grill := BoxMesh.new()
+			grill.size = Vector3(sz.x * 0.5, sz.y * 0.4, 0.04)
+			_detail(grill, Transform3D(Basis(), Vector3(-sz.x * 0.15, sz.y * 0.5, sz.z * 0.5 + 0.02)), dark)
+		"solar_panel":
+			var cells := BoxMesh.new()
+			cells.size = Vector3(sz.x * 0.94, 0.02, sz.z * 0.94)
+			_detail(cells, Transform3D(Basis(), Vector3(0, sz.y + 0.005, 0)), Color(0.08, 0.13, 0.25))
+		"power_pole":
+			var bar := BoxMesh.new()
+			bar.size = Vector3(1.2, 0.12, 0.12)
+			_detail(bar, Transform3D(Basis(), Vector3(0, sz.y - 0.3, 0)), Color(0.35, 0.26, 0.17))
+			var ins := CylinderMesh.new()
+			ins.top_radius = 0.05
+			ins.bottom_radius = 0.07
+			ins.height = 0.16
+			for x: float in [-0.5, 0.5]:
+				_detail(ins, Transform3D(Basis(), Vector3(x, sz.y - 0.16, 0)), Color(0.75, 0.75, 0.7))
+		"drill":
+			var bit := CylinderMesh.new()
+			bit.top_radius = 0.22
+			bit.bottom_radius = 0.04
+			bit.height = 0.9
+			_detail(bit, Transform3D(Basis(), Vector3(0, -0.2, 0)), metal)
+			var tower := BoxMesh.new()
+			tower.size = Vector3(0.35, 1.0, 0.35)
+			_detail(tower, Transform3D(Basis(), Vector3(0, sz.y + 0.5, 0)), Color(0.55, 0.44, 0.15))
+		"smelter":
+			var chim := CylinderMesh.new()
+			chim.top_radius = 0.16
+			chim.bottom_radius = 0.22
+			chim.height = 1.0
+			_detail(chim, Transform3D(Basis(), Vector3(-sz.x * 0.25, sz.y + 0.5, -sz.z * 0.25)), Color(0.35, 0.3, 0.27))
+			var mouth := BoxMesh.new()
+			mouth.size = Vector3(0.6, 0.45, 0.04)
+			_detail(mouth, Transform3D(Basis(), Vector3(0, 0.6, sz.z * 0.5 + 0.02)), Color(0.9, 0.45, 0.1))
+		"assembler":
+			var top := BoxMesh.new()
+			top.size = Vector3(sz.x * 0.6, 0.4, sz.z * 0.6)
+			_detail(top, Transform3D(Basis(), Vector3(0, sz.y + 0.2, 0)), metal)
+		"storage":
+			var lid := BoxMesh.new()
+			lid.size = Vector3(sz.x + 0.04, 0.08, sz.z + 0.04)
+			_detail(lid, Transform3D(Basis(), Vector3(0, sz.y - 0.1, 0)), Color(0.35, 0.25, 0.15))
+		"turret":
+			turret_head = Node3D.new()
+			turret_head.name = "Head"
+			turret_head.position = Vector3(0, sz.y + 0.2, 0)
+			add_child(turret_head)
+			var hb := BoxMesh.new()
+			hb.size = Vector3(0.55, 0.38, 0.6)
+			_detail(hb, Transform3D.IDENTITY, Color(0.3, 0.33, 0.36), turret_head)
+			var barrel := CylinderMesh.new()
+			barrel.top_radius = 0.05
+			barrel.bottom_radius = 0.06
+			barrel.height = 0.8
+			_detail(barrel, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 0.03, -0.65)), dark, turret_head)
+			var flash := SphereMesh.new()
+			flash.radius = 0.14
+			flash.height = 0.28
+			muzzle_flash = MeshInstance3D.new()
+			muzzle_flash.mesh = flash
+			muzzle_flash.position = Vector3(0, 0.03, -1.1)
+			muzzle_flash.material_override = _flat_mat(Color(1.0, 0.8, 0.3), true)
+			muzzle_flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			muzzle_flash.visible = false
+			turret_head.add_child(muzzle_flash)
+	if type != "power_pole":
+		var lm := BoxMesh.new()
+		lm.size = Vector3(0.14, 0.14, 0.06)
+		var top_y := sz.y + 0.07 if type != "turret" else sz.y * 0.6
+		lamp = MeshInstance3D.new()
+		lamp.mesh = lm
+		lamp.position = Vector3(sz.x * 0.35, top_y, sz.z * 0.5 + 0.03) if type != "solar_panel" else Vector3(0.0, 0.6, 0.16)
+		lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(lamp)
+		set_lamp(Color(0.3, 0.3, 0.3))
+
+
+## 상태등 색(초록 작동, 노랑 대기, 빨강 전력·연료 없음, 회색 꺼짐).
+func set_lamp(c: Color) -> void:
+	if lamp != null:
+		lamp.material_override = _flat_mat(c, true)
+
+
 # --- 저장 ---
 
 func save_state() -> Dictionary:
 	var xf := global_transform
 	return {
-		"id": piece_id, "type": type, "tier": tier, "hp": hp, "depth": depth, "open": is_open,
+		"id": piece_id, "type": type, "tier": tier, "hp": hp, "depth": depth, "open": is_open, "grounded": grounded,
 		"basis": [xf.basis.x.x, xf.basis.x.y, xf.basis.x.z, xf.basis.y.x, xf.basis.y.y, xf.basis.y.z, xf.basis.z.x, xf.basis.z.y, xf.basis.z.z],
 		"origin": [xf.origin.x, xf.origin.y, xf.origin.z],
 	}

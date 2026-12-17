@@ -522,7 +522,9 @@ func _process(delta: float) -> void:
 			state = "  더움"
 		_temp_label.text = "체온 %.1f°C%s" % [st.body_temp, state]
 		_temp_label.add_theme_color_override("font_color", Color("7fb3ff") if st.is_cold() else (Color("ff9f43") if st.is_hot() else Color.WHITE))
-	_clock_label.text = "%s · %s · 기온 %.0f°C%s" % [WorldTime.format_clock(), WorldTime.weather_name(), WorldTime.ambient_temperature(), "  (밤)" if WorldTime.is_night() else ""]
+	var rd := get_tree().get_first_node_in_group("raid_director") as RaidDirector
+	var raid_txt := rd.hud_text() if rd != null else ""
+	_clock_label.text = "%s · %s · 기온 %.0f°C%s%s" % [WorldTime.format_clock(), WorldTime.weather_name(), WorldTime.ambient_temperature(), "  (밤)" if WorldTime.is_night() else "", raid_txt]
 	if not debug_visible:
 		return
 	var p := pl as Node3D

@@ -66,13 +66,14 @@ func _run_selfcheck() -> void:
 	var nav_ok := center != null and center.is_nav_on_map()
 	var build_result := _selfcheck_build()
 	var factory_result := _selfcheck_factory()
+	var raid_result := _selfcheck_raid()
 	var lines: PackedStringArray = [
 		"engine=%s" % Engine.get_version_info()["string"],
 		"scene=open_world",
 		"renderer=%s/%s" % [RenderingServer.get_current_rendering_method(), RenderingServer.get_current_rendering_driver_name()],
 		"gpu=%s" % RenderingServer.get_video_adapter_name(),
 		"items=%d" % ItemDB.get_all_ids().size(),
-		"data_errors=%d" % (ItemDB.load_errors.size() + CraftingDB.load_errors.size() + LootDB.load_errors.size() + StructureDB.load_errors.size() + MachineDB.load_errors.size()),
+		"data_errors=%d" % (ItemDB.load_errors.size() + CraftingDB.load_errors.size() + LootDB.load_errors.size() + StructureDB.load_errors.size() + MachineDB.load_errors.size() + ZombieDB.validate().size()),
 		"chunks=%d" % chunks.chunks.size(),
 		"start_load_ms=%.1f" % start_load_ms,
 		"buildings=%d" % buildings,
@@ -83,13 +84,14 @@ func _run_selfcheck() -> void:
 		"biome=%s" % biome_name_at(player.global_position),
 		"build=%s" % build_result,
 		"factory=%s" % factory_result,
+		"raid=%s" % raid_result,
 		"native=%s" % NativeStatus.describe(),
 		"fps=%d" % Engine.get_frames_per_second(),
 	]
 	var ok: bool = player.is_on_floor() and ItemDB.get_all_ids().size() > 0 \
 		and ItemDB.load_errors.is_empty() and CraftingDB.load_errors.is_empty() and LootDB.load_errors.is_empty() \
 		and StructureDB.load_errors.is_empty() and build_result.begins_with("OK") \
-		and MachineDB.load_errors.is_empty() and factory_result.begins_with("OK") \
+		and MachineDB.load_errors.is_empty() and factory_result.begins_with("OK") and raid_result.begins_with("OK") \
 		and chunks.chunks.size() >= 9 and nav_ok and spawner.active_count() > 0 and buildings > 0
 	lines.append("RESULT=%s" % ("PASS" if ok else "FAIL"))
 	var text := "\n".join(lines)
@@ -136,6 +138,42 @@ func _selfcheck_build() -> String:
 
 
 ## 자체 점검용 자동화: 발전기·채굴기·보관함을 놓고 컨베이어로 이어 60초 분량을 계산한 뒤 모두 지운다.
+## 습격: 웨이브 생성(습격 좀비), 자폭꾼 폭발을 확인하고 정리한다.
+func _selfcheck_raid() -> String:
+	var rd: RaidDirector = get_node_or_null("RaidDirector")
+	if rd == null:
+		return "FAIL(no RaidDirector)"
+	var errs := RaidDirector.validate(rd.cfg)
+	errs.append_array(ZombieDB.validate())
+	if not errs.is_empty():
+		return "FAIL(data: %s)" % ", ".join(errs)
+	var was_enabled := rd.enabled
+	rd.enabled = false
+	rd.start_raid_now()
+	var n := rd.spawn_wave()
+	var hunters := rd.alive_raiders()
+	var p := player.global_position + Vector3(0, 0, -30)
+	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p.x, 80, p.z), Vector3(p.x, -80, p.z), 1))
+	var bloater_ok := false
+	if not hit.is_empty():
+		var b := spawner.spawn("bloater", hit["position"] + Vector3.UP * 0.05)
+		b.explode()
+		bloater_ok = b.exploded and b.is_dead()
+		b.deactivate()
+	for z in spawner.get_active():
+		if z.hunting:
+			z.deactivate()
+	rd.end_raid("timeout")
+	rd.raid_day = 0
+	rd.last_result = ""
+	rd.enabled = was_enabled
+	if n <= 0 or hunters != n:
+		return "FAIL(wave %d, hunters %d)" % [n, hunters]
+	if not bloater_ok:
+		return "FAIL(bloater)"
+	return "OK(wave %d, bloater exploded)" % n
+
+
 func _selfcheck_factory() -> String:
 	var bs: BuildingSystem = get_node_or_null("BuildingSystem")
 	var fs: FactorySystem = get_node_or_null("FactorySystem")

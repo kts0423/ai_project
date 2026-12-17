@@ -96,3 +96,21 @@ func test_fifty_zombies_performance() -> void:
 	assert_eq(spawner.active_count(), 50)
 	assert_gt(chasing, 40, "대부분 추적 중이어야 의미 있는 측정")
 	assert_lt(r["avg"], 8.0, "평균 8ms 미만 (60fps 예산 16.7ms의 절반)")
+
+
+func test_horde_performance_150() -> void:
+	# Phase 6 습격 규모 확인: 150마리가 한꺼번에 추적할 때(클라우드 CPU, 렌더링 제외)
+	await physics_frames(5)
+	for i in 150:
+		var a := TAU * i / 150.0
+		var r := 12.0 + (i % 5) * 4.0
+		var z := spawner.spawn(["walker", "runner", "brute"][i % 3], Vector3(cos(a) * r, 0, sin(a) * r))
+		z._face(player.global_position)
+	await physics_frames(10)
+	var chasing := 0
+	for z in spawner.get_active():
+		if z.state in [Zombie.State.CHASE, Zombie.State.ATTACK, Zombie.State.INVESTIGATE]:
+			chasing += 1
+	var r: Dictionary = await _measure_frames(240)
+	print("    [성능] 좀비 150마리(추적·접근 %d) 프레임 처리: 평균 %.2fms, 95%% %.2fms, 최대 %.2fms" % [chasing, r["avg"], r["p95"], r["max"]])
+	assert_eq(spawner.active_count(), 150)

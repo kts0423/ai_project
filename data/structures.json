@@ -18,7 +18,7 @@
 		"floor": {"name": "바닥", "class": "floor", "base_hp": 200, "cost": {"wood": {"wood": 10}, "stone": {"stone": 15}, "metal": {"scrap_metal": 8}}},
 		"stairs": {"name": "계단", "class": "stairs", "base_hp": 200, "cost": {"wood": {"wood": 20}, "stone": {"stone": 30}}},
 		"door": {"name": "문", "class": "door", "base_hp": 200, "cost": {"wood": {"wood": 20}, "metal": {"scrap_metal": 20}}},
-		"spikes": {"name": "나무 가시 울타리", "class": "spikes", "base_hp": 150, "cost": {"wood": {"wood": 12}}, "damage": 12.0, "interval": 0.5, "wear_per_hit": 8.0},
+		"spikes": {"name": "가시 울타리", "class": "spikes", "base_hp": 150, "cost": {"wood": {"wood": 12}, "metal": {"scrap_metal": 8}}, "damage": 12.0, "damage_by_tier": {"metal": 20.0}, "interval": 0.5, "wear_per_hit": 8.0},
 		"generator": {"class": "machine", "base_hp": 400, "cost": {"machine": {"scrap_metal": 12, "stone": 10}}},
 		"solar_panel": {"class": "machine", "base_hp": 200, "cost": {"machine": {"metal_plate": 6, "stone": 4}}},
 		"power_pole": {"class": "machine", "base_hp": 150, "cost": {"machine": {"wood": 6, "scrap_metal": 2}}},

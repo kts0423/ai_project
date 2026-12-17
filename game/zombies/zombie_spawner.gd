@@ -15,6 +15,8 @@ const PERSIST_KEY := "zombies"
 @export var rng_seed := 0
 ## 밤에는 최대 수를 이 배율만큼 늘린다(시간에 따른 위험도).
 @export var night_multiplier := 1.5
+## 비명·습격으로 늘어나도 이 수를 넘지 않는다(성능 상한)
+@export var hard_cap := 120
 
 ## 지금까지 새로 만든 인스턴스 수(풀링 확인용)
 var instantiated_count := 0
@@ -28,6 +30,7 @@ func _ready() -> void:
 	add_to_group("zombie_spawner")
 	if rng_seed != 0:
 		_rng.seed = rng_seed
+	EventBus.zombie_screamed.connect(_on_scream)
 
 
 func get_active() -> Array[Zombie]:
@@ -64,19 +67,36 @@ func _physics_process(delta: float) -> void:
 
 ## 플레이어 주변 고리 영역에서 길찾기 가능한 지점을 골라 생성. 실패하면 null.
 func try_spawn_near(center: Vector3) -> Zombie:
+	return try_spawn_ring(center, min_distance, max_distance)
+
+
+## center 둘레 r_min~r_max 고리에서 길찾기 가능한 지점에 생성. type이 비면 가중치로 고른다.
+func try_spawn_ring(center: Vector3, r_min: float, r_max: float, type := "") -> Zombie:
+	if active_count() >= hard_cap:
+		return null
 	var map := get_world_3d().navigation_map
 	for attempt in 8:
 		var a := _rng.randf() * TAU
-		var r := _rng.randf_range(min_distance, max_distance)
+		var r := _rng.randf_range(r_min, r_max)
 		var cand := center + Vector3(cos(a) * r, 0, sin(a) * r)
 		var p := NavigationServer3D.map_get_closest_point(map, cand)
 		if p == Vector3.ZERO and cand.length() > 1.0:
 			continue
 		var d := Vector2(p.x - center.x, p.z - center.z).length()
-		if d < min_distance * 0.8 or d > max_distance * 1.2:
+		if d < r_min * 0.8 or d > r_max * 1.2:
 			continue
-		return spawn(ZombieDB.pick_weighted(_rng), p + Vector3.UP * 0.05)
+		return spawn(type if not type.is_empty() else ZombieDB.pick_weighted(_rng), p + Vector3.UP * 0.05)
 	return null
+
+
+## 비명꾼이 부른 좀비: 비명 지른 곳 둘레에 생겨 그곳으로 온다(습격 중이면 습격 좀비로).
+func _on_scream(pos: Vector3, calls: int, source: Node) -> void:
+	for i in calls:
+		var z := try_spawn_ring(pos, 14.0, 22.0, "walker")
+		if z == null:
+			continue
+		z.hunting = source != null and is_instance_valid(source) and bool(source.get("hunting"))
+		z.hear_noise(pos, 100.0)
 
 
 ## 종류와 위치를 지정해 생성(재사용 우선).
@@ -122,4 +142,5 @@ func load_state(d: Dictionary) -> void:
 		var z := spawn(str(e.get("type", "walker")), pos)
 		z.health = minf(float(e.get("health", z.health)), z.health)
 		z.rotation.y = float(e.get("yaw", 0.0))
+		z.hunting = bool(e.get("hunting", false))
 	_spawn_left = spawn_interval

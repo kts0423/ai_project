@@ -1,0 +1,87 @@
+## 호드 렌더링·처리 측정(개발용, 게임에 포함 안 됨).
+## 실행: godot --path . res://tools/bench_horde.tscn -- --count=120
+## 오픈월드 시작 지점에서 좀비 count마리를 6~70m 둘레에 만들고(습격 좀비처럼 다가옴) 300프레임을 잰다.
+extends Node
+
+var count := 120
+var world: Node3D
+var player: Player
+var cm: ChunkManager
+var _times: Array[float] = []
+var _last_us := 0
+
+
+func _ready() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--count="):
+			count = int(arg.substr(8))
+	WorldTime.time_scale = 0.0
+	WorldTime.set_hour(10.0)
+	WorldTime.force_weather("clear")
+	world = load("res://game/world/open_world.tscn").instantiate()
+	world.get_node("ZombieSpawner").enabled = false
+	(world.get_node("RaidDirector") as RaidDirector).enabled = false
+	add_child(world)
+	player = world.get_node("Player")
+	player.use_device_input = false
+	cm = world.get_node("ChunkManager")
+	world.get_node("EnvironmentController").apply_now()
+	var vp := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(vp, true)
+	await _frames(120)
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 30000:
+		var all := true
+		for w in cm.wanted_chunks(player.global_position):
+			all = all and cm.chunks.has(w) and cm.chunks[w].is_nav_on_map()
+		if all:
+			break
+		await get_tree().process_frame
+	await _frames(30)
+	var sp: ZombieSpawner = world.get_node("ZombieSpawner")
+	sp._rng.seed = 99
+	sp.hard_cap = maxi(count, sp.hard_cap)
+	var made := 0
+	for i in count * 3:
+		if made >= count:
+			break
+		var z := sp.try_spawn_ring(player.global_position, 6.0, 70.0, ["walker", "walker", "runner", "brute", "bloater", "screamer"][i % 6])
+		if z != null:
+			z.hunting = true
+			z.go_investigate(player.global_position)
+			made += 1
+	await _frames(30)
+	var draw := 0.0
+	var objs := 0.0
+	var prims := 0.0
+	var phys := 0.0
+	var cpu_r := 0.0
+	var gpu_r := 0.0
+	var n := 300
+	_last_us = Time.get_ticks_usec()
+	for i in n:
+		await get_tree().process_frame
+		player.stats.health = 100.0  # 측정 중 죽지 않게
+		var now := Time.get_ticks_usec()
+		_times.append((now - _last_us) / 1000.0)
+		_last_us = now
+		draw += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+		objs += Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)
+		prims += Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
+		phys += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
+		cpu_r += RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu()
+		gpu_r += RenderingServer.viewport_get_measured_render_time_gpu(vp)
+	_times.sort()
+	var avg := 0.0
+	for t in _times:
+		avg += t
+	avg /= _times.size()
+	print("[bench] renderer=%s zombies=%d alive=%d frame_avg=%.2fms p95=%.2fms draw_calls=%.0f objects=%.0f primitives=%.0f physics=%.2fms render_cpu=%.2fms render_gpu=%.2fms" % [
+		RenderingServer.get_current_rendering_method(), made, sp.active_count(), avg, _times[int(_times.size() * 0.95)],
+		draw / n, objs / n, prims / n, phys / n, cpu_r / n, gpu_r / n])
+	get_tree().quit(0)
+
+
+func _frames(k: int) -> void:
+	for i in k:
+		await get_tree().process_frame

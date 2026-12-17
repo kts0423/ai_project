@@ -4,6 +4,8 @@
 class_name FactorySystem
 extends Node3D
 
+## 자폭꾼 거리 점수 배율(작을수록 먼저 노림): 2배 거리까지는 자폭꾼 우선
+const TURRET_BLOATER_PRIORITY := 0.25
 const PERSIST_KEY := "factory"
 const PORT_HEIGHT := 0.55
 const TURRET_SCAN_SEC := 0.25
@@ -320,7 +322,8 @@ func _update_turrets(delta: float) -> void:
 
 func _find_target(piece: StructurePiece, range_m: float) -> Zombie:
 	var best: Zombie = null
-	var best_d := range_m * range_m
+	var max_d := range_m * range_m
+	var best_score := INF
 	var eye := piece.turret_head.global_position
 	for n in get_tree().get_nodes_in_group("zombies"):
 		var z := n as Zombie
@@ -328,11 +331,15 @@ func _find_target(piece: StructurePiece, range_m: float) -> Zombie:
 			continue
 		var aim := z.global_position + Vector3.UP * 1.1
 		var d := eye.distance_squared_to(aim)
-		if d > best_d:
+		if d > max_d:
+			continue
+		# 자폭꾼을 먼저 쏜다(멀리서 터뜨리면 곁의 좀비까지 다친다)
+		var score := d * (TURRET_BLOATER_PRIORITY if z.special_kind() == "explode" else 1.0)
+		if score >= best_score:
 			continue
 		if _clear_shot(piece, aim):
 			best = z
-			best_d = d
+			best_score = score
 	return best
 
 

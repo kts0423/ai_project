@@ -1,0 +1,332 @@
+## 습격과 떠도는 호드(data/raids.json).
+## - 습격의 밤: every_days일마다 밤에 웨이브로 좀비가 몰려온다. 습격 좀비(hunting)는 플레이어 위치를 알고 찾아온다.
+##   회차가 늘수록 웨이브 수·크기가 커지고, 특수 좀비(자폭꾼·비명꾼)가 섞인다. 날이 밝거나 모두 쓰러뜨리면 끝난다.
+## - 떠도는 호드: 습격이 아닌 밤에 확률적으로 무리가 생겨 플레이어 근처를 지나간다.
+class_name RaidDirector
+extends Node
+
+const PATH := "res://data/raids.json"
+const PERSIST_KEY := "raids"
+const ATTACK_NOTICE_SEC := 12.0
+
+## 꺼 두면 습격·떠도는 호드가 저절로 생기지 않는다(시험 월드 기본값).
+@export var enabled := true
+var cfg: Dictionary = {}
+var active := false
+## 마지막으로 시작한 습격의 날, 예고한 날
+var raid_day := 0
+var warned_day := 0
+var waves_total := 0
+var waves_spawned := 0
+var wave_size := 0
+var wave_left := 0.0
+var spawned_total := 0
+## 시작 뒤 지난 실제 초, 밤에 시작했는지(낮에 시험으로 시작한 습격은 "날이 밝음"으로 끝나지 않는다)
+var elapsed := 0.0
+var night_raid := true
+## 떠도는 호드: 그날 밤 정했는지, 남은 시간(초, -1이면 없음)
+var roam_day := 0
+var roam_left := -1.0
+var roams_spawned := 0
+## 마지막 결과("survived", "dawn", "")
+var last_result := ""
+
+var _rng := RandomNumberGenerator.new()
+var _attack_notice_left := 0.0
+
+
+func _ready() -> void:
+	add_to_group("raid_director")
+	add_to_group("persist")
+	cfg = DataFiles.load_dict(PATH)
+	_rng.seed = 7331
+	EventBus.structure_damaged.connect(_on_structure_damaged)
+
+
+## 데이터 확인: 섞을 좀비 종류가 실제로 있는지, 숫자가 말이 되는지.
+static func validate(d: Dictionary) -> PackedStringArray:
+	var errors: PackedStringArray = []
+	for sec: String in ["raid", "roaming"]:
+		var c: Variant = d.get(sec)
+		if typeof(c) != TYPE_DICTIONARY:
+			errors.append("%s 없음" % sec)
+			continue
+		var mix: Variant = c.get("mix", {})
+		if typeof(mix) != TYPE_DICTIONARY or mix.is_empty():
+			errors.append("%s: mix 없음" % sec)
+			continue
+		for t: String in mix:
+			if ZombieDB.get_type(t).is_empty():
+				errors.append("%s: 없는 좀비 종류 %s" % [sec, t])
+	var r: Dictionary = d.get("raid", {})
+	if int(r.get("every_days", 0)) < 1:
+		errors.append("raid: every_days는 1 이상")
+	if float(r.get("start_hour", 21.0)) < float(r.get("warning_hour", 17.0)):
+		errors.append("raid: 예고가 시작보다 늦음")
+	if float(r.get("spawn_min", 0.0)) > float(r.get("spawn_max", 0.0)):
+		errors.append("raid: spawn_min > spawn_max")
+	return errors
+
+
+func raid_cfg() -> Dictionary:
+	return cfg.get("raid", {})
+
+
+func roam_cfg() -> Dictionary:
+	return cfg.get("roaming", {})
+
+
+func is_raid_day(day: int) -> bool:
+	var every := int(raid_cfg().get("every_days", 3))
+	return every > 0 and day > 0 and day % every == 0
+
+
+## 몇 번째 습격인가(1부터).
+func raid_index(day: int) -> int:
+	return maxi(1, day / maxi(1, int(raid_cfg().get("every_days", 3))))
+
+
+func next_raid_day(from_day: int) -> int:
+	var d := from_day
+	while not is_raid_day(d):
+		d += 1
+	return d
+
+
+func _spawner() -> ZombieSpawner:
+	return get_tree().get_first_node_in_group("zombie_spawner") as ZombieSpawner
+
+
+func _player() -> Node3D:
+	return get_tree().get_first_node_in_group("player") as Node3D
+
+
+func _physics_process(delta: float) -> void:
+	_attack_notice_left = maxf(0.0, _attack_notice_left - delta)
+	if not enabled:
+		return
+	var rc := raid_cfg()
+	var day := WorldTime.day
+	var hour := WorldTime.hour
+	if not active and is_raid_day(day) and raid_day != day:
+		if hour >= float(rc.get("warning_hour", 17.0)) and warned_day != day:
+			warned_day = day
+			EventBus.notification.emit("오늘 밤 %d시에 습격이 옵니다(%d번째). 기지를 준비하세요" % [int(rc.get("start_hour", 21.0)), raid_index(day)])
+		if hour >= float(rc.get("start_hour", 21.0)):
+			start_raid()
+	if active:
+		wave_left -= delta
+		elapsed += delta
+		if waves_spawned < waves_total and wave_left <= 0.0:
+			spawn_wave()
+			wave_left = float(rc.get("wave_interval_sec", 40.0))
+		if waves_spawned >= waves_total and alive_raiders() == 0:
+			end_raid("survived")
+		elif night_raid and not WorldTime.is_night() and hour < 12.0:
+			end_raid("dawn")
+		elif elapsed > float(rc.get("max_duration_sec", 600.0)):
+			end_raid("timeout")
+		return
+	_update_roaming(delta, day)
+
+
+# --- 습격 ---
+
+func start_raid() -> void:
+	var rc := raid_cfg()
+	var k := raid_index(WorldTime.day)
+	active = true
+	raid_day = WorldTime.day
+	warned_day = WorldTime.day
+	waves_total = mini(int(rc.get("waves_base", 2)) + (k - 1) * int(rc.get("waves_per_raid", 1)), int(rc.get("waves_max", 6)))
+	wave_size = mini(int(rc.get("wave_size_base", 6)) + (k - 1) * int(rc.get("wave_size_per_raid", 3)), int(rc.get("wave_size_max", 30)))
+	waves_spawned = 0
+	spawned_total = 0
+	wave_left = 0.0
+	elapsed = 0.0
+	night_raid = WorldTime.is_night()
+	last_result = ""
+	EventBus.notification.emit("습격 시작! 웨이브 %d개, 웨이브마다 %d마리" % [waves_total, wave_size])
+
+
+## 웨이브 하나: 플레이어 둘레 고리에 생성, 모두 플레이어를 찾아온다. 생성한 수.
+func spawn_wave() -> int:
+	var sp := _spawner()
+	var p := _player()
+	if sp == null or p == null:
+		waves_spawned += 1
+		return 0
+	var rc := raid_cfg()
+	var k := raid_index(maxi(raid_day, 1))
+	var mix: Dictionary = rc.get("mix", {})
+	var specials_ok := k >= int(rc.get("specials_from_raid", 1))
+	var cap := int(rc.get("max_alive", 70))
+	var n := 0
+	for i in wave_size:
+		if alive_raiders() >= cap:
+			break
+		var type := _pick(mix, specials_ok)
+		var z := sp.try_spawn_ring(p.global_position, float(rc.get("spawn_min", 38.0)), float(rc.get("spawn_max", 52.0)), type)
+		if z == null:
+			continue
+		z.hunting = true
+		z.go_investigate(p.global_position)
+		z.think_left = _rng.randf() * 0.3
+		n += 1
+	waves_spawned += 1
+	spawned_total += n
+	EventBus.notification.emit("웨이브 %d/%d: %d마리가 몰려옵니다" % [waves_spawned, waves_total, n])
+	return n
+
+
+func _pick(mix: Dictionary, specials_ok: bool) -> String:
+	var total := 0.0
+	for t: String in mix:
+		if not specials_ok and ZombieDB.get_type(t).has("special"):
+			continue
+		total += float(mix[t])
+	var r := _rng.randf() * total
+	for t: String in mix:
+		if not specials_ok and ZombieDB.get_type(t).has("special"):
+			continue
+		r -= float(mix[t])
+		if r <= 0.0:
+			return t
+	return "walker"
+
+
+func alive_raiders() -> int:
+	var sp := _spawner()
+	if sp == null:
+		return 0
+	var n := 0
+	for z in sp.get_active():
+		if z.hunting:
+			n += 1
+	return n
+
+
+func end_raid(result: String) -> void:
+	if not active:
+		return
+	active = false
+	last_result = result
+	# 남은 습격 좀비는 평범한 좀비가 된다
+	var sp := _spawner()
+	if sp != null:
+		for z in sp.get_active():
+			z.hunting = false
+	if result == "survived":
+		EventBus.notification.emit("습격을 모두 막아냈습니다!")
+	elif result == "dawn":
+		EventBus.notification.emit("날이 밝아 습격이 끝났습니다")
+	else:
+		EventBus.notification.emit("습격 무리가 물러갔습니다")
+
+
+## 시험·디버그용: 지금 습격 시작(F7). 이미 진행 중이면 무시.
+func start_raid_now() -> void:
+	if active:
+		return
+	raid_day = 0
+	start_raid()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("debug_raid"):
+		start_raid_now()
+		get_viewport().set_input_as_handled()
+
+
+# --- 떠도는 호드 ---
+
+func _update_roaming(delta: float, day: int) -> void:
+	if not WorldTime.is_night():
+		return
+	# 밤이 시작된 날(자정 전이면 오늘, 뒤면 어제)을 기준으로 하룻밤에 한 번 정한다
+	var night_of := day if WorldTime.hour >= 12.0 else day - 1
+	if roam_day != night_of:
+		roam_day = night_of
+		var r := RandomNumberGenerator.new()
+		r.seed = hash(night_of * 7919 + 17)
+		roam_left = r.randf_range(30.0, 240.0) if r.randf() < float(roam_cfg().get("chance_per_night", 0.4)) else -1.0
+	if roam_left < 0.0 or is_raid_day(night_of):
+		return
+	roam_left -= delta
+	if roam_left <= 0.0:
+		roam_left = -1.0
+		spawn_roaming_horde()
+
+
+## 떠도는 무리: 멀리서 생겨 플레이어 근처의 한 지점을 향해 지나간다(보면 쫓아옴). 생성한 수.
+func spawn_roaming_horde() -> int:
+	var sp := _spawner()
+	var p := _player()
+	if sp == null or p == null:
+		return 0
+	var rc := roam_cfg()
+	var size := _rng.randi_range(int(rc.get("size_min", 5)), int(rc.get("size_max", 9)))
+	var off := float(rc.get("pass_offset", 12.0))
+	var target := p.global_position + Vector3(_rng.randf_range(-off, off), 0, _rng.randf_range(-off, off))
+	var d := float(rc.get("spawn_distance", 55.0))
+	var a := _rng.randf() * TAU
+	var origin := p.global_position + Vector3(cos(a), 0, sin(a)) * d
+	var n := 0
+	for i in size:
+		var z := sp.try_spawn_ring(origin, 0.5, 6.0, _pick(rc.get("mix", {}), true))
+		if z == null:
+			continue
+		z.go_investigate(target)
+		n += 1
+	roams_spawned += 1
+	if n > 0:
+		EventBus.notification.emit("멀리서 무리 지은 좀비 소리가 들립니다")
+	return n
+
+
+# --- 기지 공격 알림 ---
+
+func _on_structure_damaged(piece: Node, _amount: float) -> void:
+	if _attack_notice_left > 0.0 or not is_instance_valid(piece):
+		return
+	_attack_notice_left = ATTACK_NOTICE_SEC
+	var pname: String = piece.display_name() if piece.has_method("display_name") else "건축물"
+	EventBus.notification.emit("기지가 공격받고 있습니다: %s" % pname)
+
+
+## HUD 시계 줄에 붙일 문구.
+func hud_text() -> String:
+	if active:
+		return "  · 습격 웨이브 %d/%d · 남은 습격 좀비 %d" % [waves_spawned, waves_total, alive_raiders()]
+	if warned_day == WorldTime.day and is_raid_day(WorldTime.day) and raid_day != WorldTime.day:
+		return "  · 오늘 밤 습격"
+	return ""
+
+
+# --- 저장 ---
+
+func get_persist_key() -> String:
+	return PERSIST_KEY
+
+
+func save_state() -> Dictionary:
+	return {
+		"active": active, "raid_day": raid_day, "warned_day": warned_day, "waves_total": waves_total,
+		"waves_spawned": waves_spawned, "wave_size": wave_size, "wave_left": wave_left, "spawned_total": spawned_total,
+		"roam_day": roam_day, "roam_left": roam_left, "elapsed": elapsed, "night_raid": night_raid,
+	}
+
+
+func load_state(d: Dictionary) -> void:
+	active = bool(d.get("active", false))
+	raid_day = int(d.get("raid_day", 0))
+	warned_day = int(d.get("warned_day", 0))
+	waves_total = maxi(0, int(d.get("waves_total", 0)))
+	waves_spawned = clampi(int(d.get("waves_spawned", 0)), 0, waves_total)
+	wave_size = maxi(0, int(d.get("wave_size", 0)))
+	wave_left = float(d.get("wave_left", 0.0))
+	spawned_total = int(d.get("spawned_total", 0))
+	roam_day = int(d.get("roam_day", 0))
+	roam_left = float(d.get("roam_left", -1.0))
+	elapsed = float(d.get("elapsed", 0.0))
+	night_raid = bool(d.get("night_raid", true))

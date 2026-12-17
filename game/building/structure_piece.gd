@@ -100,6 +100,7 @@ func apply_damage(amount: float) -> void:
 		return
 	hp = maxf(0.0, hp - amount)
 	_update_look()
+	EventBus.structure_damaged.emit(self, amount)
 	if hp <= 0.0:
 		destroyed.emit(self)
 
@@ -199,8 +200,14 @@ func _physics_process(delta: float) -> void:
 		if hp <= 0.0:
 			return
 		if b is Zombie and not b.is_dead() and b.is_active():
-			b.take_damage(float(def.get("damage", 10.0)))
+			b.take_damage(spike_damage())
 			apply_damage(float(def.get("wear_per_hit", 5.0)))
+
+
+## 등급별 가시 피해(철 가시가 더 아프다).
+func spike_damage() -> float:
+	var def := StructureDB.piece_def(type)
+	return float(def.get("damage_by_tier", {}).get(tier, def.get("damage", 10.0)))
 
 
 # --- 기계 모양(보이기만 함) ---
@@ -245,6 +252,8 @@ func _build_machine_visual() -> void:
 	match type:
 		"generator":
 			var pipe := CylinderMesh.new()
+			pipe.radial_segments = 10
+			pipe.rings = 1
 			pipe.top_radius = 0.09
 			pipe.bottom_radius = 0.09
 			pipe.height = 0.7
@@ -261,6 +270,8 @@ func _build_machine_visual() -> void:
 			bar.size = Vector3(1.2, 0.12, 0.12)
 			_detail(bar, Transform3D(Basis(), Vector3(0, sz.y - 0.3, 0)), Color(0.35, 0.26, 0.17))
 			var ins := CylinderMesh.new()
+			ins.radial_segments = 10
+			ins.rings = 1
 			ins.top_radius = 0.05
 			ins.bottom_radius = 0.07
 			ins.height = 0.16
@@ -268,6 +279,8 @@ func _build_machine_visual() -> void:
 				_detail(ins, Transform3D(Basis(), Vector3(x, sz.y - 0.16, 0)), Color(0.75, 0.75, 0.7))
 		"drill":
 			var bit := CylinderMesh.new()
+			bit.radial_segments = 10
+			bit.rings = 1
 			bit.top_radius = 0.22
 			bit.bottom_radius = 0.04
 			bit.height = 0.9
@@ -277,6 +290,8 @@ func _build_machine_visual() -> void:
 			_detail(tower, Transform3D(Basis(), Vector3(0, sz.y + 0.5, 0)), Color(0.55, 0.44, 0.15))
 		"smelter":
 			var chim := CylinderMesh.new()
+			chim.radial_segments = 10
+			chim.rings = 1
 			chim.top_radius = 0.16
 			chim.bottom_radius = 0.22
 			chim.height = 1.0
@@ -301,11 +316,15 @@ func _build_machine_visual() -> void:
 			hb.size = Vector3(0.55, 0.38, 0.6)
 			_detail(hb, Transform3D.IDENTITY, Color(0.3, 0.33, 0.36), turret_head)
 			var barrel := CylinderMesh.new()
+			barrel.radial_segments = 10
+			barrel.rings = 1
 			barrel.top_radius = 0.05
 			barrel.bottom_radius = 0.06
 			barrel.height = 0.8
 			_detail(barrel, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 0.03, -0.65)), dark, turret_head)
 			var flash := SphereMesh.new()
+			flash.radial_segments = 8
+			flash.rings = 4
 			flash.radius = 0.14
 			flash.height = 0.28
 			muzzle_flash = MeshInstance3D.new()

@@ -168,7 +168,25 @@ func test_turret_shoots_zombie_with_power_and_ammo() -> void:
 	assert_lt(z.health, hp0)
 	var used := 10 - int(tm.inputs.get("ammo", 0))
 	assert_eq(used, fs.shots_fired, "한 발에 탄약 1개")
-	assert_eq(used, ceili(60.0 / 18.0), "워커 체력 60 / 피해 18")
+	var dmg := float(MachineDB.get_def("turret")["damage"])
+	assert_eq(used, ceili(float(ZombieDB.get_type("walker")["health"]) / dmg), "워커 체력 / 한 발 피해")
+
+
+func test_turret_targets_bloater_first() -> void:
+	var sp := ZombieSpawner.new()
+	sp.enabled = false
+	arena.add_child(sp)
+	var tur := _machine("turret", Vector3(0, 0, 0))
+	await physics_frames(2)
+	var w := sp.spawn("walker", Vector3(0, 0.05, -7), 23)
+	var b := sp.spawn("bloater", Vector3(3, 0.05, -11), 24)
+	w.set_physics_process(false)
+	b.set_physics_process(false)
+	await physics_frames(2)
+	assert_eq(fs._find_target(tur, 20.0), b, "더 먼 자폭꾼을 먼저 노림")
+	b.global_position = Vector3(0, 0.05, -19)
+	await physics_frames(2)
+	assert_eq(fs._find_target(tur, 20.0), w, "자폭꾼이 2배보다 멀면 가까운 좀비")
 
 
 func test_turret_needs_line_of_sight() -> void:

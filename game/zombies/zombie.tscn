@@ -9,10 +9,14 @@ height = 1.8
 [sub_resource type="CapsuleMesh" id="Mesh_body"]
 radius = 0.3
 height = 1.5
+radial_segments = 10
+rings = 2
 
 [sub_resource type="SphereMesh" id="Mesh_head"]
 radius = 0.2
 height = 0.4
+radial_segments = 10
+rings = 5
 
 [sub_resource type="BoxMesh" id="Mesh_arm"]
 size = Vector3(0.12, 0.12, 0.6)
@@ -31,18 +35,25 @@ shape = SubResource("Shape_body")
 [node name="Body" type="MeshInstance3D" parent="Visual"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.78, 0)
 mesh = SubResource("Mesh_body")
+visibility_range_end = 110.0
 
 [node name="Head" type="MeshInstance3D" parent="Visual"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.68, -0.05)
+cast_shadow = 0
 mesh = SubResource("Mesh_head")
+visibility_range_end = 110.0
 
 [node name="ArmL" type="MeshInstance3D" parent="Visual"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.3, 1.25, -0.35)
+cast_shadow = 0
 mesh = SubResource("Mesh_arm")
+visibility_range_end = 45.0
 
 [node name="ArmR" type="MeshInstance3D" parent="Visual"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.3, 1.25, -0.35)
+cast_shadow = 0
 mesh = SubResource("Mesh_arm")
+visibility_range_end = 45.0
 
 [node name="NavAgent" type="NavigationAgent3D" parent="."]
 path_desired_distance = 0.6

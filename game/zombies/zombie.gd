@@ -35,9 +35,23 @@ var _player: Node3D
 var bash_target: StructurePiece
 var bash_hits := 0
 var _blocked_time := 0.0
+## 습격 좀비: 플레이어 위치를 계속 알고 찾아온다
+var hunting := false
+const HUNT_SPEED_RATIO := 0.75
+## 특수 능력(data/zombies.json "special")
+var screams := 0
+var scream_left := 0.0
+var fuse_left := -1.0
+var exploded := false
 var _rng := RandomNumberGenerator.new()
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
-var _mat: StandardMaterial3D
+## 몸 색(종류별). 재질은 같은 색·빛끼리 함께 쓴다(좀비마다 만들면 그리기 비용이 늘어난다).
+var _base_color := Color.WHITE
+var _meshes: Array[MeshInstance3D] = []
+static var _shared_mats: Dictionary = {}
+const NO_GLOW := Color(0, 0, 0, 0)
+const FUSE_GLOW := Color(1.0, 0.8, 0.1)
+const HIT_GLOW := Color(0.6, 0.0, 0.0)
 
 @onready var agent: NavigationAgent3D = $NavAgent
 @onready var visual: Node3D = $Visual
@@ -45,10 +59,9 @@ var _mat: StandardMaterial3D
 
 func _ready() -> void:
 	add_to_group("zombies")
-	_mat = StandardMaterial3D.new()
 	for m in visual.get_children():
 		if m is MeshInstance3D:
-			m.material_override = _mat
+			_meshes.append(m)
 	EventBus.noise_emitted.connect(hear_noise)
 	EventBus.zombie_bash_noise.connect(_on_bash_noise)
 	if state == State.INACTIVE:
@@ -70,10 +83,17 @@ func activate(p_type: String, pos: Vector3, seed_value: int = 0) -> void:
 	visual.rotation = Vector3.ZERO
 	var sc := float(cfg.get("scale", 1.0))
 	visual.scale = Vector3.ONE * sc
-	_mat.albedo_color = Color.from_string(str(cfg.get("color", "#5d7a4a")), Color.DARK_OLIVE_GREEN)
-	_mat.emission_enabled = false
+	_base_color = Color.from_string(str(cfg.get("color", "#5d7a4a")), Color.DARK_OLIVE_GREEN)
 	attack_left = 0.0
 	lost_sight_for = 0.0
+	hunting = false
+	screams = 0
+	scream_left = 0.0
+	fuse_left = -1.0
+	exploded = false
+	bash_target = null
+	bash_hits = 0
+	_set_look(NO_GLOW)
 	think_left = _rng.randf() * 0.2
 	idle_left = _rng.randf_range(0.5, 3.0)
 	_set_enabled(true)
@@ -132,6 +152,13 @@ func hear_noise(pos: Vector3, radius: float) -> void:
 		think_left = 0.0
 
 
+## 지정한 곳으로 찾아가게 한다(습격·떠도는 무리 생성 직후).
+func go_investigate(pos: Vector3) -> void:
+	last_known_pos = pos
+	_set_state(State.INVESTIGATE)
+	agent.target_position = pos
+
+
 ## 다른 좀비가 건축물을 부수는 소리: 그 좀비의 목표 지점으로 함께 몰려간다.
 ## (소리 난 자리로 가면 도착 후 멈춰 버리므로 목표를 넘겨받는다. 자기 소리는 무시.)
 func _on_bash_noise(pos: Vector3, radius: float, target: Vector3, source: Node) -> void:
@@ -142,11 +169,145 @@ func _on_bash_noise(pos: Vector3, radius: float, target: Vector3, source: Node) 
 		last_known_pos = target
 
 
+func special_kind() -> String:
+	return str(cfg.get("special", {}).get("kind", ""))
+
+
+func _special(key: String, default: Variant) -> Variant:
+	return cfg.get("special", {}).get(key, default)
+
+
+## 비명꾼: 플레이어를 보면 소리를 질러 주변 좀비를 부른다(횟수·간격 제한).
+func _try_scream() -> void:
+	if special_kind() != "scream" or scream_left > 0.0 or screams >= int(_special("max", 1)):
+		return
+	screams += 1
+	scream_left = float(_special("cooldown", 15.0))
+	_flash_color(Color(0.9, 0.9, 0.9), 0.4)
+	EventBus.noise_emitted.emit(global_position, float(_special("radius", 40.0)))
+	EventBus.zombie_screamed.emit(global_position, int(_special("calls", 0)), self)
+
+
+## 자폭꾼: 가까이 오거나 막히면 심지에 불이 붙고 잠시 뒤 터진다.
+func _light_fuse() -> void:
+	if fuse_left >= 0.0 or exploded:
+		return
+	fuse_left = float(_special("fuse", 0.8))
+	_set_look(FUSE_GLOW)
+
+
+## 폭발: 주변 플레이어·건축물·좀비에게 거리에 따라 줄어드는 피해.
+func explode() -> void:
+	if exploded:
+		return
+	exploded = true
+	fuse_left = -1.0
+	var r := float(_special("radius", 4.0))
+	var center := global_position + Vector3.UP * 0.8
+	var p := _get_player()
+	if p != null and p.has_method("apply_damage"):
+		var d := center.distance_to(p.global_position + Vector3.UP * 0.9)
+		if d <= r:
+			p.apply_damage(float(_special("player_damage", 30.0)) * _falloff(d, r))
+	var params := PhysicsShapeQueryParameters3D.new()
+	var sphere := SphereShape3D.new()
+	sphere.radius = r
+	params.shape = sphere
+	params.transform = Transform3D(Basis(), center)
+	params.collision_mask = LAYER_STRUCTURE
+	var hit_pieces: Array = []
+	for h: Dictionary in get_world_3d().direct_space_state.intersect_shape(params, 32):
+		var c: Object = h.get("collider")
+		if c is StructurePiece and not hit_pieces.has(c):
+			hit_pieces.append(c)
+	var victims: Array = []
+	for n in get_tree().get_nodes_in_group("zombies"):
+		var z := n as Zombie
+		if z != null and z != self and z.is_active() and not z.is_dead() and z.global_position.distance_to(global_position) <= r:
+			victims.append(z)
+	for piece: StructurePiece in hit_pieces:
+		if is_instance_valid(piece):
+			var d := center.distance_to(piece.global_position + Vector3.UP * 1.0)
+			piece.apply_damage(float(_special("structure_damage", 100.0)) * _falloff(d, r + 1.5))
+	for z: Zombie in victims:
+		z.take_damage(float(_special("zombie_damage", 40.0)) * _falloff(z.global_position.distance_to(global_position), r))
+	EventBus.noise_emitted.emit(global_position, 22.0)
+	_spawn_blast(center, r)
+	if state != State.DEAD:
+		health = 0.0
+		_die()
+
+
+static func _falloff(d: float, r: float) -> float:
+	return clampf(1.0 - d / maxf(r, 0.01) * 0.6, 0.4, 1.0)
+
+
+func _spawn_blast(center: Vector3, r: float) -> void:
+	var root := get_parent()
+	if root == null:
+		return
+	var mi := MeshInstance3D.new()
+	var mesh := SphereMesh.new()
+	mesh.radius = 1.0
+	mesh.height = 2.0
+	mesh.radial_segments = 12
+	mesh.rings = 6
+	mi.mesh = mesh
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(1.0, 0.55, 0.1, 0.8)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mi)
+	mi.global_position = center
+	mi.scale = Vector3.ONE * 0.3
+	var tw := mi.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(mi, "scale", Vector3.ONE * r, 0.25)
+	tw.tween_property(m, "albedo_color:a", 0.0, 0.45)
+	tw.chain().tween_callback(mi.queue_free)
+
+
+func _flash_color(c: Color, sec: float) -> void:
+	_set_look(c)
+	var tw := create_tween()
+	tw.tween_interval(sec)
+	tw.tween_callback(_restore_look)
+
+
+## 잠깐 빛난 뒤 원래 모습(심지가 타는 중이면 노란 빛)으로.
+func _restore_look() -> void:
+	_set_look(FUSE_GLOW if fuse_left >= 0.0 and not exploded else NO_GLOW)
+
+
+func _set_look(glow: Color) -> void:
+	var key := _base_color.to_html() + glow.to_html()
+	var m: StandardMaterial3D = _shared_mats.get(key)
+	if m == null:
+		m = StandardMaterial3D.new()
+		m.albedo_color = _base_color
+		if glow.a > 0.0:
+			m.emission_enabled = true
+			m.emission = glow
+		_shared_mats[key] = m
+	for mi in _meshes:
+		mi.material_override = m
+
+
+## 지금 몸에 입힌 재질(시험용).
+func current_material() -> StandardMaterial3D:
+	return _meshes[0].material_override as StandardMaterial3D if not _meshes.is_empty() else null
+
+
 func _die() -> void:
 	_set_state(State.DEAD)
 	velocity = Vector3.ZERO
 	collision_layer = 0
 	corpse_left = CORPSE_SEC
+	# 자폭꾼은 쓰러질 때도 터진다(멀리서 쏘아 맞히면 안전)
+	if special_kind() == "explode" and not exploded:
+		explode()
 	var tw := create_tween()
 	tw.tween_property(visual, "rotation:x", -PI / 2, 0.35)
 	EventBus.zombie_killed.emit(type_id, global_position)
@@ -154,11 +315,7 @@ func _die() -> void:
 
 
 func _flash() -> void:
-	_mat.emission_enabled = true
-	_mat.emission = Color(0.6, 0.0, 0.0)
-	var tw := create_tween()
-	tw.tween_interval(0.12)
-	tw.tween_callback(func() -> void: _mat.emission_enabled = false)
+	_flash_color(HIT_GLOW, 0.12)
 
 
 func _get_player() -> Node3D:
@@ -215,6 +372,13 @@ func _physics_process(delta: float) -> void:
 			velocity.y -= _gravity * delta
 			move_and_slide()
 		return
+	if scream_left > 0.0:
+		scream_left -= delta
+	if fuse_left >= 0.0:
+		fuse_left -= delta
+		if fuse_left <= 0.0:
+			explode()
+		return
 	var p := _get_player()
 	var dist := 1e9
 	if p != null:
@@ -239,14 +403,17 @@ func _physics_process(delta: float) -> void:
 		State.WANDER:
 			speed = float(cfg["wander_speed"])
 		State.INVESTIGATE:
-			speed = float(cfg["wander_speed"]) * 1.6
+			# 습격 좀비는 목적지를 알고 서둘러 온다
+			speed = chase_speed() * HUNT_SPEED_RATIO if hunting else float(cfg["wander_speed"]) * 1.6
 		State.CHASE:
 			speed = chase_speed()
 		State.ATTACK:
 			speed = 0.0
 			if p != null:
 				_face(p.global_position)
-				if attack_left <= 0.0 and dist <= float(cfg["attack_range"]) + 0.3:
+				if special_kind() == "explode" and dist <= float(cfg["attack_range"]) + 0.3:
+					_light_fuse()
+				elif attack_left <= 0.0 and dist <= float(cfg["attack_range"]) + 0.3:
 					attack_left = float(cfg["attack_cooldown"])
 					if p.has_method("apply_damage"):
 						p.apply_damage(float(cfg["damage"]), _rng.randf() < float(cfg["bleed_chance"]))
@@ -308,6 +475,9 @@ func _update_bash() -> bool:
 	if not is_instance_valid(bash_target) or not bash_target.is_inside_tree() or bash_target.hp <= 0.0:
 		bash_target = null
 		return false
+	if special_kind() == "explode":
+		_light_fuse()
+		return true
 	if attack_left <= 0.0:
 		attack_left = float(cfg["attack_cooldown"])
 		bash_hits += 1
@@ -326,6 +496,7 @@ func _think(p: Node3D, dist: float) -> void:
 		return
 	var sees := can_see(p)
 	if sees:
+		_try_scream()
 		last_known_pos = p.global_position
 		lost_sight_for = 0.0
 		if dist <= float(cfg["attack_range"]):
@@ -339,6 +510,10 @@ func _think(p: Node3D, dist: float) -> void:
 		_set_state(State.CHASE)
 		if lost_sight_for > LOSE_TARGET_SEC or global_position.distance_to(last_known_pos) < 1.0:
 			_set_state(State.INVESTIGATE)
+	# 습격 좀비는 플레이어가 어디 있는지 안다(보지 못해도 계속 찾아옴)
+	if hunting and not sees and state in [State.IDLE, State.WANDER, State.INVESTIGATE]:
+		last_known_pos = p.global_position
+		_set_state(State.INVESTIGATE)
 	if state in [State.CHASE, State.INVESTIGATE]:
 		agent.target_position = last_known_pos
 
@@ -352,4 +527,4 @@ func _face(point: Vector3) -> void:
 
 func save_state() -> Dictionary:
 	var p := global_position
-	return {"type": type_id, "position": [p.x, p.y, p.z], "health": health, "yaw": rotation.y}
+	return {"type": type_id, "position": [p.x, p.y, p.z], "health": health, "yaw": rotation.y, "hunting": hunting}

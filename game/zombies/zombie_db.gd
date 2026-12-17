@@ -5,6 +5,8 @@ extends RefCounted
 const PATH := "res://data/zombies.json"
 const REQUIRED := ["health", "wander_speed", "chase_speed", "damage", "attack_range", "attack_cooldown", "sight_range", "fov_deg", "hearing_multiplier", "bleed_chance"]
 
+const SPECIAL_KINDS := ["scream", "explode"]
+
 static var _types: Dictionary = {}
 
 
@@ -27,6 +29,10 @@ static func validate() -> PackedStringArray:
 		for k: String in REQUIRED:
 			if not t.has(k):
 				errors.append("%s: %s 없음" % [id, k])
+		if t.has("special"):
+			var sp: Variant = t["special"]
+			if typeof(sp) != TYPE_DICTIONARY or not str(sp.get("kind", "")) in SPECIAL_KINDS:
+				errors.append("%s: 알 수 없는 특수 능력" % id)
 		for l: Variant in t.get("loot", []):
 			if not ItemDB.has_item(str(l.get("item", ""))):
 				errors.append("%s: 없는 전리품 %s" % [id, l.get("item")])

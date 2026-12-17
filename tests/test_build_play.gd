@@ -190,6 +190,48 @@ func test_spikes_hurt_zombies_and_wear() -> void:
 	assert_lt(z.global_position.z, -2.3, "가시 울타리를 넘지 못함")
 
 
+func test_spikes_upgrade_to_metal() -> void:
+	var spikes := _place("spikes", _aim(ground, Vector3(0, 0, -3)))
+	assert_true(spikes != null)
+	if spikes == null:
+		return
+	player.global_position = Vector3(0, 0.05, 1)
+	var hp0 := spikes.max_hp()
+	var dmg0 := spikes.spike_damage()
+	assert_eq(StructureDB.next_tier("spikes", "wood"), "metal", "나무 → 철")
+	player.inventory.add_item("scrap_metal", 8)
+	assert_true(GameCommands.request_upgrade(player, spikes), "철로 강화")
+	assert_eq(spikes.tier, "metal")
+	assert_eq(player.inventory.count_item("scrap_metal"), 0, "고철 8개 사용")
+	assert_gt(spikes.max_hp(), hp0 * 4.0, "철 가시는 훨씬 튼튼")
+	assert_gt(spikes.spike_damage(), dmg0, "철 가시는 더 아픔")
+	assert_true(spikes.display_name().contains("철"), spikes.display_name())
+
+
+func test_bloater_blows_up_blocking_wall() -> void:
+	player.global_position = Vector3(0, 0.05, 6)
+	await physics_frames(3)
+	var f := _place("foundation", _aim(ground, Vector3(0, 0, 0)))
+	await physics_frames(2)
+	var w := _place("wall", _aim(f, Vector3(0, 0.1, -1.3)), Vector3(0, 0.3, -8))
+	assert_true(w != null)
+	if w == null:
+		return
+	var sp := ZombieSpawner.new()
+	sp.enabled = false
+	arena.add_child(sp)
+	player.global_position = Vector3(0, 0.15, 0.5)
+	var b := sp.spawn("bloater", Vector3(0, 0.05, -4), 13)
+	b.hear_noise(player.global_position, 50.0)
+	var hp0 := w.hp
+	var t0 := Time.get_ticks_msec()
+	while not b.exploded and Time.get_ticks_msec() - t0 < 12000:
+		await get_tree().physics_frame
+	assert_true(b.exploded, "벽에 막힌 자폭꾼은 터진다")
+	var cfg_sp: Dictionary = b.cfg["special"]
+	assert_gt(hp0 - w.hp, float(cfg_sp["structure_damage"]) * 0.4 - 0.01, "벽에 큰 피해 (%.0f → %.0f)" % [hp0, w.hp])
+
+
 func test_ramp_not_skipped_by_step_up() -> void:
 	# 걸을 수 있는 경사로에서는 턱 오르기가 끼어들지 않는다(순간 이동처럼 빨라지면 안 됨)
 	var ramp := TestHelpers.make_box_body(Vector3(3, 0.3, 10), Vector3.ZERO)

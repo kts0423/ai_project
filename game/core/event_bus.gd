@@ -28,3 +28,7 @@ signal noise_emitted(position: Vector3, radius: float)
 signal zombie_bash_noise(position: Vector3, radius: float, target: Vector3, source: Node)
 ## 기계 창을 열어 달라는 요청(HUD가 받는다). piece = 기계 StructurePiece.
 signal machine_opened(piece: Node)
+## 비명꾼이 소리를 질렀다(주변에 좀비를 더 부른다).
+signal zombie_screamed(position: Vector3, calls: int, source: Node)
+## 플레이어 건축물이 피해를 입었다(기지 공격 알림용).
+signal structure_damaged(piece: Node, amount: float)

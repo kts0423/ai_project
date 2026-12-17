@@ -8,7 +8,7 @@ config_version=5
 config/name="ZSGame"
 config/description="오픈월드 좀비 생존 샌드박스 (가칭)"
 config/version="0.6.0"
-run/main_scene="res://game/world/open_world.tscn"
+run/main_scene="res://game/ui/main_menu.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 
 [autoload]
@@ -25,6 +25,7 @@ SaveSystem="*res://game/save/save_system.gd"
 WorldTime="*res://game/world/world_time.gd"
 Sfx="*res://game/audio/sfx.gd"
 Fx="*res://game/fx/fx.gd"
+Settings="*res://game/core/settings.gd"
 
 [display]
 

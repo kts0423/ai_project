@@ -23,8 +23,10 @@ func after_each() -> void:
 	EventBus.ui_blocking_changed.emit(false)
 
 
-func test_main_scene_is_open_world() -> void:
-	assert_eq(ProjectSettings.get_setting("application/run/main_scene"), "res://game/world/open_world.tscn")
+func test_main_scene_is_menu_leading_to_open_world() -> void:
+	# Phase 7부터 첫 장면은 시작 메뉴, 새 게임·이어하기는 오픈월드로 간다
+	assert_eq(ProjectSettings.get_setting("application/run/main_scene"), "res://game/ui/main_menu.tscn")
+	assert_eq(load("res://game/ui/main_menu.gd").WORLD_SCENE, "res://game/world/open_world.tscn")
 
 
 func test_world_has_player_on_ground() -> void:

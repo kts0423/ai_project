@@ -77,7 +77,7 @@ func _build() -> void:
 
 	_help = _label(root, "Help", 15)
 	_place(_help, Vector2(0, 1), Rect2(16, -34, 1200, 24))
-	_help.text = "WASD 이동 · Shift 달리기 · Space 점프 · 좌클릭 공격 · E 줍기/채집/뒤지기 · B 건축 · Tab 인벤토리 · C 제작 · F5 저장 · F9 불러오기 · F3 정보 · Esc 마우스"
+	_help.text = "WASD 이동 · Shift 달리기 · Space 점프 · 좌클릭 공격 · E 줍기/채집/뒤지기 · B 건축 · Tab 인벤토리 · C 제작 · F5 저장 · F9 불러오기 · F3 정보 · Esc 메뉴"
 
 	_build_label = _label(root, "Build", 16)
 	_build_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -265,7 +265,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif crafting_open:
 			set_crafting_open(false)
 		else:
-			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+			var pm := get_tree().get_first_node_in_group("pause_menu") as PauseMenu
+			if pm != null:
+				pm.open()
+				get_viewport().set_input_as_handled()
+			else:
+				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif event is InputEventMouseButton and event.pressed and not inventory_open and not crafting_open and not machine_open:
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED

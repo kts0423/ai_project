@@ -30,7 +30,8 @@ func _ready() -> void:
 	add_to_group("persist")
 	add_to_group("chunk_manager")
 	cfg = DataFiles.load_dict("res://data/world.json")["terrain"]
-	view_radius = int(cfg.get("view_radius", view_radius))
+	view_radius = int(Settings.get_value("view_radius"))
+	Settings.changed.connect(_on_settings_changed)
 	gen = TerrainGen.new(cfg)
 	_nav_template = NavigationMesh.new()
 	_nav_template.agent_radius = 0.5
@@ -212,3 +213,7 @@ func load_state(d: Dictionary) -> void:
 				r.set_remaining(r.capacity)
 		for lc: LootContainer in chunks[c].containers:
 			lc.load_state(st.get(lc.node_id, {}))
+
+
+func _on_settings_changed() -> void:
+	view_radius = int(Settings.get_value("view_radius"))

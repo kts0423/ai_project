@@ -16,7 +16,8 @@ const FISTS := {"damage": 8.0, "range": 1.7, "cooldown": 0.5, "stamina": 5.0, "n
 @export var jump_velocity := 4.8
 @export var ground_accel := 14.0
 @export var air_accel := 3.0
-@export var mouse_sensitivity := 0.0025
+const BASE_MOUSE_SENSITIVITY := 0.0025
+@export var mouse_sensitivity := BASE_MOUSE_SENSITIVITY
 @export var inventory_slots := 24
 
 ## false면 키보드·마우스를 읽지 않고 아래 값만 쓴다(테스트, 원격 입력용).
@@ -74,6 +75,8 @@ func _ready() -> void:
 	build.name = "BuildMode"
 	add_child(build)
 	_camera_base = camera.position
+	Settings.changed.connect(apply_settings)
+	apply_settings()
 	_weapon_base = weapon_view.transform if weapon_view != null else Transform3D()
 	_update_weapon_view()
 
@@ -169,6 +172,12 @@ func _update_footsteps(delta: float) -> void:
 		_step_dist -= stride
 		Sfx.play_ui("step", 3.0 if is_sprinting else 0.0)
 		footsteps += 1
+
+
+## 설정 반영: 마우스 감도(기본값 × 배율), 시점 흔들림.
+func apply_settings() -> void:
+	mouse_sensitivity = BASE_MOUSE_SENSITIVITY * float(Settings.get_value("mouse_sensitivity"))
+	view_bob = bool(Settings.get_value("view_bob"))
 
 
 ## 시점 흔들림: 걸음마다 한 번 내려갔다 올라온다. 멈추면 제자리로 부드럽게.

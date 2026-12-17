@@ -5,6 +5,10 @@ extends Node
 const SAVE_VERSION := 1
 const GAME_ID := "zsgame"
 const SAVE_DIR := "user://saves"
+const QUICK_SLOT := "quicksave"
+const AUTOSAVE_SLOT := "autosave"
+## 시작 메뉴 "이어하기": 다음에 열리는 월드가 이 슬롯을 불러온다
+var pending_load_slot := ""
 
 
 func get_save_path(slot: String) -> String:
@@ -33,11 +37,34 @@ func build_save_data() -> Dictionary:
 	}
 
 
-func save_game(slot: String = "quicksave") -> Error:
+func save_game(slot: String = "quicksave", auto := false) -> Error:
 	var err := _write_atomic(get_save_path(slot), JSON.stringify(build_save_data(), "\t"))
 	EventBus.game_saved.emit(slot, err == OK)
-	EventBus.notification.emit("저장했습니다" if err == OK else "저장 실패: %s" % error_string(err))
+	if err == OK:
+		EventBus.notification.emit("자동 저장했습니다" if auto else "저장했습니다")
+	else:
+		EventBus.notification.emit("저장 실패: %s" % error_string(err))
 	return err
+
+
+## 저장 시각(유닉스 초). 없거나 읽을 수 없으면 0.
+func saved_at(slot: String) -> int:
+	if not has_save(slot):
+		return 0
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(get_save_path(slot)))
+	return int(data.get("saved_at_unix", 0)) if typeof(data) == TYPE_DICTIONARY else 0
+
+
+## 가장 최근 저장 슬롯(빠른 저장·자동 저장 중). 없으면 "".
+func latest_slot() -> String:
+	var best := ""
+	var best_t := -1
+	for s: String in [QUICK_SLOT, AUTOSAVE_SLOT]:
+		var t := saved_at(s)
+		if has_save(s) and t > best_t:
+			best = s
+			best_t = t
+	return best
 
 
 func load_game(slot: String = "quicksave") -> Error:

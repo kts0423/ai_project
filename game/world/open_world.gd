@@ -10,6 +10,10 @@ var start_load_ms := 0.0
 var rescued_count := 0
 
 
+## 자동 저장 간격(실제 초). 0이면 끔.
+@export var autosave_sec := 300.0
+var _autosave_left := 300.0
+
 func _ready() -> void:
 	var start := Vector3(0.0, chunks.gen.height(0.0, 0.0) + 0.1, 0.0)
 	player.global_position = start
@@ -18,8 +22,31 @@ func _ready() -> void:
 	chunks.load_around_now(start, 1)
 	start_load_ms = (Time.get_ticks_usec() - t0) / 1000.0
 	EventBus.game_loaded.connect(_on_game_loaded)
+	Settings.changed.connect(_apply_settings)
+	_apply_settings()
+	# 시작 메뉴의 "이어하기"로 들어왔으면 저장을 불러온다
+	if not SaveSystem.pending_load_slot.is_empty():
+		var slot := SaveSystem.pending_load_slot
+		SaveSystem.pending_load_slot = ""
+		SaveSystem.load_game.call_deferred(slot)
 	if OS.get_cmdline_user_args().has("--selfcheck"):
 		_run_selfcheck.call_deferred()
+
+
+func _apply_settings() -> void:
+	var sun := get_node_or_null("Sun") as DirectionalLight3D
+	if sun != null:
+		sun.shadow_enabled = bool(Settings.get_value("shadows"))
+
+
+## 자동 저장: 실제 시간 AUTOSAVE_SEC마다, 살아 있고 창이 열려 있지 않을 때.
+func _process(delta: float) -> void:
+	if autosave_sec <= 0.0 or player.stats.dead:
+		return
+	_autosave_left -= delta
+	if _autosave_left <= 0.0:
+		_autosave_left = autosave_sec
+		SaveSystem.save_game(SaveSystem.AUTOSAVE_SLOT, true)
 
 
 func _on_game_loaded(_slot: String, ok: bool) -> void:

@@ -7,6 +7,7 @@
 [ext_resource type="Script" path="res://game/zombies/zombie_spawner.gd" id="5_spawner"]
 [ext_resource type="Script" path="res://game/world/dynamic_pickups.gd" id="6_dyn"]
 [ext_resource type="Script" path="res://game/world/environment_controller.gd" id="7_envctl"]
+[ext_resource type="Script" path="res://game/building/building_system.gd" id="8_bsys"]
 
 [sub_resource type="ProceduralSkyMaterial" id="Sky_mat"]
 sky_top_color = Color(0.16, 0.19, 0.24, 1)
@@ -56,6 +57,9 @@ script = ExtResource("6_dyn")
 [node name="ZombieSpawner" type="Node3D" parent="."]
 script = ExtResource("5_spawner")
 max_alive = 10
+
+[node name="BuildingSystem" type="Node3D" parent="."]
+script = ExtResource("8_bsys")
 
 [node name="Player" parent="." instance=ExtResource("2_player")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 0)

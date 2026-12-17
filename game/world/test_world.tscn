@@ -8,6 +8,7 @@
 [ext_resource type="Script" path="res://game/zombies/zombie_spawner.gd" id="6_spawner"]
 [ext_resource type="Script" path="res://game/world/dynamic_pickups.gd" id="7_dyn"]
 [ext_resource type="Script" path="res://game/world/environment_controller.gd" id="8_envctl"]
+[ext_resource type="Script" path="res://game/building/building_system.gd" id="9_bsys"]
 
 [sub_resource type="ProceduralSkyMaterial" id="Sky_mat"]
 sky_top_color = Color(0.16, 0.19, 0.24, 1)
@@ -504,6 +505,9 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9, 2.35, 0)
 pickup_id = "p_pipe_1"
 item_id = "pipe"
 quantity = 1
+
+[node name="BuildingSystem" type="Node3D" parent="."]
+script = ExtResource("9_bsys")
 
 [node name="Player" parent="." instance=ExtResource("2_player")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 2)

@@ -17,10 +17,25 @@ const DEFAULT_KEYS := {
 	"toggle_debug": [KEY_F3],
 	"toggle_crafting": [KEY_C],
 	"respawn": [KEY_R],
+	"toggle_build": [KEY_B],
+	"rotate_piece": [KEY_R],
+	"upgrade_piece": [KEY_U],
+	"repair_piece": [KEY_G],
+	"demolish_piece": [KEY_X],
+	"build_slot_1": [KEY_1],
+	"build_slot_2": [KEY_2],
+	"build_slot_3": [KEY_3],
+	"build_slot_4": [KEY_4],
+	"build_slot_5": [KEY_5],
+	"build_slot_6": [KEY_6],
+	"build_slot_7": [KEY_7],
+	"build_slot_8": [KEY_8],
 }
 
 const DEFAULT_MOUSE := {
 	"attack": [MOUSE_BUTTON_LEFT],
+	"build_next": [MOUSE_BUTTON_WHEEL_DOWN],
+	"build_prev": [MOUSE_BUTTON_WHEEL_UP],
 }
 
 

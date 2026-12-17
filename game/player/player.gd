@@ -6,6 +6,9 @@ extends CharacterBody3D
 const PERSIST_KEY := "player"
 const FALL_RESPAWN_Y := -50.0
 const PITCH_LIMIT := deg_to_rad(89.0)
+## 이 높이까지의 턱(토대 가장자리, 계단 한 칸)은 걸어서 오른다.
+const STEP_HEIGHT := 0.45
+const STEP_FORWARD := 0.3
 const FISTS := {"damage": 8.0, "range": 1.7, "cooldown": 0.5, "stamina": 5.0, "noise": 3.0}
 
 @export var walk_speed := 4.5
@@ -25,6 +28,7 @@ var sprint_input := false
 var inventory: Inventory
 var stats: SurvivalStats
 var spawn_position := Vector3.ZERO
+var build: BuildMode
 ## 장착한 무기·도구 아이템 id. 빈 문자열이면 맨손.
 var equipped_id := ""
 var attack_cooldown_left := 0.0
@@ -51,6 +55,9 @@ func _ready() -> void:
 	stats.died.connect(_on_died)
 	interact_ray.add_exception(self)
 	EventBus.ui_blocking_changed.connect(func(b: bool) -> void: _ui_blocking = b)
+	build = BuildMode.new()
+	build.name = "BuildMode"
+	add_child(build)
 	_update_weapon_view()
 
 
@@ -67,7 +74,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		rotate_look(-rel.x * mouse_sensitivity, -rel.y * mouse_sensitivity)
 	elif event.is_action_pressed("interact"):
 		try_interact()
-	elif event.is_action_pressed("attack") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	elif event.is_action_pressed("attack") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not build.active:
 		try_attack()
 
 
@@ -113,6 +120,8 @@ func _physics_process(delta: float) -> void:
 	velocity.x = lerpf(velocity.x, dir.x * speed, t)
 	velocity.z = lerpf(velocity.z, dir.z * speed, t)
 
+	if is_on_floor() and dir.length() > 0.1:
+		try_step_up(Vector3(velocity.x, 0.0, velocity.z) * delta)
 	move_and_slide()
 
 	var moving := Vector2(velocity.x, velocity.z).length() > 0.5
@@ -121,6 +130,39 @@ func _physics_process(delta: float) -> void:
 	if global_position.y < FALL_RESPAWN_Y:
 		respawn()
 	_update_focus()
+
+
+## 앞이 낮은 턱으로 막혀 있으면 그 위로 올라선다. 올라섰으면 true.
+## 순서: 앞으로 막히는지 → 턱 높이만큼 올려도 막히는지 → 올린 채 앞으로 간 뒤 아래로 내려 디딜 곳 찾기.
+func try_step_up(motion: Vector3) -> bool:
+	if motion.length() < 0.0001:
+		return false
+	var xf := global_transform
+	var block := KinematicCollision3D.new()
+	if not test_move(xf, motion, block):
+		return false
+	# 걸을 수 있는 경사면에 닿은 것이면 턱이 아니다(경사는 move_and_slide가 처리)
+	if block.get_normal().y >= cos(floor_max_angle) - 0.01:
+		return false
+	var up := Vector3.UP * STEP_HEIGHT
+	if test_move(xf, up):
+		return false
+	var raised := xf.translated(up)
+	# 캡슐 밑면이 둥글어서 턱 모서리에 걸치지 않도록 최소 0.3m는 앞으로 옮겨 디딘다
+	var fwd := motion if motion.length() >= STEP_FORWARD else motion.normalized() * STEP_FORWARD
+	if test_move(raised, fwd):
+		return false
+	var ahead := raised.translated(fwd)
+	var col := KinematicCollision3D.new()
+	if not test_move(ahead, -up, col):
+		return false
+	if col.get_normal().y < cos(floor_max_angle):
+		return false
+	var landing := ahead.origin + col.get_travel()
+	if landing.y - xf.origin.y < 0.02:
+		return false
+	global_position = landing
+	return true
 
 
 ## 다음 물리 프레임에 바닥에 있으면 점프한다(스태미나 필요).
@@ -200,7 +242,7 @@ func apply_damage(amount: float, bleed := false) -> void:
 ## 머리 위에 막는 것이 있으면 비를 피한다(Phase 4 건축 지붕도 같은 방식으로 인정).
 func is_sheltered() -> bool:
 	var from := global_position + Vector3.UP * 1.0
-	var q := PhysicsRayQueryParameters3D.create(from, from + Vector3.UP * 30.0, 1, [get_rid()])
+	var q := PhysicsRayQueryParameters3D.create(from, from + Vector3.UP * 30.0, 1 | 16, [get_rid()])
 	return not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 

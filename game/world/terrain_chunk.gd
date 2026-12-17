@@ -125,6 +125,7 @@ func _build_building(b: Dictionary, states: Dictionary) -> void:
 	body.name = "Body"
 	body.collision_layer = 1
 	body.collision_mask = 0
+	body.add_to_group("no_build")
 	for bx: Dictionary in b["boxes"]:
 		if not bx["collide"]:
 			continue

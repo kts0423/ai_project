@@ -22,6 +22,7 @@ var _bleed_label: Label
 var _equip_label: Label
 var _death_overlay: ColorRect
 var _clock_label: Label
+var _build_label: Label
 var _temp_label: Label
 var _damage_flash: ColorRect
 
@@ -66,7 +67,12 @@ func _build() -> void:
 
 	_help = _label(root, "Help", 15)
 	_place(_help, Vector2(0, 1), Rect2(16, -34, 1200, 24))
-	_help.text = "WASD 이동 · Shift 달리기 · Space 점프 · 좌클릭 공격 · E 줍기/채집/뒤지기 · Tab 인벤토리 · C 제작 · F5 저장 · F9 불러오기 · F3 정보 · Esc 마우스"
+	_help.text = "WASD 이동 · Shift 달리기 · Space 점프 · 좌클릭 공격 · E 줍기/채집/뒤지기 · B 건축 · Tab 인벤토리 · C 제작 · F5 저장 · F9 불러오기 · F3 정보 · Esc 마우스"
+
+	_build_label = _label(root, "Build", 16)
+	_build_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_place(_build_label, Vector2(0.5, 1), Rect2(-640, -150, 1280, 110))
+	_build_label.visible = false
 
 	_debug = _label(root, "Debug", 15)
 	_debug.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -376,6 +382,10 @@ func _refresh_inventory() -> void:
 
 func _process(_delta: float) -> void:
 	var pl := _player()
+	var bm: BuildMode = pl.get("build") if pl != null else null
+	_build_label.visible = bm != null and bm.active
+	if _build_label.visible:
+		_build_label.text = "\n".join(bm.status_lines())
 	if pl != null and pl.get("stats") != null:
 		var st: SurvivalStats = pl.stats
 		_bars["health"].value = st.health

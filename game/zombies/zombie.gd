@@ -7,11 +7,14 @@ extends CharacterBody3D
 enum State { IDLE, WANDER, INVESTIGATE, CHASE, ATTACK, DEAD, INACTIVE }
 
 const LAYER_WORLD := 1
+const LAYER_STRUCTURE := 16
 const EYE_HEIGHT := 1.6
 const NEAR_FEEL_RADIUS := 2.5
 const LOSE_TARGET_SEC := 6.0
 const WANDER_RADIUS := 8.0
 const CORPSE_SEC := 3.0
+const BLOCKED_BEFORE_BASH := 0.4
+const BASH_NOISE := 6.0
 
 var type_id := "walker"
 var cfg: Dictionary = {}
@@ -28,6 +31,10 @@ var corpse_left := 0.0
 var think_count := 0
 
 var _player: Node3D
+## 길을 막은 건축물(부수는 중)
+var bash_target: StructurePiece
+var bash_hits := 0
+var _blocked_time := 0.0
 var _rng := RandomNumberGenerator.new()
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 var _mat: StandardMaterial3D
@@ -88,12 +95,15 @@ func is_dead() -> bool:
 func _set_enabled(on: bool) -> void:
 	visible = on
 	collision_layer = 8 if on else 0
-	collision_mask = (1 | 4 | 8) if on else 0
+	collision_mask = (1 | 4 | 8 | LAYER_STRUCTURE) if on else 0
 	set_physics_process(on)
 
 
 func _set_state(s: State) -> void:
 	state = s
+	if s not in [State.CHASE, State.INVESTIGATE]:
+		bash_target = null
+		_blocked_time = 0.0
 
 
 func take_damage(amount: float, source: Node3D = null) -> void:
@@ -159,7 +169,7 @@ func can_see(p: Node3D) -> bool:
 		var flat := Vector3(to.x, 0, to.z).normalized()
 		if rad_to_deg(fwd.angle_to(flat)) > float(cfg["fov_deg"]) * 0.5:
 			return false
-	var q := PhysicsRayQueryParameters3D.create(eye, target, LAYER_WORLD)
+	var q := PhysicsRayQueryParameters3D.create(eye, target, LAYER_WORLD | LAYER_STRUCTURE)
 	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
@@ -229,6 +239,9 @@ func _physics_process(delta: float) -> void:
 					attack_left = float(cfg["attack_cooldown"])
 					if p.has_method("apply_damage"):
 						p.apply_damage(float(cfg["damage"]), _rng.randf() < float(cfg["bleed_chance"]))
+	# 길을 막은 건축물을 부수는 중이면 멈춰서 공격한다
+	if state in [State.CHASE, State.INVESTIGATE] and _update_bash():
+		speed = 0.0
 
 	var on_floor := is_on_floor()
 	if speed > 0.0:
@@ -255,6 +268,42 @@ func _physics_process(delta: float) -> void:
 		# 서 있는 좀비는 물리 이동 계산을 생략한다
 		return
 	move_and_slide()
+	if speed > 0.0 and state in [State.CHASE, State.INVESTIGATE]:
+		_check_blocked(speed, delta)
+
+
+## 이동 중 건축물에 막혀 거의 못 가고 있으면 잠시 뒤 그것을 부수기 시작한다.
+func _check_blocked(speed: float, delta: float) -> void:
+	var piece: StructurePiece = null
+	for i in get_slide_collision_count():
+		var c := get_slide_collision(i).get_collider()
+		if c is StructurePiece:
+			piece = c
+			break
+	var rv := get_real_velocity()
+	if piece != null and Vector2(rv.x, rv.z).length() < speed * 0.35:
+		_blocked_time += delta
+		if _blocked_time >= BLOCKED_BEFORE_BASH:
+			bash_target = piece
+			_blocked_time = 0.0
+	else:
+		_blocked_time = 0.0
+
+
+## 막은 건축물을 공격한다. 부수는 중이면 true(그 자리에 멈춤).
+func _update_bash() -> bool:
+	if bash_target == null:
+		return false
+	if not is_instance_valid(bash_target) or not bash_target.is_inside_tree() or bash_target.hp <= 0.0:
+		bash_target = null
+		return false
+	if attack_left <= 0.0:
+		attack_left = float(cfg["attack_cooldown"])
+		bash_hits += 1
+		var dmg := float(cfg["damage"]) * float(cfg.get("structure_damage_multiplier", 1.0))
+		EventBus.noise_emitted.emit(global_position, BASH_NOISE)
+		bash_target.apply_damage(dmg)
+	return true
 
 
 func _think(p: Node3D, dist: float) -> void:

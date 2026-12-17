@@ -57,6 +57,9 @@ func evaluate(type: String, aim: Dictionary, viewer_pos: Vector3, viewer_yaw: fl
 		if hs.is_empty():
 			res["reason"] = "아래에 땅이 없습니다"
 			return res
+		if hs.has(INF):
+			res["reason"] = "기존 건물 위에는 지을 수 없습니다"
+			return res
 		var hi: float = hs.max()
 		var lo: float = hs.min()
 		var top := xf.origin.y if snapped else hi + 0.1
@@ -134,8 +137,16 @@ func _ground_heights(xf: Transform3D) -> Array:
 		var w := xf * p
 		var q := PhysicsRayQueryParameters3D.create(Vector3(w.x, xf.origin.y + 6.0, w.z), Vector3(w.x, xf.origin.y - 60.0, w.z), GROUND_MASK)
 		var r := space.intersect_ray(q)
+		# 나무·바위·상자는 땅이 아니므로 건너뛰고 그 아래를 본다(겹침은 따로 검사)
+		var tries := 0
+		while not r.is_empty() and tries < 4 and (r["collider"] is ResourceNode or r["collider"] is LootContainer):
+			q.exclude = q.exclude + [r["rid"]]
+			r = space.intersect_ray(q)
+			tries += 1
 		if r.is_empty():
 			return []
+		if r["collider"] is Node and (r["collider"] as Node).is_in_group("no_build"):
+			return [INF]
 		out.append(r["position"].y)
 	return out
 

@@ -51,6 +51,14 @@ var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 
 @onready var interact_ray: RayCast3D = $Head/Camera3D/InteractRay
 @onready var weapon_view: MeshInstance3D = $Head/Camera3D/WeaponView
 
+## 걸을 때 시점이 살짝 오르내림(설정에서 끌 수 있음). 무기도 함께 흔들린다.
+var view_bob := true
+const BOB_AMOUNT := 0.035
+var bob_offset := 0.0
+var _bob_phase := 0.0
+var _camera_base: Vector3
+var _weapon_base: Transform3D
+
 
 func _ready() -> void:
 	add_to_group("player")
@@ -65,6 +73,8 @@ func _ready() -> void:
 	build = BuildMode.new()
 	build.name = "BuildMode"
 	add_child(build)
+	_camera_base = camera.position
+	_weapon_base = weapon_view.transform if weapon_view != null else Transform3D()
 	_update_weapon_view()
 
 
@@ -131,6 +141,7 @@ func _physics_process(delta: float) -> void:
 		try_step_up(Vector3(velocity.x, 0.0, velocity.z) * delta)
 	move_and_slide()
 	_update_footsteps(delta)
+	_update_view_bob(delta)
 
 	var moving := Vector2(velocity.x, velocity.z).length() > 0.5
 	stats.tick(delta, is_sprinting and moving, WorldTime.ambient_temperature(), WorldTime.is_wet() and not is_sheltered())
@@ -158,6 +169,21 @@ func _update_footsteps(delta: float) -> void:
 		_step_dist -= stride
 		Sfx.play_ui("step", 3.0 if is_sprinting else 0.0)
 		footsteps += 1
+
+
+## 시점 흔들림: 걸음마다 한 번 내려갔다 올라온다. 멈추면 제자리로 부드럽게.
+func _update_view_bob(delta: float) -> void:
+	var hv := Vector2(velocity.x, velocity.z).length() if is_on_floor() else 0.0
+	var target := 0.0
+	if view_bob and hv > 0.5:
+		_bob_phase = fmod(_bob_phase + hv * delta * PI / STRIDE_WALK, TAU)
+		target = -absf(sin(_bob_phase)) * BOB_AMOUNT * clampf(hv / walk_speed, 0.0, 1.5)
+	else:
+		_bob_phase = 0.0
+	bob_offset = target if target != 0.0 else move_toward(bob_offset, 0.0, delta * 0.3)
+	camera.position = _camera_base + Vector3(0, bob_offset, 0)
+	if weapon_view != null:
+		weapon_view.transform.origin = _weapon_base.origin + Vector3(sin(_bob_phase) * 0.012 * float(view_bob), bob_offset * 0.5, 0)
 
 
 ## 앞이 낮은 턱으로 막혀 있으면 그 위로 올라선다. 올라섰으면 true.

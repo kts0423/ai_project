@@ -46,6 +46,7 @@ var exploded := false
 ## 다음 신음 소리까지 남은 시간
 var groan_left := 0.0
 const GROAN_MIN_SEC := 5.0
+const BASH_FX := {"wood": "chips_wood", "stone": "chips_stone", "metal": "chips_metal", "machine": "chips_metal"}
 const GROAN_MAX_SEC := 12.0
 var _rng := RandomNumberGenerator.new()
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
@@ -59,6 +60,20 @@ const HIT_GLOW := Color(0.6, 0.0, 0.0)
 
 @onready var agent: NavigationAgent3D = $NavAgent
 @onready var visual: Node3D = $Visual
+@onready var _arm_l: Node3D = $Visual/ArmL
+@onready var _arm_r: Node3D = $Visual/ArmR
+@onready var _head: Node3D = $Visual/Head
+
+## 코드 애니메이션(모델 교체 전 임시): 걷기 흔들림·팔 휘젓기, 공격 시 팔 뻗기, 맞으면 뒤로 젖힘, 비명 시 고개 젖힘.
+## 플레이어에서 ANIM_DISTANCE 밖이면 계산하지 않는다.
+const ANIM_DISTANCE := 45.0
+var walk_phase := 0.0
+var attack_anim := 0.0
+var hit_anim := 0.0
+var scream_anim := 0.0
+var _arm_l_base: Transform3D
+var _arm_r_base: Transform3D
+var _head_base: Transform3D
 
 
 func _ready() -> void:
@@ -66,6 +81,9 @@ func _ready() -> void:
 	for m in visual.get_children():
 		if m is MeshInstance3D:
 			_meshes.append(m)
+	_arm_l_base = _arm_l.transform
+	_arm_r_base = _arm_r.transform
+	_head_base = _head.transform
 	EventBus.noise_emitted.connect(hear_noise)
 	EventBus.zombie_bash_noise.connect(_on_bash_noise)
 	if state == State.INACTIVE:
@@ -85,6 +103,7 @@ func activate(p_type: String, pos: Vector3, seed_value: int = 0) -> void:
 	home = pos
 	velocity = Vector3.ZERO
 	visual.rotation = Vector3.ZERO
+	_reset_pose()
 	var sc := float(cfg.get("scale", 1.0))
 	visual.scale = Vector3.ONE * sc
 	_base_color = Color.from_string(str(cfg.get("color", "#5d7a4a")), Color.DARK_OLIVE_GREEN)
@@ -137,6 +156,7 @@ func take_damage(amount: float, source: Node3D = null) -> void:
 		return
 	health -= amount
 	_flash()
+	hit_anim = 1.0
 	if health <= 0.0:
 		_die()
 		return
@@ -188,6 +208,7 @@ func _try_scream() -> void:
 		return
 	screams += 1
 	scream_left = float(_special("cooldown", 15.0))
+	scream_anim = 1.0
 	_flash_color(Color(0.9, 0.9, 0.9), 0.4)
 	EventBus.noise_emitted.emit(global_position, float(_special("radius", 40.0)))
 	EventBus.zombie_screamed.emit(global_position, int(_special("calls", 0)), self)
@@ -239,6 +260,8 @@ func explode() -> void:
 		z.take_damage(float(_special("zombie_damage", 40.0)) * _falloff(z.global_position.distance_to(global_position), r))
 	EventBus.noise_emitted.emit(global_position, 22.0)
 	Sfx.play("explosion", center)
+	Fx.burst("explosion", center)
+	Fx.burst("smoke", center)
 	_spawn_blast(center, r)
 	if state != State.DEAD:
 		health = 0.0
@@ -309,6 +332,7 @@ func current_material() -> StandardMaterial3D:
 
 func _die() -> void:
 	_set_state(State.DEAD)
+	_reset_pose()
 	velocity = Vector3.ZERO
 	collision_layer = 0
 	corpse_left = CORPSE_SEC
@@ -387,6 +411,8 @@ func _physics_process(delta: float) -> void:
 		Sfx.play("groan", global_position + Vector3.UP * 1.5)
 	if fuse_left >= 0.0:
 		fuse_left -= delta
+		# 심지가 타는 동안 부풀었다 줄었다 한다
+		visual.scale = Vector3.ONE * float(cfg.get("scale", 1.0)) * (1.0 + 0.08 * sin(fuse_left * 40.0))
 		if fuse_left <= 0.0:
 			explode()
 		return
@@ -427,6 +453,7 @@ func _physics_process(delta: float) -> void:
 				elif attack_left <= 0.0 and dist <= float(cfg["attack_range"]) + 0.3:
 					attack_left = float(cfg["attack_cooldown"])
 					Sfx.play("zombie_attack", global_position + Vector3.UP * 1.5)
+					attack_anim = 1.0
 					if p.has_method("apply_damage"):
 						p.apply_damage(float(cfg["damage"]), _rng.randf() < float(cfg["bleed_chance"]))
 	# 길을 막은 건축물을 부수는 중이면 멈춰서 공격한다
@@ -452,6 +479,8 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity.x = 0.0
 		velocity.z = 0.0
+	if dist < ANIM_DISTANCE:
+		_animate(delta, speed)
 	if not on_floor:
 		velocity.y -= _gravity * delta
 	elif speed == 0.0 and velocity.y <= 0.0:
@@ -460,6 +489,35 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	if speed > 0.0 and state in [State.CHASE, State.INVESTIGATE]:
 		_check_blocked(speed, delta)
+
+
+func _animate(delta: float, move_speed: float) -> void:
+	attack_anim = maxf(0.0, attack_anim - delta * 3.5)
+	hit_anim = maxf(0.0, hit_anim - delta * 5.0)
+	scream_anim = maxf(0.0, scream_anim - delta * 1.2)
+	walk_phase = fmod(walk_phase + move_speed * delta * 1.6, TAU)
+	var amp := clampf(move_speed / 2.0, 0.0, 1.0)
+	var s := sin(walk_phase * 2.0)
+	visual.position.y = absf(sin(walk_phase * 2.0)) * 0.06 * amp
+	visual.rotation.z = sin(walk_phase * 2.0) * 0.07 * amp
+	visual.rotation.x = -0.3 * hit_anim
+	var lunge := sin(attack_anim * PI) if attack_anim > 0.0 else 0.0
+	var swing := s * 0.3 * amp
+	_arm_l.transform = _arm_l_base.translated_local(Vector3(0, 0, -0.3 * lunge)).rotated_local(Vector3.RIGHT, swing + 0.5 * lunge)
+	_arm_r.transform = _arm_r_base.translated_local(Vector3(0, 0, -0.3 * lunge)).rotated_local(Vector3.RIGHT, -swing + 0.5 * lunge)
+	_head.transform = _head_base.rotated_local(Vector3.RIGHT, 0.6 * scream_anim + 0.05 * sin(walk_phase * 4.0) * amp)
+
+
+func _reset_pose() -> void:
+	attack_anim = 0.0
+	hit_anim = 0.0
+	scream_anim = 0.0
+	visual.position = Vector3.ZERO
+	visual.rotation.z = 0.0
+	visual.rotation.x = 0.0
+	_arm_l.transform = _arm_l_base
+	_arm_r.transform = _arm_r_base
+	_head.transform = _head_base
 
 
 ## 이동 중 건축물에 막혀 거의 못 가고 있으면 잠시 뒤 그것을 부수기 시작한다.
@@ -496,6 +554,8 @@ func _update_bash() -> bool:
 		var dmg := float(cfg["damage"]) * float(cfg.get("structure_damage_multiplier", 1.0))
 		EventBus.zombie_bash_noise.emit(global_position, BASH_NOISE, last_known_pos, self)
 		Sfx.play(Sfx.hit_sound_for_tier(bash_target.tier), bash_target.global_position + Vector3.UP)
+		Fx.burst(BASH_FX.get(bash_target.tier, "chips_wood"), global_position.lerp(bash_target.global_position, 0.6) + Vector3.UP)
+		attack_anim = 1.0
 		bash_target.apply_damage(dmg)
 	return true
 

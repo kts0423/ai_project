@@ -4,6 +4,7 @@ extends Node
 
 ## 채집 대상별 타격음
 const HARVEST_SOUNDS := {"tree": "hit_wood", "rock": "hit_stone", "scrap": "hit_metal", "bush": "step"}
+const HARVEST_FX := {"tree": "chips_wood", "rock": "chips_stone", "scrap": "chips_metal", "bush": "leaves"}
 const MAX_INTERACT_DISTANCE := 3.5
 const LAYER_WORLD := 1
 const LAYER_ZOMBIE := 8
@@ -54,6 +55,7 @@ func request_harvest(player: Node, node: Node) -> int:
 		return 0
 	node.take_yield(got)
 	Sfx.play(HARVEST_SOUNDS.get(str(node.get("kind")), "hit_wood"), node.global_position + Vector3.UP)
+	Fx.burst(HARVEST_FX.get(str(node.get("kind")), "chips_wood"), node.global_position + Vector3.UP)
 	EventBus.item_picked_up.emit(node.item_id, got)
 	EventBus.notification.emit("%s x%d 획득" % [ItemDB.get_display_name(node.item_id), got])
 	EventBus.noise_emitted.emit(node.global_position, HARVEST_NOISE)
@@ -171,6 +173,7 @@ func request_melee(player: Node) -> Dictionary:
 		var dmg := float(w["damage"])
 		target.take_damage(dmg, player)
 		Sfx.play("hit_flesh", hit["position"])
+		Fx.burst("blood", hit["position"], hit["normal"])
 		result["hit"] = true
 		result["target"] = target
 		result["damage"] = dmg
@@ -223,6 +226,7 @@ func request_place(player: Node, type: String, aim: Dictionary, rot_steps := 0) 
 	out["piece"] = bs.place(type, ev["xform"], ev["depth"], "", 0, bool(ev.get("grounded", false)))
 	if out["piece"] != null:
 		Sfx.play("build_place", out["piece"].global_position)
+		Fx.burst("dust", out["piece"].global_position + Vector3.UP * 0.2)
 	out["ok"] = true
 	EventBus.noise_emitted.emit(player.global_position, BUILD_NOISE)
 	return out

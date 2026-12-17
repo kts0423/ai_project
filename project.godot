@@ -24,6 +24,7 @@ GameCommands="*res://game/core/game_commands.gd"
 SaveSystem="*res://game/save/save_system.gd"
 WorldTime="*res://game/world/world_time.gd"
 Sfx="*res://game/audio/sfx.gd"
+Fx="*res://game/fx/fx.gd"
 
 [display]
 

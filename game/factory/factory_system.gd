@@ -332,6 +332,7 @@ func _update_turrets(delta: float) -> void:
 			shots_fired += 1
 			Sfx.play("turret_shot", piece.turret_head.global_position)
 			z.take_damage(float(m.def.get("damage", 15.0)), piece)
+			Fx.burst("blood", aim, (piece.turret_head.global_position - aim).normalized())
 			if piece.muzzle_flash != null:
 				piece.muzzle_flash.visible = true
 				st["flash"] = FLASH_SEC

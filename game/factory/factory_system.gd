@@ -370,7 +370,7 @@ func panel_info(id: int, inv: Inventory) -> Dictionary:
 		if m.def.has("produce") or m.job:
 			var total := float(m.def.get("cycle", 0.0)) if m.def.has("produce") else CraftingDB.recipe_time(m.recipe)
 			if total > 0.0:
-				st += " (%d%%)" % roundi(clampf(m.progress / total, 0.0, 1.0) * 100.0)
+				st += " · 진행 %d%%" % roundi(clampf(m.progress / total, 0.0, 1.0) * 100.0)
 		lines.append("상태: %s" % st)
 	var net := sim.network_of(m)
 	if net != null:

@@ -39,11 +39,13 @@ func test_generator_powers_drill_and_burns_fuel() -> void:
 	assert_eq(sim.insert(g, "wood", 3), 3)
 	assert_eq(sim.insert(g, "stone", 3), 0, "발전기는 연료만 받음")
 	_run(24.05)
-	# 발전기 60W, 채굴기 20W → 부하 1/3 → 24초에 나무 20초분의 0.4개 분량
+	# 채굴기 20W / 발전기 출력 = 부하. 연료는 부하만큼만 탄다
+	var out := float(g.def["power_out"])
+	var burn := float(g.def["fuel"]["wood"])
 	assert_eq(int(d.outputs.get("stone", 0)), 4, "6초마다 돌 1개")
 	assert_eq(int(d.outputs.get("scrap_metal", 0)), 1, "4번째마다 고철 덤")
 	assert_eq(int(g.inputs.get("wood", 0)), 2, "나무 1개만 꺼내 태움")
-	assert_almost(g.fuel_left, 20.0 - 24.0 / 3.0, 0.2, "부하만큼만 연료 소모")
+	assert_almost(g.fuel_left, burn - 24.1 * 20.0 / out, 0.05, "부하만큼만 연료 소모")
 	assert_eq(sim.network_of(g), sim.network_of(d), "가까우면 같은 전력망")
 
 

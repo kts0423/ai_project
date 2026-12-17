@@ -300,6 +300,7 @@ func set_crafting_open(open: bool) -> void:
 
 func _update_ui_blocking() -> void:
 	var blocking := inventory_open or crafting_open or machine_open
+	_prompt.visible = not blocking
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if blocking else Input.MOUSE_MODE_CAPTURED
 	EventBus.ui_blocking_changed.emit(blocking)

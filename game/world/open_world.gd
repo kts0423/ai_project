@@ -65,13 +65,14 @@ func _run_selfcheck() -> void:
 		containers += ch.containers.size()
 	var nav_ok := center != null and center.is_nav_on_map()
 	var build_result := _selfcheck_build()
+	var factory_result := _selfcheck_factory()
 	var lines: PackedStringArray = [
 		"engine=%s" % Engine.get_version_info()["string"],
 		"scene=open_world",
 		"renderer=%s/%s" % [RenderingServer.get_current_rendering_method(), RenderingServer.get_current_rendering_driver_name()],
 		"gpu=%s" % RenderingServer.get_video_adapter_name(),
 		"items=%d" % ItemDB.get_all_ids().size(),
-		"data_errors=%d" % (ItemDB.load_errors.size() + CraftingDB.load_errors.size() + LootDB.load_errors.size() + StructureDB.load_errors.size()),
+		"data_errors=%d" % (ItemDB.load_errors.size() + CraftingDB.load_errors.size() + LootDB.load_errors.size() + StructureDB.load_errors.size() + MachineDB.load_errors.size()),
 		"chunks=%d" % chunks.chunks.size(),
 		"start_load_ms=%.1f" % start_load_ms,
 		"buildings=%d" % buildings,
@@ -81,12 +82,14 @@ func _run_selfcheck() -> void:
 		"player_on_floor=%s" % player.is_on_floor(),
 		"biome=%s" % biome_name_at(player.global_position),
 		"build=%s" % build_result,
+		"factory=%s" % factory_result,
 		"native=%s" % NativeStatus.describe(),
 		"fps=%d" % Engine.get_frames_per_second(),
 	]
 	var ok: bool = player.is_on_floor() and ItemDB.get_all_ids().size() > 0 \
 		and ItemDB.load_errors.is_empty() and CraftingDB.load_errors.is_empty() and LootDB.load_errors.is_empty() \
 		and StructureDB.load_errors.is_empty() and build_result.begins_with("OK") \
+		and MachineDB.load_errors.is_empty() and factory_result.begins_with("OK") \
 		and chunks.chunks.size() >= 9 and nav_ok and spawner.active_count() > 0 and buildings > 0
 	lines.append("RESULT=%s" % ("PASS" if ok else "FAIL"))
 	var text := "\n".join(lines)
@@ -130,3 +133,49 @@ func _selfcheck_build() -> String:
 			return "FAIL(no collapse)"
 		return "OK(placed %d, collapsed %d)" % [placed, collapsed]
 	return "FAIL(%s)" % last_reason
+
+
+## 자체 점검용 자동화: 발전기·채굴기·보관함을 놓고 컨베이어로 이어 60초 분량을 계산한 뒤 모두 지운다.
+func _selfcheck_factory() -> String:
+	var bs: BuildingSystem = get_node_or_null("BuildingSystem")
+	var fs: FactorySystem = get_node_or_null("FactorySystem")
+	if bs == null or fs == null:
+		return "FAIL(no FactorySystem)"
+	var space := get_world_3d().direct_space_state
+	var placed: Dictionary = {}
+	for type: String in ["generator", "drill", "storage"]:
+		for off: Vector3 in [Vector3(-6, 0, 6), Vector3(-3, 0, 6), Vector3(0, 0, 6), Vector3(3, 0, 6), Vector3(6, 0, 6), Vector3(-6, 0, 9), Vector3(-3, 0, 9), Vector3(0, 0, 9), Vector3(3, 0, 9), Vector3(6, 0, 9)]:
+			var p := player.global_position + off
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p.x, 80, p.z), Vector3(p.x, -80, p.z), 1))
+			if hit.is_empty():
+				continue
+			var ev := bs.evaluate(type, hit, player.global_position, 0.0)
+			if ev["ok"]:
+				placed[type] = bs.place(type, ev["xform"], ev["depth"], "", 0, ev["grounded"])
+				break
+		if not placed.has(type):
+			bs.clear_all()
+			return "FAIL(%s 놓을 곳 없음)" % type
+	var gen: StructurePiece = placed["generator"]
+	var drill: StructurePiece = placed["drill"]
+	var store: StructurePiece = placed["storage"]
+	var gm := fs.sim.get_machine(gen.piece_id)
+	var dm := fs.sim.get_machine(drill.piece_id)
+	var sm := fs.sim.get_machine(store.piece_id)
+	if gm == null or dm == null or sm == null:
+		bs.clear_all()
+		return "FAIL(not registered)"
+	fs.sim.add_link(drill.piece_id, store.piece_id, 3.0)
+	fs.sim.insert(gm, "wood", 5)
+	# 발전기와 채굴기가 멀면 전선주 없이는 연결 안 되므로 같은 망인지도 본다
+	var same_net := fs.sim.network_of(gm) == fs.sim.network_of(dm)
+	for i in 600:
+		fs.sim.tick(0.1, 1.0)
+	var stone := int(sm.inputs.get("stone", 0))
+	bs.clear_all()
+	var left := fs.sim.machines.size()
+	if not same_net:
+		return "FAIL(전력망 분리)"
+	if stone < 5 or left != 0:
+		return "FAIL(stone %d, left %d)" % [stone, left]
+	return "OK(stone %d in 60s)" % stone

@@ -269,8 +269,7 @@ func _refresh_crafting() -> void:
 		var ok: bool = p != null and CraftingDB.has_inputs(p.inventory, id)
 		var i := _craft_list.add_item("%s  ←  %s   %s" % [CraftingDB.get_display_name(id), CraftingDB.describe_inputs(id), "[가능]" if ok else "[재료 부족]"])
 		_craft_list.set_item_metadata(i, id)
-		if not ok:
-			_craft_list.set_item_custom_fg_color(i, Color(0.6, 0.6, 0.6))
+		_craft_list.set_item_custom_fg_color(i, Color(0.95, 0.95, 0.9) if ok else Color(0.5, 0.5, 0.5))
 
 
 func get_crafting_lines() -> PackedStringArray:

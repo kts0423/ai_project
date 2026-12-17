@@ -70,11 +70,11 @@ material = SubResource("Mat_concrete")
 size = Vector3(4, 0.8, 4)
 
 [sub_resource type="BoxShape3D" id="Shape_ramp"]
-size = Vector3(3, 0.3, 8)
+size = Vector3(3, 0.3, 8.6)
 
 [sub_resource type="BoxMesh" id="Mesh_ramp"]
 material = SubResource("Mat_concrete")
-size = Vector3(3, 0.3, 8)
+size = Vector3(3, 0.3, 8.6)
 
 [sub_resource type="NavigationMesh" id="NavMesh_1"]
 geometry_parsed_geometry_type = 1
@@ -108,7 +108,7 @@ mesh = SubResource("Mesh_ground")
 [node name="Obstacles" type="Node3D" parent="." groups=["navmesh_source"]]
 
 [node name="WallA" type="StaticBody3D" parent="Obstacles"]
-transform = Transform3D(1.000000, 0.000000, 0.000000, 0.000000, 1.000000, 0.000000, 0.000000, 0.000000, 1.000000, 0, 1.5, -14)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -14)
 
 [node name="Shape" type="CollisionShape3D" parent="Obstacles/WallA"]
 shape = SubResource("Shape_wall")
@@ -117,7 +117,7 @@ shape = SubResource("Shape_wall")
 mesh = SubResource("Mesh_wall")
 
 [node name="WallB" type="StaticBody3D" parent="Obstacles"]
-transform = Transform3D(0.000000, 0.000000, -1.000000, 0.000000, 1.000000, 0.000000, 1.000000, 0.000000, 0.000000, -5, 1.5, -9)
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -5, 1.5, -9)
 
 [node name="Shape" type="CollisionShape3D" parent="Obstacles/WallB"]
 shape = SubResource("Shape_wall")
@@ -126,7 +126,7 @@ shape = SubResource("Shape_wall")
 mesh = SubResource("Mesh_wall")
 
 [node name="WallC" type="StaticBody3D" parent="Obstacles"]
-transform = Transform3D(0.000000, 0.000000, -1.000000, 0.000000, 1.000000, 0.000000, 1.000000, 0.000000, 0.000000, 6, 1.5, -6)
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 6, 1.5, -6)
 
 [node name="Shape" type="CollisionShape3D" parent="Obstacles/WallC"]
 shape = SubResource("Shape_wall")
@@ -135,7 +135,7 @@ shape = SubResource("Shape_wall")
 mesh = SubResource("Mesh_wall")
 
 [node name="Platform" type="StaticBody3D" parent="Obstacles"]
-transform = Transform3D(1.000000, 0.000000, 0.000000, 0.000000, 1.000000, 0.000000, 0.000000, 0.000000, 1.000000, 8, 0.4, 4)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0.4, 4)
 
 [node name="Shape" type="CollisionShape3D" parent="Obstacles/Platform"]
 shape = SubResource("Shape_platform")
@@ -144,7 +144,7 @@ shape = SubResource("Shape_platform")
 mesh = SubResource("Mesh_platform")
 
 [node name="Ramp" type="StaticBody3D" parent="Obstacles"]
-transform = Transform3D(1.000000, 0.000000, 0.000000, 0.000000, 0.970296, 0.241922, 0.000000, -0.241922, 0.970296, -9, 0.967688, 6)
+transform = Transform3D(1, 0, 0, 0, 0.969728, -0.244186, 0, 0.244186, 0.969728, -9, 0.8845, 6.1698)
 
 [node name="Shape" type="CollisionShape3D" parent="Obstacles/Ramp"]
 shape = SubResource("Shape_ramp")
@@ -162,7 +162,7 @@ shape = SubResource("Shape_platform")
 mesh = SubResource("Mesh_platform")
 
 [node name="Crate1" type="StaticBody3D" parent="Obstacles"]
-transform = Transform3D(-0.456604, 0.000000, -0.889670, 0.000000, 1.000000, 0.000000, 0.889670, 0.000000, -0.456604, -8.81, 0.6, -17.46)
+transform = Transform3D(-0.456604, 0, 0.88967, 0, 1, 0, -0.88967, 0, -0.456604, -8.81, 0.6, -17.46)
 
 [node name="Shape" type="CollisionShape3D" parent="Obstacles/Crate1"]
 shape = SubResource("Shape_crate")
@@ -171,7 +171,7 @@ shape = SubResource("Shape_crate")
 mesh = SubResource("Mesh_crate")
 
 [node name="Crate2" type="StaticBody3D" parent="Obstacles"]
-transform = Transform3D(0.409541, 0.000000, -0.912292, 0.000000, 1.000000, 0.000000, 0.912292, 0.000000, 0.409541, -21.38, 0.6, 1.79)
+transform = Transform3D(0.409541, 0, 0.912292, 0, 1, 0, -0.912292, 0, 0.409541, -21.38, 0.6, 1.79)
 
 [node name="Shape" type="CollisionShape3D" parent="Obstacles/Crate2"]
 shape = SubResource("Shape_crate")
@@ -180,7 +180,7 @@ shape = SubResource("Shape_crate")
 mesh = SubResource("Mesh_crate")
 
 [node name="Crate3" type="StaticBody3D" parent="Obstacles"]
-transform = Transform3D(0.993070, 0.000000, -0.117524, 0.000000, 1.000000, 0.000000, 0.117524, 0.000000, 0.993070, -22.1, 0.6, 0.37)
+transform = Transform3D(0.99307, 0, 0.117524, 0, 1, 0, -0.117524, 0, 0.99307, -22.1, 0.6, 0.37)
 
 [node name="Shape" type="CollisionShape3D" parent="Obstacles/Crate3"]
 shape = SubResource("Shape_crate")
@@ -189,7 +189,7 @@ shape = SubResource("Shape_crate")
 mesh = SubResource("Mesh_crate")
 
 [node name="Crate4" type="StaticBody3D" parent="Obstacles"]
-transform = Transform3D(0.959666, 0.000000, -0.281141, 0.000000, 1.000000, 0.000000, 0.281141, 0.000000, 0.959666, -3.32, 0.6, -21.51)
+transform = Transform3D(0.959666, 0, 0.281141, 0, 1, 0, -0.281141, 0, 0.959666, -3.32, 0.6, -21.51)
 
 [node name="Shape" type="CollisionShape3D" parent="Obstacles/Crate4"]
 shape = SubResource("Shape_crate")
@@ -198,7 +198,7 @@ shape = SubResource("Shape_crate")
 mesh = SubResource("Mesh_crate")
 
 [node name="Crate5" type="StaticBody3D" parent="Obstacles"]
-transform = Transform3D(0.925313, 0.000000, -0.379203, 0.000000, 1.000000, 0.000000, 0.379203, 0.000000, 0.925313, -3.77, 0.6, 16.34)
+transform = Transform3D(0.925313, 0, 0.379203, 0, 1, 0, -0.379203, 0, 0.925313, -3.77, 0.6, 16.34)
 
 [node name="Shape" type="CollisionShape3D" parent="Obstacles/Crate5"]
 shape = SubResource("Shape_crate")
@@ -207,7 +207,7 @@ shape = SubResource("Shape_crate")
 mesh = SubResource("Mesh_crate")
 
 [node name="Crate6" type="StaticBody3D" parent="Obstacles"]
-transform = Transform3D(-0.986537, 0.000000, -0.163539, 0.000000, 1.000000, 0.000000, 0.163539, 0.000000, -0.986537, -13.84, 0.6, 6.37)
+transform = Transform3D(-0.986537, 0, 0.163539, 0, 1, 0, -0.163539, 0, -0.986537, -13.84, 0.6, 6.37)
 
 [node name="Shape" type="CollisionShape3D" parent="Obstacles/Crate6"]
 shape = SubResource("Shape_crate")
@@ -216,7 +216,7 @@ shape = SubResource("Shape_crate")
 mesh = SubResource("Mesh_crate")
 
 [node name="Crate7" type="StaticBody3D" parent="Obstacles"]
-transform = Transform3D(-0.997219, 0.000000, -0.074528, 0.000000, 1.000000, 0.000000, 0.074528, 0.000000, -0.997219, 3.86, 0.6, -5.17)
+transform = Transform3D(-0.997219, 0, 0.074528, 0, 1, 0, -0.074528, 0, -0.997219, 3.86, 0.6, -5.17)
 
 [node name="Shape" type="CollisionShape3D" parent="Obstacles/Crate7"]
 shape = SubResource("Shape_crate")
@@ -225,7 +225,7 @@ shape = SubResource("Shape_crate")
 mesh = SubResource("Mesh_crate")
 
 [node name="Crate8" type="StaticBody3D" parent="Obstacles"]
-transform = Transform3D(0.613876, 0.000000, -0.789402, 0.000000, 1.000000, 0.000000, 0.789402, 0.000000, 0.613876, -22.67, 0.6, 17.92)
+transform = Transform3D(0.613876, 0, 0.789402, 0, 1, 0, -0.789402, 0, 0.613876, -22.67, 0.6, 17.92)
 
 [node name="Shape" type="CollisionShape3D" parent="Obstacles/Crate8"]
 shape = SubResource("Shape_crate")
@@ -234,7 +234,7 @@ shape = SubResource("Shape_crate")
 mesh = SubResource("Mesh_crate")
 
 [node name="Crate9" type="StaticBody3D" parent="Obstacles"]
-transform = Transform3D(0.566022, 0.000000, -0.824390, 0.000000, 1.000000, 0.000000, 0.824390, 0.000000, 0.566022, -17.79, 0.6, -19.11)
+transform = Transform3D(0.566022, 0, 0.82439, 0, 1, 0, -0.82439, 0, 0.566022, -17.79, 0.6, -19.11)
 
 [node name="Shape" type="CollisionShape3D" parent="Obstacles/Crate9"]
 shape = SubResource("Shape_crate")
@@ -243,7 +243,7 @@ shape = SubResource("Shape_crate")
 mesh = SubResource("Mesh_crate")
 
 [node name="Crate10" type="StaticBody3D" parent="Obstacles"]
-transform = Transform3D(-0.253556, 0.000000, -0.967321, 0.000000, 1.000000, 0.000000, 0.967321, 0.000000, -0.253556, 15.81, 0.6, -15.96)
+transform = Transform3D(-0.253556, 0, 0.967321, 0, 1, 0, -0.967321, 0, -0.253556, 15.81, 0.6, -15.96)
 
 [node name="Shape" type="CollisionShape3D" parent="Obstacles/Crate10"]
 shape = SubResource("Shape_crate")
@@ -252,7 +252,7 @@ shape = SubResource("Shape_crate")
 mesh = SubResource("Mesh_crate")
 
 [node name="Crate11" type="StaticBody3D" parent="Obstacles"]
-transform = Transform3D(-0.149432, 0.000000, -0.988772, 0.000000, 1.000000, 0.000000, 0.988772, 0.000000, -0.149432, 6.95, 0.6, -6.38)
+transform = Transform3D(-0.149432, 0, 0.988772, 0, 1, 0, -0.988772, 0, -0.149432, 6.95, 0.6, -6.38)
 
 [node name="Shape" type="CollisionShape3D" parent="Obstacles/Crate11"]
 shape = SubResource("Shape_crate")
@@ -261,7 +261,7 @@ shape = SubResource("Shape_crate")
 mesh = SubResource("Mesh_crate")
 
 [node name="Crate12" type="StaticBody3D" parent="Obstacles"]
-transform = Transform3D(0.797873, 0.000000, -0.602826, 0.000000, 1.000000, 0.000000, 0.602826, 0.000000, 0.797873, -21.86, 0.6, -22.02)
+transform = Transform3D(0.797873, 0, 0.602826, 0, 1, 0, -0.602826, 0, 0.797873, -21.86, 0.6, -22.02)
 
 [node name="Shape" type="CollisionShape3D" parent="Obstacles/Crate12"]
 shape = SubResource("Shape_crate")
@@ -270,7 +270,7 @@ shape = SubResource("Shape_crate")
 mesh = SubResource("Mesh_crate")
 
 [node name="Crate13" type="StaticBody3D" parent="Obstacles"]
-transform = Transform3D(0.551260, 0.000000, -0.834333, 0.000000, 1.000000, 0.000000, 0.834333, 0.000000, 0.551260, 9.02, 0.6, -3.62)
+transform = Transform3D(0.55126, 0, 0.834333, 0, 1, 0, -0.834333, 0, 0.55126, 9.02, 0.6, -3.62)
 
 [node name="Shape" type="CollisionShape3D" parent="Obstacles/Crate13"]
 shape = SubResource("Shape_crate")
@@ -279,7 +279,7 @@ shape = SubResource("Shape_crate")
 mesh = SubResource("Mesh_crate")
 
 [node name="Crate14" type="StaticBody3D" parent="Obstacles"]
-transform = Transform3D(-0.585227, 0.000000, -0.810870, 0.000000, 1.000000, 0.000000, 0.810870, 0.000000, -0.585227, -10.01, 0.6, 14.72)
+transform = Transform3D(-0.585227, 0, 0.81087, 0, 1, 0, -0.81087, 0, -0.585227, -10.01, 0.6, 14.72)
 
 [node name="Shape" type="CollisionShape3D" parent="Obstacles/Crate14"]
 shape = SubResource("Shape_crate")

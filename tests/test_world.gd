@@ -191,3 +191,25 @@ func test_death_screen_and_respawn() -> void:
 	await get_tree().process_frame
 	assert_false(hud.is_death_screen_visible())
 	assert_almost(player.stats.health, 100.0, 0.01)
+
+
+func test_ramp_leads_to_tower_pipe() -> void:
+	# 경사로를 걸어 올라가 탑 위의 쇠파이프를 줍는다(지형 배치 검증)
+	player.global_position = Vector3(-9, 0.2, 11.5)
+	player.rotation.y = 0.0
+	player.head.rotation.x = -0.45
+	await physics_frames(10)
+	player.move_input = Vector2(0, 1)
+	var pipe: Pickup = world.get_node("Pickups/p_pipe_1")
+	var max_y := 0.0
+	var got := false
+	for i in 300:
+		await get_tree().physics_frame
+		max_y = maxf(max_y, player.global_position.y)
+		if player.get_focused() == pipe:
+			player.move_input = Vector2.ZERO
+			got = player.try_interact()
+			break
+	assert_gt(max_y, 1.9, "탑 높이(2.1m)까지 올라감 (최고 %.2f)" % max_y)
+	assert_true(got, "탑 위 쇠파이프를 주움")
+	assert_eq(player.inventory.count_item("pipe"), 1)

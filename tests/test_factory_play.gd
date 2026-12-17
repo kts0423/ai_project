@@ -162,14 +162,31 @@ func test_turret_shoots_zombie_with_power_and_ammo() -> void:
 	fs.sim.insert(tm, "ammo", 10)
 	await physics_frames(20)
 	assert_eq(fs.shots_fired, 0, "전력 없으면 안 쏨")
+	var shot_sfx0 := int(Sfx.play_count.get("turret_shot", 0))
 	fs.sim.insert(fs.sim.get_machine(gen.piece_id), "wood", 2)
 	var hp0 := z.health
 	assert_true(await _wait_until(func() -> bool: return z.is_dead()), "포탑이 좀비를 쓰러뜨림")
 	assert_lt(z.health, hp0)
 	var used := 10 - int(tm.inputs.get("ammo", 0))
 	assert_eq(used, fs.shots_fired, "한 발에 탄약 1개")
+	assert_eq(int(Sfx.play_count.get("turret_shot", 0)) - shot_sfx0, fs.shots_fired, "쏠 때마다 총소리")
 	var dmg := float(MachineDB.get_def("turret")["damage"])
 	assert_eq(used, ceili(float(ZombieDB.get_type("walker")["health"]) / dmg), "워커 체력 / 한 발 피해")
+
+
+func test_generator_hum_while_running() -> void:
+	var gen := _machine("generator", Vector3(0, 0, 6))
+	_machine("drill", Vector3(2.6, 0, 6))
+	await physics_frames(3)
+	assert_true(gen.get_node_or_null("Hum") == null or not gen.get_node("Hum").playing, "연료 없으면 조용함")
+	fs.sim.insert(fs.sim.get_machine(gen.piece_id), "wood", 1)
+	var on := await _wait_until(func() -> bool: return gen.get_node_or_null("Hum") != null and gen.get_node("Hum").playing, 4000)
+	assert_true(on, "돌아가면 발전기 소리")
+	var m := fs.sim.get_machine(gen.piece_id)
+	m.inputs.clear()
+	m.fuel_left = 0.0
+	var off := await _wait_until(func() -> bool: return not gen.get_node("Hum").playing, 4000)
+	assert_true(off, "연료가 떨어지면 멈춤 (상태 %s)" % m.status)
 
 
 func test_turret_targets_bloater_first() -> void:

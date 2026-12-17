@@ -85,13 +85,14 @@ func _run_selfcheck() -> void:
 		"build=%s" % build_result,
 		"factory=%s" % factory_result,
 		"raid=%s" % raid_result,
+		"audio=%s" % ("OK(%d sounds)" % Sfx.cfg.get("sounds", {}).size() if Sfx.validate().is_empty() else "FAIL(%s)" % ", ".join(Sfx.validate())),
 		"native=%s" % NativeStatus.describe(),
 		"fps=%d" % Engine.get_frames_per_second(),
 	]
 	var ok: bool = player.is_on_floor() and ItemDB.get_all_ids().size() > 0 \
 		and ItemDB.load_errors.is_empty() and CraftingDB.load_errors.is_empty() and LootDB.load_errors.is_empty() \
 		and StructureDB.load_errors.is_empty() and build_result.begins_with("OK") \
-		and MachineDB.load_errors.is_empty() and factory_result.begins_with("OK") and raid_result.begins_with("OK") \
+		and MachineDB.load_errors.is_empty() and factory_result.begins_with("OK") and raid_result.begins_with("OK") and Sfx.validate().is_empty() \
 		and chunks.chunks.size() >= 9 and nav_ok and spawner.active_count() > 0 and buildings > 0
 	lines.append("RESULT=%s" % ("PASS" if ok else "FAIL"))
 	var text := "\n".join(lines)

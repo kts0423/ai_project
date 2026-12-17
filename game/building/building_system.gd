@@ -333,6 +333,7 @@ func _on_piece_destroyed(piece: StructurePiece) -> void:
 func destroy(piece: StructurePiece) -> int:
 	if piece == null or not pieces.has(piece.piece_id):
 		return 0
+	Sfx.play("break", piece.global_position + Vector3.UP * 0.5)
 	_remove(piece, false)
 	return recompute_stability(true).size()
 

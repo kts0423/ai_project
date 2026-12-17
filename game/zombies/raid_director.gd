@@ -111,6 +111,7 @@ func _physics_process(delta: float) -> void:
 	if not active and is_raid_day(day) and raid_day != day:
 		if hour >= float(rc.get("warning_hour", 17.0)) and warned_day != day:
 			warned_day = day
+			EventBus.raid_state_changed.emit("warning")
 			EventBus.notification.emit("오늘 밤 %d시에 습격이 옵니다(%d번째). 기지를 준비하세요" % [int(rc.get("start_hour", 21.0)), raid_index(day)])
 		if hour >= float(rc.get("start_hour", 21.0)):
 			start_raid()
@@ -146,6 +147,7 @@ func start_raid() -> void:
 	elapsed = 0.0
 	night_raid = WorldTime.is_night()
 	last_result = ""
+	EventBus.raid_state_changed.emit("started")
 	EventBus.notification.emit("습격 시작! 웨이브 %d개, 웨이브마다 %d마리" % [waves_total, wave_size])
 
 
@@ -175,6 +177,7 @@ func spawn_wave() -> int:
 		n += 1
 	waves_spawned += 1
 	spawned_total += n
+	EventBus.raid_state_changed.emit("wave")
 	EventBus.notification.emit("웨이브 %d/%d: %d마리가 몰려옵니다" % [waves_spawned, waves_total, n])
 	return n
 
@@ -216,6 +219,7 @@ func end_raid(result: String) -> void:
 	if sp != null:
 		for z in sp.get_active():
 			z.hunting = false
+	EventBus.raid_state_changed.emit("ended")
 	if result == "survived":
 		EventBus.notification.emit("습격을 모두 막아냈습니다!")
 	elif result == "dawn":

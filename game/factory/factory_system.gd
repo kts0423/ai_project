@@ -234,6 +234,23 @@ func _update_lamps() -> void:
 		var p := machine_piece(id)
 		if p != null:
 			p.set_lamp(lamp_color(m.status))
+			if m.type == "generator":
+				_set_hum(p, m.status == "working")
+
+
+## 돌아가는 발전기 소음(반복 소리를 기계에 붙여 두고 켜고 끈다).
+func _set_hum(p: StructurePiece, on: bool) -> void:
+	var hum: AudioStreamPlayer3D = p.get_node_or_null("Hum")
+	if hum == null:
+		if not on:
+			return
+		hum = Sfx.loop_at("generator", p)
+		hum.name = "Hum"
+		hum.position = Vector3(0, 0.8, 0)
+	if on and not hum.playing:
+		hum.play()
+	elif not on and hum.playing:
+		hum.stop()
 
 
 static func lamp_color(status: String) -> Color:
@@ -313,6 +330,7 @@ func _update_turrets(delta: float) -> void:
 		if sim.turret_consume(m):
 			st["cool"] = sim.turret_interval(m)
 			shots_fired += 1
+			Sfx.play("turret_shot", piece.turret_head.global_position)
 			z.take_damage(float(m.def.get("damage", 15.0)), piece)
 			if piece.muzzle_flash != null:
 				piece.muzzle_flash.visible = true

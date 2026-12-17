@@ -43,6 +43,10 @@ var screams := 0
 var scream_left := 0.0
 var fuse_left := -1.0
 var exploded := false
+## 다음 신음 소리까지 남은 시간
+var groan_left := 0.0
+const GROAN_MIN_SEC := 5.0
+const GROAN_MAX_SEC := 12.0
 var _rng := RandomNumberGenerator.new()
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 ## 몸 색(종류별). 재질은 같은 색·빛끼리 함께 쓴다(좀비마다 만들면 그리기 비용이 늘어난다).
@@ -96,6 +100,7 @@ func activate(p_type: String, pos: Vector3, seed_value: int = 0) -> void:
 	_set_look(NO_GLOW)
 	think_left = _rng.randf() * 0.2
 	idle_left = _rng.randf_range(0.5, 3.0)
+	groan_left = _rng.randf_range(1.0, GROAN_MAX_SEC)
 	_set_enabled(true)
 	_set_state(State.IDLE)
 
@@ -194,6 +199,7 @@ func _light_fuse() -> void:
 		return
 	fuse_left = float(_special("fuse", 0.8))
 	_set_look(FUSE_GLOW)
+	Sfx.play("fuse", global_position + Vector3.UP)
 
 
 ## 폭발: 주변 플레이어·건축물·좀비에게 거리에 따라 줄어드는 피해.
@@ -232,6 +238,7 @@ func explode() -> void:
 	for z: Zombie in victims:
 		z.take_damage(float(_special("zombie_damage", 40.0)) * _falloff(z.global_position.distance_to(global_position), r))
 	EventBus.noise_emitted.emit(global_position, 22.0)
+	Sfx.play("explosion", center)
 	_spawn_blast(center, r)
 	if state != State.DEAD:
 		health = 0.0
@@ -374,6 +381,10 @@ func _physics_process(delta: float) -> void:
 		return
 	if scream_left > 0.0:
 		scream_left -= delta
+	groan_left -= delta
+	if groan_left <= 0.0:
+		groan_left = _rng.randf_range(GROAN_MIN_SEC, GROAN_MAX_SEC)
+		Sfx.play("groan", global_position + Vector3.UP * 1.5)
 	if fuse_left >= 0.0:
 		fuse_left -= delta
 		if fuse_left <= 0.0:
@@ -415,6 +426,7 @@ func _physics_process(delta: float) -> void:
 					_light_fuse()
 				elif attack_left <= 0.0 and dist <= float(cfg["attack_range"]) + 0.3:
 					attack_left = float(cfg["attack_cooldown"])
+					Sfx.play("zombie_attack", global_position + Vector3.UP * 1.5)
 					if p.has_method("apply_damage"):
 						p.apply_damage(float(cfg["damage"]), _rng.randf() < float(cfg["bleed_chance"]))
 	# 길을 막은 건축물을 부수는 중이면 멈춰서 공격한다
@@ -483,6 +495,7 @@ func _update_bash() -> bool:
 		bash_hits += 1
 		var dmg := float(cfg["damage"]) * float(cfg.get("structure_damage_multiplier", 1.0))
 		EventBus.zombie_bash_noise.emit(global_position, BASH_NOISE, last_known_pos, self)
+		Sfx.play(Sfx.hit_sound_for_tier(bash_target.tier), bash_target.global_position + Vector3.UP)
 		bash_target.apply_damage(dmg)
 	return true
 

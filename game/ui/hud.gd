@@ -277,6 +277,8 @@ func set_inventory_open(open: bool) -> void:
 		close_machine()
 	if open and crafting_open:
 		set_crafting_open(false)
+	if inventory_open != open:
+		Sfx.play_ui("ui_click")
 	inventory_open = open
 	_inv_panel.visible = open
 	if open:
@@ -290,6 +292,8 @@ func set_crafting_open(open: bool) -> void:
 		close_machine()
 	if open and inventory_open:
 		set_inventory_open(false)
+	if crafting_open != open:
+		Sfx.play_ui("ui_click")
 	crafting_open = open
 	_craft_panel.visible = open
 	if open:
@@ -317,6 +321,7 @@ func open_machine(piece: Node) -> void:
 		set_crafting_open(false)
 	_mach_piece = piece
 	machine_open = true
+	Sfx.play_ui("ui_click")
 	_mach_opened_frame = Engine.get_process_frames()
 	_mach_panel.visible = true
 	refresh_machine()
@@ -363,6 +368,7 @@ func _on_machine_action(index: int) -> void:
 	if p == null or index < 0 or index >= _mach_actions.size() or _mach_piece == null:
 		return
 	var a: Dictionary = _mach_actions[index]
+	Sfx.play_ui("ui_click")
 	match str(a.get("kind", "")):
 		"insert":
 			GameCommands.request_machine_insert(p, _mach_piece, str(a["item"]))

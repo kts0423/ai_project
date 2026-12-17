@@ -1,0 +1,354 @@
+#!/usr/bin/env python3
+"""효과음 합성기(개발용). 모든 소리를 수식으로 직접 만든다(외부 녹음·샘플 없음 → 라이선스 문제 없음).
+실행: python3 tools/gen_sfx.py  →  assets/sfx/*.wav (22050Hz, 16비트, 모노)
+같은 시드로 항상 같은 파일이 나온다.
+"""
+import os
+import sys
+import wave
+
+import numpy as np
+
+SR = 22050
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "sfx")
+rng = np.random.default_rng(20261217)
+
+
+def t_axis(dur):
+    return np.arange(int(SR * dur)) / SR
+
+
+def noise(dur):
+    return rng.uniform(-1.0, 1.0, int(SR * dur))
+
+
+def fft_filter(x, lo=0.0, hi=None):
+    """주파수 영역에서 lo~hi Hz만 남긴다(부드러운 경계)."""
+    n = len(x)
+    spec = np.fft.rfft(x)
+    f = np.fft.rfftfreq(n, 1.0 / SR)
+    g = np.ones_like(f)
+    if lo > 0:
+        g *= 1.0 / (1.0 + (lo / np.maximum(f, 1e-3)) ** 4)
+    if hi is not None:
+        g *= 1.0 / (1.0 + (f / hi) ** 4)
+    return np.fft.irfft(spec * g, n)
+
+
+def sweep_filter(x, lo_start, lo_end, width, steps=24):
+    """시간에 따라 통과 대역이 움직이는 필터(구간별로 나눠 처리 후 겹쳐 잇기)."""
+    n = len(x)
+    out = np.zeros(n)
+    seg = n // steps
+    win = np.hanning(seg * 2)
+    for i in range(steps):
+        a = max(0, i * seg - seg // 2)
+        b = min(n, a + seg * 2)
+        c = lo_start + (lo_end - lo_start) * (i / max(1, steps - 1))
+        part = fft_filter(x[a:b], c, c + width)
+        out[a:b] += part * win[: b - a]
+    return out
+
+
+def env_exp(dur, tau, attack=0.002):
+    t = t_axis(dur)
+    e = np.exp(-t / tau)
+    a = int(SR * attack)
+    if a > 0:
+        e[:a] *= np.linspace(0, 1, a)
+    return e
+
+
+def env_ar(dur, attack, release):
+    n = int(SR * dur)
+    e = np.ones(n)
+    a = max(1, int(SR * attack))
+    r = max(1, int(SR * release))
+    e[:a] = np.linspace(0, 1, a)
+    e[-r:] *= np.linspace(1, 0, r)
+    return e
+
+
+def sine(freq, dur, phase=0.0):
+    t = t_axis(dur)
+    if np.isscalar(freq):
+        return np.sin(2 * np.pi * freq * t + phase)
+    return np.sin(2 * np.pi * np.cumsum(freq) / SR + phase)
+
+
+def saw(freq, dur):
+    """주파수 배열(또는 값)을 따라가는 톱니파(대역 제한 없이, 뒤에서 저역 통과)."""
+    n = int(SR * dur)
+    f = np.full(n, freq) if np.isscalar(freq) else freq[:n]
+    ph = np.cumsum(f) / SR
+    return 2.0 * (ph - np.floor(ph + 0.5))
+
+
+def decaying_partials(freqs, taus, dur, amps=None):
+    t = t_axis(dur)
+    out = np.zeros_like(t)
+    amps = amps or [1.0] * len(freqs)
+    for f, tau, a in zip(freqs, taus, amps):
+        out += a * np.sin(2 * np.pi * f * t + rng.uniform(0, 6.28)) * np.exp(-t / tau)
+    return out
+
+
+def normalize(x, peak=0.8):
+    m = np.max(np.abs(x))
+    return x * (peak / m) if m > 0 else x
+
+
+def fade_edges(x, ms=4):
+    k = int(SR * ms / 1000)
+    if k > 0 and len(x) > 2 * k:
+        x[:k] *= np.linspace(0, 1, k)
+        x[-k:] *= np.linspace(1, 0, k)
+    return x
+
+
+def make_loop(x, xfade=0.25):
+    """끝부분을 앞부분에 겹쳐 이음매 없는 반복 소리로."""
+    k = int(SR * xfade)
+    body = x[:-k].copy()
+    tail = x[-k:]
+    ramp = np.linspace(0, 1, k)
+    body[:k] = body[:k] * ramp + tail * (1 - ramp)
+    return body
+
+
+def write(name, x, peak=0.8, loop=False):
+    x = normalize(np.asarray(x, dtype=np.float64), peak)
+    if not loop:
+        x = fade_edges(x)
+    data = (np.clip(x, -1, 1) * 32767).astype("<i2").tobytes()
+    path = os.path.join(OUT, name + ".wav")
+    with wave.open(path, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(SR)
+        w.writeframes(data)
+    return path
+
+
+# --- 소리 정의 ---
+
+def step(i):
+    d = 0.14
+    thump = sine(70 + 12 * i, d) * env_exp(d, 0.025)
+    grit = fft_filter(noise(d), 200, 1400 + 150 * i) * env_exp(d, 0.035)
+    return 0.7 * thump + grit
+
+
+def swing():
+    d = 0.26
+    x = sweep_filter(noise(d), 500, 2200, 900)
+    return x * np.sin(np.linspace(0, np.pi, len(x))) ** 2
+
+
+def hit_flesh():
+    d = 0.22
+    return 0.9 * sine(105, d) * env_exp(d, 0.04) + fft_filter(noise(d), 300, 1800) * env_exp(d, 0.03)
+
+
+def hit_wood():
+    d = 0.3
+    return decaying_partials([210, 455, 760, 1180], [0.07, 0.05, 0.035, 0.02], d) + 0.4 * fft_filter(noise(d), 1500, 6000) * env_exp(d, 0.006)
+
+
+def hit_stone():
+    d = 0.24
+    return decaying_partials([880, 1650, 2580, 3400], [0.03, 0.025, 0.018, 0.012], d) + 0.6 * fft_filter(noise(d), 2000, 8000) * env_exp(d, 0.008)
+
+
+def hit_metal():
+    d = 0.6
+    return decaying_partials([523, 1172, 1838, 2697, 3410], [0.22, 0.15, 0.11, 0.07, 0.05], d, [1, 0.7, 0.5, 0.35, 0.2]) + 0.3 * fft_filter(noise(d), 3000, 9000) * env_exp(d, 0.005)
+
+
+def formant(x, centers, width=180):
+    return sum(fft_filter(x, c - width / 2, c + width / 2) * g for c, g in centers)
+
+
+def groan(i):
+    d = 1.2 + 0.2 * i
+    n = int(SR * d)
+    t = np.arange(n) / SR
+    f0 = (90 + 10 * i) * (1.0 - 0.18 * t / d) * (1 + 0.03 * np.sin(2 * np.pi * (5 + i) * t)) * (1 + 0.02 * rng.standard_normal(n).cumsum() / np.sqrt(n))
+    src = saw(f0, d) + 0.25 * noise(d)
+    x = formant(src, [(480 + 40 * i, 1.0), (1050, 0.6), (2400, 0.15)], 220)
+    return x * env_ar(d, 0.25, 0.45)
+
+
+def zombie_attack():
+    d = 0.5
+    t = t_axis(d)
+    src = saw(150 * (1 + 0.1 * np.sin(2 * np.pi * 3 * t)), d) * (0.6 + 0.4 * np.sign(np.sin(2 * np.pi * 32 * t))) + 0.5 * noise(d)
+    return formant(src, [(650, 1.0), (1300, 0.7)], 300) * env_ar(d, 0.03, 0.2)
+
+
+def zombie_death():
+    d = 1.0
+    t = t_axis(d)
+    src = saw(120 * np.exp(-t * 0.8), d) + 0.3 * noise(d)
+    return formant(src, [(420, 1.0), (900, 0.5)], 200) * env_ar(d, 0.05, 0.6)
+
+
+def scream():
+    d = 1.3
+    n = int(SR * d)
+    t = np.arange(n) / SR
+    f0 = 720 * (1 + 0.12 * np.sin(2 * np.pi * 0.7 * t)) * (1 + 0.04 * np.sin(2 * np.pi * 11 * t))
+    src = saw(f0, d) + 0.6 * noise(d)
+    x = formant(src, [(1100, 0.7), (2600, 1.0), (3600, 0.5)], 500)
+    return x * env_ar(d, 0.06, 0.5)
+
+
+def fuse():
+    d = 0.8
+    hiss = fft_filter(noise(d), 3000, 9000) * 0.5
+    crackle = np.zeros(int(SR * d))
+    for k in rng.integers(0, len(crackle) - 50, 40):
+        crackle[k:k + 30] += rng.uniform(-1, 1) * np.exp(-np.arange(30) / 6.0)
+    return (hiss + crackle) * env_ar(d, 0.02, 0.1)
+
+
+def explosion():
+    d = 1.9
+    t = t_axis(d)
+    rumble = fft_filter(noise(d), 20, 1500) * np.exp(-t / 0.45)
+    crack = fft_filter(noise(d), 800, 7000) * np.exp(-t / 0.06)
+    sub = sine(42 * np.exp(-t * 0.6), d) * np.exp(-t / 0.5)
+    return 1.0 * rumble + 0.6 * crack + 1.2 * sub
+
+
+def turret_shot():
+    d = 0.4
+    t = t_axis(d)
+    crack = fft_filter(noise(d), 1200, 9000) * np.exp(-t / 0.012)
+    body = sine(160 * np.exp(-t * 3), d) * np.exp(-t / 0.05)
+    tail = fft_filter(noise(d), 200, 2500) * np.exp(-t / 0.12) * 0.35
+    return crack + 0.8 * body + tail
+
+
+def build_place():
+    d = 0.35
+    return decaying_partials([140, 310, 520], [0.08, 0.05, 0.03], d) + 0.5 * fft_filter(noise(d), 400, 3000) * env_exp(d, 0.05)
+
+
+def break_crunch():
+    d = 0.7
+    out = np.zeros(int(SR * d))
+    for k in sorted(rng.integers(0, int(SR * 0.4), 14)):
+        seg = fft_filter(noise(0.08), 300, 5000) * env_exp(0.08, 0.02)
+        out[k:k + len(seg)] += seg[: len(out) - k] * rng.uniform(0.4, 1.0)
+    return out + 0.6 * decaying_partials([180, 390], [0.1, 0.06], d)
+
+
+def pickup():
+    d = 0.13
+    t = t_axis(d)
+    return sine(660 + 2600 * t, d) * env_ar(d, 0.005, 0.06)
+
+
+def ui_click():
+    d = 0.045
+    return fft_filter(noise(d), 1500, 6000) * env_exp(d, 0.006) + 0.5 * sine(1800, d) * env_exp(d, 0.01)
+
+
+def craft_done():
+    d = 0.45
+    a = sine(660, d) * env_exp(d, 0.12)
+    b = np.zeros_like(a)
+    k = int(SR * 0.12)
+    b[k:] = sine(990, d - 0.12)[: len(b) - k] * env_exp(d - 0.12, 0.15)[: len(b) - k]
+    return a + b
+
+
+def raid_horn():
+    d = 2.6
+    t = t_axis(d)
+    vib = 1 + 0.006 * np.sin(2 * np.pi * 5 * t)
+    src = saw(110 * vib, d) + 0.7 * saw(165 * vib, d)
+    return fft_filter(src, 60, 900) * env_ar(d, 0.35, 0.9)
+
+
+def player_hurt():
+    d = 0.3
+    t = t_axis(d)
+    return 0.8 * sine(90, d) * env_exp(d, 0.05) + formant(noise(d), [(700, 1.0), (1500, 0.4)], 300) * np.exp(-t / 0.08)
+
+
+def player_death():
+    d = 1.3
+    t = t_axis(d)
+    return sine(70, d) * np.exp(-t / 0.15) + 0.6 * sine(220 * np.exp(-t * 1.2), d) * env_ar(d, 0.05, 0.8)
+
+
+def door():
+    # 삐걱(톱니파 음높이 흔들림) 뒤에 나무 닫힘 소리
+    d = 0.55
+    n = int(SR * d)
+    t = np.arange(n) / SR
+    f0 = 230 + 60 * np.sin(2 * np.pi * 1.3 * t) + 8 * rng.standard_normal(n)
+    creak = fft_filter(saw(f0, d) * (0.5 + 0.5 * (np.sin(2 * np.pi * 37 * t) > 0)), 150, 2500) * env_ar(d, 0.05, 0.2)
+    knock = hit_wood()
+    out = 0.6 * creak
+    k = n - len(knock) if len(knock) < n else 0
+    out[k:] += knock[: n - k]
+    return out
+
+
+def generator_loop():
+    # 25Hz 엔진 박동의 배음(정수 주기라 이어 붙여도 이음매가 없다)
+    d = 2.0
+    t = t_axis(d)
+    x = np.zeros_like(t)
+    for h, a in [(1, 1.0), (2, 0.8), (3, 0.5), (4, 0.4), (6, 0.25), (8, 0.15)]:
+        x += a * np.sin(2 * np.pi * 25 * h * t + h)
+    x *= 0.75 + 0.25 * np.sin(2 * np.pi * 12.5 * t)
+    return x + 0.25 * fft_filter(noise(d), 100, 1200)
+
+
+def rain_loop():
+    d = 4.5
+    bed = fft_filter(noise(d), 400, 6000)
+    drops = np.zeros(int(SR * d))
+    for k in rng.integers(0, len(drops) - 200, 260):
+        seg = fft_filter(noise(0.01), 2500, 9000) * np.exp(-np.arange(int(SR * 0.01)) / 25.0)
+        drops[k:k + len(seg)] += seg * rng.uniform(0.2, 1.0)
+    return make_loop(bed * 0.6 + drops)
+
+
+def wind_loop():
+    d = 6.5
+    t = t_axis(d)
+    low = fft_filter(noise(d), 60, 500)
+    mid = fft_filter(noise(d), 300, 1200)
+    lfo = 0.6 + 0.4 * np.sin(2 * np.pi * 0.23 * t) * np.sin(2 * np.pi * 0.09 * t + 1.0)
+    return make_loop(low * lfo + 0.4 * mid * (1 - lfo))
+
+
+SOUNDS = {
+    "step_1": lambda: step(0), "step_2": lambda: step(1), "step_3": lambda: step(2), "step_4": lambda: step(3),
+    "swing": swing, "hit_flesh": hit_flesh, "hit_wood": hit_wood, "hit_stone": hit_stone, "hit_metal": hit_metal,
+    "groan_1": lambda: groan(0), "groan_2": lambda: groan(1), "groan_3": lambda: groan(2),
+    "zombie_attack": zombie_attack, "zombie_death": zombie_death, "scream": scream, "fuse": fuse,
+    "explosion": explosion, "turret_shot": turret_shot, "build_place": build_place, "break": break_crunch,
+    "pickup": pickup, "ui_click": ui_click, "craft_done": craft_done, "raid_horn": raid_horn,
+    "player_hurt": player_hurt, "player_death": player_death, "door": door,
+}
+LOOPS = {"generator_loop": generator_loop, "rain_loop": rain_loop, "wind_loop": wind_loop}
+
+
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    for name, fn in SOUNDS.items():
+        write(name, fn())
+    for name, fn in LOOPS.items():
+        write(name, fn(), peak=0.7, loop=True)
+    total = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT) if f.endswith(".wav"))
+    print("wrote %d sounds, %.1f KB" % (len(SOUNDS) + len(LOOPS), total / 1024))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

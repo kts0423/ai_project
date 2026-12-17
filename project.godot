@@ -23,6 +23,7 @@ StructureDB="*res://game/building/structure_db.gd"
 GameCommands="*res://game/core/game_commands.gd"
 SaveSystem="*res://game/save/save_system.gd"
 WorldTime="*res://game/world/world_time.gd"
+Sfx="*res://game/audio/sfx.gd"
 
 [display]
 

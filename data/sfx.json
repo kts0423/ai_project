@@ -1,0 +1,39 @@
+{
+	"version": 1,
+	"pool_size": 24,
+	"sounds": {
+		"step": {"files": ["step_1", "step_2", "step_3", "step_4"], "volume_db": -14.0, "pitch_var": 0.08, "max_distance": 18.0},
+		"swing": {"files": ["swing"], "volume_db": -10.0, "pitch_var": 0.1, "max_distance": 15.0},
+		"hit_flesh": {"files": ["hit_flesh"], "volume_db": -6.0, "pitch_var": 0.12, "max_distance": 25.0},
+		"hit_wood": {"files": ["hit_wood"], "volume_db": -6.0, "pitch_var": 0.1, "max_distance": 30.0},
+		"hit_stone": {"files": ["hit_stone"], "volume_db": -6.0, "pitch_var": 0.1, "max_distance": 30.0},
+		"hit_metal": {"files": ["hit_metal"], "volume_db": -8.0, "pitch_var": 0.1, "max_distance": 35.0},
+		"groan": {"files": ["groan_1", "groan_2", "groan_3"], "volume_db": -12.0, "pitch_var": 0.12, "max_distance": 30.0},
+		"zombie_attack": {"files": ["zombie_attack"], "volume_db": -6.0, "pitch_var": 0.1, "max_distance": 25.0},
+		"zombie_death": {"files": ["zombie_death"], "volume_db": -8.0, "pitch_var": 0.12, "max_distance": 35.0},
+		"scream": {"files": ["scream"], "volume_db": -2.0, "pitch_var": 0.06, "max_distance": 70.0},
+		"fuse": {"files": ["fuse"], "volume_db": -6.0, "pitch_var": 0.05, "max_distance": 25.0},
+		"explosion": {"files": ["explosion"], "volume_db": 0.0, "pitch_var": 0.08, "max_distance": 90.0},
+		"turret_shot": {"files": ["turret_shot"], "volume_db": -6.0, "pitch_var": 0.06, "max_distance": 60.0},
+		"build_place": {"files": ["build_place"], "volume_db": -6.0, "pitch_var": 0.08, "max_distance": 30.0},
+		"break": {"files": ["break"], "volume_db": -4.0, "pitch_var": 0.08, "max_distance": 45.0},
+		"door": {"files": ["door"], "volume_db": -8.0, "pitch_var": 0.06, "max_distance": 20.0},
+		"generator": {"files": ["generator_loop"], "volume_db": -14.0, "pitch_var": 0.0, "max_distance": 22.0, "loop": true},
+		"pickup": {"files": ["pickup"], "volume_db": -12.0, "pitch_var": 0.05, "ui": true},
+		"ui_click": {"files": ["ui_click"], "volume_db": -10.0, "pitch_var": 0.0, "ui": true},
+		"craft_done": {"files": ["craft_done"], "volume_db": -10.0, "pitch_var": 0.0, "ui": true},
+		"raid_horn": {"files": ["raid_horn"], "volume_db": -4.0, "pitch_var": 0.0, "ui": true},
+		"player_hurt": {"files": ["player_hurt"], "volume_db": -6.0, "pitch_var": 0.1, "ui": true},
+		"player_death": {"files": ["player_death"], "volume_db": -4.0, "pitch_var": 0.0, "ui": true},
+		"rain": {"files": ["rain_loop"], "volume_db": 0.0, "pitch_var": 0.0, "ui": true, "loop": true},
+		"wind": {"files": ["wind_loop"], "volume_db": 0.0, "pitch_var": 0.0, "ui": true, "loop": true}
+	},
+	"ambient": {
+		"wind_db": {"clear": -26.0, "cloudy": -22.0, "fog": -28.0, "rain": -20.0, "storm": -12.0},
+		"rain_db": {"rain": -14.0, "storm": -8.0},
+		"sheltered_db": -8.0,
+		"night_wind_db": 3.0
+	},
+	"groan_interval": [5.0, 12.0],
+	"groan_hear_distance": 30.0
+}

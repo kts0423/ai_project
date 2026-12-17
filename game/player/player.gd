@@ -22,6 +22,13 @@ const FISTS := {"damage": 8.0, "range": 1.7, "cooldown": 0.5, "stamina": 5.0, "n
 ## false면 키보드·마우스를 읽지 않고 아래 값만 쓴다(테스트, 원격 입력용).
 @export var use_device_input := true
 ## x = 오른쪽(+)/왼쪽(-), y = 앞(+)/뒤(-)
+## 발소리 보폭(m)·착지 소리 기준 체공 시간
+const STRIDE_WALK := 2.0
+const STRIDE_SPRINT := 2.8
+const LAND_SOUND_AIR_SEC := 0.35
+var footsteps := 0
+var _step_dist := 0.0
+var _air_time := 0.0
 var move_input := Vector2.ZERO
 var sprint_input := false
 
@@ -123,6 +130,7 @@ func _physics_process(delta: float) -> void:
 	if is_on_floor() and dir.length() > 0.1:
 		try_step_up(Vector3(velocity.x, 0.0, velocity.z) * delta)
 	move_and_slide()
+	_update_footsteps(delta)
 
 	var moving := Vector2(velocity.x, velocity.z).length() > 0.5
 	stats.tick(delta, is_sprinting and moving, WorldTime.ambient_temperature(), WorldTime.is_wet() and not is_sheltered())
@@ -130,6 +138,26 @@ func _physics_process(delta: float) -> void:
 	if global_position.y < FALL_RESPAWN_Y:
 		respawn()
 	_update_focus()
+
+
+## 발소리: 걸은 거리만큼(달리면 보폭이 넓고 소리가 크다), 높이서 떨어지면 착지 소리.
+func _update_footsteps(delta: float) -> void:
+	if not is_on_floor():
+		_air_time += delta
+		return
+	if _air_time > LAND_SOUND_AIR_SEC:
+		Sfx.play_ui("step", 4.0)
+		footsteps += 1
+	_air_time = 0.0
+	var hv := Vector2(velocity.x, velocity.z).length()
+	if hv < 0.5:
+		return
+	_step_dist += hv * delta
+	var stride := STRIDE_SPRINT if is_sprinting else STRIDE_WALK
+	if _step_dist >= stride:
+		_step_dist -= stride
+		Sfx.play_ui("step", 3.0 if is_sprinting else 0.0)
+		footsteps += 1
 
 
 ## 앞이 낮은 턱으로 막혀 있으면 그 위로 올라선다. 올라섰으면 true.
@@ -208,6 +236,7 @@ func try_attack() -> Dictionary:
 	var result := GameCommands.request_melee(self)
 	if result.get("attacked", false):
 		_play_swing()
+		Sfx.play_ui("swing")
 	return result
 
 

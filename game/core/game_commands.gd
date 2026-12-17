@@ -2,6 +2,8 @@
 ## 지금은 로컬에서 바로 실행하지만, 멀티플레이 때는 서버가 같은 검증을 거쳐 실행한다(서버 권한 구조).
 extends Node
 
+## 채집 대상별 타격음
+const HARVEST_SOUNDS := {"tree": "hit_wood", "rock": "hit_stone", "scrap": "hit_metal", "bush": "step"}
 const MAX_INTERACT_DISTANCE := 3.5
 const LAYER_WORLD := 1
 const LAYER_ZOMBIE := 8
@@ -51,6 +53,7 @@ func request_harvest(player: Node, node: Node) -> int:
 		EventBus.notification.emit("인벤토리가 가득 찼습니다")
 		return 0
 	node.take_yield(got)
+	Sfx.play(HARVEST_SOUNDS.get(str(node.get("kind")), "hit_wood"), node.global_position + Vector3.UP)
 	EventBus.item_picked_up.emit(node.item_id, got)
 	EventBus.notification.emit("%s x%d 획득" % [ItemDB.get_display_name(node.item_id), got])
 	EventBus.noise_emitted.emit(node.global_position, HARVEST_NOISE)
@@ -141,6 +144,7 @@ func request_craft(player: Node, recipe_id: String) -> bool:
 		EventBus.notification.emit("인벤토리 공간이 부족합니다")
 		return false
 	EventBus.notification.emit("%s 제작 완료" % CraftingDB.get_display_name(recipe_id))
+	Sfx.play_ui("craft_done")
 	EventBus.noise_emitted.emit(player.global_position, 3.0)
 	return true
 
@@ -166,6 +170,7 @@ func request_melee(player: Node) -> Dictionary:
 	if target != null and target.has_method("take_damage"):
 		var dmg := float(w["damage"])
 		target.take_damage(dmg, player)
+		Sfx.play("hit_flesh", hit["position"])
 		result["hit"] = true
 		result["target"] = target
 		result["damage"] = dmg
@@ -216,6 +221,8 @@ func request_place(player: Node, type: String, aim: Dictionary, rot_steps := 0) 
 		return out
 	_take_all(player, c)
 	out["piece"] = bs.place(type, ev["xform"], ev["depth"], "", 0, bool(ev.get("grounded", false)))
+	if out["piece"] != null:
+		Sfx.play("build_place", out["piece"].global_position)
 	out["ok"] = true
 	EventBus.noise_emitted.emit(player.global_position, BUILD_NOISE)
 	return out
@@ -244,6 +251,7 @@ func request_upgrade(player: Node, piece: Node) -> bool:
 		return false
 	_take_all(player, c)
 	piece.set_tier(nt)
+	Sfx.play(Sfx.hit_sound_for_tier(nt), piece.global_position + Vector3.UP)
 	EventBus.notification.emit("%s(으)로 강화" % piece.display_name())
 	EventBus.noise_emitted.emit(player.global_position, BUILD_NOISE)
 	return true
@@ -261,6 +269,7 @@ func request_repair(player: Node, piece: Node) -> bool:
 		return false
 	_take_all(player, c)
 	piece.repair_full()
+	Sfx.play("build_place", piece.global_position)
 	EventBus.notification.emit("%s 수리 완료" % piece.display_name())
 	EventBus.noise_emitted.emit(player.global_position, BUILD_NOISE)
 	return true
@@ -399,6 +408,7 @@ func request_link(player: Node, from: Node, to: Node) -> Dictionary:
 	_take_all(player, c)
 	out["link_id"] = fs.create_link(from, to)
 	out["ok"] = true
+	Sfx.play("build_place", to.global_position)
 	EventBus.notification.emit("컨베이어 연결: %s → %s (%.1fm)" % [from.display_name(), to.display_name(), ev["length"]])
 	EventBus.noise_emitted.emit(player.global_position, BUILD_NOISE)
 	return out
@@ -434,6 +444,7 @@ func request_toggle_door(player: Node, piece: Node) -> bool:
 		return false
 	piece.set_open(not piece.is_open)
 	EventBus.noise_emitted.emit(piece.global_position, 3.0)
+	Sfx.play("door", piece.global_position + Vector3.UP)
 	return true
 
 

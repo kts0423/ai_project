@@ -32,3 +32,5 @@ signal machine_opened(piece: Node)
 signal zombie_screamed(position: Vector3, calls: int, source: Node)
 ## 플레이어 건축물이 피해를 입었다(기지 공격 알림용).
 signal structure_damaged(piece: Node, amount: float)
+## 습격 진행 상태: "warning"(예고), "started", "wave", "ended".
+signal raid_state_changed(state: String)

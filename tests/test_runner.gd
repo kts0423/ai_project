@@ -39,6 +39,8 @@ func _run() -> void:
 	var failed := 0
 	var all_failures: PackedStringArray = []
 	var started := Time.get_ticks_msec()
+	var errors := ScriptErrorCounter.new()
+	OS.add_logger(errors)
 	for f in files:
 		var script: GDScript = load(TEST_DIR + f)
 		if script == null:
@@ -60,10 +62,13 @@ func _run() -> void:
 			var tc: TestCase = script.new()
 			add_child(tc)
 			tc._current = "%s::%s" % [f.get_basename(), mname]
+			var err0 := errors.count()
 			await tc.before_each()
 			await tc.call(mname)
 			await tc.after_each()
 			total += 1
+			if errors.count() > err0:
+				tc._failures.append("%s: 실행 중 스크립트 오류 %d건 (마지막: %s)" % [tc._current, errors.count() - err0, errors.last_message])
 			if tc._failures.is_empty():
 				print("  통과  %s" % tc._current)
 			else:
@@ -77,4 +82,5 @@ func _run() -> void:
 	var secs := (Time.get_ticks_msec() - started) / 1000.0
 	print("")
 	print("[테스트] 총 %d개, 통과 %d개, 실패 %d개 (%.1f초)" % [total, total - failed, failed, secs])
+	OS.remove_logger(errors)
 	get_tree().quit(0 if failed == 0 and total > 0 else 1)

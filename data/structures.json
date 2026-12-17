@@ -1,0 +1,32 @@
+{
+	"grid": 3.0,
+	"wall_height": 3.0,
+	"tier_order": ["wood", "stone", "metal"],
+	"tiers": {
+		"wood": {"name": "나무", "hp_mult": 1.0, "color": "#8a6a45"},
+		"stone": {"name": "돌", "hp_mult": 2.4, "color": "#8e8e88"},
+		"metal": {"name": "철", "hp_mult": 4.8, "color": "#5f6b73"}
+	},
+	"refund_ratio": 0.5,
+	"repair_cost_ratio": 0.5,
+	"pieces": {
+		"foundation": {"name": "토대", "class": "foundation", "base_hp": 300,
+			"cost": {"wood": {"wood": 20}, "stone": {"stone": 30}, "metal": {"scrap_metal": 15}}},
+		"wall": {"name": "벽", "class": "wall", "base_hp": 250,
+			"cost": {"wood": {"wood": 15}, "stone": {"stone": 25}, "metal": {"scrap_metal": 12}}},
+		"doorway": {"name": "문틀", "class": "wall", "base_hp": 220,
+			"cost": {"wood": {"wood": 12}, "stone": {"stone": 20}, "metal": {"scrap_metal": 10}}},
+		"window": {"name": "창문 벽", "class": "wall", "base_hp": 220,
+			"cost": {"wood": {"wood": 12}, "stone": {"stone": 20}, "metal": {"scrap_metal": 10}}},
+		"floor": {"name": "바닥", "class": "floor", "base_hp": 200,
+			"cost": {"wood": {"wood": 10}, "stone": {"stone": 15}, "metal": {"scrap_metal": 8}}},
+		"stairs": {"name": "계단", "class": "stairs", "base_hp": 200,
+			"cost": {"wood": {"wood": 20}, "stone": {"stone": 30}}},
+		"door": {"name": "문", "class": "door", "base_hp": 200,
+			"cost": {"wood": {"wood": 20}, "metal": {"scrap_metal": 20}}},
+		"spikes": {"name": "나무 가시 울타리", "class": "spikes", "base_hp": 150,
+			"cost": {"wood": {"wood": 12}},
+			"damage": 12.0, "interval": 0.5, "wear_per_hit": 8.0}
+	},
+	"menu": ["foundation", "wall", "doorway", "window", "floor", "stairs", "door", "spikes"]
+}

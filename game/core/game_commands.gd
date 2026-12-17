@@ -5,6 +5,9 @@ extends Node
 const MAX_INTERACT_DISTANCE := 3.5
 const LAYER_WORLD := 1
 const LAYER_ZOMBIE := 8
+const LAYER_STRUCTURE := 16
+const MAX_BUILD_DISTANCE := 7.0
+const BUILD_NOISE := 8.0
 const HARVEST_STAMINA := 4.0
 const HARVEST_NOISE := 9.0
 const LOOT_NOISE := 4.0
@@ -151,7 +154,7 @@ func request_melee(player: Node) -> Dictionary:
 	result["attacked"] = true
 	var from: Vector3 = player.get_eye_position()
 	var to: Vector3 = from + player.get_aim_direction() * float(w["range"])
-	var q := PhysicsRayQueryParameters3D.create(from, to, LAYER_WORLD | LAYER_ZOMBIE, [player.get_rid()])
+	var q := PhysicsRayQueryParameters3D.create(from, to, LAYER_WORLD | LAYER_ZOMBIE | LAYER_STRUCTURE, [player.get_rid()])
 	var hit: Dictionary = player.get_world_3d().direct_space_state.intersect_ray(q)
 	EventBus.noise_emitted.emit(player.global_position, float(w["noise"]))
 	if hit.is_empty():
@@ -164,6 +167,124 @@ func request_melee(player: Node) -> Dictionary:
 		result["target"] = target
 		result["damage"] = dmg
 	return result
+
+
+# --- 건축 ---
+
+func _building_system() -> BuildingSystem:
+	return get_tree().get_first_node_in_group("building_system") as BuildingSystem
+
+
+func _has_all(player: Node, c: Dictionary) -> bool:
+	for k: String in c:
+		if player.inventory.count_item(k) < int(c[k]):
+			return false
+	return true
+
+
+func _take_all(player: Node, c: Dictionary) -> void:
+	for k: String in c:
+		player.inventory.remove_item(k, int(c[k]))
+
+
+## 부품 배치. aim = 플레이어 시선 레이캐스트 결과. 결과 {ok, reason, piece}
+func request_place(player: Node, type: String, aim: Dictionary, rot_steps := 0) -> Dictionary:
+	var out := {"ok": false, "reason": "", "piece": null}
+	var bs := _building_system()
+	if not _alive(player) or bs == null:
+		out["reason"] = "지금은 지을 수 없습니다"
+		return out
+	if aim.is_empty() or player.get_eye_position().distance_to(aim["position"]) > MAX_BUILD_DISTANCE:
+		out["reason"] = "너무 멉니다"
+		return out
+	var ev := bs.evaluate(type, aim, player.global_position, player.rotation.y, rot_steps)
+	if not ev["ok"]:
+		out["reason"] = ev["reason"]
+		EventBus.notification.emit(ev["reason"])
+		return out
+	var c := StructureDB.cost(type, StructureDB.first_tier(type))
+	if not _has_all(player, c):
+		out["reason"] = "재료 부족: %s" % StructureDB.cost_text(c)
+		EventBus.notification.emit(out["reason"])
+		return out
+	_take_all(player, c)
+	out["piece"] = bs.place(type, ev["xform"], ev["depth"])
+	out["ok"] = true
+	EventBus.noise_emitted.emit(player.global_position, BUILD_NOISE)
+	return out
+
+
+func _piece_ok(player: Node, piece: Node) -> bool:
+	if not _alive(player) or not is_instance_valid(piece) or not piece is StructurePiece:
+		return false
+	var bs := _building_system()
+	if bs == null or bs.get_piece(piece.piece_id) != piece:
+		return false
+	return player.get_eye_position().distance_to(piece.global_position) <= MAX_BUILD_DISTANCE
+
+
+## 다음 등급으로 강화(나무→돌→철).
+func request_upgrade(player: Node, piece: Node) -> bool:
+	if not _piece_ok(player, piece):
+		return false
+	var nt := StructureDB.next_tier(piece.type, piece.tier)
+	if nt.is_empty():
+		EventBus.notification.emit("더 강화할 수 없습니다")
+		return false
+	var c := StructureDB.cost(piece.type, nt)
+	if not _has_all(player, c):
+		EventBus.notification.emit("재료 부족: %s" % StructureDB.cost_text(c))
+		return false
+	_take_all(player, c)
+	piece.set_tier(nt)
+	EventBus.notification.emit("%s(으)로 강화" % piece.display_name())
+	EventBus.noise_emitted.emit(player.global_position, BUILD_NOISE)
+	return true
+
+
+func request_repair(player: Node, piece: Node) -> bool:
+	if not _piece_ok(player, piece):
+		return false
+	var c := _building_system().repair_cost(piece)
+	if c.is_empty():
+		EventBus.notification.emit("수리할 필요가 없습니다")
+		return false
+	if not _has_all(player, c):
+		EventBus.notification.emit("재료 부족: %s" % StructureDB.cost_text(c))
+		return false
+	_take_all(player, c)
+	piece.repair_full()
+	EventBus.notification.emit("%s 수리 완료" % piece.display_name())
+	EventBus.noise_emitted.emit(player.global_position, BUILD_NOISE)
+	return true
+
+
+## 철거: 현재 내구도 비율만큼 재료 일부를 돌려받는다. 받치던 부품은 무너진다.
+func request_demolish(player: Node, piece: Node) -> bool:
+	if not _piece_ok(player, piece):
+		return false
+	var bs := _building_system()
+	var back := bs.refund(piece)
+	var pname: String = piece.display_name()
+	for k: String in back:
+		var left: int = player.inventory.add_item(k, int(back[k]))
+		if left > 0:
+			var root := get_tree().get_first_node_in_group("dynamic_pickups_root")
+			if root != null:
+				root.spawn(k, left, piece.global_position + Vector3.UP * 0.5)
+	var fell := bs.destroy(piece)
+	EventBus.notification.emit("%s 철거%s" % [pname, (" (받침 잃은 %d개 붕괴)" % fell) if fell > 0 else ""])
+	return true
+
+
+func request_toggle_door(player: Node, piece: Node) -> bool:
+	if not _alive(player) or not is_instance_valid(piece) or not piece is StructurePiece or piece.type != "door":
+		return false
+	if not _in_reach(player, piece):
+		return false
+	piece.set_open(not piece.is_open)
+	EventBus.noise_emitted.emit(piece.global_position, 3.0)
+	return true
 
 
 ## 전리품 떨어뜨리기. loot = [{"item","chance","min","max"}]. 떨어뜨린 Pickup 목록을 돌려준다.

@@ -19,6 +19,7 @@ ItemDB="*res://game/items/item_db.gd"
 CraftingDB="*res://game/items/crafting_db.gd"
 GameCommands="*res://game/core/game_commands.gd"
 SaveSystem="*res://game/save/save_system.gd"
+WorldTime="*res://game/world/world_time.gd"
 
 [display]
 

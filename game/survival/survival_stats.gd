@@ -1,6 +1,7 @@
-## 생존 수치: 체력·허기·갈증·스태미나·출혈. 노드가 아닌 데이터 객체(테스트·서버 계산용).
+## 생존 수치: 체력·허기·갈증·스태미나·체온·출혈. 노드가 아닌 데이터 객체(테스트·서버 계산용).
 ## 수치끼리 연동된다: 허기/갈증 0 → 체력 감소, 갈증 낮음 → 스태미나 회복·이동 속도 감소,
-## 허기·갈증 충분 → 체력 자연 회복, 출혈 → 체력 감소.
+## 허기·갈증 충분 → 체력 자연 회복, 출혈 → 체력 감소,
+## 추위(체온 낮음) → 스태미나 회복 감소·허기 증가, 저체온 → 체력 감소, 더위 → 갈증 증가.
 class_name SurvivalStats
 extends RefCounted
 
@@ -14,6 +15,8 @@ var health: float
 var hunger: float
 var thirst: float
 var stamina: float
+## 체온(°C)
+var body_temp: float
 var bleeding := false
 var dead := false
 
@@ -30,6 +33,7 @@ func reset() -> void:
 	hunger = max_of("hunger")
 	thirst = max_of("thirst")
 	stamina = max_of("stamina")
+	body_temp = _c("temperature", "normal")
 	bleeding = false
 	dead = false
 	_stamina_regen_wait = 0.0
@@ -45,11 +49,17 @@ func _c(section: String, key: String) -> float:
 
 
 ## 매 물리 프레임 호출. sprinting = 실제로 달리는 중(입력+이동).
-func tick(delta: float, sprinting: bool) -> void:
+## ambient_c = 바깥 기온, wet = 비에 젖는 중.
+func tick(delta: float, sprinting: bool, ambient_c: float = 20.0, wet: bool = false) -> void:
 	if dead:
 		return
+	_update_body_temp(delta, sprinting, ambient_c, wet)
 	var hunger_rate := _c("hunger", "decay_per_sec") * (_c("hunger", "sprint_multiplier") if sprinting else 1.0)
 	var thirst_rate := _c("thirst", "decay_per_sec") * (_c("thirst", "sprint_multiplier") if sprinting else 1.0)
+	if is_cold():
+		hunger_rate *= _c("temperature", "cold_hunger_multiplier")
+	if is_hot():
+		thirst_rate *= _c("temperature", "heat_thirst_multiplier")
 	hunger = maxf(0.0, hunger - hunger_rate * delta)
 	thirst = maxf(0.0, thirst - thirst_rate * delta)
 
@@ -62,6 +72,8 @@ func tick(delta: float, sprinting: bool) -> void:
 		var regen := _c("stamina", "regen_per_sec")
 		if is_thirsty():
 			regen *= _c("thirst", "low_stamina_regen_multiplier")
+		if is_cold():
+			regen *= _c("temperature", "cold_stamina_regen_multiplier")
 		stamina = minf(max_of("stamina"), stamina + regen * delta)
 
 	var dmg := 0.0
@@ -71,11 +83,45 @@ func tick(delta: float, sprinting: bool) -> void:
 		dmg += _c("thirst", "dehydrate_damage_per_sec")
 	if bleeding:
 		dmg += _c("bleeding", "damage_per_sec")
+	if is_hypothermic():
+		dmg += _c("temperature", "hypothermia_damage_per_sec")
 	if dmg > 0.0:
 		_apply_damage(dmg * delta)
 	elif hunger > _c("health", "regen_needs_hunger_above") and thirst > _c("health", "regen_needs_thirst_above"):
 		health = minf(max_of("health"), health + _c("health", "regen_per_sec") * delta)
 	changed.emit()
+
+
+## 기온·젖음·달리기로 정해지는 목표 체온.
+func target_body_temp(ambient_c: float, wet: bool, sprinting: bool) -> float:
+	var t := _c("temperature", "normal")
+	var lo := _c("temperature", "comfort_low_c")
+	var hi := _c("temperature", "comfort_high_c")
+	if ambient_c < lo:
+		t -= (lo - ambient_c) * _c("temperature", "cold_per_degree")
+	elif ambient_c > hi:
+		t += (ambient_c - hi) * _c("temperature", "heat_per_degree")
+	if wet:
+		t -= _c("temperature", "wet_penalty")
+	if sprinting:
+		t += _c("temperature", "sprint_bonus")
+	return clampf(t, _c("temperature", "min"), _c("temperature", "max"))
+
+
+func _update_body_temp(delta: float, sprinting: bool, ambient_c: float, wet: bool) -> void:
+	body_temp = move_toward(body_temp, target_body_temp(ambient_c, wet, sprinting), _c("temperature", "change_per_sec") * delta)
+
+
+func is_cold() -> bool:
+	return body_temp < _c("temperature", "cold_threshold")
+
+
+func is_hypothermic() -> bool:
+	return body_temp < _c("temperature", "hypothermia_threshold")
+
+
+func is_hot() -> bool:
+	return body_temp > _c("temperature", "heat_threshold")
 
 
 func is_thirsty() -> bool:
@@ -165,7 +211,7 @@ func _die() -> void:
 
 
 func to_dict() -> Dictionary:
-	return {"health": health, "hunger": hunger, "thirst": thirst, "stamina": stamina, "bleeding": bleeding, "dead": dead}
+	return {"health": health, "hunger": hunger, "thirst": thirst, "stamina": stamina, "body_temp": body_temp, "bleeding": bleeding, "dead": dead}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -173,6 +219,7 @@ func from_dict(d: Dictionary) -> void:
 	hunger = clampf(float(d.get("hunger", max_of("hunger"))), 0.0, max_of("hunger"))
 	thirst = clampf(float(d.get("thirst", max_of("thirst"))), 0.0, max_of("thirst"))
 	stamina = clampf(float(d.get("stamina", max_of("stamina"))), 0.0, max_of("stamina"))
+	body_temp = clampf(float(d.get("body_temp", _c("temperature", "normal"))), _c("temperature", "min"), _c("temperature", "max"))
 	bleeding = bool(d.get("bleeding", false))
 	dead = bool(d.get("dead", false)) or health <= 0.0
 	_stamina_regen_wait = 0.0

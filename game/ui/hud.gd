@@ -21,6 +21,8 @@ var _bars: Dictionary = {}
 var _bleed_label: Label
 var _equip_label: Label
 var _death_overlay: ColorRect
+var _clock_label: Label
+var _temp_label: Label
 var _damage_flash: ColorRect
 
 
@@ -148,6 +150,13 @@ func _build() -> void:
 	_equip_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_equip_label.text = "장착: 맨손"
 
+	_clock_label = _label(root, "Clock", 18)
+	_clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_place(_clock_label, Vector2(0.5, 0), Rect2(-250, 12, 500, 28))
+
+	_temp_label = _label(root, "BodyTemp", 15)
+	_place(_temp_label, Vector2(0, 1), Rect2(16, -196, 400, 24))
+
 	_damage_flash = ColorRect.new()
 	_damage_flash.name = "DamageFlash"
 	_damage_flash.color = Color(0.8, 0, 0, 0)
@@ -193,7 +202,11 @@ func _label(parent: Node, n: String, font_size: int) -> Label:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("toggle_inventory"):
+	if event.is_action_pressed("quick_save"):
+		SaveSystem.save_game("quicksave")
+	elif event.is_action_pressed("quick_load"):
+		SaveSystem.load_game("quicksave")
+	elif event.is_action_pressed("toggle_inventory"):
 		set_inventory_open(not inventory_open)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("toggle_crafting"):
@@ -270,6 +283,10 @@ func _refresh_crafting() -> void:
 		var i := _craft_list.add_item("%s  ←  %s   %s" % [CraftingDB.get_display_name(id), CraftingDB.describe_inputs(id), "[가능]" if ok else "[재료 부족]"])
 		_craft_list.set_item_metadata(i, id)
 		_craft_list.set_item_custom_fg_color(i, Color(0.95, 0.95, 0.9) if ok else Color(0.5, 0.5, 0.5))
+
+
+func get_clock_text() -> String:
+	return _clock_label.text
 
 
 func get_crafting_lines() -> PackedStringArray:
@@ -366,6 +383,16 @@ func _process(_delta: float) -> void:
 		_bars["thirst"].value = st.thirst
 		_bars["stamina"].value = st.stamina
 		_bleed_label.visible = st.bleeding
+		var state := ""
+		if st.is_hypothermic():
+			state = "  저체온! 체력 감소"
+		elif st.is_cold():
+			state = "  추움"
+		elif st.is_hot():
+			state = "  더움"
+		_temp_label.text = "체온 %.1f°C%s" % [st.body_temp, state]
+		_temp_label.add_theme_color_override("font_color", Color("7fb3ff") if st.is_cold() else (Color("ff9f43") if st.is_hot() else Color.WHITE))
+	_clock_label.text = "%s · %s · 기온 %.0f°C%s" % [WorldTime.format_clock(), WorldTime.weather_name(), WorldTime.ambient_temperature(), "  (밤)" if WorldTime.is_night() else ""]
 	if not debug_visible:
 		return
 	var p := pl as Node3D

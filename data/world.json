@@ -1,0 +1,23 @@
+{
+	"version": 1,
+	"time": {
+		"day_length_sec": 1440,
+		"start_hour": 8.0,
+		"night_start_hour": 20.0,
+		"night_end_hour": 5.5
+	},
+	"temperature": {
+		"day_c": 19.0,
+		"night_c": 7.0
+	},
+	"weather": {
+		"start": "clear",
+		"states": {
+			"clear": { "name": "맑음", "fog_density": 0.012, "light": 1.0, "temp_offset_c": 0.0, "wet": false, "zombie_sight": 1.0, "zombie_hearing": 1.0, "min_sec": 180, "max_sec": 480, "next": { "clear": 0.45, "cloudy": 0.4, "fog": 0.15 } },
+			"cloudy": { "name": "흐림", "fog_density": 0.02, "light": 0.7, "temp_offset_c": -2.0, "wet": false, "zombie_sight": 1.0, "zombie_hearing": 1.0, "min_sec": 120, "max_sec": 360, "next": { "clear": 0.35, "cloudy": 0.2, "rain": 0.35, "fog": 0.1 } },
+			"fog": { "name": "안개", "fog_density": 0.07, "light": 0.6, "temp_offset_c": -3.0, "wet": false, "zombie_sight": 0.55, "zombie_hearing": 1.1, "min_sec": 90, "max_sec": 240, "next": { "clear": 0.5, "cloudy": 0.5 } },
+			"rain": { "name": "비", "fog_density": 0.035, "light": 0.5, "temp_offset_c": -5.0, "wet": true, "zombie_sight": 0.8, "zombie_hearing": 0.7, "min_sec": 120, "max_sec": 300, "next": { "cloudy": 0.6, "storm": 0.25, "rain": 0.15 } },
+			"storm": { "name": "폭풍", "fog_density": 0.05, "light": 0.35, "temp_offset_c": -8.0, "wet": true, "zombie_sight": 0.7, "zombie_hearing": 0.5, "min_sec": 60, "max_sec": 180, "next": { "rain": 0.7, "cloudy": 0.3 } }
+		}
+	}
+}

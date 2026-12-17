@@ -13,6 +13,8 @@ const PERSIST_KEY := "zombies"
 @export var max_distance := 45.0
 @export var despawn_distance := 110.0
 @export var rng_seed := 0
+## 밤에는 최대 수를 이 배율만큼 늘린다(시간에 따른 위험도).
+@export var night_multiplier := 1.5
 
 ## 지금까지 새로 만든 인스턴스 수(풀링 확인용)
 var instantiated_count := 0
@@ -36,6 +38,10 @@ func get_active() -> Array[Zombie]:
 	return out
 
 
+func current_max() -> int:
+	return int(round(max_alive * (night_multiplier if WorldTime.is_night() else 1.0)))
+
+
 func active_count() -> int:
 	return get_active().size()
 
@@ -52,7 +58,7 @@ func _physics_process(delta: float) -> void:
 	_spawn_left -= delta
 	if _spawn_left <= 0.0:
 		_spawn_left = spawn_interval
-		if active_count() < max_alive:
+		if active_count() < current_max():
 			try_spawn_near(player.global_position)
 
 

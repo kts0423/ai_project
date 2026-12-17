@@ -10,8 +10,12 @@ const KINDS := {
 	"bush": {"item": "berries", "verb": "따기", "yield": 2, "capacity": 6, "respawn": 240.0},
 }
 
+signal remaining_changed(node: ResourceNode)
+
 @export var node_id := ""
 @export_enum("tree", "rock", "scrap", "bush") var kind := "tree"
+## true면 모양을 스스로 만들지 않는다(청크가 MultiMesh로 한꺼번에 그림).
+@export var external_visual := false
 
 var item_id := ""
 var yield_per_harvest := 1
@@ -19,6 +23,7 @@ var capacity := 1
 var respawn_seconds := 300.0
 var remaining := 0
 var respawn_left := 0.0
+var _pending_state: Dictionary = {}
 
 
 func _ready() -> void:
@@ -31,7 +36,10 @@ func _ready() -> void:
 	capacity = k["capacity"]
 	respawn_seconds = k["respawn"]
 	_build_shape()
-	set_remaining(capacity)
+	if remaining == 0 and _pending_state.is_empty():
+		set_remaining(capacity)
+	elif not _pending_state.is_empty():
+		load_state(_pending_state)
 
 
 func can_interact() -> bool:
@@ -58,6 +66,12 @@ func set_remaining(n: int) -> void:
 	visible = active
 	collision_layer = (1 | 2) if active else 0
 	set_physics_process(not active)
+	remaining_changed.emit(self)
+
+
+## 트리에 들어가기 전에 저장 상태를 넘겨 두면 _ready에서 적용한다(청크 로딩용).
+func preset_state(d: Dictionary) -> void:
+	_pending_state = d
 
 
 func _physics_process(delta: float) -> void:
@@ -76,10 +90,13 @@ func load_state(d: Dictionary) -> void:
 	respawn_left = float(d.get("respawn_left", 0.0)) if remaining == 0 else 0.0
 
 
+func is_changed() -> bool:
+	return remaining != capacity
+
+
 func _build_shape() -> void:
 	var col := CollisionShape3D.new()
-	var mesh := MeshInstance3D.new()
-	var mat := StandardMaterial3D.new()
+	add_child(col)
 	match kind:
 		"tree":
 			var shape := CylinderShape3D.new()
@@ -87,56 +104,83 @@ func _build_shape() -> void:
 			shape.height = 4.0
 			col.shape = shape
 			col.position.y = 2.0
-			var trunk := CylinderMesh.new()
-			trunk.top_radius = 0.25
-			trunk.bottom_radius = 0.35
-			trunk.height = 4.0
-			mesh.mesh = trunk
-			mesh.position.y = 2.0
-			mat.albedo_color = Color("4a3524")
-			var crown := MeshInstance3D.new()
-			var cone := CylinderMesh.new()
-			cone.top_radius = 0.0
-			cone.bottom_radius = 1.6
-			cone.height = 3.5
-			crown.mesh = cone
-			crown.position.y = 4.6
-			var cmat := StandardMaterial3D.new()
-			cmat.albedo_color = Color("2f4a2a")
-			crown.material_override = cmat
-			add_child(crown)
 		"rock":
 			var shape := SphereShape3D.new()
 			shape.radius = 0.8
 			col.shape = shape
 			col.position.y = 0.4
-			var sph := SphereMesh.new()
-			sph.radius = 0.8
-			sph.height = 1.2
-			mesh.mesh = sph
-			mesh.position.y = 0.4
-			mat.albedo_color = Color("6d6d68")
 		"scrap":
 			var shape := BoxShape3D.new()
 			shape.size = Vector3(1.4, 0.7, 1.0)
 			col.shape = shape
 			col.position.y = 0.35
-			var box := BoxMesh.new()
-			box.size = Vector3(1.4, 0.7, 1.0)
-			mesh.mesh = box
-			mesh.position.y = 0.35
-			mat.albedo_color = Color("5a5f63")
 		"bush":
 			var shape := SphereShape3D.new()
 			shape.radius = 0.6
 			col.shape = shape
 			col.position.y = 0.5
+	if not external_visual:
+		for part: Dictionary in visual_parts(kind):
+			var mi := MeshInstance3D.new()
+			mi.mesh = part["mesh"]
+			mi.position = part["offset"]
+			add_child(mi)
+
+
+## 종류별 모양 조각(메시, 위치). 재질은 메시에 들어 있다. 청크의 MultiMesh도 같은 조각을 쓴다.
+static var _parts_cache: Dictionary = {}
+
+
+static func visual_parts(k: String) -> Array:
+	if _parts_cache.has(k):
+		return _parts_cache[k]
+	var parts: Array = []
+	match k:
+		"tree":
+			var trunk := CylinderMesh.new()
+			trunk.top_radius = 0.22
+			trunk.bottom_radius = 0.32
+			trunk.height = 4.0
+			trunk.radial_segments = 6
+			trunk.rings = 1
+			trunk.material = _flat_mat(Color("4a3524"))
+			parts.append({"mesh": trunk, "offset": Vector3(0, 2.0, 0)})
+			var crown := CylinderMesh.new()
+			crown.top_radius = 0.0
+			crown.bottom_radius = 1.6
+			crown.height = 3.5
+			crown.radial_segments = 7
+			crown.rings = 1
+			crown.material = _flat_mat(Color("2f4a2a"))
+			parts.append({"mesh": crown, "offset": Vector3(0, 4.6, 0)})
+		"rock":
+			var sph := SphereMesh.new()
+			sph.radius = 0.8
+			sph.height = 1.2
+			sph.radial_segments = 7
+			sph.rings = 4
+			sph.material = _flat_mat(Color("6d6d68"))
+			parts.append({"mesh": sph, "offset": Vector3(0, 0.4, 0)})
+		"scrap":
+			var box := BoxMesh.new()
+			box.size = Vector3(1.4, 0.7, 1.0)
+			box.material = _flat_mat(Color("5a5f63"))
+			parts.append({"mesh": box, "offset": Vector3(0, 0.35, 0)})
+		"bush":
 			var sph := SphereMesh.new()
 			sph.radius = 0.6
 			sph.height = 1.0
-			mesh.mesh = sph
-			mesh.position.y = 0.5
-			mat.albedo_color = Color("3d5a32")
-	mesh.material_override = mat
-	add_child(col)
-	add_child(mesh)
+			sph.radial_segments = 7
+			sph.rings = 4
+			sph.material = _flat_mat(Color("3d5a32"))
+			parts.append({"mesh": sph, "offset": Vector3(0, 0.5, 0)})
+	_parts_cache[k] = parts
+	return parts
+
+
+static func _flat_mat(c: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = 1.0
+	return m
+

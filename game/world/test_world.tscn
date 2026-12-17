@@ -7,6 +7,7 @@
 [ext_resource type="Script" path="res://game/world/resource_node.gd" id="5_res"]
 [ext_resource type="Script" path="res://game/zombies/zombie_spawner.gd" id="6_spawner"]
 [ext_resource type="Script" path="res://game/world/dynamic_pickups.gd" id="7_dyn"]
+[ext_resource type="Script" path="res://game/world/environment_controller.gd" id="8_envctl"]
 
 [sub_resource type="ProceduralSkyMaterial" id="Sky_mat"]
 sky_top_color = Color(0.16, 0.19, 0.24, 1)
@@ -95,6 +96,11 @@ light_color = Color(1, 0.92, 0.82, 1)
 light_energy = 0.9
 shadow_enabled = true
 directional_shadow_max_distance = 60.0
+
+[node name="EnvironmentController" type="Node" parent="."]
+script = ExtResource("8_envctl")
+sun_path = NodePath("../Sun")
+environment_path = NodePath("../WorldEnvironment")
 
 [node name="Ground" type="StaticBody3D" parent="." groups=["navmesh_source"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)

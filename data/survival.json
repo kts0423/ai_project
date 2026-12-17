@@ -1,8 +1,54 @@
 {
 	"version": 1,
-	"health": { "max": 100, "regen_per_sec": 0.5, "regen_needs_hunger_above": 50, "regen_needs_thirst_above": 50 },
-	"hunger": { "max": 100, "decay_per_sec": 0.05, "sprint_multiplier": 1.5, "starve_damage_per_sec": 0.5 },
-	"thirst": { "max": 100, "decay_per_sec": 0.08, "sprint_multiplier": 2.0, "dehydrate_damage_per_sec": 0.8, "low_threshold": 20, "low_stamina_regen_multiplier": 0.5, "low_speed_multiplier": 0.9 },
-	"stamina": { "max": 100, "regen_per_sec": 15, "regen_delay_sec": 1.0, "sprint_cost_per_sec": 20, "jump_cost": 10, "sprint_min_to_start": 10 },
-	"bleeding": { "damage_per_sec": 1.0 }
+	"health": {
+		"max": 100,
+		"regen_per_sec": 0.5,
+		"regen_needs_hunger_above": 50,
+		"regen_needs_thirst_above": 50
+	},
+	"hunger": {
+		"max": 100,
+		"decay_per_sec": 0.05,
+		"sprint_multiplier": 1.5,
+		"starve_damage_per_sec": 0.5
+	},
+	"thirst": {
+		"max": 100,
+		"decay_per_sec": 0.08,
+		"sprint_multiplier": 2.0,
+		"dehydrate_damage_per_sec": 0.8,
+		"low_threshold": 20,
+		"low_stamina_regen_multiplier": 0.5,
+		"low_speed_multiplier": 0.9
+	},
+	"stamina": {
+		"max": 100,
+		"regen_per_sec": 15,
+		"regen_delay_sec": 1.0,
+		"sprint_cost_per_sec": 20,
+		"jump_cost": 10,
+		"sprint_min_to_start": 10
+	},
+	"bleeding": {
+		"damage_per_sec": 1.0
+	},
+	"temperature": {
+		"normal": 37.0,
+		"min": 30.0,
+		"max": 41.0,
+		"change_per_sec": 0.02,
+		"comfort_low_c": 12.0,
+		"comfort_high_c": 28.0,
+		"cold_per_degree": 0.15,
+		"heat_per_degree": 0.1,
+		"wet_penalty": 1.5,
+		"sprint_bonus": 0.6,
+		"cold_threshold": 35.5,
+		"hypothermia_threshold": 34.0,
+		"hypothermia_damage_per_sec": 0.4,
+		"heat_threshold": 38.5,
+		"cold_stamina_regen_multiplier": 0.6,
+		"cold_hunger_multiplier": 1.4,
+		"heat_thirst_multiplier": 1.6
+	}
 }

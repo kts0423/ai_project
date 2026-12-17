@@ -42,6 +42,11 @@ func _run() -> void:
 				if filter.is_empty() or mname.contains(filter) or f.contains(filter):
 					methods.append(mname)
 		for mname in methods:
+			# 시간·날씨를 고정해 테스트가 우연에 흔들리지 않게 한다(필요한 테스트가 직접 바꿈)
+			WorldTime.reset(4242)
+			WorldTime.force_weather("clear")
+			WorldTime.set_hour(12.0)
+			WorldTime.time_scale = 0.0
 			var tc: TestCase = script.new()
 			add_child(tc)
 			tc._current = "%s::%s" % [f.get_basename(), mname]

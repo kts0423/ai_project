@@ -116,7 +116,7 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 
 	var moving := Vector2(velocity.x, velocity.z).length() > 0.5
-	stats.tick(delta, is_sprinting and moving)
+	stats.tick(delta, is_sprinting and moving, WorldTime.ambient_temperature(), WorldTime.is_wet() and not is_sheltered())
 
 	if global_position.y < FALL_RESPAWN_Y:
 		respawn()
@@ -195,6 +195,13 @@ func apply_damage(amount: float, bleed := false) -> void:
 		return
 	stats.take_damage(amount, bleed)
 	EventBus.player_damaged.emit(amount)
+
+
+## 머리 위에 막는 것이 있으면 비를 피한다(Phase 4 건축 지붕도 같은 방식으로 인정).
+func is_sheltered() -> bool:
+	var from := global_position + Vector3.UP * 1.0
+	var q := PhysicsRayQueryParameters3D.create(from, from + Vector3.UP * 30.0, 1, [get_rid()])
+	return not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
 func respawn() -> void:

@@ -115,7 +115,7 @@ func take_damage(amount: float, source: Node3D = null) -> void:
 func hear_noise(pos: Vector3, radius: float) -> void:
 	if state in [State.DEAD, State.INACTIVE, State.CHASE, State.ATTACK]:
 		return
-	if global_position.distance_to(pos) <= radius * float(cfg.get("hearing_multiplier", 1.0)):
+	if global_position.distance_to(pos) <= radius * float(cfg.get("hearing_multiplier", 1.0)) * WorldTime.zombie_hearing_multiplier():
 		last_known_pos = pos
 		_set_state(State.INVESTIGATE)
 		think_left = 0.0
@@ -152,7 +152,7 @@ func can_see(p: Node3D) -> bool:
 	var target: Vector3 = p.get_eye_position() if p.has_method("get_eye_position") else p.global_position
 	var to := target - eye
 	var dist := to.length()
-	if dist > float(cfg["sight_range"]):
+	if dist > sight_range():
 		return false
 	if dist > NEAR_FEEL_RADIUS:
 		var fwd := -global_transform.basis.z
@@ -161,6 +161,22 @@ func can_see(p: Node3D) -> bool:
 			return false
 	var q := PhysicsRayQueryParameters3D.create(eye, target, LAYER_WORLD)
 	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+## 날씨·밤을 반영한 시야 거리.
+func sight_range() -> float:
+	var r := float(cfg["sight_range"]) * WorldTime.zombie_sight_multiplier()
+	if WorldTime.is_night():
+		r *= 0.8
+	return r
+
+
+## 밤에 빨라지는 추적 속도.
+func chase_speed() -> float:
+	var s := float(cfg["chase_speed"])
+	if WorldTime.is_night():
+		s *= float(cfg.get("night_speed_multiplier", 1.0))
+	return s
 
 
 func _think_interval(dist: float) -> float:
@@ -204,7 +220,7 @@ func _physics_process(delta: float) -> void:
 		State.INVESTIGATE:
 			speed = float(cfg["wander_speed"]) * 1.6
 		State.CHASE:
-			speed = float(cfg["chase_speed"])
+			speed = chase_speed()
 		State.ATTACK:
 			speed = 0.0
 			if p != null:

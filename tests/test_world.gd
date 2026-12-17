@@ -213,3 +213,35 @@ func test_ramp_leads_to_tower_pipe() -> void:
 	assert_gt(max_y, 1.9, "탑 높이(2.1m)까지 올라감 (최고 %.2f)" % max_y)
 	assert_true(got, "탑 위 쇠파이프를 주움")
 	assert_eq(player.inventory.count_item("pipe"), 1)
+
+
+func test_lighting_follows_time_and_weather() -> void:
+	var ctl := world.get_node("EnvironmentController")
+	var sun: DirectionalLight3D = world.get_node("Sun")
+	var env: Environment = world.get_node("WorldEnvironment").environment
+	WorldTime.set_hour(12.0)
+	WorldTime.force_weather("clear")
+	ctl.apply_now()
+	var noon_energy := sun.light_energy
+	var noon_fog := env.fog_density
+	WorldTime.set_hour(0.0)
+	ctl.apply_now()
+	assert_lt(sun.light_energy, noon_energy * 0.3, "밤에는 어두움")
+	WorldTime.set_hour(12.0)
+	WorldTime.force_weather("fog")
+	ctl.apply_now()
+	assert_gt(env.fog_density, noon_fog * 3.0, "안개 날씨는 안개가 짙음")
+	WorldTime.force_weather("rain")
+	ctl.apply_now()
+	assert_true(ctl.rain.emitting, "비 효과")
+	WorldTime.force_weather("clear")
+	ctl.apply_now()
+	assert_false(ctl.rain.emitting)
+
+
+func test_hud_clock() -> void:
+	WorldTime.set_hour(13.5)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_true(hud.get_clock_text().contains("13:30"), hud.get_clock_text())
+	assert_true(hud.get_clock_text().contains("맑음"))

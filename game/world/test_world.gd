@@ -21,13 +21,6 @@ func _ready() -> void:
 		_run_selfcheck.call_deferred()
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("quick_save"):
-		SaveSystem.save_game("quicksave")
-	elif event.is_action_pressed("quick_load"):
-		SaveSystem.load_game("quicksave")
-
-
 func get_persist_key() -> String:
 	return PERSIST_KEY
 

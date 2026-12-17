@@ -6,6 +6,7 @@ const NOTIFY_SECONDS := 3.0
 
 var debug_visible := true
 var inventory_open := false
+var crafting_open := false
 
 var _prompt: Label
 var _notify_box: VBoxContainer
@@ -14,6 +15,13 @@ var _inv_list: ItemList
 var _debug: Label
 var _help: Label
 var _last_inventory: Inventory
+var _craft_panel: PanelContainer
+var _craft_list: ItemList
+var _bars: Dictionary = {}
+var _bleed_label: Label
+var _equip_label: Label
+var _death_overlay: ColorRect
+var _damage_flash: ColorRect
 
 
 func _ready() -> void:
@@ -22,6 +30,10 @@ func _ready() -> void:
 	EventBus.interaction_focus_changed.connect(_on_focus_changed)
 	EventBus.notification.connect(show_notification)
 	EventBus.inventory_changed.connect(_on_inventory_changed)
+	EventBus.player_damaged.connect(_on_player_damaged)
+	EventBus.player_died.connect(func() -> void: _set_dead(true))
+	EventBus.player_respawned.connect(func() -> void: _set_dead(false))
+	EventBus.equipped_changed.connect(_on_equipped_changed)
 	if not DisplayServer.get_name() == "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -52,11 +64,11 @@ func _build() -> void:
 
 	_help = _label(root, "Help", 15)
 	_place(_help, Vector2(0, 1), Rect2(16, -34, 1200, 24))
-	_help.text = "WASD 이동 · Shift 달리기 · Space 점프 · E 줍기 · Tab 인벤토리 · F5 저장 · F9 불러오기 · F3 정보 · Esc 마우스 해제"
+	_help.text = "WASD 이동 · Shift 달리기 · Space 점프 · 좌클릭 공격 · E 줍기/채집 · Tab 인벤토리 · C 제작 · F5 저장 · F9 불러오기 · F3 정보 · Esc 마우스"
 
 	_debug = _label(root, "Debug", 15)
 	_debug.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_place(_debug, Vector2(1, 0), Rect2(-516, 16, 500, 130))
+	_place(_debug, Vector2(1, 0), Rect2(-516, 16, 500, 160))
 
 	_inv_panel = PanelContainer.new()
 	_inv_panel.name = "InventoryPanel"
@@ -73,7 +85,88 @@ func _build() -> void:
 	_inv_list.name = "Slots"
 	_inv_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_inv_list.add_theme_font_size_override("font_size", 17)
+	_inv_list.item_activated.connect(_on_inventory_activated)
 	vb.add_child(_inv_list)
+	var inv_hint := Label.new()
+	inv_hint.text = "더블클릭/Enter: 먹기·마시기·장착"
+	vb.add_child(inv_hint)
+
+	_craft_panel = PanelContainer.new()
+	_craft_panel.name = "CraftingPanel"
+	_place(_craft_panel, Vector2(0.5, 0.5), Rect2(-260, -220, 520, 440))
+	_craft_panel.visible = false
+	root.add_child(_craft_panel)
+	var cvb := VBoxContainer.new()
+	_craft_panel.add_child(cvb)
+	var ctitle := Label.new()
+	ctitle.text = "제작  (C로 닫기 · 더블클릭/Enter로 제작)"
+	ctitle.add_theme_font_size_override("font_size", 20)
+	cvb.add_child(ctitle)
+	_craft_list = ItemList.new()
+	_craft_list.name = "Recipes"
+	_craft_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_craft_list.add_theme_font_size_override("font_size", 17)
+	_craft_list.item_activated.connect(_on_recipe_activated)
+	cvb.add_child(_craft_list)
+
+	var bars := VBoxContainer.new()
+	bars.name = "Bars"
+	_place(bars, Vector2(0, 1), Rect2(16, -170, 260, 128))
+	bars.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(bars)
+	for spec: Array in [["health", "체력", Color("c0392b")], ["hunger", "허기", Color("d68910")], ["thirst", "갈증", Color("2e86c1")], ["stamina", "스태미나", Color("d4ac0d")]]:
+		var row := HBoxContainer.new()
+		bars.add_child(row)
+		var l := Label.new()
+		l.text = spec[1]
+		l.custom_minimum_size = Vector2(70, 0)
+		l.add_theme_font_size_override("font_size", 14)
+		l.add_theme_color_override("font_outline_color", Color.BLACK)
+		l.add_theme_constant_override("outline_size", 3)
+		row.add_child(l)
+		var bar := ProgressBar.new()
+		bar.custom_minimum_size = Vector2(180, 18)
+		bar.show_percentage = false
+		bar.max_value = 100
+		var fill := StyleBoxFlat.new()
+		fill.bg_color = spec[2]
+		bar.add_theme_stylebox_override("fill", fill)
+		var bg := StyleBoxFlat.new()
+		bg.bg_color = Color(0, 0, 0, 0.55)
+		bar.add_theme_stylebox_override("background", bg)
+		row.add_child(bar)
+		_bars[spec[0]] = bar
+
+	_bleed_label = _label(root, "Bleeding", 18)
+	_place(_bleed_label, Vector2(0, 1), Rect2(290, -170, 200, 26))
+	_bleed_label.text = "출혈 중 (붕대 필요)"
+	_bleed_label.add_theme_color_override("font_color", Color("ff4d4d"))
+	_bleed_label.visible = false
+
+	_equip_label = _label(root, "Equipped", 16)
+	_place(_equip_label, Vector2(1, 1), Rect2(-316, -64, 300, 26))
+	_equip_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_equip_label.text = "장착: 맨손"
+
+	_damage_flash = ColorRect.new()
+	_damage_flash.name = "DamageFlash"
+	_damage_flash.color = Color(0.8, 0, 0, 0)
+	_damage_flash.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_damage_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_damage_flash)
+
+	_death_overlay = ColorRect.new()
+	_death_overlay.name = "DeathOverlay"
+	_death_overlay.color = Color(0.15, 0, 0, 0.75)
+	_death_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_death_overlay.visible = false
+	root.add_child(_death_overlay)
+	var dl := Label.new()
+	dl.text = "사망했습니다\nR 키를 눌러 시작 위치에서 다시 시작"
+	dl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	dl.add_theme_font_size_override("font_size", 30)
+	_place(dl, Vector2(0.5, 0.5), Rect2(-300, -50, 600, 100))
+	_death_overlay.add_child(dl)
 
 
 ## 앵커 한 점(0~1 비율)을 기준으로 rect만큼 떨어진 곳에 고정한다. 창 크기가 바뀌어도 유지된다.
@@ -103,28 +196,113 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("toggle_inventory"):
 		set_inventory_open(not inventory_open)
 		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("toggle_crafting"):
+		set_crafting_open(not crafting_open)
+		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("toggle_debug"):
 		debug_visible = not debug_visible
 		_debug.visible = debug_visible
 	elif event.is_action_pressed("release_mouse"):
 		if inventory_open:
 			set_inventory_open(false)
+		elif crafting_open:
+			set_crafting_open(false)
 		else:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	elif event is InputEventMouseButton and event.pressed and not inventory_open:
+	elif event is InputEventMouseButton and event.pressed and not inventory_open and not crafting_open:
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 			get_viewport().set_input_as_handled()
 
 
 func set_inventory_open(open: bool) -> void:
+	if open and crafting_open:
+		set_crafting_open(false)
 	inventory_open = open
 	_inv_panel.visible = open
 	if open:
 		_refresh_inventory()
+		_inv_list.grab_focus()
+	_update_ui_blocking()
+
+
+func set_crafting_open(open: bool) -> void:
+	if open and inventory_open:
+		set_inventory_open(false)
+	crafting_open = open
+	_craft_panel.visible = open
+	if open:
+		_refresh_crafting()
+		_craft_list.grab_focus()
+	_update_ui_blocking()
+
+
+func _update_ui_blocking() -> void:
+	var blocking := inventory_open or crafting_open
 	if DisplayServer.get_name() != "headless":
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if open else Input.MOUSE_MODE_CAPTURED
-	EventBus.ui_blocking_changed.emit(open)
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if blocking else Input.MOUSE_MODE_CAPTURED
+	EventBus.ui_blocking_changed.emit(blocking)
+
+
+func _player() -> Node:
+	return get_tree().get_first_node_in_group("player")
+
+
+func _on_inventory_activated(index: int) -> void:
+	var p := _player()
+	if p != null:
+		GameCommands.request_use_slot(p, index)
+		_refresh_inventory()
+
+
+func _on_recipe_activated(index: int) -> void:
+	var p := _player()
+	if p != null:
+		GameCommands.request_craft(p, _craft_list.get_item_metadata(index))
+		_refresh_crafting()
+
+
+func _refresh_crafting() -> void:
+	_craft_list.clear()
+	var p := _player()
+	for id in CraftingDB.get_recipe_ids():
+		var ok: bool = p != null and CraftingDB.has_inputs(p.inventory, id)
+		var i := _craft_list.add_item("%s  ←  %s   %s" % [CraftingDB.get_display_name(id), CraftingDB.describe_inputs(id), "[가능]" if ok else "[재료 부족]"])
+		_craft_list.set_item_metadata(i, id)
+		if not ok:
+			_craft_list.set_item_custom_fg_color(i, Color(0.6, 0.6, 0.6))
+
+
+func get_crafting_lines() -> PackedStringArray:
+	var out: PackedStringArray = []
+	for i in _craft_list.item_count:
+		out.append(_craft_list.get_item_text(i))
+	return out
+
+
+func is_death_screen_visible() -> bool:
+	return _death_overlay.visible
+
+
+func _set_dead(dead: bool) -> void:
+	_death_overlay.visible = dead
+	if dead:
+		set_inventory_open(false)
+		set_crafting_open(false)
+		if DisplayServer.get_name() != "headless":
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _on_player_damaged(amount: float) -> void:
+	_damage_flash.color.a = clampf(0.15 + amount / 60.0, 0.15, 0.5)
+	var tw := create_tween()
+	tw.tween_property(_damage_flash, "color:a", 0.0, 0.4)
+
+
+func _on_equipped_changed(item_id: String) -> void:
+	_equip_label.text = "장착: " + ("맨손" if item_id.is_empty() else ItemDB.get_display_name(item_id))
 
 
 func show_notification(text: String) -> void:
@@ -159,6 +337,8 @@ func _on_inventory_changed(inv: Inventory) -> void:
 	_last_inventory = inv
 	if inventory_open:
 		_refresh_inventory()
+	if crafting_open:
+		_refresh_crafting()
 
 
 func _refresh_inventory() -> void:
@@ -179,15 +359,25 @@ func _refresh_inventory() -> void:
 
 
 func _process(_delta: float) -> void:
+	var pl := _player()
+	if pl != null and pl.get("stats") != null:
+		var st: SurvivalStats = pl.stats
+		_bars["health"].value = st.health
+		_bars["hunger"].value = st.hunger
+		_bars["thirst"].value = st.thirst
+		_bars["stamina"].value = st.stamina
+		_bleed_label.visible = st.bleeding
 	if not debug_visible:
 		return
-	var p := get_tree().get_first_node_in_group("player") as Node3D
+	var p := pl as Node3D
 	var pos := p.global_position if p != null else Vector3.ZERO
-	_debug.text = "FPS %d\n렌더러 %s · %s\nGPU %s\n위치 %.1f, %.1f, %.1f\n네이티브 모듈 %s" % [
+	var zs := get_tree().get_first_node_in_group("zombie_spawner")
+	_debug.text = "FPS %d\n렌더러 %s · %s\nGPU %s\n위치 %.1f, %.1f, %.1f\n네이티브 모듈 %s\n좀비 %d" % [
 		Engine.get_frames_per_second(),
 		RenderingServer.get_current_rendering_method(),
 		RenderingServer.get_current_rendering_driver_name(),
 		RenderingServer.get_video_adapter_name(),
 		pos.x, pos.y, pos.z,
 		NativeStatus.describe(),
+		zs.active_count() if zs != null else 0,
 	]

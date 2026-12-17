@@ -8,6 +8,7 @@ var hud: CanvasLayer
 
 func before_each() -> void:
 	world = load(WORLD).instantiate()
+	world.get_node("ZombieSpawner").enabled = false
 	add_child(world)
 	player = world.get_node("Player")
 	player.use_device_input = false
@@ -123,3 +124,70 @@ func test_walk_to_pickup_and_take_it() -> void:
 			break
 	assert_true(got, "걸어가서 아이템을 바라보고 주움")
 	assert_eq(player.inventory.count_item("wood"), 12)
+
+
+func test_navmesh_and_resources() -> void:
+	assert_gt(world.get_node("Navigation").navigation_mesh.get_polygon_count(), 0, "길찾기 메시")
+	print("    [정보] 테스트 월드 길찾기 메시 굽기 %.1fms" % world.nav_bake_ms)
+	var res := world.get_node("Resources").get_children()
+	assert_eq(res.size(), 24)
+	var ids := {}
+	for r: ResourceNode in res:
+		assert_false(ids.has(r.node_id), "중복 " + r.node_id)
+		ids[r.node_id] = true
+		assert_true(ItemDB.has_item(r.item_id))
+
+
+func test_spawner_spawns_in_world() -> void:
+	var sp: ZombieSpawner = world.get_node("ZombieSpawner")
+	sp.spawn_interval = 0.05
+	sp.enabled = true
+	await physics_frames(60)
+	assert_eq(sp.active_count(), sp.max_alive, "월드에서도 최대 수까지 생성")
+	for z in sp.get_active():
+		assert_gt(z.global_position.distance_to(player.global_position), sp.min_distance * 0.8 - 0.1)
+	sp.enabled = false
+	sp.despawn_all()
+
+
+func test_hud_bars_and_bleeding() -> void:
+	player.stats.health = 42.0
+	player.stats.bleeding = true
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var bars: Dictionary = hud._bars
+	assert_almost(bars["health"].value, 42.0, 0.6)
+	assert_true(hud._bleed_label.visible)
+
+
+func test_hud_crafting_and_use() -> void:
+	player.inventory.add_item("cloth", 2)
+	player.inventory.add_item("canned_food", 1)
+	hud.set_crafting_open(true)
+	var lines: PackedStringArray = hud.get_crafting_lines()
+	assert_eq(lines.size(), CraftingDB.get_recipe_ids().size())
+	var idx := Array(CraftingDB.get_recipe_ids()).find("bandage")
+	assert_true(lines[idx].contains("[가능]"), lines[idx])
+	hud._on_recipe_activated(idx)
+	assert_eq(player.inventory.count_item("bandage"), 1, "제작 창에서 제작")
+	hud.set_inventory_open(true)
+	assert_false(hud.crafting_open, "창은 하나만")
+	player.stats.hunger = 10.0
+	var food_slot := -1
+	for i in player.inventory.slot_count:
+		var s: Variant = player.inventory.get_slot(i)
+		if s != null and s["id"] == "canned_food":
+			food_slot = i
+	hud._on_inventory_activated(food_slot)
+	assert_almost(player.stats.hunger, 45.0, 0.5, "인벤토리에서 먹기")
+	hud.set_inventory_open(false)
+
+
+func test_death_screen_and_respawn() -> void:
+	player.apply_damage(500.0)
+	await get_tree().process_frame
+	assert_true(hud.is_death_screen_visible())
+	player.respawn_after_death()
+	await get_tree().process_frame
+	assert_false(hud.is_death_screen_visible())
+	assert_almost(player.stats.health, 100.0, 0.01)

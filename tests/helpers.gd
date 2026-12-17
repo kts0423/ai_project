@@ -51,7 +51,7 @@ static func make_nav_arena(parent: Node, extra_bodies: Array = [], size := 60.0)
 	var nm := NavigationMesh.new()
 	nm.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
 	nm.geometry_collision_mask = 1
-	nm.agent_radius = 0.4
+	nm.agent_radius = 0.5
 	region.navigation_mesh = nm
 	root.add_child(region)
 	region.add_child(make_box_body(Vector3(size, 1, size), Vector3(0, -0.5, 0)))

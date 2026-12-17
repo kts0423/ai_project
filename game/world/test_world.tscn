@@ -4,6 +4,9 @@
 [ext_resource type="PackedScene" path="res://game/player/player.tscn" id="2_player"]
 [ext_resource type="PackedScene" path="res://game/world/pickup.tscn" id="3_pickup"]
 [ext_resource type="Script" path="res://game/ui/hud.gd" id="4_hud"]
+[ext_resource type="Script" path="res://game/world/resource_node.gd" id="5_res"]
+[ext_resource type="Script" path="res://game/zombies/zombie_spawner.gd" id="6_spawner"]
+[ext_resource type="Script" path="res://game/world/dynamic_pickups.gd" id="7_dyn"]
 
 [sub_resource type="ProceduralSkyMaterial" id="Sky_mat"]
 sky_top_color = Color(0.16, 0.19, 0.24, 1)
@@ -73,6 +76,13 @@ size = Vector3(3, 0.3, 8)
 material = SubResource("Mat_concrete")
 size = Vector3(3, 0.3, 8)
 
+[sub_resource type="NavigationMesh" id="NavMesh_1"]
+geometry_parsed_geometry_type = 1
+geometry_collision_mask = 1
+geometry_source_geometry_mode = 1
+geometry_source_group_name = &"navmesh_source"
+agent_radius = 0.5
+
 [node name="TestWorld" type="Node3D"]
 script = ExtResource("1_world")
 
@@ -86,7 +96,7 @@ light_energy = 0.9
 shadow_enabled = true
 directional_shadow_max_distance = 60.0
 
-[node name="Ground" type="StaticBody3D" parent="."]
+[node name="Ground" type="StaticBody3D" parent="." groups=["navmesh_source"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
 
 [node name="Shape" type="CollisionShape3D" parent="Ground"]
@@ -95,7 +105,7 @@ shape = SubResource("Shape_ground")
 [node name="Mesh" type="MeshInstance3D" parent="Ground"]
 mesh = SubResource("Mesh_ground")
 
-[node name="Obstacles" type="Node3D" parent="."]
+[node name="Obstacles" type="Node3D" parent="." groups=["navmesh_source"]]
 
 [node name="WallA" type="StaticBody3D" parent="Obstacles"]
 transform = Transform3D(1.000000, 0.000000, 0.000000, 0.000000, 1.000000, 0.000000, 0.000000, 0.000000, 1.000000, 0, 1.5, -14)
@@ -276,6 +286,162 @@ shape = SubResource("Shape_crate")
 
 [node name="Mesh" type="MeshInstance3D" parent="Obstacles/Crate14"]
 mesh = SubResource("Mesh_crate")
+
+[node name="Navigation" type="NavigationRegion3D" parent="."]
+navigation_mesh = SubResource("NavMesh_1")
+
+[node name="Resources" type="Node3D" parent="." groups=["navmesh_source"]]
+
+[node name="tree_1" type="StaticBody3D" parent="Resources"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24.1, 0, 2.6)
+script = ExtResource("5_res")
+node_id = "tree_1"
+kind = "tree"
+
+[node name="tree_2" type="StaticBody3D" parent="Resources"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 32.6, 0, -1.5)
+script = ExtResource("5_res")
+node_id = "tree_2"
+kind = "tree"
+
+[node name="tree_3" type="StaticBody3D" parent="Resources"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25.1, 0, 3.8)
+script = ExtResource("5_res")
+node_id = "tree_3"
+kind = "tree"
+
+[node name="tree_4" type="StaticBody3D" parent="Resources"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19.3, 0, 0.5)
+script = ExtResource("5_res")
+node_id = "tree_4"
+kind = "tree"
+
+[node name="tree_5" type="StaticBody3D" parent="Resources"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 27.3, 0, 12.9)
+script = ExtResource("5_res")
+node_id = "tree_5"
+kind = "tree"
+
+[node name="tree_6" type="StaticBody3D" parent="Resources"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17.7, 0, -8.7)
+script = ExtResource("5_res")
+node_id = "tree_6"
+kind = "tree"
+
+[node name="tree_7" type="StaticBody3D" parent="Resources"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17.6, 0, 13.6)
+script = ExtResource("5_res")
+node_id = "tree_7"
+kind = "tree"
+
+[node name="tree_8" type="StaticBody3D" parent="Resources"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28.5, 0, -20.2)
+script = ExtResource("5_res")
+node_id = "tree_8"
+kind = "tree"
+
+[node name="tree_9" type="StaticBody3D" parent="Resources"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 33.7, 0, 20.4)
+script = ExtResource("5_res")
+node_id = "tree_9"
+kind = "tree"
+
+[node name="tree_10" type="StaticBody3D" parent="Resources"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 27.8, 0, 5.1)
+script = ExtResource("5_res")
+node_id = "tree_10"
+kind = "tree"
+
+[node name="tree_11" type="StaticBody3D" parent="Resources"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18.8, 0, -21.3)
+script = ExtResource("5_res")
+node_id = "tree_11"
+kind = "tree"
+
+[node name="tree_12" type="StaticBody3D" parent="Resources"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25.5, 0, -19.4)
+script = ExtResource("5_res")
+node_id = "tree_12"
+kind = "tree"
+
+[node name="rock_1" type="StaticBody3D" parent="Resources"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -18, 0, 14)
+script = ExtResource("5_res")
+node_id = "rock_1"
+kind = "rock"
+
+[node name="rock_2" type="StaticBody3D" parent="Resources"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -24, 0, 18)
+script = ExtResource("5_res")
+node_id = "rock_2"
+kind = "rock"
+
+[node name="rock_3" type="StaticBody3D" parent="Resources"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20, 0, 24)
+script = ExtResource("5_res")
+node_id = "rock_3"
+kind = "rock"
+
+[node name="rock_4" type="StaticBody3D" parent="Resources"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -28, 0, 12)
+script = ExtResource("5_res")
+node_id = "rock_4"
+kind = "rock"
+
+[node name="rock_5" type="StaticBody3D" parent="Resources"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15, 0, 20)
+script = ExtResource("5_res")
+node_id = "rock_5"
+kind = "rock"
+
+[node name="scrap_1" type="StaticBody3D" parent="Resources"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0, -12)
+script = ExtResource("5_res")
+node_id = "scrap_1"
+kind = "scrap"
+
+[node name="scrap_2" type="StaticBody3D" parent="Resources"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0, -8)
+script = ExtResource("5_res")
+node_id = "scrap_2"
+kind = "scrap"
+
+[node name="scrap_3" type="StaticBody3D" parent="Resources"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 0, -5)
+script = ExtResource("5_res")
+node_id = "scrap_3"
+kind = "scrap"
+
+[node name="bush_1" type="StaticBody3D" parent="Resources"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0, 3)
+script = ExtResource("5_res")
+node_id = "bush_1"
+kind = "bush"
+
+[node name="bush_2" type="StaticBody3D" parent="Resources"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 0, 7)
+script = ExtResource("5_res")
+node_id = "bush_2"
+kind = "bush"
+
+[node name="bush_3" type="StaticBody3D" parent="Resources"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12, 0, -5)
+script = ExtResource("5_res")
+node_id = "bush_3"
+kind = "bush"
+
+[node name="bush_4" type="StaticBody3D" parent="Resources"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 0, -8)
+script = ExtResource("5_res")
+node_id = "bush_4"
+kind = "bush"
+
+[node name="DynamicPickups" type="Node3D" parent="."]
+script = ExtResource("7_dyn")
+
+[node name="ZombieSpawner" type="Node3D" parent="."]
+script = ExtResource("6_spawner")
+max_alive = 8
 
 [node name="Pickups" type="Node3D" parent="."]
 

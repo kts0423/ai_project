@@ -82,6 +82,8 @@ func spawn(type_id: String, pos: Vector3, seed_value: int = 0) -> Zombie:
 			break
 	if z == null:
 		z = ZOMBIE_SCENE.instantiate()
+		# 트리에 넣기 전에 위치를 정한다(원점에 잠깐 생긴 몸체가 다른 물체를 밀어내지 않게)
+		z.position = to_local(pos) if is_inside_tree() else pos
 		add_child(z)
 		_all.append(z)
 		instantiated_count += 1

@@ -8,6 +8,7 @@ var player: Player
 func before_each() -> void:
 	SaveSystem.delete_save(SLOT)
 	world = load("res://game/world/test_world.tscn").instantiate()
+	world.get_node("ZombieSpawner").enabled = false
 	add_child(world)
 	player = world.get_node("Player")
 	player.use_device_input = false
@@ -102,3 +103,60 @@ func test_unknown_item_in_save_is_dropped() -> void:
 	assert_eq(SaveSystem.apply_save_data(JSON.parse_string(JSON.stringify(data))), OK)
 	assert_true(player.inventory.is_slot_empty(0), "모르는 아이템은 버림")
 	assert_eq(player.inventory.count_item("wood"), 9)
+
+
+func test_phase2_state_round_trip() -> void:
+	# 생존 수치, 장착, 자원 노드, 좀비, 전리품
+	player.stats.health = 61.0
+	player.stats.hunger = 33.0
+	player.stats.bleeding = true
+	player.inventory.add_item("pipe", 1)
+	GameCommands.request_equip(player, "pipe")
+	var tree: ResourceNode = world.get_node("Resources/tree_1")
+	tree.take_yield(5)
+	var scrap: ResourceNode = world.get_node("Resources/scrap_1")
+	scrap.take_yield(scrap.capacity)
+	var sp: ZombieSpawner = world.get_node("ZombieSpawner")
+	var z1 := sp.spawn("brute", Vector3(20, 0.05, 20))
+	z1.health = 77.0
+	sp.spawn("runner", Vector3(-20, 0.05, 20))
+	var dyn := world.get_node("DynamicPickups")
+	dyn.spawn("cloth", 2, Vector3(3, 0.25, 3))
+	await physics_frames(5)
+	var z1_pos := z1.global_position
+	assert_eq(SaveSystem.save_game(SLOT), OK)
+
+	player.stats.reset()
+	GameCommands.request_equip(player, "")
+	tree.set_remaining(tree.capacity)
+	scrap.set_remaining(scrap.capacity)
+	sp.despawn_all()
+	sp.spawn("walker", Vector3(0, 0.05, 30))
+	for c in dyn.get_children():
+		c.set_remaining(0)
+	dyn.spawn("stone", 9, Vector3(1, 0.25, 1))
+
+	assert_eq(SaveSystem.load_game(SLOT), OK)
+	await physics_frames(2)
+	assert_almost(player.stats.health, 61.0, 0.5)
+	assert_almost(player.stats.hunger, 33.0, 0.5)
+	assert_true(player.stats.bleeding)
+	assert_eq(player.equipped_id, "pipe")
+	assert_eq(tree.remaining, tree.capacity - 5)
+	assert_eq(scrap.remaining, 0)
+	assert_gt(scrap.respawn_left, 0.0, "재생성 남은 시간도 복원")
+	var active := sp.get_active()
+	assert_eq(active.size(), 2, "저장 당시 좀비 2마리")
+	var types := []
+	for z in active:
+		types.append(z.type_id)
+		if z.type_id == "brute":
+			assert_almost(z.health, 77.0, 0.01)
+			assert_lt(z.global_position.distance_to(z1_pos), 0.2)
+	types.sort()
+	assert_eq(types, ["brute", "runner"])
+	var items := []
+	for c in dyn.get_children():
+		if not c.is_queued_for_deletion():
+			items.append("%s:%d" % [c.item_id, c.quantity])
+	assert_eq(items, ["cloth:2"], "전리품 복원, 저장 뒤 생긴 것은 제거")

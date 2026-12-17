@@ -36,40 +36,31 @@ func _build() -> void:
 	var cross := ColorRect.new()
 	cross.name = "Crosshair"
 	cross.color = Color(1, 1, 1, 0.85)
-	cross.size = Vector2(4, 4)
-	cross.set_anchors_preset(Control.PRESET_CENTER)
-	cross.position = -cross.size / 2
+	_place(cross, Vector2(0.5, 0.5), Rect2(-2, -2, 4, 4))
 	cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(cross)
 
 	_prompt = _label(root, "Prompt", 20)
-	_prompt.set_anchors_preset(Control.PRESET_CENTER)
 	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_prompt.size = Vector2(600, 30)
-	_prompt.position = Vector2(-300, 36)
+	_place(_prompt, Vector2(0.5, 0.5), Rect2(-300, 36, 600, 32))
 
 	_notify_box = VBoxContainer.new()
 	_notify_box.name = "Notifications"
-	_notify_box.position = Vector2(16, 16)
+	_place(_notify_box, Vector2(0, 0), Rect2(16, 16, 520, 200))
 	_notify_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_notify_box)
 
 	_help = _label(root, "Help", 15)
-	_help.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	_help.position = Vector2(16, -36)
+	_place(_help, Vector2(0, 1), Rect2(16, -34, 1200, 24))
 	_help.text = "WASD 이동 · Shift 달리기 · Space 점프 · E 줍기 · Tab 인벤토리 · F5 저장 · F9 불러오기 · F3 정보 · Esc 마우스 해제"
 
 	_debug = _label(root, "Debug", 15)
-	_debug.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_debug.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_debug.size = Vector2(420, 120)
-	_debug.position = Vector2(-436, 16)
+	_place(_debug, Vector2(1, 0), Rect2(-516, 16, 500, 130))
 
 	_inv_panel = PanelContainer.new()
 	_inv_panel.name = "InventoryPanel"
-	_inv_panel.set_anchors_preset(Control.PRESET_CENTER)
-	_inv_panel.size = Vector2(440, 520)
-	_inv_panel.position = -_inv_panel.size / 2
+	_place(_inv_panel, Vector2(0.5, 0.5), Rect2(-220, -260, 440, 520))
 	_inv_panel.visible = false
 	root.add_child(_inv_panel)
 	var vb := VBoxContainer.new()
@@ -83,6 +74,18 @@ func _build() -> void:
 	_inv_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_inv_list.add_theme_font_size_override("font_size", 17)
 	vb.add_child(_inv_list)
+
+
+## 앵커 한 점(0~1 비율)을 기준으로 rect만큼 떨어진 곳에 고정한다. 창 크기가 바뀌어도 유지된다.
+func _place(c: Control, anchor: Vector2, rect: Rect2) -> void:
+	c.anchor_left = anchor.x
+	c.anchor_right = anchor.x
+	c.anchor_top = anchor.y
+	c.anchor_bottom = anchor.y
+	c.offset_left = rect.position.x
+	c.offset_top = rect.position.y
+	c.offset_right = rect.position.x + rect.size.x
+	c.offset_bottom = rect.position.y + rect.size.y
 
 
 func _label(parent: Node, n: String, font_size: int) -> Label:

@@ -60,11 +60,11 @@ func _ready() -> void:
 	await _shot("ui_05_hit_blood")
 	# 지으면 먼지
 	player.inventory.add_item("wood", 40)
-	var q := PhysicsRayQueryParameters3D.create(base + Vector3(3, 20, -4), base + Vector3(3, -20, -4), 1)
+	var q := PhysicsRayQueryParameters3D.create(base + Vector3(4.5, 20, -1), base + Vector3(4.5, -20, -1), 1)
 	var hit := world.get_world_3d().direct_space_state.intersect_ray(q)
 	var res := GameCommands.request_place(player, "foundation", hit)
 	print("PLACE ", res.get("ok"), " ", res.get("reason"))
-	player.rotation.y = atan2(-3.0, 4.0)
+	player.rotation.y = atan2(-4.5, 1.0)
 	await _frames(4)
 	await _shot("ui_06_build_dust")
 	# 자폭꾼 폭발
@@ -81,7 +81,7 @@ func _ready() -> void:
 	Engine.time_scale = 1.0
 	print("FX ", Fx.burst_count, " SFX ", Sfx.play_count)
 	print("CAPTURE_DONE")
-	get_tree().quit(0)
+	Sfx.quit_game(0)
 
 
 func _frames(n: int) -> void:

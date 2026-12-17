@@ -1,0 +1,13 @@
+{
+	"version": 1,
+	"items": [
+		{ "id": "wood", "name": "나무", "category": "resource", "max_stack": 50, "weight": 1.0, "color": "#8a5a2b" },
+		{ "id": "stone", "name": "돌", "category": "resource", "max_stack": 50, "weight": 1.5, "color": "#8c8c8c" },
+		{ "id": "scrap_metal", "name": "고철", "category": "resource", "max_stack": 30, "weight": 2.0, "color": "#5f6b73" },
+		{ "id": "cloth", "name": "천 조각", "category": "resource", "max_stack": 30, "weight": 0.2, "color": "#c9bfa5" },
+		{ "id": "canned_food", "name": "통조림", "category": "food", "max_stack": 10, "weight": 0.5, "color": "#c0392b" },
+		{ "id": "water_bottle", "name": "물병", "category": "drink", "max_stack": 5, "weight": 0.6, "color": "#3498db" },
+		{ "id": "bandage", "name": "붕대", "category": "medical", "max_stack": 10, "weight": 0.1, "color": "#ecf0f1" },
+		{ "id": "pipe", "name": "쇠파이프", "category": "weapon", "max_stack": 1, "weight": 2.5, "color": "#2c3e50" }
+	]
+}

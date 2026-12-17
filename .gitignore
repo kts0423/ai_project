@@ -1,0 +1,8 @@
+.godot/
+*.import.tmp
+/build/
+/native/build/
+*.o
+*.os
+*.obj
+.sconsign*.dblite

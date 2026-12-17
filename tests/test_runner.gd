@@ -1,0 +1,65 @@
+## 자동 테스트 실행기.
+## 실행: godot --headless --fixed-fps 60 --path . res://tests/test_runner.tscn [-- --filter=이름]
+## 종료 코드 0 = 전부 통과, 1 = 실패 있음, 2 = 시간 초과.
+extends Node
+
+const TEST_DIR := "res://tests/"
+const TIMEOUT_SEC := 300.0
+
+
+func _ready() -> void:
+	var t := get_tree().create_timer(TIMEOUT_SEC, true, true, true)
+	t.timeout.connect(func() -> void:
+		printerr("[테스트] 시간 초과")
+		get_tree().quit(2))
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var filter := ""
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--filter="):
+			filter = arg.substr(9)
+	var files: Array[String] = []
+	for f in DirAccess.get_files_at(TEST_DIR):
+		if f.begins_with("test_") and f.ends_with(".gd") and f != "test_runner.gd" and f != "test_case.gd":
+			files.append(f)
+	files.sort()
+	var total := 0
+	var failed := 0
+	var all_failures: PackedStringArray = []
+	var started := Time.get_ticks_msec()
+	for f in files:
+		var script: GDScript = load(TEST_DIR + f)
+		if script == null:
+			all_failures.append("%s: 스크립트 로드 실패" % f)
+			failed += 1
+			continue
+		var methods: Array[String] = []
+		for m in script.get_script_method_list():
+			var mname: String = m["name"]
+			if mname.begins_with("test_") and not methods.has(mname):
+				if filter.is_empty() or mname.contains(filter) or f.contains(filter):
+					methods.append(mname)
+		for mname in methods:
+			var tc: TestCase = script.new()
+			add_child(tc)
+			tc._current = "%s::%s" % [f.get_basename(), mname]
+			await tc.before_each()
+			await tc.call(mname)
+			await tc.after_each()
+			total += 1
+			if tc._failures.is_empty():
+				print("  통과  %s" % tc._current)
+			else:
+				failed += 1
+				print("  실패  %s" % tc._current)
+				for msg in tc._failures:
+					print("        - " + msg)
+				all_failures.append_array(tc._failures)
+			tc.queue_free()
+			await get_tree().process_frame
+	var secs := (Time.get_ticks_msec() - started) / 1000.0
+	print("")
+	print("[테스트] 총 %d개, 통과 %d개, 실패 %d개 (%.1f초)" % [total, total - failed, failed, secs])
+	get_tree().quit(0 if failed == 0 and total > 0 else 1)

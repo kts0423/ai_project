@@ -1,0 +1,19 @@
+## 시스템 간 결합을 줄이기 위한 전역 신호 모음.
+## 시스템은 서로를 직접 참조하지 않고 여기의 신호로 소식을 주고받는다.
+extends Node
+
+## 바라보는 상호작용 대상이 바뀌었다. 대상이 없으면 prompt는 빈 문자열.
+signal interaction_focus_changed(prompt: String)
+## 인벤토리 내용이 바뀌었다.
+signal inventory_changed(inventory: Inventory)
+## 아이템을 실제로 획득했다.
+signal item_picked_up(item_id: String, quantity: int)
+## 화면 알림 문구.
+signal notification(text: String)
+## 저장/불러오기 결과.
+signal game_saved(slot: String, ok: bool)
+signal game_loaded(slot: String, ok: bool)
+## 인벤토리 같은 UI가 열려 게임 조작을 막는지 여부.
+signal ui_blocking_changed(blocking: bool)
+## 소리 발생(좀비 AI가 Phase 2부터 구독한다).
+signal noise_emitted(position: Vector3, radius: float)

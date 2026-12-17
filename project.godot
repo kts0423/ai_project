@@ -1,0 +1,42 @@
+; Engine configuration file.
+; Godot 4.7.2 stable 기준. 버전은 Phase 경계에서만 올린다.
+
+config_version=5
+
+[application]
+
+config/name="ZSGame"
+config/description="오픈월드 좀비 생존 샌드박스 (가칭)"
+config/version="0.1.0"
+run/main_scene="res://game/world/test_world.tscn"
+config/features=PackedStringArray("4.7", "Forward Plus")
+
+[autoload]
+
+EventBus="*res://game/core/event_bus.gd"
+InputSetup="*res://game/core/input_setup.gd"
+ItemDB="*res://game/items/item_db.gd"
+GameCommands="*res://game/core/game_commands.gd"
+SaveSystem="*res://game/save/save_system.gd"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/vsync/vsync_mode=1
+
+[gui]
+
+theme/custom_font="res://assets/thirdparty/fonts/noto_sans_kr/NotoSansKR-Variable.ttf"
+
+[layer_names]
+
+3d_physics/layer_1="world"
+3d_physics/layer_2="interactable"
+3d_physics/layer_3="player"
+
+[rendering]
+
+renderer/rendering_method="forward_plus"
+renderer/rendering_method.mobile="mobile"
+anti_aliasing/quality/msaa_3d=0

@@ -210,3 +210,5 @@ func load_state(d: Dictionary) -> void:
 				r.load_state(st[r.node_id])
 			else:
 				r.set_remaining(r.capacity)
+		for lc: LootContainer in chunks[c].containers:
+			lc.load_state(st.get(lc.node_id, {}))

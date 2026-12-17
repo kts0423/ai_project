@@ -66,7 +66,7 @@ func _build() -> void:
 
 	_help = _label(root, "Help", 15)
 	_place(_help, Vector2(0, 1), Rect2(16, -34, 1200, 24))
-	_help.text = "WASD 이동 · Shift 달리기 · Space 점프 · 좌클릭 공격 · E 줍기/채집 · Tab 인벤토리 · C 제작 · F5 저장 · F9 불러오기 · F3 정보 · Esc 마우스"
+	_help.text = "WASD 이동 · Shift 달리기 · Space 점프 · 좌클릭 공격 · E 줍기/채집/뒤지기 · Tab 인벤토리 · C 제작 · F5 저장 · F9 불러오기 · F3 정보 · Esc 마우스"
 
 	_debug = _label(root, "Debug", 15)
 	_debug.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -398,7 +398,11 @@ func _process(_delta: float) -> void:
 	var p := pl as Node3D
 	var pos := p.global_position if p != null else Vector3.ZERO
 	var zs := get_tree().get_first_node_in_group("zombie_spawner")
-	_debug.text = "FPS %d\n렌더러 %s · %s\nGPU %s\n위치 %.1f, %.1f, %.1f\n네이티브 모듈 %s\n좀비 %d" % [
+	var area := ""
+	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
+	if cm != null:
+		area = "\n지역 %s · 청크 %d개" % [cm.gen.biome_name(cm.gen.biome(pos.x, pos.z)), cm.chunks.size()]
+	_debug.text = "FPS %d\n렌더러 %s · %s\nGPU %s\n위치 %.1f, %.1f, %.1f\n네이티브 모듈 %s\n좀비 %d%s" % [
 		Engine.get_frames_per_second(),
 		RenderingServer.get_current_rendering_method(),
 		RenderingServer.get_current_rendering_driver_name(),
@@ -406,4 +410,5 @@ func _process(_delta: float) -> void:
 		pos.x, pos.y, pos.z,
 		NativeStatus.describe(),
 		zs.active_count() if zs != null else 0,
+		area,
 	]

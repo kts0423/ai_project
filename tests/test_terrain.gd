@@ -187,10 +187,14 @@ func test_navmesh_connects_across_chunks() -> void:
 		if all_ready:
 			break
 	var map := cm.get_world_3d().navigation_map
-	# 지역 반영 후 맵이 한 번 더 갱신(지역 간 연결 계산)될 때까지 실제 시간으로 기다린다
-	var it0 := NavigationServer3D.map_get_iteration_id(map)
+	# 맵 갱신도 비동기라, 모든 청크가 맵에 실제로 들어갈 때까지 실제 시간으로 기다린다
 	t0 = Time.get_ticks_msec()
-	while NavigationServer3D.map_get_iteration_id(map) == it0 and Time.get_ticks_msec() - t0 < 5000:
+	while Time.get_ticks_msec() - t0 < 5000:
+		var on_map := true
+		for c in cm.chunks:
+			on_map = on_map and cm.chunks[c].is_nav_on_map()
+		if on_map:
+			break
 		await get_tree().physics_frame
 	var g := cm.gen
 	# 시작: 청크 (-1,-1)의 평지. 목적지: 다른 청크들의 지면 위 점(언덕 포함)

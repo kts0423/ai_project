@@ -1,0 +1,94 @@
+extends TestCase
+
+const SLOT := "unit_test_open_world"
+var world: Node3D
+var player: Player
+var cm: ChunkManager
+
+
+func before_each() -> void:
+	SaveSystem.delete_save(SLOT)
+	world = load("res://game/world/open_world.tscn").instantiate()
+	world.get_node("ZombieSpawner").enabled = false
+	add_child(world)
+	player = world.get_node("Player")
+	player.use_device_input = false
+	cm = world.get_node("ChunkManager")
+	await physics_frames(40)
+
+
+func after_each() -> void:
+	SaveSystem.delete_save(SLOT)
+
+
+func _teleport(pos: Vector3) -> void:
+	cm.load_around_now(pos, 1)
+	player.global_position = pos
+	player.velocity = Vector3.ZERO
+
+
+func test_starts_on_ground_with_chunks() -> void:
+	assert_true(player.is_on_floor(), "시작하자마자 땅 위")
+	assert_almost(player.global_position.y, cm.gen.height(0, 0), 0.05)
+	assert_gt(cm.chunks.size(), 8, "주변 3x3 청크 이상")
+	var start_chunk: TerrainChunk = cm.chunks.get(Vector2i(0, -1))
+	assert_true(start_chunk != null and start_chunk.building != null, "시작 지점 앞 집")
+	if start_chunk != null and start_chunk.building != null:
+		assert_eq(start_chunk.building.get_meta("building_type"), "house")
+	assert_lt(world.start_load_ms, 3000.0, "시작 지형 즉시 생성 시간 (%.0fms)" % world.start_load_ms)
+	print("    [성능] 시작 3x3 청크 즉시 생성: %.0fms (클라우드 CPU)" % world.start_load_ms)
+
+
+func test_streaming_follows_player() -> void:
+	var far := Vector3(320, 0, 0)
+	far.y = cm.gen.height(far.x, far.z) + 0.3
+	_teleport(far)
+	var t0 := Time.get_ticks_msec()
+	var wanted := cm.wanted_chunks(far)
+	while Time.get_ticks_msec() - t0 < 20000:
+		await get_tree().physics_frame
+		var all := true
+		for c in wanted:
+			all = all and cm.chunks.has(c)
+		if all:
+			break
+	for c in wanted:
+		assert_true(cm.chunks.has(c), "새 위치 주변 청크 %s" % [c])
+	assert_false(cm.chunks.has(Vector2i(0, 0)), "멀어진 시작 청크는 내림")
+	await physics_frames(30)
+	assert_true(player.is_on_floor(), "새 위치에서도 땅 위")
+
+
+func test_load_far_save_builds_ground_immediately() -> void:
+	var far := Vector3(-450, 0, 380)
+	far.y = cm.gen.height(far.x, far.z) + 0.2
+	_teleport(far)
+	await physics_frames(30)
+	assert_eq(SaveSystem.save_game(SLOT), OK)
+	_teleport(Vector3(0, cm.gen.height(0, 0) + 0.2, 0))
+	await physics_frames(30)
+	# 먼 곳 청크가 내려간 상태에서 불러오기
+	var far_chunk := cm.gen.chunk_of(far)
+	cm.unload(far_chunk)
+	assert_false(cm.chunks.has(far_chunk))
+	assert_eq(SaveSystem.load_game(SLOT), OK)
+	assert_true(cm.chunks.has(far_chunk), "불러오자마자 발밑 청크가 있음")
+	await physics_frames(40)
+	assert_true(player.is_on_floor(), "불러온 위치에서 땅 위")
+	assert_lt(player.global_position.distance_to(far), 1.0, "저장한 위치")
+	assert_eq(world.rescued_count, 0, "떨어져서 구조된 적 없음")
+
+
+func test_fall_through_rescue() -> void:
+	var p := player.global_position
+	player.global_position = p + Vector3(0, -8, 0)
+	await physics_frames(2)
+	assert_gt(player.global_position.y, cm.gen.height(p.x, p.z) - 0.5, "지형 아래로 빠지면 다시 올림")
+	assert_eq(world.rescued_count, 1)
+
+
+func test_hud_shows_biome() -> void:
+	await physics_frames(3)
+	var hud := world.get_node("HUD")
+	var label: Label = hud._debug
+	assert_true(label.text.contains("지역 "), "HUD에 지역 표시: %s" % label.text)

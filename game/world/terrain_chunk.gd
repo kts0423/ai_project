@@ -3,9 +3,12 @@ class_name TerrainChunk
 extends Node3D
 
 const RESOURCE_SCRIPT := preload("res://game/world/resource_node.gd")
+const CONTAINER_SCRIPT := preload("res://game/world/loot_container.gd")
 
 var coord := Vector2i.ZERO
 var resources: Array[ResourceNode] = []
+var containers: Array[LootContainer] = []
+var building: Node3D
 var nav_region: NavigationRegion3D
 var nav_ready := false
 
@@ -69,6 +72,9 @@ func setup(data: Dictionary, gen: TerrainGen, states: Dictionary, nav_cfg: Navig
 		_build_multimesh(kind, by_kind[kind])
 	for r in resources:
 		_on_resource_changed(r)
+	var bdata: Dictionary = data.get("building", {})
+	if not bdata.is_empty():
+		_build_building(bdata, states)
 	# 길찾기 메시는 비동기로 굽고, 다 구운 뒤에 지역 노드를 만든다(_on_nav_baked).
 	var nm: NavigationMesh = nav_cfg.duplicate()
 	var src := nav_source(data, nm, float(get_meta("chunk_size", 64.0)))
@@ -107,6 +113,69 @@ func _on_resource_changed(r: ResourceNode) -> void:
 		e["mmi"].multimesh.set_instance_transform(idx, xf)
 
 
+## 건물: 충돌 상자, 재질별로 합친 메시 하나, 파밍 상자.
+func _build_building(b: Dictionary, states: Dictionary) -> void:
+	building = Node3D.new()
+	building.name = "Building_%s" % b["type"]
+	building.transform = b["xform"]
+	building.set_meta("building_type", b["type"])
+	add_child(building)
+	var body := StaticBody3D.new()
+	body.name = "Body"
+	body.collision_layer = 1
+	body.collision_mask = 0
+	for bx: Dictionary in b["boxes"]:
+		if not bx["collide"]:
+			continue
+		var shape := BoxShape3D.new()
+		shape.size = bx["size"]
+		var cs := CollisionShape3D.new()
+		cs.shape = shape
+		cs.transform = bx["xform"]
+		body.add_child(cs)
+	building.add_child(body)
+	var mesh := ArrayMesh.new()
+	for mat_name: String in b["mesh"]:
+		var e: Dictionary = b["mesh"][mat_name]
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = e["verts"]
+		arrays[Mesh.ARRAY_NORMAL] = e["normals"]
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		mesh.surface_set_material(mesh.get_surface_count() - 1, _flat_material(e["color"]))
+	var mi := MeshInstance3D.new()
+	mi.name = "Mesh"
+	mi.mesh = mesh
+	mi.visibility_range_end = 260.0
+	building.add_child(mi)
+	for c: Dictionary in b["containers"]:
+		if not LootDB.has_container(c["kind"]):
+			continue
+		var lc: LootContainer = CONTAINER_SCRIPT.new()
+		lc.node_id = c["id"]
+		lc.kind = c["kind"]
+		lc.loot_seed = c["seed"]
+		lc.name = "Loot_%s" % c["id"]
+		lc.transform = Transform3D(Basis(Vector3.UP, c["yaw"]), c["pos"])
+		if states.has(lc.node_id):
+			lc.preset_state(states[lc.node_id])
+		building.add_child(lc)
+		containers.append(lc)
+
+
+static var _mat_cache: Dictionary = {}
+
+
+static func _flat_material(c: Color) -> StandardMaterial3D:
+	var key := c.to_html()
+	if not _mat_cache.has(key):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = c
+		m.roughness = 0.95
+		_mat_cache[key] = m
+	return _mat_cache[key]
+
+
 ## 굽는 중인 길찾기 메시(종료 때 끝날 때까지 기다리기 위해 전역으로 추적)
 static var baking_meshes: Array[NavigationMesh] = []
 
@@ -127,6 +196,17 @@ func _on_nav_baked(nm: NavigationMesh) -> void:
 ## 구운 메시가 길찾기 서버에 실제로 반영됐는지(서버 동기화는 비동기라 몇 프레임 늦을 수 있음).
 func is_nav_synced() -> bool:
 	return nav_ready and NavigationServer3D.region_get_iteration_id(nav_region.get_rid()) > 0
+
+
+## 지역뿐 아니라 맵(좀비가 실제로 쓰는 길찾기)에도 이 청크가 들어갔는지.
+## 청크 가운데에서 가장 가까운 지역 위 점을 맵에 물어 같은 점이 나오면 반영된 것.
+func is_nav_on_map() -> bool:
+	if not is_nav_synced() or not is_inside_tree():
+		return false
+	var probe := global_position + Vector3(32, 0, 32)
+	var rp := NavigationServer3D.region_get_closest_point(nav_region.get_rid(), probe)
+	var mp := NavigationServer3D.map_get_closest_point(get_world_3d().navigation_map, rp)
+	return mp.distance_to(rp) < 0.05
 
 
 ## 끝나지 않은 굽기를 기다린다(종료·테스트 정리용). 기다린 시간(ms)을 돌려준다.
@@ -157,6 +237,17 @@ static func nav_source(data: Dictionary, nm: NavigationMesh, size: float) -> Nav
 		var r := 0.6 if o["kind"] != "rock" else 1.0
 		var outline := PackedVector3Array([p + Vector3(-r, 0, -r), p + Vector3(r, 0, -r), p + Vector3(r, 0, r), p + Vector3(-r, 0, r)])
 		src.add_projected_obstruction(outline, p.y - 0.5, 3.0, false)
+	var bld: Dictionary = data.get("building", {})
+	if not bld.is_empty():
+		var bxf: Transform3D = bld["xform"]
+		src.add_faces(bld["nav_faces"], bxf)
+		for c: Dictionary in bld["containers"]:
+			var def := LootDB.container_def(c["kind"])
+			if def.is_empty():
+				continue
+			var sz: Vector3 = def["size"]
+			var cxf := bxf * Transform3D(Basis(Vector3.UP, c["yaw"]), c["pos"] + Vector3(0, sz.y * 0.5, 0))
+			src.add_faces(BuildingGen.box_tris(sz, Transform3D.IDENTITY), cxf)
 	return src
 
 
@@ -173,4 +264,7 @@ func collect_states() -> Dictionary:
 	for r in resources:
 		if r.is_changed():
 			out[r.node_id] = r.save_state()
+	for c in containers:
+		if c.is_changed():
+			out[c.node_id] = c.save_state()
 	return out

@@ -23,8 +23,8 @@ func after_each() -> void:
 	EventBus.ui_blocking_changed.emit(false)
 
 
-func test_main_scene_is_test_world() -> void:
-	assert_eq(ProjectSettings.get_setting("application/run/main_scene"), WORLD)
+func test_main_scene_is_open_world() -> void:
+	assert_eq(ProjectSettings.get_setting("application/run/main_scene"), "res://game/world/open_world.tscn")
 
 
 func test_world_has_player_on_ground() -> void:

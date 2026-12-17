@@ -7,6 +7,7 @@ const LAYER_WORLD := 1
 const LAYER_ZOMBIE := 8
 const HARVEST_STAMINA := 4.0
 const HARVEST_NOISE := 9.0
+const LOOT_NOISE := 4.0
 
 
 ## 줍기 요청. 실제로 주운 개수를 돌려준다(0 = 거부 또는 가득 참).
@@ -51,6 +52,39 @@ func request_harvest(player: Node, node: Node) -> int:
 	EventBus.notification.emit("%s x%d 획득" % [ItemDB.get_display_name(node.item_id), got])
 	EventBus.noise_emitted.emit(node.global_position, HARVEST_NOISE)
 	return got
+
+
+## 파밍 상자 뒤지기: 처음이면 내용물을 정하고, 들어가는 만큼 가져온다. 가져온 총 개수를 돌려준다.
+func request_loot(player: Node, container: Node) -> int:
+	if not _alive(player) or not is_instance_valid(container):
+		return 0
+	if not container.can_interact() or not _in_reach(player, container):
+		return 0
+	container.ensure_rolled()
+	var left: Array = []
+	var got_parts: PackedStringArray = []
+	var total := 0
+	for e: Dictionary in container.items:
+		var id: String = e["item"]
+		var qty: int = e["qty"]
+		var leftover: int = player.inventory.add_item(id, qty)
+		var got := qty - leftover
+		if got > 0:
+			total += got
+			got_parts.append("%s x%d" % [ItemDB.get_display_name(id), got])
+			EventBus.item_picked_up.emit(id, got)
+		if leftover > 0:
+			left.append({"item": id, "qty": leftover})
+	container.set_items(left)
+	var cname: String = container.display_name()
+	if total > 0:
+		EventBus.notification.emit("%s: %s 획득" % [cname, ", ".join(got_parts)])
+	elif left.is_empty():
+		EventBus.notification.emit("%s: 비어 있음" % cname)
+	if not left.is_empty():
+		EventBus.notification.emit("인벤토리가 가득 차 %d종을 남겼습니다" % left.size())
+	EventBus.noise_emitted.emit(container.global_position, LOOT_NOISE)
+	return total
 
 
 ## 인벤토리 칸의 아이템 사용: 소비 아이템이면 먹고, 무기·도구면 장착/해제.

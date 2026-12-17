@@ -4,15 +4,25 @@
 extends Node
 
 const TEST_DIR := "res://tests/"
-const TIMEOUT_SEC := 300.0
+## 실제 경과 시간 기준 제한. --fixed-fps에서는 프레임이 실제보다 훨씬 빨리 돌아
+## 게임 시간 타이머를 쓰면 몇 초 만에 "시간 초과"가 나므로 실제 시계로 잰다.
+const TIMEOUT_MSEC := 600000
+
+var _t0 := 0
+var _timed_out := false
 
 
 func _ready() -> void:
-	var t := get_tree().create_timer(TIMEOUT_SEC, true, true, true)
-	t.timeout.connect(func() -> void:
-		printerr("[테스트] 시간 초과")
-		get_tree().quit(2))
+	_t0 = Time.get_ticks_msec()
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	_run.call_deferred()
+
+
+func _process(_delta: float) -> void:
+	if not _timed_out and Time.get_ticks_msec() - _t0 > TIMEOUT_MSEC:
+		_timed_out = true
+		printerr("[테스트] 시간 초과")
+		get_tree().quit(2)
 
 
 func _run() -> void:

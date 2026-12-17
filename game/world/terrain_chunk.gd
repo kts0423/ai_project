@@ -1,0 +1,176 @@
+## 지형 청크 하나: 메시, 충돌, 자원(충돌은 개별, 모양은 종류별 MultiMesh), 길찾기 영역.
+class_name TerrainChunk
+extends Node3D
+
+const RESOURCE_SCRIPT := preload("res://game/world/resource_node.gd")
+
+var coord := Vector2i.ZERO
+var resources: Array[ResourceNode] = []
+var nav_region: NavigationRegion3D
+var nav_ready := false
+
+var _multimeshes: Dictionary = {}  # kind -> Array[MultiMeshInstance3D] (조각별)
+var _index_in_kind: Dictionary = {}  # node_id -> int
+var _base_xforms: Dictionary = {}  # node_id -> Transform3D
+
+
+## data = TerrainGen.build_chunk 결과, states = 저장된 자원 상태 {id: dict}
+func setup(data: Dictionary, gen: TerrainGen, states: Dictionary, nav_cfg: NavigationMesh) -> void:
+	coord = Vector2i(data["cx"], data["cz"])
+	name = "Chunk_%d_%d" % [coord.x, coord.y]
+	position = gen.chunk_origin(coord.x, coord.y)
+	# 지면 메시
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = data["verts"]
+	arrays[Mesh.ARRAY_NORMAL] = data["normals"]
+	arrays[Mesh.ARRAY_COLOR] = data["colors"]
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 1.0
+	mesh.surface_set_material(0, mat)
+	var mi := MeshInstance3D.new()
+	mi.name = "Ground"
+	mi.mesh = mesh
+	add_child(mi)
+	# 지면 충돌(메시와 같은 삼각형)
+	var body := StaticBody3D.new()
+	body.name = "GroundBody"
+	body.collision_layer = 1
+	body.collision_mask = 0
+	var shape := ConcavePolygonShape3D.new()
+	shape.set_faces(data["verts"])
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	body.add_child(cs)
+	add_child(body)
+	# 자원
+	var by_kind: Dictionary = {}
+	for o: Dictionary in data["objects"]:
+		var r: ResourceNode = RESOURCE_SCRIPT.new()
+		r.node_id = o["id"]
+		r.kind = o["kind"]
+		r.external_visual = true
+		var xf := Transform3D(Basis(Vector3.UP, o["yaw"]).scaled(Vector3.ONE * float(o["scale"])), o["pos"])
+		r.transform = Transform3D(Basis(Vector3.UP, o["yaw"]), o["pos"])
+		if states.has(r.node_id):
+			r.preset_state(states[r.node_id])
+		add_child(r)
+		resources.append(r)
+		r.remaining_changed.connect(_on_resource_changed)
+		if not by_kind.has(r.kind):
+			by_kind[r.kind] = []
+		_index_in_kind[r.node_id] = by_kind[r.kind].size()
+		_base_xforms[r.node_id] = xf
+		by_kind[r.kind].append(r)
+	for kind: String in by_kind:
+		_build_multimesh(kind, by_kind[kind])
+	for r in resources:
+		_on_resource_changed(r)
+	# 길찾기 메시는 비동기로 굽고, 다 구운 뒤에 지역 노드를 만든다(_on_nav_baked).
+	var nm: NavigationMesh = nav_cfg.duplicate()
+	var src := nav_source(data, nm, float(get_meta("chunk_size", 64.0)))
+	baking_meshes.append(nm)
+	NavigationServer3D.bake_from_source_geometry_data_async(nm, src, _on_nav_baked.bind(nm))
+
+
+func _build_multimesh(kind: String, list: Array) -> void:
+	var parts := ResourceNode.visual_parts(kind)
+	var arr: Array = []
+	for part: Dictionary in parts:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = part["mesh"]
+		mm.instance_count = list.size()
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = "MM_%s" % kind
+		mmi.multimesh = mm
+		mmi.visibility_range_end = 220.0
+		add_child(mmi)
+		arr.append({"mmi": mmi, "offset": part["offset"]})
+	_multimeshes[kind] = arr
+
+
+func _on_resource_changed(r: ResourceNode) -> void:
+	if not _multimeshes.has(r.kind) or not _index_in_kind.has(r.node_id):
+		return
+	var idx: int = _index_in_kind[r.node_id]
+	var base: Transform3D = _base_xforms[r.node_id]
+	for e: Dictionary in _multimeshes[r.kind]:
+		var xf: Transform3D
+		if r.remaining > 0:
+			xf = base * Transform3D(Basis(), e["offset"])
+		else:
+			xf = Transform3D(Basis().scaled(Vector3.ZERO), base.origin)
+		e["mmi"].multimesh.set_instance_transform(idx, xf)
+
+
+## 굽는 중인 길찾기 메시(종료 때 끝날 때까지 기다리기 위해 전역으로 추적)
+static var baking_meshes: Array[NavigationMesh] = []
+
+
+func _on_nav_baked(nm: NavigationMesh) -> void:
+	baking_meshes.erase(nm)
+	if not is_instance_valid(self) or is_queued_for_deletion():
+		return
+	# 메시를 넣은 뒤 트리에 추가한다. Godot 4.7.2에서 지역의 첫 비동기 동기화가 도는 중에
+	# 메시를 바꾸면 그 변경이 반영되지 않는 경우를 테스트에서 확인했다(빈 지역으로 남음).
+	nav_region = NavigationRegion3D.new()
+	nav_region.name = "Nav"
+	nav_region.navigation_mesh = nm
+	add_child(nav_region)
+	nav_ready = true
+
+
+## 구운 메시가 길찾기 서버에 실제로 반영됐는지(서버 동기화는 비동기라 몇 프레임 늦을 수 있음).
+func is_nav_synced() -> bool:
+	return nav_ready and NavigationServer3D.region_get_iteration_id(nav_region.get_rid()) > 0
+
+
+## 끝나지 않은 굽기를 기다린다(종료·테스트 정리용). 기다린 시간(ms)을 돌려준다.
+static func wait_all_bakes(timeout_ms := 5000) -> int:
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < timeout_ms:
+		var busy := false
+		for nm in baking_meshes:
+			if NavigationServer3D.is_baking_navigation_mesh(nm):
+				busy = true
+				break
+		if not busy:
+			break
+		OS.delay_msec(2)
+	return Time.get_ticks_msec() - t0
+
+
+## 굽기 입력(지면 + 경계 여유 + 자원 장애물). nm의 굽기 범위를 청크로 제한한다.
+static func nav_source(data: Dictionary, nm: NavigationMesh, size: float) -> NavigationMeshSourceGeometryData3D:
+	# 굽기 범위를 border_size만큼 넓혀야 결과가 정확히 청크 경계(0~size)에서 잘린다.
+	# (border_size는 굽기 범위 안쪽으로 잘라내는 폭이라, 넓히지 않으면 이웃 청크와 틈이 생김)
+	var b := nm.border_size
+	nm.filter_baking_aabb = AABB(Vector3(-b, -200, -b), Vector3(size + 2.0 * b, 400, size + 2.0 * b))
+	var src := NavigationMeshSourceGeometryData3D.new()
+	src.add_faces(data["nav_faces"], Transform3D.IDENTITY)
+	for o: Dictionary in data["objects"]:
+		var p: Vector3 = o["pos"]
+		var r := 0.6 if o["kind"] != "rock" else 1.0
+		var outline := PackedVector3Array([p + Vector3(-r, 0, -r), p + Vector3(r, 0, -r), p + Vector3(r, 0, r), p + Vector3(-r, 0, r)])
+		src.add_projected_obstruction(outline, p.y - 0.5, 3.0, false)
+	return src
+
+
+## 동기 굽기(테스트·도구용).
+static func bake_nav(data: Dictionary, nav_cfg: NavigationMesh, size: float) -> NavigationMesh:
+	var nm: NavigationMesh = nav_cfg.duplicate()
+	NavigationServer3D.bake_from_source_geometry_data(nm, nav_source(data, nm, size))
+	return nm
+
+
+## 바뀐 자원 상태만 모은다(저장·언로드용).
+func collect_states() -> Dictionary:
+	var out := {}
+	for r in resources:
+		if r.is_changed():
+			out[r.node_id] = r.save_state()
+	return out

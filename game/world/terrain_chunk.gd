@@ -32,6 +32,7 @@ func setup(data: Dictionary, gen: TerrainGen, states: Dictionary, nav_cfg: Navig
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true  # 정점 색은 sRGB 값(없으면 물 빠진 듯 밝게 보임)
 	mat.roughness = 1.0
 	mesh.surface_set_material(0, mat)
 	var mi := MeshInstance3D.new()

@@ -15,7 +15,6 @@ var _biome_colors: Dictionary = {}
 var bcfg: Dictionary
 var _site_cache: Dictionary = {}
 var _site_mutex := Mutex.new()
-var _pad_color := Color("5a5040")
 
 
 func _init(terrain_cfg: Dictionary, buildings_cfg: Dictionary = {}) -> void:
@@ -231,8 +230,6 @@ func build_chunk(cx: int, cz: int) -> Dictionary:
 				var nrm := (c - a).cross(b - a).normalized()
 				var center := (a + b + c) / 3.0
 				var col := _ground_color(origin.x + center.x, origin.z + center.z, center.y, nrm)
-				if not site.is_empty() and _site_distance(site, origin.x + center.x, origin.z + center.z) < float(bcfg["pad_margin"]) + 0.5:
-					col = _pad_color
 				for v: Vector3 in [a, b, c]:
 					verts[k] = v
 					normals[k] = nrm

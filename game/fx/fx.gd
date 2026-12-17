@@ -65,6 +65,7 @@ func _make(k: Dictionary) -> CPUParticles3D:
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	if bool(k.get("unshaded", false)):
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.disable_fog = true  # 불꽃은 안개에 묻히지 않게
 	mesh.material = mat
 	p.mesh = mesh
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

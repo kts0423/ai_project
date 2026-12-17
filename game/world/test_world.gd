@@ -79,4 +79,4 @@ func _run_selfcheck() -> void:
 	if f != null:
 		f.store_string(text + "\n")
 		f.close()
-	get_tree().quit(0 if ok else 1)
+	Sfx.quit_game(0 if ok else 1)

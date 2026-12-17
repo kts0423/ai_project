@@ -128,7 +128,7 @@ func _run_selfcheck() -> void:
 	if f != null:
 		f.store_string(text + "\n")
 		f.close()
-	get_tree().quit(0 if ok else 1)
+	Sfx.quit_game(0 if ok else 1)
 
 
 ## 자체 점검용 건축: 플레이어 주변 땅에 토대→벽을 짓고, 토대를 철거해 벽이 함께 무너지는지 본 뒤 모두 지운다.

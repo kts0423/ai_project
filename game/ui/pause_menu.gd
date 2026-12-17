@@ -47,7 +47,7 @@ func _ready() -> void:
 		SaveSystem.load_game(slot))
 	_button("설정", _open_settings)
 	_button("시작 메뉴로", to_main_menu)
-	_button("게임 종료", func() -> void: get_tree().quit())
+	_button("게임 종료", func() -> void: Sfx.quit_game())
 	_info = Label.new()
 	_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_info.modulate = Color(0.75, 0.75, 0.75)

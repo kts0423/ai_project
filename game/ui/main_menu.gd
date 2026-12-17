@@ -45,7 +45,7 @@ func _ready() -> void:
 		continue_button.text = "이어하기 (%s)" % Time.get_datetime_string_from_unix_time(t + _tz_offset_sec(), true)
 	_button("새 게임", _on_new_game)
 	_button("설정", _on_settings)
-	_button("종료", func() -> void: get_tree().quit())
+	_button("종료", func() -> void: Sfx.quit_game())
 	var ver := Label.new()
 	ver.text = "v%s" % ProjectSettings.get_setting("application/config/version", "?")
 	ver.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)

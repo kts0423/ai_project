@@ -86,4 +86,5 @@ func _run() -> void:
 	print("")
 	print("[테스트] 총 %d개, 통과 %d개, 실패 %d개 (%.1f초)" % [total, total - failed, failed, secs])
 	OS.remove_logger(errors)
-	get_tree().quit(0 if failed == 0 and total > 0 else 1)
+	# 재생 중 소리를 정리하고 끝낸다(바로 quit하면 종료 시 누수 경고가 뜬다).
+	Sfx.quit_game(0 if failed == 0 and total > 0 else 1)

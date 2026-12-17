@@ -198,3 +198,20 @@ func test_volume_settings() -> void:
 	Sfx.set_volume("SFX", 1.0)
 	assert_false(AudioServer.is_bus_mute(AudioServer.get_bus_index("SFX")))
 	assert_almost(Sfx.get_volume("SFX"), 1.0, 0.01)
+
+
+func test_shutdown_stops_every_sound() -> void:
+	WorldTime.force_weather("rain")
+	Sfx.update_ambient(true)
+	var p := Sfx.play("hit_wood", player.global_position + Vector3(0, 1, -3))
+	Sfx.play_ui("ui_click")
+	assert_true(p != null and p.playing, "효과음 재생 중")
+	assert_true(Sfx.ambient_state()["rain_playing"], "비 소리 재생 중")
+	Sfx.shutdown()
+	var still := 0
+	for c in Sfx.get_children():
+		if (c is AudioStreamPlayer or c is AudioStreamPlayer3D) and c.playing:
+			still += 1
+	assert_eq(still, 0, "종료 준비 후 재생 중인 소리 없음")
+	assert_false(Sfx.is_processing(), "환경음 갱신 멈춤")
+	Sfx.set_process(true)

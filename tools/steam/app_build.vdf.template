@@ -1,0 +1,11 @@
+"AppBuild"
+{
+	"AppID" "__APP_ID__"
+	"Desc" "ZSGame __VERSION__"
+	"ContentRoot" "../content/"
+	"BuildOutput" "../output/"
+	"Depots"
+	{
+		"__DEPOT_ID_WINDOWS__" "depot_build_windows.vdf"
+	}
+}

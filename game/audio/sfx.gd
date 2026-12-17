@@ -183,6 +183,27 @@ func loop_at(id: String, parent: Node3D) -> AudioStreamPlayer3D:
 	return p
 
 
+## 종료 직전에 부른다: 모든 소리를 멈추고 환경음 갱신도 끈다.
+## 부른 뒤 잠시(실제 시간) 기다리면 재생 중이던 스트림이 남지 않아 종료 시 누수 경고가 없다.
+func shutdown() -> void:
+	set_process(false)
+	for p in _pool:
+		p.stop()
+	for u in _ui_pool:
+		u.stop()
+	_wind.stop()
+	_rain.stop()
+
+
+## 소리를 정리하고 잠시(실제 시간 0.2초) 기다린 뒤 게임을 끝낸다.
+func quit_game(code := 0) -> void:
+	shutdown()
+	var until := Time.get_ticks_msec() + 200
+	while Time.get_ticks_msec() < until:
+		await get_tree().process_frame
+	get_tree().quit(code)
+
+
 func _make_ambient(id: String) -> AudioStreamPlayer:
 	var a := AudioStreamPlayer.new()
 	a.bus = "Ambient"

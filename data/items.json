@@ -127,6 +127,22 @@
 				"hunger": 6,
 				"thirst": 3
 			}
+		},
+		{
+			"id": "metal_plate",
+			"name": "철판",
+			"category": "resource",
+			"max_stack": 50,
+			"weight": 1.0,
+			"color": "#9aa4ab"
+		},
+		{
+			"id": "ammo",
+			"name": "포탑 탄약",
+			"category": "resource",
+			"max_stack": 100,
+			"weight": 0.05,
+			"color": "#c9a227"
 		}
 	]
 }

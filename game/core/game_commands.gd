@@ -131,6 +131,9 @@ func request_equip(player: Node, item_id: String) -> String:
 func request_craft(player: Node, recipe_id: String) -> bool:
 	if not _alive(player):
 		return false
+	if not CraftingDB.is_hand_recipe(recipe_id):
+		EventBus.notification.emit("기계에서만 만들 수 있습니다")
+		return false
 	if not CraftingDB.has_inputs(player.inventory, recipe_id):
 		EventBus.notification.emit("재료가 부족합니다")
 		return false

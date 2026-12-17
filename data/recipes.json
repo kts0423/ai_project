@@ -1,9 +1,65 @@
 {
 	"version": 1,
 	"recipes": [
-		{ "id": "bandage", "inputs": { "cloth": 2 }, "outputs": { "bandage": 1 } },
-		{ "id": "wood_club", "inputs": { "wood": 6 }, "outputs": { "wood_club": 1 } },
-		{ "id": "stone_axe", "inputs": { "wood": 4, "stone": 3 }, "outputs": { "stone_axe": 1 } },
-		{ "id": "pipe_weapon", "inputs": { "scrap_metal": 4 }, "outputs": { "pipe": 1 } }
+		{
+			"id": "bandage",
+			"inputs": {
+				"cloth": 2
+			},
+			"outputs": {
+				"bandage": 1
+			}
+		},
+		{
+			"id": "wood_club",
+			"inputs": {
+				"wood": 6
+			},
+			"outputs": {
+				"wood_club": 1
+			}
+		},
+		{
+			"id": "stone_axe",
+			"inputs": {
+				"wood": 4,
+				"stone": 3
+			},
+			"outputs": {
+				"stone_axe": 1
+			}
+		},
+		{
+			"id": "pipe_weapon",
+			"inputs": {
+				"scrap_metal": 4
+			},
+			"outputs": {
+				"pipe": 1
+			}
+		},
+		{
+			"id": "metal_plate",
+			"station": "smelter",
+			"time": 8.0,
+			"inputs": {
+				"scrap_metal": 2
+			},
+			"outputs": {
+				"metal_plate": 1
+			}
+		},
+		{
+			"id": "ammo",
+			"station": "assembler",
+			"time": 6.0,
+			"inputs": {
+				"metal_plate": 1,
+				"stone": 1
+			},
+			"outputs": {
+				"ammo": 10
+			}
+		}
 	]
 }

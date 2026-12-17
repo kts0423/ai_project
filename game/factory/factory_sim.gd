@@ -1,0 +1,644 @@
+## 자동화 계산 핵심: 전력망, 연료, 채굴·제작, 컨베이어 운반.
+## 장면 노드 없이 숫자만 다룬다(자동 테스트, 나중에 C++로 옮기기 쉬움).
+## 기계 종류별 값은 MachineDB, 제작법은 CraftingDB에서 읽는다.
+class_name FactorySim
+extends RefCounted
+
+const DEFAULT_BUFFER := 50
+
+## 상태 코드 → 화면 문구
+const STATUS_TEXT := {
+	"off": "꺼짐", "working": "작동 중", "idle": "대기", "no_power": "전력 없음", "low_power": "전력 부족",
+	"no_input": "재료 대기", "output_full": "출력 가득", "no_fuel": "연료 없음", "no_ammo": "탄약 없음",
+	"ready": "경계 중", "night": "햇빛 없음", "": "",
+}
+
+
+class Machine:
+	var id := 0
+	var type := ""
+	var def: Dictionary = {}
+	var pos := Vector3.ZERO
+	var enabled := true
+	## 들어온 재료(보관함은 내용물 전체)
+	var inputs: Dictionary = {}
+	## 만들어진 것
+	var outputs: Dictionary = {}
+	## 발전기: 지금 타는 연료의 남은 초
+	var fuel_left := 0.0
+	## 채굴·제작 진행(초)
+	var progress := 0.0
+	var recipe := ""
+	## 제작 중(재료를 이미 넣었음)
+	var job := false
+	## 채굴 횟수(덤 계산)
+	var cycles := 0
+	var network := -1
+	## 이번 계산의 전력 충족률 0~1
+	var power := 0.0
+	var status := ""
+
+
+class Link:
+	var id := 0
+	var from_id := 0
+	var to_id := 0
+	var length := 1.0
+	## [[아이템, 출발점부터 거리], ...] 0번이 도착에 가장 가깝다
+	var items: Array = []
+
+
+class Network:
+	var id := 0
+	var members: Array[int] = []
+	var supply := 0.0
+	var demand := 0.0
+	var satisfaction := 0.0
+
+
+var machines: Dictionary = {}  # id -> Machine
+var links: Dictionary = {}  # id -> Link
+var networks: Array = []  # Network
+## 전선으로 그릴 연결 [a_id, b_id]
+var power_edges: Array = []
+var next_link_id := 1
+var speed := 1.5
+var spacing := 0.5
+var _topology_dirty := true
+
+
+func _init() -> void:
+	speed = float(MachineDB.conveyor.get("speed", 1.5))
+	spacing = float(MachineDB.conveyor.get("spacing", 0.5))
+
+
+# --- 기계 추가·제거 ---
+
+func add_machine(id: int, type: String, pos: Vector3) -> Machine:
+	var m := Machine.new()
+	m.id = id
+	m.type = type
+	m.def = MachineDB.get_def(type)
+	m.pos = pos
+	var rs := MachineDB.recipes_for(type)
+	m.recipe = rs[0] if not rs.is_empty() else ""
+	machines[id] = m
+	_topology_dirty = true
+	return m
+
+
+## 기계를 없앤다. 안에 있던 것과 붙어 있던 컨베이어 위 물건을 합쳐 돌려준다.
+## 결과 {"contents": {아이템: 개수}, "links": [없어진 컨베이어 id]}
+func remove_machine(id: int) -> Dictionary:
+	var out := {"contents": {}, "links": []}
+	var m: Machine = machines.get(id)
+	if m == null:
+		return out
+	_merge(out["contents"], m.inputs)
+	_merge(out["contents"], m.outputs)
+	if m.job:
+		_merge(out["contents"], CraftingDB.get_recipe(m.recipe).get("inputs", {}))
+	for lid: int in links.keys():
+		var l: Link = links[lid]
+		if l.from_id == id or l.to_id == id:
+			_merge(out["contents"], remove_link(lid))
+			out["links"].append(lid)
+	machines.erase(id)
+	_topology_dirty = true
+	return out
+
+
+static func _merge(into: Dictionary, add: Dictionary) -> void:
+	for k: String in add:
+		into[k] = int(into.get(k, 0)) + int(add[k])
+
+
+func get_machine(id: int) -> Machine:
+	return machines.get(id)
+
+
+# --- 역할 ---
+
+func is_power_node(m: Machine) -> bool:
+	return m.def.has("power_in") or m.def.has("power_out") or m.def.has("link_range")
+
+
+## 컨베이어로 꺼내 갈 수 있는 기계(채굴기·제작기·보관함).
+func can_offer(m: Machine) -> bool:
+	return m.def.has("produce") or m.def.has("station") or m.def.has("capacity")
+
+
+## 컨베이어로 넣을 수 있는 기계(보관함·발전기·포탑·제작기).
+func can_receive(m: Machine) -> bool:
+	return m.def.has("capacity") or m.def.has("fuel") or m.def.has("ammo") or m.def.has("station")
+
+
+## 이 기계가 이 아이템을 받는가(공간과 무관).
+func accepts(m: Machine, item: String) -> bool:
+	if m.def.has("capacity"):
+		return true
+	if m.def.has("fuel"):
+		return (m.def["fuel"] as Dictionary).has(item)
+	if m.def.has("ammo"):
+		return item == str(m.def["ammo"])
+	if m.def.has("station"):
+		return CraftingDB.get_recipe(m.recipe).get("inputs", {}).has(item)
+	return false
+
+
+func room_for(m: Machine, item: String) -> int:
+	if m.def.has("capacity"):
+		return maxi(0, int(m.def["capacity"]) - _total(m.inputs))
+	return maxi(0, int(m.def.get("buffer", DEFAULT_BUFFER)) - int(m.inputs.get(item, 0)))
+
+
+static func _total(d: Dictionary) -> int:
+	var n := 0
+	for k: String in d:
+		n += int(d[k])
+	return n
+
+
+## 넣는다(받는 것만, 공간만큼). 실제로 넣은 개수.
+func insert(m: Machine, item: String, n: int) -> int:
+	if n <= 0 or not ItemDB.has_item(item):
+		return 0
+	if not m.def.has("capacity") and not accepts(m, item):
+		return 0
+	var k := mini(n, room_for(m, item))
+	if k > 0:
+		m.inputs[item] = int(m.inputs.get(item, 0)) + k
+	return k
+
+
+## 꺼낼 수 있는 것(보관함은 내용물, 나머지는 출력).
+func offer_of(m: Machine) -> Dictionary:
+	return m.inputs if m.def.has("capacity") else m.outputs
+
+
+## 기계 안의 물건을 뺀다(입력·출력 어느 쪽이든). 실제로 뺀 개수.
+func take(m: Machine, item: String, n: int) -> int:
+	var got := 0
+	for d: Dictionary in [m.outputs, m.inputs]:
+		if got >= n:
+			break
+		var have := int(d.get(item, 0))
+		var k := mini(have, n - got)
+		if k > 0:
+			_sub(d, item, k)
+			got += k
+	return got
+
+
+static func _sub(d: Dictionary, item: String, n: int) -> void:
+	var left := int(d.get(item, 0)) - n
+	if left > 0:
+		d[item] = left
+	else:
+		d.erase(item)
+
+
+func set_recipe(m: Machine, recipe_id: String) -> bool:
+	if not MachineDB.recipes_for(m.type).has(recipe_id):
+		return false
+	if m.job:
+		# 진행 중이던 재료는 입력으로 되돌린다
+		_merge(m.inputs, CraftingDB.get_recipe(m.recipe).get("inputs", {}))
+		m.job = false
+	m.recipe = recipe_id
+	m.progress = 0.0
+	return true
+
+
+# --- 컨베이어 ---
+
+## 연결할 수 없으면 이유, 되면 빈 문자열.
+func link_problem(from_id: int, to_id: int) -> String:
+	var a: Machine = machines.get(from_id)
+	var b: Machine = machines.get(to_id)
+	if a == null or b == null:
+		return "기계에만 연결할 수 있습니다"
+	if from_id == to_id:
+		return "같은 기계입니다"
+	if not can_offer(a):
+		return "%s에서는 꺼낼 것이 없습니다" % MachineDB.machine_name(a.type)
+	if not can_receive(b):
+		return "%s에는 넣을 수 없습니다" % MachineDB.machine_name(b.type)
+	for l: Link in links.values():
+		if l.from_id == from_id and l.to_id == to_id:
+			return "이미 연결되어 있습니다"
+	return ""
+
+
+func add_link(from_id: int, to_id: int, length: float, p_id := 0) -> int:
+	var l := Link.new()
+	l.id = p_id if p_id > 0 else next_link_id
+	next_link_id = maxi(next_link_id, l.id + 1)
+	l.from_id = from_id
+	l.to_id = to_id
+	l.length = maxf(0.1, length)
+	links[l.id] = l
+	return l.id
+
+
+## 컨베이어를 없애고 그 위에 있던 물건을 돌려준다.
+func remove_link(id: int) -> Dictionary:
+	var out := {}
+	var l: Link = links.get(id)
+	if l == null:
+		return out
+	for e: Array in l.items:
+		out[e[0]] = int(out.get(e[0], 0)) + 1
+	links.erase(id)
+	return out
+
+
+# --- 전력망 ---
+
+func mark_topology_dirty() -> void:
+	_topology_dirty = true
+
+
+## 전력 연결: 두 기계 사이 거리가 둘 중 긴 연결 거리 이하이면 이어진다(전선주 12m, 기계끼리 3.5m).
+func rebuild_networks() -> void:
+	networks.clear()
+	power_edges.clear()
+	var ids: Array[int] = []
+	for id: int in machines:
+		var m: Machine = machines[id]
+		m.network = -1
+		if is_power_node(m):
+			ids.append(id)
+	ids.sort()
+	var parent := {}
+	var n := ids.size()
+	var pos := PackedVector3Array()
+	var rng := PackedFloat32Array()
+	pos.resize(n)
+	rng.resize(n)
+	var max_r := 0.0
+	for i in n:
+		var m: Machine = machines[ids[i]]
+		parent[ids[i]] = ids[i]
+		pos[i] = m.pos
+		rng[i] = MachineDB.link_range(m.type)
+		max_r = maxf(max_r, rng[i])
+	# 가장 긴 연결 거리 크기의 칸으로 나눠 이웃 칸만 비교한다
+	var cell := maxf(max_r, 1.0)
+	var grid := {}
+	for i in n:
+		var k := Vector2i(floori(pos[i].x / cell), floori(pos[i].z / cell))
+		if not grid.has(k):
+			grid[k] = PackedInt32Array()
+		grid[k].append(i)
+	for i in n:
+		var k := Vector2i(floori(pos[i].x / cell), floori(pos[i].z / cell))
+		for dx in range(-1, 2):
+			for dz in range(-1, 2):
+				var bucket: Variant = grid.get(k + Vector2i(dx, dz))
+				if bucket == null:
+					continue
+				for j: int in bucket:
+					if j <= i:
+						continue
+					var r := maxf(rng[i], rng[j])
+					if pos[i].distance_squared_to(pos[j]) <= r * r:
+						power_edges.append([ids[i], ids[j]])
+						var pa := _find(parent, ids[i])
+						var pb := _find(parent, ids[j])
+						if pa != pb:
+							parent[maxi(pa, pb)] = mini(pa, pb)
+	var by_root := {}
+	for id in ids:
+		var root := _find(parent, id)
+		if not by_root.has(root):
+			var net_new := Network.new()
+			net_new.id = networks.size()
+			networks.append(net_new)
+			by_root[root] = net_new
+		var net: Network = by_root[root]
+		net.members.append(id)
+		machines[id].network = net.id
+	_topology_dirty = false
+
+
+static func _find(parent: Dictionary, x: int) -> int:
+	while parent[x] != x:
+		parent[x] = parent[parent[x]]
+		x = parent[x]
+	return x
+
+
+func network_of(m: Machine) -> Network:
+	if _topology_dirty:
+		rebuild_networks()
+	return networks[m.network] if m.network >= 0 and m.network < networks.size() else null
+
+
+# --- 계산 한 번 ---
+
+## dt초 진행. solar = 햇빛 세기(0~1).
+func tick(dt: float, solar := 1.0) -> void:
+	if dt <= 0.0:
+		return
+	if _topology_dirty:
+		rebuild_networks()
+	_update_power(dt, solar)
+	for m: Machine in machines.values():
+		_run_machine(m, dt, solar)
+	for l: Link in links.values():
+		_run_link(l, dt)
+
+
+func _has_fuel(m: Machine) -> bool:
+	for f: String in m.def.get("fuel", {}):
+		if int(m.inputs.get(f, 0)) > 0:
+			return true
+	return false
+
+
+func _wants_power(m: Machine) -> bool:
+	if not m.enabled or float(m.def.get("power_in", 0.0)) <= 0.0:
+		return false
+	if m.def.has("ammo"):
+		return true
+	if m.def.has("produce"):
+		return _produce_room(m)
+	if m.def.has("station"):
+		return m.job or _can_start(m)
+	return true
+
+
+func _update_power(dt: float, solar: float) -> void:
+	for net: Network in networks:
+		var solar_supply := 0.0
+		var fuel_supply := 0.0
+		var demand := 0.0
+		for id in net.members:
+			var m: Machine = machines[id]
+			if not m.enabled:
+				continue
+			var out := float(m.def.get("power_out", 0.0))
+			if out > 0.0:
+				if bool(m.def.get("solar", false)):
+					solar_supply += out * clampf(solar, 0.0, 1.0)
+				elif m.def.has("fuel"):
+					if m.fuel_left > 0.0 or _has_fuel(m):
+						fuel_supply += out
+				else:
+					solar_supply += out
+			if _wants_power(m):
+				demand += float(m.def["power_in"])
+		net.supply = solar_supply + fuel_supply
+		net.demand = demand
+		net.satisfaction = 1.0 if demand <= 0.0 else clampf(net.supply / demand, 0.0, 1.0)
+		# 햇빛 전력을 먼저 쓰고 모자란 만큼만 연료를 태운다
+		var fuel_load := 0.0
+		if fuel_supply > 0.0:
+			fuel_load = clampf((demand - solar_supply) / fuel_supply, 0.0, 1.0)
+		for id in net.members:
+			var m: Machine = machines[id]
+			if float(m.def.get("power_in", 0.0)) > 0.0:
+				m.power = 0.0 if net.supply <= 0.0 else net.satisfaction
+			if m.def.has("fuel") and m.enabled:
+				_burn(m, dt * fuel_load)
+				m.status = "no_fuel" if (m.fuel_left <= 0.0 and not _has_fuel(m)) else ("working" if fuel_load > 0.0 else "idle")
+			elif bool(m.def.get("solar", false)):
+				m.status = "off" if not m.enabled else ("working" if solar > 0.01 else "night")
+			elif m.def.has("fuel"):
+				m.status = "off"
+
+
+func _burn(m: Machine, amount: float) -> void:
+	var left := amount
+	var guard := 0
+	while left > 0.0 and guard < 100:
+		guard += 1
+		if m.fuel_left <= 0.0:
+			var picked := ""
+			for f: String in m.def["fuel"]:
+				if int(m.inputs.get(f, 0)) > 0:
+					picked = f
+					break
+			if picked.is_empty():
+				m.fuel_left = 0.0
+				return
+			_sub(m.inputs, picked, 1)
+			m.fuel_left += float(m.def["fuel"][picked])
+		var use := minf(m.fuel_left, left)
+		m.fuel_left -= use
+		left -= use
+
+
+func _produce_room(m: Machine) -> bool:
+	var cap := int(m.def.get("buffer", DEFAULT_BUFFER))
+	for item: String in m.def.get("produce", {}):
+		if int(m.outputs.get(item, 0)) + int(m.def["produce"][item]) > cap:
+			return false
+	return true
+
+
+func _can_start(m: Machine) -> bool:
+	var r := CraftingDB.get_recipe(m.recipe)
+	if r.is_empty():
+		return false
+	for item: String in r["inputs"]:
+		if int(m.inputs.get(item, 0)) < int(r["inputs"][item]):
+			return false
+	var cap := int(m.def.get("buffer", DEFAULT_BUFFER))
+	for item: String in r["outputs"]:
+		if int(m.outputs.get(item, 0)) + int(r["outputs"][item]) > maxi(cap, int(r["outputs"][item])):
+			return false
+	return true
+
+
+func _run_machine(m: Machine, dt: float, _solar: float) -> void:
+	if m.def.has("produce"):
+		_run_drill(m, dt)
+	elif m.def.has("station"):
+		_run_crafter(m, dt)
+	elif m.def.has("ammo"):
+		if not m.enabled:
+			m.status = "off"
+		elif int(m.inputs.get(str(m.def["ammo"]), 0)) <= 0:
+			m.status = "no_ammo"
+		elif m.power < float(m.def.get("min_power", 0.5)):
+			m.status = "no_power"
+		else:
+			m.status = "ready"
+
+
+func _power_status(m: Machine) -> String:
+	if m.power <= 0.0:
+		return "no_power"
+	return "working" if m.power >= 0.999 else "low_power"
+
+
+func _run_drill(m: Machine, dt: float) -> void:
+	if not m.enabled:
+		m.status = "off"
+		return
+	if not _produce_room(m):
+		m.status = "output_full"
+		return
+	m.status = _power_status(m)
+	if m.power <= 0.0:
+		return
+	var cycle := float(m.def["cycle"])
+	m.progress += dt * m.power
+	while m.progress >= cycle and _produce_room(m):
+		m.progress -= cycle
+		_merge(m.outputs, m.def["produce"])
+		m.cycles += 1
+		var every := int(m.def.get("bonus_every", 0))
+		if every > 0 and m.cycles % every == 0:
+			_merge(m.outputs, m.def.get("bonus", {}))
+	if not _produce_room(m):
+		m.progress = minf(m.progress, cycle)
+
+
+func _run_crafter(m: Machine, dt: float) -> void:
+	if not m.enabled:
+		m.status = "off"
+		return
+	if not m.job:
+		if not _can_start(m):
+			var r := CraftingDB.get_recipe(m.recipe)
+			var full := false
+			for item: String in r.get("outputs", {}):
+				if int(m.outputs.get(item, 0)) + int(r["outputs"][item]) > maxi(int(m.def.get("buffer", DEFAULT_BUFFER)), int(r["outputs"][item])):
+					full = true
+			m.status = "output_full" if full else "no_input"
+			return
+		if m.power <= 0.0:
+			m.status = "no_power"
+			return
+		var r := CraftingDB.get_recipe(m.recipe)
+		for item: String in r["inputs"]:
+			_sub(m.inputs, item, int(r["inputs"][item]))
+		m.job = true
+		m.progress = 0.0
+	m.status = _power_status(m)
+	if m.power <= 0.0:
+		return
+	m.progress += dt * m.power
+	var t := CraftingDB.recipe_time(m.recipe)
+	if m.progress >= t:
+		_merge(m.outputs, CraftingDB.get_recipe(m.recipe)["outputs"])
+		m.job = false
+		m.progress = 0.0
+
+
+func _run_link(l: Link, dt: float) -> void:
+	var src: Machine = machines.get(l.from_id)
+	var dst: Machine = machines.get(l.to_id)
+	if src == null or dst == null:
+		return
+	var step := speed * dt
+	for i in l.items.size():
+		var cur := float(l.items[i][1])
+		var limit := l.length if i == 0 else float(l.items[i - 1][1]) - spacing
+		l.items[i][1] = maxf(cur, minf(cur + step, limit))
+	while not l.items.is_empty() and float(l.items[0][1]) >= l.length - 0.0001:
+		if insert(dst, str(l.items[0][0]), 1) == 1:
+			l.items.pop_front()
+		else:
+			break
+	if l.items.is_empty() or float(l.items[-1][1]) >= spacing:
+		var item := _pick_offer(src, dst)
+		if not item.is_empty():
+			_sub(offer_of(src), item, 1)
+			l.items.append([item, 0.0])
+
+
+## 출발 기계에서 도착 기계가 받는 것 하나를 고른다(이름순, 결정적).
+func _pick_offer(src: Machine, dst: Machine) -> String:
+	var offer := offer_of(src)
+	if offer.is_empty():
+		return ""
+	var keys := offer.keys()
+	keys.sort()
+	for k: String in keys:
+		if int(offer[k]) > 0 and accepts(dst, k):
+			return k
+	return ""
+
+
+# --- 포탑 ---
+
+func turret_ready(m: Machine) -> bool:
+	return m != null and m.def.has("ammo") and m.status == "ready"
+
+
+## 한 발 쏠 때 탄약 1개를 쓴다.
+func turret_consume(m: Machine) -> bool:
+	if not turret_ready(m) or int(m.inputs.get(str(m.def["ammo"]), 0)) <= 0:
+		return false
+	_sub(m.inputs, str(m.def["ammo"]), 1)
+	return true
+
+
+## 전력이 모자라면 느리게 쏜다.
+func turret_interval(m: Machine) -> float:
+	return float(m.def.get("interval", 0.5)) / maxf(m.power, 0.05)
+
+
+# --- 저장 ---
+
+func machine_state(m: Machine) -> Dictionary:
+	return {
+		"enabled": m.enabled, "inputs": m.inputs.duplicate(), "outputs": m.outputs.duplicate(),
+		"fuel_left": m.fuel_left, "progress": m.progress, "recipe": m.recipe, "job": m.job, "cycles": m.cycles,
+	}
+
+
+func apply_machine_state(m: Machine, d: Dictionary) -> void:
+	m.enabled = bool(d.get("enabled", true))
+	m.inputs = _clean_items(d.get("inputs", {}))
+	m.outputs = _clean_items(d.get("outputs", {}))
+	m.fuel_left = maxf(0.0, float(d.get("fuel_left", 0.0)))
+	m.progress = maxf(0.0, float(d.get("progress", 0.0)))
+	m.cycles = maxi(0, int(d.get("cycles", 0)))
+	var r := str(d.get("recipe", m.recipe))
+	if MachineDB.recipes_for(m.type).has(r):
+		m.recipe = r
+	m.job = bool(d.get("job", false)) and not m.recipe.is_empty()
+
+
+static func _clean_items(v: Variant) -> Dictionary:
+	var out := {}
+	if typeof(v) != TYPE_DICTIONARY:
+		return out
+	for k: Variant in v:
+		var n := int(v[k])
+		if n > 0 and ItemDB.has_item(str(k)):
+			out[str(k)] = n
+	return out
+
+
+func link_state(l: Link) -> Dictionary:
+	var items: Array = []
+	for e: Array in l.items:
+		items.append([e[0], snappedf(float(e[1]), 0.001)])
+	return {"id": l.id, "from": l.from_id, "to": l.to_id, "items": items}
+
+
+## 저장된 컨베이어 위 물건을 되살린다(없는 아이템·잘못된 위치는 버림).
+func apply_link_items(l: Link, items: Variant) -> void:
+	l.items = []
+	if typeof(items) != TYPE_ARRAY:
+		return
+	var last := INF
+	for e: Variant in items:
+		if typeof(e) != TYPE_ARRAY or e.size() != 2 or not ItemDB.has_item(str(e[0])):
+			continue
+		var p := clampf(float(e[1]), 0.0, l.length)
+		p = minf(p, last - spacing) if last != INF else p
+		if p < 0.0:
+			continue
+		l.items.append([str(e[0]), p])
+		last = p
+
+
+static func status_text(code: String) -> String:
+	return str(STATUS_TEXT.get(code, code))

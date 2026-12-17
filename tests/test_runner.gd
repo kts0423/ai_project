@@ -43,9 +43,11 @@ func _run() -> void:
 	OS.add_logger(errors)
 	for f in files:
 		var script: GDScript = load(TEST_DIR + f)
-		if script == null:
+		# 문법 오류가 있는 파일은 null이 아니어도 인스턴스를 만들 수 없다(조용히 0개로 넘어가지 않게)
+		if script == null or not script.can_instantiate():
 			all_failures.append("%s: 스크립트 로드 실패" % f)
 			failed += 1
+			total += 1
 			continue
 		var methods: Array[String] = []
 		for m in script.get_script_method_list():

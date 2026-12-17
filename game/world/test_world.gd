@@ -56,9 +56,9 @@ func load_state(data: Dictionary) -> void:
 
 
 ## 내보낸 실행 파일 자체 점검: 게임 -- --selfcheck
-## 2초 동안 실제 게임을 돌린 뒤 결과를 출력하고 user://selfcheck.txt에 남긴 다음 종료한다.
+## 4초 동안 실제 게임을 돌린 뒤 결과를 출력하고 user://selfcheck.txt에 남긴 다음 종료한다.
 func _run_selfcheck() -> void:
-	for i in 120:
+	for i in 240:
 		await get_tree().physics_frame
 	var player := get_node_or_null("Player") as Player
 	var lines: PackedStringArray = [
@@ -77,7 +77,8 @@ func _run_selfcheck() -> void:
 		"fps=%d" % Engine.get_frames_per_second(),
 	]
 	var ok: bool = player != null and player.is_on_floor() and ItemDB.load_errors.is_empty() and ItemDB.get_all_ids().size() > 0 \
-		and CraftingDB.load_errors.is_empty() and $Navigation.navigation_mesh.get_polygon_count() > 0
+		and CraftingDB.load_errors.is_empty() and $Navigation.navigation_mesh.get_polygon_count() > 0 \
+		and $ZombieSpawner.active_count() > 0
 	lines.append("RESULT=%s" % ("PASS" if ok else "FAIL"))
 	var text := "\n".join(lines)
 	print("SELFCHECK\n" + text)

@@ -1,0 +1,279 @@
+## 좀비 AI: 시야(거리·시야각·가림 판정)와 소리로 플레이어를 찾고, 길찾기로 추적해 공격한다.
+## 생각(판단)은 거리별 간격으로만 하고 이동은 매 물리 프레임 처리한다(대량 처리 최적화).
+## 스포너가 개체를 재사용하므로 죽어도 삭제하지 않고 비활성화한다.
+class_name Zombie
+extends CharacterBody3D
+
+enum State { IDLE, WANDER, INVESTIGATE, CHASE, ATTACK, DEAD, INACTIVE }
+
+const LAYER_WORLD := 1
+const EYE_HEIGHT := 1.6
+const NEAR_FEEL_RADIUS := 2.5
+const LOSE_TARGET_SEC := 6.0
+const WANDER_RADIUS := 8.0
+const CORPSE_SEC := 3.0
+
+var type_id := "walker"
+var cfg: Dictionary = {}
+var health := 1.0
+var state := State.INACTIVE
+var last_known_pos := Vector3.ZERO
+var home := Vector3.ZERO
+## 마지막 판단 시각 기준 남은 시간들
+var think_left := 0.0
+var attack_left := 0.0
+var lost_sight_for := 0.0
+var idle_left := 0.0
+var corpse_left := 0.0
+var think_count := 0
+
+var _player: Node3D
+var _rng := RandomNumberGenerator.new()
+var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
+var _mat: StandardMaterial3D
+
+@onready var agent: NavigationAgent3D = $NavAgent
+@onready var visual: Node3D = $Visual
+
+
+func _ready() -> void:
+	add_to_group("zombies")
+	_mat = StandardMaterial3D.new()
+	for m in visual.get_children():
+		if m is MeshInstance3D:
+			m.material_override = _mat
+	EventBus.noise_emitted.connect(hear_noise)
+	if state == State.INACTIVE:
+		_set_enabled(false)
+
+
+## 스포너가 호출: 종류를 정하고 위치에 세운다(재사용 포함).
+func activate(p_type: String, pos: Vector3, seed_value: int = 0) -> void:
+	type_id = p_type
+	cfg = ZombieDB.get_type(p_type)
+	if cfg.is_empty():
+		push_error("Zombie: 모르는 종류 %s" % p_type)
+		cfg = ZombieDB.get_type("walker")
+	_rng.seed = seed_value if seed_value != 0 else randi()
+	health = float(cfg["health"])
+	global_position = pos
+	home = pos
+	velocity = Vector3.ZERO
+	visual.rotation = Vector3.ZERO
+	var sc := float(cfg.get("scale", 1.0))
+	visual.scale = Vector3.ONE * sc
+	_mat.albedo_color = Color.from_string(str(cfg.get("color", "#5d7a4a")), Color.DARK_OLIVE_GREEN)
+	_mat.emission_enabled = false
+	attack_left = 0.0
+	lost_sight_for = 0.0
+	think_left = _rng.randf() * 0.2
+	idle_left = _rng.randf_range(0.5, 3.0)
+	_set_enabled(true)
+	_set_state(State.IDLE)
+
+
+func deactivate() -> void:
+	_set_state(State.INACTIVE)
+	_set_enabled(false)
+
+
+func is_active() -> bool:
+	return state != State.INACTIVE
+
+
+func is_dead() -> bool:
+	return state == State.DEAD
+
+
+func _set_enabled(on: bool) -> void:
+	visible = on
+	collision_layer = 8 if on else 0
+	collision_mask = (1 | 4 | 8) if on else 0
+	set_physics_process(on)
+
+
+func _set_state(s: State) -> void:
+	state = s
+
+
+func take_damage(amount: float, source: Node3D = null) -> void:
+	if state == State.DEAD or state == State.INACTIVE:
+		return
+	health -= amount
+	_flash()
+	if health <= 0.0:
+		_die()
+		return
+	# 맞으면 공격자를 알아챈다
+	if source != null:
+		last_known_pos = source.global_position
+		if state != State.ATTACK:
+			_set_state(State.CHASE)
+			think_left = 0.0
+
+
+func hear_noise(pos: Vector3, radius: float) -> void:
+	if state in [State.DEAD, State.INACTIVE, State.CHASE, State.ATTACK]:
+		return
+	if global_position.distance_to(pos) <= radius * float(cfg.get("hearing_multiplier", 1.0)):
+		last_known_pos = pos
+		_set_state(State.INVESTIGATE)
+		think_left = 0.0
+
+
+func _die() -> void:
+	_set_state(State.DEAD)
+	velocity = Vector3.ZERO
+	collision_layer = 0
+	corpse_left = CORPSE_SEC
+	var tw := create_tween()
+	tw.tween_property(visual, "rotation:x", -PI / 2, 0.35)
+	EventBus.zombie_killed.emit(type_id, global_position)
+	GameCommands.drop_loot(global_position, cfg.get("loot", []), _rng)
+
+
+func _flash() -> void:
+	_mat.emission_enabled = true
+	_mat.emission = Color(0.6, 0.0, 0.0)
+	var tw := create_tween()
+	tw.tween_interval(0.12)
+	tw.tween_callback(func() -> void: _mat.emission_enabled = false)
+
+
+func _get_player() -> Node3D:
+	if _player == null or not is_instance_valid(_player):
+		_player = get_tree().get_first_node_in_group("player")
+	return _player
+
+
+## 플레이어를 볼 수 있는가(거리·시야각·벽 가림).
+func can_see(p: Node3D) -> bool:
+	var eye := global_position + Vector3.UP * EYE_HEIGHT
+	var target: Vector3 = p.get_eye_position() if p.has_method("get_eye_position") else p.global_position
+	var to := target - eye
+	var dist := to.length()
+	if dist > float(cfg["sight_range"]):
+		return false
+	if dist > NEAR_FEEL_RADIUS:
+		var fwd := -global_transform.basis.z
+		var flat := Vector3(to.x, 0, to.z).normalized()
+		if rad_to_deg(fwd.angle_to(flat)) > float(cfg["fov_deg"]) * 0.5:
+			return false
+	var q := PhysicsRayQueryParameters3D.create(eye, target, LAYER_WORLD)
+	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+func _think_interval(dist: float) -> float:
+	if dist < 30.0:
+		return 0.2
+	if dist < 70.0:
+		return 0.5
+	return 1.0
+
+
+func _physics_process(delta: float) -> void:
+	if state == State.DEAD:
+		corpse_left -= delta
+		if not is_on_floor():
+			velocity.y -= _gravity * delta
+			move_and_slide()
+		return
+	var p := _get_player()
+	var dist := 1e9
+	if p != null:
+		dist = global_position.distance_to(p.global_position)
+	think_left -= delta
+	if think_left <= 0.0:
+		think_left = _think_interval(dist)
+		_think(p, dist)
+	attack_left = maxf(0.0, attack_left - delta)
+
+	var speed := 0.0
+	var goal := global_position
+	match state:
+		State.IDLE:
+			idle_left -= delta
+			if idle_left <= 0.0:
+				var a := _rng.randf() * TAU
+				goal = home + Vector3(cos(a), 0, sin(a)) * _rng.randf_range(2.0, WANDER_RADIUS)
+				last_known_pos = goal
+				agent.target_position = goal
+				_set_state(State.WANDER)
+		State.WANDER:
+			speed = float(cfg["wander_speed"])
+		State.INVESTIGATE:
+			speed = float(cfg["wander_speed"]) * 1.6
+		State.CHASE:
+			speed = float(cfg["chase_speed"])
+		State.ATTACK:
+			speed = 0.0
+			if p != null:
+				_face(p.global_position)
+				if attack_left <= 0.0 and dist <= float(cfg["attack_range"]) + 0.3:
+					attack_left = float(cfg["attack_cooldown"])
+					if p.has_method("apply_damage"):
+						p.apply_damage(float(cfg["damage"]), _rng.randf() < float(cfg["bleed_chance"]))
+
+	var on_floor := is_on_floor()
+	if speed > 0.0:
+		var next := agent.get_next_path_position()
+		var dir := next - global_position
+		dir.y = 0.0
+		if dir.length() < 0.05:
+			dir = last_known_pos - global_position
+			dir.y = 0.0
+		if dir.length() > 0.05:
+			dir = dir.normalized()
+			velocity.x = dir.x * speed
+			velocity.z = dir.z * speed
+			_face(global_position + dir)
+		if state in [State.WANDER, State.INVESTIGATE] and (global_position.distance_to(last_known_pos) < 1.0 or agent.is_navigation_finished()):
+			_set_state(State.IDLE)
+			idle_left = _rng.randf_range(2.0, 5.0)
+	else:
+		velocity.x = 0.0
+		velocity.z = 0.0
+	if not on_floor:
+		velocity.y -= _gravity * delta
+	elif speed == 0.0 and velocity.y <= 0.0:
+		# 서 있는 좀비는 물리 이동 계산을 생략한다
+		return
+	move_and_slide()
+
+
+func _think(p: Node3D, dist: float) -> void:
+	think_count += 1
+	if p == null or (p.get("stats") != null and p.stats.dead):
+		if state in [State.CHASE, State.ATTACK]:
+			_set_state(State.IDLE)
+			idle_left = 2.0
+		return
+	var sees := can_see(p)
+	if sees:
+		last_known_pos = p.global_position
+		lost_sight_for = 0.0
+		if dist <= float(cfg["attack_range"]):
+			if state != State.ATTACK:
+				attack_left = maxf(attack_left, 0.35)
+			_set_state(State.ATTACK)
+		else:
+			_set_state(State.CHASE)
+	elif state in [State.CHASE, State.ATTACK]:
+		lost_sight_for += _think_interval(dist)
+		_set_state(State.CHASE)
+		if lost_sight_for > LOSE_TARGET_SEC or global_position.distance_to(last_known_pos) < 1.0:
+			_set_state(State.INVESTIGATE)
+	if state in [State.CHASE, State.INVESTIGATE]:
+		agent.target_position = last_known_pos
+
+
+func _face(point: Vector3) -> void:
+	var d := point - global_position
+	d.y = 0.0
+	if d.length() > 0.01:
+		rotation.y = atan2(-d.x, -d.z)
+
+
+func save_state() -> Dictionary:
+	var p := global_position
+	return {"type": type_id, "position": [p.x, p.y, p.z], "health": health, "yaw": rotation.y}

@@ -15,6 +15,12 @@ const DEFAULT_KEYS := {
 	"quick_load": [KEY_F9],
 	"release_mouse": [KEY_ESCAPE],
 	"toggle_debug": [KEY_F3],
+	"toggle_crafting": [KEY_C],
+	"respawn": [KEY_R],
+}
+
+const DEFAULT_MOUSE := {
+	"attack": [MOUSE_BUTTON_LEFT],
 }
 
 
@@ -31,3 +37,11 @@ static func apply_defaults() -> void:
 			var ev := InputEventKey.new()
 			ev.physical_keycode = key
 			InputMap.action_add_event(action, ev)
+	for action: String in DEFAULT_MOUSE:
+		if not InputMap.has_action(action):
+			InputMap.add_action(action)
+		InputMap.action_erase_events(action)
+		for button: int in DEFAULT_MOUSE[action]:
+			var mev := InputEventMouseButton.new()
+			mev.button_index = button
+			InputMap.action_add_event(action, mev)

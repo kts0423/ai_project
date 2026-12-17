@@ -1,4 +1,4 @@
-## 1인칭 플레이어. 이동·달리기·점프·시점·상호작용.
+## 1인칭 플레이어. 이동·달리기·점프·시점·상호작용·근접 공격·생존 수치.
 ## 테스트와 향후 네트워크 입력을 위해 장치 입력을 끄고 move_input 등으로 직접 조종할 수 있다.
 class_name Player
 extends CharacterBody3D
@@ -6,6 +6,7 @@ extends CharacterBody3D
 const PERSIST_KEY := "player"
 const FALL_RESPAWN_Y := -50.0
 const PITCH_LIMIT := deg_to_rad(89.0)
+const FISTS := {"damage": 8.0, "range": 1.7, "cooldown": 0.5, "stamina": 5.0, "noise": 3.0}
 
 @export var walk_speed := 4.5
 @export var sprint_speed := 7.5
@@ -22,7 +23,12 @@ var move_input := Vector2.ZERO
 var sprint_input := false
 
 var inventory: Inventory
+var stats: SurvivalStats
 var spawn_position := Vector3.ZERO
+## 장착한 무기·도구 아이템 id. 빈 문자열이면 맨손.
+var equipped_id := ""
+var attack_cooldown_left := 0.0
+var is_sprinting := false
 
 var _jump_requested := false
 var _ui_blocking := false
@@ -32,6 +38,7 @@ var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 
 @onready var head: Node3D = $Head
 @onready var camera: Camera3D = $Head/Camera3D
 @onready var interact_ray: RayCast3D = $Head/Camera3D/InteractRay
+@onready var weapon_view: MeshInstance3D = $Head/Camera3D/WeaponView
 
 
 func _ready() -> void:
@@ -39,45 +46,68 @@ func _ready() -> void:
 	add_to_group("persist")
 	spawn_position = global_position
 	inventory = Inventory.new(inventory_slots, ItemDB)
-	inventory.changed.connect(func() -> void: EventBus.inventory_changed.emit(inventory))
+	inventory.changed.connect(_on_inventory_changed)
+	stats = SurvivalStats.new()
+	stats.died.connect(_on_died)
 	interact_ray.add_exception(self)
 	EventBus.ui_blocking_changed.connect(func(b: bool) -> void: _ui_blocking = b)
+	_update_weapon_view()
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not use_device_input or _ui_blocking:
+	if not use_device_input:
+		return
+	if event.is_action_pressed("respawn") and stats.dead:
+		respawn_after_death()
+		return
+	if _ui_blocking or stats.dead:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var rel: Vector2 = event.screen_relative
 		rotate_look(-rel.x * mouse_sensitivity, -rel.y * mouse_sensitivity)
 	elif event.is_action_pressed("interact"):
 		try_interact()
+	elif event.is_action_pressed("attack") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		try_attack()
 
 
 func _physics_process(delta: float) -> void:
 	var input_dir := move_input
-	var sprinting := sprint_input
+	var sprint_wanted := sprint_input
 	if use_device_input:
-		if _ui_blocking:
+		if _ui_blocking or stats.dead:
 			input_dir = Vector2.ZERO
-			sprinting = false
+			sprint_wanted = false
 		else:
 			input_dir = Input.get_vector("move_left", "move_right", "move_back", "move_forward")
-			sprinting = Input.is_action_pressed("sprint")
+			sprint_wanted = Input.is_action_pressed("sprint")
 			if Input.is_action_just_pressed("jump"):
 				_jump_requested = true
+	if stats.dead:
+		input_dir = Vector2.ZERO
+		sprint_wanted = false
+		_jump_requested = false
+
+	attack_cooldown_left = maxf(0.0, attack_cooldown_left - delta)
 
 	if not is_on_floor():
 		velocity.y -= _gravity * delta
-	if _jump_requested and is_on_floor():
+	if _jump_requested and is_on_floor() and stats.spend_stamina(stats.jump_cost()):
 		velocity.y = jump_velocity
 	_jump_requested = false
+
+	# 달리기: 앞으로 갈 때만, 시작에는 최소 스태미나 필요, 0이 되면 멈춤
+	var forward := input_dir.y > 0.0
+	if sprint_wanted and forward:
+		is_sprinting = stats.can_keep_sprinting() if is_sprinting else stats.can_start_sprint()
+	else:
+		is_sprinting = false
 
 	var dir := (transform.basis * Vector3(input_dir.x, 0.0, -input_dir.y))
 	dir.y = 0.0
 	if dir.length() > 1.0:
 		dir = dir.normalized()
-	var speed := sprint_speed if (sprinting and input_dir.y > 0.0) else walk_speed
+	var speed := (sprint_speed if is_sprinting else walk_speed) * stats.speed_multiplier()
 	var accel := ground_accel if is_on_floor() else air_accel
 	var t := clampf(accel * delta, 0.0, 1.0)
 	velocity.x = lerpf(velocity.x, dir.x * speed, t)
@@ -85,12 +115,15 @@ func _physics_process(delta: float) -> void:
 
 	move_and_slide()
 
+	var moving := Vector2(velocity.x, velocity.z).length() > 0.5
+	stats.tick(delta, is_sprinting and moving)
+
 	if global_position.y < FALL_RESPAWN_Y:
 		respawn()
 	_update_focus()
 
 
-## 다음 물리 프레임에 바닥에 있으면 점프한다.
+## 다음 물리 프레임에 바닥에 있으면 점프한다(스태미나 필요).
 func request_jump() -> void:
 	_jump_requested = true
 
@@ -105,6 +138,10 @@ func get_eye_position() -> Vector3:
 	return camera.global_position
 
 
+func get_aim_direction() -> Vector3:
+	return -camera.global_transform.basis.z
+
+
 func get_focused() -> Object:
 	if _focused != null and is_instance_valid(_focused):
 		return _focused
@@ -113,6 +150,8 @@ func get_focused() -> Object:
 
 ## 바라보는 대상과 상호작용. 대상이 있었으면 true.
 func try_interact() -> bool:
+	if stats.dead:
+		return false
 	var target := get_focused()
 	if target == null:
 		return false
@@ -122,9 +161,81 @@ func try_interact() -> bool:
 	return true
 
 
+## 근접 공격. 결과 Dictionary(attacked, hit, target, damage).
+func try_attack() -> Dictionary:
+	var result := GameCommands.request_melee(self)
+	if result.get("attacked", false):
+		_play_swing()
+	return result
+
+
+func get_weapon_stats() -> Dictionary:
+	var w := ItemDB.get_weapon(equipped_id) if not equipped_id.is_empty() else {}
+	return w if not w.is_empty() else FISTS
+
+
+func get_harvest_multiplier() -> int:
+	if equipped_id.is_empty():
+		return 1
+	return int(ItemDB.get_tool(equipped_id).get("harvest_multiplier", 1))
+
+
+## 장착 상태 직접 설정(검증은 GameCommands.request_equip에서).
+func set_equipped(item_id: String) -> void:
+	if equipped_id == item_id:
+		return
+	equipped_id = item_id
+	_update_weapon_view()
+	EventBus.equipped_changed.emit(equipped_id)
+
+
+## 받은 피해 처리. bleed = 출혈 유발 여부(확률 판정은 공격자 쪽).
+func apply_damage(amount: float, bleed := false) -> void:
+	if stats.dead:
+		return
+	stats.take_damage(amount, bleed)
+	EventBus.player_damaged.emit(amount)
+
+
 func respawn() -> void:
 	global_position = spawn_position
 	velocity = Vector3.ZERO
+
+
+## 사망 후 부활: 시작 위치에서 수치 초기화. 인벤토리는 유지(Phase 2 기준, 이후 규칙 결정).
+func respawn_after_death() -> void:
+	stats.reset()
+	respawn()
+	EventBus.player_respawned.emit()
+
+
+func _on_died() -> void:
+	is_sprinting = false
+	EventBus.player_died.emit()
+
+
+func _on_inventory_changed() -> void:
+	if not equipped_id.is_empty() and inventory.count_item(equipped_id) == 0:
+		set_equipped("")
+	EventBus.inventory_changed.emit(inventory)
+
+
+func _update_weapon_view() -> void:
+	if weapon_view == null:
+		return
+	weapon_view.visible = not equipped_id.is_empty()
+	if weapon_view.visible:
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = ItemDB.get_color(equipped_id)
+		weapon_view.material_override = mat
+
+
+func _play_swing() -> void:
+	if weapon_view == null or not weapon_view.visible:
+		return
+	var tw := create_tween()
+	tw.tween_property(weapon_view, "rotation:x", -1.1, 0.08)
+	tw.tween_property(weapon_view, "rotation:x", 0.0, 0.18)
 
 
 func _update_focus() -> void:
@@ -152,6 +263,8 @@ func save_state() -> Dictionary:
 		"yaw": rotation.y,
 		"pitch": head.rotation.x,
 		"inventory": inventory.to_dict(),
+		"stats": stats.to_dict(),
+		"equipped": equipped_id,
 	}
 
 
@@ -166,4 +279,10 @@ func load_state(data: Dictionary) -> void:
 		var dropped := inventory.from_dict(data["inventory"])
 		if dropped > 0:
 			push_warning("세이브의 아이템 %d건을 복원하지 못함(정의 없음 또는 한도 초과)" % dropped)
+	if typeof(data.get("stats")) == TYPE_DICTIONARY:
+		stats.from_dict(data["stats"])
+	else:
+		stats.reset()
+	var eq := str(data.get("equipped", ""))
+	set_equipped(eq if inventory.count_item(eq) > 0 else "")
 	_update_focus()

@@ -1,0 +1,117 @@
+## 좀비 스포너: 플레이어 주변 일정 거리(시야 밖이 되기 쉬운 거리)에 좀비를 유지한다.
+## 개체 재사용(풀링): 죽거나 멀어진 좀비는 지우지 않고 비활성화했다가 다시 쓴다.
+class_name ZombieSpawner
+extends Node3D
+
+const ZOMBIE_SCENE := preload("res://game/zombies/zombie.tscn")
+const PERSIST_KEY := "zombies"
+
+@export var enabled := true
+@export var max_alive := 10
+@export var spawn_interval := 2.5
+@export var min_distance := 25.0
+@export var max_distance := 45.0
+@export var despawn_distance := 110.0
+@export var rng_seed := 0
+
+## 지금까지 새로 만든 인스턴스 수(풀링 확인용)
+var instantiated_count := 0
+var _all: Array[Zombie] = []
+var _spawn_left := 0.0
+var _rng := RandomNumberGenerator.new()
+
+
+func _ready() -> void:
+	add_to_group("persist")
+	add_to_group("zombie_spawner")
+	if rng_seed != 0:
+		_rng.seed = rng_seed
+
+
+func get_active() -> Array[Zombie]:
+	var out: Array[Zombie] = []
+	for z in _all:
+		if z.is_active() and not z.is_dead():
+			out.append(z)
+	return out
+
+
+func active_count() -> int:
+	return get_active().size()
+
+
+func _physics_process(delta: float) -> void:
+	var player := get_tree().get_first_node_in_group("player") as Node3D
+	for z in _all:
+		if z.is_dead() and z.corpse_left <= 0.0:
+			z.deactivate()
+		elif z.is_active() and not z.is_dead() and player != null and z.global_position.distance_to(player.global_position) > despawn_distance:
+			z.deactivate()
+	if not enabled or player == null:
+		return
+	_spawn_left -= delta
+	if _spawn_left <= 0.0:
+		_spawn_left = spawn_interval
+		if active_count() < max_alive:
+			try_spawn_near(player.global_position)
+
+
+## 플레이어 주변 고리 영역에서 길찾기 가능한 지점을 골라 생성. 실패하면 null.
+func try_spawn_near(center: Vector3) -> Zombie:
+	var map := get_world_3d().navigation_map
+	for attempt in 8:
+		var a := _rng.randf() * TAU
+		var r := _rng.randf_range(min_distance, max_distance)
+		var cand := center + Vector3(cos(a) * r, 0, sin(a) * r)
+		var p := NavigationServer3D.map_get_closest_point(map, cand)
+		if p == Vector3.ZERO and cand.length() > 1.0:
+			continue
+		var d := Vector2(p.x - center.x, p.z - center.z).length()
+		if d < min_distance * 0.8 or d > max_distance * 1.2:
+			continue
+		return spawn(ZombieDB.pick_weighted(_rng), p + Vector3.UP * 0.05)
+	return null
+
+
+## 종류와 위치를 지정해 생성(재사용 우선).
+func spawn(type_id: String, pos: Vector3, seed_value: int = 0) -> Zombie:
+	var z: Zombie = null
+	for c in _all:
+		if not c.is_active():
+			z = c
+			break
+	if z == null:
+		z = ZOMBIE_SCENE.instantiate()
+		add_child(z)
+		_all.append(z)
+		instantiated_count += 1
+	z.activate(type_id, pos, seed_value if seed_value != 0 else _rng.randi())
+	return z
+
+
+func despawn_all() -> void:
+	for z in _all:
+		z.deactivate()
+
+
+func get_persist_key() -> String:
+	return PERSIST_KEY
+
+
+func save_state() -> Dictionary:
+	var list: Array = []
+	for z in get_active():
+		list.append(z.save_state())
+	return {"zombies": list}
+
+
+func load_state(d: Dictionary) -> void:
+	despawn_all()
+	for e: Variant in d.get("zombies", []):
+		if typeof(e) != TYPE_DICTIONARY or typeof(e.get("position")) != TYPE_ARRAY or e["position"].size() != 3:
+			continue
+		var pos := Vector3(float(e["position"][0]), float(e["position"][1]), float(e["position"][2]))
+		var z := spawn(str(e.get("type", "walker")), pos)
+		z.health = minf(float(e.get("health", z.health)), z.health)
+		z.rotation.y = float(e.get("yaw", 0.0))
+	_spawn_left = spawn_interval

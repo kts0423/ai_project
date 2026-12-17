@@ -53,10 +53,17 @@ func load_from_json_text(text: String) -> bool:
 			"max_stack": max_stack,
 			"weight": float(raw.get("weight", 0.0)),
 			"color": Color.from_string(str(raw.get("color", "#b0b0b0")), Color(0.7, 0.7, 0.7)),
+			"use": _dict_or_empty(raw.get("use")),
+			"weapon": _dict_or_empty(raw.get("weapon")),
+			"tool": _dict_or_empty(raw.get("tool")),
 		}
 	for e in load_errors:
 		push_warning(e)
 	return load_errors.is_empty()
+
+
+static func _dict_or_empty(v: Variant) -> Dictionary:
+	return v if typeof(v) == TYPE_DICTIONARY else {}
 
 
 func has_item(id: String) -> bool:
@@ -81,3 +88,17 @@ func get_color(id: String) -> Color:
 
 func get_all_ids() -> PackedStringArray:
 	return PackedStringArray(_items.keys())
+
+
+## 먹기·마시기·치료 효과. 없으면 빈 Dictionary.
+func get_use_effects(id: String) -> Dictionary:
+	return _items[id]["use"] if _items.has(id) else {}
+
+
+## 무기 능력치(damage, range, cooldown, stamina, noise). 무기가 아니면 빈 Dictionary.
+func get_weapon(id: String) -> Dictionary:
+	return _items[id]["weapon"] if _items.has(id) else {}
+
+
+func get_tool(id: String) -> Dictionary:
+	return _items[id]["tool"] if _items.has(id) else {}

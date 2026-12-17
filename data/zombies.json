@@ -1,0 +1,95 @@
+{
+	"version": 1,
+	"types": {
+		"walker": {
+			"name": "워커",
+			"health": 60,
+			"wander_speed": 0.9,
+			"chase_speed": 2.4,
+			"damage": 10,
+			"attack_range": 1.6,
+			"attack_cooldown": 1.3,
+			"sight_range": 18,
+			"fov_deg": 120,
+			"hearing_multiplier": 1.0,
+			"bleed_chance": 0.25,
+			"color": "#5d7a4a",
+			"scale": 1.0,
+			"spawn_weight": 70,
+			"loot": [
+				{
+					"item": "cloth",
+					"chance": 0.5,
+					"min": 1,
+					"max": 2
+				},
+				{
+					"item": "scrap_metal",
+					"chance": 0.2,
+					"min": 1,
+					"max": 1
+				}
+			]
+		},
+		"runner": {
+			"name": "러너",
+			"health": 40,
+			"wander_speed": 1.1,
+			"chase_speed": 5.2,
+			"damage": 7,
+			"attack_range": 1.5,
+			"attack_cooldown": 0.9,
+			"sight_range": 24,
+			"fov_deg": 140,
+			"hearing_multiplier": 1.3,
+			"bleed_chance": 0.15,
+			"color": "#8a7a3c",
+			"scale": 0.95,
+			"spawn_weight": 20,
+			"loot": [
+				{
+					"item": "cloth",
+					"chance": 0.6,
+					"min": 1,
+					"max": 2
+				},
+				{
+					"item": "bandage",
+					"chance": 0.1,
+					"min": 1,
+					"max": 1
+				}
+			]
+		},
+		"brute": {
+			"name": "브루트",
+			"health": 200,
+			"wander_speed": 0.7,
+			"chase_speed": 1.9,
+			"damage": 24,
+			"attack_range": 1.9,
+			"attack_cooldown": 1.8,
+			"sight_range": 16,
+			"fov_deg": 110,
+			"hearing_multiplier": 0.8,
+			"bleed_chance": 0.5,
+			"color": "#4a3a3a",
+			"scale": 1.25,
+			"spawn_weight": 10,
+			"loot": [
+				{
+					"item": "scrap_metal",
+					"chance": 0.8,
+					"min": 1,
+					"max": 3
+				},
+				{
+					"item": "canned_food",
+					"chance": 0.4,
+					"min": 1,
+					"max": 1
+				}
+			]
+		}
+	}
+}

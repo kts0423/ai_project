@@ -40,3 +40,30 @@ static func make_pickup(parent: Node, pid: String, item: String, qty: int, pos: 
 	p.position = pos
 	parent.add_child(p)
 	return p
+
+
+## 길찾기 메시가 있는 시험장. extra_bodies는 굽기 전에 추가할 장애물.
+static func make_nav_arena(parent: Node, extra_bodies: Array = [], size := 60.0) -> Dictionary:
+	var root := Node3D.new()
+	root.name = "NavArena"
+	parent.add_child(root)
+	var region := NavigationRegion3D.new()
+	var nm := NavigationMesh.new()
+	nm.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
+	nm.geometry_collision_mask = 1
+	nm.agent_radius = 0.4
+	region.navigation_mesh = nm
+	root.add_child(region)
+	region.add_child(make_box_body(Vector3(size, 1, size), Vector3(0, -0.5, 0)))
+	for b: Node in extra_bodies:
+		region.add_child(b)
+	region.bake_navigation_mesh(false)
+	var player: Player = load(PLAYER_SCENE).instantiate()
+	player.use_device_input = false
+	player.position = Vector3(0, 0.3, 0)
+	root.add_child(player)
+	var spawner := ZombieSpawner.new()
+	spawner.enabled = false
+	spawner.rng_seed = 12345
+	root.add_child(spawner)
+	return {"root": root, "player": player, "region": region, "spawner": spawner}

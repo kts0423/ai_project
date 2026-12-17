@@ -1,0 +1,9 @@
+{
+	"version": 1,
+	"recipes": [
+		{ "id": "bandage", "inputs": { "cloth": 2 }, "outputs": { "bandage": 1 } },
+		{ "id": "wood_club", "inputs": { "wood": 6 }, "outputs": { "wood_club": 1 } },
+		{ "id": "stone_axe", "inputs": { "wood": 4, "stone": 3 }, "outputs": { "stone_axe": 1 } },
+		{ "id": "pipe_weapon", "inputs": { "scrap_metal": 4 }, "outputs": { "pipe": 1 } }
+	]
+}

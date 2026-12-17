@@ -15,5 +15,12 @@ signal game_saved(slot: String, ok: bool)
 signal game_loaded(slot: String, ok: bool)
 ## 인벤토리 같은 UI가 열려 게임 조작을 막는지 여부.
 signal ui_blocking_changed(blocking: bool)
+## 플레이어 상태.
+signal player_damaged(amount: float)
+signal player_died
+signal player_respawned
+signal equipped_changed(item_id: String)
+## 좀비.
+signal zombie_killed(type_id: String, position: Vector3)
 ## 소리 발생(좀비 AI가 Phase 2부터 구독한다).
 signal noise_emitted(position: Vector3, radius: float)

@@ -1,13 +1,132 @@
 {
 	"version": 1,
 	"items": [
-		{ "id": "wood", "name": "나무", "category": "resource", "max_stack": 50, "weight": 1.0, "color": "#8a5a2b" },
-		{ "id": "stone", "name": "돌", "category": "resource", "max_stack": 50, "weight": 1.5, "color": "#8c8c8c" },
-		{ "id": "scrap_metal", "name": "고철", "category": "resource", "max_stack": 30, "weight": 2.0, "color": "#5f6b73" },
-		{ "id": "cloth", "name": "천 조각", "category": "resource", "max_stack": 30, "weight": 0.2, "color": "#c9bfa5" },
-		{ "id": "canned_food", "name": "통조림", "category": "food", "max_stack": 10, "weight": 0.5, "color": "#c0392b" },
-		{ "id": "water_bottle", "name": "물병", "category": "drink", "max_stack": 5, "weight": 0.6, "color": "#3498db" },
-		{ "id": "bandage", "name": "붕대", "category": "medical", "max_stack": 10, "weight": 0.1, "color": "#ecf0f1" },
-		{ "id": "pipe", "name": "쇠파이프", "category": "weapon", "max_stack": 1, "weight": 2.5, "color": "#2c3e50" }
+		{
+			"id": "wood",
+			"name": "나무",
+			"category": "resource",
+			"max_stack": 50,
+			"weight": 1.0,
+			"color": "#8a5a2b"
+		},
+		{
+			"id": "stone",
+			"name": "돌",
+			"category": "resource",
+			"max_stack": 50,
+			"weight": 1.5,
+			"color": "#8c8c8c"
+		},
+		{
+			"id": "scrap_metal",
+			"name": "고철",
+			"category": "resource",
+			"max_stack": 30,
+			"weight": 2.0,
+			"color": "#5f6b73"
+		},
+		{
+			"id": "cloth",
+			"name": "천 조각",
+			"category": "resource",
+			"max_stack": 30,
+			"weight": 0.2,
+			"color": "#c9bfa5"
+		},
+		{
+			"id": "canned_food",
+			"name": "통조림",
+			"category": "food",
+			"max_stack": 10,
+			"weight": 0.5,
+			"color": "#c0392b",
+			"use": {
+				"hunger": 35,
+				"thirst": -5
+			}
+		},
+		{
+			"id": "water_bottle",
+			"name": "물병",
+			"category": "drink",
+			"max_stack": 5,
+			"weight": 0.6,
+			"color": "#3498db",
+			"use": {
+				"thirst": 40
+			}
+		},
+		{
+			"id": "bandage",
+			"name": "붕대",
+			"category": "medical",
+			"max_stack": 10,
+			"weight": 0.1,
+			"color": "#ecf0f1",
+			"use": {
+				"health": 15,
+				"stop_bleeding": true
+			}
+		},
+		{
+			"id": "pipe",
+			"name": "쇠파이프",
+			"category": "weapon",
+			"max_stack": 1,
+			"weight": 2.5,
+			"color": "#2c3e50",
+			"weapon": {
+				"damage": 30,
+				"range": 2.3,
+				"cooldown": 0.75,
+				"stamina": 12,
+				"noise": 7
+			}
+		},
+		{
+			"id": "wood_club",
+			"name": "나무 몽둥이",
+			"category": "weapon",
+			"max_stack": 1,
+			"weight": 1.5,
+			"color": "#6e4a24",
+			"weapon": {
+				"damage": 20,
+				"range": 2.0,
+				"cooldown": 0.6,
+				"stamina": 9,
+				"noise": 6
+			}
+		},
+		{
+			"id": "stone_axe",
+			"name": "돌도끼",
+			"category": "tool",
+			"max_stack": 1,
+			"weight": 2.0,
+			"color": "#7a7a70",
+			"weapon": {
+				"damage": 24,
+				"range": 2.1,
+				"cooldown": 0.7,
+				"stamina": 10,
+				"noise": 6
+			},
+			"tool": {
+				"harvest_multiplier": 2
+			}
+		},
+		{
+			"id": "berries",
+			"name": "산딸기",
+			"category": "food",
+			"max_stack": 20,
+			"weight": 0.05,
+			"color": "#8e2a52",
+			"use": {
+				"hunger": 6,
+				"thirst": 3
+			}
+		}
 	]
 }

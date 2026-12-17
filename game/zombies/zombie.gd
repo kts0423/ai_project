@@ -50,6 +50,7 @@ func _ready() -> void:
 		if m is MeshInstance3D:
 			m.material_override = _mat
 	EventBus.noise_emitted.connect(hear_noise)
+	EventBus.zombie_bash_noise.connect(_on_bash_noise)
 	if state == State.INACTIVE:
 		_set_enabled(false)
 
@@ -129,6 +130,16 @@ func hear_noise(pos: Vector3, radius: float) -> void:
 		last_known_pos = pos
 		_set_state(State.INVESTIGATE)
 		think_left = 0.0
+
+
+## 다른 좀비가 건축물을 부수는 소리: 그 좀비의 목표 지점으로 함께 몰려간다.
+## (소리 난 자리로 가면 도착 후 멈춰 버리므로 목표를 넘겨받는다. 자기 소리는 무시.)
+func _on_bash_noise(pos: Vector3, radius: float, target: Vector3, source: Node) -> void:
+	if source == self:
+		return
+	hear_noise(pos, radius)
+	if state == State.INVESTIGATE and last_known_pos == pos:
+		last_known_pos = target
 
 
 func _die() -> void:
@@ -301,7 +312,7 @@ func _update_bash() -> bool:
 		attack_left = float(cfg["attack_cooldown"])
 		bash_hits += 1
 		var dmg := float(cfg["damage"]) * float(cfg.get("structure_damage_multiplier", 1.0))
-		EventBus.noise_emitted.emit(global_position, BASH_NOISE)
+		EventBus.zombie_bash_noise.emit(global_position, BASH_NOISE, last_known_pos, self)
 		bash_target.apply_damage(dmg)
 	return true
 

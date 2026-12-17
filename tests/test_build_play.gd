@@ -124,6 +124,34 @@ func test_zombie_bashes_wall_in_its_way() -> void:
 	w.apply_damage(99999.0)
 	await physics_frames(30)
 	assert_true(z.bash_target == null, "대상 사라지면 부수기 중단")
+	# 부순 뒤에도 원래 노리던 곳(플레이어 쪽)으로 계속 간다
+	t0 = Time.get_ticks_msec()
+	while z.global_position.z < -0.6 and Time.get_ticks_msec() - t0 < 10000:
+		await get_tree().physics_frame
+	assert_gt(z.global_position.z, -0.6, "벽이 사라진 뒤 목표 쪽으로 계속 이동")
+
+
+func test_bash_noise_draws_others_to_target() -> void:
+	player.global_position = Vector3(0, 0.05, 6)
+	await physics_frames(3)
+	var f := _place("foundation", _aim(ground, Vector3(0, 0, 0)))
+	await physics_frames(2)
+	var w := _place("wall", _aim(f, Vector3(0, 0.1, -1.3)), Vector3(0, 0.3, -8))
+	assert_true(w != null)
+	var sp := ZombieSpawner.new()
+	sp.enabled = false
+	arena.add_child(sp)
+	player.global_position = Vector3(0, 0.15, 0.5)
+	var basher := sp.spawn("walker", Vector3(0, 0.05, -4), 11)
+	var other := sp.spawn("walker", Vector3(3.0, 0.05, -4.5), 12)
+	basher.hear_noise(player.global_position, 50.0)
+	var t0 := Time.get_ticks_msec()
+	while basher.bash_hits < 1 and Time.get_ticks_msec() - t0 < 10000:
+		await get_tree().physics_frame
+	assert_gt(basher.bash_hits, 0, "첫 좀비가 벽을 부수기 시작")
+	assert_lt(basher.last_known_pos.distance_to(player.global_position), 0.5, "자기 소리로 목표를 잃지 않음")
+	assert_eq(other.state, Zombie.State.INVESTIGATE, "부수는 소리를 들은 좀비가 다가옴")
+	assert_lt(other.last_known_pos.distance_to(player.global_position), 0.5, "소리 난 자리가 아니라 같은 목표로 감")
 
 
 func test_walls_block_zombie_sight() -> void:

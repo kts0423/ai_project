@@ -24,3 +24,5 @@ signal equipped_changed(item_id: String)
 signal zombie_killed(type_id: String, position: Vector3)
 ## 소리 발생(좀비 AI가 Phase 2부터 구독한다).
 signal noise_emitted(position: Vector3, radius: float)
+## 좀비가 건축물을 부수는 소리. 들은 좀비는 소리 난 곳이 아니라 그 좀비가 노리던 곳(target)으로 간다.
+signal zombie_bash_noise(position: Vector3, radius: float, target: Vector3, source: Node)

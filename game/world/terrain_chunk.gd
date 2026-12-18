@@ -30,11 +30,7 @@ func setup(data: Dictionary, gen: TerrainGen, states: Dictionary, nav_cfg: Navig
 	arrays[Mesh.ARRAY_COLOR] = data["colors"]
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true  # 정점 색은 sRGB 값(없으면 물 빠진 듯 밝게 보임)
-	mat.roughness = 1.0
-	mesh.surface_set_material(0, mat)
+	mesh.surface_set_material(0, SurfaceMaterials.terrain_material())
 	var mi := MeshInstance3D.new()
 	mi.name = "Ground"
 	mi.mesh = mesh
@@ -144,7 +140,8 @@ func _build_building(b: Dictionary, states: Dictionary) -> void:
 		arrays[Mesh.ARRAY_VERTEX] = e["verts"]
 		arrays[Mesh.ARRAY_NORMAL] = e["normals"]
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		mesh.surface_set_material(mesh.get_surface_count() - 1, _flat_material(e["color"]))
+		var tex_mat := SurfaceMaterials.get_material(str(e.get("texture", "")))
+		mesh.surface_set_material(mesh.get_surface_count() - 1, tex_mat if tex_mat != null else _flat_material(e["color"]))
 	var mi := MeshInstance3D.new()
 	mi.name = "Mesh"
 	mi.mesh = mesh

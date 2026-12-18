@@ -113,6 +113,12 @@ func _update_look() -> void:
 		c = MachineDB.color_of(type)
 	# 많이 부서질수록 어둡게
 	var dmg := 1.0 - (hp / max_hp() if max_hp() > 0.0 else 1.0)
+	if not is_machine():
+		var tex := SurfaceMaterials.get_material(StructureDB.tier_surface(tier), int(dmg * 4.0) * 0.08 + (0.15 if type == "door" else 0.0))
+		if tex != null:
+			for mi in _meshes:
+				mi.material_override = tex
+			return
 	var key := "%s|%d" % [c.to_html(), int(dmg * 4.0)]
 	if not _mat_cache.has(key):
 		var m := StandardMaterial3D.new()

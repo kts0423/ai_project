@@ -1,0 +1,99 @@
+## 텍스처 표면 재질(data/materials.json). 같은 표면·밝기는 재질 하나를 공유한다.
+## 메시에 UV가 없어도 되도록 물체 기준 삼면 투영(triplanar)을 쓴다.
+class_name SurfaceMaterials
+extends RefCounted
+
+const CONFIG_PATH := "res://data/materials.json"
+
+static var cfg: Dictionary = {}
+static var load_errors: PackedStringArray = []
+static var _cache: Dictionary = {}
+static var _terrain: StandardMaterial3D = null
+
+
+static func _ensure() -> void:
+	if not cfg.is_empty():
+		return
+	var f := FileAccess.open(CONFIG_PATH, FileAccess.READ)
+	if f == null:
+		load_errors.append("열 수 없음: " + CONFIG_PATH)
+		cfg = {"surfaces": {}}
+		return
+	var parsed: Variant = JSON.parse_string(f.get_as_text())
+	if not (parsed is Dictionary) or not parsed.has("surfaces"):
+		load_errors.append("형식 오류: " + CONFIG_PATH)
+		cfg = {"surfaces": {}}
+		return
+	cfg = parsed
+
+
+static func has_surface(key: String) -> bool:
+	_ensure()
+	return cfg["surfaces"].has(key)
+
+
+## 문제 목록(비어 있으면 정상): 파일이 있고 텍스처로 읽히는지.
+static func validate() -> PackedStringArray:
+	_ensure()
+	var out := load_errors.duplicate()
+	var entries: Dictionary = cfg["surfaces"].duplicate()
+	if cfg.has("terrain_detail"):
+		entries["terrain_detail"] = cfg["terrain_detail"]
+	for key: String in entries:
+		var e: Dictionary = entries[key]
+		var path := str(e.get("file", ""))
+		if not ResourceLoader.exists(path):
+			out.append("%s: 파일 없음 %s" % [key, path])
+		elif not (load(path) is Texture2D):
+			out.append("%s: 텍스처 아님 %s" % [key, path])
+		if float(e.get("meters", 0.0)) <= 0.0:
+			out.append("%s: meters는 0보다 커야 함" % key)
+	return out
+
+
+## 표면 재질. darken(0~1)은 부서진 정도 표시 등에 쓴다. 없는 표면이면 null.
+static func get_material(key: String, darken := 0.0) -> StandardMaterial3D:
+	_ensure()
+	if not cfg["surfaces"].has(key):
+		return null
+	var step := int(round(clampf(darken, 0.0, 1.0) * 20.0))
+	var ck := "%s|%d" % [key, step]
+	if _cache.has(ck):
+		return _cache[ck]
+	var e: Dictionary = cfg["surfaces"][key]
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load(str(e["file"]))
+	m.albedo_color = Color.from_string(str(e.get("tint", "#ffffff")), Color.WHITE).darkened(step / 20.0)
+	m.roughness = 0.92
+	_apply_triplanar(m, float(e["meters"]), false)
+	m.uv1_triplanar_sharpness = 4.0
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_cache[ck] = m
+	return m
+
+
+## 지면 재질: 정점 색(바이옴)에 흑백 잔무늬를 곱한다. 월드 기준 투영이라 청크 경계가 이어진다.
+static func terrain_material() -> StandardMaterial3D:
+	_ensure()
+	if _terrain != null:
+		return _terrain
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true  # 정점 색은 sRGB 값(없으면 물 빠진 듯 밝게 보임)
+	m.roughness = 1.0
+	var td: Dictionary = cfg.get("terrain_detail", {})
+	var path := str(td.get("file", ""))
+	if path != "" and ResourceLoader.exists(path):
+		m.albedo_texture = load(path)
+		var boost := float(td.get("boost", 1.0))
+		m.albedo_color = Color(boost, boost, boost)
+		_apply_triplanar(m, float(td.get("meters", 2.5)), true)
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_terrain = m
+	return m
+
+
+static func _apply_triplanar(m: StandardMaterial3D, meters: float, world: bool) -> void:
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = world
+	m.uv1_scale = Vector3.ONE / maxf(meters, 0.01)

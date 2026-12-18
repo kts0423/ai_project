@@ -1,0 +1,15 @@
+{
+	"_comment": "표면 재질. 텍스처는 Poly Haven(CC0) 원본, 크기(meters)는 Poly Haven이 밝힌 실제 크기. 장부: docs/licenses/asset_ledger.csv",
+	"terrain_detail": {"file": "res://assets/textures/polyhaven/grass_ground_detail_512.png", "meters": 2.5, "boost": 1.15},
+	"surfaces": {
+		"planks": {"file": "res://assets/textures/polyhaven/weathered_brown_planks_diff_1k.jpg", "meters": 1.8, "tint": "#ffffff"},
+		"stone_wall": {"file": "res://assets/textures/polyhaven/rustic_stone_wall_02_diff_1k.jpg", "meters": 1.5, "tint": "#ffffff"},
+		"metal_sheet": {"file": "res://assets/textures/polyhaven/rusty_metal_sheet_diff_1k.jpg", "meters": 2.0, "tint": "#c8c8c8"},
+		"plaster": {"file": "res://assets/textures/polyhaven/painted_plaster_wall_diff_1k.jpg", "meters": 2.0, "tint": "#b9b09c"},
+		"shed_planks": {"file": "res://assets/textures/polyhaven/weathered_planks_diff_1k.jpg", "meters": 2.0, "tint": "#ffffff"},
+		"cracked_concrete": {"file": "res://assets/textures/polyhaven/cracked_concrete_wall_diff_1k.jpg", "meters": 1.5, "tint": "#a8a49a"},
+		"roof_tiles": {"file": "res://assets/textures/polyhaven/grey_roof_tiles_diff_1k.jpg", "meters": 3.0, "tint": "#ffffff"},
+		"floor_planks": {"file": "res://assets/textures/polyhaven/wood_planks_grey_diff_1k.jpg", "meters": 1.5, "tint": "#ffffff"},
+		"concrete_floor": {"file": "res://assets/textures/polyhaven/concrete_floor_worn_001_diff_1k.jpg", "meters": 3.0, "tint": "#ffffff"}
+	}
+}

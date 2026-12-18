@@ -81,8 +81,10 @@ static func build(site: Dictionary, tcfg: Dictionary, id_prefix: String) -> Dict
 			nav_faces.append_array(tris)
 	for pr: Dictionary in prisms:
 		_add_tris(mesh, str(pr["mat"]), prism_tris(pr["tri"], pr["x0"], pr["x1"]))
+	var textures: Dictionary = tcfg.get("textures", {})
 	for m: String in mesh:
 		mesh[m]["color"] = Color.from_string(str(colors.get(m, "#777777")), Color.GRAY)
+		mesh[m]["texture"] = str(textures.get(m, ""))
 	return {
 		"type": str(site["type"]),
 		"xform": Transform3D(Basis(Vector3.UP, float(site["yaw"])), site["origin"]),

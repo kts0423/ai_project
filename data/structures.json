@@ -3,9 +3,9 @@
 	"wall_height": 3.0,
 	"tier_order": ["wood", "stone", "metal", "machine"],
 	"tiers": {
-		"wood": {"name": "나무", "hp_mult": 1.0, "color": "#8a6a45"},
-		"stone": {"name": "돌", "hp_mult": 2.4, "color": "#8e8e88"},
-		"metal": {"name": "철", "hp_mult": 4.8, "color": "#5f6b73"},
+		"wood": {"name": "나무", "hp_mult": 1.0, "color": "#8a6a45", "surface": "planks"},
+		"stone": {"name": "돌", "hp_mult": 2.4, "color": "#8e8e88", "surface": "stone_wall"},
+		"metal": {"name": "철", "hp_mult": 4.8, "color": "#5f6b73", "surface": "metal_sheet"},
 		"machine": {"name": "기계", "hp_mult": 1.0, "color": "#6b6f60"}
 	},
 	"refund_ratio": 0.5,

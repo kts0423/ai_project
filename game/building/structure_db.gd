@@ -39,7 +39,7 @@ func load_from_dict(d: Dictionary) -> bool:
 	repair_cost_ratio = float(d.get("repair_cost_ratio", 0.5))
 	for t: String in d.get("tiers", {}):
 		var td: Dictionary = d["tiers"][t]
-		tiers[t] = {"name": str(td.get("name", t)), "hp_mult": float(td.get("hp_mult", 1.0)), "color": Color.from_string(str(td.get("color", "#888888")), Color.GRAY)}
+		tiers[t] = {"name": str(td.get("name", t)), "hp_mult": float(td.get("hp_mult", 1.0)), "color": Color.from_string(str(td.get("color", "#888888")), Color.GRAY), "surface": str(td.get("surface", ""))}
 	for t: Variant in tier_order:
 		if not tiers.has(t):
 			load_errors.append("tier_order에 정의 없는 등급 %s" % t)
@@ -101,6 +101,11 @@ func tier_name(tier: String) -> String:
 
 func tier_color(tier: String) -> Color:
 	return tiers.get(tier, {}).get("color", Color.GRAY)
+
+
+## 등급의 텍스처 표면 이름(data/materials.json). 없으면 "".
+func tier_surface(tier: String) -> String:
+	return str(tiers.get(tier, {}).get("surface", ""))
 
 
 ## 이 부품이 가질 수 있는 등급(낮은 것부터).

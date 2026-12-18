@@ -13,3 +13,7 @@ Copyright (c) 2017-present Godot Engine contributors.
 ## Noto Sans KR (SIL Open Font License 1.1)
 Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.
 원문: assets/thirdparty/fonts/noto_sans_kr/OFL.txt
+
+## Poly Haven 텍스처 (CC0 1.0, 출처 표기 의무 없음)
+CC0이라 고지 의무는 없지만 감사의 뜻으로 적는다. 텍스처: https://polyhaven.com
+사용 목록과 제작자: docs/licenses/asset_ledger.csv (assets/textures/polyhaven/)

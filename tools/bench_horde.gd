@@ -1,9 +1,10 @@
 ## 호드 렌더링·처리 측정(개발용, 게임에 포함 안 됨).
-## 실행: godot --path . res://tools/bench_horde.tscn -- --count=120
+## 실행: godot --path . res://tools/bench_horde.tscn -- --count=120 [--at=x,z] (--at: 시작 위치, 예: 숲 96,-32)
 ## 오픈월드 시작 지점에서 좀비 count마리를 6~70m 둘레에 만들고(습격 좀비처럼 다가옴) 300프레임을 잰다.
 extends Node
 
 var count := 120
+var at := Vector2.INF
 var world: Node3D
 var player: Player
 var cm: ChunkManager
@@ -15,6 +16,9 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--count="):
 			count = int(arg.substr(8))
+		elif arg.begins_with("--at="):
+			var xz := arg.substr(5).split(",")
+			at = Vector2(float(xz[0]), float(xz[1]))
 	WorldTime.time_scale = 0.0
 	WorldTime.set_hour(10.0)
 	WorldTime.force_weather("clear")
@@ -25,6 +29,9 @@ func _ready() -> void:
 	player = world.get_node("Player")
 	player.use_device_input = false
 	cm = world.get_node("ChunkManager")
+	if at != Vector2.INF:
+		var y: float = cm.gen.height(at.x, at.y) + 1.0
+		player.global_position = Vector3(at.x, y, at.y)
 	world.get_node("EnvironmentController").apply_now()
 	var vp := get_viewport().get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(vp, true)

@@ -12,8 +12,9 @@ var building: Node3D
 var nav_region: NavigationRegion3D
 var nav_ready := false
 
-var _multimeshes: Dictionary = {}  # kind -> Array[MultiMeshInstance3D] (조각별)
-var _index_in_kind: Dictionary = {}  # node_id -> int
+var _multimeshes: Dictionary = {}  # kind -> Array[{mmi, xform, variant}] (모양 후보·조각별)
+var _index_in_kind: Dictionary = {}  # node_id -> 같은 종류·모양 후보 안에서의 순번
+var _variant_of: Dictionary = {}  # node_id -> 모양 후보 번호
 var _base_xforms: Dictionary = {}  # node_id -> Transform3D
 
 
@@ -53,6 +54,7 @@ func setup(data: Dictionary, gen: TerrainGen, states: Dictionary, nav_cfg: Navig
 		r.node_id = o["id"]
 		r.kind = o["kind"]
 		r.external_visual = true
+		r.size_scale = float(o["scale"])
 		var xf := Transform3D(Basis(Vector3.UP, o["yaw"]).scaled(Vector3.ONE * float(o["scale"])), o["pos"])
 		r.transform = Transform3D(Basis(Vector3.UP, o["yaw"]), o["pos"])
 		if states.has(r.node_id):
@@ -61,10 +63,14 @@ func setup(data: Dictionary, gen: TerrainGen, states: Dictionary, nav_cfg: Navig
 		resources.append(r)
 		r.remaining_changed.connect(_on_resource_changed)
 		if not by_kind.has(r.kind):
-			by_kind[r.kind] = []
-		_index_in_kind[r.node_id] = by_kind[r.kind].size()
+			by_kind[r.kind] = {}
+		var vi := ModelLibrary.variant_index(r.node_id, ResourceNode.visual_variants(r.kind).size())
+		if not by_kind[r.kind].has(vi):
+			by_kind[r.kind][vi] = []
+		_variant_of[r.node_id] = vi
+		_index_in_kind[r.node_id] = by_kind[r.kind][vi].size()
 		_base_xforms[r.node_id] = xf
-		by_kind[r.kind].append(r)
+		by_kind[r.kind][vi].append(r)
 	for kind: String in by_kind:
 		_build_multimesh(kind, by_kind[kind])
 	for r in resources:
@@ -79,20 +85,21 @@ func setup(data: Dictionary, gen: TerrainGen, states: Dictionary, nav_cfg: Navig
 	NavigationServer3D.bake_from_source_geometry_data_async(nm, src, _on_nav_baked.bind(nm))
 
 
-func _build_multimesh(kind: String, list: Array) -> void:
-	var parts := ResourceNode.visual_parts(kind)
+func _build_multimesh(kind: String, groups: Dictionary) -> void:
+	var variants := ResourceNode.visual_variants(kind)
 	var arr: Array = []
-	for part: Dictionary in parts:
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = part["mesh"]
-		mm.instance_count = list.size()
-		var mmi := MultiMeshInstance3D.new()
-		mmi.name = "MM_%s" % kind
-		mmi.multimesh = mm
-		mmi.visibility_range_end = 220.0
-		add_child(mmi)
-		arr.append({"mmi": mmi, "offset": part["offset"]})
+	for vi: int in groups:
+		for part: Dictionary in variants[vi]:
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = part["mesh"]
+			mm.instance_count = groups[vi].size()
+			var mmi := MultiMeshInstance3D.new()
+			mmi.name = "MM_%s_%d" % [kind, vi]
+			mmi.multimesh = mm
+			mmi.visibility_range_end = 220.0
+			add_child(mmi)
+			arr.append({"mmi": mmi, "xform": part["xform"], "variant": vi})
 	_multimeshes[kind] = arr
 
 
@@ -100,14 +107,18 @@ func _on_resource_changed(r: ResourceNode) -> void:
 	if not _multimeshes.has(r.kind) or not _index_in_kind.has(r.node_id):
 		return
 	var idx: int = _index_in_kind[r.node_id]
-	var base: Transform3D = _base_xforms[r.node_id]
+	var vi: int = _variant_of[r.node_id]
 	for e: Dictionary in _multimeshes[r.kind]:
-		var xf: Transform3D
-		if r.remaining > 0:
-			xf = base * Transform3D(Basis(), e["offset"])
-		else:
-			xf = Transform3D(Basis().scaled(Vector3.ZERO), base.origin)
-		e["mmi"].multimesh.set_instance_transform(idx, xf)
+		if e["variant"] == vi:
+			e["mmi"].multimesh.set_instance_transform(idx, part_transform(r, e))
+
+
+## 자원 하나의 모양 조각(MultiMesh 항목 e)이 그려질 변환. 다 쓴 자원은 크기 0(숨김).
+func part_transform(r: ResourceNode, e: Dictionary) -> Transform3D:
+	var base: Transform3D = _base_xforms[r.node_id]
+	if r.remaining > 0:
+		return base * e["xform"]
+	return Transform3D(Basis().scaled(Vector3.ZERO), base.origin)
 
 
 ## 건물: 충돌 상자, 재질별로 합친 메시 하나, 파밍 상자.

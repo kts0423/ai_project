@@ -51,6 +51,7 @@ var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 
 @onready var camera: Camera3D = $Head/Camera3D
 @onready var interact_ray: RayCast3D = $Head/Camera3D/InteractRay
 @onready var weapon_view: MeshInstance3D = $Head/Camera3D/WeaponView
+var _weapon_box_mesh: Mesh = null  # 모델이 없는 무기용 기본 막대
 
 ## 걸을 때 시점이 살짝 오르내림(설정에서 끌 수 있음). 무기도 함께 흔들린다.
 var view_bob := true
@@ -337,10 +338,30 @@ func _update_weapon_view() -> void:
 	if weapon_view == null:
 		return
 	weapon_view.visible = not equipped_id.is_empty()
-	if weapon_view.visible:
+	if _weapon_box_mesh == null:
+		_weapon_box_mesh = weapon_view.mesh
+	for c in weapon_view.get_children():
+		if c.name.begins_with("Held"):
+			c.free()
+	if not weapon_view.visible:
+		return
+	var parts := ModelLibrary.held_parts(equipped_id)
+	if parts.is_empty():
+		# 모델이 없는 물건은 색칠한 막대로 표시
+		weapon_view.mesh = _weapon_box_mesh
 		var mat := StandardMaterial3D.new()
 		mat.albedo_color = ItemDB.get_color(equipped_id)
 		weapon_view.material_override = mat
+		return
+	weapon_view.mesh = null
+	weapon_view.material_override = null
+	for i in parts.size():
+		var mi := MeshInstance3D.new()
+		mi.name = "Held%d" % i
+		mi.mesh = parts[i]["mesh"]
+		mi.transform = parts[i]["xform"]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		weapon_view.add_child(mi)
 
 
 func _play_swing() -> void:

@@ -16,6 +16,8 @@ signal remaining_changed(node: ResourceNode)
 @export_enum("tree", "rock", "scrap", "bush") var kind := "tree"
 ## true면 모양을 스스로 만들지 않는다(청크가 MultiMesh로 한꺼번에 그림).
 @export var external_visual := false
+## 크기 배율(청크가 모양과 같은 배율을 줘서 충돌 크기가 보이는 크기와 맞게 한다).
+@export var size_scale := 1.0
 
 var item_id := ""
 var yield_per_harvest := 1
@@ -100,15 +102,15 @@ func _build_shape() -> void:
 	match kind:
 		"tree":
 			var shape := CylinderShape3D.new()
-			shape.radius = 0.35
+			shape.radius = 0.4 * size_scale
 			shape.height = 4.0
 			col.shape = shape
 			col.position.y = 2.0
 		"rock":
 			var shape := SphereShape3D.new()
-			shape.radius = 0.8
+			shape.radius = 0.8 * size_scale
 			col.shape = shape
-			col.position.y = 0.4
+			col.position.y = 0.4 * size_scale
 		"scrap":
 			var shape := BoxShape3D.new()
 			shape.size = Vector3(1.4, 0.7, 1.0)
@@ -120,18 +122,37 @@ func _build_shape() -> void:
 			col.shape = shape
 			col.position.y = 0.5
 	if not external_visual:
-		for part: Dictionary in visual_parts(kind):
+		var variants := visual_variants(kind)
+		for part: Dictionary in variants[ModelLibrary.variant_index(node_id, variants.size())]:
 			var mi := MeshInstance3D.new()
 			mi.mesh = part["mesh"]
-			mi.position = part["offset"]
+			mi.transform = part["xform"]
 			add_child(mi)
 
 
-## 종류별 모양 조각(메시, 위치). 재질은 메시에 들어 있다. 청크의 MultiMesh도 같은 조각을 쓴다.
+## 종류별 모양 후보들. 후보 하나 = 조각 배열 [{mesh, xform}]. 재질은 메시에 들어 있다.
+## data/models.json에 모델이 있으면 그것을, 없으면 도형 모양 하나를 쓴다. 청크의 MultiMesh도 같은 조각을 쓴다.
+static var _variants_cache: Dictionary = {}
+
+
+static func visual_variants(k: String) -> Array:
+	if _variants_cache.has(k):
+		return _variants_cache[k]
+	var out := ModelLibrary.resource_variants(k)
+	if out.is_empty():
+		var prim: Array = []
+		for part: Dictionary in primitive_parts(k):
+			prim.append({"mesh": part["mesh"], "xform": Transform3D(Basis(), part["offset"])})
+		out = [prim]
+	_variants_cache[k] = out
+	return out
+
+
+## 모델이 없을 때 쓰는 도형 모양 조각(메시, 위치).
 static var _parts_cache: Dictionary = {}
 
 
-static func visual_parts(k: String) -> Array:
+static func primitive_parts(k: String) -> Array:
 	if _parts_cache.has(k):
 		return _parts_cache[k]
 	var parts: Array = []

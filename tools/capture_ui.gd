@@ -48,6 +48,19 @@ func _ready() -> void:
 	for i in 40:
 		await get_tree().physics_frame
 	await _shot("ui_04_zombies_walking")
+	# 옆에서 본 모습(팔을 앞으로 뻗고 걷는지)
+	for z: Zombie in zs:
+		z.visible = false
+		z.set_physics_process(false)
+	var side := sp.spawn("walker", base + Vector3(-3.5, 0.1, -6.0), 510)
+	side.go_investigate(base + Vector3(14.0, 0, -6.0))  # 플레이어가 시야각 밖(옆)에 있게 가로질러 감
+	for i in 45:
+		await get_tree().physics_frame
+	await _shot("ui_04b_zombie_side")
+	side.deactivate()
+	for z: Zombie in zs:
+		z.visible = true
+		z.set_physics_process(true)
 	# 효과는 느린 화면으로 찍는다(소프트웨어 렌더러는 한 프레임이 길어 입자가 금방 사라짐)
 	Engine.time_scale = 0.05
 	var front: Zombie = zs[0]

@@ -158,4 +158,119 @@ static func validate() -> PackedStringArray:
 					var file := str(p.get("file", ""))
 					if file_parts(file).is_empty():
 						out.append("%s/%s: 모델을 읽을 수 없음 %s" % [group, key, file])
+	var z: Dictionary = cfg.get("zombie", {})
+	if not z.is_empty():
+		var files: Array = [str(z.get("scene", ""))]
+		for a: String in z.get("anims", {}):
+			files.append(str(z["anims"][a].get("file", "")))
+		for s: String in z.get("skins", {}):
+			files.append(str(z["skins"][s]))
+		for f: String in files:
+			if not ResourceLoader.exists(MODEL_DIR + f):
+				out.append("zombie: 파일 없음 %s" % f)
 	return out
+
+
+# --- 좀비(뼈대 애니메이션) ---
+
+static var _zombie_lib: AnimationLibrary = null
+static var _zombie_mats: Dictionary = {}
+
+
+static func zombie_spec() -> Dictionary:
+	_ensure()
+	return cfg.get("zombie", {})
+
+
+static func has_zombie_model() -> bool:
+	var s := zombie_spec()
+	return not s.is_empty() and ResourceLoader.exists(MODEL_DIR + str(s.get("scene", "")))
+
+
+## 좀비 애니메이션 묶음(idle, move). 모든 좀비가 하나를 공유한다.
+static func zombie_animations() -> AnimationLibrary:
+	if _zombie_lib != null:
+		return _zombie_lib
+	var lib := AnimationLibrary.new()
+	var anims: Dictionary = zombie_spec().get("anims", {})
+	for key: String in anims:
+		var path := MODEL_DIR + str(anims[key].get("file", ""))
+		if not ResourceLoader.exists(path):
+			load_errors.append("좀비 애니메이션 없음: " + path)
+			continue
+		var inst := (load(path) as PackedScene).instantiate()
+		var ap := inst.find_child("AnimationPlayer", true, false) as AnimationPlayer
+		var found: Animation = null
+		if ap != null:
+			for name in ap.get_animation_list():
+				var a := ap.get_animation(name)
+				# 모델 파일마다 붙어 있는 짧은 자세 클립(Targeting Pose)은 건너뛴다
+				if found == null or a.length > found.length:
+					found = a
+		if found != null:
+			var a2: Animation = found.duplicate()
+			a2.loop_mode = Animation.LOOP_LINEAR
+			lib.add_animation(key, a2)
+		inst.free()
+	_zombie_lib = lib
+	return lib
+
+
+## 좀비 모델 하나를 만든다: {root, mesh, skeleton, player}. 모델이 없으면 {}.
+static func make_zombie_model() -> Dictionary:
+	if not has_zombie_model():
+		return {}
+	var spec := zombie_spec()
+	var inst: Node3D = (load(MODEL_DIR + str(spec["scene"])) as PackedScene).instantiate()
+	var skel := inst.find_child("Skeleton3D", true, false) as Skeleton3D
+	var mesh: MeshInstance3D = null
+	for n in inst.find_children("*", "MeshInstance3D", true, false):
+		mesh = n
+		break
+	if skel == null or mesh == null:
+		inst.free()
+		return {}
+	# 쉬는 자세의 머리 끝 높이로 크기를 맞춘다
+	var top := 0.0
+	var root_xf := Transform3D.IDENTITY
+	var p := skel.get_parent()
+	while p != null and p != inst:
+		if p is Node3D:
+			root_xf = (p as Node3D).transform * root_xf
+		p = p.get_parent()
+	for i in skel.get_bone_count():
+		top = maxf(top, (root_xf * skel.get_bone_global_rest(i)).origin.y)
+	var wrapper := Node3D.new()
+	wrapper.name = "Model"
+	var s := float(spec.get("height", 1.75)) / maxf(top, 0.01)
+	wrapper.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(float(spec.get("yaw_deg", 0.0)))).scaled(Vector3.ONE * s), Vector3.ZERO)
+	wrapper.add_child(inst)
+	var ap := AnimationPlayer.new()
+	ap.name = "Anim"
+	inst.add_child(ap)  # root_node 기본값 ".." = 모델 루트, 트랙 경로 "Root/Skeleton3D:뼈"
+	ap.add_animation_library("", zombie_animations())
+	ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	mesh.visibility_range_end = 110.0
+	return {"root": wrapper, "mesh": mesh, "skeleton": skel, "player": ap}
+
+
+## 좀비 종류의 몸 재질(피부 텍스처 × 종류 색, 빛남). 같은 조합은 공유.
+static func zombie_material(type_id: String, base_color: Color, glow: Color) -> StandardMaterial3D:
+	var spec := zombie_spec()
+	var skins: Dictionary = spec.get("skins", {})
+	var skin := str(skins.get(type_id, skins.get("default", "")))
+	var key := "%s|%s|%s" % [skin, base_color.to_html(), glow.to_html()]
+	if _zombie_mats.has(key):
+		return _zombie_mats[key]
+	var m := StandardMaterial3D.new()
+	if skin != "" and ResourceLoader.exists(MODEL_DIR + skin):
+		m.albedo_texture = load(MODEL_DIR + skin)
+		m.albedo_color = Color.WHITE.lerp(base_color, float(spec.get("tint", 0.35)))
+	else:
+		m.albedo_color = base_color
+	m.roughness = 0.9
+	if glow.a > 0.0:
+		m.emission_enabled = true
+		m.emission = glow
+	_zombie_mats[key] = m
+	return m

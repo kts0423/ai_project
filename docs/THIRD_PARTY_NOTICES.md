@@ -20,3 +20,4 @@ CC0이라 고지 의무는 없지만 감사의 뜻으로 적는다. 텍스처: h
 
 ## Kenney 모델 (CC0 1.0, 출처 표기 의무 없음)
 Survival Kit, www.kenney.nl. 원본 라이선스: assets/models/kenney_survival/License.txt
+Animated Characters Survivors 1.1, www.kenney.nl. 원본 라이선스: assets/models/kenney_characters/License.txt

@@ -25,6 +25,27 @@
 			], "scale": 2.1}
 		]
 	},
+	"zombie": {
+		"_comment": "뼈대 애니메이션 좀비. scene 모델에 anims 파일의 애니메이션을 붙인다. yaw_deg 180 = 모델 앞(+Z)을 Godot 앞(-Z)으로.",
+		"scene": "kenney_characters/characterMedium.fbx",
+		"height": 1.75,
+		"yaw_deg": 180,
+		"anims": {
+			"idle": {"file": "kenney_characters/Animations/idle.fbx"},
+			"move": {"file": "kenney_characters/Animations/run.fbx", "ref_speed": 3.6}
+		},
+		"skins": {
+			"default": "kenney_characters/Skins/zombieA.png",
+			"runner": "kenney_characters/Skins/zombieC.png",
+			"screamer": "kenney_characters/Skins/zombieC.png"
+		},
+		"tint": 0.35,
+		"arms": [
+			{"upper": "LeftArm", "lower": "LeftForeArm", "side": 1},
+			{"upper": "RightArm", "lower": "RightForeArm", "side": -1}
+		],
+		"head_bone": "Head"
+	},
 	"held": {
 		"stone_axe": {"parts": [{"file": "kenney_survival/tool-axe.glb", "rot_deg": [-90, 0, 0]}], "scale": 2.1}
 	}

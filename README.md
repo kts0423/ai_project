@@ -1,7 +1,7 @@
 # ZSGame (가칭) — 오픈월드 좀비 생존 샌드박스
 
 엔진: **Godot 4.7.2 stable** (MIT). 버전은 Phase 경계에서만 올린다.
-현재 단계: **Phase 1 핵심 프로토타입**.
+현재 단계: **Phase 7 이후 실제 아트 교체**(v0.7.0 + Poly Haven 텍스처, Kenney 모델·좀비 뼈대 애니메이션, 모두 CC0).
 
 ## 폴더
 | 경로 | 내용 |
@@ -12,6 +12,8 @@
 | `game/world` | 테스트 월드, 바닥 아이템(Pickup) |
 | `game/save` | SaveSystem(버전 번호, migrate, 원자적 쓰기, .bak 백업) |
 | `game/ui` | HUD(코드로 구성) |
+| `game/art` | SurfaceMaterials(`data/materials.json`, 텍스처 재질), ModelLibrary(`data/models.json`, 자원·도구·좀비 모델) |
+| `assets/` | 외부 에셋(CC0). 원본 License.txt 동봉, 출처·해시는 장부에 기록 |
 | `game/{survival,combat,zombies,building,automation}` | 이후 Phase용 빈 폴더 |
 | `data/` | 데이터 파일(JSON) |
 | `native/` | C++ 코드. `core/`=엔진 무관 규칙, `godot/`=GDExtension 연결부, `godot-cpp/`=서브모듈(10.0.1-stable) |

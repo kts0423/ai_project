@@ -4,7 +4,8 @@
 		"kenney_survival": "res://assets/models/kenney_survival/Textures/colormap_muted.png"
 	},
 	"recolor": {
-		"kenney_nature": {"leafsGreen": "#3e5330", "woodBark": "#594536", "default": "#4b4a3f"}
+		"kenney_nature": {"leafsGreen": "#3e5330", "woodBark": "#594536", "default": "#4b4a3f"},
+		"kenney_furniture": {"wood": "#6d5a45", "woodDark": "#4f3f30", "metal": "#7e8483", "metalLight": "#a3a39a", "metalMedium": "#5c6362", "metalDark": "#3a403f", "carpetWhite": "#b3b0a6", "glass": "#5f6f6a", "default": "#6a665c"}
 	},
 	"resources": {
 		"tree": [
@@ -29,6 +30,16 @@
 			], "scale": 2.1}
 		]
 	},
+	"containers": {
+		"_comment": "파밍 상자(data/loot.json containers의 종류). 모델 앞(+Z)이 상자 앞. 상자 크기에 맞춰 늘이고 줄인다.",
+		"cabinet": {"parts": [{"file": "kenney_furniture/kitchenCabinetDrawer.glb"}]},
+		"fridge": {"parts": [{"file": "kenney_furniture/kitchenFridge.glb"}]},
+		"wardrobe": {"parts": [{"file": "kenney_furniture/bookcaseClosedDoors.glb"}]},
+		"medcabinet": {"parts": [{"file": "kenney_furniture/bathroomCabinetDrawer.glb"}]},
+		"toolbox": {"parts": [{"file": "kenney_survival/chest.glb"}]},
+		"crate": {"parts": [{"file": "kenney_survival/box-large.glb"}]}
+	},
+	"container_empty_darken": 0.55,
 	"zombie": {
 		"_comment": "뼈대 애니메이션 좀비. scene 모델에 anims 파일의 애니메이션을 붙인다. yaw_deg 180 = 모델 앞(+Z)을 Godot 앞(-Z)으로.",
 		"scene": "kenney_characters/characterMedium.fbx",

@@ -12,10 +12,12 @@ signal contents_changed(c: LootContainer)
 var searched := false
 var items: Array = []  # [{"item": id, "qty": n}]
 var size := Vector3.ONE
-var _mesh: MeshInstance3D
+var _mesh: MeshInstance3D  # 모델이 없을 때의 상자 도형
+var _model_meshes: Array[MeshInstance3D] = []  # 모델 조각(data/models.json containers)
 var _pending_state: Dictionary = {}
 
 static var _materials: Dictionary = {}  # "색|비었음" -> 재질 (메인 스레드에서만 사용)
+const MODEL_VISIBLE_DISTANCE := 45.0
 
 
 func _ready() -> void:
@@ -31,12 +33,21 @@ func _ready() -> void:
 	cs.shape = shape
 	cs.position.y = size.y * 0.5
 	add_child(cs)
-	var box := BoxMesh.new()
-	box.size = size
-	_mesh = MeshInstance3D.new()
-	_mesh.mesh = box
-	_mesh.position.y = size.y * 0.5
-	add_child(_mesh)
+	var parts := ModelLibrary.container_parts(kind, size)
+	if parts.is_empty():
+		var box := BoxMesh.new()
+		box.size = size
+		_mesh = MeshInstance3D.new()
+		_mesh.mesh = box
+		_mesh.position.y = size.y * 0.5
+		add_child(_mesh)
+	else:
+		for p: Dictionary in parts:
+			var mi := MeshInstance3D.new()
+			mi.transform = p["xform"]
+			mi.visibility_range_end = MODEL_VISIBLE_DISTANCE  # 집 안 물건이라 멀리선 안 보여도 됨(그리기 호출 절약)
+			add_child(mi)
+			_model_meshes.append(mi)
 	if not _pending_state.is_empty():
 		load_state(_pending_state)
 		_pending_state = {}
@@ -83,6 +94,11 @@ func set_items(list: Array) -> void:
 
 
 func _update_look() -> void:
+	if not _model_meshes.is_empty():
+		var parts := ModelLibrary.container_parts(kind, size, is_empty_looted())
+		for i in mini(parts.size(), _model_meshes.size()):
+			_model_meshes[i].mesh = parts[i]["mesh"]
+		return
 	if _mesh == null:
 		return
 	var def := LootDB.container_def(kind)

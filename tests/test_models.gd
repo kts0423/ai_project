@@ -119,16 +119,17 @@ func test_held_axe_model_and_fallback_bar() -> void:
 func test_bush_uses_recolored_nature_model() -> void:
 	var bushes := ModelLibrary.resource_variants("bush")
 	assert_gt(bushes.size(), 1, "덤불 모양 여러 가지")
-	var leaf := ModelLibrary.flat_material(str(ModelLibrary.recolor_map("kenney_nature")["leafsGreen"]))
+	var leaf := Color.html(str(ModelLibrary.recolor_map("kenney_nature")["leafsGreen"]))
 	var found := false
 	for v: Array in bushes:
 		for p: Dictionary in v:
 			var m: Mesh = p["mesh"]
-			for i in m.get_surface_count():
-				var mat := m.surface_get_material(i) as StandardMaterial3D
-				assert_true(mat != null and mat.metallic == 0.0, "원본(금속 1) 재질이 남지 않음")
-				if mat == leaf:
-					found = true
+			assert_eq(m.get_surface_count(), 1, "잎·줄기를 한 면으로 합침(그리기 호출 1번)")
+			assert_true(m.surface_get_material(0) == ModelLibrary.vertex_color_material(), "공유 정점 색 재질")
+			var cols: PackedColorArray = m.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+			assert_eq(cols.size(), (m.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())
+			if cols.has(leaf):
+				found = true
 	assert_true(found, "잎을 게임 색감(어두운 녹색)으로 다시 칠함")
 	var box := ModelLibrary.parts_aabb(bushes[0])
 	assert_gt(box.size.x, 1.0, "덤불 폭 %.2fm" % box.size.x)
@@ -136,3 +137,34 @@ func test_bush_uses_recolored_nature_model() -> void:
 	var ledger := FileAccess.get_file_as_string("res://docs/licenses/asset_ledger.csv")
 	assert_true(ledger.contains("assets/models/kenney_nature/"), "Nature Kit이 장부에 기록됨")
 	assert_true(FileAccess.file_exists("res://assets/models/kenney_nature/License.txt"))
+
+
+func test_loot_containers_use_fitted_models_and_darken_when_empty() -> void:
+	for kind: String in ["cabinet", "fridge", "wardrobe", "medcabinet", "toolbox", "crate"]:
+		var size: Vector3 = LootDB.container_def(kind)["size"]
+		var parts := ModelLibrary.container_parts(kind, size)
+		assert_false(parts.is_empty(), "%s 모델 있음" % kind)
+		var box := ModelLibrary.parts_aabb(parts)
+		assert_true(box.size.is_equal_approx(size), "%s 크기를 상자에 맞춤 %s / %s" % [kind, box.size, size])
+		assert_almost(box.position.y, 0.0, 0.001, "%s 바닥에 놓임" % kind)
+	var a := LootContainer.new()
+	a.kind = "cabinet"
+	a.node_id = "t_a"
+	arena.add_child(a)
+	var b := LootContainer.new()
+	b.kind = "cabinet"
+	b.node_id = "t_b"
+	b.position = Vector3(3, 0, 0)
+	arena.add_child(b)
+	assert_eq(a._model_meshes.size(), ModelLibrary.container_parts("cabinet", a.size).size())
+	assert_true(a._model_meshes[0].mesh == b._model_meshes[0].mesh, "같은 종류는 메시·재질 공유")
+	var full_mat := a._model_meshes[0].mesh.surface_get_material(0) as StandardMaterial3D
+	a.searched = true
+	a.set_items([])
+	assert_true(a.is_empty_looted())
+	var empty_mat := a._model_meshes[0].mesh.surface_get_material(0) as StandardMaterial3D
+	assert_lt(empty_mat.albedo_color.get_luminance(), full_mat.albedo_color.get_luminance() - 0.05, "다 뒤진 상자는 어둡게")
+	assert_true(b._model_meshes[0].mesh.surface_get_material(0) == full_mat, "다른 상자는 그대로")
+	var ledger := FileAccess.get_file_as_string("res://docs/licenses/asset_ledger.csv")
+	assert_true(ledger.contains("assets/models/kenney_furniture/"), "Furniture Kit이 장부에 기록됨")
+	assert_true(FileAccess.file_exists("res://assets/models/kenney_furniture/License.txt"))

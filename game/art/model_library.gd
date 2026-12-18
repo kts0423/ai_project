@@ -11,7 +11,7 @@ static var load_errors: PackedStringArray = []
 static var _file_parts: Dictionary = {}  # 파일 -> Array[{mesh, xform}]
 static var _variants: Dictionary = {}  # "resources/tree" -> Array[Array[{mesh, xform}]]
 static var _palette_mats: Dictionary = {}  # 팩 이름 -> StandardMaterial3D
-static var _flat_mats: Dictionary = {}  # 색(html) -> StandardMaterial3D
+static var _vc_mat: StandardMaterial3D = null
 
 
 static func _ensure() -> void:
@@ -42,15 +42,57 @@ static func palette_material(pack: String) -> StandardMaterial3D:
 	return m
 
 
-## 단색 재질(같은 색은 하나를 공유). 팔레트 텍스처가 없는 팩(색만 있는 모델)을 게임 색감에 맞게 다시 칠할 때 쓴다.
-static func flat_material(color_html: String) -> StandardMaterial3D:
-	if _flat_mats.has(color_html):
-		return _flat_mats[color_html]
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color.html(color_html)
-	m.roughness = 0.95
-	_flat_mats[color_html] = m
-	return m
+## 정점 색 재질(모든 다시 칠한 모델이 하나를 공유).
+static func vertex_color_material() -> StandardMaterial3D:
+	if _vc_mat == null:
+		_vc_mat = StandardMaterial3D.new()
+		_vc_mat.vertex_color_use_as_albedo = true
+		_vc_mat.vertex_color_is_srgb = true  # 색 표는 sRGB(html) 값
+		_vc_mat.roughness = 0.95
+	return _vc_mat
+
+
+## 재질 이름별 색을 정점 색으로 굽고 면을 하나로 합친다(텍스처 없는 팩: 그리기 호출이 면 수만큼 늘지 않게).
+static func _merge_recolored(mesh: Mesh, recolor: Dictionary) -> ArrayMesh:
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var cols := PackedColorArray()
+	var idxs := PackedInt32Array()
+	for i in mesh.get_surface_count():
+		if mesh.surface_get_primitive_type(i) != Mesh.PRIMITIVE_TRIANGLES:
+			continue
+		var src := mesh.surface_get_material(i)
+		var mat_name := src.resource_name if src != null else ""
+		var c := Color.html(str(recolor.get(mat_name, recolor.get("default", "#808080"))))
+		var a := mesh.surface_get_arrays(i)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+		var base := verts.size()
+		verts.append_array(v)
+		if n.size() == v.size():
+			norms.append_array(n)
+		else:
+			norms.resize(verts.size())  # 법선이 없으면 0(드묾)
+		for k in v.size():
+			cols.append(c)
+		var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+		if ix.is_empty():
+			for k in v.size():
+				idxs.append(base + k)
+		else:
+			for k in ix:
+				idxs.append(base + k)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = norms
+	arrays[Mesh.ARRAY_COLOR] = cols
+	arrays[Mesh.ARRAY_INDEX] = idxs
+	var out := ArrayMesh.new()
+	if not verts.is_empty():
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		out.surface_set_material(0, vertex_color_material())
+	return out
 
 
 ## 팩의 재질 이름 → 색 표(data/models.json "recolor"). 없으면 {}.
@@ -86,13 +128,7 @@ static func _collect(n: Node, parent_xf: Transform3D, out: Array, mat: Material,
 			for i in mesh.get_surface_count():
 				mesh.surface_set_material(i, mat)
 		elif not recolor.is_empty():
-			mesh = mesh.duplicate()
-			for i in mesh.get_surface_count():
-				var src := mesh.surface_get_material(i)
-				var name := src.resource_name if src != null else ""
-				var c := str(recolor.get(name, recolor.get("default", "")))
-				if c != "":
-					mesh.surface_set_material(i, flat_material(c))
+			mesh = _merge_recolored(mesh, recolor)
 		out.append({"mesh": mesh, "xform": xf})
 	for c in n.get_children():
 		_collect(c, xf, out, mat, recolor, false)
@@ -111,7 +147,10 @@ static func build(spec: Dictionary) -> Array:
 		return []
 	var box := parts_aabb(raw)
 	var s := Vector3.ONE
-	if spec.has("height") and box.size.y > 0.001:
+	if spec.get("fit") is Vector3:
+		var fit_size: Vector3 = spec["fit"]
+		s = Vector3(fit_size.x / maxf(box.size.x, 0.001), fit_size.y / maxf(box.size.y, 0.001), fit_size.z / maxf(box.size.z, 0.001))
+	elif spec.has("height") and box.size.y > 0.001:
 		s = Vector3.ONE * (float(spec["height"]) / box.size.y)
 	elif spec.get("scale") is Array:
 		var a: Array = spec["scale"]
@@ -161,6 +200,45 @@ static func held_parts(item_id: String) -> Array:
 	return _variants[key]
 
 
+## 파밍 상자 모델(조각 배열): 상자 크기(size)에 맞춰 늘이고 줄인다. empty면 어둡게 칠한 판(다 뒤진 상자). 설정이 없으면 [].
+static func container_parts(kind: String, size: Vector3, empty := false) -> Array:
+	_ensure()
+	var key := "containers/%s/%s" % [kind, size]
+	if not _variants.has(key):
+		var spec: Dictionary = cfg.get("containers", {}).get(kind, {}).duplicate()
+		if spec.is_empty():
+			_variants[key] = []
+			_variants[key + "/empty"] = []
+		else:
+			spec["fit"] = size
+			var parts := build(spec)
+			_variants[key] = parts
+			_variants[key + "/empty"] = darkened_parts(parts, float(cfg.get("container_empty_darken", 0.55)))
+	return _variants[key + "/empty"] if empty else _variants[key]
+
+
+static var _dark_mats: Dictionary = {}  # "재질 id|정도" -> 재질
+
+
+## 조각들의 재질을 어둡게 바꾼 복사본(재질은 원본마다 하나씩 공유).
+static func darkened_parts(parts: Array, amount: float) -> Array:
+	var out: Array = []
+	for p: Dictionary in parts:
+		var mesh: Mesh = (p["mesh"] as Mesh).duplicate()
+		for i in mesh.get_surface_count():
+			var src := mesh.surface_get_material(i) as StandardMaterial3D
+			if src == null:
+				continue
+			var k := "%d|%.2f" % [src.get_instance_id(), amount]
+			if not _dark_mats.has(k):
+				var d := src.duplicate() as StandardMaterial3D
+				d.albedo_color = src.albedo_color.darkened(amount)
+				_dark_mats[k] = d
+			mesh.surface_set_material(i, _dark_mats[k])
+		out.append({"mesh": mesh, "xform": p["xform"]})
+	return out
+
+
 ## 같은 id는 항상 같은 후보를 고른다(저장·재생성해도 모양 유지).
 static func variant_index(node_id: String, count: int) -> int:
 	if count <= 1:
@@ -175,9 +253,11 @@ static func validate() -> PackedStringArray:
 	for pack: String in cfg.get("palettes", {}):
 		if not ResourceLoader.exists(str(cfg["palettes"][pack])):
 			out.append("팔레트 없음: %s" % cfg["palettes"][pack])
-	for group: String in ["resources", "held"]:
+	for group: String in ["resources", "held", "containers"]:
 		var g: Dictionary = cfg.get(group, {})
 		for key: String in g:
+			if key.begins_with("_"):
+				continue
 			var specs: Array = g[key] if g[key] is Array else [g[key]]
 			for spec: Dictionary in specs:
 				for p: Dictionary in spec.get("parts", []):

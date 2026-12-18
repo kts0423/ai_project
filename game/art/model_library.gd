@@ -11,6 +11,7 @@ static var load_errors: PackedStringArray = []
 static var _file_parts: Dictionary = {}  # 파일 -> Array[{mesh, xform}]
 static var _variants: Dictionary = {}  # "resources/tree" -> Array[Array[{mesh, xform}]]
 static var _palette_mats: Dictionary = {}  # 팩 이름 -> StandardMaterial3D
+static var _flat_mats: Dictionary = {}  # 색(html) -> StandardMaterial3D
 
 
 static func _ensure() -> void:
@@ -41,6 +42,23 @@ static func palette_material(pack: String) -> StandardMaterial3D:
 	return m
 
 
+## 단색 재질(같은 색은 하나를 공유). 팔레트 텍스처가 없는 팩(색만 있는 모델)을 게임 색감에 맞게 다시 칠할 때 쓴다.
+static func flat_material(color_html: String) -> StandardMaterial3D:
+	if _flat_mats.has(color_html):
+		return _flat_mats[color_html]
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color.html(color_html)
+	m.roughness = 0.95
+	_flat_mats[color_html] = m
+	return m
+
+
+## 팩의 재질 이름 → 색 표(data/models.json "recolor"). 없으면 {}.
+static func recolor_map(pack: String) -> Dictionary:
+	_ensure()
+	return cfg.get("recolor", {}).get(pack, {})
+
+
 ## glb 하나의 메시 조각들(루트 기준 변환 포함). 없거나 못 읽으면 [].
 static func file_parts(file: String) -> Array:
 	if _file_parts.has(file):
@@ -50,14 +68,14 @@ static func file_parts(file: String) -> Array:
 	var scene: PackedScene = load(path) if ResourceLoader.exists(path) else null
 	if scene != null:
 		var root := scene.instantiate()
-		var mat := palette_material(file.get_slice("/", 0))
-		_collect(root, Transform3D.IDENTITY, parts, mat, true)
+		var pack := file.get_slice("/", 0)
+		_collect(root, Transform3D.IDENTITY, parts, palette_material(pack), recolor_map(pack), true)
 		root.free()
 	_file_parts[file] = parts
 	return parts
 
 
-static func _collect(n: Node, parent_xf: Transform3D, out: Array, mat: Material, is_root: bool) -> void:
+static func _collect(n: Node, parent_xf: Transform3D, out: Array, mat: Material, recolor: Dictionary, is_root: bool) -> void:
 	var xf := parent_xf
 	if n is Node3D and not is_root:
 		xf = parent_xf * (n as Node3D).transform
@@ -67,9 +85,17 @@ static func _collect(n: Node, parent_xf: Transform3D, out: Array, mat: Material,
 			mesh = mesh.duplicate()
 			for i in mesh.get_surface_count():
 				mesh.surface_set_material(i, mat)
+		elif not recolor.is_empty():
+			mesh = mesh.duplicate()
+			for i in mesh.get_surface_count():
+				var src := mesh.surface_get_material(i)
+				var name := src.resource_name if src != null else ""
+				var c := str(recolor.get(name, recolor.get("default", "")))
+				if c != "":
+					mesh.surface_set_material(i, flat_material(c))
 		out.append({"mesh": mesh, "xform": xf})
 	for c in n.get_children():
-		_collect(c, xf, out, mat, false)
+		_collect(c, xf, out, mat, recolor, false)
 
 
 ## 설정 한 항목({parts, height|scale})을 조각 배열로. 바닥 가운데가 원점(0,0,0)에 오게 맞춘다.
@@ -158,6 +184,10 @@ static func validate() -> PackedStringArray:
 					var file := str(p.get("file", ""))
 					if file_parts(file).is_empty():
 						out.append("%s/%s: 모델을 읽을 수 없음 %s" % [group, key, file])
+	for pack: String in cfg.get("recolor", {}):
+		for mat_name: String in cfg["recolor"][pack]:
+			if not Color.html_is_valid(str(cfg["recolor"][pack][mat_name])):
+				out.append("recolor/%s/%s: 색이 아님" % [pack, mat_name])
 	var z: Dictionary = cfg.get("zombie", {})
 	if not z.is_empty():
 		var files: Array = [str(z.get("scene", ""))]

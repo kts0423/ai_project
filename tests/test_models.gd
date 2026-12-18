@@ -114,3 +114,25 @@ func test_held_axe_model_and_fallback_bar() -> void:
 	assert_true(player.weapon_view.mesh != null, "모델 없는 무기는 막대로")
 	player.set_equipped("")
 	assert_false(player.weapon_view.visible)
+
+
+func test_bush_uses_recolored_nature_model() -> void:
+	var bushes := ModelLibrary.resource_variants("bush")
+	assert_gt(bushes.size(), 1, "덤불 모양 여러 가지")
+	var leaf := ModelLibrary.flat_material(str(ModelLibrary.recolor_map("kenney_nature")["leafsGreen"]))
+	var found := false
+	for v: Array in bushes:
+		for p: Dictionary in v:
+			var m: Mesh = p["mesh"]
+			for i in m.get_surface_count():
+				var mat := m.surface_get_material(i) as StandardMaterial3D
+				assert_true(mat != null and mat.metallic == 0.0, "원본(금속 1) 재질이 남지 않음")
+				if mat == leaf:
+					found = true
+	assert_true(found, "잎을 게임 색감(어두운 녹색)으로 다시 칠함")
+	var box := ModelLibrary.parts_aabb(bushes[0])
+	assert_gt(box.size.x, 1.0, "덤불 폭 %.2fm" % box.size.x)
+	assert_lt(box.size.y, 1.2, "덤불 높이 %.2fm" % box.size.y)
+	var ledger := FileAccess.get_file_as_string("res://docs/licenses/asset_ledger.csv")
+	assert_true(ledger.contains("assets/models/kenney_nature/"), "Nature Kit이 장부에 기록됨")
+	assert_true(FileAccess.file_exists("res://assets/models/kenney_nature/License.txt"))

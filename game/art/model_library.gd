@@ -223,22 +223,27 @@ static func validate() -> PackedStringArray:
 			if not Color.html_is_valid(str(cfg["recolor"][pack][mat_name])):
 				out.append("recolor/%s/%s: 색이 아님" % [pack, mat_name])
 	var z: Dictionary = cfg.get("zombie", {})
-	if not z.is_empty():
-		var files: Array = [str(z.get("scene", ""))]
-		for a: String in z.get("anims", {}):
-			files.append(str(z["anims"][a].get("file", "")))
-		for s: String in z.get("skins", {}):
-			files.append(str(z["skins"][s]))
-		for f: String in files:
-			if not ResourceLoader.exists(MODEL_DIR + f):
-				out.append("zombie: 파일 없음 %s" % f)
+	for key: String in z.get("models", {}):
+		var f := str(z["models"][key].get("scene", ""))
+		if not ResourceLoader.exists(MODEL_DIR + f):
+			out.append("zombie/models/%s: 파일 없음 %s" % [key, f])
+	for t: String in z.get("types", {}):
+		var td: Dictionary = z["types"][t]
+		if not z.get("models", {}).has(str(td.get("model", ""))):
+			out.append("zombie/types/%s: 모델 설정 없음 %s" % [t, td.get("model", "")])
+		if not Color.html_is_valid(str(td.get("tint", "#ffffff"))):
+			out.append("zombie/types/%s: 색이 아님" % t)
+		var tex := str(td.get("texture", ""))
+		if tex != "" and not ResourceLoader.exists(MODEL_DIR + tex):
+			out.append("zombie/types/%s: 텍스처 없음 %s" % [t, tex])
 	return out
 
 
 # --- 좀비(뼈대 애니메이션) ---
+# data/models.json "zombie": models(모델 파일·높이), types(좀비 종류 → 모델·색), anims(동작 → 모델 안 애니메이션 이름 후보), loop(반복 동작)
 
-static var _zombie_lib: AnimationLibrary = null
 static var _zombie_mats: Dictionary = {}
+static var _zombie_scenes: Dictionary = {}  # 모델 키 -> PackedScene. 계속 들고 있어야 좀비가 모두 사라져도 다시 읽지 않는다(애니메이션 반복 설정도 유지).
 
 
 static func zombie_spec() -> Dictionary:
@@ -246,93 +251,100 @@ static func zombie_spec() -> Dictionary:
 	return cfg.get("zombie", {})
 
 
-static func has_zombie_model() -> bool:
-	var s := zombie_spec()
-	return not s.is_empty() and ResourceLoader.exists(MODEL_DIR + str(s.get("scene", "")))
+## 좀비 종류가 쓰는 모델 설정 {key, scene, height, tint}. 없으면 {}.
+static func zombie_model_spec(type_id: String) -> Dictionary:
+	var spec := zombie_spec()
+	var types: Dictionary = spec.get("types", {})
+	var t: Dictionary = types.get(type_id, types.get("default", {}))
+	var key := str(t.get("model", ""))
+	var m: Dictionary = spec.get("models", {}).get(key, {})
+	if m.is_empty() or not ResourceLoader.exists(MODEL_DIR + str(m.get("scene", ""))):
+		return {}
+	var out := m.duplicate()
+	out["key"] = key
+	out["tint"] = str(t.get("tint", "#ffffff"))
+	out["texture"] = str(t.get("texture", ""))
+	return out
 
 
-## 좀비 애니메이션 묶음(idle, move). 모든 좀비가 하나를 공유한다.
-static func zombie_animations() -> AnimationLibrary:
-	if _zombie_lib != null:
-		return _zombie_lib
-	var lib := AnimationLibrary.new()
-	var anims: Dictionary = zombie_spec().get("anims", {})
-	for key: String in anims:
-		var path := MODEL_DIR + str(anims[key].get("file", ""))
-		if not ResourceLoader.exists(path):
-			load_errors.append("좀비 애니메이션 없음: " + path)
-			continue
-		var inst := (load(path) as PackedScene).instantiate()
-		var ap := inst.find_child("AnimationPlayer", true, false) as AnimationPlayer
-		var found: Animation = null
-		if ap != null:
-			for name in ap.get_animation_list():
-				var a := ap.get_animation(name)
-				# 모델 파일마다 붙어 있는 짧은 자세 클립(Targeting Pose)은 건너뛴다
-				if found == null or a.length > found.length:
-					found = a
-		if found != null:
-			var a2: Animation = found.duplicate()
-			a2.loop_mode = Animation.LOOP_LINEAR
-			lib.add_animation(key, a2)
-		inst.free()
-	_zombie_lib = lib
-	return lib
+static func has_zombie_model(type_id := "walker") -> bool:
+	return not zombie_model_spec(type_id).is_empty()
 
 
-## 좀비 모델 하나를 만든다: {root, mesh, skeleton, player}. 모델이 없으면 {}.
-static func make_zombie_model() -> Dictionary:
-	if not has_zombie_model():
+## 좀비 모델 파일을 미리 읽어 둔다(게임 시작 때). 이미 읽었으면 아무것도 안 한다.
+static func preload_zombie_models() -> void:
+	var models: Dictionary = zombie_spec().get("models", {})
+	for key: String in models:
+		var f := MODEL_DIR + str(models[key].get("scene", ""))
+		if not _zombie_scenes.has(key) and ResourceLoader.exists(f):
+			_zombie_scenes[key] = load(f)
+
+
+## 좀비 모델 하나를 만든다: {root, mesh, skeleton, player, anims(동작 → 애니메이션 이름)}. 모델이 없으면 {}.
+## 애니메이션은 모델 파일에 든 것을 그대로 쓴다(같은 모델끼리 공유). 진행은 수동(Zombie가 거리별 빈도로 advance).
+static func make_zombie_model(type_id: String) -> Dictionary:
+	var ms := zombie_model_spec(type_id)
+	if ms.is_empty():
 		return {}
 	var spec := zombie_spec()
-	var inst: Node3D = (load(MODEL_DIR + str(spec["scene"])) as PackedScene).instantiate()
+	var key := str(ms["key"])
+	if not _zombie_scenes.has(key):
+		_zombie_scenes[key] = load(MODEL_DIR + str(ms["scene"]))
+	var inst: Node3D = (_zombie_scenes[key] as PackedScene).instantiate()
 	var skel := inst.find_child("Skeleton3D", true, false) as Skeleton3D
+	var ap := inst.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	var mesh: MeshInstance3D = null
 	for n in inst.find_children("*", "MeshInstance3D", true, false):
 		mesh = n
 		break
-	if skel == null or mesh == null:
+	if skel == null or mesh == null or ap == null:
 		inst.free()
 		return {}
-	# 쉬는 자세의 머리 끝 높이로 크기를 맞춘다
-	var top := 0.0
-	var root_xf := Transform3D.IDENTITY
-	var p := skel.get_parent()
-	while p != null and p != inst:
-		if p is Node3D:
-			root_xf = (p as Node3D).transform * root_xf
-		p = p.get_parent()
-	for i in skel.get_bone_count():
-		top = maxf(top, (root_xf * skel.get_bone_global_rest(i)).origin.y)
+	# 반복 동작 설정(애니메이션 리소스는 같은 모델의 모든 인스턴스가 공유한다. 값만 바꾸므로 매번 해도 싸다)
+	var loops: Array = spec.get("loop", [])
+	for an in ap.get_animation_list():
+		ap.get_animation(an).loop_mode = Animation.LOOP_LINEAR if loops.has(_action_of(an, spec)) else Animation.LOOP_NONE
 	var wrapper := Node3D.new()
 	wrapper.name = "Model"
-	var s := float(spec.get("height", 1.75)) / maxf(top, 0.01)
-	wrapper.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(float(spec.get("yaw_deg", 0.0)))).scaled(Vector3.ONE * s), Vector3.ZERO)
+	var s := float(ms.get("height", 1.75)) / maxf(mesh.mesh.get_aabb().size.y, 0.01)
+	wrapper.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(float(spec.get("yaw_deg", 180.0)))).scaled(Vector3.ONE * s), Vector3.ZERO)
 	wrapper.add_child(inst)
-	var ap := AnimationPlayer.new()
-	ap.name = "Anim"
-	inst.add_child(ap)  # root_node 기본값 ".." = 모델 루트, 트랙 경로 "Root/Skeleton3D:뼈"
-	ap.add_animation_library("", zombie_animations())
 	ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	mesh.visibility_range_end = 110.0
-	return {"root": wrapper, "mesh": mesh, "skeleton": skel, "player": ap}
+	mesh.lod_bias = float(spec.get("lod_bias", 1.0))
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # 그림자는 Zombie가 가까울 때만 켠다(그림자 그리기는 LOD가 잘 안 내려가 삼각형이 많다)
+	var names := {}
+	var candidates: Dictionary = spec.get("anims", {})
+	for action: String in candidates:
+		for an in candidates[action]:
+			if ap.has_animation(str(an)):
+				names[action] = str(an)
+				break
+	return {"root": wrapper, "mesh": mesh, "skeleton": skel, "player": ap, "anims": names, "model": key}
 
 
-## 좀비 종류의 몸 재질(피부 텍스처 × 종류 색, 빛남). 같은 조합은 공유.
-static func zombie_material(type_id: String, base_color: Color, glow: Color) -> StandardMaterial3D:
-	var spec := zombie_spec()
-	var skins: Dictionary = spec.get("skins", {})
-	var skin := str(skins.get(type_id, skins.get("default", "")))
-	var key := "%s|%s|%s" % [skin, base_color.to_html(), glow.to_html()]
+## 애니메이션 이름이 어떤 동작(idle, walk, run...)의 후보인지. 없으면 "".
+static func _action_of(anim_name: String, spec: Dictionary) -> String:
+	var candidates: Dictionary = spec.get("anims", {})
+	for action: String in candidates:
+		if (candidates[action] as Array).has(anim_name):
+			return action
+	return ""
+
+
+## 좀비 종류의 몸 재질: 모델 원래 텍스처 × 종류 색(tint), 빛남(glow). 같은 조합은 공유.
+static func zombie_material(type_id: String, source: Material, glow: Color) -> StandardMaterial3D:
+	var ms := zombie_model_spec(type_id)
+	var key := "%s|%s|%s|%s" % [ms.get("key", ""), ms.get("tint", ""), ms.get("texture", ""), glow.to_html()]
 	if _zombie_mats.has(key):
 		return _zombie_mats[key]
-	var m := StandardMaterial3D.new()
-	if skin != "" and ResourceLoader.exists(MODEL_DIR + skin):
-		m.albedo_texture = load(MODEL_DIR + skin)
-		m.albedo_color = Color.WHITE.lerp(base_color, float(spec.get("tint", 0.35)))
-	else:
-		m.albedo_color = base_color
+	var m: StandardMaterial3D = (source as StandardMaterial3D).duplicate() if source is StandardMaterial3D else StandardMaterial3D.new()
+	m.albedo_color = Color.html(str(ms.get("tint", "#ffffff")))
+	var tex := str(ms.get("texture", ""))
+	if tex != "" and ResourceLoader.exists(MODEL_DIR + tex):
+		m.albedo_texture = load(MODEL_DIR + tex)
 	m.roughness = 0.9
+	m.metallic = 0.0
 	if glow.a > 0.0:
 		m.emission_enabled = true
 		m.emission = glow

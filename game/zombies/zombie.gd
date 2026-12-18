@@ -69,6 +69,8 @@ const HIT_GLOW := Color(0.6, 0.0, 0.0)
 const ANIM_DISTANCE := 45.0
 const ANIM_FULL_RATE_DISTANCE := 12.0  # 이 안은 매 프레임, 25m까지 2프레임, 그 밖은 4프레임마다 뼈대 갱신
 const ANIM_HALF_RATE_DISTANCE := 25.0
+## 뼈대 모델 그림자: 스포너가 가까운 몇 마리만 켠다(set_shadow). 그림자 그리기는 LOD가 잘 안 내려가 삼각형이 많다.
+var _shadow_on := false
 var walk_phase := 0.0
 var attack_anim := 0.0
 var hit_anim := 0.0
@@ -76,12 +78,19 @@ var scream_anim := 0.0
 var _arm_l_base: Transform3D
 var _arm_r_base: Transform3D
 var _head_base: Transform3D
-## 뼈대 모델(data/models.json "zombie"). 없으면 도형 몸을 쓴다.
+## 뼈대 모델(data/models.json "zombie", 종류마다 다른 모델). 없으면 도형 몸을 쓴다.
 var _anim: AnimationPlayer = null
 var _skel: Skeleton3D = null
-var _arms: Array[Dictionary] = []  # {upper, lower, side}
+var _model_root: Node3D = null
+var _model_key := ""
+var _model_spec: Dictionary = {}  # 모델 설정(걷기·뛰기 기준 속도 포함)
+var _model_src_mat: Material = null  # 모델 원래 재질(텍스처). 종류 색·빛남은 이것을 복사해 입힌다.
+var _prim_meshes: Array[MeshInstance3D] = []
+var _anim_names: Dictionary = {}  # 동작(idle, walk, run, attack, attack_move, hit, death) -> 모델 안 애니메이션 이름
+var _oneshot := ""  # 한 번 재생 중인 동작(공격·맞음·죽음). 끝나면 걷기·서기로 돌아간다.
+var _last_attack_anim := 0.0
+var _last_hit_anim := 0.0
 var _head_bone := -1
-var _move_ref_speed := 3.6
 var _model_to_skel := Basis()  # 모델 공간(+Z 앞, +Y 위) → 뼈대 공간 방향 변환
 var _anim_dist := 0.0  # 플레이어까지 거리(애니메이션 갱신 빈도용)
 var _anim_accum := 0.0
@@ -94,10 +103,11 @@ func _ready() -> void:
 	for m in visual.get_children():
 		if m is MeshInstance3D:
 			_meshes.append(m)
+			_prim_meshes.append(m)
 	_arm_l_base = _arm_l.transform
 	_arm_r_base = _arm_r.transform
 	_head_base = _head.transform
-	_setup_model()
+	_anim_stagger = int(get_instance_id() % 4)
 	EventBus.noise_emitted.connect(hear_noise)
 	EventBus.zombie_bash_noise.connect(_on_bash_noise)
 	if state == State.INACTIVE:
@@ -117,6 +127,7 @@ func activate(p_type: String, pos: Vector3, seed_value: int = 0) -> void:
 	home = pos
 	velocity = Vector3.ZERO
 	visual.rotation = Vector3.ZERO
+	_ensure_model()
 	_reset_pose()
 	visual.scale = base_visual_scale()
 	_base_color = Color.from_string(str(cfg.get("color", "#5d7a4a")), Color.DARK_OLIVE_GREEN)
@@ -324,41 +335,54 @@ func _restore_look() -> void:
 	_set_look(FUSE_GLOW if fuse_left >= 0.0 and not exploded else NO_GLOW)
 
 
-## 뼈대 모델이 있으면 도형 몸을 숨기고 모델을 쓴다. 도형 팔·머리 노드는 자세 계산용으로 남긴다(보이지 않음).
-func _setup_model() -> void:
-	var model := ModelLibrary.make_zombie_model()
+## 종류에 맞는 뼈대 모델을 붙인다(풀에서 다른 종류로 다시 쓰면 모델을 바꾼다). 모델이 없으면 도형 몸.
+## 도형 팔·머리 노드는 숨긴 채 계속 계산한다(도형 모드와 같은 시험이 돌도록).
+func _ensure_model() -> void:
+	var ms := ModelLibrary.zombie_model_spec(type_id)
+	var key := str(ms.get("key", ""))
+	if key == _model_key and (key == "" or _anim != null):
+		return
+	if _model_root != null:
+		visual.remove_child(_model_root)
+		_model_root.free()
+	_model_root = null
+	_anim = null
+	_skel = null
+	_model_key = ""
+	_meshes.assign(_prim_meshes)
+	for m in _prim_meshes:
+		m.visible = true
+	if key == "":
+		return
+	var model := ModelLibrary.make_zombie_model(type_id)
 	if model.is_empty():
 		return
-	visual.add_child(model["root"])
-	for m in _meshes:
+	_model_root = model["root"]
+	visual.add_child(_model_root)
+	for m in _prim_meshes:
 		m.visible = false
 	_meshes.clear()
 	_meshes.append(model["mesh"])
+	_model_src_mat = (model["mesh"] as MeshInstance3D).mesh.surface_get_material(0)
 	_anim = model["player"]
 	_skel = model["skeleton"]
+	_anim_names = model["anims"]
+	_model_key = key
+	_model_spec = ms
+	_shadow_on = false
 	var spec := ModelLibrary.zombie_spec()
-	for a: Dictionary in spec.get("arms", []):
-		var u := _skel.find_bone(str(a.get("upper", "")))
-		var l := _skel.find_bone(str(a.get("lower", "")))
-		if u >= 0 and l >= 0:
-			_arms.append({"upper": u, "lower": l, "side": float(a.get("side", 1.0))})
 	_head_bone = _skel.find_bone(str(spec.get("head_bone", "")))
-	_move_ref_speed = float(spec.get("anims", {}).get("move", {}).get("ref_speed", 3.6))
-	_anim_stagger = int(get_instance_id() % 4)
-	# 모델 루트 → 뼈대까지의 회전(FBX는 보통 Z 위 → Y 위 변환이 들어 있다)
+	# 모델 루트 → 뼈대까지의 회전(FBX는 Z 위 → Y 위 변환이 들어 있을 수 있다)
 	var b := Basis()
 	var n: Node = _skel
-	while n != null and n != model["root"]:
+	while n != null and n != _model_root:
 		if n is Node3D:
 			b = (n as Node3D).transform.basis.orthonormalized() * b
 		n = n.get_parent()
 	_model_to_skel = b.inverse()  # 모델 공간 = 캐릭터가 +Z를 보는 공간(Model 노드의 회전 전)
-	if _anim.has_animation("idle"):
-		_anim.play("idle")
-		_anim.advance(0.0)
 
 
-## 몸 크기: scale(전체 배율) × model_width(뼈대 모델일 때 옆으로 넓힘, 자폭꾼·브루트를 뚱뚱하게).
+## 몸 크기: scale(전체 배율) × model_width(뼈대 모델일 때 옆으로 넓힘, 지금은 쓰는 종류 없음).
 func base_visual_scale() -> Vector3:
 	var sc := float(cfg.get("scale", 1.0))
 	var w := float(cfg.get("model_width", 1.0)) if _anim != null else 1.0
@@ -369,61 +393,101 @@ func has_model() -> bool:
 	return _anim != null
 
 
-## 뼈대 모델 자세: 걷기/서기 애니메이션을 진행하고, 팔은 곧게 앞으로(공격 때 위로 뻗음), 비명 때 고개를 젖힌다.
+## 지금 재생 중인 동작 이름(idle, walk, run, attack, attack_move, hit, death). 모델이 없으면 "". 시험용.
+func current_action() -> String:
+	if _anim == null:
+		return ""
+	if _oneshot != "":
+		return _oneshot
+	var cur := String(_anim.assigned_animation)
+	for action: String in _anim_names:
+		if _anim_names[action] == cur:
+			return action
+	return ""
+
+
+func _play_action(action: String, blend := 0.2) -> bool:
+	var nm := str(_anim_names.get(action, ""))
+	if nm == "":
+		return false
+	if String(_anim.current_animation) != nm or not _anim.is_playing():
+		_anim.play(nm, blend)
+	return true
+
+
+## 공격·맞음·죽음 동작을 한 번 재생한다(죽음은 끝 자세로 멈춤).
+func _start_oneshot(action: String) -> void:
+	if _anim == null or _oneshot == "death":
+		return
+	var nm := str(_anim_names.get(action, ""))
+	if nm == "":
+		return
+	_oneshot = action
+	_anim.stop()
+	_anim.play(nm, 0.1)
+	_anim.speed_scale = 1.0
+
+
+## 뼈대 모델 애니메이션: 속도로 서기·걷기·뛰기를 고르고, 공격·맞음은 한 번 재생한 뒤 돌아간다. 비명 때 고개를 젖힌다.
 ## 멀리 있거나 서 있는 좀비는 2~4프레임마다 한 번만 갱신한다(좀비마다 갱신 프레임을 엇갈리게 해 부하를 고르게).
 func _animate_model(delta: float, move_speed: float, lunge: float) -> void:
+	# 공격·맞음 시작은 매 프레임 확인(갱신을 건너뛰는 프레임에도 놓치지 않게)
+	if attack_anim > _last_attack_anim + 0.01:
+		_start_oneshot("attack_move" if move_speed > 0.5 else "attack")
+	elif hit_anim > _last_hit_anim + 0.01 and not _oneshot.begins_with("attack"):
+		_start_oneshot("hit")
+	_last_attack_anim = attack_anim
+	_last_hit_anim = hit_anim
 	_anim_accum += delta
 	_anim_tick += 1
 	var every := 1 if _anim_dist < ANIM_FULL_RATE_DISTANCE else (2 if _anim_dist < ANIM_HALF_RATE_DISTANCE else 4)
-	if move_speed <= 0.1 and lunge <= 0.0 and scream_anim <= 0.0:
+	if move_speed <= 0.1 and lunge <= 0.0 and scream_anim <= 0.0 and _oneshot == "":
 		every = maxi(every, 4)  # 가만히 서 있으면 움직임이 작아 4프레임마다로 충분
 	if (_anim_tick + _anim_stagger) % every != 0:
 		return
 	var dt := _anim_accum
 	_anim_accum = 0.0
-	var want := "move" if move_speed > 0.1 else "idle"
-	if _anim.current_animation != want and _anim.has_animation(want):
-		_anim.play(want, 0.2)
-	_anim.speed_scale = clampf(move_speed / _move_ref_speed, 0.35, 1.6) if want == "move" else 1.0
-	# 덮어쓸 뼈는 먼저 쉬는 자세로(애니메이션에 키가 없는 뼈가 회전이 쌓이지 않게)
+	if _oneshot != "" and _oneshot != "death" and not _anim.is_playing():
+		_oneshot = ""  # 한 번 재생이 끝남
+	if _oneshot == "":
+		# 재생 속도 = 이동 속도 / (모델 기준 속도 × 몸 크기): 발이 땅에서 미끄러지는 것을 줄인다
+		var spec := ModelLibrary.zombie_spec()
+		var size := maxf(visual.scale.y, 0.1)
+		if move_speed <= 0.1:
+			_play_action("idle")
+			_anim.speed_scale = 1.0
+		elif move_speed < float(spec.get("run_from", 2.2)) or not _anim_names.has("run"):
+			_play_action("walk")
+			_anim.speed_scale = clampf(move_speed / (float(_model_spec.get("walk_ref", spec.get("walk_ref", 1.0))) * size), 0.6, 2.0)
+		else:
+			_play_action("run")
+			_anim.speed_scale = clampf(move_speed / (float(_model_spec.get("run_ref", spec.get("run_ref", 3.5))) * size), 0.6, 1.6)
+	# 덮어쓸 뼈(머리)는 먼저 쉬는 자세로(애니메이션에 키가 없으면 회전이 쌓이지 않게)
 	if _head_bone >= 0:
 		_skel.reset_bone_pose(_head_bone)
 	_anim.advance(dt)
-	for a: Dictionary in _arms:
-		_skel.reset_bone_pose(a["lower"])  # 팔꿈치를 편다
-	# 부모 뼈(어깨·목)의 전역 자세를 먼저 모두 읽는다: 뼈대 전체 재계산이 한 번만 일어난다.
-	var parents: Array[Basis] = []
-	for a: Dictionary in _arms:
-		parents.append(_parent_basis(a["upper"]))
-	var head_parent := _parent_basis(_head_bone) if _head_bone >= 0 and scream_anim > 0.0 else Basis()
-	var bob := 0.06 * sin(walk_phase * 2.0)
-	for i in _arms.size():
-		var a: Dictionary = _arms[i]
-		var side: float = a["side"]
-		var to := _model_to_skel * Vector3(0.12 * side, -0.22 + bob * side + 0.45 * lunge, 1.0)
-		var rot := _skel.get_bone_pose_rotation(a["upper"])
-		var cur := rot * _skel.get_bone_pose_position(a["lower"])  # 어깨→팔꿈치, 부모 공간
-		var tgt := parents[i].inverse() * to
-		if cur.length() > 0.0001:
-			_skel.set_bone_pose_rotation(a["upper"], Quaternion(cur.normalized(), tgt.normalized()) * rot)
 	if _head_bone >= 0 and scream_anim > 0.0:
-		var axis := (head_parent.inverse() * (_model_to_skel * Vector3.RIGHT)).normalized()
+		var axis := (_parent_basis(_head_bone).inverse() * (_model_to_skel * Vector3.RIGHT)).normalized()
 		_skel.set_bone_pose_rotation(_head_bone, Quaternion(axis, -0.6 * scream_anim) * _skel.get_bone_pose_rotation(_head_bone))
+
+
+## 그림자 켜기·끄기(뼈대 모델만. 도형 몸은 늘 그림자). 바뀔 때만 렌더러에 알린다.
+func set_shadow(on: bool) -> void:
+	if _anim == null or on == _shadow_on:
+		return
+	_shadow_on = on
+	for mi in _meshes:
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func has_shadow() -> bool:
+	return _shadow_on if _anim != null else true
 
 
 ## 뼈 b의 부모 뼈 전역 회전(뼈대 공간).
 func _parent_basis(b: int) -> Basis:
 	var parent := _skel.get_bone_parent(b)
 	return _skel.get_bone_global_pose(parent).basis.orthonormalized() if parent >= 0 else Basis()
-
-
-## 첫 팔(어깨→팔꿈치)이 가리키는 방향, 모델 공간(+Z 앞, +Y 위). 시험용.
-func arm_direction() -> Vector3:
-	if _arms.is_empty():
-		return Vector3.ZERO
-	var a: Dictionary = _arms[0]
-	var d: Vector3 = _skel.get_bone_global_pose(a["lower"]).origin - _skel.get_bone_global_pose(a["upper"]).origin
-	return (_model_to_skel.inverse() * d).normalized()
 
 
 ## 머리 앞 방향(모델 공간). 시험용.
@@ -436,7 +500,7 @@ func head_forward() -> Vector3:
 
 func _set_look(glow: Color) -> void:
 	if _anim != null:
-		var mm := ModelLibrary.zombie_material(type_id, _base_color, glow)
+		var mm := ModelLibrary.zombie_material(type_id, _model_src_mat, glow)
 		for mi in _meshes:
 			mi.material_override = mm
 		return
@@ -467,8 +531,11 @@ func _die() -> void:
 	# 자폭꾼은 쓰러질 때도 터진다(멀리서 쏘아 맞히면 안전)
 	if special_kind() == "explode" and not exploded:
 		explode()
-	var tw := create_tween()
-	tw.tween_property(visual, "rotation:x", -PI / 2, 0.35)
+	if _anim != null and _anim_names.has("death"):
+		_start_oneshot("death")  # 쓰러지는 애니메이션(끝 자세로 멈춤)
+	else:
+		var tw := create_tween()
+		tw.tween_property(visual, "rotation:x", -PI / 2, 0.35)
 	EventBus.zombie_killed.emit(type_id, global_position)
 	GameCommands.drop_loot(global_position, cfg.get("loot", []), _rng)
 
@@ -527,6 +594,8 @@ func _think_interval(dist: float) -> float:
 func _physics_process(delta: float) -> void:
 	if state == State.DEAD:
 		corpse_left -= delta
+		if _anim != null and _anim.is_playing():
+			_anim.advance(delta)  # 쓰러지는 동작은 끝날 때까지 매 프레임
 		if not is_on_floor():
 			velocity.y -= _gravity * delta
 			move_and_slide()
@@ -541,6 +610,8 @@ func _physics_process(delta: float) -> void:
 		fuse_left -= delta
 		# 심지가 타는 동안 부풀었다 줄었다 한다
 		visual.scale = base_visual_scale() * (1.0 + 0.08 * sin(fuse_left * 40.0))
+		if _anim != null:
+			_animate_model(delta, 0.0, 0.0)
 		if fuse_left <= 0.0:
 			explode()
 		return
@@ -627,16 +698,18 @@ func _animate(delta: float, move_speed: float) -> void:
 	walk_phase = fmod(walk_phase + move_speed * delta * 1.6, TAU)
 	var amp := clampf(move_speed / 2.0, 0.0, 1.0)
 	var s := sin(walk_phase * 2.0)
-	visual.position.y = absf(sin(walk_phase * 2.0)) * 0.06 * amp
-	visual.rotation.z = sin(walk_phase * 2.0) * 0.07 * amp
-	visual.rotation.x = -0.3 * hit_anim
 	var lunge := sin(attack_anim * PI) if attack_anim > 0.0 else 0.0
 	var swing := s * 0.3 * amp
 	_arm_l.transform = _arm_l_base.translated_local(Vector3(0, 0, -0.3 * lunge)).rotated_local(Vector3.RIGHT, swing + 0.5 * lunge)
 	_arm_r.transform = _arm_r_base.translated_local(Vector3(0, 0, -0.3 * lunge)).rotated_local(Vector3.RIGHT, -swing + 0.5 * lunge)
 	_head.transform = _head_base.rotated_local(Vector3.RIGHT, 0.6 * scream_anim + 0.05 * sin(walk_phase * 4.0) * amp)
 	if _anim != null:
+		# 뼈대 모델은 걷기 흔들림·맞음 젖힘이 애니메이션에 들어 있다
 		_animate_model(delta, move_speed, lunge)
+		return
+	visual.position.y = absf(sin(walk_phase * 2.0)) * 0.06 * amp
+	visual.rotation.z = sin(walk_phase * 2.0) * 0.07 * amp
+	visual.rotation.x = -0.3 * hit_anim
 
 
 func _reset_pose() -> void:
@@ -649,11 +722,16 @@ func _reset_pose() -> void:
 	_arm_l.transform = _arm_l_base
 	_arm_r.transform = _arm_r_base
 	_head.transform = _head_base
-	if _anim != null and _anim.has_animation("idle"):
-		_skel.reset_bone_poses()  # 비명·팔 자세가 남지 않게
+	_oneshot = ""
+	_last_attack_anim = 0.0
+	_last_hit_anim = 0.0
+	if _anim != null:
+		_skel.reset_bone_poses()  # 비명·죽음 자세가 남지 않게
 		_anim_accum = 0.0
-		_anim.play("idle")
-		_anim.seek(0.0, true)
+		_anim.stop()
+		_anim.speed_scale = 1.0
+		if _play_action("idle", 0.0):
+			_anim.seek(0.0, true)
 
 
 ## 이동 중 건축물에 막혀 거의 못 가고 있으면 잠시 뒤 그것을 부수기 시작한다.

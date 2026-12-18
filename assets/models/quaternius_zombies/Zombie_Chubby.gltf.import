@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://cgw8yoxnlas6y"
-path="res://.godot/imported/run.fbx-e78791fd8b808976febc4f0c71e0c158.scn"
+uid="uid://d1yg0jr2dawxm"
+path="res://.godot/imported/Zombie_Chubby.gltf-6f649195f1050fa6ca311ca697f60741.scn"
 
 [deps]
 
-source_file="res://assets/models/kenney_characters/Animations/run.fbx"
-dest_files=["res://.godot/imported/run.fbx-e78791fd8b808976febc4f0c71e0c158.scn"]
+source_file="res://assets/models/quaternius_zombies/Zombie_Chubby.gltf"
+dest_files=["res://.godot/imported/Zombie_Chubby.gltf-6f649195f1050fa6ca311ca697f60741.scn"]
 
 [params]
 
@@ -32,15 +32,14 @@ meshes/force_disable_compression=false
 skins/use_named_skins=true
 animation/import=true
 animation/fps=30
-animation/trimming=true
+animation/trimming=false
 animation/remove_immutable_tracks=true
 animation/import_rest_as_RESET=false
-import_script/path=""
+import_script/path="res://tools/import/merge_skinned_post_import.gd"
 materials/extract=0
 materials/extract_format=0
 materials/extract_path=""
 _subresources={}
-fbx/importer=0
-fbx/allow_geometry_helper_nodes=false
-fbx/embedded_image_handling=1
-fbx/naming_version=2
+gltf/naming_version=2
+gltf/embedded_image_handling=1
+gltf/texture_map_mode=1

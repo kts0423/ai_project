@@ -17,6 +17,11 @@ const PERSIST_KEY := "zombies"
 @export var night_multiplier := 1.5
 ## 비명·습격으로 늘어나도 이 수를 넘지 않는다(성능 상한)
 @export var hard_cap := 120
+## 그림자를 그리는 좀비 수(플레이어에서 가까운 순, shadow_distance 안). 몰려들 때 그림자 비용이 모델 수만큼 늘지 않게.
+@export var shadow_budget := 16
+@export var shadow_distance := 25.0
+const SHADOW_UPDATE_SEC := 0.25
+var _shadow_left := 0.0
 
 ## 지금까지 새로 만든 인스턴스 수(풀링 확인용)
 var instantiated_count := 0
@@ -56,6 +61,10 @@ func _physics_process(delta: float) -> void:
 			z.deactivate()
 		elif z.is_active() and not z.is_dead() and player != null and z.global_position.distance_to(player.global_position) > despawn_distance:
 			z.deactivate()
+	_shadow_left -= delta
+	if _shadow_left <= 0.0 and player != null:
+		_shadow_left = SHADOW_UPDATE_SEC
+		update_shadows(player.global_position)
 	if not enabled or player == null:
 		return
 	_spawn_left -= delta
@@ -63,6 +72,23 @@ func _physics_process(delta: float) -> void:
 		_spawn_left = spawn_interval
 		if active_count() < current_max():
 			try_spawn_near(player.global_position)
+
+
+## 가까운 shadow_budget마리만 그림자를 켠다(0.25초마다).
+func update_shadows(center: Vector3) -> void:
+	var near: Array = []  # [거리², 좀비]
+	var lim := shadow_distance * shadow_distance
+	for z in _all:
+		if not z.is_active():
+			continue
+		var d2 := z.global_position.distance_squared_to(center)
+		if d2 <= lim:
+			near.append([d2, z])
+		else:
+			z.set_shadow(false)
+	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	for i in near.size():
+		(near[i][1] as Zombie).set_shadow(i < shadow_budget)
 
 
 ## 플레이어 주변 고리 영역에서 길찾기 가능한 지점을 골라 생성. 실패하면 null.

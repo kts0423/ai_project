@@ -2,16 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bn11q6xxrbu0x"
-path="res://.godot/imported/zombieA.png-1b2e42479a504cbe234d2d71fcc24b0f.ctex"
+uid="uid://c10rx117q4v4"
+path="res://.godot/imported/Zombie_Chubby_Zombie_Atlas.png-6e0763ed0ae0e6ae59ffd50b1af328e3.ctex"
 metadata={
 "vram_texture": false
+}
+generator_parameters={
+"md5": "5b7c72c28e3ae7a7d279ebc2e407d44c"
 }
 
 [deps]
 
-source_file="res://assets/models/kenney_characters/Skins/zombieA.png"
-dest_files=["res://.godot/imported/zombieA.png-1b2e42479a504cbe234d2d71fcc24b0f.ctex"]
+source_file="res://assets/models/quaternius_zombies/Zombie_Chubby_Zombie_Atlas.png"
+dest_files=["res://.godot/imported/Zombie_Chubby_Zombie_Atlas.png-6e0763ed0ae0e6ae59ffd50b1af328e3.ctex"]
 
 [params]
 
@@ -23,7 +26,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

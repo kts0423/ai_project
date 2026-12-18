@@ -20,6 +20,7 @@ func _ready() -> void:
 	player.spawn_position = start
 	var t0 := Time.get_ticks_usec()
 	chunks.load_around_now(start, 1)
+	ModelLibrary.preload_zombie_models()  # 첫 좀비가 나올 때 모델 읽기로 멈칫하지 않게
 	start_load_ms = (Time.get_ticks_usec() - t0) / 1000.0
 	EventBus.game_loaded.connect(_on_game_loaded)
 	Settings.changed.connect(_apply_settings)

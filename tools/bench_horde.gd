@@ -1,5 +1,5 @@
 ## 호드 렌더링·처리 측정(개발용, 게임에 포함 안 됨).
-## 실행: godot --path . res://tools/bench_horde.tscn -- --count=120 [--at=x,z] (--at: 시작 위치, 예: 숲 96,-32)
+## 실행: godot --path . res://tools/bench_horde.tscn -- --count=120 [--at=x,z] [--lod=1.0] (--at: 시작 위치, 예: 숲 96,-32. --lod: 메시 LOD 기준 픽셀)
 ## 오픈월드 시작 지점에서 좀비 count마리를 6~70m 둘레에 만들고(습격 좀비처럼 다가옴) 300프레임을 잰다.
 extends Node
 
@@ -16,6 +16,8 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--count="):
 			count = int(arg.substr(8))
+		elif arg.begins_with("--lod="):
+			get_viewport().mesh_lod_threshold = float(arg.substr(6))
 		elif arg.begins_with("--at="):
 			var xz := arg.substr(5).split(",")
 			at = Vector2(float(xz[0]), float(xz[1]))
@@ -86,7 +88,7 @@ func _ready() -> void:
 	print("[bench] renderer=%s zombies=%d alive=%d frame_avg=%.2fms p95=%.2fms draw_calls=%.0f objects=%.0f primitives=%.0f physics=%.2fms render_cpu=%.2fms render_gpu=%.2fms" % [
 		RenderingServer.get_current_rendering_method(), made, sp.active_count(), avg, _times[int(_times.size() * 0.95)],
 		draw / n, objs / n, prims / n, phys / n, cpu_r / n, gpu_r / n])
-	get_tree().quit(0)
+	Sfx.quit_game(0)
 
 
 func _frames(k: int) -> void:

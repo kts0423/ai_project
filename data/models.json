@@ -41,24 +41,33 @@
 	},
 	"container_empty_darken": 0.55,
 	"zombie": {
-		"_comment": "뼈대 애니메이션 좀비. scene 모델에 anims 파일의 애니메이션을 붙인다. yaw_deg 180 = 모델 앞(+Z)을 Godot 앞(-Z)으로.",
-		"scene": "kenney_characters/characterMedium.fbx",
-		"height": 1.75,
+		"_comment": "뼈대 애니메이션 좀비(Quaternius Zombie Apocalypse Kit). models: 파일·높이(m), types: 좀비 종류 → 모델·색(텍스처에 곱함)·texture(피부색 바꾼 텍스처, tools/art/make_zombie_variants.py로 생성), anims: 동작 → 모델 안 애니메이션 이름 후보(앞의 것부터), loop: 반복 동작. yaw_deg 180 = 모델 앞(+Z)을 Godot 앞(-Z)으로. walk_ref/run_ref = 애니메이션 1배속일 때 걷기·뛰기 속도(m/s), run_from = 이 속도부터 뛰기.",
 		"yaw_deg": 180,
+		"models": {
+			"basic": {"scene": "quaternius_zombies/Zombie_Basic.gltf", "height": 1.75, "walk_ref": 1.0, "run_ref": 3.5},
+			"arm": {"scene": "quaternius_zombies/Zombie_Arm.gltf", "height": 1.8, "walk_ref": 0.9, "run_ref": 3.3},
+			"chubby": {"scene": "quaternius_zombies/Zombie_Chubby.gltf", "height": 1.55, "walk_ref": 0.75, "run_ref": 2.8}
+		},
+		"types": {
+			"walker": {"model": "basic", "tint": "#c8ccc0"},
+			"runner": {"model": "basic", "tint": "#d0c8c0", "texture": "quaternius_zombies/variants/basic_runner.png"},
+			"screamer": {"model": "basic", "tint": "#c8ccd0", "texture": "quaternius_zombies/variants/basic_screamer.png"},
+			"brute": {"model": "arm", "tint": "#c0b098"},
+			"bloater": {"model": "chubby", "tint": "#c8c0c8"}
+		},
 		"anims": {
-			"idle": {"file": "kenney_characters/Animations/idle.fbx"},
-			"move": {"file": "kenney_characters/Animations/run.fbx", "ref_speed": 3.6}
+			"idle": ["Idle"],
+			"walk": ["Walk"],
+			"run": ["Run_Arms", "Run"],
+			"attack": ["Punch", "Idle_Attack"],
+			"attack_move": ["Run_Attack", "Punch"],
+			"hit": ["HitReact"],
+			"death": ["Death"]
 		},
-		"skins": {
-			"default": "kenney_characters/Skins/zombieA.png",
-			"runner": "kenney_characters/Skins/zombieC.png",
-			"screamer": "kenney_characters/Skins/zombieC.png"
-		},
-		"tint": 0.35,
-		"arms": [
-			{"upper": "LeftArm", "lower": "LeftForeArm", "side": 1},
-			{"upper": "RightArm", "lower": "RightForeArm", "side": -1}
-		],
+		"loop": ["idle", "walk", "run"],
+		"walk_ref": 1.0,
+		"run_ref": 3.5,
+		"run_from": 2.2, "lod_bias": 0.5,
 		"head_bone": "Head"
 	},
 	"held": {

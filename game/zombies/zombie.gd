@@ -118,8 +118,7 @@ func activate(p_type: String, pos: Vector3, seed_value: int = 0) -> void:
 	velocity = Vector3.ZERO
 	visual.rotation = Vector3.ZERO
 	_reset_pose()
-	var sc := float(cfg.get("scale", 1.0))
-	visual.scale = Vector3.ONE * sc
+	visual.scale = base_visual_scale()
 	_base_color = Color.from_string(str(cfg.get("color", "#5d7a4a")), Color.DARK_OLIVE_GREEN)
 	attack_left = 0.0
 	lost_sight_for = 0.0
@@ -359,6 +358,13 @@ func _setup_model() -> void:
 		_anim.advance(0.0)
 
 
+## 몸 크기: scale(전체 배율) × model_width(뼈대 모델일 때 옆으로 넓힘, 자폭꾼·브루트를 뚱뚱하게).
+func base_visual_scale() -> Vector3:
+	var sc := float(cfg.get("scale", 1.0))
+	var w := float(cfg.get("model_width", 1.0)) if _anim != null else 1.0
+	return Vector3(sc * w, sc, sc * w)
+
+
 func has_model() -> bool:
 	return _anim != null
 
@@ -534,7 +540,7 @@ func _physics_process(delta: float) -> void:
 	if fuse_left >= 0.0:
 		fuse_left -= delta
 		# 심지가 타는 동안 부풀었다 줄었다 한다
-		visual.scale = Vector3.ONE * float(cfg.get("scale", 1.0)) * (1.0 + 0.08 * sin(fuse_left * 40.0))
+		visual.scale = base_visual_scale() * (1.0 + 0.08 * sin(fuse_left * 40.0))
 		if fuse_left <= 0.0:
 			explode()
 		return

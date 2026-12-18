@@ -118,3 +118,13 @@ func test_far_zombies_update_skeleton_less_often() -> void:
 	assert_gt(counts[0], 34, "가까우면 매 프레임 갱신(%d/40)" % counts[0])
 	assert_lt(counts[1], 14, "멀면 드물게 갱신(%d/40)" % counts[1])
 	assert_gt(counts[1], 6, "멀어도 계속 움직임(%d/40)" % counts[1])
+
+
+func test_bloater_and_brute_look_wider() -> void:
+	var b := spawner.spawn("bloater", Vector3(0, 0, -12), 10)
+	var w := spawner.spawn("walker", Vector3(3, 0, -12), 11)
+	assert_gt(b.visual.scale.x, b.visual.scale.y * 1.3, "자폭꾼은 옆으로 뚱뚱함")
+	assert_almost(w.visual.scale.x, w.visual.scale.y, 0.001, "걷는 좀비는 보통 몸")
+	b._light_fuse()
+	await physics_frames(3)
+	assert_gt(b.visual.scale.x, b.visual.scale.y * 1.3, "부풀 때도 넓은 몸 유지")

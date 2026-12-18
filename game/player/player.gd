@@ -359,6 +359,7 @@ func _update_weapon_view() -> void:
 		var mi := MeshInstance3D.new()
 		mi.name = "Held%d" % i
 		mi.mesh = parts[i]["mesh"]
+		mi.material_override = parts[i].get("material")
 		mi.transform = parts[i]["xform"]
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		weapon_view.add_child(mi)

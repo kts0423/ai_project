@@ -52,56 +52,16 @@ static func vertex_color_material() -> StandardMaterial3D:
 	return _vc_mat
 
 
-## 재질 이름별 색을 정점 색으로 굽고 면을 하나로 합친다(텍스처 없는 팩: 그리기 호출이 면 수만큼 늘지 않게).
-static func _merge_recolored(mesh: Mesh, recolor: Dictionary) -> ArrayMesh:
-	var verts := PackedVector3Array()
-	var norms := PackedVector3Array()
-	var cols := PackedColorArray()
-	var idxs := PackedInt32Array()
-	for i in mesh.get_surface_count():
-		if mesh.surface_get_primitive_type(i) != Mesh.PRIMITIVE_TRIANGLES:
-			continue
-		var src := mesh.surface_get_material(i)
-		var mat_name := src.resource_name if src != null else ""
-		var c := Color.html(str(recolor.get(mat_name, recolor.get("default", "#808080"))))
-		var a := mesh.surface_get_arrays(i)
-		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-		var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
-		var base := verts.size()
-		verts.append_array(v)
-		if n.size() == v.size():
-			norms.append_array(n)
-		else:
-			norms.resize(verts.size())  # 법선이 없으면 0(드묾)
-		for k in v.size():
-			cols.append(c)
-		var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
-		if ix.is_empty():
-			for k in v.size():
-				idxs.append(base + k)
-		else:
-			for k in ix:
-				idxs.append(base + k)
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = verts
-	arrays[Mesh.ARRAY_NORMAL] = norms
-	arrays[Mesh.ARRAY_COLOR] = cols
-	arrays[Mesh.ARRAY_INDEX] = idxs
-	var out := ArrayMesh.new()
-	if not verts.is_empty():
-		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		out.surface_set_material(0, vertex_color_material())
-	return out
-
-
 ## 팩의 재질 이름 → 색 표(data/models.json "recolor"). 없으면 {}.
 static func recolor_map(pack: String) -> Dictionary:
 	_ensure()
 	return cfg.get("recolor", {}).get(pack, {})
 
 
-## glb 하나의 메시 조각들(루트 기준 변환 포함). 없거나 못 읽으면 [].
+## glb 하나의 메시 조각들 [{mesh, xform, material}]. 없거나 못 읽으면 [].
+## 메시는 복사하지 않고 원본을 공유한다(실행 중 메시를 읽거나 복사하면 Vulkan에서 GPU 읽기 대기로 수백 ms씩 멈춤).
+## material: 팔레트 팩은 공유 팔레트 재질, recolor 팩은 정점 색 재질(가져올 때 tools/import/recolor_post_import.gd가 색을 구움),
+## 그 밖은 null(모델 자체 재질). 쓰는 쪽은 material_override로 입힌다.
 static func file_parts(file: String) -> Array:
 	if _file_parts.has(file):
 		return _file_parts[file]
@@ -111,27 +71,23 @@ static func file_parts(file: String) -> Array:
 	if scene != null:
 		var root := scene.instantiate()
 		var pack := file.get_slice("/", 0)
-		_collect(root, Transform3D.IDENTITY, parts, palette_material(pack), recolor_map(pack), true)
+		var mat: Material = palette_material(pack)
+		if mat == null and not recolor_map(pack).is_empty():
+			mat = vertex_color_material()
+		_collect(root, Transform3D.IDENTITY, parts, mat, true)
 		root.free()
 	_file_parts[file] = parts
 	return parts
 
 
-static func _collect(n: Node, parent_xf: Transform3D, out: Array, mat: Material, recolor: Dictionary, is_root: bool) -> void:
+static func _collect(n: Node, parent_xf: Transform3D, out: Array, mat: Material, is_root: bool) -> void:
 	var xf := parent_xf
 	if n is Node3D and not is_root:
 		xf = parent_xf * (n as Node3D).transform
 	if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
-		var mesh: Mesh = (n as MeshInstance3D).mesh
-		if mat != null:
-			mesh = mesh.duplicate()
-			for i in mesh.get_surface_count():
-				mesh.surface_set_material(i, mat)
-		elif not recolor.is_empty():
-			mesh = _merge_recolored(mesh, recolor)
-		out.append({"mesh": mesh, "xform": xf})
+		out.append({"mesh": (n as MeshInstance3D).mesh, "xform": xf, "material": mat})
 	for c in n.get_children():
-		_collect(c, xf, out, mat, recolor, false)
+		_collect(c, xf, out, mat, false)
 
 
 ## 설정 한 항목({parts, height|scale})을 조각 배열로. 바닥 가운데가 원점(0,0,0)에 오게 맞춘다.
@@ -142,7 +98,7 @@ static func build(spec: Dictionary) -> Array:
 		var pos: Array = p.get("pos", [0, 0, 0])
 		var local := Transform3D(Basis.from_euler(Vector3(deg_to_rad(rot[0]), deg_to_rad(rot[1]), deg_to_rad(rot[2]))), Vector3(pos[0], pos[1], pos[2]))
 		for fp: Dictionary in file_parts(str(p.get("file", ""))):
-			raw.append({"mesh": fp["mesh"], "xform": local * fp["xform"]})
+			raw.append({"mesh": fp["mesh"], "xform": local * fp["xform"], "material": fp["material"]})
 	if raw.is_empty():
 		return []
 	var box := parts_aabb(raw)
@@ -161,7 +117,7 @@ static func build(spec: Dictionary) -> Array:
 	var fit := Transform3D(Basis().scaled(s), -center * s)
 	var out: Array = []
 	for r: Dictionary in raw:
-		out.append({"mesh": r["mesh"], "xform": fit * r["xform"]})
+		out.append({"mesh": r["mesh"], "xform": fit * r["xform"], "material": r["material"]})
 	return out
 
 
@@ -220,22 +176,20 @@ static func container_parts(kind: String, size: Vector3, empty := false) -> Arra
 static var _dark_mats: Dictionary = {}  # "재질 id|정도" -> 재질
 
 
-## 조각들의 재질을 어둡게 바꾼 복사본(재질은 원본마다 하나씩 공유).
+## 조각들의 재질을 어둡게 바꾼 판(메시는 그대로 공유, 재질은 원본마다 하나씩 공유). 재질이 없는 조각은 그대로.
 static func darkened_parts(parts: Array, amount: float) -> Array:
 	var out: Array = []
 	for p: Dictionary in parts:
-		var mesh: Mesh = (p["mesh"] as Mesh).duplicate()
-		for i in mesh.get_surface_count():
-			var src := mesh.surface_get_material(i) as StandardMaterial3D
-			if src == null:
-				continue
+		var q := p.duplicate()
+		var src := p.get("material") as StandardMaterial3D
+		if src != null:
 			var k := "%d|%.2f" % [src.get_instance_id(), amount]
 			if not _dark_mats.has(k):
 				var d := src.duplicate() as StandardMaterial3D
 				d.albedo_color = src.albedo_color.darkened(amount)
 				_dark_mats[k] = d
-			mesh.surface_set_material(i, _dark_mats[k])
-		out.append({"mesh": mesh, "xform": p["xform"]})
+			q["material"] = _dark_mats[k]
+		out.append(q)
 	return out
 
 

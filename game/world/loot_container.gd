@@ -44,6 +44,7 @@ func _ready() -> void:
 	else:
 		for p: Dictionary in parts:
 			var mi := MeshInstance3D.new()
+			mi.mesh = p["mesh"]
 			mi.transform = p["xform"]
 			mi.visibility_range_end = MODEL_VISIBLE_DISTANCE  # 집 안 물건이라 멀리선 안 보여도 됨(그리기 호출 절약)
 			add_child(mi)
@@ -97,7 +98,7 @@ func _update_look() -> void:
 	if not _model_meshes.is_empty():
 		var parts := ModelLibrary.container_parts(kind, size, is_empty_looted())
 		for i in mini(parts.size(), _model_meshes.size()):
-			_model_meshes[i].mesh = parts[i]["mesh"]
+			_model_meshes[i].material_override = parts[i].get("material")
 		return
 	if _mesh == null:
 		return

@@ -71,6 +71,24 @@ func biome_name_at(pos: Vector3) -> String:
 	return chunks.gen.biome_name(chunks.gen.biome(pos.x, pos.z))
 
 
+## 자체 점검: 에셋 설정·파일이 내보낸 빌드에 들어 있고 좀비·상자가 실제 모델을 쓰는가.
+func _selfcheck_art() -> String:
+	var errs := ModelLibrary.validate()
+	errs.append_array(SurfaceMaterials.validate())
+	var zombie_model := false
+	for z in get_tree().get_nodes_in_group("zombies"):  # 풀에 있는 좀비 포함
+		zombie_model = zombie_model or (z as Zombie).has_model()
+	var container_models := 0
+	for lc in get_tree().get_nodes_in_group("loot_containers"):
+		if not (lc as LootContainer)._model_meshes.is_empty():
+			container_models += 1
+	if not errs.is_empty():
+		return "FAIL(%s)" % ", ".join(errs)
+	if not zombie_model or container_models == 0:
+		return "FAIL(zombie_model=%s containers=%d)" % [zombie_model, container_models]
+	return "OK(zombie model, %d container models)" % container_models
+
+
 ## 내보낸 실행 파일 자체 점검: 게임 -- --selfcheck
 ## 최소 4초 돌린 뒤, 길찾기·좀비가 준비되면(최대 20초) 결과를 출력하고 user://selfcheck.txt에 남긴다.
 func _run_selfcheck() -> void:
@@ -94,6 +112,7 @@ func _run_selfcheck() -> void:
 	var build_result := _selfcheck_build()
 	var factory_result := _selfcheck_factory()
 	var raid_result := _selfcheck_raid()
+	var art_result := _selfcheck_art()
 	var lines: PackedStringArray = [
 		"engine=%s" % Engine.get_version_info()["string"],
 		"scene=open_world",
@@ -112,6 +131,7 @@ func _run_selfcheck() -> void:
 		"build=%s" % build_result,
 		"factory=%s" % factory_result,
 		"raid=%s" % raid_result,
+		"art=%s" % art_result,
 		"audio=%s" % ("OK(%d sounds)" % Sfx.cfg.get("sounds", {}).size() if Sfx.validate().is_empty() else "FAIL(%s)" % ", ".join(Sfx.validate())),
 		"native=%s" % NativeStatus.describe(),
 		"fps=%d" % Engine.get_frames_per_second(),
@@ -119,7 +139,7 @@ func _run_selfcheck() -> void:
 	var ok: bool = player.is_on_floor() and ItemDB.get_all_ids().size() > 0 \
 		and ItemDB.load_errors.is_empty() and CraftingDB.load_errors.is_empty() and LootDB.load_errors.is_empty() \
 		and StructureDB.load_errors.is_empty() and build_result.begins_with("OK") \
-		and MachineDB.load_errors.is_empty() and factory_result.begins_with("OK") and raid_result.begins_with("OK") and Sfx.validate().is_empty() \
+		and MachineDB.load_errors.is_empty() and factory_result.begins_with("OK") and raid_result.begins_with("OK") and Sfx.validate().is_empty() and art_result.begins_with("OK") \
 		and chunks.chunks.size() >= 9 and nav_ok and spawner.active_count() > 0 and buildings > 0
 	lines.append("RESULT=%s" % ("PASS" if ok else "FAIL"))
 	var text := "\n".join(lines)

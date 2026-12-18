@@ -97,6 +97,7 @@ func _build_multimesh(kind: String, groups: Dictionary) -> void:
 			var mmi := MultiMeshInstance3D.new()
 			mmi.name = "MM_%s_%d" % [kind, vi]
 			mmi.multimesh = mm
+			mmi.material_override = part.get("material")
 			mmi.visibility_range_end = 220.0
 			add_child(mmi)
 			arr.append({"mmi": mmi, "xform": part["xform"], "variant": vi})

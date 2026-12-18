@@ -34,8 +34,8 @@ func test_resource_variants_fit_size_and_share_material() -> void:
 		assert_gt(box.size.y, 0.8)
 		assert_lt(box.size.y, 1.4)
 	# 같은 팩은 팔레트 재질 하나를 공유(재질 수·그리기 상태 변경 절약)
-	var m1: Material = (trees[0][0]["mesh"] as Mesh).surface_get_material(0)
-	var m2: Material = (rocks[0][0]["mesh"] as Mesh).surface_get_material(0)
+	var m1: Material = trees[0][0]["material"]
+	var m2: Material = rocks[0][0]["material"]
 	assert_true(m1 != null and m1 == m2, "팔레트 재질 공유")
 	assert_true(ResourceNode.visual_variants("tree") == trees, "자원이 모델 모양을 씀")
 	# 고철 더미는 여러 조각을 모은 모양
@@ -88,6 +88,7 @@ func test_chunk_draws_models_and_hides_harvested() -> void:
 	assert_gt(entries.size(), 0)
 	var mm: MultiMesh = entries[0]["mmi"].multimesh
 	assert_true(mm.mesh == ResourceNode.visual_variants("tree")[vi][0]["mesh"], "모델 메시로 그림")
+	assert_true(entries[0]["mmi"].material_override == ModelLibrary.palette_material("kenney_survival"), "팔레트 재질 입힘")
 	assert_gt(mm.instance_count, idx, "칸 번호가 이 모양 묶음 안")
 	# (헤드리스 렌더링 서버는 MultiMesh 변환을 저장하지 않아 그리는 변환 계산을 직접 확인)
 	var xf := chunk.part_transform(tree, entries[0])
@@ -119,18 +120,24 @@ func test_held_axe_model_and_fallback_bar() -> void:
 func test_bush_uses_recolored_nature_model() -> void:
 	var bushes := ModelLibrary.resource_variants("bush")
 	assert_gt(bushes.size(), 1, "덤불 모양 여러 가지")
-	var leaf := Color.html(str(ModelLibrary.recolor_map("kenney_nature")["leafsGreen"]))
-	var found := false
+	assert_true(bushes[0][0]["mesh"] == bushes[1][0]["mesh"], "같은 파일은 메시를 복사하지 않고 공유")
+	var recolor := ModelLibrary.recolor_map("kenney_nature")
 	for v: Array in bushes:
 		for p: Dictionary in v:
 			var m: Mesh = p["mesh"]
 			assert_eq(m.get_surface_count(), 1, "잎·줄기를 한 면으로 합침(그리기 호출 1번)")
-			assert_true(m.surface_get_material(0) == ModelLibrary.vertex_color_material(), "공유 정점 색 재질")
-			var cols: PackedColorArray = m.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
-			assert_eq(cols.size(), (m.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())
-			if cols.has(leaf):
-				found = true
-	assert_true(found, "잎을 게임 색감(어두운 녹색)으로 다시 칠함")
+			assert_true(p["material"] == ModelLibrary.vertex_color_material(), "공유 정점 색 재질")
+	# 가져올 때 구운 색이 지금 설정과 같아야 한다(설정만 바꾸고 다시 가져오지 않으면 실패)
+	var cols: PackedColorArray = (bushes[0][0]["mesh"] as Mesh).surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	var want := {}
+	for k: String in recolor:
+		want[Color.html(str(recolor[k])).to_html()] = true
+	var seen := {}
+	for c in cols:
+		seen[c.to_html()] = true
+	assert_true(seen.has(Color.html(str(recolor["leafsGreen"])).to_html()), "잎을 게임 색감(어두운 녹색)으로 다시 칠함")
+	for h: String in seen:
+		assert_true(want.has(h), "구운 색 %s가 recolor 설정에 있음(설정을 바꿨으면 glb 다시 가져오기)" % h)
 	var box := ModelLibrary.parts_aabb(bushes[0])
 	assert_gt(box.size.x, 1.0, "덤불 폭 %.2fm" % box.size.x)
 	assert_lt(box.size.y, 1.2, "덤불 높이 %.2fm" % box.size.y)
@@ -158,13 +165,14 @@ func test_loot_containers_use_fitted_models_and_darken_when_empty() -> void:
 	arena.add_child(b)
 	assert_eq(a._model_meshes.size(), ModelLibrary.container_parts("cabinet", a.size).size())
 	assert_true(a._model_meshes[0].mesh == b._model_meshes[0].mesh, "같은 종류는 메시·재질 공유")
-	var full_mat := a._model_meshes[0].mesh.surface_get_material(0) as StandardMaterial3D
+	var full_mat := a._model_meshes[0].material_override as StandardMaterial3D
 	a.searched = true
 	a.set_items([])
 	assert_true(a.is_empty_looted())
-	var empty_mat := a._model_meshes[0].mesh.surface_get_material(0) as StandardMaterial3D
+	var empty_mat := a._model_meshes[0].material_override as StandardMaterial3D
 	assert_lt(empty_mat.albedo_color.get_luminance(), full_mat.albedo_color.get_luminance() - 0.05, "다 뒤진 상자는 어둡게")
-	assert_true(b._model_meshes[0].mesh.surface_get_material(0) == full_mat, "다른 상자는 그대로")
+	assert_true(b._model_meshes[0].material_override == full_mat, "다른 상자는 그대로")
+	assert_true(a._model_meshes[0].mesh == b._model_meshes[0].mesh, "어둡게 해도 메시는 공유")
 	var ledger := FileAccess.get_file_as_string("res://docs/licenses/asset_ledger.csv")
 	assert_true(ledger.contains("assets/models/kenney_furniture/"), "Furniture Kit이 장부에 기록됨")
 	assert_true(FileAccess.file_exists("res://assets/models/kenney_furniture/License.txt"))

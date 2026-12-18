@@ -126,6 +126,7 @@ func _build_shape() -> void:
 		for part: Dictionary in variants[ModelLibrary.variant_index(node_id, variants.size())]:
 			var mi := MeshInstance3D.new()
 			mi.mesh = part["mesh"]
+			mi.material_override = part.get("material")
 			mi.transform = part["xform"]
 			add_child(mi)
 

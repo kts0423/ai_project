@@ -17,6 +17,11 @@ mkdir -p "$CB/content/windows" "$CB/scripts" "$CB/output"
 cp build/windows/* "$CB/content/windows/"
 cp tools/dist/README.txt tools/dist/run_mobile.bat tools/dist/run_compatibility.bat docs/THIRD_PARTY_NOTICES.md "$CB/content/windows/"
 cp -r "$LICENSES_DIR" "$CB/content/windows/licenses"
+# 모델 팩 원본 라이선스(CC0)도 함께: assets/models/kenney_survival/License.txt -> licenses/KENNEY_SURVIVAL_LICENSE.txt
+for lic in assets/models/*/License.txt; do
+  pack=$(basename "$(dirname "$lic")")
+  cp "$lic" "$CB/content/windows/licenses/$(echo "$pack" | tr '[:lower:]' '[:upper:]')_LICENSE.txt"
+done
 sed -e "s/__APP_ID__/$APP_ID/" -e "s/__VERSION__/$VERSION/" -e "s/__DEPOT_ID_WINDOWS__/$DEPOT_ID/" tools/steam/app_build.vdf.template > "$CB/scripts/app_build.vdf"
 sed -e "s/__DEPOT_ID_WINDOWS__/$DEPOT_ID/" tools/steam/depot_build_windows.vdf.template > "$CB/scripts/depot_build_windows.vdf"
 echo "준비 완료: $CB/content/windows ($(ls "$CB/content/windows" | wc -l)개 항목), $CB/scripts/app_build.vdf"

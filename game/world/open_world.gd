@@ -109,6 +109,22 @@ func _selfcheck_art() -> String:
 	return "OK(zombie model, %d container models, %d held models, %d machine models)" % [container_models, held_models, machine_models]
 
 
+## 입력 배치 점검: 게임패드 기본 배치, 메뉴용 A/B, 바꾼 키 수.
+func _selfcheck_input() -> String:
+	var pad := 0
+	for action: String in InputSetup.DEFAULT_PAD:
+		for ev in InputMap.action_get_events(action):
+			if ev is InputEventJoypadButton or ev is InputEventJoypadMotion:
+				pad += 1
+				break
+	var ui_a := false
+	for ev in InputMap.action_get_events("ui_accept"):
+		ui_a = ui_a or (ev is InputEventJoypadButton and ev.button_index == JOY_BUTTON_A)
+	if pad != InputSetup.DEFAULT_PAD.size() or not ui_a:
+		return "FAIL(pad %d/%d, ui_accept_A=%s)" % [pad, InputSetup.DEFAULT_PAD.size(), ui_a]
+	return "OK(pad %d actions, %d rebound keys)" % [pad, Settings.key_overrides.size()]
+
+
 ## 진행 요소 데이터(기술·첫 목표) 점검.
 func _selfcheck_progress() -> String:
 	var errs := TechDB.validate()
@@ -143,6 +159,7 @@ func _run_selfcheck() -> void:
 	var raid_result := _selfcheck_raid()
 	var art_result := _selfcheck_art()
 	var progress_result := _selfcheck_progress()
+	var input_result := _selfcheck_input()
 	var lines: PackedStringArray = [
 		"engine=%s" % Engine.get_version_info()["string"],
 		"scene=open_world",
@@ -163,6 +180,7 @@ func _run_selfcheck() -> void:
 		"raid=%s" % raid_result,
 		"art=%s" % art_result,
 		"progress=%s" % progress_result,
+		"input=%s" % input_result,
 		"audio=%s" % ("OK(%d sounds)" % Sfx.cfg.get("sounds", {}).size() if Sfx.validate().is_empty() else "FAIL(%s)" % ", ".join(Sfx.validate())),
 		"native=%s" % NativeStatus.describe(),
 		"fps=%d" % Engine.get_frames_per_second(),
@@ -170,7 +188,7 @@ func _run_selfcheck() -> void:
 	var ok: bool = player.is_on_floor() and ItemDB.get_all_ids().size() > 0 \
 		and ItemDB.load_errors.is_empty() and CraftingDB.load_errors.is_empty() and LootDB.load_errors.is_empty() \
 		and StructureDB.load_errors.is_empty() and build_result.begins_with("OK") \
-		and MachineDB.load_errors.is_empty() and factory_result.begins_with("OK") and raid_result.begins_with("OK") and Sfx.validate().is_empty() and art_result.begins_with("OK") and progress_result.begins_with("OK") \
+		and MachineDB.load_errors.is_empty() and factory_result.begins_with("OK") and raid_result.begins_with("OK") and Sfx.validate().is_empty() and art_result.begins_with("OK") and progress_result.begins_with("OK") and input_result.begins_with("OK") \
 		and chunks.chunks.size() >= 9 and nav_ok and spawner.active_count() > 0 and buildings > 0
 	lines.append("RESULT=%s" % ("PASS" if ok else "FAIL"))
 	var text := "\n".join(lines)

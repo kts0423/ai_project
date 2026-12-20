@@ -17,7 +17,10 @@ const FISTS := {"damage": 8.0, "range": 1.7, "cooldown": 0.5, "stamina": 5.0, "n
 @export var ground_accel := 14.0
 @export var air_accel := 3.0
 const BASE_MOUSE_SENSITIVITY := 0.0025
+## 게임패드 오른쪽 스틱을 끝까지 밀었을 때 초당 회전(라디안, 감도 1.0 기준)
+const BASE_STICK_SPEED := 2.6
 @export var mouse_sensitivity := BASE_MOUSE_SENSITIVITY
+var stick_speed := BASE_STICK_SPEED
 @export var inventory_slots := 24
 
 ## false면 키보드·마우스를 읽지 않고 아래 값만 쓴다(테스트, 원격 입력용).
@@ -142,7 +145,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		rotate_look(-rel.x * mouse_sensitivity, -rel.y * mouse_sensitivity)
 	elif event.is_action_pressed("interact"):
 		try_interact()
-	elif event.is_action_pressed("attack") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not build.active:
+	elif event.is_action_pressed("attack") and pointer_ok(event) and not build.active:
 		try_attack()
 	elif event.is_action_pressed("reload") and not build.active:
 		GameCommands.request_reload(self)
@@ -239,6 +242,7 @@ func _update_footsteps(delta: float) -> void:
 ## 설정 반영: 마우스 감도(기본값 × 배율), 시점 흔들림.
 func apply_settings() -> void:
 	mouse_sensitivity = BASE_MOUSE_SENSITIVITY * float(Settings.get_value("mouse_sensitivity"))
+	stick_speed = BASE_STICK_SPEED * float(Settings.get_value("stick_sensitivity"))
 	view_bob = bool(Settings.get_value("view_bob"))
 
 
@@ -257,9 +261,24 @@ func _update_view_bob(delta: float) -> void:
 	_apply_weapon_pose()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if _weapon_tween != null and _weapon_tween.is_running():
 		_apply_weapon_pose()
+	if use_device_input and not _ui_blocking and not stats.dead:
+		apply_stick_look(Input.get_vector("look_left", "look_right", "look_up", "look_down"), delta)
+
+
+## 게임패드 오른쪽 스틱 시점(가장자리로 갈수록 빠르게: 제곱 곡선으로 미세 조준이 쉬움).
+func apply_stick_look(stick: Vector2, delta: float) -> void:
+	if stick == Vector2.ZERO:
+		return
+	var curved := stick * stick.length()
+	rotate_look(-curved.x * stick_speed * delta, -curved.y * stick_speed * delta)
+
+
+## 클릭이 게임 조작인가: 마우스가 잡혀 있거나(창 밖 클릭 아님) 게임패드 입력.
+static func pointer_ok(event: InputEvent) -> bool:
+	return event is InputEventJoypadButton or event is InputEventJoypadMotion or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 
 
 ## 손 자세 = 든 물건의 자세 + 걸음 흔들림 + 휘두르기·반동(한곳에서 합친다).

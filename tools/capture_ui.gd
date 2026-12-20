@@ -20,6 +20,14 @@ func _ready() -> void:
 	menu._on_settings()
 	await _frames(5)
 	await _shot("ui_02_settings")
+	menu.settings.show_keys()
+	Settings.reset_keys()  # 개발 PC 설정과 무관하게 기본 키에서
+	Settings.set_key("jump", KEY_E)  # 겹침 경고 표시 확인용
+	menu.settings.start_wait("interact")
+	await _frames(5)
+	await _shot("ui_02b_settings_keys")
+	Settings.reset_keys()
+	menu.settings.show_main()
 	menu.queue_free()
 	var world: Node3D = load("res://game/world/open_world.tscn").instantiate()
 	world.get_node("ZombieSpawner").enabled = false

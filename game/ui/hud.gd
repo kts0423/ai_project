@@ -42,6 +42,7 @@ var _mach_opened_frame := -1
 func _ready() -> void:
 	layer = 10
 	_build()
+	_refresh_panel_hints()
 	EventBus.interaction_focus_changed.connect(_on_focus_changed)
 	EventBus.notification.connect(show_notification)
 	EventBus.inventory_changed.connect(_on_inventory_changed)
@@ -82,7 +83,9 @@ func _build() -> void:
 
 	_help = _label(root, "Help", 15)
 	_place(_help, Vector2(0, 1), Rect2(16, -34, 1200, 24))
-	_help.text = "WASD 이동 · Shift 달리기 · Space 점프 · 좌클릭 공격 · R 재장전 · E 줍기/채집/뒤지기 · B 건축 · Tab 인벤토리 · C 제작 · F5 저장 · F9 불러오기 · F3 정보 · Esc 메뉴"
+	refresh_help()
+	Settings.changed.connect(refresh_help)
+	Settings.changed.connect(_refresh_panel_hints)
 
 	_build_label = _label(root, "Build", 16)
 	_build_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -103,7 +106,8 @@ func _build() -> void:
 	var vb := VBoxContainer.new()
 	_inv_panel.add_child(vb)
 	var title := Label.new()
-	title.text = "인벤토리  (Tab으로 닫기)"
+	title.name = "InventoryTitle"
+	title.text = "인벤토리"
 	title.add_theme_font_size_override("font_size", 20)
 	vb.add_child(title)
 	_inv_list = ItemList.new()
@@ -124,7 +128,8 @@ func _build() -> void:
 	var cvb := VBoxContainer.new()
 	_craft_panel.add_child(cvb)
 	var ctitle := Label.new()
-	ctitle.text = "제작  (C로 닫기 · 더블클릭/Enter로 제작)"
+	ctitle.name = "CraftingTitle"
+	ctitle.text = "제작"
 	ctitle.add_theme_font_size_override("font_size", 20)
 	cvb.add_child(ctitle)
 	_craft_list = ItemList.new()
@@ -165,7 +170,8 @@ func _build() -> void:
 	_mach_list.item_activated.connect(_on_machine_action)
 	mvb.add_child(_mach_list)
 	var mhint := Label.new()
-	mhint.text = "더블클릭/Enter: 실행 · E/Esc: 닫기"
+	mhint.name = "MachineHint"
+	mhint.text = "더블클릭/Enter: 실행"
 	mvb.add_child(mhint)
 
 	var bars := VBoxContainer.new()
@@ -232,7 +238,7 @@ func _build() -> void:
 	_death_overlay.visible = false
 	root.add_child(_death_overlay)
 	var dl := Label.new()
-	dl.text = "사망했습니다\nR 키를 눌러 시작 위치에서 다시 시작"
+	dl.text = "사망했습니다\nR 키(게임패드 A)를 눌러 시작 위치에서 다시 시작"
 	dl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	dl.add_theme_font_size_override("font_size", 30)
 	_place(dl, Vector2(0.5, 0.5), Rect2(-300, -50, 600, 100))
@@ -267,7 +273,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		SaveSystem.save_game("quicksave")
 	elif event.is_action_pressed("quick_load"):
 		SaveSystem.load_game("quicksave")
-	elif machine_open and (event.is_action_pressed("interact") or event.is_action_pressed("release_mouse") or event.is_action_pressed("toggle_inventory")):
+	elif machine_open and (event.is_action_pressed("interact") or event.is_action_pressed("release_mouse") or event.is_action_pressed("toggle_inventory") or event.is_action_pressed("ui_cancel")):
 		if Engine.get_process_frames() != _mach_opened_frame:
 			close_machine()
 		get_viewport().set_input_as_handled()
@@ -276,6 +282,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("toggle_crafting"):
 		set_crafting_open(not crafting_open)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("ui_cancel") and (inventory_open or crafting_open):
+		# 게임패드 B(키보드 Esc는 위 release_mouse가 먼저 처리)
+		set_inventory_open(false)
+		set_crafting_open(false)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("toggle_debug"):
 		debug_visible = not debug_visible
@@ -575,7 +586,34 @@ func get_inventory_lines() -> PackedStringArray:
 
 
 func _on_focus_changed(prompt: String) -> void:
-	_prompt.text = prompt
+	_prompt.text = prompt.replace("[E]", "[%s]" % InputSetup.first_key("interact"))
+
+
+## 화면 아래 조작 안내(바꾼 키 반영).
+func refresh_help() -> void:
+	var k := InputSetup.first_key
+	var move := "%s%s%s%s" % [k.call("move_forward"), k.call("move_left"), k.call("move_back"), k.call("move_right")]
+	_help.text = "%s 이동 · %s 달리기 · %s 점프 · 좌클릭 공격 · %s 재장전 · %s 줍기/채집/뒤지기 · %s 건축 · %s 인벤토리 · %s 제작 · %s 저장 · %s 불러오기 · F3 정보 · Esc 메뉴" % [
+		move, k.call("sprint"), k.call("jump"), k.call("reload"), k.call("interact"), k.call("toggle_build"),
+		k.call("toggle_inventory"), k.call("toggle_crafting"), k.call("quick_save"), k.call("quick_load")]
+
+
+func get_help_text() -> String:
+	return _help.text
+
+
+## 창 제목의 닫기 안내(바꾼 키 반영, 게임패드는 B).
+func _refresh_panel_hints() -> void:
+	var k := InputSetup.first_key
+	var inv_t := _inv_panel.find_child("InventoryTitle", true, false) as Label
+	if inv_t != null:
+		inv_t.text = "인벤토리  (%s·Esc 닫기 · 더블클릭/Enter 사용)" % k.call("toggle_inventory")
+	var craft_t := _craft_panel.find_child("CraftingTitle", true, false) as Label
+	if craft_t != null:
+		craft_t.text = "제작  (%s·Esc 닫기 · 더블클릭/Enter로 제작)" % k.call("toggle_crafting")
+	var mh := _mach_panel.find_child("MachineHint", true, false) as Label
+	if mh != null:
+		mh.text = "더블클릭/Enter: 실행 · %s/Esc: 닫기" % k.call("interact")
 
 
 func _on_inventory_changed(inv: Inventory) -> void:

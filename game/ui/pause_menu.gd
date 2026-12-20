@@ -118,7 +118,7 @@ func to_main_menu() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if is_open and event.is_action_pressed("release_mouse"):
+	if is_open and (event.is_action_pressed("release_mouse") or event.is_action_pressed("ui_cancel")):
 		if settings.visible:
 			settings.close_panel()
 		else:

@@ -68,7 +68,7 @@ func display_text() -> String:
 	var text := "목표 %d/%d: %s" % [step + 1, list().size(), o["text"]]
 	if str(o["kind"]) == "have_item":
 		text += " (%d/%d)" % [mini(_count(str(o["item"])), int(o["count"])), int(o["count"])]
-	return text + "\n" + str(o.get("hint", ""))
+	return text + "\n" + InputSetup.fill_keys(str(o.get("hint", "")))
 
 
 func _player() -> Player:

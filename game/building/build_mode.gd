@@ -132,7 +132,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			link_from = null
 		else:
 			rot_steps = (rot_steps + 1) % 4
-	elif event.is_action_pressed("attack") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	elif event.is_action_pressed("attack") and Player.pointer_ok(event):
 		place_now()
 	elif event.is_action_pressed("upgrade_piece"):
 		if target_piece != null:
@@ -181,7 +181,7 @@ func _conveyor_click(p: Player, aim: Dictionary) -> Dictionary:
 			EventBus.notification.emit(why)
 			return {"ok": false, "reason": why}
 		link_from = target
-		EventBus.notification.emit("출발: %s → 도착 기계를 바라보고 좌클릭 (R 취소)" % target.display_name())
+		EventBus.notification.emit("출발: %s → 도착 기계를 바라보고 좌클릭 (%s 취소)" % [target.display_name(), _k("rotate_piece")])
 		return {"ok": true, "reason": "", "started": true}
 	var res := GameCommands.request_link(p, link_from, target)
 	if res["ok"]:
@@ -305,6 +305,11 @@ func _update_ghost(type: String, depth: float, ok: bool) -> void:
 			c.material_override = _mat_ok if ok else _mat_bad
 
 
+## 안내 문구용 키 이름(설정에서 바꾼 키 반영).
+static func _k(action: String) -> String:
+	return InputSetup.first_key(action)
+
+
 ## 메뉴 항목이 기술로 잠겼으면 필요한 기술 이름, 아니면 "".
 func lock_reason(type: String) -> String:
 	var p := player()
@@ -342,20 +347,20 @@ func status_lines() -> PackedStringArray:
 		var state := "놓을 수 있음" if last_eval.get("ok", false) else str(last_eval.get("reason", ""))
 		out.append("%s: %s · %s" % [StructureDB.piece_name(type), _have_text(p, c), state])
 	if target_link > 0 and fs != null:
-		out.append("컨베이어 · X 철거")
+		out.append("컨베이어 · %s 철거" % _k("demolish_piece"))
 	elif target_piece != null and is_instance_valid(target_piece):
 		var bs := get_tree().get_first_node_in_group("building_system") as BuildingSystem
 		var line := "%s 내구도 %d/%d" % [target_piece.display_name(), roundi(target_piece.hp), roundi(target_piece.max_hp())]
 		if bs != null:
 			var up := bs.upgrade_cost(target_piece)
 			if not up.is_empty():
-				line += " · U 강화(%s)" % StructureDB.cost_text(up)
+				line += " · %s 강화(%s)" % [_k("upgrade_piece"), StructureDB.cost_text(up)]
 			var rep := bs.repair_cost(target_piece)
 			if not rep.is_empty():
-				line += " · G 수리(%s)" % StructureDB.cost_text(rep)
-			line += " · X 철거"
+				line += " · %s 수리(%s)" % [_k("repair_piece"), StructureDB.cost_text(rep)]
+			line += " · %s 철거" % _k("demolish_piece")
 		out.append(line)
-	out.append("좌클릭 놓기 · 휠/숫자(1~9, 0) 부품 · T 건축/기계 · R 회전 · B 끄기")
+	out.append("좌클릭 놓기 · 휠/숫자(1~9, 0) 부품 · %s 건축/기계 · %s 회전 · %s 끄기" % [_k("build_category"), _k("rotate_piece"), _k("toggle_build")])
 	return out
 
 

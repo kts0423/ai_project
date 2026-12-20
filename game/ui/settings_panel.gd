@@ -1,10 +1,17 @@
 ## 설정 화면(시작 메뉴·일시정지 메뉴에서 같이 씀). 값을 바꾸면 바로 반영하고, 닫을 때 파일에 저장한다.
+## "키 설정" 쪽에서는 키보드 키를 다시 지정한다(버튼을 누르고 새 키 입력, Esc 취소).
 class_name SettingsPanel
 extends PanelContainer
 
 signal closed
 
 var _controls: Dictionary = {}
+var _main_page: VBoxContainer
+var _keys_page: VBoxContainer
+var _key_buttons: Dictionary = {}  # 액션 -> Button
+var _key_warning: Label
+## 새 키를 기다리는 액션("" = 아님)
+var waiting_action := ""
 
 
 func _ready() -> void:
@@ -15,9 +22,12 @@ func _ready() -> void:
 	sb.set_content_margin_all(18)
 	sb.set_corner_radius_all(6)
 	add_theme_stylebox_override("panel", sb)
+	var pages := VBoxContainer.new()
+	add_child(pages)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)
-	add_child(box)
+	pages.add_child(box)
+	_main_page = box
 	var title := Label.new()
 	title.text = "설정"
 	title.add_theme_font_size_override("font_size", 26)
@@ -27,6 +37,7 @@ func _ready() -> void:
 	_slider(box, "ambient_volume", "환경음(바람·비)", 0.0, 1.0, 0.05)
 	_slider(box, "ui_volume", "알림·UI 소리", 0.0, 1.0, 0.05)
 	_slider(box, "mouse_sensitivity", "마우스 감도", Settings.SENSITIVITY_RANGE.x, Settings.SENSITIVITY_RANGE.y, 0.05)
+	_slider(box, "stick_sensitivity", "게임패드 시점 감도", Settings.SENSITIVITY_RANGE.x, Settings.SENSITIVITY_RANGE.y, 0.05)
 	_check(box, "view_bob", "걸을 때 시점 흔들림")
 	_check(box, "fullscreen", "전체 화면")
 	_check(box, "shadows", "그림자 (끄면 더 빠름)")
@@ -35,6 +46,11 @@ func _ready() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	box.add_child(row)
+	var keys := Button.new()
+	keys.name = "Keys"
+	keys.text = "키 설정"
+	keys.pressed.connect(show_keys)
+	row.add_child(keys)
 	var reset := Button.new()
 	reset.text = "기본값"
 	reset.pressed.connect(_on_reset)
@@ -44,7 +60,124 @@ func _ready() -> void:
 	close.text = "닫기"
 	close.pressed.connect(close_panel)
 	row.add_child(close)
+	_build_keys_page(pages)
 	refresh()
+
+
+func _build_keys_page(parent: Control) -> void:
+	_keys_page = VBoxContainer.new()
+	_keys_page.add_theme_constant_override("separation", 8)
+	_keys_page.visible = false
+	parent.add_child(_keys_page)
+	var title := Label.new()
+	title.text = "키 설정"
+	title.add_theme_font_size_override("font_size", 26)
+	_keys_page.add_child(title)
+	var hint := Label.new()
+	hint.text = "바꿀 항목을 누른 뒤 새 키를 누르세요 (Esc 취소). 공격은 왼쪽 클릭 고정.\n게임패드 배치는 README의 [게임패드]를 보세요."
+	hint.add_theme_font_size_override("font_size", 14)
+	_keys_page.add_child(hint)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(0, 380)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_keys_page.add_child(scroll)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(grid)
+	for r: Array in InputSetup.REBINDABLE:
+		var action: String = r[0]
+		var l := Label.new()
+		l.text = str(r[1])
+		l.custom_minimum_size = Vector2(260, 0)
+		grid.add_child(l)
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(200, 0)
+		b.pressed.connect(func() -> void: start_wait(action))
+		grid.add_child(b)
+		_key_buttons[action] = b
+	_key_warning = Label.new()
+	_key_warning.add_theme_color_override("font_color", Color(1.0, 0.6, 0.3))
+	_key_warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_key_warning.custom_minimum_size = Vector2(480, 0)  # 줄바꿈 글상자는 폭을 정해야 높이가 잡힘
+	_keys_page.add_child(_key_warning)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	_keys_page.add_child(row)
+	var reset := Button.new()
+	reset.text = "키 기본값"
+	reset.pressed.connect(func() -> void:
+		Settings.reset_keys()
+		refresh_keys())
+	row.add_child(reset)
+	var back := Button.new()
+	back.name = "Back"
+	back.text = "뒤로"
+	back.pressed.connect(show_main)
+	row.add_child(back)
+
+
+func show_keys() -> void:
+	_main_page.visible = false
+	_keys_page.visible = true
+	refresh_keys()
+	(_key_buttons[InputSetup.REBINDABLE[0][0]] as Button).grab_focus()
+
+
+func show_main() -> void:
+	waiting_action = ""
+	_keys_page.visible = false
+	_main_page.visible = true
+	var kb := _main_page.find_child("Keys", true, false) as Button
+	if kb != null and kb.is_inside_tree():
+		kb.grab_focus()
+	refresh_keys()
+
+
+func is_keys_page() -> bool:
+	return _keys_page.visible
+
+
+func start_wait(action: String) -> void:
+	waiting_action = action
+	refresh_keys()
+
+
+## 새 키 받기(다른 입력 처리보다 먼저).
+func _input(event: InputEvent) -> void:
+	if waiting_action.is_empty() or not visible:
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		var code := (event as InputEventKey).physical_keycode
+		if code != KEY_ESCAPE:
+			Settings.set_key(waiting_action, code)
+		waiting_action = ""
+		refresh_keys()
+		get_viewport().set_input_as_handled()
+
+
+## 키 버튼 글자와 겹침 경고를 다시 쓴다.
+func refresh_keys() -> void:
+	var warn: PackedStringArray = []
+	for action: String in _key_buttons:
+		var b: Button = _key_buttons[action]
+		b.text = "새 키를 누르세요…" if action == waiting_action else InputSetup.key_text(action)
+		for ev in InputMap.action_get_events(action):
+			if ev is InputEventKey:
+				for other in InputSetup.conflicts(action, (ev as InputEventKey).physical_keycode):
+					var pair := "%s ↔ %s" % [InputSetup.action_label(action), other]
+					var rev := "%s ↔ %s" % [other, InputSetup.action_label(action)]
+					if not warn.has(rev):
+						warn.append(pair)
+	_key_warning.text = ("같은 키를 쓰는 항목: " + ", ".join(warn)) if not warn.is_empty() else ""
+
+
+func key_button(action: String) -> Button:
+	return _key_buttons.get(action)
+
+
+func key_warning_text() -> String:
+	return _key_warning.text
 
 
 func _row(parent: Control, label: String) -> HBoxContainer:
@@ -115,6 +248,9 @@ func _on_reset() -> void:
 
 
 func close_panel() -> void:
+	if _keys_page.visible:
+		show_main()  # 키 설정 쪽에서 닫기(Esc·B)는 한 단계만 뒤로
+		return
 	Settings.save_file()
 	visible = false
 	closed.emit()

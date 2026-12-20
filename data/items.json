@@ -143,6 +143,114 @@
 			"max_stack": 100,
 			"weight": 0.05,
 			"color": "#c9a227"
+		},
+		{
+			"id": "knife",
+			"name": "칼",
+			"category": "weapon",
+			"max_stack": 1,
+			"weight": 0.4,
+			"color": "#9a9a9a",
+			"weapon": {
+				"damage": 16,
+				"range": 1.7,
+				"cooldown": 0.35,
+				"stamina": 5,
+				"noise": 3
+			}
+		},
+		{
+			"id": "barbed_bat",
+			"name": "못 박힌 몽둥이",
+			"category": "weapon",
+			"max_stack": 1,
+			"weight": 2.0,
+			"color": "#7a5530",
+			"weapon": {
+				"damage": 32,
+				"range": 2.1,
+				"cooldown": 0.7,
+				"stamina": 11,
+				"noise": 6
+			}
+		},
+		{
+			"id": "fire_axe",
+			"name": "도끼",
+			"category": "tool",
+			"max_stack": 1,
+			"weight": 3.0,
+			"color": "#8b2e22",
+			"weapon": {
+				"damage": 40,
+				"range": 2.2,
+				"cooldown": 0.95,
+				"stamina": 16,
+				"noise": 7
+			},
+			"tool": {
+				"harvest_multiplier": 3
+			}
+		},
+		{
+			"id": "pistol",
+			"name": "권총",
+			"category": "weapon",
+			"max_stack": 1,
+			"weight": 1.1,
+			"color": "#3b3b3b",
+			"gun": {
+				"damage": 34,
+				"pellets": 1,
+				"spread_deg": 1.0,
+				"range": 60,
+				"cooldown": 0.3,
+				"magazine": 12,
+				"reload": 1.5,
+				"ammo": "pistol_ammo",
+				"noise": 45,
+				"headshot": 2.0,
+				"sound": "pistol_shot",
+				"recoil": 0.06
+			}
+		},
+		{
+			"id": "shotgun",
+			"name": "산탄총",
+			"category": "weapon",
+			"max_stack": 1,
+			"weight": 3.2,
+			"color": "#4a3a2a",
+			"gun": {
+				"damage": 12,
+				"pellets": 8,
+				"spread_deg": 5.0,
+				"range": 30,
+				"cooldown": 0.9,
+				"magazine": 6,
+				"reload": 2.5,
+				"ammo": "shotgun_shell",
+				"noise": 60,
+				"headshot": 1.5,
+				"sound": "shotgun_shot",
+				"recoil": 0.14
+			}
+		},
+		{
+			"id": "pistol_ammo",
+			"name": "권총 탄",
+			"category": "ammo",
+			"max_stack": 60,
+			"weight": 0.02,
+			"color": "#b8962e"
+		},
+		{
+			"id": "shotgun_shell",
+			"name": "산탄",
+			"category": "ammo",
+			"max_stack": 30,
+			"weight": 0.05,
+			"color": "#a8342a"
 		}
 	]
 }

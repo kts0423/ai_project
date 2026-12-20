@@ -17,6 +17,7 @@ const DEFAULT_KEYS := {
 	"toggle_debug": [KEY_F3],
 	"toggle_crafting": [KEY_C],
 	"respawn": [KEY_R],
+	"reload": [KEY_R],
 	"toggle_build": [KEY_B],
 	"rotate_piece": [KEY_R],
 	"upgrade_piece": [KEY_U],

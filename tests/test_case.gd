@@ -59,3 +59,9 @@ func _is_num(v: Variant) -> bool:
 func physics_frames(n: int) -> void:
 	for i in n:
 		await get_tree().physics_frame
+
+
+## 화면(프로세스) 프레임 n번 진행을 기다린다(트윈 등).
+func process_frames(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame

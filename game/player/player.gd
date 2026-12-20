@@ -40,6 +40,14 @@ var build: BuildMode
 ## 장착한 무기·도구 아이템 id. 빈 문자열이면 맨손.
 var equipped_id := ""
 var attack_cooldown_left := 0.0
+## 총별 탄창에 든 탄 수(총 id -> 개수). 저장된다.
+var gun_mag: Dictionary = {}
+## 재장전 남은 시간(0 = 재장전 중 아님)과 재장전 중인 총
+var reload_left := 0.0
+var reloading_id := ""
+var _muzzle_light: OmniLight3D
+var _muzzle_flash: MeshInstance3D  # 총구 불꽃(잠깐 보이는 빛나는 덩어리)
+var _muzzle_light_left := 0.0
 var is_sprinting := false
 
 var _jump_requested := false
@@ -59,7 +67,13 @@ const BOB_AMOUNT := 0.035
 var bob_offset := 0.0
 var _bob_phase := 0.0
 var _camera_base: Vector3
-var _weapon_base: Transform3D
+var _weapon_base: Transform3D  # 기본 손 자세(장면에 놓인 WeaponView 변환)
+var _weapon_rest: Transform3D  # 지금 든 물건의 손 자세(휘두르기·반동 후 돌아올 곳)
+var _weapon_tween: Tween
+var _weapon_bob := Vector3.ZERO  # 걸을 때 흔들림
+var _weapon_swing := 0.0  # 휘두르기 각도(라디안, 트윈이 바꿈)
+var _weapon_kick := 0.0  # 반동(0~1, 트윈이 바꿈)
+var _weapon_kick_amount := 0.0
 
 
 func _ready() -> void:
@@ -79,6 +93,32 @@ func _ready() -> void:
 	Settings.changed.connect(apply_settings)
 	apply_settings()
 	_weapon_base = weapon_view.transform if weapon_view != null else Transform3D()
+	_weapon_rest = _weapon_base
+	_muzzle_light = OmniLight3D.new()
+	_muzzle_light.name = "MuzzleLight"
+	_muzzle_light.light_color = Color(1.0, 0.8, 0.45)
+	_muzzle_light.omni_range = 6.0
+	_muzzle_light.light_energy = 0.0
+	_muzzle_light.visible = false
+	_muzzle_light.shadow_enabled = false
+	camera.add_child(_muzzle_light)
+	_muzzle_flash = MeshInstance3D.new()
+	_muzzle_flash.name = "MuzzleFlash"
+	var fm := SphereMesh.new()
+	fm.radius = 0.045
+	fm.height = 0.09
+	fm.radial_segments = 6
+	fm.rings = 3
+	var fmat := StandardMaterial3D.new()
+	fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fmat.albedo_color = Color(1.0, 0.82, 0.45)
+	fmat.disable_fog = true
+	fm.material = fmat
+	_muzzle_flash.mesh = fm
+	_muzzle_flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_muzzle_flash.visible = false
+	if weapon_view != null:
+		weapon_view.add_child(_muzzle_flash)
 	_update_weapon_view()
 
 
@@ -97,6 +137,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		try_interact()
 	elif event.is_action_pressed("attack") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not build.active:
 		try_attack()
+	elif event.is_action_pressed("reload") and not build.active:
+		GameCommands.request_reload(self)
 
 
 func _physics_process(delta: float) -> void:
@@ -117,6 +159,18 @@ func _physics_process(delta: float) -> void:
 		_jump_requested = false
 
 	attack_cooldown_left = maxf(0.0, attack_cooldown_left - delta)
+	if reload_left > 0.0:
+		reload_left -= delta
+		if reload_left <= 0.0:
+			var id := reloading_id
+			cancel_reload()
+			GameCommands.complete_reload(self, id)
+	if _muzzle_light_left > 0.0:
+		_muzzle_light_left -= delta
+		if _muzzle_light_left <= 0.0:
+			_muzzle_light.light_energy = 0.0
+			_muzzle_light.visible = false
+			_muzzle_flash.visible = false
 
 	if not is_on_floor():
 		velocity.y -= _gravity * delta
@@ -192,8 +246,28 @@ func _update_view_bob(delta: float) -> void:
 		_bob_phase = 0.0
 	bob_offset = target if target != 0.0 else move_toward(bob_offset, 0.0, delta * 0.3)
 	camera.position = _camera_base + Vector3(0, bob_offset, 0)
-	if weapon_view != null:
-		weapon_view.transform.origin = _weapon_base.origin + Vector3(sin(_bob_phase) * 0.012 * float(view_bob), bob_offset * 0.5, 0)
+	_weapon_bob = Vector3(sin(_bob_phase) * 0.012 * float(view_bob), bob_offset * 0.5, 0)
+	_apply_weapon_pose()
+
+
+func _process(_delta: float) -> void:
+	if _weapon_tween != null and _weapon_tween.is_running():
+		_apply_weapon_pose()
+
+
+## 손 자세 = 든 물건의 자세 + 걸음 흔들림 + 휘두르기·반동(한곳에서 합친다).
+func _apply_weapon_pose() -> void:
+	if weapon_view == null:
+		return
+	var t := _weapon_rest
+	t.origin += _weapon_bob
+	var kick := _weapon_kick * _weapon_kick_amount
+	if kick != 0.0:
+		t = t.translated_local(Vector3(0, 0, kick))
+	var pitch := _weapon_swing + kick * 2.5
+	if pitch != 0.0:
+		t.basis = t.basis * Basis(Vector3.RIGHT, pitch)
+	weapon_view.transform = t
 
 
 ## 앞이 낮은 턱으로 막혀 있으면 그 위로 올라선다. 올라섰으면 true.
@@ -267,13 +341,77 @@ func try_interact() -> bool:
 	return true
 
 
-## 근접 공격. 결과 Dictionary(attacked, hit, target, damage).
+## 공격 버튼: 총이면 사격(결과는 request_shoot), 아니면 근접 공격(결과 Dictionary(attacked, hit, target, damage)).
 func try_attack() -> Dictionary:
+	if ItemDB.is_gun(equipped_id):
+		return try_shoot()
 	var result := GameCommands.request_melee(self)
 	if result.get("attacked", false):
 		_play_swing()
 		Sfx.play_ui("swing")
 	return result
+
+
+func try_shoot() -> Dictionary:
+	var result := GameCommands.request_shoot(self)
+	if result.get("fired", false):
+		_play_recoil(float(ItemDB.get_gun(equipped_id).get("recoil", 0.06)))
+		_flash_muzzle()
+	return result
+
+
+# --- 총 ---
+func get_mag(id: String) -> int:
+	return int(gun_mag.get(id, 0))
+
+
+func set_mag(id: String, n: int) -> void:
+	gun_mag[id] = maxi(0, n)
+	EventBus.ammo_changed.emit(id)
+
+
+func is_reloading() -> bool:
+	return reload_left > 0.0
+
+
+func start_reload(id: String, seconds: float) -> void:
+	reloading_id = id
+	reload_left = maxf(seconds, 0.01)
+	EventBus.ammo_changed.emit(id)
+
+
+func cancel_reload() -> void:
+	var was := reloading_id
+	reload_left = 0.0
+	reloading_id = ""
+	if not was.is_empty():
+		EventBus.ammo_changed.emit(was)
+
+
+## 총구 위치(월드). 총을 안 들었으면 눈 앞.
+func get_muzzle_position() -> Vector3:
+	if weapon_view == null or not weapon_view.visible:
+		return get_eye_position() + get_aim_direction() * 0.5
+	return weapon_view.global_transform * ModelLibrary.held_muzzle(equipped_id)
+
+
+func _flash_muzzle() -> void:
+	var pos := get_muzzle_position()
+	Fx.burst("muzzle", pos, get_aim_direction())
+	_muzzle_light.global_position = pos + get_aim_direction() * 0.6  # 총 자체가 하얗게 타지 않게 앞쪽에서 비춘다
+	_muzzle_light.light_energy = 1.2
+	_muzzle_light.visible = true
+	_muzzle_flash.position = ModelLibrary.held_muzzle(equipped_id) + Vector3(0, 0, -0.05)
+	var parts := ModelLibrary.held_parts(equipped_id)
+	var gun_len := ModelLibrary.parts_aabb(parts).size.z if not parts.is_empty() else 0.5
+	_muzzle_flash.scale = Vector3(1.0, 1.0, 2.2) * clampf(gun_len / 0.7, 0.5, 1.2) * randf_range(0.8, 1.2)  # 작은 총은 불꽃도 작게
+	_muzzle_flash.rotation.z = randf() * TAU
+	_muzzle_flash.visible = true
+	_muzzle_light_left = 0.06
+
+
+func is_muzzle_flash_visible() -> bool:
+	return _muzzle_flash.visible
 
 
 func get_weapon_stats() -> Dictionary:
@@ -291,6 +429,7 @@ func get_harvest_multiplier() -> int:
 func set_equipped(item_id: String) -> void:
 	if equipped_id == item_id:
 		return
+	cancel_reload()  # 무기를 바꾸면 재장전 취소(탄은 옮겨지지 않는다)
 	equipped_id = item_id
 	_update_weapon_view()
 	EventBus.equipped_changed.emit(equipped_id)
@@ -325,6 +464,7 @@ func respawn_after_death() -> void:
 
 func _on_died() -> void:
 	is_sprinting = false
+	cancel_reload()
 	EventBus.player_died.emit()
 
 
@@ -337,6 +477,13 @@ func _on_inventory_changed() -> void:
 func _update_weapon_view() -> void:
 	if weapon_view == null:
 		return
+	if _weapon_tween != null:
+		_weapon_tween.kill()
+	_weapon_swing = 0.0
+	_weapon_kick = 0.0
+	var view: Variant = ModelLibrary.held_view(equipped_id) if not equipped_id.is_empty() else null
+	_weapon_rest = view if view is Transform3D else _weapon_base
+	_apply_weapon_pose()
 	weapon_view.visible = not equipped_id.is_empty()
 	if _weapon_box_mesh == null:
 		_weapon_box_mesh = weapon_view.mesh
@@ -368,9 +515,29 @@ func _update_weapon_view() -> void:
 func _play_swing() -> void:
 	if weapon_view == null or not weapon_view.visible:
 		return
-	var tw := create_tween()
-	tw.tween_property(weapon_view, "rotation:x", -1.1, 0.08)
-	tw.tween_property(weapon_view, "rotation:x", 0.0, 0.18)
+	if _weapon_tween != null:
+		_weapon_tween.kill()
+	_weapon_kick = 0.0
+	_weapon_swing = 0.0
+	_weapon_tween = create_tween()
+	_weapon_tween.tween_property(self, "_weapon_swing", -1.1, 0.08)
+	_weapon_tween.tween_property(self, "_weapon_swing", 0.0, 0.18)
+	_weapon_tween.finished.connect(_apply_weapon_pose)
+
+
+## 사격 반동: 뒤로 밀리고 총구가 들렸다가 돌아온다.
+func _play_recoil(amount: float) -> void:
+	if weapon_view == null or not weapon_view.visible:
+		return
+	if _weapon_tween != null:
+		_weapon_tween.kill()
+	_weapon_swing = 0.0
+	_weapon_kick = 1.0
+	_weapon_kick_amount = amount
+	_apply_weapon_pose()
+	_weapon_tween = create_tween()
+	_weapon_tween.tween_property(self, "_weapon_kick", 0.0, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_weapon_tween.finished.connect(_apply_weapon_pose)
 
 
 func _update_focus() -> void:
@@ -400,6 +567,7 @@ func save_state() -> Dictionary:
 		"inventory": inventory.to_dict(),
 		"stats": stats.to_dict(),
 		"equipped": equipped_id,
+		"gun_mag": gun_mag.duplicate(),
 	}
 
 
@@ -418,6 +586,14 @@ func load_state(data: Dictionary) -> void:
 		stats.from_dict(data["stats"])
 	else:
 		stats.reset()
+	gun_mag = {}
+	var mags: Variant = data.get("gun_mag", {})
+	if typeof(mags) == TYPE_DICTIONARY:
+		for id: String in mags:
+			var g := ItemDB.get_gun(id)
+			if not g.is_empty():
+				gun_mag[id] = clampi(int(mags[id]), 0, int(g["magazine"]))
+	cancel_reload()
 	var eq := str(data.get("equipped", ""))
 	set_equipped(eq if inventory.count_item(eq) > 0 else "")
 	_update_focus()

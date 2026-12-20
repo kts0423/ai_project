@@ -340,14 +340,58 @@ SOUNDS = {
 LOOPS = {"generator_loop": generator_loop, "rain_loop": rain_loop, "wind_loop": wind_loop}
 
 
+# --- 플레이어 총(v0.10). 난수를 이어 쓰므로 위 소리들 뒤에 만든다(기존 파일이 바뀌지 않게). ---
+
+def pistol_shot():
+    d = 0.45
+    t = t_axis(d)
+    crack = fft_filter(noise(d), 1500, 10000) * np.exp(-t / 0.008)
+    body = sine(210 * np.exp(-t * 4), d) * np.exp(-t / 0.04)
+    tail = fft_filter(noise(d), 150, 2000) * np.exp(-t / 0.14) * 0.4
+    return crack + 0.9 * body + tail
+
+
+def shotgun_shot():
+    d = 0.8
+    t = t_axis(d)
+    crack = fft_filter(noise(d), 900, 8000) * np.exp(-t / 0.014)
+    boom = fft_filter(noise(d), 40, 900) * np.exp(-t / 0.12)
+    sub = sine(85 * np.exp(-t * 2.5), d) * np.exp(-t / 0.09)
+    return 0.9 * crack + 1.1 * boom + 0.9 * sub
+
+
+def click(d, f_lo, f_hi, tau):
+    return fft_filter(noise(d), f_lo, f_hi) * env_exp(d, tau, attack=0.0005)
+
+
+def reload_sound():
+    d = 0.9
+    out = np.zeros(int(SR * d))
+    for start, f_lo, f_hi, tau, amp in [(0.05, 1200, 6000, 0.012, 0.8), (0.32, 700, 4000, 0.02, 0.6), (0.62, 1500, 7000, 0.008, 1.0), (0.7, 900, 5000, 0.015, 0.7)]:
+        c = click(0.08, f_lo, f_hi, tau) * amp
+        k = int(SR * start)
+        out[k:k + len(c)] += c[: len(out) - k]
+    return out
+
+
+def dry_fire():
+    d = 0.12
+    return click(d, 2000, 8000, 0.006) + 0.4 * sine(1800, d) * env_exp(d, 0.004)
+
+
+WEAPON_SOUNDS = {"pistol_shot": pistol_shot, "shotgun_shot": shotgun_shot, "reload": reload_sound, "dry_fire": dry_fire}
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     for name, fn in SOUNDS.items():
         write(name, fn())
     for name, fn in LOOPS.items():
         write(name, fn(), peak=0.7, loop=True)
+    for name, fn in WEAPON_SOUNDS.items():
+        write(name, fn())
     total = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT) if f.endswith(".wav"))
-    print("wrote %d sounds, %.1f KB" % (len(SOUNDS) + len(LOOPS), total / 1024))
+    print("wrote %d sounds, %.1f KB" % (len(SOUNDS) + len(LOOPS) + len(WEAPON_SOUNDS), total / 1024))
 
 
 if __name__ == "__main__":

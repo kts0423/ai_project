@@ -120,9 +120,18 @@ func test_held_axe_model_and_fallback_bar() -> void:
 	var box := ModelLibrary.parts_aabb(ModelLibrary.held_parts("stone_axe"))
 	assert_gt(box.size.z, 0.4, "앞으로 뻗은 길이 %.2f" % box.size.z)
 	assert_lt(box.size.z, 0.8)
-	player.set_equipped("pipe")
+	# 모델 파일이 없는 쇠파이프·나무 몽둥이는 설정의 원기둥(색 막대 대신)
+	for id in ["pipe", "wood_club"]:
+		player.set_equipped(id)
+		var prim := player.weapon_view.get_children().filter(func(c: Node) -> bool: return c.name.begins_with("Held"))
+		assert_eq(prim.size(), 1, "%s 원기둥 하나" % id)
+		assert_true(prim[0].mesh is CylinderMesh, "%s 원기둥" % id)
+		assert_lt((prim[0].mesh as CylinderMesh).radial_segments, 13, "원기둥 분할 수를 직접 줄임")
+		assert_true(player.weapon_view.mesh == null, "기본 막대는 숨김")
+	# 손 모델 설정이 없는 물건은 예전처럼 색칠한 막대
+	player.set_equipped("scrap_metal")
 	assert_eq(player.weapon_view.get_children().filter(func(c: Node) -> bool: return c.name.begins_with("Held")).size(), 0, "모델 조각 정리")
-	assert_true(player.weapon_view.mesh != null, "모델 없는 무기는 막대로")
+	assert_true(player.weapon_view.mesh != null, "모델 없는 물건은 막대로")
 	player.set_equipped("")
 	assert_false(player.weapon_view.visible)
 

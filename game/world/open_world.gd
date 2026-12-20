@@ -83,11 +83,15 @@ func _selfcheck_art() -> String:
 	for lc in get_tree().get_nodes_in_group("loot_containers"):
 		if not (lc as LootContainer)._model_meshes.is_empty():
 			container_models += 1
+	var held_models := 0  # 손에 든 무기 모델(원기둥 포함)
+	for id: String in ModelLibrary.cfg.get("held", {}):
+		if not id.begins_with("_") and not ModelLibrary.held_parts(id).is_empty():
+			held_models += 1
 	if not errs.is_empty():
 		return "FAIL(%s)" % ", ".join(errs)
-	if not zombie_model or container_models == 0:
-		return "FAIL(zombie_model=%s containers=%d)" % [zombie_model, container_models]
-	return "OK(zombie model, %d container models)" % container_models
+	if not zombie_model or container_models == 0 or held_models == 0:
+		return "FAIL(zombie_model=%s containers=%d held=%d)" % [zombie_model, container_models, held_models]
+	return "OK(zombie model, %d container models, %d held models)" % [container_models, held_models]
 
 
 ## 내보낸 실행 파일 자체 점검: 게임 -- --selfcheck

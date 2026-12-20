@@ -1,5 +1,5 @@
 ## 모델 줄 세우기 캡처(개발용, 게임에 포함 안 됨): 폴더의 모델들을 격자로 놓고 찍는다.
-## 실행: godot --path . res://tools/capture_models.tscn -- --dir=res://assets/models/quaternius_nature/ --match=Tree --out=/경로 [--name=파일이름] [--scale=1.0]
+## 실행: godot --path . res://tools/capture_models.tscn -- --dir=res://assets/models/quaternius_nature/ --match=Tree --out=/경로 [--name=파일이름] [--scale=1.0] [--yaw=도]
 extends Node3D
 
 var out_dir := "user://captures"
@@ -7,6 +7,7 @@ var dir := "res://assets/models/quaternius_nature/"
 var name_filter := ""
 var shot_name := "models"
 var model_scale := 1.0
+var model_yaw := 0.0
 
 
 func _ready() -> void:
@@ -21,6 +22,8 @@ func _ready() -> void:
 			shot_name = arg.substr(7)
 		elif arg.begins_with("--scale="):
 			model_scale = float(arg.substr(8))
+		elif arg.begins_with("--yaw="):
+			model_yaw = float(arg.substr(6))
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()
@@ -56,6 +59,7 @@ func _ready() -> void:
 			if mi.mesh.surface_get_material(0) == null:
 				mi.material_override = ModelLibrary.vertex_color_material()
 		inst.scale = Vector3.ONE * model_scale
+		inst.rotation_degrees.y = model_yaw
 		var row := i / cols
 		var col := i % cols
 		inst.position = Vector3((col - (cols - 1) / 2.0) * spacing, 0, -row * spacing * 1.2)

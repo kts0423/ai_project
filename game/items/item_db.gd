@@ -3,6 +3,8 @@
 extends Node
 
 const DEFAULT_PATH := "res://data/items.json"
+## 총 설정 필수 항목. pellets(한 번에 나가는 탄 수), spread_deg(퍼짐), headshot(머리 배율), sound, recoil은 선택.
+const GUN_KEYS := ["damage", "range", "cooldown", "magazine", "reload", "ammo", "noise"]
 
 var _items: Dictionary = {}
 var load_errors: PackedStringArray = []
@@ -56,7 +58,19 @@ func load_from_json_text(text: String) -> bool:
 			"use": _dict_or_empty(raw.get("use")),
 			"weapon": _dict_or_empty(raw.get("weapon")),
 			"tool": _dict_or_empty(raw.get("tool")),
+			"gun": _dict_or_empty(raw.get("gun")),
 		}
+	for id: String in _items:
+		var g: Dictionary = _items[id]["gun"]
+		if g.is_empty():
+			continue
+		for k in GUN_KEYS:
+			if not g.has(k):
+				load_errors.append("%s: 총 설정에 %s 없음" % [id, k])
+		if not _items.has(str(g.get("ammo", ""))):
+			load_errors.append("%s: 없는 탄약 %s" % [id, g.get("ammo", "")])
+		if int(g.get("magazine", 0)) < 1 or int(g.get("pellets", 1)) < 1:
+			load_errors.append("%s: 탄창·산탄 수는 1 이상" % id)
 	for e in load_errors:
 		push_warning(e)
 	return load_errors.is_empty()
@@ -102,3 +116,12 @@ func get_weapon(id: String) -> Dictionary:
 
 func get_tool(id: String) -> Dictionary:
 	return _items[id]["tool"] if _items.has(id) else {}
+
+
+## 총 능력치(damage, pellets, spread_deg, range, cooldown, magazine, reload, ammo, noise, headshot). 총이 아니면 빈 Dictionary.
+func get_gun(id: String) -> Dictionary:
+	return _items[id]["gun"] if _items.has(id) else {}
+
+
+func is_gun(id: String) -> bool:
+	return not get_gun(id).is_empty()

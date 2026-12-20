@@ -192,6 +192,17 @@ func take_damage(amount: float, source: Node3D = null) -> void:
 			think_left = 0.0
 
 
+## 총알이 머리에 맞았는지: 맞은 높이가 목(머리 뼈 시작점) 위면 머리. 뼈대 모델이 없으면 기본 모양의 머리 구 아래쪽 기준.
+func is_head_hit(pos: Vector3) -> bool:
+	return pos.y >= head_bottom_y()
+
+
+func head_bottom_y() -> float:
+	if _skel != null and _head_bone >= 0:
+		return (_skel.global_transform * _skel.get_bone_global_pose(_head_bone).origin).y
+	return _head.global_position.y - 0.2 * visual.scale.y
+
+
 func hear_noise(pos: Vector3, radius: float) -> void:
 	if state in [State.DEAD, State.INACTIVE, State.CHASE, State.ATTACK]:
 		return

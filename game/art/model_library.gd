@@ -154,8 +154,54 @@ static func held_parts(item_id: String) -> Array:
 	var key := "held/" + item_id
 	if not _variants.has(key):
 		var spec: Dictionary = cfg.get("held", {}).get(item_id, {})
-		_variants[key] = build(spec) if not spec.is_empty() else []
+		if spec.has("primitive"):
+			_variants[key] = primitive_parts(spec["primitive"])
+		else:
+			_variants[key] = build(spec) if not spec.is_empty() else []
 	return _variants[key]
+
+
+## 모델 파일이 없는 손 무기(쇠파이프·나무 몽둥이)용 단순 원기둥 {shape, top_radius, bottom_radius, height, color, metallic}.
+## 다른 손 모델처럼 앞(-Z)으로 뻗고 가운데가 원점이다(top 쪽이 앞).
+static func primitive_parts(p: Dictionary) -> Array:
+	if str(p.get("shape", "")) != "cylinder":
+		return []
+	var m := CylinderMesh.new()
+	m.top_radius = float(p.get("top_radius", 0.03))
+	m.bottom_radius = float(p.get("bottom_radius", m.top_radius))
+	m.height = float(p.get("height", 0.8))
+	m.radial_segments = 8  # 기본값(64)은 삼각형이 너무 많다
+	m.rings = 1
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color.from_string(str(p.get("color", "#808080")), Color.GRAY)
+	mat.metallic = float(p.get("metallic", 0.0))
+	mat.roughness = float(p.get("roughness", 0.8))
+	return [{"mesh": m, "xform": Transform3D(Basis(Vector3.RIGHT, -PI / 2), Vector3.ZERO), "material": mat}]
+
+
+## 손에 든 물건의 화면 자세(카메라 기준 WeaponView 변환). 설정에 view가 없으면 null(기본 자세).
+static func held_view(item_id: String) -> Variant:
+	_ensure()
+	var v: Dictionary = cfg.get("held", {}).get(item_id, {}).get("view", {})
+	if v.is_empty():
+		return null
+	var rot: Array = v.get("rot_deg", [0, 0, 0])
+	var pos: Array = v.get("pos", [0, 0, 0])
+	return Transform3D(Basis.from_euler(Vector3(deg_to_rad(rot[0]), deg_to_rad(rot[1]), deg_to_rad(rot[2]))), Vector3(pos[0], pos[1], pos[2]))
+
+
+## 총구 위치(WeaponView 기준). 설정 muzzle = 모델 상자 안 비율 [왼→오른쪽, 아래→위, 앞→뒤], 없으면 [0.5, 0.8, 0](앞 끝 위쪽).
+static func held_muzzle(item_id: String) -> Vector3:
+	_ensure()
+	var parts := held_parts(item_id)
+	if parts.is_empty():
+		return Vector3(0, 0.05, -0.3)
+	var f := Vector3(0.5, 0.8, 0.0)
+	var m: Variant = cfg.get("held", {}).get(item_id, {}).get("muzzle")
+	if m is Array and (m as Array).size() == 3:
+		f = Vector3(m[0], m[1], m[2])
+	var box := parts_aabb(parts)
+	return box.position + box.size * f
 
 
 ## 파밍 상자 모델(조각 배열): 상자 크기(size)에 맞춰 늘이고 줄인다. empty면 어둡게 칠한 판(다 뒤진 상자). 설정이 없으면 [].
@@ -216,6 +262,8 @@ static func validate() -> PackedStringArray:
 				continue
 			var specs: Array = g[key] if g[key] is Array else [g[key]]
 			for spec: Dictionary in specs:
+				if spec.has("primitive") and primitive_parts(spec["primitive"]).is_empty():
+					out.append("%s/%s: 모르는 기본 모양" % [group, key])
 				for p: Dictionary in spec.get("parts", []):
 					var file := str(p.get("file", ""))
 					if file_parts(file).is_empty():

@@ -60,6 +60,40 @@
 			"outputs": {
 				"ammo": 10
 			}
+		},
+		{
+			"id": "barbed_bat",
+			"inputs": {
+				"wood_club": 1,
+				"scrap_metal": 2
+			},
+			"outputs": {
+				"barbed_bat": 1
+			}
+		},
+		{
+			"id": "pistol_ammo",
+			"station": "assembler",
+			"time": 6.0,
+			"inputs": {
+				"metal_plate": 1,
+				"scrap_metal": 1
+			},
+			"outputs": {
+				"pistol_ammo": 12
+			}
+		},
+		{
+			"id": "shotgun_shell",
+			"station": "assembler",
+			"time": 6.0,
+			"inputs": {
+				"metal_plate": 1,
+				"cloth": 1
+			},
+			"outputs": {
+				"shotgun_shell": 6
+			}
 		}
 	]
 }

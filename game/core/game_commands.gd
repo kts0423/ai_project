@@ -126,7 +126,7 @@ func request_equip(player: Node, item_id: String) -> String:
 		return "unequipped"
 	if player.inventory.count_item(item_id) <= 0:
 		return ""
-	if ItemDB.get_weapon(item_id).is_empty() and ItemDB.get_tool(item_id).is_empty():
+	if ItemDB.get_weapon(item_id).is_empty() and ItemDB.get_tool(item_id).is_empty() and not ItemDB.is_gun(item_id):
 		return ""
 	player.set_equipped(item_id)
 	EventBus.notification.emit("%s 장착" % ItemDB.get_display_name(item_id))
@@ -178,6 +178,114 @@ func request_melee(player: Node) -> Dictionary:
 		result["target"] = target
 		result["damage"] = dmg
 	return result
+
+
+# --- 총 ---
+
+## 산탄 퍼짐용 난수(시험에서 시드 고정 가능)
+var shoot_rng := RandomNumberGenerator.new()
+
+
+## 사격. 결과: fired(쐈는지), hits(맞힌 좀비 수), damage(준 피해 합), headshots(머리 맞힌 탄 수),
+## empty(탄약이 아예 없음), reloading(탄창이 비어 재장전 시작).
+## 벽·지형·나무에 막히고, 피해는 좀비에게만 준다. 총소리는 멀리까지 들려 좀비를 끌어모은다.
+func request_shoot(player: Node) -> Dictionary:
+	var result := {"fired": false, "hits": 0, "damage": 0.0, "headshots": 0, "empty": false, "reloading": false}
+	if not _alive(player):
+		return result
+	var id: String = player.equipped_id
+	var g := ItemDB.get_gun(id)
+	if g.is_empty() or player.attack_cooldown_left > 0.0 or player.is_reloading():
+		return result
+	if player.get_mag(id) <= 0:
+		if request_reload(player):
+			result["reloading"] = true
+		else:
+			result["empty"] = true
+			player.attack_cooldown_left = 0.3
+			Sfx.play_ui("dry_fire")
+			EventBus.notification.emit("탄약 없음: %s" % ItemDB.get_display_name(str(g["ammo"])))
+		return result
+	player.set_mag(id, player.get_mag(id) - 1)
+	player.attack_cooldown_left = float(g["cooldown"])
+	result["fired"] = true
+	var from: Vector3 = player.get_eye_position()
+	var aim: Vector3 = player.get_aim_direction()
+	var space: PhysicsDirectSpaceState3D = player.get_world_3d().direct_space_state
+	var spread := deg_to_rad(float(g.get("spread_deg", 0.0)))
+	var per_target := {}  # 좀비 -> [피해 합, 처음 맞은 곳, 법선]
+	for i in int(g.get("pellets", 1)):
+		var dir := _spread_dir(aim, spread)
+		var q := PhysicsRayQueryParameters3D.create(from, from + dir * float(g["range"]), LAYER_WORLD | LAYER_ZOMBIE | LAYER_STRUCTURE, [player.get_rid()])
+		var hit := space.intersect_ray(q)
+		if hit.is_empty():
+			continue
+		var target: Object = hit["collider"]
+		if target != null and target.has_method("take_damage") and target.has_method("is_head_hit"):
+			var dmg := float(g["damage"])
+			if target.is_head_hit(hit["position"]):
+				dmg *= float(g.get("headshot", 1.0))
+				result["headshots"] += 1
+			if not per_target.has(target):
+				per_target[target] = [0.0, hit["position"], hit["normal"]]
+			per_target[target][0] += dmg
+		else:
+			Fx.burst("impact", hit["position"], hit["normal"])
+	for target: Object in per_target:
+		var e: Array = per_target[target]
+		target.take_damage(e[0], player)
+		Sfx.play("hit_flesh", e[1])
+		Fx.burst("blood", e[1], e[2])
+		result["hits"] += 1
+		result["damage"] += e[0]
+	Sfx.play(str(g.get("sound", "turret_shot")), from)
+	EventBus.noise_emitted.emit(player.global_position, float(g["noise"]))
+	return result
+
+
+## 조준 방향에서 최대 spread(라디안)만큼 무작위로 벗어난 방향.
+func _spread_dir(aim: Vector3, spread: float) -> Vector3:
+	if spread <= 0.0:
+		return aim
+	var side := aim.cross(Vector3.UP)
+	if side.length() < 0.01:
+		side = aim.cross(Vector3.RIGHT)
+	side = side.normalized()
+	var up := side.cross(aim).normalized()
+	var r := spread * sqrt(shoot_rng.randf())  # 원 안에 고르게
+	var a := shoot_rng.randf() * TAU
+	return (aim + (side * cos(a) + up * sin(a)) * tan(r)).normalized()
+
+
+## 재장전 시작. 시작했으면 true(탄창이 가득 찼거나 탄약이 없으면 false). 끝나는 처리는 complete_reload.
+func request_reload(player: Node) -> bool:
+	if not _alive(player) or player.is_reloading():
+		return false
+	var id: String = player.equipped_id
+	var g := ItemDB.get_gun(id)
+	if g.is_empty() or player.get_mag(id) >= int(g["magazine"]):
+		return false
+	if player.inventory.count_item(str(g["ammo"])) <= 0:
+		EventBus.notification.emit("탄약 없음: %s" % ItemDB.get_display_name(str(g["ammo"])))
+		return false
+	player.start_reload(id, float(g["reload"]))
+	Sfx.play_ui("reload")
+	EventBus.noise_emitted.emit(player.global_position, 3.0)
+	return true
+
+
+## 재장전 시간이 다 되면 Player가 부른다: 인벤토리 탄약을 탄창으로 옮긴다. 옮긴 수.
+func complete_reload(player: Node, id: String) -> int:
+	var g := ItemDB.get_gun(id)
+	if g.is_empty() or not _alive(player) or player.equipped_id != id:
+		return 0
+	var ammo := str(g["ammo"])
+	var take := mini(int(g["magazine"]) - player.get_mag(id), player.inventory.count_item(ammo))
+	if take <= 0:
+		return 0
+	player.inventory.remove_item(ammo, take)
+	player.set_mag(id, player.get_mag(id) + take)
+	return take
 
 
 # --- 건축 ---

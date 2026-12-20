@@ -46,6 +46,7 @@ func _ready() -> void:
 	EventBus.player_died.connect(func() -> void: _set_dead(true))
 	EventBus.player_respawned.connect(func() -> void: _set_dead(false))
 	EventBus.equipped_changed.connect(_on_equipped_changed)
+	EventBus.ammo_changed.connect(func(_id: String) -> void: refresh_equip_label())
 	EventBus.machine_opened.connect(open_machine)
 	if not DisplayServer.get_name() == "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -77,7 +78,7 @@ func _build() -> void:
 
 	_help = _label(root, "Help", 15)
 	_place(_help, Vector2(0, 1), Rect2(16, -34, 1200, 24))
-	_help.text = "WASD 이동 · Shift 달리기 · Space 점프 · 좌클릭 공격 · E 줍기/채집/뒤지기 · B 건축 · Tab 인벤토리 · C 제작 · F5 저장 · F9 불러오기 · F3 정보 · Esc 메뉴"
+	_help.text = "WASD 이동 · Shift 달리기 · Space 점프 · 좌클릭 공격 · R 재장전 · E 줍기/채집/뒤지기 · B 건축 · Tab 인벤토리 · C 제작 · F5 저장 · F9 불러오기 · F3 정보 · Esc 메뉴"
 
 	_build_label = _label(root, "Build", 16)
 	_build_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -446,8 +447,21 @@ func _on_player_damaged(amount: float) -> void:
 	tw.tween_property(_damage_flash, "color:a", 0.0, 0.4)
 
 
-func _on_equipped_changed(item_id: String) -> void:
-	_equip_label.text = "장착: " + ("맨손" if item_id.is_empty() else ItemDB.get_display_name(item_id))
+func _on_equipped_changed(_item_id: String) -> void:
+	refresh_equip_label()
+
+
+## "장착: 권총 8/12 (예비 20)" — 총이면 탄창/최대(인벤토리 탄약), 재장전 중이면 표시.
+func refresh_equip_label() -> void:
+	var p := _player()
+	var id: String = p.equipped_id if p != null else ""
+	var text := "장착: " + ("맨손" if id.is_empty() else ItemDB.get_display_name(id))
+	var g := ItemDB.get_gun(id)
+	if not g.is_empty() and p != null:
+		text += "  %d/%d (예비 %d)" % [p.get_mag(id), int(g["magazine"]), p.inventory.count_item(str(g["ammo"]))]
+		if p.is_reloading():
+			text += "  재장전 중"
+	_equip_label.text = text
 
 
 func show_notification(text: String) -> void:
@@ -480,6 +494,7 @@ func _on_focus_changed(prompt: String) -> void:
 
 func _on_inventory_changed(inv: Inventory) -> void:
 	_last_inventory = inv
+	refresh_equip_label()  # 예비 탄약 수
 	if inventory_open:
 		_refresh_inventory()
 	if crafting_open:

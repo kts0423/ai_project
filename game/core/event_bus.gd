@@ -20,6 +20,8 @@ signal player_damaged(amount: float)
 signal player_died
 signal player_respawned
 signal equipped_changed(item_id: String)
+## 총 탄창·재장전 상태가 바뀜(HUD 표시용).
+signal ammo_changed(item_id: String)
 ## 좀비.
 signal zombie_killed(type_id: String, position: Vector3)
 ## 소리 발생(좀비 AI가 Phase 2부터 구독한다).

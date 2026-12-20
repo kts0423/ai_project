@@ -1,4 +1,4 @@
-## 실제 아트 2단계: Kenney(CC0) 모델(data/models.json, ModelLibrary)로 나무·바위·덤불·고철·돌도끼 표시.
+## 실제 아트 2단계: CC0 모델(data/models.json, ModelLibrary)로 나무·바위·덤불(Quaternius Ultimate Nature)·고철·돌도끼(Kenney) 표시.
 extends TestCase
 
 var arena: Node3D
@@ -18,6 +18,9 @@ func test_model_data_valid_and_recorded() -> void:
 	var ledger := FileAccess.get_file_as_string("res://docs/licenses/asset_ledger.csv")
 	assert_true(ledger.contains("assets/models/kenney_survival/"), "Kenney 모델이 장부에 기록됨")
 	assert_true(FileAccess.file_exists("res://assets/models/kenney_survival/License.txt"), "원본 라이선스 파일 동봉")
+	assert_true(ledger.contains("assets/models/quaternius_nature/"), "Quaternius 자연 모델이 장부에 기록됨")
+	assert_true(FileAccess.file_exists("res://assets/models/quaternius_nature/License.txt"), "원본 라이선스 파일 동봉")
+	assert_false(ledger.contains("assets/models/kenney_nature/"), "안 쓰는 Nature Kit은 장부에서 빠짐")
 
 
 func test_resource_variants_fit_size_and_share_material() -> void:
@@ -27,16 +30,23 @@ func test_resource_variants_fit_size_and_share_material() -> void:
 		var box := ModelLibrary.parts_aabb(v)
 		assert_gt(box.size.y, 5.5, "나무 높이 %.1fm" % box.size.y)
 		assert_almost(box.position.y, 0.0, 0.01, "밑동이 땅(원점)에 닿음")
-		assert_almost(box.get_center().x, 0.0, 0.05, "가운데 정렬")
+		# 가지가 한쪽으로 뻗어도 줄기 밑동은 원점(충돌 원기둥 자리)
+		var base := _low_vertex_center(v, 0.4)
+		assert_lt(Vector2(base.x, base.z).length(), 0.3, "줄기 밑동이 원점에(%.2f, %.2f)" % [base.x, base.z])
+		var mesh: Mesh = v[0]["mesh"]
+		var tris := (mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+		assert_lt(tris, 601, "숲에 수백 그루라 가져올 때 줄인 모양(삼각형 %d)" % tris)
+		assert_gt(tris, 200, "너무 줄이지 않음(삼각형 %d)" % tris)
+		assert_true(_is_flat_shaded(mesh), "줄여도 각진 음영(면마다 법선)")
 	var rocks := ModelLibrary.resource_variants("rock")
 	for v: Array in rocks:
 		var box := ModelLibrary.parts_aabb(v)
 		assert_gt(box.size.y, 0.8)
 		assert_lt(box.size.y, 1.4)
-	# 같은 팩은 팔레트 재질 하나를 공유(재질 수·그리기 상태 변경 절약)
+	# 같은 팩은 재질 하나를 공유(재질 수·그리기 상태 변경 절약)
 	var m1: Material = trees[0][0]["material"]
 	var m2: Material = rocks[0][0]["material"]
-	assert_true(m1 != null and m1 == m2, "팔레트 재질 공유")
+	assert_true(m1 != null and m1 == m2, "정점 색 재질 공유")
 	assert_true(ResourceNode.visual_variants("tree") == trees, "자원이 모델 모양을 씀")
 	# 고철 더미는 여러 조각을 모은 모양
 	assert_gt(ModelLibrary.resource_variants("scrap")[0].size(), 1)
@@ -88,7 +98,7 @@ func test_chunk_draws_models_and_hides_harvested() -> void:
 	assert_gt(entries.size(), 0)
 	var mm: MultiMesh = entries[0]["mmi"].multimesh
 	assert_true(mm.mesh == ResourceNode.visual_variants("tree")[vi][0]["mesh"], "모델 메시로 그림")
-	assert_true(entries[0]["mmi"].material_override == ModelLibrary.palette_material("kenney_survival"), "팔레트 재질 입힘")
+	assert_true(entries[0]["mmi"].material_override == ModelLibrary.vertex_color_material(), "정점 색 재질 입힘")
 	assert_gt(mm.instance_count, idx, "칸 번호가 이 모양 묶음 안")
 	# (헤드리스 렌더링 서버는 MultiMesh 변환을 저장하지 않아 그리는 변환 계산을 직접 확인)
 	var xf := chunk.part_transform(tree, entries[0])
@@ -120,8 +130,8 @@ func test_held_axe_model_and_fallback_bar() -> void:
 func test_bush_uses_recolored_nature_model() -> void:
 	var bushes := ModelLibrary.resource_variants("bush")
 	assert_gt(bushes.size(), 1, "덤불 모양 여러 가지")
-	assert_true(bushes[0][0]["mesh"] == bushes[1][0]["mesh"], "같은 파일은 메시를 복사하지 않고 공유")
-	var recolor := ModelLibrary.recolor_map("kenney_nature")
+	assert_true(bushes[0][0]["mesh"] == ModelLibrary.file_parts("quaternius_nature/BushBerries_1.fbx")[0]["mesh"], "모델 파일의 메시를 복사하지 않고 공유")
+	var recolor := ModelLibrary.recolor_map("quaternius_nature")
 	for v: Array in bushes:
 		for p: Dictionary in v:
 			var m: Mesh = p["mesh"]
@@ -135,15 +145,15 @@ func test_bush_uses_recolored_nature_model() -> void:
 	var seen := {}
 	for c in cols:
 		seen[c.to_html()] = true
-	assert_true(seen.has(Color.html(str(recolor["leafsGreen"])).to_html()), "잎을 게임 색감(어두운 녹색)으로 다시 칠함")
+	assert_true(seen.has(Color.html(str(recolor["Green"])).to_html()), "잎을 게임 색감(어두운 녹색)으로 다시 칠함")
+	assert_true(seen.has(Color.html(str(recolor["Berry"])).to_html()), "열매가 보임(딸 수 있는 덤불)")
 	for h: String in seen:
 		assert_true(want.has(h), "구운 색 %s가 recolor 설정에 있음(설정을 바꿨으면 glb 다시 가져오기)" % h)
 	var box := ModelLibrary.parts_aabb(bushes[0])
 	assert_gt(box.size.x, 1.0, "덤불 폭 %.2fm" % box.size.x)
 	assert_lt(box.size.y, 1.2, "덤불 높이 %.2fm" % box.size.y)
 	var ledger := FileAccess.get_file_as_string("res://docs/licenses/asset_ledger.csv")
-	assert_true(ledger.contains("assets/models/kenney_nature/"), "Nature Kit이 장부에 기록됨")
-	assert_true(FileAccess.file_exists("res://assets/models/kenney_nature/License.txt"))
+	assert_true(ledger.contains("assets/models/quaternius_nature/"), "Ultimate Nature Pack이 장부에 기록됨")
 
 
 func test_loot_containers_use_fitted_models_and_darken_when_empty() -> void:
@@ -176,3 +186,32 @@ func test_loot_containers_use_fitted_models_and_darken_when_empty() -> void:
 	var ledger := FileAccess.get_file_as_string("res://docs/licenses/asset_ledger.csv")
 	assert_true(ledger.contains("assets/models/kenney_furniture/"), "Furniture Kit이 장부에 기록됨")
 	assert_true(FileAccess.file_exists("res://assets/models/kenney_furniture/License.txt"))
+
+
+## 조각들에서 높이 h 아래 정점들의 평균 위치(줄기 밑동 위치 확인용).
+func _low_vertex_center(parts: Array, h: float) -> Vector3:
+	var sum := Vector3.ZERO
+	var n := 0
+	for p: Dictionary in parts:
+		var xf: Transform3D = p["xform"]
+		for v in ((p["mesh"] as Mesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+			var w := xf * v
+			if w.y < h:
+				sum += w
+				n += 1
+	return sum / maxi(n, 1)
+
+
+## 정점 법선이 그 삼각형의 면 법선과 같은지(인덱스 없는 메시).
+func _is_flat_shaded(mesh: Mesh) -> bool:
+	var a := mesh.surface_get_arrays(0)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var nn: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	if v.size() % 3 != 0 or nn.size() != v.size():
+		return false
+	for t in range(0, v.size(), 3):
+		var fn := (v[t + 2] - v[t]).cross(v[t + 1] - v[t]).normalized()
+		for k in 3:
+			if nn[t + k].dot(fn) < 0.99:
+				return false
+	return true

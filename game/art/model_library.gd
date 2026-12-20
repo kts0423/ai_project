@@ -114,6 +114,8 @@ static func build(spec: Dictionary) -> Array:
 	elif spec.has("scale"):
 		s = Vector3.ONE * float(spec["scale"])
 	var center := Vector3(box.get_center().x, box.position.y, box.get_center().z)
+	if spec.get("keep_origin", false):
+		center = Vector3(0, box.position.y, 0)  # 원점(나무줄기)을 그대로: 가지가 한쪽으로 뻗은 나무도 줄기가 충돌 모양에 맞게
 	var fit := Transform3D(Basis().scaled(s), -center * s)
 	var out: Array = []
 	for r: Dictionary in raw:

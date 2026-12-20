@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://61yhdaum4a6p"
-path="res://.godot/imported/rock-c.glb-5ca5d595ff56cf30728980a2bfdffbd2.scn"
+uid="uid://d1nujd6kb01xn"
+path="res://.godot/imported/Rock_Moss_5.fbx-349447a513687ba0fafc06807780128a.scn"
 
 [deps]
 
-source_file="res://assets/models/kenney_survival/rock-c.glb"
-dest_files=["res://.godot/imported/rock-c.glb-5ca5d595ff56cf30728980a2bfdffbd2.scn"]
+source_file="res://assets/models/quaternius_nature/Rock_Moss_5.fbx"
+dest_files=["res://.godot/imported/Rock_Moss_5.fbx-349447a513687ba0fafc06807780128a.scn"]
 
 [params]
 
@@ -32,14 +32,15 @@ meshes/force_disable_compression=false
 skins/use_named_skins=true
 animation/import=true
 animation/fps=30
-animation/trimming=false
+animation/trimming=true
 animation/remove_immutable_tracks=true
 animation/import_rest_as_RESET=false
-import_script/path=""
+import_script/path="res://tools/import/recolor_post_import.gd"
 materials/extract=0
 materials/extract_format=0
 materials/extract_path=""
 _subresources={}
-gltf/naming_version=2
-gltf/embedded_image_handling=1
-gltf/texture_map_mode=1
+fbx/importer=0
+fbx/allow_geometry_helper_nodes=false
+fbx/embedded_image_handling=1
+fbx/naming_version=2

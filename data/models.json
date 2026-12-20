@@ -4,23 +4,25 @@
 		"kenney_survival": "res://assets/models/kenney_survival/Textures/colormap_muted.png"
 	},
 	"recolor": {
-		"kenney_nature": {"leafsGreen": "#3e5330", "woodBark": "#594536", "default": "#4b4a3f"},
+		"quaternius_nature": {"Green": "#3e5330", "DarkGreen": "#2f4026", "Wood": "#4f3a30", "LightWood": "#6b4c40", "Berry": "#8e2230", "Rock": "#6d6d68", "Mushroom_Top": "#5a4c46", "Mushroom_Bottom": "#857266", "default": "#4b4a3f"},
 		"kenney_furniture": {"wood": "#6d5a45", "woodDark": "#4f3f30", "metal": "#7e8483", "metalLight": "#a3a39a", "metalMedium": "#5c6362", "metalDark": "#3a403f", "carpetWhite": "#b3b0a6", "glass": "#5f6f6a", "default": "#6a665c"}
 	},
+	"simplify": {"quaternius_nature": {"_comment": "파일 이름 앞부분 → 최대 삼각형 수(가져올 때 자동 LOD로 줄임, tools/import/recolor_post_import.gd)", "CommonTree": 600, "PineTree": 600, "BushBerries": 300}},
 	"resources": {
 		"tree": [
-			{"parts": [{"file": "kenney_survival/tree.glb"}], "scale": [3.6, 5.0, 3.6]},
-			{"parts": [{"file": "kenney_survival/tree-tall.glb"}], "scale": [3.6, 5.0, 3.6]},
-			{"parts": [{"file": "kenney_survival/tree-autumn.glb"}], "scale": [3.6, 4.6, 3.6]}
+			{"parts": [{"file": "quaternius_nature/CommonTree_1.fbx"}], "height": 6.5, "keep_origin": true},
+			{"parts": [{"file": "quaternius_nature/CommonTree_4.fbx"}], "height": 6.0, "keep_origin": true},
+			{"parts": [{"file": "quaternius_nature/PineTree_2.fbx"}], "height": 8.0, "keep_origin": true},
+			{"parts": [{"file": "quaternius_nature/PineTree_4.fbx"}], "height": 7.5, "keep_origin": true}
 		],
 		"rock": [
-			{"parts": [{"file": "kenney_survival/rock-a.glb"}], "height": 1.0},
-			{"parts": [{"file": "kenney_survival/rock-b.glb"}], "height": 0.95},
-			{"parts": [{"file": "kenney_survival/rock-c.glb"}], "height": 1.15}
+			{"parts": [{"file": "quaternius_nature/Rock_Moss_3.fbx"}], "height": 1.0},
+			{"parts": [{"file": "quaternius_nature/Rock_Moss_5.fbx"}], "height": 0.95},
+			{"parts": [{"file": "quaternius_nature/Rock_Moss_6.fbx"}], "height": 1.15}
 		],
 		"bush": [
-			{"parts": [{"file": "kenney_nature/tree_fat.glb"}], "scale": [1.72, 0.87, 1.72]},
-			{"parts": [{"file": "kenney_nature/tree_fat.glb", "rot_deg": [0, 40, 0]}], "scale": [1.55, 0.75, 1.55]}
+			{"parts": [{"file": "quaternius_nature/BushBerries_1.fbx"}], "height": 1.0},
+			{"parts": [{"file": "quaternius_nature/BushBerries_2.fbx", "rot_deg": [0, 40, 0]}], "height": 0.9}
 		],
 		"scrap": [
 			{"parts": [

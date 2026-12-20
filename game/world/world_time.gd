@@ -88,7 +88,7 @@ func weather_ids() -> PackedStringArray:
 
 
 func weather_name() -> String:
-	return str(weather_cfg().get("name", weather))
+	return L.t(str(weather_cfg().get("name", weather)))
 
 
 ## 바깥 기온(°C): 낮·밤 기온을 어둠 정도로 섞고 날씨 보정.
@@ -145,7 +145,7 @@ func _pick_next_weather() -> String:
 func format_clock() -> String:
 	var h := int(hour)
 	var m := int((hour - h) * 60.0)
-	return "%d일차 %02d:%02d" % [day, h, m]
+	return L.t("%d일차 %02d:%02d") % [day, h, m]
 
 
 func get_persist_key() -> String:

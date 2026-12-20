@@ -27,22 +27,19 @@ func _ready() -> void:
 	_menu.add_theme_constant_override("separation", 12)
 	center.add_child(_menu)
 	var title := Label.new()
-	title.text = "ZSGame (가제)"
+	L.set_text(title, "ZSGame (가제)")
 	title.add_theme_font_size_override("font_size", 48)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_menu.add_child(title)
 	var sub := Label.new()
-	sub.text = "오픈월드 좀비 생존 · 프로토타입"
+	L.set_text(sub, "오픈월드 좀비 생존 · 프로토타입")
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.modulate = Color(0.75, 0.75, 0.75)
 	_menu.add_child(sub)
 	_menu.add_child(Control.new())
 	continue_button = _button("이어하기", _on_continue)
-	var latest := SaveSystem.latest_slot()
-	continue_button.disabled = latest.is_empty()
-	if not latest.is_empty():
-		var t := SaveSystem.saved_at(latest)
-		continue_button.text = "이어하기 (%s)" % Time.get_datetime_string_from_unix_time(t + _tz_offset_sec(), true)
+	continue_button.disabled = SaveSystem.latest_slot().is_empty()
+	_refresh_continue_text()
 	_button("새 게임", _on_new_game)
 	_button("설정", _on_settings)
 	_button("종료", func() -> void: Sfx.quit_game())
@@ -56,16 +53,32 @@ func _ready() -> void:
 	settings.visible = false
 	settings.closed.connect(func() -> void: _menu.visible = true)
 	center.add_child(settings)
+	Settings.language_changed.connect(_on_language_changed)
 	(continue_button if not continue_button.disabled else _menu.get_child(4) as Button).grab_focus()
+
+
+func _refresh_continue_text() -> void:
+	var latest := SaveSystem.latest_slot()
+	if latest.is_empty():
+		L.set_text(continue_button, "이어하기")
+	else:
+		continue_button.remove_meta(L.META)
+		continue_button.text = L.t("이어하기 (%s)") % Time.get_datetime_string_from_unix_time(SaveSystem.saved_at(latest) + _tz_offset_sec(), true)
+
+
+## 설정에서 언어를 바꾸면 메뉴 글자를 다시 쓴다(설정 화면은 스스로 다시 씀).
+func _on_language_changed() -> void:
+	L.retranslate(_menu)
+	_refresh_continue_text()
 
 
 static func _tz_offset_sec() -> int:
 	return int(Time.get_time_zone_from_system().get("bias", 0)) * 60
 
 
-func _button(text: String, cb: Callable) -> Button:
+func _button(msgid: String, cb: Callable) -> Button:
 	var b := Button.new()
-	b.text = text
+	L.set_text(b, msgid)
 	b.custom_minimum_size = Vector2(320, 46)
 	b.add_theme_font_size_override("font_size", 20)
 	b.pressed.connect(func() -> void:

@@ -82,7 +82,7 @@ func get_def(type: String) -> Dictionary:
 
 
 func machine_name(type: String) -> String:
-	return str(get_def(type).get("name", type))
+	return L.t(str(get_def(type).get("name", type)))
 
 
 func size_of(type: String) -> Vector3:

@@ -81,10 +81,10 @@ func has_piece(type: String) -> bool:
 
 func piece_name(type: String) -> String:
 	if type == CONVEYOR:
-		return str(MachineDB.conveyor.get("name", "컨베이어"))
+		return L.t(str(MachineDB.conveyor.get("name", "컨베이어")))
 	if piece_class(type) == "machine":
 		return MachineDB.machine_name(type)
-	return str(pieces.get(type, {}).get("name", type))
+	return L.t(str(pieces.get(type, {}).get("name", type)))
 
 
 func piece_class(type: String) -> String:
@@ -96,7 +96,7 @@ func piece_def(type: String) -> Dictionary:
 
 
 func tier_name(tier: String) -> String:
-	return str(tiers.get(tier, {}).get("name", tier))
+	return L.t(str(tiers.get(tier, {}).get("name", tier)))
 
 
 func tier_color(tier: String) -> Color:

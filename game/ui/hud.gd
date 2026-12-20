@@ -53,6 +53,7 @@ func _ready() -> void:
 	EventBus.ammo_changed.connect(func(_id: String) -> void: refresh_equip_label())
 	EventBus.objective_changed.connect(refresh_objective)
 	EventBus.machine_opened.connect(open_machine)
+	Settings.language_changed.connect(_on_language_changed)
 	if not DisplayServer.get_name() == "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -107,7 +108,7 @@ func _build() -> void:
 	_inv_panel.add_child(vb)
 	var title := Label.new()
 	title.name = "InventoryTitle"
-	title.text = "인벤토리"
+	title.text = L.t("인벤토리")
 	title.add_theme_font_size_override("font_size", 20)
 	vb.add_child(title)
 	_inv_list = ItemList.new()
@@ -117,19 +118,19 @@ func _build() -> void:
 	_inv_list.item_activated.connect(_on_inventory_activated)
 	vb.add_child(_inv_list)
 	var inv_hint := Label.new()
-	inv_hint.text = "더블클릭/Enter: 먹기·마시기·장착"
+	L.set_text(inv_hint, "더블클릭/Enter: 먹기·마시기·장착")
 	vb.add_child(inv_hint)
 
 	_craft_panel = PanelContainer.new()
 	_craft_panel.name = "CraftingPanel"
-	_place(_craft_panel, Vector2(0.5, 0.5), Rect2(-350, -290, 700, 580))
+	_place(_craft_panel, Vector2(0.5, 0.5), Rect2(-350, -290, 860, 580))  # 연구 줄이 길어(특히 영어) 오른쪽으로 넓힘. 왼쪽 끝은 상태 막대(왼쪽 아래)와 겹치지 않게 그대로
 	_craft_panel.visible = false
 	root.add_child(_craft_panel)
 	var cvb := VBoxContainer.new()
 	_craft_panel.add_child(cvb)
 	var ctitle := Label.new()
 	ctitle.name = "CraftingTitle"
-	ctitle.text = "제작"
+	ctitle.text = L.t("제작")
 	ctitle.add_theme_font_size_override("font_size", 20)
 	cvb.add_child(ctitle)
 	_craft_list = ItemList.new()
@@ -139,7 +140,7 @@ func _build() -> void:
 	_craft_list.item_activated.connect(_on_recipe_activated)
 	cvb.add_child(_craft_list)
 	_research_title = Label.new()
-	_research_title.text = "연구  (작업대 근처 · 더블클릭/Enter로 연구)"
+	L.set_text(_research_title, "연구  (작업대 근처 · 더블클릭/Enter로 연구)")
 	_research_title.add_theme_font_size_override("font_size", 20)
 	cvb.add_child(_research_title)
 	_research_list = ItemList.new()
@@ -171,7 +172,7 @@ func _build() -> void:
 	mvb.add_child(_mach_list)
 	var mhint := Label.new()
 	mhint.name = "MachineHint"
-	mhint.text = "더블클릭/Enter: 실행"
+	mhint.text = L.t("더블클릭/Enter: 실행")
 	mvb.add_child(mhint)
 
 	var bars := VBoxContainer.new()
@@ -183,7 +184,7 @@ func _build() -> void:
 		var row := HBoxContainer.new()
 		bars.add_child(row)
 		var l := Label.new()
-		l.text = spec[1]
+		L.set_text(l, spec[1])
 		l.custom_minimum_size = Vector2(70, 0)
 		l.add_theme_font_size_override("font_size", 14)
 		l.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -204,7 +205,7 @@ func _build() -> void:
 
 	_bleed_label = _label(root, "Bleeding", 18)
 	_place(_bleed_label, Vector2(0, 1), Rect2(290, -170, 200, 26))
-	_bleed_label.text = "출혈 중 (붕대 필요)"
+	L.set_text(_bleed_label, "출혈 중 (붕대 필요)")
 	_bleed_label.add_theme_color_override("font_color", Color("ff4d4d"))
 	_bleed_label.visible = false
 
@@ -215,7 +216,7 @@ func _build() -> void:
 	_equip_label = _label(root, "Equipped", 16)
 	_place(_equip_label, Vector2(1, 1), Rect2(-316, -64, 300, 26))
 	_equip_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_equip_label.text = "장착: 맨손"
+	_equip_label.text = L.t("장착: 맨손")
 
 	_clock_label = _label(root, "Clock", 18)
 	_clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -238,7 +239,7 @@ func _build() -> void:
 	_death_overlay.visible = false
 	root.add_child(_death_overlay)
 	var dl := Label.new()
-	dl.text = "사망했습니다\nR 키(게임패드 A)를 눌러 시작 위치에서 다시 시작"
+	L.set_text(dl, "사망했습니다\nR 키(게임패드 A)를 눌러 시작 위치에서 다시 시작")
 	dl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	dl.add_theme_font_size_override("font_size", 30)
 	_place(dl, Vector2(0.5, 0.5), Rect2(-300, -50, 600, 100))
@@ -384,7 +385,7 @@ func refresh_machine() -> void:
 		close_machine()
 		return
 	var info := fs.panel_info(_mach_piece.piece_id, p.inventory if p != null else null, p.tech if p != null else null)
-	_mach_title.text = "%s  (내구도 %d/%d)" % [info.get("title", ""), roundi(_mach_piece.hp), roundi(_mach_piece.max_hp())]
+	_mach_title.text = L.t("%s  (내구도 %d/%d)") % [info.get("title", ""), roundi(_mach_piece.hp), roundi(_mach_piece.max_hp())]
 	_mach_info.text = "\n".join(info.get("lines", PackedStringArray()))
 	var sel := _mach_list.get_selected_items()
 	var keep := sel[0] if not sel.is_empty() else -1
@@ -446,7 +447,7 @@ func _refresh_crafting() -> void:
 	for id in CraftingDB.get_recipe_ids():
 		var need: String = p.tech.lock_reason("recipes", id) if p != null else ""
 		var ok: bool = p != null and need.is_empty() and CraftingDB.has_inputs(p.inventory, id)
-		var tag := "[연구 필요: %s]" % need if not need.is_empty() else ("[가능]" if ok else "[재료 부족]")
+		var tag := L.t("[연구 필요: %s]") % need if not need.is_empty() else (L.t("[가능]") if ok else L.t("[재료 부족]"))
 		var i := _craft_list.add_item("%s  ←  %s   %s" % [CraftingDB.get_display_name(id), CraftingDB.describe_inputs(id), tag])
 		_craft_list.set_item_metadata(i, id)
 		_craft_list.set_item_custom_fg_color(i, Color(0.95, 0.95, 0.9) if ok else (Color(0.5, 0.5, 0.5) if need.is_empty() else Color(0.55, 0.45, 0.35)))
@@ -471,20 +472,20 @@ func _refresh_research() -> void:
 		var tag := ""
 		var ok := false
 		if p.tech.unlocked.has(id):
-			tag = "[완료]"
+			tag = L.t("[완료]")
 		else:
 			var block: String = p.tech.research_block(id)
 			if not block.is_empty():
 				tag = "[%s]" % block
 			elif not near:
-				tag = "[작업대 근처에서]"
+				tag = L.t("[작업대 근처에서]")
 			else:
 				var has_all := true
 				for item: String in t["cost"]:
 					has_all = has_all and p.inventory.count_item(item) >= int(t["cost"][item])
 				ok = has_all
-				tag = "[연구 가능]" if has_all else "[재료 부족]"
-		var i := _research_list.add_item("%s — %s  ←  %s   %s" % [t["name"], t["desc"], StructureDB.cost_text(t["cost"]), tag])
+				tag = L.t("[연구 가능]") if has_all else L.t("[재료 부족]")
+		var i := _research_list.add_item("%s — %s  ←  %s   %s" % [L.t(t["name"]), L.t(t["desc"]), StructureDB.cost_text(t["cost"]), tag])
 		_research_list.set_item_metadata(i, id)
 		_research_list.set_item_custom_fg_color(i, Color(0.6, 0.85, 0.6) if p.tech.unlocked.has(id) else (Color(0.95, 0.95, 0.9) if ok else Color(0.5, 0.5, 0.5)))
 
@@ -544,6 +545,21 @@ func refresh_objective() -> void:
 	_objective_label.text = p.objectives.display_text() if p != null and p.get("objectives") != null else ""
 
 
+## 언어를 바꾸면 한 번만 정한 글자(L.set_text)와 목록·안내를 다시 쓴다. 알림·바라보는 대상 안내는 다음에 바뀔 때 새 언어로 나온다.
+func _on_language_changed() -> void:
+	L.retranslate(self)
+	refresh_help()
+	_refresh_panel_hints()
+	refresh_objective()
+	refresh_equip_label()
+	if inventory_open:
+		_refresh_inventory()
+	if crafting_open:
+		_refresh_crafting()
+	if machine_open:
+		refresh_machine()
+
+
 func get_objective_text() -> String:
 	return _objective_label.text
 
@@ -552,12 +568,12 @@ func get_objective_text() -> String:
 func refresh_equip_label() -> void:
 	var p := _player()
 	var id: String = p.equipped_id if p != null else ""
-	var text := "장착: " + ("맨손" if id.is_empty() else ItemDB.get_display_name(id))
+	var text := L.t("장착: ") + (L.t("맨손") if id.is_empty() else ItemDB.get_display_name(id))
 	var g := ItemDB.get_gun(id)
 	if not g.is_empty() and p != null:
-		text += "  %d/%d (예비 %d)" % [p.get_mag(id), int(g["magazine"]), p.inventory.count_item(str(g["ammo"]))]
+		text += L.t("  %d/%d (예비 %d)") % [p.get_mag(id), int(g["magazine"]), p.inventory.count_item(str(g["ammo"]))]
 		if p.is_reloading():
-			text += "  재장전 중"
+			text += L.t("  재장전 중")
 	_equip_label.text = text
 
 
@@ -593,7 +609,7 @@ func _on_focus_changed(prompt: String) -> void:
 func refresh_help() -> void:
 	var k := InputSetup.first_key
 	var move := "%s%s%s%s" % [k.call("move_forward"), k.call("move_left"), k.call("move_back"), k.call("move_right")]
-	_help.text = "%s 이동 · %s 달리기 · %s 점프 · 좌클릭 공격 · %s 재장전 · %s 줍기/채집/뒤지기 · %s 건축 · %s 인벤토리 · %s 제작 · %s 저장 · %s 불러오기 · F3 정보 · Esc 메뉴" % [
+	_help.text = L.t("%s 이동 · %s 달리기 · %s 점프 · 좌클릭 공격 · %s 재장전 · %s 줍기/채집/뒤지기 · %s 건축 · %s 인벤토리 · %s 제작 · %s 저장 · %s 불러오기 · F3 정보 · Esc 메뉴") % [
 		move, k.call("sprint"), k.call("jump"), k.call("reload"), k.call("interact"), k.call("toggle_build"),
 		k.call("toggle_inventory"), k.call("toggle_crafting"), k.call("quick_save"), k.call("quick_load")]
 
@@ -607,13 +623,13 @@ func _refresh_panel_hints() -> void:
 	var k := InputSetup.first_key
 	var inv_t := _inv_panel.find_child("InventoryTitle", true, false) as Label
 	if inv_t != null:
-		inv_t.text = "인벤토리  (%s·Esc 닫기 · 더블클릭/Enter 사용)" % k.call("toggle_inventory")
+		inv_t.text = L.t("인벤토리  (%s·Esc 닫기 · 더블클릭/Enter 사용)") % k.call("toggle_inventory")
 	var craft_t := _craft_panel.find_child("CraftingTitle", true, false) as Label
 	if craft_t != null:
-		craft_t.text = "제작  (%s·Esc 닫기 · 더블클릭/Enter로 제작)" % k.call("toggle_crafting")
+		craft_t.text = L.t("제작  (%s·Esc 닫기 · 더블클릭/Enter로 제작)") % k.call("toggle_crafting")
 	var mh := _mach_panel.find_child("MachineHint", true, false) as Label
 	if mh != null:
-		mh.text = "더블클릭/Enter: 실행 · %s/Esc: 닫기" % k.call("interact")
+		mh.text = L.t("더블클릭/Enter: 실행 · %s/Esc: 닫기") % k.call("interact")
 
 
 func _on_inventory_changed(inv: Inventory) -> void:
@@ -666,16 +682,16 @@ func _process(delta: float) -> void:
 		_bleed_label.visible = st.bleeding
 		var state := ""
 		if st.is_hypothermic():
-			state = "  저체온! 체력 감소"
+			state = L.t("  저체온! 체력 감소")
 		elif st.is_cold():
-			state = "  추움"
+			state = L.t("  추움")
 		elif st.is_hot():
-			state = "  더움"
-		_temp_label.text = "체온 %.1f°C%s" % [st.body_temp, state]
+			state = L.t("  더움")
+		_temp_label.text = L.t("체온 %.1f°C%s") % [st.body_temp, state]
 		_temp_label.add_theme_color_override("font_color", Color("7fb3ff") if st.is_cold() else (Color("ff9f43") if st.is_hot() else Color.WHITE))
 	var rd := get_tree().get_first_node_in_group("raid_director") as RaidDirector
 	var raid_txt := rd.hud_text() if rd != null else ""
-	_clock_label.text = "%s · %s · 기온 %.0f°C%s%s" % [WorldTime.format_clock(), WorldTime.weather_name(), WorldTime.ambient_temperature(), "  (밤)" if WorldTime.is_night() else "", raid_txt]
+	_clock_label.text = L.t("%s · %s · 기온 %.0f°C%s%s") % [WorldTime.format_clock(), WorldTime.weather_name(), WorldTime.ambient_temperature(), L.t("  (밤)") if WorldTime.is_night() else "", raid_txt]
 	if not debug_visible:
 		return
 	var p := pl as Node3D
@@ -684,8 +700,8 @@ func _process(delta: float) -> void:
 	var area := ""
 	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
 	if cm != null:
-		area = "\n지역 %s · 청크 %d개" % [cm.gen.biome_name(cm.gen.biome(pos.x, pos.z)), cm.chunks.size()]
-	_debug.text = "FPS %d\n렌더러 %s · %s\nGPU %s\n위치 %.1f, %.1f, %.1f\n네이티브 모듈 %s\n좀비 %d%s" % [
+		area = L.t("\n지역 %s · 청크 %d개") % [cm.gen.biome_name(cm.gen.biome(pos.x, pos.z)), cm.chunks.size()]
+	_debug.text = L.t("FPS %d\n렌더러 %s · %s\nGPU %s\n위치 %.1f, %.1f, %.1f\n네이티브 모듈 %s\n좀비 %d%s") % [
 		Engine.get_frames_per_second(),
 		RenderingServer.get_current_rendering_method(),
 		RenderingServer.get_current_rendering_driver_name(),

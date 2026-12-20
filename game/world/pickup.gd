@@ -31,7 +31,7 @@ func can_interact() -> bool:
 
 
 func get_interaction_prompt() -> String:
-	return "[E] %s x%d 줍기" % [ItemDB.get_display_name(item_id), quantity]
+	return L.t("[E] %s x%d 줍기") % [ItemDB.get_display_name(item_id), quantity]
 
 
 func interact(player: Node) -> void:

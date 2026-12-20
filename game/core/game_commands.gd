@@ -29,11 +29,11 @@ func request_pickup(player: Node, pickup: Node) -> int:
 	var leftover: int = player.inventory.add_item(id, qty)
 	var picked := qty - leftover
 	if picked <= 0:
-		EventBus.notification.emit("인벤토리가 가득 찼습니다")
+		EventBus.notification.emit(L.t("인벤토리가 가득 찼습니다"))
 		return 0
 	pickup.set_remaining(leftover)
 	EventBus.item_picked_up.emit(id, picked)
-	EventBus.notification.emit("%s x%d 획득" % [ItemDB.get_display_name(id), picked])
+	EventBus.notification.emit(L.t("%s x%d 획득") % [ItemDB.get_display_name(id), picked])
 	EventBus.noise_emitted.emit(pickup.global_position, 2.0)
 	return picked
 
@@ -45,19 +45,19 @@ func request_harvest(player: Node, node: Node) -> int:
 	if not node.can_interact() or not _in_reach(player, node):
 		return 0
 	if not player.stats.spend_stamina(HARVEST_STAMINA):
-		EventBus.notification.emit("스태미나가 부족합니다")
+		EventBus.notification.emit(L.t("스태미나가 부족합니다"))
 		return 0
 	var want: int = mini(node.yield_per_harvest * player.get_harvest_multiplier(), node.remaining)
 	var leftover: int = player.inventory.add_item(node.item_id, want)
 	var got := want - leftover
 	if got <= 0:
-		EventBus.notification.emit("인벤토리가 가득 찼습니다")
+		EventBus.notification.emit(L.t("인벤토리가 가득 찼습니다"))
 		return 0
 	node.take_yield(got)
 	Sfx.play(HARVEST_SOUNDS.get(str(node.get("kind")), "hit_wood"), node.global_position + Vector3.UP)
 	Fx.burst(HARVEST_FX.get(str(node.get("kind")), "chips_wood"), node.global_position + Vector3.UP)
 	EventBus.item_picked_up.emit(node.item_id, got)
-	EventBus.notification.emit("%s x%d 획득" % [ItemDB.get_display_name(node.item_id), got])
+	EventBus.notification.emit(L.t("%s x%d 획득") % [ItemDB.get_display_name(node.item_id), got])
 	EventBus.noise_emitted.emit(node.global_position, HARVEST_NOISE)
 	return got
 
@@ -87,11 +87,11 @@ func request_loot(player: Node, container: Node) -> int:
 	EventBus.container_looted.emit()
 	var cname: String = container.display_name()
 	if total > 0:
-		EventBus.notification.emit("%s: %s 획득" % [cname, ", ".join(got_parts)])
+		EventBus.notification.emit(L.t("%s: %s 획득") % [cname, ", ".join(got_parts)])
 	elif left.is_empty():
-		EventBus.notification.emit("%s: 비어 있음" % cname)
+		EventBus.notification.emit(L.t("%s: 비어 있음") % cname)
 	if not left.is_empty():
-		EventBus.notification.emit("인벤토리가 가득 차 %d종을 남겼습니다" % left.size())
+		EventBus.notification.emit(L.t("인벤토리가 가득 차 %d종을 남겼습니다") % left.size())
 	EventBus.noise_emitted.emit(container.global_position, LOOT_NOISE)
 	return total
 
@@ -113,7 +113,7 @@ func request_use_slot(player: Node, slot: int) -> String:
 		if player.inventory.slots[slot]["count"] <= 0:
 			player.inventory.slots[slot] = null
 		player.inventory.changed.emit()
-		EventBus.notification.emit("%s 사용" % ItemDB.get_display_name(id))
+		EventBus.notification.emit(L.t("%s 사용") % ItemDB.get_display_name(id))
 		return "used"
 	return request_equip(player, id)
 
@@ -123,14 +123,14 @@ func request_equip(player: Node, item_id: String) -> String:
 		return ""
 	if item_id.is_empty() or player.equipped_id == item_id:
 		player.set_equipped("")
-		EventBus.notification.emit("맨손")
+		EventBus.notification.emit(L.t("맨손"))
 		return "unequipped"
 	if player.inventory.count_item(item_id) <= 0:
 		return ""
 	if ItemDB.get_weapon(item_id).is_empty() and ItemDB.get_tool(item_id).is_empty() and not ItemDB.is_gun(item_id):
 		return ""
 	player.set_equipped(item_id)
-	EventBus.notification.emit("%s 장착" % ItemDB.get_display_name(item_id))
+	EventBus.notification.emit(L.t("%s 장착") % ItemDB.get_display_name(item_id))
 	return "equipped"
 
 
@@ -138,17 +138,17 @@ func request_craft(player: Node, recipe_id: String) -> bool:
 	if not _alive(player):
 		return false
 	if not CraftingDB.is_hand_recipe(recipe_id):
-		EventBus.notification.emit("기계에서만 만들 수 있습니다")
+		EventBus.notification.emit(L.t("기계에서만 만들 수 있습니다"))
 		return false
 	if not _tech_ok(player, "recipes", recipe_id):
 		return false
 	if not CraftingDB.has_inputs(player.inventory, recipe_id):
-		EventBus.notification.emit("재료가 부족합니다")
+		EventBus.notification.emit(L.t("재료가 부족합니다"))
 		return false
 	if not CraftingDB.craft(player.inventory, recipe_id):
-		EventBus.notification.emit("인벤토리 공간이 부족합니다")
+		EventBus.notification.emit(L.t("인벤토리 공간이 부족합니다"))
 		return false
-	EventBus.notification.emit("%s 제작 완료" % CraftingDB.get_display_name(recipe_id))
+	EventBus.notification.emit(L.t("%s 제작 완료") % CraftingDB.get_display_name(recipe_id))
 	Sfx.play_ui("craft_done")
 	EventBus.noise_emitted.emit(player.global_position, 3.0)
 	EventBus.item_crafted.emit(recipe_id)
@@ -160,7 +160,7 @@ func _tech_ok(player: Node, kind: String, id: String) -> bool:
 	var need: String = player.tech.lock_reason(kind, id)
 	if need.is_empty():
 		return true
-	EventBus.notification.emit("연구 필요: %s" % need)
+	EventBus.notification.emit(L.t("연구 필요: %s") % need)
 	return false
 
 
@@ -179,15 +179,15 @@ func request_research(player: Node, tech_id: String) -> bool:
 		return false
 	var fs := _factory()
 	if fs == null or not fs.has_machine_near("workbench", player.global_position, TechDB.workbench_range):
-		EventBus.notification.emit("작업대 근처에서 연구할 수 있습니다")
+		EventBus.notification.emit(L.t("작업대 근처에서 연구할 수 있습니다"))
 		return false
 	var c: Dictionary = TechDB.get_tech(tech_id)["cost"]
 	if not _has_all(player, c):
-		EventBus.notification.emit("재료 부족: %s" % StructureDB.cost_text(c))
+		EventBus.notification.emit(L.t("재료 부족: %s") % StructureDB.cost_text(c))
 		return false
 	_take_all(player, c)
 	player.tech.unlock(tech_id)
-	EventBus.notification.emit("연구 완료: %s (%s)" % [TechDB.tech_name(tech_id), TechDB.get_tech(tech_id)["desc"]])
+	EventBus.notification.emit(L.t("연구 완료: %s (%s)") % [TechDB.tech_name(tech_id), L.t(TechDB.get_tech(tech_id)["desc"])])
 	Sfx.play_ui("craft_done")
 	EventBus.tech_unlocked.emit(tech_id)
 	return true
@@ -246,7 +246,7 @@ func request_shoot(player: Node) -> Dictionary:
 			result["empty"] = true
 			player.attack_cooldown_left = 0.3
 			Sfx.play_ui("dry_fire")
-			EventBus.notification.emit("탄약 없음: %s" % ItemDB.get_display_name(str(g["ammo"])))
+			EventBus.notification.emit(L.t("탄약 없음: %s") % ItemDB.get_display_name(str(g["ammo"])))
 		return result
 	player.set_mag(id, player.get_mag(id) - 1)
 	player.attack_cooldown_left = float(g["cooldown"])
@@ -308,7 +308,7 @@ func request_reload(player: Node) -> bool:
 	if g.is_empty() or player.get_mag(id) >= int(g["magazine"]):
 		return false
 	if player.inventory.count_item(str(g["ammo"])) <= 0:
-		EventBus.notification.emit("탄약 없음: %s" % ItemDB.get_display_name(str(g["ammo"])))
+		EventBus.notification.emit(L.t("탄약 없음: %s") % ItemDB.get_display_name(str(g["ammo"])))
 		return false
 	player.start_reload(id, float(g["reload"]))
 	Sfx.play_ui("reload")
@@ -357,13 +357,13 @@ func request_place(player: Node, type: String, aim: Dictionary, rot_steps := 0) 
 	var out := {"ok": false, "reason": "", "piece": null}
 	var bs := _building_system()
 	if not _alive(player) or bs == null:
-		out["reason"] = "지금은 지을 수 없습니다"
+		out["reason"] = L.t("지금은 지을 수 없습니다")
 		return out
 	if aim.is_empty() or player.get_eye_position().distance_to(aim["position"]) > MAX_BUILD_DISTANCE:
-		out["reason"] = "너무 멉니다"
+		out["reason"] = L.t("너무 멉니다")
 		return out
 	if not _place_tech_ok(player, type):
-		out["reason"] = "연구 필요"
+		out["reason"] = L.t("연구 필요")
 		return out
 	var ev := bs.evaluate(type, aim, player.global_position, player.rotation.y, rot_steps)
 	if not ev["ok"]:
@@ -372,7 +372,7 @@ func request_place(player: Node, type: String, aim: Dictionary, rot_steps := 0) 
 		return out
 	var c := StructureDB.cost(type, StructureDB.first_tier(type))
 	if not _has_all(player, c):
-		out["reason"] = "재료 부족: %s" % StructureDB.cost_text(c)
+		out["reason"] = L.t("재료 부족: %s") % StructureDB.cost_text(c)
 		EventBus.notification.emit(out["reason"])
 		return out
 	_take_all(player, c)
@@ -401,18 +401,18 @@ func request_upgrade(player: Node, piece: Node) -> bool:
 		return false
 	var nt := StructureDB.next_tier(piece.type, piece.tier)
 	if nt.is_empty():
-		EventBus.notification.emit("더 강화할 수 없습니다")
+		EventBus.notification.emit(L.t("더 강화할 수 없습니다"))
 		return false
 	if not _tech_ok(player, "tiers", nt):
 		return false
 	var c := StructureDB.cost(piece.type, nt)
 	if not _has_all(player, c):
-		EventBus.notification.emit("재료 부족: %s" % StructureDB.cost_text(c))
+		EventBus.notification.emit(L.t("재료 부족: %s") % StructureDB.cost_text(c))
 		return false
 	_take_all(player, c)
 	piece.set_tier(nt)
 	Sfx.play(Sfx.hit_sound_for_tier(nt), piece.global_position + Vector3.UP)
-	EventBus.notification.emit("%s(으)로 강화" % piece.display_name())
+	EventBus.notification.emit(L.t("%s(으)로 강화") % piece.display_name())
 	EventBus.noise_emitted.emit(player.global_position, BUILD_NOISE)
 	return true
 
@@ -422,15 +422,15 @@ func request_repair(player: Node, piece: Node) -> bool:
 		return false
 	var c := _building_system().repair_cost(piece)
 	if c.is_empty():
-		EventBus.notification.emit("수리할 필요가 없습니다")
+		EventBus.notification.emit(L.t("수리할 필요가 없습니다"))
 		return false
 	if not _has_all(player, c):
-		EventBus.notification.emit("재료 부족: %s" % StructureDB.cost_text(c))
+		EventBus.notification.emit(L.t("재료 부족: %s") % StructureDB.cost_text(c))
 		return false
 	_take_all(player, c)
 	piece.repair_full()
 	Sfx.play("build_place", piece.global_position)
-	EventBus.notification.emit("%s 수리 완료" % piece.display_name())
+	EventBus.notification.emit(L.t("%s 수리 완료") % piece.display_name())
 	EventBus.noise_emitted.emit(player.global_position, BUILD_NOISE)
 	return true
 
@@ -448,7 +448,7 @@ func request_demolish(player: Node, piece: Node) -> bool:
 		FactorySim._merge(back, fs.detach_machine(piece.piece_id))
 	_give_or_drop(player, back, piece.global_position + Vector3.UP * 0.5)
 	var fell := bs.destroy(piece)
-	EventBus.notification.emit("%s 철거%s" % [pname, (" (받침 잃은 %d개 붕괴)" % fell) if fell > 0 else ""])
+	EventBus.notification.emit(L.t("%s 철거%s") % [pname, (L.t(" (받침 잃은 %d개 붕괴)") % fell) if fell > 0 else ""])
 	return true
 
 
@@ -493,9 +493,9 @@ func request_machine_insert(player: Node, piece: Node, item: String, qty := -1) 
 	var n := _factory().sim.insert(m, item, want)
 	if n > 0:
 		player.inventory.remove_item(item, n)
-		EventBus.notification.emit("%s x%d 넣음" % [ItemDB.get_display_name(item), n])
+		EventBus.notification.emit(L.t("%s x%d 넣음") % [ItemDB.get_display_name(item), n])
 	elif want > 0:
-		EventBus.notification.emit("넣을 수 없습니다(가득 참 또는 받지 않음)")
+		EventBus.notification.emit(L.t("넣을 수 없습니다(가득 참 또는 받지 않음)"))
 	return n
 
 
@@ -514,9 +514,9 @@ func request_machine_take(player: Node, piece: Node, item: String, qty := -1) ->
 	var n := want - left
 	fs.sim.take(m, item, n)
 	if n > 0:
-		EventBus.notification.emit("%s x%d 꺼냄" % [ItemDB.get_display_name(item), n])
+		EventBus.notification.emit(L.t("%s x%d 꺼냄") % [ItemDB.get_display_name(item), n])
 	else:
-		EventBus.notification.emit("인벤토리가 가득 찼습니다")
+		EventBus.notification.emit(L.t("인벤토리가 가득 찼습니다"))
 	return n
 
 
@@ -528,7 +528,7 @@ func request_machine_recipe(player: Node, piece: Node, recipe_id: String) -> boo
 		return false
 	if not _factory().sim.set_recipe(m, recipe_id):
 		return false
-	EventBus.notification.emit("제작법: %s" % CraftingDB.get_display_name(recipe_id))
+	EventBus.notification.emit(L.t("제작법: %s") % CraftingDB.get_display_name(recipe_id))
 	return true
 
 
@@ -537,7 +537,7 @@ func request_machine_toggle(player: Node, piece: Node) -> bool:
 	if m == null:
 		return false
 	m.enabled = not m.enabled
-	EventBus.notification.emit("%s %s" % [MachineDB.machine_name(m.type), "켬" if m.enabled else "끔"])
+	EventBus.notification.emit("%s %s" % [MachineDB.machine_name(m.type), L.t("켬") if m.enabled else L.t("끔")])
 	return true
 
 
@@ -546,19 +546,19 @@ func request_link(player: Node, from: Node, to: Node) -> Dictionary:
 	var out := {"ok": false, "reason": "", "link_id": 0}
 	var fs := _factory()
 	if not _alive(player) or fs == null:
-		out["reason"] = "지금은 지을 수 없습니다"
+		out["reason"] = L.t("지금은 지을 수 없습니다")
 		return out
 	if not (from is StructurePiece and to is StructurePiece and is_instance_valid(from) and is_instance_valid(to)):
-		out["reason"] = "기계를 바라보세요"
+		out["reason"] = L.t("기계를 바라보세요")
 		return out
 	if fs.machine_piece(from.piece_id) != from or fs.machine_piece(to.piece_id) != to:
-		out["reason"] = "기계에만 연결할 수 있습니다"
+		out["reason"] = L.t("기계에만 연결할 수 있습니다")
 		return out
 	if not _tech_ok(player, "machines", "conveyor"):
-		out["reason"] = "연구 필요"
+		out["reason"] = L.t("연구 필요")
 		return out
 	if player.get_eye_position().distance_to(to.global_position) > MAX_BUILD_DISTANCE + 1.5:
-		out["reason"] = "너무 멉니다"
+		out["reason"] = L.t("너무 멉니다")
 		return out
 	var ev := fs.evaluate_link(from, to)
 	if not ev["ok"]:
@@ -567,14 +567,14 @@ func request_link(player: Node, from: Node, to: Node) -> Dictionary:
 		return out
 	var c: Dictionary = ev["cost"]
 	if not _has_all(player, c):
-		out["reason"] = "재료 부족: %s" % StructureDB.cost_text(c)
+		out["reason"] = L.t("재료 부족: %s") % StructureDB.cost_text(c)
 		EventBus.notification.emit(out["reason"])
 		return out
 	_take_all(player, c)
 	out["link_id"] = fs.create_link(from, to)
 	out["ok"] = true
 	Sfx.play("build_place", to.global_position)
-	EventBus.notification.emit("컨베이어 연결: %s → %s (%.1fm)" % [from.display_name(), to.display_name(), ev["length"]])
+	EventBus.notification.emit(L.t("컨베이어 연결: %s → %s (%.1fm)") % [from.display_name(), to.display_name(), ev["length"]])
 	EventBus.noise_emitted.emit(player.global_position, BUILD_NOISE)
 	return out
 
@@ -598,7 +598,7 @@ func request_unlink(player: Node, link_id: int) -> bool:
 			back[k] = n
 	FactorySim._merge(back, fs.remove_link(link_id))
 	_give_or_drop(player, back, mid + Vector3.UP * 0.3)
-	EventBus.notification.emit("컨베이어 철거")
+	EventBus.notification.emit(L.t("컨베이어 철거"))
 	return true
 
 

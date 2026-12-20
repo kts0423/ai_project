@@ -142,13 +142,13 @@ func can_interact() -> bool:
 func get_interaction_prompt() -> String:
 	if is_machine():
 		if bool(MachineDB.get_def(type).get("workbench", false)):
-			return "[E] %s · 제작·연구" % display_name()
+			return L.t("[E] %s · 제작·연구") % display_name()
 		var fs := get_tree().get_first_node_in_group("factory_system") if is_inside_tree() else null
 		var st: String = fs.short_status(piece_id) if fs != null else ""
 		return "[E] %s%s" % [display_name(), (" · " + st) if not st.is_empty() else ""]
 	if type != "door":
 		return ""
-	return "[E] 문 %s" % ("닫기" if is_open else "열기")
+	return L.t("[E] 문 %s") % (L.t("닫기") if is_open else L.t("열기"))
 
 
 func interact(player: Node) -> void:

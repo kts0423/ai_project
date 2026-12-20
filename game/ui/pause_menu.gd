@@ -30,7 +30,7 @@ func _ready() -> void:
 	_menu.add_theme_constant_override("separation", 10)
 	center.add_child(_menu)
 	var title := Label.new()
-	title.text = "일시정지"
+	L.set_text(title, "일시정지")
 	title.add_theme_font_size_override("font_size", 32)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_menu.add_child(title)
@@ -41,7 +41,7 @@ func _ready() -> void:
 	_button("불러오기 (가장 최근 저장)", func() -> void:
 		var slot := SaveSystem.latest_slot()
 		if slot.is_empty():
-			EventBus.notification.emit("저장 파일이 없습니다")
+			EventBus.notification.emit(L.t("저장 파일이 없습니다"))
 			return
 		close()
 		SaveSystem.load_game(slot))
@@ -56,11 +56,17 @@ func _ready() -> void:
 	settings.visible = false
 	settings.closed.connect(func() -> void: _menu.visible = true)
 	center.add_child(settings)
+	Settings.language_changed.connect(_on_language_changed)
 
 
-func _button(text: String, cb: Callable) -> Button:
+func _on_language_changed() -> void:
+	L.retranslate(_menu)
+	_refresh_info()
+
+
+func _button(msgid: String, cb: Callable) -> Button:
 	var b := Button.new()
-	b.text = text
+	L.set_text(b, msgid)
 	b.custom_minimum_size = Vector2(300, 42)
 	b.pressed.connect(func() -> void:
 		Sfx.play_ui("ui_click")
@@ -99,10 +105,10 @@ func close() -> void:
 func _refresh_info() -> void:
 	var slot := SaveSystem.latest_slot()
 	if slot.is_empty():
-		_info.text = "저장 없음 · 5분마다 자동 저장"
+		_info.text = L.t("저장 없음 · 5분마다 자동 저장")
 	else:
 		var t := SaveSystem.saved_at(slot) + int(Time.get_time_zone_from_system().get("bias", 0)) * 60
-		_info.text = "마지막 저장 %s (%s) · 5분마다 자동 저장" % [Time.get_datetime_string_from_unix_time(t, true), "빠른 저장" if slot == SaveSystem.QUICK_SLOT else "자동 저장"]
+		_info.text = L.t("마지막 저장 %s (%s) · 5분마다 자동 저장") % [Time.get_datetime_string_from_unix_time(t, true), L.t("빠른 저장") if slot == SaveSystem.QUICK_SLOT else L.t("자동 저장")]
 
 
 func _open_settings() -> void:

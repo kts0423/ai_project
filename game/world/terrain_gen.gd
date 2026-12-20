@@ -89,7 +89,7 @@ func biome(x: float, z: float) -> String:
 
 
 func biome_name(id: String) -> String:
-	return str(cfg["biomes"][id]["name"])
+	return L.t(str(cfg["biomes"][id]["name"]))
 
 
 ## 경사(높이 변화량/거리). 0 = 평지.

@@ -31,10 +31,10 @@ func _ready() -> void:
 func evaluate(type: String, aim: Dictionary, viewer_pos: Vector3, viewer_yaw: float, rot_steps := 0) -> Dictionary:
 	var res := {"ok": false, "reason": "", "xform": Transform3D.IDENTITY, "depth": 1.0, "supporters": [], "grounded": false}
 	if not StructureDB.has_piece(type):
-		res["reason"] = "알 수 없는 부품"
+		res["reason"] = L.t("알 수 없는 부품")
 		return res
 	if aim.is_empty() or aim.get("collider") == null:
-		res["reason"] = "놓을 곳을 바라보세요"
+		res["reason"] = L.t("놓을 곳을 바라보세요")
 		return res
 	var cls := StructureDB.piece_class(type)
 	var col: Object = aim["collider"]
@@ -46,10 +46,10 @@ func evaluate(type: String, aim: Dictionary, viewer_pos: Vector3, viewer_yaw: fl
 		var face_yaw := viewer_yaw + PI + rot_steps * PI * 0.5
 		if col is StructurePiece:
 			if not StructureDB.piece_class(col.type) in ["foundation", "floor"] or normal.y < 0.9:
-				res["reason"] = "토대·바닥 위나 평평한 땅에 놓아야 합니다"
+				res["reason"] = L.t("토대·바닥 위나 평평한 땅에 놓아야 합니다")
 				return res
 			if bool(MachineDB.get_def(type).get("ground_only", false)):
-				res["reason"] = "땅에만 설치할 수 있습니다"
+				res["reason"] = L.t("땅에만 설치할 수 있습니다")
 				return res
 			# 토대 방향에 맞춰 90도 단위로
 			var base_yaw := _yaw_of(col.global_transform.basis)
@@ -57,10 +57,10 @@ func evaluate(type: String, aim: Dictionary, viewer_pos: Vector3, viewer_yaw: fl
 			xf = Transform3D(Basis(Vector3.UP, base_yaw + k * PI * 0.5), hit)
 		else:
 			if col is ResourceNode or col is LootContainer or (col is Node and (col as Node).is_in_group("no_build")):
-				res["reason"] = "여기에는 놓을 수 없습니다"
+				res["reason"] = L.t("여기에는 놓을 수 없습니다")
 				return res
 			if normal.y < 0.9:
-				res["reason"] = "너무 가파른 곳"
+				res["reason"] = L.t("너무 가파른 곳")
 				return res
 			xf = Transform3D(Basis(Vector3.UP, face_yaw), hit)
 			res["grounded"] = true
@@ -69,31 +69,31 @@ func evaluate(type: String, aim: Dictionary, viewer_pos: Vector3, viewer_yaw: fl
 		snapped = true
 	elif StructureDB.is_free_placeable(type) and (cls == "spikes" or not col is StructurePiece):
 		if normal.y < 0.6:
-			res["reason"] = "너무 가파른 곳"
+			res["reason"] = L.t("너무 가파른 곳")
 			return res
 		xf = Transform3D(Basis(Vector3.UP, viewer_yaw + rot_steps * PI * 0.5), hit)
 	else:
-		res["reason"] = "토대·벽·바닥에 붙여야 합니다" if not col is StructurePiece else "여기에는 붙일 수 없습니다"
+		res["reason"] = L.t("토대·벽·바닥에 붙여야 합니다") if not col is StructurePiece else L.t("여기에는 붙일 수 없습니다")
 		return res
 	res["xform"] = xf
 	# 토대: 지면 높이에 맞춰 윗면 높이와 깊이를 정한다
 	if cls == "foundation":
 		var hs := _ground_heights(xf)
 		if hs.is_empty():
-			res["reason"] = "아래에 땅이 없습니다"
+			res["reason"] = L.t("아래에 땅이 없습니다")
 			return res
 		if hs.has(INF):
-			res["reason"] = "기존 건물 위에는 지을 수 없습니다"
+			res["reason"] = L.t("기존 건물 위에는 지을 수 없습니다")
 			return res
 		var hi: float = hs.max()
 		var lo: float = hs.min()
 		var top := xf.origin.y if snapped else hi + 0.1
 		if hi > top + 0.05:
-			res["reason"] = "땅이 토대보다 높습니다"
+			res["reason"] = L.t("땅이 토대보다 높습니다")
 			return res
 		var depth := top - lo + 0.5
 		if depth > 4.0:
-			res["reason"] = "경사가 너무 심합니다"
+			res["reason"] = L.t("경사가 너무 심합니다")
 			return res
 		xf.origin.y = top
 		res["depth"] = depth
@@ -112,17 +112,17 @@ func evaluate(type: String, aim: Dictionary, viewer_pos: Vector3, viewer_yaw: fl
 	params.collision_mask = QUERY_MASK & ~1 if cls == "spikes" else QUERY_MASK
 	var hits := get_world_3d().direct_space_state.intersect_shape(params, 4)
 	if not hits.is_empty():
-		res["reason"] = "다른 물체와 겹칩니다"
+		res["reason"] = L.t("다른 물체와 겹칩니다")
 		return res
 	# 지지
 	var sup := find_supporters(type, xf)
 	res["supporters"] = sup
 	if not StructureDB.is_grounded(type) and not res["grounded"]:
 		if sup.is_empty():
-			res["reason"] = "받칠 것이 없습니다"
+			res["reason"] = L.t("받칠 것이 없습니다")
 			return res
 		if cls == "floor" and _floor_hops_from(sup) > MAX_FLOOR_HOPS:
-			res["reason"] = "받침 없이 너무 멀리 뻗었습니다"
+			res["reason"] = L.t("받침 없이 너무 멀리 뻗었습니다")
 			return res
 	res["ok"] = true
 	return res

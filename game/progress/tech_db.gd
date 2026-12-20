@@ -66,7 +66,7 @@ func get_tech(id: String) -> Dictionary:
 
 
 func tech_name(id: String) -> String:
-	return str(techs[id]["name"]) if techs.has(id) else id
+	return L.t(str(techs[id]["name"])) if techs.has(id) else id
 
 
 ## 이것을 해금하는 기술 id. 어느 기술에도 없으면 ""(처음부터 사용 가능).

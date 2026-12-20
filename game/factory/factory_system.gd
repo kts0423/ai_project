@@ -151,7 +151,7 @@ func link_ends(from: StructurePiece, to: StructurePiece) -> Array:
 func evaluate_link(from: StructurePiece, to: StructurePiece) -> Dictionary:
 	var res := {"ok": false, "reason": "", "length": 0.0, "cost": {}, "ends": []}
 	if from == null or to == null or not is_instance_valid(from) or not is_instance_valid(to):
-		res["reason"] = "기계를 바라보세요"
+		res["reason"] = L.t("기계를 바라보세요")
 		return res
 	var problem := sim.link_problem(from.piece_id, to.piece_id)
 	if not problem.is_empty():
@@ -163,11 +163,11 @@ func evaluate_link(from: StructurePiece, to: StructurePiece) -> Dictionary:
 	res["ends"] = ends
 	res["cost"] = MachineDB.conveyor_cost(length)
 	if length > float(MachineDB.conveyor.get("max_length", 24.0)):
-		res["reason"] = "너무 깁니다(최대 %dm)" % int(MachineDB.conveyor.get("max_length", 24.0))
+		res["reason"] = L.t("너무 깁니다(최대 %dm)") % int(MachineDB.conveyor.get("max_length", 24.0))
 		return res
 	var q := PhysicsRayQueryParameters3D.create(ends[0], ends[1], PATH_MASK, [from.get_rid(), to.get_rid()])
 	if not get_world_3d().direct_space_state.intersect_ray(q).is_empty():
-		res["reason"] = "중간이 막혔습니다"
+		res["reason"] = L.t("중간이 막혔습니다")
 		return res
 	res["ok"] = true
 	return res
@@ -391,7 +391,7 @@ func short_status(id: int) -> String:
 	if m == null:
 		return ""
 	if m.def.has("capacity"):
-		return "물건 %d/%d" % [FactorySim._total(m.inputs), int(m.def["capacity"])]
+		return L.t("물건 %d/%d") % [FactorySim._total(m.inputs), int(m.def["capacity"])]
 	return FactorySim.status_text(m.status)
 
 
@@ -409,37 +409,37 @@ func panel_info(id: int, inv: Inventory, tech: TechState = null) -> Dictionary:
 		if m.def.has("produce") or m.job:
 			var total := float(m.def.get("cycle", 0.0)) if m.def.has("produce") else CraftingDB.recipe_time(m.recipe)
 			if total > 0.0:
-				st += " · 진행 %d%%" % roundi(clampf(m.progress / total, 0.0, 1.0) * 100.0)
-		lines.append("상태: %s" % st)
+				st += L.t(" · 진행 %d%%") % roundi(clampf(m.progress / total, 0.0, 1.0) * 100.0)
+		lines.append(L.t("상태: %s") % st)
 	var net := sim.network_of(m)
 	if net != null:
-		lines.append("전력망: 공급 %dW / 사용 %dW%s" % [roundi(net.supply), roundi(net.demand), "" if net.satisfaction >= 0.999 else " (부족 %d%%)" % roundi(net.satisfaction * 100.0)])
+		lines.append(L.t("전력망: 공급 %dW / 사용 %dW%s") % [roundi(net.supply), roundi(net.demand), "" if net.satisfaction >= 0.999 else L.t(" (부족 %d%%)") % roundi(net.satisfaction * 100.0)])
 	if m.def.has("power_out"):
-		lines.append("발전량: %dW%s" % [int(m.def["power_out"]), " (햇빛에 따라)" if bool(m.def.get("solar", false)) else ""])
+		lines.append(L.t("발전량: %dW%s") % [int(m.def["power_out"]), L.t(" (햇빛에 따라)") if bool(m.def.get("solar", false)) else ""])
 	if m.def.has("power_in"):
-		lines.append("필요 전력: %dW" % int(m.def["power_in"]))
+		lines.append(L.t("필요 전력: %dW") % int(m.def["power_in"]))
 	if m.def.has("fuel"):
 		var fuels: PackedStringArray = []
 		for f: String in m.def["fuel"]:
-			fuels.append("%s(%d초)" % [ItemDB.get_display_name(f), int(m.def["fuel"][f])])
-		lines.append("연료: %s · 타는 중 %d초 남음" % [", ".join(fuels), ceili(m.fuel_left)])
+			fuels.append(L.t("%s(%d초)") % [ItemDB.get_display_name(f), int(m.def["fuel"][f])])
+		lines.append(L.t("연료: %s · 타는 중 %d초 남음") % [", ".join(fuels), ceili(m.fuel_left)])
 	if m.def.has("warmth_radius"):
-		lines.append("온기: 불이 타는 동안 반경 %dm 안에서 +%d°C" % [int(m.def["warmth_radius"]), int(m.def.get("warmth_c", 0))])
+		lines.append(L.t("온기: 불이 타는 동안 반경 %dm 안에서 +%d°C") % [int(m.def["warmth_radius"]), int(m.def.get("warmth_c", 0))])
 	if m.def.has("produce"):
-		lines.append("채굴: %d초마다 %s, %d번마다 %s" % [int(m.def["cycle"]), _items_text(m.def["produce"]), int(m.def.get("bonus_every", 0)), _items_text(m.def.get("bonus", {}))])
+		lines.append(L.t("채굴: %d초마다 %s, %d번마다 %s") % [int(m.def["cycle"]), _items_text(m.def["produce"]), int(m.def.get("bonus_every", 0)), _items_text(m.def.get("bonus", {}))])
 	if m.def.has("station"):
 		var r := CraftingDB.get_recipe(m.recipe)
-		lines.append("제작법: %s ← %s (%d초)" % [CraftingDB.get_display_name(m.recipe), CraftingDB.describe_inputs(m.recipe), int(CraftingDB.recipe_time(m.recipe))])
+		lines.append(L.t("제작법: %s ← %s (%d초)") % [CraftingDB.get_display_name(m.recipe), CraftingDB.describe_inputs(m.recipe), int(CraftingDB.recipe_time(m.recipe))])
 		if not r.is_empty() and MachineDB.recipes_for(m.type).size() > 1:
 			var rs := MachineDB.recipes_for(m.type)
 			var at := rs.find(m.recipe)
 			for step in range(1, rs.size()):
 				var nxt: String = rs[(at + step) % rs.size()]
 				if tech == null or tech.is_unlocked("recipes", nxt):
-					actions.append({"label": "제작법 바꾸기 → %s" % CraftingDB.get_display_name(nxt), "kind": "recipe", "recipe": nxt})
+					actions.append({"label": L.t("제작법 바꾸기 → %s") % CraftingDB.get_display_name(nxt), "kind": "recipe", "recipe": nxt})
 					break
 	if m.def.has("ammo"):
-		lines.append("사거리 %dm · 한 발 피해 %d · 탄약 1개/발" % [int(m.def.get("range", 0)), int(m.def.get("damage", 0))])
+		lines.append(L.t("사거리 %dm · 한 발 피해 %d · 탄약 1개/발") % [int(m.def.get("range", 0)), int(m.def.get("damage", 0))])
 	var ins := 0
 	var outs := 0
 	for l: FactorySim.Link in sim.links.values():
@@ -448,20 +448,20 @@ func panel_info(id: int, inv: Inventory, tech: TechState = null) -> Dictionary:
 		if l.from_id == id:
 			outs += 1
 	if ins + outs > 0:
-		lines.append("컨베이어: 들어옴 %d · 나감 %d" % [ins, outs])
+		lines.append(L.t("컨베이어: 들어옴 %d · 나감 %d") % [ins, outs])
 	if m.def.has("capacity"):
-		lines.append("보관: %d/%d" % [FactorySim._total(m.inputs), int(m.def["capacity"])])
+		lines.append(L.t("보관: %d/%d") % [FactorySim._total(m.inputs), int(m.def["capacity"])])
 	else:
 		if not m.inputs.is_empty():
-			lines.append("입력: %s" % _items_text(m.inputs))
+			lines.append(L.t("입력: %s") % _items_text(m.inputs))
 		if not m.outputs.is_empty():
-			lines.append("출력: %s" % _items_text(m.outputs))
+			lines.append(L.t("출력: %s") % _items_text(m.outputs))
 	# 꺼내기
 	for d: Dictionary in [m.outputs, m.inputs]:
 		var keys := d.keys()
 		keys.sort()
 		for item: String in keys:
-			actions.append({"label": "꺼내기 ◀ %s x%d" % [ItemDB.get_display_name(item), int(d[item])], "kind": "take", "item": item})
+			actions.append({"label": L.t("꺼내기 ◀ %s x%d") % [ItemDB.get_display_name(item), int(d[item])], "kind": "take", "item": item})
 	# 넣기(가진 것 중 받는 것)
 	if inv != null:
 		var seen := {}
@@ -474,9 +474,9 @@ func panel_info(id: int, inv: Inventory, tech: TechState = null) -> Dictionary:
 				continue
 			seen[item] = true
 			if sim.accepts(m, item) and sim.room_for(m, item) > 0:
-				actions.append({"label": "넣기 ▶ %s (가진 것 %d)" % [ItemDB.get_display_name(item), inv.count_item(item)], "kind": "insert", "item": item})
+				actions.append({"label": L.t("넣기 ▶ %s (가진 것 %d)") % [ItemDB.get_display_name(item), inv.count_item(item)], "kind": "insert", "item": item})
 	if m.type != "power_pole" and not m.def.has("capacity"):
-		actions.append({"label": "끄기" if m.enabled else "켜기", "kind": "toggle"})
+		actions.append({"label": L.t("끄기") if m.enabled else L.t("켜기"), "kind": "toggle"})
 	return {"title": title, "lines": lines, "actions": actions}
 
 

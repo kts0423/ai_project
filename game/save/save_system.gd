@@ -43,9 +43,9 @@ func save_game(slot: String = "quicksave", auto := false) -> Error:
 	var err := _write_atomic(get_save_path(slot), JSON.stringify(build_save_data(), "\t"))
 	EventBus.game_saved.emit(slot, err == OK)
 	if err == OK:
-		EventBus.notification.emit("자동 저장했습니다" if auto else "저장했습니다")
+		EventBus.notification.emit(L.t("자동 저장했습니다") if auto else L.t("저장했습니다"))
 	else:
-		EventBus.notification.emit("저장 실패: %s" % error_string(err))
+		EventBus.notification.emit(L.t("저장 실패: %s") % error_string(err))
 	return err
 
 
@@ -72,11 +72,11 @@ func latest_slot() -> String:
 func load_game(slot: String = "quicksave") -> Error:
 	var err := _load(slot)
 	EventBus.game_loaded.emit(slot, err == OK)
-	var msg := "불러왔습니다"
+	var msg := L.t("불러왔습니다")
 	if err == ERR_FILE_NOT_FOUND:
-		msg = "저장 파일이 없습니다"
+		msg = L.t("저장 파일이 없습니다")
 	elif err != OK:
-		msg = "불러오기 실패: %s" % error_string(err)
+		msg = L.t("불러오기 실패: %s") % error_string(err)
 	EventBus.notification.emit(msg)
 	return err
 

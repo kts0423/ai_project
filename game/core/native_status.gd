@@ -14,7 +14,7 @@ static func is_loaded() -> bool:
 static func describe() -> String:
 	if _cached.is_empty():
 		if not is_loaded():
-			_cached = "없음"
+			_cached = L.t("없음")
 		else:
 			var probe: Object = ClassDB.instantiate(PROBE_CLASS)
 			_cached = "OK (%s)" % str(probe.call("get_version"))

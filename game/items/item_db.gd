@@ -93,7 +93,7 @@ func get_max_stack(id: String) -> int:
 
 
 func get_display_name(id: String) -> String:
-	return str(_items[id]["name"]) if _items.has(id) else id
+	return L.t(str(_items[id]["name"])) if _items.has(id) else id
 
 
 func get_color(id: String) -> Color:

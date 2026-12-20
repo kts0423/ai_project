@@ -34,15 +34,15 @@ func lock_reason(kind: String, id: String) -> String:
 ## 연구할 수 없는 이유(재료·작업대 제외). 연구 가능하면 "".
 func research_block(id: String) -> String:
 	if not TechDB.has_tech(id):
-		return "없는 기술"
+		return L.t("없는 기술")
 	if not enabled or unlocked.has(id):
-		return "이미 연구함"
+		return L.t("이미 연구함")
 	var missing: PackedStringArray = []
 	for r: String in TechDB.get_tech(id)["requires"]:
 		if not unlocked.has(r):
 			missing.append(TechDB.tech_name(r))
 	if not missing.is_empty():
-		return "먼저 연구: " + ", ".join(missing)
+		return L.t("먼저 연구: ") + ", ".join(missing)
 	return ""
 
 

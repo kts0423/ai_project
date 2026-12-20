@@ -56,7 +56,7 @@ func _ready() -> void:
 
 
 func display_name() -> String:
-	return str(LootDB.container_def(kind).get("name", kind))
+	return L.t(str(LootDB.container_def(kind).get("name", kind)))
 
 
 func is_empty_looted() -> bool:
@@ -69,8 +69,8 @@ func can_interact() -> bool:
 
 func get_interaction_prompt() -> String:
 	if not searched:
-		return "[E] %s 뒤지기" % display_name()
-	return "[E] %s: 남은 물건 %d종 챙기기" % [display_name(), items.size()]
+		return L.t("[E] %s 뒤지기") % display_name()
+	return L.t("[E] %s: 남은 물건 %d종 챙기기") % [display_name(), items.size()]
 
 
 func interact(player: Node) -> void:

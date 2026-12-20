@@ -1,11 +1,14 @@
-## 사용자 설정(autoload "Settings"): 음량·마우스/패드 감도·시점 흔들림·전체 화면·그림자·시야 거리·FPS 제한·키 배치.
+## 사용자 설정(autoload "Settings"): 언어·음량·마우스/패드 감도·시점 흔들림·전체 화면·그림자·시야 거리·FPS 제한·키 배치.
 ## user://settings.cfg에 저장한다. 값을 바꾸면 apply()가 엔진·오디오에 반영하고 changed 신호로 게임 노드에 알린다.
 extends Node
 
 signal changed
+## 화면 언어가 바뀜(TranslationServer 로캘이 이미 바뀐 뒤). 메뉴처럼 글자를 한 번만 만드는 화면은 다시 만든다.
+signal language_changed
 
 const PATH := "user://settings.cfg"
 const DEFAULTS := {
+	"language": "auto",
 	"master_volume": 1.0,
 	"sfx_volume": 1.0,
 	"ambient_volume": 1.0,
@@ -21,17 +24,24 @@ const DEFAULTS := {
 const VIEW_RADIUS_RANGE := Vector2i(2, 4)
 const SENSITIVITY_RANGE := Vector2(0.25, 3.0)
 const FPS_CHOICES := [0, 30, 60]
+## "auto" = 시스템 언어가 한국어면 한국어, 아니면 영어
+const LANGUAGES := ["auto", "ko", "en"]
 const VOLUME_BUSES := {"master_volume": "Master", "sfx_volume": "SFX", "ambient_volume": "Ambient", "ui_volume": "UI"}
 
 var values: Dictionary = {}
 ## 사용자가 바꾼 키보드 키: 액션 -> 물리 키 코드(InputSetup.REBINDABLE만)
 var key_overrides: Dictionary = {}
 var path := PATH
+## 명령줄 "-- --lang=ko|en"으로 정한 언어(캡처·점검용, 저장 안 함). "" = 설정값을 따름
+var _cmd_lang := ""
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	values = DEFAULTS.duplicate()
+	for a in OS.get_cmdline_user_args():
+		if str(a).begins_with("--lang=") and LANGUAGES.has(str(a).substr(7)):
+			_cmd_lang = str(a).substr(7)
 	# 자동 테스트 중에는 사용자 설정 파일을 읽지도 쓰지도 않는다(결과가 PC마다 달라지지 않고, 시험이 실제 설정을 덮지 않게)
 	if _running_tests():
 		path = "user://settings_test_run.cfg"
@@ -72,6 +82,10 @@ func _sanitize(key: String, v: Variant) -> Variant:
 			if key == "max_fps":
 				return int(v) if FPS_CHOICES.has(int(v)) else 0
 			return int(v)
+		TYPE_STRING:
+			if key == "language":
+				return str(v) if LANGUAGES.has(str(v)) else "auto"
+			return str(v)
 		TYPE_FLOAT:
 			if key == "mouse_sensitivity" or key == "stick_sensitivity":
 				return clampf(float(v), SENSITIVITY_RANGE.x, SENSITIVITY_RANGE.y)
@@ -102,7 +116,23 @@ func reset_keys() -> void:
 	apply()
 
 
+## 실제로 쓸 로캘("ko"/"en"). 자동 시험 중 "auto"는 한국어(시험이 한국어 문구를 비교하므로).
+func locale() -> String:
+	var choice := _cmd_lang if not _cmd_lang.is_empty() else str(get_value("language"))
+	return resolve_locale(choice, "ko" if _running_tests() else OS.get_locale_language())
+
+
+static func resolve_locale(choice: String, os_language: String) -> String:
+	if choice == "ko" or choice == "en":
+		return choice
+	return "ko" if os_language == "ko" else "en"
+
+
 func apply() -> void:
+	var loc := locale()
+	var lang_changed := TranslationServer.get_locale() != loc
+	if lang_changed:
+		TranslationServer.set_locale(loc)
 	InputSetup.apply_bindings(key_overrides)
 	for key: String in VOLUME_BUSES:
 		Sfx.set_volume(VOLUME_BUSES[key], float(get_value(key)))
@@ -111,6 +141,8 @@ func apply() -> void:
 		var want := DisplayServer.WINDOW_MODE_FULLSCREEN if bool(get_value("fullscreen")) else DisplayServer.WINDOW_MODE_WINDOWED
 		if DisplayServer.window_get_mode() != want and not (want == DisplayServer.WINDOW_MODE_WINDOWED and DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_MAXIMIZED):
 			DisplayServer.window_set_mode(want)
+	if lang_changed:
+		language_changed.emit()
 	changed.emit()
 
 

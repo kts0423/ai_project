@@ -49,7 +49,7 @@ func can_interact() -> bool:
 
 
 func get_interaction_prompt() -> String:
-	return "[E] %s %s (남은 양 %d)" % [ItemDB.get_display_name(item_id), KINDS[kind]["verb"], remaining]
+	return L.t("[E] %s %s (남은 양 %d)") % [ItemDB.get_display_name(item_id), L.t(KINDS[kind]["verb"]), remaining]
 
 
 func interact(player: Node) -> void:

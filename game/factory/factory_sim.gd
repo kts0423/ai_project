@@ -221,16 +221,16 @@ func link_problem(from_id: int, to_id: int) -> String:
 	var a: Machine = machines.get(from_id)
 	var b: Machine = machines.get(to_id)
 	if a == null or b == null:
-		return "기계에만 연결할 수 있습니다"
+		return L.t("기계에만 연결할 수 있습니다")
 	if from_id == to_id:
-		return "같은 기계입니다"
+		return L.t("같은 기계입니다")
 	if not can_offer(a):
-		return "%s에서는 꺼낼 것이 없습니다" % MachineDB.machine_name(a.type)
+		return L.t("%s에서는 꺼낼 것이 없습니다") % MachineDB.machine_name(a.type)
 	if not can_receive(b):
-		return "%s에는 넣을 수 없습니다" % MachineDB.machine_name(b.type)
+		return L.t("%s에는 넣을 수 없습니다") % MachineDB.machine_name(b.type)
 	for l: Link in links.values():
 		if l.from_id == from_id and l.to_id == to_id:
-			return "이미 연결되어 있습니다"
+			return L.t("이미 연결되어 있습니다")
 	return ""
 
 
@@ -667,4 +667,4 @@ func apply_link_items(l: Link, items: Variant) -> void:
 
 
 static func status_text(code: String) -> String:
-	return str(STATUS_TEXT.get(code, code))
+	return L.t(str(STATUS_TEXT.get(code, code)))

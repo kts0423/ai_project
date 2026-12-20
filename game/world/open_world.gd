@@ -125,6 +125,21 @@ func _selfcheck_input() -> String:
 	return "OK(pad %d actions, %d rebound keys)" % [pad, Settings.key_overrides.size()]
 
 
+## 번역 점검: 내보낸 파일에 en.po가 들어 있고 영어로 바뀌는지(지금 언어는 그대로 둠).
+func _selfcheck_lang() -> String:
+	var tr := load("res://locale/en.po") as Translation
+	var now := TranslationServer.get_locale()
+	TranslationServer.set_locale("en")
+	var en := String(TranslationServer.translate("설정"))
+	TranslationServer.set_locale("ko")
+	var ko := String(TranslationServer.translate("설정"))
+	TranslationServer.set_locale(now)
+	var count := tr.get_message_count() if tr != null else 0
+	if tr == null or en != "Settings" or ko != "설정" or count < 300:
+		return "FAIL(po=%s, en=%s, ko=%s, %d msgs)" % [tr != null, en, ko, count]
+	return "OK(en %d msgs, now %s)" % [count, now]
+
+
 ## 진행 요소 데이터(기술·첫 목표) 점검.
 func _selfcheck_progress() -> String:
 	var errs := TechDB.validate()
@@ -160,6 +175,7 @@ func _run_selfcheck() -> void:
 	var art_result := _selfcheck_art()
 	var progress_result := _selfcheck_progress()
 	var input_result := _selfcheck_input()
+	var lang_result := _selfcheck_lang()
 	var lines: PackedStringArray = [
 		"engine=%s" % Engine.get_version_info()["string"],
 		"scene=open_world",
@@ -181,6 +197,7 @@ func _run_selfcheck() -> void:
 		"art=%s" % art_result,
 		"progress=%s" % progress_result,
 		"input=%s" % input_result,
+		"lang=%s" % lang_result,
 		"audio=%s" % ("OK(%d sounds)" % Sfx.cfg.get("sounds", {}).size() if Sfx.validate().is_empty() else "FAIL(%s)" % ", ".join(Sfx.validate())),
 		"native=%s" % NativeStatus.describe(),
 		"fps=%d" % Engine.get_frames_per_second(),
@@ -188,7 +205,7 @@ func _run_selfcheck() -> void:
 	var ok: bool = player.is_on_floor() and ItemDB.get_all_ids().size() > 0 \
 		and ItemDB.load_errors.is_empty() and CraftingDB.load_errors.is_empty() and LootDB.load_errors.is_empty() \
 		and StructureDB.load_errors.is_empty() and build_result.begins_with("OK") \
-		and MachineDB.load_errors.is_empty() and factory_result.begins_with("OK") and raid_result.begins_with("OK") and Sfx.validate().is_empty() and art_result.begins_with("OK") and progress_result.begins_with("OK") and input_result.begins_with("OK") \
+		and MachineDB.load_errors.is_empty() and factory_result.begins_with("OK") and raid_result.begins_with("OK") and Sfx.validate().is_empty() and art_result.begins_with("OK") and progress_result.begins_with("OK") and input_result.begins_with("OK") and lang_result.begins_with("OK") \
 		and chunks.chunks.size() >= 9 and nav_ok and spawner.active_count() > 0 and buildings > 0
 	lines.append("RESULT=%s" % ("PASS" if ok else "FAIL"))
 	var text := "\n".join(lines)

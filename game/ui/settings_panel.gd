@@ -10,6 +10,8 @@ var _main_page: VBoxContainer
 var _keys_page: VBoxContainer
 var _key_buttons: Dictionary = {}  # 액션 -> Button
 var _key_warning: Label
+## 선택 상자 항목의 원문(언어를 바꾸면 다시 번역): 설정 키 -> [원문...]
+var _option_msgids: Dictionary = {}
 ## 새 키를 기다리는 액션("" = 아님)
 var waiting_action := ""
 
@@ -22,6 +24,7 @@ func _ready() -> void:
 	sb.set_content_margin_all(18)
 	sb.set_corner_radius_all(6)
 	add_theme_stylebox_override("panel", sb)
+	Settings.language_changed.connect(_on_language_changed)
 	var pages := VBoxContainer.new()
 	add_child(pages)
 	var box := VBoxContainer.new()
@@ -29,9 +32,11 @@ func _ready() -> void:
 	pages.add_child(box)
 	_main_page = box
 	var title := Label.new()
-	title.text = "설정"
+	L.set_text(title, "설정")
 	title.add_theme_font_size_override("font_size", 26)
 	box.add_child(title)
+	# 언어 이름은 그 언어로 쓴다(한국어/English). 줄 이름은 어느 언어에서도 찾을 수 있게 두 언어를 같이 쓴다.
+	_option(box, "language", "언어 (Language)", [["auto", "자동 (시스템 언어)"], ["ko", "한국어"], ["en", "English"]])
 	_slider(box, "master_volume", "전체 음량", 0.0, 1.0, 0.05)
 	_slider(box, "sfx_volume", "효과음", 0.0, 1.0, 0.05)
 	_slider(box, "ambient_volume", "환경음(바람·비)", 0.0, 1.0, 0.05)
@@ -48,16 +53,16 @@ func _ready() -> void:
 	box.add_child(row)
 	var keys := Button.new()
 	keys.name = "Keys"
-	keys.text = "키 설정"
+	L.set_text(keys, "키 설정")
 	keys.pressed.connect(show_keys)
 	row.add_child(keys)
 	var reset := Button.new()
-	reset.text = "기본값"
+	L.set_text(reset, "기본값")
 	reset.pressed.connect(_on_reset)
 	row.add_child(reset)
 	var close := Button.new()
 	close.name = "Close"
-	close.text = "닫기"
+	L.set_text(close, "닫기")
 	close.pressed.connect(close_panel)
 	row.add_child(close)
 	_build_keys_page(pages)
@@ -70,11 +75,11 @@ func _build_keys_page(parent: Control) -> void:
 	_keys_page.visible = false
 	parent.add_child(_keys_page)
 	var title := Label.new()
-	title.text = "키 설정"
+	L.set_text(title, "키 설정")
 	title.add_theme_font_size_override("font_size", 26)
 	_keys_page.add_child(title)
 	var hint := Label.new()
-	hint.text = "바꿀 항목을 누른 뒤 새 키를 누르세요 (Esc 취소). 공격은 왼쪽 클릭 고정.\n게임패드 배치는 README의 [게임패드]를 보세요."
+	L.set_text(hint, "바꿀 항목을 누른 뒤 새 키를 누르세요 (Esc 취소). 공격은 왼쪽 클릭 고정.\n게임패드 배치는 README의 [게임패드]를 보세요.")
 	hint.add_theme_font_size_override("font_size", 14)
 	_keys_page.add_child(hint)
 	var scroll := ScrollContainer.new()
@@ -88,7 +93,7 @@ func _build_keys_page(parent: Control) -> void:
 	for r: Array in InputSetup.REBINDABLE:
 		var action: String = r[0]
 		var l := Label.new()
-		l.text = str(r[1])
+		L.set_text(l, str(r[1]))
 		l.custom_minimum_size = Vector2(260, 0)
 		grid.add_child(l)
 		var b := Button.new()
@@ -105,14 +110,14 @@ func _build_keys_page(parent: Control) -> void:
 	row.add_theme_constant_override("separation", 12)
 	_keys_page.add_child(row)
 	var reset := Button.new()
-	reset.text = "키 기본값"
+	L.set_text(reset, "키 기본값")
 	reset.pressed.connect(func() -> void:
 		Settings.reset_keys()
 		refresh_keys())
 	row.add_child(reset)
 	var back := Button.new()
 	back.name = "Back"
-	back.text = "뒤로"
+	L.set_text(back, "뒤로")
 	back.pressed.connect(show_main)
 	row.add_child(back)
 
@@ -161,7 +166,7 @@ func refresh_keys() -> void:
 	var warn: PackedStringArray = []
 	for action: String in _key_buttons:
 		var b: Button = _key_buttons[action]
-		b.text = "새 키를 누르세요…" if action == waiting_action else InputSetup.key_text(action)
+		b.text = L.t("새 키를 누르세요…") if action == waiting_action else InputSetup.key_text(action)
 		for ev in InputMap.action_get_events(action):
 			if ev is InputEventKey:
 				for other in InputSetup.conflicts(action, (ev as InputEventKey).physical_keycode):
@@ -169,7 +174,7 @@ func refresh_keys() -> void:
 					var rev := "%s ↔ %s" % [other, InputSetup.action_label(action)]
 					if not warn.has(rev):
 						warn.append(pair)
-	_key_warning.text = ("같은 키를 쓰는 항목: " + ", ".join(warn)) if not warn.is_empty() else ""
+	_key_warning.text = (L.t("같은 키를 쓰는 항목: ") + ", ".join(warn)) if not warn.is_empty() else ""
 
 
 func key_button(action: String) -> Button:
@@ -183,7 +188,7 @@ func key_warning_text() -> String:
 func _row(parent: Control, label: String) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	var l := Label.new()
-	l.text = label
+	L.set_text(l, label)
 	l.custom_minimum_size = Vector2(220, 0)
 	row.add_child(l)
 	parent.add_child(row)
@@ -214,9 +219,12 @@ func _check(parent: Control, key: String, label: String) -> void:
 func _option(parent: Control, key: String, label: String, choices: Array) -> void:
 	var row := _row(parent, label)
 	var o := OptionButton.new()
+	var msgids: Array = []
 	for c: Array in choices:
-		o.add_item(str(c[1]))
+		o.add_item(L.t(str(c[1])))
 		o.set_item_metadata(o.item_count - 1, c[0])
+		msgids.append(str(c[1]))
+	_option_msgids[key] = msgids
 	o.item_selected.connect(func(i: int) -> void: Settings.set_value(key, o.get_item_metadata(i)))
 	row.add_child(o)
 	_controls[key] = o
@@ -234,8 +242,20 @@ func refresh() -> void:
 		elif c is OptionButton:
 			var o := c as OptionButton
 			for i in o.item_count:
-				if int(o.get_item_metadata(i)) == int(v):
+				var m: Variant = o.get_item_metadata(i)
+				if (str(m) == str(v)) if typeof(m) == TYPE_STRING else (int(m) == int(v)):
 					o.select(i)
+
+
+## 언어가 바뀌면 이 화면 글자를 새 언어로 다시 쓴다.
+func _on_language_changed() -> void:
+	L.retranslate(self)
+	for key: String in _option_msgids:
+		var o := _controls[key] as OptionButton
+		var msgids: Array = _option_msgids[key]
+		for i in msgids.size():
+			o.set_item_text(i, L.t(str(msgids[i])))
+	refresh_keys()
 
 
 func control_for(key: String) -> Control:

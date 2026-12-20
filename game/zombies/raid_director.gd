@@ -112,7 +112,7 @@ func _physics_process(delta: float) -> void:
 		if hour >= float(rc.get("warning_hour", 17.0)) and warned_day != day:
 			warned_day = day
 			EventBus.raid_state_changed.emit("warning")
-			EventBus.notification.emit("오늘 밤 %d시에 습격이 옵니다(%d번째). 기지를 준비하세요" % [int(rc.get("start_hour", 21.0)), raid_index(day)])
+			EventBus.notification.emit(L.t("오늘 밤 %d시에 습격이 옵니다(%d번째). 기지를 준비하세요") % [int(rc.get("start_hour", 21.0)), raid_index(day)])
 		if hour >= float(rc.get("start_hour", 21.0)):
 			start_raid()
 	if active:
@@ -148,7 +148,7 @@ func start_raid() -> void:
 	night_raid = WorldTime.is_night()
 	last_result = ""
 	EventBus.raid_state_changed.emit("started")
-	EventBus.notification.emit("습격 시작! 웨이브 %d개, 웨이브마다 %d마리" % [waves_total, wave_size])
+	EventBus.notification.emit(L.t("습격 시작! 웨이브 %d개, 웨이브마다 %d마리") % [waves_total, wave_size])
 
 
 ## 웨이브 하나: 플레이어 둘레 고리에 생성, 모두 플레이어를 찾아온다. 생성한 수.
@@ -178,7 +178,7 @@ func spawn_wave() -> int:
 	waves_spawned += 1
 	spawned_total += n
 	EventBus.raid_state_changed.emit("wave")
-	EventBus.notification.emit("웨이브 %d/%d: %d마리가 몰려옵니다" % [waves_spawned, waves_total, n])
+	EventBus.notification.emit(L.t("웨이브 %d/%d: %d마리가 몰려옵니다") % [waves_spawned, waves_total, n])
 	return n
 
 
@@ -221,11 +221,11 @@ func end_raid(result: String) -> void:
 			z.hunting = false
 	EventBus.raid_state_changed.emit("ended")
 	if result == "survived":
-		EventBus.notification.emit("습격을 모두 막아냈습니다!")
+		EventBus.notification.emit(L.t("습격을 모두 막아냈습니다!"))
 	elif result == "dawn":
-		EventBus.notification.emit("날이 밝아 습격이 끝났습니다")
+		EventBus.notification.emit(L.t("날이 밝아 습격이 끝났습니다"))
 	else:
-		EventBus.notification.emit("습격 무리가 물러갔습니다")
+		EventBus.notification.emit(L.t("습격 무리가 물러갔습니다"))
 
 
 ## 시험·디버그용: 지금 습격 시작(F7). 이미 진행 중이면 무시.
@@ -284,7 +284,7 @@ func spawn_roaming_horde() -> int:
 		n += 1
 	roams_spawned += 1
 	if n > 0:
-		EventBus.notification.emit("멀리서 무리 지은 좀비 소리가 들립니다")
+		EventBus.notification.emit(L.t("멀리서 무리 지은 좀비 소리가 들립니다"))
 	return n
 
 
@@ -294,16 +294,16 @@ func _on_structure_damaged(piece: Node, _amount: float) -> void:
 	if _attack_notice_left > 0.0 or not is_instance_valid(piece):
 		return
 	_attack_notice_left = ATTACK_NOTICE_SEC
-	var pname: String = piece.display_name() if piece.has_method("display_name") else "건축물"
-	EventBus.notification.emit("기지가 공격받고 있습니다: %s" % pname)
+	var pname: String = piece.display_name() if piece.has_method("display_name") else L.t("건축물")
+	EventBus.notification.emit(L.t("기지가 공격받고 있습니다: %s") % pname)
 
 
 ## HUD 시계 줄에 붙일 문구.
 func hud_text() -> String:
 	if active:
-		return "  · 습격 웨이브 %d/%d · 남은 습격 좀비 %d" % [waves_spawned, waves_total, alive_raiders()]
+		return L.t("  · 습격 웨이브 %d/%d · 남은 습격 좀비 %d") % [waves_spawned, waves_total, alive_raiders()]
 	if warned_day == WorldTime.day and is_raid_day(WorldTime.day) and raid_day != WorldTime.day:
-		return "  · 오늘 밤 습격"
+		return L.t("  · 오늘 밤 습격")
 	return ""
 
 

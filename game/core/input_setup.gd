@@ -110,7 +110,7 @@ static func is_rebindable(action: String) -> bool:
 static func action_label(action: String) -> String:
 	for r: Array in REBINDABLE:
 		if r[0] == action:
-			return str(r[1])
+			return L.t(str(r[1]))
 	return action
 
 
@@ -178,7 +178,7 @@ static func conflicts(action: String, key: int) -> PackedStringArray:
 			continue
 		for ev in InputMap.action_get_events(other):
 			if ev is InputEventKey and (ev as InputEventKey).physical_keycode == key:
-				out.append(str(r[1]))
+				out.append(L.t(str(r[1])))
 	return out
 
 

@@ -172,16 +172,16 @@ func _conveyor_click(p: Player, aim: Dictionary) -> Dictionary:
 	if link_from == null or not is_instance_valid(link_from):
 		link_from = null
 		if target == null:
-			EventBus.notification.emit("출발 기계를 바라보세요")
-			return {"ok": false, "reason": "출발 기계를 바라보세요"}
+			EventBus.notification.emit(L.t("출발 기계를 바라보세요"))
+			return {"ok": false, "reason": L.t("출발 기계를 바라보세요")}
 		var fs := _factory()
 		var m: FactorySim.Machine = fs.sim.get_machine(target.piece_id) if fs != null else null
 		if m == null or not fs.sim.can_offer(m):
-			var why := "%s에서는 꺼낼 것이 없습니다" % target.display_name()
+			var why := L.t("%s에서는 꺼낼 것이 없습니다") % target.display_name()
 			EventBus.notification.emit(why)
 			return {"ok": false, "reason": why}
 		link_from = target
-		EventBus.notification.emit("출발: %s → 도착 기계를 바라보고 좌클릭 (%s 취소)" % [target.display_name(), _k("rotate_piece")])
+		EventBus.notification.emit(L.t("출발: %s → 도착 기계를 바라보고 좌클릭 (%s 취소)") % [target.display_name(), _k("rotate_piece")])
 		return {"ok": true, "reason": "", "started": true}
 	var res := GameCommands.request_link(p, link_from, target)
 	if res["ok"]:
@@ -228,14 +228,14 @@ func _physics_process(_delta: float) -> void:
 		_update_conveyor_ghost(aim)
 		return
 	if aim.is_empty() or type.is_empty():
-		last_eval = {"ok": false, "reason": "놓을 곳을 바라보세요"}
+		last_eval = {"ok": false, "reason": L.t("놓을 곳을 바라보세요")}
 		_ghost.visible = false
 		return
 	last_eval = bs.evaluate(type, aim, p.global_position, p.rotation.y, rot_steps)
 	var need := lock_reason(type)
 	if not need.is_empty():
 		last_eval["ok"] = false
-		last_eval["reason"] = "연구 필요: " + need
+		last_eval["reason"] = L.t("연구 필요: ") + need
 	var xf: Transform3D = last_eval["xform"]
 	if xf == Transform3D.IDENTITY and not last_eval["ok"]:
 		_ghost.visible = false
@@ -254,11 +254,11 @@ func _update_conveyor_ghost(aim: Dictionary) -> void:
 	if link_from == null or not is_instance_valid(link_from):
 		link_from = null
 		_ghost.visible = false
-		last_eval = {"ok": target != null, "reason": "출발 기계를 바라보고 좌클릭" if target == null else ""}
+		last_eval = {"ok": target != null, "reason": L.t("출발 기계를 바라보고 좌클릭") if target == null else ""}
 		return
 	if target == null or target == link_from:
 		_ghost.visible = false
-		last_eval = {"ok": false, "reason": "도착 기계를 바라보세요"}
+		last_eval = {"ok": false, "reason": L.t("도착 기계를 바라보세요")}
 		return
 	last_eval = fs.evaluate_link(link_from, target)
 	var ends: Array = last_eval.get("ends", [])
@@ -327,40 +327,40 @@ func status_lines() -> PackedStringArray:
 	for i in menu.size():
 		var t: String = menu[i]
 		var key := str((i + 1) % 10) + NBSP if i < SLOT_KEYS else ""  # 1~9, 0, 그 뒤는 마우스 휠로만
-		var label := "%s%s%s" % [key, StructureDB.piece_name(t).replace(" ", NBSP), "(잠김)" if not lock_reason(t).is_empty() else ""]
+		var label := "%s%s%s" % [key, StructureDB.piece_name(t).replace(" ", NBSP), L.t("(잠김)").replace(" ", NBSP) if not lock_reason(t).is_empty() else ""]
 		parts.append("[%s]" % label if i == selected else label)
-	out.append("%s · %s" % [CATEGORY_NAMES[category], "  ".join(parts)])
+	out.append("%s · %s" % [L.t(CATEGORY_NAMES[category]), "  ".join(parts)])
 	var type := selected_type()
 	var fs := _factory()
 	if type == StructureDB.CONVEYOR:
-		var line := "컨베이어: "
+		var line := L.t("컨베이어: ")
 		if link_from != null and is_instance_valid(link_from):
-			line += "%s에서 → " % link_from.display_name()
+			line += L.t("%s에서 → ") % link_from.display_name()
 			if last_eval.has("cost") and not (last_eval["cost"] as Dictionary).is_empty():
 				line += "%.1fm, %s · " % [float(last_eval.get("length", 0.0)), _have_text(p, last_eval["cost"])]
-			line += "연결 가능" if last_eval.get("ok", false) else str(last_eval.get("reason", ""))
+			line += L.t("연결 가능") if last_eval.get("ok", false) else str(last_eval.get("reason", ""))
 		else:
-			line += "출발 기계(채굴기·제작기·보관함)를 바라보고 좌클릭"
+			line += L.t("출발 기계(채굴기·제작기·보관함)를 바라보고 좌클릭")
 		out.append(line)
 	elif not type.is_empty():
 		var c := StructureDB.cost(type, StructureDB.first_tier(type))
-		var state := "놓을 수 있음" if last_eval.get("ok", false) else str(last_eval.get("reason", ""))
+		var state := L.t("놓을 수 있음") if last_eval.get("ok", false) else str(last_eval.get("reason", ""))
 		out.append("%s: %s · %s" % [StructureDB.piece_name(type), _have_text(p, c), state])
 	if target_link > 0 and fs != null:
-		out.append("컨베이어 · %s 철거" % _k("demolish_piece"))
+		out.append(L.t("컨베이어 · %s 철거") % _k("demolish_piece"))
 	elif target_piece != null and is_instance_valid(target_piece):
 		var bs := get_tree().get_first_node_in_group("building_system") as BuildingSystem
-		var line := "%s 내구도 %d/%d" % [target_piece.display_name(), roundi(target_piece.hp), roundi(target_piece.max_hp())]
+		var line := L.t("%s 내구도 %d/%d") % [target_piece.display_name(), roundi(target_piece.hp), roundi(target_piece.max_hp())]
 		if bs != null:
 			var up := bs.upgrade_cost(target_piece)
 			if not up.is_empty():
-				line += " · %s 강화(%s)" % [_k("upgrade_piece"), StructureDB.cost_text(up)]
+				line += L.t(" · %s 강화(%s)") % [_k("upgrade_piece"), StructureDB.cost_text(up)]
 			var rep := bs.repair_cost(target_piece)
 			if not rep.is_empty():
-				line += " · %s 수리(%s)" % [_k("repair_piece"), StructureDB.cost_text(rep)]
-			line += " · %s 철거" % _k("demolish_piece")
+				line += L.t(" · %s 수리(%s)") % [_k("repair_piece"), StructureDB.cost_text(rep)]
+			line += L.t(" · %s 철거") % _k("demolish_piece")
 		out.append(line)
-	out.append("좌클릭 놓기 · 휠/숫자(1~9, 0) 부품 · %s 건축/기계 · %s 회전 · %s 끄기" % [_k("build_category"), _k("rotate_piece"), _k("toggle_build")])
+	out.append(L.t("좌클릭 놓기 · 휠/숫자(1~9, 0) 부품 · %s 건축/기계 · %s 회전 · %s 끄기") % [_k("build_category"), _k("rotate_piece"), _k("toggle_build")])
 	return out
 
 

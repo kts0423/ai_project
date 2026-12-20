@@ -64,11 +64,11 @@ func display_text() -> String:
 		return ""
 	var o := current()
 	if o.is_empty():
-		return "목표 완료! 이제 자유롭게 살아남으세요"
-	var text := "목표 %d/%d: %s" % [step + 1, list().size(), o["text"]]
+		return L.t("목표 완료! 이제 자유롭게 살아남으세요")
+	var text := L.t("목표 %d/%d: %s") % [step + 1, list().size(), L.t(o["text"])]
 	if str(o["kind"]) == "have_item":
 		text += " (%d/%d)" % [mini(_count(str(o["item"])), int(o["count"])), int(o["count"])]
-	return text + "\n" + InputSetup.fill_keys(str(o.get("hint", "")))
+	return text + "\n" + InputSetup.fill_keys(L.t(str(o.get("hint", ""))))
 
 
 func _player() -> Player:
@@ -133,7 +133,7 @@ func _on_event(kind: String, value: String) -> void:
 
 
 func _advance() -> void:
-	EventBus.notification.emit("목표 완료: %s" % current()["text"])
+	EventBus.notification.emit(L.t("목표 완료: %s") % L.t(current()["text"]))
 	step += 1
 	Sfx.play_ui("craft_done")
 	EventBus.objective_changed.emit()

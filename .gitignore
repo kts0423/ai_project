@@ -6,3 +6,4 @@ build/
 *.os
 *.obj
 .sconsign*.dblite
+__pycache__/

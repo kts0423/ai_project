@@ -137,8 +137,12 @@ func can_receive(m: Machine) -> bool:
 func accepts(m: Machine, item: String) -> bool:
 	if m.def.has("capacity"):
 		return true
+	if m.def.has("fuel") and (m.def["fuel"] as Dictionary).has(item):
+		return true
+	if is_burner(m):
+		return CraftingDB.get_recipe(m.recipe).get("inputs", {}).has(item)  # 모닥불: 연료 + 조리 재료
 	if m.def.has("fuel"):
-		return (m.def["fuel"] as Dictionary).has(item)
+		return false
 	if m.def.has("ammo"):
 		return item == str(m.def["ammo"])
 	if m.def.has("station"):
@@ -452,8 +456,30 @@ func _can_start(m: Machine) -> bool:
 	return true
 
 
+## 전기 없이 연료를 태워 일하는 기계(모닥불): 제작소이면서 연료를 받고, 전기를 만들지 않는다.
+func is_burner(m: Machine) -> bool:
+	return m.def.has("station") and m.def.has("fuel") and not m.def.has("power_out")
+
+
+## 지금 불이 붙어 있는가(모닥불의 온기·불빛).
+func is_burning(m: Machine) -> bool:
+	return is_burner(m) and m.enabled and m.fuel_left > 0.0
+
+
+## 모닥불: 켜져 있고 연료가 있으면 계속 탄다(조리하지 않아도). 타는 동안만 조리가 진행된다.
+func _run_burner(m: Machine, dt: float) -> void:
+	if m.enabled:
+		_burn(m, dt)
+	m.power = 1.0 if (m.enabled and m.fuel_left > 0.0) else 0.0
+	_run_crafter(m, dt)
+	if m.enabled and m.power <= 0.0 and m.status in ["no_power", "no_input"]:
+		m.status = "no_fuel"
+
+
 func _run_machine(m: Machine, dt: float, _solar: float) -> void:
-	if m.def.has("produce"):
+	if is_burner(m):
+		_run_burner(m, dt)
+	elif m.def.has("produce"):
 		_run_drill(m, dt)
 	elif m.def.has("station"):
 		_run_crafter(m, dt)

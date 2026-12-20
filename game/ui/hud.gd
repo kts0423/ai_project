@@ -18,9 +18,12 @@ var _help: Label
 var _last_inventory: Inventory
 var _craft_panel: PanelContainer
 var _craft_list: ItemList
+var _research_title: Label
+var _research_list: ItemList
 var _bars: Dictionary = {}
 var _bleed_label: Label
 var _equip_label: Label
+var _objective_label: Label
 var _death_overlay: ColorRect
 var _clock_label: Label
 var _build_label: Label
@@ -47,6 +50,7 @@ func _ready() -> void:
 	EventBus.player_respawned.connect(func() -> void: _set_dead(false))
 	EventBus.equipped_changed.connect(_on_equipped_changed)
 	EventBus.ammo_changed.connect(func(_id: String) -> void: refresh_equip_label())
+	EventBus.objective_changed.connect(refresh_objective)
 	EventBus.machine_opened.connect(open_machine)
 	if not DisplayServer.get_name() == "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -82,7 +86,9 @@ func _build() -> void:
 
 	_build_label = _label(root, "Build", 16)
 	_build_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_place(_build_label, Vector2(0.5, 1), Rect2(-640, -150, 1280, 110))
+	_place(_build_label, Vector2(0.5, 1), Rect2(-350, -200, 700, 160))  # 왼쪽 아래 상태 막대와 겹치지 않게 폭 제한·줄바꿈
+	_build_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_build_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	_build_label.visible = false
 
 	_debug = _label(root, "Debug", 15)
@@ -112,7 +118,7 @@ func _build() -> void:
 
 	_craft_panel = PanelContainer.new()
 	_craft_panel.name = "CraftingPanel"
-	_place(_craft_panel, Vector2(0.5, 0.5), Rect2(-260, -220, 520, 440))
+	_place(_craft_panel, Vector2(0.5, 0.5), Rect2(-350, -290, 700, 580))
 	_craft_panel.visible = false
 	root.add_child(_craft_panel)
 	var cvb := VBoxContainer.new()
@@ -127,6 +133,16 @@ func _build() -> void:
 	_craft_list.add_theme_font_size_override("font_size", 17)
 	_craft_list.item_activated.connect(_on_recipe_activated)
 	cvb.add_child(_craft_list)
+	_research_title = Label.new()
+	_research_title.text = "연구  (작업대 근처 · 더블클릭/Enter로 연구)"
+	_research_title.add_theme_font_size_override("font_size", 20)
+	cvb.add_child(_research_title)
+	_research_list = ItemList.new()
+	_research_list.name = "Research"
+	_research_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_research_list.add_theme_font_size_override("font_size", 16)
+	_research_list.item_activated.connect(_on_research_activated)
+	cvb.add_child(_research_list)
 
 	_mach_panel = PanelContainer.new()
 	_mach_panel.name = "MachinePanel"
@@ -186,6 +202,10 @@ func _build() -> void:
 	_bleed_label.add_theme_color_override("font_color", Color("ff4d4d"))
 	_bleed_label.visible = false
 
+	_objective_label = _label(root, "Objective", 17)
+	_place(_objective_label, Vector2(0.5, 0), Rect2(-320, 42, 640, 56))  # 시계 아래(왼쪽 위는 알림)
+	_objective_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_objective_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.6))
 	_equip_label = _label(root, "Equipped", 16)
 	_place(_equip_label, Vector2(1, 1), Rect2(-316, -64, 300, 26))
 	_equip_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -311,6 +331,7 @@ func set_crafting_open(open: bool) -> void:
 func _update_ui_blocking() -> void:
 	var blocking := inventory_open or crafting_open or machine_open
 	_prompt.visible = not blocking
+	_objective_label.visible = not blocking  # 창과 겹치지 않게
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if blocking else Input.MOUSE_MODE_CAPTURED
 	EventBus.ui_blocking_changed.emit(blocking)
@@ -320,6 +341,9 @@ func _update_ui_blocking() -> void:
 
 func open_machine(piece: Node) -> void:
 	if not piece is StructurePiece:
+		return
+	if bool(MachineDB.get_def(piece.type).get("workbench", false)):
+		set_crafting_open(true)  # 작업대는 제작·연구 창
 		return
 	if inventory_open:
 		set_inventory_open(false)
@@ -348,7 +372,7 @@ func refresh_machine() -> void:
 	if fs == null or _mach_piece == null or not is_instance_valid(_mach_piece) or fs.machine_piece(_mach_piece.piece_id) != _mach_piece:
 		close_machine()
 		return
-	var info := fs.panel_info(_mach_piece.piece_id, p.inventory if p != null else null)
+	var info := fs.panel_info(_mach_piece.piece_id, p.inventory if p != null else null, p.tech if p != null else null)
 	_mach_title.text = "%s  (내구도 %d/%d)" % [info.get("title", ""), roundi(_mach_piece.hp), roundi(_mach_piece.max_hp())]
 	_mach_info.text = "\n".join(info.get("lines", PackedStringArray()))
 	var sel := _mach_list.get_selected_items()
@@ -409,10 +433,63 @@ func _refresh_crafting() -> void:
 	_craft_list.clear()
 	var p := _player()
 	for id in CraftingDB.get_recipe_ids():
-		var ok: bool = p != null and CraftingDB.has_inputs(p.inventory, id)
-		var i := _craft_list.add_item("%s  ←  %s   %s" % [CraftingDB.get_display_name(id), CraftingDB.describe_inputs(id), "[가능]" if ok else "[재료 부족]"])
+		var need: String = p.tech.lock_reason("recipes", id) if p != null else ""
+		var ok: bool = p != null and need.is_empty() and CraftingDB.has_inputs(p.inventory, id)
+		var tag := "[연구 필요: %s]" % need if not need.is_empty() else ("[가능]" if ok else "[재료 부족]")
+		var i := _craft_list.add_item("%s  ←  %s   %s" % [CraftingDB.get_display_name(id), CraftingDB.describe_inputs(id), tag])
 		_craft_list.set_item_metadata(i, id)
-		_craft_list.set_item_custom_fg_color(i, Color(0.95, 0.95, 0.9) if ok else Color(0.5, 0.5, 0.5))
+		_craft_list.set_item_custom_fg_color(i, Color(0.95, 0.95, 0.9) if ok else (Color(0.5, 0.5, 0.5) if need.is_empty() else Color(0.55, 0.45, 0.35)))
+	_refresh_research()
+
+
+## 연구 목록: 새 게임(진행 요소 켜짐)에서만 보인다.
+func _refresh_research() -> void:
+	_research_list.clear()
+	var p := _player()
+	var on: bool = p != null and p.tech.enabled
+	_research_title.visible = on
+	_research_list.visible = on
+	if not on:
+		return
+	var fs := get_tree().get_first_node_in_group("factory_system") as FactorySystem
+	var near: bool = fs != null and fs.has_machine_near("workbench", p.global_position, TechDB.workbench_range)
+	for id in TechDB.order:
+		var t := TechDB.get_tech(id)
+		if t["start"]:
+			continue
+		var tag := ""
+		var ok := false
+		if p.tech.unlocked.has(id):
+			tag = "[완료]"
+		else:
+			var block: String = p.tech.research_block(id)
+			if not block.is_empty():
+				tag = "[%s]" % block
+			elif not near:
+				tag = "[작업대 근처에서]"
+			else:
+				var has_all := true
+				for item: String in t["cost"]:
+					has_all = has_all and p.inventory.count_item(item) >= int(t["cost"][item])
+				ok = has_all
+				tag = "[연구 가능]" if has_all else "[재료 부족]"
+		var i := _research_list.add_item("%s — %s  ←  %s   %s" % [t["name"], t["desc"], StructureDB.cost_text(t["cost"]), tag])
+		_research_list.set_item_metadata(i, id)
+		_research_list.set_item_custom_fg_color(i, Color(0.6, 0.85, 0.6) if p.tech.unlocked.has(id) else (Color(0.95, 0.95, 0.9) if ok else Color(0.5, 0.5, 0.5)))
+
+
+func _on_research_activated(index: int) -> void:
+	var p := _player()
+	if p != null:
+		GameCommands.request_research(p, _research_list.get_item_metadata(index))
+		_refresh_crafting()
+
+
+func get_research_lines() -> PackedStringArray:
+	var out: PackedStringArray = []
+	for i in _research_list.item_count:
+		out.append(_research_list.get_item_text(i))
+	return out
 
 
 func get_clock_text() -> String:
@@ -449,6 +526,15 @@ func _on_player_damaged(amount: float) -> void:
 
 func _on_equipped_changed(_item_id: String) -> void:
 	refresh_equip_label()
+
+
+func refresh_objective() -> void:
+	var p := _player()
+	_objective_label.text = p.objectives.display_text() if p != null and p.get("objectives") != null else ""
+
+
+func get_objective_text() -> String:
+	return _objective_label.text
 
 
 ## "장착: 권총 8/12 (예비 20)" — 총이면 탄창/최대(인벤토리 탄약), 재장전 중이면 표시.
@@ -495,6 +581,7 @@ func _on_focus_changed(prompt: String) -> void:
 func _on_inventory_changed(inv: Inventory) -> void:
 	_last_inventory = inv
 	refresh_equip_label()  # 예비 탄약 수
+	refresh_objective()  # 모은 개수
 	if inventory_open:
 		_refresh_inventory()
 	if crafting_open:

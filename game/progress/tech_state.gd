@@ -1,0 +1,71 @@
+## 플레이어 한 명의 기술 해금 상태(멀티플레이에서도 플레이어마다 따로).
+## enabled = false면 진행 요소 없이 모두 해금(예전 세이브·시험용 기본값). 새 게임은 start_new()로 시작 기술만.
+class_name TechState
+extends RefCounted
+
+var enabled := false
+var unlocked: Dictionary = {}  # 기술 id -> true
+
+
+func start_new() -> void:
+	enabled = true
+	unlocked.clear()
+	for id in TechDB.start_techs():
+		unlocked[id] = true
+
+
+func has_tech(id: String) -> bool:
+	return not enabled or unlocked.has(id)
+
+
+## 제작법·부품·기계·등급(kind = "recipes" | "pieces" | "machines" | "tiers")을 지금 쓸 수 있는가.
+func is_unlocked(kind: String, id: String) -> bool:
+	if not enabled:
+		return true
+	var t := TechDB.unlocked_by(kind, id)
+	return t.is_empty() or unlocked.has(t)
+
+
+## 잠겨 있으면 필요한 기술 이름, 쓸 수 있으면 "".
+func lock_reason(kind: String, id: String) -> String:
+	return "" if is_unlocked(kind, id) else TechDB.tech_name(TechDB.unlocked_by(kind, id))
+
+
+## 연구할 수 없는 이유(재료·작업대 제외). 연구 가능하면 "".
+func research_block(id: String) -> String:
+	if not TechDB.has_tech(id):
+		return "없는 기술"
+	if not enabled or unlocked.has(id):
+		return "이미 연구함"
+	var missing: PackedStringArray = []
+	for r: String in TechDB.get_tech(id)["requires"]:
+		if not unlocked.has(r):
+			missing.append(TechDB.tech_name(r))
+	if not missing.is_empty():
+		return "먼저 연구: " + ", ".join(missing)
+	return ""
+
+
+func unlock(id: String) -> void:
+	unlocked[id] = true
+
+
+func to_dict() -> Dictionary:
+	var ids: Array = unlocked.keys()
+	ids.sort()
+	return {"enabled": enabled, "unlocked": ids}
+
+
+## 세이브에서 복원. 정보가 없으면(예전 세이브) 모두 해금 상태.
+func from_dict(d: Variant) -> void:
+	unlocked.clear()
+	enabled = false
+	if typeof(d) != TYPE_DICTIONARY:
+		return
+	enabled = bool(d.get("enabled", false))
+	for id: Variant in d.get("unlocked", []):
+		if TechDB.has_tech(str(id)):
+			unlocked[str(id)] = true
+	if enabled:
+		for id in TechDB.start_techs():
+			unlocked[id] = true

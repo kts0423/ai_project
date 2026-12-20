@@ -35,6 +35,10 @@ var sprint_input := false
 
 var inventory: Inventory
 var stats: SurvivalStats
+## 기술 해금 상태(새 게임만 진행 요소가 켜짐)
+var tech := TechState.new()
+## 새 게임 첫 목표 안내
+var objectives: Objectives
 var spawn_position := Vector3.ZERO
 var build: BuildMode
 ## 장착한 무기·도구 아이템 id. 빈 문자열이면 맨손.
@@ -89,6 +93,9 @@ func _ready() -> void:
 	build = BuildMode.new()
 	build.name = "BuildMode"
 	add_child(build)
+	objectives = Objectives.new()
+	objectives.name = "Objectives"
+	add_child(objectives)
 	_camera_base = camera.position
 	Settings.changed.connect(apply_settings)
 	apply_settings()
@@ -202,7 +209,7 @@ func _physics_process(delta: float) -> void:
 	_update_view_bob(delta)
 
 	var moving := Vector2(velocity.x, velocity.z).length() > 0.5
-	stats.tick(delta, is_sprinting and moving, WorldTime.ambient_temperature(), WorldTime.is_wet() and not is_sheltered())
+	stats.tick(delta, is_sprinting and moving, WorldTime.ambient_temperature() + warmth(), WorldTime.is_wet() and not is_sheltered())
 
 	if global_position.y < FALL_RESPAWN_Y:
 		respawn()
@@ -443,6 +450,12 @@ func apply_damage(amount: float, bleed := false) -> void:
 	EventBus.player_damaged.emit(amount)
 
 
+## 주변 모닥불에서 받는 온기(°C).
+func warmth() -> float:
+	var fs := get_tree().get_first_node_in_group("factory_system") as FactorySystem
+	return fs.warmth_at(global_position) if fs != null else 0.0
+
+
 ## 머리 위에 막는 것이 있으면 비를 피한다(Phase 4 건축 지붕도 같은 방식으로 인정).
 func is_sheltered() -> bool:
 	var from := global_position + Vector3.UP * 1.0
@@ -568,6 +581,8 @@ func save_state() -> Dictionary:
 		"stats": stats.to_dict(),
 		"equipped": equipped_id,
 		"gun_mag": gun_mag.duplicate(),
+		"tech": tech.to_dict(),
+		"objectives": objectives.to_dict(),
 	}
 
 
@@ -586,6 +601,8 @@ func load_state(data: Dictionary) -> void:
 		stats.from_dict(data["stats"])
 	else:
 		stats.reset()
+	tech.from_dict(data.get("tech"))  # 없으면(예전 세이브) 모두 해금
+	objectives.from_dict(data.get("objectives"))  # 없으면 안내 없음
 	gun_mag = {}
 	var mags: Variant = data.get("gun_mag", {})
 	if typeof(mags) == TYPE_DICTIONARY:

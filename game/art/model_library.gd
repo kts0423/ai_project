@@ -161,6 +161,16 @@ static func held_parts(item_id: String) -> Array:
 	return _variants[key]
 
 
+## 기계 모델(data/models.json "machines", 작업대·모닥불). 설정이 없으면 [](상자 모양 그대로).
+static func machine_parts(type: String) -> Array:
+	_ensure()
+	var key := "machines/" + type
+	if not _variants.has(key):
+		var spec: Dictionary = cfg.get("machines", {}).get(type, {})
+		_variants[key] = build(spec) if not spec.is_empty() else []
+	return _variants[key]
+
+
 ## 모델 파일이 없는 손 무기(쇠파이프·나무 몽둥이)용 단순 원기둥 {shape, top_radius, bottom_radius, height, color, metallic}.
 ## 다른 손 모델처럼 앞(-Z)으로 뻗고 가운데가 원점이다(top 쪽이 앞).
 static func primitive_parts(p: Dictionary) -> Array:
@@ -255,7 +265,7 @@ static func validate() -> PackedStringArray:
 	for pack: String in cfg.get("palettes", {}):
 		if not ResourceLoader.exists(str(cfg["palettes"][pack])):
 			out.append("팔레트 없음: %s" % cfg["palettes"][pack])
-	for group: String in ["resources", "held", "containers"]:
+	for group: String in ["resources", "held", "containers", "machines"]:
 		var g: Dictionary = cfg.get(group, {})
 		for key: String in g:
 			if key.begins_with("_"):

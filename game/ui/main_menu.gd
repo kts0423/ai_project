@@ -77,11 +77,13 @@ func _button(text: String, cb: Callable) -> Button:
 
 func _on_continue() -> void:
 	SaveSystem.pending_load_slot = SaveSystem.latest_slot()
+	SaveSystem.pending_new_game = false
 	get_tree().change_scene_to_file(WORLD_SCENE)
 
 
 func _on_new_game() -> void:
 	SaveSystem.pending_load_slot = ""
+	SaveSystem.pending_new_game = true
 	get_tree().change_scene_to_file(WORLD_SCENE)
 
 

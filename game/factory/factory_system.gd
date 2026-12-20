@@ -24,6 +24,7 @@ var _wire_mesh: ImmediateMesh
 var _wires_dirty := true
 var _turrets: Dictionary = {}  # piece id -> {"cool", "scan", "target", "flash"}
 var _lamp_status: Dictionary = {}  # piece id -> 마지막 상태
+var _fire_on: Dictionary = {}  # 모닥불 piece id -> 불 켜짐
 var _last_pos: Dictionary = {}  # piece id -> 위치(부서진 뒤 내용물 떨어뜨릴 곳)
 
 
@@ -86,6 +87,7 @@ func detach_machine(id: int) -> Dictionary:
 		_remove_view(lid)
 	_turrets.erase(id)
 	_lamp_status.erase(id)
+	_fire_on.erase(id)
 	_last_pos.erase(id)
 	_wires_dirty = true
 	return r["contents"]
@@ -112,6 +114,7 @@ func _reset_from_pieces() -> void:
 	sim = FactorySim.new()
 	_turrets.clear()
 	_lamp_status.clear()
+	_fire_on.clear()
 	_last_pos.clear()
 	if _bs != null:
 		var ids := _bs.pieces.keys()
@@ -236,6 +239,15 @@ func _update_lamps() -> void:
 			p.set_lamp(lamp_color(m.status))
 			if m.type == "generator":
 				_set_hum(p, m.status == "working")
+	for id: int in sim.machines:
+		var m: FactorySim.Machine = sim.machines[id]
+		if sim.is_burner(m):
+			var on := sim.is_burning(m)
+			if _fire_on.get(id, not on) != on:
+				_fire_on[id] = on
+				var p := machine_piece(id)
+				if p != null:
+					p.set_fire(on)
 
 
 ## 돌아가는 발전기 소음(반복 소리를 기계에 붙여 두고 켜고 끈다).
@@ -384,7 +396,8 @@ func short_status(id: int) -> String:
 
 
 ## 기계 창 내용: {title, lines, actions:[{label, kind, item, recipe}]}
-func panel_info(id: int, inv: Inventory) -> Dictionary:
+## tech를 주면 잠긴 제작법은 바꾸기 순환에서 건너뛴다.
+func panel_info(id: int, inv: Inventory, tech: TechState = null) -> Dictionary:
 	var m: FactorySim.Machine = sim.machines.get(id)
 	if m == null:
 		return {}
@@ -410,6 +423,8 @@ func panel_info(id: int, inv: Inventory) -> Dictionary:
 		for f: String in m.def["fuel"]:
 			fuels.append("%s(%d초)" % [ItemDB.get_display_name(f), int(m.def["fuel"][f])])
 		lines.append("연료: %s · 타는 중 %d초 남음" % [", ".join(fuels), ceili(m.fuel_left)])
+	if m.def.has("warmth_radius"):
+		lines.append("온기: 불이 타는 동안 반경 %dm 안에서 +%d°C" % [int(m.def["warmth_radius"]), int(m.def.get("warmth_c", 0))])
 	if m.def.has("produce"):
 		lines.append("채굴: %d초마다 %s, %d번마다 %s" % [int(m.def["cycle"]), _items_text(m.def["produce"]), int(m.def.get("bonus_every", 0)), _items_text(m.def.get("bonus", {}))])
 	if m.def.has("station"):
@@ -417,8 +432,12 @@ func panel_info(id: int, inv: Inventory) -> Dictionary:
 		lines.append("제작법: %s ← %s (%d초)" % [CraftingDB.get_display_name(m.recipe), CraftingDB.describe_inputs(m.recipe), int(CraftingDB.recipe_time(m.recipe))])
 		if not r.is_empty() and MachineDB.recipes_for(m.type).size() > 1:
 			var rs := MachineDB.recipes_for(m.type)
-			var nxt: String = rs[(rs.find(m.recipe) + 1) % rs.size()]
-			actions.append({"label": "제작법 바꾸기 → %s" % CraftingDB.get_display_name(nxt), "kind": "recipe", "recipe": nxt})
+			var at := rs.find(m.recipe)
+			for step in range(1, rs.size()):
+				var nxt: String = rs[(at + step) % rs.size()]
+				if tech == null or tech.is_unlocked("recipes", nxt):
+					actions.append({"label": "제작법 바꾸기 → %s" % CraftingDB.get_display_name(nxt), "kind": "recipe", "recipe": nxt})
+					break
 	if m.def.has("ammo"):
 		lines.append("사거리 %dm · 한 발 피해 %d · 탄약 1개/발" % [int(m.def.get("range", 0)), int(m.def.get("damage", 0))])
 	var ins := 0
@@ -509,3 +528,26 @@ func load_state(d: Dictionary) -> void:
 			sim.apply_link_items(sim.links[lid], e.get("items", []))
 	sim.next_link_id = maxi(sim.next_link_id, int(d.get("next_link_id", 1)))
 	_wires_dirty = true
+
+
+## 이 위치가 받는 모닥불 온기(°C, 주변 기온에 더한다). 가까울수록 크고 반경 밖은 0.
+func warmth_at(pos: Vector3) -> float:
+	var best := 0.0
+	for m: FactorySim.Machine in sim.machines.values():
+		if not sim.is_burning(m):
+			continue
+		var r := float(m.def.get("warmth_radius", 0.0))
+		var d := Vector2(pos.x - m.pos.x, pos.z - m.pos.z).length()
+		if r <= 0.0 or d > r or absf(pos.y - m.pos.y) > 3.0:
+			continue
+		var k := clampf((r - d) / (r * 0.6), 0.0, 1.0)  # 반경의 40% 안쪽은 최대
+		best = maxf(best, float(m.def.get("warmth_c", 0.0)) * k)
+	return best
+
+
+## pos에서 range_m 안에 이 종류의 기계가 있는가(작업대 근처 연구 등).
+func has_machine_near(type: String, pos: Vector3, range_m: float) -> bool:
+	for m: FactorySim.Machine in sim.machines.values():
+		if m.type == type and m.pos.distance_to(pos) <= range_m:
+			return true
+	return false

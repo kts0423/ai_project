@@ -84,6 +84,7 @@ func request_loot(player: Node, container: Node) -> int:
 		if leftover > 0:
 			left.append({"item": id, "qty": leftover})
 	container.set_items(left)
+	EventBus.container_looted.emit()
 	var cname: String = container.display_name()
 	if total > 0:
 		EventBus.notification.emit("%s: %s 획득" % [cname, ", ".join(got_parts)])
@@ -139,6 +140,8 @@ func request_craft(player: Node, recipe_id: String) -> bool:
 	if not CraftingDB.is_hand_recipe(recipe_id):
 		EventBus.notification.emit("기계에서만 만들 수 있습니다")
 		return false
+	if not _tech_ok(player, "recipes", recipe_id):
+		return false
 	if not CraftingDB.has_inputs(player.inventory, recipe_id):
 		EventBus.notification.emit("재료가 부족합니다")
 		return false
@@ -148,6 +151,45 @@ func request_craft(player: Node, recipe_id: String) -> bool:
 	EventBus.notification.emit("%s 제작 완료" % CraftingDB.get_display_name(recipe_id))
 	Sfx.play_ui("craft_done")
 	EventBus.noise_emitted.emit(player.global_position, 3.0)
+	EventBus.item_crafted.emit(recipe_id)
+	return true
+
+
+## 기술로 잠겨 있으면 알림을 띄우고 false.
+func _tech_ok(player: Node, kind: String, id: String) -> bool:
+	var need: String = player.tech.lock_reason(kind, id)
+	if need.is_empty():
+		return true
+	EventBus.notification.emit("연구 필요: %s" % need)
+	return false
+
+
+## 건축 메뉴 항목(부품 또는 기계)이 잠겼는지 확인.
+func _place_tech_ok(player: Node, type: String) -> bool:
+	return _tech_ok(player, "machines" if StructureDB.machine_menu.has(type) else "pieces", type)
+
+
+## 기술 연구: 선행 기술·작업대 근처·재료를 확인하고 재료를 써서 해금한다.
+func request_research(player: Node, tech_id: String) -> bool:
+	if not _alive(player):
+		return false
+	var block: String = player.tech.research_block(tech_id)
+	if not block.is_empty():
+		EventBus.notification.emit(block)
+		return false
+	var fs := _factory()
+	if fs == null or not fs.has_machine_near("workbench", player.global_position, TechDB.workbench_range):
+		EventBus.notification.emit("작업대 근처에서 연구할 수 있습니다")
+		return false
+	var c: Dictionary = TechDB.get_tech(tech_id)["cost"]
+	if not _has_all(player, c):
+		EventBus.notification.emit("재료 부족: %s" % StructureDB.cost_text(c))
+		return false
+	_take_all(player, c)
+	player.tech.unlock(tech_id)
+	EventBus.notification.emit("연구 완료: %s (%s)" % [TechDB.tech_name(tech_id), TechDB.get_tech(tech_id)["desc"]])
+	Sfx.play_ui("craft_done")
+	EventBus.tech_unlocked.emit(tech_id)
 	return true
 
 
@@ -320,6 +362,9 @@ func request_place(player: Node, type: String, aim: Dictionary, rot_steps := 0) 
 	if aim.is_empty() or player.get_eye_position().distance_to(aim["position"]) > MAX_BUILD_DISTANCE:
 		out["reason"] = "너무 멉니다"
 		return out
+	if not _place_tech_ok(player, type):
+		out["reason"] = "연구 필요"
+		return out
 	var ev := bs.evaluate(type, aim, player.global_position, player.rotation.y, rot_steps)
 	if not ev["ok"]:
 		out["reason"] = ev["reason"]
@@ -335,6 +380,7 @@ func request_place(player: Node, type: String, aim: Dictionary, rot_steps := 0) 
 	if out["piece"] != null:
 		Sfx.play("build_place", out["piece"].global_position)
 		Fx.burst("dust", out["piece"].global_position + Vector3.UP * 0.2)
+		EventBus.structure_built.emit(type)
 	out["ok"] = true
 	EventBus.noise_emitted.emit(player.global_position, BUILD_NOISE)
 	return out
@@ -356,6 +402,8 @@ func request_upgrade(player: Node, piece: Node) -> bool:
 	var nt := StructureDB.next_tier(piece.type, piece.tier)
 	if nt.is_empty():
 		EventBus.notification.emit("더 강화할 수 없습니다")
+		return false
+	if not _tech_ok(player, "tiers", nt):
 		return false
 	var c := StructureDB.cost(piece.type, nt)
 	if not _has_all(player, c):
@@ -476,6 +524,8 @@ func request_machine_recipe(player: Node, piece: Node, recipe_id: String) -> boo
 	var m := _machine_ok(player, piece)
 	if m == null:
 		return false
+	if not _tech_ok(player, "recipes", recipe_id):
+		return false
 	if not _factory().sim.set_recipe(m, recipe_id):
 		return false
 	EventBus.notification.emit("제작법: %s" % CraftingDB.get_display_name(recipe_id))
@@ -503,6 +553,9 @@ func request_link(player: Node, from: Node, to: Node) -> Dictionary:
 		return out
 	if fs.machine_piece(from.piece_id) != from or fs.machine_piece(to.piece_id) != to:
 		out["reason"] = "기계에만 연결할 수 있습니다"
+		return out
+	if not _tech_ok(player, "machines", "conveyor"):
+		out["reason"] = "연구 필요"
 		return out
 	if player.get_eye_position().distance_to(to.global_position) > MAX_BUILD_DISTANCE + 1.5:
 		out["reason"] = "너무 멉니다"

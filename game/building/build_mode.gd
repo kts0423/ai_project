@@ -10,6 +10,10 @@ const AIM_MASK := 1 | 16
 ## 철거 대상 찾기(컨베이어는 2번 층)
 const TARGET_MASK := 1 | 2 | 16
 const CATEGORY_NAMES := ["건축", "기계"]
+## 숫자 키로 고를 수 있는 칸 수(1~9, 0 = 10번째)
+const SLOT_KEYS := 10
+## 줄바꿈 때 번호와 이름이 갈라지지 않게
+const NBSP := "\u00a0"
 
 signal changed
 
@@ -145,7 +149,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			target_piece = null
 	else:
 		handled = false
-		for i in 9:
+		for i in SLOT_KEYS:
 			if event.is_action_pressed("build_slot_%d" % (i + 1)):
 				select(i)
 				handled = true
@@ -228,6 +232,10 @@ func _physics_process(_delta: float) -> void:
 		_ghost.visible = false
 		return
 	last_eval = bs.evaluate(type, aim, p.global_position, p.rotation.y, rot_steps)
+	var need := lock_reason(type)
+	if not need.is_empty():
+		last_eval["ok"] = false
+		last_eval["reason"] = "연구 필요: " + need
 	var xf: Transform3D = last_eval["xform"]
 	if xf == Transform3D.IDENTITY and not last_eval["ok"]:
 		_ghost.visible = false
@@ -297,6 +305,14 @@ func _update_ghost(type: String, depth: float, ok: bool) -> void:
 			c.material_override = _mat_ok if ok else _mat_bad
 
 
+## 메뉴 항목이 기술로 잠겼으면 필요한 기술 이름, 아니면 "".
+func lock_reason(type: String) -> String:
+	var p := player()
+	if p == null:
+		return ""
+	return p.tech.lock_reason("machines" if StructureDB.machine_menu.has(type) else "pieces", type)
+
+
 ## HUD용 요약 문장들.
 func status_lines() -> PackedStringArray:
 	var out: PackedStringArray = []
@@ -305,7 +321,8 @@ func status_lines() -> PackedStringArray:
 	var menu := menu_list()
 	for i in menu.size():
 		var t: String = menu[i]
-		var label := "%d %s" % [i + 1, StructureDB.piece_name(t)]
+		var key := str((i + 1) % 10) + NBSP if i < SLOT_KEYS else ""  # 1~9, 0, 그 뒤는 마우스 휠로만
+		var label := "%s%s%s" % [key, StructureDB.piece_name(t).replace(" ", NBSP), "(잠김)" if not lock_reason(t).is_empty() else ""]
 		parts.append("[%s]" % label if i == selected else label)
 	out.append("%s · %s" % [CATEGORY_NAMES[category], "  ".join(parts)])
 	var type := selected_type()
@@ -338,7 +355,7 @@ func status_lines() -> PackedStringArray:
 				line += " · G 수리(%s)" % StructureDB.cost_text(rep)
 			line += " · X 철거"
 		out.append(line)
-	out.append("좌클릭 놓기 · 휠/1~9 부품 · T 건축/기계 · R 회전 · B 끄기")
+	out.append("좌클릭 놓기 · 휠/숫자(1~9, 0) 부품 · T 건축/기계 · R 회전 · B 끄기")
 	return out
 
 

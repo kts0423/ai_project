@@ -22,6 +22,13 @@ signal player_respawned
 signal equipped_changed(item_id: String)
 ## 총 탄창·재장전 상태가 바뀜(HUD 표시용).
 signal ammo_changed(item_id: String)
+## 진행: 기술 연구 완료, 손 제작, 건축·기계 설치, 상자 뒤짐(목표 안내가 구독).
+signal tech_unlocked(tech_id: String)
+signal item_crafted(recipe_id: String)
+signal structure_built(type: String)
+signal container_looted
+## 첫 목표 안내가 바뀜(HUD).
+signal objective_changed
 ## 좀비.
 signal zombie_killed(type_id: String, position: Vector3)
 ## 소리 발생(좀비 AI가 Phase 2부터 구독한다).

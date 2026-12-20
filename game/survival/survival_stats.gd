@@ -188,6 +188,10 @@ func apply_effects(effects: Dictionary) -> bool:
 				if bool(v):
 					bleeding = false
 					applied = true
+			"body_temp":
+				var t: Dictionary = cfg.get("temperature", {})
+				body_temp = clampf(body_temp + float(v), float(t.get("min", 30.0)), float(t.get("normal", 37.0)) + 0.5)
+				applied = true
 			_:
 				push_warning("SurvivalStats: 모르는 효과 '%s'" % key)
 	if health <= 0.0:

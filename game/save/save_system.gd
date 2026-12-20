@@ -9,6 +9,8 @@ const QUICK_SLOT := "quicksave"
 const AUTOSAVE_SLOT := "autosave"
 ## 시작 메뉴 "이어하기": 다음에 열리는 월드가 이 슬롯을 불러온다
 var pending_load_slot := ""
+## 시작 메뉴의 "새 게임"으로 들어왔음(월드가 기술 진행·첫 목표를 켠다).
+var pending_new_game := false
 
 
 func get_save_path(slot: String) -> String:

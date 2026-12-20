@@ -43,6 +43,15 @@
 			"name": "자동 포탑", "size": [1.0, 1.5, 1.0], "color": "#59626b",
 			"power_in": 15, "ammo": "ammo", "buffer": 100,
 			"range": 20.0, "damage": 22.0, "interval": 0.5, "noise": 14.0, "min_power": 0.5
+		},
+		"workbench": {
+			"name": "작업대", "size": [1.1, 0.95, 1.0], "color": "#7a5a35",
+			"workbench": true
+		},
+		"campfire": {
+			"name": "모닥불", "size": [1.2, 0.45, 1.2], "color": "#4a3c30",
+			"station": "campfire", "fuel": {"wood": 40.0}, "buffer": 20,
+			"warmth_radius": 5.0, "warmth_c": 18.0
 		}
 	},
 	"default_link_range": 3.5

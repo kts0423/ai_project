@@ -26,8 +26,10 @@
 		"smelter": {"class": "machine", "base_hp": 450, "cost": {"machine": {"stone": 30, "scrap_metal": 6}}},
 		"assembler": {"class": "machine", "base_hp": 400, "cost": {"machine": {"metal_plate": 8, "wood": 15}}},
 		"storage": {"class": "machine", "base_hp": 250, "cost": {"machine": {"wood": 20}}},
-		"turret": {"class": "machine", "base_hp": 350, "cost": {"machine": {"metal_plate": 12, "scrap_metal": 10}}}
+		"turret": {"class": "machine", "base_hp": 350, "cost": {"machine": {"metal_plate": 12, "scrap_metal": 10}}},
+		"workbench": {"class": "machine", "base_hp": 250, "cost": {"machine": {"wood": 20, "stone": 10}}},
+		"campfire": {"class": "machine", "base_hp": 150, "cost": {"machine": {"wood": 8, "stone": 6}}}
 	},
 	"menu": ["foundation", "wall", "doorway", "window", "floor", "stairs", "door", "spikes"],
-	"machine_menu": ["generator", "solar_panel", "power_pole", "drill", "smelter", "assembler", "storage", "turret", "conveyor"]
+	"machine_menu": ["workbench", "campfire", "storage", "generator", "solar_panel", "power_pole", "drill", "smelter", "assembler", "turret", "conveyor"]
 }

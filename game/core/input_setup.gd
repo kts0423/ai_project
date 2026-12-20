@@ -32,6 +32,7 @@ const DEFAULT_KEYS := {
 	"build_slot_7": [KEY_7],
 	"build_slot_8": [KEY_8],
 	"build_slot_9": [KEY_9],
+	"build_slot_10": [KEY_0],
 	"build_category": [KEY_T],
 	"debug_raid": [KEY_F7],
 }

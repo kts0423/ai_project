@@ -25,7 +25,10 @@ func _ready() -> void:
 	EventBus.game_loaded.connect(_on_game_loaded)
 	Settings.changed.connect(_apply_settings)
 	_apply_settings()
-	# 시작 메뉴의 "이어하기"로 들어왔으면 저장을 불러온다
+	# 시작 메뉴의 "새 게임"이면 기술 진행·첫 목표를 켜고, "이어하기"면 저장을 불러온다
+	if SaveSystem.pending_new_game:
+		SaveSystem.pending_new_game = false
+		start_new_game()
 	if not SaveSystem.pending_load_slot.is_empty():
 		var slot := SaveSystem.pending_load_slot
 		SaveSystem.pending_load_slot = ""
@@ -67,6 +70,14 @@ func _physics_process(_delta: float) -> void:
 		rescued_count += 1
 
 
+## 새 게임: 기술은 기초만, 첫 목표 안내 시작.
+func start_new_game() -> void:
+	var player := get_node_or_null("Player") as Player
+	if player != null:
+		player.tech.start_new()
+		player.objectives.start_new()
+
+
 ## 지금 위치의 바이옴 이름(HUD 표시용).
 func biome_name_at(pos: Vector3) -> String:
 	return chunks.gen.biome_name(chunks.gen.biome(pos.x, pos.z))
@@ -89,9 +100,22 @@ func _selfcheck_art() -> String:
 			held_models += 1
 	if not errs.is_empty():
 		return "FAIL(%s)" % ", ".join(errs)
-	if not zombie_model or container_models == 0 or held_models == 0:
-		return "FAIL(zombie_model=%s containers=%d held=%d)" % [zombie_model, container_models, held_models]
-	return "OK(zombie model, %d container models, %d held models)" % [container_models, held_models]
+	var machine_models := 0  # 모델을 쓰는 기계(작업대·모닥불)
+	for t: String in ModelLibrary.cfg.get("machines", {}):
+		if not t.begins_with("_") and not ModelLibrary.machine_parts(t).is_empty():
+			machine_models += 1
+	if not zombie_model or container_models == 0 or held_models == 0 or machine_models == 0:
+		return "FAIL(zombie_model=%s containers=%d held=%d machines=%d)" % [zombie_model, container_models, held_models, machine_models]
+	return "OK(zombie model, %d container models, %d held models, %d machine models)" % [container_models, held_models, machine_models]
+
+
+## 진행 요소 데이터(기술·첫 목표) 점검.
+func _selfcheck_progress() -> String:
+	var errs := TechDB.validate()
+	errs.append_array(Objectives.validate())
+	if not errs.is_empty():
+		return "FAIL(%s)" % ", ".join(errs)
+	return "OK(%d techs, %d objectives)" % [TechDB.order.size(), Objectives.list().size()]
 
 
 ## 내보낸 실행 파일 자체 점검: 게임 -- --selfcheck
@@ -118,6 +142,7 @@ func _run_selfcheck() -> void:
 	var factory_result := _selfcheck_factory()
 	var raid_result := _selfcheck_raid()
 	var art_result := _selfcheck_art()
+	var progress_result := _selfcheck_progress()
 	var lines: PackedStringArray = [
 		"engine=%s" % Engine.get_version_info()["string"],
 		"scene=open_world",
@@ -137,6 +162,7 @@ func _run_selfcheck() -> void:
 		"factory=%s" % factory_result,
 		"raid=%s" % raid_result,
 		"art=%s" % art_result,
+		"progress=%s" % progress_result,
 		"audio=%s" % ("OK(%d sounds)" % Sfx.cfg.get("sounds", {}).size() if Sfx.validate().is_empty() else "FAIL(%s)" % ", ".join(Sfx.validate())),
 		"native=%s" % NativeStatus.describe(),
 		"fps=%d" % Engine.get_frames_per_second(),
@@ -144,7 +170,7 @@ func _run_selfcheck() -> void:
 	var ok: bool = player.is_on_floor() and ItemDB.get_all_ids().size() > 0 \
 		and ItemDB.load_errors.is_empty() and CraftingDB.load_errors.is_empty() and LootDB.load_errors.is_empty() \
 		and StructureDB.load_errors.is_empty() and build_result.begins_with("OK") \
-		and MachineDB.load_errors.is_empty() and factory_result.begins_with("OK") and raid_result.begins_with("OK") and Sfx.validate().is_empty() and art_result.begins_with("OK") \
+		and MachineDB.load_errors.is_empty() and factory_result.begins_with("OK") and raid_result.begins_with("OK") and Sfx.validate().is_empty() and art_result.begins_with("OK") and progress_result.begins_with("OK") \
 		and chunks.chunks.size() >= 9 and nav_ok and spawner.active_count() > 0 and buildings > 0
 	lines.append("RESULT=%s" % ("PASS" if ok else "FAIL"))
 	var text := "\n".join(lines)

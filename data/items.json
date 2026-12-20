@@ -251,6 +251,66 @@
 			"max_stack": 30,
 			"weight": 0.05,
 			"color": "#a8342a"
+		},
+		{
+			"id": "first_aid_kit",
+			"name": "구급상자",
+			"category": "medical",
+			"max_stack": 5,
+			"weight": 0.4,
+			"color": "#d94040",
+			"use": {
+				"health": 45,
+				"stop_bleeding": true
+			}
+		},
+		{
+			"id": "painkillers",
+			"name": "진통제",
+			"category": "medical",
+			"max_stack": 10,
+			"weight": 0.05,
+			"color": "#e8e0c0",
+			"use": {
+				"health": 20
+			}
+		},
+		{
+			"id": "energy_bar",
+			"name": "에너지 바",
+			"category": "food",
+			"max_stack": 10,
+			"weight": 0.1,
+			"color": "#b5813a",
+			"use": {
+				"hunger": 20,
+				"stamina": 40
+			}
+		},
+		{
+			"id": "berry_jam",
+			"name": "산딸기 잼",
+			"category": "food",
+			"max_stack": 10,
+			"weight": 0.3,
+			"color": "#7a1f3d",
+			"use": {
+				"hunger": 28,
+				"thirst": 4
+			}
+		},
+		{
+			"id": "hot_canned_food",
+			"name": "데운 통조림",
+			"category": "food",
+			"max_stack": 10,
+			"weight": 0.5,
+			"color": "#d0663a",
+			"use": {
+				"hunger": 45,
+				"thirst": -3,
+				"body_temp": 1.0
+			}
 		}
 	]
 }

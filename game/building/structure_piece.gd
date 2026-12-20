@@ -22,6 +22,10 @@ var grounded := false  # 땅에 바로 놓인 기계(토대 없이 섬)
 var lamp: MeshInstance3D
 var turret_head: Node3D
 var muzzle_flash: MeshInstance3D
+## 모닥불: 불꽃(빛·입자). 켜고 끄는 것은 FactorySystem이 set_fire로.
+var fire_light: OmniLight3D
+var fire_particles: CPUParticles3D
+var _model_parts: Array[MeshInstance3D] = []
 var _shapes: Array[CollisionShape3D] = []
 var _meshes: Array[MeshInstance3D] = []
 var _closed_xforms: Array[Transform3D] = []
@@ -137,6 +141,8 @@ func can_interact() -> bool:
 
 func get_interaction_prompt() -> String:
 	if is_machine():
+		if bool(MachineDB.get_def(type).get("workbench", false)):
+			return "[E] %s · 제작·연구" % display_name()
 		var fs := get_tree().get_first_node_in_group("factory_system") if is_inside_tree() else null
 		var st: String = fs.short_status(piece_id) if fs != null else ""
 		return "[E] %s%s" % [display_name(), (" · " + st) if not st.is_empty() else ""]
@@ -250,6 +256,21 @@ func _build_machine_visual() -> void:
 	var sz := MachineDB.size_of(type)
 	var dark := Color(0.16, 0.16, 0.17)
 	var metal := Color(0.42, 0.45, 0.48)
+	var parts := ModelLibrary.machine_parts(type)
+	if not parts.is_empty():
+		# 모델이 있는 기계(작업대·모닥불): 상자 대신 모델(충돌은 상자 그대로)
+		for mi in _meshes:
+			mi.visible = false
+		for p: Dictionary in parts:
+			var mi := MeshInstance3D.new()
+			mi.mesh = p["mesh"]
+			mi.transform = p["xform"]
+			mi.material_override = p.get("material")
+			add_child(mi)
+			_model_parts.append(mi)
+		if type == "campfire":
+			_build_fire(sz)
+		return
 	if grounded:
 		# 땅에 놓인 기계: 경사진 곳에서 바닥 틈이 보이지 않게 받침을 땅속까지
 		var foot := BoxMesh.new()
@@ -350,6 +371,63 @@ func _build_machine_visual() -> void:
 		lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(lamp)
 		set_lamp(Color(0.3, 0.3, 0.3))
+
+
+func _build_fire(sz: Vector3) -> void:
+	fire_light = OmniLight3D.new()
+	fire_light.name = "FireLight"
+	fire_light.light_color = Color(1.0, 0.6, 0.25)
+	fire_light.light_energy = 1.6
+	fire_light.omni_range = 7.0
+	fire_light.shadow_enabled = false
+	fire_light.position = Vector3(0, sz.y + 0.5, 0)
+	fire_light.visible = false
+	add_child(fire_light)
+	fire_particles = CPUParticles3D.new()
+	fire_particles.name = "Flames"
+	fire_particles.amount = 24
+	fire_particles.lifetime = 0.6
+	fire_particles.direction = Vector3.UP
+	fire_particles.spread = 10.0
+	fire_particles.gravity = Vector3(0, 1.0, 0)
+	fire_particles.initial_velocity_min = 0.3
+	fire_particles.initial_velocity_max = 0.6
+	fire_particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	fire_particles.emission_sphere_radius = 0.16
+	fire_particles.scale_amount_min = 0.8
+	fire_particles.scale_amount_max = 1.4
+	var taper := Curve.new()  # 위로 갈수록 작아지는 불꽃
+	taper.add_point(Vector2(0.0, 1.0))
+	taper.add_point(Vector2(1.0, 0.25))
+	fire_particles.scale_amount_curve = taper
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(1.0, 0.85, 0.35, 1.0))
+	ramp.set_color(1, Color(0.9, 0.2, 0.05, 0.0))
+	fire_particles.color_ramp = ramp
+	var fm := BoxMesh.new()
+	fm.size = Vector3(0.12, 0.12, 0.12)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true  # 색 띠는 sRGB 값(없으면 하얗게 바래 보임)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.disable_fog = true
+	fm.material = mat
+	fire_particles.mesh = fm
+	fire_particles.position = Vector3(0, sz.y * 0.6, 0)
+	fire_particles.emitting = false
+	fire_particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(fire_particles)
+
+
+func set_fire(on: bool) -> void:
+	if fire_light != null:
+		fire_light.visible = on
+		fire_particles.emitting = on
+
+
+func is_fire_on() -> bool:
+	return fire_light != null and fire_light.visible
 
 
 ## 상태등 색(초록 작동, 노랑 대기, 빨강 전력·연료 없음, 회색 꺼짐).

@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://bssoof0x5csip"
+path="res://.godot/imported/bandage.png-bafa825b743e1c368c19a1b774a2ec35.image"
+
+[deps]
+
+source_file="res://assets/icons/items/bandage.png"
+dest_files=["res://.godot/imported/bandage.png-bafa825b743e1c368c19a1b774a2ec35.image"]
+
+[params]
+

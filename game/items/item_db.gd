@@ -100,6 +100,31 @@ func get_color(id: String) -> Color:
 	return _items[id]["color"] if _items.has(id) else Color(1, 0, 1)
 
 
+const ICON_DIR := "res://assets/icons/items/"
+var _icons: Dictionary = {}  # id -> ImageTexture 또는 null
+var _icon_images: Dictionary = {}  # id -> Image 또는 null
+
+
+## 아이콘 그림(64×64 RGBA, CPU에 있는 Image). 아이콘 PNG는 "Image"로 가져오므로(.import importer=image)
+## 칸 그림을 합성할 때 GPU에서 텍스처를 되읽지 않는다(Vulkan에서 되읽기는 프레임을 멈출 수 있음). 없으면 null.
+func get_icon_image(id: String) -> Image:
+	if not _icon_images.has(id):
+		var path := ICON_DIR + id + ".png"
+		var img: Image = load(path) as Image if ResourceLoader.exists(path) else null
+		if img != null:
+			img.convert(Image.FORMAT_RGBA8)
+		_icon_images[id] = img
+	return _icon_images[id]
+
+
+## 인벤토리·제작 창 아이콘(tools/gen_item_icons.tscn로 만든 그림). 없으면 null.
+func get_icon(id: String) -> Texture2D:
+	if not _icons.has(id):
+		var img := get_icon_image(id)
+		_icons[id] = ImageTexture.create_from_image(img) if img != null else null
+	return _icons[id]
+
+
 func get_all_ids() -> PackedStringArray:
 	return PackedStringArray(_items.keys())
 

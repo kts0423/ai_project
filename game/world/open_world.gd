@@ -104,9 +104,14 @@ func _selfcheck_art() -> String:
 	for t: String in ModelLibrary.cfg.get("machines", {}):
 		if not t.begins_with("_") and not ModelLibrary.machine_parts(t).is_empty():
 			machine_models += 1
-	if not zombie_model or container_models == 0 or held_models == 0 or machine_models == 0:
-		return "FAIL(zombie_model=%s containers=%d held=%d machines=%d)" % [zombie_model, container_models, held_models, machine_models]
-	return "OK(zombie model, %d container models, %d held models, %d machine models)" % [container_models, held_models, machine_models]
+	var icons := 0  # 아이템 아이콘(내보낸 파일에 들어 있는지)
+	for id in ItemDB.get_all_ids():
+		if ItemDB.get_icon(id) != null:
+			icons += 1
+	var n_items := ItemDB.get_all_ids().size()
+	if not zombie_model or container_models == 0 or held_models == 0 or machine_models == 0 or icons != n_items:
+		return "FAIL(zombie_model=%s containers=%d held=%d machines=%d icons=%d/%d)" % [zombie_model, container_models, held_models, machine_models, icons, n_items]
+	return "OK(zombie model, %d container models, %d held models, %d machine models, %d item icons)" % [container_models, held_models, machine_models, icons]
 
 
 ## 입력 배치 점검: 게임패드 기본 배치, 메뉴용 A/B, 바꾼 키 수.

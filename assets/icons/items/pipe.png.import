@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://bcwo6sh0b72hf"
+path="res://.godot/imported/pipe.png-bdfea80038fae88263de70cb99e9d739.image"
+
+[deps]
+
+source_file="res://assets/icons/items/pipe.png"
+dest_files=["res://.godot/imported/pipe.png-bdfea80038fae88263de70cb99e9d739.image"]
+
+[params]
+

@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://cirq6e5ncir0m"
+path="res://.godot/imported/shotgun.png-6860575fbc8e46685ac2350a2b338342.image"
+
+[deps]
+
+source_file="res://assets/icons/items/shotgun.png"
+dest_files=["res://.godot/imported/shotgun.png-6860575fbc8e46685ac2350a2b338342.image"]
+
+[params]
+

@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://bq72nocqvpjah"
+path="res://.godot/imported/berries.png-3140c26f22f65b33bf13039e6f230af5.image"
+
+[deps]
+
+source_file="res://assets/icons/items/berries.png"
+dest_files=["res://.godot/imported/berries.png-3140c26f22f65b33bf13039e6f230af5.image"]
+
+[params]
+

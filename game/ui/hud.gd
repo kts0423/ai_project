@@ -13,6 +13,11 @@ var _prompt: Label
 var _notify_box: VBoxContainer
 var _inv_panel: PanelContainer
 var _inv_list: ItemList
+var _inv_detail: Label
+## 인벤토리 칸 그림(테두리 + 아이콘) 캐시: 아이템 id("" = 빈 칸) -> ImageTexture
+var _slot_tex: Dictionary = {}
+const INV_COLUMNS := 6
+const SLOT_PX := 56
 var _debug: Label
 var _help: Label
 var _last_inventory: Inventory
@@ -101,7 +106,7 @@ func _build() -> void:
 
 	_inv_panel = PanelContainer.new()
 	_inv_panel.name = "InventoryPanel"
-	_place(_inv_panel, Vector2(0.5, 0.5), Rect2(-220, -260, 440, 520))
+	_place(_inv_panel, Vector2(0.5, 0.5), Rect2(-240, -230, 480, 460))
 	_inv_panel.visible = false
 	root.add_child(_inv_panel)
 	var vb := VBoxContainer.new()
@@ -111,12 +116,24 @@ func _build() -> void:
 	title.text = L.t("인벤토리")
 	title.add_theme_font_size_override("font_size", 20)
 	vb.add_child(title)
+	# 칸 격자(6열): 칸마다 아이콘과 개수, 고른 칸의 이름은 아래 줄에
 	_inv_list = ItemList.new()
 	_inv_list.name = "Slots"
 	_inv_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_inv_list.add_theme_font_size_override("font_size", 17)
+	_inv_list.max_columns = INV_COLUMNS
+	_inv_list.same_column_width = true
+	_inv_list.fixed_column_width = SLOT_PX + 6
+	_inv_list.icon_mode = ItemList.ICON_MODE_TOP
+	_inv_list.fixed_icon_size = Vector2i(SLOT_PX, SLOT_PX)
+	_inv_list.max_text_lines = 1
+	_inv_list.add_theme_font_size_override("font_size", 14)
 	_inv_list.item_activated.connect(_on_inventory_activated)
+	_inv_list.item_selected.connect(func(_i: int) -> void: _refresh_inv_detail())
 	vb.add_child(_inv_list)
+	_inv_detail = Label.new()
+	_inv_detail.name = "SlotDetail"
+	_inv_detail.add_theme_font_size_override("font_size", 17)
+	vb.add_child(_inv_detail)
 	var inv_hint := Label.new()
 	L.set_text(inv_hint, "더블클릭/Enter: 먹기·마시기·장착")
 	vb.add_child(inv_hint)
@@ -137,6 +154,7 @@ func _build() -> void:
 	_craft_list.name = "Recipes"
 	_craft_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_craft_list.add_theme_font_size_override("font_size", 17)
+	_craft_list.fixed_icon_size = Vector2i(28, 28)
 	_craft_list.item_activated.connect(_on_recipe_activated)
 	cvb.add_child(_craft_list)
 	_research_title = Label.new()
@@ -168,6 +186,7 @@ func _build() -> void:
 	_mach_list.name = "MachineActions"
 	_mach_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_mach_list.add_theme_font_size_override("font_size", 17)
+	_mach_list.fixed_icon_size = Vector2i(28, 28)
 	_mach_list.item_activated.connect(_on_machine_action)
 	mvb.add_child(_mach_list)
 	var mhint := Label.new()
@@ -392,7 +411,7 @@ func refresh_machine() -> void:
 	_mach_actions = info.get("actions", [])
 	_mach_list.clear()
 	for a: Dictionary in _mach_actions:
-		_mach_list.add_item(str(a["label"]))
+		_mach_list.add_item(str(a["label"]), ItemDB.get_icon(str(a.get("item", ""))) if a.has("item") else null)
 	if keep >= 0 and keep < _mach_list.item_count:
 		_mach_list.select(keep)
 
@@ -448,7 +467,7 @@ func _refresh_crafting() -> void:
 		var need: String = p.tech.lock_reason("recipes", id) if p != null else ""
 		var ok: bool = p != null and need.is_empty() and CraftingDB.has_inputs(p.inventory, id)
 		var tag := L.t("[연구 필요: %s]") % need if not need.is_empty() else (L.t("[가능]") if ok else L.t("[재료 부족]"))
-		var i := _craft_list.add_item("%s  ←  %s   %s" % [CraftingDB.get_display_name(id), CraftingDB.describe_inputs(id), tag])
+		var i := _craft_list.add_item("%s  ←  %s   %s" % [CraftingDB.get_display_name(id), CraftingDB.describe_inputs(id), tag], _recipe_icon(id))
 		_craft_list.set_item_metadata(i, id)
 		_craft_list.set_item_custom_fg_color(i, Color(0.95, 0.95, 0.9) if ok else (Color(0.5, 0.5, 0.5) if need.is_empty() else Color(0.55, 0.45, 0.35)))
 	_refresh_research()
@@ -594,10 +613,12 @@ func get_prompt_text() -> String:
 	return _prompt.text
 
 
+## 칸마다 "번호. 이름  x개수"(빈 칸 "-"): 칸 아이콘의 말풍선 글과 같다(시험·도구용).
 func get_inventory_lines() -> PackedStringArray:
 	var out: PackedStringArray = []
 	for i in _inv_list.item_count:
-		out.append(_inv_list.get_item_text(i))
+		var tip := _inv_list.get_item_tooltip(i) if _inv_list.is_item_tooltip_enabled(i) else ""
+		out.append("%2d.  %s" % [i + 1, tip if not tip.is_empty() else "-"])
 	return out
 
 
@@ -643,6 +664,7 @@ func _on_inventory_changed(inv: Inventory) -> void:
 
 
 func _refresh_inventory() -> void:
+	var keep := _inv_list.get_selected_items()
 	_inv_list.clear()
 	if _last_inventory == null:
 		var p := get_tree().get_first_node_in_group("player")
@@ -653,10 +675,48 @@ func _refresh_inventory() -> void:
 	for i in _last_inventory.slot_count:
 		var s: Variant = _last_inventory.get_slot(i)
 		if s == null:
-			_inv_list.add_item("%2d.  -" % (i + 1))
+			_inv_list.add_item("", slot_texture(""))
+			_inv_list.set_item_tooltip_enabled(i, false)
 		else:
-			_inv_list.add_item("%2d.  %s  x%d" % [i + 1, ItemDB.get_display_name(s["id"]), s["count"]])
-			_inv_list.set_item_custom_fg_color(i, ItemDB.get_color(s["id"]).lightened(0.35))
+			var n: int = s["count"]
+			_inv_list.add_item("x%d" % n if n > 1 else " ", slot_texture(s["id"]))
+			_inv_list.set_item_tooltip(i, "%s  x%d" % [ItemDB.get_display_name(s["id"]), n])
+	if not keep.is_empty() and keep[0] < _inv_list.item_count:
+		_inv_list.select(keep[0])
+	_refresh_inv_detail()
+
+
+## 고른 칸의 이름·개수(아래 줄).
+func _refresh_inv_detail() -> void:
+	var sel := _inv_list.get_selected_items()
+	var s: Variant = _last_inventory.get_slot(sel[0]) if not sel.is_empty() and _last_inventory != null else null
+	_inv_detail.text = "%s  x%d" % [ItemDB.get_display_name(s["id"]), s["count"]] if s != null else ""
+
+
+## 인벤토리 칸 그림: 어두운 칸 테두리 위에 아이템 아이콘(없는 아이템은 아이템 색 네모).
+func slot_texture(item_id: String) -> Texture2D:
+	if _slot_tex.has(item_id):
+		return _slot_tex[item_id]
+	var img := Image.create(SLOT_PX, SLOT_PX, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.32, 0.34, 0.37, 0.9))
+	img.fill_rect(Rect2i(2, 2, SLOT_PX - 4, SLOT_PX - 4), Color(0.1, 0.11, 0.12, 0.9))
+	if not item_id.is_empty():
+		var icon := ItemDB.get_icon_image(item_id)
+		if icon != null:
+			var ii := icon.duplicate() as Image  # 원본(공유)을 줄이지 않게 복사
+			ii.resize(SLOT_PX - 8, SLOT_PX - 8, Image.INTERPOLATE_LANCZOS)
+			img.blend_rect(ii, Rect2i(Vector2i.ZERO, ii.get_size()), Vector2i(4, 4))
+		else:
+			img.fill_rect(Rect2i(14, 14, SLOT_PX - 28, SLOT_PX - 28), ItemDB.get_color(item_id))
+	var tex := ImageTexture.create_from_image(img)
+	_slot_tex[item_id] = tex
+	return tex
+
+
+## 제작 목록 아이콘 = 만들어지는 첫 아이템.
+func _recipe_icon(recipe_id: String) -> Texture2D:
+	var outs: Dictionary = CraftingDB.get_recipe(recipe_id).get("outputs", {})
+	return ItemDB.get_icon(str(outs.keys()[0])) if not outs.is_empty() else null
 
 
 func _process(delta: float) -> void:

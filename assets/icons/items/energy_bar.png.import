@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://ds8u8sk7nxe2s"
+path="res://.godot/imported/energy_bar.png-17740b2825e5981c914e447408ca193e.image"
+
+[deps]
+
+source_file="res://assets/icons/items/energy_bar.png"
+dest_files=["res://.godot/imported/energy_bar.png-17740b2825e5981c914e447408ca193e.image"]
+
+[params]
+

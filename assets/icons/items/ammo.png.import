@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://jgb1fk3eyike"
+path="res://.godot/imported/ammo.png-da80b46a540a2ed2bea3146c604462a8.image"
+
+[deps]
+
+source_file="res://assets/icons/items/ammo.png"
+dest_files=["res://.godot/imported/ammo.png-da80b46a540a2ed2bea3146c604462a8.image"]
+
+[params]
+

@@ -1,0 +1,278 @@
+## 아이템 아이콘 만들기(개발용, 게임에 포함 안 됨): 아이템마다 작은 3D 장면을 찍어 assets/icons/items/<id>.png(64×64)로 저장한다.
+## 모델이 있는 아이템은 CC0 모델(Kenney Survival Kit, Quaternius Zombie Apocalypse Kit)을 그대로 쓰고,
+## 모델이 없는 아이템(통조림·붕대·탄약 등)은 여기 적은 단순 도형으로 만든다. 결과 그림은 이 프로젝트의 자체 제작물(장부 기록).
+## 실행(그래픽 필요): xvfb-run godot --path . res://tools/gen_item_icons.tscn [-- --only=id,id --out=폴더]
+## 그 다음 godot --headless --path . --import 로 새 그림을 가져온다.
+extends Node
+
+const OUT_DIR := "res://assets/icons/items"
+const RENDER := 192
+const SIZE := 64
+## 기본 보기 각도(물체 회전, 도): 위를 살짝 보이게 기울이고 비스듬히 돌림
+const PROP_VIEW := [24, -32, 0]
+## 긴 물건(무기·막대)은 왼쪽 아래 → 오른쪽 위 대각선
+const LONG_VIEW := [0, 90, 42]
+
+## 아이템 -> 모양. held = 손 모델(data/models.json), model = 모델 조각 설정, prims = 단순 도형 목록. view = 물체 회전(도)
+const ICONS := {
+	"wood": {"prims": [
+		{"shape": "cyl", "radius": 0.16, "height": 0.95, "pos": [0, 0, -0.17], "rot_deg": [0, 0, 90], "color": "#5e3a1a"},
+		{"shape": "cyl", "radius": 0.145, "height": 0.955, "pos": [0, 0, -0.17], "rot_deg": [0, 0, 90], "color": "#e3b679"},
+		{"shape": "cyl", "radius": 0.16, "height": 0.95, "pos": [0.05, 0, 0.17], "rot_deg": [0, 0, 90], "color": "#6a421d"},
+		{"shape": "cyl", "radius": 0.145, "height": 0.955, "pos": [0.05, 0, 0.17], "rot_deg": [0, 0, 90], "color": "#e8bd84"},
+		{"shape": "cyl", "radius": 0.16, "height": 0.95, "pos": [-0.04, 0.27, 0], "rot_deg": [0, 0, 90], "color": "#634019"},
+		{"shape": "cyl", "radius": 0.145, "height": 0.955, "pos": [-0.04, 0.27, 0], "rot_deg": [0, 0, 90], "color": "#e3b679"}], "view": [18, -38, 0]},
+	"stone": {"model": {"parts": [{"file": "kenney_survival/resource-stone.glb"}]}, "view": [22, -30, 0]},
+	"scrap_metal": {"prims": [
+		{"shape": "box", "size": [0.72, 0.05, 0.5], "pos": [-0.15, 0, 0], "rot_deg": [0, 15, 10], "color": "#8a4f36", "metallic": 0.3, "roughness": 0.85},
+		{"shape": "box", "size": [0.5, 0.05, 0.45], "pos": [0.22, 0.14, 0.12], "rot_deg": [0, -30, -25], "color": "#7d878d", "metallic": 0.6, "roughness": 0.55},
+		{"shape": "cyl", "radius": 0.05, "height": 0.75, "pos": [0.0, 0.22, -0.18], "rot_deg": [0, 20, 75], "color": "#4f5a61", "metallic": 0.7, "roughness": 0.5},
+		{"shape": "box", "size": [0.22, 0.18, 0.22], "pos": [-0.3, 0.12, 0.2], "rot_deg": [15, 35, 0], "color": "#6b3a28", "metallic": 0.3, "roughness": 0.9}], "view": [35, -25, 0]},
+	"metal_plate": {"prims": [
+		{"shape": "box", "size": [0.9, 0.06, 0.9], "color": "#9aa4ab", "metallic": 0.6, "roughness": 0.4},
+		{"shape": "sphere", "radius": 0.04, "pos": [0.36, 0.04, 0.36], "color": "#5f6b73"},
+		{"shape": "sphere", "radius": 0.04, "pos": [-0.36, 0.04, 0.36], "color": "#5f6b73"},
+		{"shape": "sphere", "radius": 0.04, "pos": [0.36, 0.04, -0.36], "color": "#5f6b73"},
+		{"shape": "sphere", "radius": 0.04, "pos": [-0.36, 0.04, -0.36], "color": "#5f6b73"}], "view": [48, -30, 0]},
+	"water_bottle": {"prims": [
+		{"shape": "cyl", "radius": 0.22, "height": 0.7, "color": "#7cc0ec", "roughness": 0.25},
+		{"shape": "cyl", "radius": 0.225, "height": 0.24, "pos": [0, -0.04, 0], "color": "#2f7fc4"},
+		{"shape": "cyl", "radius": 0.09, "bottom_radius": 0.22, "height": 0.16, "pos": [0, 0.43, 0], "color": "#7cc0ec", "roughness": 0.25},
+		{"shape": "cyl", "radius": 0.1, "height": 0.1, "pos": [0, 0.56, 0], "color": "#1f5f9a"}], "view": [14, -25, -12]},
+	"cloth": {"prims": [
+		{"shape": "box", "size": [1.0, 0.09, 0.7], "color": "#b9ae92"},
+		{"shape": "box", "size": [0.94, 0.09, 0.66], "pos": [0.02, 0.09, 0.0], "rot_deg": [0, 7, 0], "color": "#d6ccb2"},
+		{"shape": "box", "size": [0.88, 0.09, 0.62], "pos": [-0.02, 0.18, 0.01], "rot_deg": [0, -5, 0], "color": "#c9bfa5"}], "view": [38, -28, 0]},
+	"canned_food": {"prims": [
+		{"shape": "cyl", "radius": 0.35, "height": 0.8, "color": "#b9bec2", "metallic": 0.6, "roughness": 0.35},
+		{"shape": "cyl", "radius": 0.356, "height": 0.52, "color": "#c0392b"},
+		{"shape": "cyl", "radius": 0.36, "height": 0.08, "pos": [0, 0.0, 0], "color": "#f0e0b0"}], "view": [24, 0, 0]},
+	"hot_canned_food": {"prims": [
+		{"shape": "cyl", "radius": 0.35, "height": 0.8, "color": "#b9bec2", "metallic": 0.6, "roughness": 0.35},
+		{"shape": "cyl", "radius": 0.356, "height": 0.52, "color": "#d0663a"},
+		{"shape": "cyl", "radius": 0.31, "height": 0.02, "pos": [0, 0.4, 0], "color": "#c4501c", "emission": "#ff7a2a"},
+		{"shape": "sphere", "radius": 0.05, "pos": [-0.12, 0.66, 0], "scale": [1.0, 3.2, 1.0], "rot_deg": [0, 0, 12], "color": "#f4f4f4"},
+		{"shape": "sphere", "radius": 0.05, "pos": [0.04, 0.72, 0], "scale": [1.0, 3.6, 1.0], "rot_deg": [0, 0, -10], "color": "#ffffff"},
+		{"shape": "sphere", "radius": 0.045, "pos": [0.17, 0.64, 0], "scale": [1.0, 3.0, 1.0], "rot_deg": [0, 0, 14], "color": "#ececec"}], "view": [24, 0, 0]},
+	"bandage": {"prims": [
+		{"shape": "cyl", "radius": 0.33, "height": 0.42, "rot_deg": [0, 0, 90], "color": "#eef1f2"},
+		{"shape": "cyl", "radius": 0.12, "height": 0.43, "rot_deg": [0, 0, 90], "color": "#8e969b"},
+		{"shape": "box", "size": [0.42, 0.02, 0.5], "pos": [0, -0.32, 0.25], "color": "#e4e8ea"}], "view": [18, -40, 0]},
+	"berries": {"prims": [
+		{"shape": "sphere", "radius": 0.17, "pos": [0, 0, 0], "color": "#8e2a52"},
+		{"shape": "sphere", "radius": 0.16, "pos": [0.3, -0.04, 0.05], "color": "#7a2246"},
+		{"shape": "sphere", "radius": 0.16, "pos": [-0.3, -0.03, 0.06], "color": "#9a3060"},
+		{"shape": "sphere", "radius": 0.15, "pos": [0.15, 0.24, -0.05], "color": "#6d1d3f"},
+		{"shape": "sphere", "radius": 0.15, "pos": [-0.16, 0.25, -0.04], "color": "#8e2a52"},
+		{"shape": "sphere", "radius": 0.15, "pos": [0.0, -0.27, 0.1], "color": "#7a2246"},
+		{"shape": "sphere", "radius": 0.2, "pos": [0.12, 0.5, -0.1], "scale": [1.3, 0.35, 0.7], "rot_deg": [0, 0, 25], "color": "#3f7a3a"}], "view": [10, -10, 0]},
+	"ammo": {"prims": [
+		{"shape": "box", "size": [1.0, 0.55, 0.55], "color": "#55602f"},
+		{"shape": "box", "size": [1.03, 0.1, 0.58], "pos": [0, 0.3, 0], "color": "#434b25"},
+		{"shape": "box", "size": [0.5, 0.14, 0.01], "pos": [0, 0.02, 0.28], "color": "#c9a227"},
+		{"shape": "box", "size": [0.3, 0.06, 0.1], "pos": [0, 0.38, 0], "color": "#2c3018"}], "view": [22, -30, 0]},
+	"pistol_ammo": {"prims": [
+		{"shape": "cyl", "radius": 0.09, "height": 0.36, "pos": [-0.22, 0, 0.05], "color": "#b8962e", "metallic": 0.8, "roughness": 0.3},
+		{"shape": "cyl", "radius": 0.0, "bottom_radius": 0.09, "height": 0.16, "pos": [-0.22, 0.26, 0.05], "color": "#b87333", "metallic": 0.7, "roughness": 0.35},
+		{"shape": "cyl", "radius": 0.09, "height": 0.36, "pos": [0, 0, -0.05], "color": "#b8962e", "metallic": 0.8, "roughness": 0.3},
+		{"shape": "cyl", "radius": 0.0, "bottom_radius": 0.09, "height": 0.16, "pos": [0, 0.26, -0.05], "color": "#b87333", "metallic": 0.7, "roughness": 0.35},
+		{"shape": "cyl", "radius": 0.09, "height": 0.36, "pos": [0.22, 0, 0.05], "color": "#b8962e", "metallic": 0.8, "roughness": 0.3},
+		{"shape": "cyl", "radius": 0.0, "bottom_radius": 0.09, "height": 0.16, "pos": [0.22, 0.26, 0.05], "color": "#b87333", "metallic": 0.7, "roughness": 0.35}], "view": [14, -20, 0]},
+	"shotgun_shell": {"prims": [
+		{"shape": "cyl", "radius": 0.13, "height": 0.46, "pos": [-0.16, 0, 0], "color": "#a8342a"},
+		{"shape": "cyl", "radius": 0.135, "height": 0.13, "pos": [-0.16, -0.2, 0], "color": "#c9a227", "metallic": 0.8, "roughness": 0.3},
+		{"shape": "cyl", "radius": 0.13, "height": 0.46, "pos": [0.16, 0.04, -0.06], "color": "#b33b30"},
+		{"shape": "cyl", "radius": 0.135, "height": 0.13, "pos": [0.16, -0.16, -0.06], "color": "#c9a227", "metallic": 0.8, "roughness": 0.3}], "view": [14, -20, -8]},
+	"first_aid_kit": {"prims": [
+		{"shape": "box", "size": [0.9, 0.62, 0.34], "color": "#d94040"},
+		{"shape": "box", "size": [0.4, 0.12, 0.02], "pos": [0, 0, 0.18], "color": "#ffffff"},
+		{"shape": "box", "size": [0.12, 0.4, 0.02], "pos": [0, 0, 0.18], "color": "#ffffff"},
+		{"shape": "box", "size": [0.32, 0.07, 0.09], "pos": [0, 0.35, 0], "color": "#3a2a2a"}], "view": [16, -26, 0]},
+	"painkillers": {"prims": [
+		{"shape": "cyl", "radius": 0.25, "height": 0.58, "color": "#ece6cf"},
+		{"shape": "cyl", "radius": 0.257, "height": 0.26, "pos": [0, -0.02, 0], "color": "#3a7bd5"},
+		{"shape": "cyl", "radius": 0.27, "height": 0.16, "pos": [0, 0.36, 0], "color": "#f7f7f7"},
+		{"shape": "sphere", "radius": 0.09, "pos": [0.42, -0.25, 0.15], "scale": [1.0, 0.5, 1.0], "color": "#ffffff"},
+		{"shape": "sphere", "radius": 0.09, "pos": [0.32, -0.26, 0.32], "scale": [1.0, 0.5, 1.0], "color": "#f4f4f4"}], "view": [20, -20, 0]},
+	"energy_bar": {"prims": [
+		{"shape": "box", "size": [1.0, 0.16, 0.34], "color": "#b5813a"},
+		{"shape": "box", "size": [0.34, 0.165, 0.345], "color": "#e3c35a"},
+		{"shape": "box", "size": [0.07, 0.12, 0.36], "pos": [0.53, 0, 0], "color": "#8a6128"},
+		{"shape": "box", "size": [0.07, 0.12, 0.36], "pos": [-0.53, 0, 0], "color": "#8a6128"}], "view": [40, -24, 0]},
+	"berry_jam": {"prims": [
+		{"shape": "cyl", "radius": 0.3, "height": 0.52, "color": "#7a1f3d", "roughness": 0.2},
+		{"shape": "cyl", "radius": 0.305, "height": 0.2, "pos": [0, -0.04, 0], "color": "#f0e6d0"},
+		{"shape": "cyl", "radius": 0.32, "height": 0.1, "pos": [0, 0.3, 0], "color": "#c9a227", "metallic": 0.7, "roughness": 0.35}], "view": [22, 0, 0]},
+	"pipe": {"held": "pipe", "view": LONG_VIEW},
+	"wood_club": {"held": "wood_club", "view": LONG_VIEW},
+	"stone_axe": {"held": "stone_axe", "view": [0, 90, 220]},
+	"knife": {"held": "knife", "view": [0, 90, 220]},
+	"fire_axe": {"held": "fire_axe", "view": [0, 90, 220]},
+	"barbed_bat": {"held": "barbed_bat", "view": LONG_VIEW},
+	"pistol": {"held": "pistol", "view": [0, 90, 0]},
+	"shotgun": {"held": "shotgun", "view": [0, 90, 12]},
+}
+
+var _vp: SubViewport
+var _pivot: Node3D
+var _cam: Camera3D
+
+
+func _ready() -> void:
+	var out := OUT_DIR
+	var only: PackedStringArray = []
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--out="):
+			out = a.substr(6)
+		elif a.begins_with("--only="):
+			only = a.substr(7).split(",")
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out) if out.begins_with("res://") else out)
+	_setup()
+	var missing: PackedStringArray = []
+	for id in ItemDB.get_all_ids():
+		if not ICONS.has(id):
+			missing.append(id)
+	if not missing.is_empty():
+		push_error("아이콘 설정 없음: %s" % ", ".join(missing))
+	for id: String in ICONS:
+		if not only.is_empty() and not only.has(id):
+			continue
+		var img := await _render(ICONS[id])
+		if img == null:
+			push_error("아이콘 실패: " + id)
+			continue
+		var path := out.path_join(id + ".png")
+		img.save_png(ProjectSettings.globalize_path(path) if path.begins_with("res://") else path)
+		print("icon ", id, " -> ", path)
+	get_tree().quit(0 if missing.is_empty() else 1)
+
+
+func _setup() -> void:
+	_vp = SubViewport.new()
+	_vp.size = Vector2i(RENDER, RENDER)
+	_vp.transparent_bg = true
+	_vp.own_world_3d = true
+	_vp.msaa_3d = Viewport.MSAA_4X
+	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(_vp)
+	var env := Environment.new()
+	env.background_mode = Environment.BG_CLEAR_COLOR
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.62, 0.64, 0.7)
+	env.ambient_light_energy = 0.9
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	var we := WorldEnvironment.new()
+	we.environment = env
+	_vp.add_child(we)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-48, -35, 0)
+	sun.light_energy = 1.25
+	_vp.add_child(sun)
+	var fill := DirectionalLight3D.new()
+	fill.rotation_degrees = Vector3(-10, 150, 0)
+	fill.light_energy = 0.35
+	_vp.add_child(fill)
+	_cam = Camera3D.new()
+	_cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	_cam.position = Vector3(0, 0, 20)
+	_cam.near = 0.1
+	_cam.far = 50.0
+	_vp.add_child(_cam)
+	_pivot = Node3D.new()
+	_vp.add_child(_pivot)
+
+
+func _parts_for(spec: Dictionary) -> Array:
+	if spec.has("held"):
+		return ModelLibrary.held_parts(str(spec["held"]))
+	if spec.has("model"):
+		return ModelLibrary.build(spec["model"])
+	var out: Array = []
+	for p: Dictionary in spec.get("prims", []):
+		out.append(_prim(p))
+	return out
+
+
+func _prim(p: Dictionary) -> Dictionary:
+	var mesh: Mesh
+	match str(p["shape"]):
+		"box":
+			var b := BoxMesh.new()
+			var s: Array = p["size"]
+			b.size = Vector3(s[0], s[1], s[2])
+			mesh = b
+		"cyl":
+			var c := CylinderMesh.new()
+			c.top_radius = float(p.get("radius", 0.3))
+			c.bottom_radius = float(p.get("bottom_radius", c.top_radius))
+			c.height = float(p.get("height", 1.0))
+			c.radial_segments = 20
+			c.rings = 1
+			mesh = c
+		"sphere":
+			var sp := SphereMesh.new()
+			sp.radius = float(p.get("radius", 0.2))
+			sp.height = sp.radius * 2.0
+			sp.radial_segments = 16
+			sp.rings = 8
+			mesh = sp
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color.from_string(str(p.get("color", "#808080")), Color.GRAY)
+	mat.metallic = float(p.get("metallic", 0.0))
+	mat.roughness = float(p.get("roughness", 0.75))
+	if p.has("emission"):
+		mat.emission_enabled = true
+		mat.emission = Color.from_string(str(p["emission"]), Color.ORANGE)
+		mat.emission_energy_multiplier = 1.5
+	var rot: Array = p.get("rot_deg", [0, 0, 0])
+	var pos: Array = p.get("pos", [0, 0, 0])
+	var sc: Array = p.get("scale", [1, 1, 1])
+	var basis := Basis.from_euler(Vector3(deg_to_rad(rot[0]), deg_to_rad(rot[1]), deg_to_rad(rot[2]))).scaled_local(Vector3(sc[0], sc[1], sc[2]))
+	return {"mesh": mesh, "xform": Transform3D(basis, Vector3(pos[0], pos[1], pos[2])), "material": mat}
+
+
+func _render(spec: Dictionary) -> Image:
+	for c in _pivot.get_children():
+		c.free()
+	var parts := _parts_for(spec)
+	if parts.is_empty():
+		return null
+	var view: Array = spec.get("view", PROP_VIEW)
+	var turn := Basis.from_euler(Vector3(deg_to_rad(view[0]), deg_to_rad(view[1]), deg_to_rad(view[2])), EULER_ORDER_ZXY)
+	var box := AABB()
+	var first := true
+	for p: Dictionary in parts:
+		var mi := MeshInstance3D.new()
+		mi.mesh = p["mesh"]
+		mi.transform = Transform3D(turn) * (p["xform"] as Transform3D)
+		if p.get("material") != null:
+			mi.material_override = p["material"]
+		_pivot.add_child(mi)
+		var b: AABB = mi.transform * (mi.mesh as Mesh).get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+	# 화면 가운데에 맞추고 가장 긴 쪽이 그림의 86%가 되게
+	_pivot.position = -box.get_center()
+	_cam.size = maxf(box.size.x, box.size.y) / 0.86
+	for i in 4:
+		await RenderingServer.frame_post_draw
+	var img := _vp.get_texture().get_image()
+	img.convert(Image.FORMAT_RGBA8)
+	img.resize(SIZE, SIZE, Image.INTERPOLATE_LANCZOS)
+	return _outlined(img)
+
+
+## 1픽셀 어두운 테두리(어두운 창 배경에서도 모양이 보이게).
+func _outlined(img: Image) -> Image:
+	var out := Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
+	var edge := Color(0.05, 0.05, 0.06)
+	for y in SIZE:
+		for x in SIZE:
+			var a := 0.0
+			for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1)]:
+				var q := Vector2i(x, y) + d
+				if q.x >= 0 and q.y >= 0 and q.x < SIZE and q.y < SIZE:
+					a = maxf(a, img.get_pixel(q.x, q.y).a)
+			out.set_pixel(x, y, Color(edge, a * 0.85))
+	out.blend_rect(img, Rect2i(0, 0, SIZE, SIZE), Vector2i.ZERO)
+	return out

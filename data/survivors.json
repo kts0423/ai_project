@@ -23,7 +23,8 @@
 				{"give": {"berries": 10}, "get": {"canned_food": 1}, "stock": 5},
 				{"give": {"scrap_metal": 4}, "get": {"water_bottle": 1}, "stock": 5},
 				{"give": {"cloth": 5}, "get": {"energy_bar": 1}, "stock": 4},
-				{"give": {"canned_food": 2}, "get": {"pistol_ammo": 6}, "stock": 3}
+				{"give": {"canned_food": 2}, "get": {"pistol_ammo": 6}, "stock": 3},
+				{"give": {"berries": 4}, "get": {"potato": 2}, "stock": 3}
 			]
 		},
 		"mechanic": {

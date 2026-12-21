@@ -145,6 +145,54 @@
 			"color": "#3d7a4a"
 		},
 		{
+			"id": "rain_water",
+			"name": "빗물",
+			"category": "drink",
+			"max_stack": 5,
+			"weight": 0.6,
+			"color": "#7f9aa3",
+			"use": {
+				"thirst": 40,
+				"upset": {"chance": 0.3, "hunger": -10, "thirst": -25}
+			}
+		},
+		{
+			"id": "boiled_water",
+			"name": "끓인 물",
+			"category": "drink",
+			"max_stack": 5,
+			"weight": 0.6,
+			"color": "#5dade2",
+			"use": {
+				"thirst": 40,
+				"body_temp": 0.3
+			}
+		},
+		{
+			"id": "potato",
+			"name": "감자",
+			"category": "food",
+			"max_stack": 20,
+			"weight": 0.2,
+			"color": "#b08d57",
+			"use": {
+				"hunger": 8,
+				"thirst": -2
+			}
+		},
+		{
+			"id": "baked_potato",
+			"name": "구운 감자",
+			"category": "food",
+			"max_stack": 10,
+			"weight": 0.2,
+			"color": "#8a5a2b",
+			"use": {
+				"hunger": 22,
+				"body_temp": 0.3
+			}
+		},
+		{
 			"id": "ammo",
 			"name": "포탑 탄약",
 			"category": "resource",

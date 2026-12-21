@@ -269,6 +269,34 @@ func _selfcheck_endgame() -> String:
 	return "OK(stage %s, wait %ds, parts %d)" % [eg.stage(), roundi(eg.wait_sec()), eg.parts_needed()]
 
 
+## 기지 자급 점검(계산만, 월드는 안 바꿈): 비 40초에 빗물 받이가 1개 모으고, 텃밭이 물 1개로 감자를 심어 자라는가.
+func _selfcheck_farm() -> String:
+	var sim := FactorySim.new()
+	var c := sim.add_machine(1, "rain_collector", Vector3.ZERO)
+	var g := sim.add_machine(2, "garden", Vector3(4, 0, 0))
+	if c.def.is_empty() or g.def.is_empty():
+		return "FAIL(기계 정의 없음)"
+	sim.insert(g, "potato", 1)
+	sim.insert(g, "rain_water", 1)
+	var grow := float(g.def["garden"].get("grow_sec", 0.0))
+	var per := float(c.def["rain"].get("sec_per_item", 0.0))
+	for i in ceili(per):
+		sim.tick(1.0, 1.0, 1.0)
+	var water := int(c.outputs.get("rain_water", 0))
+	sim.tick(grow, 1.0, 1.0)
+	var potatoes := int(g.outputs.get("potato", 0))
+	var errors: PackedStringArray = []
+	if water != 1:
+		errors.append("빗물 %d" % water)
+	if potatoes != int(g.def["garden"].get("yield", 0)):
+		errors.append("감자 %d" % potatoes)
+	if not MachineDB.recipes_for("campfire").has("boiled_water"):
+		errors.append("끓이기 없음")
+	if not errors.is_empty():
+		return "FAIL(%s)" % ", ".join(errors)
+	return "OK(rain_water %d in %ds, potato x%d in %ds)" % [water, roundi(per), potatoes, roundi(grow)]
+
+
 ## 입력 배치 점검: 게임패드 기본 배치, 메뉴용 A/B, 바꾼 키 수.
 func _selfcheck_input() -> String:
 	var pad := 0
@@ -344,6 +372,7 @@ func _run_selfcheck() -> void:
 	var survivors_result := _selfcheck_survivors()
 	var buildings_result := _selfcheck_buildings()
 	var endgame_result := _selfcheck_endgame()
+	var farm_result := _selfcheck_farm()
 	var lines: PackedStringArray = [
 		"engine=%s" % Engine.get_version_info()["string"],
 		"scene=open_world",
@@ -373,6 +402,7 @@ func _run_selfcheck() -> void:
 		"survivors=%s" % survivors_result,
 		"buildings_look=%s" % buildings_result,
 		"endgame=%s" % endgame_result,
+		"farm=%s" % farm_result,
 		"audio=%s" % ("OK(%d sounds)" % Sfx.cfg.get("sounds", {}).size() if Sfx.validate().is_empty() else "FAIL(%s)" % ", ".join(Sfx.validate())),
 		"native=%s" % NativeStatus.describe(),
 		"fps=%d" % Engine.get_frames_per_second(),
@@ -380,7 +410,7 @@ func _run_selfcheck() -> void:
 	var ok: bool = player.is_on_floor() and ItemDB.get_all_ids().size() > 0 \
 		and ItemDB.load_errors.is_empty() and CraftingDB.load_errors.is_empty() and LootDB.load_errors.is_empty() \
 		and StructureDB.load_errors.is_empty() and build_result.begins_with("OK") \
-		and MachineDB.load_errors.is_empty() and factory_result.begins_with("OK") and raid_result.begins_with("OK") and Sfx.validate().is_empty() and art_result.begins_with("OK") and progress_result.begins_with("OK") and input_result.begins_with("OK") and lang_result.begins_with("OK") and world_result.begins_with("OK") and lamps_result.begins_with("OK") and grass_result.begins_with("OK") and music_result.begins_with("OK") and survivors_result.begins_with("OK") and buildings_result.begins_with("OK") and endgame_result.begins_with("OK") \
+		and MachineDB.load_errors.is_empty() and factory_result.begins_with("OK") and raid_result.begins_with("OK") and Sfx.validate().is_empty() and art_result.begins_with("OK") and progress_result.begins_with("OK") and input_result.begins_with("OK") and lang_result.begins_with("OK") and world_result.begins_with("OK") and lamps_result.begins_with("OK") and grass_result.begins_with("OK") and music_result.begins_with("OK") and survivors_result.begins_with("OK") and buildings_result.begins_with("OK") and endgame_result.begins_with("OK") and farm_result.begins_with("OK") \
 		and chunks.chunks.size() >= 9 and nav_ok and spawner.active_count() > 0 and buildings > 0
 	lines.append("RESULT=%s" % ("PASS" if ok else "FAIL"))
 	var text := "\n".join(lines)

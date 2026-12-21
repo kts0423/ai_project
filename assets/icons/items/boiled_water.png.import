@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://bw21rnb4qhfw4"
+path="res://.godot/imported/boiled_water.png-199218b18e689a7d3df54ec5bbf4d12a.image"
+
+[deps]
+
+source_file="res://assets/icons/items/boiled_water.png"
+dest_files=["res://.godot/imported/boiled_water.png-199218b18e689a7d3df54ec5bbf4d12a.image"]
+
+[params]
+

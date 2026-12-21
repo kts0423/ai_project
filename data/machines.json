@@ -56,6 +56,16 @@
 		"radio": {
 			"name": "무전기", "size": [1.2, 1.1, 0.8], "color": "#4a5a4e",
 			"power_in": 40, "radio": true, "min_power": 0.9
+		},
+		"rain_collector": {
+			"name": "빗물 받이", "size": [0.75, 1.05, 0.75], "color": "#6b5a45",
+			"rain": {"item": "rain_water", "sec_per_item": 40.0}, "buffer": 10
+		},
+		"garden": {
+			"name": "텃밭", "size": [2.0, 0.35, 2.0], "color": "#6b4f33", "ground_only": true,
+			"garden": {"seed": "potato", "seed_count": 1, "yield": 4, "grow_sec": 720.0,
+				"water": {"rain_water": 360.0, "boiled_water": 360.0, "water_bottle": 360.0}, "water_max": 720.0},
+			"buffer": 20
 		}
 	},
 	"default_link_range": 3.5

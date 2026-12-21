@@ -126,6 +126,28 @@
 			"outputs": {
 				"hot_canned_food": 1
 			}
+		},
+		{
+			"id": "boiled_water",
+			"station": "campfire",
+			"time": 6.0,
+			"inputs": {
+				"rain_water": 1
+			},
+			"outputs": {
+				"boiled_water": 1
+			}
+		},
+		{
+			"id": "baked_potato",
+			"station": "campfire",
+			"time": 8.0,
+			"inputs": {
+				"potato": 1
+			},
+			"outputs": {
+				"baked_potato": 1
+			}
 		}
 	]
 }

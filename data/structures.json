@@ -29,8 +29,10 @@
 		"turret": {"class": "machine", "base_hp": 350, "cost": {"machine": {"metal_plate": 12, "scrap_metal": 10}}},
 		"workbench": {"class": "machine", "base_hp": 250, "cost": {"machine": {"wood": 20, "stone": 10}}},
 		"campfire": {"class": "machine", "base_hp": 150, "cost": {"machine": {"wood": 8, "stone": 6}}},
-		"radio": {"class": "machine", "base_hp": 300, "cost": {"machine": {"radio_parts": 3, "metal_plate": 6, "scrap_metal": 8}}}
+		"radio": {"class": "machine", "base_hp": 300, "cost": {"machine": {"radio_parts": 3, "metal_plate": 6, "scrap_metal": 8}}},
+		"rain_collector": {"class": "machine", "base_hp": 150, "cost": {"machine": {"wood": 12, "scrap_metal": 3, "cloth": 2}}},
+		"garden": {"class": "machine", "base_hp": 120, "cost": {"machine": {"wood": 16, "stone": 6}}}
 	},
 	"menu": ["foundation", "wall", "doorway", "window", "floor", "stairs", "door", "spikes"],
-	"machine_menu": ["workbench", "campfire", "storage", "generator", "solar_panel", "power_pole", "drill", "smelter", "assembler", "turret", "conveyor", "radio"]
+	"machine_menu": ["workbench", "campfire", "storage", "generator", "solar_panel", "power_pole", "drill", "smelter", "assembler", "turret", "conveyor", "radio", "rain_collector", "garden"]
 }

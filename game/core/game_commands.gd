@@ -114,6 +114,8 @@ func request_use_slot(player: Node, slot: int) -> String:
 			player.inventory.slots[slot] = null
 		player.inventory.changed.emit()
 		EventBus.notification.emit(L.t("%s 사용") % ItemDB.get_display_name(id))
+		if player.stats.last_upset:
+			EventBus.notification.emit(L.t("배탈이 났습니다. 빗물은 모닥불에 끓여 마시세요"))
 		return "used"
 	return request_equip(player, id)
 

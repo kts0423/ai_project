@@ -102,7 +102,8 @@
 	"machines": {
 		"_comment": "모델로 보이는 기계(충돌은 data/machines.json size 상자). Kenney Survival Kit, 바닥 가운데가 원점",
 		"workbench": {"parts": [{"file": "kenney_survival/workbench.glb"}], "scale": 3.3},
-		"campfire": {"parts": [{"file": "kenney_survival/campfire-pit.glb"}], "scale": 4.3}
+		"campfire": {"parts": [{"file": "kenney_survival/campfire-pit.glb"}], "scale": 4.3},
+		"rain_collector": {"parts": [{"file": "kenney_survival/barrel.glb"}], "scale": 3.0}
 	},
 	"held": {
 		"_comment": "손에 든 물건. parts·height·scale은 resources와 같다(바닥 가운데가 원점). view = 화면 자세(카메라 기준 pos·rot_deg, 없으면 기본 자세), muzzle = 총구 위치(모델 상자 안 비율 [왼→오른쪽, 아래→위, 앞→뒤], 없으면 [0.5, 0.8, 0]), primitive = 모델 없는 물건용 원기둥",

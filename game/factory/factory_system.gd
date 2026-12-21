@@ -12,6 +12,11 @@ const TURRET_SCAN_SEC := 0.25
 const TURRET_SIGHT_MASK := 1 | 16
 const PATH_MASK := 1 | 16
 const FLASH_SEC := 0.06
+## 빗물 받이·텃밭 위가 막혔는지(지붕·바닥·바위 등) 확인: 위로 쏘는 광선 길이와 주기
+const SKY_MASK := 1 | 16
+const SKY_RAY := 40.0
+const SKY_CHECK_SEC := 2.0
+const FARM_LOOK_SEC := 0.5
 
 ## SaveSystem: 건축물(0)보다 나중에 불러온다
 var persist_order := 10
@@ -26,6 +31,9 @@ var _turrets: Dictionary = {}  # piece id -> {"cool", "scan", "target", "flash"}
 var _lamp_status: Dictionary = {}  # piece id -> 마지막 상태
 var _fire_on: Dictionary = {}  # 모닥불 piece id -> 불 켜짐
 var _last_pos: Dictionary = {}  # piece id -> 위치(부서진 뒤 내용물 떨어뜨릴 곳)
+var _sky_left := 0.0
+var _farm_look_left := 0.0
+var _farm_look: Dictionary = {}  # piece id -> 마지막 모습 키
 
 
 func _ready() -> void:
@@ -70,6 +78,8 @@ func _on_piece_placed(piece: StructurePiece) -> void:
 		sim.add_machine(piece.piece_id, piece.type, piece.global_position)
 		_last_pos[piece.piece_id] = piece.global_position
 		_wires_dirty = true
+		_sky_left = 0.0  # 새 빗물 받이·텃밭(또는 위를 막을 수 있는 것)이 생기면 바로 다시 확인
+		_farm_look_left = 0.0
 
 
 func _on_piece_removed(id: int, _collapsed: bool) -> void:
@@ -89,6 +99,7 @@ func detach_machine(id: int) -> Dictionary:
 	_lamp_status.erase(id)
 	_fire_on.erase(id)
 	_last_pos.erase(id)
+	_farm_look.erase(id)
 	_wires_dirty = true
 	return r["contents"]
 
@@ -116,6 +127,9 @@ func _reset_from_pieces() -> void:
 	_lamp_status.clear()
 	_fire_on.clear()
 	_last_pos.clear()
+	_farm_look.clear()
+	_sky_left = 0.0
+	_farm_look_left = 0.0
 	if _bs != null:
 		var ids := _bs.pieces.keys()
 		ids.sort()
@@ -235,14 +249,27 @@ func solar_now() -> float:
 	return clampf((1.0 - WorldTime.darkness()) * float(WorldTime.weather_cfg().get("light", 1.0)), 0.0, 1.0)
 
 
+## 지금 비 세기(0 = 안 옴, 비 1, 폭풍 1.6): world.json 날씨 상태의 rain.
+func rain_now() -> float:
+	return maxf(0.0, float(WorldTime.weather_cfg().get("rain", 0.0)))
+
+
 func _physics_process(delta: float) -> void:
 	if _wires_dirty:
 		_rebuild_wires()
 	if sim.machines.is_empty():
 		return
-	sim.tick(delta, solar_now())
+	_sky_left -= delta
+	if _sky_left <= 0.0:
+		_sky_left = SKY_CHECK_SEC
+		update_cover()
+	sim.tick(delta, solar_now(), rain_now())
 	_update_turrets(delta)
 	_update_lamps()
+	_farm_look_left -= delta
+	if _farm_look_left <= 0.0:
+		_farm_look_left = FARM_LOOK_SEC
+		_update_farm_looks()
 	for lid: int in _views:
 		var l: FactorySim.Link = sim.links.get(lid)
 		if l != null:
@@ -271,6 +298,49 @@ func _update_lamps() -> void:
 					p.set_fire(on)
 
 
+## 빗물 받이·텃밭마다 위로 광선을 쏴서 지붕(바닥·건물·바위 등)에 가렸는지 정한다.
+func update_cover() -> void:
+	if not is_inside_tree():
+		return
+	var space := get_world_3d().direct_space_state
+	for id: int in sim.machines:
+		var m: FactorySim.Machine = sim.machines[id]
+		if not (m.def.has("rain") or m.def.has("garden")):
+			continue
+		var p := machine_piece(id)
+		if p == null or not p.is_inside_tree():
+			continue
+		var from := p.global_position + Vector3.UP * (MachineDB.size_of(m.type).y + 0.05)
+		var q := PhysicsRayQueryParameters3D.create(from, from + Vector3.UP * SKY_RAY, SKY_MASK, [p.get_rid()])
+		m.covered = not space.intersect_ray(q).is_empty()
+
+
+## 텃밭(심은 것·자람·물기·거둘 것)과 빗물 받이(찬 정도) 모습을 상태에 맞춘다(바뀐 것만).
+func _update_farm_looks() -> void:
+	for id: int in sim.machines:
+		var m: FactorySim.Machine = sim.machines[id]
+		var key: Variant = null
+		if m.def.has("garden"):
+			var g: Dictionary = m.def["garden"]
+			var frac := clampf(m.progress / maxf(1.0, float(g.get("grow_sec", 1.0))), 0.0, 1.0) if m.job else 0.0
+			var ready := int(m.outputs.get(str(g.get("seed", "")), 0))
+			key = [m.job, roundi(frac * 20.0), m.fuel_left > 0.0, mini(ready, 4)]
+			if _farm_look.get(id) != key:
+				var p := machine_piece(id)
+				if p != null:
+					p.set_garden_look(frac, m.job, m.fuel_left > 0.0, ready)
+		elif m.def.has("rain"):
+			var cap := maxi(1, int(m.def.get("buffer", FactorySim.DEFAULT_BUFFER)))
+			var fill := float(m.outputs.get(str(m.def["rain"].get("item", "")), 0)) / float(cap)
+			key = roundi(fill * 20.0)
+			if _farm_look.get(id) != key:
+				var p := machine_piece(id)
+				if p != null:
+					p.set_collector_fill(fill)
+		if key != null:
+			_farm_look[id] = key
+
+
 ## 돌아가는 발전기 소음(반복 소리를 기계에 붙여 두고 켜고 끈다).
 func _set_hum(p: StructurePiece, on: bool) -> void:
 	var hum: AudioStreamPlayer3D = p.get_node_or_null("Hum")
@@ -288,7 +358,7 @@ func _set_hum(p: StructurePiece, on: bool) -> void:
 
 static func lamp_color(status: String) -> Color:
 	match status:
-		"working", "ready", "listening":
+		"working", "ready", "listening", "growing", "collecting":
 			return Color(0.2, 0.9, 0.3)
 		"no_power", "no_fuel", "no_ammo":
 			return Color(0.95, 0.2, 0.15)
@@ -427,8 +497,8 @@ func panel_info(id: int, inv: Inventory, tech: TechState = null) -> Dictionary:
 	var title := MachineDB.machine_name(m.type)
 	if not m.def.has("capacity") and m.type != "power_pole":
 		var st := FactorySim.status_text(m.status)
-		if m.def.has("produce") or m.job:
-			var total := float(m.def.get("cycle", 0.0)) if m.def.has("produce") else CraftingDB.recipe_time(m.recipe)
+		if m.def.has("produce") or m.job or m.status == "collecting":
+			var total := sim.cycle_total(m)
 			if total > 0.0:
 				st += L.t(" · 진행 %d%%") % roundi(clampf(m.progress / total, 0.0, 1.0) * 100.0)
 		lines.append(L.t("상태: %s") % st)
@@ -461,6 +531,20 @@ func panel_info(id: int, inv: Inventory, tech: TechState = null) -> Dictionary:
 					break
 	if m.def.has("ammo"):
 		lines.append(L.t("사거리 %dm · 한 발 피해 %d · 탄약 1개/발") % [int(m.def.get("range", 0)), int(m.def.get("damage", 0))])
+	if m.def.has("rain"):
+		var r: Dictionary = m.def["rain"]
+		lines.append(L.t("비가 오는 동안 %d초마다 %s 1개(폭풍 때 더 빨리) · 최대 %d개") % [int(r.get("sec_per_item", 0)), ItemDB.get_display_name(str(r.get("item", ""))), int(m.def.get("buffer", 0))])
+		lines.append(L.t("지붕·바닥 아래에서는 비를 받지 못합니다. 빗물은 모닥불에 끓여 마시세요"))
+	if m.def.has("garden"):
+		var g: Dictionary = m.def["garden"]
+		var seed_name := ItemDB.get_display_name(str(g.get("seed", "")))
+		lines.append(L.t("%s %d개를 심으면 %s 뒤 %s %d개") % [seed_name, int(g.get("seed_count", 1)), _clock(float(g.get("grow_sec", 0))), seed_name, int(g.get("yield", 1))])
+		var waters: PackedStringArray = []
+		for w: String in g.get("water", {}):
+			waters.append(ItemDB.get_display_name(w))
+		lines.append(L.t("물기 %s 남음 · 물이 있어야 자람 (%s 중 1개 = %s, 비를 맞으면 가득)") % [_clock(m.fuel_left), ", ".join(waters), _clock(float(g.get("water", {}).values()[0]) if not (g.get("water", {}) as Dictionary).is_empty() else 0.0)])
+		if m.covered:
+			lines.append(L.t("지붕 아래라 비를 맞지 않습니다"))
 	if bool(m.def.get("radio", false)):
 		var eg := get_tree().get_first_node_in_group(Endgame.GROUP) as Endgame
 		if eg != null:
@@ -506,6 +590,12 @@ func panel_info(id: int, inv: Inventory, tech: TechState = null) -> Dictionary:
 	if m.type != "power_pole" and not m.def.has("capacity"):
 		actions.append({"label": L.t("끄기") if m.enabled else L.t("켜기"), "kind": "toggle"})
 	return {"title": title, "lines": lines, "actions": actions}
+
+
+## 초 → "m:ss"
+static func _clock(sec: float) -> String:
+	var s := maxi(0, ceili(sec))
+	return "%d:%02d" % [s / 60, s % 60]
 
 
 static func _items_text(d: Dictionary) -> String:

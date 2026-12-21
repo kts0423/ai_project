@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://w337j7v8ooji"
+path="res://.godot/imported/potato.png-7520409e77029364e8671d3e1d3ad227.image"
+
+[deps]
+
+source_file="res://assets/icons/items/potato.png"
+dest_files=["res://.godot/imported/potato.png-7520409e77029364e8671d3e1d3ad227.image"]
+
+[params]
+

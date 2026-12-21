@@ -19,11 +19,16 @@ var stamina: float
 var body_temp: float
 var bleeding := false
 var dead := false
+## 마지막 apply_effects에서 배탈이 났는가(끓이지 않은 빗물 등, 효과 "upset")
+var last_upset := false
+## 배탈 확률 굴림(시험은 seed를 정해 결과를 고정)
+var rng := RandomNumberGenerator.new()
 
 var _stamina_regen_wait := 0.0
 
 
 func _init(config: Dictionary = {}) -> void:
+	rng.randomize()
 	cfg = config if not config.is_empty() else DataFiles.load_dict(CONFIG_PATH)
 	reset()
 
@@ -166,6 +171,7 @@ func take_damage(amount: float, cause_bleeding := false) -> void:
 
 ## 아이템 사용 효과 적용. 적용된 항목이 하나라도 있으면 true.
 func apply_effects(effects: Dictionary) -> bool:
+	last_upset = false
 	if dead or effects.is_empty():
 		return false
 	var applied := false
@@ -192,8 +198,16 @@ func apply_effects(effects: Dictionary) -> bool:
 				var t: Dictionary = cfg.get("temperature", {})
 				body_temp = clampf(body_temp + float(v), float(t.get("min", 30.0)), float(t.get("normal", 37.0)) + 0.5)
 				applied = true
+			"upset":
+				pass  # 다른 효과를 다 적용한 뒤 굴린다(아래)
 			_:
 				push_warning("SurvivalStats: 모르는 효과 '%s'" % key)
+	# 배탈: {chance, hunger, thirst} — chance 확률로 허기·갈증을 잃는다(먹은 효과 뒤에 적용)
+	var up: Variant = effects.get("upset")
+	if applied and typeof(up) == TYPE_DICTIONARY and rng.randf() < float(up.get("chance", 0.0)):
+		last_upset = true
+		hunger = clampf(hunger + float(up.get("hunger", 0.0)), 0.0, max_of("hunger"))
+		thirst = clampf(thirst + float(up.get("thirst", 0.0)), 0.0, max_of("thirst"))
 	if health <= 0.0:
 		_die()
 	changed.emit()

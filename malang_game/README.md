@@ -128,7 +128,7 @@
 ## 폴더 구조
 
 ```
-game/
+malang_game/
   project.godot           프로젝트 설정 (세로, 720x1280, 터치-마우스 에뮬레이션)
   scenes/main.tscn        시작 씬
   assets/fonts/           Jua 폰트 (SIL OFL 1.1, OFL.txt 참고)
@@ -168,24 +168,24 @@ game/
 ## 자동 점검 (선택)
 
 ```
-godot --headless --path game res://tests/smoke_test.tscn    # 메뉴→전투→레벨업→보스→결과 흐름
-godot --headless --path game res://tests/stress_test.tscn   # 4배속으로 3분 한 판 자동 플레이(진화 도달 확인)
-godot --headless --path game res://tests/endless_test.tscn  # 무한 모드 11분: 보스 4종 순환, 잡몹 전부 등장 확인
-godot --path game --rendering-driver opengl3 res://tests/screenshot.tscn -- <폴더>  # 화면 캡처
-godot --path game --rendering-driver opengl3 res://tests/gallery.tscn -- <폴더>     # 몬스터 도감 캡처
-godot --path game res://tests/bench.tscn                                          # 고정 장면 성능(드로우콜/도형 수)
-godot --path game res://tests/profile_test.tscn -- endless 420 2                  # 시간대별 성능 기록
-godot --headless --path game res://tests/sound_test.tscn -- <폴더>  # 소리 합성 점검(무음·클리핑), 폴더에 wav 저장
-godot --headless --path game res://tests/tutorial_test.tscn # 첫 판 안내 진행, 처음 메뉴 잠금
-godot --headless --path game res://tests/balance_sim.tscn -- <스테이지> <시드> <영구강화Lv>  # 회피 봇이 무적 없이 한 판 플레이 → SIM 줄 출력
-godot --headless --path game res://tests/mobile_test.tscn   # 뒤로가기·앱 전환 처리
-godot --headless --path game res://tests/meta_test.tscn     # 스테이지·별, 출석, 미션, 순찰 보상, 저장/불러오기
-godot --path game --rendering-driver opengl3 res://tests/visual_tour.tscn -- <폴더>  # 메뉴·출석·미션·바이옴 4종·레벨업·결과 캡처
-godot --headless --path game res://tests/content_test.tscn  # 새 스킬 4종(기본·진화)과 새 잡몹 6종 행동 확인
-godot --path game res://tests/bench2.tscn -- 1000 300 [none|fx,proj,...] [base]   # 적 N마리 + 스킬 12종(진화) 부하 측정. 3번째: 숨길 레이어, 4번째 base: 진화 없이
+godot --headless --path malang_game res://tests/smoke_test.tscn    # 메뉴→전투→레벨업→보스→결과 흐름
+godot --headless --path malang_game res://tests/stress_test.tscn   # 4배속으로 3분 한 판 자동 플레이(진화 도달 확인)
+godot --headless --path malang_game res://tests/endless_test.tscn  # 무한 모드 11분: 보스 4종 순환, 잡몹 전부 등장 확인
+godot --path malang_game --rendering-driver opengl3 res://tests/screenshot.tscn -- <폴더>  # 화면 캡처
+godot --path malang_game --rendering-driver opengl3 res://tests/gallery.tscn -- <폴더>     # 몬스터 도감 캡처
+godot --path malang_game res://tests/bench.tscn                                          # 고정 장면 성능(드로우콜/도형 수)
+godot --path malang_game res://tests/profile_test.tscn -- endless 420 2                  # 시간대별 성능 기록
+godot --headless --path malang_game res://tests/sound_test.tscn -- <폴더>  # 소리 합성 점검(무음·클리핑), 폴더에 wav 저장
+godot --headless --path malang_game res://tests/tutorial_test.tscn # 첫 판 안내 진행, 처음 메뉴 잠금
+godot --headless --path malang_game res://tests/balance_sim.tscn -- <스테이지> <시드> <영구강화Lv>  # 회피 봇이 무적 없이 한 판 플레이 → SIM 줄 출력
+godot --headless --path malang_game res://tests/mobile_test.tscn   # 뒤로가기·앱 전환 처리
+godot --headless --path malang_game res://tests/meta_test.tscn     # 스테이지·별, 출석, 미션, 순찰 보상, 저장/불러오기
+godot --path malang_game --rendering-driver opengl3 res://tests/visual_tour.tscn -- <폴더>  # 메뉴·출석·미션·바이옴 4종·레벨업·결과 캡처
+godot --headless --path malang_game res://tests/content_test.tscn  # 새 스킬 4종(기본·진화)과 새 잡몹 6종 행동 확인
+godot --path malang_game res://tests/bench2.tscn -- 1000 300 [none|fx,proj,...] [base]   # 적 N마리 + 스킬 12종(진화) 부하 측정. 3번째: 숨길 레이어, 4번째 base: 진화 없이
 ```
 
-마지막 줄에 `RESULT OK`가 나오면 통과입니다. 전부 한 번에: `GODOT=<godot 경로> game/tests/run_all.sh` (약 3분 30초).
+마지막 줄에 `RESULT OK`가 나오면 통과입니다. 전부 한 번에: `GODOT=<godot 경로> malang_game/tests/run_all.sh` (약 3분 30초).
 GitHub에 올리면 `.github/workflows/game-tests.yml`이 같은 점검을 자동으로 돌립니다. 테스트는 저장 데이터를 초기화하니 주의하세요.
 
 ## 성능 메모

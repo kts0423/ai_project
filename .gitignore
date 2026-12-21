@@ -21,8 +21,8 @@ results/checkpoint-*/
 *.pt
 *.bin
 # Godot
-game/.godot/
-game/export/
+malang_game/.godot/
+malang_game/export/
 *.apk
 *.aab
-game/build/
+malang_game/build/

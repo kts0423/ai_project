@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 헤드리스 자동 점검을 전부 돌립니다. 하나라도 "RESULT OK"가 안 나오면 실패(종료 코드 1).
-# 사용: GODOT=/경로/godot tests/run_all.sh   (game 폴더에서 실행)
+# 사용: GODOT=/경로/godot tests/run_all.sh   (malang_game 폴더에서 실행)
 set -u
 GODOT="${GODOT:-godot}"
 cd "$(dirname "$0")/.."

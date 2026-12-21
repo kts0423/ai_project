@@ -3,11 +3,11 @@ name: game-tests
 on:
   push:
     paths:
-      - "game/**"
+      - "malang_game/**"
       - ".github/workflows/game-tests.yml"
   pull_request:
     paths:
-      - "game/**"
+      - "malang_game/**"
 
 jobs:
   headless-tests:
@@ -21,4 +21,4 @@ jobs:
           unzip -q godot.zip -d godot_bin
           chmod +x godot_bin/Godot_v4.7.2-stable_linux.x86_64
       - name: Run headless tests
-        run: GODOT="$PWD/godot_bin/Godot_v4.7.2-stable_linux.x86_64" game/tests/run_all.sh
+        run: GODOT="$PWD/godot_bin/Godot_v4.7.2-stable_linux.x86_64" malang_game/tests/run_all.sh

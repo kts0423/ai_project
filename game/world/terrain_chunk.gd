@@ -27,6 +27,8 @@ var nav_region: NavigationRegion3D
 var nav_ready := false
 ## 건축물 때문에 길찾기 메시를 다시 구운 횟수(시험·확인용)
 var nav_rebakes := 0
+## 굽은 메시에서 걷어낸 겹친 다각형 수(시험·점검용)
+var nav_overlaps_removed := 0
 var nav_rebaking := false
 var _nav_set_iter := 0  # 마지막 메시를 넣을 때의 지역 반영 번호(이보다 커지면 서버 지역에 새 메시가 들어간 것)
 
@@ -492,6 +494,7 @@ func _on_nav_baked(nm: NavigationMesh) -> void:
 	baking_meshes.erase(nm)
 	if not is_instance_valid(self) or is_queued_for_deletion():
 		return
+	nav_overlaps_removed += _fix_nav(nm)
 	# 메시를 넣은 뒤 트리에 추가한다. Godot 4.7.2에서 지역의 첫 비동기 동기화가 도는 중에
 	# 메시를 바꾸면 그 변경이 반영되지 않는 경우를 테스트에서 확인했다(빈 지역으로 남음).
 	nav_region = NavigationRegion3D.new()
@@ -499,6 +502,13 @@ func _on_nav_baked(nm: NavigationMesh) -> void:
 	nav_region.navigation_mesh = nm
 	add_child(nav_region)
 	nav_ready = true
+
+
+## 구운 메시의 겹친 다각형을 걷어낸다(길찾기 서버의 "edge error" 방지, NavMeshFix 참고).
+func _fix_nav(nm: NavigationMesh) -> int:
+	var map := get_world_3d().navigation_map if is_inside_tree() else RID()
+	var origin := global_position if is_inside_tree() else position
+	return NavMeshFix.remove_overlaps(nm, origin, NavMeshFix.merge_cell(map))
 
 
 ## 건축물이 바뀌어 길찾기 메시를 다시 굽는다(비동기). 첫 메시가 서버에 들어간 뒤에만 부른다
@@ -516,6 +526,7 @@ func _on_nav_rebaked(nm: NavigationMesh) -> void:
 	if not is_instance_valid(self) or is_queued_for_deletion():
 		return
 	nav_rebaking = false
+	nav_overlaps_removed += _fix_nav(nm)
 	_nav_set_iter = NavigationServer3D.region_get_iteration_id(nav_region.get_rid())
 	nav_region.navigation_mesh = nm
 	nav_rebakes += 1
@@ -635,10 +646,12 @@ static func _add_box_obstruction(src: NavigationMeshSourceGeometryData3D, xf: Tr
 	src.add_projected_obstruction(outline, base.y - 0.5, size.y + 1.0, false)
 
 
-## 동기 굽기(테스트·도구용).
-static func bake_nav(data: Dictionary, nav_cfg: NavigationMesh, size: float) -> NavigationMesh:
+## 동기 굽기(테스트·도구용). fix = 게임처럼 겹친 다각형을 걷어냄(청크 위치는 data의 cx, cz).
+static func bake_nav(data: Dictionary, nav_cfg: NavigationMesh, size: float, fix := true) -> NavigationMesh:
 	var nm: NavigationMesh = nav_cfg.duplicate()
 	NavigationServer3D.bake_from_source_geometry_data(nm, nav_source(data, nm, size))
+	if fix:
+		NavMeshFix.remove_overlaps(nm, Vector3(int(data["cx"]) * size, 0.0, int(data["cz"]) * size), NavMeshFix.merge_cell())
 	return nm
 
 

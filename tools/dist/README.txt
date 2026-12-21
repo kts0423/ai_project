@@ -1,7 +1,12 @@
-﻿ZSGame 프로토타입 v0.20.0 (마을 생존자, Windows 64비트)
+﻿ZSGame 프로토타입 v0.20.1 (마을 생존자, Windows 64비트)
 
 English: Settings → "Language (언어)" → English. "Auto" follows the Windows language
 (Korean if Windows is Korean, otherwise English).
+
+[v0.20.1에서 바뀐 것]
+- 좀비 길찾기 지도에서 드물게(지형 청크 약 125개 중 1개, 시작 지점 근처 포함) 생기던 겹친 조각을 걷어냈습니다.
+  실행 기록에 나오던 "Navigation region synchronization had N edge error(s)" 경고가 시작 지점 둘레 청크 625개에서 0개가 됐습니다.
+  걷어낸 자리는 주변 조각이 덮고 있어 길이 끊기지 않습니다(덮이지 않는 부분은 한 곳, 0.06m² 이하).
 
 [v0.20.0에서 바뀐 것]
 - 마을에 생존자가 있습니다. 마을 대부분(약 80%)에 한 명씩 있고, 첫 마을(도로를 따라 오른쪽으로 약 100m)에는 언제나 있습니다.

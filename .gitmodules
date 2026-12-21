@@ -1,0 +1,3 @@
+[submodule "zsgame/native/godot-cpp"]
+	path = zsgame/native/godot-cpp
+	url = https://github.com/godotengine/godot-cpp

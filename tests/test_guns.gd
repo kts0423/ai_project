@@ -293,7 +293,9 @@ func test_save_and_load_keep_magazine() -> void:
 
 func test_held_gun_pose_and_recoil_return() -> void:
 	_arm("pistol")
-	var rest: Transform3D = ModelLibrary.held_view("pistol")
+	var rest := ModelLibrary.held_view("pistol")
+	assert_lt(player.weapon_view.position.y, rest.origin.y - 0.1, "아래에서 꺼내 든다")
+	await process_frames(30)
 	assert_true(player.weapon_view.transform.is_equal_approx(rest), "총은 설정의 화면 자세")
 	assert_gt(player.weapon_view.get_children().filter(func(c: Node) -> bool: return c.name.begins_with("Held")).size(), 0)
 	_aim_at_height(8.0, 0.6)
@@ -304,7 +306,8 @@ func test_held_gun_pose_and_recoil_return() -> void:
 	assert_true(player.weapon_view.transform.is_equal_approx(rest), "제자리로 %s vs %s" % [player.weapon_view.transform, rest])
 	player.inventory.add_item("knife", 1)
 	GameCommands.request_equip(player, "knife")
-	assert_true(player.weapon_view.transform.is_equal_approx(player._weapon_base), "근접 무기는 기본 자세")
+	await process_frames(30)
+	assert_true(player.weapon_view.transform.is_equal_approx(ModelLibrary.held_view("knife")), "바꿔 든 무기의 자세")
 
 
 func test_hud_shows_magazine_and_reload() -> void:

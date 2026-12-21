@@ -23,5 +23,5 @@ Survival Kit 2.0, www.kenney.nl. 원본 라이선스: assets/models/kenney_survi
 Furniture Kit 2.0, www.kenney.nl. 원본 라이선스: assets/models/kenney_furniture/License.txt
 
 ## Quaternius 모델 (CC0 1.0, 출처 표기 의무 없음)
-Zombie Apocalypse Kit (March 2024), quaternius.com. 원본 라이선스: assets/models/quaternius_zombies/License.txt (좀비·무기), assets/models/quaternius_town/License.txt (차량·거리 소품), assets/models/quaternius_survivors/License.txt (생존자 4명)
+Zombie Apocalypse Kit (March 2024), quaternius.com. 원본 라이선스: assets/models/quaternius_zombies/License.txt (좀비·무기), assets/models/quaternius_town/License.txt (차량·거리 소품), assets/models/quaternius_survivors/License.txt (생존자 4명, 1인칭 팔 assets/models/player_arms/은 이 생존자의 팔을 가공)
 Ultimate Nature Pack (Jun 2019), quaternius.com. 원본 라이선스: assets/models/quaternius_nature/License.txt

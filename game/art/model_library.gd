@@ -12,6 +12,8 @@ static var _file_parts: Dictionary = {}  # 파일 -> Array[{mesh, xform}]
 static var _variants: Dictionary = {}  # "resources/tree" -> Array[Array[{mesh, xform}]]
 static var _palette_mats: Dictionary = {}  # 팩 이름 -> StandardMaterial3D
 static var _vc_mat: StandardMaterial3D = null
+static var _view_mats: Dictionary = {}  # 원래 재질 -> 1인칭 화면용 재질
+const VIEW_CLIP_SCALE := 0.25
 
 
 static func _ensure() -> void:
@@ -189,15 +191,84 @@ static func primitive_parts(p: Dictionary) -> Array:
 	return [{"mesh": m, "xform": Transform3D(Basis(Vector3.RIGHT, -PI / 2), Vector3.ZERO), "material": mat}]
 
 
-## 손에 든 물건의 화면 자세(카메라 기준 WeaponView 변환). 설정에 view가 없으면 null(기본 자세).
-static func held_view(item_id: String) -> Variant:
+## 손에 든 물건의 화면 자세(카메라 기준 WeaponView 변환). view의 pos = 물건 원점 위치, grip_at = 쥔 곳(held.grip)의 위치.
+## view가 없으면 근접 무기 기본 자세(models.json hands.view).
+static func held_view(item_id: String) -> Transform3D:
 	_ensure()
-	var v: Dictionary = cfg.get("held", {}).get(item_id, {}).get("view", {})
-	if v.is_empty():
-		return null
-	var rot: Array = v.get("rot_deg", [0, 0, 0])
-	var pos: Array = v.get("pos", [0, 0, 0])
-	return Transform3D(Basis.from_euler(Vector3(deg_to_rad(rot[0]), deg_to_rad(rot[1]), deg_to_rad(rot[2]))), Vector3(pos[0], pos[1], pos[2]))
+	var spec: Dictionary = cfg.get("held", {}).get(item_id, {})
+	var v: Dictionary = spec.get("view", cfg.get("hands", {}).get("view", {}))
+	var t := Transform3D(Basis.from_euler(_vec(v.get("rot_deg")) * (PI / 180.0)), Vector3.ZERO)
+	if v.has("grip_at"):
+		t.origin = _vec(v["grip_at"]) - t.basis * _vec(spec.get("grip"))
+	else:
+		t.origin = _vec(v.get("pos"))
+	return t
+
+
+## 쥐는 손 {"right"/"left": {at, thumb, elbow}}(Vector3). at·thumb는 든 물건 기준(맨손이면 카메라 기준), elbow는 카메라 기준.
+static func held_hands(item_id: String) -> Dictionary:
+	_ensure()
+	var spec: Dictionary = cfg.get("hands", {}).get("fists", {})
+	if not item_id.is_empty():
+		var held: Dictionary = cfg.get("held", {}).get(item_id, {})
+		spec = held.get("hands", {"right": {"at": held.get("grip", [0, 0, 0])}})
+	var out := {}
+	for side: String in ["right", "left"]:
+		if spec.has(side):
+			out[side] = _hand(side, spec[side])
+	return out
+
+
+## 재장전 때 탄창을 잡는 왼손. 설정이 없으면 원래 잡던 자리.
+static func held_magazine_hand(item_id: String) -> Dictionary:
+	_ensure()
+	var spec: Dictionary = cfg.get("held", {}).get(item_id, {}).get("hands", {})
+	return _hand("left", spec.get("magazine", spec.get("left", {})))
+
+
+static func _hand(side: String, spec: Dictionary) -> Dictionary:
+	var elbows: Dictionary = cfg.get("hands", {}).get("elbow", {})
+	return {"at": _vec(spec.get("at")), "thumb": _vec(spec.get("thumb", [0, 0, -1])).normalized(), "elbow": _vec(spec.get("elbow", elbows.get(side, [0, -1, 1])))}
+
+
+## 손을 물건(카메라 기준 변환 held)에 쥐인 팔 변환. 팔 모델 좌표: 원점 = 쥔 곳, +Y = 엄지 쪽, +Z = 팔꿈치 쪽.
+## 물건이 어떻게 돌아도 손은 자루를 축으로만 돌아 elbow(카메라 기준 방향)에 팔꿈치를 가장 가깝게 둔다.
+static func arm_transform(hand: Dictionary, held: Transform3D, elbow: Vector3) -> Transform3D:
+	var y := (held.basis * (hand["thumb"] as Vector3)).normalized()
+	var z := (elbow - y * elbow.dot(y)).normalized()
+	return Transform3D(Basis(y.cross(z), y, z), held * (hand["at"] as Vector3))
+
+
+## 휘두르는 방식(ViewModel.SWINGS의 이름).
+static func held_swing(item_id: String) -> String:
+	_ensure()
+	return str(cfg.get("held", {}).get(item_id, {}).get("swing", "chop"))
+
+
+static func _vec(v: Variant) -> Vector3:
+	return Vector3(v[0], v[1], v[2]) if v is Array and (v as Array).size() == 3 else Vector3.ZERO
+
+
+## 1인칭 팔 모델 조각({mesh, xform, material}). side = right/left.
+static func arm_part(side: String) -> Dictionary:
+	_ensure()
+	var parts := file_parts(str(cfg.get("hands", {}).get("models", {}).get(side, "")))
+	if parts.is_empty():
+		return {}
+	return {"mesh": parts[0]["mesh"], "xform": parts[0]["xform"], "material": vertex_color_material()}
+
+
+## 1인칭 화면용 재질(손·든 물건): 깊이를 앞으로 당겨 벽에 바짝 붙어도 벽 속으로 파묻히지 않는다. 원래 재질마다 하나를 공유.
+static func view_material(source: Material) -> Material:
+	var base := source as BaseMaterial3D
+	if base == null:
+		return source
+	if not _view_mats.has(base):
+		var m: BaseMaterial3D = base.duplicate()
+		m.use_z_clip_scale = true
+		m.z_clip_scale = VIEW_CLIP_SCALE
+		_view_mats[base] = m
+	return _view_mats[base]
 
 
 ## 총구 위치(WeaponView 기준). 설정 muzzle = 모델 상자 안 비율 [왼→오른쪽, 아래→위, 앞→뒤], 없으면 [0.5, 0.8, 0](앞 끝 위쪽).

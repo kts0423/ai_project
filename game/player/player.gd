@@ -56,6 +56,7 @@ var gun_mag: Dictionary = {}
 ## 재장전 남은 시간(0 = 재장전 중 아님)과 재장전 중인 총
 var reload_left := 0.0
 var reloading_id := ""
+var _reload_time := 1.0  # 이번 재장전에 걸리는 전체 시간
 var _muzzle_light: OmniLight3D
 var _muzzle_flash: MeshInstance3D  # 총구 불꽃(잠깐 보이는 빛나는 덩어리)
 var _muzzle_light_left := 0.0
@@ -69,8 +70,8 @@ var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 
 @onready var head: Node3D = $Head
 @onready var camera: Camera3D = $Head/Camera3D
 @onready var interact_ray: RayCast3D = $Head/Camera3D/InteractRay
-@onready var weapon_view: MeshInstance3D = $Head/Camera3D/WeaponView
-var _weapon_box_mesh: Mesh = null  # 모델이 없는 무기용 기본 막대
+@onready var view_model: ViewModel = $Head/Camera3D/ViewModel  # 1인칭 손·팔과 든 물건
+@onready var weapon_view: MeshInstance3D = $Head/Camera3D/ViewModel/WeaponView
 
 ## 걸을 때 시점이 살짝 오르내림(설정에서 끌 수 있음). 무기도 함께 흔들린다.
 var view_bob := true
@@ -78,13 +79,6 @@ const BOB_AMOUNT := 0.035
 var bob_offset := 0.0
 var _bob_phase := 0.0
 var _camera_base: Vector3
-var _weapon_base: Transform3D  # 기본 손 자세(장면에 놓인 WeaponView 변환)
-var _weapon_rest: Transform3D  # 지금 든 물건의 손 자세(휘두르기·반동 후 돌아올 곳)
-var _weapon_tween: Tween
-var _weapon_bob := Vector3.ZERO  # 걸을 때 흔들림
-var _weapon_swing := 0.0  # 휘두르기 각도(라디안, 트윈이 바꿈)
-var _weapon_kick := 0.0  # 반동(0~1, 트윈이 바꿈)
-var _weapon_kick_amount := 0.0
 
 
 func _ready() -> void:
@@ -106,8 +100,6 @@ func _ready() -> void:
 	_camera_base = camera.position
 	Settings.changed.connect(apply_settings)
 	apply_settings()
-	_weapon_base = weapon_view.transform if weapon_view != null else Transform3D()
-	_weapon_rest = _weapon_base
 	_muzzle_light = OmniLight3D.new()
 	_muzzle_light.name = "MuzzleLight"
 	_muzzle_light.light_color = Color(1.0, 0.8, 0.45)
@@ -131,9 +123,8 @@ func _ready() -> void:
 	_muzzle_flash.mesh = fm
 	_muzzle_flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_muzzle_flash.visible = false
-	if weapon_view != null:
-		weapon_view.add_child(_muzzle_flash)
-	_update_weapon_view()
+	weapon_view.add_child(_muzzle_flash)
+	view_model.show_item(equipped_id, false)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -268,13 +259,12 @@ func _update_view_bob(delta: float) -> void:
 		_bob_phase = 0.0
 	bob_offset = target if target != 0.0 else move_toward(bob_offset, 0.0, delta * 0.3)
 	camera.position = _camera_base + Vector3(0, bob_offset, 0)
-	_weapon_bob = Vector3(sin(_bob_phase) * 0.012 * float(view_bob), bob_offset * 0.5, 0)
-	_apply_weapon_pose()
+	view_model.set_bob(Vector3(sin(_bob_phase) * 0.012 * float(view_bob), bob_offset * 0.5, 0))
 
 
 func _process(delta: float) -> void:
-	if _weapon_tween != null and _weapon_tween.is_running():
-		_apply_weapon_pose()
+	view_model.visible = not stats.dead
+	view_model.set_reload(1.0 - reload_left / _reload_time if is_reloading() else -1.0)
 	if use_device_input and not _ui_blocking and not stats.dead:
 		apply_stick_look(Input.get_vector("look_left", "look_right", "look_up", "look_down"), delta)
 
@@ -290,21 +280,6 @@ func apply_stick_look(stick: Vector2, delta: float) -> void:
 ## 클릭이 게임 조작인가: 마우스가 잡혀 있거나(창 밖 클릭 아님) 게임패드 입력.
 static func pointer_ok(event: InputEvent) -> bool:
 	return event is InputEventJoypadButton or event is InputEventJoypadMotion or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
-
-
-## 손 자세 = 든 물건의 자세 + 걸음 흔들림 + 휘두르기·반동(한곳에서 합친다).
-func _apply_weapon_pose() -> void:
-	if weapon_view == null:
-		return
-	var t := _weapon_rest
-	t.origin += _weapon_bob
-	var kick := _weapon_kick * _weapon_kick_amount
-	if kick != 0.0:
-		t = t.translated_local(Vector3(0, 0, kick))
-	var pitch := _weapon_swing + kick * 2.5
-	if pitch != 0.0:
-		t.basis = t.basis * Basis(Vector3.RIGHT, pitch)
-	weapon_view.transform = t
 
 
 ## 앞이 낮은 턱으로 막혀 있으면 그 위로 올라선다. 올라섰으면 true(StepUp.try).
@@ -356,7 +331,7 @@ func try_attack() -> Dictionary:
 		return try_shoot()
 	var result := GameCommands.request_melee(self)
 	if result.get("attacked", false):
-		_play_swing()
+		view_model.play_attack(float(get_weapon_stats()["cooldown"]))
 		Sfx.play_ui("swing")
 	return result
 
@@ -372,7 +347,7 @@ func can_auto_fire() -> bool:
 func try_shoot() -> Dictionary:
 	var result := GameCommands.request_shoot(self)
 	if result.get("fired", false):
-		_play_recoil(float(ItemDB.get_gun(equipped_id).get("recoil", 0.06)))
+		view_model.play_recoil(float(ItemDB.get_gun(equipped_id).get("recoil", 0.06)))
 		_flash_muzzle()
 	return result
 
@@ -394,6 +369,7 @@ func is_reloading() -> bool:
 func start_reload(id: String, seconds: float) -> void:
 	reloading_id = id
 	reload_left = maxf(seconds, 0.01)
+	_reload_time = reload_left
 	EventBus.ammo_changed.emit(id)
 
 
@@ -407,7 +383,7 @@ func cancel_reload() -> void:
 
 ## 총구 위치(월드). 총을 안 들었으면 눈 앞.
 func get_muzzle_position() -> Vector3:
-	if weapon_view == null or not weapon_view.visible:
+	if not weapon_view.visible:
 		return get_eye_position() + get_aim_direction() * 0.5
 	return weapon_view.global_transform * ModelLibrary.held_muzzle(equipped_id)
 
@@ -448,7 +424,7 @@ func set_equipped(item_id: String) -> void:
 		return
 	cancel_reload()  # 무기를 바꾸면 재장전 취소(탄은 옮겨지지 않는다)
 	equipped_id = item_id
-	_update_weapon_view()
+	view_model.show_item(item_id)
 	EventBus.equipped_changed.emit(equipped_id)
 
 
@@ -512,72 +488,6 @@ func _on_inventory_changed() -> void:
 	if not equipped_id.is_empty() and inventory.count_item(equipped_id) == 0:
 		set_equipped("")
 	EventBus.inventory_changed.emit(inventory)
-
-
-func _update_weapon_view() -> void:
-	if weapon_view == null:
-		return
-	if _weapon_tween != null:
-		_weapon_tween.kill()
-	_weapon_swing = 0.0
-	_weapon_kick = 0.0
-	var view: Variant = ModelLibrary.held_view(equipped_id) if not equipped_id.is_empty() else null
-	_weapon_rest = view if view is Transform3D else _weapon_base
-	_apply_weapon_pose()
-	weapon_view.visible = not equipped_id.is_empty()
-	if _weapon_box_mesh == null:
-		_weapon_box_mesh = weapon_view.mesh
-	for c in weapon_view.get_children():
-		if c.name.begins_with("Held"):
-			c.free()
-	if not weapon_view.visible:
-		return
-	var parts := ModelLibrary.held_parts(equipped_id)
-	if parts.is_empty():
-		# 모델이 없는 물건은 색칠한 막대로 표시
-		weapon_view.mesh = _weapon_box_mesh
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = ItemDB.get_color(equipped_id)
-		weapon_view.material_override = mat
-		return
-	weapon_view.mesh = null
-	weapon_view.material_override = null
-	for i in parts.size():
-		var mi := MeshInstance3D.new()
-		mi.name = "Held%d" % i
-		mi.mesh = parts[i]["mesh"]
-		mi.material_override = parts[i].get("material")
-		mi.transform = parts[i]["xform"]
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		weapon_view.add_child(mi)
-
-
-func _play_swing() -> void:
-	if weapon_view == null or not weapon_view.visible:
-		return
-	if _weapon_tween != null:
-		_weapon_tween.kill()
-	_weapon_kick = 0.0
-	_weapon_swing = 0.0
-	_weapon_tween = create_tween()
-	_weapon_tween.tween_property(self, "_weapon_swing", -1.1, 0.08)
-	_weapon_tween.tween_property(self, "_weapon_swing", 0.0, 0.18)
-	_weapon_tween.finished.connect(_apply_weapon_pose)
-
-
-## 사격 반동: 뒤로 밀리고 총구가 들렸다가 돌아온다.
-func _play_recoil(amount: float) -> void:
-	if weapon_view == null or not weapon_view.visible:
-		return
-	if _weapon_tween != null:
-		_weapon_tween.kill()
-	_weapon_swing = 0.0
-	_weapon_kick = 1.0
-	_weapon_kick_amount = amount
-	_apply_weapon_pose()
-	_weapon_tween = create_tween()
-	_weapon_tween.tween_property(self, "_weapon_kick", 0.0, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	_weapon_tween.finished.connect(_apply_weapon_pose)
 
 
 func _update_focus() -> void:

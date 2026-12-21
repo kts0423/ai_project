@@ -128,19 +128,26 @@
 		"campfire": {"parts": [{"file": "kenney_survival/campfire-pit.glb"}], "scale": 4.3},
 		"rain_collector": {"parts": [{"file": "kenney_survival/barrel.glb"}], "scale": 3.0}
 	},
+	"hands": {
+		"_comment": "1인칭 손·팔(ViewModel). models = 팔 모델, view = 근접 무기 기본 자세, elbow = 팔꿈치 방향 기본값(카메라 기준), fists = 맨손 주먹 위치(카메라 기준)",
+		"models": {"right": "player_arms/arm_right.glb", "left": "player_arms/arm_left.glb"},
+		"view": {"grip_at": [0.2, -0.2, -0.42], "rot_deg": [60, 22, 0]},
+		"elbow": {"right": [0.5, -0.35, 0.8], "left": [-0.5, -0.5, 0.7]},
+		"fists": {"right": {"at": [0.17, -0.2, -0.42], "thumb": [-0.35, 0.9, -0.2], "elbow": [0.3, -0.5, 0.8]}, "left": {"at": [-0.17, -0.2, -0.42], "thumb": [0.35, 0.9, -0.2], "elbow": [-0.3, -0.5, 0.8]}}
+	},
 	"held": {
-		"_comment": "손에 든 물건. parts·height·scale은 resources와 같다(바닥 가운데가 원점). view = 화면 자세(카메라 기준 pos·rot_deg, 없으면 기본 자세), muzzle = 총구 위치(모델 상자 안 비율 [왼→오른쪽, 아래→위, 앞→뒤], 없으면 [0.5, 0.8, 0]), primitive = 모델 없는 물건용 원기둥",
-		"stone_axe": {"parts": [{"file": "kenney_survival/tool-axe.glb", "rot_deg": [-90, 0, 0]}], "scale": 2.1},
-		"knife": {"parts": [{"file": "quaternius_zombies/Knife.gltf", "rot_deg": [0, 180, 90]}], "scale": 0.39},
-		"fire_axe": {"parts": [{"file": "quaternius_zombies/Axe.gltf", "rot_deg": [0, 180, 90]}], "scale": 0.52},
-		"barbed_bat": {"parts": [{"file": "quaternius_zombies/WoodenBat_Barbed.gltf", "rot_deg": [0, 180, 0]}], "scale": 0.6},
-		"pistol": {"parts": [{"file": "quaternius_zombies/Pistol.gltf", "rot_deg": [0, 180, 0]}], "scale": 0.26, "view": {"pos": [0.15, -0.16, -0.32], "rot_deg": [2, 3, 0]}, "muzzle": [0.5, 0.78, 0.41]},
-		"shotgun": {"parts": [{"file": "quaternius_zombies/Shotgun.gltf", "rot_deg": [0, 180, 0]}], "scale": 0.62, "view": {"pos": [0.19, -0.25, -0.55], "rot_deg": [2, 3, 0]}},
-		"rifle": {"parts": [{"file": "quaternius_zombies/Rifle.gltf", "rot_deg": [0, 180, 0]}], "scale": 0.45, "view": {"pos": [0.19, -0.25, -0.62], "rot_deg": [2, 3, 0]}},
-		"smg": {"parts": [{"file": "quaternius_zombies/SMG.gltf", "rot_deg": [0, 180, 0]}], "scale": 0.34, "view": {"pos": [0.16, -0.19, -0.44], "rot_deg": [2, 3, 0]}},
-		"spear": {"parts": [{"file": "quaternius_zombies/Spear.gltf", "rot_deg": [0, 180, 0]}], "scale": 0.72},
-		"saw_bat": {"parts": [{"file": "quaternius_zombies/WoodenBat_Saw.gltf", "rot_deg": [0, 180, 0]}], "scale": 0.6},
-		"pipe": {"primitive": {"shape": "cylinder", "top_radius": 0.022, "height": 0.75, "color": "#6f7a80", "metallic": 0.7, "roughness": 0.45}},
-		"wood_club": {"primitive": {"shape": "cylinder", "top_radius": 0.042, "bottom_radius": 0.022, "height": 0.65, "color": "#6e4a24"}}
+		"_comment": "손에 든 물건. parts·height·scale은 resources와 같다(바닥 가운데가 원점). grip = 오른손이 쥐는 곳, view = 화면 자세(카메라 기준 rot_deg와 pos 또는 grip_at(쥔 곳의 위치), 없으면 hands.view), hands = 손마다 at(쥔 곳)·thumb(엄지 방향)·elbow(팔꿈치 방향, 카메라 기준), magazine = 재장전 때 왼손, swing = 휘두르는 방식(ViewModel.SWINGS), muzzle = 총구 위치(모델 상자 안 비율 [왼→오른쪽, 아래→위, 앞→뒤], 없으면 [0.5, 0.8, 0]), primitive = 모델 없는 물건용 원기둥",
+		"stone_axe": {"parts": [{"file": "kenney_survival/tool-axe.glb", "rot_deg": [-90, 0, 0]}], "scale": 2.1, "grip": [0.034, 0.033, 0.17], "view": {"grip_at": [0.2, -0.2, -0.42], "rot_deg": [52, 22, 80]}},
+		"knife": {"parts": [{"file": "quaternius_zombies/Knife.gltf", "rot_deg": [0, 180, 90]}], "scale": 0.39, "grip": [0, 0.029, 0.1], "swing": "thrust", "view": {"grip_at": [0.19, -0.17, -0.44], "rot_deg": [50, 20, 180]}},
+		"fire_axe": {"parts": [{"file": "quaternius_zombies/Axe.gltf", "rot_deg": [0, 180, 90]}], "scale": 0.52, "grip": [0, 0.022, 0.17], "hands": {"right": {"at": [0, 0.022, 0.17]}, "left": {"at": [0, 0.022, 0.28]}}, "view": {"grip_at": [0.16, -0.2, -0.46], "rot_deg": [52, 30, 170]}},
+		"barbed_bat": {"parts": [{"file": "quaternius_zombies/WoodenBat_Barbed.gltf", "rot_deg": [0, 180, 0]}], "scale": 0.6, "grip": [-0.003, 0.056, 0.2], "hands": {"right": {"at": [-0.003, 0.056, 0.2]}, "left": {"at": [-0.003, 0.056, 0.31]}}, "view": {"grip_at": [0.16, -0.2, -0.46], "rot_deg": [52, 30, 0]}},
+		"pistol": {"parts": [{"file": "quaternius_zombies/Pistol.gltf", "rot_deg": [0, 180, 0]}], "scale": 0.26, "view": {"pos": [0.12, -0.2, -0.5], "rot_deg": [2, 3, 0]}, "muzzle": [0.5, 0.78, 0.41], "hands": {"right": {"at": [0.004, 0.03, 0.095], "thumb": [0, 1, -0.15]}, "left": {"at": [-0.012, 0.02, 0.085], "thumb": [0.1, 1, -0.2]}, "magazine": {"at": [0.0, -0.03, 0.09], "thumb": [0, 1, 0]}}},
+		"shotgun": {"parts": [{"file": "quaternius_zombies/Shotgun.gltf", "rot_deg": [0, 180, 0]}], "scale": 0.62, "view": {"pos": [0.17, -0.3, -0.47], "rot_deg": [2, 3, 0]}, "hands": {"right": {"at": [0, 0.1, 0.14], "thumb": [0, 0.8, -0.6]}, "left": {"at": [0, 0.13, -0.14], "thumb": [0.1, 0.1, -1]}, "magazine": {"at": [0, 0.1, 0.0], "thumb": [0.3, 0.3, -1]}}},
+		"rifle": {"parts": [{"file": "quaternius_zombies/Rifle.gltf", "rot_deg": [0, 180, 0]}], "scale": 0.45, "view": {"pos": [0.17, -0.3, -0.46], "rot_deg": [2, 3, 0]}, "hands": {"right": {"at": [0, 0.085, 0.105], "thumb": [0, 1, -0.2]}, "left": {"at": [0, 0.155, -0.17], "thumb": [0.1, 0.1, -1]}, "magazine": {"at": [0, 0.04, -0.045], "thumb": [0, 1, 0]}}},
+		"smg": {"parts": [{"file": "quaternius_zombies/SMG.gltf", "rot_deg": [0, 180, 0]}], "scale": 0.34, "view": {"pos": [0.16, -0.25, -0.46], "rot_deg": [2, 3, 0]}, "hands": {"right": {"at": [0, 0.06, 0.1], "thumb": [0, 1, -0.2]}, "left": {"at": [0, 0.1, -0.08], "thumb": [0.1, 0.1, -1]}, "magazine": {"at": [0, 0.03, 0.0], "thumb": [0, 1, 0]}}},
+		"spear": {"parts": [{"file": "quaternius_zombies/Spear.gltf", "rot_deg": [0, 180, 0]}], "scale": 0.72, "grip": [-0.01, 0.069, 0.35], "hands": {"right": {"at": [-0.01, 0.069, 0.35]}, "left": {"at": [0, 0.069, -0.05]}}, "swing": "thrust", "view": {"grip_at": [0.2, -0.2, -0.36], "rot_deg": [8, 12, 0]}},
+		"saw_bat": {"parts": [{"file": "quaternius_zombies/WoodenBat_Saw.gltf", "rot_deg": [0, 180, 0]}], "scale": 0.6, "grip": [0, 0.062, 0.2], "hands": {"right": {"at": [0, 0.062, 0.2]}, "left": {"at": [0, 0.062, 0.31]}}, "view": {"grip_at": [0.16, -0.2, -0.46], "rot_deg": [52, 30, 90]}},
+		"pipe": {"primitive": {"shape": "cylinder", "top_radius": 0.022, "height": 0.75, "color": "#6f7a80", "metallic": 0.7, "roughness": 0.45}, "grip": [0, 0, 0.27]},
+		"wood_club": {"primitive": {"shape": "cylinder", "top_radius": 0.042, "bottom_radius": 0.022, "height": 0.65, "color": "#6e4a24"}, "grip": [0, 0, 0.23]}
 	}
 }

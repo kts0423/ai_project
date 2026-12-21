@@ -227,6 +227,35 @@ func _selfcheck_survivors() -> String:
 	return "OK(%d models, %d standing: %s)" % [SurvivorDB.characters().size(), standing.size(), ", ".join(names)]
 
 
+## 건물 외형 점검(v0.21): 올라온 건물마다 장식 면(정점 색 + 텍스처 재질)이 있는지, 벽 색이 바뀐 건물 수.
+func _selfcheck_buildings() -> String:
+	var total := 0
+	var detailed := 0
+	var tinted := 0
+	var plain_wall := SurfaceMaterials.get_material("plaster")
+	for c: Vector2i in chunks.chunks:
+		var ch: TerrainChunk = chunks.chunks[c]
+		for b: Node3D in ch.buildings:
+			total += 1
+			var mi := b.get_node_or_null("Mesh") as MeshInstance3D
+			if mi == null or mi.mesh == null:
+				continue
+			var has_detail := false
+			for i in mi.mesh.get_surface_count():
+				var m := mi.mesh.surface_get_material(i) as StandardMaterial3D
+				if m == null:
+					continue
+				if m.vertex_color_use_as_albedo and m.albedo_texture != null:
+					has_detail = true
+				elif m.albedo_texture != null and plain_wall != null and m.albedo_texture == plain_wall.albedo_texture and m != plain_wall:
+					tinted += 1
+			if has_detail:
+				detailed += 1
+	if total == 0 or detailed != total:
+		return "FAIL(%d/%d buildings with details)" % [detailed, total]
+	return "OK(%d buildings with details, %d tinted walls)" % [detailed, tinted]
+
+
 ## 입력 배치 점검: 게임패드 기본 배치, 메뉴용 A/B, 바꾼 키 수.
 func _selfcheck_input() -> String:
 	var pad := 0
@@ -300,6 +329,7 @@ func _run_selfcheck() -> void:
 	var grass_result := _selfcheck_grass()
 	var music_result := _selfcheck_music()
 	var survivors_result := _selfcheck_survivors()
+	var buildings_result := _selfcheck_buildings()
 	var lines: PackedStringArray = [
 		"engine=%s" % Engine.get_version_info()["string"],
 		"scene=open_world",
@@ -327,6 +357,7 @@ func _run_selfcheck() -> void:
 		"grass=%s" % grass_result,
 		"music=%s" % music_result,
 		"survivors=%s" % survivors_result,
+		"buildings_look=%s" % buildings_result,
 		"audio=%s" % ("OK(%d sounds)" % Sfx.cfg.get("sounds", {}).size() if Sfx.validate().is_empty() else "FAIL(%s)" % ", ".join(Sfx.validate())),
 		"native=%s" % NativeStatus.describe(),
 		"fps=%d" % Engine.get_frames_per_second(),
@@ -334,7 +365,7 @@ func _run_selfcheck() -> void:
 	var ok: bool = player.is_on_floor() and ItemDB.get_all_ids().size() > 0 \
 		and ItemDB.load_errors.is_empty() and CraftingDB.load_errors.is_empty() and LootDB.load_errors.is_empty() \
 		and StructureDB.load_errors.is_empty() and build_result.begins_with("OK") \
-		and MachineDB.load_errors.is_empty() and factory_result.begins_with("OK") and raid_result.begins_with("OK") and Sfx.validate().is_empty() and art_result.begins_with("OK") and progress_result.begins_with("OK") and input_result.begins_with("OK") and lang_result.begins_with("OK") and world_result.begins_with("OK") and lamps_result.begins_with("OK") and grass_result.begins_with("OK") and music_result.begins_with("OK") and survivors_result.begins_with("OK") \
+		and MachineDB.load_errors.is_empty() and factory_result.begins_with("OK") and raid_result.begins_with("OK") and Sfx.validate().is_empty() and art_result.begins_with("OK") and progress_result.begins_with("OK") and input_result.begins_with("OK") and lang_result.begins_with("OK") and world_result.begins_with("OK") and lamps_result.begins_with("OK") and grass_result.begins_with("OK") and music_result.begins_with("OK") and survivors_result.begins_with("OK") and buildings_result.begins_with("OK") \
 		and chunks.chunks.size() >= 9 and nav_ok and spawner.active_count() > 0 and buildings > 0
 	lines.append("RESULT=%s" % ("PASS" if ok else "FAIL"))
 	var text := "\n".join(lines)

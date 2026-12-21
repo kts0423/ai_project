@@ -191,8 +191,10 @@ func _build_building(b: Dictionary, states: Dictionary) -> void:
 		arrays.resize(Mesh.ARRAY_MAX)
 		arrays[Mesh.ARRAY_VERTEX] = e["verts"]
 		arrays[Mesh.ARRAY_NORMAL] = e["normals"]
+		if e.has("colors"):
+			arrays[Mesh.ARRAY_COLOR] = e["colors"]  # 장식 색(SurfaceMaterials "detail"이 텍스처에 곱함)
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		var tex_mat := SurfaceMaterials.get_material(str(e.get("texture", "")))
+		var tex_mat := SurfaceMaterials.get_material(str(e.get("texture", "")), 0.0, e.get("tint", Color.WHITE))
 		mesh.surface_set_material(mesh.get_surface_count() - 1, tex_mat if tex_mat != null else _flat_material(e["color"]))
 	var mi := MeshInstance3D.new()
 	mi.name = "Mesh"

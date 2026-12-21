@@ -11,6 +11,7 @@
 		"cracked_concrete": {"file": "res://assets/textures/polyhaven/cracked_concrete_wall_diff_1k.jpg", "meters": 1.5, "tint": "#a8a49a"},
 		"roof_tiles": {"file": "res://assets/textures/polyhaven/grey_roof_tiles_diff_1k.jpg", "meters": 3.0, "tint": "#ffffff"},
 		"floor_planks": {"file": "res://assets/textures/polyhaven/wood_planks_grey_diff_1k.jpg", "meters": 1.5, "tint": "#ffffff"},
-		"concrete_floor": {"file": "res://assets/textures/polyhaven/concrete_floor_worn_001_diff_1k.jpg", "meters": 3.0, "tint": "#ffffff"}
+		"concrete_floor": {"file": "res://assets/textures/polyhaven/concrete_floor_worn_001_diff_1k.jpg", "meters": 3.0, "tint": "#ffffff"},
+		"detail": {"_comment": "건물 장식(창틀·간판 등): 회반죽 벽 사진(평균 밝기 약 0.66)을 boost로 1 근처까지 올려 잔무늬만 주고, 색은 정점 색으로", "file": "res://assets/textures/polyhaven/painted_plaster_wall_diff_1k.jpg", "meters": 2.0, "tint": "#ffffff", "boost": 1.5, "vertex_color": true}
 	}
 }

@@ -55,19 +55,28 @@ static func validate() -> PackedStringArray:
 	return out
 
 
-## 표면 재질. darken(0~1)은 부서진 정도 표시 등에 쓴다. 없는 표면이면 null.
-static func get_material(key: String, darken := 0.0) -> StandardMaterial3D:
+## 표면 재질. darken(0~1)은 부서진 정도 표시 등에 쓴다. tint는 표면 기본 색에 곱한다(건물 벽 색 변화).
+## 없는 표면이면 null.
+static func get_material(key: String, darken := 0.0, tint := Color.WHITE) -> StandardMaterial3D:
 	_ensure()
 	if not cfg["surfaces"].has(key):
 		return null
 	var step := int(round(clampf(darken, 0.0, 1.0) * 20.0))
-	var ck := "%s|%d" % [key, step]
+	var ck := "%s|%d|%s" % [key, step, tint.to_html(false)]
 	if _cache.has(ck):
 		return _cache[ck]
 	var e: Dictionary = cfg["surfaces"][key]
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = load(str(e["file"]))
-	m.albedo_color = Color.from_string(str(e.get("tint", "#ffffff")), Color.WHITE).darkened(step / 20.0)
+	m.albedo_color = (Color.from_string(str(e.get("tint", "#ffffff")), Color.WHITE) * tint).darkened(step / 20.0)
+	if e.has("boost"):
+		var bst := float(e["boost"])
+		var c := m.albedo_color
+		m.albedo_color = Color(c.r * bst, c.g * bst, c.b * bst, c.a)
+	if bool(e.get("vertex_color", false)):
+		# 정점 색(건물 장식 색)을 텍스처에 곱한다. 정점 색은 sRGB로 적는다.
+		m.vertex_color_use_as_albedo = true
+		m.vertex_color_is_srgb = true
 	m.roughness = 0.92
 	_apply_triplanar(m, float(e["meters"]), false)
 	m.uv1_triplanar_sharpness = 4.0

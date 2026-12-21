@@ -1,0 +1,52 @@
+name: zsgame-tests
+
+on:
+  push:
+    paths:
+      - "zsgame/**"
+      - ".github/workflows/zsgame-tests.yml"
+  pull_request:
+    paths:
+      - "zsgame/**"
+      - ".github/workflows/zsgame-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: 4.7.2-stable
+
+jobs:
+  tests:
+    name: tests (${{ matrix.shard }}/3)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: zsgame
+      - name: Cache Godot
+        id: godot
+        uses: actions/cache@v6
+        with:
+          path: ~/godot
+          key: godot-${{ env.GODOT_VERSION }}-linux
+      - name: Download Godot (SHA-512 checked)
+        if: steps.godot.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot && cd ~/godot
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}"
+          zip="Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          curl -fsSLO "$base/$zip"
+          curl -fsSLO "$base/SHA512-SUMS.txt"
+          grep " $zip\$" SHA512-SUMS.txt | sha512sum -c -
+          unzip -q "$zip" && rm "$zip"
+      - name: Run tests
+        run: |
+          GODOT="$HOME/godot/Godot_v${GODOT_VERSION}_linux.x86_64" \
+          SHARD="${{ matrix.shard }}/3" zsgame/tools/run_tests.sh

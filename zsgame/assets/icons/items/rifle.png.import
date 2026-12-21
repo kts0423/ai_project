@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://hrwo0j7e6x5x"
+path="res://.godot/imported/rifle.png-31a86778bd827562497bad78c05c40f6.image"
+
+[deps]
+
+source_file="res://assets/icons/items/rifle.png"
+dest_files=["res://.godot/imported/rifle.png-31a86778bd827562497bad78c05c40f6.image"]
+
+[params]
+

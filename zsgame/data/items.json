@@ -231,6 +231,36 @@
 			}
 		},
 		{
+			"id": "spear",
+			"name": "창",
+			"category": "weapon",
+			"max_stack": 1,
+			"weight": 2.2,
+			"color": "#8a6a3a",
+			"weapon": {
+				"damage": 30,
+				"range": 2.9,
+				"cooldown": 0.85,
+				"stamina": 12,
+				"noise": 4
+			}
+		},
+		{
+			"id": "saw_bat",
+			"name": "톱날 방망이",
+			"category": "weapon",
+			"max_stack": 1,
+			"weight": 2.6,
+			"color": "#6b5a40",
+			"weapon": {
+				"damage": 40,
+				"range": 2.1,
+				"cooldown": 0.8,
+				"stamina": 13,
+				"noise": 7
+			}
+		},
+		{
 			"id": "fire_axe",
 			"name": "도끼",
 			"category": "tool",
@@ -307,6 +337,32 @@
 			"max_stack": 30,
 			"weight": 0.05,
 			"color": "#a8342a"
+		},
+		{
+			"id": "rifle",
+			"name": "소총",
+			"category": "weapon",
+			"max_stack": 1,
+			"weight": 3.8,
+			"color": "#5a4630",
+			"gun": {"damage": 75, "pellets": 1, "spread_deg": 0.3, "range": 120, "cooldown": 1.2, "magazine": 5, "reload": 2.8, "ammo": "rifle_ammo", "noise": 75, "headshot": 2.5, "sound": "rifle_shot", "recoil": 0.18}
+		},
+		{
+			"id": "smg",
+			"name": "기관단총",
+			"category": "weapon",
+			"max_stack": 1,
+			"weight": 2.6,
+			"color": "#3a3f44",
+			"gun": {"damage": 17, "pellets": 1, "spread_deg": 3.5, "range": 45, "cooldown": 0.1, "magazine": 30, "reload": 2.2, "ammo": "pistol_ammo", "noise": 50, "headshot": 1.6, "sound": "smg_shot", "recoil": 0.035, "automatic": true}
+		},
+		{
+			"id": "rifle_ammo",
+			"name": "소총 탄",
+			"category": "ammo",
+			"max_stack": 40,
+			"weight": 0.03,
+			"color": "#8a6d2e"
 		},
 		{
 			"id": "first_aid_kit",

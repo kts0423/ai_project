@@ -1329,6 +1329,14 @@ msgid "못 박힌 몽둥이"
 msgstr "Nail bat"
 
 #: data/items.json
+msgid "창"
+msgstr "Spear"
+
+#: data/items.json
+msgid "톱날 방망이"
+msgstr "Saw bat"
+
+#: data/items.json
 msgid "도끼"
 msgstr "Axe"
 
@@ -1347,6 +1355,18 @@ msgstr "Pistol ammo"
 #: data/items.json
 msgid "산탄"
 msgstr "Shotgun shells"
+
+#: data/items.json
+msgid "소총"
+msgstr "Rifle"
+
+#: data/items.json
+msgid "기관단총"
+msgstr "SMG"
+
+#: data/items.json
+msgid "소총 탄"
+msgstr "Rifle ammo"
 
 #: data/items.json
 msgid "구급상자"
@@ -1653,8 +1673,8 @@ msgid "무기 제작"
 msgstr "Weapon crafting"
 
 #: data/tech.json
-msgid "쇠파이프, 못 박힌 몽둥이"
-msgstr "Metal pipe, nail bat"
+msgid "쇠파이프, 못 박힌 몽둥이, 창"
+msgstr "Metal pipe, nail bat, spear"
 
 #: data/tech.json
 msgid "방어 시설"
@@ -1669,8 +1689,8 @@ msgid "금속 가공"
 msgstr "Metalworking"
 
 #: data/tech.json
-msgid "발전기·전선주·제련기, 철판, 철 등급 강화"
-msgstr "Generator, pole, smelter, plate, iron tier"
+msgid "발전기·전선주·제련기, 철판, 톱날 방망이, 철 등급 강화"
+msgstr "Generator, pole, smelter, plate, saw bat, iron tier"
 
 #: data/tech.json
 msgid "전기 설비"

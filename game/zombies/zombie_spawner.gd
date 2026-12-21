@@ -117,7 +117,7 @@ func try_spawn_ring(center: Vector3, r_min: float, r_max: float, type := "") -> 
 		var a := _rng.randf() * TAU
 		var r := _rng.randf_range(r_min, r_max)
 		var cand := center + Vector3(cos(a) * r, 0, sin(a) * r)
-		var p := NavigationServer3D.map_get_closest_point(map, cand)
+		var p := _closest_nav_point(map, cand)
 		if p == Vector3.ZERO and cand.length() > 1.0:
 			continue
 		var d := Vector2(p.x - center.x, p.z - center.z).length()
@@ -125,6 +125,16 @@ func try_spawn_ring(center: Vector3, r_min: float, r_max: float, type := "") -> 
 			continue
 		return spawn(type if not type.is_empty() else ZombieDB.pick_weighted(_rng), p + Vector3.UP * 0.05)
 	return null
+
+
+## cand에서 가장 가까운 걸을 수 있는 점. 지도 전체를 훑으면 한 번에 0.5ms라서, 그 점이 든 청크만 본다.
+func _closest_nav_point(map: RID, cand: Vector3) -> Vector3:
+	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
+	if cm != null:
+		var chunk := cm.chunk_at(cand)
+		if chunk != null and chunk.is_nav_synced():
+			return NavigationServer3D.region_get_closest_point(chunk.nav_region.get_rid(), cand)
+	return NavigationServer3D.map_get_closest_point(map, cand)
 
 
 ## 비명꾼이 부른 좀비: 비명 지른 곳 둘레에 생겨 그곳으로 온다(습격 중이면 습격 좀비로).

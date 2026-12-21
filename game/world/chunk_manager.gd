@@ -138,6 +138,11 @@ func load_around_now(pos: Vector3, radius: int = 1) -> void:
 				(chunks[c] as TerrainChunk).start_nav_bake()
 
 
+## pos가 든 청크. 아직 없으면 null.
+func chunk_at(pos: Vector3) -> TerrainChunk:
+	return chunks.get(gen.chunk_of(pos)) as TerrainChunk
+
+
 func wanted_chunks(pos: Vector3) -> Array[Vector2i]:
 	var center := gen.chunk_of(pos)
 	var out: Array[Vector2i] = []

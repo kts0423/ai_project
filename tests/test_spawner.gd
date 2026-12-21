@@ -55,6 +55,11 @@ func test_think_rate_depends_on_distance() -> void:
 	var far := spawner.spawn("walker", Vector3(0, 0, -65))
 	near._face(near.global_position + Vector3(0, 0, -1))
 	far._face(far.global_position + Vector3(0, 0, -1))
+	# 좀비마다 간격이 ±15% 다르므로(한 프레임에 몰리지 않게) 같은 값으로 맞춰 거리 차이만 본다
+	near._think_offset = 0.5
+	far._think_offset = 0.5
+	near.think_left = 0.0
+	far.think_left = 0.0
 	var n0 := near.think_count
 	var f0 := far.think_count
 	await physics_frames(120)

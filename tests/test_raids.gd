@@ -20,6 +20,13 @@ func before_each() -> void:
 	EventBus.notification.connect(_on_note)
 	EventBus.zombie_killed.connect(_on_killed)
 	await physics_frames(10)
+	# 길찾기 지도는 비동기로 반영된다. 컴퓨터가 바쁘면 10프레임으로는 모자라 좀비가 생길 자리를 못 찾는다
+	var map := player.get_world_3d().navigation_map
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 5000:
+		if NavigationServer3D.map_get_iteration_id(map) > 0 and NavigationServer3D.map_get_closest_point(map, Vector3(45, 0, 0)).distance_to(Vector3(45, 0, 0)) < 1.0:
+			break
+		await get_tree().physics_frame
 
 
 func after_each() -> void:
@@ -117,6 +124,9 @@ func test_warning_then_raid_starts_at_night() -> void:
 	WorldTime.set_hour(21.1)
 	await physics_frames(3)
 	assert_true(director.active, "21시 시작")
+	assert_true(_hunters().size() <= 3, "한 프레임에 한 마리씩: %d" % _hunters().size())
+	await physics_frames(8)
+	assert_eq(director.wave_pending, 0, "웨이브 다 나옴")
 	assert_eq(director.waves_spawned, 1, "첫 웨이브 바로")
 	var hs := _hunters()
 	assert_gt(hs.size(), 3, "웨이브 6마리 중 대부분 생성: %d" % hs.size())
@@ -172,6 +182,12 @@ func test_raid_ends_when_all_killed() -> void:
 	director.wave_left = 0.0
 	await physics_frames(3)
 	assert_eq(director.waves_spawned, 2, "다음 웨이브")
+	for z in _hunters():
+		z.take_damage(9999.0)
+	await physics_frames(1)
+	assert_true(director.active, "아직 나올 좀비가 있으면 끝나지 않음")
+	await physics_frames(12)
+	assert_eq(director.wave_pending, 0)
 	assert_true(director.active, "살아 있는 습격 좀비가 있으면 계속")
 	for z in _hunters():
 		z.take_damage(9999.0)
@@ -216,6 +232,22 @@ func test_daytime_test_raid_not_ended_by_daylight() -> void:
 	assert_eq(director.last_result, "timeout")
 
 
+func test_wave_gives_up_when_there_is_no_room() -> void:
+	director.enabled = true
+	WorldTime.day = 1
+	WorldTime.set_hour(10.0)
+	spawner.hard_cap = 0
+	director.start_raid_now()
+	await physics_frames(10)
+	assert_gt(director.wave_pending, 0, "잠깐은 다시 해 본다")
+	spawner.hard_cap = 120
+	await physics_frames(3)
+	assert_gt(_hunters().size(), 0, "자리가 나면 이어서 나온다")
+	spawner.hard_cap = 0
+	await physics_frames(RaidDirector.SPAWN_FAILS_MAX + 5)
+	assert_eq(director.wave_pending, 0, "계속 안 되면 포기해 습격이 끝날 수 있게")
+
+
 func test_raid_save_and_load() -> void:
 	_walkers_only()
 	WorldTime.day = 6
@@ -234,6 +266,9 @@ func test_raid_save_and_load() -> void:
 	assert_eq(d2.waves_total, director.waves_total)
 	assert_eq(d2.waves_spawned, 1)
 	assert_eq(d2.wave_size, director.wave_size)
+	ds["wave_pending"] = 4
+	d2.load_state(JSON.parse_string(JSON.stringify(ds)))
+	assert_eq(d2.wave_pending, 4, "웨이브가 나오는 중에 저장해도 남은 수 유지")
 	assert_eq(d2.night_raid, director.night_raid)
 	spawner.load_state(JSON.parse_string(JSON.stringify(zs)))
 	assert_eq(_hunters().size(), n, "습격 좀비 표시 유지")

@@ -7,7 +7,7 @@ config_version=5
 
 config/name="ZSGame"
 config/description="오픈월드 좀비 생존 샌드박스"
-config/version="0.29.1"
+config/version="0.30.0"
 config/icon="res://assets/icon/icon.png"
 run/main_scene="res://game/ui/main_menu.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
@@ -29,6 +29,7 @@ Sfx="*res://game/audio/sfx.gd"
 Music="*res://game/audio/music.gd"
 Fx="*res://game/fx/fx.gd"
 Settings="*res://game/core/settings.gd"
+PathJobs="*res://game/zombies/path_jobs.gd"
 
 [display]
 
@@ -51,6 +52,10 @@ locale/fallback="ko"
 3d_physics/layer_2="interactable"
 3d_physics/layer_3="player"
 3d_physics/layer_4="zombie"
+
+[physics]
+
+3d/physics_engine="Jolt Physics"
 
 [rendering]
 

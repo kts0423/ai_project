@@ -19,6 +19,10 @@ var warned_day := 0
 var waves_total := 0
 var waves_spawned := 0
 var wave_size := 0
+## 이번 웨이브에서 아직 안 나온 수(프레임마다 한 마리씩 나온다)
+var wave_pending := 0
+const SPAWN_FAILS_MAX := 60
+var _spawn_fails := 0
 var wave_left := 0.0
 var spawned_total := 0
 ## 시작 뒤 지난 실제 초, 밤에 시작했는지(낮에 시험으로 시작한 습격은 "날이 밝음"으로 끝나지 않는다)
@@ -127,9 +131,11 @@ func _physics_process(delta: float) -> void:
 		wave_left -= delta
 		elapsed += delta
 		if waves_spawned < waves_total and wave_left <= 0.0:
-			spawn_wave()
+			_begin_wave()
 			wave_left = float(rc.get("wave_interval_sec", 40.0))
-		if waves_spawned >= waves_total and alive_raiders() == 0:
+		if wave_pending > 0:
+			_spawn_raider()  # 한 프레임에 한 마리씩(30마리를 한꺼번에 만들면 40ms 넘게 멈췄다)
+		if waves_spawned >= waves_total and wave_pending == 0 and alive_raiders() == 0:
 			end_raid("survived")
 		elif night_raid and not WorldTime.is_night() and hour < 12.0:
 			end_raid("dawn")
@@ -151,6 +157,7 @@ func start_raid() -> void:
 	wave_size = mini(int(rc.get("wave_size_base", 6)) + (k - 1) * int(rc.get("wave_size_per_raid", 3)), int(rc.get("wave_size_max", 30)))
 	waves_spawned = 0
 	spawned_total = 0
+	wave_pending = 0
 	wave_left = 0.0
 	elapsed = 0.0
 	night_raid = WorldTime.is_night()
@@ -159,34 +166,51 @@ func start_raid() -> void:
 	EventBus.notification.emit(L.t("습격 시작! 웨이브 %d개, 웨이브마다 %d마리") % [waves_total, wave_size])
 
 
-## 웨이브 하나: 플레이어 둘레 고리에 생성, 모두 플레이어를 찾아온다. 생성한 수.
-func spawn_wave() -> int:
+## 웨이브 하나를 시작한다: 만들 수를 정해 두면 프레임마다 한 마리씩 나온다. 정한 수.
+func _begin_wave() -> int:
+	waves_spawned += 1
+	if _spawner() == null or _player() == null:
+		wave_pending = 0
+		return 0
+	_spawn_fails = 0
+	wave_pending = clampi(int(raid_cfg().get("max_alive", 70)) - alive_raiders(), 0, wave_size)
+	EventBus.raid_state_changed.emit("wave")
+	EventBus.notification.emit(L.t("웨이브 %d/%d: %d마리가 몰려옵니다") % [waves_spawned, waves_total, wave_pending])
+	return wave_pending
+
+
+## 기다리는 습격 좀비 한 마리를 플레이어 둘레 고리에 만든다(플레이어를 찾아온다). 만들었으면 true.
+## 자리를 못 찾으면 다음 프레임에 다시 해 보고, 한 웨이브에서 SPAWN_FAILS_MAX번 실패하면 나머지를 포기한다.
+func _spawn_raider() -> bool:
 	var sp := _spawner()
 	var p := _player()
 	if sp == null or p == null:
-		waves_spawned += 1
-		return 0
+		wave_pending = 0
+		return false
 	var rc := raid_cfg()
-	var k := raid_index(maxi(raid_day, 1))
-	var mix: Dictionary = rc.get("mix", {})
-	var specials_ok := k >= int(rc.get("specials_from_raid", 1))
-	var cap := int(rc.get("max_alive", 70))
+	var specials_ok := raid_index(maxi(raid_day, 1)) >= int(rc.get("specials_from_raid", 1))
+	var type := _pick(rc.get("mix", {}), specials_ok)
+	var z := sp.try_spawn_ring(p.global_position, float(rc.get("spawn_min", 38.0)), float(rc.get("spawn_max", 52.0)), type)
+	if z == null:
+		_spawn_fails += 1
+		if _spawn_fails >= SPAWN_FAILS_MAX:
+			wave_pending = 0
+		return false
+	wave_pending -= 1
+	z.hunting = true
+	z.go_investigate(p.global_position)
+	z.think_left = _rng.randf() * 0.3
+	spawned_total += 1
+	return true
+
+
+## 웨이브 하나를 지금 모두 만든다(시험·자체 점검용). 생성한 수.
+func spawn_wave() -> int:
+	_begin_wave()
 	var n := 0
-	for i in wave_size:
-		if alive_raiders() >= cap:
-			break
-		var type := _pick(mix, specials_ok)
-		var z := sp.try_spawn_ring(p.global_position, float(rc.get("spawn_min", 38.0)), float(rc.get("spawn_max", 52.0)), type)
-		if z == null:
-			continue
-		z.hunting = true
-		z.go_investigate(p.global_position)
-		z.think_left = _rng.randf() * 0.3
-		n += 1
-	waves_spawned += 1
-	spawned_total += n
-	EventBus.raid_state_changed.emit("wave")
-	EventBus.notification.emit(L.t("웨이브 %d/%d: %d마리가 몰려옵니다") % [waves_spawned, waves_total, n])
+	while wave_pending > 0:
+		if _spawn_raider():
+			n += 1
 	return n
 
 
@@ -221,6 +245,7 @@ func end_raid(result: String) -> void:
 	if not active:
 		return
 	active = false
+	wave_pending = 0
 	last_result = result
 	# 남은 습격 좀비는 평범한 좀비가 된다
 	var sp := _spawner()
@@ -251,6 +276,7 @@ func start_final_raid(waves: int, size: int) -> void:
 	wave_size = maxi(1, size)
 	waves_spawned = 0
 	spawned_total = 0
+	wave_pending = 0
 	wave_left = 0.0
 	elapsed = 0.0
 	night_raid = false
@@ -347,7 +373,7 @@ func get_persist_key() -> String:
 func save_state() -> Dictionary:
 	return {
 		"active": active, "raid_day": raid_day, "warned_day": warned_day, "waves_total": waves_total,
-		"waves_spawned": waves_spawned, "wave_size": wave_size, "wave_left": wave_left, "spawned_total": spawned_total,
+		"waves_spawned": waves_spawned, "wave_size": wave_size, "wave_left": wave_left, "wave_pending": wave_pending, "spawned_total": spawned_total,
 		"roam_day": roam_day, "roam_left": roam_left, "elapsed": elapsed, "night_raid": night_raid,
 	}
 
@@ -360,6 +386,7 @@ func load_state(d: Dictionary) -> void:
 	waves_spawned = clampi(int(d.get("waves_spawned", 0)), 0, waves_total)
 	wave_size = maxi(0, int(d.get("wave_size", 0)))
 	wave_left = float(d.get("wave_left", 0.0))
+	wave_pending = clampi(int(d.get("wave_pending", 0)), 0, wave_size)
 	spawned_total = int(d.get("spawned_total", 0))
 	roam_day = int(d.get("roam_day", 0))
 	roam_left = float(d.get("roam_left", -1.0))

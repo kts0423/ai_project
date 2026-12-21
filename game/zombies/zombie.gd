@@ -35,6 +35,8 @@ var lost_sight_for := 0.0
 var idle_left := 0.0
 var corpse_left := 0.0
 var think_count := 0
+## 좀비마다 다른 값(0~1). 여러 마리가 같은 프레임에 판단하지 않게 흩는 데 쓴다.
+var _think_offset := 0.0
 
 var _player: Node3D
 ## 길을 막은 건축물(부수는 중)
@@ -66,7 +68,8 @@ const NO_GLOW := Color(0, 0, 0, 0)
 const FUSE_GLOW := Color(1.0, 0.8, 0.1)
 const HIT_GLOW := Color(0.6, 0.0, 0.0)
 
-@onready var agent: NavigationAgent3D = $NavAgent
+## 길 따라가기. 길 계산은 작업 스레드에서 한다(PathJobs).
+var nav := PathFollower.new(self)
 @onready var visual: Node3D = $Visual
 @onready var _arm_l: Node3D = $Visual/ArmL
 @onready var _arm_r: Node3D = $Visual/ArmR
@@ -116,6 +119,7 @@ func _ready() -> void:
 	_arm_r_base = _arm_r.transform
 	_head_base = _head.transform
 	_anim_stagger = int(get_instance_id() % 4)
+	_think_offset = _rng.randf()
 	EventBus.noise_emitted.connect(hear_noise)
 	EventBus.zombie_bash_noise.connect(_on_bash_noise)
 	if state == State.INACTIVE:
@@ -149,6 +153,7 @@ func activate(p_type: String, pos: Vector3, seed_value: int = 0) -> void:
 	bash_target = null
 	bash_hits = 0
 	_stall_time = 0.0
+	nav.reset()
 	_set_look(NO_GLOW)
 	think_left = _rng.randf() * 0.2
 	idle_left = _rng.randf_range(0.5, 3.0)
@@ -160,6 +165,7 @@ func activate(p_type: String, pos: Vector3, seed_value: int = 0) -> void:
 func deactivate() -> void:
 	_set_state(State.INACTIVE)
 	_set_enabled(false)
+	nav.reset()
 
 
 func is_active() -> bool:
@@ -217,16 +223,16 @@ func hear_noise(pos: Vector3, radius: float) -> void:
 	if state in [State.DEAD, State.INACTIVE, State.CHASE, State.ATTACK]:
 		return
 	if global_position.distance_to(pos) <= radius * float(cfg.get("hearing_multiplier", 1.0)) * WorldTime.zombie_hearing_multiplier():
-		last_known_pos = pos
-		_set_state(State.INVESTIGATE)
-		think_left = 0.0
+		# 소리 하나에 수십 마리가 같은 프레임에 판단하지 않게 최대 0.1초로 나눈다(그동안은 소리 난 곳으로 걷는다)
+		go_investigate(pos)
+		think_left = minf(think_left, _think_offset * 0.1)
 
 
 ## 지정한 곳으로 찾아가게 한다(습격·떠도는 무리 생성 직후).
 func go_investigate(pos: Vector3) -> void:
 	last_known_pos = pos
 	_set_state(State.INVESTIGATE)
-	agent.target_position = pos
+	nav.set_target(pos)
 
 
 ## 다른 좀비가 건축물을 부수는 소리: 그 좀비의 목표 지점으로 함께 몰려간다.
@@ -236,7 +242,7 @@ func _on_bash_noise(pos: Vector3, radius: float, target: Vector3, source: Node) 
 		return
 	hear_noise(pos, radius)
 	if state == State.INVESTIGATE and last_known_pos == pos:
-		last_known_pos = target
+		go_investigate(target)
 
 
 func special_kind() -> String:
@@ -357,7 +363,7 @@ func _restore_look() -> void:
 
 
 ## 종류에 맞는 뼈대 모델을 붙인다(풀에서 다른 종류로 다시 쓰면 모델을 바꾼다). 모델이 없으면 도형 몸.
-## 도형 팔·머리 노드는 숨긴 채 계속 계산한다(도형 모드와 같은 시험이 돌도록).
+## 도형 팔·머리 노드는 숨긴 채 가까이(ANIM_FULL_RATE_DISTANCE)에서만 계산한다(도형 모드와 같은 시험이 돌도록).
 func _ensure_model() -> void:
 	var ms := ModelLibrary.zombie_model_spec(type_id)
 	var key := str(ms.get("key", ""))
@@ -604,12 +610,14 @@ func chase_speed() -> float:
 	return s
 
 
+## 다음 판단까지의 시간. 좀비마다 ±15% 달라서, 한 번 겹쳐도(같은 소리를 들음) 곧 다시 흩어진다.
 func _think_interval(dist: float) -> float:
+	var sec := 1.0
 	if dist < 30.0:
-		return 0.2
-	if dist < 70.0:
-		return 0.5
-	return 1.0
+		sec = 0.2
+	elif dist < 70.0:
+		sec = 0.5
+	return sec * (0.85 + 0.3 * _think_offset)
 
 
 func _physics_process(delta: float) -> void:
@@ -655,7 +663,7 @@ func _physics_process(delta: float) -> void:
 				var a := _rng.randf() * TAU
 				goal = home + Vector3(cos(a), 0, sin(a)) * _rng.randf_range(2.0, WANDER_RADIUS)
 				last_known_pos = goal
-				agent.target_position = goal
+				nav.set_target(goal)
 				_set_state(State.WANDER)
 		State.WANDER:
 			speed = float(cfg["wander_speed"])
@@ -682,7 +690,7 @@ func _physics_process(delta: float) -> void:
 
 	var on_floor := is_on_floor()
 	if speed > 0.0:
-		var next := agent.get_next_path_position()
+		var next := nav.next_position(global_position, delta)
 		var dir := next - global_position
 		dir.y = 0.0
 		if dir.length() < 0.05:
@@ -694,7 +702,7 @@ func _physics_process(delta: float) -> void:
 			velocity.z = dir.z * speed
 			_face(global_position + dir)
 		var arrived := global_position.distance_to(last_known_pos) < 1.0
-		if state in [State.WANDER, State.INVESTIGATE] and (arrived or agent.is_navigation_finished()):
+		if state in [State.WANDER, State.INVESTIGATE] and (arrived or nav.finished):
 			# 길이 끝났는데 목표가 아직 멀면(기지가 막혀 있음) 잠시 곧장 밀고 간다 → 건축물에 막히면 부순다
 			if state == State.INVESTIGATE and not arrived and _keep_pushing(delta):
 				pass
@@ -734,6 +742,10 @@ func _animate(delta: float, move_speed: float) -> void:
 	var amp := clampf(move_speed / 2.0, 0.0, 1.0)
 	var s := sin(walk_phase * 2.0)
 	var lunge := sin(attack_anim * PI) if attack_anim > 0.0 else 0.0
+	if _anim != null and _anim_dist >= ANIM_FULL_RATE_DISTANCE:
+		# 뼈대 모델이 있으면 도형 팔·머리는 숨겨져 있다. 멀리서는 계산하지 않는다.
+		_animate_model(delta, move_speed, lunge)
+		return
 	var swing := s * 0.3 * amp
 	_arm_l.transform = _arm_l_base.translated_local(Vector3(0, 0, -0.3 * lunge)).rotated_local(Vector3.RIGHT, swing + 0.5 * lunge)
 	_arm_r.transform = _arm_r_base.translated_local(Vector3(0, 0, -0.3 * lunge)).rotated_local(Vector3.RIGHT, -swing + 0.5 * lunge)
@@ -876,7 +888,7 @@ func _think(p: Node3D, dist: float) -> void:
 		last_known_pos = p.global_position
 		_set_state(State.INVESTIGATE)
 	if state in [State.CHASE, State.INVESTIGATE]:
-		agent.target_position = last_known_pos
+		nav.set_target(last_known_pos)
 
 
 func _face(point: Vector3) -> void:

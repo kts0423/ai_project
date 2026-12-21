@@ -66,9 +66,17 @@ func _run() -> void:
 			add_child(tc)
 			tc._current = "%s::%s" % [f.get_basename(), mname]
 			var err0 := errors.count()
+			# 소리 시험이 아니면 엔진의 소리 섞기를 멈춘다(AudioServer.lock = 소리 스레드가 섞기 전에 기다림).
+			# Godot 4.7.2 소리 스레드가 헤드리스의 아주 빠른 프레임에서 가끔 강제 종료됐다(test_structure_nav 15번 중 3번,
+			# 백트레이스는 소리 스레드의 재생 버스 정보 복사). 멈춘 채로는 10번 모두 정상. 게임 실행에는 영향 없음.
+			var mute_mix := not f.begins_with("test_audio")
+			if mute_mix:
+				AudioServer.lock()
 			await tc.before_each()
 			await tc.call(mname)
 			await tc.after_each()
+			if mute_mix:
+				AudioServer.unlock()
 			total += 1
 			if errors.count() > err0:
 				tc._failures.append("%s: 실행 중 스크립트 오류 %d건 (마지막: %s)" % [tc._current, errors.count() - err0, errors.last_message])

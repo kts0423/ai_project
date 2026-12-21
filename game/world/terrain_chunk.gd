@@ -15,6 +15,13 @@ var road_mesh: MeshInstance3D  ## 도로(없으면 null)
 var prop_count := 0
 var nav_region: NavigationRegion3D
 var nav_ready := false
+## 건축물 때문에 길찾기 메시를 다시 구운 횟수(시험·확인용)
+var nav_rebakes := 0
+var nav_rebaking := false
+var _nav_set_iter := 0  # 마지막 메시를 넣을 때의 지역 반영 번호(이보다 커지면 서버 지역에 새 메시가 들어간 것)
+
+var _nav_cfg: NavigationMesh
+var _nav_data: Dictionary = {}  # 다시 굽기용(지면 면·자원·건물·차량·소품)
 
 var _multimeshes: Dictionary = {}  # kind -> Array[{mmi, xform, variant}] (모양 후보·조각별)
 var _index_in_kind: Dictionary = {}  # node_id -> 같은 종류·모양 후보 안에서의 순번
@@ -23,7 +30,8 @@ var _base_xforms: Dictionary = {}  # node_id -> Transform3D
 
 
 ## data = TerrainGen.build_chunk 결과, states = 저장된 자원 상태 {id: dict}
-func setup(data: Dictionary, gen: TerrainGen, states: Dictionary, nav_cfg: NavigationMesh) -> void:
+## structures = 이 청크에 걸친 건축물 상자(ChunkManager.structure_boxes_for, 청크 기준 좌표)
+func setup(data: Dictionary, gen: TerrainGen, states: Dictionary, nav_cfg: NavigationMesh, structures: Array = []) -> void:
 	coord = Vector2i(data["cx"], data["cz"])
 	name = "Chunk_%d_%d" % [coord.x, coord.y]
 	position = gen.chunk_origin(coord.x, coord.y)
@@ -90,8 +98,12 @@ func setup(data: Dictionary, gen: TerrainGen, states: Dictionary, nav_cfg: Navig
 	_build_props(data.get("props", []))
 	_build_vehicles(data.get("vehicles", []), states)
 	# 길찾기 메시는 비동기로 굽고, 다 구운 뒤에 지역 노드를 만든다(_on_nav_baked).
+	_nav_cfg = nav_cfg
+	for k in ["cx", "cz", "nav_faces", "objects", "building", "buildings", "vehicles", "props"]:
+		if data.has(k):
+			_nav_data[k] = data[k]
 	var nm: NavigationMesh = nav_cfg.duplicate()
-	var src := nav_source(data, nm, float(get_meta("chunk_size", 64.0)))
+	var src := nav_source(data, nm, float(get_meta("chunk_size", 64.0)), structures)
 	baking_meshes.append(nm)
 	NavigationServer3D.bake_from_source_geometry_data_async(nm, src, _on_nav_baked.bind(nm))
 
@@ -320,9 +332,35 @@ func _on_nav_baked(nm: NavigationMesh) -> void:
 	nav_ready = true
 
 
+## 건축물이 바뀌어 길찾기 메시를 다시 굽는다(비동기). 첫 메시가 서버에 들어간 뒤에만 부른다
+## (첫 비동기 동기화 중에 메시를 바꾸면 반영되지 않을 수 있음 → ChunkManager가 기다렸다 부름).
+func rebake_nav(structures: Array) -> void:
+	nav_rebaking = true
+	var nm: NavigationMesh = _nav_cfg.duplicate()
+	var src := nav_source(_nav_data, nm, float(get_meta("chunk_size", 64.0)), structures)
+	baking_meshes.append(nm)
+	NavigationServer3D.bake_from_source_geometry_data_async(nm, src, _on_nav_rebaked.bind(nm))
+
+
+func _on_nav_rebaked(nm: NavigationMesh) -> void:
+	baking_meshes.erase(nm)
+	if not is_instance_valid(self) or is_queued_for_deletion():
+		return
+	nav_rebaking = false
+	_nav_set_iter = NavigationServer3D.region_get_iteration_id(nav_region.get_rid())
+	nav_region.navigation_mesh = nm
+	nav_rebakes += 1
+
+
 ## 구운 메시가 길찾기 서버에 실제로 반영됐는지(서버 동기화는 비동기라 몇 프레임 늦을 수 있음).
 func is_nav_synced() -> bool:
 	return nav_ready and NavigationServer3D.region_get_iteration_id(nav_region.get_rid()) > 0
+
+
+## 마지막으로 넣은 메시(다시 구운 것 포함)까지 길찾기 서버 지역에 반영됐는지.
+## ChunkManager는 이게 참일 때만 다음 굽기를 시작한다 → 지역의 비동기 갱신이 겹치지 않아 번호 비교가 맞다.
+func is_nav_current() -> bool:
+	return is_nav_synced() and NavigationServer3D.region_get_iteration_id(nav_region.get_rid()) > _nav_set_iter
 
 
 ## 지역뿐 아니라 맵(좀비가 실제로 쓰는 길찾기)에도 이 청크가 들어갔는지.
@@ -351,8 +389,15 @@ static func wait_all_bakes(timeout_ms := 5000) -> int:
 	return Time.get_ticks_msec() - t0
 
 
-## 굽기 입력(지면 + 경계 여유 + 자원 장애물). nm의 굽기 범위를 청크로 제한한다.
-static func nav_source(data: Dictionary, nm: NavigationMesh, size: float) -> NavigationMeshSourceGeometryData3D:
+## 건축 장애물을 실제 상자보다 넓히는 폭(m). 좀비 몸 반지름(0.35)보다 조금 크게(길이 모서리를 스치면 걸려서 부수기 시작함).
+## 장애물은 agent_radius만큼 더 넓히지 않고(carve) 이 폭만 쓴다: agent_radius 0.5는 격자(0.25m) 2칸으로 깎여
+## 문틀 틈(1.2m)이 막히기 때문. 0.45면 남는 0.3m에 격자 중심이 늘 1개 이상 들어가 길이 남는다(위치 20곳 시험).
+const STRUCTURE_NAV_MARGIN := 0.45
+
+
+## 굽기 입력(지면 + 경계 여유 + 자원·건물·차량·소품·건축물). nm의 굽기 범위를 청크로 제한한다.
+## structures = [{size, xform(청크 기준), walkable}] — walkable(토대·바닥·계단)은 면으로, 나머지는 장애물로.
+static func nav_source(data: Dictionary, nm: NavigationMesh, size: float, structures: Array = []) -> NavigationMeshSourceGeometryData3D:
 	# 굽기 범위를 border_size만큼 넓혀야 결과가 정확히 청크 경계(0~size)에서 잘린다.
 	# (border_size는 굽기 범위 안쪽으로 잘라내는 폭이라, 넓히지 않으면 이웃 청크와 틈이 생김)
 	var b := nm.border_size
@@ -386,7 +431,27 @@ static func nav_source(data: Dictionary, nm: NavigationMesh, size: float) -> Nav
 		var col := ModelLibrary.prop_collider(p["model"])
 		if not col.is_empty():
 			_add_box_obstruction(src, p["xform"], col["size"], col["pos"])
+	for s: Dictionary in structures:
+		var sz: Vector3 = s["size"]
+		var sxf: Transform3D = s["xform"]
+		if s["walkable"]:
+			src.add_faces(BuildingGen.box_tris(sz, Transform3D.IDENTITY), sxf)
+		else:
+			_add_structure_obstruction(src, sxf, sz)
 	return src
+
+
+## 건축물 상자 바닥 둘레(STRUCTURE_NAV_MARGIN만큼 넓힘)를 막는다. 상자 밑면 0.5m 아래부터 윗면까지.
+static func _add_structure_obstruction(src: NavigationMeshSourceGeometryData3D, xf: Transform3D, size: Vector3) -> void:
+	var h := size * 0.5
+	var m := STRUCTURE_NAV_MARGIN
+	var outline := PackedVector3Array()
+	var low := INF
+	for c: Vector2 in [Vector2(-h.x - m, -h.z - m), Vector2(h.x + m, -h.z - m), Vector2(h.x + m, h.z + m), Vector2(-h.x - m, h.z + m)]:
+		var p := xf * Vector3(c.x, -h.y, c.y)
+		outline.append(p)
+		low = minf(low, p.y)
+	src.add_projected_obstruction(outline, low - 0.5, size.y + 0.5, true)
 
 
 static func _add_box_obstruction(src: NavigationMeshSourceGeometryData3D, xf: Transform3D, size: Vector3, center: Vector3) -> void:

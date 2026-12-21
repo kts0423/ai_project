@@ -14,6 +14,12 @@ const LOSE_TARGET_SEC := 6.0
 const WANDER_RADIUS := 8.0
 const CORPSE_SEC := 3.0
 const BLOCKED_BEFORE_BASH := 0.4
+const STALL_BEFORE_STEP := 0.15  # 건축물에 닿은 채 거의 못 움직이면 이만큼 뒤 턱 오르기를 억지로 시도
+## 낮은 턱 오르기(토대 가장자리·계단 한 칸). 길찾기 agent_max_climb 0.5보다 낮게.
+const STEP_HEIGHT := 0.45
+const STEP_FORWARD := 0.3
+## 길찾기로는 목표에 못 가는데(건축물로 막힘) 소리를 들었으면 이만큼(초) 곧장 밀고 간다 → 막히면 부숨
+const UNREACHABLE_PUSH_SEC := 3.0
 const BASH_NOISE := 6.0
 
 var type_id := "walker"
@@ -35,6 +41,8 @@ var _player: Node3D
 var bash_target: StructurePiece
 var bash_hits := 0
 var _blocked_time := 0.0
+var _stall_time := 0.0
+var _push_left := -1.0  # 길이 끊긴 목표로 곧장 밀고 가는 남은 시간(-1 = 아직 시작 안 함)
 ## 습격 좀비: 플레이어 위치를 계속 알고 찾아온다
 var hunting := false
 const HUNT_SPEED_RATIO := 0.75
@@ -140,6 +148,7 @@ func activate(p_type: String, pos: Vector3, seed_value: int = 0) -> void:
 	exploded = false
 	bash_target = null
 	bash_hits = 0
+	_stall_time = 0.0
 	_set_look(NO_GLOW)
 	think_left = _rng.randf() * 0.2
 	idle_left = _rng.randf_range(0.5, 3.0)
@@ -170,6 +179,7 @@ func _set_enabled(on: bool) -> void:
 
 func _set_state(s: State) -> void:
 	state = s
+	_push_left = -1.0
 	if s not in [State.CHASE, State.INVESTIGATE]:
 		bash_target = null
 		_blocked_time = 0.0
@@ -683,9 +693,14 @@ func _physics_process(delta: float) -> void:
 			velocity.x = dir.x * speed
 			velocity.z = dir.z * speed
 			_face(global_position + dir)
-		if state in [State.WANDER, State.INVESTIGATE] and (global_position.distance_to(last_known_pos) < 1.0 or agent.is_navigation_finished()):
-			_set_state(State.IDLE)
-			idle_left = _rng.randf_range(2.0, 5.0)
+		var arrived := global_position.distance_to(last_known_pos) < 1.0
+		if state in [State.WANDER, State.INVESTIGATE] and (arrived or agent.is_navigation_finished()):
+			# 길이 끝났는데 목표가 아직 멀면(기지가 막혀 있음) 잠시 곧장 밀고 간다 → 건축물에 막히면 부순다
+			if state == State.INVESTIGATE and not arrived and _keep_pushing(delta):
+				pass
+			else:
+				_set_state(State.IDLE)
+				idle_left = _rng.randf_range(2.0, 5.0)
 	else:
 		velocity.x = 0.0
 		velocity.z = 0.0
@@ -697,7 +712,16 @@ func _physics_process(delta: float) -> void:
 	elif speed == 0.0 and velocity.y <= 0.0:
 		# 서 있는 좀비는 물리 이동 계산을 생략한다
 		return
+	elif speed > 0.0 and _stall_time >= STALL_BEFORE_STEP:
+		# 계단 칸 모서리에 걸쳐 다음 칸 앞면에 끼면 벽에 닿은 것으로 안 잡힌다(닿은 면이 바닥처럼 보임) → 억지로 오른다
+		_stall_time = 0.0
+		StepUp.try(self, Vector3(velocity.x, 0.0, velocity.z) * delta, STEP_HEIGHT, STEP_FORWARD, true)
+	elif speed > 0.0 and is_on_wall() and _hit_static_wall():
+		# 지난 이동에서 고정된 물체(토대·계단·바위)에 막혔을 때만 낮은 턱을 오른다
+		# (좀비끼리 부딪힐 때마다 확인하면 몰려올 때 물리 시간이 30% 늘었음)
+		StepUp.try(self, Vector3(velocity.x, 0.0, velocity.z) * delta, STEP_HEIGHT, STEP_FORWARD)
 	move_and_slide()
+	_update_stall(speed, delta)
 	if speed > 0.0 and state in [State.CHASE, State.INVESTIGATE]:
 		_check_blocked(speed, delta)
 
@@ -745,14 +769,53 @@ func _reset_pose() -> void:
 			_anim.seek(0.0, true)
 
 
+## 걸으려는데(speed > 0) 건축물에 닿은 채 거의 제자리면 멈춘 시간을 센다.
+func _update_stall(speed: float, delta: float) -> void:
+	var rv := get_real_velocity()
+	if speed > 0.0 and is_on_floor() and Vector2(rv.x, rv.z).length() < speed * 0.2 and _touching_structure():
+		_stall_time += delta
+	else:
+		_stall_time = 0.0
+
+
+func _touching_structure() -> bool:
+	for i in get_slide_collision_count():
+		if get_slide_collision(i).get_collider() is StructurePiece:
+			return true
+	return false
+
+
+func _hit_static_wall() -> bool:
+	for i in get_slide_collision_count():
+		var c := get_slide_collision(i)
+		if c.get_collider() is StaticBody3D and c.get_normal().y < 0.7:
+			return true
+	return false
+
+
+func _keep_pushing(delta: float) -> bool:
+	if _push_left < 0.0:
+		_push_left = UNREACHABLE_PUSH_SEC
+	_push_left -= delta
+	return _push_left > 0.0
+
+
 ## 이동 중 건축물에 막혀 거의 못 가고 있으면 잠시 뒤 그것을 부수기 시작한다.
 func _check_blocked(speed: float, delta: float) -> void:
 	var piece: StructurePiece = null
 	for i in get_slide_collision_count():
-		var c := get_slide_collision(i).get_collider()
-		if c is StructurePiece:
-			piece = c
-			break
+		var col := get_slide_collision(i)
+		var c := col.get_collider()
+		if not c is StructurePiece:
+			continue
+		# 딛고 선 바닥(토대·바닥·계단 윗면)은 막은 것이 아니다
+		if col.get_normal().y >= 0.7:
+			continue
+		# 걸을 수 있는 부품의 낮은 턱(계단 앞면·토대 가장자리)은 오를 곳이지 부술 곳이 아니다
+		if (c as StructurePiece).is_nav_walkable() and col.get_position().y - global_position.y <= STEP_HEIGHT + 0.05:
+			continue
+		piece = c
+		break
 	var rv := get_real_velocity()
 	if piece != null and Vector2(rv.x, rv.z).length() < speed * 0.35:
 		_blocked_time += delta

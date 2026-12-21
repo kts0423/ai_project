@@ -161,6 +161,42 @@ func interact(player: Node) -> void:
 func set_open(open: bool) -> void:
 	is_open = open
 	_apply_door()
+	if is_inside_tree():
+		EventBus.structure_nav_changed.emit(nav_rect())
+
+
+## 길찾기에서 걸을 수 있는 면(토대·바닥·계단 윗면)인지. 아니면 좀비가 돌아가는 장애물.
+func is_nav_walkable() -> bool:
+	return StructureDB.piece_class(type) in ["foundation", "floor", "stairs"]
+
+
+## 길찾기 굽기용 충돌 상자들 [{size, xform(월드)}]. 문은 열린 모양 그대로.
+func nav_boxes() -> Array:
+	var out: Array = []
+	var base := global_transform if is_inside_tree() else transform
+	for cs in _shapes:
+		var box := cs.shape as BoxShape3D
+		if box != null:
+			out.append({"size": box.size, "xform": base * cs.transform})
+	return out
+
+
+## 충돌 상자들이 차지하는 월드 XZ 범위.
+func nav_rect() -> Rect2:
+	var r := Rect2()
+	var first := true
+	for b: Dictionary in nav_boxes():
+		var h: Vector3 = b["size"] * 0.5
+		var xf: Transform3D = b["xform"]
+		for sx: float in [-1.0, 1.0]:
+			for sz: float in [-1.0, 1.0]:
+				var p := xf * Vector3(sx * h.x, 0.0, sz * h.z)
+				if first:
+					r = Rect2(Vector2(p.x, p.z), Vector2.ZERO)
+					first = false
+				else:
+					r = r.expand(Vector2(p.x, p.z))
+	return r.grow(0.01)
 
 
 func _apply_door() -> void:

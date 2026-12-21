@@ -264,6 +264,7 @@ func place(type: String, xf: Transform3D, depth := 1.0, tier := "", p_id := 0, g
 	_link(piece)
 	recompute_stability(false)
 	piece_placed.emit(piece)
+	EventBus.structure_nav_changed.emit(piece.nav_rect())
 	return piece
 
 
@@ -347,10 +348,12 @@ func _remove(piece: StructurePiece, collapsed: bool) -> void:
 	pieces.erase(id)
 	for other_id: int in pieces:
 		pieces[other_id].supporters.erase(id)
+	var area := piece.nav_rect()
 	if piece.is_inside_tree():
 		piece.get_parent().remove_child(piece)
 	piece.queue_free()
 	piece_removed.emit(id, collapsed)
+	EventBus.structure_nav_changed.emit(area)
 
 
 func get_piece(id: int) -> StructurePiece:
@@ -391,6 +394,7 @@ func clear_all() -> void:
 		p.queue_free()
 	pieces.clear()
 	pieces_cleared.emit()
+	EventBus.structure_nav_changed.emit(Rect2())
 
 
 # --- 저장 ---
@@ -436,3 +440,4 @@ func load_state(d: Dictionary) -> void:
 		pieces[id].supporters = find_supporters(pieces[id].type, pieces[id].global_transform)
 	recompute_stability(true)
 	pieces_reloaded.emit()
+	EventBus.structure_nav_changed.emit(Rect2())

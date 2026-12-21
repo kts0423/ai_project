@@ -43,3 +43,6 @@ signal zombie_screamed(position: Vector3, calls: int, source: Node)
 signal structure_damaged(piece: Node, amount: float)
 ## 습격 진행 상태: "warning"(예고), "started", "wave", "ended".
 signal raid_state_changed(state: String)
+## 건축물 모양이 바뀜(짓기·부수기·문 열고 닫기). area = 바뀐 곳(월드 XZ), 크기 0이면 전체.
+## 지형 청크가 이 근처 길찾기 메시를 다시 굽는다.
+signal structure_nav_changed(area: Rect2)

@@ -24,6 +24,11 @@ var _left := 0.0
 var _nav_template: NavigationMesh
 var loaded_count_total := 0
 var unloaded_count_total := 0
+## 건축물이 바뀐 청크: Vector2i -> 남은 시간(초). 잠깐 모았다가 한 번에 다시 굽는다(연달아 지을 때 굽기 횟수 절약).
+var _nav_dirty: Dictionary = {}
+
+## 건축물이 바뀐 뒤 길찾기 메시를 다시 굽기까지 기다리는 시간(초)
+const NAV_REBAKE_DELAY := 0.3
 
 
 func _ready() -> void:
@@ -39,6 +44,7 @@ func _ready() -> void:
 	_nav_template.agent_max_climb = 0.5
 	_nav_template.border_size = 1.0
 	_nav_template.edge_max_error = 1.0
+	EventBus.structure_nav_changed.connect(_on_structure_nav_changed)
 	# 지형 계산 전용 스레드 하나(작업 순서가 예측 가능하고 엔진 작업 풀과 섞이지 않음)
 	_thread = Thread.new()
 	_thread.start(_worker_loop)
@@ -104,6 +110,7 @@ func wanted_chunks(pos: Vector3) -> Array[Vector2i]:
 
 
 func _physics_process(delta: float) -> void:
+	_process_nav_dirty(delta)
 	_left -= delta
 	var player := get_tree().get_first_node_in_group("player") as Node3D
 	if player == null:
@@ -161,7 +168,7 @@ func _instantiate(data: Dictionary) -> TerrainChunk:
 	var c := Vector2i(data["cx"], data["cz"])
 	var chunk := TerrainChunk.new()
 	chunk.set_meta("chunk_size", gen.chunk_size)
-	chunk.setup(data, gen, states.get(key(c), {}), _nav_template)
+	chunk.setup(data, gen, states.get(key(c), {}), _nav_template, structure_boxes_for(c))
 	add_child(chunk)
 	chunks[c] = chunk
 	loaded_count_total += 1
@@ -178,6 +185,7 @@ func unload(c: Vector2i) -> void:
 	else:
 		states[key(c)] = st
 	chunks.erase(c)
+	_nav_dirty.erase(c)
 	remove_child(chunk)
 	chunk.queue_free()
 	unloaded_count_total += 1
@@ -230,11 +238,71 @@ func rebuild_world(version: int) -> void:
 	gen = TerrainGen.new(cfg, {}, version)
 	_mutex.unlock()
 	_pending.clear()
+	_nav_dirty.clear()
 	for c: Vector2i in chunks.keys():
 		var chunk: TerrainChunk = chunks[c]
 		remove_child(chunk)
 		chunk.queue_free()
 	chunks.clear()
+
+
+# ---------------------------------------------------------------- 건축물 → 길찾기
+
+## 청크 c의 굽기 범위(경계 여유 포함)에 걸친 건축물 상자들 [{size, xform(청크 기준), walkable}].
+func structure_boxes_for(c: Vector2i) -> Array:
+	var out: Array = []
+	if not is_inside_tree():
+		return out
+	var o := gen.chunk_origin(c.x, c.y)
+	var rect := _nav_rect(c)
+	var to_local := Transform3D(Basis(), -o)
+	for n in get_tree().get_nodes_in_group("structures"):
+		var piece := n as StructurePiece
+		if piece == null or piece.is_queued_for_deletion() or not piece.nav_rect().intersects(rect):
+			continue
+		var walkable := piece.is_nav_walkable()
+		for b: Dictionary in piece.nav_boxes():
+			out.append({"size": b["size"], "xform": to_local * (b["xform"] as Transform3D), "walkable": walkable})
+	return out
+
+
+## 청크 길찾기 굽기에 영향을 주는 범위(월드 XZ): 청크 + 굽기 여유 + 장애물 넓힘 폭.
+func _nav_rect(c: Vector2i) -> Rect2:
+	var o := gen.chunk_origin(c.x, c.y)
+	return Rect2(o.x, o.z, gen.chunk_size, gen.chunk_size).grow(_nav_template.border_size + TerrainChunk.STRUCTURE_NAV_MARGIN + 0.5)
+
+
+func _on_structure_nav_changed(area: Rect2) -> void:
+	var all := area.size == Vector2.ZERO
+	for c: Vector2i in chunks:
+		if all or _nav_rect(c).intersects(area):
+			_nav_dirty[c] = NAV_REBAKE_DELAY
+
+
+## 기다린 시간이 지난 청크를 다시 굽는다. 첫 메시가 아직 서버에 안 들어갔거나 굽는 중이면 다음으로 미룬다.
+func _process_nav_dirty(delta: float) -> void:
+	for c: Vector2i in _nav_dirty.keys():
+		var left: float = _nav_dirty[c] - delta
+		var chunk: TerrainChunk = chunks.get(c)
+		if chunk == null:
+			_nav_dirty.erase(c)
+			continue
+		if left > 0.0 or not chunk.is_nav_current() or chunk.nav_rebaking:
+			_nav_dirty[c] = left
+			continue
+		_nav_dirty.erase(c)
+		chunk.rebake_nav(structure_boxes_for(c))
+
+
+## 다시 굽기를 기다리거나, 구운 메시가 아직 길찾기 서버 지역에 들어가지 않은 청크가 있는지(시험용).
+func nav_rebuild_pending() -> bool:
+	if not _nav_dirty.is_empty():
+		return true
+	for c: Vector2i in chunks:
+		var chunk: TerrainChunk = chunks[c]
+		if chunk.nav_rebaking or (chunk.nav_ready and not chunk.is_nav_current()):
+			return true
+	return false
 
 
 func _on_settings_changed() -> void:

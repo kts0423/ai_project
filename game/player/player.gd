@@ -296,37 +296,9 @@ func _apply_weapon_pose() -> void:
 	weapon_view.transform = t
 
 
-## 앞이 낮은 턱으로 막혀 있으면 그 위로 올라선다. 올라섰으면 true.
-## 순서: 앞으로 막히는지 → 턱 높이만큼 올려도 막히는지 → 올린 채 앞으로 간 뒤 아래로 내려 디딜 곳 찾기.
+## 앞이 낮은 턱으로 막혀 있으면 그 위로 올라선다. 올라섰으면 true(StepUp.try).
 func try_step_up(motion: Vector3) -> bool:
-	if motion.length() < 0.0001:
-		return false
-	var xf := global_transform
-	var block := KinematicCollision3D.new()
-	if not test_move(xf, motion, block):
-		return false
-	# 걸을 수 있는 경사면에 닿은 것이면 턱이 아니다(경사는 move_and_slide가 처리)
-	if block.get_normal().y >= cos(floor_max_angle) - 0.01:
-		return false
-	var up := Vector3.UP * STEP_HEIGHT
-	if test_move(xf, up):
-		return false
-	var raised := xf.translated(up)
-	# 캡슐 밑면이 둥글어서 턱 모서리에 걸치지 않도록 최소 0.3m는 앞으로 옮겨 디딘다
-	var fwd := motion if motion.length() >= STEP_FORWARD else motion.normalized() * STEP_FORWARD
-	if test_move(raised, fwd):
-		return false
-	var ahead := raised.translated(fwd)
-	var col := KinematicCollision3D.new()
-	if not test_move(ahead, -up, col):
-		return false
-	if col.get_normal().y < cos(floor_max_angle):
-		return false
-	var landing := ahead.origin + col.get_travel()
-	if landing.y - xf.origin.y < 0.02:
-		return false
-	global_position = landing
-	return true
+	return StepUp.try(self, motion, STEP_HEIGHT, STEP_FORWARD)
 
 
 ## 다음 물리 프레임에 바닥에 있으면 점프한다(스태미나 필요).

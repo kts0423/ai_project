@@ -73,6 +73,7 @@
 			"name": "쇠파이프",
 			"category": "weapon",
 			"max_stack": 1,
+			"durability": 180,
 			"weight": 2.5,
 			"color": "#2c3e50",
 			"weapon": {
@@ -88,6 +89,7 @@
 			"name": "나무 몽둥이",
 			"category": "weapon",
 			"max_stack": 1,
+			"durability": 70,
 			"weight": 1.5,
 			"color": "#6e4a24",
 			"weapon": {
@@ -103,6 +105,7 @@
 			"name": "돌도끼",
 			"category": "tool",
 			"max_stack": 1,
+			"durability": 120,
 			"weight": 2.0,
 			"color": "#7a7a70",
 			"weapon": {
@@ -205,6 +208,7 @@
 			"name": "칼",
 			"category": "weapon",
 			"max_stack": 1,
+			"durability": 150,
 			"weight": 0.4,
 			"color": "#9a9a9a",
 			"weapon": {
@@ -220,6 +224,7 @@
 			"name": "못 박힌 몽둥이",
 			"category": "weapon",
 			"max_stack": 1,
+			"durability": 130,
 			"weight": 2.0,
 			"color": "#7a5530",
 			"weapon": {
@@ -235,6 +240,7 @@
 			"name": "창",
 			"category": "weapon",
 			"max_stack": 1,
+			"durability": 110,
 			"weight": 2.2,
 			"color": "#8a6a3a",
 			"weapon": {
@@ -250,6 +256,7 @@
 			"name": "톱날 방망이",
 			"category": "weapon",
 			"max_stack": 1,
+			"durability": 170,
 			"weight": 2.6,
 			"color": "#6b5a40",
 			"weapon": {
@@ -265,6 +272,7 @@
 			"name": "도끼",
 			"category": "tool",
 			"max_stack": 1,
+			"durability": 260,
 			"weight": 3.0,
 			"color": "#8b2e22",
 			"weapon": {
@@ -283,6 +291,7 @@
 			"name": "권총",
 			"category": "weapon",
 			"max_stack": 1,
+			"durability": 300,
 			"weight": 1.1,
 			"color": "#3b3b3b",
 			"gun": {
@@ -305,6 +314,7 @@
 			"name": "산탄총",
 			"category": "weapon",
 			"max_stack": 1,
+			"durability": 200,
 			"weight": 3.2,
 			"color": "#4a3a2a",
 			"gun": {
@@ -343,6 +353,7 @@
 			"name": "소총",
 			"category": "weapon",
 			"max_stack": 1,
+			"durability": 160,
 			"weight": 3.8,
 			"color": "#5a4630",
 			"gun": {"damage": 75, "pellets": 1, "spread_deg": 0.3, "range": 120, "cooldown": 1.2, "magazine": 5, "reload": 2.8, "ammo": "rifle_ammo", "noise": 75, "headshot": 2.5, "sound": "rifle_shot", "recoil": 0.18}
@@ -352,6 +363,7 @@
 			"name": "기관단총",
 			"category": "weapon",
 			"max_stack": 1,
+			"durability": 700,
 			"weight": 2.6,
 			"color": "#3a3f44",
 			"gun": {"damage": 17, "pellets": 1, "spread_deg": 3.5, "range": 45, "cooldown": 0.1, "magazine": 30, "reload": 2.2, "ammo": "pistol_ammo", "noise": 50, "headshot": 1.6, "sound": "smg_shot", "recoil": 0.035, "automatic": true}
@@ -373,7 +385,8 @@
 			"color": "#d94040",
 			"use": {
 				"health": 45,
-				"stop_bleeding": true
+				"stop_bleeding": true,
+				"cure_infection": 15
 			}
 		},
 		{
@@ -396,7 +409,8 @@
 			"color": "#b5813a",
 			"use": {
 				"hunger": 20,
-				"stamina": 40
+				"stamina": 40,
+				"fatigue": -10
 			}
 		},
 		{
@@ -422,6 +436,28 @@
 				"hunger": 45,
 				"thirst": -3,
 				"body_temp": 1.0
+			}
+		},
+		{
+			"id": "antibiotics",
+			"name": "항생제",
+			"category": "medical",
+			"max_stack": 10,
+			"weight": 0.05,
+			"color": "#5fae6e",
+			"use": {
+				"cure_infection": 50
+			}
+		},
+		{
+			"id": "repair_kit",
+			"name": "수리 도구",
+			"category": "tool",
+			"max_stack": 5,
+			"weight": 0.8,
+			"color": "#8d6e4a",
+			"use": {
+				"repair": 0.5
 			}
 		}
 	]

@@ -9,6 +9,8 @@ const INTERACT_LAYER := 2
 @export var pickup_id := ""
 @export var item_id := "wood"
 @export var quantity := 1
+## 닳은 무기·도구의 남은 내구도(-1 = 새것 또는 내구도 없는 물건)
+var durability := -1
 
 @onready var _mesh: MeshInstance3D = $Mesh
 

@@ -59,7 +59,10 @@ func load_from_json_text(text: String) -> bool:
 			"weapon": _dict_or_empty(raw.get("weapon")),
 			"tool": _dict_or_empty(raw.get("tool")),
 			"gun": _dict_or_empty(raw.get("gun")),
+			"durability": maxi(0, int(raw.get("durability", 0))),
 		}
+		if _items[id]["durability"] > 0 and max_stack != 1:
+			load_errors.append("%s: 내구도가 있는 물건은 max_stack 1이어야 함" % id)
 	for id: String in _items:
 		var g: Dictionary = _items[id]["gun"]
 		if g.is_empty():
@@ -150,3 +153,12 @@ func get_gun(id: String) -> Dictionary:
 
 func is_gun(id: String) -> bool:
 	return not get_gun(id).is_empty()
+
+
+## 최대 내구도(쓸 때마다 1씩 닳고 0이면 부서짐). 내구도가 없는 물건은 0.
+func get_max_durability(id: String) -> int:
+	return int(_items[id]["durability"]) if _items.has(id) else 0
+
+
+func has_durability(id: String) -> bool:
+	return get_max_durability(id) > 0

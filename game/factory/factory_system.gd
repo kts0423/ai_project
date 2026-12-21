@@ -87,7 +87,7 @@ func _on_piece_removed(id: int, _collapsed: bool) -> void:
 		return
 	var pos: Vector3 = _last_pos.get(id, global_position)
 	var contents := detach_machine(id)
-	_drop(contents, pos + Vector3.UP * 0.5)
+	_drop(contents, pos + Vector3.UP * 0.5, sim.last_removed_wear)
 
 
 ## 기계를 계산에서 빼고 안의 물건(붙은 컨베이어 위 물건 포함)을 돌려준다.
@@ -104,16 +104,19 @@ func detach_machine(id: int) -> Dictionary:
 	return r["contents"]
 
 
-func _drop(contents: Dictionary, pos: Vector3) -> void:
+## 물건을 바닥에 떨어뜨린다. wear = 닳은 무기·도구의 내구도(아이템 -> [내구도, ...], 한 개씩 떨어짐).
+func _drop(contents: Dictionary, pos: Vector3, wear: Dictionary = {}) -> void:
 	var root := get_tree().get_first_node_in_group("dynamic_pickups_root")
 	if root == null:
 		return
 	var i := 0
 	for item: String in contents:
 		var left := int(contents[item])
+		var worn: Array = (wear.get(item, []) as Array).duplicate()
 		while left > 0:
 			var n := mini(left, ItemDB.get_max_stack(item))
-			root.spawn(item, n, pos + Vector3(0.3 * (i % 3) - 0.3, 0, 0.3 * (i / 3 % 3) - 0.3))
+			var dur := int(worn.pop_front()) if n == 1 and not worn.is_empty() else -1
+			root.spawn(item, n, pos + Vector3(0.3 * (i % 3) - 0.3, 0, 0.3 * (i / 3 % 3) - 0.3), "", dur)
 			left -= n
 			i += 1
 

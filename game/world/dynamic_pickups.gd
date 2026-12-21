@@ -12,7 +12,8 @@ func _ready() -> void:
 	add_to_group("persist")
 
 
-func spawn(item_id: String, qty: int, pos: Vector3, id := "") -> Pickup:
+## dur = 닳은 무기·도구의 내구도(-1 = 새것).
+func spawn(item_id: String, qty: int, pos: Vector3, id := "", dur := -1) -> Pickup:
 	if not ItemDB.has_item(item_id) or qty <= 0:
 		return null
 	var p: Pickup = PICKUP_SCENE.instantiate()
@@ -20,6 +21,7 @@ func spawn(item_id: String, qty: int, pos: Vector3, id := "") -> Pickup:
 	_next_id += 1
 	p.item_id = item_id
 	p.quantity = qty
+	p.durability = mini(dur, ItemDB.get_max_durability(item_id)) if dur > 0 and ItemDB.has_durability(item_id) else -1
 	add_child(p)
 	p.global_position = pos
 	return p
@@ -34,7 +36,10 @@ func save_state() -> Dictionary:
 	for p: Pickup in get_children():
 		if p.quantity > 0:
 			var v := p.global_position
-			list.append({"id": p.pickup_id, "item": p.item_id, "qty": p.quantity, "pos": [v.x, v.y, v.z]})
+			var e := {"id": p.pickup_id, "item": p.item_id, "qty": p.quantity, "pos": [v.x, v.y, v.z]}
+			if p.durability > 0:
+				e["dur"] = p.durability
+			list.append(e)
 	return {"next_id": _next_id, "pickups": list}
 
 
@@ -45,4 +50,4 @@ func load_state(d: Dictionary) -> void:
 	_next_id = int(d.get("next_id", 1))
 	for e: Variant in d.get("pickups", []):
 		if typeof(e) == TYPE_DICTIONARY and typeof(e.get("pos")) == TYPE_ARRAY and e["pos"].size() == 3:
-			spawn(str(e.get("item", "")), int(e.get("qty", 0)), Vector3(float(e["pos"][0]), float(e["pos"][1]), float(e["pos"][2])), str(e.get("id", "")))
+			spawn(str(e.get("item", "")), int(e.get("qty", 0)), Vector3(float(e["pos"][0]), float(e["pos"][1]), float(e["pos"][2])), str(e.get("id", "")), int(e.get("dur", -1)))

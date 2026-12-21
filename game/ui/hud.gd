@@ -29,6 +29,9 @@ var _research_title: Label
 var _research_list: ItemList
 var _bars: Dictionary = {}
 var _bleed_label: Label
+var _infection_label: Label
+var _fatigue_label: Label
+var _sleep_fade: ColorRect
 var _equip_label: Label
 var _objective_label: Label
 var _death_overlay: ColorRect
@@ -64,6 +67,7 @@ func _ready() -> void:
 	EventBus.objective_changed.connect(refresh_objective)
 	EventBus.machine_opened.connect(open_machine)
 	EventBus.survivor_opened.connect(open_survivor)
+	EventBus.player_slept.connect(_on_player_slept)
 	Settings.language_changed.connect(_on_language_changed)
 	if not DisplayServer.get_name() == "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -205,10 +209,10 @@ func _build() -> void:
 
 	var bars := VBoxContainer.new()
 	bars.name = "Bars"
-	_place(bars, Vector2(0, 1), Rect2(16, -170, 260, 128))
+	_place(bars, Vector2(0, 1), Rect2(16, -202, 260, 160))
 	bars.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(bars)
-	for spec: Array in [["health", "체력", Color("c0392b")], ["hunger", "허기", Color("d68910")], ["thirst", "갈증", Color("2e86c1")], ["stamina", "스태미나", Color("d4ac0d")]]:
+	for spec: Array in [["health", "체력", Color("c0392b")], ["hunger", "허기", Color("d68910")], ["thirst", "갈증", Color("2e86c1")], ["stamina", "스태미나", Color("d4ac0d")], ["rest", "휴식", Color("8e7cc3")]]:
 		var row := HBoxContainer.new()
 		bars.add_child(row)
 		var l := Label.new()
@@ -236,6 +240,12 @@ func _build() -> void:
 	L.set_text(_bleed_label, "출혈 중 (붕대 필요)")
 	_bleed_label.add_theme_color_override("font_color", Color("ff4d4d"))
 	_bleed_label.visible = false
+	_infection_label = _label(root, "Infection", 18)
+	_place(_infection_label, Vector2(0, 1), Rect2(290, -144, 360, 26))
+	_infection_label.visible = false
+	_fatigue_label = _label(root, "Fatigue", 18)
+	_place(_fatigue_label, Vector2(0, 1), Rect2(290, -118, 360, 26))
+	_fatigue_label.visible = false
 
 	_objective_label = _label(root, "Objective", 17)
 	_place(_objective_label, Vector2(0.5, 0), Rect2(-320, 42, 640, 56))  # 시계 아래(왼쪽 위는 알림)
@@ -251,7 +261,7 @@ func _build() -> void:
 	_place(_clock_label, Vector2(0.5, 0), Rect2(-250, 12, 500, 28))
 
 	_temp_label = _label(root, "BodyTemp", 15)
-	_place(_temp_label, Vector2(0, 1), Rect2(16, -196, 400, 24))
+	_place(_temp_label, Vector2(0, 1), Rect2(16, -228, 400, 24))
 
 	_damage_flash = ColorRect.new()
 	_damage_flash.name = "DamageFlash"
@@ -259,6 +269,13 @@ func _build() -> void:
 	_damage_flash.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_damage_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_damage_flash)
+
+	_sleep_fade = ColorRect.new()
+	_sleep_fade.name = "SleepFade"
+	_sleep_fade.color = Color(0, 0, 0, 0)
+	_sleep_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_sleep_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_sleep_fade)
 
 	_death_overlay = ColorRect.new()
 	_death_overlay.name = "DeathOverlay"
@@ -613,6 +630,18 @@ func _on_player_damaged(amount: float) -> void:
 	tw.tween_property(_damage_flash, "color:a", 0.0, 0.4)
 
 
+## 잠에서 깨면 화면이 어두웠다가 밝아진다.
+func _on_player_slept(_hours: float, _reason: String) -> void:
+	_sleep_fade.color.a = 1.0
+	var tw := create_tween()
+	tw.tween_interval(0.4)
+	tw.tween_property(_sleep_fade, "color:a", 0.0, 1.6)
+
+
+func is_sleep_fade_visible() -> bool:
+	return _sleep_fade.color.a > 0.01
+
+
 func _on_equipped_changed(_item_id: String) -> void:
 	refresh_equip_label()
 
@@ -663,6 +692,10 @@ func refresh_equip_label() -> void:
 		text += L.t("  %d/%d (예비 %d)") % [p.get_mag(id), int(g["magazine"]), p.inventory.count_item(str(g["ammo"]))]
 		if p.is_reloading():
 			text += L.t("  재장전 중")
+	if p != null:
+		var dur: Array = p.equipped_durability()
+		if int(dur[0]) >= 0:
+			text += L.t("  내구도 %d%%") % roundi(100.0 * int(dur[0]) / maxi(1, int(dur[1])))
 	_equip_label.text = text
 
 
@@ -750,8 +783,14 @@ func _refresh_inventory() -> void:
 			_inv_list.set_item_tooltip_enabled(i, false)
 		else:
 			var n: int = s["count"]
-			_inv_list.add_item("x%d" % n if n > 1 else " ", slot_texture(s["id"]))
-			_inv_list.set_item_tooltip(i, "%s  x%d" % [ItemDB.get_display_name(s["id"]), n])
+			var dur := _last_inventory.get_durability(i)
+			if dur >= 0:  # 무기·도구: 칸에 남은 내구도(%)
+				var pct := roundi(100.0 * dur / maxi(1, ItemDB.get_max_durability(s["id"])))
+				_inv_list.add_item("%d%%" % pct, slot_texture(s["id"]))
+				_inv_list.set_item_tooltip(i, L.t("%s  x%d  내구도 %d/%d") % [ItemDB.get_display_name(s["id"]), n, dur, ItemDB.get_max_durability(s["id"])])
+			else:
+				_inv_list.add_item("x%d" % n if n > 1 else " ", slot_texture(s["id"]))
+				_inv_list.set_item_tooltip(i, "%s  x%d" % [ItemDB.get_display_name(s["id"]), n])
 	if not keep.is_empty() and keep[0] < _inv_list.item_count:
 		_inv_list.select(keep[0])
 	_refresh_inv_detail()
@@ -762,6 +801,8 @@ func _refresh_inv_detail() -> void:
 	var sel := _inv_list.get_selected_items()
 	var s: Variant = _last_inventory.get_slot(sel[0]) if not sel.is_empty() and _last_inventory != null else null
 	_inv_detail.text = "%s  x%d" % [ItemDB.get_display_name(s["id"]), s["count"]] if s != null else ""
+	if s != null and s.has("dur"):
+		_inv_detail.text += L.t("  내구도 %d/%d") % [int(s["dur"]), ItemDB.get_max_durability(s["id"])]
 
 
 ## 인벤토리 칸 그림: 어두운 칸 테두리 위에 아이템 아이콘(없는 아이템은 아이템 색 네모).
@@ -790,6 +831,34 @@ func _recipe_icon(recipe_id: String) -> Texture2D:
 	return ItemDB.get_icon(str(outs.keys()[0])) if not outs.is_empty() else null
 
 
+## 감염·피로 상태 줄(없으면 숨김).
+func _refresh_conditions(st: SurvivalStats) -> void:
+	_infection_label.visible = st.is_infected()
+	if _infection_label.visible:
+		var stage := L.t("항생제 필요")
+		var col := Color("e8d44d")
+		if st.is_severely_infected():
+			stage = L.t("위독! 항생제 필요")
+			col = Color("ff4d4d")
+		elif st.is_fevered():
+			stage = L.t("발열, 항생제 필요")
+			col = Color("ff9f43")
+		_infection_label.text = L.t("감염 %d%% (%s)") % [maxi(1, roundi(st.infection)), stage]
+		_infection_label.add_theme_color_override("font_color", col)
+	_fatigue_label.visible = st.is_tired()
+	if _fatigue_label.visible:
+		_fatigue_label.text = L.t("기진맥진! 침대에서 자세요") if st.is_exhausted() else L.t("피곤함 (침대에서 자세요)")
+		_fatigue_label.add_theme_color_override("font_color", Color("ff7f7f") if st.is_exhausted() else Color("c9b8ff"))
+
+
+func get_condition_text() -> String:
+	var parts: PackedStringArray = []
+	for l: Label in [_bleed_label, _infection_label, _fatigue_label]:
+		if l.visible:
+			parts.append(l.text)
+	return " | ".join(parts)
+
+
 func _process(delta: float) -> void:
 	var pl := _player()
 	if machine_open:
@@ -812,12 +881,16 @@ func _process(delta: float) -> void:
 		_bars["hunger"].value = st.hunger
 		_bars["thirst"].value = st.thirst
 		_bars["stamina"].value = st.stamina
+		_bars["rest"].value = st.max_of("fatigue") - st.fatigue
 		_bleed_label.visible = st.bleeding
+		_refresh_conditions(st)
 		var state := ""
 		if st.is_hypothermic():
 			state = L.t("  저체온! 체력 감소")
 		elif st.is_cold():
 			state = L.t("  추움")
+		elif st.is_fevered():
+			state = L.t("  발열")
 		elif st.is_hot():
 			state = L.t("  더움")
 		_temp_label.text = L.t("체온 %.1f°C%s") % [st.body_temp, state]

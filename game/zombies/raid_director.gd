@@ -93,6 +93,14 @@ func next_raid_day(from_day: int) -> int:
 	return d
 
 
+## 지금 시각에 습격이 시작될 차례인가(잠자다 깨울 때 씀).
+func raid_due() -> bool:
+	if not enabled or active:
+		return false
+	var day := WorldTime.day
+	return is_raid_day(day) and raid_day != day and WorldTime.hour >= float(raid_cfg().get("start_hour", 21.0))
+
+
 func _spawner() -> ZombieSpawner:
 	return get_tree().get_first_node_in_group("zombie_spawner") as ZombieSpawner
 

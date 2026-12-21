@@ -2,6 +2,8 @@
 ## 수치끼리 연동된다: 허기/갈증 0 → 체력 감소, 갈증 낮음 → 스태미나 회복·이동 속도 감소,
 ## 허기·갈증 충분 → 체력 자연 회복, 출혈 → 체력 감소,
 ## 추위(체온 낮음) → 스태미나 회복 감소·허기 증가, 저체온 → 체력 감소, 더위 → 갈증 증가.
+## 감염(좀비에 물림) → 점점 심해져 발열(체온↑ → 갈증↑)·체력 회복 멈춤·체력 감소, 항생제로 낮춘다.
+## 피로(깨어 있으면 쌓임, 침대에서 자면 풀림) → 스태미나 회복 감소, 심하면 이동 속도·체력 회복 감소.
 class_name SurvivalStats
 extends RefCounted
 
@@ -19,6 +21,10 @@ var stamina: float
 var body_temp: float
 var bleeding := false
 var dead := false
+## 감염 0~100(0 = 감염 안 됨). 100이면 빠르게 죽는다.
+var infection := 0.0
+## 피로 0~100(0 = 푹 잠).
+var fatigue := 0.0
 ## 마지막 apply_effects에서 배탈이 났는가(끓이지 않은 빗물 등, 효과 "upset")
 var last_upset := false
 ## 배탈 확률 굴림(시험은 seed를 정해 결과를 고정)
@@ -41,6 +47,8 @@ func reset() -> void:
 	body_temp = _c("temperature", "normal")
 	bleeding = false
 	dead = false
+	infection = 0.0
+	fatigue = 0.0
 	_stamina_regen_wait = 0.0
 	changed.emit()
 
@@ -67,6 +75,8 @@ func tick(delta: float, sprinting: bool, ambient_c: float = 20.0, wet: bool = fa
 		thirst_rate *= _c("temperature", "heat_thirst_multiplier")
 	hunger = maxf(0.0, hunger - hunger_rate * delta)
 	thirst = maxf(0.0, thirst - thirst_rate * delta)
+	fatigue = minf(max_of("fatigue"), fatigue + _c("fatigue", "per_sec") * (_c("fatigue", "sprint_multiplier") if sprinting else 1.0) * delta)
+	_grow_infection(delta)
 
 	if sprinting:
 		stamina = maxf(0.0, stamina - _c("stamina", "sprint_cost_per_sec") * delta)
@@ -79,8 +89,19 @@ func tick(delta: float, sprinting: bool, ambient_c: float = 20.0, wet: bool = fa
 			regen *= _c("thirst", "low_stamina_regen_multiplier")
 		if is_cold():
 			regen *= _c("temperature", "cold_stamina_regen_multiplier")
+		if is_fevered():
+			regen *= _c("infection", "stamina_regen_multiplier")
+		if is_exhausted():
+			regen *= _c("fatigue", "exhausted_stamina_regen_multiplier")
+		elif is_tired():
+			regen *= _c("fatigue", "tired_stamina_regen_multiplier")
 		stamina = minf(max_of("stamina"), stamina + regen * delta)
+	_health_step(delta)
+	changed.emit()
 
+
+## 체력 감소(굶주림·탈수·출혈·저체온·감염) 또는 자연 회복.
+func _health_step(delta: float) -> void:
 	var dmg := 0.0
 	if hunger <= 0.0:
 		dmg += _c("hunger", "starve_damage_per_sec")
@@ -90,16 +111,56 @@ func tick(delta: float, sprinting: bool, ambient_c: float = 20.0, wet: bool = fa
 		dmg += _c("bleeding", "damage_per_sec")
 	if is_hypothermic():
 		dmg += _c("temperature", "hypothermia_damage_per_sec")
+	dmg += infection_drain()
 	if dmg > 0.0:
 		_apply_damage(dmg * delta)
-	elif hunger > _c("health", "regen_needs_hunger_above") and thirst > _c("health", "regen_needs_thirst_above"):
+	elif can_regen_health():
 		health = minf(max_of("health"), health + _c("health", "regen_per_sec") * delta)
+
+
+## 자연 회복 조건: 배·목이 충분하고, 열이 없고, 기진맥진하지 않음.
+func can_regen_health() -> bool:
+	return hunger > _c("health", "regen_needs_hunger_above") and thirst > _c("health", "regen_needs_thirst_above") \
+		and not is_fevered() and not is_exhausted()
+
+
+func _grow_infection(delta: float) -> void:
+	if infection > 0.0:
+		infection = minf(max_of("infection"), infection + _c("infection", "growth_per_sec") * delta)
+
+
+## 감염 단계별 초당 체력 감소(50 이상 조금, 75 이상 많이, 100이면 매우 빠르게).
+func infection_drain() -> float:
+	if infection >= max_of("infection"):
+		return _c("infection", "terminal_drain_per_sec")
+	if infection >= _c("infection", "severe_at"):
+		return _c("infection", "severe_drain_per_sec")
+	if infection >= _c("infection", "drain_at"):
+		return _c("infection", "drain_per_sec")
+	return 0.0
+
+
+## 잠자는 동안 1단계(침대, 시간 건너뛰기): 피로가 풀리고 허기·갈증은 천천히 줄고 감염은 그대로 진행한다.
+## ambient_c = 잠자리 기온(지붕 아래라 젖지 않음).
+func sleep_tick(delta: float, ambient_c: float = 20.0) -> void:
+	if dead:
+		return
+	_update_body_temp(delta, false, ambient_c, false)
+	hunger = maxf(0.0, hunger - _c("hunger", "decay_per_sec") * _c("fatigue", "sleep_hunger_multiplier") * delta)
+	thirst = maxf(0.0, thirst - _c("thirst", "decay_per_sec") * _c("fatigue", "sleep_thirst_multiplier") * delta)
+	fatigue = maxf(0.0, fatigue - _c("fatigue", "sleep_recover_per_sec") * delta)
+	_grow_infection(delta)
+	stamina = max_of("stamina")
+	_stamina_regen_wait = 0.0
+	_health_step(delta)
 	changed.emit()
 
 
 ## 기온·젖음·달리기로 정해지는 목표 체온.
 func target_body_temp(ambient_c: float, wet: bool, sprinting: bool) -> float:
 	var t := _c("temperature", "normal")
+	if is_fevered():
+		t += _c("infection", "fever_temp_c")
 	var lo := _c("temperature", "comfort_low_c")
 	var hi := _c("temperature", "comfort_high_c")
 	if ambient_c < lo:
@@ -133,9 +194,35 @@ func is_thirsty() -> bool:
 	return thirst < _c("thirst", "low_threshold")
 
 
-## 이동 속도 배율(갈증 낮으면 감소).
+func is_infected() -> bool:
+	return infection > 0.0
+
+
+## 감염이 열이 날 만큼 진행됨(체온↑, 체력 회복 멈춤, 스태미나 회복 감소).
+func is_fevered() -> bool:
+	return infection >= _c("infection", "fever_at")
+
+
+func is_severely_infected() -> bool:
+	return infection >= _c("infection", "severe_at")
+
+
+func is_tired() -> bool:
+	return fatigue >= _c("fatigue", "tired_at")
+
+
+func is_exhausted() -> bool:
+	return fatigue >= _c("fatigue", "exhausted_at")
+
+
+## 이동 속도 배율(갈증 낮음·기진맥진·심한 감염이면 감소, 곱해짐).
 func speed_multiplier() -> float:
-	return _c("thirst", "low_speed_multiplier") if is_thirsty() else 1.0
+	var m := _c("thirst", "low_speed_multiplier") if is_thirsty() else 1.0
+	if is_exhausted():
+		m *= _c("fatigue", "exhausted_speed_multiplier")
+	if is_severely_infected():
+		m *= _c("infection", "severe_speed_multiplier")
+	return m
 
 
 func can_start_sprint() -> bool:
@@ -160,13 +247,25 @@ func jump_cost() -> float:
 	return _c("stamina", "jump_cost")
 
 
-func take_damage(amount: float, cause_bleeding := false) -> void:
+func take_damage(amount: float, cause_bleeding := false, cause_infection := false) -> void:
 	if dead or amount <= 0.0:
 		return
 	if cause_bleeding:
 		bleeding = true
+	if cause_infection:
+		infect()
 	_apply_damage(amount)
 	changed.emit()
+
+
+## 물려서 감염: 처음이면 시작 값, 이미 감염됐으면 더 심해진다. 처음 감염이면 true.
+func infect() -> bool:
+	if dead:
+		return false
+	var first := infection <= 0.0
+	infection = minf(max_of("infection"), _c("infection", "start") if first else infection + _c("infection", "rebite_add"))
+	changed.emit()
+	return first
 
 
 ## 아이템 사용 효과 적용. 적용된 항목이 하나라도 있으면 true.
@@ -194,6 +293,14 @@ func apply_effects(effects: Dictionary) -> bool:
 				if bool(v):
 					bleeding = false
 					applied = true
+			"cure_infection":
+				# 감염이 없으면 쓰지 않는다(항생제를 헛되이 먹지 않게)
+				if infection > 0.0:
+					infection = maxf(0.0, infection - float(v))
+					applied = true
+			"fatigue":
+				fatigue = clampf(fatigue + float(v), 0.0, max_of("fatigue"))
+				applied = true
 			"body_temp":
 				var t: Dictionary = cfg.get("temperature", {})
 				body_temp = clampf(body_temp + float(v), float(t.get("min", 30.0)), float(t.get("normal", 37.0)) + 0.5)
@@ -229,7 +336,8 @@ func _die() -> void:
 
 
 func to_dict() -> Dictionary:
-	return {"health": health, "hunger": hunger, "thirst": thirst, "stamina": stamina, "body_temp": body_temp, "bleeding": bleeding, "dead": dead}
+	return {"health": health, "hunger": hunger, "thirst": thirst, "stamina": stamina, "body_temp": body_temp, "bleeding": bleeding, "dead": dead,
+		"infection": infection, "fatigue": fatigue}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -239,6 +347,8 @@ func from_dict(d: Dictionary) -> void:
 	stamina = clampf(float(d.get("stamina", max_of("stamina"))), 0.0, max_of("stamina"))
 	body_temp = clampf(float(d.get("body_temp", _c("temperature", "normal"))), _c("temperature", "min"), _c("temperature", "max"))
 	bleeding = bool(d.get("bleeding", false))
+	infection = clampf(float(d.get("infection", 0.0)), 0.0, max_of("infection"))  # 예전 저장은 0
+	fatigue = clampf(float(d.get("fatigue", 0.0)), 0.0, max_of("fatigue"))
 	dead = bool(d.get("dead", false)) or health <= 0.0
 	_stamina_regen_wait = 0.0
 	changed.emit()

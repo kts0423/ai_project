@@ -66,6 +66,12 @@
 			"garden": {"seed": "potato", "seed_count": 1, "yield": 4, "grow_sec": 720.0,
 				"water": {"rain_water": 360.0, "boiled_water": 360.0, "water_bottle": 360.0}, "water_max": 720.0},
 			"buffer": 20
+		},
+		"bed": {
+			"name": "침대",
+			"size": [1.1, 0.5, 2.1],
+			"color": "#6b4f33",
+			"bed": true
 		}
 	},
 	"default_link_range": 3.5

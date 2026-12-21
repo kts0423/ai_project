@@ -41,6 +41,8 @@ class Machine:
 	var status := ""
 	## 위가 막혀 비를 맞지 않음(빗물 받이·텃밭, FactorySystem이 광선으로 정함)
 	var covered := false
+	## 내구도 있는 물건(무기·도구)의 내구도: 아이템 -> [내구도, ...]. 기록이 없는 것은 새것.
+	var wear: Dictionary = {}
 
 
 class Link:
@@ -97,7 +99,12 @@ func remove_machine(id: int) -> Dictionary:
 	var out := {"contents": {}, "links": []}
 	var m: Machine = machines.get(id)
 	if m == null:
+		last_removed_wear = {}
 		return out
+	var wear_acc := {}
+	for item: String in m.wear.keys():
+		_trim_wear(m, item)
+	_merge_wear(wear_acc, m.wear)
 	_merge(out["contents"], m.inputs)
 	_merge(out["contents"], m.outputs)
 	if m.job:
@@ -106,10 +113,23 @@ func remove_machine(id: int) -> Dictionary:
 		var l: Link = links[lid]
 		if l.from_id == id or l.to_id == id:
 			_merge(out["contents"], remove_link(lid))
+			_merge_wear(wear_acc, last_removed_wear)
 			out["links"].append(lid)
 	machines.erase(id)
+	last_removed_wear = wear_acc
 	_topology_dirty = true
 	return out
+
+
+## 마지막 remove_machine·remove_link로 나온 물건 중 닳은 무기·도구의 내구도(아이템 -> [내구도, ...]).
+var last_removed_wear: Dictionary = {}
+
+
+static func _merge_wear(into: Dictionary, add: Dictionary) -> void:
+	for k: String in add:
+		if not into.has(k):
+			into[k] = []
+		into[k].append_array(add[k])
 
 
 static func _merge(into: Dictionary, add: Dictionary) -> void:
@@ -170,15 +190,22 @@ static func _total(d: Dictionary) -> int:
 	return n
 
 
-## 넣는다(받는 것만, 공간만큼). 실제로 넣은 개수.
-func insert(m: Machine, item: String, n: int) -> int:
+## 넣는다(받는 것만, 공간만큼). 실제로 넣은 개수. wear = 넣는 물건들의 내구도(무기·도구, 앞에서부터).
+func insert(m: Machine, item: String, n: int, wear: Array = []) -> int:
 	if n <= 0 or not ItemDB.has_item(item):
 		return 0
 	if not m.def.has("capacity") and not accepts(m, item):
 		return 0
 	var k := mini(n, room_for(m, item))
 	if k > 0:
+		_trim_wear(m, item)
 		m.inputs[item] = int(m.inputs.get(item, 0)) + k
+		if ItemDB.has_durability(item):
+			for i in mini(k, wear.size()):
+				if int(wear[i]) > 0:
+					if not m.wear.has(item):
+						m.wear[item] = []
+					m.wear[item].append(int(wear[i]))
 	return k
 
 
@@ -187,8 +214,14 @@ func offer_of(m: Machine) -> Dictionary:
 	return m.inputs if m.def.has("capacity") else m.outputs
 
 
-## 기계 안의 물건을 뺀다(입력·출력 어느 쪽이든). 실제로 뺀 개수.
+## 마지막 take로 꺼낸 물건들의 내구도(기록이 있는 것만). 플레이어 인벤토리에 그대로 넣는다.
+var last_taken_wear: Array = []
+
+
+## 기계 안의 물건을 뺀다(입력·출력 어느 쪽이든). 실제로 뺀 개수. 닳은 물건부터 꺼낸다(last_taken_wear).
 func take(m: Machine, item: String, n: int) -> int:
+	last_taken_wear = []
+	_trim_wear(m, item)
 	var got := 0
 	for d: Dictionary in [m.outputs, m.inputs]:
 		if got >= n:
@@ -198,7 +231,36 @@ func take(m: Machine, item: String, n: int) -> int:
 		if k > 0:
 			_sub(d, item, k)
 			got += k
+	for i in got:
+		var w := _pop_wear(m, item)
+		if w < 0:
+			break
+		last_taken_wear.append(w)
+	_trim_wear(m, item)
 	return got
+
+
+## 내구도 기록 하나를 꺼낸다(없으면 -1).
+func _pop_wear(m: Machine, item: String) -> int:
+	var arr: Array = m.wear.get(item, [])
+	if arr.is_empty():
+		return -1
+	var w := int(arr.pop_back())
+	if arr.is_empty():
+		m.wear.erase(item)
+	return w
+
+
+## 제작 재료로 쓰여 줄어든 물건의 내구도 기록을 개수에 맞춰 버린다(오래된 것부터).
+func _trim_wear(m: Machine, item: String) -> void:
+	if not m.wear.has(item):
+		return
+	var arr: Array = m.wear[item]
+	var have := int(m.inputs.get(item, 0)) + int(m.outputs.get(item, 0))
+	while arr.size() > have:
+		arr.pop_front()
+	if arr.is_empty():
+		m.wear.erase(item)
 
 
 static func _sub(d: Dictionary, item: String, n: int) -> void:
@@ -257,9 +319,13 @@ func remove_link(id: int) -> Dictionary:
 	var out := {}
 	var l: Link = links.get(id)
 	if l == null:
+		last_removed_wear = {}
 		return out
+	last_removed_wear = {}
 	for e: Array in l.items:
 		out[e[0]] = int(out.get(e[0], 0)) + 1
+		if e.size() > 2:
+			_merge_wear(last_removed_wear, {e[0]: [int(e[2])]})
 	links.erase(id)
 	return out
 
@@ -670,7 +736,8 @@ func _run_link(l: Link, dt: float) -> void:
 		var limit := l.length if i == 0 else float(l.items[i - 1][1]) - spacing
 		l.items[i][1] = maxf(cur, minf(cur + step, limit))
 	while not l.items.is_empty() and float(l.items[0][1]) >= l.length - 0.0001:
-		if insert(dst, str(l.items[0][0]), 1) == 1:
+		var e0: Array = l.items[0]
+		if insert(dst, str(e0[0]), 1, [e0[2]] if e0.size() > 2 else []) == 1:
 			l.items.pop_front()
 		else:
 			break
@@ -678,7 +745,9 @@ func _run_link(l: Link, dt: float) -> void:
 		var item := _pick_offer(src, dst)
 		if not item.is_empty():
 			_sub(offer_of(src), item, 1)
-			l.items.append([item, 0.0])
+			var w := _pop_wear(src, item)
+			_trim_wear(src, item)
+			l.items.append([item, 0.0, w] if w > 0 else [item, 0.0])
 
 
 ## 출발 기계에서 도착 기계가 받는 것 하나를 고른다(이름순, 결정적).
@@ -716,10 +785,15 @@ func turret_interval(m: Machine) -> float:
 # --- 저장 ---
 
 func machine_state(m: Machine) -> Dictionary:
-	return {
+	var d := {
 		"enabled": m.enabled, "inputs": m.inputs.duplicate(), "outputs": m.outputs.duplicate(),
 		"fuel_left": m.fuel_left, "progress": m.progress, "recipe": m.recipe, "job": m.job, "cycles": m.cycles,
 	}
+	for item: String in m.wear.keys():
+		_trim_wear(m, item)
+	if not m.wear.is_empty():
+		d["wear"] = m.wear.duplicate(true)
+	return d
 
 
 func apply_machine_state(m: Machine, d: Dictionary) -> void:
@@ -733,6 +807,20 @@ func apply_machine_state(m: Machine, d: Dictionary) -> void:
 	if MachineDB.recipes_for(m.type).has(r):
 		m.recipe = r
 	m.job = bool(d.get("job", false)) and (not m.recipe.is_empty() or m.def.has("garden"))
+	m.wear = {}
+	var wv: Variant = d.get("wear", {})
+	if typeof(wv) == TYPE_DICTIONARY:
+		for item: Variant in wv:
+			var mx := ItemDB.get_max_durability(str(item))
+			if mx <= 0 or typeof(wv[item]) != TYPE_ARRAY:
+				continue
+			var arr: Array = []
+			for w: Variant in wv[item]:
+				if int(w) > 0:
+					arr.append(mini(int(w), mx))
+			if not arr.is_empty():
+				m.wear[str(item)] = arr
+				_trim_wear(m, str(item))
 
 
 static func _clean_items(v: Variant) -> Dictionary:
@@ -749,7 +837,7 @@ static func _clean_items(v: Variant) -> Dictionary:
 func link_state(l: Link) -> Dictionary:
 	var items: Array = []
 	for e: Array in l.items:
-		items.append([e[0], snappedf(float(e[1]), 0.001)])
+		items.append([e[0], snappedf(float(e[1]), 0.001)] + ([int(e[2])] if e.size() > 2 else []))
 	return {"id": l.id, "from": l.from_id, "to": l.to_id, "items": items}
 
 
@@ -760,13 +848,14 @@ func apply_link_items(l: Link, items: Variant) -> void:
 		return
 	var last := INF
 	for e: Variant in items:
-		if typeof(e) != TYPE_ARRAY or e.size() != 2 or not ItemDB.has_item(str(e[0])):
+		if typeof(e) != TYPE_ARRAY or e.size() < 2 or e.size() > 3 or not ItemDB.has_item(str(e[0])):
 			continue
 		var p := clampf(float(e[1]), 0.0, l.length)
 		p = minf(p, last - spacing) if last != INF else p
 		if p < 0.0:
 			continue
-		l.items.append([str(e[0]), p])
+		var w := mini(int(e[2]), ItemDB.get_max_durability(str(e[0]))) if e.size() == 3 else 0
+		l.items.append([str(e[0]), p, w] if w > 0 else [str(e[0]), p])
 		last = p
 
 

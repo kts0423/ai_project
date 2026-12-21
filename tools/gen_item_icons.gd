@@ -129,6 +129,22 @@ const ICONS := {
 		{"shape": "box", "size": [0.4, 0.12, 0.02], "pos": [0, 0, 0.18], "color": "#ffffff"},
 		{"shape": "box", "size": [0.12, 0.4, 0.02], "pos": [0, 0, 0.18], "color": "#ffffff"},
 		{"shape": "box", "size": [0.32, 0.07, 0.09], "pos": [0, 0.35, 0], "color": "#3a2a2a"}], "view": [16, -26, 0]},
+	"antibiotics": {"prims": [
+		{"shape": "box", "size": [0.78, 0.5, 0.2], "pos": [-0.08, 0.06, -0.1], "color": "#f2f4f2"},
+		{"shape": "box", "size": [0.78, 0.14, 0.205], "pos": [-0.08, 0.12, -0.1], "color": "#3f9a55"},
+		{"shape": "box", "size": [0.16, 0.05, 0.21], "pos": [0.16, -0.08, -0.1], "color": "#3f9a55"},
+		{"shape": "sphere", "radius": 0.08, "pos": [0.3, -0.27, 0.22], "scale": [2.0, 0.9, 0.9], "rot_deg": [0, 25, 0], "color": "#e9e5d2"},
+		{"shape": "sphere", "radius": 0.08, "pos": [0.42, -0.27, 0.29], "scale": [1.0, 0.9, 0.9], "rot_deg": [0, 25, 0], "color": "#4caf63"},
+		{"shape": "sphere", "radius": 0.08, "pos": [0.05, -0.28, 0.32], "scale": [2.0, 0.9, 0.9], "rot_deg": [0, -20, 0], "color": "#e9e5d2"},
+		{"shape": "sphere", "radius": 0.08, "pos": [0.17, -0.28, 0.28], "scale": [1.0, 0.9, 0.9], "rot_deg": [0, -20, 0], "color": "#4caf63"}], "view": [20, -24, 0]},
+	"repair_kit": {"prims": [
+		{"shape": "box", "size": [0.9, 0.36, 0.5], "pos": [0, -0.12, 0], "color": "#8d6e4a"},
+		{"shape": "box", "size": [0.92, 0.06, 0.52], "pos": [0, 0.04, 0], "color": "#6b5236"},
+		{"shape": "box", "size": [0.3, 0.06, 0.06], "pos": [0, 0.12, 0], "color": "#3a2c1d"},
+		{"shape": "cyl", "radius": 0.04, "height": 0.62, "pos": [-0.12, 0.26, 0.05], "rot_deg": [0, 30, 70], "color": "#8a9399", "metallic": 0.7, "roughness": 0.4},
+		{"shape": "box", "size": [0.2, 0.08, 0.1], "pos": [0.16, 0.38, -0.08], "rot_deg": [0, 30, 70], "color": "#8a9399", "metallic": 0.7, "roughness": 0.4},
+		{"shape": "cyl", "radius": 0.035, "height": 0.5, "pos": [0.14, 0.24, 0.12], "rot_deg": [0, -25, -65], "color": "#c0392b"},
+		{"shape": "box", "size": [0.08, 0.16, 0.05], "pos": [-0.08, 0.38, 0.22], "rot_deg": [0, -25, -65], "color": "#9aa3a8", "metallic": 0.7, "roughness": 0.4}], "view": [26, -28, 0]},
 	"painkillers": {"prims": [
 		{"shape": "cyl", "radius": 0.25, "height": 0.58, "color": "#ece6cf"},
 		{"shape": "cyl", "radius": 0.257, "height": 0.26, "pos": [0, -0.02, 0], "color": "#3a7bd5"},

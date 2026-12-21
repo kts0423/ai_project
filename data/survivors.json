@@ -37,7 +37,8 @@
 				{"give": {"metal_plate": 12}, "get": {"shotgun": 1}, "stock": 1},
 				{"give": {"metal_plate": 4}, "get": {"radio_parts": 1}, "stock": 1},
 				{"give": {"metal_plate": 2}, "get": {"rifle_ammo": 5}, "stock": 3},
-				{"give": {"metal_plate": 15}, "get": {"rifle": 1}, "stock": 1}
+				{"give": {"metal_plate": 15}, "get": {"rifle": 1}, "stock": 1},
+				{"give": {"scrap_metal": 5}, "get": {"repair_kit": 1}, "stock": 3}
 			]
 		},
 		"medic": {
@@ -46,7 +47,8 @@
 			"offers": [
 				{"give": {"cloth": 4}, "get": {"bandage": 2}, "stock": 5},
 				{"give": {"canned_food": 2}, "get": {"painkillers": 1}, "stock": 4},
-				{"give": {"water_bottle": 2, "canned_food": 2}, "get": {"first_aid_kit": 1}, "stock": 2}
+				{"give": {"water_bottle": 2, "canned_food": 2}, "get": {"first_aid_kit": 1}, "stock": 2},
+				{"give": {"canned_food": 2, "cloth": 3}, "get": {"antibiotics": 1}, "stock": 2}
 			]
 		}
 	},

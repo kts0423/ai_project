@@ -74,6 +74,7 @@ func test_inventory_grid_shows_icons_and_counts() -> void:
 	arena.add_child(hud)
 	await process_frames(1)
 	player.inventory.add_item("wood", 12)
+	player.inventory.add_item("bandage", 1)
 	player.inventory.add_item("knife", 1)
 	hud.set_inventory_open(true)
 	var list: ItemList = hud._inv_list
@@ -84,6 +85,7 @@ func test_inventory_grid_shows_icons_and_counts() -> void:
 	assert_true(list.get_item_icon(0) != hud.slot_texture(""), "빈 칸과 다름")
 	assert_eq(list.get_item_text(0), "x12", "개수")
 	assert_eq(list.get_item_text(1).strip_edges(), "", "1개는 개수 안 씀")
+	assert_eq(list.get_item_text(2), "100%", "무기·도구는 개수 대신 내구도")
 	assert_eq(list.get_item_icon(5), hud.slot_texture(""), "빈 칸도 칸 그림")
 	assert_true(list.get_item_tooltip(0).contains("나무") and list.get_item_tooltip(0).contains("x12"), list.get_item_tooltip(0))
 	assert_false(list.is_item_tooltip_enabled(5), "빈 칸은 말풍선 없음")

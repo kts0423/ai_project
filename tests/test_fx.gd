@@ -34,7 +34,7 @@ func test_burst_pool_and_distance() -> void:
 
 func test_gameplay_triggers_effects() -> void:
 	var z := spawner.spawn("walker", Vector3(0, 0, -1.2), 99)
-	z._face(z.global_position + Vector3(0, 0, -1))
+	z.face(z.global_position + Vector3(0, 0, -1))
 	await physics_frames(3)
 	var blood0 := _count("blood")
 	assert_true(player.try_attack()["hit"])

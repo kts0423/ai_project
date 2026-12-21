@@ -65,7 +65,7 @@ func _arm(id: String) -> int:
 
 func _zombie_at(dist: float, type := "walker") -> Zombie:
 	var z := spawner.spawn(type, Vector3(0, 0, -dist), 99)
-	z._face(z.global_position + Vector3(0, 0, -1))
+	z.face(z.global_position + Vector3(0, 0, -1))
 	return z
 
 
@@ -169,7 +169,7 @@ func test_zombie_bite_can_infect() -> void:
 	z.cfg = z.cfg.duplicate()
 	z.cfg["infect_chance"] = 1.0
 	z.cfg["bleed_chance"] = 0.0
-	z._face(player.global_position)
+	z.face(player.global_position)
 	for i in 200:
 		await get_tree().physics_frame
 		if player.stats.is_infected():
@@ -183,7 +183,7 @@ func test_zombie_bite_no_infect_when_zero() -> void:
 	var z := spawner.spawn("brute", Vector3(0, 0, -1.5), 5)
 	z.cfg = z.cfg.duplicate()
 	z.cfg["infect_chance"] = 0.0
-	z._face(player.global_position)
+	z.face(player.global_position)
 	var hp := player.stats.health
 	for i in 200:
 		await get_tree().physics_frame

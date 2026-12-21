@@ -276,10 +276,10 @@ func test_raid_save_and_load() -> void:
 
 func test_screamer_calls_helpers_with_limits() -> void:
 	var listener := spawner.spawn("walker", Vector3(30, 0.05, -10), 21)
-	listener._face(Vector3(60, 0, -10))
+	listener.face(Vector3(60, 0, -10))
 	var s := spawner.spawn("screamer", Vector3(0, 0.05, -10), 22)
 	s.hunting = true
-	s._face(player.global_position)
+	s.face(player.global_position)
 	await physics_frames(3)
 	var before := spawner.active_count()
 	s.think_left = 0.0
@@ -309,11 +309,11 @@ func test_screamer_calls_helpers_with_limits() -> void:
 
 func test_bloater_explodes_near_player() -> void:
 	var near := spawner.spawn("walker", Vector3(2.0, 0.05, -2.5), 31)
-	near._face(Vector3(10, 0, -2.5))
+	near.face(Vector3(10, 0, -2.5))
 	var far := spawner.spawn("walker", Vector3(12, 0.05, -12), 32)
-	far._face(Vector3(30, 0, -12))
+	far.face(Vector3(30, 0, -12))
 	var b := spawner.spawn("bloater", Vector3(0, 0.05, -2.2), 33)
-	b._face(player.global_position)
+	b.face(player.global_position)
 	var hp0 := player.stats.health
 	var near_hp0 := near.health
 	var ok: bool = await _wait_until(func() -> bool: return b.fuse_left >= 0.0 or b.exploded, 3000)
@@ -331,9 +331,9 @@ func test_bloater_explodes_near_player() -> void:
 
 func test_bloater_shot_from_range_explodes_once() -> void:
 	var near := spawner.spawn("walker", Vector3(1.5, 0.05, -20), 41)
-	near._face(Vector3(10, 0, -20))
+	near.face(Vector3(10, 0, -20))
 	var b := spawner.spawn("bloater", Vector3(0, 0.05, -20), 42)
-	b._face(Vector3(0, 0, -40))
+	b.face(Vector3(0, 0, -40))
 	await physics_frames(3)
 	var hp0 := player.stats.health
 	b.take_damage(9999.0)

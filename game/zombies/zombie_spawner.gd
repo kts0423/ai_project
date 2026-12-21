@@ -25,6 +25,8 @@ var _shadow_left := 0.0
 
 ## 지금까지 새로 만든 인스턴스 수(풀링 확인용)
 var instantiated_count := 0
+## 좀비가 던진 산성 침·돌
+var projectiles := ZombieProjectiles.new()
 var _all: Array[Zombie] = []
 var _spawn_left := 0.0
 var _rng := RandomNumberGenerator.new()
@@ -33,6 +35,8 @@ var _rng := RandomNumberGenerator.new()
 func _ready() -> void:
 	add_to_group("persist")
 	add_to_group("zombie_spawner")
+	projectiles.name = "Projectiles"
+	add_child(projectiles)
 	if rng_seed != 0:
 		_rng.seed = rng_seed
 	EventBus.zombie_screamed.connect(_on_scream)
@@ -168,6 +172,7 @@ func spawn(type_id: String, pos: Vector3, seed_value: int = 0) -> Zombie:
 func despawn_all() -> void:
 	for z in _all:
 		z.deactivate()
+	projectiles.clear()
 
 
 func get_persist_key() -> String:
@@ -187,8 +192,5 @@ func load_state(d: Dictionary) -> void:
 		if typeof(e) != TYPE_DICTIONARY or typeof(e.get("position")) != TYPE_ARRAY or e["position"].size() != 3:
 			continue
 		var pos := Vector3(float(e["position"][0]), float(e["position"][1]), float(e["position"][2]))
-		var z := spawn(str(e.get("type", "walker")), pos)
-		z.health = minf(float(e.get("health", z.health)), z.health)
-		z.rotation.y = float(e.get("yaw", 0.0))
-		z.hunting = bool(e.get("hunting", false))
+		spawn(str(e.get("type", "walker")), pos).load_state(e)
 	_spawn_left = spawn_interval

@@ -160,7 +160,7 @@ func test_walls_block_zombie_sight() -> void:
 	arena.add_child(sp)
 	player.global_position = Vector3(0, 0.05, 0)
 	var z := sp.spawn("walker", Vector3(0, 0.05, -6), 3)
-	z._face(player.global_position)
+	z.face(player.global_position)
 	await physics_frames(3)
 	assert_true(z.can_see(player), "가림 없으면 보임")
 	var f := _place("foundation", _aim(ground, Vector3(0, 0, -3)))

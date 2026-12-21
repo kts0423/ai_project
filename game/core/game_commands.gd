@@ -260,17 +260,15 @@ func request_melee(player: Node) -> Dictionary:
 	result["attacked"] = true
 	var from: Vector3 = player.get_eye_position()
 	var to: Vector3 = from + player.get_aim_direction() * float(w["range"])
-	var q := PhysicsRayQueryParameters3D.create(from, to, LAYER_WORLD | LAYER_ZOMBIE | LAYER_STRUCTURE, [player.get_rid()])
+	var q := PhysicsRayQueryParameters3D.create(from, to, LAYER_WORLD | LAYER_ZOMBIE | LAYER_STRUCTURE | ZombieHitbox.LAYER, [player.get_rid()])
 	var hit: Dictionary = player.get_world_3d().direct_space_state.intersect_ray(q)
 	EventBus.noise_emitted.emit(player.global_position, float(w["noise"]))
 	if hit.is_empty():
 		return result
-	var target: Object = hit["collider"]
+	var target := ZombieHitbox.owner_of(hit["collider"])
 	if target != null and target.has_method("take_damage"):
-		var dmg := float(w["damage"])
-		target.take_damage(dmg, player)
-		Sfx.play("hit_flesh", hit["position"])
-		Fx.burst("blood", hit["position"], hit["normal"])
+		var dmg: float = target.take_damage(float(w["damage"]), player)
+		target.hit_fx(hit["position"], hit["normal"])
 		result["hit"] = true
 		result["target"] = target
 		result["damage"] = dmg
@@ -311,31 +309,30 @@ func request_shoot(player: Node) -> Dictionary:
 	var aim: Vector3 = player.get_aim_direction()
 	var space: PhysicsDirectSpaceState3D = player.get_world_3d().direct_space_state
 	var spread := deg_to_rad(float(g.get("spread_deg", 0.0)))
-	var per_target := {}  # 좀비 -> [피해 합, 처음 맞은 곳, 법선]
+	var per_target := {}  # 좀비 -> [피해 합, 처음 맞은 곳, 법선, 그중 머리에 맞은 피해]
 	for i in int(g.get("pellets", 1)):
 		var dir := _spread_dir(aim, spread)
-		var q := PhysicsRayQueryParameters3D.create(from, from + dir * float(g["range"]), LAYER_WORLD | LAYER_ZOMBIE | LAYER_STRUCTURE, [player.get_rid()])
+		var q := PhysicsRayQueryParameters3D.create(from, from + dir * float(g["range"]), LAYER_WORLD | LAYER_ZOMBIE | LAYER_STRUCTURE | ZombieHitbox.LAYER, [player.get_rid()])
 		var hit := space.intersect_ray(q)
 		if hit.is_empty():
 			continue
-		var target: Object = hit["collider"]
+		var target := ZombieHitbox.owner_of(hit["collider"])
 		if target != null and target.has_method("take_damage") and target.has_method("is_head_hit"):
 			var dmg := float(g["damage"])
+			if not per_target.has(target):
+				per_target[target] = [0.0, hit["position"], hit["normal"], 0.0]
 			if target.is_head_hit(hit["position"]):
 				dmg *= float(g.get("headshot", 1.0))
 				result["headshots"] += 1
-			if not per_target.has(target):
-				per_target[target] = [0.0, hit["position"], hit["normal"]]
+				per_target[target][3] += dmg
 			per_target[target][0] += dmg
 		else:
 			Fx.burst("impact", hit["position"], hit["normal"])
 	for target: Object in per_target:
 		var e: Array = per_target[target]
-		target.take_damage(e[0], player)
-		Sfx.play("hit_flesh", e[1])
-		Fx.burst("blood", e[1], e[2])
 		result["hits"] += 1
-		result["damage"] += e[0]
+		result["damage"] += target.take_damage(e[0], player, e[3])
+		target.hit_fx(e[1], e[2])
 	Sfx.play(str(g.get("sound", "turret_shot")), from)
 	EventBus.noise_emitted.emit(player.global_position, float(g["noise"]))
 	wear_equipped(player)

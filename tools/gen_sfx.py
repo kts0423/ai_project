@@ -406,6 +406,83 @@ def smg_shot():
 WEAPON2_SOUNDS = {"rifle_shot": rifle_shot, "smg_shot": smg_shot}
 
 
+# --- v0.31 특수 좀비(산성꾼·철갑꾼·폭군). 위 소리들 뒤에 만든다(기존 파일이 바뀌지 않게). ---
+
+def bubbles(d, count, f_lo, f_hi):
+    """끓는 거품: 짧게 올라가는 사인음을 흩뿌린다."""
+    out = np.zeros(int(SR * d))
+    for start in rng.uniform(0, d - 0.08, count):
+        n = int(SR * 0.06)
+        f = np.linspace(1.0, 1.8, n) * rng.uniform(f_lo, f_hi)
+        k = int(SR * start)
+        out[k:k + n] += np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-np.arange(n) / (SR * 0.02))
+    return out
+
+
+def spit_windup():
+    d = 0.75
+    t = t_axis(d)
+    throat = formant(saw(95 + 60 * t / d, d) * (0.5 + 0.5 * np.sign(np.sin(2 * np.pi * 26 * t))), [(420, 1.0), (980, 0.6)], 240)
+    return normalize(throat) * np.linspace(0.3, 1.0, len(t)) + 0.35 * bubbles(d, 16, 180, 420)
+
+
+def spit():
+    d = 0.38
+    burst = fft_filter(noise(d), 700, 5000) * env_exp(d, 0.05)
+    return burst + 0.7 * sine(np.linspace(420, 140, int(SR * d)), d) * env_exp(d, 0.07)
+
+
+def acid_splash():
+    d = 1.1
+    t = t_axis(d)
+    splash = fft_filter(noise(d), 500, 4500) * np.exp(-t / 0.05)
+    sizzle = fft_filter(noise(d), 3500, 9500) * np.exp(-t / 0.4) * 0.4
+    return splash + sizzle + 0.25 * bubbles(d, 26, 260, 700)
+
+
+def armor_break():
+    d = 0.9
+    clang = decaying_partials([310, 742, 1180, 1905, 2760], [0.3, 0.2, 0.15, 0.1, 0.06], d, [1, 0.8, 0.6, 0.4, 0.25])
+    out = clang + 0.6 * fft_filter(noise(d), 1500, 8000) * env_exp(d, 0.03)
+    for start, amp in [(0.22, 0.5), (0.37, 0.35), (0.48, 0.2)]:  # 떨어진 판이 땅에 튀는 소리
+        c = decaying_partials([880, 1460, 2310], [0.09, 0.06, 0.04], 0.3) * amp
+        k = int(SR * start)
+        out[k:k + len(c)] += c[: len(out) - k]
+    return out
+
+
+def boss_voice(d, f_start, f_end, rough):
+    t = t_axis(d)
+    f0 = np.linspace(f_start, f_end, len(t)) * (1 + 0.05 * np.sin(2 * np.pi * 6.5 * t))
+    src = saw(f0, d) + 0.7 * saw(f0 * 0.5, d) + rough * noise(d)
+    src *= 0.7 + 0.3 * np.sign(np.sin(2 * np.pi * 21 * t))
+    return formant(src, [(230, 1.0), (520, 0.9), (1250, 0.4)], 260)
+
+
+def boss_windup():
+    d = 0.8
+    return boss_voice(d, 62, 96, 0.4) * env_ar(d, 0.15, 0.15)
+
+
+def boss_roar():
+    d = 2.4
+    n = int(SR * d)
+    return boss_voice(d, 105, 58, 0.7) * env_ar(d, 0.12, 1.1) + 0.35 * fft_filter(noise(d), 30, 160)[:n] * env_ar(d, 0.3, 1.2)
+
+
+def boss_slam():
+    d = 1.2
+    t = t_axis(d)
+    thud = sine(58 * np.exp(-t * 1.2), d) * np.exp(-t / 0.22)
+    crack = fft_filter(noise(d), 300, 4000) * np.exp(-t / 0.05)
+    rubble = fft_filter(noise(d), 150, 1800) * np.exp(-t / 0.3) * (0.6 + 0.4 * np.abs(fft_filter(noise(d), 0, 30)) * 8).clip(0, 1.4) * 0.45
+    return 1.3 * thud + 0.8 * crack + rubble
+
+
+SPECIAL_SOUNDS = {"spit_windup": spit_windup, "spit": spit, "acid_splash": acid_splash, "armor_break": armor_break,
+                  "boss_windup": boss_windup, "boss_roar": boss_roar, "boss_slam": boss_slam}
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     for name, fn in SOUNDS.items():
@@ -416,8 +493,10 @@ def main():
         write(name, fn())
     for name, fn in WEAPON2_SOUNDS.items():
         write(name, fn())
+    for name, fn in SPECIAL_SOUNDS.items():
+        write(name, fn())
     total = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT) if f.endswith(".wav"))
-    print("wrote %d sounds, %.1f KB" % (len(SOUNDS) + len(LOOPS) + len(WEAPON_SOUNDS) + len(WEAPON2_SOUNDS), total / 1024))
+    print("wrote %d sounds, %.1f KB" % (len(SOUNDS) + len(LOOPS) + len(WEAPON_SOUNDS) + len(WEAPON2_SOUNDS) + len(SPECIAL_SOUNDS), total / 1024))
 
 
 if __name__ == "__main__":

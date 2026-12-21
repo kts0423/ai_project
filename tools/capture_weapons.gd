@@ -49,7 +49,7 @@ func _ready() -> void:
 	z._set_state(Zombie.State.IDLE)
 	z.idle_left = 1e9
 	z.think_left = 1e9
-	z._face(base)
+	z.face(base)
 	for id in ["pistol", "shotgun", "rifle", "smg"]:
 		player.set_equipped(id)
 		player.set_mag(id, int(ItemDB.get_gun(id)["magazine"]))

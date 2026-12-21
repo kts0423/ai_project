@@ -53,8 +53,8 @@ func test_far_zombies_despawn() -> void:
 func test_think_rate_depends_on_distance() -> void:
 	var near := spawner.spawn("walker", Vector3(0, 0, -10))
 	var far := spawner.spawn("walker", Vector3(0, 0, -65))
-	near._face(near.global_position + Vector3(0, 0, -1))
-	far._face(far.global_position + Vector3(0, 0, -1))
+	near.face(near.global_position + Vector3(0, 0, -1))
+	far.face(far.global_position + Vector3(0, 0, -1))
 	# 좀비마다 간격이 ±15% 다르므로(한 프레임에 몰리지 않게) 같은 값으로 맞춰 거리 차이만 본다
 	near._think_offset = 0.5
 	far._think_offset = 0.5
@@ -90,7 +90,7 @@ func test_fifty_zombies_performance() -> void:
 	for i in 50:
 		var a := TAU * i / 50.0
 		var z := spawner.spawn(["walker", "runner", "brute"][i % 3], Vector3(cos(a) * 15.0, 0, sin(a) * 15.0))
-		z._face(player.global_position)
+		z.face(player.global_position)
 	await physics_frames(10)
 	var chasing := 0
 	for z in spawner.get_active():
@@ -110,7 +110,7 @@ func test_horde_performance_150() -> void:
 		var a := TAU * i / 150.0
 		var r := 12.0 + (i % 5) * 4.0
 		var z := spawner.spawn(["walker", "runner", "brute"][i % 3], Vector3(cos(a) * r, 0, sin(a) * r))
-		z._face(player.global_position)
+		z.face(player.global_position)
 	await physics_frames(10)
 	var chasing := 0
 	for z in spawner.get_active():

@@ -98,7 +98,11 @@
 				}
 			],
 			"night_speed_multiplier": 1.1,
-			"structure_damage_multiplier": 3.0
+			"structure_damage_multiplier": 3.0,
+			"head_hitbox": {
+				"height": 1.95,
+				"radius": 0.3
+			}
 		},
 		"screamer": {
 			"name": "비명꾼",
@@ -167,6 +171,191 @@
 				"player_damage": 40.0,
 				"structure_damage": 160.0,
 				"zombie_damage": 50.0
+			}
+		},
+		"spitter": {
+			"name": "산성꾼",
+			"hint": "멀리서 산성 침을 뱉어 사람과 벽을 녹입니다. 던지는 순간 옆으로 피하고 먼저 쏘세요",
+			"health": 55,
+			"wander_speed": 0.8,
+			"chase_speed": 2.2,
+			"damage": 6,
+			"attack_range": 1.5,
+			"attack_cooldown": 1.4,
+			"sight_range": 26,
+			"fov_deg": 140,
+			"hearing_multiplier": 1.0,
+			"bleed_chance": 0.1,
+			"infect_chance": 0.04,
+			"color": "#7a5a8a",
+			"scale": 1.0,
+			"spawn_weight": 0,
+			"loot": [
+				{
+					"item": "cloth",
+					"chance": 0.6,
+					"min": 1,
+					"max": 2
+				},
+				{
+					"item": "antibiotics",
+					"chance": 0.12,
+					"min": 1,
+					"max": 1
+				}
+			],
+			"night_speed_multiplier": 1.1,
+			"structure_damage_multiplier": 0.6,
+			"special": {
+				"kind": "spit",
+				"ranged": {
+					"kind": "acid",
+					"range": 18.0,
+					"min_range": 4.0,
+					"hold_range": 13.0,
+					"windup": 0.75,
+					"cooldown": 4.0,
+					"speed": 15.0,
+					"damage": 14.0,
+					"radius": 1.5,
+					"structure_damage": 35.0,
+					"sound": "spit",
+					"windup_sound": "spit_windup",
+					"hit_sound": "acid_splash",
+					"pool": {
+						"radius": 1.5,
+						"seconds": 4.0,
+						"dps": 6.0
+					}
+				}
+			}
+		},
+		"armored": {
+			"name": "철갑꾼",
+			"hint": "앞의 철판이 총알을 막습니다. 머리를 쏘거나 뒤로 돌아가세요. 가시와 폭발은 막지 못합니다",
+			"health": 110,
+			"wander_speed": 0.7,
+			"chase_speed": 2.1,
+			"damage": 14,
+			"attack_range": 1.7,
+			"attack_cooldown": 1.5,
+			"sight_range": 16,
+			"fov_deg": 110,
+			"hearing_multiplier": 0.8,
+			"bleed_chance": 0.3,
+			"infect_chance": 0.05,
+			"color": "#5c666c",
+			"scale": 1.0,
+			"spawn_weight": 0,
+			"loot": [
+				{
+					"item": "metal_plate",
+					"chance": 0.6,
+					"min": 1,
+					"max": 1
+				},
+				{
+					"item": "scrap_metal",
+					"chance": 0.8,
+					"min": 1,
+					"max": 3
+				}
+			],
+			"night_speed_multiplier": 1.1,
+			"structure_damage_multiplier": 2.0,
+			"special": {
+				"kind": "armor",
+				"armor": {
+					"health": 180.0,
+					"block": 0.8,
+					"front_deg": 160.0
+				}
+			}
+		},
+		"tyrant": {
+			"name": "폭군",
+			"hint": "땅을 내려쳐 벽을 무너뜨리고 멀리서는 바위를 던집니다. 체력이 절반 아래면 격분해 무리를 부릅니다",
+			"boss": true,
+			"health": 1600,
+			"wander_speed": 0.9,
+			"chase_speed": 2.6,
+			"damage": 38,
+			"attack_range": 2.8,
+			"attack_cooldown": 1.8,
+			"sight_range": 45,
+			"fov_deg": 200,
+			"hearing_multiplier": 1.0,
+			"bleed_chance": 0.5,
+			"infect_chance": 0.1,
+			"color": "#6a2f2a",
+			"scale": 1.45,
+			"spawn_weight": 0,
+			"body": {
+				"radius": 0.5,
+				"height": 2.15
+			},
+			"head_hitbox": {
+				"height": 2.15,
+				"radius": 0.42
+			},
+			"loot": [
+				{
+					"item": "radio_parts",
+					"chance": 1.0,
+					"min": 1,
+					"max": 1
+				},
+				{
+					"item": "first_aid_kit",
+					"chance": 1.0,
+					"min": 1,
+					"max": 1
+				},
+				{
+					"item": "rifle_ammo",
+					"chance": 1.0,
+					"min": 8,
+					"max": 15
+				},
+				{
+					"item": "metal_plate",
+					"chance": 1.0,
+					"min": 3,
+					"max": 6
+				}
+			],
+			"night_speed_multiplier": 1.1,
+			"structure_damage_multiplier": 5.0,
+			"special": {
+				"kind": "boss",
+				"slam": {
+					"windup": 0.8,
+					"radius": 3.3,
+					"structure_damage": 220.0,
+					"knockback": 7.0,
+					"sound": "boss_slam",
+					"windup_sound": "boss_windup"
+				},
+				"ranged": {
+					"kind": "rock",
+					"range": 28.0,
+					"min_range": 8.0,
+					"windup": 0.9,
+					"cooldown": 9.0,
+					"speed": 18.0,
+					"damage": 30.0,
+					"radius": 2.2,
+					"structure_damage": 130.0,
+					"sound": "swing",
+					"windup_sound": "boss_windup",
+					"hit_sound": "boss_slam"
+				},
+				"enrage": {
+					"at": 0.5,
+					"speed": 1.35,
+					"cooldown": 0.65,
+					"calls": 4
+				}
 			}
 		}
 	}

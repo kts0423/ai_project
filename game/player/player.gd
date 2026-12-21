@@ -463,6 +463,12 @@ func apply_damage(amount: float, bleed := false, infect := false) -> void:
 		EventBus.notification.emit(L.t("물렸습니다! 감염됐습니다. 항생제를 구하세요"))
 
 
+## 강한 공격에 밀려난다(속도를 더한다. 땅에서는 금방 멈춘다).
+func push(impulse: Vector3) -> void:
+	if not stats.dead:
+		velocity += impulse
+
+
 ## 장착한 무기·도구의 [남은 내구도, 최대 내구도](내구도 없는 물건·맨손이면 [-1, 0]).
 func equipped_durability() -> Array:
 	if equipped_id.is_empty() or not ItemDB.has_durability(equipped_id):

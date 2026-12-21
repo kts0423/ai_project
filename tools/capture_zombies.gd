@@ -7,13 +7,17 @@ var world: Node3D
 var player: Player
 var sp: ZombieSpawner
 var cm: ChunkManager
+var specials_only := false
 const TYPES := ["walker", "runner", "screamer", "brute", "bloater"]
+const SPECIALS := ["spitter", "armored", "tyrant"]
 
 
 func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):
 			out_dir = arg.substr(6)
+		elif arg == "--specials":  # 특수 좀비 3종만
+			specials_only = true
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	WorldTime.time_scale = 0.0
 	WorldTime.set_hour(15.0)
@@ -32,13 +36,17 @@ func _ready() -> void:
 	var base := Vector3(0, _h(0, 0) + 0.05, 0)
 	player.global_position = base
 	await _frames(5)
+	if specials_only:
+		await _capture_specials(base)
+		Sfx.quit_game(0)
+		return
 	# 1) 줄 세우기: 서 있는 다섯 종류(왼쪽부터 걷는 좀비, 러너, 비명꾼, 브루트, 자폭꾼)
 	var zs: Array[Zombie] = []
 	for i in TYPES.size():
 		var x := (i - 2) * 1.9
 		var z := sp.spawn(TYPES[i], Vector3(x, _h(x, -6) + 0.1, -6), 100 + i)
 		_freeze_idle(z)
-		z._face(base)
+		z.face(base)
 		zs.append(z)
 	_look(base, Vector3(0, base.y + 1.0, -6), -0.08)
 	await _physics(40)
@@ -68,7 +76,7 @@ func _ready() -> void:
 	print("ACTIONS ", TYPES.map(func(t: String) -> String: return t + "=" + zs[TYPES.find(t)].current_action()))
 	# 4) 죽음: 걷는 좀비·브루트 쓰러짐
 	zs[4].fuse_left = -1.0
-	zs[4]._restore_look()
+	zs[4].refresh_look()
 	for z in [walker, runner]:
 		z.set_physics_process(true)
 		_freeze_idle(z)
@@ -87,6 +95,32 @@ func _ready() -> void:
 	Sfx.quit_game(0)
 
 
+## 산성꾼·철갑꾼·폭군: 앞모습, 옆모습, 산성 침과 웅덩이, 폭군의 준비 동작과 체력 막대.
+func _capture_specials(base: Vector3) -> void:
+	var zs: Array[Zombie] = []
+	for i in SPECIALS.size():
+		var x := (i - 1) * 1.8
+		var z := sp.spawn(SPECIALS[i], Vector3(x, _h(x, -4) + 0.1, -4), 200 + i)
+		_freeze_idle(z)
+		z.face(base)
+		zs.append(z)
+	_look(base, Vector3(0, base.y + 1.0, -4), -0.12)
+	await _physics(40)
+	await _shot("sp_01_front")
+	var side := Vector3(4.2, 0, -2.0)
+	side.y = _h(side.x, side.z) + 0.05
+	_look(side, Vector3(0, side.y + 0.9, -4), -0.1)
+	await _physics(10)
+	await _shot("sp_02_side")
+	_look(base, Vector3(0, base.y + 1.0, -4), -0.12)
+	zs[0].skills._begin("ranged", base + Vector3(-1.5, 0.2, -2.0), 0.75, false)
+	zs[2].skills._begin("slam", base + Vector3(1.5, 0, -2.0), 0.8, false)
+	await _physics(28)
+	await _shot("sp_03_windup")
+	await _physics(34)
+	await _shot("sp_04_release")
+
+
 ## AI 판단을 멈추고 서 있게 한다(모델 애니메이션은 계속).
 func _freeze_idle(z: Zombie) -> void:
 	z._set_state(Zombie.State.IDLE)
@@ -97,7 +131,7 @@ func _freeze_idle(z: Zombie) -> void:
 ## 캡처용: 좀비 한 마리를 앞(+Z, 카메라 쪽)으로 지정 속도로 움직이며 그 속도의 애니메이션을 재생한다.
 func _drive(z: Zombie, speed: float) -> void:
 	z.global_position += Vector3(0, 0, speed / float(Engine.physics_ticks_per_second))
-	z._face(z.global_position + Vector3(0, 0, 1))
+	z.face(z.global_position + Vector3(0, 0, 1))
 	z._anim_dist = 5.0
 	z._animate(1.0 / float(Engine.physics_ticks_per_second), speed)
 

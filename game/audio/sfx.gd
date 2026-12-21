@@ -53,7 +53,8 @@ func _ready() -> void:
 	_wind = _make_ambient("wind")
 	_rain = _make_ambient("rain")
 	EventBus.zombie_killed.connect(func(_t: String, pos: Vector3) -> void: play("zombie_death", pos))
-	EventBus.zombie_screamed.connect(func(pos: Vector3, _c: int, _s: Node) -> void: play("scream", pos))
+	EventBus.zombie_screamed.connect(func(pos: Vector3, _c: int, source: Node) -> void:
+		play("boss_roar" if source is Zombie and (source as Zombie).is_boss() else "scream", pos))
 	EventBus.player_damaged.connect(_on_player_damaged)
 	EventBus.player_died.connect(func() -> void: play_ui("player_death"))
 	EventBus.item_picked_up.connect(func(_i: String, _q: int) -> void: play_ui("pickup"))

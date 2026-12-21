@@ -309,7 +309,7 @@ func _shoot(z: Zombie, aim: Vector3, def: Dictionary) -> void:
 	var muzzle := global_position + Vector3.UP * EYE_HEIGHT
 	Sfx.play("pistol_shot", muzzle)
 	z.take_damage(float(def.get("damage", 34.0)), self)
-	Fx.burst("blood", aim, (muzzle - aim).normalized())
+	z.hit_fx(aim, (muzzle - aim).normalized(), false)
 	if _flash != null:
 		_flash.visible = true
 		_flash_left = FLASH_SEC

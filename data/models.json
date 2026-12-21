@@ -70,7 +70,7 @@
 	},
 	"container_empty_darken": 0.55,
 	"zombie": {
-		"_comment": "뼈대 애니메이션 좀비(Quaternius Zombie Apocalypse Kit). models: 파일·높이(m), types: 좀비 종류 → 모델·색(텍스처에 곱함)·texture(피부색 바꾼 텍스처, tools/art/make_zombie_variants.py로 생성), anims: 동작 → 모델 안 애니메이션 이름 후보(앞의 것부터), loop: 반복 동작. yaw_deg 180 = 모델 앞(+Z)을 Godot 앞(-Z)으로. walk_ref/run_ref = 애니메이션 1배속일 때 걷기·뛰기 속도(m/s), run_from = 이 속도부터 뛰기.",
+		"_comment": "뼈대 애니메이션 좀비(Quaternius Zombie Apocalypse Kit). models: 파일·높이(m), types: 좀비 종류 → 모델·색(텍스처에 곱함)·texture(피부색 바꾼 텍스처, tools/art/make_zombie_variants.py로 생성)·attach(뼈에 붙이는 장식. 상자 size 또는 공 radius, pos·rot_deg = 메시 원본 자세에서 발 원점·앞 -Z 기준 m, armor = 방어판이 부서지면 사라짐), anims: 동작 → 모델 안 애니메이션 이름 후보(앞의 것부터), loop: 반복 동작. yaw_deg 180 = 모델 앞(+Z)을 Godot 앞(-Z)으로. walk_ref/run_ref = 애니메이션 1배속일 때 걷기·뛰기 속도(m/s), run_from = 이 속도부터 뛰기.",
 		"yaw_deg": 180,
 		"models": {
 			"basic": {"scene": "quaternius_zombies/Zombie_Basic.gltf", "height": 1.75, "walk_ref": 1.0, "run_ref": 3.5},
@@ -82,7 +82,30 @@
 			"runner": {"model": "basic", "tint": "#d0c8c0", "texture": "quaternius_zombies/variants/basic_runner.png"},
 			"screamer": {"model": "basic", "tint": "#c8ccd0", "texture": "quaternius_zombies/variants/basic_screamer.png"},
 			"brute": {"model": "arm", "tint": "#c0b098"},
-			"bloater": {"model": "chubby", "tint": "#c8c0c8"}
+			"bloater": {"model": "chubby", "tint": "#c8c0c8"},
+			"spitter": {"model": "basic", "tint": "#d0c8d0", "texture": "quaternius_zombies/variants/basic_spitter.png", "attach": [
+				{"bone": "Head", "radius": 0.13, "pos": [-0.25, 1.05, -0.2], "color": "#8fc52c", "glow": 0.25},
+				{"bone": "Head", "radius": 0.13, "pos": [0.25, 1.05, -0.2], "color": "#8fc52c", "glow": 0.25},
+				{"bone": "Head", "radius": 0.11, "pos": [0.14, 1.68, -0.02], "color": "#8fc52c", "glow": 0.25},
+				{"bone": "Head", "radius": 0.07, "pos": [-0.12, 1.72, -0.14], "color": "#8fc52c", "glow": 0.25},
+				{"bone": "Torso", "radius": 0.2, "pos": [0.03, 1.02, 0.34], "color": "#8fc52c", "glow": 0.25}
+			]},
+			"armored": {"model": "arm", "tint": "#b8bcb4", "texture": "quaternius_zombies/variants/arm_armored.png", "attach": [
+				{"bone": "Torso", "size": [0.58, 0.36, 0.05], "pos": [0, 1.0, -0.14], "rot_deg": [-4, 0, 0], "color": "#6d767c", "metallic": 0.6, "roughness": 0.5, "armor": true},
+				{"bone": "Torso", "size": [0.5, 0.26, 0.05], "pos": [0, 0.66, -0.09], "rot_deg": [6, 0, 0], "color": "#6d767c", "metallic": 0.6, "roughness": 0.5, "armor": true},
+				{"bone": "Torso", "size": [0.3, 0.07, 0.36], "pos": [-0.36, 1.5, 0.27], "rot_deg": [0, 0, 18], "color": "#6d767c", "metallic": 0.6, "roughness": 0.5, "armor": true},
+				{"bone": "Torso", "size": [0.3, 0.07, 0.36], "pos": [0.36, 1.5, 0.27], "rot_deg": [0, 0, -18], "color": "#6d767c", "metallic": 0.6, "roughness": 0.5, "armor": true},
+				{"bone": "Torso", "size": [0.62, 0.06, 0.07], "pos": [0, 1.15, -0.14], "color": "#3b4146", "metallic": 0.6, "roughness": 0.5, "armor": true},
+				{"bone": "Torso", "size": [0.6, 0.06, 0.07], "pos": [0, 0.83, -0.13], "color": "#3b4146", "metallic": 0.6, "roughness": 0.5, "armor": true},
+				{"bone": "Torso", "size": [0.08, 0.36, 0.07], "pos": [0, 1.0, -0.15], "rot_deg": [-4, 0, 0], "color": "#3b4146", "metallic": 0.6, "roughness": 0.5, "armor": true}
+			]},
+			"tyrant": {"model": "arm", "tint": "#d8ccc4", "texture": "quaternius_zombies/variants/arm_tyrant.png", "attach": [
+				{"bone": "Torso", "size": [0.08, 0.36, 0.08], "pos": [0, 1.62, 0.5], "rot_deg": [35, 45, 0], "color": "#cdbf9f"},
+				{"bone": "Torso", "size": [0.08, 0.36, 0.08], "pos": [-0.24, 1.6, 0.42], "rot_deg": [25, 45, 18], "color": "#cdbf9f"},
+				{"bone": "Torso", "size": [0.08, 0.36, 0.08], "pos": [0.24, 1.6, 0.42], "rot_deg": [25, 45, -18], "color": "#cdbf9f"},
+				{"bone": "Torso", "size": [0.08, 0.36, 0.08], "pos": [-0.44, 1.5, 0.32], "rot_deg": [10, 45, 38], "color": "#cdbf9f"},
+				{"bone": "Torso", "size": [0.08, 0.36, 0.08], "pos": [0.44, 1.5, 0.32], "rot_deg": [10, 45, -38], "color": "#cdbf9f"}
+			]}
 		},
 		"anims": {
 			"idle": ["Idle"],

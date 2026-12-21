@@ -48,7 +48,7 @@ func _arm(id: String, mag := -1, spare := 0) -> void:
 
 func _zombie(type_id: String, dist: float) -> Zombie:
 	var z := spawner.spawn(type_id, Vector3(0, 0, -dist), 31)
-	z._face(z.global_position + Vector3(0, 0, -1))
+	z.face(z.global_position + Vector3(0, 0, -1))
 	return z
 
 

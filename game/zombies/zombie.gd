@@ -25,6 +25,7 @@ const BASH_NOISE := 6.0
 var type_id := "walker"
 var cfg: Dictionary = {}
 var health := 1.0
+var max_health := 1.0
 var state := State.INACTIVE
 var last_known_pos := Vector3.ZERO
 var home := Vector3.ZERO
@@ -53,6 +54,16 @@ var screams := 0
 var scream_left := 0.0
 var fuse_left := -1.0
 var exploded := false
+## 던지기·내려치기·방어판·격분(특수 좀비)
+var skills := ZombieSkills.new(self)
+const BOSS_GROUP := "zombie_boss"
+## 종류별 몸 충돌 캡슐(data "body")과 문에 안 걸리게 따로 둔 머리 판정(data "head_hitbox")
+@onready var _shape: CollisionShape3D = $CollisionShape3D
+var _default_shape: Shape3D = null
+static var _body_shapes: Dictionary = {}
+var _head_hitbox: ZombieHitbox = null
+## 모델에 붙인 장식(방어판·산 주머니 등, data/models.json "attach")
+var _attachments: Array[Node3D] = []
 ## 다음 신음 소리까지 남은 시간
 var groan_left := 0.0
 const GROAN_MIN_SEC := 5.0
@@ -118,6 +129,7 @@ func _ready() -> void:
 	_arm_l_base = _arm_l.transform
 	_arm_r_base = _arm_r.transform
 	_head_base = _head.transform
+	_default_shape = _shape.shape
 	_anim_stagger = int(get_instance_id() % 4)
 	_think_offset = _rng.randf()
 	EventBus.noise_emitted.connect(hear_noise)
@@ -134,8 +146,10 @@ func activate(p_type: String, pos: Vector3, seed_value: int = 0) -> void:
 		push_error("Zombie: 모르는 종류 %s" % p_type)
 		cfg = ZombieDB.get_type("walker")
 	_rng.seed = seed_value if seed_value != 0 else randi()
-	health = float(cfg["health"])
+	max_health = float(cfg["health"])
+	health = max_health
 	global_position = pos
+	_apply_body()
 	home = pos
 	velocity = Vector3.ZERO
 	visual.rotation = Vector3.ZERO
@@ -154,15 +168,20 @@ func activate(p_type: String, pos: Vector3, seed_value: int = 0) -> void:
 	bash_hits = 0
 	_stall_time = 0.0
 	nav.reset()
+	skills.setup(cfg.get("special", {}), _rng)
+	show_armor(skills.armor > 0.0)
 	_set_look(NO_GLOW)
 	think_left = _rng.randf() * 0.2
 	idle_left = _rng.randf_range(0.5, 3.0)
 	groan_left = _rng.randf_range(1.0, GROAN_MAX_SEC)
 	_set_enabled(true)
 	_set_state(State.IDLE)
+	if is_boss():
+		add_to_group(BOSS_GROUP)
 
 
 func deactivate() -> void:
+	_leave_boss_group()
 	_set_state(State.INACTIVE)
 	_set_enabled(false)
 	nav.reset()
@@ -176,11 +195,52 @@ func is_dead() -> bool:
 	return state == State.DEAD
 
 
+func is_boss() -> bool:
+	return bool(cfg.get("boss", false))
+
+
+func _leave_boss_group() -> void:
+	if is_in_group(BOSS_GROUP):
+		remove_from_group(BOSS_GROUP)
+
+
+## 최대 체력을 늘린다(회차가 오를수록 강해지는 보스).
+func scale_health(mult: float) -> void:
+	max_health = float(cfg["health"]) * mult
+	health = max_health
+
+
 func _set_enabled(on: bool) -> void:
 	visible = on
 	collision_layer = 8 if on else 0
-	collision_mask = (1 | 4 | 8 | LAYER_STRUCTURE) if on else 0
+	# 보스는 다른 좀비를 뚫고 걷는다(떼에 갇혀 못 오는 일이 없게). 다른 좀비는 보스에 막힌다.
+	collision_mask = (1 | 4 | (0 if is_boss() else 8) | LAYER_STRUCTURE) if on else 0
+	if _head_hitbox != null:
+		_head_hitbox.collision_layer = ZombieHitbox.LAYER if on else 0
 	set_physics_process(on)
+
+
+## 종류에 맞는 충돌 캡슐과 머리 판정. 풀에서 다른 종류로 다시 쓰일 수 있으므로 매번 맞춘다.
+func _apply_body() -> void:
+	var b: Dictionary = cfg.get("body", {})
+	var shape := _default_shape
+	if not b.is_empty():
+		if not _body_shapes.has(type_id):
+			var capsule := CapsuleShape3D.new()
+			capsule.radius = float(b["radius"])
+			capsule.height = float(b["height"])
+			_body_shapes[type_id] = capsule
+		shape = _body_shapes[type_id]
+	if _shape.shape != shape:
+		_shape.shape = shape
+		_shape.position.y = (shape as CapsuleShape3D).height * 0.5
+	if _head_hitbox != null:
+		_head_hitbox.queue_free()
+		_head_hitbox = null
+	var h: Dictionary = cfg.get("head_hitbox", {})
+	if not h.is_empty():
+		_head_hitbox = ZombieHitbox.new(self, float(h["height"]), float(h["radius"]))
+		add_child(_head_hitbox)
 
 
 func _set_state(s: State) -> void:
@@ -191,21 +251,44 @@ func _set_state(s: State) -> void:
 		_blocked_time = 0.0
 
 
-func take_damage(amount: float, source: Node3D = null) -> void:
+## 피해를 준다. source = 때린 쪽(없으면 가시·폭발), pierce = amount 가운데 방어판이 못 막는 몫. 실제로 들어간 피해.
+func take_damage(amount: float, source: Node3D = null, pierce := 0.0) -> float:
 	if state == State.DEAD or state == State.INACTIVE:
-		return
+		return 0.0
+	amount = skills.absorb(amount, source, pierce)
 	health -= amount
 	_flash()
-	hit_anim = 1.0
+	if not is_boss():  # 보스는 맞아도 움찔하지 않는다
+		hit_anim = 1.0
 	if health <= 0.0:
 		_die()
-		return
+		return amount
+	skills.on_hurt()
 	# 맞으면 공격자를 알아챈다
 	if source != null:
 		last_known_pos = source.global_position
 		if state != State.ATTACK:
 			_set_state(State.CHASE)
 			think_left = 0.0
+	return amount
+
+
+## 맞은 자리의 소리·입자: 방어판이 막았으면 쇳소리와 불꽃, 아니면 피.
+func hit_fx(pos: Vector3, normal: Vector3, sound := true) -> void:
+	if sound:
+		Sfx.play("hit_metal" if skills.last_blocked else "hit_flesh", pos)
+	Fx.burst("chips_metal" if skills.last_blocked else "blood", pos, normal)
+
+
+## 확률 p로 참(이 좀비의 난수).
+func roll(p: float) -> bool:
+	return _rng.randf() < p
+
+
+## 던진 것을 맡는 곳(스포너가 만든 좀비만 있다).
+func projectiles() -> ZombieProjectiles:
+	var sp := get_parent() as ZombieSpawner
+	return sp.projectiles if sp != null else null
 
 
 ## 총알이 머리에 맞았는지: 맞은 높이가 목(머리 뼈 시작점) 위면 머리. 뼈대 모델이 없으면 기본 모양의 머리 구 아래쪽 기준.
@@ -286,29 +369,15 @@ func explode() -> void:
 	if p != null and p.has_method("apply_damage"):
 		var d := center.distance_to(p.global_position + Vector3.UP * 0.9)
 		if d <= r:
-			p.apply_damage(float(_special("player_damage", 30.0)) * _falloff(d, r))
-	var params := PhysicsShapeQueryParameters3D.new()
-	var sphere := SphereShape3D.new()
-	sphere.radius = r
-	params.shape = sphere
-	params.transform = Transform3D(Basis(), center)
-	params.collision_mask = LAYER_STRUCTURE
-	var hit_pieces: Array = []
-	for h: Dictionary in get_world_3d().direct_space_state.intersect_shape(params, 32):
-		var c: Object = h.get("collider")
-		if c is StructurePiece and not hit_pieces.has(c):
-			hit_pieces.append(c)
+			p.apply_damage(float(_special("player_damage", 30.0)) * AreaHit.falloff(d, r))
 	var victims: Array = []
 	for n in get_tree().get_nodes_in_group("zombies"):
 		var z := n as Zombie
 		if z != null and z != self and z.is_active() and not z.is_dead() and z.global_position.distance_to(global_position) <= r:
 			victims.append(z)
-	for piece: StructurePiece in hit_pieces:
-		if is_instance_valid(piece):
-			var d := center.distance_to(piece.global_position + Vector3.UP * 1.0)
-			piece.apply_damage(float(_special("structure_damage", 100.0)) * _falloff(d, r + 1.5))
+	AreaHit.damage_structures(get_world_3d().direct_space_state, center, r, float(_special("structure_damage", 100.0)))
 	for z: Zombie in victims:
-		z.take_damage(float(_special("zombie_damage", 40.0)) * _falloff(z.global_position.distance_to(global_position), r))
+		z.take_damage(float(_special("zombie_damage", 40.0)) * AreaHit.falloff(z.global_position.distance_to(global_position), r))
 	EventBus.noise_emitted.emit(global_position, 22.0)
 	Sfx.play("explosion", center)
 	Fx.burst("explosion", center)
@@ -317,10 +386,6 @@ func explode() -> void:
 	if state != State.DEAD:
 		health = 0.0
 		_die()
-
-
-static func _falloff(d: float, r: float) -> float:
-	return clampf(1.0 - d / maxf(r, 0.01) * 0.6, 0.4, 1.0)
 
 
 func _spawn_blast(center: Vector3, r: float) -> void:
@@ -354,12 +419,12 @@ func _flash_color(c: Color, sec: float) -> void:
 	_set_look(c)
 	var tw := create_tween()
 	tw.tween_interval(sec)
-	tw.tween_callback(_restore_look)
+	tw.tween_callback(refresh_look)
 
 
-## 잠깐 빛난 뒤 원래 모습(심지가 타는 중이면 노란 빛)으로.
-func _restore_look() -> void:
-	_set_look(FUSE_GLOW if fuse_left >= 0.0 and not exploded else NO_GLOW)
+## 지금 상태에 맞는 빛으로(심지가 타는 중이면 노란 빛, 기술 준비·격분이면 그 빛, 아니면 없음).
+func refresh_look() -> void:
+	_set_look(FUSE_GLOW if fuse_left >= 0.0 and not exploded else skills.glow())
 
 
 ## 종류에 맞는 뼈대 모델을 붙인다(풀에서 다른 종류로 다시 쓰면 모델을 바꾼다). 모델이 없으면 도형 몸.
@@ -367,6 +432,22 @@ func _restore_look() -> void:
 func _ensure_model() -> void:
 	var ms := ModelLibrary.zombie_model_spec(type_id)
 	var key := str(ms.get("key", ""))
+	for a in _attachments:
+		a.free()
+	_attachments.clear()
+	_swap_model(ms, key)
+	if _anim != null:
+		_attachments.assign(ModelLibrary.attach_zombie_parts(type_id, _model_root, _meshes[0], _skel))
+
+
+## 방어판 모양을 보이거나 숨긴다(부서지면 떨어져 나간다).
+func show_armor(on: bool) -> void:
+	for a in _attachments:
+		if a.has_meta("armor"):
+			a.visible = on
+
+
+func _swap_model(ms: Dictionary, key: String) -> void:
 	if key == _model_key and (key == "" or _anim != null):
 		return
 	if _model_root != null:
@@ -550,6 +631,10 @@ func current_material() -> StandardMaterial3D:
 
 
 func _die() -> void:
+	_leave_boss_group()
+	skills.cancel()
+	if _head_hitbox != null:
+		_head_hitbox.collision_layer = 0
 	_set_state(State.DEAD)
 	_reset_pose()
 	velocity = Vector3.ZERO
@@ -607,7 +692,7 @@ func chase_speed() -> float:
 	var s := float(cfg["chase_speed"])
 	if WorldTime.is_night():
 		s *= float(cfg.get("night_speed_multiplier", 1.0))
-	return s
+	return s * skills.speed_multiplier()
 
 
 ## 다음 판단까지의 시간. 좀비마다 ±15% 달라서, 한 번 겹쳐도(같은 소리를 들음) 곧 다시 흩어진다.
@@ -648,6 +733,17 @@ func _physics_process(delta: float) -> void:
 	var dist := 1e9
 	if p != null:
 		dist = global_position.distance_to(p.global_position)
+	if skills.enabled and skills.tick(delta, p):
+		# 기술을 준비하는 동안에는 그 자리에 선다
+		velocity.x = 0.0
+		velocity.z = 0.0
+		if dist < ANIM_DISTANCE:
+			_anim_dist = dist
+			_animate(delta, 0.0)
+		if not is_on_floor():
+			velocity.y -= _gravity * delta
+			move_and_slide()
+		return
 	think_left -= delta
 	if think_left <= 0.0:
 		think_left = _think_interval(dist)
@@ -675,18 +771,23 @@ func _physics_process(delta: float) -> void:
 		State.ATTACK:
 			speed = 0.0
 			if p != null:
-				_face(p.global_position)
+				face(p.global_position)
 				if special_kind() == "explode" and dist <= float(cfg["attack_range"]) + 0.3:
 					_light_fuse()
+				elif attack_left <= 0.0 and dist <= float(cfg["attack_range"]) + 0.3 and not skills.slam.is_empty():
+					skills.start_slam(p.global_position)
 				elif attack_left <= 0.0 and dist <= float(cfg["attack_range"]) + 0.3:
 					attack_left = float(cfg["attack_cooldown"])
 					Sfx.play("zombie_attack", global_position + Vector3.UP * 1.5)
 					attack_anim = 1.0
 					if p.has_method("apply_damage"):
 						p.apply_damage(float(cfg["damage"]), _rng.randf() < float(cfg["bleed_chance"]), _rng.randf() < float(cfg.get("infect_chance", 0.0)))
-	# 길을 막은 건축물을 부수는 중이면 멈춰서 공격한다
-	if state in [State.CHASE, State.INVESTIGATE] and _update_bash():
-		speed = 0.0
+	if state in [State.CHASE, State.INVESTIGATE]:
+		if skills.holding:
+			speed = 0.0
+			face(last_known_pos)
+		elif _update_bash():  # 길을 막은 건축물을 부수는 중이면 멈춰서 공격한다
+			speed = 0.0
 
 	var on_floor := is_on_floor()
 	if speed > 0.0:
@@ -700,7 +801,7 @@ func _physics_process(delta: float) -> void:
 			dir = dir.normalized()
 			velocity.x = dir.x * speed
 			velocity.z = dir.z * speed
-			_face(global_position + dir)
+			face(global_position + dir)
 		var arrived := global_position.distance_to(last_known_pos) < 1.0
 		if state in [State.WANDER, State.INVESTIGATE] and (arrived or nav.finished):
 			# 길이 끝났는데 목표가 아직 멀면(기지가 막혀 있음) 잠시 곧장 밀고 간다 → 건축물에 막히면 부순다
@@ -848,7 +949,10 @@ func _update_bash() -> bool:
 	if special_kind() == "explode":
 		_light_fuse()
 		return true
-	if attack_left <= 0.0:
+	if attack_left <= 0.0 and not skills.slam.is_empty():
+		bash_hits += 1
+		skills.start_slam(bash_target.global_position)
+	elif attack_left <= 0.0:
 		attack_left = float(cfg["attack_cooldown"])
 		bash_hits += 1
 		var dmg := float(cfg["damage"]) * float(cfg.get("structure_damage_multiplier", 1.0))
@@ -862,6 +966,7 @@ func _update_bash() -> bool:
 
 func _think(p: Node3D, dist: float) -> void:
 	think_count += 1
+	skills.holding = false
 	if p == null or (p.get("stats") != null and p.stats.dead):
 		if state in [State.CHASE, State.ATTACK]:
 			_set_state(State.IDLE)
@@ -887,11 +992,13 @@ func _think(p: Node3D, dist: float) -> void:
 	if hunting and not sees and state in [State.IDLE, State.WANDER, State.INVESTIGATE]:
 		last_known_pos = p.global_position
 		_set_state(State.INVESTIGATE)
-	if state in [State.CHASE, State.INVESTIGATE]:
+	if skills.enabled:
+		skills.think(p, dist, sees)
+	if state in [State.CHASE, State.INVESTIGATE] and not skills.holding:
 		nav.set_target(last_known_pos)
 
 
-func _face(point: Vector3) -> void:
+func face(point: Vector3) -> void:
 	var d := point - global_position
 	d.y = 0.0
 	if d.length() > 0.01:
@@ -900,4 +1007,17 @@ func _face(point: Vector3) -> void:
 
 func save_state() -> Dictionary:
 	var p := global_position
-	return {"type": type_id, "position": [p.x, p.y, p.z], "health": health, "yaw": rotation.y, "hunting": hunting}
+	var d := {"type": type_id, "position": [p.x, p.y, p.z], "health": health, "yaw": rotation.y, "hunting": hunting}
+	if max_health != float(cfg["health"]):
+		d["max_health"] = max_health
+	skills.save_into(d)
+	return d
+
+
+## 저장한 상태를 되돌린다(종류·위치는 스포너가 정한 뒤).
+func load_state(d: Dictionary) -> void:
+	max_health = maxf(float(d.get("max_health", max_health)), 1.0)
+	health = clampf(float(d.get("health", max_health)), 1.0, max_health)
+	rotation.y = float(d.get("yaw", 0.0))
+	hunting = bool(d.get("hunting", false))
+	skills.load_from(d)

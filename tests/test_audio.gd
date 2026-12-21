@@ -96,7 +96,7 @@ func test_landing_sound() -> void:
 
 func test_combat_and_zombie_sounds() -> void:
 	var z := spawner.spawn("walker", Vector3(0, 0, -1.2), 99)
-	z._face(z.global_position + Vector3(0, 0, -1))
+	z.face(z.global_position + Vector3(0, 0, -1))
 	await physics_frames(3)
 	var swing0 := _count("swing")
 	var flesh0 := _count("hit_flesh")

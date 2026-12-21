@@ -45,7 +45,7 @@ func _arm(id: String, mag := -1, spare := 0) -> void:
 
 func _zombie(type_id: String, dist: float, facing_away := true) -> Zombie:
 	var z := spawner.spawn(type_id, Vector3(0, 0, -dist), 31)
-	z._face(z.global_position + (Vector3(0, 0, -1) if facing_away else Vector3(0, 0, 1)))
+	z.face(z.global_position + (Vector3(0, 0, -1) if facing_away else Vector3(0, 0, 1)))
 	return z
 
 
@@ -237,7 +237,7 @@ func test_switching_weapon_cancels_reload() -> void:
 func test_gunshot_attracts_distant_zombie() -> void:
 	_arm("pistol")
 	var far := spawner.spawn("walker", Vector3(0, 0, 32), 5)  # 등 뒤 32m: 보이지 않음
-	far._face(far.global_position + Vector3(0, 0, 1))
+	far.face(far.global_position + Vector3(0, 0, 1))
 	await physics_frames(5)
 	assert_true(far.state in [Zombie.State.IDLE, Zombie.State.WANDER], "처음엔 모름")
 	_aim_at_height(8.0, 0.6)
@@ -249,7 +249,7 @@ func test_melee_swing_noise_does_not_reach_far_zombie() -> void:
 	player.inventory.add_item("fire_axe", 1)
 	GameCommands.request_equip(player, "fire_axe")
 	var far := spawner.spawn("walker", Vector3(0, 0, 32), 5)
-	far._face(far.global_position + Vector3(0, 0, 1))
+	far.face(far.global_position + Vector3(0, 0, 1))
 	await physics_frames(5)
 	player.try_attack()
 	assert_true(far.state in [Zombie.State.IDLE, Zombie.State.WANDER], "근접 무기는 조용함")

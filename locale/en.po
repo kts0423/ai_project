@@ -264,131 +264,131 @@ msgstr "Missing materials: %s"
 msgid "연구 완료: %s (%s)"
 msgstr "Research complete: %s — %s"
 
-#: game/core/game_commands.gd:305
+#: game/core/game_commands.gd:303
 msgid "탄약 없음: %s"
 msgstr "Out of ammo: %s"
 
-#: game/core/game_commands.gd:417
+#: game/core/game_commands.gd:414
 msgid "지금은 지을 수 없습니다"
 msgstr "Can't build right now"
 
-#: game/core/game_commands.gd:420
+#: game/core/game_commands.gd:417
 msgid "너무 멉니다"
 msgstr "Too far away"
 
-#: game/core/game_commands.gd:423
+#: game/core/game_commands.gd:420
 msgid "연구 필요"
 msgstr "Research needed"
 
-#: game/core/game_commands.gd:461
+#: game/core/game_commands.gd:458
 msgid "더 강화할 수 없습니다"
 msgstr "Can't be upgraded further"
 
-#: game/core/game_commands.gd:472
+#: game/core/game_commands.gd:469
 msgid "%s(으)로 강화"
 msgstr "Upgraded to %s"
 
-#: game/core/game_commands.gd:482
+#: game/core/game_commands.gd:479
 msgid "수리할 필요가 없습니다"
 msgstr "No repair needed"
 
-#: game/core/game_commands.gd:490
+#: game/core/game_commands.gd:487
 msgid "%s 수리 완료"
 msgstr "Repaired %s"
 
-#: game/core/game_commands.gd:510
+#: game/core/game_commands.gd:507
 msgid "%s 철거%s"
 msgstr "Demolished %s%s"
 
-#: game/core/game_commands.gd:510
+#: game/core/game_commands.gd:507
 msgid " (받침 잃은 %d개 붕괴)"
 msgstr " (%d unsupported pieces collapsed)"
 
-#: game/core/game_commands.gd:561
+#: game/core/game_commands.gd:558
 msgid "교환할 수 없습니다: %s"
 msgstr "Can't trade: %s"
 
-#: game/core/game_commands.gd:564
+#: game/core/game_commands.gd:561
 msgid "교환: %s → %s"
 msgstr "Traded: %s → %s"
 
-#: game/core/game_commands.gd:592
+#: game/core/game_commands.gd:589
 msgid "아직 졸리지 않습니다 (피로 %d%%)"
 msgstr "You are not sleepy yet (fatigue %d%%)"
 
-#: game/core/game_commands.gd:594
+#: game/core/game_commands.gd:591
 msgid "습격 중에는 잘 수 없습니다"
 msgstr "You cannot sleep during a raid"
 
-#: game/core/game_commands.gd:596
+#: game/core/game_commands.gd:593
 msgid "구조를 기다리는 동안에는 잘 수 없습니다"
 msgstr "You cannot sleep while waiting for rescue"
 
-#: game/core/game_commands.gd:598
+#: game/core/game_commands.gd:595
 msgid "근처에 좀비가 있어 잘 수 없습니다"
 msgstr "You cannot sleep with zombies nearby"
 
-#: game/core/game_commands.gd:633
+#: game/core/game_commands.gd:630
 msgid "%.1f시간 잤습니다. 개운합니다"
 msgstr "Slept %.1f hours. You feel rested"
 
-#: game/core/game_commands.gd:635
+#: game/core/game_commands.gd:632
 msgid "%.1f시간 잤습니다"
 msgstr "Slept %.1f hours"
 
-#: game/core/game_commands.gd:637
+#: game/core/game_commands.gd:634
 msgid "습격이 다가와 잠에서 깼습니다 (%.1f시간)"
 msgstr "A raid is coming. You woke up (%.1f hours)"
 
-#: game/core/game_commands.gd:639
+#: game/core/game_commands.gd:636
 msgid "몸이 좋지 않아 잠에서 깼습니다 (%.1f시간)"
 msgstr "You woke up feeling unwell (%.1f hours)"
 
-#: game/core/game_commands.gd:684
+#: game/core/game_commands.gd:681
 msgid "%s x%d 넣음"
 msgstr "Put in %s x%d"
 
-#: game/core/game_commands.gd:686
+#: game/core/game_commands.gd:683
 msgid "넣을 수 없습니다(가득 참 또는 받지 않음)"
 msgstr "Can't put that in (full or not accepted)"
 
-#: game/core/game_commands.gd:705
+#: game/core/game_commands.gd:702
 msgid "%s x%d 꺼냄"
 msgstr "Took out %s x%d"
 
-#: game/core/game_commands.gd:719
+#: game/core/game_commands.gd:716
 msgid "제작법: %s"
 msgstr "Recipe: %s"
 
-#: game/core/game_commands.gd:728
+#: game/core/game_commands.gd:725
 msgid "켬"
 msgstr "On"
 
-#: game/core/game_commands.gd:728
+#: game/core/game_commands.gd:725
 msgid "끔"
 msgstr "Off"
 
-#: game/core/game_commands.gd:736
+#: game/core/game_commands.gd:733
 msgid "무전기를 바라보세요"
 msgstr "Look at the radio"
 
-#: game/core/game_commands.gd:739
+#: game/core/game_commands.gd:736
 msgid "지금은 구조를 요청할 수 없습니다"
 msgstr "You can't call for rescue right now"
 
-#: game/core/game_commands.gd:754
+#: game/core/game_commands.gd:751
 msgid "기계를 바라보세요"
 msgstr "Look at a machine"
 
-#: game/core/game_commands.gd:757
+#: game/core/game_commands.gd:754
 msgid "기계에만 연결할 수 있습니다"
 msgstr "Can only connect to machines"
 
-#: game/core/game_commands.gd:779
+#: game/core/game_commands.gd:776
 msgid "컨베이어 연결: %s → %s (%.1fm)"
 msgstr "Conveyor linked: %s → %s (%.1fm)"
 
-#: game/core/game_commands.gd:803
+#: game/core/game_commands.gd:800
 msgid "컨베이어 철거"
 msgstr "Conveyor removed"
 
@@ -712,103 +712,103 @@ msgstr "Pick a trade and press Enter or double-click. Trades refill every mornin
 msgid "물렸습니다! 감염됐습니다. 항생제를 구하세요"
 msgstr "You were bitten and infected! Find antibiotics"
 
-#: game/progress/endgame.gd:151
+#: game/progress/endgame.gd:154
 msgid "최종 목표: "
 msgstr "Final goal: "
 
-#: game/progress/endgame.gd:154
+#: game/progress/endgame.gd:157
 msgid "무전기 부품 모으기 (%d/%d)"
 msgstr "Collect radio parts (%d/%d)"
 
-#: game/progress/endgame.gd:154
+#: game/progress/endgame.gd:157
 msgid "마을의 공구함·차량을 뒤지거나 정비공 생존자와 교환"
 msgstr "Search toolboxes and cars in towns, or trade with a mechanic survivor"
 
-#: game/progress/endgame.gd:156
+#: game/progress/endgame.gd:159
 msgid "'무전 통신' 연구하기"
 msgstr "Research 'Radio communication'"
 
-#: game/progress/endgame.gd:156
+#: game/progress/endgame.gd:159
 msgid "작업대에서 연구(전기 설비 다음)"
 msgstr "Research it at a workbench (after Electrics)"
 
-#: game/progress/endgame.gd:158
+#: game/progress/endgame.gd:161
 msgid "무전기 짓기"
 msgstr "Build a radio"
 
-#: game/progress/endgame.gd:158
+#: game/progress/endgame.gd:161
 msgid "{toggle_build} 건축 → {build_category} 기계 메뉴 → 무전기"
 msgstr "{toggle_build} build → {build_category} machine menu → radio"
 
-#: game/progress/endgame.gd:160
+#: game/progress/endgame.gd:163
 msgid "무전기에 전기 연결하기"
 msgstr "Connect power to the radio"
 
-#: game/progress/endgame.gd:160
+#: game/progress/endgame.gd:163
 msgid "발전기·태양광 패널과 전선주로 무전기에 %dW 이상"
 msgstr "Supply at least %dW with generators or solar panels and power poles"
 
-#: game/progress/endgame.gd:162
+#: game/progress/endgame.gd:165
 msgid "무전기로 구조 요청하기"
 msgstr "Call for rescue on the radio"
 
-#: game/progress/endgame.gd:162
+#: game/progress/endgame.gd:165
 msgid "무전기를 바라보고 {interact} → 구조 요청 보내기"
 msgstr "Look at the radio, press {interact} → Send rescue call"
 
-#: game/progress/endgame.gd:164
+#: game/progress/endgame.gd:167
 msgid "구조대 도착까지 버티기 %s"
 msgstr "Hold out until rescue arrives %s"
 
-#: game/progress/endgame.gd:166
+#: game/progress/endgame.gd:169
 msgid "무전기에 전기가 끊겨 신호가 멈췄습니다"
 msgstr "The radio lost power and the signal stopped"
 
-#: game/progress/endgame.gd:168
+#: game/progress/endgame.gd:171
 msgid "무전기 전기가 끊기지 않게 지키세요"
 msgstr "Keep the radio powered"
 
-#: game/progress/endgame.gd:182
+#: game/progress/endgame.gd:185
 msgid "구조 완료 (%d일째)"
 msgstr "Rescued (day %d)"
 
-#: game/progress/endgame.gd:184
+#: game/progress/endgame.gd:187
 msgid "구조 신호 송신 중 · 구조대 도착까지 %s"
 msgstr "Sending rescue signal · rescue arrives in %s"
 
-#: game/progress/endgame.gd:186
+#: game/progress/endgame.gd:189
 msgid "전기가 모자라 신호가 멈췄습니다"
 msgstr "Not enough power, the signal stopped"
 
-#: game/progress/endgame.gd:188
+#: game/progress/endgame.gd:191
 msgid "구조를 요청하면 신호를 듣고 좀비 무리가 몰려옵니다. %s 동안 버티세요"
 msgstr "Calling for rescue draws a horde to the signal. Hold out for %s"
 
-#: game/progress/endgame.gd:190
+#: game/progress/endgame.gd:193
 msgid "구조 요청에는 전기 %dW 이상이 필요합니다"
 msgstr "A rescue call needs at least %dW of power"
 
-#: game/progress/endgame.gd:198
+#: game/progress/endgame.gd:201
 msgid "구조 요청 보내기"
 msgstr "Send rescue call"
 
-#: game/progress/endgame.gd:204
+#: game/progress/endgame.gd:207
 msgid "이미 구조되었습니다"
 msgstr "Already rescued"
 
-#: game/progress/endgame.gd:206
+#: game/progress/endgame.gd:209
 msgid "이미 구조를 요청했습니다"
 msgstr "Rescue already called"
 
-#: game/progress/endgame.gd:209
+#: game/progress/endgame.gd:212
 msgid "무전기에 전기가 모자랍니다"
 msgstr "The radio doesn't have enough power"
 
-#: game/progress/endgame.gd:213
+#: game/progress/endgame.gd:216
 msgid "구조 요청을 보냈습니다. 구조대가 %s 뒤에 도착합니다. 신호를 들은 좀비가 몰려옵니다!"
 msgstr "Rescue call sent. Rescue arrives in %s. Zombies heard the signal and are coming!"
 
-#: game/progress/endgame.gd:250
+#: game/progress/endgame.gd:253
 msgid "구조대가 신호를 찾았습니다! 조금만 더 버티세요"
 msgstr "The rescue team found your signal! Hold on a little longer"
 
@@ -892,187 +892,191 @@ msgstr "Structures built: %d"
 msgid "계속하면 같은 세계에서 자유롭게 살아남을 수 있습니다."
 msgstr "Continue to keep surviving freely in the same world."
 
-#: game/ui/hud.gd:151
+#: game/ui/hud.gd:158
 msgid "더블클릭/Enter: 먹기·마시기·장착"
 msgstr "Double-click/Enter: eat, drink, equip"
 
-#: game/ui/hud.gd:163
+#: game/ui/hud.gd:170
 msgid "제작"
 msgstr "Crafting"
 
-#: game/ui/hud.gd:174
+#: game/ui/hud.gd:181
 msgid "연구  (작업대 근처 · 더블클릭/Enter로 연구)"
 msgstr "Research  (near a workbench · double-click/Enter to research)"
 
-#: game/ui/hud.gd:207
+#: game/ui/hud.gd:214
 msgid "더블클릭/Enter: 실행"
 msgstr "Double-click/Enter: use"
 
-#: game/ui/hud.gd:215
+#: game/ui/hud.gd:222
 msgid "체력"
 msgstr "Health"
 
-#: game/ui/hud.gd:215
+#: game/ui/hud.gd:222
 msgid "허기"
 msgstr "Hunger"
 
-#: game/ui/hud.gd:215
+#: game/ui/hud.gd:222
 msgid "갈증"
 msgstr "Thirst"
 
-#: game/ui/hud.gd:215
+#: game/ui/hud.gd:222
 msgid "스태미나"
 msgstr "Stamina"
 
-#: game/ui/hud.gd:215
+#: game/ui/hud.gd:222
 msgid "휴식"
 msgstr "Rest"
 
-#: game/ui/hud.gd:240
+#: game/ui/hud.gd:247
 msgid "출혈 중 (붕대 필요)"
 msgstr "Bleeding (needs a bandage)"
 
-#: game/ui/hud.gd:257
+#: game/ui/hud.gd:266
 msgid "장착: 맨손"
 msgstr "Equipped: Bare hands"
 
-#: game/ui/hud.gd:287
+#: game/ui/hud.gd:296
 msgid "사망했습니다\nR 키(게임패드 A)를 눌러 시작 위치에서 다시 시작"
 msgstr "You died\nPress R (gamepad A) to respawn at the start"
 
-#: game/ui/hud.gd:460
+#: game/ui/hud.gd:339
+msgid " (격분)"
+msgstr " (enraged)"
+
+#: game/ui/hud.gd:509
 msgid "%s  (내구도 %d/%d)"
 msgstr "%s  (durability %d/%d)"
 
-#: game/ui/hud.gd:544
+#: game/ui/hud.gd:593
 msgid "[연구 필요: %s]"
 msgstr "[needs research: %s]"
 
-#: game/ui/hud.gd:544
+#: game/ui/hud.gd:593
 msgid "[재료 부족]"
 msgstr "[missing materials]"
 
-#: game/ui/hud.gd:569
+#: game/ui/hud.gd:618
 msgid "[완료]"
 msgstr "[done]"
 
-#: game/ui/hud.gd:575
+#: game/ui/hud.gd:624
 msgid "[작업대 근처에서]"
 msgstr "[near a workbench]"
 
-#: game/ui/hud.gd:581
+#: game/ui/hud.gd:630
 msgid "[연구 가능]"
 msgstr "[can research]"
 
-#: game/ui/hud.gd:660
+#: game/ui/hud.gd:709
 msgid "구조 완료! 이제 자유롭게 살아남으세요"
 msgstr "Rescued! Now survive however you like"
 
-#: game/ui/hud.gd:689
+#: game/ui/hud.gd:738
 msgid "장착: "
 msgstr "Equipped: "
 
-#: game/ui/hud.gd:692
+#: game/ui/hud.gd:741
 msgid "  %d/%d (예비 %d)"
 msgstr "  %d/%d (reserve %d)"
 
-#: game/ui/hud.gd:694
+#: game/ui/hud.gd:743
 msgid "  재장전 중"
 msgstr "  reloading"
 
-#: game/ui/hud.gd:698
+#: game/ui/hud.gd:747
 msgid "  내구도 %d%%"
 msgstr "  Durability %d%%"
 
-#: game/ui/hud.gd:737
+#: game/ui/hud.gd:786
 msgid "%s 이동 · %s 달리기 · %s 점프 · 좌클릭 공격 · %s 재장전 · %s 줍기/채집/뒤지기 · %s 건축 · %s 인벤토리 · %s 제작 · %s 저장 · %s 불러오기 · F3 정보 · Esc 메뉴"
 msgstr "%s move · %s sprint · %s jump · left-click attack · %s reload · %s pick up/gather/search · %s build · %s inventory · %s craft · %s save · %s load · F3 info · Esc menu"
 
-#: game/ui/hud.gd:751
+#: game/ui/hud.gd:800
 msgid "인벤토리  (%s·Esc 닫기 · 더블클릭/Enter 사용)"
 msgstr "Inventory  (%s/Esc close · double-click/Enter use)"
 
-#: game/ui/hud.gd:754
+#: game/ui/hud.gd:803
 msgid "제작  (%s·Esc 닫기 · 더블클릭/Enter로 제작)"
 msgstr "Crafting  (%s/Esc close · double-click/Enter to craft)"
 
-#: game/ui/hud.gd:757
+#: game/ui/hud.gd:806
 msgid "더블클릭/Enter: 실행 · %s/Esc: 닫기"
 msgstr "Double-click/Enter: use · %s/Esc: close"
 
-#: game/ui/hud.gd:790
+#: game/ui/hud.gd:839
 msgid "%s  x%d  내구도 %d/%d"
 msgstr "%s  x%d  Durability %d/%d"
 
-#: game/ui/hud.gd:805
+#: game/ui/hud.gd:854
 msgid "  내구도 %d/%d"
 msgstr "  Durability %d/%d"
 
-#: game/ui/hud.gd:838
+#: game/ui/hud.gd:887
 msgid "항생제 필요"
 msgstr "needs antibiotics"
 
-#: game/ui/hud.gd:841
+#: game/ui/hud.gd:890
 msgid "위독! 항생제 필요"
 msgstr "critical! needs antibiotics"
 
-#: game/ui/hud.gd:844
+#: game/ui/hud.gd:893
 msgid "발열, 항생제 필요"
 msgstr "fever, needs antibiotics"
 
-#: game/ui/hud.gd:846
+#: game/ui/hud.gd:895
 msgid "감염 %d%% (%s)"
 msgstr "Infection %d%% (%s)"
 
-#: game/ui/hud.gd:850
+#: game/ui/hud.gd:899
 msgid "기진맥진! 침대에서 자세요"
 msgstr "Exhausted! Sleep in a bed"
 
-#: game/ui/hud.gd:850
+#: game/ui/hud.gd:899
 msgid "피곤함 (침대에서 자세요)"
 msgstr "Tired (sleep in a bed)"
 
-#: game/ui/hud.gd:889
+#: game/ui/hud.gd:938
 msgid "  저체온! 체력 감소"
 msgstr "  Hypothermia! Losing health"
 
-#: game/ui/hud.gd:891
+#: game/ui/hud.gd:940
 msgid "  추움"
 msgstr "  Cold"
 
-#: game/ui/hud.gd:893
+#: game/ui/hud.gd:942
 msgid "  발열"
 msgstr "  Fever"
 
-#: game/ui/hud.gd:895
+#: game/ui/hud.gd:944
 msgid "  더움"
 msgstr "  Hot"
 
-#: game/ui/hud.gd:896
+#: game/ui/hud.gd:945
 msgid "체온 %.1f°C%s"
 msgstr "Body %.1f°C%s"
 
-#: game/ui/hud.gd:906
+#: game/ui/hud.gd:956
 msgid "%s · %s · 기온 %.0f°C%s%s"
 msgstr "%s · %s · air %.0f°C%s%s"
 
-#: game/ui/hud.gd:906
+#: game/ui/hud.gd:956
 msgid "  (밤)"
 msgstr "  (night)"
 
-#: game/ui/hud.gd:915
+#: game/ui/hud.gd:965
 msgid "\n지역 %s · 청크 %d개"
 msgstr "\nRegion %s · %d chunks"
 
-#: game/ui/hud.gd:916
+#: game/ui/hud.gd:966
 msgid "FPS %d\n렌더러 %s · %s\nGPU %s\n위치 %.1f, %.1f, %.1f\n네이티브 모듈 %s\n좀비 %d%s"
 msgstr "FPS %d\nRenderer %s · %s\nGPU %s\nPosition %.1f, %.1f, %.1f\nNative module %s\nZombies %d%s"
 
-#: game/ui/hud.gd:925
+#: game/ui/hud.gd:975
 msgid "\n3D 해상도 %d%% · %s"
 msgstr "\n3D resolution %d%% · %s"
 
-#: game/ui/hud.gd:925
+#: game/ui/hud.gd:975
 msgid "단순 확대"
 msgstr "Bilinear"
 
@@ -1328,55 +1332,63 @@ msgstr "Town"
 msgid "%d일차 %02d:%02d"
 msgstr "Day %d %02d:%02d"
 
-#: game/zombies/raid_director.gd:123
+#: game/zombies/raid_director.gd:139
 msgid "오늘 밤 %d시에 습격이 옵니다(%d번째). 기지를 준비하세요"
 msgstr "A raid is coming tonight at %d:00 (raid %d). Prepare your base"
 
-#: game/zombies/raid_director.gd:159
+#: game/zombies/raid_director.gd:184
 msgid "습격 시작! 웨이브 %d개, 웨이브마다 %d마리"
 msgstr "Raid started! %d waves, %d zombies per wave"
 
-#: game/zombies/raid_director.gd:189
+#: game/zombies/raid_director.gd:195
+msgid "새로운 위협 — %s: %s"
+msgstr "New threat — %s: %s"
+
+#: game/zombies/raid_director.gd:210
 msgid "웨이브 %d/%d: %d마리가 몰려옵니다"
 msgstr "Wave %d/%d: %d zombies incoming"
 
-#: game/zombies/raid_director.gd:232
+#: game/zombies/raid_director.gd:241
+msgid "땅이 울립니다. %s이 나타났습니다!"
+msgstr "The ground shakes. A %s has appeared!"
+
+#: game/zombies/raid_director.gd:304
 msgid "습격을 모두 막아냈습니다!"
 msgstr "You held off the whole raid!"
 
-#: game/zombies/raid_director.gd:234
+#: game/zombies/raid_director.gd:306
 msgid "날이 밝아 습격이 끝났습니다"
 msgstr "Dawn has come and the raid is over"
 
-#: game/zombies/raid_director.gd:236
+#: game/zombies/raid_director.gd:308
 msgid "습격 무리가 물러갔습니다"
 msgstr "The raiding horde has retreated"
 
-#: game/zombies/raid_director.gd:245
+#: game/zombies/raid_director.gd:320
 msgid "구조 신호를 들은 무리가 습격에 합류합니다! 웨이브 %d개 추가"
 msgstr "A horde heard the signal and joins the raid! %d more waves"
 
-#: game/zombies/raid_director.gd:259
+#: game/zombies/raid_director.gd:339
 msgid "구조 신호를 듣고 좀비 무리가 몰려옵니다! 웨이브 %d개, 웨이브마다 %d마리"
 msgstr "A horde heard the rescue signal! %d waves, %d zombies per wave"
 
-#: game/zombies/raid_director.gd:318
+#: game/zombies/raid_director.gd:398
 msgid "멀리서 무리 지은 좀비 소리가 들립니다"
 msgstr "You hear a horde of zombies in the distance"
 
-#: game/zombies/raid_director.gd:328
+#: game/zombies/raid_director.gd:408
 msgid "건축물"
 msgstr "Structure"
 
-#: game/zombies/raid_director.gd:329
+#: game/zombies/raid_director.gd:409
 msgid "기지가 공격받고 있습니다: %s"
 msgstr "Your base is under attack: %s"
 
-#: game/zombies/raid_director.gd:335
+#: game/zombies/raid_director.gd:415
 msgid "  · 습격 웨이브 %d/%d · 남은 습격 좀비 %d"
 msgstr "  · raid wave %d/%d · raid zombies left %d"
 
-#: game/zombies/raid_director.gd:337
+#: game/zombies/raid_director.gd:417
 msgid "  · 오늘 밤 습격"
 msgstr "  · raid tonight"
 
@@ -1935,3 +1947,27 @@ msgstr "Screamer"
 #: data/zombies.json
 msgid "자폭꾼"
 msgstr "Bomber"
+
+#: data/zombies.json
+msgid "산성꾼"
+msgstr "Acid Spitter"
+
+#: data/zombies.json
+msgid "멀리서 산성 침을 뱉어 사람과 벽을 녹입니다. 던지는 순간 옆으로 피하고 먼저 쏘세요"
+msgstr "Spits acid from afar that burns people and walls. Sidestep as it spits, and shoot it first"
+
+#: data/zombies.json
+msgid "철갑꾼"
+msgstr "Ironclad"
+
+#: data/zombies.json
+msgid "앞의 철판이 총알을 막습니다. 머리를 쏘거나 뒤로 돌아가세요. 가시와 폭발은 막지 못합니다"
+msgstr "Steel plates stop bullets from the front. Aim for the head or get behind it. Spikes and explosions go through"
+
+#: data/zombies.json
+msgid "폭군"
+msgstr "Tyrant"
+
+#: data/zombies.json
+msgid "땅을 내려쳐 벽을 무너뜨리고 멀리서는 바위를 던집니다. 체력이 절반 아래면 격분해 무리를 부릅니다"
+msgstr "Slams the ground to break walls and throws rocks from afar. Below half health it goes berserk and calls a horde"

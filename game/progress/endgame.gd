@@ -79,6 +79,9 @@ static func validate(d: Dictionary) -> PackedStringArray:
 	var fr: Dictionary = d.get("final_raid", {})
 	if int(fr.get("waves", 0)) < 1 or int(fr.get("size_base", 0)) < 1:
 		out.append("final_raid waves·size_base는 1 이상")
+	for w: Variant in fr.get("boss_waves", []):
+		if int(w) < 1 or int(w) > int(fr.get("waves", 0)):
+			out.append("final_raid boss_waves가 웨이브 범위 밖 %s" % w)
 	return out
 
 
@@ -223,7 +226,7 @@ func _start_final_raid() -> void:
 		return
 	var fr: Dictionary = cfg.get("final_raid", {})
 	var size := mini(int(fr.get("size_base", 10)) + maxi(0, WorldTime.day - 1) * int(fr.get("size_per_day", 1)), int(fr.get("size_max", 26)))
-	rd.start_final_raid(int(fr.get("waves", 6)), size)
+	rd.start_final_raid(int(fr.get("waves", 6)), size, fr.get("boss_waves", []))
 
 
 func _physics_process(delta: float) -> void:

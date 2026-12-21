@@ -1,6 +1,7 @@
 ## 호드 렌더링·처리 측정(개발용, 게임에 포함 안 됨).
-## 실행: godot --path . res://tools/bench_horde.tscn -- --count=120 [--at=x,z] [--lod=1.0] [--hour=22] [--yaw=-90] [--quality=low|medium|high] [--scale=0.75] [--fsr=0]
+## 실행: godot --path . res://tools/bench_horde.tscn -- --count=120 [--at=x,z] [--lod=1.0] [--hour=22] [--yaw=-90] [--specials=1] [--quality=low|medium|high] [--scale=0.75] [--fsr=0]
 ## (--at: 시작 위치, 예: 숲 96,-32 / 첫 마을 거리 103,-53. --lod: 메시 LOD 기준 픽셀. --hour: 시각(밤 가로등 측정). --yaw: 바라볼 방향(도))
+## --specials=1: 최종 습격 비율로 산성꾼·철갑꾼을 섞고 폭군 2마리를 더한다(끄면 v0.30과 같은 구성).
 ## 오픈월드 시작 지점에서 좀비 count마리를 6~70m 둘레에 만들고(습격 좀비처럼 다가옴) 600프레임을 잰다.
 ## CPU만 볼 때: godot --headless --fixed-fps 60 --path . res://tools/bench_horde.tscn -- --count=70
 ## → tick_avg·p95·max = 물리 프레임 하나에 메인 스레드가 쓴 시간(좀비 처리 + 물리·길찾기 서버). 16.7ms를 넘으면 60FPS가 안 된다.
@@ -10,6 +11,7 @@ var count := 120
 var at := Vector2.INF
 var hour := 10.0
 var yaw := 0.0
+var specials := false
 var world: Node3D
 var player: Player
 var cm: ChunkManager
@@ -28,6 +30,8 @@ func _ready() -> void:
 		elif arg.begins_with("--at="):
 			var xz := arg.substr(5).split(",")
 			at = Vector2(float(xz[0]), float(xz[1]))
+		elif arg.begins_with("--specials="):
+			specials = arg.substr(11) != "0"
 		elif arg.begins_with("--hour="):
 			hour = float(arg.substr(7))
 		elif arg.begins_with("--yaw="):
@@ -74,7 +78,12 @@ func _ready() -> void:
 	for i in count * 3:
 		if made >= count:
 			break
-		var z := sp.try_spawn_ring(player.global_position, 6.0, 70.0, ["walker", "walker", "runner", "brute", "bloater", "screamer"][i % 6])
+		var type: String = ["walker", "walker", "runner", "brute", "bloater", "screamer"][i % 6]
+		if specials and made < 2:
+			type = "tyrant"
+		elif specials and i % 14 in [0, 1]:  # 둘 다 7%쯤
+			type = ["spitter", "armored"][i % 14]
+		var z := sp.try_spawn_ring(player.global_position, 6.0, 70.0, type)
 		if z != null:
 			z.hunting = true
 			z.go_investigate(player.global_position)

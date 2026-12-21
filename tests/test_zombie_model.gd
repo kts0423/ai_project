@@ -77,7 +77,7 @@ func test_each_type_uses_its_model_and_hides_primitives() -> void:
 
 func test_idle_walk_and_run_actions() -> void:
 	var z := spawner.spawn("walker", Vector3(0, 0, -8), 6)
-	z._face(Vector3(0, 0, -30))
+	z.face(Vector3(0, 0, -30))
 	z._set_state(Zombie.State.IDLE)
 	z.idle_left = 99.0
 	await physics_frames(10)
@@ -90,14 +90,14 @@ func test_idle_walk_and_run_actions() -> void:
 	assert_true(z._anim.is_playing(), "재생 중")
 	# 러너가 쫓아오면 뛴다
 	var r := spawner.spawn("runner", Vector3(0, 0, -14), 7)
-	r._face(player.global_position)
+	r.face(player.global_position)
 	var ok: bool = await _wait_until(func() -> bool: return r.current_action() == "run", 3000)
 	assert_true(ok, "러너가 쫓으면 뛰기(지금 %s)" % r.current_action())
 
 
 func test_attack_and_hit_play_once_then_return() -> void:
 	var z := spawner.spawn("walker", Vector3(0, 0, -10), 8)
-	z._face(Vector3(0, 0, -30))
+	z.face(Vector3(0, 0, -30))
 	z._set_state(Zombie.State.IDLE)
 	z.idle_left = 99.0
 	await physics_frames(5)
@@ -122,7 +122,7 @@ func test_attack_and_hit_play_once_then_return() -> void:
 
 func test_real_attack_on_player_plays_attack() -> void:
 	var z := spawner.spawn("walker", Vector3(0, 0, -1.3), 9)
-	z._face(player.global_position)
+	z.face(player.global_position)
 	var ok: bool = await _wait_until(func() -> bool: return z.current_action().begins_with("attack"), 4000)
 	assert_true(ok, "플레이어 앞에서 공격 동작(지금 %s)" % z.current_action())
 

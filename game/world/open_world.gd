@@ -458,7 +458,7 @@ func _selfcheck_build() -> String:
 
 
 ## 자체 점검용 자동화: 발전기·채굴기·보관함을 놓고 컨베이어로 이어 60초 분량을 계산한 뒤 모두 지운다.
-## 습격: 웨이브 생성(습격 좀비), 자폭꾼 폭발을 확인하고 정리한다.
+## 습격: 웨이브 생성(습격 좀비), 보스 등장, 자폭꾼 폭발을 확인하고 정리한다.
 func _selfcheck_raid() -> String:
 	var rd: RaidDirector = get_node_or_null("RaidDirector")
 	if rd == null:
@@ -470,8 +470,11 @@ func _selfcheck_raid() -> String:
 	var was_enabled := rd.enabled
 	rd.enabled = false
 	rd.start_raid_now()
+	rd.boss_pending = 1
 	var n := rd.spawn_wave()
 	var hunters := rd.alive_raiders()
+	var boss := get_tree().get_first_node_in_group(Zombie.BOSS_GROUP) as Zombie
+	var boss_ok := boss != null and boss.has_model() and boss.hunting and boss.skills.enabled
 	var p := player.global_position + Vector3(0, 0, -30)
 	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p.x, 80, p.z), Vector3(p.x, -80, p.z), 1))
 	var bloater_ok := false
@@ -491,7 +494,9 @@ func _selfcheck_raid() -> String:
 		return "FAIL(wave %d, hunters %d)" % [n, hunters]
 	if not bloater_ok:
 		return "FAIL(bloater)"
-	return "OK(wave %d, bloater exploded)" % n
+	if not boss_ok:
+		return "FAIL(boss)"
+	return "OK(wave %d, boss, bloater exploded)" % n
 
 
 func _selfcheck_factory() -> String:

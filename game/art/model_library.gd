@@ -342,6 +342,9 @@ static func validate() -> PackedStringArray:
 		var tex := str(td.get("texture", ""))
 		if tex != "" and not ResourceLoader.exists(MODEL_DIR + tex):
 			out.append("zombie/types/%s: 텍스처 없음 %s" % [t, tex])
+		for a: Dictionary in td.get("attach", []):
+			if not Color.html_is_valid(str(a.get("color", "#ffffff"))) or not (a.has("size") or a.has("radius")):
+				out.append("zombie/types/%s: attach 모양·색이 잘못됨" % t)
 	return out
 
 
@@ -427,6 +430,109 @@ static func make_zombie_model(type_id: String) -> Dictionary:
 				names[action] = str(an)
 				break
 	return {"root": wrapper, "mesh": mesh, "skeleton": skel, "player": ap, "anims": names, "model": key}
+
+
+## 좀비 종류의 장식(data/models.json zombie.types.*.attach: 방어판·산 주머니 등)을 뼈에 붙인다. 붙인 노드들.
+## 위치·크기는 메시 원본 자세에서 잰 값이다(발이 원점, 앞 = -Z, 키 = 모델 height, m). 뼈 하나·재질 하나마다 메시 하나로 합친다.
+static func attach_zombie_parts(type_id: String, model_root: Node3D, mesh: MeshInstance3D, skel: Skeleton3D) -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	var specs: Array = zombie_spec().get("types", {}).get(type_id, {}).get("attach", [])
+	if specs.is_empty():
+		return out
+	var body_to_mesh := _transform_between(model_root, mesh).affine_inverse()
+	var groups := {}  # "뼈|색|빛|방어판" -> 장식 설정들
+	for a: Dictionary in specs:
+		var key := "%s|%s|%s|%s" % [a["bone"], a.get("color", ""), a.get("glow", 0.0), a.get("armor", false)]
+		if not groups.has(key):
+			groups[key] = []
+		groups[key].append(a)
+	for key: String in groups:
+		var first: Dictionary = groups[key][0]
+		# 메시 원본 자세 → 뼈 공간. 뼈대의 쉬는 자세는 메시 원본 자세와 달라서 스킨에 적힌 값을 써야 몸에 붙는다
+		var to_bone: Variant = _bind_pose(mesh.skin, skel, str(first["bone"]))
+		if to_bone == null:
+			push_error("ModelLibrary: %s에 없는 뼈 %s" % [type_id, first["bone"]])
+			continue
+		var node := BoneAttachment3D.new()
+		node.bone_name = str(first["bone"])
+		skel.add_child(node)
+		var mi := MeshInstance3D.new()
+		mi.mesh = _attach_mesh(type_id + "|" + key, groups[key], to_bone * body_to_mesh)
+		mi.material_override = _attach_material(first)
+		mi.visibility_range_end = 60.0
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.add_child(mi)
+		if bool(first.get("armor", false)):
+			node.set_meta("armor", true)
+		out.append(node)
+	return out
+
+
+static func _bind_pose(skin: Skin, skel: Skeleton3D, bone: String) -> Variant:
+	for i in skin.get_bind_count():
+		var bone_name := skin.get_bind_name(i)
+		if String(bone_name) == bone or (bone_name.is_empty() and skin.get_bind_bone(i) == skel.find_bone(bone)):
+			return skin.get_bind_pose(i)
+	return null
+
+
+static var _attach_meshes: Dictionary = {}
+static var _attach_mats: Dictionary = {}
+
+
+static func _attach_mesh(key: String, specs: Array, to_bone: Transform3D) -> Mesh:
+	if _attach_meshes.has(key):
+		return _attach_meshes[key]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for a: Dictionary in specs:
+		var shape: PrimitiveMesh
+		if a.has("radius"):
+			var s := SphereMesh.new()
+			s.radius = float(a["radius"])
+			s.height = s.radius * 2.0
+			s.radial_segments = 10
+			s.rings = 5
+			shape = s
+		else:
+			var b := BoxMesh.new()
+			b.size = Vector3(a["size"][0], a["size"][1], a["size"][2])
+			shape = b
+		var rot: Array = a.get("rot_deg", [0, 0, 0])
+		var pos: Array = a.get("pos", [0, 0, 0])
+		var basis := Basis.from_euler(Vector3(deg_to_rad(rot[0]), deg_to_rad(rot[1]), deg_to_rad(rot[2])))
+		st.append_from(shape, 0, to_bone * Transform3D(basis, Vector3(pos[0], pos[1], pos[2])))
+	_attach_meshes[key] = st.commit()
+	return _attach_meshes[key]
+
+
+static func _attach_material(a: Dictionary) -> StandardMaterial3D:
+	var glow := float(a.get("glow", 0.0))
+	var key := "%s|%s" % [a.get("color", "#ffffff"), glow]
+	if not _attach_mats.has(key):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color.html(str(a.get("color", "#ffffff")))
+		m.metallic = float(a.get("metallic", 0.0))
+		m.roughness = float(a.get("roughness", 0.8))
+		if glow > 0.0:
+			m.emission_enabled = true
+			m.emission = m.albedo_color
+			m.emission_energy_multiplier = glow
+		_attach_mats[key] = m
+	return _attach_mats[key]
+
+
+## 좀비 몸 공간(root의 부모)에서 본 node의 변환. 트리에 들어 있지 않아도 된다.
+static func _transform_between(root: Node3D, node: Node3D) -> Transform3D:
+	var t := Transform3D.IDENTITY
+	var n: Node = node
+	while n != null:
+		if n is Node3D:
+			t = (n as Node3D).transform * t
+		if n == root:
+			break
+		n = n.get_parent()
+	return t
 
 
 static var _survivor_scenes: Dictionary = {}  # 생존자 모델 id -> PackedScene

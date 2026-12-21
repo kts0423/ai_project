@@ -3,6 +3,9 @@
 extends CanvasLayer
 
 const NOTIFY_SECONDS := 3.0
+## 긴 알림은 더 오래 보인다: 이 글자 수를 넘으면 한 글자마다 늘어나는 초
+const NOTIFY_SHORT_CHARS := 40
+const NOTIFY_SECONDS_PER_CHAR := 0.05
 const NOTIFY_WIDTH := 360.0
 
 ## F3 정보 표시. 개발 실행에서는 켜고 시작, 출시 빌드에서는 끄고 시작(F3으로 켬).
@@ -50,6 +53,10 @@ var _mach_actions: Array = []
 var _mach_refresh := 0.0
 var _objective_refresh := 0.0
 var _mach_opened_frame := -1
+const BOSS_BAR_DISTANCE := 60.0
+var _boss_box: VBoxContainer
+var _boss_label: Label
+var _boss_bar: ProgressBar
 
 
 func _ready() -> void:
@@ -251,6 +258,7 @@ func _build() -> void:
 	_place(_objective_label, Vector2(0.5, 0), Rect2(-320, 42, 640, 56))  # 시계 아래(왼쪽 위는 알림)
 	_objective_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_objective_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.6))
+	_build_boss_bar(root)
 	_equip_label = _label(root, "Equipped", 16)
 	_place(_equip_label, Vector2(1, 1), Rect2(-316, -64, 300, 26))
 	_equip_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -290,6 +298,46 @@ func _build() -> void:
 	dl.add_theme_font_size_override("font_size", 30)
 	_place(dl, Vector2(0.5, 0.5), Rect2(-300, -50, 600, 100))
 	_death_overlay.add_child(dl)
+
+
+## 보스 이름과 체력 막대(위 가운데, 목표 안내 아래).
+func _build_boss_bar(root: Control) -> void:
+	_boss_box = VBoxContainer.new()
+	_boss_box.name = "BossBar"
+	_boss_box.add_theme_constant_override("separation", 2)
+	_boss_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_box.visible = false
+	_place(_boss_box, Vector2(0.5, 0), Rect2(-210, 104, 420, 44))
+	root.add_child(_boss_box)
+	_boss_label = _label(_boss_box, "BossName", 18)
+	_boss_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_boss_label.add_theme_color_override("font_color", Color("ff8a70"))
+	_boss_bar = ProgressBar.new()
+	_boss_bar.custom_minimum_size = Vector2(420, 14)
+	_boss_bar.show_percentage = false
+	_boss_bar.max_value = 1.0
+	_boss_bar.step = 0.0
+	for part: Array in [["fill", Color("a32020")], ["background", Color(0, 0, 0, 0.6)]]:
+		var box := StyleBoxFlat.new()
+		box.bg_color = part[1]
+		_boss_bar.add_theme_stylebox_override(part[0], box)
+	_boss_box.add_child(_boss_bar)
+
+
+## 가까운 보스가 있으면 막대를 보인다(여럿이면 가장 가까운 것).
+func _refresh_boss_bar(pl: Node3D) -> void:
+	var boss: Zombie = null
+	var best := BOSS_BAR_DISTANCE
+	if pl != null:
+		for n in get_tree().get_nodes_in_group(Zombie.BOSS_GROUP):
+			var d := (n as Zombie).global_position.distance_to(pl.global_position)
+			if d < best:
+				best = d
+				boss = n
+	_boss_box.visible = boss != null
+	if boss != null:
+		_boss_label.text = ZombieDB.display_name(boss.type_id) + (L.t(" (격분)") if boss.skills.enraged else "")
+		_boss_bar.value = boss.health / boss.max_health
 
 
 ## 앵커 한 점(0~1 비율)을 기준으로 rect만큼 떨어진 곳에 고정한다. 창 크기가 바뀌어도 유지된다.
@@ -705,7 +753,7 @@ func show_notification(text: String) -> void:
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.text = text
 	var tw := create_tween()
-	tw.tween_interval(NOTIFY_SECONDS)
+	tw.tween_interval(NOTIFY_SECONDS + maxi(0, text.length() - NOTIFY_SHORT_CHARS) * NOTIFY_SECONDS_PER_CHAR)
 	tw.tween_property(l, "modulate:a", 0.0, 0.5)
 	tw.tween_callback(l.queue_free)
 	while _notify_box.get_child_count() > 6:
@@ -896,6 +944,7 @@ func _process(delta: float) -> void:
 			state = L.t("  더움")
 		_temp_label.text = L.t("체온 %.1f°C%s") % [st.body_temp, state]
 		_temp_label.add_theme_color_override("font_color", Color("7fb3ff") if st.is_cold() else (Color("ff9f43") if st.is_hot() else Color.WHITE))
+	_refresh_boss_bar(pl as Node3D)
 	_objective_refresh -= delta
 	if _objective_refresh <= 0.0:
 		_objective_refresh = 0.5  # 최종 목표 남은 시간·부품 수

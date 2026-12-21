@@ -17,6 +17,7 @@ const KINDS := {
 	"explosion": {"amount": 40, "lifetime": 0.9, "color": Color(1.0, 0.55, 0.15), "speed": [3.0, 9.0], "spread": 180.0, "gravity": -2.0, "size": 0.22, "unshaded": true},
 	"muzzle": {"amount": 8, "lifetime": 0.07, "color": Color(1.0, 0.8, 0.4), "speed": [2.0, 5.0], "spread": 18.0, "gravity": 0.0, "size": 0.05, "unshaded": true},
 	"impact": {"amount": 6, "lifetime": 0.35, "color": Color(0.55, 0.5, 0.45, 0.8), "speed": [0.8, 2.2], "spread": 40.0, "gravity": -3.0, "size": 0.06},
+	"acid": {"amount": 16, "lifetime": 0.55, "color": Color(0.5, 0.9, 0.12, 0.9), "speed": [1.5, 4.0], "spread": 65.0, "gravity": -9.8, "size": 0.07, "unshaded": true},
 	"smoke": {"amount": 20, "lifetime": 1.6, "color": Color(0.2, 0.2, 0.2, 0.6), "speed": [0.5, 2.0], "spread": 60.0, "gravity": 1.2, "size": 0.5},
 }
 

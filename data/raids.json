@@ -19,9 +19,21 @@
 			"runner": 20,
 			"brute": 8,
 			"bloater": 8,
-			"screamer": 4
+			"screamer": 4,
+			"spitter": 7,
+			"armored": 6
 		},
 		"specials_from_raid": 1,
+		"type_from_raid": {
+			"spitter": 2,
+			"armored": 3
+		},
+		"boss": {
+			"type": "tyrant",
+			"from_raid": 2,
+			"health_per_raid": 0.25,
+			"health_max": 2.5
+		},
 		"max_duration_sec": 600.0
 	},
 	"roaming": {

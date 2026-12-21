@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://c3s4vt56t65gn"
+path="res://.godot/imported/pistol_ammo.png-2948c57eaa1b0b99f8c20e01f5ae8dc8.image"
+
+[deps]
+
+source_file="res://assets/icons/items/pistol_ammo.png"
+dest_files=["res://.godot/imported/pistol_ammo.png-2948c57eaa1b0b99f8c20e01f5ae8dc8.image"]
+
+[params]
+

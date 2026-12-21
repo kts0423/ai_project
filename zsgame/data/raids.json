@@ -1,0 +1,39 @@
+{
+	"version": 1,
+	"raid": {
+		"every_days": 3,
+		"warning_hour": 17.0,
+		"start_hour": 21.0,
+		"waves_base": 2,
+		"waves_per_raid": 1,
+		"waves_max": 6,
+		"wave_size_base": 6,
+		"wave_size_per_raid": 3,
+		"wave_size_max": 30,
+		"wave_interval_sec": 40.0,
+		"spawn_min": 38.0,
+		"spawn_max": 52.0,
+		"max_alive": 70,
+		"mix": {
+			"walker": 60,
+			"runner": 20,
+			"brute": 8,
+			"bloater": 8,
+			"screamer": 4
+		},
+		"specials_from_raid": 1,
+		"max_duration_sec": 600.0
+	},
+	"roaming": {
+		"chance_per_night": 0.4,
+		"size_min": 5,
+		"size_max": 9,
+		"spawn_distance": 55.0,
+		"pass_offset": 12.0,
+		"mix": {
+			"walker": 70,
+			"runner": 25,
+			"screamer": 5
+		}
+	}
+}

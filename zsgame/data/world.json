@@ -1,0 +1,180 @@
+{
+	"version": 1,
+	"time": {
+		"day_length_sec": 1440,
+		"start_hour": 8.0,
+		"night_start_hour": 20.0,
+		"night_end_hour": 5.5
+	},
+	"temperature": {
+		"day_c": 19.0,
+		"night_c": 7.0
+	},
+	"weather": {
+		"start": "clear",
+		"states": {
+			"clear": {
+				"name": "맑음",
+				"fog_density": 0.012,
+				"light": 1.0,
+				"temp_offset_c": 0.0,
+				"wet": false,
+				"zombie_sight": 1.0,
+				"zombie_hearing": 1.0,
+				"min_sec": 180,
+				"max_sec": 480,
+				"next": {
+					"clear": 0.45,
+					"cloudy": 0.4,
+					"fog": 0.15
+				}
+			},
+			"cloudy": {
+				"name": "흐림",
+				"fog_density": 0.02,
+				"light": 0.7,
+				"temp_offset_c": -2.0,
+				"wet": false,
+				"zombie_sight": 1.0,
+				"zombie_hearing": 1.0,
+				"min_sec": 120,
+				"max_sec": 360,
+				"next": {
+					"clear": 0.35,
+					"cloudy": 0.2,
+					"rain": 0.35,
+					"fog": 0.1
+				}
+			},
+			"fog": {
+				"name": "안개",
+				"fog_density": 0.07,
+				"light": 0.6,
+				"temp_offset_c": -3.0,
+				"wet": false,
+				"zombie_sight": 0.55,
+				"zombie_hearing": 1.1,
+				"min_sec": 90,
+				"max_sec": 240,
+				"next": {
+					"clear": 0.5,
+					"cloudy": 0.5
+				}
+			},
+			"rain": {
+				"name": "비",
+				"fog_density": 0.035,
+				"light": 0.5,
+				"temp_offset_c": -5.0,
+				"wet": true,
+				"rain": 1.0,
+				"zombie_sight": 0.8,
+				"zombie_hearing": 0.7,
+				"min_sec": 120,
+				"max_sec": 300,
+				"next": {
+					"cloudy": 0.6,
+					"storm": 0.25,
+					"rain": 0.15
+				}
+			},
+			"storm": {
+				"name": "폭풍",
+				"fog_density": 0.05,
+				"light": 0.35,
+				"temp_offset_c": -8.0,
+				"wet": true,
+				"rain": 1.6,
+				"zombie_sight": 0.7,
+				"zombie_hearing": 0.5,
+				"min_sec": 60,
+				"max_sec": 180,
+				"next": {
+					"rain": 0.7,
+					"cloudy": 0.3
+				}
+			}
+		}
+	},
+	"terrain": {
+		"seed": 20261217,
+		"chunk_size": 64.0,
+		"resolution": 32,
+		"view_radius": 3,
+		"height_amplitude": 22.0,
+		"base_frequency": 0.0035,
+		"detail_frequency": 0.03,
+		"detail_amplitude": 1.2,
+		"flat_radius": 30.0,
+		"flat_blend": 40.0,
+		"max_slope_for_objects": 0.55,
+		"roads": {
+			"_comment": "도로망: X·Z 방향 굽은 도로가 spacing(m) 간격 격자. half_width = 아스팔트 반폭, shoulder = 도로 높이를 유지하는 길가 폭, protect = 건물 부지가 도로 높이를 못 바꾸는 폭, falloff = 자연 지형으로 이어지는 비탈 폭. anchor = 기준 도로가 지나는 점(시작 집 뒤로 X 도로, 서쪽에 Z 도로). lift = 아스팔트를 지면 위로 띄우는 높이. center_dash = 중앙 점선 [길이, 간격]",
+			"spacing": 384.0,
+			"half_width": 3.5,
+			"shoulder": 3.0,
+			"protect": 1.5,
+			"falloff": 10.0,
+			"meander_amp": 20.0,
+			"meander_freq": 0.0025,
+			"lift": 0.05,
+			"anchor_x_road": [0.0, -62.0],
+			"anchor_z_road": [-100.0, 0.0],
+			"center_dash": [3.0, 5.0],
+			"town": {
+				"_comment": "마을: 도로를 따라 cell(m) 칸마다 chance 확률로 하나, 길이 = half_length×2. first = 시작 집 뒤 도로의 첫 마을 위치. lot_types = 필지 종류 가중치(yard = 건물 없는 마당), setback = 도로 보호 폭 밖 앞마당 폭, lot_gap = 이웃 필지 비탈 사이 여유, zombie_multiplier = 마을 안 좀비 최대 수 배율",
+				"cell": 640.0,
+				"chance": 0.4,
+				"half_length": 75.0,
+				"first": {"axis": 0, "k": 0, "t": 170.0},
+				"biomes": ["plains", "forest"],
+				"max_grade": 0.12,
+				"lot_gap": 2.0,
+				"setback": 2.0,
+				"yard_size": [12.0, 9.0],
+				"light_spacing": 28.0,
+				"lot_types": {"house": 4, "store": 2, "garage": 2, "shed": 1, "ruin": 1, "yard": 1.5},
+				"zombie_multiplier": 1.6,
+				"survivor": {"_comment": "마을 생존자(data/survivors.json): chance = 마을에 한 명 있을 확률(첫 마을은 언제나), lot_types = 서 있을 필지 종류(건물 앞마당, 문 옆)", "chance": 0.8, "lot_types": ["house", "store", "garage"]}
+			},
+			"vehicles": {
+				"_comment": "버려진 차량(파밍 상자 = data/loot.json containers car_*). rural_chance = 마을 밖 도로 64m 구간마다 확률, town_per_100m = 마을 100m당 대수",
+				"rural_chance": 0.2,
+				"town_per_100m": 2.0,
+				"kinds": {"car_sports": 2, "car_pickup": 3, "car_truck": 1}
+			}
+		},
+		"biomes": {
+			"plains": {
+				"name": "평원",
+				"color": "#6f7a3e",
+				"density": {
+					"tree": 2,
+					"rock": 1,
+					"bush": 4,
+					"scrap": 1
+				}
+			},
+			"forest": {
+				"name": "숲",
+				"color": "#3e5230",
+				"density": {
+					"tree": 28,
+					"rock": 2,
+					"bush": 5,
+					"scrap": 0
+				}
+			},
+			"hills": {
+				"name": "산악",
+				"color": "#6b645a",
+				"density": {
+					"tree": 4,
+					"rock": 10,
+					"bush": 1,
+					"scrap": 1
+				}
+			}
+		}
+	}
+}

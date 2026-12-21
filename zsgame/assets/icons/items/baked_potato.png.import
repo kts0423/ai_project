@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://ckvrjbmc45htv"
+path="res://.godot/imported/baked_potato.png-b73c91f488b3218b023e60f8cddca5e0.image"
+
+[deps]
+
+source_file="res://assets/icons/items/baked_potato.png"
+dest_files=["res://.godot/imported/baked_potato.png-b73c91f488b3218b023e60f8cddca5e0.image"]
+
+[params]
+

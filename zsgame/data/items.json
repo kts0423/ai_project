@@ -1,0 +1,372 @@
+{
+	"version": 1,
+	"items": [
+		{
+			"id": "wood",
+			"name": "나무",
+			"category": "resource",
+			"max_stack": 50,
+			"weight": 1.0,
+			"color": "#8a5a2b"
+		},
+		{
+			"id": "stone",
+			"name": "돌",
+			"category": "resource",
+			"max_stack": 50,
+			"weight": 1.5,
+			"color": "#8c8c8c"
+		},
+		{
+			"id": "scrap_metal",
+			"name": "고철",
+			"category": "resource",
+			"max_stack": 30,
+			"weight": 2.0,
+			"color": "#5f6b73"
+		},
+		{
+			"id": "cloth",
+			"name": "천 조각",
+			"category": "resource",
+			"max_stack": 30,
+			"weight": 0.2,
+			"color": "#c9bfa5"
+		},
+		{
+			"id": "canned_food",
+			"name": "통조림",
+			"category": "food",
+			"max_stack": 10,
+			"weight": 0.5,
+			"color": "#c0392b",
+			"use": {
+				"hunger": 35,
+				"thirst": -5
+			}
+		},
+		{
+			"id": "water_bottle",
+			"name": "물병",
+			"category": "drink",
+			"max_stack": 5,
+			"weight": 0.6,
+			"color": "#3498db",
+			"use": {
+				"thirst": 40
+			}
+		},
+		{
+			"id": "bandage",
+			"name": "붕대",
+			"category": "medical",
+			"max_stack": 10,
+			"weight": 0.1,
+			"color": "#ecf0f1",
+			"use": {
+				"health": 15,
+				"stop_bleeding": true
+			}
+		},
+		{
+			"id": "pipe",
+			"name": "쇠파이프",
+			"category": "weapon",
+			"max_stack": 1,
+			"weight": 2.5,
+			"color": "#2c3e50",
+			"weapon": {
+				"damage": 30,
+				"range": 2.3,
+				"cooldown": 0.75,
+				"stamina": 12,
+				"noise": 7
+			}
+		},
+		{
+			"id": "wood_club",
+			"name": "나무 몽둥이",
+			"category": "weapon",
+			"max_stack": 1,
+			"weight": 1.5,
+			"color": "#6e4a24",
+			"weapon": {
+				"damage": 20,
+				"range": 2.0,
+				"cooldown": 0.6,
+				"stamina": 9,
+				"noise": 6
+			}
+		},
+		{
+			"id": "stone_axe",
+			"name": "돌도끼",
+			"category": "tool",
+			"max_stack": 1,
+			"weight": 2.0,
+			"color": "#7a7a70",
+			"weapon": {
+				"damage": 24,
+				"range": 2.1,
+				"cooldown": 0.7,
+				"stamina": 10,
+				"noise": 6
+			},
+			"tool": {
+				"harvest_multiplier": 2
+			}
+		},
+		{
+			"id": "berries",
+			"name": "산딸기",
+			"category": "food",
+			"max_stack": 20,
+			"weight": 0.05,
+			"color": "#8e2a52",
+			"use": {
+				"hunger": 6,
+				"thirst": 3
+			}
+		},
+		{
+			"id": "metal_plate",
+			"name": "철판",
+			"category": "resource",
+			"max_stack": 50,
+			"weight": 1.0,
+			"color": "#9aa4ab"
+		},
+		{
+			"id": "radio_parts",
+			"name": "무전기 부품",
+			"category": "resource",
+			"max_stack": 10,
+			"weight": 0.5,
+			"color": "#3d7a4a"
+		},
+		{
+			"id": "rain_water",
+			"name": "빗물",
+			"category": "drink",
+			"max_stack": 5,
+			"weight": 0.6,
+			"color": "#7f9aa3",
+			"use": {
+				"thirst": 40,
+				"upset": {"chance": 0.3, "hunger": -10, "thirst": -25}
+			}
+		},
+		{
+			"id": "boiled_water",
+			"name": "끓인 물",
+			"category": "drink",
+			"max_stack": 5,
+			"weight": 0.6,
+			"color": "#5dade2",
+			"use": {
+				"thirst": 40,
+				"body_temp": 0.3
+			}
+		},
+		{
+			"id": "potato",
+			"name": "감자",
+			"category": "food",
+			"max_stack": 20,
+			"weight": 0.2,
+			"color": "#b08d57",
+			"use": {
+				"hunger": 8,
+				"thirst": -2
+			}
+		},
+		{
+			"id": "baked_potato",
+			"name": "구운 감자",
+			"category": "food",
+			"max_stack": 10,
+			"weight": 0.2,
+			"color": "#8a5a2b",
+			"use": {
+				"hunger": 22,
+				"body_temp": 0.3
+			}
+		},
+		{
+			"id": "ammo",
+			"name": "포탑 탄약",
+			"category": "resource",
+			"max_stack": 100,
+			"weight": 0.05,
+			"color": "#c9a227"
+		},
+		{
+			"id": "knife",
+			"name": "칼",
+			"category": "weapon",
+			"max_stack": 1,
+			"weight": 0.4,
+			"color": "#9a9a9a",
+			"weapon": {
+				"damage": 16,
+				"range": 1.7,
+				"cooldown": 0.35,
+				"stamina": 5,
+				"noise": 3
+			}
+		},
+		{
+			"id": "barbed_bat",
+			"name": "못 박힌 몽둥이",
+			"category": "weapon",
+			"max_stack": 1,
+			"weight": 2.0,
+			"color": "#7a5530",
+			"weapon": {
+				"damage": 32,
+				"range": 2.1,
+				"cooldown": 0.7,
+				"stamina": 11,
+				"noise": 6
+			}
+		},
+		{
+			"id": "fire_axe",
+			"name": "도끼",
+			"category": "tool",
+			"max_stack": 1,
+			"weight": 3.0,
+			"color": "#8b2e22",
+			"weapon": {
+				"damage": 40,
+				"range": 2.2,
+				"cooldown": 0.95,
+				"stamina": 16,
+				"noise": 7
+			},
+			"tool": {
+				"harvest_multiplier": 3
+			}
+		},
+		{
+			"id": "pistol",
+			"name": "권총",
+			"category": "weapon",
+			"max_stack": 1,
+			"weight": 1.1,
+			"color": "#3b3b3b",
+			"gun": {
+				"damage": 34,
+				"pellets": 1,
+				"spread_deg": 1.0,
+				"range": 60,
+				"cooldown": 0.3,
+				"magazine": 12,
+				"reload": 1.5,
+				"ammo": "pistol_ammo",
+				"noise": 45,
+				"headshot": 2.0,
+				"sound": "pistol_shot",
+				"recoil": 0.06
+			}
+		},
+		{
+			"id": "shotgun",
+			"name": "산탄총",
+			"category": "weapon",
+			"max_stack": 1,
+			"weight": 3.2,
+			"color": "#4a3a2a",
+			"gun": {
+				"damage": 12,
+				"pellets": 8,
+				"spread_deg": 5.0,
+				"range": 30,
+				"cooldown": 0.9,
+				"magazine": 6,
+				"reload": 2.5,
+				"ammo": "shotgun_shell",
+				"noise": 60,
+				"headshot": 1.5,
+				"sound": "shotgun_shot",
+				"recoil": 0.14
+			}
+		},
+		{
+			"id": "pistol_ammo",
+			"name": "권총 탄",
+			"category": "ammo",
+			"max_stack": 60,
+			"weight": 0.02,
+			"color": "#b8962e"
+		},
+		{
+			"id": "shotgun_shell",
+			"name": "산탄",
+			"category": "ammo",
+			"max_stack": 30,
+			"weight": 0.05,
+			"color": "#a8342a"
+		},
+		{
+			"id": "first_aid_kit",
+			"name": "구급상자",
+			"category": "medical",
+			"max_stack": 5,
+			"weight": 0.4,
+			"color": "#d94040",
+			"use": {
+				"health": 45,
+				"stop_bleeding": true
+			}
+		},
+		{
+			"id": "painkillers",
+			"name": "진통제",
+			"category": "medical",
+			"max_stack": 10,
+			"weight": 0.05,
+			"color": "#e8e0c0",
+			"use": {
+				"health": 20
+			}
+		},
+		{
+			"id": "energy_bar",
+			"name": "에너지 바",
+			"category": "food",
+			"max_stack": 10,
+			"weight": 0.1,
+			"color": "#b5813a",
+			"use": {
+				"hunger": 20,
+				"stamina": 40
+			}
+		},
+		{
+			"id": "berry_jam",
+			"name": "산딸기 잼",
+			"category": "food",
+			"max_stack": 10,
+			"weight": 0.3,
+			"color": "#7a1f3d",
+			"use": {
+				"hunger": 28,
+				"thirst": 4
+			}
+		},
+		{
+			"id": "hot_canned_food",
+			"name": "데운 통조림",
+			"category": "food",
+			"max_stack": 10,
+			"weight": 0.5,
+			"color": "#d0663a",
+			"use": {
+				"hunger": 45,
+				"thirst": -3,
+				"body_temp": 1.0
+			}
+		}
+	]
+}

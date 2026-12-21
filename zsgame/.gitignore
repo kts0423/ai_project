@@ -1,0 +1,11 @@
+.godot/
+*.import.tmp
+build/
+/native/build/
+*.o
+*.os
+*.obj
+.sconsign*.dblite
+__pycache__/
+# 상위 저장소(ai_project)의 data/ 무시 규칙에서 이 게임의 data/ 폴더는 제외
+!data/

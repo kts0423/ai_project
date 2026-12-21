@@ -1,0 +1,153 @@
+{
+	"version": 1,
+	"recipes": [
+		{
+			"id": "bandage",
+			"inputs": {
+				"cloth": 2
+			},
+			"outputs": {
+				"bandage": 1
+			}
+		},
+		{
+			"id": "wood_club",
+			"inputs": {
+				"wood": 6
+			},
+			"outputs": {
+				"wood_club": 1
+			}
+		},
+		{
+			"id": "stone_axe",
+			"inputs": {
+				"wood": 4,
+				"stone": 3
+			},
+			"outputs": {
+				"stone_axe": 1
+			}
+		},
+		{
+			"id": "pipe_weapon",
+			"inputs": {
+				"scrap_metal": 4
+			},
+			"outputs": {
+				"pipe": 1
+			}
+		},
+		{
+			"id": "metal_plate",
+			"station": "smelter",
+			"time": 8.0,
+			"inputs": {
+				"scrap_metal": 2
+			},
+			"outputs": {
+				"metal_plate": 1
+			}
+		},
+		{
+			"id": "ammo",
+			"station": "assembler",
+			"time": 6.0,
+			"inputs": {
+				"metal_plate": 1,
+				"stone": 1
+			},
+			"outputs": {
+				"ammo": 10
+			}
+		},
+		{
+			"id": "barbed_bat",
+			"inputs": {
+				"wood_club": 1,
+				"scrap_metal": 2
+			},
+			"outputs": {
+				"barbed_bat": 1
+			}
+		},
+		{
+			"id": "pistol_ammo",
+			"station": "assembler",
+			"time": 6.0,
+			"inputs": {
+				"metal_plate": 1,
+				"scrap_metal": 1
+			},
+			"outputs": {
+				"pistol_ammo": 12
+			}
+		},
+		{
+			"id": "shotgun_shell",
+			"station": "assembler",
+			"time": 6.0,
+			"inputs": {
+				"metal_plate": 1,
+				"cloth": 1
+			},
+			"outputs": {
+				"shotgun_shell": 6
+			}
+		},
+		{
+			"id": "first_aid_kit",
+			"inputs": {
+				"bandage": 2,
+				"cloth": 2
+			},
+			"outputs": {
+				"first_aid_kit": 1
+			}
+		},
+		{
+			"id": "berry_jam",
+			"station": "campfire",
+			"time": 8.0,
+			"inputs": {
+				"berries": 5
+			},
+			"outputs": {
+				"berry_jam": 1
+			}
+		},
+		{
+			"id": "hot_canned_food",
+			"station": "campfire",
+			"time": 6.0,
+			"inputs": {
+				"canned_food": 1
+			},
+			"outputs": {
+				"hot_canned_food": 1
+			}
+		},
+		{
+			"id": "boiled_water",
+			"station": "campfire",
+			"time": 6.0,
+			"inputs": {
+				"rain_water": 1
+			},
+			"outputs": {
+				"boiled_water": 1
+			}
+		},
+		{
+			"id": "baked_potato",
+			"station": "campfire",
+			"time": 8.0,
+			"inputs": {
+				"potato": 1
+			},
+			"outputs": {
+				"baked_potato": 1
+			}
+		}
+	]
+}

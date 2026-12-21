@@ -1,0 +1,57 @@
+{
+	"_comment": "마을 생존자(물물교환). characters: 모델(Quaternius Zombie Apocalypse Kit 사람 모델, CC0)·이름·키(m). weapon: 손에 남길 무기 메시 이름(나머지는 숨김). anims: 동작 → 모델 안 애니메이션 이름 후보. roles: 역할 이름·인사말·교환 목록(give를 주면 get을 받음, stock = 하루에 바꿔 주는 횟수, 매일 restock_hour시에 다시 채움). defense: 가까이 온 좀비를 권총으로 쏨(range m, damage, cooldown 초, noise = 총소리가 좀비를 부르는 반경 m). 좀비는 생존자를 공격하지 않는다. 배치 확률은 world.json terrain.roads.town.survivor.",
+	"characters": {
+		"lis": {"scene": "quaternius_survivors/Characters_Lis.gltf", "name": "리스", "height": 1.72},
+		"matt": {"scene": "quaternius_survivors/Characters_Matt.gltf", "name": "맷", "height": 1.8},
+		"sam": {"scene": "quaternius_survivors/Characters_Sam.gltf", "name": "샘", "height": 1.75},
+		"shaun": {"scene": "quaternius_survivors/Characters_Shaun.gltf", "name": "숀", "height": 1.8}
+	},
+	"weapon": "Pistol",
+	"yaw_deg": 180.0,
+	"anims": {
+		"idle": ["Idle_Gun", "Idle"],
+		"wave": ["Wave"],
+		"yes": ["Yes"],
+		"no": ["No"]
+	},
+	"loop": ["idle"],
+	"roles": {
+		"trader": {
+			"title": "상인",
+			"greeting": ["살아 있는 사람을 보다니 반갑네. 먹을 거라면 나한테 있어.", "공짜는 없어. 바꿀 물건을 가져와."],
+			"offers": [
+				{"give": {"berries": 10}, "get": {"canned_food": 1}, "stock": 5},
+				{"give": {"scrap_metal": 4}, "get": {"water_bottle": 1}, "stock": 5},
+				{"give": {"cloth": 5}, "get": {"energy_bar": 1}, "stock": 4},
+				{"give": {"canned_food": 2}, "get": {"pistol_ammo": 6}, "stock": 3},
+				{"give": {"berries": 4}, "get": {"potato": 2}, "stock": 3}
+			]
+		},
+		"mechanic": {
+			"title": "정비공",
+			"greeting": ["고철 있으면 가져와. 쓸 만한 걸로 바꿔 줄게.", "총알은 귀해. 철판이면 몇 발 나눠 주지."],
+			"offers": [
+				{"give": {"scrap_metal": 6}, "get": {"metal_plate": 2}, "stock": 6},
+				{"give": {"metal_plate": 3}, "get": {"pistol_ammo": 10}, "stock": 4},
+				{"give": {"scrap_metal": 8}, "get": {"shotgun_shell": 4}, "stock": 3},
+				{"give": {"metal_plate": 12}, "get": {"shotgun": 1}, "stock": 1},
+				{"give": {"metal_plate": 4}, "get": {"radio_parts": 1}, "stock": 1}
+			]
+		},
+		"medic": {
+			"title": "의사",
+			"greeting": ["다쳤으면 말해. 천이랑 먹을 걸 주면 약을 나눠 줄게.", "물린 데는 없지? 있으면 여기 오래 못 있어."],
+			"offers": [
+				{"give": {"cloth": 4}, "get": {"bandage": 2}, "stock": 5},
+				{"give": {"canned_food": 2}, "get": {"painkillers": 1}, "stock": 4},
+				{"give": {"water_bottle": 2, "canned_food": 2}, "get": {"first_aid_kit": 1}, "stock": 2}
+			]
+		}
+	},
+	"defense": {"range": 14.0, "damage": 34.0, "cooldown": 1.1, "noise": 25.0, "scan": 0.3},
+	"greet_radius": 9.0,
+	"face_radius": 6.0,
+	"talk_range": 3.5,
+	"restock_hour": 6.0,
+	"anim_distance": 60.0
+}

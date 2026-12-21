@@ -1,0 +1,669 @@
+## 지형 청크 하나: 메시, 충돌, 자원(충돌은 개별, 모양은 종류별 MultiMesh), 길찾기 영역.
+class_name TerrainChunk
+extends Node3D
+
+const RESOURCE_SCRIPT := preload("res://game/world/resource_node.gd")
+const CONTAINER_SCRIPT := preload("res://game/world/loot_container.gd")
+
+var coord := Vector2i.ZERO
+var resources: Array[ResourceNode] = []
+var containers: Array[LootContainer] = []
+var building: Node3D  ## 첫 건물(예전 코드·시험 호환)
+var buildings: Array[Node3D] = []
+var vehicles: Array[LootContainer] = []  ## 버려진 차량(파밍 상자이기도 함)
+var survivors: Array[Survivor] = []  ## 마을 생존자(물물교환)
+var road_mesh: MeshInstance3D  ## 도로(없으면 null)
+var prop_count := 0
+## 가로등 [{key, state, seed, value, local(전구 위치, 청크 기준), mmi, index}]. StreetLights가 읽고 바꾼다.
+var lamps: Array = []
+## 풀 칸 [{mmi, center, count, buffer(원래 버퍼), pos(덤불 위치, 청크 기준), hidden(건축물 밑 = 1), hidden_n}]
+var grass_tiles: Array = []
+var grass_level := -1
+## 풀 만들기 재료(TerrainGen grass_src)와 상태: 플레이어가 가까이 오면 ChunkManager가 작업 스레드에서 만든다.
+var grass_src: Dictionary = {}
+enum { GRASS_NONE, GRASS_REQUESTED, GRASS_BUILT }
+var grass_state := GRASS_NONE
+var nav_region: NavigationRegion3D
+var nav_ready := false
+## 건축물 때문에 길찾기 메시를 다시 구운 횟수(시험·확인용)
+var nav_rebakes := 0
+## 굽은 메시에서 걷어낸 겹친 다각형 수(시험·점검용)
+var nav_overlaps_removed := 0
+var nav_rebaking := false
+var _nav_set_iter := 0  # 마지막 메시를 넣을 때의 지역 반영 번호(이보다 커지면 서버 지역에 새 메시가 들어간 것)
+
+var _nav_cfg: NavigationMesh
+var _nav_data: Dictionary = {}  # 다시 굽기용(지면 면·자원·건물·차량·소품)
+
+var _multimeshes: Dictionary = {}  # kind -> Array[{mmi, xform, variant}] (모양 후보·조각별)
+var _index_in_kind: Dictionary = {}  # node_id -> 같은 종류·모양 후보 안에서의 순번
+var _variant_of: Dictionary = {}  # node_id -> 모양 후보 번호
+var _base_xforms: Dictionary = {}  # node_id -> Transform3D
+
+
+## data = TerrainGen.build_chunk 결과, states = 저장된 자원 상태 {id: dict}
+## structures = 이 청크에 걸친 건축물 상자(ChunkManager.structure_boxes_for, 청크 기준 좌표)
+func setup(data: Dictionary, gen: TerrainGen, states: Dictionary, nav_cfg: NavigationMesh, structures: Array = []) -> void:
+	coord = Vector2i(data["cx"], data["cz"])
+	name = "Chunk_%d_%d" % [coord.x, coord.y]
+	position = gen.chunk_origin(coord.x, coord.y)
+	# 지면 메시
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = data["verts"]
+	arrays[Mesh.ARRAY_NORMAL] = data["normals"]
+	arrays[Mesh.ARRAY_COLOR] = data["colors"]
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.surface_set_material(0, SurfaceMaterials.terrain_material())
+	var mi := MeshInstance3D.new()
+	mi.name = "Ground"
+	mi.mesh = mesh
+	add_child(mi)
+	# 지면 충돌(메시와 같은 삼각형)
+	var body := StaticBody3D.new()
+	body.name = "GroundBody"
+	body.collision_layer = 1
+	body.collision_mask = 0
+	var shape := ConcavePolygonShape3D.new()
+	shape.set_faces(data["verts"])
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	body.add_child(cs)
+	add_child(body)
+	# 자원
+	var by_kind: Dictionary = {}
+	for o: Dictionary in data["objects"]:
+		var r: ResourceNode = RESOURCE_SCRIPT.new()
+		r.node_id = o["id"]
+		r.kind = o["kind"]
+		r.external_visual = true
+		r.size_scale = float(o["scale"])
+		var xf := Transform3D(Basis(Vector3.UP, o["yaw"]).scaled(Vector3.ONE * float(o["scale"])), o["pos"])
+		r.transform = Transform3D(Basis(Vector3.UP, o["yaw"]), o["pos"])
+		if states.has(r.node_id):
+			r.preset_state(states[r.node_id])
+		add_child(r)
+		resources.append(r)
+		r.remaining_changed.connect(_on_resource_changed)
+		if not by_kind.has(r.kind):
+			by_kind[r.kind] = {}
+		var vi := ModelLibrary.variant_index(r.node_id, ResourceNode.visual_variants(r.kind).size())
+		if not by_kind[r.kind].has(vi):
+			by_kind[r.kind][vi] = []
+		_variant_of[r.node_id] = vi
+		_index_in_kind[r.node_id] = by_kind[r.kind][vi].size()
+		_base_xforms[r.node_id] = xf
+		by_kind[r.kind][vi].append(r)
+	for kind: String in by_kind:
+		_build_multimesh(kind, by_kind[kind])
+	for r in resources:
+		_on_resource_changed(r)
+	var blist: Array = data.get("buildings", [])
+	if blist.is_empty() and not data.get("building", {}).is_empty():
+		blist = [data["building"]]
+	for bdata: Dictionary in blist:
+		_build_building(bdata, states)
+	var road: Dictionary = data.get("road", {})
+	if not road.is_empty() and (road["verts"] as PackedVector3Array).size() > 0:
+		_build_road(road)
+	_build_props(data.get("props", []))
+	grass_src = data.get("grass_src", {})
+	_build_vehicles(data.get("vehicles", []), states)
+	_build_survivors(data.get("survivors", []))
+	# 길찾기 메시는 비동기로 굽고, 다 구운 뒤에 지역 노드를 만든다(_on_nav_baked).
+	_nav_cfg = nav_cfg
+	for k in ["cx", "cz", "nav_faces", "objects", "building", "buildings", "vehicles", "props", "survivors"]:
+		if data.has(k):
+			_nav_data[k] = data[k]
+	var nm: NavigationMesh = nav_cfg.duplicate()
+	var src := nav_source(data, nm, float(get_meta("chunk_size", 64.0)), structures)
+	baking_meshes.append(nm)
+	NavigationServer3D.bake_from_source_geometry_data_async(nm, src, _on_nav_baked.bind(nm))
+
+
+func _build_multimesh(kind: String, groups: Dictionary) -> void:
+	var variants := ResourceNode.visual_variants(kind)
+	var arr: Array = []
+	for vi: int in groups:
+		for part: Dictionary in variants[vi]:
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = part["mesh"]
+			mm.instance_count = groups[vi].size()
+			var mmi := MultiMeshInstance3D.new()
+			mmi.name = "MM_%s_%d" % [kind, vi]
+			mmi.multimesh = mm
+			mmi.material_override = part.get("material")
+			mmi.visibility_range_end = 220.0
+			add_child(mmi)
+			arr.append({"mmi": mmi, "xform": part["xform"], "variant": vi})
+	_multimeshes[kind] = arr
+
+
+func _on_resource_changed(r: ResourceNode) -> void:
+	if not _multimeshes.has(r.kind) or not _index_in_kind.has(r.node_id):
+		return
+	var idx: int = _index_in_kind[r.node_id]
+	var vi: int = _variant_of[r.node_id]
+	for e: Dictionary in _multimeshes[r.kind]:
+		if e["variant"] == vi:
+			e["mmi"].multimesh.set_instance_transform(idx, part_transform(r, e))
+
+
+## 자원 하나의 모양 조각(MultiMesh 항목 e)이 그려질 변환. 다 쓴 자원은 크기 0(숨김).
+func part_transform(r: ResourceNode, e: Dictionary) -> Transform3D:
+	var base: Transform3D = _base_xforms[r.node_id]
+	if r.remaining > 0:
+		return base * e["xform"]
+	return Transform3D(Basis().scaled(Vector3.ZERO), base.origin)
+
+
+## 건물: 충돌 상자, 재질별로 합친 메시 하나, 파밍 상자.
+func _build_building(b: Dictionary, states: Dictionary) -> void:
+	var bnode := Node3D.new()
+	bnode.name = "Building_%s" % b["type"] if buildings.is_empty() else "Building_%s_%d" % [b["type"], buildings.size()]
+	bnode.transform = b["xform"]
+	bnode.set_meta("building_type", b["type"])
+	add_child(bnode)
+	buildings.append(bnode)
+	if building == null:
+		building = bnode
+	var body := StaticBody3D.new()
+	body.name = "Body"
+	body.collision_layer = 1
+	body.collision_mask = 0
+	body.add_to_group("no_build")
+	for bx: Dictionary in b["boxes"]:
+		if not bx["collide"]:
+			continue
+		var shape := BoxShape3D.new()
+		shape.size = bx["size"]
+		var cs := CollisionShape3D.new()
+		cs.shape = shape
+		cs.transform = bx["xform"]
+		body.add_child(cs)
+	bnode.add_child(body)
+	var mesh := ArrayMesh.new()
+	for mat_name: String in b["mesh"]:
+		var e: Dictionary = b["mesh"][mat_name]
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = e["verts"]
+		arrays[Mesh.ARRAY_NORMAL] = e["normals"]
+		if e.has("colors"):
+			arrays[Mesh.ARRAY_COLOR] = e["colors"]  # 장식 색(SurfaceMaterials "detail"이 텍스처에 곱함)
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		var tex_mat := SurfaceMaterials.get_material(str(e.get("texture", "")), 0.0, e.get("tint", Color.WHITE))
+		mesh.surface_set_material(mesh.get_surface_count() - 1, tex_mat if tex_mat != null else _flat_material(e["color"]))
+	var mi := MeshInstance3D.new()
+	mi.name = "Mesh"
+	mi.mesh = mesh
+	mi.visibility_range_end = 260.0
+	bnode.add_child(mi)
+	for c: Dictionary in b["containers"]:
+		if not LootDB.has_container(c["kind"]):
+			continue
+		var lc: LootContainer = CONTAINER_SCRIPT.new()
+		lc.node_id = c["id"]
+		lc.kind = c["kind"]
+		lc.loot_seed = c["seed"]
+		lc.name = "Loot_%s" % c["id"]
+		lc.transform = Transform3D(Basis(Vector3.UP, c["yaw"]), c["pos"])
+		if states.has(lc.node_id):
+			lc.preset_state(states[lc.node_id])
+		bnode.add_child(lc)
+		containers.append(lc)
+
+
+## 도로: 아스팔트 띠(정점 색 × 아스팔트 사진)와 중앙선, 윗면 충돌(땅과 같은 층).
+func _build_road(r: Dictionary) -> void:
+	var mesh := ArrayMesh.new()
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = r["verts"]
+	arrays[Mesh.ARRAY_NORMAL] = r["normals"]
+	arrays[Mesh.ARRAY_COLOR] = r["colors"]
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.surface_set_material(0, SurfaceMaterials.road_material())
+	var marks: PackedVector3Array = r["marks"]
+	if marks.size() > 0:
+		var ma := []
+		ma.resize(Mesh.ARRAY_MAX)
+		ma[Mesh.ARRAY_VERTEX] = marks
+		ma[Mesh.ARRAY_NORMAL] = r["marks_normals"]
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ma)
+		mesh.surface_set_material(1, SurfaceMaterials.road_mark_material())
+	road_mesh = MeshInstance3D.new()
+	road_mesh.name = "Road"
+	road_mesh.mesh = mesh
+	road_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # 납작해서 그림자가 필요 없음
+	add_child(road_mesh)
+	var body := StaticBody3D.new()
+	body.name = "RoadBody"
+	body.collision_layer = 1
+	body.collision_mask = 0
+	var shape := ConcavePolygonShape3D.new()
+	shape.set_faces(r["collision"])
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	body.add_child(cs)
+	add_child(body)
+
+
+## 소품: 모델별 MultiMesh(그리기 호출 절약), 충돌 상자는 몸체 하나에 모은다(건축 금지).
+func _build_props(props: Array) -> void:
+	if props.is_empty():
+		return
+	var by_model: Dictionary = {}
+	for p: Dictionary in props:
+		if not by_model.has(p["model"]):
+			by_model[p["model"]] = []
+		by_model[p["model"]].append(p["xform"])
+	var body: StaticBody3D = null
+	for model: String in by_model:
+		var xforms: Array = by_model[model]
+		var parts := ModelLibrary.prop_parts(model)
+		var col := ModelLibrary.prop_collider(model)
+		var lamp := ModelLibrary.prop_lamp(model)
+		for pi in parts.size():
+			var part: Dictionary = parts[pi]
+			var is_lamp: bool = not lamp.is_empty() and lamp["part"] == pi
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.use_custom_data = is_lamp  # 가로등마다 밝기·고장(instance_count보다 먼저 정해야 함)
+			mm.mesh = part["mesh"]
+			mm.instance_count = xforms.size()
+			for i in xforms.size():
+				mm.set_instance_transform(i, (xforms[i] as Transform3D) * (part["xform"] as Transform3D))
+			var mmi := MultiMeshInstance3D.new()
+			mmi.name = "Prop_%s" % model
+			mmi.multimesh = mm
+			if is_lamp:
+				# 면별 재질(갓 = 발광)은 메시에 둔다. 덮어쓰기 재질을 쓰면 갓도 팔레트 재질이 된다.
+				StreetLights.prepare_mesh(part["mesh"], part.get("material"), lamp["surface"])
+				for i in xforms.size():
+					var local: Vector3 = (xforms[i] as Transform3D) * (lamp["bulb"] as Vector3)
+					var info := StreetLights.lamp_info(position + local)
+					info["local"] = local
+					info["mmi"] = mmi
+					info["index"] = i
+					mm.set_instance_custom_data(i, StreetLights.custom_data(info))
+					lamps.append(info)
+			else:
+				mmi.material_override = part.get("material")
+			mmi.visibility_range_end = 180.0 if not col.is_empty() else 70.0
+			if col.is_empty():
+				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # 작은 소품은 그림자 생략
+			add_child(mmi)
+		if not col.is_empty():
+			if body == null:
+				body = StaticBody3D.new()
+				body.name = "PropsBody"
+				body.collision_layer = 1
+				body.collision_mask = 0
+				body.add_to_group("no_build")
+				add_child(body)
+			for xf: Transform3D in xforms:
+				var shape := BoxShape3D.new()
+				shape.size = col["size"]
+				var cs := CollisionShape3D.new()
+				cs.shape = shape
+				cs.transform = xf * Transform3D(Basis(), col["pos"])
+				body.add_child(cs)
+		prop_count += xforms.size()
+	if not lamps.is_empty():
+		add_to_group(StreetLights.GROUP)
+
+
+## 풀: 칸마다 MultiMesh 하나(버퍼는 작업 스레드에서 다 만들어 옴 → 여기선 한 번에 넣기만).
+func build_grass(tiles: Array, structures: Array) -> void:
+	clear_grass()
+	grass_state = GRASS_BUILT
+	if tiles.is_empty():
+		return
+	var mat := Grass.material()
+	var mesh := Grass.clump_mesh()
+	for t: Dictionary in tiles:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.mesh = mesh
+		mm.instance_count = t["count"]
+		mm.buffer = t["buffer"]
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = "Grass_%d" % grass_tiles.size()
+		mmi.multimesh = mm
+		mmi.position = t["center"]
+		mmi.material_override = mat
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi.visibility_range_end = Grass.TILE_RANGE
+		add_child(mmi)
+		var hidden := PackedByteArray()
+		hidden.resize(t["count"])
+		grass_tiles.append({"mmi": mmi, "center": t["center"], "count": t["count"], "buffer": t["buffer"], "pos": t["pos"], "hidden": hidden, "hidden_n": 0})
+	apply_grass_level(int(Settings.get_value("grass")))
+	if not structures.is_empty():
+		update_grass_cover(structures)
+
+
+## 풀 노드를 내린다(플레이어가 멀어짐). 다시 가까워지면 새로 만든다.
+func clear_grass() -> void:
+	for t: Dictionary in grass_tiles:
+		(t["mmi"] as Node).queue_free()
+	grass_tiles.clear()
+	grass_state = GRASS_NONE
+
+
+## 풀 덤불 수(지금 만들어 둔 것).
+func grass_count() -> int:
+	var k := 0
+	for t: Dictionary in grass_tiles:
+		k += int(t["count"])
+	return k
+
+
+## 설정 grass(0 끔 / 1 적게 / 2 보통)에 맞춰 칸마다 앞에서부터 일부만 그린다(배치 순서가 섞여 있어 고르게 줄어듦).
+func apply_grass_level(level: int) -> void:
+	grass_level = level
+	var f := Grass.level_fraction(level)
+	for t: Dictionary in grass_tiles:
+		var mmi: MultiMeshInstance3D = t["mmi"]
+		mmi.visible = f > 0.0
+		mmi.multimesh.visible_instance_count = -1 if f >= 1.0 else int(round(int(t["count"]) * f))
+
+
+## 건축물(토대·바닥·벽 등) 밑의 풀을 숨긴다. boxes = ChunkManager.structure_boxes_for(청크 기준 상자). 바뀐 칸만 버퍼를 다시 넣는다.
+func update_grass_cover(boxes: Array) -> void:
+	if grass_tiles.is_empty():
+		return
+	var feet: Array = []
+	for b: Dictionary in boxes:
+		feet.append(_footprint(b))
+	for t: Dictionary in grass_tiles:
+		var c: Vector3 = t["center"]
+		var rect := Rect2(c.x - Grass.TILE * 0.5, c.z - Grass.TILE * 0.5, Grass.TILE, Grass.TILE).grow(0.5)
+		var near: Array = []
+		for f: Dictionary in feet:
+			if (f["rect"] as Rect2).intersects(rect):
+				near.append(f)
+		var count: int = t["count"]
+		var hidden := PackedByteArray()
+		hidden.resize(count)
+		var n_hidden := 0
+		if not near.is_empty():
+			var pos: PackedVector3Array = t["pos"]
+			for i in count:
+				var p := pos[i]
+				for f: Dictionary in near:
+					if p.y + GRASS_COVER_HEIGHT >= float(f["bottom"]) and _in_footprint(f, p):
+						hidden[i] = 1
+						n_hidden += 1
+						break
+		if hidden == t["hidden"]:
+			continue
+		t["hidden"] = hidden
+		t["hidden_n"] = n_hidden
+		var buf: PackedFloat32Array = t["buffer"]
+		if n_hidden > 0:
+			buf = buf.duplicate()
+			for i in count:
+				if hidden[i] == 1:
+					var o := i * Grass.STRIDE
+					for k: int in [0, 1, 2, 4, 5, 6, 8, 9, 10]:
+						buf[o + k] = 0.0  # 크기 0 = 안 보임(자리는 그대로)
+		(t["mmi"] as MultiMeshInstance3D).multimesh.buffer = buf
+
+
+## 풀을 덮는 건축물: 바닥이 풀 뿌리보다 이 높이(m) 안이면 그 밑 풀을 숨긴다(2층 바닥 밑은 그대로).
+const GRASS_COVER_HEIGHT := 1.0
+## 건축물 가장자리 밖으로 더 숨기는 폭(m, 풀잎이 벽 밖으로 삐져나오지 않게)
+const GRASS_COVER_MARGIN := 0.2
+
+
+func _footprint(b: Dictionary) -> Dictionary:
+	var xf: Transform3D = b["xform"]
+	var half: Vector3 = (b["size"] as Vector3) * 0.5
+	var rect := Rect2()
+	var bottom := INF
+	var first := true
+	for sx: float in [-1.0, 1.0]:
+		for sy: float in [-1.0, 1.0]:
+			for sz: float in [-1.0, 1.0]:
+				var w := xf * Vector3(half.x * sx, half.y * sy, half.z * sz)
+				bottom = minf(bottom, w.y)
+				var r := Rect2(w.x, w.z, 0.0, 0.0)
+				rect = r if first else rect.merge(r)
+				first = false
+	return {"inv": xf.affine_inverse(), "mid_y": xf.origin.y, "half": half + Vector3(GRASS_COVER_MARGIN, 0.0, GRASS_COVER_MARGIN),
+		"bottom": bottom, "rect": rect.grow(GRASS_COVER_MARGIN)}
+
+
+func _in_footprint(f: Dictionary, p: Vector3) -> bool:
+	var l: Vector3 = (f["inv"] as Transform3D) * Vector3(p.x, float(f["mid_y"]), p.z)
+	var h: Vector3 = f["half"]
+	return absf(l.x) <= h.x and absf(l.z) <= h.z
+
+
+## 버려진 차량 = 파밍 상자(트렁크·차 안). 모델은 loot.json 크기 그대로.
+func _build_vehicles(list: Array, states: Dictionary) -> void:
+	for v: Dictionary in list:
+		if not LootDB.has_container(v["kind"]):
+			continue
+		var lc: LootContainer = CONTAINER_SCRIPT.new()
+		lc.node_id = v["id"]
+		lc.kind = v["kind"]
+		lc.loot_seed = v["seed"]
+		lc.name = "Vehicle_%s" % v["id"]
+		lc.transform = v["xform"]
+		lc.add_to_group("vehicles")
+		lc.add_to_group("no_build")
+		if states.has(lc.node_id):
+			lc.preset_state(states[lc.node_id])
+		add_child(lc)
+		containers.append(lc)
+		vehicles.append(lc)
+
+
+## 마을 생존자: 앞마당에 세운다(상태는 SurvivorRegistry에 있어 청크가 다시 올라와도 이어진다).
+func _build_survivors(list: Array) -> void:
+	for d: Dictionary in list:
+		var sv := Survivor.new()
+		sv.setup(str(d["key"]), int(d["seed"]), d["face"])
+		sv.position = d["pos"]
+		add_child(sv)
+		survivors.append(sv)
+
+
+static var _mat_cache: Dictionary = {}
+
+
+static func _flat_material(c: Color) -> StandardMaterial3D:
+	var key := c.to_html()
+	if not _mat_cache.has(key):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = c
+		m.roughness = 0.95
+		_mat_cache[key] = m
+	return _mat_cache[key]
+
+
+## 굽는 중인 길찾기 메시(종료 때 끝날 때까지 기다리기 위해 전역으로 추적)
+static var baking_meshes: Array[NavigationMesh] = []
+
+
+func _on_nav_baked(nm: NavigationMesh) -> void:
+	baking_meshes.erase(nm)
+	if not is_instance_valid(self) or is_queued_for_deletion():
+		return
+	nav_overlaps_removed += _fix_nav(nm)
+	# 메시를 넣은 뒤 트리에 추가한다. Godot 4.7.2에서 지역의 첫 비동기 동기화가 도는 중에
+	# 메시를 바꾸면 그 변경이 반영되지 않는 경우를 테스트에서 확인했다(빈 지역으로 남음).
+	nav_region = NavigationRegion3D.new()
+	nav_region.name = "Nav"
+	nav_region.navigation_mesh = nm
+	add_child(nav_region)
+	nav_ready = true
+
+
+## 구운 메시의 겹친 다각형을 걷어낸다(길찾기 서버의 "edge error" 방지, NavMeshFix 참고).
+func _fix_nav(nm: NavigationMesh) -> int:
+	var map := get_world_3d().navigation_map if is_inside_tree() else RID()
+	var origin := global_position if is_inside_tree() else position
+	return NavMeshFix.remove_overlaps(nm, origin, NavMeshFix.merge_cell(map))
+
+
+## 건축물이 바뀌어 길찾기 메시를 다시 굽는다(비동기). 첫 메시가 서버에 들어간 뒤에만 부른다
+## (첫 비동기 동기화 중에 메시를 바꾸면 반영되지 않을 수 있음 → ChunkManager가 기다렸다 부름).
+func rebake_nav(structures: Array) -> void:
+	nav_rebaking = true
+	var nm: NavigationMesh = _nav_cfg.duplicate()
+	var src := nav_source(_nav_data, nm, float(get_meta("chunk_size", 64.0)), structures)
+	baking_meshes.append(nm)
+	NavigationServer3D.bake_from_source_geometry_data_async(nm, src, _on_nav_rebaked.bind(nm))
+
+
+func _on_nav_rebaked(nm: NavigationMesh) -> void:
+	baking_meshes.erase(nm)
+	if not is_instance_valid(self) or is_queued_for_deletion():
+		return
+	nav_rebaking = false
+	nav_overlaps_removed += _fix_nav(nm)
+	_nav_set_iter = NavigationServer3D.region_get_iteration_id(nav_region.get_rid())
+	nav_region.navigation_mesh = nm
+	nav_rebakes += 1
+
+
+## 구운 메시가 길찾기 서버에 실제로 반영됐는지(서버 동기화는 비동기라 몇 프레임 늦을 수 있음).
+func is_nav_synced() -> bool:
+	return nav_ready and NavigationServer3D.region_get_iteration_id(nav_region.get_rid()) > 0
+
+
+## 마지막으로 넣은 메시(다시 구운 것 포함)까지 길찾기 서버 지역에 반영됐는지.
+## ChunkManager는 이게 참일 때만 다음 굽기를 시작한다 → 지역의 비동기 갱신이 겹치지 않아 번호 비교가 맞다.
+func is_nav_current() -> bool:
+	return is_nav_synced() and NavigationServer3D.region_get_iteration_id(nav_region.get_rid()) > _nav_set_iter
+
+
+## 지역뿐 아니라 맵(좀비가 실제로 쓰는 길찾기)에도 이 청크가 들어갔는지.
+## 청크 가운데에서 가장 가까운 지역 위 점을 맵에 물어 같은 점이 나오면 반영된 것.
+func is_nav_on_map() -> bool:
+	if not is_nav_synced() or not is_inside_tree():
+		return false
+	var probe := global_position + Vector3(32, 0, 32)
+	var rp := NavigationServer3D.region_get_closest_point(nav_region.get_rid(), probe)
+	var mp := NavigationServer3D.map_get_closest_point(get_world_3d().navigation_map, rp)
+	return mp.distance_to(rp) < 0.05
+
+
+## 끝나지 않은 굽기를 기다린다(종료·테스트 정리용). 기다린 시간(ms)을 돌려준다.
+static func wait_all_bakes(timeout_ms := 5000) -> int:
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < timeout_ms:
+		var busy := false
+		for nm in baking_meshes:
+			if NavigationServer3D.is_baking_navigation_mesh(nm):
+				busy = true
+				break
+		if not busy:
+			break
+		OS.delay_msec(2)
+	return Time.get_ticks_msec() - t0
+
+
+## 건축 장애물을 실제 상자보다 넓히는 폭(m). 좀비 몸 반지름(0.35)보다 조금 크게(길이 모서리를 스치면 걸려서 부수기 시작함).
+## 장애물은 agent_radius만큼 더 넓히지 않고(carve) 이 폭만 쓴다: agent_radius 0.5는 격자(0.25m) 2칸으로 깎여
+## 문틀 틈(1.2m)이 막히기 때문. 0.45면 남는 0.3m에 격자 중심이 늘 1개 이상 들어가 길이 남는다(위치 20곳 시험).
+const STRUCTURE_NAV_MARGIN := 0.45
+
+
+## 굽기 입력(지면 + 경계 여유 + 자원·건물·차량·소품·건축물). nm의 굽기 범위를 청크로 제한한다.
+## structures = [{size, xform(청크 기준), walkable}] — walkable(토대·바닥·계단)은 면으로, 나머지는 장애물로.
+static func nav_source(data: Dictionary, nm: NavigationMesh, size: float, structures: Array = []) -> NavigationMeshSourceGeometryData3D:
+	# 굽기 범위를 border_size만큼 넓혀야 결과가 정확히 청크 경계(0~size)에서 잘린다.
+	# (border_size는 굽기 범위 안쪽으로 잘라내는 폭이라, 넓히지 않으면 이웃 청크와 틈이 생김)
+	var b := nm.border_size
+	nm.filter_baking_aabb = AABB(Vector3(-b, -200, -b), Vector3(size + 2.0 * b, 400, size + 2.0 * b))
+	var src := NavigationMeshSourceGeometryData3D.new()
+	src.add_faces(data["nav_faces"], Transform3D.IDENTITY)
+	for o: Dictionary in data["objects"]:
+		var p: Vector3 = o["pos"]
+		var r := 0.6 if o["kind"] != "rock" else 1.0
+		var outline := PackedVector3Array([p + Vector3(-r, 0, -r), p + Vector3(r, 0, -r), p + Vector3(r, 0, r), p + Vector3(-r, 0, r)])
+		src.add_projected_obstruction(outline, p.y - 0.5, 3.0, false)
+	var blist: Array = data.get("buildings", [])
+	if blist.is_empty() and not data.get("building", {}).is_empty():
+		blist = [data["building"]]
+	for bld: Dictionary in blist:
+		var bxf: Transform3D = bld["xform"]
+		src.add_faces(bld["nav_faces"], bxf)
+		for c: Dictionary in bld["containers"]:
+			var def := LootDB.container_def(c["kind"])
+			if def.is_empty():
+				continue
+			var sz: Vector3 = def["size"]
+			var cxf := bxf * Transform3D(Basis(Vector3.UP, c["yaw"]), c["pos"] + Vector3(0, sz.y * 0.5, 0))
+			src.add_faces(BuildingGen.box_tris(sz, Transform3D.IDENTITY), cxf)
+	# 차량·충돌 있는 소품은 좀비가 돌아가도록 장애물로(바닥 사각형을 위로 세운 기둥)
+	for v: Dictionary in data.get("vehicles", []):
+		var def := LootDB.container_def(v["kind"])
+		if not def.is_empty():
+			_add_box_obstruction(src, v["xform"], def["size"], Vector3(0, (def["size"] as Vector3).y * 0.5, 0))
+	for p: Dictionary in data.get("props", []):
+		var col := ModelLibrary.prop_collider(p["model"])
+		if not col.is_empty():
+			_add_box_obstruction(src, p["xform"], col["size"], col["pos"])
+	# 생존자 자리도 좀비가 돌아가게
+	for sv: Dictionary in data.get("survivors", []):
+		_add_box_obstruction(src, Transform3D(Basis(), sv["pos"]), Vector3(0.7, 1.8, 0.7), Vector3(0, 0.9, 0))
+	for s: Dictionary in structures:
+		var sz: Vector3 = s["size"]
+		var sxf: Transform3D = s["xform"]
+		if s["walkable"]:
+			src.add_faces(BuildingGen.box_tris(sz, Transform3D.IDENTITY), sxf)
+		else:
+			_add_structure_obstruction(src, sxf, sz)
+	return src
+
+
+## 건축물 상자 바닥 둘레(STRUCTURE_NAV_MARGIN만큼 넓힘)를 막는다. 상자 밑면 0.5m 아래부터 윗면까지.
+static func _add_structure_obstruction(src: NavigationMeshSourceGeometryData3D, xf: Transform3D, size: Vector3) -> void:
+	var h := size * 0.5
+	var m := STRUCTURE_NAV_MARGIN
+	var outline := PackedVector3Array()
+	var low := INF
+	for c: Vector2 in [Vector2(-h.x - m, -h.z - m), Vector2(h.x + m, -h.z - m), Vector2(h.x + m, h.z + m), Vector2(-h.x - m, h.z + m)]:
+		var p := xf * Vector3(c.x, -h.y, c.y)
+		outline.append(p)
+		low = minf(low, p.y)
+	src.add_projected_obstruction(outline, low - 0.5, size.y + 0.5, true)
+
+
+static func _add_box_obstruction(src: NavigationMeshSourceGeometryData3D, xf: Transform3D, size: Vector3, center: Vector3) -> void:
+	var h := size * 0.5
+	var outline := PackedVector3Array()
+	for c: Vector2 in [Vector2(-h.x, -h.z), Vector2(h.x, -h.z), Vector2(h.x, h.z), Vector2(-h.x, h.z)]:
+		outline.append(xf * (center + Vector3(c.x, -h.y, c.y)))
+	var base := xf * (center - Vector3(0, h.y, 0))
+	src.add_projected_obstruction(outline, base.y - 0.5, size.y + 1.0, false)
+
+
+## 동기 굽기(테스트·도구용). fix = 게임처럼 겹친 다각형을 걷어냄(청크 위치는 data의 cx, cz).
+static func bake_nav(data: Dictionary, nav_cfg: NavigationMesh, size: float, fix := true) -> NavigationMesh:
+	var nm: NavigationMesh = nav_cfg.duplicate()
+	NavigationServer3D.bake_from_source_geometry_data(nm, nav_source(data, nm, size))
+	if fix:
+		NavMeshFix.remove_overlaps(nm, Vector3(int(data["cx"]) * size, 0.0, int(data["cz"]) * size), NavMeshFix.merge_cell())
+	return nm
+
+
+## 바뀐 자원 상태만 모은다(저장·언로드용).
+func collect_states() -> Dictionary:
+	var out := {}
+	for r in resources:
+		if r.is_changed():
+			out[r.node_id] = r.save_state()
+	for c in containers:
+		if c.is_changed():
+			out[c.node_id] = c.save_state()
+	return out

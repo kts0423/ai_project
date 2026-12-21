@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://guoerriqgprj"
+path="res://.godot/imported/radio_parts.png-a6e32606af72e3a227b2a6dc7e3490ce.image"
+
+[deps]
+
+source_file="res://assets/icons/items/radio_parts.png"
+dest_files=["res://.godot/imported/radio_parts.png-a6e32606af72e3a227b2a6dc7e3490ce.image"]
+
+[params]
+

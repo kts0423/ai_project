@@ -1,0 +1,184 @@
+## 좀비 스포너: 플레이어 주변 일정 거리(시야 밖이 되기 쉬운 거리)에 좀비를 유지한다.
+## 개체 재사용(풀링): 죽거나 멀어진 좀비는 지우지 않고 비활성화했다가 다시 쓴다.
+class_name ZombieSpawner
+extends Node3D
+
+const ZOMBIE_SCENE := preload("res://game/zombies/zombie.tscn")
+const PERSIST_KEY := "zombies"
+
+@export var enabled := true
+@export var max_alive := 10
+@export var spawn_interval := 2.5
+@export var min_distance := 25.0
+@export var max_distance := 45.0
+@export var despawn_distance := 110.0
+@export var rng_seed := 0
+## 밤에는 최대 수를 이 배율만큼 늘린다(시간에 따른 위험도).
+@export var night_multiplier := 1.5
+## 비명·습격으로 늘어나도 이 수를 넘지 않는다(성능 상한)
+@export var hard_cap := 120
+## 그림자를 그리는 좀비 수(플레이어에서 가까운 순, shadow_distance 안). 몰려들 때 그림자 비용이 모델 수만큼 늘지 않게.
+@export var shadow_budget := 16
+@export var shadow_distance := 25.0
+const SHADOW_UPDATE_SEC := 0.25
+var _shadow_left := 0.0
+
+## 지금까지 새로 만든 인스턴스 수(풀링 확인용)
+var instantiated_count := 0
+var _all: Array[Zombie] = []
+var _spawn_left := 0.0
+var _rng := RandomNumberGenerator.new()
+
+
+func _ready() -> void:
+	add_to_group("persist")
+	add_to_group("zombie_spawner")
+	if rng_seed != 0:
+		_rng.seed = rng_seed
+	EventBus.zombie_screamed.connect(_on_scream)
+
+
+func get_active() -> Array[Zombie]:
+	var out: Array[Zombie] = []
+	for z in _all:
+		if z.is_active() and not z.is_dead():
+			out.append(z)
+	return out
+
+
+func current_max() -> int:
+	return int(round(max_alive * (night_multiplier if WorldTime.is_night() else 1.0) * town_multiplier()))
+
+
+## 플레이어가 마을 안이면 좀비가 더 많다(물자가 많은 대신 위험). data/world.json roads.town.zombie_multiplier
+func town_multiplier() -> float:
+	var player := get_tree().get_first_node_in_group("player") as Node3D
+	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
+	if player == null or cm == null or cm.gen.roads == null:
+		return 1.0
+	var p := player.global_position
+	if not cm.gen.in_town(p.x, p.z):
+		return 1.0
+	return float(cm.gen.cfg["roads"]["town"].get("zombie_multiplier", 1.0))
+
+
+func active_count() -> int:
+	return get_active().size()
+
+
+func _physics_process(delta: float) -> void:
+	var player := get_tree().get_first_node_in_group("player") as Node3D
+	for z in _all:
+		if z.is_dead() and z.corpse_left <= 0.0:
+			z.deactivate()
+		elif z.is_active() and not z.is_dead() and player != null and z.global_position.distance_to(player.global_position) > despawn_distance:
+			z.deactivate()
+	_shadow_left -= delta
+	if _shadow_left <= 0.0 and player != null:
+		_shadow_left = SHADOW_UPDATE_SEC
+		update_shadows(player.global_position)
+	if not enabled or player == null:
+		return
+	_spawn_left -= delta
+	if _spawn_left <= 0.0:
+		_spawn_left = spawn_interval
+		if active_count() < current_max():
+			try_spawn_near(player.global_position)
+
+
+## 가까운 shadow_budget마리만 그림자를 켠다(0.25초마다).
+func update_shadows(center: Vector3) -> void:
+	var near: Array = []  # [거리², 좀비]
+	var lim := shadow_distance * shadow_distance
+	for z in _all:
+		if not z.is_active():
+			continue
+		var d2 := z.global_position.distance_squared_to(center)
+		if d2 <= lim:
+			near.append([d2, z])
+		else:
+			z.set_shadow(false)
+	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	for i in near.size():
+		(near[i][1] as Zombie).set_shadow(i < shadow_budget)
+
+
+## 플레이어 주변 고리 영역에서 길찾기 가능한 지점을 골라 생성. 실패하면 null.
+func try_spawn_near(center: Vector3) -> Zombie:
+	return try_spawn_ring(center, min_distance, max_distance)
+
+
+## center 둘레 r_min~r_max 고리에서 길찾기 가능한 지점에 생성. type이 비면 가중치로 고른다.
+func try_spawn_ring(center: Vector3, r_min: float, r_max: float, type := "") -> Zombie:
+	if active_count() >= hard_cap:
+		return null
+	var map := get_world_3d().navigation_map
+	for attempt in 8:
+		var a := _rng.randf() * TAU
+		var r := _rng.randf_range(r_min, r_max)
+		var cand := center + Vector3(cos(a) * r, 0, sin(a) * r)
+		var p := NavigationServer3D.map_get_closest_point(map, cand)
+		if p == Vector3.ZERO and cand.length() > 1.0:
+			continue
+		var d := Vector2(p.x - center.x, p.z - center.z).length()
+		if d < r_min * 0.8 or d > r_max * 1.2:
+			continue
+		return spawn(type if not type.is_empty() else ZombieDB.pick_weighted(_rng), p + Vector3.UP * 0.05)
+	return null
+
+
+## 비명꾼이 부른 좀비: 비명 지른 곳 둘레에 생겨 그곳으로 온다(습격 중이면 습격 좀비로).
+func _on_scream(pos: Vector3, calls: int, source: Node) -> void:
+	for i in calls:
+		var z := try_spawn_ring(pos, 14.0, 22.0, "walker")
+		if z == null:
+			continue
+		z.hunting = source != null and is_instance_valid(source) and bool(source.get("hunting"))
+		z.hear_noise(pos, 100.0)
+
+
+## 종류와 위치를 지정해 생성(재사용 우선).
+func spawn(type_id: String, pos: Vector3, seed_value: int = 0) -> Zombie:
+	var z: Zombie = null
+	for c in _all:
+		if not c.is_active():
+			z = c
+			break
+	if z == null:
+		z = ZOMBIE_SCENE.instantiate()
+		# 트리에 넣기 전에 위치를 정한다(원점에 잠깐 생긴 몸체가 다른 물체를 밀어내지 않게)
+		z.position = to_local(pos) if is_inside_tree() else pos
+		add_child(z)
+		_all.append(z)
+		instantiated_count += 1
+	z.activate(type_id, pos, seed_value if seed_value != 0 else _rng.randi())
+	return z
+
+
+func despawn_all() -> void:
+	for z in _all:
+		z.deactivate()
+
+
+func get_persist_key() -> String:
+	return PERSIST_KEY
+
+
+func save_state() -> Dictionary:
+	var list: Array = []
+	for z in get_active():
+		list.append(z.save_state())
+	return {"zombies": list}
+
+
+func load_state(d: Dictionary) -> void:
+	despawn_all()
+	for e: Variant in d.get("zombies", []):
+		if typeof(e) != TYPE_DICTIONARY or typeof(e.get("position")) != TYPE_ARRAY or e["position"].size() != 3:
+			continue
+		var pos := Vector3(float(e["position"][0]), float(e["position"][1]), float(e["position"][2]))
+		var z := spawn(str(e.get("type", "walker")), pos)
+		z.health = minf(float(e.get("health", z.health)), z.health)
+		z.rotation.y = float(e.get("yaw", 0.0))
+		z.hunting = bool(e.get("hunting", false))
+	_spawn_left = spawn_interval

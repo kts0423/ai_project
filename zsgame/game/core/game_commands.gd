@@ -1,0 +1,690 @@
+## 게임 상태를 바꾸는 요청의 단일 입구.
+## 지금은 로컬에서 바로 실행하지만, 멀티플레이 때는 서버가 같은 검증을 거쳐 실행한다(서버 권한 구조).
+extends Node
+
+## 채집 대상별 타격음
+const HARVEST_SOUNDS := {"tree": "hit_wood", "rock": "hit_stone", "scrap": "hit_metal", "bush": "step"}
+const HARVEST_FX := {"tree": "chips_wood", "rock": "chips_stone", "scrap": "chips_metal", "bush": "leaves"}
+const MAX_INTERACT_DISTANCE := 3.5
+const LAYER_WORLD := 1
+const LAYER_ZOMBIE := 8
+const LAYER_STRUCTURE := 16
+const MAX_BUILD_DISTANCE := 7.0
+const BUILD_NOISE := 8.0
+const HARVEST_STAMINA := 4.0
+const HARVEST_NOISE := 9.0
+const LOOT_NOISE := 4.0
+
+
+## 줍기 요청. 실제로 주운 개수를 돌려준다(0 = 거부 또는 가득 참).
+func request_pickup(player: Node, pickup: Node) -> int:
+	if not _alive(player) or not is_instance_valid(pickup):
+		return 0
+	if not pickup.can_interact() or not _in_reach(player, pickup):
+		return 0
+	var id: String = pickup.item_id
+	if not ItemDB.has_item(id):
+		return 0
+	var qty: int = pickup.quantity
+	var leftover: int = player.inventory.add_item(id, qty)
+	var picked := qty - leftover
+	if picked <= 0:
+		EventBus.notification.emit(L.t("인벤토리가 가득 찼습니다"))
+		return 0
+	pickup.set_remaining(leftover)
+	EventBus.item_picked_up.emit(id, picked)
+	EventBus.notification.emit(L.t("%s x%d 획득") % [ItemDB.get_display_name(id), picked])
+	EventBus.noise_emitted.emit(pickup.global_position, 2.0)
+	return picked
+
+
+## 채집 요청. 얻은 개수를 돌려준다.
+func request_harvest(player: Node, node: Node) -> int:
+	if not _alive(player) or not is_instance_valid(node):
+		return 0
+	if not node.can_interact() or not _in_reach(player, node):
+		return 0
+	if not player.stats.spend_stamina(HARVEST_STAMINA):
+		EventBus.notification.emit(L.t("스태미나가 부족합니다"))
+		return 0
+	var want: int = mini(node.yield_per_harvest * player.get_harvest_multiplier(), node.remaining)
+	var leftover: int = player.inventory.add_item(node.item_id, want)
+	var got := want - leftover
+	if got <= 0:
+		EventBus.notification.emit(L.t("인벤토리가 가득 찼습니다"))
+		return 0
+	node.take_yield(got)
+	Sfx.play(HARVEST_SOUNDS.get(str(node.get("kind")), "hit_wood"), node.global_position + Vector3.UP)
+	Fx.burst(HARVEST_FX.get(str(node.get("kind")), "chips_wood"), node.global_position + Vector3.UP)
+	EventBus.item_picked_up.emit(node.item_id, got)
+	EventBus.notification.emit(L.t("%s x%d 획득") % [ItemDB.get_display_name(node.item_id), got])
+	EventBus.noise_emitted.emit(node.global_position, HARVEST_NOISE)
+	return got
+
+
+## 파밍 상자 뒤지기: 처음이면 내용물을 정하고, 들어가는 만큼 가져온다. 가져온 총 개수를 돌려준다.
+func request_loot(player: Node, container: Node) -> int:
+	if not _alive(player) or not is_instance_valid(container):
+		return 0
+	if not container.can_interact() or not _in_reach(player, container):
+		return 0
+	container.ensure_rolled()
+	var left: Array = []
+	var got_parts: PackedStringArray = []
+	var total := 0
+	for e: Dictionary in container.items:
+		var id: String = e["item"]
+		var qty: int = e["qty"]
+		var leftover: int = player.inventory.add_item(id, qty)
+		var got := qty - leftover
+		if got > 0:
+			total += got
+			got_parts.append("%s x%d" % [ItemDB.get_display_name(id), got])
+			EventBus.item_picked_up.emit(id, got)
+		if leftover > 0:
+			left.append({"item": id, "qty": leftover})
+	container.set_items(left)
+	EventBus.container_looted.emit()
+	var cname: String = container.display_name()
+	if total > 0:
+		EventBus.notification.emit(L.t("%s: %s 획득") % [cname, ", ".join(got_parts)])
+	elif left.is_empty():
+		EventBus.notification.emit(L.t("%s: 비어 있음") % cname)
+	if not left.is_empty():
+		EventBus.notification.emit(L.t("인벤토리가 가득 차 %d종을 남겼습니다") % left.size())
+	EventBus.noise_emitted.emit(container.global_position, LOOT_NOISE)
+	return total
+
+
+## 인벤토리 칸의 아이템 사용: 소비 아이템이면 먹고, 무기·도구면 장착/해제.
+## 결과: "used", "equipped", "unequipped", "" (실패)
+func request_use_slot(player: Node, slot: int) -> String:
+	if not _alive(player):
+		return ""
+	var s: Variant = player.inventory.get_slot(slot)
+	if s == null:
+		return ""
+	var id: String = s["id"]
+	var effects := ItemDB.get_use_effects(id)
+	if not effects.is_empty():
+		if not player.stats.apply_effects(effects):
+			return ""
+		player.inventory.slots[slot]["count"] -= 1
+		if player.inventory.slots[slot]["count"] <= 0:
+			player.inventory.slots[slot] = null
+		player.inventory.changed.emit()
+		EventBus.notification.emit(L.t("%s 사용") % ItemDB.get_display_name(id))
+		if player.stats.last_upset:
+			EventBus.notification.emit(L.t("배탈이 났습니다. 빗물은 모닥불에 끓여 마시세요"))
+		return "used"
+	return request_equip(player, id)
+
+
+func request_equip(player: Node, item_id: String) -> String:
+	if not _alive(player):
+		return ""
+	if item_id.is_empty() or player.equipped_id == item_id:
+		player.set_equipped("")
+		EventBus.notification.emit(L.t("맨손"))
+		return "unequipped"
+	if player.inventory.count_item(item_id) <= 0:
+		return ""
+	if ItemDB.get_weapon(item_id).is_empty() and ItemDB.get_tool(item_id).is_empty() and not ItemDB.is_gun(item_id):
+		return ""
+	player.set_equipped(item_id)
+	EventBus.notification.emit(L.t("%s 장착") % ItemDB.get_display_name(item_id))
+	return "equipped"
+
+
+func request_craft(player: Node, recipe_id: String) -> bool:
+	if not _alive(player):
+		return false
+	if not CraftingDB.is_hand_recipe(recipe_id):
+		EventBus.notification.emit(L.t("기계에서만 만들 수 있습니다"))
+		return false
+	if not _tech_ok(player, "recipes", recipe_id):
+		return false
+	if not CraftingDB.has_inputs(player.inventory, recipe_id):
+		EventBus.notification.emit(L.t("재료가 부족합니다"))
+		return false
+	if not CraftingDB.craft(player.inventory, recipe_id):
+		EventBus.notification.emit(L.t("인벤토리 공간이 부족합니다"))
+		return false
+	EventBus.notification.emit(L.t("%s 제작 완료") % CraftingDB.get_display_name(recipe_id))
+	Sfx.play_ui("craft_done")
+	EventBus.noise_emitted.emit(player.global_position, 3.0)
+	EventBus.item_crafted.emit(recipe_id)
+	return true
+
+
+## 기술로 잠겨 있으면 알림을 띄우고 false.
+func _tech_ok(player: Node, kind: String, id: String) -> bool:
+	var need: String = player.tech.lock_reason(kind, id)
+	if need.is_empty():
+		return true
+	EventBus.notification.emit(L.t("연구 필요: %s") % need)
+	return false
+
+
+## 건축 메뉴 항목(부품 또는 기계)이 잠겼는지 확인.
+func _place_tech_ok(player: Node, type: String) -> bool:
+	return _tech_ok(player, "machines" if StructureDB.machine_menu.has(type) else "pieces", type)
+
+
+## 기술 연구: 선행 기술·작업대 근처·재료를 확인하고 재료를 써서 해금한다.
+func request_research(player: Node, tech_id: String) -> bool:
+	if not _alive(player):
+		return false
+	var block: String = player.tech.research_block(tech_id)
+	if not block.is_empty():
+		EventBus.notification.emit(block)
+		return false
+	var fs := _factory()
+	if fs == null or not fs.has_machine_near("workbench", player.global_position, TechDB.workbench_range):
+		EventBus.notification.emit(L.t("작업대 근처에서 연구할 수 있습니다"))
+		return false
+	var c: Dictionary = TechDB.get_tech(tech_id)["cost"]
+	if not _has_all(player, c):
+		EventBus.notification.emit(L.t("재료 부족: %s") % StructureDB.cost_text(c))
+		return false
+	_take_all(player, c)
+	player.tech.unlock(tech_id)
+	EventBus.notification.emit(L.t("연구 완료: %s (%s)") % [TechDB.tech_name(tech_id), L.t(TechDB.get_tech(tech_id)["desc"])])
+	Sfx.play_ui("craft_done")
+	EventBus.tech_unlocked.emit(tech_id)
+	return true
+
+
+## 근접 공격. 쿨다운·스태미나 검사 후 조준 방향으로 광선 판정.
+func request_melee(player: Node) -> Dictionary:
+	var result := {"attacked": false, "hit": false, "target": null, "damage": 0.0}
+	if not _alive(player) or player.attack_cooldown_left > 0.0:
+		return result
+	var w: Dictionary = player.get_weapon_stats()
+	if not player.stats.spend_stamina(float(w["stamina"])):
+		return result
+	player.attack_cooldown_left = float(w["cooldown"])
+	result["attacked"] = true
+	var from: Vector3 = player.get_eye_position()
+	var to: Vector3 = from + player.get_aim_direction() * float(w["range"])
+	var q := PhysicsRayQueryParameters3D.create(from, to, LAYER_WORLD | LAYER_ZOMBIE | LAYER_STRUCTURE, [player.get_rid()])
+	var hit: Dictionary = player.get_world_3d().direct_space_state.intersect_ray(q)
+	EventBus.noise_emitted.emit(player.global_position, float(w["noise"]))
+	if hit.is_empty():
+		return result
+	var target: Object = hit["collider"]
+	if target != null and target.has_method("take_damage"):
+		var dmg := float(w["damage"])
+		target.take_damage(dmg, player)
+		Sfx.play("hit_flesh", hit["position"])
+		Fx.burst("blood", hit["position"], hit["normal"])
+		result["hit"] = true
+		result["target"] = target
+		result["damage"] = dmg
+	return result
+
+
+# --- 총 ---
+
+## 산탄 퍼짐용 난수(시험에서 시드 고정 가능)
+var shoot_rng := RandomNumberGenerator.new()
+
+
+## 사격. 결과: fired(쐈는지), hits(맞힌 좀비 수), damage(준 피해 합), headshots(머리 맞힌 탄 수),
+## empty(탄약이 아예 없음), reloading(탄창이 비어 재장전 시작).
+## 벽·지형·나무에 막히고, 피해는 좀비에게만 준다. 총소리는 멀리까지 들려 좀비를 끌어모은다.
+func request_shoot(player: Node) -> Dictionary:
+	var result := {"fired": false, "hits": 0, "damage": 0.0, "headshots": 0, "empty": false, "reloading": false}
+	if not _alive(player):
+		return result
+	var id: String = player.equipped_id
+	var g := ItemDB.get_gun(id)
+	if g.is_empty() or player.attack_cooldown_left > 0.0 or player.is_reloading():
+		return result
+	if player.get_mag(id) <= 0:
+		if request_reload(player):
+			result["reloading"] = true
+		else:
+			result["empty"] = true
+			player.attack_cooldown_left = 0.3
+			Sfx.play_ui("dry_fire")
+			EventBus.notification.emit(L.t("탄약 없음: %s") % ItemDB.get_display_name(str(g["ammo"])))
+		return result
+	player.set_mag(id, player.get_mag(id) - 1)
+	player.attack_cooldown_left = float(g["cooldown"])
+	result["fired"] = true
+	var from: Vector3 = player.get_eye_position()
+	var aim: Vector3 = player.get_aim_direction()
+	var space: PhysicsDirectSpaceState3D = player.get_world_3d().direct_space_state
+	var spread := deg_to_rad(float(g.get("spread_deg", 0.0)))
+	var per_target := {}  # 좀비 -> [피해 합, 처음 맞은 곳, 법선]
+	for i in int(g.get("pellets", 1)):
+		var dir := _spread_dir(aim, spread)
+		var q := PhysicsRayQueryParameters3D.create(from, from + dir * float(g["range"]), LAYER_WORLD | LAYER_ZOMBIE | LAYER_STRUCTURE, [player.get_rid()])
+		var hit := space.intersect_ray(q)
+		if hit.is_empty():
+			continue
+		var target: Object = hit["collider"]
+		if target != null and target.has_method("take_damage") and target.has_method("is_head_hit"):
+			var dmg := float(g["damage"])
+			if target.is_head_hit(hit["position"]):
+				dmg *= float(g.get("headshot", 1.0))
+				result["headshots"] += 1
+			if not per_target.has(target):
+				per_target[target] = [0.0, hit["position"], hit["normal"]]
+			per_target[target][0] += dmg
+		else:
+			Fx.burst("impact", hit["position"], hit["normal"])
+	for target: Object in per_target:
+		var e: Array = per_target[target]
+		target.take_damage(e[0], player)
+		Sfx.play("hit_flesh", e[1])
+		Fx.burst("blood", e[1], e[2])
+		result["hits"] += 1
+		result["damage"] += e[0]
+	Sfx.play(str(g.get("sound", "turret_shot")), from)
+	EventBus.noise_emitted.emit(player.global_position, float(g["noise"]))
+	return result
+
+
+## 조준 방향에서 최대 spread(라디안)만큼 무작위로 벗어난 방향.
+func _spread_dir(aim: Vector3, spread: float) -> Vector3:
+	if spread <= 0.0:
+		return aim
+	var side := aim.cross(Vector3.UP)
+	if side.length() < 0.01:
+		side = aim.cross(Vector3.RIGHT)
+	side = side.normalized()
+	var up := side.cross(aim).normalized()
+	var r := spread * sqrt(shoot_rng.randf())  # 원 안에 고르게
+	var a := shoot_rng.randf() * TAU
+	return (aim + (side * cos(a) + up * sin(a)) * tan(r)).normalized()
+
+
+## 재장전 시작. 시작했으면 true(탄창이 가득 찼거나 탄약이 없으면 false). 끝나는 처리는 complete_reload.
+func request_reload(player: Node) -> bool:
+	if not _alive(player) or player.is_reloading():
+		return false
+	var id: String = player.equipped_id
+	var g := ItemDB.get_gun(id)
+	if g.is_empty() or player.get_mag(id) >= int(g["magazine"]):
+		return false
+	if player.inventory.count_item(str(g["ammo"])) <= 0:
+		EventBus.notification.emit(L.t("탄약 없음: %s") % ItemDB.get_display_name(str(g["ammo"])))
+		return false
+	player.start_reload(id, float(g["reload"]))
+	Sfx.play_ui("reload")
+	EventBus.noise_emitted.emit(player.global_position, 3.0)
+	return true
+
+
+## 재장전 시간이 다 되면 Player가 부른다: 인벤토리 탄약을 탄창으로 옮긴다. 옮긴 수.
+func complete_reload(player: Node, id: String) -> int:
+	var g := ItemDB.get_gun(id)
+	if g.is_empty() or not _alive(player) or player.equipped_id != id:
+		return 0
+	var ammo := str(g["ammo"])
+	var take := mini(int(g["magazine"]) - player.get_mag(id), player.inventory.count_item(ammo))
+	if take <= 0:
+		return 0
+	player.inventory.remove_item(ammo, take)
+	player.set_mag(id, player.get_mag(id) + take)
+	return take
+
+
+# --- 건축 ---
+
+func _factory() -> FactorySystem:
+	return get_tree().get_first_node_in_group("factory_system") as FactorySystem
+
+
+func _building_system() -> BuildingSystem:
+	return get_tree().get_first_node_in_group("building_system") as BuildingSystem
+
+
+func _has_all(player: Node, c: Dictionary) -> bool:
+	for k: String in c:
+		if player.inventory.count_item(k) < int(c[k]):
+			return false
+	return true
+
+
+func _take_all(player: Node, c: Dictionary) -> void:
+	for k: String in c:
+		player.inventory.remove_item(k, int(c[k]))
+
+
+## 부품 배치. aim = 플레이어 시선 레이캐스트 결과. 결과 {ok, reason, piece}
+func request_place(player: Node, type: String, aim: Dictionary, rot_steps := 0) -> Dictionary:
+	var out := {"ok": false, "reason": "", "piece": null}
+	var bs := _building_system()
+	if not _alive(player) or bs == null:
+		out["reason"] = L.t("지금은 지을 수 없습니다")
+		return out
+	if aim.is_empty() or player.get_eye_position().distance_to(aim["position"]) > MAX_BUILD_DISTANCE:
+		out["reason"] = L.t("너무 멉니다")
+		return out
+	if not _place_tech_ok(player, type):
+		out["reason"] = L.t("연구 필요")
+		return out
+	var ev := bs.evaluate(type, aim, player.global_position, player.rotation.y, rot_steps)
+	if not ev["ok"]:
+		out["reason"] = ev["reason"]
+		EventBus.notification.emit(ev["reason"])
+		return out
+	var c := StructureDB.cost(type, StructureDB.first_tier(type))
+	if not _has_all(player, c):
+		out["reason"] = L.t("재료 부족: %s") % StructureDB.cost_text(c)
+		EventBus.notification.emit(out["reason"])
+		return out
+	_take_all(player, c)
+	out["piece"] = bs.place(type, ev["xform"], ev["depth"], "", 0, bool(ev.get("grounded", false)))
+	if out["piece"] != null:
+		Sfx.play("build_place", out["piece"].global_position)
+		Fx.burst("dust", out["piece"].global_position + Vector3.UP * 0.2)
+		EventBus.structure_built.emit(type)
+	out["ok"] = true
+	EventBus.noise_emitted.emit(player.global_position, BUILD_NOISE)
+	return out
+
+
+func _piece_ok(player: Node, piece: Node) -> bool:
+	if not _alive(player) or not is_instance_valid(piece) or not piece is StructurePiece:
+		return false
+	var bs := _building_system()
+	if bs == null or bs.get_piece(piece.piece_id) != piece:
+		return false
+	return player.get_eye_position().distance_to(piece.global_position) <= MAX_BUILD_DISTANCE
+
+
+## 다음 등급으로 강화(나무→돌→철).
+func request_upgrade(player: Node, piece: Node) -> bool:
+	if not _piece_ok(player, piece):
+		return false
+	var nt := StructureDB.next_tier(piece.type, piece.tier)
+	if nt.is_empty():
+		EventBus.notification.emit(L.t("더 강화할 수 없습니다"))
+		return false
+	if not _tech_ok(player, "tiers", nt):
+		return false
+	var c := StructureDB.cost(piece.type, nt)
+	if not _has_all(player, c):
+		EventBus.notification.emit(L.t("재료 부족: %s") % StructureDB.cost_text(c))
+		return false
+	_take_all(player, c)
+	piece.set_tier(nt)
+	Sfx.play(Sfx.hit_sound_for_tier(nt), piece.global_position + Vector3.UP)
+	EventBus.notification.emit(L.t("%s(으)로 강화") % piece.display_name())
+	EventBus.noise_emitted.emit(player.global_position, BUILD_NOISE)
+	return true
+
+
+func request_repair(player: Node, piece: Node) -> bool:
+	if not _piece_ok(player, piece):
+		return false
+	var c := _building_system().repair_cost(piece)
+	if c.is_empty():
+		EventBus.notification.emit(L.t("수리할 필요가 없습니다"))
+		return false
+	if not _has_all(player, c):
+		EventBus.notification.emit(L.t("재료 부족: %s") % StructureDB.cost_text(c))
+		return false
+	_take_all(player, c)
+	piece.repair_full()
+	Sfx.play("build_place", piece.global_position)
+	EventBus.notification.emit(L.t("%s 수리 완료") % piece.display_name())
+	EventBus.noise_emitted.emit(player.global_position, BUILD_NOISE)
+	return true
+
+
+## 철거: 현재 내구도 비율만큼 재료 일부를 돌려받는다. 받치던 부품은 무너진다.
+func request_demolish(player: Node, piece: Node) -> bool:
+	if not _piece_ok(player, piece):
+		return false
+	var bs := _building_system()
+	var back := bs.refund(piece)
+	var pname: String = piece.display_name()
+	# 기계 안의 물건(붙은 컨베이어 위 물건 포함)도 돌려받는다
+	var fs := _factory()
+	if fs != null and piece.is_machine():
+		FactorySim._merge(back, fs.detach_machine(piece.piece_id))
+	_give_or_drop(player, back, piece.global_position + Vector3.UP * 0.5)
+	var fell := bs.destroy(piece)
+	EventBus.notification.emit(L.t("%s 철거%s") % [pname, (L.t(" (받침 잃은 %d개 붕괴)") % fell) if fell > 0 else ""])
+	return true
+
+
+func _give_or_drop(player: Node, items: Dictionary, pos: Vector3) -> void:
+	for k: String in items:
+		var left: int = player.inventory.add_item(k, int(items[k]))
+		if left > 0:
+			var root := get_tree().get_first_node_in_group("dynamic_pickups_root")
+			if root != null:
+				root.spawn(k, left, pos)
+
+
+# --- 자동화 ---
+
+func _machine_ok(player: Node, piece: Node, reach := MAX_INTERACT_DISTANCE + 1.0) -> FactorySim.Machine:
+	if not _alive(player) or not is_instance_valid(piece) or not piece is StructurePiece or not piece.is_machine():
+		return null
+	var fs := _factory()
+	if fs == null or fs.machine_piece(piece.piece_id) != piece:
+		return null
+	var center: Vector3 = piece.global_position + Vector3.UP * (MachineDB.size_of(piece.type).y * 0.5)
+	if player.get_eye_position().distance_to(center) > reach:
+		return null
+	return fs.sim.get_machine(piece.piece_id)
+
+
+## 생존자에게 말 걸기(손이 닿는 거리에서만): 교환 창을 연다.
+func request_talk(player: Node, survivor: Node) -> bool:
+	if not _survivor_ok(player, survivor):
+		return false
+	(survivor as Survivor).on_talk()
+	EventBus.survivor_opened.emit(survivor)
+	return true
+
+
+## 생존자와 교환 index. 성공하면 true.
+func request_trade(player: Node, survivor: Node, index: int) -> bool:
+	if not _survivor_ok(player, survivor):
+		return false
+	var s := survivor as Survivor
+	var why := s.trade(player.inventory, index)
+	if why != "":
+		EventBus.notification.emit(L.t("교환할 수 없습니다: %s") % why)
+		return false
+	var o: Dictionary = s.offers()[index]
+	EventBus.notification.emit(L.t("교환: %s → %s") % [Survivor.items_text(o["give"]), Survivor.items_text(o["get"])])
+	Sfx.play_ui("pickup")
+	return true
+
+
+func _survivor_ok(player: Node, survivor: Node) -> bool:
+	if player == null or not (survivor is Survivor) or not is_instance_valid(survivor) or not survivor.is_inside_tree():
+		return false
+	var reach := float(SurvivorDB.value("talk_range", 3.5))
+	var center: Vector3 = (survivor as Node3D).global_position + Vector3.UP * 1.0
+	return player.get_eye_position().distance_to(center) <= reach + 0.8
+
+
+## 기계 창 열기(상태는 바꾸지 않음).
+func request_open_machine(player: Node, piece: Node) -> bool:
+	if _machine_ok(player, piece) == null:
+		return false
+	EventBus.machine_opened.emit(piece)
+	return true
+
+
+## 플레이어 → 기계. 넣은 개수.
+func request_machine_insert(player: Node, piece: Node, item: String, qty := -1) -> int:
+	var m := _machine_ok(player, piece)
+	if m == null:
+		return 0
+	var have: int = player.inventory.count_item(item)
+	var want := have if qty < 0 else mini(qty, have)
+	var n := _factory().sim.insert(m, item, want)
+	if n > 0:
+		player.inventory.remove_item(item, n)
+		EventBus.notification.emit(L.t("%s x%d 넣음") % [ItemDB.get_display_name(item), n])
+	elif want > 0:
+		EventBus.notification.emit(L.t("넣을 수 없습니다(가득 참 또는 받지 않음)"))
+	return n
+
+
+## 기계 → 플레이어. 꺼낸 개수(인벤토리가 차면 나머지는 기계에 남음).
+func request_machine_take(player: Node, piece: Node, item: String, qty := -1) -> int:
+	var m := _machine_ok(player, piece)
+	if m == null:
+		return 0
+	var fs := _factory()
+	var have := int(m.outputs.get(item, 0)) + int(m.inputs.get(item, 0))
+	var want := have if qty < 0 else mini(qty, have)
+	if want <= 0:
+		return 0
+	# 들어가는 만큼만 꺼낸다
+	var left: int = player.inventory.add_item(item, want)
+	var n := want - left
+	fs.sim.take(m, item, n)
+	if n > 0:
+		EventBus.notification.emit(L.t("%s x%d 꺼냄") % [ItemDB.get_display_name(item), n])
+	else:
+		EventBus.notification.emit(L.t("인벤토리가 가득 찼습니다"))
+	return n
+
+
+func request_machine_recipe(player: Node, piece: Node, recipe_id: String) -> bool:
+	var m := _machine_ok(player, piece)
+	if m == null:
+		return false
+	if not _tech_ok(player, "recipes", recipe_id):
+		return false
+	if not _factory().sim.set_recipe(m, recipe_id):
+		return false
+	EventBus.notification.emit(L.t("제작법: %s") % CraftingDB.get_display_name(recipe_id))
+	return true
+
+
+func request_machine_toggle(player: Node, piece: Node) -> bool:
+	var m := _machine_ok(player, piece)
+	if m == null:
+		return false
+	m.enabled = not m.enabled
+	EventBus.notification.emit("%s %s" % [MachineDB.machine_name(m.type), L.t("켬") if m.enabled else L.t("끔")])
+	return true
+
+
+## 무전기로 구조 요청(최종 목표). 결과 {ok, reason}
+func request_call_rescue(player: Node, piece: Node) -> Dictionary:
+	var m := _machine_ok(player, piece)
+	if m == null or not bool(m.def.get("radio", false)):
+		return {"ok": false, "reason": L.t("무전기를 바라보세요")}
+	var eg := player.get_tree().get_first_node_in_group(Endgame.GROUP) as Endgame
+	if eg == null:
+		return {"ok": false, "reason": L.t("지금은 구조를 요청할 수 없습니다")}
+	var r := eg.call_rescue(piece)
+	if not r["ok"]:
+		EventBus.notification.emit(str(r["reason"]))
+	return r
+
+
+## 컨베이어 설치: from 기계에서 to 기계로. 결과 {ok, reason, link_id}
+func request_link(player: Node, from: Node, to: Node) -> Dictionary:
+	var out := {"ok": false, "reason": "", "link_id": 0}
+	var fs := _factory()
+	if not _alive(player) or fs == null:
+		out["reason"] = L.t("지금은 지을 수 없습니다")
+		return out
+	if not (from is StructurePiece and to is StructurePiece and is_instance_valid(from) and is_instance_valid(to)):
+		out["reason"] = L.t("기계를 바라보세요")
+		return out
+	if fs.machine_piece(from.piece_id) != from or fs.machine_piece(to.piece_id) != to:
+		out["reason"] = L.t("기계에만 연결할 수 있습니다")
+		return out
+	if not _tech_ok(player, "machines", "conveyor"):
+		out["reason"] = L.t("연구 필요")
+		return out
+	if player.get_eye_position().distance_to(to.global_position) > MAX_BUILD_DISTANCE + 1.5:
+		out["reason"] = L.t("너무 멉니다")
+		return out
+	var ev := fs.evaluate_link(from, to)
+	if not ev["ok"]:
+		out["reason"] = ev["reason"]
+		EventBus.notification.emit(ev["reason"])
+		return out
+	var c: Dictionary = ev["cost"]
+	if not _has_all(player, c):
+		out["reason"] = L.t("재료 부족: %s") % StructureDB.cost_text(c)
+		EventBus.notification.emit(out["reason"])
+		return out
+	_take_all(player, c)
+	out["link_id"] = fs.create_link(from, to)
+	out["ok"] = true
+	Sfx.play("build_place", to.global_position)
+	EventBus.notification.emit(L.t("컨베이어 연결: %s → %s (%.1fm)") % [from.display_name(), to.display_name(), ev["length"]])
+	EventBus.noise_emitted.emit(player.global_position, BUILD_NOISE)
+	return out
+
+
+## 컨베이어 철거: 재료 절반과 위에 있던 물건을 돌려받는다.
+func request_unlink(player: Node, link_id: int) -> bool:
+	var fs := _factory()
+	if not _alive(player) or fs == null:
+		return false
+	var v := fs.link_view(link_id)
+	if v == null:
+		return false
+	var mid := (v.start + v.end) * 0.5
+	if player.get_eye_position().distance_to(mid) > MAX_BUILD_DISTANCE + v.length * 0.5:
+		return false
+	var back := {}
+	var c := fs.link_cost(link_id)
+	for k: String in c:
+		var n := floori(int(c[k]) * StructureDB.refund_ratio)
+		if n > 0:
+			back[k] = n
+	FactorySim._merge(back, fs.remove_link(link_id))
+	_give_or_drop(player, back, mid + Vector3.UP * 0.3)
+	EventBus.notification.emit(L.t("컨베이어 철거"))
+	return true
+
+
+func request_toggle_door(player: Node, piece: Node) -> bool:
+	if not _alive(player) or not is_instance_valid(piece) or not piece is StructurePiece or piece.type != "door":
+		return false
+	if not _in_reach(player, piece):
+		return false
+	piece.set_open(not piece.is_open)
+	EventBus.noise_emitted.emit(piece.global_position, 3.0)
+	Sfx.play("door", piece.global_position + Vector3.UP)
+	return true
+
+
+## 전리품 떨어뜨리기. loot = [{"item","chance","min","max"}]. 떨어뜨린 Pickup 목록을 돌려준다.
+func drop_loot(pos: Vector3, loot: Array, rng: RandomNumberGenerator) -> Array:
+	var root := get_tree().get_first_node_in_group("dynamic_pickups_root")
+	var out: Array = []
+	if root == null:
+		return out
+	for entry: Variant in loot:
+		if typeof(entry) != TYPE_DICTIONARY or rng.randf() > float(entry.get("chance", 0.0)):
+			continue
+		var n := rng.randi_range(int(entry.get("min", 1)), int(entry.get("max", 1)))
+		var offset := Vector3(rng.randf_range(-0.4, 0.4), 0.25, rng.randf_range(-0.4, 0.4))
+		var p: Node = root.spawn(str(entry["item"]), n, pos + offset)
+		if p != null:
+			out.append(p)
+	return out
+
+
+func _alive(player: Node) -> bool:
+	return is_instance_valid(player) and not player.stats.dead
+
+
+func _in_reach(player: Node, target: Node3D) -> bool:
+	var eye: Vector3 = player.get_eye_position()
+	var p := target.global_position
+	if target.has_method("closest_point"):
+		p = target.closest_point(eye)  # 차량처럼 큰 상자는 가장 가까운 면까지
+	return eye.distance_to(p) <= MAX_INTERACT_DISTANCE

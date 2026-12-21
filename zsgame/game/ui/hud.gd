@@ -1,0 +1,849 @@
+## 화면 UI: 조준점, 상호작용 안내, 알림, 인벤토리 창, 조작법, 디버그(FPS 등).
+## 코드로 구성해 씬 파일 없이도 동작한다. 게임 로직은 없고 EventBus 신호만 받는다.
+extends CanvasLayer
+
+const NOTIFY_SECONDS := 3.0
+const NOTIFY_WIDTH := 360.0
+
+var debug_visible := true
+var inventory_open := false
+var crafting_open := false
+var machine_open := false
+
+var _prompt: Label
+var _notify_box: VBoxContainer
+var _inv_panel: PanelContainer
+var _inv_list: ItemList
+var _inv_detail: Label
+## 인벤토리 칸 그림(테두리 + 아이콘) 캐시: 아이템 id("" = 빈 칸) -> ImageTexture
+var _slot_tex: Dictionary = {}
+const INV_COLUMNS := 6
+const SLOT_PX := 56
+var _debug: Label
+var _help: Label
+var _last_inventory: Inventory
+var _craft_panel: PanelContainer
+var _craft_list: ItemList
+var _research_title: Label
+var _research_list: ItemList
+var _bars: Dictionary = {}
+var _bleed_label: Label
+var _equip_label: Label
+var _objective_label: Label
+var _death_overlay: ColorRect
+var _clock_label: Label
+var _build_label: Label
+var _temp_label: Label
+var _damage_flash: ColorRect
+var _mach_panel: PanelContainer
+var _mach_title: Label
+var _mach_info: Label
+var _mach_list: ItemList
+var _mach_piece: StructurePiece
+## 교환 창으로 쓸 때의 생존자(기계 창과 같은 창)
+var _mach_survivor: Survivor
+var _mach_actions: Array = []
+var _mach_refresh := 0.0
+var _objective_refresh := 0.0
+var _mach_opened_frame := -1
+
+
+func _ready() -> void:
+	layer = 10
+	_build()
+	_refresh_panel_hints()
+	EventBus.interaction_focus_changed.connect(_on_focus_changed)
+	EventBus.notification.connect(show_notification)
+	EventBus.inventory_changed.connect(_on_inventory_changed)
+	EventBus.player_damaged.connect(_on_player_damaged)
+	EventBus.player_died.connect(func() -> void: _set_dead(true))
+	EventBus.player_respawned.connect(func() -> void: _set_dead(false))
+	EventBus.equipped_changed.connect(_on_equipped_changed)
+	EventBus.ammo_changed.connect(func(_id: String) -> void: refresh_equip_label())
+	EventBus.objective_changed.connect(refresh_objective)
+	EventBus.machine_opened.connect(open_machine)
+	EventBus.survivor_opened.connect(open_survivor)
+	Settings.language_changed.connect(_on_language_changed)
+	if not DisplayServer.get_name() == "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _build() -> void:
+	var root := Control.new()
+	root.name = "Root"
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(root)
+
+	var cross := ColorRect.new()
+	cross.name = "Crosshair"
+	cross.color = Color(1, 1, 1, 0.85)
+	_place(cross, Vector2(0.5, 0.5), Rect2(-2, -2, 4, 4))
+	cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(cross)
+
+	_prompt = _label(root, "Prompt", 20)
+	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_place(_prompt, Vector2(0.5, 0.5), Rect2(-300, 36, 600, 32))
+
+	_notify_box = VBoxContainer.new()
+	_notify_box.name = "Notifications"
+	# 너비 360: 1280 화면에서 가운데 위 시계·목표 줄(습격 중 x≈390부터)과 겹치지 않게. 긴 알림은 줄바꿈.
+	_place(_notify_box, Vector2(0, 0), Rect2(16, 16, NOTIFY_WIDTH, 200))
+	_notify_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_notify_box)
+
+	_help = _label(root, "Help", 15)
+	_place(_help, Vector2(0, 1), Rect2(16, -34, 1200, 24))
+	refresh_help()
+	Settings.changed.connect(refresh_help)
+	Settings.changed.connect(_refresh_panel_hints)
+
+	_build_label = _label(root, "Build", 16)
+	_build_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_place(_build_label, Vector2(0.5, 1), Rect2(-350, -200, 700, 160))  # 왼쪽 아래 상태 막대와 겹치지 않게 폭 제한·줄바꿈
+	_build_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_build_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	_build_label.visible = false
+
+	_debug = _label(root, "Debug", 15)
+	_debug.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_place(_debug, Vector2(1, 0), Rect2(-516, 16, 500, 160))
+
+	_inv_panel = PanelContainer.new()
+	_inv_panel.name = "InventoryPanel"
+	_place(_inv_panel, Vector2(0.5, 0.5), Rect2(-240, -230, 480, 460))
+	_inv_panel.visible = false
+	root.add_child(_inv_panel)
+	var vb := VBoxContainer.new()
+	_inv_panel.add_child(vb)
+	var title := Label.new()
+	title.name = "InventoryTitle"
+	title.text = L.t("인벤토리")
+	title.add_theme_font_size_override("font_size", 20)
+	vb.add_child(title)
+	# 칸 격자(6열): 칸마다 아이콘과 개수, 고른 칸의 이름은 아래 줄에
+	_inv_list = ItemList.new()
+	_inv_list.name = "Slots"
+	_inv_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_inv_list.max_columns = INV_COLUMNS
+	_inv_list.same_column_width = true
+	_inv_list.fixed_column_width = SLOT_PX + 6
+	_inv_list.icon_mode = ItemList.ICON_MODE_TOP
+	_inv_list.fixed_icon_size = Vector2i(SLOT_PX, SLOT_PX)
+	_inv_list.max_text_lines = 1
+	_inv_list.add_theme_font_size_override("font_size", 14)
+	_inv_list.item_activated.connect(_on_inventory_activated)
+	_inv_list.item_selected.connect(func(_i: int) -> void: _refresh_inv_detail())
+	vb.add_child(_inv_list)
+	_inv_detail = Label.new()
+	_inv_detail.name = "SlotDetail"
+	_inv_detail.add_theme_font_size_override("font_size", 17)
+	vb.add_child(_inv_detail)
+	var inv_hint := Label.new()
+	L.set_text(inv_hint, "더블클릭/Enter: 먹기·마시기·장착")
+	vb.add_child(inv_hint)
+
+	_craft_panel = PanelContainer.new()
+	_craft_panel.name = "CraftingPanel"
+	_place(_craft_panel, Vector2(0.5, 0.5), Rect2(-350, -290, 860, 580))  # 연구 줄이 길어(특히 영어) 오른쪽으로 넓힘. 왼쪽 끝은 상태 막대(왼쪽 아래)와 겹치지 않게 그대로
+	_craft_panel.visible = false
+	root.add_child(_craft_panel)
+	var cvb := VBoxContainer.new()
+	_craft_panel.add_child(cvb)
+	var ctitle := Label.new()
+	ctitle.name = "CraftingTitle"
+	ctitle.text = L.t("제작")
+	ctitle.add_theme_font_size_override("font_size", 20)
+	cvb.add_child(ctitle)
+	_craft_list = ItemList.new()
+	_craft_list.name = "Recipes"
+	_craft_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_craft_list.add_theme_font_size_override("font_size", 17)
+	_craft_list.fixed_icon_size = Vector2i(28, 28)
+	_craft_list.item_activated.connect(_on_recipe_activated)
+	cvb.add_child(_craft_list)
+	_research_title = Label.new()
+	L.set_text(_research_title, "연구  (작업대 근처 · 더블클릭/Enter로 연구)")
+	_research_title.add_theme_font_size_override("font_size", 20)
+	cvb.add_child(_research_title)
+	_research_list = ItemList.new()
+	_research_list.name = "Research"
+	_research_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_research_list.add_theme_font_size_override("font_size", 16)
+	_research_list.item_activated.connect(_on_research_activated)
+	cvb.add_child(_research_list)
+
+	_mach_panel = PanelContainer.new()
+	_mach_panel.name = "MachinePanel"
+	_place(_mach_panel, Vector2(0.5, 0.5), Rect2(-300, -250, 600, 500))
+	_mach_panel.visible = false
+	root.add_child(_mach_panel)
+	var mvb := VBoxContainer.new()
+	_mach_panel.add_child(mvb)
+	_mach_title = Label.new()
+	_mach_title.add_theme_font_size_override("font_size", 20)
+	mvb.add_child(_mach_title)
+	_mach_info = Label.new()
+	_mach_info.add_theme_font_size_override("font_size", 16)
+	_mach_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	mvb.add_child(_mach_info)
+	_mach_list = ItemList.new()
+	_mach_list.name = "MachineActions"
+	_mach_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_mach_list.add_theme_font_size_override("font_size", 17)
+	_mach_list.fixed_icon_size = Vector2i(28, 28)
+	_mach_list.item_activated.connect(_on_machine_action)
+	mvb.add_child(_mach_list)
+	var mhint := Label.new()
+	mhint.name = "MachineHint"
+	mhint.text = L.t("더블클릭/Enter: 실행")
+	mvb.add_child(mhint)
+
+	var bars := VBoxContainer.new()
+	bars.name = "Bars"
+	_place(bars, Vector2(0, 1), Rect2(16, -170, 260, 128))
+	bars.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(bars)
+	for spec: Array in [["health", "체력", Color("c0392b")], ["hunger", "허기", Color("d68910")], ["thirst", "갈증", Color("2e86c1")], ["stamina", "스태미나", Color("d4ac0d")]]:
+		var row := HBoxContainer.new()
+		bars.add_child(row)
+		var l := Label.new()
+		L.set_text(l, spec[1])
+		l.custom_minimum_size = Vector2(70, 0)
+		l.add_theme_font_size_override("font_size", 14)
+		l.add_theme_color_override("font_outline_color", Color.BLACK)
+		l.add_theme_constant_override("outline_size", 3)
+		row.add_child(l)
+		var bar := ProgressBar.new()
+		bar.custom_minimum_size = Vector2(180, 18)
+		bar.show_percentage = false
+		bar.max_value = 100
+		var fill := StyleBoxFlat.new()
+		fill.bg_color = spec[2]
+		bar.add_theme_stylebox_override("fill", fill)
+		var bg := StyleBoxFlat.new()
+		bg.bg_color = Color(0, 0, 0, 0.55)
+		bar.add_theme_stylebox_override("background", bg)
+		row.add_child(bar)
+		_bars[spec[0]] = bar
+
+	_bleed_label = _label(root, "Bleeding", 18)
+	_place(_bleed_label, Vector2(0, 1), Rect2(290, -170, 200, 26))
+	L.set_text(_bleed_label, "출혈 중 (붕대 필요)")
+	_bleed_label.add_theme_color_override("font_color", Color("ff4d4d"))
+	_bleed_label.visible = false
+
+	_objective_label = _label(root, "Objective", 17)
+	_place(_objective_label, Vector2(0.5, 0), Rect2(-320, 42, 640, 56))  # 시계 아래(왼쪽 위는 알림)
+	_objective_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_objective_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.6))
+	_equip_label = _label(root, "Equipped", 16)
+	_place(_equip_label, Vector2(1, 1), Rect2(-316, -64, 300, 26))
+	_equip_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_equip_label.text = L.t("장착: 맨손")
+
+	_clock_label = _label(root, "Clock", 18)
+	_clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_place(_clock_label, Vector2(0.5, 0), Rect2(-250, 12, 500, 28))
+
+	_temp_label = _label(root, "BodyTemp", 15)
+	_place(_temp_label, Vector2(0, 1), Rect2(16, -196, 400, 24))
+
+	_damage_flash = ColorRect.new()
+	_damage_flash.name = "DamageFlash"
+	_damage_flash.color = Color(0.8, 0, 0, 0)
+	_damage_flash.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_damage_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_damage_flash)
+
+	_death_overlay = ColorRect.new()
+	_death_overlay.name = "DeathOverlay"
+	_death_overlay.color = Color(0.15, 0, 0, 0.75)
+	_death_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_death_overlay.visible = false
+	root.add_child(_death_overlay)
+	var dl := Label.new()
+	L.set_text(dl, "사망했습니다\nR 키(게임패드 A)를 눌러 시작 위치에서 다시 시작")
+	dl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	dl.add_theme_font_size_override("font_size", 30)
+	_place(dl, Vector2(0.5, 0.5), Rect2(-300, -50, 600, 100))
+	_death_overlay.add_child(dl)
+
+
+## 앵커 한 점(0~1 비율)을 기준으로 rect만큼 떨어진 곳에 고정한다. 창 크기가 바뀌어도 유지된다.
+func _place(c: Control, anchor: Vector2, rect: Rect2) -> void:
+	c.anchor_left = anchor.x
+	c.anchor_right = anchor.x
+	c.anchor_top = anchor.y
+	c.anchor_bottom = anchor.y
+	c.offset_left = rect.position.x
+	c.offset_top = rect.position.y
+	c.offset_right = rect.position.x + rect.size.x
+	c.offset_bottom = rect.position.y + rect.size.y
+
+
+func _label(parent: Node, n: String, font_size: int) -> Label:
+	var l := Label.new()
+	l.name = n
+	l.add_theme_font_size_override("font_size", font_size)
+	l.add_theme_color_override("font_outline_color", Color.BLACK)
+	l.add_theme_constant_override("outline_size", 4)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(l)
+	return l
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("quick_save"):
+		SaveSystem.save_game("quicksave")
+	elif event.is_action_pressed("quick_load"):
+		SaveSystem.load_game("quicksave")
+	elif machine_open and (event.is_action_pressed("interact") or event.is_action_pressed("release_mouse") or event.is_action_pressed("toggle_inventory") or event.is_action_pressed("ui_cancel")):
+		if Engine.get_process_frames() != _mach_opened_frame:
+			close_machine()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("toggle_inventory"):
+		set_inventory_open(not inventory_open)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("toggle_crafting"):
+		set_crafting_open(not crafting_open)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("ui_cancel") and (inventory_open or crafting_open):
+		# 게임패드 B(키보드 Esc는 위 release_mouse가 먼저 처리)
+		set_inventory_open(false)
+		set_crafting_open(false)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("toggle_debug"):
+		debug_visible = not debug_visible
+		_debug.visible = debug_visible
+	elif event.is_action_pressed("release_mouse"):
+		if inventory_open:
+			set_inventory_open(false)
+		elif crafting_open:
+			set_crafting_open(false)
+		else:
+			var pm := get_tree().get_first_node_in_group("pause_menu") as PauseMenu
+			if pm != null:
+				pm.open()
+				get_viewport().set_input_as_handled()
+			else:
+				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif event is InputEventMouseButton and event.pressed and not inventory_open and not crafting_open and not machine_open:
+		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			get_viewport().set_input_as_handled()
+
+
+func set_inventory_open(open: bool) -> void:
+	if open and machine_open:
+		close_machine()
+	if open and crafting_open:
+		set_crafting_open(false)
+	if inventory_open != open:
+		Sfx.play_ui("ui_click")
+	inventory_open = open
+	_inv_panel.visible = open
+	if open:
+		_refresh_inventory()
+		_inv_list.grab_focus()
+	_update_ui_blocking()
+
+
+func set_crafting_open(open: bool) -> void:
+	if open and machine_open:
+		close_machine()
+	if open and inventory_open:
+		set_inventory_open(false)
+	if crafting_open != open:
+		Sfx.play_ui("ui_click")
+	crafting_open = open
+	_craft_panel.visible = open
+	if open:
+		_refresh_crafting()
+		_craft_list.grab_focus()
+	_update_ui_blocking()
+
+
+func _update_ui_blocking() -> void:
+	var blocking := inventory_open or crafting_open or machine_open
+	_prompt.visible = not blocking
+	_objective_label.visible = not blocking  # 창과 겹치지 않게
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if blocking else Input.MOUSE_MODE_CAPTURED
+	EventBus.ui_blocking_changed.emit(blocking)
+
+
+# --- 기계 창 ---
+
+func open_machine(piece: Node) -> void:
+	if not piece is StructurePiece:
+		return
+	if bool(MachineDB.get_def(piece.type).get("workbench", false)):
+		set_crafting_open(true)  # 작업대는 제작·연구 창
+		return
+	if inventory_open:
+		set_inventory_open(false)
+	if crafting_open:
+		set_crafting_open(false)
+	_mach_piece = piece
+	_mach_survivor = null
+	machine_open = true
+	_place(_mach_panel, Vector2(0.5, 0.5), Rect2(-300, -250, 600, 500))
+	Sfx.play_ui("ui_click")
+	_mach_opened_frame = Engine.get_process_frames()
+	_mach_panel.visible = true
+	refresh_machine()
+	_mach_list.grab_focus()
+	_update_ui_blocking()
+
+
+## 생존자 교환 창(기계 창 틀을 함께 쓴다).
+func open_survivor(survivor: Node) -> void:
+	if not survivor is Survivor:
+		return
+	if inventory_open:
+		set_inventory_open(false)
+	if crafting_open:
+		set_crafting_open(false)
+	_mach_piece = null
+	_mach_survivor = survivor
+	machine_open = true
+	# 교환 줄이 길어 넓힌다(왼쪽 끝은 왼쪽 아래 상태 막대와 겹치지 않게 그대로, 오른쪽으로만)
+	_place(_mach_panel, Vector2(0.5, 0.5), Rect2(-350, -250, 800, 500))
+	Sfx.play_ui("ui_click")
+	_mach_opened_frame = Engine.get_process_frames()
+	_mach_panel.visible = true
+	refresh_machine()
+	_mach_list.grab_focus()
+	_update_ui_blocking()
+
+
+func close_machine() -> void:
+	machine_open = false
+	_mach_piece = null
+	_mach_survivor = null
+	_mach_panel.visible = false
+	_update_ui_blocking()
+
+
+func refresh_machine() -> void:
+	var p := _player()
+	if _mach_survivor != null:
+		_refresh_survivor(p)
+		return
+	var fs := get_tree().get_first_node_in_group("factory_system") as FactorySystem
+	if fs == null or _mach_piece == null or not is_instance_valid(_mach_piece) or fs.machine_piece(_mach_piece.piece_id) != _mach_piece:
+		close_machine()
+		return
+	var info := fs.panel_info(_mach_piece.piece_id, p.inventory if p != null else null, p.tech if p != null else null)
+	_mach_title.text = L.t("%s  (내구도 %d/%d)") % [info.get("title", ""), roundi(_mach_piece.hp), roundi(_mach_piece.max_hp())]
+	_mach_info.text = "\n".join(info.get("lines", PackedStringArray()))
+	var sel := _mach_list.get_selected_items()
+	var keep := sel[0] if not sel.is_empty() else -1
+	_mach_actions = info.get("actions", [])
+	_mach_list.clear()
+	for a: Dictionary in _mach_actions:
+		_mach_list.add_item(str(a["label"]), ItemDB.get_icon(str(a.get("item", ""))) if a.has("item") else null)
+	if keep >= 0 and keep < _mach_list.item_count:
+		_mach_list.select(keep)
+
+
+func _refresh_survivor(p: Node) -> void:
+	if not is_instance_valid(_mach_survivor) or not _mach_survivor.is_inside_tree():
+		close_machine()
+		return
+	var info := _mach_survivor.panel_info(p.inventory if p != null else null)
+	_mach_title.text = str(info.get("title", ""))
+	_mach_info.text = "\n".join(info.get("lines", PackedStringArray()))
+	var sel := _mach_list.get_selected_items()
+	var keep := sel[0] if not sel.is_empty() else -1
+	_mach_actions = info.get("actions", [])
+	_mach_list.clear()
+	for a: Dictionary in _mach_actions:
+		var i := _mach_list.add_item(str(a["label"]), ItemDB.get_icon(str(a.get("item", ""))) if a.has("item") else null)
+		_mach_list.set_item_custom_fg_color(i, Color(0.95, 0.95, 0.9) if bool(a.get("ok", true)) else Color(0.55, 0.55, 0.55))
+	if keep >= 0 and keep < _mach_list.item_count:
+		_mach_list.select(keep)
+
+
+## 기계 창 동작 문구들(테스트·도구용).
+func get_machine_lines() -> PackedStringArray:
+	var out: PackedStringArray = []
+	for i in _mach_list.item_count:
+		out.append(_mach_list.get_item_text(i))
+	return out
+
+
+func _on_machine_action(index: int) -> void:
+	var p := _player()
+	if p == null or index < 0 or index >= _mach_actions.size() or (_mach_piece == null and _mach_survivor == null):
+		return
+	var a: Dictionary = _mach_actions[index]
+	Sfx.play_ui("ui_click")
+	match str(a.get("kind", "")):
+		"trade":
+			GameCommands.request_trade(p, _mach_survivor, int(a["index"]))
+		"insert":
+			GameCommands.request_machine_insert(p, _mach_piece, str(a["item"]))
+		"take":
+			GameCommands.request_machine_take(p, _mach_piece, str(a["item"]))
+		"recipe":
+			GameCommands.request_machine_recipe(p, _mach_piece, str(a["recipe"]))
+		"toggle":
+			GameCommands.request_machine_toggle(p, _mach_piece)
+		"call_rescue":
+			GameCommands.request_call_rescue(p, _mach_piece)
+	refresh_machine()
+
+
+func _player() -> Node:
+	return get_tree().get_first_node_in_group("player")
+
+
+func _on_inventory_activated(index: int) -> void:
+	var p := _player()
+	if p != null:
+		GameCommands.request_use_slot(p, index)
+		_refresh_inventory()
+
+
+func _on_recipe_activated(index: int) -> void:
+	var p := _player()
+	if p != null:
+		GameCommands.request_craft(p, _craft_list.get_item_metadata(index))
+		_refresh_crafting()
+
+
+func _refresh_crafting() -> void:
+	_craft_list.clear()
+	var p := _player()
+	for id in CraftingDB.get_recipe_ids():
+		var need: String = p.tech.lock_reason("recipes", id) if p != null else ""
+		var ok: bool = p != null and need.is_empty() and CraftingDB.has_inputs(p.inventory, id)
+		var tag := L.t("[연구 필요: %s]") % need if not need.is_empty() else (L.t("[가능]") if ok else L.t("[재료 부족]"))
+		var i := _craft_list.add_item("%s  ←  %s   %s" % [CraftingDB.get_display_name(id), CraftingDB.describe_inputs(id), tag], _recipe_icon(id))
+		_craft_list.set_item_metadata(i, id)
+		_craft_list.set_item_custom_fg_color(i, Color(0.95, 0.95, 0.9) if ok else (Color(0.5, 0.5, 0.5) if need.is_empty() else Color(0.55, 0.45, 0.35)))
+	_refresh_research()
+
+
+## 연구 목록: 새 게임(진행 요소 켜짐)에서만 보인다.
+func _refresh_research() -> void:
+	_research_list.clear()
+	var p := _player()
+	var on: bool = p != null and p.tech.enabled
+	_research_title.visible = on
+	_research_list.visible = on
+	if not on:
+		return
+	var fs := get_tree().get_first_node_in_group("factory_system") as FactorySystem
+	var near: bool = fs != null and fs.has_machine_near("workbench", p.global_position, TechDB.workbench_range)
+	for id in TechDB.order:
+		var t := TechDB.get_tech(id)
+		if t["start"]:
+			continue
+		var tag := ""
+		var ok := false
+		if p.tech.unlocked.has(id):
+			tag = L.t("[완료]")
+		else:
+			var block: String = p.tech.research_block(id)
+			if not block.is_empty():
+				tag = "[%s]" % block
+			elif not near:
+				tag = L.t("[작업대 근처에서]")
+			else:
+				var has_all := true
+				for item: String in t["cost"]:
+					has_all = has_all and p.inventory.count_item(item) >= int(t["cost"][item])
+				ok = has_all
+				tag = L.t("[연구 가능]") if has_all else L.t("[재료 부족]")
+		var i := _research_list.add_item("%s — %s  ←  %s   %s" % [L.t(t["name"]), L.t(t["desc"]), StructureDB.cost_text(t["cost"]), tag])
+		_research_list.set_item_metadata(i, id)
+		_research_list.set_item_custom_fg_color(i, Color(0.6, 0.85, 0.6) if p.tech.unlocked.has(id) else (Color(0.95, 0.95, 0.9) if ok else Color(0.5, 0.5, 0.5)))
+
+
+func _on_research_activated(index: int) -> void:
+	var p := _player()
+	if p != null:
+		GameCommands.request_research(p, _research_list.get_item_metadata(index))
+		_refresh_crafting()
+
+
+func get_research_lines() -> PackedStringArray:
+	var out: PackedStringArray = []
+	for i in _research_list.item_count:
+		out.append(_research_list.get_item_text(i))
+	return out
+
+
+func get_clock_text() -> String:
+	return _clock_label.text
+
+
+func get_crafting_lines() -> PackedStringArray:
+	var out: PackedStringArray = []
+	for i in _craft_list.item_count:
+		out.append(_craft_list.get_item_text(i))
+	return out
+
+
+func is_death_screen_visible() -> bool:
+	return _death_overlay.visible
+
+
+func _set_dead(dead: bool) -> void:
+	_death_overlay.visible = dead
+	if dead:
+		set_inventory_open(false)
+		set_crafting_open(false)
+		if DisplayServer.get_name() != "headless":
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _on_player_damaged(amount: float) -> void:
+	_damage_flash.color.a = clampf(0.15 + amount / 60.0, 0.15, 0.5)
+	var tw := create_tween()
+	tw.tween_property(_damage_flash, "color:a", 0.0, 0.4)
+
+
+func _on_equipped_changed(_item_id: String) -> void:
+	refresh_equip_label()
+
+
+## 첫 목표(튜토리얼) 줄. 첫 목표를 다 하면 최종 목표(구조 요청) 줄로 바뀐다.
+## 첫 목표 안내가 꺼진 예전 저장은 구조를 요청한 뒤에만(남은 시간) 보인다.
+func refresh_objective() -> void:
+	var p := _player()
+	var text := ""
+	if p != null and p.get("objectives") != null:
+		var obj: Objectives = p.objectives
+		text = obj.display_text()
+		var eg := get_tree().get_first_node_in_group(Endgame.GROUP) as Endgame if is_inside_tree() else null
+		if eg != null:
+			if obj.is_finished():
+				text = L.t("구조 완료! 이제 자유롭게 살아남으세요") if eg.rescued else eg.hud_text()
+			elif not obj.active and eg.called and not eg.rescued:
+				text = eg.hud_text()
+	_objective_label.text = text
+
+
+## 언어를 바꾸면 한 번만 정한 글자(L.set_text)와 목록·안내를 다시 쓴다. 알림·바라보는 대상 안내는 다음에 바뀔 때 새 언어로 나온다.
+func _on_language_changed() -> void:
+	L.retranslate(self)
+	refresh_help()
+	_refresh_panel_hints()
+	refresh_objective()
+	refresh_equip_label()
+	if inventory_open:
+		_refresh_inventory()
+	if crafting_open:
+		_refresh_crafting()
+	if machine_open:
+		refresh_machine()
+
+
+func get_objective_text() -> String:
+	return _objective_label.text
+
+
+## "장착: 권총 8/12 (예비 20)" — 총이면 탄창/최대(인벤토리 탄약), 재장전 중이면 표시.
+func refresh_equip_label() -> void:
+	var p := _player()
+	var id: String = p.equipped_id if p != null else ""
+	var text := L.t("장착: ") + (L.t("맨손") if id.is_empty() else ItemDB.get_display_name(id))
+	var g := ItemDB.get_gun(id)
+	if not g.is_empty() and p != null:
+		text += L.t("  %d/%d (예비 %d)") % [p.get_mag(id), int(g["magazine"]), p.inventory.count_item(str(g["ammo"]))]
+		if p.is_reloading():
+			text += L.t("  재장전 중")
+	_equip_label.text = text
+
+
+func show_notification(text: String) -> void:
+	var l := _label(_notify_box, "Note", 17)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.text = text
+	var tw := create_tween()
+	tw.tween_interval(NOTIFY_SECONDS)
+	tw.tween_property(l, "modulate:a", 0.0, 0.5)
+	tw.tween_callback(l.queue_free)
+	while _notify_box.get_child_count() > 6:
+		var old := _notify_box.get_child(0)
+		_notify_box.remove_child(old)
+		old.queue_free()
+
+
+func get_prompt_text() -> String:
+	return _prompt.text
+
+
+## 칸마다 "번호. 이름  x개수"(빈 칸 "-"): 칸 아이콘의 말풍선 글과 같다(시험·도구용).
+func get_inventory_lines() -> PackedStringArray:
+	var out: PackedStringArray = []
+	for i in _inv_list.item_count:
+		var tip := _inv_list.get_item_tooltip(i) if _inv_list.is_item_tooltip_enabled(i) else ""
+		out.append("%2d.  %s" % [i + 1, tip if not tip.is_empty() else "-"])
+	return out
+
+
+func _on_focus_changed(prompt: String) -> void:
+	_prompt.text = prompt.replace("[E]", "[%s]" % InputSetup.first_key("interact"))
+
+
+## 화면 아래 조작 안내(바꾼 키 반영).
+func refresh_help() -> void:
+	var k := InputSetup.first_key
+	var move := "%s%s%s%s" % [k.call("move_forward"), k.call("move_left"), k.call("move_back"), k.call("move_right")]
+	_help.text = L.t("%s 이동 · %s 달리기 · %s 점프 · 좌클릭 공격 · %s 재장전 · %s 줍기/채집/뒤지기 · %s 건축 · %s 인벤토리 · %s 제작 · %s 저장 · %s 불러오기 · F3 정보 · Esc 메뉴") % [
+		move, k.call("sprint"), k.call("jump"), k.call("reload"), k.call("interact"), k.call("toggle_build"),
+		k.call("toggle_inventory"), k.call("toggle_crafting"), k.call("quick_save"), k.call("quick_load")]
+
+
+func get_help_text() -> String:
+	return _help.text
+
+
+## 창 제목의 닫기 안내(바꾼 키 반영, 게임패드는 B).
+func _refresh_panel_hints() -> void:
+	var k := InputSetup.first_key
+	var inv_t := _inv_panel.find_child("InventoryTitle", true, false) as Label
+	if inv_t != null:
+		inv_t.text = L.t("인벤토리  (%s·Esc 닫기 · 더블클릭/Enter 사용)") % k.call("toggle_inventory")
+	var craft_t := _craft_panel.find_child("CraftingTitle", true, false) as Label
+	if craft_t != null:
+		craft_t.text = L.t("제작  (%s·Esc 닫기 · 더블클릭/Enter로 제작)") % k.call("toggle_crafting")
+	var mh := _mach_panel.find_child("MachineHint", true, false) as Label
+	if mh != null:
+		mh.text = L.t("더블클릭/Enter: 실행 · %s/Esc: 닫기") % k.call("interact")
+
+
+func _on_inventory_changed(inv: Inventory) -> void:
+	_last_inventory = inv
+	refresh_equip_label()  # 예비 탄약 수
+	refresh_objective()  # 모은 개수
+	if inventory_open:
+		_refresh_inventory()
+	if crafting_open:
+		_refresh_crafting()
+
+
+func _refresh_inventory() -> void:
+	var keep := _inv_list.get_selected_items()
+	_inv_list.clear()
+	if _last_inventory == null:
+		var p := get_tree().get_first_node_in_group("player")
+		if p != null:
+			_last_inventory = p.inventory
+	if _last_inventory == null:
+		return
+	for i in _last_inventory.slot_count:
+		var s: Variant = _last_inventory.get_slot(i)
+		if s == null:
+			_inv_list.add_item("", slot_texture(""))
+			_inv_list.set_item_tooltip_enabled(i, false)
+		else:
+			var n: int = s["count"]
+			_inv_list.add_item("x%d" % n if n > 1 else " ", slot_texture(s["id"]))
+			_inv_list.set_item_tooltip(i, "%s  x%d" % [ItemDB.get_display_name(s["id"]), n])
+	if not keep.is_empty() and keep[0] < _inv_list.item_count:
+		_inv_list.select(keep[0])
+	_refresh_inv_detail()
+
+
+## 고른 칸의 이름·개수(아래 줄).
+func _refresh_inv_detail() -> void:
+	var sel := _inv_list.get_selected_items()
+	var s: Variant = _last_inventory.get_slot(sel[0]) if not sel.is_empty() and _last_inventory != null else null
+	_inv_detail.text = "%s  x%d" % [ItemDB.get_display_name(s["id"]), s["count"]] if s != null else ""
+
+
+## 인벤토리 칸 그림: 어두운 칸 테두리 위에 아이템 아이콘(없는 아이템은 아이템 색 네모).
+func slot_texture(item_id: String) -> Texture2D:
+	if _slot_tex.has(item_id):
+		return _slot_tex[item_id]
+	var img := Image.create(SLOT_PX, SLOT_PX, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.32, 0.34, 0.37, 0.9))
+	img.fill_rect(Rect2i(2, 2, SLOT_PX - 4, SLOT_PX - 4), Color(0.1, 0.11, 0.12, 0.9))
+	if not item_id.is_empty():
+		var icon := ItemDB.get_icon_image(item_id)
+		if icon != null:
+			var ii := icon.duplicate() as Image  # 원본(공유)을 줄이지 않게 복사
+			ii.resize(SLOT_PX - 8, SLOT_PX - 8, Image.INTERPOLATE_LANCZOS)
+			img.blend_rect(ii, Rect2i(Vector2i.ZERO, ii.get_size()), Vector2i(4, 4))
+		else:
+			img.fill_rect(Rect2i(14, 14, SLOT_PX - 28, SLOT_PX - 28), ItemDB.get_color(item_id))
+	var tex := ImageTexture.create_from_image(img)
+	_slot_tex[item_id] = tex
+	return tex
+
+
+## 제작 목록 아이콘 = 만들어지는 첫 아이템.
+func _recipe_icon(recipe_id: String) -> Texture2D:
+	var outs: Dictionary = CraftingDB.get_recipe(recipe_id).get("outputs", {})
+	return ItemDB.get_icon(str(outs.keys()[0])) if not outs.is_empty() else null
+
+
+func _process(delta: float) -> void:
+	var pl := _player()
+	if machine_open:
+		_mach_refresh -= delta
+		if _mach_refresh <= 0.0:
+			_mach_refresh = 0.3
+			if pl != null and _mach_piece != null and is_instance_valid(_mach_piece) and pl.get_eye_position().distance_to(_mach_piece.global_position) > 6.0:
+				close_machine()
+			elif pl != null and _mach_survivor != null and is_instance_valid(_mach_survivor) and pl.get_eye_position().distance_to(_mach_survivor.global_position) > 6.0:
+				close_machine()
+			else:
+				refresh_machine()
+	var bm: BuildMode = pl.get("build") if pl != null else null
+	_build_label.visible = bm != null and bm.active
+	if _build_label.visible:
+		_build_label.text = "\n".join(bm.status_lines())
+	if pl != null and pl.get("stats") != null:
+		var st: SurvivalStats = pl.stats
+		_bars["health"].value = st.health
+		_bars["hunger"].value = st.hunger
+		_bars["thirst"].value = st.thirst
+		_bars["stamina"].value = st.stamina
+		_bleed_label.visible = st.bleeding
+		var state := ""
+		if st.is_hypothermic():
+			state = L.t("  저체온! 체력 감소")
+		elif st.is_cold():
+			state = L.t("  추움")
+		elif st.is_hot():
+			state = L.t("  더움")
+		_temp_label.text = L.t("체온 %.1f°C%s") % [st.body_temp, state]
+		_temp_label.add_theme_color_override("font_color", Color("7fb3ff") if st.is_cold() else (Color("ff9f43") if st.is_hot() else Color.WHITE))
+	_objective_refresh -= delta
+	if _objective_refresh <= 0.0:
+		_objective_refresh = 0.5  # 최종 목표 남은 시간·부품 수
+		var eg := get_tree().get_first_node_in_group(Endgame.GROUP) as Endgame
+		if eg != null and eg.called and not eg.rescued:
+			refresh_objective()
+	var rd := get_tree().get_first_node_in_group("raid_director") as RaidDirector
+	var raid_txt := rd.hud_text() if rd != null else ""
+	_clock_label.text = L.t("%s · %s · 기온 %.0f°C%s%s") % [WorldTime.format_clock(), WorldTime.weather_name(), WorldTime.ambient_temperature(), L.t("  (밤)") if WorldTime.is_night() else "", raid_txt]
+	if not debug_visible:
+		return
+	var p := pl as Node3D
+	var pos := p.global_position if p != null else Vector3.ZERO
+	var zs := get_tree().get_first_node_in_group("zombie_spawner")
+	var area := ""
+	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
+	if cm != null:
+		area = L.t("\n지역 %s · 청크 %d개") % [cm.gen.area_name(pos.x, pos.z), cm.chunks.size()]
+	_debug.text = L.t("FPS %d\n렌더러 %s · %s\nGPU %s\n위치 %.1f, %.1f, %.1f\n네이티브 모듈 %s\n좀비 %d%s") % [
+		Engine.get_frames_per_second(),
+		RenderingServer.get_current_rendering_method(),
+		RenderingServer.get_current_rendering_driver_name(),
+		RenderingServer.get_video_adapter_name(),
+		pos.x, pos.y, pos.z,
+		NativeStatus.describe(),
+		zs.active_count() if zs != null else 0,
+		area,
+	]

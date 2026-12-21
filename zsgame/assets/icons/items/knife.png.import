@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://bcvcsiw0r81ut"
+path="res://.godot/imported/knife.png-cbe27a9e45f29c753c00ea0d2d5b1dff.image"
+
+[deps]
+
+source_file="res://assets/icons/items/knife.png"
+dest_files=["res://.godot/imported/knife.png-cbe27a9e45f29c753c00ea0d2d5b1dff.image"]
+
+[params]
+

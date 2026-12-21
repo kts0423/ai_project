@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://d3xod4wrw2ooy"
+path="res://.godot/imported/cloth.png-32ecf988d646f2ce4286afeb7f0f96e8.image"
+
+[deps]
+
+source_file="res://assets/icons/items/cloth.png"
+dest_files=["res://.godot/imported/cloth.png-32ecf988d646f2ce4286afeb7f0f96e8.image"]
+
+[params]
+

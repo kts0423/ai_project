@@ -1,0 +1,24 @@
+{
+	"_comment": "배경 음악. 곡 파일은 assets/music/<file>.ogg (tools/gen_music.py로 직접 작곡·합성, 외부 음원 없음). moods: 상황별 곡 목록(같은 곡 연속 피함). 시간은 실제 초. first_delay: 월드에 들어와 첫 곡까지, gap: 곡이 끝나고 다음 곡까지, after_raid_gap: 습격 음악이 끝나고(또는 부활 뒤) 다음 곡까지, switch_gap: 낮↔밤이 바뀌어 곡을 멈춘 뒤 다음 곡까지.",
+	"tracks": {
+		"menu_theme": {"file": "menu_theme", "loop": true, "volume_db": -3.0},
+		"day_fields": {"file": "day_fields", "loop": false, "volume_db": -4.0},
+		"day_road": {"file": "day_road", "loop": false, "volume_db": -4.0},
+		"night_dark": {"file": "night_dark", "loop": false, "volume_db": -3.0},
+		"raid_pulse": {"file": "raid_pulse", "loop": true, "volume_db": -2.0}
+	},
+	"moods": {
+		"menu": ["menu_theme"],
+		"day": ["day_fields", "day_road"],
+		"night": ["night_dark"],
+		"raid": ["raid_pulse"]
+	},
+	"fade_in": 3.0,
+	"fade_out": 4.0,
+	"raid_fade_in": 1.0,
+	"quick_fade_out": 1.2,
+	"first_delay": [15.0, 40.0],
+	"gap": [90.0, 210.0],
+	"after_raid_gap": [30.0, 60.0],
+	"switch_gap": [8.0, 20.0]
+}

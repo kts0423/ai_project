@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://puh57mjirtdd"
+path="res://.godot/imported/painkillers.png-9650d0dbf93cdc73235c87f7d709d832.image"
+
+[deps]
+
+source_file="res://assets/icons/items/painkillers.png"
+dest_files=["res://.godot/imported/painkillers.png-9650d0dbf93cdc73235c87f7d709d832.image"]
+
+[params]
+

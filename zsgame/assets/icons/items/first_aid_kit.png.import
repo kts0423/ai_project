@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://41nbbd0ysdic"
+path="res://.godot/imported/first_aid_kit.png-4aefd392d9562034904b1c9f0864caee.image"
+
+[deps]
+
+source_file="res://assets/icons/items/first_aid_kit.png"
+dest_files=["res://.godot/imported/first_aid_kit.png-4aefd392d9562034904b1c9f0864caee.image"]
+
+[params]
+

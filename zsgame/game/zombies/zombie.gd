@@ -1,0 +1,891 @@
+## 좀비 AI: 시야(거리·시야각·가림 판정)와 소리로 플레이어를 찾고, 길찾기로 추적해 공격한다.
+## 생각(판단)은 거리별 간격으로만 하고 이동은 매 물리 프레임 처리한다(대량 처리 최적화).
+## 스포너가 개체를 재사용하므로 죽어도 삭제하지 않고 비활성화한다.
+class_name Zombie
+extends CharacterBody3D
+
+enum State { IDLE, WANDER, INVESTIGATE, CHASE, ATTACK, DEAD, INACTIVE }
+
+const LAYER_WORLD := 1
+const LAYER_STRUCTURE := 16
+const EYE_HEIGHT := 1.6
+const NEAR_FEEL_RADIUS := 2.5
+const LOSE_TARGET_SEC := 6.0
+const WANDER_RADIUS := 8.0
+const CORPSE_SEC := 3.0
+const BLOCKED_BEFORE_BASH := 0.4
+const STALL_BEFORE_STEP := 0.15  # 건축물에 닿은 채 거의 못 움직이면 이만큼 뒤 턱 오르기를 억지로 시도
+## 낮은 턱 오르기(토대 가장자리·계단 한 칸). 길찾기 agent_max_climb 0.5보다 낮게.
+const STEP_HEIGHT := 0.45
+const STEP_FORWARD := 0.3
+## 길찾기로는 목표에 못 가는데(건축물로 막힘) 소리를 들었으면 이만큼(초) 곧장 밀고 간다 → 막히면 부숨
+const UNREACHABLE_PUSH_SEC := 3.0
+const BASH_NOISE := 6.0
+
+var type_id := "walker"
+var cfg: Dictionary = {}
+var health := 1.0
+var state := State.INACTIVE
+var last_known_pos := Vector3.ZERO
+var home := Vector3.ZERO
+## 마지막 판단 시각 기준 남은 시간들
+var think_left := 0.0
+var attack_left := 0.0
+var lost_sight_for := 0.0
+var idle_left := 0.0
+var corpse_left := 0.0
+var think_count := 0
+
+var _player: Node3D
+## 길을 막은 건축물(부수는 중)
+var bash_target: StructurePiece
+var bash_hits := 0
+var _blocked_time := 0.0
+var _stall_time := 0.0
+var _push_left := -1.0  # 길이 끊긴 목표로 곧장 밀고 가는 남은 시간(-1 = 아직 시작 안 함)
+## 습격 좀비: 플레이어 위치를 계속 알고 찾아온다
+var hunting := false
+const HUNT_SPEED_RATIO := 0.75
+## 특수 능력(data/zombies.json "special")
+var screams := 0
+var scream_left := 0.0
+var fuse_left := -1.0
+var exploded := false
+## 다음 신음 소리까지 남은 시간
+var groan_left := 0.0
+const GROAN_MIN_SEC := 5.0
+const BASH_FX := {"wood": "chips_wood", "stone": "chips_stone", "metal": "chips_metal", "machine": "chips_metal"}
+const GROAN_MAX_SEC := 12.0
+var _rng := RandomNumberGenerator.new()
+var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
+## 몸 색(종류별). 재질은 같은 색·빛끼리 함께 쓴다(좀비마다 만들면 그리기 비용이 늘어난다).
+var _base_color := Color.WHITE
+var _meshes: Array[MeshInstance3D] = []
+static var _shared_mats: Dictionary = {}
+const NO_GLOW := Color(0, 0, 0, 0)
+const FUSE_GLOW := Color(1.0, 0.8, 0.1)
+const HIT_GLOW := Color(0.6, 0.0, 0.0)
+
+@onready var agent: NavigationAgent3D = $NavAgent
+@onready var visual: Node3D = $Visual
+@onready var _arm_l: Node3D = $Visual/ArmL
+@onready var _arm_r: Node3D = $Visual/ArmR
+@onready var _head: Node3D = $Visual/Head
+
+## 코드 애니메이션(모델 교체 전 임시): 걷기 흔들림·팔 휘젓기, 공격 시 팔 뻗기, 맞으면 뒤로 젖힘, 비명 시 고개 젖힘.
+## 플레이어에서 ANIM_DISTANCE 밖이면 계산하지 않는다.
+const ANIM_DISTANCE := 45.0
+const ANIM_FULL_RATE_DISTANCE := 12.0  # 이 안은 매 프레임, 25m까지 2프레임, 그 밖은 4프레임마다 뼈대 갱신
+const ANIM_HALF_RATE_DISTANCE := 25.0
+## 뼈대 모델 그림자: 스포너가 가까운 몇 마리만 켠다(set_shadow). 그림자 그리기는 LOD가 잘 안 내려가 삼각형이 많다.
+var _shadow_on := false
+var walk_phase := 0.0
+var attack_anim := 0.0
+var hit_anim := 0.0
+var scream_anim := 0.0
+var _arm_l_base: Transform3D
+var _arm_r_base: Transform3D
+var _head_base: Transform3D
+## 뼈대 모델(data/models.json "zombie", 종류마다 다른 모델). 없으면 도형 몸을 쓴다.
+var _anim: AnimationPlayer = null
+var _skel: Skeleton3D = null
+var _model_root: Node3D = null
+var _model_key := ""
+var _model_spec: Dictionary = {}  # 모델 설정(걷기·뛰기 기준 속도 포함)
+var _model_src_mat: Material = null  # 모델 원래 재질(텍스처). 종류 색·빛남은 이것을 복사해 입힌다.
+var _prim_meshes: Array[MeshInstance3D] = []
+var _anim_names: Dictionary = {}  # 동작(idle, walk, run, attack, attack_move, hit, death) -> 모델 안 애니메이션 이름
+var _oneshot := ""  # 한 번 재생 중인 동작(공격·맞음·죽음). 끝나면 걷기·서기로 돌아간다.
+var _last_attack_anim := 0.0
+var _last_hit_anim := 0.0
+var _head_bone := -1
+var _model_to_skel := Basis()  # 모델 공간(+Z 앞, +Y 위) → 뼈대 공간 방향 변환
+var _anim_dist := 0.0  # 플레이어까지 거리(애니메이션 갱신 빈도용)
+var _anim_accum := 0.0
+var _anim_tick := 0
+var _anim_stagger := 0
+
+
+func _ready() -> void:
+	add_to_group("zombies")
+	for m in visual.get_children():
+		if m is MeshInstance3D:
+			_meshes.append(m)
+			_prim_meshes.append(m)
+	_arm_l_base = _arm_l.transform
+	_arm_r_base = _arm_r.transform
+	_head_base = _head.transform
+	_anim_stagger = int(get_instance_id() % 4)
+	EventBus.noise_emitted.connect(hear_noise)
+	EventBus.zombie_bash_noise.connect(_on_bash_noise)
+	if state == State.INACTIVE:
+		_set_enabled(false)
+
+
+## 스포너가 호출: 종류를 정하고 위치에 세운다(재사용 포함).
+func activate(p_type: String, pos: Vector3, seed_value: int = 0) -> void:
+	type_id = p_type
+	cfg = ZombieDB.get_type(p_type)
+	if cfg.is_empty():
+		push_error("Zombie: 모르는 종류 %s" % p_type)
+		cfg = ZombieDB.get_type("walker")
+	_rng.seed = seed_value if seed_value != 0 else randi()
+	health = float(cfg["health"])
+	global_position = pos
+	home = pos
+	velocity = Vector3.ZERO
+	visual.rotation = Vector3.ZERO
+	_ensure_model()
+	_reset_pose()
+	visual.scale = base_visual_scale()
+	_base_color = Color.from_string(str(cfg.get("color", "#5d7a4a")), Color.DARK_OLIVE_GREEN)
+	attack_left = 0.0
+	lost_sight_for = 0.0
+	hunting = false
+	screams = 0
+	scream_left = 0.0
+	fuse_left = -1.0
+	exploded = false
+	bash_target = null
+	bash_hits = 0
+	_stall_time = 0.0
+	_set_look(NO_GLOW)
+	think_left = _rng.randf() * 0.2
+	idle_left = _rng.randf_range(0.5, 3.0)
+	groan_left = _rng.randf_range(1.0, GROAN_MAX_SEC)
+	_set_enabled(true)
+	_set_state(State.IDLE)
+
+
+func deactivate() -> void:
+	_set_state(State.INACTIVE)
+	_set_enabled(false)
+
+
+func is_active() -> bool:
+	return state != State.INACTIVE
+
+
+func is_dead() -> bool:
+	return state == State.DEAD
+
+
+func _set_enabled(on: bool) -> void:
+	visible = on
+	collision_layer = 8 if on else 0
+	collision_mask = (1 | 4 | 8 | LAYER_STRUCTURE) if on else 0
+	set_physics_process(on)
+
+
+func _set_state(s: State) -> void:
+	state = s
+	_push_left = -1.0
+	if s not in [State.CHASE, State.INVESTIGATE]:
+		bash_target = null
+		_blocked_time = 0.0
+
+
+func take_damage(amount: float, source: Node3D = null) -> void:
+	if state == State.DEAD or state == State.INACTIVE:
+		return
+	health -= amount
+	_flash()
+	hit_anim = 1.0
+	if health <= 0.0:
+		_die()
+		return
+	# 맞으면 공격자를 알아챈다
+	if source != null:
+		last_known_pos = source.global_position
+		if state != State.ATTACK:
+			_set_state(State.CHASE)
+			think_left = 0.0
+
+
+## 총알이 머리에 맞았는지: 맞은 높이가 목(머리 뼈 시작점) 위면 머리. 뼈대 모델이 없으면 기본 모양의 머리 구 아래쪽 기준.
+func is_head_hit(pos: Vector3) -> bool:
+	return pos.y >= head_bottom_y()
+
+
+func head_bottom_y() -> float:
+	if _skel != null and _head_bone >= 0:
+		return (_skel.global_transform * _skel.get_bone_global_pose(_head_bone).origin).y
+	return _head.global_position.y - 0.2 * visual.scale.y
+
+
+func hear_noise(pos: Vector3, radius: float) -> void:
+	if state in [State.DEAD, State.INACTIVE, State.CHASE, State.ATTACK]:
+		return
+	if global_position.distance_to(pos) <= radius * float(cfg.get("hearing_multiplier", 1.0)) * WorldTime.zombie_hearing_multiplier():
+		last_known_pos = pos
+		_set_state(State.INVESTIGATE)
+		think_left = 0.0
+
+
+## 지정한 곳으로 찾아가게 한다(습격·떠도는 무리 생성 직후).
+func go_investigate(pos: Vector3) -> void:
+	last_known_pos = pos
+	_set_state(State.INVESTIGATE)
+	agent.target_position = pos
+
+
+## 다른 좀비가 건축물을 부수는 소리: 그 좀비의 목표 지점으로 함께 몰려간다.
+## (소리 난 자리로 가면 도착 후 멈춰 버리므로 목표를 넘겨받는다. 자기 소리는 무시.)
+func _on_bash_noise(pos: Vector3, radius: float, target: Vector3, source: Node) -> void:
+	if source == self:
+		return
+	hear_noise(pos, radius)
+	if state == State.INVESTIGATE and last_known_pos == pos:
+		last_known_pos = target
+
+
+func special_kind() -> String:
+	return str(cfg.get("special", {}).get("kind", ""))
+
+
+func _special(key: String, default: Variant) -> Variant:
+	return cfg.get("special", {}).get(key, default)
+
+
+## 비명꾼: 플레이어를 보면 소리를 질러 주변 좀비를 부른다(횟수·간격 제한).
+func _try_scream() -> void:
+	if special_kind() != "scream" or scream_left > 0.0 or screams >= int(_special("max", 1)):
+		return
+	screams += 1
+	scream_left = float(_special("cooldown", 15.0))
+	scream_anim = 1.0
+	_flash_color(Color(0.9, 0.9, 0.9), 0.4)
+	EventBus.noise_emitted.emit(global_position, float(_special("radius", 40.0)))
+	EventBus.zombie_screamed.emit(global_position, int(_special("calls", 0)), self)
+
+
+## 자폭꾼: 가까이 오거나 막히면 심지에 불이 붙고 잠시 뒤 터진다.
+func _light_fuse() -> void:
+	if fuse_left >= 0.0 or exploded:
+		return
+	fuse_left = float(_special("fuse", 0.8))
+	_set_look(FUSE_GLOW)
+	Sfx.play("fuse", global_position + Vector3.UP)
+
+
+## 폭발: 주변 플레이어·건축물·좀비에게 거리에 따라 줄어드는 피해.
+func explode() -> void:
+	if exploded:
+		return
+	exploded = true
+	fuse_left = -1.0
+	var r := float(_special("radius", 4.0))
+	var center := global_position + Vector3.UP * 0.8
+	var p := _get_player()
+	if p != null and p.has_method("apply_damage"):
+		var d := center.distance_to(p.global_position + Vector3.UP * 0.9)
+		if d <= r:
+			p.apply_damage(float(_special("player_damage", 30.0)) * _falloff(d, r))
+	var params := PhysicsShapeQueryParameters3D.new()
+	var sphere := SphereShape3D.new()
+	sphere.radius = r
+	params.shape = sphere
+	params.transform = Transform3D(Basis(), center)
+	params.collision_mask = LAYER_STRUCTURE
+	var hit_pieces: Array = []
+	for h: Dictionary in get_world_3d().direct_space_state.intersect_shape(params, 32):
+		var c: Object = h.get("collider")
+		if c is StructurePiece and not hit_pieces.has(c):
+			hit_pieces.append(c)
+	var victims: Array = []
+	for n in get_tree().get_nodes_in_group("zombies"):
+		var z := n as Zombie
+		if z != null and z != self and z.is_active() and not z.is_dead() and z.global_position.distance_to(global_position) <= r:
+			victims.append(z)
+	for piece: StructurePiece in hit_pieces:
+		if is_instance_valid(piece):
+			var d := center.distance_to(piece.global_position + Vector3.UP * 1.0)
+			piece.apply_damage(float(_special("structure_damage", 100.0)) * _falloff(d, r + 1.5))
+	for z: Zombie in victims:
+		z.take_damage(float(_special("zombie_damage", 40.0)) * _falloff(z.global_position.distance_to(global_position), r))
+	EventBus.noise_emitted.emit(global_position, 22.0)
+	Sfx.play("explosion", center)
+	Fx.burst("explosion", center)
+	Fx.burst("smoke", center)
+	_spawn_blast(center, r)
+	if state != State.DEAD:
+		health = 0.0
+		_die()
+
+
+static func _falloff(d: float, r: float) -> float:
+	return clampf(1.0 - d / maxf(r, 0.01) * 0.6, 0.4, 1.0)
+
+
+func _spawn_blast(center: Vector3, r: float) -> void:
+	var root := get_parent()
+	if root == null:
+		return
+	var mi := MeshInstance3D.new()
+	var mesh := SphereMesh.new()
+	mesh.radius = 1.0
+	mesh.height = 2.0
+	mesh.radial_segments = 12
+	mesh.rings = 6
+	mi.mesh = mesh
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(1.0, 0.55, 0.1, 0.8)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mi)
+	mi.global_position = center
+	mi.scale = Vector3.ONE * 0.3
+	var tw := mi.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(mi, "scale", Vector3.ONE * r, 0.25)
+	tw.tween_property(m, "albedo_color:a", 0.0, 0.45)
+	tw.chain().tween_callback(mi.queue_free)
+
+
+func _flash_color(c: Color, sec: float) -> void:
+	_set_look(c)
+	var tw := create_tween()
+	tw.tween_interval(sec)
+	tw.tween_callback(_restore_look)
+
+
+## 잠깐 빛난 뒤 원래 모습(심지가 타는 중이면 노란 빛)으로.
+func _restore_look() -> void:
+	_set_look(FUSE_GLOW if fuse_left >= 0.0 and not exploded else NO_GLOW)
+
+
+## 종류에 맞는 뼈대 모델을 붙인다(풀에서 다른 종류로 다시 쓰면 모델을 바꾼다). 모델이 없으면 도형 몸.
+## 도형 팔·머리 노드는 숨긴 채 계속 계산한다(도형 모드와 같은 시험이 돌도록).
+func _ensure_model() -> void:
+	var ms := ModelLibrary.zombie_model_spec(type_id)
+	var key := str(ms.get("key", ""))
+	if key == _model_key and (key == "" or _anim != null):
+		return
+	if _model_root != null:
+		visual.remove_child(_model_root)
+		_model_root.free()
+	_model_root = null
+	_anim = null
+	_skel = null
+	_model_key = ""
+	_meshes.assign(_prim_meshes)
+	for m in _prim_meshes:
+		m.visible = true
+	if key == "":
+		return
+	var model := ModelLibrary.make_zombie_model(type_id)
+	if model.is_empty():
+		return
+	_model_root = model["root"]
+	visual.add_child(_model_root)
+	for m in _prim_meshes:
+		m.visible = false
+	_meshes.clear()
+	_meshes.append(model["mesh"])
+	_model_src_mat = (model["mesh"] as MeshInstance3D).mesh.surface_get_material(0)
+	_anim = model["player"]
+	_skel = model["skeleton"]
+	_anim_names = model["anims"]
+	_model_key = key
+	_model_spec = ms
+	_shadow_on = false
+	var spec := ModelLibrary.zombie_spec()
+	_head_bone = _skel.find_bone(str(spec.get("head_bone", "")))
+	# 모델 루트 → 뼈대까지의 회전(FBX는 Z 위 → Y 위 변환이 들어 있을 수 있다)
+	var b := Basis()
+	var n: Node = _skel
+	while n != null and n != _model_root:
+		if n is Node3D:
+			b = (n as Node3D).transform.basis.orthonormalized() * b
+		n = n.get_parent()
+	_model_to_skel = b.inverse()  # 모델 공간 = 캐릭터가 +Z를 보는 공간(Model 노드의 회전 전)
+
+
+## 몸 크기: scale(전체 배율) × model_width(뼈대 모델일 때 옆으로 넓힘, 지금은 쓰는 종류 없음).
+func base_visual_scale() -> Vector3:
+	var sc := float(cfg.get("scale", 1.0))
+	var w := float(cfg.get("model_width", 1.0)) if _anim != null else 1.0
+	return Vector3(sc * w, sc, sc * w)
+
+
+func has_model() -> bool:
+	return _anim != null
+
+
+## 지금 재생 중인 동작 이름(idle, walk, run, attack, attack_move, hit, death). 모델이 없으면 "". 시험용.
+func current_action() -> String:
+	if _anim == null:
+		return ""
+	if _oneshot != "":
+		return _oneshot
+	var cur := String(_anim.assigned_animation)
+	for action: String in _anim_names:
+		if _anim_names[action] == cur:
+			return action
+	return ""
+
+
+func _play_action(action: String, blend := 0.2) -> bool:
+	var nm := str(_anim_names.get(action, ""))
+	if nm == "":
+		return false
+	if String(_anim.current_animation) != nm or not _anim.is_playing():
+		_anim.play(nm, blend)
+	return true
+
+
+## 공격·맞음·죽음 동작을 한 번 재생한다(죽음은 끝 자세로 멈춤).
+func _start_oneshot(action: String) -> void:
+	if _anim == null or _oneshot == "death":
+		return
+	var nm := str(_anim_names.get(action, ""))
+	if nm == "":
+		return
+	_oneshot = action
+	_anim.stop()
+	_anim.play(nm, 0.1)
+	_anim.speed_scale = 1.0
+
+
+## 뼈대 모델 애니메이션: 속도로 서기·걷기·뛰기를 고르고, 공격·맞음은 한 번 재생한 뒤 돌아간다. 비명 때 고개를 젖힌다.
+## 멀리 있거나 서 있는 좀비는 2~4프레임마다 한 번만 갱신한다(좀비마다 갱신 프레임을 엇갈리게 해 부하를 고르게).
+func _animate_model(delta: float, move_speed: float, lunge: float) -> void:
+	# 공격·맞음 시작은 매 프레임 확인(갱신을 건너뛰는 프레임에도 놓치지 않게)
+	if attack_anim > _last_attack_anim + 0.01:
+		_start_oneshot("attack_move" if move_speed > 0.5 else "attack")
+	elif hit_anim > _last_hit_anim + 0.01 and not _oneshot.begins_with("attack"):
+		_start_oneshot("hit")
+	_last_attack_anim = attack_anim
+	_last_hit_anim = hit_anim
+	_anim_accum += delta
+	_anim_tick += 1
+	var every := 1 if _anim_dist < ANIM_FULL_RATE_DISTANCE else (2 if _anim_dist < ANIM_HALF_RATE_DISTANCE else 4)
+	if move_speed <= 0.1 and lunge <= 0.0 and scream_anim <= 0.0 and _oneshot == "":
+		every = maxi(every, 4)  # 가만히 서 있으면 움직임이 작아 4프레임마다로 충분
+	if (_anim_tick + _anim_stagger) % every != 0:
+		return
+	var dt := _anim_accum
+	_anim_accum = 0.0
+	if _oneshot != "" and _oneshot != "death" and not _anim.is_playing():
+		_oneshot = ""  # 한 번 재생이 끝남
+	if _oneshot == "":
+		# 재생 속도 = 이동 속도 / (모델 기준 속도 × 몸 크기): 발이 땅에서 미끄러지는 것을 줄인다
+		var spec := ModelLibrary.zombie_spec()
+		var size := maxf(visual.scale.y, 0.1)
+		if move_speed <= 0.1:
+			_play_action("idle")
+			_anim.speed_scale = 1.0
+		elif move_speed < float(spec.get("run_from", 2.2)) or not _anim_names.has("run"):
+			_play_action("walk")
+			_anim.speed_scale = clampf(move_speed / (float(_model_spec.get("walk_ref", spec.get("walk_ref", 1.0))) * size), 0.6, 2.0)
+		else:
+			_play_action("run")
+			_anim.speed_scale = clampf(move_speed / (float(_model_spec.get("run_ref", spec.get("run_ref", 3.5))) * size), 0.6, 1.6)
+	# 덮어쓸 뼈(머리)는 먼저 쉬는 자세로(애니메이션에 키가 없으면 회전이 쌓이지 않게)
+	if _head_bone >= 0:
+		_skel.reset_bone_pose(_head_bone)
+	_anim.advance(dt)
+	if _head_bone >= 0 and scream_anim > 0.0:
+		var axis := (_parent_basis(_head_bone).inverse() * (_model_to_skel * Vector3.RIGHT)).normalized()
+		_skel.set_bone_pose_rotation(_head_bone, Quaternion(axis, -0.6 * scream_anim) * _skel.get_bone_pose_rotation(_head_bone))
+
+
+## 그림자 켜기·끄기(뼈대 모델만. 도형 몸은 늘 그림자). 바뀔 때만 렌더러에 알린다.
+func set_shadow(on: bool) -> void:
+	if _anim == null or on == _shadow_on:
+		return
+	_shadow_on = on
+	for mi in _meshes:
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func has_shadow() -> bool:
+	return _shadow_on if _anim != null else true
+
+
+## 뼈 b의 부모 뼈 전역 회전(뼈대 공간).
+func _parent_basis(b: int) -> Basis:
+	var parent := _skel.get_bone_parent(b)
+	return _skel.get_bone_global_pose(parent).basis.orthonormalized() if parent >= 0 else Basis()
+
+
+## 머리 앞 방향(모델 공간). 시험용.
+func head_forward() -> Vector3:
+	if _head_bone < 0:
+		return Vector3.ZERO
+	var rest_fwd := _skel.get_bone_global_rest(_head_bone).basis.orthonormalized().inverse() * (_model_to_skel * Vector3(0, 0, 1))
+	return (_model_to_skel.inverse() * (_skel.get_bone_global_pose(_head_bone).basis.orthonormalized() * rest_fwd)).normalized()
+
+
+func _set_look(glow: Color) -> void:
+	if _anim != null:
+		var mm := ModelLibrary.zombie_material(type_id, _model_src_mat, glow)
+		for mi in _meshes:
+			mi.material_override = mm
+		return
+	var key := _base_color.to_html() + glow.to_html()
+	var m: StandardMaterial3D = _shared_mats.get(key)
+	if m == null:
+		m = StandardMaterial3D.new()
+		m.albedo_color = _base_color
+		if glow.a > 0.0:
+			m.emission_enabled = true
+			m.emission = glow
+		_shared_mats[key] = m
+	for mi in _meshes:
+		mi.material_override = m
+
+
+## 지금 몸에 입힌 재질(시험용).
+func current_material() -> StandardMaterial3D:
+	return _meshes[0].material_override as StandardMaterial3D if not _meshes.is_empty() else null
+
+
+func _die() -> void:
+	_set_state(State.DEAD)
+	_reset_pose()
+	velocity = Vector3.ZERO
+	collision_layer = 0
+	corpse_left = CORPSE_SEC
+	# 자폭꾼은 쓰러질 때도 터진다(멀리서 쏘아 맞히면 안전)
+	if special_kind() == "explode" and not exploded:
+		explode()
+	if _anim != null and _anim_names.has("death"):
+		_start_oneshot("death")  # 쓰러지는 애니메이션(끝 자세로 멈춤)
+	else:
+		var tw := create_tween()
+		tw.tween_property(visual, "rotation:x", -PI / 2, 0.35)
+	EventBus.zombie_killed.emit(type_id, global_position)
+	GameCommands.drop_loot(global_position, cfg.get("loot", []), _rng)
+
+
+func _flash() -> void:
+	_flash_color(HIT_GLOW, 0.12)
+
+
+func _get_player() -> Node3D:
+	if _player == null or not is_instance_valid(_player):
+		_player = get_tree().get_first_node_in_group("player")
+	return _player
+
+
+## 플레이어를 볼 수 있는가(거리·시야각·벽 가림).
+func can_see(p: Node3D) -> bool:
+	var eye := global_position + Vector3.UP * EYE_HEIGHT
+	var target: Vector3 = p.get_eye_position() if p.has_method("get_eye_position") else p.global_position
+	var to := target - eye
+	var dist := to.length()
+	if dist > sight_range():
+		return false
+	if dist > NEAR_FEEL_RADIUS:
+		var fwd := -global_transform.basis.z
+		var flat := Vector3(to.x, 0, to.z).normalized()
+		if rad_to_deg(fwd.angle_to(flat)) > float(cfg["fov_deg"]) * 0.5:
+			return false
+	var q := PhysicsRayQueryParameters3D.create(eye, target, LAYER_WORLD | LAYER_STRUCTURE)
+	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+## 날씨·밤을 반영한 시야 거리.
+func sight_range() -> float:
+	var r := float(cfg["sight_range"]) * WorldTime.zombie_sight_multiplier()
+	if WorldTime.is_night():
+		r *= 0.8
+	return r
+
+
+## 밤에 빨라지는 추적 속도.
+func chase_speed() -> float:
+	var s := float(cfg["chase_speed"])
+	if WorldTime.is_night():
+		s *= float(cfg.get("night_speed_multiplier", 1.0))
+	return s
+
+
+func _think_interval(dist: float) -> float:
+	if dist < 30.0:
+		return 0.2
+	if dist < 70.0:
+		return 0.5
+	return 1.0
+
+
+func _physics_process(delta: float) -> void:
+	if state == State.DEAD:
+		corpse_left -= delta
+		if _anim != null and _anim.is_playing():
+			_anim.advance(delta)  # 쓰러지는 동작은 끝날 때까지 매 프레임
+		if not is_on_floor():
+			velocity.y -= _gravity * delta
+			move_and_slide()
+		return
+	if scream_left > 0.0:
+		scream_left -= delta
+	groan_left -= delta
+	if groan_left <= 0.0:
+		groan_left = _rng.randf_range(GROAN_MIN_SEC, GROAN_MAX_SEC)
+		Sfx.play("groan", global_position + Vector3.UP * 1.5)
+	if fuse_left >= 0.0:
+		fuse_left -= delta
+		# 심지가 타는 동안 부풀었다 줄었다 한다
+		visual.scale = base_visual_scale() * (1.0 + 0.08 * sin(fuse_left * 40.0))
+		if _anim != null:
+			_animate_model(delta, 0.0, 0.0)
+		if fuse_left <= 0.0:
+			explode()
+		return
+	var p := _get_player()
+	var dist := 1e9
+	if p != null:
+		dist = global_position.distance_to(p.global_position)
+	think_left -= delta
+	if think_left <= 0.0:
+		think_left = _think_interval(dist)
+		_think(p, dist)
+	attack_left = maxf(0.0, attack_left - delta)
+
+	var speed := 0.0
+	var goal := global_position
+	match state:
+		State.IDLE:
+			idle_left -= delta
+			if idle_left <= 0.0:
+				var a := _rng.randf() * TAU
+				goal = home + Vector3(cos(a), 0, sin(a)) * _rng.randf_range(2.0, WANDER_RADIUS)
+				last_known_pos = goal
+				agent.target_position = goal
+				_set_state(State.WANDER)
+		State.WANDER:
+			speed = float(cfg["wander_speed"])
+		State.INVESTIGATE:
+			# 습격 좀비는 목적지를 알고 서둘러 온다
+			speed = chase_speed() * HUNT_SPEED_RATIO if hunting else float(cfg["wander_speed"]) * 1.6
+		State.CHASE:
+			speed = chase_speed()
+		State.ATTACK:
+			speed = 0.0
+			if p != null:
+				_face(p.global_position)
+				if special_kind() == "explode" and dist <= float(cfg["attack_range"]) + 0.3:
+					_light_fuse()
+				elif attack_left <= 0.0 and dist <= float(cfg["attack_range"]) + 0.3:
+					attack_left = float(cfg["attack_cooldown"])
+					Sfx.play("zombie_attack", global_position + Vector3.UP * 1.5)
+					attack_anim = 1.0
+					if p.has_method("apply_damage"):
+						p.apply_damage(float(cfg["damage"]), _rng.randf() < float(cfg["bleed_chance"]))
+	# 길을 막은 건축물을 부수는 중이면 멈춰서 공격한다
+	if state in [State.CHASE, State.INVESTIGATE] and _update_bash():
+		speed = 0.0
+
+	var on_floor := is_on_floor()
+	if speed > 0.0:
+		var next := agent.get_next_path_position()
+		var dir := next - global_position
+		dir.y = 0.0
+		if dir.length() < 0.05:
+			dir = last_known_pos - global_position
+			dir.y = 0.0
+		if dir.length() > 0.05:
+			dir = dir.normalized()
+			velocity.x = dir.x * speed
+			velocity.z = dir.z * speed
+			_face(global_position + dir)
+		var arrived := global_position.distance_to(last_known_pos) < 1.0
+		if state in [State.WANDER, State.INVESTIGATE] and (arrived or agent.is_navigation_finished()):
+			# 길이 끝났는데 목표가 아직 멀면(기지가 막혀 있음) 잠시 곧장 밀고 간다 → 건축물에 막히면 부순다
+			if state == State.INVESTIGATE and not arrived and _keep_pushing(delta):
+				pass
+			else:
+				_set_state(State.IDLE)
+				idle_left = _rng.randf_range(2.0, 5.0)
+	else:
+		velocity.x = 0.0
+		velocity.z = 0.0
+	if dist < ANIM_DISTANCE:
+		_anim_dist = dist
+		_animate(delta, speed)
+	if not on_floor:
+		velocity.y -= _gravity * delta
+	elif speed == 0.0 and velocity.y <= 0.0:
+		# 서 있는 좀비는 물리 이동 계산을 생략한다
+		return
+	elif speed > 0.0 and _stall_time >= STALL_BEFORE_STEP:
+		# 계단 칸 모서리에 걸쳐 다음 칸 앞면에 끼면 벽에 닿은 것으로 안 잡힌다(닿은 면이 바닥처럼 보임) → 억지로 오른다
+		_stall_time = 0.0
+		StepUp.try(self, Vector3(velocity.x, 0.0, velocity.z) * delta, STEP_HEIGHT, STEP_FORWARD, true)
+	elif speed > 0.0 and is_on_wall() and _hit_static_wall():
+		# 지난 이동에서 고정된 물체(토대·계단·바위)에 막혔을 때만 낮은 턱을 오른다
+		# (좀비끼리 부딪힐 때마다 확인하면 몰려올 때 물리 시간이 30% 늘었음)
+		StepUp.try(self, Vector3(velocity.x, 0.0, velocity.z) * delta, STEP_HEIGHT, STEP_FORWARD)
+	move_and_slide()
+	_update_stall(speed, delta)
+	if speed > 0.0 and state in [State.CHASE, State.INVESTIGATE]:
+		_check_blocked(speed, delta)
+
+
+func _animate(delta: float, move_speed: float) -> void:
+	attack_anim = maxf(0.0, attack_anim - delta * 3.5)
+	hit_anim = maxf(0.0, hit_anim - delta * 5.0)
+	scream_anim = maxf(0.0, scream_anim - delta * 1.2)
+	walk_phase = fmod(walk_phase + move_speed * delta * 1.6, TAU)
+	var amp := clampf(move_speed / 2.0, 0.0, 1.0)
+	var s := sin(walk_phase * 2.0)
+	var lunge := sin(attack_anim * PI) if attack_anim > 0.0 else 0.0
+	var swing := s * 0.3 * amp
+	_arm_l.transform = _arm_l_base.translated_local(Vector3(0, 0, -0.3 * lunge)).rotated_local(Vector3.RIGHT, swing + 0.5 * lunge)
+	_arm_r.transform = _arm_r_base.translated_local(Vector3(0, 0, -0.3 * lunge)).rotated_local(Vector3.RIGHT, -swing + 0.5 * lunge)
+	_head.transform = _head_base.rotated_local(Vector3.RIGHT, 0.6 * scream_anim + 0.05 * sin(walk_phase * 4.0) * amp)
+	if _anim != null:
+		# 뼈대 모델은 걷기 흔들림·맞음 젖힘이 애니메이션에 들어 있다
+		_animate_model(delta, move_speed, lunge)
+		return
+	visual.position.y = absf(sin(walk_phase * 2.0)) * 0.06 * amp
+	visual.rotation.z = sin(walk_phase * 2.0) * 0.07 * amp
+	visual.rotation.x = -0.3 * hit_anim
+
+
+func _reset_pose() -> void:
+	attack_anim = 0.0
+	hit_anim = 0.0
+	scream_anim = 0.0
+	visual.position = Vector3.ZERO
+	visual.rotation.z = 0.0
+	visual.rotation.x = 0.0
+	_arm_l.transform = _arm_l_base
+	_arm_r.transform = _arm_r_base
+	_head.transform = _head_base
+	_oneshot = ""
+	_last_attack_anim = 0.0
+	_last_hit_anim = 0.0
+	if _anim != null:
+		_skel.reset_bone_poses()  # 비명·죽음 자세가 남지 않게
+		_anim_accum = 0.0
+		_anim.stop()
+		_anim.speed_scale = 1.0
+		if _play_action("idle", 0.0):
+			_anim.seek(0.0, true)
+
+
+## 걸으려는데(speed > 0) 건축물에 닿은 채 거의 제자리면 멈춘 시간을 센다.
+func _update_stall(speed: float, delta: float) -> void:
+	var rv := get_real_velocity()
+	if speed > 0.0 and is_on_floor() and Vector2(rv.x, rv.z).length() < speed * 0.2 and _touching_structure():
+		_stall_time += delta
+	else:
+		_stall_time = 0.0
+
+
+func _touching_structure() -> bool:
+	for i in get_slide_collision_count():
+		if get_slide_collision(i).get_collider() is StructurePiece:
+			return true
+	return false
+
+
+func _hit_static_wall() -> bool:
+	for i in get_slide_collision_count():
+		var c := get_slide_collision(i)
+		if c.get_collider() is StaticBody3D and c.get_normal().y < 0.7:
+			return true
+	return false
+
+
+func _keep_pushing(delta: float) -> bool:
+	if _push_left < 0.0:
+		_push_left = UNREACHABLE_PUSH_SEC
+	_push_left -= delta
+	return _push_left > 0.0
+
+
+## 이동 중 건축물에 막혀 거의 못 가고 있으면 잠시 뒤 그것을 부수기 시작한다.
+func _check_blocked(speed: float, delta: float) -> void:
+	var piece: StructurePiece = null
+	for i in get_slide_collision_count():
+		var col := get_slide_collision(i)
+		var c := col.get_collider()
+		if not c is StructurePiece:
+			continue
+		# 딛고 선 바닥(토대·바닥·계단 윗면)은 막은 것이 아니다
+		if col.get_normal().y >= 0.7:
+			continue
+		# 걸을 수 있는 부품의 낮은 턱(계단 앞면·토대 가장자리)은 오를 곳이지 부술 곳이 아니다
+		if (c as StructurePiece).is_nav_walkable() and col.get_position().y - global_position.y <= STEP_HEIGHT + 0.05:
+			continue
+		piece = c
+		break
+	var rv := get_real_velocity()
+	if piece != null and Vector2(rv.x, rv.z).length() < speed * 0.35:
+		_blocked_time += delta
+		if _blocked_time >= BLOCKED_BEFORE_BASH:
+			bash_target = piece
+			_blocked_time = 0.0
+	else:
+		_blocked_time = 0.0
+
+
+## 막은 건축물을 공격한다. 부수는 중이면 true(그 자리에 멈춤).
+func _update_bash() -> bool:
+	if bash_target == null:
+		return false
+	if not is_instance_valid(bash_target) or not bash_target.is_inside_tree() or bash_target.hp <= 0.0:
+		bash_target = null
+		return false
+	if special_kind() == "explode":
+		_light_fuse()
+		return true
+	if attack_left <= 0.0:
+		attack_left = float(cfg["attack_cooldown"])
+		bash_hits += 1
+		var dmg := float(cfg["damage"]) * float(cfg.get("structure_damage_multiplier", 1.0))
+		EventBus.zombie_bash_noise.emit(global_position, BASH_NOISE, last_known_pos, self)
+		Sfx.play(Sfx.hit_sound_for_tier(bash_target.tier), bash_target.global_position + Vector3.UP)
+		Fx.burst(BASH_FX.get(bash_target.tier, "chips_wood"), global_position.lerp(bash_target.global_position, 0.6) + Vector3.UP)
+		attack_anim = 1.0
+		bash_target.apply_damage(dmg)
+	return true
+
+
+func _think(p: Node3D, dist: float) -> void:
+	think_count += 1
+	if p == null or (p.get("stats") != null and p.stats.dead):
+		if state in [State.CHASE, State.ATTACK]:
+			_set_state(State.IDLE)
+			idle_left = 2.0
+		return
+	var sees := can_see(p)
+	if sees:
+		_try_scream()
+		last_known_pos = p.global_position
+		lost_sight_for = 0.0
+		if dist <= float(cfg["attack_range"]):
+			if state != State.ATTACK:
+				attack_left = maxf(attack_left, 0.35)
+			_set_state(State.ATTACK)
+		else:
+			_set_state(State.CHASE)
+	elif state in [State.CHASE, State.ATTACK]:
+		lost_sight_for += _think_interval(dist)
+		_set_state(State.CHASE)
+		if lost_sight_for > LOSE_TARGET_SEC or global_position.distance_to(last_known_pos) < 1.0:
+			_set_state(State.INVESTIGATE)
+	# 습격 좀비는 플레이어가 어디 있는지 안다(보지 못해도 계속 찾아옴)
+	if hunting and not sees and state in [State.IDLE, State.WANDER, State.INVESTIGATE]:
+		last_known_pos = p.global_position
+		_set_state(State.INVESTIGATE)
+	if state in [State.CHASE, State.INVESTIGATE]:
+		agent.target_position = last_known_pos
+
+
+func _face(point: Vector3) -> void:
+	var d := point - global_position
+	d.y = 0.0
+	if d.length() > 0.01:
+		rotation.y = atan2(-d.x, -d.z)
+
+
+func save_state() -> Dictionary:
+	var p := global_position
+	return {"type": type_id, "position": [p.x, p.y, p.z], "health": health, "yaw": rotation.y, "hunting": hunting}

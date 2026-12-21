@@ -1,0 +1,105 @@
+## 실제 아트 1단계: Poly Haven(CC0) 텍스처 표면(data/materials.json, SurfaceMaterials).
+extends TestCase
+
+var arena: Node3D
+var ground: StaticBody3D
+var player: Player
+var bs: BuildingSystem
+
+
+func before_each() -> void:
+	var a := TestHelpers.make_arena(self)
+	arena = a["root"]
+	player = a["player"]
+	ground = arena.get_child(0)
+	bs = BuildingSystem.new()
+	arena.add_child(bs)
+	player.global_position = Vector3(0, 0.3, 4)
+	await physics_frames(20)
+
+
+func _place(type: String, aim: Dictionary) -> StructurePiece:
+	var ev := bs.evaluate(type, aim, player.global_position, player.rotation.y, 0)
+	if not ev["ok"]:
+		_fail("%s 배치 실패: %s" % [type, ev["reason"]])
+		return null
+	return bs.place(type, ev["xform"], ev["depth"])
+
+
+func _tex_path(p: StructurePiece) -> String:
+	var mi: MeshInstance3D = p._meshes[0]
+	var m := mi.material_override as StandardMaterial3D
+	return m.albedo_texture.resource_path if m != null and m.albedo_texture != null else ""
+
+
+func test_surface_data_valid_and_recorded() -> void:
+	var errs := SurfaceMaterials.validate()
+	assert_true(errs.is_empty(), ", ".join(errs))
+	# 건물·건축 등급이 쓰는 표면은 모두 정의되어 있어야 함
+	var bcfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/buildings.json"))
+	var used := 0
+	for t: String in bcfg["types"]:
+		var texs: Dictionary = bcfg["types"][t].get("textures", {})
+		assert_false(texs.is_empty(), "건물 %s에 텍스처 지정" % t)
+		for part: String in texs:
+			assert_true(SurfaceMaterials.has_surface(texs[part]), "%s.%s → %s 정의됨" % [t, part, texs[part]])
+			used += 1
+	assert_gt(used, 0)
+	for tier: String in ["wood", "stone", "metal"]:
+		assert_true(SurfaceMaterials.has_surface(StructureDB.tier_surface(tier)), "등급 %s 표면" % tier)
+	# 받은 텍스처 파일은 모두 에셋 장부에 출처와 함께 있어야 함
+	var ledger := FileAccess.get_file_as_string("res://docs/licenses/asset_ledger.csv")
+	for f in DirAccess.get_files_at("res://assets/textures/polyhaven"):
+		if f.ends_with(".import"):
+			continue
+		assert_true(ledger.contains(f), "장부에 기록: " + f)
+
+
+func test_materials_shared_and_triplanar() -> void:
+	var a := SurfaceMaterials.get_material("planks")
+	var b := SurfaceMaterials.get_material("planks")
+	assert_true(a != null and a == b, "같은 표면은 재질 하나를 공유")
+	assert_true(a.uv1_triplanar, "UV 없는 메시용 삼면 투영")
+	assert_false(a.uv1_world_triplanar, "부품을 돌려도 무늬가 같이 돔(물체 기준)")
+	assert_almost(a.uv1_scale.x, 1.0 / 1.8, 0.001, "실제 크기 1.8m 타일")
+	assert_true(SurfaceMaterials.get_material("없는것") == null)
+	var dark := SurfaceMaterials.get_material("planks", 0.4)
+	assert_lt(dark.albedo_color.v, a.albedo_color.v, "부서지면 어둡게")
+	var t := SurfaceMaterials.terrain_material()
+	assert_true(t == SurfaceMaterials.terrain_material(), "지면 재질은 청크끼리 공유")
+	assert_true(t.vertex_color_use_as_albedo and t.albedo_texture != null, "바이옴 색 × 잔무늬")
+	assert_true(t.uv1_world_triplanar, "지면은 월드 기준(청크 경계가 이어짐)")
+
+
+func test_structure_texture_follows_tier_and_damage() -> void:
+	var f := _place("foundation", {"collider": ground, "position": Vector3(0, 0, 0), "normal": Vector3.UP})
+	await physics_frames(2)
+	var w := _place("wall", {"collider": f, "position": Vector3(0, 0.1, 1.3), "normal": Vector3.UP})
+	assert_true(_tex_path(f).contains("weathered_brown_planks"), "나무 = 판자 텍스처")
+	player.inventory.add_item("stone", 30)
+	player.inventory.add_item("scrap_metal", 20)
+	assert_true(GameCommands.request_upgrade(player, w))
+	assert_true(_tex_path(w).contains("rustic_stone_wall"), "돌 = 돌벽 텍스처")
+	assert_true(GameCommands.request_upgrade(player, w))
+	assert_true(_tex_path(w).contains("rusty_metal_sheet"), "철 = 철판 텍스처")
+	var before := (w._meshes[0].material_override as StandardMaterial3D).albedo_color.v
+	w.apply_damage(w.max_hp() * 0.6)
+	var after := (w._meshes[0].material_override as StandardMaterial3D).albedo_color.v
+	assert_lt(after, before, "부서지면 어두워짐")
+
+
+func test_generated_buildings_use_textures() -> void:
+	var bcfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/buildings.json"))
+	var b := BuildingGen.build({"type": "house", "seed": 3, "yaw": 0.4, "origin": Vector3.ZERO}, bcfg["types"]["house"], "t")
+	for part: String in b["mesh"]:
+		assert_true(str(b["mesh"][part]["texture"]) != "", "부분 %s 텍스처" % part)
+	var chunk := TerrainChunk.new()
+	chunk._build_building(b, {})
+	arena.add_child(chunk)
+	var mi: MeshInstance3D = chunk.building.get_node("Mesh")
+	var textured := 0
+	for i in mi.mesh.get_surface_count():
+		var m := mi.mesh.surface_get_material(i) as StandardMaterial3D
+		if m != null and m.albedo_texture != null:
+			textured += 1
+	assert_eq(textured, mi.mesh.get_surface_count(), "건물 모든 면이 텍스처 재질")

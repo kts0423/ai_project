@@ -1,0 +1,21 @@
+#!/usr/bin/env python
+# C++ 네이티브 모듈 빌드.
+#   리눅스:  scons platform=linux target=template_debug
+#   윈도우:  scons platform=windows target=template_release use_mingw=yes   (리눅스에서 교차 컴파일)
+# 결과물은 ../bin/ 에 생긴다.
+
+env = SConscript("godot-cpp/SConstruct", {"api_version": "4.7"})
+
+env.Append(CPPPATH=["core/", "godot/"])
+sources = Glob("core/*.cpp") + Glob("godot/*.cpp")
+
+if env["platform"] == "windows" and env.get("use_mingw"):
+    # MinGW 런타임 DLL 없이 실행되도록 정적 링크
+    env.Append(LINKFLAGS=["-static", "-static-libgcc", "-static-libstdc++"])
+
+library = env.SharedLibrary(
+    "../bin/libzsnative{}{}".format(env["suffix"], env["SHLIBSUFFIX"]),
+    source=sources,
+)
+env.NoCache(library)
+Default(library)

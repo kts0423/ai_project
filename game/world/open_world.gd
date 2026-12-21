@@ -23,6 +23,7 @@ func _ready() -> void:
 	ModelLibrary.preload_zombie_models()  # 첫 좀비가 나올 때 모델 읽기로 멈칫하지 않게
 	start_load_ms = (Time.get_ticks_usec() - t0) / 1000.0
 	EventBus.game_loaded.connect(_on_game_loaded)
+	Music.enter_world()
 	Settings.changed.connect(_apply_settings)
 	_apply_settings()
 	# 시작 메뉴의 "새 게임"이면 기술 진행·첫 목표를 켜고, "이어하기"면 저장을 불러온다
@@ -187,6 +188,24 @@ func _selfcheck_grass() -> String:
 	return "OK(level %d, %d chunks, %d clumps, %d shown)" % [level, built, clumps, shown]
 
 
+## 음악 점검: 곡 파일이 내보낸 파일에 들어 있고 길이가 맞는지, 월드 상황으로 바뀌었는지.
+func _selfcheck_music() -> String:
+	var errors := Music.validate()
+	var tracks: Dictionary = Music.cfg.get("tracks", {})
+	var total := 0.0
+	for id: String in tracks:
+		var s: AudioStream = Music._streams.get(id)
+		if s == null or not (s is AudioStreamOggVorbis) or s.get_length() < 20.0:
+			errors.append("%s 길이 %.1f" % [id, s.get_length() if s != null else 0.0])
+		else:
+			total += s.get_length()
+	if Music.mode != "world":
+		errors.append("상황 %s" % Music.mode)
+	if not errors.is_empty() or tracks.is_empty():
+		return "FAIL(%s)" % ", ".join(errors)
+	return "OK(%d tracks, %.0fs, mode %s, playing %s)" % [tracks.size(), total, Music.mode, Music.current if Music.current != "" else "-"]
+
+
 ## 입력 배치 점검: 게임패드 기본 배치, 메뉴용 A/B, 바꾼 키 수.
 func _selfcheck_input() -> String:
 	var pad := 0
@@ -258,6 +277,7 @@ func _run_selfcheck() -> void:
 	var world_result := _selfcheck_world()
 	var lamps_result := _selfcheck_lamps()
 	var grass_result := _selfcheck_grass()
+	var music_result := _selfcheck_music()
 	var lines: PackedStringArray = [
 		"engine=%s" % Engine.get_version_info()["string"],
 		"scene=open_world",
@@ -283,6 +303,7 @@ func _run_selfcheck() -> void:
 		"world=%s" % world_result,
 		"lamps=%s" % lamps_result,
 		"grass=%s" % grass_result,
+		"music=%s" % music_result,
 		"audio=%s" % ("OK(%d sounds)" % Sfx.cfg.get("sounds", {}).size() if Sfx.validate().is_empty() else "FAIL(%s)" % ", ".join(Sfx.validate())),
 		"native=%s" % NativeStatus.describe(),
 		"fps=%d" % Engine.get_frames_per_second(),
@@ -290,7 +311,7 @@ func _run_selfcheck() -> void:
 	var ok: bool = player.is_on_floor() and ItemDB.get_all_ids().size() > 0 \
 		and ItemDB.load_errors.is_empty() and CraftingDB.load_errors.is_empty() and LootDB.load_errors.is_empty() \
 		and StructureDB.load_errors.is_empty() and build_result.begins_with("OK") \
-		and MachineDB.load_errors.is_empty() and factory_result.begins_with("OK") and raid_result.begins_with("OK") and Sfx.validate().is_empty() and art_result.begins_with("OK") and progress_result.begins_with("OK") and input_result.begins_with("OK") and lang_result.begins_with("OK") and world_result.begins_with("OK") and lamps_result.begins_with("OK") and grass_result.begins_with("OK") \
+		and MachineDB.load_errors.is_empty() and factory_result.begins_with("OK") and raid_result.begins_with("OK") and Sfx.validate().is_empty() and art_result.begins_with("OK") and progress_result.begins_with("OK") and input_result.begins_with("OK") and lang_result.begins_with("OK") and world_result.begins_with("OK") and lamps_result.begins_with("OK") and grass_result.begins_with("OK") and music_result.begins_with("OK") \
 		and chunks.chunks.size() >= 9 and nav_ok and spawner.active_count() > 0 and buildings > 0
 	lines.append("RESULT=%s" % ("PASS" if ok else "FAIL"))
 	var text := "\n".join(lines)

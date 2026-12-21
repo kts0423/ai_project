@@ -40,6 +40,7 @@ func _ready() -> void:
 	_slider(box, "master_volume", "전체 음량", 0.0, 1.0, 0.05)
 	_slider(box, "sfx_volume", "효과음", 0.0, 1.0, 0.05)
 	_slider(box, "ambient_volume", "환경음(바람·비)", 0.0, 1.0, 0.05)
+	_slider(box, "music_volume", "음악", 0.0, 1.0, 0.05)
 	_slider(box, "ui_volume", "알림·UI 소리", 0.0, 1.0, 0.05)
 	_slider(box, "mouse_sensitivity", "마우스 감도", Settings.SENSITIVITY_RANGE.x, Settings.SENSITIVITY_RANGE.y, 0.05)
 	_slider(box, "stick_sensitivity", "게임패드 시점 감도", Settings.SENSITIVITY_RANGE.x, Settings.SENSITIVITY_RANGE.y, 0.05)

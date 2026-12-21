@@ -193,6 +193,7 @@ func shutdown() -> void:
 		u.stop()
 	_wind.stop()
 	_rain.stop()
+	Music.shutdown()
 
 
 ## 소리를 정리하고 잠시(실제 시간 0.2초) 기다린 뒤 게임을 끝낸다.

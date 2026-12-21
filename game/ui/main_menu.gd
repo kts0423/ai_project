@@ -16,6 +16,7 @@ func _ready() -> void:
 		return
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().paused = false
+	Music.enter_menu()
 	var bg := ColorRect.new()
 	bg.color = Color(0.06, 0.07, 0.07)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)

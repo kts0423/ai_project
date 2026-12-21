@@ -36,6 +36,7 @@ func test_starts_on_ground_with_chunks() -> void:
 	if start_chunk != null and start_chunk.building != null:
 		assert_eq(start_chunk.building.get_meta("building_type"), "house")
 	assert_lt(world.start_load_ms, 3000.0, "시작 지형 즉시 생성 시간 (%.0fms)" % world.start_load_ms)
+	assert_eq(Music.mode, "world", "월드에 들어오면 월드 음악 상황")
 	print("    [성능] 시작 3x3 청크 즉시 생성: %.0fms (클라우드 CPU)" % world.start_load_ms)
 
 

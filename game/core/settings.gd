@@ -1,4 +1,4 @@
-## 사용자 설정(autoload "Settings"): 언어·음량·마우스/패드 감도·시점 흔들림·전체 화면·그림자·시야 거리·풀·FPS 제한·키 배치.
+## 사용자 설정(autoload "Settings"): 언어·음량(음악 포함)·마우스/패드 감도·시점 흔들림·전체 화면·그림자·시야 거리·풀·FPS 제한·키 배치.
 ## user://settings.cfg에 저장한다. 값을 바꾸면 apply()가 엔진·오디오에 반영하고 changed 신호로 게임 노드에 알린다.
 extends Node
 
@@ -12,6 +12,7 @@ const DEFAULTS := {
 	"master_volume": 1.0,
 	"sfx_volume": 1.0,
 	"ambient_volume": 1.0,
+	"music_volume": 0.7,
 	"ui_volume": 1.0,
 	"mouse_sensitivity": 1.0,
 	"stick_sensitivity": 1.0,
@@ -27,7 +28,7 @@ const SENSITIVITY_RANGE := Vector2(0.25, 3.0)
 const FPS_CHOICES := [0, 30, 60]
 ## "auto" = 시스템 언어가 한국어면 한국어, 아니면 영어
 const LANGUAGES := ["auto", "ko", "en"]
-const VOLUME_BUSES := {"master_volume": "Master", "sfx_volume": "SFX", "ambient_volume": "Ambient", "ui_volume": "UI"}
+const VOLUME_BUSES := {"master_volume": "Master", "sfx_volume": "SFX", "ambient_volume": "Ambient", "music_volume": "Music", "ui_volume": "UI"}
 
 var values: Dictionary = {}
 ## 사용자가 바꾼 키보드 키: 액션 -> 물리 키 코드(InputSetup.REBINDABLE만)

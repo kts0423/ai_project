@@ -728,31 +728,31 @@ msgstr "\nRegion %s · %d chunks"
 msgid "FPS %d\n렌더러 %s · %s\nGPU %s\n위치 %.1f, %.1f, %.1f\n네이티브 모듈 %s\n좀비 %d%s"
 msgstr "FPS %d\nRenderer %s · %s\nGPU %s\nPosition %.1f, %.1f, %.1f\nNative module %s\nZombies %d%s"
 
-#: game/ui/main_menu.gd:30
+#: game/ui/main_menu.gd:31
 msgid "ZSGame (가제)"
 msgstr "ZSGame (working title)"
 
-#: game/ui/main_menu.gd:35
+#: game/ui/main_menu.gd:36
 msgid "오픈월드 좀비 생존 · 프로토타입"
 msgstr "Open-world zombie survival · prototype"
 
-#: game/ui/main_menu.gd:40
+#: game/ui/main_menu.gd:41
 msgid "이어하기"
 msgstr "Continue"
 
-#: game/ui/main_menu.gd:43
+#: game/ui/main_menu.gd:44
 msgid "새 게임"
 msgstr "New game"
 
-#: game/ui/main_menu.gd:44
+#: game/ui/main_menu.gd:45
 msgid "설정"
 msgstr "Settings"
 
-#: game/ui/main_menu.gd:45
+#: game/ui/main_menu.gd:46
 msgid "종료"
 msgstr "Quit"
 
-#: game/ui/main_menu.gd:66
+#: game/ui/main_menu.gd:67
 msgid "이어하기 (%s)"
 msgstr "Continue (%s)"
 
@@ -817,86 +817,90 @@ msgid "환경음(바람·비)"
 msgstr "Ambience (wind, rain)"
 
 #: game/ui/settings_panel.gd:43
+msgid "음악"
+msgstr "Music"
+
+#: game/ui/settings_panel.gd:44
 msgid "알림·UI 소리"
 msgstr "Notification/UI sounds"
 
-#: game/ui/settings_panel.gd:44
+#: game/ui/settings_panel.gd:45
 msgid "마우스 감도"
 msgstr "Mouse sensitivity"
 
-#: game/ui/settings_panel.gd:45
+#: game/ui/settings_panel.gd:46
 msgid "게임패드 시점 감도"
 msgstr "Gamepad look sensitivity"
 
-#: game/ui/settings_panel.gd:46
+#: game/ui/settings_panel.gd:47
 msgid "걸을 때 시점 흔들림"
 msgstr "View bobbing"
 
-#: game/ui/settings_panel.gd:47
+#: game/ui/settings_panel.gd:48
 msgid "전체 화면"
 msgstr "Fullscreen"
 
-#: game/ui/settings_panel.gd:48
+#: game/ui/settings_panel.gd:49
 msgid "그림자 (끄면 더 빠름)"
 msgstr "Shadows (off is faster)"
 
-#: game/ui/settings_panel.gd:49
+#: game/ui/settings_panel.gd:50
 msgid "시야 거리"
 msgstr "View distance"
 
-#: game/ui/settings_panel.gd:49
+#: game/ui/settings_panel.gd:50
 msgid "가까이 (빠름)"
 msgstr "Near (fast)"
 
-#: game/ui/settings_panel.gd:49
+#: game/ui/settings_panel.gd:50
 msgid "보통"
 msgstr "Normal"
 
-#: game/ui/settings_panel.gd:49
+#: game/ui/settings_panel.gd:50
 msgid "멀리 (느림)"
 msgstr "Far (slow)"
 
-#: game/ui/settings_panel.gd:50
+#: game/ui/settings_panel.gd:51
 msgid "풀"
 msgstr "Grass"
 
-#: game/ui/settings_panel.gd:50
+#: game/ui/settings_panel.gd:51
 msgid "끄기 (가장 빠름)"
 msgstr "Off (fastest)"
 
-#: game/ui/settings_panel.gd:50
+#: game/ui/settings_panel.gd:51
 msgid "적게"
 msgstr "Low"
 
-#: game/ui/settings_panel.gd:51
+#: game/ui/settings_panel.gd:52
 msgid "FPS 제한"
 msgstr "FPS limit"
 
-#: game/ui/settings_panel.gd:51
+#: game/ui/settings_panel.gd:52
 msgid "제한 없음"
 msgstr "Unlimited"
 
-#: game/ui/settings_panel.gd:57
+#: game/ui/settings_panel.gd:58
 msgid "키 설정"
 msgstr "Key bindings"
 
-#: game/ui/settings_panel.gd:61
+#: game/ui/settings_panel.gd:62
 msgid "기본값"
 msgstr "Defaults"
 
-#: game/ui/settings_panel.gd:83
+#: game/ui/settings_panel.gd:84
 msgid "바꿀 항목을 누른 뒤 새 키를 누르세요 (Esc 취소). 공격은 왼쪽 클릭 고정.\n게임패드 배치는 README의 [게임패드]를 보세요."
 msgstr "Click an action, then press a new key (Esc cancels). Attack is always left-click.\nSee [Gamepad] in the README for the gamepad layout."
 
-#: game/ui/settings_panel.gd:114
+#: game/ui/settings_panel.gd:115
 msgid "키 기본값"
 msgstr "Default keys"
 
-#: game/ui/settings_panel.gd:170
+#: game/ui/settings_panel.gd:171
 msgid "새 키를 누르세요…"
 msgstr "Press a new key…"
 
-#: game/ui/settings_panel.gd:178
+#: game/ui/settings_panel.gd:179
 msgid "같은 키를 쓰는 항목: "
 msgstr "Actions sharing a key: "
 

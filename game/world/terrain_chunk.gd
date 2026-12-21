@@ -571,7 +571,8 @@ static var baking_meshes: Array[NavigationMesh] = []
 
 func _on_nav_baked(nm: NavigationMesh) -> void:
 	baking_meshes.erase(nm)
-	if not is_instance_valid(self) or is_queued_for_deletion():
+	# 내려서 트리에서 빠진 청크(지우기 대기 중)는 마무리하지 않는다
+	if not is_instance_valid(self) or is_queued_for_deletion() or not is_inside_tree():
 		return
 	var t0 := Time.get_ticks_usec() if profile else 0
 	nav_overlaps_removed += _fix_nav(nm)
@@ -607,7 +608,8 @@ func rebake_nav(structures: Array) -> void:
 
 func _on_nav_rebaked(nm: NavigationMesh) -> void:
 	baking_meshes.erase(nm)
-	if not is_instance_valid(self) or is_queued_for_deletion():
+	# 내려서 트리에서 빠진 청크(지우기 대기 중)는 마무리하지 않는다
+	if not is_instance_valid(self) or is_queued_for_deletion() or not is_inside_tree():
 		return
 	nav_rebaking = false
 	nav_overlaps_removed += _fix_nav(nm)

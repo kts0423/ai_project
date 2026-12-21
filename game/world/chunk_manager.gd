@@ -19,6 +19,14 @@ var _results: Dictionary = {}  # Vector2i -> data
 var split_finish := true
 ## 지면 충돌·첫 길찾기 굽기를 아직 안 한 청크(한 프레임에 한 가지씩 마무리)
 var _collision_queue: Array[Vector2i] = []
+## 내린 청크는 트리에서 바로 빼고, 지우기(메모리 해제)는 프레임마다 조금씩 한다. 경계를 넘을 때 7개 안팎을
+## 한꺼번에 지우면 한 프레임이 10ms 넘게 길어졌다. false = v0.26까지 방식(그 프레임 끝에 모두 지움, 비교 측정용).
+var spread_free := true
+## 한 프레임에 청크를 지우는 데 쓸 시간(µs). 넘으면 다음 프레임으로(적어도 하나는 지움).
+const FREE_BUDGET_USEC := 1500
+## 지우기는 청크 마무리(인스턴스·충돌·굽기 시작)가 없는 프레임에만 한다. 다만 이만큼 쌓이면 그 프레임에도 지운다.
+const FREE_QUEUE_MAX := 12
+var _free_queue: Array[Node] = []
 var _queue: Array[Vector2i] = []
 var _mutex := Mutex.new()
 var _sem := Semaphore.new()
@@ -110,6 +118,7 @@ func _exit_tree() -> void:
 		_thread.wait_to_finish()
 	_pending.clear()
 	TerrainChunk.wait_all_bakes()
+	free_pending_now()
 
 
 func key(c: Vector2i) -> String:
@@ -144,15 +153,17 @@ func _physics_process(delta: float) -> void:
 	_process_nav_dirty(delta)
 	_process_grass_dirty()
 	_left -= delta
+	var worked := false
 	var player := get_tree().get_first_node_in_group("player") as Node3D
-	if player == null:
-		return
-	if _left <= 0.0:
-		_left = update_interval
-		update_streaming(player.global_position)
-		update_grass(player.global_position)
-	_finish_one()
-	_finish_grass()
+	if player != null:
+		if _left <= 0.0:
+			_left = update_interval
+			worked = update_streaming(player.global_position) > 0
+			update_grass(player.global_position)
+		worked = _finish_one() or worked
+		_finish_grass()
+	if not worked or _free_queue.size() > FREE_QUEUE_MAX:
+		_free_some()
 
 
 ## 플레이어 둘레 청크에 풀을 만들라고(작업 스레드) 맡기고, 멀어진 청크의 풀은 내린다.
@@ -208,7 +219,8 @@ func _chunk_distance(c: Vector2i, pos: Vector3) -> float:
 	return sqrt(dx * dx + dz * dz)
 
 
-func update_streaming(pos: Vector3) -> void:
+## 주변 청크 생성을 맡기고 먼 청크를 내린다. 내린 청크 수를 돌려준다.
+func update_streaming(pos: Vector3) -> int:
 	var wanted := wanted_chunks(pos)
 	var wanted_set := {}
 	for c in wanted:
@@ -228,15 +240,19 @@ func update_streaming(pos: Vector3) -> void:
 			_pending.erase(_queue[i])
 			_queue.remove_at(i)
 	_mutex.unlock()
+	var removed := 0
 	for c: Vector2i in chunks.keys():
 		if (c - center).length_squared() > unload_r2:
 			var t0 := Time.get_ticks_usec() if TerrainChunk.profile else 0
 			unload(c)
+			removed += 1
 			if TerrainChunk.profile:
 				TerrainChunk.prof_add("TOTAL_unload", Time.get_ticks_usec() - t0)
+	return removed
 
 
-func _finish_one() -> void:
+## 청크 마무리 한 가지를 한다. 한 일이 있으면 true.
+func _finish_one() -> bool:
 	# 지난 프레임들에 만든 청크의 마무리부터: 지면 충돌 → 길찾기 굽기 시작(한 프레임에 무거운 일 하나)
 	while not _collision_queue.is_empty():
 		var cc: Vector2i = _collision_queue[0]
@@ -249,13 +265,13 @@ func _finish_one() -> void:
 			ch.build_ground_collision()
 			if TerrainChunk.profile:
 				TerrainChunk.prof_add("TOTAL_collision", Time.get_ticks_usec() - t1)
-			return
+			return true
 		_collision_queue.pop_front()
 		if ch.has_pending_bake():
 			ch.start_nav_bake()
 			if TerrainChunk.profile:
 				TerrainChunk.prof_add("TOTAL_bake_call", Time.get_ticks_usec() - t1)
-			return
+			return true
 	var done: Vector2i
 	var data: Dictionary = {}
 	_mutex.lock()
@@ -267,15 +283,17 @@ func _finish_one() -> void:
 		_results.erase(done)
 	_mutex.unlock()
 	if data.is_empty():
-		return
+		return false
 	_pending.erase(done)
-	if not chunks.has(done):
-		var t0 := Time.get_ticks_usec() if TerrainChunk.profile else 0
-		_instantiate(data, split_finish)
-		if split_finish:
-			_collision_queue.append(done)
-		if TerrainChunk.profile:
-			TerrainChunk.prof_add("TOTAL_instantiate", Time.get_ticks_usec() - t0)
+	if chunks.has(done):
+		return false
+	var t0 := Time.get_ticks_usec() if TerrainChunk.profile else 0
+	_instantiate(data, split_finish)
+	if split_finish:
+		_collision_queue.append(done)
+	if TerrainChunk.profile:
+		TerrainChunk.prof_add("TOTAL_instantiate", Time.get_ticks_usec() - t0)
+	return true
 
 
 func _instantiate(data: Dictionary, defer_collision := false) -> TerrainChunk:
@@ -305,8 +323,39 @@ func unload(c: Vector2i) -> void:
 	_nav_dirty.erase(c)
 	_grass_dirty.erase(c)
 	remove_child(chunk)
-	chunk.queue_free()
+	if spread_free:
+		_free_queue.append(chunk)
+	else:
+		chunk.queue_free()
 	unloaded_count_total += 1
+
+
+## 내려 둔 청크를 정해진 시간(FREE_BUDGET_USEC) 안에서 지운다(적어도 하나).
+func _free_some() -> void:
+	if _free_queue.is_empty():
+		return
+	var t0 := Time.get_ticks_usec()
+	while not _free_queue.is_empty():
+		var n: Node = _free_queue.pop_front()
+		if is_instance_valid(n):
+			n.free()
+		if Time.get_ticks_usec() - t0 >= FREE_BUDGET_USEC:
+			break
+	if TerrainChunk.profile:
+		TerrainChunk.prof_add("TOTAL_free", Time.get_ticks_usec() - t0)
+
+
+## 지우기를 기다리는 청크 수(시험용).
+func free_pending_count() -> int:
+	return _free_queue.size()
+
+
+## 기다리는 청크를 지금 모두 지운다(월드를 닫을 때).
+func free_pending_now() -> void:
+	for n in _free_queue:
+		if is_instance_valid(n):
+			n.free()
+	_free_queue.clear()
 
 
 ## 서 있는 칸이 있고 지면 충돌까지 만들어졌는가.

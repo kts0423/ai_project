@@ -203,3 +203,65 @@ func test_worker_source_gets_current_structures_and_bounds() -> void:
 	while not ch.nav_ready and Time.get_ticks_msec() - t0 < 20000:
 		await get_tree().process_frame
 	assert_true(ch.nav_ready)
+
+
+## v0.27: 내린 청크는 바로 트리에서 빠지고, 지우기는 다음 프레임들에 나눠 한다.
+func test_unloaded_chunks_leave_tree_now_and_free_later() -> void:
+	var cm := _cm()
+	var base := cm.gen.chunk_of(C)
+	var made: Array[TerrainChunk] = []
+	for i in 3:
+		var c := base + Vector2i(i, 0)
+		made.append(cm._instantiate(cm.gen.build_chunk(c.x, c.y)))
+	for i in 3:
+		cm.unload(base + Vector2i(i, 0))
+	for ch in made:
+		assert_false(ch.is_inside_tree(), "내린 즉시 트리에서 빠짐")
+		assert_true(is_instance_valid(ch), "그 프레임에는 아직 안 지움")
+	assert_eq(cm.free_pending_count(), 3)
+	cm._free_some()
+	assert_lt(cm.free_pending_count(), 3, "한 번에 적어도 하나는 지움")
+	assert_false(is_instance_valid(made[0]), "먼저 내린 것부터 지움")
+	var t0 := Time.get_ticks_msec()
+	while cm.free_pending_count() > 0 and Time.get_ticks_msec() - t0 < 5000:
+		await get_tree().physics_frame
+	assert_eq(cm.free_pending_count(), 0, "플레이어가 없어도 프레임마다 지워 나감")
+	for ch in made:
+		assert_false(is_instance_valid(ch), "모두 지워짐")
+
+
+func test_free_waits_for_frames_without_finishing_work() -> void:
+	var cm := _cm()
+	var base := cm.gen.chunk_of(C)
+	var ch := cm._instantiate(cm.gen.build_chunk(base.x, base.y))
+	cm.unload(base)
+	# 플레이어가 있으면 청크 마무리를 하는 프레임에는 지우지 않는다
+	var p := Node3D.new()
+	p.add_to_group("player")
+	add_child(p)
+	p.global_position = C
+	cm._left = 999.0
+	var c2 := base + Vector2i(1, 0)
+	cm._mutex.lock()
+	cm._results[c2] = cm.gen.build_chunk(c2.x, c2.y)
+	cm._mutex.unlock()
+	cm._physics_process(0.016)
+	assert_true(cm.chunks.has(c2), "이 프레임에 청크를 붙임")
+	assert_true(is_instance_valid(ch), "일한 프레임에는 안 지움")
+	cm._physics_process(0.016)  # 지면 충돌
+	cm._physics_process(0.016)  # 길찾기 굽기 시작
+	assert_true(is_instance_valid(ch), "마무리 단계 동안에도 안 지움")
+	cm._physics_process(0.016)
+	assert_false(is_instance_valid(ch), "한가한 프레임에 지움")
+	p.queue_free()
+
+
+func test_old_free_mode_frees_at_frame_end() -> void:
+	var cm := _cm()
+	cm.spread_free = false
+	var base := cm.gen.chunk_of(C)
+	var ch := cm._instantiate(cm.gen.build_chunk(base.x, base.y))
+	cm.unload(base)
+	assert_eq(cm.free_pending_count(), 0)
+	await get_tree().process_frame
+	assert_false(is_instance_valid(ch), "예전 방식은 그 프레임 끝에 지움")

@@ -72,6 +72,26 @@
 			}
 		},
 		{
+			"id": "spear",
+			"inputs": {
+				"wood": 5,
+				"scrap_metal": 3
+			},
+			"outputs": {
+				"spear": 1
+			}
+		},
+		{
+			"id": "saw_bat",
+			"inputs": {
+				"barbed_bat": 1,
+				"scrap_metal": 4
+			},
+			"outputs": {
+				"saw_bat": 1
+			}
+		},
+		{
 			"id": "pistol_ammo",
 			"station": "assembler",
 			"time": 6.0,
@@ -93,6 +113,18 @@
 			},
 			"outputs": {
 				"shotgun_shell": 6
+			}
+		},
+		{
+			"id": "rifle_ammo",
+			"station": "assembler",
+			"time": 8.0,
+			"inputs": {
+				"metal_plate": 1,
+				"scrap_metal": 2
+			},
+			"outputs": {
+				"rifle_ammo": 5
 			}
 		},
 		{

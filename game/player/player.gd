@@ -47,6 +47,10 @@ var build: BuildMode
 ## 장착한 무기·도구 아이템 id. 빈 문자열이면 맨손.
 var equipped_id := ""
 var attack_cooldown_left := 0.0
+## 공격 버튼을 누르고 있음(연사 총: 누르고 있는 동안 쏜다). 장치 입력이면 매 물리 프레임 갱신, 시험은 직접 넣는다.
+var attack_held := false
+## 게임 화면에서 받은 공격 누름(UI 클릭·마우스 잡기 클릭은 제외). 버튼을 떼면 풀린다.
+var _attack_latched := false
 ## 총별 탄창에 든 탄 수(총 id -> 개수). 저장된다.
 var gun_mag: Dictionary = {}
 ## 재장전 남은 시간(0 = 재장전 중 아님)과 재장전 중인 총
@@ -146,6 +150,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("interact"):
 		try_interact()
 	elif event.is_action_pressed("attack") and pointer_ok(event) and not build.active:
+		_attack_latched = true
 		try_attack()
 	elif event.is_action_pressed("reload") and not build.active:
 		GameCommands.request_reload(self)
@@ -169,6 +174,12 @@ func _physics_process(delta: float) -> void:
 		_jump_requested = false
 
 	attack_cooldown_left = maxf(0.0, attack_cooldown_left - delta)
+	if use_device_input:
+		if not Input.is_action_pressed("attack"):
+			_attack_latched = false
+		attack_held = _attack_latched and not (_ui_blocking or stats.dead or build.active)
+	if attack_held and not stats.dead and not build.active and attack_cooldown_left <= 0.0 and can_auto_fire():
+		try_shoot()
 	if reload_left > 0.0:
 		reload_left -= delta
 		if reload_left <= 0.0:
@@ -348,6 +359,14 @@ func try_attack() -> Dictionary:
 		_play_swing()
 		Sfx.play_ui("swing")
 	return result
+
+
+## 연사 총(automatic)을 들고 있고, 탄창에 탄이 있거나 재장전할 탄약이 있음(탄약이 아예 없으면 누르고 있어도 헛방 소리를 되풀이하지 않는다).
+func can_auto_fire() -> bool:
+	var g := ItemDB.get_gun(equipped_id)
+	if g.is_empty() or not bool(g.get("automatic", false)) or is_reloading():
+		return false
+	return get_mag(equipped_id) > 0 or inventory.count_item(str(g["ammo"])) > 0
 
 
 func try_shoot() -> Dictionary:

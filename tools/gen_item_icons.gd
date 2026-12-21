@@ -112,6 +112,13 @@ const ICONS := {
 		{"shape": "cyl", "radius": 0.0, "bottom_radius": 0.09, "height": 0.16, "pos": [0, 0.26, -0.05], "color": "#b87333", "metallic": 0.7, "roughness": 0.35},
 		{"shape": "cyl", "radius": 0.09, "height": 0.36, "pos": [0.22, 0, 0.05], "color": "#b8962e", "metallic": 0.8, "roughness": 0.3},
 		{"shape": "cyl", "radius": 0.0, "bottom_radius": 0.09, "height": 0.16, "pos": [0.22, 0.26, 0.05], "color": "#b87333", "metallic": 0.7, "roughness": 0.35}], "view": [14, -20, 0]},
+	"rifle_ammo": {"prims": [
+		{"shape": "cyl", "radius": 0.07, "height": 0.5, "pos": [-0.18, 0, 0.05], "color": "#b8962e", "metallic": 0.8, "roughness": 0.3},
+		{"shape": "cyl", "radius": 0.0, "bottom_radius": 0.06, "height": 0.2, "pos": [-0.18, 0.35, 0.05], "color": "#b87333", "metallic": 0.7, "roughness": 0.35},
+		{"shape": "cyl", "radius": 0.07, "height": 0.5, "pos": [0.0, 0, -0.05], "color": "#b8962e", "metallic": 0.8, "roughness": 0.3},
+		{"shape": "cyl", "radius": 0.0, "bottom_radius": 0.06, "height": 0.2, "pos": [0.0, 0.35, -0.05], "color": "#b87333", "metallic": 0.7, "roughness": 0.35},
+		{"shape": "cyl", "radius": 0.07, "height": 0.5, "pos": [0.18, 0, 0.05], "color": "#b8962e", "metallic": 0.8, "roughness": 0.3},
+		{"shape": "cyl", "radius": 0.0, "bottom_radius": 0.06, "height": 0.2, "pos": [0.18, 0.35, 0.05], "color": "#b87333", "metallic": 0.7, "roughness": 0.35}], "view": [14, -20, 0]},
 	"shotgun_shell": {"prims": [
 		{"shape": "cyl", "radius": 0.13, "height": 0.46, "pos": [-0.16, 0, 0], "color": "#a8342a"},
 		{"shape": "cyl", "radius": 0.135, "height": 0.13, "pos": [-0.16, -0.2, 0], "color": "#c9a227", "metallic": 0.8, "roughness": 0.3},
@@ -145,6 +152,10 @@ const ICONS := {
 	"barbed_bat": {"held": "barbed_bat", "view": LONG_VIEW},
 	"pistol": {"held": "pistol", "view": [0, 90, 0]},
 	"shotgun": {"held": "shotgun", "view": [0, 90, 12]},
+	"rifle": {"held": "rifle", "view": [0, 90, 12]},
+	"smg": {"held": "smg", "view": [0, 90, 0]},
+	"spear": {"held": "spear", "view": [0, 90, 225], "thick": 2.0},
+	"saw_bat": {"held": "saw_bat", "view": LONG_VIEW},
 }
 
 var _vp: SubViewport
@@ -273,6 +284,11 @@ func _render(spec: Dictionary) -> Image:
 		return null
 	var view: Array = spec.get("view", PROP_VIEW)
 	var turn := Basis.from_euler(Vector3(deg_to_rad(view[0]), deg_to_rad(view[1]), deg_to_rad(view[2])), EULER_ORDER_ZXY)
+	# thick: 아주 가는 긴 물건(창)은 화면 대각선에 수직인 방향으로만 두껍게 그린다(아이콘에서만, 게임 모델은 그대로)
+	var thick := float(spec.get("thick", 1.0))
+	if thick != 1.0:
+		var diag := Basis(Vector3.BACK, deg_to_rad(45.0))
+		turn = diag * Basis.from_scale(Vector3(1.0, thick, 1.0)) * diag.inverse() * turn
 	var box := AABB()
 	var first := true
 	for p: Dictionary in parts:

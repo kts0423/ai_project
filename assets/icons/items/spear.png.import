@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://c1t8lmvuxx54i"
+path="res://.godot/imported/spear.png-9f0ab3a4c79189563e030a8bd5f29be5.image"
+
+[deps]
+
+source_file="res://assets/icons/items/spear.png"
+dest_files=["res://.godot/imported/spear.png-9f0ab3a4c79189563e030a8bd5f29be5.image"]
+
+[params]
+

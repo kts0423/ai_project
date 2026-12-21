@@ -7,7 +7,7 @@ var world: Node3D
 var player: Player
 var sp: ZombieSpawner
 var cm: ChunkManager
-const WEAPONS := ["pipe", "wood_club", "stone_axe", "knife", "fire_axe", "barbed_bat", "pistol", "shotgun"]
+const WEAPONS := ["pipe", "wood_club", "stone_axe", "knife", "fire_axe", "barbed_bat", "spear", "saw_bat", "pistol", "shotgun", "rifle", "smg"]
 
 
 func _ready() -> void:
@@ -37,6 +37,8 @@ func _ready() -> void:
 		player.inventory.add_item(id, 1)
 	player.inventory.add_item("pistol_ammo", 24)
 	player.inventory.add_item("shotgun_shell", 12)
+	player.inventory.add_item("rifle_ammo", 10)
+	player.inventory.add_item("pistol_ammo", 40)
 	await _physics(5)
 	for id in WEAPONS:
 		player.set_equipped(id)
@@ -48,7 +50,7 @@ func _ready() -> void:
 	z.idle_left = 1e9
 	z.think_left = 1e9
 	z._face(base)
-	for id in ["pistol", "shotgun"]:
+	for id in ["pistol", "shotgun", "rifle", "smg"]:
 		player.set_equipped(id)
 		player.set_mag(id, int(ItemDB.get_gun(id)["magazine"]))
 		player.attack_cooldown_left = 0.0

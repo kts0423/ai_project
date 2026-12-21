@@ -382,6 +382,30 @@ def dry_fire():
 WEAPON_SOUNDS = {"pistol_shot": pistol_shot, "shotgun_shot": shotgun_shot, "reload": reload_sound, "dry_fire": dry_fire}
 
 
+# --- v0.24 소총·기관단총. 위 소리들 뒤에 만든다(기존 파일이 바뀌지 않게). ---
+
+def rifle_shot():
+    d = 1.1
+    t = t_axis(d)
+    crack = fft_filter(noise(d), 2000, 10500) * np.exp(-t / 0.006)
+    body = fft_filter(noise(d), 120, 1800) * np.exp(-t / 0.05)
+    thump = sine(120 * np.exp(-t * 3), d) * np.exp(-t / 0.06)
+    echo = fft_filter(noise(d), 200, 1500) * np.exp(-np.maximum(t - 0.12, 0) / 0.3) * (t > 0.12) * 0.35
+    return 1.1 * crack + 0.8 * body + 0.8 * thump + echo
+
+
+def smg_shot():
+    d = 0.22
+    t = t_axis(d)
+    crack = fft_filter(noise(d), 1800, 9000) * np.exp(-t / 0.006)
+    body = sine(260 * np.exp(-t * 6), d) * np.exp(-t / 0.025)
+    tail = fft_filter(noise(d), 250, 2500) * np.exp(-t / 0.06) * 0.35
+    return crack + 0.8 * body + tail
+
+
+WEAPON2_SOUNDS = {"rifle_shot": rifle_shot, "smg_shot": smg_shot}
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     for name, fn in SOUNDS.items():
@@ -390,8 +414,10 @@ def main():
         write(name, fn(), peak=0.7, loop=True)
     for name, fn in WEAPON_SOUNDS.items():
         write(name, fn())
+    for name, fn in WEAPON2_SOUNDS.items():
+        write(name, fn())
     total = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT) if f.endswith(".wav"))
-    print("wrote %d sounds, %.1f KB" % (len(SOUNDS) + len(LOOPS) + len(WEAPON_SOUNDS), total / 1024))
+    print("wrote %d sounds, %.1f KB" % (len(SOUNDS) + len(LOOPS) + len(WEAPON_SOUNDS) + len(WEAPON2_SOUNDS), total / 1024))
 
 
 if __name__ == "__main__":

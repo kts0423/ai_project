@@ -1,10 +1,13 @@
 ## 호드 렌더링·처리 측정(개발용, 게임에 포함 안 됨).
-## 실행: godot --path . res://tools/bench_horde.tscn -- --count=120 [--at=x,z] [--lod=1.0] (--at: 시작 위치, 예: 숲 96,-32. --lod: 메시 LOD 기준 픽셀)
+## 실행: godot --path . res://tools/bench_horde.tscn -- --count=120 [--at=x,z] [--lod=1.0] [--hour=22] [--yaw=-90]
+## (--at: 시작 위치, 예: 숲 96,-32 / 첫 마을 거리 103,-53. --lod: 메시 LOD 기준 픽셀. --hour: 시각(밤 가로등 측정). --yaw: 바라볼 방향(도))
 ## 오픈월드 시작 지점에서 좀비 count마리를 6~70m 둘레에 만들고(습격 좀비처럼 다가옴) 300프레임을 잰다.
 extends Node
 
 var count := 120
 var at := Vector2.INF
+var hour := 10.0
+var yaw := 0.0
 var world: Node3D
 var player: Player
 var cm: ChunkManager
@@ -21,8 +24,12 @@ func _ready() -> void:
 		elif arg.begins_with("--at="):
 			var xz := arg.substr(5).split(",")
 			at = Vector2(float(xz[0]), float(xz[1]))
+		elif arg.begins_with("--hour="):
+			hour = float(arg.substr(7))
+		elif arg.begins_with("--yaw="):
+			yaw = deg_to_rad(float(arg.substr(6)))
 	WorldTime.time_scale = 0.0
-	WorldTime.set_hour(10.0)
+	WorldTime.set_hour(hour)
 	WorldTime.force_weather("clear")
 	world = load("res://game/world/open_world.tscn").instantiate()
 	world.get_node("ZombieSpawner").enabled = false
@@ -34,6 +41,7 @@ func _ready() -> void:
 	if at != Vector2.INF:
 		var y: float = cm.gen.height(at.x, at.y) + 1.0
 		player.global_position = Vector3(at.x, y, at.y)
+	player.rotation.y = yaw
 	world.get_node("EnvironmentController").apply_now()
 	var vp := get_viewport().get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(vp, true)
@@ -85,6 +93,9 @@ func _ready() -> void:
 	for t in _times:
 		avg += t
 	avg /= _times.size()
+	var sl := world.get_node_or_null("StreetLights") as StreetLights
+	var lit := sl.lit_lamps().size() if sl != null else -1
+	print("[bench] hour=%.1f street_lights=%d" % [WorldTime.hour, lit])
 	print("[bench] renderer=%s zombies=%d alive=%d frame_avg=%.2fms p95=%.2fms draw_calls=%.0f objects=%.0f primitives=%.0f physics=%.2fms render_cpu=%.2fms render_gpu=%.2fms" % [
 		RenderingServer.get_current_rendering_method(), made, sp.active_count(), avg, _times[int(_times.size() * 0.95)],
 		draw / n, objs / n, prims / n, phys / n, cpu_r / n, gpu_r / n])

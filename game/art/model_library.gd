@@ -260,6 +260,23 @@ static func prop_collider(model: String) -> Dictionary:
 	return {"size": Vector3(c[0], c[1], c[2]), "pos": Vector3(p[0], p[1], p[2])}
 
 
+## 밤에 켜지는 소품(가로등)의 전구 {part, surface, bulb}. part = 전구 갓이 든 조각 번호, surface = 그 메시의 갓 면,
+## bulb = 소품 원점 기준 갓 아래 가운데(조각 변환 적용). 설정이 없거나 맞지 않으면 {}.
+static func prop_lamp(model: String) -> Dictionary:
+	var l: Variant = prop_def(model).get("lamp")
+	if not (l is Dictionary):
+		return {}
+	var parts := prop_parts(model)
+	var pi := int((l as Dictionary).get("part", 0))
+	if pi < 0 or pi >= parts.size():
+		return {}
+	var si := int((l as Dictionary).get("surface", 0))
+	if si < 0 or si >= (parts[pi]["mesh"] as Mesh).get_surface_count():
+		return {}
+	var b: Array = (l as Dictionary).get("bulb", [0, 0, 0])
+	return {"part": pi, "surface": si, "bulb": (parts[pi]["xform"] as Transform3D) * Vector3(b[0], b[1], b[2])}
+
+
 static var _dark_mats: Dictionary = {}  # "재질 id|정도" -> 재질
 
 

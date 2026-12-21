@@ -135,6 +135,22 @@ func _selfcheck_world() -> String:
 	return "OK(world %d, %d road chunks, %d vehicles, %d props)" % [chunks.gen.world_version, road_chunks, vehicles, props]
 
 
+## 가로등 점검: 관리 노드·발광 셰이더가 내보낸 파일에 들어 있고, 올라온 마을 청크의 가로등이 등록됐는지.
+func _selfcheck_lamps() -> String:
+	var sl := get_node_or_null("StreetLights") as StreetLights
+	var shader_ok := StreetLights.GLOW_SHADER != null and StreetLights.GLOW_SHADER.code.contains("INSTANCE_CUSTOM")
+	var lamps := 0
+	var working := 0
+	for c in get_tree().get_nodes_in_group(StreetLights.GROUP):
+		for lamp: Dictionary in (c as TerrainChunk).lamps:
+			lamps += 1
+			if lamp["state"] != StreetLights.BROKEN:
+				working += 1
+	if sl == null or not shader_ok or sl.lights.size() != StreetLights.MAX_LIGHTS:
+		return "FAIL(manager=%s, shader=%s, lights=%d)" % [sl != null, shader_ok, sl.lights.size() if sl != null else 0]
+	return "OK(%d lamps loaded, %d working, %d lights)" % [lamps, working, sl.lights.size()]
+
+
 ## 입력 배치 점검: 게임패드 기본 배치, 메뉴용 A/B, 바꾼 키 수.
 func _selfcheck_input() -> String:
 	var pad := 0
@@ -203,6 +219,7 @@ func _run_selfcheck() -> void:
 	var input_result := _selfcheck_input()
 	var lang_result := _selfcheck_lang()
 	var world_result := _selfcheck_world()
+	var lamps_result := _selfcheck_lamps()
 	var lines: PackedStringArray = [
 		"engine=%s" % Engine.get_version_info()["string"],
 		"scene=open_world",
@@ -226,6 +243,7 @@ func _run_selfcheck() -> void:
 		"input=%s" % input_result,
 		"lang=%s" % lang_result,
 		"world=%s" % world_result,
+		"lamps=%s" % lamps_result,
 		"audio=%s" % ("OK(%d sounds)" % Sfx.cfg.get("sounds", {}).size() if Sfx.validate().is_empty() else "FAIL(%s)" % ", ".join(Sfx.validate())),
 		"native=%s" % NativeStatus.describe(),
 		"fps=%d" % Engine.get_frames_per_second(),
@@ -233,7 +251,7 @@ func _run_selfcheck() -> void:
 	var ok: bool = player.is_on_floor() and ItemDB.get_all_ids().size() > 0 \
 		and ItemDB.load_errors.is_empty() and CraftingDB.load_errors.is_empty() and LootDB.load_errors.is_empty() \
 		and StructureDB.load_errors.is_empty() and build_result.begins_with("OK") \
-		and MachineDB.load_errors.is_empty() and factory_result.begins_with("OK") and raid_result.begins_with("OK") and Sfx.validate().is_empty() and art_result.begins_with("OK") and progress_result.begins_with("OK") and input_result.begins_with("OK") and lang_result.begins_with("OK") and world_result.begins_with("OK") \
+		and MachineDB.load_errors.is_empty() and factory_result.begins_with("OK") and raid_result.begins_with("OK") and Sfx.validate().is_empty() and art_result.begins_with("OK") and progress_result.begins_with("OK") and input_result.begins_with("OK") and lang_result.begins_with("OK") and world_result.begins_with("OK") and lamps_result.begins_with("OK") \
 		and chunks.chunks.size() >= 9 and nav_ok and spawner.active_count() > 0 and buildings > 0
 	lines.append("RESULT=%s" % ("PASS" if ok else "FAIL"))
 	var text := "\n".join(lines)

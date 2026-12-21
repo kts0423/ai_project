@@ -13,6 +13,8 @@ var buildings: Array[Node3D] = []
 var vehicles: Array[LootContainer] = []  ## 버려진 차량(파밍 상자이기도 함)
 var road_mesh: MeshInstance3D  ## 도로(없으면 null)
 var prop_count := 0
+## 가로등 [{key, state, seed, value, local(전구 위치, 청크 기준), mmi, index}]. StreetLights가 읽고 바꾼다.
+var lamps: Array = []
 var nav_region: NavigationRegion3D
 var nav_ready := false
 ## 건축물 때문에 길찾기 메시를 다시 구운 횟수(시험·확인용)
@@ -249,9 +251,13 @@ func _build_props(props: Array) -> void:
 		var xforms: Array = by_model[model]
 		var parts := ModelLibrary.prop_parts(model)
 		var col := ModelLibrary.prop_collider(model)
-		for part: Dictionary in parts:
+		var lamp := ModelLibrary.prop_lamp(model)
+		for pi in parts.size():
+			var part: Dictionary = parts[pi]
+			var is_lamp: bool = not lamp.is_empty() and lamp["part"] == pi
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.use_custom_data = is_lamp  # 가로등마다 밝기·고장(instance_count보다 먼저 정해야 함)
 			mm.mesh = part["mesh"]
 			mm.instance_count = xforms.size()
 			for i in xforms.size():
@@ -259,7 +265,19 @@ func _build_props(props: Array) -> void:
 			var mmi := MultiMeshInstance3D.new()
 			mmi.name = "Prop_%s" % model
 			mmi.multimesh = mm
-			mmi.material_override = part.get("material")
+			if is_lamp:
+				# 면별 재질(갓 = 발광)은 메시에 둔다. 덮어쓰기 재질을 쓰면 갓도 팔레트 재질이 된다.
+				StreetLights.prepare_mesh(part["mesh"], part.get("material"), lamp["surface"])
+				for i in xforms.size():
+					var local: Vector3 = (xforms[i] as Transform3D) * (lamp["bulb"] as Vector3)
+					var info := StreetLights.lamp_info(position + local)
+					info["local"] = local
+					info["mmi"] = mmi
+					info["index"] = i
+					mm.set_instance_custom_data(i, StreetLights.custom_data(info))
+					lamps.append(info)
+			else:
+				mmi.material_override = part.get("material")
 			mmi.visibility_range_end = 180.0 if not col.is_empty() else 70.0
 			if col.is_empty():
 				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # 작은 소품은 그림자 생략
@@ -280,6 +298,8 @@ func _build_props(props: Array) -> void:
 				cs.transform = xf * Transform3D(Basis(), col["pos"])
 				body.add_child(cs)
 		prop_count += xforms.size()
+	if not lamps.is_empty():
+		add_to_group(StreetLights.GROUP)
 
 
 ## 버려진 차량 = 파밍 상자(트렁크·차 안). 모델은 loot.json 크기 그대로.

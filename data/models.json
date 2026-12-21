@@ -48,8 +48,8 @@
 		"car_truck": {"parts": [{"file": "quaternius_town/Vehicle_Truck.gltf"}], "natural": true}
 	},
 	"props": {
-		"_comment": "마을·길가 소품(Quaternius Zombie Apocalypse Kit, 원래 크기). collide = 충돌 상자 크기 [x,y,z](없으면 통과), collide_pos = 상자 가운데(모델 원점 기준), keep_origin = 모델 원점(기둥)을 그대로 둠. 높이 0이 땅",
-		"street_light": {"parts": [{"file": "quaternius_town/StreetLights.gltf"}], "keep_origin": true, "collide": [0.36, 6.6, 0.36], "collide_pos": [0, 3.3, 0]},
+		"_comment": "마을·길가 소품(Quaternius Zombie Apocalypse Kit, 원래 크기). collide = 충돌 상자 크기 [x,y,z](없으면 통과), collide_pos = 상자 가운데(모델 원점 기준), keep_origin = 모델 원점(기둥)을 그대로 둠. 높이 0이 땅. lamp = 밤에 켜지는 전구(surface = 전구 갓 면 번호, bulb = 갓 아래 가운데, 모델 파일 좌표)",
+		"street_light": {"parts": [{"file": "quaternius_town/StreetLights.gltf"}], "keep_origin": true, "collide": [0.36, 6.6, 0.36], "collide_pos": [0, 3.3, 0], "lamp": {"surface": 1, "bulb": [0.0, 6.296, 2.387]}},
 		"town_sign": {"parts": [{"file": "quaternius_town/TownSign.gltf"}], "keep_origin": true, "collide": [0.5, 5.3, 0.5], "collide_pos": [0, 2.65, 0]},
 		"hydrant": {"parts": [{"file": "quaternius_town/FireHydrant.gltf"}], "collide": [0.5, 0.77, 0.4], "collide_pos": [0, 0.385, 0]},
 		"trash_bag": {"parts": [{"file": "quaternius_town/TrashBag_1.gltf"}]},

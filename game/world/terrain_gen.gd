@@ -514,6 +514,8 @@ func build_chunk(cx: int, cz: int) -> Dictionary:
 		"road": road,
 		"vehicles": extras["vehicles"],
 		"props": extras["props"],
+		# 풀은 플레이어 가까운 청크만 나중에 따로 만든다(ChunkManager 풀 작업) → 그때 쓸 높이·도로 거리 격자
+		"grass_src": {"hs": hs, "rd": rd, "n": n, "cell": cell, "gw": gw, "m": m, "sites": ctx["sites"]},
 	}
 
 

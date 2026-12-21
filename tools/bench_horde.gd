@@ -54,6 +54,8 @@ func _ready() -> void:
 		if all:
 			break
 		await get_tree().process_frame
+	while Time.get_ticks_msec() - t0 < 30000 and _grass_pending():
+		await get_tree().process_frame
 	await _frames(30)
 	var sp: ZombieSpawner = world.get_node("ZombieSpawner")
 	sp._rng.seed = 99
@@ -95,7 +97,7 @@ func _ready() -> void:
 	avg /= _times.size()
 	var sl := world.get_node_or_null("StreetLights") as StreetLights
 	var lit := sl.lit_lamps().size() if sl != null else -1
-	print("[bench] hour=%.1f street_lights=%d" % [WorldTime.hour, lit])
+	print("[bench] hour=%.1f street_lights=%d grass_clumps=%d" % [WorldTime.hour, lit, _grass_clumps()])
 	print("[bench] renderer=%s zombies=%d alive=%d frame_avg=%.2fms p95=%.2fms draw_calls=%.0f objects=%.0f primitives=%.0f physics=%.2fms render_cpu=%.2fms render_gpu=%.2fms" % [
 		RenderingServer.get_current_rendering_method(), made, sp.active_count(), avg, _times[int(_times.size() * 0.95)],
 		draw / n, objs / n, prims / n, phys / n, cpu_r / n, gpu_r / n])
@@ -105,3 +107,21 @@ func _ready() -> void:
 func _frames(k: int) -> void:
 	for i in k:
 		await get_tree().process_frame
+
+
+## 풀이 있는 판에서는 가까운 청크 풀이 다 만들어질 때까지 기다린다(풀 없는 예전 판과 같은 파일로 비교하려고 이름으로 확인).
+func _grass_pending() -> bool:
+	for c: Vector2i in cm.chunks:
+		var ch: Node = cm.chunks[c]
+		if "grass_state" in ch and int(ch.get("grass_state")) == 1:
+			return true
+	return false
+
+
+func _grass_clumps() -> int:
+	var total := 0
+	for c: Vector2i in cm.chunks:
+		var ch: Node = cm.chunks[c]
+		if ch.has_method("grass_count"):
+			total += int(ch.call("grass_count"))
+	return total

@@ -151,6 +151,42 @@ func _selfcheck_lamps() -> String:
 	return "OK(%d lamps loaded, %d working, %d lights)" % [lamps, working, sl.lights.size()]
 
 
+## 플레이어 둘레(풀을 만드는 거리 안) 청크 중 풀이 다 만들어진 청크 수. 설정이 끄기면 1(기다리지 않음).
+func _grass_near_built() -> int:
+	if int(Settings.get_value("grass")) <= 0:
+		return 1
+	var built := 0
+	for c: Vector2i in chunks.chunks:
+		if chunks._chunk_distance(c, player.global_position) <= ChunkManager.GRASS_NEAR:
+			if (chunks.chunks[c] as TerrainChunk).grass_state != TerrainChunk.GRASS_BUILT:
+				return 0
+			built += 1
+	return built
+
+
+## 풀 점검: 셰이더가 내보낸 파일에 들어 있고, 플레이어 둘레 청크에 풀이 만들어졌는지(설정이 끄기면 만들지 않는 것이 맞음).
+func _selfcheck_grass() -> String:
+	var level := int(Settings.get_value("grass"))
+	var shader_ok := Grass.SHADER != null and Grass.SHADER.code.contains("fade_end")
+	var built := 0
+	var clumps := 0
+	var shown := 0
+	for c: Vector2i in chunks.chunks:
+		var ch: TerrainChunk = chunks.chunks[c]
+		if ch.grass_state == TerrainChunk.GRASS_BUILT:
+			built += 1
+			clumps += ch.grass_count()
+			for t: Dictionary in ch.grass_tiles:
+				var mmi: MultiMeshInstance3D = t["mmi"]
+				if mmi.visible:
+					var v := mmi.multimesh.visible_instance_count
+					shown += int(t["count"]) if v < 0 else v
+	var near := _grass_near_built()
+	if not shader_ok or (level > 0 and (near == 0 or shown == 0)) or (level == 0 and (built > 0 or shown > 0)):
+		return "FAIL(shader=%s, level %d, near built %d, %d chunks, %d clumps, %d shown)" % [shader_ok, level, near, built, clumps, shown]
+	return "OK(level %d, %d chunks, %d clumps, %d shown)" % [level, built, clumps, shown]
+
+
 ## 입력 배치 점검: 게임패드 기본 배치, 메뉴용 A/B, 바꾼 키 수.
 func _selfcheck_input() -> String:
 	var pad := 0
@@ -200,7 +236,8 @@ func _run_selfcheck() -> void:
 	var center: TerrainChunk = null
 	while Time.get_ticks_msec() - t0 < 20000:
 		center = chunks.chunks.get(chunks.gen.chunk_of(player.global_position))
-		if center != null and center.is_nav_on_map() and spawner.active_count() > 0:
+		if center != null and center.is_nav_on_map() and spawner.active_count() > 0 \
+				and (int(Settings.get_value("grass")) == 0 or _grass_near_built() > 0):
 			break
 		await get_tree().physics_frame
 	var buildings := 0
@@ -220,6 +257,7 @@ func _run_selfcheck() -> void:
 	var lang_result := _selfcheck_lang()
 	var world_result := _selfcheck_world()
 	var lamps_result := _selfcheck_lamps()
+	var grass_result := _selfcheck_grass()
 	var lines: PackedStringArray = [
 		"engine=%s" % Engine.get_version_info()["string"],
 		"scene=open_world",
@@ -244,6 +282,7 @@ func _run_selfcheck() -> void:
 		"lang=%s" % lang_result,
 		"world=%s" % world_result,
 		"lamps=%s" % lamps_result,
+		"grass=%s" % grass_result,
 		"audio=%s" % ("OK(%d sounds)" % Sfx.cfg.get("sounds", {}).size() if Sfx.validate().is_empty() else "FAIL(%s)" % ", ".join(Sfx.validate())),
 		"native=%s" % NativeStatus.describe(),
 		"fps=%d" % Engine.get_frames_per_second(),
@@ -251,7 +290,7 @@ func _run_selfcheck() -> void:
 	var ok: bool = player.is_on_floor() and ItemDB.get_all_ids().size() > 0 \
 		and ItemDB.load_errors.is_empty() and CraftingDB.load_errors.is_empty() and LootDB.load_errors.is_empty() \
 		and StructureDB.load_errors.is_empty() and build_result.begins_with("OK") \
-		and MachineDB.load_errors.is_empty() and factory_result.begins_with("OK") and raid_result.begins_with("OK") and Sfx.validate().is_empty() and art_result.begins_with("OK") and progress_result.begins_with("OK") and input_result.begins_with("OK") and lang_result.begins_with("OK") and world_result.begins_with("OK") and lamps_result.begins_with("OK") \
+		and MachineDB.load_errors.is_empty() and factory_result.begins_with("OK") and raid_result.begins_with("OK") and Sfx.validate().is_empty() and art_result.begins_with("OK") and progress_result.begins_with("OK") and input_result.begins_with("OK") and lang_result.begins_with("OK") and world_result.begins_with("OK") and lamps_result.begins_with("OK") and grass_result.begins_with("OK") \
 		and chunks.chunks.size() >= 9 and nav_ok and spawner.active_count() > 0 and buildings > 0
 	lines.append("RESULT=%s" % ("PASS" if ok else "FAIL"))
 	var text := "\n".join(lines)

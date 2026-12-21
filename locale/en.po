@@ -857,34 +857,46 @@ msgid "멀리 (느림)"
 msgstr "Far (slow)"
 
 #: game/ui/settings_panel.gd:50
+msgid "풀"
+msgstr "Grass"
+
+#: game/ui/settings_panel.gd:50
+msgid "끄기 (가장 빠름)"
+msgstr "Off (fastest)"
+
+#: game/ui/settings_panel.gd:50
+msgid "적게"
+msgstr "Low"
+
+#: game/ui/settings_panel.gd:51
 msgid "FPS 제한"
 msgstr "FPS limit"
 
-#: game/ui/settings_panel.gd:50
+#: game/ui/settings_panel.gd:51
 msgid "제한 없음"
 msgstr "Unlimited"
 
-#: game/ui/settings_panel.gd:56
+#: game/ui/settings_panel.gd:57
 msgid "키 설정"
 msgstr "Key bindings"
 
-#: game/ui/settings_panel.gd:60
+#: game/ui/settings_panel.gd:61
 msgid "기본값"
 msgstr "Defaults"
 
-#: game/ui/settings_panel.gd:82
+#: game/ui/settings_panel.gd:83
 msgid "바꿀 항목을 누른 뒤 새 키를 누르세요 (Esc 취소). 공격은 왼쪽 클릭 고정.\n게임패드 배치는 README의 [게임패드]를 보세요."
 msgstr "Click an action, then press a new key (Esc cancels). Attack is always left-click.\nSee [Gamepad] in the README for the gamepad layout."
 
-#: game/ui/settings_panel.gd:113
+#: game/ui/settings_panel.gd:114
 msgid "키 기본값"
 msgstr "Default keys"
 
-#: game/ui/settings_panel.gd:169
+#: game/ui/settings_panel.gd:170
 msgid "새 키를 누르세요…"
 msgstr "Press a new key…"
 
-#: game/ui/settings_panel.gd:177
+#: game/ui/settings_panel.gd:178
 msgid "같은 키를 쓰는 항목: "
 msgstr "Actions sharing a key: "
 

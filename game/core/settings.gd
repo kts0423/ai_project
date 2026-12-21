@@ -1,4 +1,4 @@
-## 사용자 설정(autoload "Settings"): 언어·음량·마우스/패드 감도·시점 흔들림·전체 화면·그림자·시야 거리·FPS 제한·키 배치.
+## 사용자 설정(autoload "Settings"): 언어·음량·마우스/패드 감도·시점 흔들림·전체 화면·그림자·시야 거리·풀·FPS 제한·키 배치.
 ## user://settings.cfg에 저장한다. 값을 바꾸면 apply()가 엔진·오디오에 반영하고 changed 신호로 게임 노드에 알린다.
 extends Node
 
@@ -19,6 +19,7 @@ const DEFAULTS := {
 	"fullscreen": false,
 	"shadows": true,
 	"view_radius": 3,
+	"grass": 2,
 	"max_fps": 0,
 }
 const VIEW_RADIUS_RANGE := Vector2i(2, 4)
@@ -79,6 +80,8 @@ func _sanitize(key: String, v: Variant) -> Variant:
 		TYPE_INT:
 			if key == "view_radius":
 				return clampi(int(v), VIEW_RADIUS_RANGE.x, VIEW_RADIUS_RANGE.y)
+			if key == "grass":
+				return clampi(int(v), 0, 2)
 			if key == "max_fps":
 				return int(v) if FPS_CHOICES.has(int(v)) else 0
 			return int(v)

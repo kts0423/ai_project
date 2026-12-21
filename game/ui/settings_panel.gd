@@ -47,6 +47,7 @@ func _ready() -> void:
 	_check(box, "fullscreen", "전체 화면")
 	_check(box, "shadows", "그림자 (끄면 더 빠름)")
 	_option(box, "view_radius", "시야 거리", [[2, "가까이 (빠름)"], [3, "보통"], [4, "멀리 (느림)"]])
+	_option(box, "grass", "풀", [[0, "끄기 (가장 빠름)"], [1, "적게"], [2, "보통"]])
 	_option(box, "max_fps", "FPS 제한", [[0, "제한 없음"], [30, "30"], [60, "60"]])
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)

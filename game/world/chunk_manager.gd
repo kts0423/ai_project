@@ -26,6 +26,14 @@ var loaded_count_total := 0
 var unloaded_count_total := 0
 ## 건축물이 바뀐 청크: Vector2i -> 남은 시간(초). 잠깐 모았다가 한 번에 다시 굽는다(연달아 지을 때 굽기 횟수 절약).
 var _nav_dirty: Dictionary = {}
+## 건축물이 바뀌어 풀 가림을 다시 계산할 청크(다음 물리 프레임에 한 번에)
+var _grass_dirty: Dictionary = {}
+var _grass_level := -1
+var _grass_queue: Array = []  # [Vector2i, grass_src] (작업 스레드)
+var _grass_results: Dictionary = {}  # Vector2i -> 칸 배열
+## 청크 사각형이 플레이어에서 이 거리(m) 안이면 풀을 만들고, GRASS_FAR보다 멀어지면 내린다(먼 청크는 풀이 안 보임).
+const GRASS_NEAR := Grass.TILE_RANGE + 10.0
+const GRASS_FAR := GRASS_NEAR + 40.0
 
 ## 건축물이 바뀐 뒤 길찾기 메시를 다시 굽기까지 기다리는 시간(초)
 const NAV_REBAKE_DELAY := 0.3
@@ -45,6 +53,8 @@ func _ready() -> void:
 	_nav_template.border_size = 1.0
 	_nav_template.edge_max_error = 1.0
 	EventBus.structure_nav_changed.connect(_on_structure_nav_changed)
+	_grass_level = int(Settings.get_value("grass"))
+	Grass.warm_up(self)
 	# 지형 계산 전용 스레드 하나(작업 순서가 예측 가능하고 엔진 작업 풀과 섞이지 않음)
 	_thread = Thread.new()
 	_thread.start(_worker_loop)
@@ -57,12 +67,22 @@ func _worker_loop() -> void:
 		if _quit:
 			_mutex.unlock()
 			return
-		var has_job := not _queue.is_empty()
+		# 풀 작업(플레이어 바로 둘레)을 먼 청크 만들기보다 먼저 한다
+		var grass_job: Array = _grass_queue.pop_front() if not _grass_queue.is_empty() else []
+		var has_job := grass_job.is_empty() and not _queue.is_empty()
 		var c := Vector2i.ZERO
 		if has_job:
 			c = _queue.pop_front()
 		var g := gen  # 불러오기로 월드 판이 바뀌면 gen이 교체되므로 작업 시작 때의 것을 쓴다
 		_mutex.unlock()
+		if not grass_job.is_empty():
+			var gc: Vector2i = grass_job[0]
+			var tiles := Grass.place(g, gc.x, gc.y, grass_job[1])
+			_mutex.lock()
+			if g == gen:
+				_grass_results[gc] = tiles
+			_mutex.unlock()
+			continue
 		if not has_job:
 			continue
 		var data := g.build_chunk(c.x, c.y)
@@ -76,6 +96,7 @@ func _exit_tree() -> void:
 	_mutex.lock()
 	_quit = true
 	_queue.clear()
+	_grass_queue.clear()
 	_mutex.unlock()
 	_sem.post()
 	if _thread != null and _thread.is_started():
@@ -111,6 +132,7 @@ func wanted_chunks(pos: Vector3) -> Array[Vector2i]:
 
 func _physics_process(delta: float) -> void:
 	_process_nav_dirty(delta)
+	_process_grass_dirty()
 	_left -= delta
 	var player := get_tree().get_first_node_in_group("player") as Node3D
 	if player == null:
@@ -118,7 +140,59 @@ func _physics_process(delta: float) -> void:
 	if _left <= 0.0:
 		_left = update_interval
 		update_streaming(player.global_position)
+		update_grass(player.global_position)
 	_finish_one()
+	_finish_grass()
+
+
+## 플레이어 둘레 청크에 풀을 만들라고(작업 스레드) 맡기고, 멀어진 청크의 풀은 내린다.
+func update_grass(pos: Vector3) -> void:
+	var on := Grass.level_fraction(_grass_level) > 0.0
+	for c: Vector2i in chunks:
+		var chunk: TerrainChunk = chunks[c]
+		var d := _chunk_distance(c, pos)
+		if chunk.grass_state == TerrainChunk.GRASS_NONE and on and d <= GRASS_NEAR and not chunk.grass_src.is_empty():
+			chunk.grass_state = TerrainChunk.GRASS_REQUESTED
+			_mutex.lock()
+			_grass_queue.append([c, chunk.grass_src])
+			_mutex.unlock()
+			_sem.post()
+		elif chunk.grass_state == TerrainChunk.GRASS_BUILT and d > GRASS_FAR:
+			chunk.clear_grass()
+
+
+## 끝난 풀 작업 하나를 청크에 넣는다(프레임당 하나).
+func _finish_grass() -> void:
+	var done := Vector2i.ZERO
+	var tiles: Variant = null
+	_mutex.lock()
+	for c: Vector2i in _grass_results:
+		done = c
+		tiles = _grass_results[c]
+		break
+	if tiles != null:
+		_grass_results.erase(done)
+	_mutex.unlock()
+	if tiles == null:
+		return
+	var chunk: TerrainChunk = chunks.get(done)
+	if chunk != null and chunk.grass_state == TerrainChunk.GRASS_REQUESTED:
+		chunk.build_grass(tiles, structure_boxes_for(done))
+
+
+## 청크 c를 바로(동기) 풀까지 만든다(시험·캡처용).
+func build_grass_now(c: Vector2i) -> void:
+	var chunk: TerrainChunk = chunks.get(c)
+	if chunk != null and chunk.grass_state != TerrainChunk.GRASS_BUILT and not chunk.grass_src.is_empty():
+		chunk.build_grass(Grass.place(gen, c.x, c.y, chunk.grass_src), structure_boxes_for(c))
+
+
+## 플레이어(XZ)에서 청크 사각형까지 수평 거리(안이면 0).
+func _chunk_distance(c: Vector2i, pos: Vector3) -> float:
+	var o := gen.chunk_origin(c.x, c.y)
+	var dx := maxf(maxf(o.x - pos.x, pos.x - (o.x + gen.chunk_size)), 0.0)
+	var dz := maxf(maxf(o.z - pos.z, pos.z - (o.z + gen.chunk_size)), 0.0)
+	return sqrt(dx * dx + dz * dz)
 
 
 func update_streaming(pos: Vector3) -> void:
@@ -186,6 +260,7 @@ func unload(c: Vector2i) -> void:
 		states[key(c)] = st
 	chunks.erase(c)
 	_nav_dirty.erase(c)
+	_grass_dirty.erase(c)
 	remove_child(chunk)
 	chunk.queue_free()
 	unloaded_count_total += 1
@@ -235,10 +310,13 @@ func rebuild_world(version: int) -> void:
 	_mutex.lock()
 	_queue.clear()
 	_results.clear()
+	_grass_queue.clear()
+	_grass_results.clear()
 	gen = TerrainGen.new(cfg, {}, version)
 	_mutex.unlock()
 	_pending.clear()
 	_nav_dirty.clear()
+	_grass_dirty.clear()
 	for c: Vector2i in chunks.keys():
 		var chunk: TerrainChunk = chunks[c]
 		remove_child(chunk)
@@ -277,6 +355,18 @@ func _on_structure_nav_changed(area: Rect2) -> void:
 	for c: Vector2i in chunks:
 		if all or _nav_rect(c).intersects(area):
 			_nav_dirty[c] = NAV_REBAKE_DELAY
+			_grass_dirty[c] = true
+
+
+## 건축물이 바뀐 청크의 풀 가림을 다시 계산한다(한 프레임에 여러 번 바뀌어도 한 번만).
+func _process_grass_dirty() -> void:
+	if _grass_dirty.is_empty():
+		return
+	for c: Vector2i in _grass_dirty:
+		var chunk: TerrainChunk = chunks.get(c)
+		if chunk != null:
+			chunk.update_grass_cover(structure_boxes_for(c))
+	_grass_dirty.clear()
 
 
 ## 기다린 시간이 지난 청크를 다시 굽는다. 첫 메시가 아직 서버에 안 들어갔거나 굽는 중이면 다음으로 미룬다.
@@ -307,3 +397,8 @@ func nav_rebuild_pending() -> bool:
 
 func _on_settings_changed() -> void:
 	view_radius = int(Settings.get_value("view_radius"))
+	var level := int(Settings.get_value("grass"))
+	if level != _grass_level:
+		_grass_level = level
+		for c: Vector2i in chunks:
+			(chunks[c] as TerrainChunk).apply_grass_level(level)

@@ -15,6 +15,13 @@ var road_mesh: MeshInstance3D  ## 도로(없으면 null)
 var prop_count := 0
 ## 가로등 [{key, state, seed, value, local(전구 위치, 청크 기준), mmi, index}]. StreetLights가 읽고 바꾼다.
 var lamps: Array = []
+## 풀 칸 [{mmi, center, count, buffer(원래 버퍼), pos(덤불 위치, 청크 기준), hidden(건축물 밑 = 1), hidden_n}]
+var grass_tiles: Array = []
+var grass_level := -1
+## 풀 만들기 재료(TerrainGen grass_src)와 상태: 플레이어가 가까이 오면 ChunkManager가 작업 스레드에서 만든다.
+var grass_src: Dictionary = {}
+enum { GRASS_NONE, GRASS_REQUESTED, GRASS_BUILT }
+var grass_state := GRASS_NONE
 var nav_region: NavigationRegion3D
 var nav_ready := false
 ## 건축물 때문에 길찾기 메시를 다시 구운 횟수(시험·확인용)
@@ -98,6 +105,7 @@ func setup(data: Dictionary, gen: TerrainGen, states: Dictionary, nav_cfg: Navig
 	if not road.is_empty() and (road["verts"] as PackedVector3Array).size() > 0:
 		_build_road(road)
 	_build_props(data.get("props", []))
+	grass_src = data.get("grass_src", {})
 	_build_vehicles(data.get("vehicles", []), states)
 	# 길찾기 메시는 비동기로 굽고, 다 구운 뒤에 지역 노드를 만든다(_on_nav_baked).
 	_nav_cfg = nav_cfg
@@ -300,6 +308,135 @@ func _build_props(props: Array) -> void:
 		prop_count += xforms.size()
 	if not lamps.is_empty():
 		add_to_group(StreetLights.GROUP)
+
+
+## 풀: 칸마다 MultiMesh 하나(버퍼는 작업 스레드에서 다 만들어 옴 → 여기선 한 번에 넣기만).
+func build_grass(tiles: Array, structures: Array) -> void:
+	clear_grass()
+	grass_state = GRASS_BUILT
+	if tiles.is_empty():
+		return
+	var mat := Grass.material()
+	var mesh := Grass.clump_mesh()
+	for t: Dictionary in tiles:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.mesh = mesh
+		mm.instance_count = t["count"]
+		mm.buffer = t["buffer"]
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = "Grass_%d" % grass_tiles.size()
+		mmi.multimesh = mm
+		mmi.position = t["center"]
+		mmi.material_override = mat
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi.visibility_range_end = Grass.TILE_RANGE
+		add_child(mmi)
+		var hidden := PackedByteArray()
+		hidden.resize(t["count"])
+		grass_tiles.append({"mmi": mmi, "center": t["center"], "count": t["count"], "buffer": t["buffer"], "pos": t["pos"], "hidden": hidden, "hidden_n": 0})
+	apply_grass_level(int(Settings.get_value("grass")))
+	if not structures.is_empty():
+		update_grass_cover(structures)
+
+
+## 풀 노드를 내린다(플레이어가 멀어짐). 다시 가까워지면 새로 만든다.
+func clear_grass() -> void:
+	for t: Dictionary in grass_tiles:
+		(t["mmi"] as Node).queue_free()
+	grass_tiles.clear()
+	grass_state = GRASS_NONE
+
+
+## 풀 덤불 수(지금 만들어 둔 것).
+func grass_count() -> int:
+	var k := 0
+	for t: Dictionary in grass_tiles:
+		k += int(t["count"])
+	return k
+
+
+## 설정 grass(0 끔 / 1 적게 / 2 보통)에 맞춰 칸마다 앞에서부터 일부만 그린다(배치 순서가 섞여 있어 고르게 줄어듦).
+func apply_grass_level(level: int) -> void:
+	grass_level = level
+	var f := Grass.level_fraction(level)
+	for t: Dictionary in grass_tiles:
+		var mmi: MultiMeshInstance3D = t["mmi"]
+		mmi.visible = f > 0.0
+		mmi.multimesh.visible_instance_count = -1 if f >= 1.0 else int(round(int(t["count"]) * f))
+
+
+## 건축물(토대·바닥·벽 등) 밑의 풀을 숨긴다. boxes = ChunkManager.structure_boxes_for(청크 기준 상자). 바뀐 칸만 버퍼를 다시 넣는다.
+func update_grass_cover(boxes: Array) -> void:
+	if grass_tiles.is_empty():
+		return
+	var feet: Array = []
+	for b: Dictionary in boxes:
+		feet.append(_footprint(b))
+	for t: Dictionary in grass_tiles:
+		var c: Vector3 = t["center"]
+		var rect := Rect2(c.x - Grass.TILE * 0.5, c.z - Grass.TILE * 0.5, Grass.TILE, Grass.TILE).grow(0.5)
+		var near: Array = []
+		for f: Dictionary in feet:
+			if (f["rect"] as Rect2).intersects(rect):
+				near.append(f)
+		var count: int = t["count"]
+		var hidden := PackedByteArray()
+		hidden.resize(count)
+		var n_hidden := 0
+		if not near.is_empty():
+			var pos: PackedVector3Array = t["pos"]
+			for i in count:
+				var p := pos[i]
+				for f: Dictionary in near:
+					if p.y + GRASS_COVER_HEIGHT >= float(f["bottom"]) and _in_footprint(f, p):
+						hidden[i] = 1
+						n_hidden += 1
+						break
+		if hidden == t["hidden"]:
+			continue
+		t["hidden"] = hidden
+		t["hidden_n"] = n_hidden
+		var buf: PackedFloat32Array = t["buffer"]
+		if n_hidden > 0:
+			buf = buf.duplicate()
+			for i in count:
+				if hidden[i] == 1:
+					var o := i * Grass.STRIDE
+					for k: int in [0, 1, 2, 4, 5, 6, 8, 9, 10]:
+						buf[o + k] = 0.0  # 크기 0 = 안 보임(자리는 그대로)
+		(t["mmi"] as MultiMeshInstance3D).multimesh.buffer = buf
+
+
+## 풀을 덮는 건축물: 바닥이 풀 뿌리보다 이 높이(m) 안이면 그 밑 풀을 숨긴다(2층 바닥 밑은 그대로).
+const GRASS_COVER_HEIGHT := 1.0
+## 건축물 가장자리 밖으로 더 숨기는 폭(m, 풀잎이 벽 밖으로 삐져나오지 않게)
+const GRASS_COVER_MARGIN := 0.2
+
+
+func _footprint(b: Dictionary) -> Dictionary:
+	var xf: Transform3D = b["xform"]
+	var half: Vector3 = (b["size"] as Vector3) * 0.5
+	var rect := Rect2()
+	var bottom := INF
+	var first := true
+	for sx: float in [-1.0, 1.0]:
+		for sy: float in [-1.0, 1.0]:
+			for sz: float in [-1.0, 1.0]:
+				var w := xf * Vector3(half.x * sx, half.y * sy, half.z * sz)
+				bottom = minf(bottom, w.y)
+				var r := Rect2(w.x, w.z, 0.0, 0.0)
+				rect = r if first else rect.merge(r)
+				first = false
+	return {"inv": xf.affine_inverse(), "mid_y": xf.origin.y, "half": half + Vector3(GRASS_COVER_MARGIN, 0.0, GRASS_COVER_MARGIN),
+		"bottom": bottom, "rect": rect.grow(GRASS_COVER_MARGIN)}
+
+
+func _in_footprint(f: Dictionary, p: Vector3) -> bool:
+	var l: Vector3 = (f["inv"] as Transform3D) * Vector3(p.x, float(f["mid_y"]), p.z)
+	var h: Vector3 = f["half"]
+	return absf(l.x) <= h.x and absf(l.z) <= h.z
 
 
 ## 버려진 차량 = 파밍 상자(트렁크·차 안). 모델은 loot.json 크기 그대로.

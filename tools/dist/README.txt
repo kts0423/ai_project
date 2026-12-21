@@ -1,7 +1,10 @@
-﻿ZSGame 프로토타입 v0.29.0 (감염·수면·무기 내구도, Windows 64비트)
+﻿ZSGame 프로토타입 v0.29.1 (감염·수면·무기 내구도, Windows 64비트)
 
 English: Settings → "Language (언어)" → English. "Auto" follows the Windows language
 (Korean if Windows is Korean, otherwise English).
+
+[v0.29.1에서 바뀐 것]
+- 총을 들었을 때 화면 오른쪽 아래 장착 줄이 길면 화면 밖으로 잘리던 문제를 고쳤습니다.
 
 [v0.29.0에서 바뀐 것]
 - 좀비에게 물리면 일정 확률로 감염됩니다(보통 좀비 5%, 빠른 좀비 4%, 덩치 8%, 비명꾼 3%, 자폭꾼 없음).

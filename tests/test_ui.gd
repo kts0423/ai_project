@@ -147,3 +147,19 @@ func test_main_menu_continue_only_with_save() -> void:
 	assert_true(menu2.settings.visible)
 	menu2.queue_free()
 	SaveSystem.delete_save(SaveSystem.QUICK_SLOT)
+
+
+## 장착 줄은 글자가 길어도(총 + 예비 탄 + 재장전 중 + 내구도, 영어) 화면 오른쪽 밖으로 나가지 않는다.
+func test_equip_label_stays_on_screen() -> void:
+	Settings.set_value("language", "en")
+	player.inventory.add_item("shotgun", 1)
+	player.inventory.add_item("shotgun_shell", 24)
+	GameCommands.request_equip(player, "shotgun")
+	GameCommands.request_reload(player)
+	hud.refresh_equip_label()
+	await get_tree().process_frame
+	var r: Rect2 = hud._equip_label.get_global_rect()
+	var w: float = hud._equip_label.get_viewport_rect().size.x
+	assert_true(r.size.x > 300.0, "기본 폭보다 긴 글자로 확인해야 함: %.0f" % r.size.x)
+	assert_true(r.end.x <= w - 15.0, "오른쪽 끝 %.0f, 화면 폭 %.0f" % [r.end.x, w])
+	Settings.set_value("language", "ko")

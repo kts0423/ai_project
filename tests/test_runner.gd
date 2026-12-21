@@ -1,5 +1,6 @@
 ## 자동 테스트 실행기.
-## 실행: godot --headless --fixed-fps 60 --path . res://tests/test_runner.tscn [-- --filter=이름]
+## 실행: godot --headless --fixed-fps 60 --path . res://tests/test_runner.tscn [-- --filter=이름] [--shard=1/3]
+## --shard=i/n: 시험 파일을 n묶음으로 나눠 i번째만 실행(CI에서 나눠 돌리기). 저장 폴더가 겹치지 않게 XDG_DATA_HOME을 따로 준다.
 ## 종료 코드 0 = 전부 통과, 1 = 실패 있음, 2 = 시간 초과.
 extends Node
 
@@ -27,14 +28,27 @@ func _process(_delta: float) -> void:
 
 func _run() -> void:
 	var filter := ""
+	var shard := PackedFloat64Array([1, 1])
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--filter="):
 			filter = arg.substr(9)
+		elif arg.begins_with("--shard="):
+			shard = arg.substr(8).split_floats("/")
+			if shard.size() != 2 or shard[1] < 1 or shard[0] < 1 or shard[0] > shard[1]:
+				printerr("[테스트] --shard는 1/3처럼 씁니다: %s" % arg)
+				get_tree().quit(1)
+				return
 	var files: Array[String] = []
 	for f in DirAccess.get_files_at(TEST_DIR):
 		if f.begins_with("test_") and f.ends_with(".gd") and f != "test_runner.gd" and f != "test_case.gd":
 			files.append(f)
 	files.sort()
+	if int(shard[1]) > 1:
+		var part: Array[String] = []
+		for i in files.size():
+			if i % int(shard[1]) == int(shard[0]) - 1:
+				part.append(files[i])
+		files = part
 	var total := 0
 	var failed := 0
 	var all_failures: PackedStringArray = []

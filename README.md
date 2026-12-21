@@ -1,51 +1,84 @@
 # ZSGame — 오픈월드 좀비 생존 샌드박스
 
-1인칭 3D 오픈월드에서 파밍·제작·건축·자동화로 기지를 키우고, 밤과 습격을 버티다 무전기로 구조를 요청하는 좀비 생존 게임입니다.
-엔진은 **Godot 4.7.2 stable**(MIT)이고, 외부 에셋은 모두 상업 사용·수정·재배포가 허용된 것만 씁니다(아래 라이선스).
+[![zsgame-tests](https://github.com/kts0423/ai_project/actions/workflows/zsgame-tests.yml/badge.svg)](https://github.com/kts0423/ai_project/actions/workflows/zsgame-tests.yml)
 
-- 현재 버전: **v0.29.0** (감염·수면·무기 내구도). 버전별 변경 내역은 `tools/dist/README.txt`.
-- 클라우드(리눅스, 소프트웨어 렌더러)에서 v0.26.0 기준 자동 시험 482개 전체와 내보낸 게임 자체 점검(Forward+/Mobile/OpenGL)을 통과했습니다. v0.29.0은 자동 시험 509개 전체(새 시험 17개 포함)를 통과했습니다.
-- **아직 확인 안 된 것**: Windows 실제 실행, 실제 GPU(Iris Xe)에서의 FPS, 실제 게임패드, 사람이 들어 본 소리·음악, 밸런스.
+1인칭 3D 오픈월드에서 물자를 모으고, 기지를 짓고, 생산 라인을 자동화해 밤 습격을 버티다가 무전기로 구조를 요청하는 PC 게임입니다.
+**Godot 4.7.2 · GDScript · 한국어/영어 · 키보드/게임패드**
+
+![습격 방어](docs/images/raid.gif)
+
+| 마을 전투 | 자동화 공장 |
+|---|---|
+| ![마을 전투](docs/images/combat.jpg) | ![공장](docs/images/factory.jpg) |
+| **기지 건축** | **생존자 교환** |
+| ![기지](docs/images/base.jpg) | ![교환](docs/images/trade.jpg) |
+
+## 한눈에 보기
+- **시작부터 엔딩까지 이어지는 게임**: 파밍 → 제작·연구(기술 11종) → 건축 → 전력·컨베이어 자동화 → 3일마다 습격 → 무전기 구조 요청 → 최종 방어 → 엔딩
+- **끝없이 이어지는 월드**: 시드로 만드는 지형·도로·마을·건물을 64m 청크로 나눠 불러오고 내림
+- **코드 약 1.7만 줄 + 시험 약 1.2만 줄**, 자동 시험 510개
+- **콘텐츠는 데이터로**: 아이템 37·제작법 18·기계 15·좀비 5종과 전리품·습격·날씨 값이 모두 `data/*.json`
+
+## 기술적으로 볼 만한 부분
+자세한 설명과 그림은 **[구조 문서](docs/ARCHITECTURE.md)**에 있습니다.
+
+| 문제 | 해결 | 결과 | 코드 |
+|---|---|---|---|
+| 이동할 때 청크를 만들고 지우며 프레임이 끊김 | 지형 계산은 작업 스레드로, 노드 생성·충돌·길찾기 굽기·메모리 해제는 프레임마다 한 단계씩 | 8ms 넘는 프레임 2~6개 → 0~2개, 청크 내리기 최대 9~13ms → 2.3ms ¹ | [`chunk_manager.gd`](game/world/chunk_manager.gd) |
+| 좀비가 플레이어가 지은 벽을 뚫거나 멈춤 | 건축이 바뀐 청크만 길찾기 메시를 다시 굽고, 길이 없으면 앞을 막은 벽을 부숨 | 문·계단을 이용하고, 막히면 공성 | [`terrain_chunk.gd`](game/world/terrain_chunk.gd), [`zombie.gd`](game/zombies/zombie.gd) |
+| 엔진이 구운 길찾기 메시에 겹친 다각형("edge error") | 서버와 같은 격자로 꼭짓점을 양자화해 가장자리를 세고, 겹친 조각만 제거 | 청크 625개 중 오류 5개 → 0개 | [`nav_mesh_fix.gd`](game/world/nav_mesh_fix.gd) |
+| 좀비 수가 늘면 CPU 부담 | 개체 재사용, 거리별 판단 주기(0.2~1초), 거리별 애니메이션 갱신, 그림자 16마리 제한 | 92마리가 한꺼번에 몰려올 때 평균 16~19ms ¹ (더 줄일 대상) | [`zombie_spawner.gd`](game/zombies/zombie_spawner.gd) |
+| 공장 계산을 화면 없이 시험하고 싶음 | 전력망·컨베이어·제작을 노드와 분리된 순수 계산 클래스로 | 잠자는 동안 최대 600초를 한 번에 계산, 단위 시험 가능 | [`factory_sim.gd`](game/factory/factory_sim.gd) |
+
+¹ 클라우드 리눅스(CPU 4개)에서 화면 없이 잰 값입니다. 실제 그래픽 카드에서의 FPS는 아직 재지 않았습니다.
 
 ## 들어 있는 것
-- 끝없이 이어지는 지형 청크, 도로·마을·버려진 차량·건물(창틀·판자 창·간판), 가로등 밤 불빛, 풀, 날씨(비·폭풍)
-- 좀비 여러 종류(시야·소리 추적, 길찾기), 밤 습격과 특수 좀비, 최종 습격
-- 생존 수치(허기·갈증·체온·체력·기력·피로), 좀비 물림 감염과 항생제, 침대에서 잠자기
-- 근접 무기·총(탄창·재장전·머리 맞히기·내구도, 수리 도구), 제작·기술 연구
-- 건축(벽·문·계단·창문·가시 울타리, 등급 강화), 자동화(발전기·태양광·전선주·채굴기·제련기·컨베이어·자동 제작기·포탑)
-- 마을 생존자(물물교환·방어 사격), 빗물 받이·텃밭, 무전기 구조 요청 → 엔딩
-- 저장/불러오기, 한국어·영어, 키·게임패드 설정, 직접 합성한 효과음·배경 음악
+- **생존**: 허기·갈증·체온·스태미나·피로·출혈·감염이 서로 영향을 줌(감염 → 열 → 갈증 증가, 피로 → 회복 감소 등), 침대에서 잠자기
+- **전투**: 근접 무기, 권총·산탄총·소총·기관단총(탄창·재장전·머리 맞히기·내구도), 소리로 좀비가 모임
+- **좀비**: 시야·소리 추적, 일반 3종과 특수 2종(비명으로 동료를 부름, 자폭으로 벽을 부숨)
+- **건축**: 토대·벽·문·창문·계단·바닥·가시 울타리, 나무→돌→철 강화, 받침을 잃으면 무너짐
+- **자동화**: 발전기·태양광·전선주·채굴기·제련기·자동 제작기·컨베이어·포탑, 빗물 받이·텃밭
+- **월드**: 낮과 밤, 날씨 5종, 도로와 마을, 버려진 차량, 물물교환하는 생존자
+- **그 밖**: 저장·불러오기, 키 바꾸기, 그래픽 품질 단계, 직접 합성한 효과음과 음악
 
 ## 실행
 1. [Godot 4.7.2](https://godotengine.org/download/) 표준판(.NET 아님)을 받습니다.
-2. 프로젝트 매니저 → 가져오기 → 이 폴더의 `project.godot` → 실행(F5).
+2. 프로젝트 매니저 → 가져오기 → 이 폴더의 `project.godot` → F5
 
-C++ 모듈은 `bin/`에 빌드된 파일이 들어 있어 따로 빌드하지 않아도 됩니다. 다시 빌드하려면 `git submodule update --init`(godot-cpp 10.0.1-stable) 후 `tools/build_native.sh`.
+| 조작 | 키 | 조작 | 키 |
+|---|---|---|---|
+| 이동 / 달리기 / 점프 | WASD / Shift / Space | 인벤토리 | Tab, I |
+| 공격·사격 / 재장전 | 왼쪽 클릭 / R | 제작·연구 | C |
+| 줍기·채집·대화 | E | 건축 | B |
+| 저장 / 불러오기 | F5 / F9 | 메뉴 / 정보 | Esc / F3 |
 
+## 시험과 빌드
+```bash
+GODOT=/경로/godot tools/run_tests.sh            # 자동 시험 전체
+GODOT=/경로/godot tools/run_tests.sh raid       # 이름에 raid가 들어간 시험만
+SHARD=1/3 GODOT=/경로/godot tools/run_tests.sh  # 셋으로 나눈 첫 묶음(CI 방식)
+GODOT=/경로/godot tools/export.sh               # Windows/Linux 내보내기 → build/
+ZSGame -- --selfcheck                           # 내보낸 게임 자체 점검
 ```
-tools/run_tests.sh [이름 필터]   # 자동 시험 (GODOT=godot 실행 파일 경로)
-tools/export.sh                  # Windows/Linux 내보내기 → build/
-ZSGame -- --selfcheck            # 내보낸 게임 자체 점검
-```
-
-## 조작
-WASD 이동 · Shift 달리기 · Space 점프 · 왼쪽 클릭 공격(총은 사격) · R 재장전 · E 줍기·채집·상자·교환 · Tab/I 인벤토리 · C 제작·연구 · B 건축 · F5 저장 · F9 불러오기 · F3 정보 · Esc 메뉴
-(F7 = 시험용 즉시 습격. 내보낸 게임에서는 `-- --dev` 실행 옵션(run_dev.bat)일 때만 동작, 에디터·자동 시험에서는 항상 동작)
+GitHub에서는 [Actions](https://github.com/kts0423/ai_project/actions/workflows/zsgame-tests.yml)가 시험 전체를 세 묶음으로 나눠 실행합니다.
 
 ## 폴더
 | 경로 | 내용 |
 |---|---|
-| `game/` | 게임 코드(GDScript): core(EventBus·GameCommands·입력), player, items, world, zombies, combat, survival, building, factory, progress, npc, ui, audio, art, fx, save |
-| `data/` | 아이템·제작법·기술·기계·전리품·생존자·날씨 등 JSON 데이터(코드 수정 없이 추가) |
-| `assets/` | 모델·텍스처·글꼴(외부, 원본 License 동봉)과 직접 만든 효과음·음악·아이콘 |
-| `locale/` | 영어 번역(`en.po`, `tools/i18n/extract.py`로 갱신) |
-| `native/` | C++ GDExtension 원본, `godot-cpp/` 서브모듈 |
-| `bin/` | 빌드된 C++ 모듈과 `.gdextension` |
-| `tests/` | 자동 시험(`test_*.gd`) |
-| `tools/` | 시험·빌드·내보내기, 스크린샷·아이콘·소리 생성 도구 |
-| `docs/` | 라이선스 장부, 제3자 고지 |
+| `game/` | 게임 코드. 기능별 폴더(core, player, world, zombies, building, factory, survival, progress, npc, ui …) |
+| `data/` | 아이템·제작법·기계·전리품·습격·날씨 등 JSON |
+| `tests/` | 자동 시험 |
+| `tools/` | 시험·빌드·측정·화면 캡처·소리 합성 도구 |
+| `docs/` | 구조 문서, 라이선스 장부, 제3자 고지 |
+| `assets/` `locale/` | 모델·텍스처·소리·글꼴, 영어 번역 |
+| `native/` `bin/` | C++ GDExtension 연결 뼈대(불러오기 확인만 하며 게임 규칙은 아직 없음) |
+
+## 아직 확인하지 못한 것
+- 실제 그래픽 카드에서의 FPS(목표 사양: Intel Iris Xe 내장 그래픽), 실제 게임패드
+- 처음 하는 사람 기준의 난이도와 수급 균형
+- 멀티플레이는 없습니다. 상태 변경을 한곳으로 모아 둔 구조까지만 준비돼 있습니다.
 
 ## 라이선스
-- 외부 에셋: Kenney(Survival Kit, Furniture Kit), Quaternius(Zombie Apocalypse Kit, Ultimate Nature Pack), Poly Haven 텍스처 = **CC0**. 글꼴 Noto Sans KR = **SIL OFL 1.1**(`assets/thirdparty/fonts/noto_sans_kr/OFL.txt`).
-- 출처·해시·확인 날짜: `docs/licenses/asset_ledger.csv`. 엔진·godot-cpp 고지: `docs/THIRD_PARTY_NOTICES.md`.
-- 효과음·음악·아이콘·게임 아이콘은 이 프로젝트에서 직접 만든 것입니다(생성 도구 `tools/`).
+- 모델·텍스처: Kenney, Quaternius, Poly Haven(**CC0**). 글꼴: Noto Sans KR(**SIL OFL 1.1**). 엔진: Godot(**MIT**).
+- 출처·해시·확인 날짜는 [`asset_ledger.csv`](docs/licenses/asset_ledger.csv), 고지문은 [`THIRD_PARTY_NOTICES.md`](docs/THIRD_PARTY_NOTICES.md)에 있습니다.
+- 효과음·음악은 `tools/gen_sfx.py`·`tools/gen_music.py`로 합성했고, 아이템 아이콘은 `tools/gen_item_icons.gd`로 만들었습니다.

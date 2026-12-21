@@ -254,6 +254,7 @@ func _build() -> void:
 	_equip_label = _label(root, "Equipped", 16)
 	_place(_equip_label, Vector2(1, 1), Rect2(-316, -64, 300, 26))
 	_equip_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_equip_label.grow_horizontal = Control.GROW_DIRECTION_BEGIN  # 글자가 길면(총 + 예비 탄 + 내구도) 화면 밖이 아니라 왼쪽으로
 	_equip_label.text = L.t("장착: 맨손")
 
 	_clock_label = _label(root, "Clock", 18)

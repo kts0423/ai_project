@@ -21,6 +21,7 @@ func _ready() -> void:
 	var t0 := Time.get_ticks_usec()
 	chunks.load_around_now(start, 1)
 	ModelLibrary.preload_zombie_models()  # 첫 좀비가 나올 때 모델 읽기로 멈칫하지 않게
+	ModelLibrary.preload_survivor_models()
 	start_load_ms = (Time.get_ticks_usec() - t0) / 1000.0
 	EventBus.game_loaded.connect(_on_game_loaded)
 	Music.enter_world()
@@ -206,6 +207,26 @@ func _selfcheck_music() -> String:
 	return "OK(%d tracks, %.0fs, mode %s, playing %s)" % [tracks.size(), total, Music.mode, Music.current if Music.current != "" else "-"]
 
 
+## 생존자 점검: 데이터가 맞고, 모델 4종이 무기 하나·동작과 함께 만들어지는지, 가까운 마을(첫 마을)에 생존자가 서 있는지.
+func _selfcheck_survivors() -> String:
+	var errors := SurvivorDB.validate()
+	for id: String in SurvivorDB.characters():
+		var m := ModelLibrary.make_survivor_model(id)
+		if m.is_empty() or m["weapon"] == null or not (m["anims"] as Dictionary).has("idle") or not (m["anims"] as Dictionary).has("wave"):
+			errors.append("모델 %s" % id)
+		if not m.is_empty():
+			(m["root"] as Node).free()
+	var standing := get_tree().get_nodes_in_group(Survivor.GROUP)
+	if chunks.gen.world_version >= 2 and standing.is_empty():
+		errors.append("서 있는 생존자 없음")
+	if not errors.is_empty():
+		return "FAIL(%s)" % ", ".join(errors)
+	var names: PackedStringArray = []
+	for s: Node in standing:
+		names.append((s as Survivor).display_name())
+	return "OK(%d models, %d standing: %s)" % [SurvivorDB.characters().size(), standing.size(), ", ".join(names)]
+
+
 ## 입력 배치 점검: 게임패드 기본 배치, 메뉴용 A/B, 바꾼 키 수.
 func _selfcheck_input() -> String:
 	var pad := 0
@@ -278,6 +299,7 @@ func _run_selfcheck() -> void:
 	var lamps_result := _selfcheck_lamps()
 	var grass_result := _selfcheck_grass()
 	var music_result := _selfcheck_music()
+	var survivors_result := _selfcheck_survivors()
 	var lines: PackedStringArray = [
 		"engine=%s" % Engine.get_version_info()["string"],
 		"scene=open_world",
@@ -304,6 +326,7 @@ func _run_selfcheck() -> void:
 		"lamps=%s" % lamps_result,
 		"grass=%s" % grass_result,
 		"music=%s" % music_result,
+		"survivors=%s" % survivors_result,
 		"audio=%s" % ("OK(%d sounds)" % Sfx.cfg.get("sounds", {}).size() if Sfx.validate().is_empty() else "FAIL(%s)" % ", ".join(Sfx.validate())),
 		"native=%s" % NativeStatus.describe(),
 		"fps=%d" % Engine.get_frames_per_second(),
@@ -311,7 +334,7 @@ func _run_selfcheck() -> void:
 	var ok: bool = player.is_on_floor() and ItemDB.get_all_ids().size() > 0 \
 		and ItemDB.load_errors.is_empty() and CraftingDB.load_errors.is_empty() and LootDB.load_errors.is_empty() \
 		and StructureDB.load_errors.is_empty() and build_result.begins_with("OK") \
-		and MachineDB.load_errors.is_empty() and factory_result.begins_with("OK") and raid_result.begins_with("OK") and Sfx.validate().is_empty() and art_result.begins_with("OK") and progress_result.begins_with("OK") and input_result.begins_with("OK") and lang_result.begins_with("OK") and world_result.begins_with("OK") and lamps_result.begins_with("OK") and grass_result.begins_with("OK") and music_result.begins_with("OK") \
+		and MachineDB.load_errors.is_empty() and factory_result.begins_with("OK") and raid_result.begins_with("OK") and Sfx.validate().is_empty() and art_result.begins_with("OK") and progress_result.begins_with("OK") and input_result.begins_with("OK") and lang_result.begins_with("OK") and world_result.begins_with("OK") and lamps_result.begins_with("OK") and grass_result.begins_with("OK") and music_result.begins_with("OK") and survivors_result.begins_with("OK") \
 		and chunks.chunks.size() >= 9 and nav_ok and spawner.active_count() > 0 and buildings > 0
 	lines.append("RESULT=%s" % ("PASS" if ok else "FAIL"))
 	var text := "\n".join(lines)

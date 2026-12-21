@@ -132,7 +132,8 @@
 				"yard_size": [12.0, 9.0],
 				"light_spacing": 28.0,
 				"lot_types": {"house": 4, "store": 2, "garage": 2, "shed": 1, "ruin": 1, "yard": 1.5},
-				"zombie_multiplier": 1.6
+				"zombie_multiplier": 1.6,
+				"survivor": {"_comment": "마을 생존자(data/survivors.json): chance = 마을에 한 명 있을 확률(첫 마을은 언제나), lot_types = 서 있을 필지 종류(건물 앞마당, 문 옆)", "chance": 0.8, "lot_types": ["house", "store", "garage"]}
 			},
 			"vehicles": {
 				"_comment": "버려진 차량(파밍 상자 = data/loot.json containers car_*). rural_chance = 마을 밖 도로 64m 구간마다 확률, town_per_100m = 마을 100m당 대수",

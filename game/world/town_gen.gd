@@ -52,6 +52,7 @@ static func compute(g: TerrainGen, road: Vector2i, cell: int) -> Dictionary:
 	town["lots"] = _lots(g, town, tc)
 	town["vehicles"] = _town_vehicles(g, town, tc)
 	town["props"] = _town_props(g, town, tc)
+	town["survivor"] = _survivor(town, tc, forced)
 	# 마을이 차지하는 영역(필지 영향 범위 + 도로 구간)
 	var box := Rect2(c, Vector2.ZERO)
 	var tt: float = town["t0"] - 12.0
@@ -63,6 +64,31 @@ static func compute(g: TerrainGen, road: Vector2i, cell: int) -> Dictionary:
 		box = box.merge(lot["reach_rect"])
 	town["bbox"] = box
 	return town
+
+
+## 마을 생존자 자리: 건물 필지 하나의 앞마당(문 옆, 평평한 바닥 위). 따로 정한 난수만 써서 다른 배치는 그대로.
+## {key, pos(월드 XZ), face(도로 쪽 방향), seed, lot} 또는 {}.
+static func _survivor(town: Dictionary, tc: Dictionary, forced: bool) -> Dictionary:
+	var sc: Dictionary = tc.get("survivor", {})
+	if sc.is_empty():
+		return {}
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([town["seed"], "survivor"])
+	if not forced and rng.randf() >= float(sc.get("chance", 0.0)):
+		return {}
+	var types: Array = sc.get("lot_types", [])
+	var cands: Array = []
+	for lot: Dictionary in town["lots"]:
+		if types.has(lot["type"]):
+			cands.append(lot)
+	if cands.is_empty():
+		return {}
+	var lot: Dictionary = cands[rng.randi() % cands.size()]
+	var lh: Vector2 = lot["lhalf"]
+	var lx := minf(1.8, lh.x * 0.5) * (1.0 if rng.randf() < 0.5 else -1.0)
+	var pos := lot_to_world(lot, lx, lh.y + 1.0)
+	var face := lot_to_world(lot, lx, lh.y + 2.0) - pos
+	return {"key": "%s_s" % town["id"], "pos": pos, "face": face, "seed": rng.randi(), "lot": lot["key"]}
 
 
 ## 필지: 양쪽에 도로를 보고 늘어선다. 이웃 필지의 평평한 바닥(여유 폭 포함) 사이는 비탈 폭 이상 띄운다
@@ -319,11 +345,16 @@ static func chunk_extras(g: TerrainGen, cx: int, cz: int) -> Dictionary:
 	var vehicles: Array = []
 	var props: Array = []
 	var world_props: Array = []
+	var survivors: Array = []
 	for t: Dictionary in g.towns_near(rect):
 		for v: Dictionary in t["vehicles"]:
 			if _owner(g, v["pos"]) == me:
 				vehicles.append(_place_vehicle(g, v, o))
 		world_props.append_array(t["props"])
+		var s: Dictionary = t.get("survivor", {})
+		if not s.is_empty() and _owner(g, s["pos"]) == me:
+			var sp: Vector2 = s["pos"]
+			survivors.append({"key": s["key"], "seed": s["seed"], "face": s["face"], "pos": Vector3(sp.x - o.x, g.height(sp.x, sp.y), sp.y - o.z)})
 	var rn := g.roads
 	for road in rn.roads_near(rect.position.x, rect.position.y, rect.end.x, rect.end.y, rn.half_width + 4.0):
 		var t_lo := rect.position.x if road.x == 0 else rect.position.y
@@ -337,7 +368,7 @@ static func chunk_extras(g: TerrainGen, cx: int, cz: int) -> Dictionary:
 	for p: Dictionary in world_props:
 		if _owner(g, p["pos"]) == me:
 			props.append(_place_prop(g, p, o))
-	return {"vehicles": vehicles, "props": props}
+	return {"vehicles": vehicles, "props": props, "survivors": survivors}
 
 
 static func _owner(g: TerrainGen, pos: Vector2) -> Vector2i:

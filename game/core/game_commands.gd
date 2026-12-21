@@ -475,6 +475,38 @@ func _machine_ok(player: Node, piece: Node, reach := MAX_INTERACT_DISTANCE + 1.0
 	return fs.sim.get_machine(piece.piece_id)
 
 
+## 생존자에게 말 걸기(손이 닿는 거리에서만): 교환 창을 연다.
+func request_talk(player: Node, survivor: Node) -> bool:
+	if not _survivor_ok(player, survivor):
+		return false
+	(survivor as Survivor).on_talk()
+	EventBus.survivor_opened.emit(survivor)
+	return true
+
+
+## 생존자와 교환 index. 성공하면 true.
+func request_trade(player: Node, survivor: Node, index: int) -> bool:
+	if not _survivor_ok(player, survivor):
+		return false
+	var s := survivor as Survivor
+	var why := s.trade(player.inventory, index)
+	if why != "":
+		EventBus.notification.emit(L.t("교환할 수 없습니다: %s") % why)
+		return false
+	var o: Dictionary = s.offers()[index]
+	EventBus.notification.emit(L.t("교환: %s → %s") % [Survivor.items_text(o["give"]), Survivor.items_text(o["get"])])
+	Sfx.play_ui("pickup")
+	return true
+
+
+func _survivor_ok(player: Node, survivor: Node) -> bool:
+	if player == null or not (survivor is Survivor) or not is_instance_valid(survivor) or not survivor.is_inside_tree():
+		return false
+	var reach := float(SurvivorDB.value("talk_range", 3.5))
+	var center: Vector3 = (survivor as Node3D).global_position + Vector3.UP * 1.0
+	return player.get_eye_position().distance_to(center) <= reach + 0.8
+
+
 ## 기계 창 열기(상태는 바꾸지 않음).
 func request_open_machine(player: Node, piece: Node) -> bool:
 	if _machine_ok(player, piece) == null:

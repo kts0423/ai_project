@@ -11,6 +11,7 @@ var containers: Array[LootContainer] = []
 var building: Node3D  ## 첫 건물(예전 코드·시험 호환)
 var buildings: Array[Node3D] = []
 var vehicles: Array[LootContainer] = []  ## 버려진 차량(파밍 상자이기도 함)
+var survivors: Array[Survivor] = []  ## 마을 생존자(물물교환)
 var road_mesh: MeshInstance3D  ## 도로(없으면 null)
 var prop_count := 0
 ## 가로등 [{key, state, seed, value, local(전구 위치, 청크 기준), mmi, index}]. StreetLights가 읽고 바꾼다.
@@ -107,9 +108,10 @@ func setup(data: Dictionary, gen: TerrainGen, states: Dictionary, nav_cfg: Navig
 	_build_props(data.get("props", []))
 	grass_src = data.get("grass_src", {})
 	_build_vehicles(data.get("vehicles", []), states)
+	_build_survivors(data.get("survivors", []))
 	# 길찾기 메시는 비동기로 굽고, 다 구운 뒤에 지역 노드를 만든다(_on_nav_baked).
 	_nav_cfg = nav_cfg
-	for k in ["cx", "cz", "nav_faces", "objects", "building", "buildings", "vehicles", "props"]:
+	for k in ["cx", "cz", "nav_faces", "objects", "building", "buildings", "vehicles", "props", "survivors"]:
 		if data.has(k):
 			_nav_data[k] = data[k]
 	var nm: NavigationMesh = nav_cfg.duplicate()
@@ -459,6 +461,16 @@ func _build_vehicles(list: Array, states: Dictionary) -> void:
 		vehicles.append(lc)
 
 
+## 마을 생존자: 앞마당에 세운다(상태는 SurvivorRegistry에 있어 청크가 다시 올라와도 이어진다).
+func _build_survivors(list: Array) -> void:
+	for d: Dictionary in list:
+		var sv := Survivor.new()
+		sv.setup(str(d["key"]), int(d["seed"]), d["face"])
+		sv.position = d["pos"]
+		add_child(sv)
+		survivors.append(sv)
+
+
 static var _mat_cache: Dictionary = {}
 
 
@@ -588,6 +600,9 @@ static func nav_source(data: Dictionary, nm: NavigationMesh, size: float, struct
 		var col := ModelLibrary.prop_collider(p["model"])
 		if not col.is_empty():
 			_add_box_obstruction(src, p["xform"], col["size"], col["pos"])
+	# 생존자 자리도 좀비가 돌아가게
+	for sv: Dictionary in data.get("survivors", []):
+		_add_box_obstruction(src, Transform3D(Basis(), sv["pos"]), Vector3(0.7, 1.8, 0.7), Vector3(0, 0.9, 0))
 	for s: Dictionary in structures:
 		var sz: Vector3 = s["size"]
 		var sxf: Transform3D = s["xform"]

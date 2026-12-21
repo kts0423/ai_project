@@ -429,6 +429,63 @@ static func make_zombie_model(type_id: String) -> Dictionary:
 	return {"root": wrapper, "mesh": mesh, "skeleton": skel, "player": ap, "anims": names, "model": key}
 
 
+static var _survivor_scenes: Dictionary = {}  # 생존자 모델 id -> PackedScene
+
+
+static func preload_survivor_models() -> void:
+	for id: String in SurvivorDB.characters():
+		var f := MODEL_DIR + str(SurvivorDB.character(id).get("scene", ""))
+		if not _survivor_scenes.has(id) and ResourceLoader.exists(f):
+			_survivor_scenes[id] = load(f)
+
+
+## 생존자 모델 하나: {root, mesh, skeleton, player, anims, weapon}. 손 무기는 data의 weapon 하나만 남긴다. 없으면 {}.
+## 애니메이션 진행은 수동(Survivor가 가까울 때만 advance).
+static func make_survivor_model(character: String) -> Dictionary:
+	var ch := SurvivorDB.character(character)
+	if ch.is_empty():
+		return {}
+	if not _survivor_scenes.has(character):
+		var f := MODEL_DIR + str(ch.get("scene", ""))
+		if not ResourceLoader.exists(f):
+			return {}
+		_survivor_scenes[character] = load(f)
+	var inst: Node3D = (_survivor_scenes[character] as PackedScene).instantiate()
+	var skel := inst.find_child("Skeleton3D", true, false) as Skeleton3D
+	var ap := inst.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	var body: MeshInstance3D = null
+	var weapon: MeshInstance3D = null
+	var keep := str(SurvivorDB.value("weapon", "Pistol"))
+	for n in inst.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi.skin != null or mi.get_parent() is Skeleton3D:
+			body = mi
+		elif mi.name == keep:
+			weapon = mi
+		else:
+			mi.visible = false
+		mi.visibility_range_end = 110.0
+	if skel == null or body == null or ap == null:
+		inst.free()
+		return {}
+	var loops: Array = SurvivorDB.value("loop", [])
+	var candidates: Dictionary = SurvivorDB.value("anims", {})
+	var names := {}
+	for action: String in candidates:
+		for an in candidates[action]:
+			if ap.has_animation(str(an)):
+				names[action] = str(an)
+				ap.get_animation(str(an)).loop_mode = Animation.LOOP_LINEAR if loops.has(action) else Animation.LOOP_NONE
+				break
+	var wrapper := Node3D.new()
+	wrapper.name = "Model"
+	var s := float(ch.get("height", 1.75)) / maxf(body.get_aabb().size.y, 0.01)
+	wrapper.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(float(SurvivorDB.value("yaw_deg", 180.0)))).scaled(Vector3.ONE * s), Vector3.ZERO)
+	wrapper.add_child(inst)
+	ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	return {"root": wrapper, "mesh": body, "skeleton": skel, "player": ap, "anims": names, "weapon": weapon}
+
+
 ## 애니메이션 이름이 어떤 동작(idle, walk, run...)의 후보인지. 없으면 "".
 static func _action_of(anim_name: String, spec: Dictionary) -> String:
 	var candidates: Dictionary = spec.get("anims", {})

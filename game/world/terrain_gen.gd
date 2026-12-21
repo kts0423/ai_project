@@ -503,7 +503,7 @@ func build_chunk(cx: int, cz: int) -> Dictionary:
 	for s: Dictionary in sites_for_chunk(cx, cz):
 		buildings.append(BuildingGen.build(s, bcfg["types"][s["type"]], str(s["id_prefix"])))
 	var road := RoadMesh.build(self, cx, cz, ctx["roads"]) if roads != null else {}
-	var extras := TownGen.chunk_extras(self, cx, cz) if roads != null else {"vehicles": [], "props": []}
+	var extras := TownGen.chunk_extras(self, cx, cz) if roads != null else {"vehicles": [], "props": [], "survivors": []}
 	return {
 		"cx": cx, "cz": cz,
 		"verts": verts, "normals": normals, "colors": colors,
@@ -514,6 +514,7 @@ func build_chunk(cx: int, cz: int) -> Dictionary:
 		"road": road,
 		"vehicles": extras["vehicles"],
 		"props": extras["props"],
+		"survivors": extras["survivors"],
 		# 풀은 플레이어 가까운 청크만 나중에 따로 만든다(ChunkManager 풀 작업) → 그때 쓸 높이·도로 거리 격자
 		"grass_src": {"hs": hs, "rd": rd, "n": n, "cell": cell, "gw": gw, "m": m, "sites": ctx["sites"]},
 	}

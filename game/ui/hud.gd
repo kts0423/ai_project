@@ -39,6 +39,8 @@ var _mach_title: Label
 var _mach_info: Label
 var _mach_list: ItemList
 var _mach_piece: StructurePiece
+## 교환 창으로 쓸 때의 생존자(기계 창과 같은 창)
+var _mach_survivor: Survivor
 var _mach_actions: Array = []
 var _mach_refresh := 0.0
 var _mach_opened_frame := -1
@@ -58,6 +60,7 @@ func _ready() -> void:
 	EventBus.ammo_changed.connect(func(_id: String) -> void: refresh_equip_label())
 	EventBus.objective_changed.connect(refresh_objective)
 	EventBus.machine_opened.connect(open_machine)
+	EventBus.survivor_opened.connect(open_survivor)
 	Settings.language_changed.connect(_on_language_changed)
 	if not DisplayServer.get_name() == "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -381,7 +384,30 @@ func open_machine(piece: Node) -> void:
 	if crafting_open:
 		set_crafting_open(false)
 	_mach_piece = piece
+	_mach_survivor = null
 	machine_open = true
+	_place(_mach_panel, Vector2(0.5, 0.5), Rect2(-300, -250, 600, 500))
+	Sfx.play_ui("ui_click")
+	_mach_opened_frame = Engine.get_process_frames()
+	_mach_panel.visible = true
+	refresh_machine()
+	_mach_list.grab_focus()
+	_update_ui_blocking()
+
+
+## 생존자 교환 창(기계 창 틀을 함께 쓴다).
+func open_survivor(survivor: Node) -> void:
+	if not survivor is Survivor:
+		return
+	if inventory_open:
+		set_inventory_open(false)
+	if crafting_open:
+		set_crafting_open(false)
+	_mach_piece = null
+	_mach_survivor = survivor
+	machine_open = true
+	# 교환 줄이 길어 넓힌다(왼쪽 끝은 왼쪽 아래 상태 막대와 겹치지 않게 그대로, 오른쪽으로만)
+	_place(_mach_panel, Vector2(0.5, 0.5), Rect2(-350, -250, 800, 500))
 	Sfx.play_ui("ui_click")
 	_mach_opened_frame = Engine.get_process_frames()
 	_mach_panel.visible = true
@@ -393,13 +419,17 @@ func open_machine(piece: Node) -> void:
 func close_machine() -> void:
 	machine_open = false
 	_mach_piece = null
+	_mach_survivor = null
 	_mach_panel.visible = false
 	_update_ui_blocking()
 
 
 func refresh_machine() -> void:
-	var fs := get_tree().get_first_node_in_group("factory_system") as FactorySystem
 	var p := _player()
+	if _mach_survivor != null:
+		_refresh_survivor(p)
+		return
+	var fs := get_tree().get_first_node_in_group("factory_system") as FactorySystem
 	if fs == null or _mach_piece == null or not is_instance_valid(_mach_piece) or fs.machine_piece(_mach_piece.piece_id) != _mach_piece:
 		close_machine()
 		return
@@ -416,6 +446,24 @@ func refresh_machine() -> void:
 		_mach_list.select(keep)
 
 
+func _refresh_survivor(p: Node) -> void:
+	if not is_instance_valid(_mach_survivor) or not _mach_survivor.is_inside_tree():
+		close_machine()
+		return
+	var info := _mach_survivor.panel_info(p.inventory if p != null else null)
+	_mach_title.text = str(info.get("title", ""))
+	_mach_info.text = "\n".join(info.get("lines", PackedStringArray()))
+	var sel := _mach_list.get_selected_items()
+	var keep := sel[0] if not sel.is_empty() else -1
+	_mach_actions = info.get("actions", [])
+	_mach_list.clear()
+	for a: Dictionary in _mach_actions:
+		var i := _mach_list.add_item(str(a["label"]), ItemDB.get_icon(str(a.get("item", ""))) if a.has("item") else null)
+		_mach_list.set_item_custom_fg_color(i, Color(0.95, 0.95, 0.9) if bool(a.get("ok", true)) else Color(0.55, 0.55, 0.55))
+	if keep >= 0 and keep < _mach_list.item_count:
+		_mach_list.select(keep)
+
+
 ## 기계 창 동작 문구들(테스트·도구용).
 func get_machine_lines() -> PackedStringArray:
 	var out: PackedStringArray = []
@@ -426,11 +474,13 @@ func get_machine_lines() -> PackedStringArray:
 
 func _on_machine_action(index: int) -> void:
 	var p := _player()
-	if p == null or index < 0 or index >= _mach_actions.size() or _mach_piece == null:
+	if p == null or index < 0 or index >= _mach_actions.size() or (_mach_piece == null and _mach_survivor == null):
 		return
 	var a: Dictionary = _mach_actions[index]
 	Sfx.play_ui("ui_click")
 	match str(a.get("kind", "")):
+		"trade":
+			GameCommands.request_trade(p, _mach_survivor, int(a["index"]))
 		"insert":
 			GameCommands.request_machine_insert(p, _mach_piece, str(a["item"]))
 		"take":
@@ -726,6 +776,8 @@ func _process(delta: float) -> void:
 		if _mach_refresh <= 0.0:
 			_mach_refresh = 0.3
 			if pl != null and _mach_piece != null and is_instance_valid(_mach_piece) and pl.get_eye_position().distance_to(_mach_piece.global_position) > 6.0:
+				close_machine()
+			elif pl != null and _mach_survivor != null and is_instance_valid(_mach_survivor) and pl.get_eye_position().distance_to(_mach_survivor.global_position) > 6.0:
 				close_machine()
 			else:
 				refresh_machine()

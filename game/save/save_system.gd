@@ -106,6 +106,8 @@ func apply_save_data(data: Dictionary) -> Error:
 			var key: String = n.get_persist_key()
 			if nodes.has(key) and typeof(nodes[key]) == TYPE_DICTIONARY:
 				n.load_state(nodes[key])
+			elif n.has_method("reset_state"):
+				n.reset_state()  # 이 항목이 생기기 전 저장: 지금 세션의 기록을 남기지 않는다
 	return OK
 
 

@@ -33,7 +33,8 @@
 				{"give": {"scrap_metal": 6}, "get": {"metal_plate": 2}, "stock": 6},
 				{"give": {"metal_plate": 3}, "get": {"pistol_ammo": 10}, "stock": 4},
 				{"give": {"scrap_metal": 8}, "get": {"shotgun_shell": 4}, "stock": 3},
-				{"give": {"metal_plate": 12}, "get": {"shotgun": 1}, "stock": 1}
+				{"give": {"metal_plate": 12}, "get": {"shotgun": 1}, "stock": 1},
+				{"give": {"metal_plate": 4}, "get": {"radio_parts": 1}, "stock": 1}
 			]
 		},
 		"medic": {

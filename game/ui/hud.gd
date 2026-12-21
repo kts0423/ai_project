@@ -3,6 +3,7 @@
 extends CanvasLayer
 
 const NOTIFY_SECONDS := 3.0
+const NOTIFY_WIDTH := 360.0
 
 var debug_visible := true
 var inventory_open := false
@@ -43,6 +44,7 @@ var _mach_piece: StructurePiece
 var _mach_survivor: Survivor
 var _mach_actions: Array = []
 var _mach_refresh := 0.0
+var _objective_refresh := 0.0
 var _mach_opened_frame := -1
 
 
@@ -86,7 +88,8 @@ func _build() -> void:
 
 	_notify_box = VBoxContainer.new()
 	_notify_box.name = "Notifications"
-	_place(_notify_box, Vector2(0, 0), Rect2(16, 16, 520, 200))
+	# 너비 360: 1280 화면에서 가운데 위 시계·목표 줄(습격 중 x≈390부터)과 겹치지 않게. 긴 알림은 줄바꿈.
+	_place(_notify_box, Vector2(0, 0), Rect2(16, 16, NOTIFY_WIDTH, 200))
 	_notify_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_notify_box)
 
@@ -489,6 +492,8 @@ func _on_machine_action(index: int) -> void:
 			GameCommands.request_machine_recipe(p, _mach_piece, str(a["recipe"]))
 		"toggle":
 			GameCommands.request_machine_toggle(p, _mach_piece)
+		"call_rescue":
+			GameCommands.request_call_rescue(p, _mach_piece)
 	refresh_machine()
 
 
@@ -609,9 +614,21 @@ func _on_equipped_changed(_item_id: String) -> void:
 	refresh_equip_label()
 
 
+## 첫 목표(튜토리얼) 줄. 첫 목표를 다 하면 최종 목표(구조 요청) 줄로 바뀐다.
+## 첫 목표 안내가 꺼진 예전 저장은 구조를 요청한 뒤에만(남은 시간) 보인다.
 func refresh_objective() -> void:
 	var p := _player()
-	_objective_label.text = p.objectives.display_text() if p != null and p.get("objectives") != null else ""
+	var text := ""
+	if p != null and p.get("objectives") != null:
+		var obj: Objectives = p.objectives
+		text = obj.display_text()
+		var eg := get_tree().get_first_node_in_group(Endgame.GROUP) as Endgame if is_inside_tree() else null
+		if eg != null:
+			if obj.is_finished():
+				text = L.t("구조 완료! 이제 자유롭게 살아남으세요") if eg.rescued else eg.hud_text()
+			elif not obj.active and eg.called and not eg.rescued:
+				text = eg.hud_text()
+	_objective_label.text = text
 
 
 ## 언어를 바꾸면 한 번만 정한 글자(L.set_text)와 목록·안내를 다시 쓴다. 알림·바라보는 대상 안내는 다음에 바뀔 때 새 언어로 나온다.
@@ -648,6 +665,7 @@ func refresh_equip_label() -> void:
 
 func show_notification(text: String) -> void:
 	var l := _label(_notify_box, "Note", 17)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.text = text
 	var tw := create_tween()
 	tw.tween_interval(NOTIFY_SECONDS)
@@ -801,6 +819,12 @@ func _process(delta: float) -> void:
 			state = L.t("  더움")
 		_temp_label.text = L.t("체온 %.1f°C%s") % [st.body_temp, state]
 		_temp_label.add_theme_color_override("font_color", Color("7fb3ff") if st.is_cold() else (Color("ff9f43") if st.is_hot() else Color.WHITE))
+	_objective_refresh -= delta
+	if _objective_refresh <= 0.0:
+		_objective_refresh = 0.5  # 최종 목표 남은 시간·부품 수
+		var eg := get_tree().get_first_node_in_group(Endgame.GROUP) as Endgame
+		if eg != null and eg.called and not eg.rescued:
+			refresh_objective()
 	var rd := get_tree().get_first_node_in_group("raid_director") as RaidDirector
 	var raid_txt := rd.hud_text() if rd != null else ""
 	_clock_label.text = L.t("%s · %s · 기온 %.0f°C%s%s") % [WorldTime.format_clock(), WorldTime.weather_name(), WorldTime.ambient_temperature(), L.t("  (밤)") if WorldTime.is_night() else "", raid_txt]

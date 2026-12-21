@@ -366,6 +366,37 @@ func _build_machine_visual() -> void:
 			var top := BoxMesh.new()
 			top.size = Vector3(sz.x * 0.6, 0.4, sz.z * 0.6)
 			_detail(top, Transform3D(Basis(), Vector3(0, sz.y + 0.2, 0)), metal)
+		"radio":
+			# 무전기: 앞면(-Z, 지을 때 플레이어 쪽) 계기판, 뒤쪽 안테나 기둥과 꼭대기 붉은 등
+			var panel := BoxMesh.new()
+			panel.size = Vector3(sz.x * 0.8, sz.y * 0.45, 0.04)
+			_detail(panel, Transform3D(Basis(), Vector3(0, sz.y * 0.6, -sz.z * 0.5 - 0.02)), Color(0.12, 0.16, 0.14))
+			var dial := CylinderMesh.new()
+			dial.radial_segments = 10
+			dial.rings = 1
+			dial.top_radius = 0.07
+			dial.bottom_radius = 0.07
+			dial.height = 0.05
+			for x: float in [-0.25, 0.0, 0.25]:
+				_detail(dial, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(x, sz.y * 0.6, -sz.z * 0.5 - 0.05)), Color(0.75, 0.72, 0.6))
+			var mast := CylinderMesh.new()
+			mast.radial_segments = 8
+			mast.rings = 1
+			mast.top_radius = 0.025
+			mast.bottom_radius = 0.05
+			mast.height = 2.6
+			_detail(mast, Transform3D(Basis(), Vector3(sz.x * 0.35, sz.y + 1.3, sz.z * 0.3)), metal)
+			var bar := BoxMesh.new()
+			bar.size = Vector3(0.7, 0.04, 0.04)
+			_detail(bar, Transform3D(Basis(), Vector3(sz.x * 0.35, sz.y + 2.0, sz.z * 0.3)), metal)
+			var beacon := SphereMesh.new()
+			beacon.radial_segments = 8
+			beacon.rings = 4
+			beacon.radius = 0.07
+			beacon.height = 0.14
+			var bmi := _detail(beacon, Transform3D(Basis(), Vector3(sz.x * 0.35, sz.y + 2.65, sz.z * 0.3)), Color(1.0, 0.2, 0.15))
+			bmi.material_override = _flat_mat(Color(1.0, 0.2, 0.15), true)
+			bmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		"storage":
 			var lid := BoxMesh.new()
 			lid.size = Vector3(sz.x + 0.04, 0.08, sz.z + 0.04)

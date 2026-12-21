@@ -228,6 +228,29 @@ func end_raid(result: String) -> void:
 		EventBus.notification.emit(L.t("습격 무리가 물러갔습니다"))
 
 
+## 최종 목표의 마지막 습격(구조 신호를 들은 무리): 웨이브 수·크기를 정해서 지금 시작한다.
+## 이미 습격 중이면 남은 웨이브에 더한다. 날이 밝아도 끝나지 않는다.
+func start_final_raid(waves: int, size: int) -> void:
+	if active:
+		waves_total += maxi(0, waves)
+		wave_size = maxi(wave_size, size)
+		EventBus.notification.emit(L.t("구조 신호를 들은 무리가 습격에 합류합니다! 웨이브 %d개 추가") % waves)
+		return
+	active = true
+	raid_day = WorldTime.day
+	warned_day = WorldTime.day
+	waves_total = maxi(1, waves)
+	wave_size = maxi(1, size)
+	waves_spawned = 0
+	spawned_total = 0
+	wave_left = 0.0
+	elapsed = 0.0
+	night_raid = false
+	last_result = ""
+	EventBus.raid_state_changed.emit("started")
+	EventBus.notification.emit(L.t("구조 신호를 듣고 좀비 무리가 몰려옵니다! 웨이브 %d개, 웨이브마다 %d마리") % [waves_total, wave_size])
+
+
 ## 시험·디버그용: 지금 습격 시작(F7). 이미 진행 중이면 무시.
 func start_raid_now() -> void:
 	if active:

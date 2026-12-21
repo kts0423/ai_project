@@ -124,6 +124,27 @@ func _reset_from_pieces() -> void:
 	_wires_dirty = true
 
 
+## 전기가 충분한 무전기(상태 "listening")의 건축물 목록.
+func listening_radios() -> Array:
+	var out: Array = []
+	for id: int in sim.machines:
+		var m: FactorySim.Machine = sim.machines[id]
+		if m.status == "listening" and bool(m.def.get("radio", false)):
+			var p := machine_piece(id)
+			if p != null:
+				out.append(p)
+	return out
+
+
+## 지어진 무전기 수(전기와 상관없이).
+func radio_count() -> int:
+	var n := 0
+	for id: int in sim.machines:
+		if bool((sim.machines[id] as FactorySim.Machine).def.get("radio", false)):
+			n += 1
+	return n
+
+
 func machine_piece(id: int) -> StructurePiece:
 	return _bs.get_piece(id) if _bs != null else null
 
@@ -267,7 +288,7 @@ func _set_hum(p: StructurePiece, on: bool) -> void:
 
 static func lamp_color(status: String) -> Color:
 	match status:
-		"working", "ready":
+		"working", "ready", "listening":
 			return Color(0.2, 0.9, 0.3)
 		"no_power", "no_fuel", "no_ammo":
 			return Color(0.95, 0.2, 0.15)
@@ -440,6 +461,13 @@ func panel_info(id: int, inv: Inventory, tech: TechState = null) -> Dictionary:
 					break
 	if m.def.has("ammo"):
 		lines.append(L.t("사거리 %dm · 한 발 피해 %d · 탄약 1개/발") % [int(m.def.get("range", 0)), int(m.def.get("damage", 0))])
+	if bool(m.def.get("radio", false)):
+		var eg := get_tree().get_first_node_in_group(Endgame.GROUP) as Endgame
+		if eg != null:
+			lines.append_array(eg.radio_lines(m.status == "listening"))
+			var act := eg.radio_action(m.status == "listening")
+			if not act.is_empty():
+				actions.append(act)
 	var ins := 0
 	var outs := 0
 	for l: FactorySim.Link in sim.links.values():

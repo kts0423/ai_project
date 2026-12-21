@@ -19,6 +19,8 @@
 		{"id": "automation", "name": "자동 제작", "requires": ["electric"], "cost": {"metal_plate": 12, "scrap_metal": 10}, "desc": "자동 제작기, 탄약 제작",
 			"unlocks": {"machines": ["assembler"], "recipes": ["ammo", "pistol_ammo", "shotgun_shell"]}},
 		{"id": "auto_defense", "name": "자동 방어", "requires": ["automation", "fortify"], "cost": {"metal_plate": 15, "scrap_metal": 15}, "desc": "자동 포탑",
-			"unlocks": {"machines": ["turret"]}}
+			"unlocks": {"machines": ["turret"]}},
+		{"id": "radio", "name": "무전 통신", "requires": ["electric"], "cost": {"metal_plate": 8, "scrap_metal": 10}, "desc": "무전기(구조 요청, 최종 목표)",
+			"unlocks": {"machines": ["radio"]}}
 	]
 }

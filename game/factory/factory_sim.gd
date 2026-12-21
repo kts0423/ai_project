@@ -10,7 +10,7 @@ const DEFAULT_BUFFER := 50
 const STATUS_TEXT := {
 	"off": "꺼짐", "working": "작동 중", "idle": "대기", "no_power": "전력 없음", "low_power": "전력 부족",
 	"no_input": "재료 대기", "output_full": "출력 가득", "no_fuel": "연료 없음", "no_ammo": "탄약 없음",
-	"ready": "경계 중", "night": "햇빛 없음", "": "",
+	"ready": "경계 중", "night": "햇빛 없음", "listening": "수신 대기", "": "",
 }
 
 
@@ -492,6 +492,16 @@ func _run_machine(m: Machine, dt: float, _solar: float) -> void:
 			m.status = "no_power"
 		else:
 			m.status = "ready"
+	elif bool(m.def.get("radio", false)):
+		# 무전기: 전기가 min_power 이상이면 송수신 가능(구조 요청은 Endgame이 처리)
+		if not m.enabled:
+			m.status = "off"
+		elif m.power <= 0.0:
+			m.status = "no_power"
+		elif m.power < float(m.def.get("min_power", 0.9)):
+			m.status = "low_power"
+		else:
+			m.status = "listening"
 
 
 func _power_status(m: Machine) -> String:

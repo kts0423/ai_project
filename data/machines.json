@@ -52,6 +52,10 @@
 			"name": "모닥불", "size": [1.2, 0.45, 1.2], "color": "#4a3c30",
 			"station": "campfire", "fuel": {"wood": 40.0}, "buffer": 20,
 			"warmth_radius": 5.0, "warmth_c": 18.0
+		},
+		"radio": {
+			"name": "무전기", "size": [1.2, 1.1, 0.8], "color": "#4a5a4e",
+			"power_in": 40, "radio": true, "min_power": 0.9
 		}
 	},
 	"default_link_range": 3.5

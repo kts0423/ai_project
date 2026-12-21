@@ -137,6 +137,14 @@
 			"color": "#9aa4ab"
 		},
 		{
+			"id": "radio_parts",
+			"name": "무전기 부품",
+			"category": "resource",
+			"max_stack": 10,
+			"weight": 0.5,
+			"color": "#3d7a4a"
+		},
+		{
 			"id": "ammo",
 			"name": "포탑 탄약",
 			"category": "resource",

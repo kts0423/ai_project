@@ -1,0 +1,10 @@
+{
+	"_comment": "최종 목표(구조 요청). 무전기 부품을 모아 '무전 통신'을 연구하고 무전기를 지어 전기를 연결한 뒤 구조를 요청한다. 요청하면 신호를 듣고 마지막 습격(final_raid)이 오고, 무전기에 전기가 충분한 동안(min_power) wait_sec초가 지나면 구조대가 도착해 엔딩 화면이 나온다. flare_sec: 도착 전 무전기 자리에 신호탄 연기.",
+	"parts_item": "radio_parts",
+	"parts_needed": 3,
+	"tech": "radio",
+	"machine": "radio",
+	"wait_sec": 360.0,
+	"flare_sec": 60.0,
+	"final_raid": {"waves": 6, "size_base": 10, "size_per_day": 1, "size_max": 26}
+}

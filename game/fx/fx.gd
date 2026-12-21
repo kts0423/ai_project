@@ -112,3 +112,87 @@ func burst(kind: String, pos: Vector3, normal := Vector3.UP) -> CPUParticles3D:
 
 func pool_size(kind: String) -> int:
 	return (_pools.get(kind, []) as Array).size()
+
+
+## 구조 신호탄(최종 목표): 땅에 꽂힌 붉은 불꽃과 높이 오르는 붉은 연기 기둥, 붉은 빛. parent 아래에 만들어 돌려준다(지울 때 queue_free).
+func signal_flare(parent: Node, pos: Vector3) -> Node3D:
+	var root := Node3D.new()
+	root.name = "SignalFlare"
+	parent.add_child(root)
+	root.global_position = pos
+	var stick := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.04
+	cyl.bottom_radius = 0.04
+	cyl.height = 0.5
+	cyl.radial_segments = 8
+	cyl.rings = 1
+	stick.mesh = cyl
+	stick.position = Vector3(0, 0.25, 0)
+	var sm := StandardMaterial3D.new()
+	sm.albedo_color = Color(0.75, 0.12, 0.1)
+	stick.material_override = sm
+	root.add_child(stick)
+	var glow := CPUParticles3D.new()
+	glow.name = "Flame"
+	glow.amount = 16
+	glow.lifetime = 0.35
+	glow.direction = Vector3.UP
+	glow.spread = 25.0
+	glow.initial_velocity_min = 0.6
+	glow.initial_velocity_max = 1.4
+	glow.gravity = Vector3.ZERO
+	glow.color = Color(1.0, 0.25, 0.15)
+	glow.mesh = _flare_mesh(0.09, true)
+	glow.position = Vector3(0, 0.55, 0)
+	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(glow)
+	var smoke := CPUParticles3D.new()
+	smoke.name = "Smoke"
+	smoke.amount = 60
+	smoke.lifetime = 7.0
+	smoke.direction = Vector3.UP
+	smoke.spread = 8.0
+	smoke.initial_velocity_min = 2.5
+	smoke.initial_velocity_max = 3.5
+	smoke.gravity = Vector3(0.25, 0.4, 0)  # 살짝 바람에 기울어 오르는 기둥
+	smoke.scale_amount_min = 1.0
+	smoke.scale_amount_max = 2.2
+	var grow := Curve.new()
+	grow.add_point(Vector2(0.0, 0.4))
+	grow.add_point(Vector2(1.0, 1.0))
+	smoke.scale_amount_curve = grow
+	var fade := Gradient.new()
+	fade.set_color(0, Color(0.85, 0.2, 0.15, 0.85))
+	fade.set_color(1, Color(0.6, 0.35, 0.32, 0.0))
+	smoke.color_ramp = fade
+	smoke.mesh = _flare_mesh(0.9, false)
+	smoke.position = Vector3(0, 0.7, 0)
+	smoke.local_coords = false
+	smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	smoke.visibility_aabb = AABB(Vector3(-15, -2, -15), Vector3(30, 40, 30))
+	root.add_child(smoke)
+	var light := OmniLight3D.new()
+	light.name = "Light"
+	light.light_color = Color(1.0, 0.3, 0.2)
+	light.light_energy = 2.0
+	light.omni_range = 9.0
+	light.position = Vector3(0, 1.0, 0)
+	root.add_child(light)
+	glow.emitting = true
+	smoke.emitting = true
+	return root
+
+
+func _flare_mesh(size: float, unshaded: bool) -> BoxMesh:
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(size, size, size)
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true  # 색 띠는 sRGB 값
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	if unshaded:
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.disable_fog = true
+	mesh.material = mat
+	return mesh

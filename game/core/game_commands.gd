@@ -573,6 +573,20 @@ func request_machine_toggle(player: Node, piece: Node) -> bool:
 	return true
 
 
+## 무전기로 구조 요청(최종 목표). 결과 {ok, reason}
+func request_call_rescue(player: Node, piece: Node) -> Dictionary:
+	var m := _machine_ok(player, piece)
+	if m == null or not bool(m.def.get("radio", false)):
+		return {"ok": false, "reason": L.t("무전기를 바라보세요")}
+	var eg := player.get_tree().get_first_node_in_group(Endgame.GROUP) as Endgame
+	if eg == null:
+		return {"ok": false, "reason": L.t("지금은 구조를 요청할 수 없습니다")}
+	var r := eg.call_rescue(piece)
+	if not r["ok"]:
+		EventBus.notification.emit(str(r["reason"]))
+	return r
+
+
 ## 컨베이어 설치: from 기계에서 to 기계로. 결과 {ok, reason, link_id}
 func request_link(player: Node, from: Node, to: Node) -> Dictionary:
 	var out := {"ok": false, "reason": "", "link_id": 0}

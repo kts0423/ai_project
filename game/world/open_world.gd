@@ -256,6 +256,19 @@ func _selfcheck_buildings() -> String:
 	return "OK(%d buildings with details, %d tinted walls)" % [detailed, tinted]
 
 
+## 최종 목표 점검(v0.22): 데이터가 이어지고(부품→기술→무전기→얻을 곳), 진행 노드·엔딩 화면이 있는지.
+func _selfcheck_endgame() -> String:
+	var eg := get_tree().get_first_node_in_group(Endgame.GROUP) as Endgame
+	if eg == null:
+		return "FAIL(Endgame 노드 없음)"
+	var errors := Endgame.validate(eg.cfg)
+	if get_tree().get_first_node_in_group("ending_screen") == null:
+		errors.append("엔딩 화면 없음")
+	if not errors.is_empty():
+		return "FAIL(%s)" % ", ".join(errors)
+	return "OK(stage %s, wait %ds, parts %d)" % [eg.stage(), roundi(eg.wait_sec()), eg.parts_needed()]
+
+
 ## 입력 배치 점검: 게임패드 기본 배치, 메뉴용 A/B, 바꾼 키 수.
 func _selfcheck_input() -> String:
 	var pad := 0
@@ -330,6 +343,7 @@ func _run_selfcheck() -> void:
 	var music_result := _selfcheck_music()
 	var survivors_result := _selfcheck_survivors()
 	var buildings_result := _selfcheck_buildings()
+	var endgame_result := _selfcheck_endgame()
 	var lines: PackedStringArray = [
 		"engine=%s" % Engine.get_version_info()["string"],
 		"scene=open_world",
@@ -358,6 +372,7 @@ func _run_selfcheck() -> void:
 		"music=%s" % music_result,
 		"survivors=%s" % survivors_result,
 		"buildings_look=%s" % buildings_result,
+		"endgame=%s" % endgame_result,
 		"audio=%s" % ("OK(%d sounds)" % Sfx.cfg.get("sounds", {}).size() if Sfx.validate().is_empty() else "FAIL(%s)" % ", ".join(Sfx.validate())),
 		"native=%s" % NativeStatus.describe(),
 		"fps=%d" % Engine.get_frames_per_second(),
@@ -365,7 +380,7 @@ func _run_selfcheck() -> void:
 	var ok: bool = player.is_on_floor() and ItemDB.get_all_ids().size() > 0 \
 		and ItemDB.load_errors.is_empty() and CraftingDB.load_errors.is_empty() and LootDB.load_errors.is_empty() \
 		and StructureDB.load_errors.is_empty() and build_result.begins_with("OK") \
-		and MachineDB.load_errors.is_empty() and factory_result.begins_with("OK") and raid_result.begins_with("OK") and Sfx.validate().is_empty() and art_result.begins_with("OK") and progress_result.begins_with("OK") and input_result.begins_with("OK") and lang_result.begins_with("OK") and world_result.begins_with("OK") and lamps_result.begins_with("OK") and grass_result.begins_with("OK") and music_result.begins_with("OK") and survivors_result.begins_with("OK") and buildings_result.begins_with("OK") \
+		and MachineDB.load_errors.is_empty() and factory_result.begins_with("OK") and raid_result.begins_with("OK") and Sfx.validate().is_empty() and art_result.begins_with("OK") and progress_result.begins_with("OK") and input_result.begins_with("OK") and lang_result.begins_with("OK") and world_result.begins_with("OK") and lamps_result.begins_with("OK") and grass_result.begins_with("OK") and music_result.begins_with("OK") and survivors_result.begins_with("OK") and buildings_result.begins_with("OK") and endgame_result.begins_with("OK") \
 		and chunks.chunks.size() >= 9 and nav_ok and spawner.active_count() > 0 and buildings > 0
 	lines.append("RESULT=%s" % ("PASS" if ok else "FAIL"))
 	var text := "\n".join(lines)

@@ -84,6 +84,11 @@ func get_table_ids() -> Array:
 	return _tables.keys()
 
 
+## 표의 항목 목록([{item, weight, min, max}], 없으면 빈 배열).
+func table_entries(table_id: String) -> Array:
+	return (_tables.get(table_id, {}) as Dictionary).get("entries", [])
+
+
 ## 표에서 굴린 결과. [{"item": id, "qty": n}] (같은 아이템은 합침, 순서 고정)
 func roll(table_id: String, rng: RandomNumberGenerator) -> Array:
 	var t: Dictionary = _tables.get(table_id, {})

@@ -34,6 +34,15 @@ const ICONS := {
 		{"shape": "sphere", "radius": 0.04, "pos": [-0.36, 0.04, 0.36], "color": "#5f6b73"},
 		{"shape": "sphere", "radius": 0.04, "pos": [0.36, 0.04, -0.36], "color": "#5f6b73"},
 		{"shape": "sphere", "radius": 0.04, "pos": [-0.36, 0.04, -0.36], "color": "#5f6b73"}], "view": [48, -30, 0]},
+	"radio_parts": {"prims": [
+		{"shape": "box", "size": [0.9, 0.05, 0.62], "color": "#2f6b3e"},
+		{"shape": "box", "size": [0.22, 0.08, 0.22], "pos": [-0.2, 0.06, -0.08], "color": "#1c1f22"},
+		{"shape": "box", "size": [0.14, 0.07, 0.3], "pos": [0.12, 0.06, 0.1], "color": "#22262a"},
+		{"shape": "cyl", "radius": 0.06, "height": 0.16, "pos": [0.3, 0.1, -0.16], "color": "#2a5bb0"},
+		{"shape": "cyl", "radius": 0.05, "height": 0.13, "pos": [-0.32, 0.09, 0.18], "color": "#c9a227", "metallic": 0.6, "roughness": 0.4},
+		{"shape": "box", "size": [0.5, 0.012, 0.02], "pos": [0.0, 0.032, 0.24], "color": "#c9a227", "metallic": 0.7, "roughness": 0.35},
+		{"shape": "box", "size": [0.02, 0.012, 0.4], "pos": [0.36, 0.032, 0.02], "color": "#c9a227", "metallic": 0.7, "roughness": 0.35},
+		{"shape": "cyl", "radius": 0.015, "height": 0.7, "pos": [0.36, 0.38, 0.22], "rot_deg": [0, 0, -12], "color": "#b9bec2", "metallic": 0.7, "roughness": 0.35}], "view": [40, -28, 0]},
 	"water_bottle": {"prims": [
 		{"shape": "cyl", "radius": 0.22, "height": 0.7, "color": "#7cc0ec", "roughness": 0.25},
 		{"shape": "cyl", "radius": 0.225, "height": 0.24, "pos": [0, -0.04, 0], "color": "#2f7fc4"},

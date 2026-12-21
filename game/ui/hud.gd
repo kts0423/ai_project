@@ -5,6 +5,7 @@ extends CanvasLayer
 const NOTIFY_SECONDS := 3.0
 const NOTIFY_WIDTH := 360.0
 
+## F3 정보 표시. 개발 실행에서는 켜고 시작, 출시 빌드에서는 끄고 시작(F3으로 켬).
 var debug_visible := true
 var inventory_open := false
 var crafting_open := false
@@ -109,6 +110,8 @@ func _build() -> void:
 	_debug = _label(root, "Debug", 15)
 	_debug.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_place(_debug, Vector2(1, 0), Rect2(-516, 16, 500, 190))
+	debug_visible = DevMode.enabled()
+	_debug.visible = debug_visible
 
 	_inv_panel = PanelContainer.new()
 	_inv_panel.name = "InventoryPanel"

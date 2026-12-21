@@ -251,7 +251,7 @@ func start_final_raid(waves: int, size: int) -> void:
 	EventBus.notification.emit(L.t("구조 신호를 듣고 좀비 무리가 몰려옵니다! 웨이브 %d개, 웨이브마다 %d마리") % [waves_total, wave_size])
 
 
-## 시험·디버그용: 지금 습격 시작(F7). 이미 진행 중이면 무시.
+## 시험·디버그용: 지금 습격 시작(F7, DevMode가 켜졌을 때만). 이미 진행 중이면 무시.
 func start_raid_now() -> void:
 	if active:
 		return
@@ -260,7 +260,7 @@ func start_raid_now() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("debug_raid"):
+	if event.is_action_pressed("debug_raid") and DevMode.enabled():
 		start_raid_now()
 		get_viewport().set_input_as_handled()
 

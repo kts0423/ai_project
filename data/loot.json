@@ -31,6 +31,27 @@
 			{"item": "shotgun_shell", "weight": 1, "min": 2, "max": 4},
 			{"item": "energy_bar", "weight": 1, "min": 1, "max": 1}
 		]},
+		"store": {"rolls": [1, 3], "empty_chance": 0.2, "entries": [
+			{"item": "canned_food", "weight": 5, "min": 1, "max": 3},
+			{"item": "water_bottle", "weight": 4, "min": 1, "max": 2},
+			{"item": "energy_bar", "weight": 3, "min": 1, "max": 2},
+			{"item": "berry_jam", "weight": 1, "min": 1, "max": 1},
+			{"item": "bandage", "weight": 2, "min": 1, "max": 2},
+			{"item": "painkillers", "weight": 1, "min": 1, "max": 1},
+			{"item": "cloth", "weight": 1, "min": 1, "max": 3}
+		]},
+		"car": {"rolls": [1, 3], "empty_chance": 0.25, "entries": [
+			{"item": "scrap_metal", "weight": 4, "min": 1, "max": 3},
+			{"item": "cloth", "weight": 2, "min": 1, "max": 2},
+			{"item": "water_bottle", "weight": 2, "min": 1, "max": 1},
+			{"item": "energy_bar", "weight": 2, "min": 1, "max": 2},
+			{"item": "canned_food", "weight": 1, "min": 1, "max": 1},
+			{"item": "bandage", "weight": 1, "min": 1, "max": 2},
+			{"item": "pistol_ammo", "weight": 2, "min": 3, "max": 8},
+			{"item": "shotgun_shell", "weight": 1, "min": 2, "max": 4},
+			{"item": "pipe", "weight": 1, "min": 1, "max": 1},
+			{"item": "painkillers", "weight": 1, "min": 1, "max": 1}
+		]},
 		"medicine": {"rolls": [1, 2], "empty_chance": 0.3, "entries": [
 			{"item": "bandage", "weight": 5, "min": 1, "max": 3},
 			{"item": "water_bottle", "weight": 1, "min": 1, "max": 1},
@@ -44,6 +65,10 @@
 		"wardrobe": {"name": "옷장", "table": "wardrobe", "size": [1.0, 1.9, 0.55], "color": "#5a4632"},
 		"medcabinet": {"name": "약장", "table": "medicine", "size": [0.6, 0.8, 0.3], "color": "#d8d8cf"},
 		"toolbox": {"name": "공구함", "table": "tools", "size": [0.7, 0.4, 0.4], "color": "#8b2e22"},
-		"crate": {"name": "나무 상자", "table": "crate", "size": [0.9, 0.7, 0.9], "color": "#7a5a35"}
+		"crate": {"name": "나무 상자", "table": "crate", "size": [0.9, 0.7, 0.9], "color": "#7a5a35"},
+		"shelf": {"name": "선반", "table": "store", "size": [1.6, 1.8, 0.5], "color": "#6a665c"},
+		"car_sports": {"name": "승용차", "table": "car", "size": [2.68, 1.86, 5.66], "color": "#7a6a3a", "view_distance": 170},
+		"car_pickup": {"name": "픽업트럭", "table": "car", "size": [2.32, 1.85, 5.18], "color": "#4f6a7a", "view_distance": 170},
+		"car_truck": {"name": "화물 트럭", "table": "car", "size": [2.7, 2.88, 5.25], "color": "#7a7a4f", "view_distance": 170}
 	}
 }

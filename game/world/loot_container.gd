@@ -46,13 +46,22 @@ func _ready() -> void:
 			var mi := MeshInstance3D.new()
 			mi.mesh = p["mesh"]
 			mi.transform = p["xform"]
-			mi.visibility_range_end = MODEL_VISIBLE_DISTANCE  # 집 안 물건이라 멀리선 안 보여도 됨(그리기 호출 절약)
+			# 집 안 물건은 멀리선 안 보여도 됨(그리기 호출 절약). 차량처럼 밖에 있는 것은 loot.json view_distance
+			mi.visibility_range_end = float(def.get("view_distance", MODEL_VISIBLE_DISTANCE))
 			add_child(mi)
 			_model_meshes.append(mi)
 	if not _pending_state.is_empty():
 		load_state(_pending_state)
 		_pending_state = {}
 	_update_look()
+
+
+## 상자(충돌 상자) 위에서 p에 가장 가까운 점. 큰 상자(차량)는 가운데가 멀어도 옆에 서면 손이 닿는다.
+func closest_point(p: Vector3) -> Vector3:
+	var local := global_transform.affine_inverse() * p
+	var h := size * 0.5
+	local = Vector3(clampf(local.x, -h.x, h.x), clampf(local.y, 0.0, size.y), clampf(local.z, -h.z, h.z))
+	return global_transform * local
 
 
 func display_name() -> String:

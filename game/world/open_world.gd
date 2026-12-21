@@ -114,6 +114,27 @@ func _selfcheck_art() -> String:
 	return "OK(zombie model, %d container models, %d held models, %d machine models, %d item icons)" % [container_models, held_models, machine_models, icons]
 
 
+## 도로·마을 점검: 올라온 청크에 도로 메시가 있고, 차량이 실제 모델로 보이는지.
+func _selfcheck_world() -> String:
+	var road_chunks := 0
+	var vehicles := 0
+	var vehicle_models := 0
+	var props := 0
+	for c: Vector2i in chunks.chunks:
+		var ch: TerrainChunk = chunks.chunks[c]
+		if ch.road_mesh != null:
+			road_chunks += 1
+		props += ch.prop_count
+		for v in ch.vehicles:
+			vehicles += 1
+			if not v._model_meshes.is_empty():
+				vehicle_models += 1
+	var town := chunks.gen.in_town(170.0, -62.0)  # 첫 마을(시작 집 뒤 도로 동쪽) 한가운데
+	if chunks.gen.roads == null or road_chunks == 0 or vehicle_models != vehicles or not town:
+		return "FAIL(world %d, road chunks %d, vehicles %d/%d, first town %s)" % [chunks.gen.world_version, road_chunks, vehicle_models, vehicles, town]
+	return "OK(world %d, %d road chunks, %d vehicles, %d props)" % [chunks.gen.world_version, road_chunks, vehicles, props]
+
+
 ## 입력 배치 점검: 게임패드 기본 배치, 메뉴용 A/B, 바꾼 키 수.
 func _selfcheck_input() -> String:
 	var pad := 0
@@ -181,6 +202,7 @@ func _run_selfcheck() -> void:
 	var progress_result := _selfcheck_progress()
 	var input_result := _selfcheck_input()
 	var lang_result := _selfcheck_lang()
+	var world_result := _selfcheck_world()
 	var lines: PackedStringArray = [
 		"engine=%s" % Engine.get_version_info()["string"],
 		"scene=open_world",
@@ -203,6 +225,7 @@ func _run_selfcheck() -> void:
 		"progress=%s" % progress_result,
 		"input=%s" % input_result,
 		"lang=%s" % lang_result,
+		"world=%s" % world_result,
 		"audio=%s" % ("OK(%d sounds)" % Sfx.cfg.get("sounds", {}).size() if Sfx.validate().is_empty() else "FAIL(%s)" % ", ".join(Sfx.validate())),
 		"native=%s" % NativeStatus.describe(),
 		"fps=%d" % Engine.get_frames_per_second(),
@@ -210,7 +233,7 @@ func _run_selfcheck() -> void:
 	var ok: bool = player.is_on_floor() and ItemDB.get_all_ids().size() > 0 \
 		and ItemDB.load_errors.is_empty() and CraftingDB.load_errors.is_empty() and LootDB.load_errors.is_empty() \
 		and StructureDB.load_errors.is_empty() and build_result.begins_with("OK") \
-		and MachineDB.load_errors.is_empty() and factory_result.begins_with("OK") and raid_result.begins_with("OK") and Sfx.validate().is_empty() and art_result.begins_with("OK") and progress_result.begins_with("OK") and input_result.begins_with("OK") and lang_result.begins_with("OK") \
+		and MachineDB.load_errors.is_empty() and factory_result.begins_with("OK") and raid_result.begins_with("OK") and Sfx.validate().is_empty() and art_result.begins_with("OK") and progress_result.begins_with("OK") and input_result.begins_with("OK") and lang_result.begins_with("OK") and world_result.begins_with("OK") \
 		and chunks.chunks.size() >= 9 and nav_ok and spawner.active_count() > 0 and buildings > 0
 	lines.append("RESULT=%s" % ("PASS" if ok else "FAIL"))
 	var text := "\n".join(lines)

@@ -8,7 +8,11 @@ const CONTAINER_SCRIPT := preload("res://game/world/loot_container.gd")
 var coord := Vector2i.ZERO
 var resources: Array[ResourceNode] = []
 var containers: Array[LootContainer] = []
-var building: Node3D
+var building: Node3D  ## 첫 건물(예전 코드·시험 호환)
+var buildings: Array[Node3D] = []
+var vehicles: Array[LootContainer] = []  ## 버려진 차량(파밍 상자이기도 함)
+var road_mesh: MeshInstance3D  ## 도로(없으면 null)
+var prop_count := 0
 var nav_region: NavigationRegion3D
 var nav_ready := false
 
@@ -75,9 +79,16 @@ func setup(data: Dictionary, gen: TerrainGen, states: Dictionary, nav_cfg: Navig
 		_build_multimesh(kind, by_kind[kind])
 	for r in resources:
 		_on_resource_changed(r)
-	var bdata: Dictionary = data.get("building", {})
-	if not bdata.is_empty():
+	var blist: Array = data.get("buildings", [])
+	if blist.is_empty() and not data.get("building", {}).is_empty():
+		blist = [data["building"]]
+	for bdata: Dictionary in blist:
 		_build_building(bdata, states)
+	var road: Dictionary = data.get("road", {})
+	if not road.is_empty() and (road["verts"] as PackedVector3Array).size() > 0:
+		_build_road(road)
+	_build_props(data.get("props", []))
+	_build_vehicles(data.get("vehicles", []), states)
 	# 길찾기 메시는 비동기로 굽고, 다 구운 뒤에 지역 노드를 만든다(_on_nav_baked).
 	var nm: NavigationMesh = nav_cfg.duplicate()
 	var src := nav_source(data, nm, float(get_meta("chunk_size", 64.0)))
@@ -124,11 +135,14 @@ func part_transform(r: ResourceNode, e: Dictionary) -> Transform3D:
 
 ## 건물: 충돌 상자, 재질별로 합친 메시 하나, 파밍 상자.
 func _build_building(b: Dictionary, states: Dictionary) -> void:
-	building = Node3D.new()
-	building.name = "Building_%s" % b["type"]
-	building.transform = b["xform"]
-	building.set_meta("building_type", b["type"])
-	add_child(building)
+	var bnode := Node3D.new()
+	bnode.name = "Building_%s" % b["type"] if buildings.is_empty() else "Building_%s_%d" % [b["type"], buildings.size()]
+	bnode.transform = b["xform"]
+	bnode.set_meta("building_type", b["type"])
+	add_child(bnode)
+	buildings.append(bnode)
+	if building == null:
+		building = bnode
 	var body := StaticBody3D.new()
 	body.name = "Body"
 	body.collision_layer = 1
@@ -143,7 +157,7 @@ func _build_building(b: Dictionary, states: Dictionary) -> void:
 		cs.shape = shape
 		cs.transform = bx["xform"]
 		body.add_child(cs)
-	building.add_child(body)
+	bnode.add_child(body)
 	var mesh := ArrayMesh.new()
 	for mat_name: String in b["mesh"]:
 		var e: Dictionary = b["mesh"][mat_name]
@@ -158,7 +172,7 @@ func _build_building(b: Dictionary, states: Dictionary) -> void:
 	mi.name = "Mesh"
 	mi.mesh = mesh
 	mi.visibility_range_end = 260.0
-	building.add_child(mi)
+	bnode.add_child(mi)
 	for c: Dictionary in b["containers"]:
 		if not LootDB.has_container(c["kind"]):
 			continue
@@ -170,8 +184,110 @@ func _build_building(b: Dictionary, states: Dictionary) -> void:
 		lc.transform = Transform3D(Basis(Vector3.UP, c["yaw"]), c["pos"])
 		if states.has(lc.node_id):
 			lc.preset_state(states[lc.node_id])
-		building.add_child(lc)
+		bnode.add_child(lc)
 		containers.append(lc)
+
+
+## 도로: 아스팔트 띠(정점 색 × 아스팔트 사진)와 중앙선, 윗면 충돌(땅과 같은 층).
+func _build_road(r: Dictionary) -> void:
+	var mesh := ArrayMesh.new()
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = r["verts"]
+	arrays[Mesh.ARRAY_NORMAL] = r["normals"]
+	arrays[Mesh.ARRAY_COLOR] = r["colors"]
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.surface_set_material(0, SurfaceMaterials.road_material())
+	var marks: PackedVector3Array = r["marks"]
+	if marks.size() > 0:
+		var ma := []
+		ma.resize(Mesh.ARRAY_MAX)
+		ma[Mesh.ARRAY_VERTEX] = marks
+		ma[Mesh.ARRAY_NORMAL] = r["marks_normals"]
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ma)
+		mesh.surface_set_material(1, SurfaceMaterials.road_mark_material())
+	road_mesh = MeshInstance3D.new()
+	road_mesh.name = "Road"
+	road_mesh.mesh = mesh
+	road_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # 납작해서 그림자가 필요 없음
+	add_child(road_mesh)
+	var body := StaticBody3D.new()
+	body.name = "RoadBody"
+	body.collision_layer = 1
+	body.collision_mask = 0
+	var shape := ConcavePolygonShape3D.new()
+	shape.set_faces(r["collision"])
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	body.add_child(cs)
+	add_child(body)
+
+
+## 소품: 모델별 MultiMesh(그리기 호출 절약), 충돌 상자는 몸체 하나에 모은다(건축 금지).
+func _build_props(props: Array) -> void:
+	if props.is_empty():
+		return
+	var by_model: Dictionary = {}
+	for p: Dictionary in props:
+		if not by_model.has(p["model"]):
+			by_model[p["model"]] = []
+		by_model[p["model"]].append(p["xform"])
+	var body: StaticBody3D = null
+	for model: String in by_model:
+		var xforms: Array = by_model[model]
+		var parts := ModelLibrary.prop_parts(model)
+		var col := ModelLibrary.prop_collider(model)
+		for part: Dictionary in parts:
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = part["mesh"]
+			mm.instance_count = xforms.size()
+			for i in xforms.size():
+				mm.set_instance_transform(i, (xforms[i] as Transform3D) * (part["xform"] as Transform3D))
+			var mmi := MultiMeshInstance3D.new()
+			mmi.name = "Prop_%s" % model
+			mmi.multimesh = mm
+			mmi.material_override = part.get("material")
+			mmi.visibility_range_end = 180.0 if not col.is_empty() else 70.0
+			if col.is_empty():
+				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # 작은 소품은 그림자 생략
+			add_child(mmi)
+		if not col.is_empty():
+			if body == null:
+				body = StaticBody3D.new()
+				body.name = "PropsBody"
+				body.collision_layer = 1
+				body.collision_mask = 0
+				body.add_to_group("no_build")
+				add_child(body)
+			for xf: Transform3D in xforms:
+				var shape := BoxShape3D.new()
+				shape.size = col["size"]
+				var cs := CollisionShape3D.new()
+				cs.shape = shape
+				cs.transform = xf * Transform3D(Basis(), col["pos"])
+				body.add_child(cs)
+		prop_count += xforms.size()
+
+
+## 버려진 차량 = 파밍 상자(트렁크·차 안). 모델은 loot.json 크기 그대로.
+func _build_vehicles(list: Array, states: Dictionary) -> void:
+	for v: Dictionary in list:
+		if not LootDB.has_container(v["kind"]):
+			continue
+		var lc: LootContainer = CONTAINER_SCRIPT.new()
+		lc.node_id = v["id"]
+		lc.kind = v["kind"]
+		lc.loot_seed = v["seed"]
+		lc.name = "Vehicle_%s" % v["id"]
+		lc.transform = v["xform"]
+		lc.add_to_group("vehicles")
+		lc.add_to_group("no_build")
+		if states.has(lc.node_id):
+			lc.preset_state(states[lc.node_id])
+		add_child(lc)
+		containers.append(lc)
+		vehicles.append(lc)
 
 
 static var _mat_cache: Dictionary = {}
@@ -248,8 +364,10 @@ static func nav_source(data: Dictionary, nm: NavigationMesh, size: float) -> Nav
 		var r := 0.6 if o["kind"] != "rock" else 1.0
 		var outline := PackedVector3Array([p + Vector3(-r, 0, -r), p + Vector3(r, 0, -r), p + Vector3(r, 0, r), p + Vector3(-r, 0, r)])
 		src.add_projected_obstruction(outline, p.y - 0.5, 3.0, false)
-	var bld: Dictionary = data.get("building", {})
-	if not bld.is_empty():
+	var blist: Array = data.get("buildings", [])
+	if blist.is_empty() and not data.get("building", {}).is_empty():
+		blist = [data["building"]]
+	for bld: Dictionary in blist:
 		var bxf: Transform3D = bld["xform"]
 		src.add_faces(bld["nav_faces"], bxf)
 		for c: Dictionary in bld["containers"]:
@@ -259,7 +377,25 @@ static func nav_source(data: Dictionary, nm: NavigationMesh, size: float) -> Nav
 			var sz: Vector3 = def["size"]
 			var cxf := bxf * Transform3D(Basis(Vector3.UP, c["yaw"]), c["pos"] + Vector3(0, sz.y * 0.5, 0))
 			src.add_faces(BuildingGen.box_tris(sz, Transform3D.IDENTITY), cxf)
+	# 차량·충돌 있는 소품은 좀비가 돌아가도록 장애물로(바닥 사각형을 위로 세운 기둥)
+	for v: Dictionary in data.get("vehicles", []):
+		var def := LootDB.container_def(v["kind"])
+		if not def.is_empty():
+			_add_box_obstruction(src, v["xform"], def["size"], Vector3(0, (def["size"] as Vector3).y * 0.5, 0))
+	for p: Dictionary in data.get("props", []):
+		var col := ModelLibrary.prop_collider(p["model"])
+		if not col.is_empty():
+			_add_box_obstruction(src, p["xform"], col["size"], col["pos"])
 	return src
+
+
+static func _add_box_obstruction(src: NavigationMeshSourceGeometryData3D, xf: Transform3D, size: Vector3, center: Vector3) -> void:
+	var h := size * 0.5
+	var outline := PackedVector3Array()
+	for c: Vector2 in [Vector2(-h.x, -h.z), Vector2(h.x, -h.z), Vector2(h.x, h.z), Vector2(-h.x, h.z)]:
+		outline.append(xf * (center + Vector3(c.x, -h.y, c.y)))
+	var base := xf * (center - Vector3(0, h.y, 0))
+	src.add_projected_obstruction(outline, base.y - 0.5, size.y + 1.0, false)
 
 
 ## 동기 굽기(테스트·도구용).

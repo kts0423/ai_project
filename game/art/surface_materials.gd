@@ -9,6 +9,8 @@ static var cfg: Dictionary = {}
 static var load_errors: PackedStringArray = []
 static var _cache: Dictionary = {}
 static var _terrain: StandardMaterial3D = null
+static var _road: StandardMaterial3D = null
+static var _road_mark: StandardMaterial3D = null
 
 
 static func _ensure() -> void:
@@ -39,6 +41,8 @@ static func validate() -> PackedStringArray:
 	var entries: Dictionary = cfg["surfaces"].duplicate()
 	if cfg.has("terrain_detail"):
 		entries["terrain_detail"] = cfg["terrain_detail"]
+	if cfg.has("road"):
+		entries["road"] = cfg["road"]
 	for key: String in entries:
 		var e: Dictionary = entries[key]
 		var path := str(e.get("file", ""))
@@ -90,6 +94,39 @@ static func terrain_material() -> StandardMaterial3D:
 		_apply_triplanar(m, float(td.get("meters", 2.5)), true)
 		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	_terrain = m
+	return m
+
+
+## 도로 재질: 정점 색(아스팔트 명암)에 아스팔트 사진을 곱한다. 월드 기준 투영이라 청크 경계가 이어진다.
+static func road_material() -> StandardMaterial3D:
+	_ensure()
+	if _road != null:
+		return _road
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
+	m.roughness = 0.95
+	var rd: Dictionary = cfg.get("road", {})
+	var path := str(rd.get("file", ""))
+	if path != "" and ResourceLoader.exists(path):
+		m.albedo_texture = load(path)
+		var boost := float(rd.get("boost", 1.0))
+		m.albedo_color = Color(boost, boost, boost)
+		_apply_triplanar(m, float(rd.get("meters", 2.0)), true)
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_road = m
+	return m
+
+
+## 도로 중앙선 재질(단색).
+static func road_mark_material() -> StandardMaterial3D:
+	_ensure()
+	if _road_mark != null:
+		return _road_mark
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color.from_string(str(cfg.get("road", {}).get("mark_color", "#9c8a4a")), Color.YELLOW)
+	m.roughness = 0.9
+	_road_mark = m
 	return m
 
 

@@ -91,7 +91,7 @@ func test_sites_stay_inside_chunk_and_are_varied() -> void:
 	var count := 0
 	for cz in range(-8, 9):
 		for cx in range(-8, 9):
-			var s := g.site_for_chunk(cx, cz)
+			var s := g.random_site(cx, cz)  # 마을 밖 부지(마을 필지는 test_roads가 따로 본다)
 			if s.is_empty():
 				continue
 			count += 1

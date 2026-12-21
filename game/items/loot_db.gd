@@ -65,6 +65,7 @@ func load_from_dict(data: Dictionary) -> bool:
 			"table": str(c["table"]),
 			"size": Vector3(float(s[0]), float(s[1]), float(s[2])),
 			"color": Color.from_string(str(c.get("color", "#777777")), Color.GRAY),
+			"view_distance": float(c.get("view_distance", 45.0)),
 		}
 	for e in load_errors:
 		push_warning(e)

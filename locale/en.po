@@ -596,135 +596,135 @@ msgstr "No save file"
 msgid "불러오기 실패: %s"
 msgstr "Load failed: %s"
 
-#: game/ui/hud.gd:121
+#: game/ui/hud.gd:138
 msgid "더블클릭/Enter: 먹기·마시기·장착"
 msgstr "Double-click/Enter: eat, drink, equip"
 
-#: game/ui/hud.gd:133
+#: game/ui/hud.gd:150
 msgid "제작"
 msgstr "Crafting"
 
-#: game/ui/hud.gd:143
+#: game/ui/hud.gd:161
 msgid "연구  (작업대 근처 · 더블클릭/Enter로 연구)"
 msgstr "Research  (near a workbench · double-click/Enter to research)"
 
-#: game/ui/hud.gd:175
+#: game/ui/hud.gd:194
 msgid "더블클릭/Enter: 실행"
 msgstr "Double-click/Enter: use"
 
-#: game/ui/hud.gd:183
+#: game/ui/hud.gd:202
 msgid "체력"
 msgstr "Health"
 
-#: game/ui/hud.gd:183
+#: game/ui/hud.gd:202
 msgid "허기"
 msgstr "Hunger"
 
-#: game/ui/hud.gd:183
+#: game/ui/hud.gd:202
 msgid "갈증"
 msgstr "Thirst"
 
-#: game/ui/hud.gd:183
+#: game/ui/hud.gd:202
 msgid "스태미나"
 msgstr "Stamina"
 
-#: game/ui/hud.gd:208
+#: game/ui/hud.gd:227
 msgid "출혈 중 (붕대 필요)"
 msgstr "Bleeding (needs a bandage)"
 
-#: game/ui/hud.gd:219
+#: game/ui/hud.gd:238
 msgid "장착: 맨손"
 msgstr "Equipped: Bare hands"
 
-#: game/ui/hud.gd:242
+#: game/ui/hud.gd:261
 msgid "사망했습니다\nR 키(게임패드 A)를 눌러 시작 위치에서 다시 시작"
 msgstr "You died\nPress R (gamepad A) to respawn at the start"
 
-#: game/ui/hud.gd:388
+#: game/ui/hud.gd:407
 msgid "%s  (내구도 %d/%d)"
 msgstr "%s  (durability %d/%d)"
 
-#: game/ui/hud.gd:450
+#: game/ui/hud.gd:469
 msgid "[연구 필요: %s]"
 msgstr "[needs research: %s]"
 
-#: game/ui/hud.gd:450
+#: game/ui/hud.gd:469
 msgid "[가능]"
 msgstr "[ready]"
 
-#: game/ui/hud.gd:450
+#: game/ui/hud.gd:469
 msgid "[재료 부족]"
 msgstr "[missing materials]"
 
-#: game/ui/hud.gd:475
+#: game/ui/hud.gd:494
 msgid "[완료]"
 msgstr "[done]"
 
-#: game/ui/hud.gd:481
+#: game/ui/hud.gd:500
 msgid "[작업대 근처에서]"
 msgstr "[near a workbench]"
 
-#: game/ui/hud.gd:487
+#: game/ui/hud.gd:506
 msgid "[연구 가능]"
 msgstr "[can research]"
 
-#: game/ui/hud.gd:571
+#: game/ui/hud.gd:590
 msgid "장착: "
 msgstr "Equipped: "
 
-#: game/ui/hud.gd:574
+#: game/ui/hud.gd:593
 msgid "  %d/%d (예비 %d)"
 msgstr "  %d/%d (reserve %d)"
 
-#: game/ui/hud.gd:576
+#: game/ui/hud.gd:595
 msgid "  재장전 중"
 msgstr "  reloading"
 
-#: game/ui/hud.gd:612
+#: game/ui/hud.gd:633
 msgid "%s 이동 · %s 달리기 · %s 점프 · 좌클릭 공격 · %s 재장전 · %s 줍기/채집/뒤지기 · %s 건축 · %s 인벤토리 · %s 제작 · %s 저장 · %s 불러오기 · F3 정보 · Esc 메뉴"
 msgstr "%s move · %s sprint · %s jump · left-click attack · %s reload · %s pick up/gather/search · %s build · %s inventory · %s craft · %s save · %s load · F3 info · Esc menu"
 
-#: game/ui/hud.gd:626
+#: game/ui/hud.gd:647
 msgid "인벤토리  (%s·Esc 닫기 · 더블클릭/Enter 사용)"
 msgstr "Inventory  (%s/Esc close · double-click/Enter use)"
 
-#: game/ui/hud.gd:629
+#: game/ui/hud.gd:650
 msgid "제작  (%s·Esc 닫기 · 더블클릭/Enter로 제작)"
 msgstr "Crafting  (%s/Esc close · double-click/Enter to craft)"
 
-#: game/ui/hud.gd:632
+#: game/ui/hud.gd:653
 msgid "더블클릭/Enter: 실행 · %s/Esc: 닫기"
 msgstr "Double-click/Enter: use · %s/Esc: close"
 
-#: game/ui/hud.gd:685
+#: game/ui/hud.gd:745
 msgid "  저체온! 체력 감소"
 msgstr "  Hypothermia! Losing health"
 
-#: game/ui/hud.gd:687
+#: game/ui/hud.gd:747
 msgid "  추움"
 msgstr "  Cold"
 
-#: game/ui/hud.gd:689
+#: game/ui/hud.gd:749
 msgid "  더움"
 msgstr "  Hot"
 
-#: game/ui/hud.gd:690
+#: game/ui/hud.gd:750
 msgid "체온 %.1f°C%s"
 msgstr "Body %.1f°C%s"
 
-#: game/ui/hud.gd:694
+#: game/ui/hud.gd:754
 msgid "%s · %s · 기온 %.0f°C%s%s"
 msgstr "%s · %s · air %.0f°C%s%s"
 
-#: game/ui/hud.gd:694
+#: game/ui/hud.gd:754
 msgid "  (밤)"
 msgstr "  (night)"
 
-#: game/ui/hud.gd:703
+#: game/ui/hud.gd:763
 msgid "\n지역 %s · 청크 %d개"
 msgstr "\nRegion %s · %d chunks"
 
-#: game/ui/hud.gd:704
+#: game/ui/hud.gd:764
 msgid "FPS %d\n렌더러 %s · %s\nGPU %s\n위치 %.1f, %.1f, %.1f\n네이티브 모듈 %s\n좀비 %d%s"
 msgstr "FPS %d\nRenderer %s · %s\nGPU %s\nPosition %.1f, %.1f, %.1f\nNative module %s\nZombies %d%s"
 
@@ -888,11 +888,11 @@ msgstr "Press a new key…"
 msgid "같은 키를 쓰는 항목: "
 msgstr "Actions sharing a key: "
 
-#: game/world/loot_container.gd:72
+#: game/world/loot_container.gd:81
 msgid "[E] %s 뒤지기"
 msgstr "[E] Search %s"
 
-#: game/world/loot_container.gd:73
+#: game/world/loot_container.gd:82
 msgid "[E] %s: 남은 물건 %d종 챙기기"
 msgstr "[E] %s: take the %d remaining kinds of items"
 
@@ -919,6 +919,10 @@ msgstr "Pick"
 #: game/world/resource_node.gd:52
 msgid "[E] %s %s (남은 양 %d)"
 msgstr "[E] %s: %s (%d left)"
+
+#: game/world/terrain_gen.gd:175
+msgid "마을"
+msgstr "Town"
 
 #: game/world/world_time.gd:148
 msgid "%d일차 %02d:%02d"
@@ -979,6 +983,14 @@ msgstr "Warehouse"
 #: data/buildings.json
 msgid "폐허"
 msgstr "Ruin"
+
+#: data/buildings.json
+msgid "상점"
+msgstr "Store"
+
+#: data/buildings.json
+msgid "차고"
+msgstr "Garage"
 
 #: data/items.json
 msgid "나무"
@@ -1103,6 +1115,22 @@ msgstr "Toolbox"
 #: data/loot.json
 msgid "나무 상자"
 msgstr "Wooden crate"
+
+#: data/loot.json
+msgid "선반"
+msgstr "Shelf"
+
+#: data/loot.json
+msgid "승용차"
+msgstr "Car"
+
+#: data/loot.json
+msgid "픽업트럭"
+msgstr "Pickup truck"
+
+#: data/loot.json
+msgid "화물 트럭"
+msgstr "Box truck"
 
 #: data/machines.json
 msgid "발전기"

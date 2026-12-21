@@ -224,11 +224,40 @@ static func container_parts(kind: String, size: Vector3, empty := false) -> Arra
 			_variants[key] = []
 			_variants[key + "/empty"] = []
 		else:
-			spec["fit"] = size
+			if not spec.get("natural", false):
+				spec["fit"] = size  # natural(차량)은 원래 크기 그대로
 			var parts := build(spec)
 			_variants[key] = parts
 			_variants[key + "/empty"] = darkened_parts(parts, float(cfg.get("container_empty_darken", 0.55)))
 	return _variants[key + "/empty"] if empty else _variants[key]
+
+
+## 마을·길가 소품 모델(data/models.json "props"). 없으면 [].
+static func prop_parts(model: String) -> Array:
+	_ensure()
+	var key := "props/" + model
+	if not _variants.has(key):
+		var spec: Dictionary = prop_def(model)
+		_variants[key] = build(spec) if not spec.is_empty() else []
+	return _variants[key]
+
+
+## 소품 설정({parts, collide, collide_pos, …}). 없으면 {}.
+static func prop_def(model: String) -> Dictionary:
+	_ensure()
+	if model.begins_with("_"):
+		return {}
+	return cfg.get("props", {}).get(model, {})
+
+
+## 소품 충돌 상자 {size, pos}(모델 원점 기준). 통과하는 소품이면 {}.
+static func prop_collider(model: String) -> Dictionary:
+	var d := prop_def(model)
+	var c: Variant = d.get("collide")
+	if not (c is Array) or (c as Array).size() != 3:
+		return {}
+	var p: Array = d.get("collide_pos", [0, float(c[1]) * 0.5, 0])
+	return {"size": Vector3(c[0], c[1], c[2]), "pos": Vector3(p[0], p[1], p[2])}
 
 
 static var _dark_mats: Dictionary = {}  # "재질 id|정도" -> 재질
@@ -265,7 +294,7 @@ static func validate() -> PackedStringArray:
 	for pack: String in cfg.get("palettes", {}):
 		if not ResourceLoader.exists(str(cfg["palettes"][pack])):
 			out.append("팔레트 없음: %s" % cfg["palettes"][pack])
-	for group: String in ["resources", "held", "containers", "machines"]:
+	for group: String in ["resources", "held", "containers", "machines", "props"]:
 		var g: Dictionary = cfg.get(group, {})
 		for key: String in g:
 			if key.begins_with("_"):

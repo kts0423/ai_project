@@ -44,6 +44,34 @@
 				{"kind": "toolbox", "pos": [2.3, -1.8], "yaw_deg": 0, "chance": 0.6},
 				{"kind": "crate", "pos": [2.2, 1.2], "yaw_deg": -20, "chance": 0.4}
 			]
+		},
+		"store": {
+			"name": "상점", "size": [11.0, 8.0], "wall_height": 3.2, "door_width": 2.0, "door_height": 2.4,
+			"windows": true, "roof": "flat",
+			"colors": {"wall": "#7d786c", "roof": "#3a3936", "floor": "#55544f"},
+			"textures": {"wall": "plaster", "roof": "metal_sheet", "floor": "concrete_floor"},
+			"containers": [
+				{"kind": "shelf", "pos": [-3.8, -3.5], "yaw_deg": 0},
+				{"kind": "shelf", "pos": [-1.0, -3.5], "yaw_deg": 0},
+				{"kind": "shelf", "pos": [1.8, -3.5], "yaw_deg": 0, "chance": 0.8},
+				{"kind": "shelf", "pos": [-5.0, -0.8], "yaw_deg": 90},
+				{"kind": "shelf", "pos": [0.5, -0.6], "yaw_deg": 0, "chance": 0.7},
+				{"kind": "cabinet", "pos": [3.6, 1.6], "yaw_deg": 180},
+				{"kind": "crate", "pos": [4.2, -2.8], "yaw_deg": 0, "chance": 0.5},
+				{"kind": "medcabinet", "pos": [5.1, -1.0], "yaw_deg": -90, "chance": 0.3}
+			]
+		},
+		"garage": {
+			"name": "차고", "size": [7.0, 6.5], "wall_height": 3.0, "door_width": 3.0, "door_height": 2.6,
+			"windows": false, "roof": "flat",
+			"colors": {"wall": "#6b6b66", "roof": "#3b3530", "floor": "#4f4e4a"},
+			"textures": {"wall": "cracked_concrete", "roof": "metal_sheet", "floor": "concrete_floor"},
+			"containers": [
+				{"kind": "toolbox", "pos": [-2.6, -2.75], "yaw_deg": 0},
+				{"kind": "crate", "pos": [2.5, -2.55], "yaw_deg": 0},
+				{"kind": "toolbox", "pos": [3.05, 0.4], "yaw_deg": -90, "chance": 0.5},
+				{"kind": "crate", "pos": [-2.7, 0.8], "yaw_deg": 10, "chance": 0.4}
+			]
 		}
 	}
 }

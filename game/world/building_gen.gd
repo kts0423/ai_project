@@ -23,7 +23,8 @@ static func build(site: Dictionary, tcfg: Dictionary, id_prefix: String) -> Dict
 	# 앞벽(문), 뒷벽, 옆벽 둘
 	var win_lo := 1.0
 	var win_hi := 2.0
-	_wall(boxes, Vector3(0, 0, d * 0.5 - T * 0.5), true, w, h, [[-door_w * 0.5, door_w * 0.5, 0.0, DOOR_H]], ruin, rng)
+	var door_h := float(tcfg.get("door_height", DOOR_H))
+	_wall(boxes, Vector3(0, 0, d * 0.5 - T * 0.5), true, w, h, [[-door_w * 0.5, door_w * 0.5, 0.0, door_h]], ruin, rng)
 	var back_open: Array = []
 	if windows and w >= 6.0:
 		back_open = [[-w * 0.25 - 0.6, -w * 0.25 + 0.6, win_lo, win_hi], [w * 0.25 - 0.6, w * 0.25 + 0.6, win_lo, win_hi]]

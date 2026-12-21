@@ -635,4 +635,8 @@ func _alive(player: Node) -> bool:
 
 
 func _in_reach(player: Node, target: Node3D) -> bool:
-	return player.get_eye_position().distance_to(target.global_position) <= MAX_INTERACT_DISTANCE
+	var eye: Vector3 = player.get_eye_position()
+	var p := target.global_position
+	if target.has_method("closest_point"):
+		p = target.closest_point(eye)  # 차량처럼 큰 상자는 가장 가까운 면까지
+	return eye.distance_to(p) <= MAX_INTERACT_DISTANCE

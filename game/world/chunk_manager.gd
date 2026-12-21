@@ -55,12 +55,14 @@ func _worker_loop() -> void:
 		var c := Vector2i.ZERO
 		if has_job:
 			c = _queue.pop_front()
+		var g := gen  # 불러오기로 월드 판이 바뀌면 gen이 교체되므로 작업 시작 때의 것을 쓴다
 		_mutex.unlock()
 		if not has_job:
 			continue
-		var data := gen.build_chunk(c.x, c.y)
+		var data := g.build_chunk(c.x, c.y)
 		_mutex.lock()
-		_results[c] = data
+		if g == gen:
+			_results[c] = data
 		_mutex.unlock()
 
 
@@ -197,10 +199,15 @@ func save_state() -> Dictionary:
 			all.erase(key(c))
 		else:
 			all[key(c)] = st
-	return {"seed": gen.seed_value, "states": all}
+	return {"seed": gen.seed_value, "states": all, "world": gen.world_version}
 
 
 func load_state(d: Dictionary) -> void:
+	# 도로·마을이 생기기 전(v0.14까지) 저장은 "world"가 없다 → 그때 지형 그대로(판 1) 다시 만든다.
+	# 그래야 예전에 지은 기지 밑으로 도로가 지나가거나 땅 높이가 바뀌지 않는다.
+	var v := int(d.get("world", 1))
+	if v != gen.world_version:
+		rebuild_world(v)
 	var s: Variant = d.get("states", {})
 	states = s if typeof(s) == TYPE_DICTIONARY else {}
 	# 불러온 상태를 지금 올라와 있는 청크에도 적용
@@ -213,6 +220,21 @@ func load_state(d: Dictionary) -> void:
 				r.set_remaining(r.capacity)
 		for lc: LootContainer in chunks[c].containers:
 			lc.load_state(st.get(lc.node_id, {}))
+
+
+## 월드 판을 바꿔 지형 생성기를 새로 만들고, 올라와 있던 청크를 모두 내린다(상태는 불러온 저장이 대신함).
+func rebuild_world(version: int) -> void:
+	_mutex.lock()
+	_queue.clear()
+	_results.clear()
+	gen = TerrainGen.new(cfg, {}, version)
+	_mutex.unlock()
+	_pending.clear()
+	for c: Vector2i in chunks.keys():
+		var chunk: TerrainChunk = chunks[c]
+		remove_child(chunk)
+		chunk.queue_free()
+	chunks.clear()
 
 
 func _on_settings_changed() -> void:

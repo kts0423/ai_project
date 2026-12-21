@@ -15,6 +15,10 @@ var chunks: Dictionary = {}  # Vector2i -> TerrainChunk
 var states: Dictionary = {}  # "cx,cz" -> {resource_id: state}
 var _pending: Dictionary = {}  # Vector2i -> true (생성 대기·진행 중)
 var _results: Dictionary = {}  # Vector2i -> data
+## 청크 완성을 여러 프레임으로 나눈다(길찾기 원본은 작업 스레드, 지면 충돌·굽기 시작은 다음 프레임들). false = v0.25까지 방식(비교 측정용).
+var split_finish := true
+## 지면 충돌·첫 길찾기 굽기를 아직 안 한 청크(한 프레임에 한 가지씩 마무리)
+var _collision_queue: Array[Vector2i] = []
 var _queue: Array[Vector2i] = []
 var _mutex := Mutex.new()
 var _sem := Semaphore.new()
@@ -86,6 +90,9 @@ func _worker_loop() -> void:
 		if not has_job:
 			continue
 		var data := g.build_chunk(c.x, c.y)
+		# 길찾기 원본(지형·자원·건물 등)도 여기서 만들어 메인 스레드 일을 줄인다(건축물은 완성 때 더함)
+		if split_finish:
+			data["nav_src"] = TerrainChunk.nav_source_base(data)
 		_mutex.lock()
 		if g == gen:
 			_results[c] = data
@@ -117,6 +124,9 @@ func load_around_now(pos: Vector3, radius: int = 1) -> void:
 			var c := center + Vector2i(dx, dz)
 			if not chunks.has(c):
 				_instantiate(gen.build_chunk(c.x, c.y))
+			else:
+				(chunks[c] as TerrainChunk).build_ground_collision()
+				(chunks[c] as TerrainChunk).start_nav_bake()
 
 
 func wanted_chunks(pos: Vector3) -> Array[Vector2i]:
@@ -177,7 +187,10 @@ func _finish_grass() -> void:
 		return
 	var chunk: TerrainChunk = chunks.get(done)
 	if chunk != null and chunk.grass_state == TerrainChunk.GRASS_REQUESTED:
+		var t0 := Time.get_ticks_usec() if TerrainChunk.profile else 0
 		chunk.build_grass(tiles, structure_boxes_for(done))
+		if TerrainChunk.profile:
+			TerrainChunk.prof_add("TOTAL_grass", Time.get_ticks_usec() - t0)
 
 
 ## 청크 c를 바로(동기) 풀까지 만든다(시험·캡처용).
@@ -217,10 +230,32 @@ func update_streaming(pos: Vector3) -> void:
 	_mutex.unlock()
 	for c: Vector2i in chunks.keys():
 		if (c - center).length_squared() > unload_r2:
+			var t0 := Time.get_ticks_usec() if TerrainChunk.profile else 0
 			unload(c)
+			if TerrainChunk.profile:
+				TerrainChunk.prof_add("TOTAL_unload", Time.get_ticks_usec() - t0)
 
 
 func _finish_one() -> void:
+	# 지난 프레임들에 만든 청크의 마무리부터: 지면 충돌 → 길찾기 굽기 시작(한 프레임에 무거운 일 하나)
+	while not _collision_queue.is_empty():
+		var cc: Vector2i = _collision_queue[0]
+		var ch: TerrainChunk = chunks.get(cc)
+		if ch == null:
+			_collision_queue.pop_front()
+			continue
+		var t1 := Time.get_ticks_usec() if TerrainChunk.profile else 0
+		if ch.has_pending_collision():
+			ch.build_ground_collision()
+			if TerrainChunk.profile:
+				TerrainChunk.prof_add("TOTAL_collision", Time.get_ticks_usec() - t1)
+			return
+		_collision_queue.pop_front()
+		if ch.has_pending_bake():
+			ch.start_nav_bake()
+			if TerrainChunk.profile:
+				TerrainChunk.prof_add("TOTAL_bake_call", Time.get_ticks_usec() - t1)
+			return
 	var done: Vector2i
 	var data: Dictionary = {}
 	_mutex.lock()
@@ -235,15 +270,23 @@ func _finish_one() -> void:
 		return
 	_pending.erase(done)
 	if not chunks.has(done):
-		_instantiate(data)
+		var t0 := Time.get_ticks_usec() if TerrainChunk.profile else 0
+		_instantiate(data, split_finish)
+		if split_finish:
+			_collision_queue.append(done)
+		if TerrainChunk.profile:
+			TerrainChunk.prof_add("TOTAL_instantiate", Time.get_ticks_usec() - t0)
 
 
-func _instantiate(data: Dictionary) -> TerrainChunk:
+func _instantiate(data: Dictionary, defer_collision := false) -> TerrainChunk:
 	var c := Vector2i(data["cx"], data["cz"])
 	var chunk := TerrainChunk.new()
+	chunk.defer_collision = defer_collision
 	chunk.set_meta("chunk_size", gen.chunk_size)
 	chunk.setup(data, gen, states.get(key(c), {}), _nav_template, structure_boxes_for(c))
+	chunk._pt("")
 	add_child(chunk)
+	chunk._pt("enter_tree")
 	chunks[c] = chunk
 	loaded_count_total += 1
 	return chunk
@@ -266,8 +309,10 @@ func unload(c: Vector2i) -> void:
 	unloaded_count_total += 1
 
 
+## 서 있는 칸이 있고 지면 충돌까지 만들어졌는가.
 func is_ready_around(pos: Vector3) -> bool:
-	return chunks.has(gen.chunk_of(pos))
+	var ch: TerrainChunk = chunks.get(gen.chunk_of(pos))
+	return ch != null and not ch.has_pending_collision()
 
 
 func get_persist_key() -> String:
@@ -310,6 +355,7 @@ func rebuild_world(version: int) -> void:
 	_mutex.lock()
 	_queue.clear()
 	_results.clear()
+	_collision_queue.clear()
 	_grass_queue.clear()
 	_grass_results.clear()
 	gen = TerrainGen.new(cfg, {}, version)

@@ -39,6 +39,34 @@ var _multimeshes: Dictionary = {}  # kind -> Array[{mmi, xform, variant}] (모�
 var _index_in_kind: Dictionary = {}  # node_id -> 같은 종류·모양 후보 안에서의 순번
 var _variant_of: Dictionary = {}  # node_id -> 모양 후보 번호
 var _base_xforms: Dictionary = {}  # node_id -> Transform3D
+## 측정용(개발·벤치): 켜면 setup 단계별 메인 스레드 시간(µs)을 prof에 모은다. 끄면 비용 없음.
+static var profile := false
+## 참이면 setup에서 지면 충돌·첫 길찾기 굽기를 미뤄 둔다(ChunkManager가 다음 프레임들에 build_ground_collision·start_nav_bake).
+## 한 프레임에 청크 완성 작업이 몰려 끊기지 않게 나눈다.
+var defer_collision := false
+var _collision_faces := PackedVector3Array()
+## 미뤄 둔 길찾기 굽기 시작([NavigationMesh, 원본]). 굽기 요청이 원본을 복사하느라 큰 청크에서 수 ms 걸려 따로 나눈다.
+var _pending_bake: Array = []
+## 단계 -> [합(µs), 최대(µs), 횟수]
+static var prof: Dictionary = {}
+var _prof_t := 0
+
+
+static func prof_add(step: String, us: int) -> void:
+	var e: Array = prof.get(step, [0, 0, 0])
+	e[0] += us
+	e[1] = maxi(e[1], us)
+	e[2] += 1
+	prof[step] = e
+
+
+func _pt(step: String) -> void:
+	if not profile:
+		return
+	var now := Time.get_ticks_usec()
+	if not step.is_empty():
+		prof_add(step, now - _prof_t)
+	_prof_t = now
 
 
 ## data = TerrainGen.build_chunk 결과, states = 저장된 자원 상태 {id: dict}
@@ -47,6 +75,7 @@ func setup(data: Dictionary, gen: TerrainGen, states: Dictionary, nav_cfg: Navig
 	coord = Vector2i(data["cx"], data["cz"])
 	name = "Chunk_%d_%d" % [coord.x, coord.y]
 	position = gen.chunk_origin(coord.x, coord.y)
+	_pt("")
 	# 지면 메시
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
@@ -60,17 +89,12 @@ func setup(data: Dictionary, gen: TerrainGen, states: Dictionary, nav_cfg: Navig
 	mi.name = "Ground"
 	mi.mesh = mesh
 	add_child(mi)
+	_pt("ground_mesh")
 	# 지면 충돌(메시와 같은 삼각형)
-	var body := StaticBody3D.new()
-	body.name = "GroundBody"
-	body.collision_layer = 1
-	body.collision_mask = 0
-	var shape := ConcavePolygonShape3D.new()
-	shape.set_faces(data["verts"])
-	var cs := CollisionShape3D.new()
-	cs.shape = shape
-	body.add_child(cs)
-	add_child(body)
+	_collision_faces = data["verts"]
+	if not defer_collision:
+		build_ground_collision()
+	_pt("ground_collision")
 	# 자원
 	var by_kind: Dictionary = {}
 	for o: Dictionary in data["objects"]:
@@ -95,31 +119,84 @@ func setup(data: Dictionary, gen: TerrainGen, states: Dictionary, nav_cfg: Navig
 		_index_in_kind[r.node_id] = by_kind[r.kind][vi].size()
 		_base_xforms[r.node_id] = xf
 		by_kind[r.kind][vi].append(r)
+	_pt("resource_nodes")
 	for kind: String in by_kind:
 		_build_multimesh(kind, by_kind[kind])
 	for r in resources:
 		_on_resource_changed(r)
+	_pt("resource_multimesh")
 	var blist: Array = data.get("buildings", [])
 	if blist.is_empty() and not data.get("building", {}).is_empty():
 		blist = [data["building"]]
 	for bdata: Dictionary in blist:
 		_build_building(bdata, states)
+	_pt("buildings")
 	var road: Dictionary = data.get("road", {})
 	if not road.is_empty() and (road["verts"] as PackedVector3Array).size() > 0:
 		_build_road(road)
+	_pt("road")
 	_build_props(data.get("props", []))
+	_pt("props")
 	grass_src = data.get("grass_src", {})
 	_build_vehicles(data.get("vehicles", []), states)
 	_build_survivors(data.get("survivors", []))
+	_pt("vehicles_survivors")
 	# 길찾기 메시는 비동기로 굽고, 다 구운 뒤에 지역 노드를 만든다(_on_nav_baked).
 	_nav_cfg = nav_cfg
 	for k in ["cx", "cz", "nav_faces", "objects", "building", "buildings", "vehicles", "props", "survivors"]:
 		if data.has(k):
 			_nav_data[k] = data[k]
 	var nm: NavigationMesh = nav_cfg.duplicate()
-	var src := nav_source(data, nm, float(get_meta("chunk_size", 64.0)), structures)
+	var size := float(get_meta("chunk_size", 64.0))
+	var src: NavigationMeshSourceGeometryData3D
+	if data.get("nav_src") is NavigationMeshSourceGeometryData3D:
+		# 작업 스레드가 미리 만든 지형·자원·건물 부분에 지금의 건축물만 더한다
+		src = data["nav_src"]
+		set_bake_bounds(nm, size)
+		add_structures_to_source(src, structures)
+	else:
+		src = nav_source(data, nm, size, structures)
+	_pt("nav_source")
+	_pending_bake = [nm, src]
+	if not defer_collision:
+		start_nav_bake()
+	_pt("nav_bake_call")
+
+
+## 미뤄 둔 첫 길찾기 굽기를 시작한다(비동기, 다 구우면 _on_nav_baked).
+func start_nav_bake() -> void:
+	if _pending_bake.is_empty():
+		return
+	var nm: NavigationMesh = _pending_bake[0]
+	var src: NavigationMeshSourceGeometryData3D = _pending_bake[1]
+	_pending_bake = []
 	baking_meshes.append(nm)
 	NavigationServer3D.bake_from_source_geometry_data_async(nm, src, _on_nav_baked.bind(nm))
+
+
+func has_pending_bake() -> bool:
+	return not _pending_bake.is_empty()
+
+
+## 미뤄 둔 지면 충돌을 만든다(이미 있으면 아무것도 안 함).
+func build_ground_collision() -> void:
+	if _collision_faces.is_empty():
+		return
+	var body := StaticBody3D.new()
+	body.name = "GroundBody"
+	body.collision_layer = 1
+	body.collision_mask = 0
+	var shape := ConcavePolygonShape3D.new()
+	shape.set_faces(_collision_faces)
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	body.add_child(cs)
+	add_child(body)
+	_collision_faces = PackedVector3Array()
+
+
+func has_pending_collision() -> bool:
+	return not _collision_faces.is_empty()
 
 
 func _build_multimesh(kind: String, groups: Dictionary) -> void:
@@ -494,9 +571,13 @@ static var baking_meshes: Array[NavigationMesh] = []
 
 func _on_nav_baked(nm: NavigationMesh) -> void:
 	baking_meshes.erase(nm)
-	if not is_instance_valid(self) or is_queued_for_deletion():
+	# 내려서 트리에서 빠진 청크(지우기 대기 중)는 마무리하지 않는다
+	if not is_instance_valid(self) or is_queued_for_deletion() or not is_inside_tree():
 		return
+	var t0 := Time.get_ticks_usec() if profile else 0
 	nav_overlaps_removed += _fix_nav(nm)
+	if profile:
+		prof_add("TOTAL_nav_fix", Time.get_ticks_usec() - t0)
 	# 메시를 넣은 뒤 트리에 추가한다. Godot 4.7.2에서 지역의 첫 비동기 동기화가 도는 중에
 	# 메시를 바꾸면 그 변경이 반영되지 않는 경우를 테스트에서 확인했다(빈 지역으로 남음).
 	nav_region = NavigationRegion3D.new()
@@ -504,6 +585,8 @@ func _on_nav_baked(nm: NavigationMesh) -> void:
 	nav_region.navigation_mesh = nm
 	add_child(nav_region)
 	nav_ready = true
+	if profile:
+		prof_add("TOTAL_nav_done", Time.get_ticks_usec() - t0)
 
 
 ## 구운 메시의 겹친 다각형을 걷어낸다(길찾기 서버의 "edge error" 방지, NavMeshFix 참고).
@@ -525,7 +608,8 @@ func rebake_nav(structures: Array) -> void:
 
 func _on_nav_rebaked(nm: NavigationMesh) -> void:
 	baking_meshes.erase(nm)
-	if not is_instance_valid(self) or is_queued_for_deletion():
+	# 내려서 트리에서 빠진 청크(지우기 대기 중)는 마무리하지 않는다
+	if not is_instance_valid(self) or is_queued_for_deletion() or not is_inside_tree():
 		return
 	nav_rebaking = false
 	nav_overlaps_removed += _fix_nav(nm)
@@ -580,10 +664,21 @@ const STRUCTURE_NAV_MARGIN := 0.45
 ## 굽기 입력(지면 + 경계 여유 + 자원·건물·차량·소품·건축물). nm의 굽기 범위를 청크로 제한한다.
 ## structures = [{size, xform(청크 기준), walkable}] — walkable(토대·바닥·계단)은 면으로, 나머지는 장애물로.
 static func nav_source(data: Dictionary, nm: NavigationMesh, size: float, structures: Array = []) -> NavigationMeshSourceGeometryData3D:
-	# 굽기 범위를 border_size만큼 넓혀야 결과가 정확히 청크 경계(0~size)에서 잘린다.
-	# (border_size는 굽기 범위 안쪽으로 잘라내는 폭이라, 넓히지 않으면 이웃 청크와 틈이 생김)
+	set_bake_bounds(nm, size)
+	var src := nav_source_base(data)
+	add_structures_to_source(src, structures)
+	return src
+
+
+## 굽기 범위를 border_size만큼 넓혀야 결과가 정확히 청크 경계(0~size)에서 잘린다.
+## (border_size는 굽기 범위 안쪽으로 잘라내는 폭이라, 넓히지 않으면 이웃 청크와 틈이 생김)
+static func set_bake_bounds(nm: NavigationMesh, size: float) -> void:
 	var b := nm.border_size
 	nm.filter_baking_aabb = AABB(Vector3(-b, -200, -b), Vector3(size + 2.0 * b, 400, size + 2.0 * b))
+
+
+## 청크 데이터만으로 정해지는 길찾기 원본(지면·자원·건물·상자·차량·소품·생존자). 노드를 건드리지 않아 작업 스레드에서도 만든다.
+static func nav_source_base(data: Dictionary) -> NavigationMeshSourceGeometryData3D:
 	var src := NavigationMeshSourceGeometryData3D.new()
 	src.add_faces(data["nav_faces"], Transform3D.IDENTITY)
 	for o: Dictionary in data["objects"]:
@@ -616,6 +711,11 @@ static func nav_source(data: Dictionary, nm: NavigationMesh, size: float, struct
 	# 생존자 자리도 좀비가 돌아가게
 	for sv: Dictionary in data.get("survivors", []):
 		_add_box_obstruction(src, Transform3D(Basis(), sv["pos"]), Vector3(0.7, 1.8, 0.7), Vector3(0, 0.9, 0))
+	return src
+
+
+## 플레이어가 지은 건축물(걸을 수 있는 면 또는 장애물)을 길찾기 원본에 더한다.
+static func add_structures_to_source(src: NavigationMeshSourceGeometryData3D, structures: Array) -> void:
 	for s: Dictionary in structures:
 		var sz: Vector3 = s["size"]
 		var sxf: Transform3D = s["xform"]
@@ -623,7 +723,6 @@ static func nav_source(data: Dictionary, nm: NavigationMesh, size: float, struct
 			src.add_faces(BuildingGen.box_tris(sz, Transform3D.IDENTITY), sxf)
 		else:
 			_add_structure_obstruction(src, sxf, sz)
-	return src
 
 
 ## 건축물 상자 바닥 둘레(STRUCTURE_NAV_MARGIN만큼 넓힘)를 막는다. 상자 밑면 0.5m 아래부터 윗면까지.

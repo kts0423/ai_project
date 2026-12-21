@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://t56wimq31pbr"
+path="res://.godot/imported/repair_kit.png-694650ff444274a528af9c776d2ec22d.image"
+
+[deps]
+
+source_file="res://assets/icons/items/repair_kit.png"
+dest_files=["res://.godot/imported/repair_kit.png-694650ff444274a528af9c776d2ec22d.image"]
+
+[params]
+

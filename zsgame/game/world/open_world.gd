@@ -405,6 +405,7 @@ func _run_selfcheck() -> void:
 		"farm=%s" % farm_result,
 		"audio=%s" % ("OK(%d sounds)" % Sfx.cfg.get("sounds", {}).size() if Sfx.validate().is_empty() else "FAIL(%s)" % ", ".join(Sfx.validate())),
 		"native=%s" % NativeStatus.describe(),
+		"dev=%s" % ("on" if DevMode.enabled() else "off"),  # 시험용 기능(F7 등). 출시 실행은 off, -- --dev면 on
 		"fps=%d" % Engine.get_frames_per_second(),
 	]
 	var ok: bool = player.is_on_floor() and ItemDB.get_all_ids().size() > 0 \

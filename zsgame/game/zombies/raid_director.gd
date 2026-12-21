@@ -93,6 +93,14 @@ func next_raid_day(from_day: int) -> int:
 	return d
 
 
+## 지금 시각에 습격이 시작될 차례인가(잠자다 깨울 때 씀).
+func raid_due() -> bool:
+	if not enabled or active:
+		return false
+	var day := WorldTime.day
+	return is_raid_day(day) and raid_day != day and WorldTime.hour >= float(raid_cfg().get("start_hour", 21.0))
+
+
 func _spawner() -> ZombieSpawner:
 	return get_tree().get_first_node_in_group("zombie_spawner") as ZombieSpawner
 
@@ -251,7 +259,7 @@ func start_final_raid(waves: int, size: int) -> void:
 	EventBus.notification.emit(L.t("구조 신호를 듣고 좀비 무리가 몰려옵니다! 웨이브 %d개, 웨이브마다 %d마리") % [waves_total, wave_size])
 
 
-## 시험·디버그용: 지금 습격 시작(F7). 이미 진행 중이면 무시.
+## 시험·디버그용: 지금 습격 시작(F7, DevMode가 켜졌을 때만). 이미 진행 중이면 무시.
 func start_raid_now() -> void:
 	if active:
 		return
@@ -260,7 +268,7 @@ func start_raid_now() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("debug_raid"):
+	if event.is_action_pressed("debug_raid") and DevMode.enabled():
 		start_raid_now()
 		get_viewport().set_input_as_handled()
 

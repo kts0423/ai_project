@@ -6,8 +6,10 @@ extends RefCounted
 signal changed
 
 var slot_count: int
-## 각 원소는 null(빈칸) 또는 {"id": String, "count": int}
+## 각 원소는 null(빈칸) 또는 {"id": String, "count": int}. 내구도가 있는 물건(무기·도구, 한 칸에 1개)은 "dur": int도 가진다.
 var slots: Array = []
+## 마지막 remove_item으로 뺀 내구도 있는 물건들의 내구도(뺀 순서). 보관함·기계로 옮길 때 그대로 넘긴다.
+var last_removed_wear: Array = []
 var _db: Object
 
 
@@ -29,7 +31,8 @@ func is_slot_empty(index: int) -> bool:
 
 
 ## 넣고 남은 개수를 돌려준다(0이면 전부 들어감). 모르는 아이템은 하나도 넣지 않는다.
-func add_item(id: String, quantity: int) -> int:
+## wear = 내구도 있는 물건의 내구도 목록(새 칸마다 앞에서부터 하나씩, 없으면 최대 내구도).
+func add_item(id: String, quantity: int, wear: Array = []) -> int:
 	if quantity <= 0:
 		return 0
 	if _db == null or not _db.has_item(id):
@@ -47,12 +50,18 @@ func add_item(id: String, quantity: int) -> int:
 			s["count"] += moved
 			remaining -= moved
 	# 2) 빈 슬롯에 새 묶음을 만든다.
+	var max_dur := _max_dur(id)
+	var wi := 0
 	for i in slot_count:
 		if remaining == 0:
 			break
 		if slots[i] == null:
 			var moved := mini(remaining, max_stack)
 			slots[i] = {"id": id, "count": moved}
+			if max_dur > 0:
+				var w := int(wear[wi]) if wi < wear.size() else max_dur
+				slots[i]["dur"] = clampi(w if w > 0 else max_dur, 1, max_dur)
+				wi += 1
 			remaining -= moved
 	if remaining != quantity:
 		changed.emit()
@@ -61,6 +70,7 @@ func add_item(id: String, quantity: int) -> int:
 
 ## 전부 뺄 수 있을 때만 빼고 true. 모자라면 아무것도 바꾸지 않고 false.
 func remove_item(id: String, quantity: int) -> bool:
+	last_removed_wear = []
 	if quantity <= 0:
 		return true
 	if count_item(id) < quantity:
@@ -74,6 +84,9 @@ func remove_item(id: String, quantity: int) -> bool:
 			var taken := mini(remaining, int(s["count"]))
 			s["count"] -= taken
 			remaining -= taken
+			if s.has("dur"):
+				for k in taken:
+					last_removed_wear.append(int(s["dur"]))
 			if s["count"] == 0:
 				slots[i] = null
 	changed.emit()
@@ -86,6 +99,59 @@ func count_item(id: String) -> int:
 		if s != null and s["id"] == id:
 			total += int(s["count"])
 	return total
+
+
+## remove_item(id, qty)이 뺄 물건들의 내구도(빼는 순서 = 뒤 칸부터). 내구도 없는 물건은 빈 배열.
+func peek_wear(id: String, qty: int) -> Array:
+	var out: Array = []
+	for i in range(slot_count - 1, -1, -1):
+		if out.size() >= qty:
+			break
+		var s: Variant = slots[i]
+		if s != null and s["id"] == id and s.has("dur"):
+			out.append(int(s["dur"]))
+	return out
+
+
+## 이 물건을 몇 개 더 넣을 수 있는가.
+func room_for(id: String) -> int:
+	if _db == null or not _db.has_item(id):
+		return 0
+	var max_stack: int = _db.get_max_stack(id)
+	var n := 0
+	for s: Variant in slots:
+		if s == null:
+			n += max_stack
+		elif s["id"] == id:
+			n += maxi(0, max_stack - int(s["count"]))
+	return n
+
+
+## 이 물건이 든 첫 칸(없으면 -1). 장착한 무기는 이 칸의 물건이 닳는다.
+func first_slot_of(id: String) -> int:
+	for i in slot_count:
+		var s: Variant = slots[i]
+		if s != null and s["id"] == id:
+			return i
+	return -1
+
+
+## 칸 물건의 남은 내구도(내구도 없는 물건·빈칸은 -1).
+func get_durability(index: int) -> int:
+	var s: Variant = get_slot(index)
+	return int(s["dur"]) if s != null and s.has("dur") else -1
+
+
+func set_durability(index: int, value: int) -> void:
+	var s: Variant = get_slot(index)
+	if s == null or not s.has("dur"):
+		return
+	s["dur"] = clampi(value, 0, maxi(1, _max_dur(s["id"])))
+	changed.emit()
+
+
+func _max_dur(id: String) -> int:
+	return int(_db.get_max_durability(id)) if _db != null and _db.has_method("get_max_durability") else 0
 
 
 func is_empty() -> bool:
@@ -127,7 +193,13 @@ func clear() -> void:
 func to_dict() -> Dictionary:
 	var out: Array = []
 	for s: Variant in slots:
-		out.append(null if s == null else {"id": s["id"], "count": int(s["count"])})
+		if s == null:
+			out.append(null)
+			continue
+		var e := {"id": s["id"], "count": int(s["count"])}
+		if s.has("dur"):
+			e["dur"] = int(s["dur"])
+		out.append(e)
 	return {"slot_count": slot_count, "slots": out}
 
 
@@ -156,6 +228,10 @@ func from_dict(data: Dictionary) -> int:
 			count = max_stack
 			dropped += 1
 		slots[i] = {"id": id, "count": count}
+		var max_dur := _max_dur(id)
+		if max_dur > 0:  # 예전 저장(내구도 없음)은 새것으로
+			var d := int(s.get("dur", max_dur))
+			slots[i]["dur"] = clampi(d if d > 0 else max_dur, 1, max_dur)
 	if raw.size() > slot_count:
 		for j in range(slot_count, raw.size()):
 			if raw[j] != null:

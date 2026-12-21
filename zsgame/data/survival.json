@@ -50,5 +50,36 @@
 		"cold_stamina_regen_multiplier": 0.6,
 		"cold_hunger_multiplier": 1.4,
 		"heat_thirst_multiplier": 1.6
+	},
+	"infection": {
+		"max": 100,
+		"start": 5,
+		"rebite_add": 8,
+		"growth_per_sec": 0.03,
+		"fever_at": 25,
+		"fever_temp_c": 1.8,
+		"stamina_regen_multiplier": 0.7,
+		"drain_at": 50,
+		"drain_per_sec": 0.08,
+		"severe_at": 75,
+		"severe_drain_per_sec": 0.25,
+		"severe_speed_multiplier": 0.9,
+		"terminal_drain_per_sec": 1.5
+	},
+	"fatigue": {
+		"max": 100,
+		"per_sec": 0.0625,
+		"sprint_multiplier": 1.5,
+		"tired_at": 60,
+		"tired_stamina_regen_multiplier": 0.7,
+		"exhausted_at": 85,
+		"exhausted_stamina_regen_multiplier": 0.4,
+		"exhausted_speed_multiplier": 0.9,
+		"sleep_recover_per_sec": 0.25,
+		"sleep_need_min": 25,
+		"sleep_max_sec": 600,
+		"sleep_hunger_multiplier": 0.5,
+		"sleep_thirst_multiplier": 0.5,
+		"wake_health_below": 25
 	}
 }

@@ -50,3 +50,5 @@ signal rescue_arrived(stats: Dictionary)
 ## 건축물 모양이 바뀜(짓기·부수기·문 열고 닫기). area = 바뀐 곳(월드 XZ), 크기 0이면 전체.
 ## 지형 청크가 이 근처 길찾기 메시를 다시 굽는다.
 signal structure_nav_changed(area: Rect2)
+## 침대에서 잠을 잤다(잔 시간(게임 시간), 깬 이유: rested·max·raid·hurt·died)
+signal player_slept(hours: float, reason: String)

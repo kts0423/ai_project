@@ -452,12 +452,23 @@ func set_equipped(item_id: String) -> void:
 	EventBus.equipped_changed.emit(equipped_id)
 
 
-## 받은 피해 처리. bleed = 출혈 유발 여부(확률 판정은 공격자 쪽).
-func apply_damage(amount: float, bleed := false) -> void:
+## 받은 피해 처리. bleed = 출혈, infect = 감염(물림) 유발 여부(확률 판정은 공격자 쪽).
+func apply_damage(amount: float, bleed := false, infect := false) -> void:
 	if stats.dead:
 		return
-	stats.take_damage(amount, bleed)
+	var was_infected := stats.is_infected()
+	stats.take_damage(amount, bleed, infect)
 	EventBus.player_damaged.emit(amount)
+	if infect and not was_infected and stats.is_infected() and not stats.dead:
+		EventBus.notification.emit(L.t("물렸습니다! 감염됐습니다. 항생제를 구하세요"))
+
+
+## 장착한 무기·도구의 [남은 내구도, 최대 내구도](내구도 없는 물건·맨손이면 [-1, 0]).
+func equipped_durability() -> Array:
+	if equipped_id.is_empty() or not ItemDB.has_durability(equipped_id):
+		return [-1, 0]
+	var slot := inventory.first_slot_of(equipped_id)
+	return [inventory.get_durability(slot), ItemDB.get_max_durability(equipped_id)] if slot >= 0 else [-1, 0]
 
 
 ## 주변 모닥불에서 받는 온기(°C).

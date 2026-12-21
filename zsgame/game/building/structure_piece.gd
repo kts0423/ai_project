@@ -148,6 +148,8 @@ func get_interaction_prompt() -> String:
 	if is_machine():
 		if bool(MachineDB.get_def(type).get("workbench", false)):
 			return L.t("[E] %s · 제작·연구") % display_name()
+		if is_bed():
+			return L.t("[E] %s · 잠자기") % display_name()
 		var fs := get_tree().get_first_node_in_group("factory_system") if is_inside_tree() else null
 		var st: String = fs.short_status(piece_id) if fs != null else ""
 		return "[E] %s%s" % [display_name(), (" · " + st) if not st.is_empty() else ""]
@@ -157,10 +159,17 @@ func get_interaction_prompt() -> String:
 
 
 func interact(player: Node) -> void:
+	if is_bed():
+		GameCommands.request_sleep(player, self)
+		return
 	if is_machine():
 		GameCommands.request_open_machine(player, self)
 		return
 	GameCommands.request_toggle_door(player, self)
+
+
+func is_bed() -> bool:
+	return is_machine() and bool(MachineDB.get_def(type).get("bed", false))
 
 
 func set_open(open: bool) -> void:
@@ -406,6 +415,8 @@ func _build_machine_visual() -> void:
 			bmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		"garden":
 			_build_garden(sz)
+		"bed":
+			_build_bed(sz)
 		"storage":
 			var lid := BoxMesh.new()
 			lid.size = Vector3(sz.x + 0.04, 0.08, sz.z + 0.04)
@@ -437,7 +448,7 @@ func _build_machine_visual() -> void:
 			muzzle_flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			muzzle_flash.visible = false
 			turret_head.add_child(muzzle_flash)
-	if type != "power_pole":
+	if type != "power_pole" and type != "bed":
 		var lm := BoxMesh.new()
 		lm.size = Vector3(0.14, 0.14, 0.06)
 		var top_y := sz.y + 0.07 if type != "turret" else sz.y * 0.6
@@ -447,6 +458,22 @@ func _build_machine_visual() -> void:
 		lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(lamp)
 		set_lamp(Color(0.3, 0.3, 0.3))
+
+
+## 침대: 나무 틀(기본 상자) 위에 매트리스·베개·담요, 머리 쪽(+Z) 머리판.
+func _build_bed(sz: Vector3) -> void:
+	var mat := BoxMesh.new()
+	mat.size = Vector3(sz.x * 0.9, 0.16, sz.z * 0.92)
+	_detail(mat, Transform3D(Basis(), Vector3(0, sz.y + 0.08, 0)), Color(0.86, 0.84, 0.78))
+	var blanket := BoxMesh.new()
+	blanket.size = Vector3(sz.x * 0.94, 0.06, sz.z * 0.55)
+	_detail(blanket, Transform3D(Basis(), Vector3(0, sz.y + 0.18, -sz.z * 0.2)), Color(0.36, 0.42, 0.3))
+	var pillow := BoxMesh.new()
+	pillow.size = Vector3(sz.x * 0.6, 0.1, 0.32)
+	_detail(pillow, Transform3D(Basis(), Vector3(0, sz.y + 0.21, sz.z * 0.36)), Color(0.93, 0.92, 0.88))
+	var head := BoxMesh.new()
+	head.size = Vector3(sz.x, 0.55, 0.08)
+	_detail(head, Transform3D(Basis(), Vector3(0, sz.y + 0.2, sz.z * 0.5 - 0.04)), Color(0.36, 0.25, 0.15))
 
 
 const SOIL_DRY := Color(0.47, 0.35, 0.23)

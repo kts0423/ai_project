@@ -14,6 +14,10 @@ const BUILD_NOISE := 8.0
 const HARVEST_STAMINA := 4.0
 const HARVEST_NOISE := 9.0
 const LOOT_NOISE := 4.0
+## 잠: 시간 건너뛰기 한 단계(실제 초 기준), 못 자게 막는 좀비 거리(가까이 있음 / 쫓아오는 중)
+const SLEEP_STEP := 1.0
+const SLEEP_ZOMBIE_NEAR := 14.0
+const SLEEP_ZOMBIE_CHASE := 35.0
 
 
 ## 줍기 요청. 실제로 주운 개수를 돌려준다(0 = 거부 또는 가득 참).
@@ -26,7 +30,7 @@ func request_pickup(player: Node, pickup: Node) -> int:
 	if not ItemDB.has_item(id):
 		return 0
 	var qty: int = pickup.quantity
-	var leftover: int = player.inventory.add_item(id, qty)
+	var leftover: int = player.inventory.add_item(id, qty, [pickup.durability] if pickup.durability > 0 else [])
 	var picked := qty - leftover
 	if picked <= 0:
 		EventBus.notification.emit(L.t("인벤토리가 가득 찼습니다"))
@@ -54,6 +58,8 @@ func request_harvest(player: Node, node: Node) -> int:
 		EventBus.notification.emit(L.t("인벤토리가 가득 찼습니다"))
 		return 0
 	node.take_yield(got)
+	if player.get_harvest_multiplier() > 1:
+		wear_equipped(player)  # 도끼 등 도구로 캐면 도구가 닳는다
 	Sfx.play(HARVEST_SOUNDS.get(str(node.get("kind")), "hit_wood"), node.global_position + Vector3.UP)
 	Fx.burst(HARVEST_FX.get(str(node.get("kind")), "chips_wood"), node.global_position + Vector3.UP)
 	EventBus.item_picked_up.emit(node.item_id, got)
@@ -106,6 +112,8 @@ func request_use_slot(player: Node, slot: int) -> String:
 		return ""
 	var id: String = s["id"]
 	var effects := ItemDB.get_use_effects(id)
+	if effects.has("repair"):
+		return _use_repair_kit(player, slot, float(effects["repair"]))
 	if not effects.is_empty():
 		if not player.stats.apply_effects(effects):
 			return ""
@@ -118,6 +126,51 @@ func request_use_slot(player: Node, slot: int) -> String:
 			EventBus.notification.emit(L.t("배탈이 났습니다. 빗물은 모닥불에 끓여 마시세요"))
 		return "used"
 	return request_equip(player, id)
+
+
+## 수리 도구: 손에 든 무기·도구의 내구도를 최대치의 ratio만큼 되살린다.
+func _use_repair_kit(player: Node, slot: int, ratio: float) -> String:
+	var eq: String = player.equipped_id
+	var ws: int = player.inventory.first_slot_of(eq) if not eq.is_empty() else -1
+	if ws < 0 or not ItemDB.has_durability(eq):
+		EventBus.notification.emit(L.t("고칠 무기나 도구를 손에 드세요"))
+		return ""
+	var mx := ItemDB.get_max_durability(eq)
+	var cur: int = player.inventory.get_durability(ws)
+	if cur >= mx:
+		EventBus.notification.emit(L.t("이미 멀쩡합니다: %s") % ItemDB.get_display_name(eq))
+		return ""
+	player.inventory.slots[slot]["count"] -= 1
+	if player.inventory.slots[slot]["count"] <= 0:
+		player.inventory.slots[slot] = null
+	var now := mini(mx, cur + ceili(mx * ratio))
+	player.inventory.set_durability(ws, now)  # changed 신호도 여기서
+	Sfx.play_ui("craft_done")
+	EventBus.notification.emit(L.t("%s 수리 (내구도 %d%%)") % [ItemDB.get_display_name(eq), roundi(100.0 * now / mx)])
+	return "used"
+
+
+## 손에 든 무기·도구를 amount만큼 닳게 한다. 0이 되면 부서져 없어진다(같은 물건이 더 있으면 그것을 든다). 부서졌으면 true.
+func wear_equipped(player: Node, amount := 1) -> bool:
+	var id: String = player.equipped_id
+	if id.is_empty() or not ItemDB.has_durability(id):
+		return false
+	var slot: int = player.inventory.first_slot_of(id)
+	if slot < 0:
+		return false
+	var mx := ItemDB.get_max_durability(id)
+	var before: int = player.inventory.get_durability(slot)
+	var after := before - amount
+	if after <= 0:
+		player.inventory.slots[slot] = null
+		player.inventory.changed.emit()  # 마지막 하나였으면 Player가 맨손으로 바꾼다
+		Sfx.play_ui("break", -4.0)
+		EventBus.notification.emit(L.t("%s이(가) 부서졌습니다") % ItemDB.get_display_name(id))
+		return true
+	player.inventory.set_durability(slot, after)
+	if before * 5 > mx and after * 5 <= mx:
+		EventBus.notification.emit(L.t("%s 내구도가 얼마 남지 않았습니다 (%d%%). 수리 도구로 고치세요") % [ItemDB.get_display_name(id), roundi(100.0 * after / mx)])
+	return false
 
 
 func request_equip(player: Node, item_id: String) -> String:
@@ -221,6 +274,7 @@ func request_melee(player: Node) -> Dictionary:
 		result["hit"] = true
 		result["target"] = target
 		result["damage"] = dmg
+		wear_equipped(player)
 	return result
 
 
@@ -284,6 +338,7 @@ func request_shoot(player: Node) -> Dictionary:
 		result["damage"] += e[0]
 	Sfx.play(str(g.get("sound", "turret_shot")), from)
 	EventBus.noise_emitted.emit(player.global_position, float(g["noise"]))
+	wear_equipped(player)
 	return result
 
 
@@ -446,20 +501,30 @@ func request_demolish(player: Node, piece: Node) -> bool:
 	var pname: String = piece.display_name()
 	# 기계 안의 물건(붙은 컨베이어 위 물건 포함)도 돌려받는다
 	var fs := _factory()
+	var wear := {}
 	if fs != null and piece.is_machine():
 		FactorySim._merge(back, fs.detach_machine(piece.piece_id))
-	_give_or_drop(player, back, piece.global_position + Vector3.UP * 0.5)
+		wear = fs.sim.last_removed_wear
+	_give_or_drop(player, back, piece.global_position + Vector3.UP * 0.5, wear)
 	var fell := bs.destroy(piece)
 	EventBus.notification.emit(L.t("%s 철거%s") % [pname, (L.t(" (받침 잃은 %d개 붕괴)") % fell) if fell > 0 else ""])
 	return true
 
 
-func _give_or_drop(player: Node, items: Dictionary, pos: Vector3) -> void:
+## 인벤토리에 넣고, 넘치면 바닥에 떨어뜨린다. wear = 닳은 무기·도구의 내구도(아이템 -> [내구도, ...]).
+func _give_or_drop(player: Node, items: Dictionary, pos: Vector3, wear: Dictionary = {}) -> void:
 	for k: String in items:
-		var left: int = player.inventory.add_item(k, int(items[k]))
+		var worn: Array = wear.get(k, [])
+		var left: int = player.inventory.add_item(k, int(items[k]), worn)
 		if left > 0:
 			var root := get_tree().get_first_node_in_group("dynamic_pickups_root")
-			if root != null:
+			if root == null:
+				continue
+			if ItemDB.has_durability(k):
+				var rest := worn.slice(int(items[k]) - left)  # 인벤토리에 들어간 만큼 앞에서 썼음
+				for j in left:
+					root.spawn(k, 1, pos, "", int(rest[j]) if j < rest.size() else -1)
+			else:
 				root.spawn(k, left, pos)
 
 
@@ -510,6 +575,95 @@ func _survivor_ok(player: Node, survivor: Node) -> bool:
 
 
 ## 기계 창 열기(상태는 바꾸지 않음).
+# --- 잠 ---
+
+## 침대에서 잔다: 피로가 다 풀릴 때까지(최대 sleep_max_sec) 시간을 건너뛴다. 그동안 기계도 돌아가고,
+## 허기·갈증은 천천히 줄고 감염은 그대로 진행한다. 습격 시각이 되거나 몸이 나빠지면 깬다.
+## 결과: slept(잤는지), hours(잔 게임 시간), reason(rested·max·raid·hurt·died 또는 못 잔 이유).
+func request_sleep(player: Node, piece: Node) -> Dictionary:
+	var res := {"slept": false, "hours": 0.0, "reason": ""}
+	if _machine_ok(player, piece) == null or not bool(MachineDB.get_def(piece.type).get("bed", false)):
+		return res
+	var why := sleep_blocker(player)
+	if not why.is_empty():
+		res["reason"] = why
+		match why:
+			"not_tired":
+				EventBus.notification.emit(L.t("아직 졸리지 않습니다 (피로 %d%%)") % roundi(player.stats.fatigue))
+			"raid":
+				EventBus.notification.emit(L.t("습격 중에는 잘 수 없습니다"))
+			"rescue":
+				EventBus.notification.emit(L.t("구조를 기다리는 동안에는 잘 수 없습니다"))
+			"zombies":
+				EventBus.notification.emit(L.t("근처에 좀비가 있어 잘 수 없습니다"))
+		return res
+	var st: SurvivalStats = player.stats
+	var fcfg: Dictionary = st.cfg["fatigue"]
+	var fs := _factory()
+	var rd := get_tree().get_first_node_in_group("raid_director") as RaidDirector
+	var extra_warmth: float = player.warmth()
+	var max_sec := float(fcfg["sleep_max_sec"])
+	var wake_hp := float(fcfg["wake_health_below"])
+	var start_hp := st.health
+	var slept := 0.0
+	var reason := "max"
+	while slept < max_sec:
+		if rd != null and rd.raid_due():
+			reason = "raid"
+			break
+		WorldTime.advance(SLEEP_STEP)
+		if fs != null and not fs.sim.machines.is_empty():
+			fs.sim.tick(SLEEP_STEP, fs.solar_now(), fs.rain_now())
+		st.sleep_tick(SLEEP_STEP, WorldTime.ambient_temperature() + extra_warmth)
+		slept += SLEEP_STEP
+		if st.dead:
+			reason = "died"
+			break
+		if st.fatigue <= 0.0:
+			reason = "rested"
+			break
+		if st.health < wake_hp and st.health < start_hp:
+			reason = "hurt"
+			break
+	var hours := slept * 24.0 / float(WorldTime.cfg["time"]["day_length_sec"])
+	player.velocity = Vector3.ZERO
+	res = {"slept": true, "hours": hours, "reason": reason}
+	match reason:
+		"rested":
+			EventBus.notification.emit(L.t("%.1f시간 잤습니다. 개운합니다") % hours)
+		"max":
+			EventBus.notification.emit(L.t("%.1f시간 잤습니다") % hours)
+		"raid":
+			EventBus.notification.emit(L.t("습격이 다가와 잠에서 깼습니다 (%.1f시간)") % hours)
+		"hurt":
+			EventBus.notification.emit(L.t("몸이 좋지 않아 잠에서 깼습니다 (%.1f시간)") % hours)
+	EventBus.player_slept.emit(hours, reason)
+	return res
+
+
+## 지금 잘 수 없는 이유(없으면 ""): not_tired, raid, rescue, zombies.
+func sleep_blocker(player: Node) -> String:
+	var st: SurvivalStats = player.stats
+	if st.fatigue < float(st.cfg["fatigue"]["sleep_need_min"]):
+		return "not_tired"
+	var rd := get_tree().get_first_node_in_group("raid_director") as RaidDirector
+	if rd != null and rd.active:
+		return "raid"
+	var eg := get_tree().get_first_node_in_group(Endgame.GROUP) as Endgame
+	if eg != null and eg.called and not eg.rescued:
+		return "rescue"
+	var sp := get_tree().get_first_node_in_group("zombie_spawner") as ZombieSpawner
+	if sp != null:
+		var pos: Vector3 = player.global_position
+		for z: Zombie in sp.get_active():
+			if z.is_dead():
+				continue
+			var d := z.global_position.distance_to(pos)
+			if d < SLEEP_ZOMBIE_NEAR or (d < SLEEP_ZOMBIE_CHASE and z.state in [Zombie.State.CHASE, Zombie.State.ATTACK]):
+				return "zombies"
+	return ""
+
+
 func request_open_machine(player: Node, piece: Node) -> bool:
 	if _machine_ok(player, piece) == null:
 		return false
@@ -524,7 +678,7 @@ func request_machine_insert(player: Node, piece: Node, item: String, qty := -1) 
 		return 0
 	var have: int = player.inventory.count_item(item)
 	var want := have if qty < 0 else mini(qty, have)
-	var n := _factory().sim.insert(m, item, want)
+	var n := _factory().sim.insert(m, item, want, player.inventory.peek_wear(item, want))
 	if n > 0:
 		player.inventory.remove_item(item, n)
 		EventBus.notification.emit(L.t("%s x%d 넣음") % [ItemDB.get_display_name(item), n])
@@ -543,10 +697,10 @@ func request_machine_take(player: Node, piece: Node, item: String, qty := -1) ->
 	var want := have if qty < 0 else mini(qty, have)
 	if want <= 0:
 		return 0
-	# 들어가는 만큼만 꺼낸다
-	var left: int = player.inventory.add_item(item, want)
-	var n := want - left
-	fs.sim.take(m, item, n)
+	# 들어가는 만큼만 꺼낸다(무기·도구는 닳은 정도 그대로)
+	var n: int = fs.sim.take(m, item, mini(want, player.inventory.room_for(item)))
+	if n > 0:
+		player.inventory.add_item(item, n, fs.sim.last_taken_wear)
 	if n > 0:
 		EventBus.notification.emit(L.t("%s x%d 꺼냄") % [ItemDB.get_display_name(item), n])
 	else:
@@ -645,7 +799,7 @@ func request_unlink(player: Node, link_id: int) -> bool:
 		if n > 0:
 			back[k] = n
 	FactorySim._merge(back, fs.remove_link(link_id))
-	_give_or_drop(player, back, mid + Vector3.UP * 0.3)
+	_give_or_drop(player, back, mid + Vector3.UP * 0.3, fs.sim.last_removed_wear)
 	EventBus.notification.emit(L.t("컨베이어 철거"))
 	return true
 

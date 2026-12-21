@@ -180,6 +180,17 @@
 			"outputs": {
 				"baked_potato": 1
 			}
+		},
+		{
+			"id": "repair_kit",
+			"inputs": {
+				"scrap_metal": 3,
+				"wood": 2,
+				"cloth": 1
+			},
+			"outputs": {
+				"repair_kit": 1
+			}
 		}
 	]
 }

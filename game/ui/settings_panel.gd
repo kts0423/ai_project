@@ -25,10 +25,12 @@ func _ready() -> void:
 	sb.set_corner_radius_all(6)
 	add_theme_stylebox_override("panel", sb)
 	Settings.language_changed.connect(_on_language_changed)
+	# 품질 단계는 다른 값에서 계산되므로 값이 바뀔 때마다 다시 표시(그림자를 끄면 "사용자 지정"으로 등)
+	Settings.changed.connect(_on_settings_changed)
 	var pages := VBoxContainer.new()
 	add_child(pages)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
+	box.add_theme_constant_override("separation", 6)  # 줄이 늘어 720p 화면에도 들어가게
 	pages.add_child(box)
 	_main_page = box
 	var title := Label.new()
@@ -46,6 +48,9 @@ func _ready() -> void:
 	_slider(box, "stick_sensitivity", "게임패드 시점 감도", Settings.SENSITIVITY_RANGE.x, Settings.SENSITIVITY_RANGE.y, 0.05)
 	_check(box, "view_bob", "걸을 때 시점 흔들림")
 	_check(box, "fullscreen", "전체 화면")
+	_option(box, "quality", "그래픽 품질", [["low", "낮음 (빠름)"], ["medium", "보통"], ["high", "높음"], ["custom", "사용자 지정"]])
+	_option(box, "render_scale", "3D 해상도", [[1.0, "100% (선명)"], [0.85, "85%"], [0.75, "75% (빠름)"], [0.6, "60% (가장 빠름)"]])
+	_check(box, "fsr", "FSR로 선명하게 (Forward+에서만)")
 	_check(box, "shadows", "그림자 (끄면 더 빠름)")
 	_option(box, "view_radius", "시야 거리", [[2, "가까이 (빠름)"], [3, "보통"], [4, "멀리 (느림)"]])
 	_option(box, "grass", "풀", [[0, "끄기 (가장 빠름)"], [1, "적게"], [2, "보통"]])
@@ -232,6 +237,11 @@ func _option(parent: Control, key: String, label: String, choices: Array) -> voi
 	_controls[key] = o
 
 
+func _on_settings_changed() -> void:
+	if is_inside_tree():
+		refresh()
+
+
 ## 지금 설정값을 화면에 다시 표시(신호를 내지 않고).
 func refresh() -> void:
 	for key: String in _controls:
@@ -245,7 +255,15 @@ func refresh() -> void:
 			var o := c as OptionButton
 			for i in o.item_count:
 				var m: Variant = o.get_item_metadata(i)
-				if (str(m) == str(v)) if typeof(m) == TYPE_STRING else (int(m) == int(v)):
+				var same := false
+				match typeof(m):
+					TYPE_STRING:
+						same = str(m) == str(v)
+					TYPE_FLOAT:
+						same = is_equal_approx(float(m), float(v))
+					_:
+						same = int(m) == int(v)
+				if same:
 					o.select(i)
 
 

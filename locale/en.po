@@ -964,6 +964,14 @@ msgstr "\nRegion %s · %d chunks"
 msgid "FPS %d\n렌더러 %s · %s\nGPU %s\n위치 %.1f, %.1f, %.1f\n네이티브 모듈 %s\n좀비 %d%s"
 msgstr "FPS %d\nRenderer %s · %s\nGPU %s\nPosition %.1f, %.1f, %.1f\nNative module %s\nZombies %d%s"
 
+#: game/ui/hud.gd:849
+msgid "\n3D 해상도 %d%% · %s"
+msgstr "\n3D resolution %d%% · %s"
+
+#: game/ui/hud.gd:849
+msgid "단순 확대"
+msgstr "Bilinear"
+
 #: game/ui/main_menu.gd:31
 msgid "ZSGame (가제)"
 msgstr "ZSGame (working title)"
@@ -988,7 +996,11 @@ msgstr "Settings"
 msgid "종료"
 msgstr "Quit"
 
-#: game/ui/main_menu.gd:67
+#: game/ui/main_menu.gd:51
+msgid "내장 그래픽이라 그래픽 품질을 '낮음'으로 시작합니다. 설정에서 바꿀 수 있습니다."
+msgstr "Integrated graphics detected: starting with Low graphics quality. You can change it in Settings."
+
+#: game/ui/main_menu.gd:75
 msgid "이어하기 (%s)"
 msgstr "Continue (%s)"
 
@@ -1024,115 +1036,151 @@ msgstr "Last save %s (%s) · autosave every 5 min"
 msgid "자동 저장"
 msgstr "Autosave"
 
-#: game/ui/settings_panel.gd:39
+#: game/ui/settings_panel.gd:41
 msgid "언어 (Language)"
 msgstr "Language (언어)"
 
-#: game/ui/settings_panel.gd:39
+#: game/ui/settings_panel.gd:41
 msgid "자동 (시스템 언어)"
 msgstr "Auto (system language)"
 
-#: game/ui/settings_panel.gd:39
+#: game/ui/settings_panel.gd:41
 msgid "한국어"
 msgstr "한국어"
 
-#: game/ui/settings_panel.gd:40
+#: game/ui/settings_panel.gd:42
 msgid "전체 음량"
 msgstr "Master volume"
 
-#: game/ui/settings_panel.gd:41
+#: game/ui/settings_panel.gd:43
 msgid "효과음"
 msgstr "Sound effects"
 
-#: game/ui/settings_panel.gd:42
+#: game/ui/settings_panel.gd:44
 msgid "환경음(바람·비)"
 msgstr "Ambience (wind, rain)"
 
-#: game/ui/settings_panel.gd:43
+#: game/ui/settings_panel.gd:45
 msgid "음악"
 msgstr "Music"
 
-#: game/ui/settings_panel.gd:44
+#: game/ui/settings_panel.gd:46
 msgid "알림·UI 소리"
 msgstr "Notification/UI sounds"
 
-#: game/ui/settings_panel.gd:45
+#: game/ui/settings_panel.gd:47
 msgid "마우스 감도"
 msgstr "Mouse sensitivity"
 
-#: game/ui/settings_panel.gd:46
+#: game/ui/settings_panel.gd:48
 msgid "게임패드 시점 감도"
 msgstr "Gamepad look sensitivity"
 
-#: game/ui/settings_panel.gd:47
+#: game/ui/settings_panel.gd:49
 msgid "걸을 때 시점 흔들림"
 msgstr "View bobbing"
 
-#: game/ui/settings_panel.gd:48
+#: game/ui/settings_panel.gd:50
 msgid "전체 화면"
 msgstr "Fullscreen"
 
-#: game/ui/settings_panel.gd:49
-msgid "그림자 (끄면 더 빠름)"
-msgstr "Shadows (off is faster)"
+#: game/ui/settings_panel.gd:51
+msgid "그래픽 품질"
+msgstr "Graphics quality"
 
-#: game/ui/settings_panel.gd:50
-msgid "시야 거리"
-msgstr "View distance"
+#: game/ui/settings_panel.gd:51
+msgid "낮음 (빠름)"
+msgstr "Low (fast)"
 
-#: game/ui/settings_panel.gd:50
-msgid "가까이 (빠름)"
-msgstr "Near (fast)"
-
-#: game/ui/settings_panel.gd:50
+#: game/ui/settings_panel.gd:51
 msgid "보통"
 msgstr "Normal"
 
-#: game/ui/settings_panel.gd:50
+#: game/ui/settings_panel.gd:51
+msgid "높음"
+msgstr "High"
+
+#: game/ui/settings_panel.gd:51
+msgid "사용자 지정"
+msgstr "Custom"
+
+#: game/ui/settings_panel.gd:52
+msgid "3D 해상도"
+msgstr "3D resolution"
+
+#: game/ui/settings_panel.gd:52
+msgid "100% (선명)"
+msgstr "100% (sharp)"
+
+#: game/ui/settings_panel.gd:52
+msgid "75% (빠름)"
+msgstr "75% (fast)"
+
+#: game/ui/settings_panel.gd:52
+msgid "60% (가장 빠름)"
+msgstr "60% (fastest)"
+
+#: game/ui/settings_panel.gd:53
+msgid "FSR로 선명하게 (Forward+에서만)"
+msgstr "Sharpen with FSR (Forward+ only)"
+
+#: game/ui/settings_panel.gd:54
+msgid "그림자 (끄면 더 빠름)"
+msgstr "Shadows (off is faster)"
+
+#: game/ui/settings_panel.gd:55
+msgid "시야 거리"
+msgstr "View distance"
+
+#: game/ui/settings_panel.gd:55
+msgid "가까이 (빠름)"
+msgstr "Near (fast)"
+
+#: game/ui/settings_panel.gd:55
 msgid "멀리 (느림)"
 msgstr "Far (slow)"
 
-#: game/ui/settings_panel.gd:51
+#: game/ui/settings_panel.gd:56
 msgid "풀"
 msgstr "Grass"
 
-#: game/ui/settings_panel.gd:51
+#: game/ui/settings_panel.gd:56
 msgid "끄기 (가장 빠름)"
 msgstr "Off (fastest)"
 
-#: game/ui/settings_panel.gd:51
+#: game/ui/settings_panel.gd:56
 msgid "적게"
 msgstr "Low"
 
-#: game/ui/settings_panel.gd:52
+#: game/ui/settings_panel.gd:57
 msgid "FPS 제한"
 msgstr "FPS limit"
 
-#: game/ui/settings_panel.gd:52
+#: game/ui/settings_panel.gd:57
 msgid "제한 없음"
 msgstr "Unlimited"
 
-#: game/ui/settings_panel.gd:58
+#: game/ui/settings_panel.gd:63
 msgid "키 설정"
 msgstr "Key bindings"
 
-#: game/ui/settings_panel.gd:62
+#: game/ui/settings_panel.gd:67
 msgid "기본값"
 msgstr "Defaults"
 
-#: game/ui/settings_panel.gd:84
+#: game/ui/settings_panel.gd:89
 msgid "바꿀 항목을 누른 뒤 새 키를 누르세요 (Esc 취소). 공격은 왼쪽 클릭 고정.\n게임패드 배치는 README의 [게임패드]를 보세요."
 msgstr "Click an action, then press a new key (Esc cancels). Attack is always left-click.\nSee [Gamepad] in the README for the gamepad layout."
 
-#: game/ui/settings_panel.gd:115
+#: game/ui/settings_panel.gd:120
 msgid "키 기본값"
 msgstr "Default keys"
 
-#: game/ui/settings_panel.gd:171
+#: game/ui/settings_panel.gd:176
 msgid "새 키를 누르세요…"
 msgstr "Press a new key…"
 
-#: game/ui/settings_panel.gd:179
+#: game/ui/settings_panel.gd:184
 msgid "같은 키를 쓰는 항목: "
 msgstr "Actions sharing a key: "
 

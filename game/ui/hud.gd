@@ -108,7 +108,7 @@ func _build() -> void:
 
 	_debug = _label(root, "Debug", 15)
 	_debug.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_place(_debug, Vector2(1, 0), Rect2(-516, 16, 500, 160))
+	_place(_debug, Vector2(1, 0), Rect2(-516, 16, 500, 190))
 
 	_inv_panel = PanelContainer.new()
 	_inv_panel.name = "InventoryPanel"
@@ -846,4 +846,4 @@ func _process(delta: float) -> void:
 		NativeStatus.describe(),
 		zs.active_count() if zs != null else 0,
 		area,
-	]
+	] + L.t("\n3D 해상도 %d%% · %s") % [roundi(float(Settings.get_value("render_scale")) * 100.0), "FSR" if Settings.uses_fsr() else L.t("단순 확대")]

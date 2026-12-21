@@ -1,4 +1,5 @@
-## 사용자 설정(autoload "Settings"): 언어·음량(음악 포함)·마우스/패드 감도·시점 흔들림·전체 화면·그림자·시야 거리·풀·FPS 제한·키 배치.
+## 사용자 설정(autoload "Settings"): 언어·음량(음악 포함)·마우스/패드 감도·시점 흔들림·전체 화면·그림자·시야 거리·풀·FPS 제한·
+## 3D 해상도 배율(FSR)·그래픽 품질 단계·키 배치.
 ## user://settings.cfg에 저장한다. 값을 바꾸면 apply()가 엔진·오디오에 반영하고 changed 신호로 게임 노드에 알린다.
 extends Node
 
@@ -22,7 +23,19 @@ const DEFAULTS := {
 	"view_radius": 3,
 	"grass": 2,
 	"max_fps": 0,
+	"render_scale": 1.0,
+	"fsr": true,
 }
+## 3D 해상도 배율 선택지(1.0 = 화면 해상도 그대로). 낮을수록 3D를 작게 그려 키운다(빠름, 흐림).
+const RENDER_SCALES := [1.0, 0.85, 0.75, 0.6]
+## 그래픽 품질 단계: 고르면 아래 값을 한꺼번에 바꾼다. 값이 어느 단계와도 다르면 "custom"(사용자 지정).
+## "high"는 예전 기본값과 같다(이전 판 사용자는 그대로).
+const QUALITY_PRESETS := {
+	"low": {"shadows": false, "view_radius": 2, "grass": 0, "render_scale": 0.75},
+	"medium": {"shadows": true, "view_radius": 3, "grass": 1, "render_scale": 0.85},
+	"high": {"shadows": true, "view_radius": 3, "grass": 2, "render_scale": 1.0},
+}
+const QUALITY_CHOICES := ["low", "medium", "high", "custom"]
 const VIEW_RADIUS_RANGE := Vector2i(2, 4)
 const SENSITIVITY_RANGE := Vector2(0.25, 3.0)
 const FPS_CHOICES := [0, 30, 60]
@@ -34,6 +47,10 @@ var values: Dictionary = {}
 ## 사용자가 바꾼 키보드 키: 액션 -> 물리 키 코드(InputSetup.REBINDABLE만)
 var key_overrides: Dictionary = {}
 var path := PATH
+## 내장 그래픽 첫 실행 자동 품질을 이미 판단했는가(settings.cfg [meta] auto_quality). 한 번만 한다.
+var auto_quality_checked := false
+## 이번 실행에서 자동으로 "low"를 골랐는가(시작 메뉴 알림용)
+var auto_quality_applied := false
 ## 명령줄 "-- --lang=ko|en"으로 정한 언어(캡처·점검용, 저장 안 함). "" = 설정값을 따름
 var _cmd_lang := ""
 
@@ -49,6 +66,8 @@ func _ready() -> void:
 		path = "user://settings_test_run.cfg"
 	else:
 		load_file()
+		if OS.has_feature("template") and not OS.get_cmdline_user_args().has("--selfcheck"):
+			_auto_quality(RenderingServer.get_video_adapter_type(), RenderingServer.get_video_adapter_name())
 	apply()
 
 
@@ -60,11 +79,64 @@ static func _running_tests() -> bool:
 
 
 func get_value(key: String) -> Variant:
+	if key == "quality":
+		return quality()
 	return values.get(key, DEFAULTS.get(key))
+
+
+## 지금 값이 맞는 품질 단계 이름. 어느 단계와도 다르면 "custom".
+func quality() -> String:
+	for q: String in QUALITY_PRESETS:
+		var same := true
+		for k: String in QUALITY_PRESETS[q]:
+			var want: Variant = QUALITY_PRESETS[q][k]
+			var have: Variant = get_value(k)
+			if not (is_equal_approx(float(have), float(want)) if typeof(want) == TYPE_FLOAT else have == want):
+				same = false
+				break
+		if same:
+			return q
+	return "custom"
+
+
+## 품질 단계 하나를 고른다(그 단계 값들을 한꺼번에). "custom"이나 모르는 이름은 아무것도 안 바꾼다.
+func apply_quality(q: String) -> void:
+	if not QUALITY_PRESETS.has(q):
+		return
+	for k: String in QUALITY_PRESETS[q]:
+		values[k] = _sanitize(k, QUALITY_PRESETS[q][k])
+	apply()
+
+
+## 저사양(내장 그래픽·소프트웨어) GPU인가. Vulkan/D3D12는 종류를 알려 주고, OpenGL은 종류를 모를 수 있어 이름도 본다.
+static func is_low_end_gpu(adapter_type: int, adapter_name: String) -> bool:
+	if adapter_type == RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU or adapter_type == RenderingDevice.DEVICE_TYPE_CPU:
+		return true
+	if adapter_type == RenderingDevice.DEVICE_TYPE_DISCRETE_GPU:
+		return false
+	var n := adapter_name.to_lower()
+	return n.contains("intel") and not n.contains("arc")
+
+
+## 처음 한 번: 저사양 GPU이고 그래픽 값을 아직 안 바꿨으면(예전 기본 = "high") "low"로 시작한다. 결과는 파일에 남겨 다시 하지 않는다.
+func _auto_quality(adapter_type: int, adapter_name: String) -> bool:
+	if auto_quality_checked:
+		return false
+	auto_quality_checked = true
+	auto_quality_applied = quality() == "high" and is_low_end_gpu(adapter_type, adapter_name)
+	if auto_quality_applied:
+		apply_quality("low")
+	save_file()
+	return auto_quality_applied
 
 
 ## 값 하나를 바꾸고 반영한다(범위 밖은 잘라 냄). save_now면 파일에도 쓴다.
 func set_value(key: String, v: Variant, save_now := false) -> void:
+	if key == "quality":
+		apply_quality(str(v))
+		if save_now:
+			save_file()
+		return
 	if not DEFAULTS.has(key):
 		push_warning("Settings: 모르는 설정 %s" % key)
 		return
@@ -91,6 +163,12 @@ func _sanitize(key: String, v: Variant) -> Variant:
 				return str(v) if LANGUAGES.has(str(v)) else "auto"
 			return str(v)
 		TYPE_FLOAT:
+			if key == "render_scale":
+				var best: float = RENDER_SCALES[0]
+				for c: float in RENDER_SCALES:
+					if absf(c - float(v)) < absf(best - float(v)):
+						best = c
+				return best
 			if key == "mouse_sensitivity" or key == "stick_sensitivity":
 				return clampf(float(v), SENSITIVITY_RANGE.x, SENSITIVITY_RANGE.y)
 			return clampf(float(v), 0.0, 1.0)
@@ -141,6 +219,7 @@ func apply() -> void:
 	for key: String in VOLUME_BUSES:
 		Sfx.set_volume(VOLUME_BUSES[key], float(get_value(key)))
 	Engine.max_fps = int(get_value("max_fps"))
+	_apply_render_scale(get_viewport())
 	if DisplayServer.get_name() != "headless":
 		var want := DisplayServer.WINDOW_MODE_FULLSCREEN if bool(get_value("fullscreen")) else DisplayServer.WINDOW_MODE_WINDOWED
 		if DisplayServer.window_get_mode() != want and not (want == DisplayServer.WINDOW_MODE_WINDOWED and DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_MAXIMIZED):
@@ -150,8 +229,25 @@ func apply() -> void:
 	changed.emit()
 
 
+## 3D 해상도 배율과 확대 방식. FSR 1.0은 Forward+에서만 되므로(Godot 문서) 다른 렌더러나 배율 1.0이면 단순(쌍선형) 확대.
+func _apply_render_scale(vp: Viewport) -> void:
+	if vp == null:
+		return
+	var s := float(get_value("render_scale"))
+	vp.scaling_3d_scale = s
+	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if uses_fsr() else Viewport.SCALING_3D_MODE_BILINEAR
+
+
+## 지금 FSR 확대를 쓰는가(배율 < 1, FSR 켬, Forward+).
+func uses_fsr() -> bool:
+	return float(get_value("render_scale")) < 1.0 and bool(get_value("fsr")) \
+		and RenderingServer.get_current_rendering_method() == "forward_plus"
+
+
 func save_file() -> Error:
 	var cf := ConfigFile.new()
+	if auto_quality_checked:
+		cf.set_value("meta", "auto_quality", true)
 	for k: String in values:
 		cf.set_value("settings", k, values[k])
 	for a: String in key_overrides:
@@ -167,6 +263,7 @@ func load_file() -> Error:
 	for k: String in DEFAULTS:
 		if cf.has_section_key("settings", k):
 			values[k] = _sanitize(k, cf.get_value("settings", k))
+	auto_quality_checked = bool(cf.get_value("meta", "auto_quality", false))
 	key_overrides.clear()
 	if cf.has_section("keys"):
 		for a: String in cf.get_section_keys("keys"):

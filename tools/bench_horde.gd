@@ -1,5 +1,5 @@
 ## 호드 렌더링·처리 측정(개발용, 게임에 포함 안 됨).
-## 실행: godot --path . res://tools/bench_horde.tscn -- --count=120 [--at=x,z] [--lod=1.0] [--hour=22] [--yaw=-90]
+## 실행: godot --path . res://tools/bench_horde.tscn -- --count=120 [--at=x,z] [--lod=1.0] [--hour=22] [--yaw=-90] [--quality=low|medium|high] [--scale=0.75] [--fsr=0]
 ## (--at: 시작 위치, 예: 숲 96,-32 / 첫 마을 거리 103,-53. --lod: 메시 LOD 기준 픽셀. --hour: 시각(밤 가로등 측정). --yaw: 바라볼 방향(도))
 ## 오픈월드 시작 지점에서 좀비 count마리를 6~70m 둘레에 만들고(습격 좀비처럼 다가옴) 300프레임을 잰다.
 extends Node
@@ -28,6 +28,12 @@ func _ready() -> void:
 			hour = float(arg.substr(7))
 		elif arg.begins_with("--yaw="):
 			yaw = deg_to_rad(float(arg.substr(6)))
+		elif arg.begins_with("--quality="):
+			Settings.set_value("quality", arg.substr(10))
+		elif arg.begins_with("--scale="):
+			Settings.set_value("render_scale", float(arg.substr(8)))
+		elif arg.begins_with("--fsr="):
+			Settings.set_value("fsr", arg.substr(6) != "0")
 	WorldTime.time_scale = 0.0
 	WorldTime.set_hour(hour)
 	WorldTime.force_weather("clear")
@@ -98,6 +104,7 @@ func _ready() -> void:
 	var sl := world.get_node_or_null("StreetLights") as StreetLights
 	var lit := sl.lit_lamps().size() if sl != null else -1
 	print("[bench] hour=%.1f street_lights=%d grass_clumps=%d" % [WorldTime.hour, lit, _grass_clumps()])
+	print("[bench] quality=%s render_scale=%.2f fsr=%s shadows=%s view_radius=%d grass=%d" % [Settings.quality(), float(Settings.get_value("render_scale")), Settings.uses_fsr(), Settings.get_value("shadows"), int(Settings.get_value("view_radius")), int(Settings.get_value("grass"))])
 	print("[bench] renderer=%s zombies=%d alive=%d frame_avg=%.2fms p95=%.2fms draw_calls=%.0f objects=%.0f primitives=%.0f physics=%.2fms render_cpu=%.2fms render_gpu=%.2fms" % [
 		RenderingServer.get_current_rendering_method(), made, sp.active_count(), avg, _times[int(_times.size() * 0.95)],
 		draw / n, objs / n, prims / n, phys / n, cpu_r / n, gpu_r / n])

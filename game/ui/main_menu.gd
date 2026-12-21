@@ -44,6 +44,14 @@ func _ready() -> void:
 	_button("새 게임", _on_new_game)
 	_button("설정", _on_settings)
 	_button("종료", func() -> void: Sfx.quit_game())
+	if Settings.auto_quality_applied:
+		# 처음 실행이 내장 그래픽이라 "낮음"으로 시작했음을 알린다(설정에서 올릴 수 있음)
+		var note := Label.new()
+		note.name = "AutoQualityNote"
+		L.set_text(note, "내장 그래픽이라 그래픽 품질을 '낮음'으로 시작합니다. 설정에서 바꿀 수 있습니다.")
+		note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		note.modulate = Color(0.95, 0.85, 0.5)
+		_menu.add_child(note)
 	var ver := Label.new()
 	ver.text = "v%s" % ProjectSettings.get_setting("application/config/version", "?")
 	ver.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)

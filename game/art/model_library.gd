@@ -11,15 +11,10 @@ static var load_errors: PackedStringArray = []
 static var _file_parts: Dictionary = {}  # 파일 -> Array[{mesh, xform}]
 static var _variants: Dictionary = {}  # "resources/tree" -> Array[Array[{mesh, xform}]]
 static var _palette_mats: Dictionary = {}  # 팩 이름 -> StandardMaterial3D
-static var _vc_mat: StandardMaterial3D = null
+const HELD_MODEL := "res://assets/models/held/%s.res"
+const MESH_PATH := "res://assets/models/%s.res"
 static var _view_mats: Dictionary = {}  # 원래 재질 -> 1인칭 화면용 재질
 const VIEW_CLIP_SCALE := 0.25
-static var _dressed_arms: Dictionary = {}  # "쪽|입은 색" -> 옷 입은 팔 메시
-## 1인칭 팔 모델에서 살과 장갑·소매를 가르는 값(정점 색의 빨강, 손목 위치 m)과 옷 두께(m)
-const ARM_SKIN_RED := 0.5
-const ARM_WRIST_Z := 0.065
-const GLOVE_THICKNESS := 0.0025
-const SLEEVE_THICKNESS := 0.009
 
 
 static func _ensure() -> void:
@@ -44,32 +39,15 @@ static func palette_material(pack: String) -> StandardMaterial3D:
 	if path != "" and ResourceLoader.exists(path):
 		m = StandardMaterial3D.new()
 		m.albedo_texture = load(path)
-		m.roughness = 0.95
-		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS  # 색 칸 팔레트라 번지지 않게
+		m.roughness = 0.8
+		SurfaceMaterials.weather(m)
 	_palette_mats[pack] = m
 	return m
 
 
-## 정점 색 재질(모든 다시 칠한 모델이 하나를 공유).
-static func vertex_color_material() -> StandardMaterial3D:
-	if _vc_mat == null:
-		_vc_mat = StandardMaterial3D.new()
-		_vc_mat.vertex_color_use_as_albedo = true
-		_vc_mat.vertex_color_is_srgb = true  # 색 표는 sRGB(html) 값
-		_vc_mat.roughness = 0.95
-	return _vc_mat
-
-
-## 팩의 재질 이름 → 색 표(data/models.json "recolor"). 없으면 {}.
-static func recolor_map(pack: String) -> Dictionary:
-	_ensure()
-	return cfg.get("recolor", {}).get(pack, {})
-
-
 ## glb 하나의 메시 조각들 [{mesh, xform, material}]. 없거나 못 읽으면 [].
 ## 메시는 복사하지 않고 원본을 공유한다(실행 중 메시를 읽거나 복사하면 Vulkan에서 GPU 읽기 대기로 수백 ms씩 멈춤).
-## material: 팔레트 팩은 공유 팔레트 재질, recolor 팩은 정점 색 재질(가져올 때 tools/import/recolor_post_import.gd가 색을 구움),
-## 그 밖은 null(모델 자체 재질). 쓰는 쪽은 material_override로 입힌다.
+## material: 팔레트 팩은 공유 팔레트 재질, 그 밖은 null(모델 자체 재질). 쓰는 쪽은 material_override로 입힌다.
 static func file_parts(file: String) -> Array:
 	if _file_parts.has(file):
 		return _file_parts[file]
@@ -80,8 +58,6 @@ static func file_parts(file: String) -> Array:
 		var root := scene.instantiate()
 		var pack := file.get_slice("/", 0)
 		var mat: Material = palette_material(pack)
-		if mat == null and not recolor_map(pack).is_empty():
-			mat = vertex_color_material()
 		_collect(root, Transform3D.IDENTITY, parts, mat, true)
 		root.free()
 	_file_parts[file] = parts
@@ -104,10 +80,15 @@ static func build(spec: Dictionary) -> Array:
 	for p: Dictionary in spec.get("parts", []):
 		var rot: Array = p.get("rot_deg", [0, 0, 0])
 		var pos: Array = p.get("pos", [0, 0, 0])
-		var local := Transform3D(Basis.from_euler(Vector3(deg_to_rad(rot[0]), deg_to_rad(rot[1]), deg_to_rad(rot[2]))) * float(p.get("scale", 1.0)), Vector3(pos[0], pos[1], pos[2]))
+		var local := Transform3D(Basis.from_euler(Vector3(deg_to_rad(rot[0]), deg_to_rad(rot[1]), deg_to_rad(rot[2]))) * Basis.from_scale(_part_scale(p.get("scale", 1.0))), Vector3(pos[0], pos[1], pos[2]))
 		if p.has("primitive"):  # 기본 도형으로 만든 조각(관물대·금고 등)
 			for fp: Dictionary in primitive_parts(p["primitive"]):
 				raw.append({"mesh": fp["mesh"], "xform": local * fp["xform"], "material": fp["material"]})
+			continue
+		if p.has("mesh"):  # 직접 만든 메시(스캔 소품 props/…, 손에 드는 물건 held/…). 재질은 메시에 들어 있다
+			var mesh_path := MESH_PATH % str(p["mesh"])
+			if ResourceLoader.exists(mesh_path):
+				raw.append({"mesh": load(mesh_path), "xform": local, "material": null})
 			continue
 		for fp: Dictionary in file_parts(str(p.get("file", ""))):
 			raw.append({"mesh": fp["mesh"], "xform": local * fp["xform"], "material": fp["material"]})
@@ -133,6 +114,11 @@ static func build(spec: Dictionary) -> Array:
 	for r: Dictionary in raw:
 		out.append({"mesh": r["mesh"], "xform": fit * r["xform"], "material": r["material"]})
 	return out
+
+
+## 조각 크기 배율: 숫자 하나거나 [x, y, z].
+static func _part_scale(v: Variant) -> Vector3:
+	return _vec(v) if v is Array else Vector3.ONE * float(v)
 
 
 static func parts_aabb(parts: Array) -> AABB:
@@ -178,6 +164,8 @@ static func held_parts(item_id: String) -> Array:
 		var spec: Dictionary = cfg.get("held", {}).get(item_id, {})
 		if bool(spec.get("bow", false)):
 			_variants[key] = BowView.parts()
+		elif spec.has("model"):
+			_variants[key] = [{"mesh": load(HELD_MODEL % spec["model"]), "xform": Transform3D.IDENTITY, "material": null}]
 		elif spec.has("primitive"):
 			_variants[key] = primitive_parts(spec["primitive"])
 		else:
@@ -205,14 +193,18 @@ static func primitive_parts(p: Variant) -> Array:
 		var mesh := _primitive_mesh(d)
 		if mesh == null:
 			return []
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color.from_string(str(d.get("color", "#808080")), Color.GRAY)
-		mat.metallic = float(d.get("metallic", 0.0))
-		mat.roughness = float(d.get("roughness", 0.8))
-		if d.has("glow"):
+		var color := Color.from_string(str(d.get("color", "#808080")), Color.GRAY)
+		var mat: StandardMaterial3D
+		if d.has("surface"):  # 벽·바닥과 같은 사진 재질(data/materials.json)에 색을 곱함
+			mat = SurfaceMaterials.get_material(str(d["surface"]), 0.0, color if d.has("color") else Color.WHITE)
+		elif d.has("glow"):
+			mat = StandardMaterial3D.new()
+			mat.albedo_color = color
 			mat.emission_enabled = true
-			mat.emission = mat.albedo_color
+			mat.emission = color
 			mat.emission_energy_multiplier = float(d["glow"])
+		else:
+			mat = SurfaceMaterials.coated(str(d.get("coat", "paint")), color, float(d.get("metallic", 0.0)), float(d.get("roughness", 0.8)))
 		var rot := _vec(d["rot_deg"]) * (PI / 180.0) if p is Array and d.has("rot_deg") else (Vector3.ZERO if p is Array else Vector3(-PI / 2, 0, 0))
 		out.append({"mesh": mesh, "xform": Transform3D(Basis.from_euler(rot), _vec(d.get("pos"))), "material": mat})
 	return out
@@ -225,7 +217,7 @@ static func _primitive_mesh(d: Dictionary) -> Mesh:
 			m.top_radius = float(d.get("top_radius", 0.03))
 			m.bottom_radius = float(d.get("bottom_radius", m.top_radius))
 			m.height = float(d.get("height", 0.8))
-			m.radial_segments = 8 if m.height > 0.5 else 12  # 기본값(64)은 삼각형이 너무 많다
+			m.radial_segments = int(d.get("segments", 8 if m.height > 0.5 else 12))  # 기본값(64)은 삼각형이 너무 많다
 			m.rings = 1
 			return m
 		"box":
@@ -266,7 +258,7 @@ static func held_aim(item_id: String) -> Transform3D:
 	return Transform3D(Basis.IDENTITY, Vector3(-box.get_center().x, -box.end.y - SIGHT_GAP, held_view(item_id).origin.z + SIGHT_FORWARD))
 
 
-## 쥐는 손 {"right"/"left": {at, thumb, elbow}}(Vector3). at·thumb는 든 물건 기준(맨손이면 카메라 기준), elbow는 카메라 기준.
+## 쥐는 손 {"right"/"left": {pose, at, thumb, elbow}}(at·thumb·elbow는 Vector3, pose는 ArmMesh의 자세 이름). at·thumb는 든 물건 기준(맨손이면 카메라 기준), elbow는 카메라 기준.
 static func held_hands(item_id: String) -> Dictionary:
 	_ensure()
 	var spec: Dictionary = cfg.get("hands", {}).get("fists", {})
@@ -289,7 +281,7 @@ static func held_magazine_hand(item_id: String) -> Dictionary:
 
 static func _hand(side: String, spec: Dictionary) -> Dictionary:
 	var elbows: Dictionary = cfg.get("hands", {}).get("elbow", {})
-	return {"at": _vec(spec.get("at")), "thumb": _vec(spec.get("thumb", [0, 0, -1])).normalized(), "elbow": _vec(spec.get("elbow", elbows.get(side, [0, -1, 1])))}
+	return {"pose": str(spec.get("pose", "grip")), "at": _vec(spec.get("at")), "thumb": _vec(spec.get("thumb", [0, 0, -1])).normalized(), "elbow": _vec(spec.get("elbow", elbows.get(side, [0, -1, 1])))}
 
 
 ## 손을 물건(카메라 기준 변환 held)에 쥐인 팔 변환. 팔 모델 좌표: 원점 = 쥔 곳, +Y = 엄지 쪽, +Z = 팔꿈치 쪽.
@@ -308,46 +300,6 @@ static func held_swing(item_id: String) -> String:
 
 static func _vec(v: Variant) -> Vector3:
 	return Vector3(v[0], v[1], v[2]) if v is Array and (v as Array).size() == 3 else Vector3.ZERO
-
-
-## 1인칭 팔 모델 조각({mesh, xform, material}). side = right/left.
-## look = 입은 것의 색: glove(손을 덮는 장갑), sleeve(손목까지 내려오는 소매).
-static func arm_part(side: String, look: Dictionary = {}) -> Dictionary:
-	_ensure()
-	var parts := file_parts(str(cfg.get("hands", {}).get("models", {}).get(side, "")))
-	if parts.is_empty():
-		return {}
-	var mesh: Mesh = parts[0]["mesh"]
-	if not look.is_empty():
-		var key := "%s|%s" % [side, look]
-		if not _dressed_arms.has(key):
-			_dressed_arms[key] = _dress_arm(mesh, look)
-		mesh = _dressed_arms[key]
-	return {"mesh": mesh, "xform": parts[0]["xform"], "material": vertex_color_material()}
-
-
-## 팔 메시의 살·장갑·소매를 정점 색으로 구분해 입은 것의 색으로 바꾸고 옷 두께만큼 부풀린다. 원점 = 손, +Z = 팔꿈치 쪽.
-static func _dress_arm(mesh: Mesh, look: Dictionary) -> ArrayMesh:
-	var arrays := mesh.surface_get_arrays(0)
-	var pos: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	var nor: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-	var col: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
-	for i in pos.size():
-		var skin := col[i].r > ARM_SKIN_RED
-		var old_sleeve := col[i].g > col[i].r
-		var on_hand := not old_sleeve and (not skin or pos[i].z < ARM_WRIST_Z)
-		if on_hand and look.has("glove"):
-			col[i] = (look["glove"] as Color) * (1.0 if skin else 0.72)  # 손등 덧댐은 더 어둡게
-			pos[i] += nor[i] * GLOVE_THICKNESS
-		elif not on_hand and look.has("sleeve"):
-			col[i] = look["sleeve"]
-			pos[i] += nor[i] * (SLEEVE_THICKNESS if not old_sleeve else 0.002)
-		col[i].a = 1.0
-	arrays[Mesh.ARRAY_VERTEX] = pos
-	arrays[Mesh.ARRAY_COLOR] = col
-	var out := ArrayMesh.new()
-	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return out
 
 
 ## 1인칭 화면용 재질(손·든 물건): 깊이를 앞으로 당겨 벽에 바짝 붙어도 벽 속으로 파묻히지 않는다. 원래 재질마다 하나를 공유.
@@ -449,6 +401,8 @@ static func darkened_parts(parts: Array, amount: float) -> Array:
 	for p: Dictionary in parts:
 		var q := p.duplicate()
 		var src := p.get("material") as StandardMaterial3D
+		if src == null and (p["mesh"] as Mesh).get_surface_count() == 1:
+			src = (p["mesh"] as Mesh).surface_get_material(0) as StandardMaterial3D  # 스캔 소품은 재질이 메시에 있다
 		if src != null:
 			var k := "%d|%.2f" % [src.get_instance_id(), amount]
 			if not _dark_mats.has(k):
@@ -488,13 +442,13 @@ static func validate() -> PackedStringArray:
 						if primitive_parts(p["primitive"]).is_empty():
 							out.append("%s/%s: 모르는 기본 모양" % [group, key])
 						continue
+					if p.has("mesh"):
+						if not ResourceLoader.exists(MESH_PATH % str(p["mesh"])):
+							out.append("%s/%s: 메시 파일 없음 %s" % [group, key, p["mesh"]])
+						continue
 					var file := str(p.get("file", ""))
 					if file_parts(file).is_empty():
 						out.append("%s/%s: 모델을 읽을 수 없음 %s" % [group, key, file])
-	for pack: String in cfg.get("recolor", {}):
-		for mat_name: String in cfg["recolor"][pack]:
-			if not Color.html_is_valid(str(cfg["recolor"][pack][mat_name])):
-				out.append("recolor/%s/%s: 색이 아님" % [pack, mat_name])
 	var z: Dictionary = cfg.get("zombie", {})
 	for key: String in z.get("models", {}):
 		var f := str(z["models"][key].get("scene", ""))

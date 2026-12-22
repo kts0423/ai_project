@@ -105,3 +105,20 @@ func test_generated_buildings_use_textures() -> void:
 		if m != null and m.albedo_texture != null:
 			textured += 1
 	assert_eq(textured, mi.mesh.get_surface_count(), "건물 모든 면이 텍스처 재질")
+
+
+## 색을 입힌 겉면은 같은 색끼리 공유하고, 화면 효과를 끄면 요철만 꺼진다.
+func test_coated_surfaces_share_and_relief_switches() -> void:
+	var a := SurfaceMaterials.coated("paint", Color.RED)
+	assert_true(a == SurfaceMaterials.coated("paint", Color.RED), "같은 색은 하나")
+	assert_true(a != SurfaceMaterials.coated("timber", Color.RED), "겉면이 다르면 다른 재질")
+	for kind: String in SurfaceMaterials.COATS:
+		assert_true(SurfaceMaterials.coated(kind, Color.WHITE).normal_texture != null, "%s 요철 그림" % kind)
+	var wall := SurfaceMaterials.get_material("stone_wall")
+	SurfaceMaterials.set_relief(true)
+	assert_true(wall.normal_enabled and a.normal_enabled)
+	SurfaceMaterials.set_relief(false)
+	assert_false(wall.normal_enabled or a.normal_enabled, "끔")
+	assert_true(wall.albedo_texture != null, "사진 무늬는 그대로")
+	assert_false(SurfaceMaterials.coated("paint", Color("123456")).normal_enabled, "나중에 만든 재질도 설정을 따름")
+	SurfaceMaterials.set_relief(true)

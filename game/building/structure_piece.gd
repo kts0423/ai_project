@@ -42,7 +42,6 @@ var _solids: Array = []
 var _area: Area3D
 var _tick_left := 0.0
 
-static var _mat_cache: Dictionary = {}
 
 
 func setup(p_id: int, p_type: String, p_tier: String, p_depth := 1.0) -> void:
@@ -178,14 +177,9 @@ func _update_look() -> void:
 	var dmg := 1.0 - (hp / max_hp() if max_hp() > 0.0 else 1.0)
 	if is_machine():
 		var c := MachineDB.color_of(type)
-		var key := "%s|%d" % [c.to_html(), int(dmg * 4.0)]
-		if not _mat_cache.has(key):
-			var m := StandardMaterial3D.new()
-			m.albedo_color = c.darkened(int(dmg * 4.0) * 0.08)
-			m.roughness = 0.9
-			_mat_cache[key] = m
+		var coat := str(MachineDB.get_def(type).get("coat", "paint"))
 		for mi in _meshes:
-			mi.material_override = _mat_cache[key]
+			mi.material_override = SurfaceMaterials.coated(coat, c.darkened(int(dmg * 4.0) * 0.08))
 		return
 	if is_door():
 		for i in _meshes.size():
@@ -338,14 +332,13 @@ func spike_damage() -> float:
 
 # --- 기계 모양(보이기만 함) ---
 
-static var _lamp_mats: Dictionary = {}
-static var _detail_mats: Dictionary = {}
+static var _plain_mats: Dictionary = {}
 
 
+## 무늬 없는 색 재질(흙·잎·불빛).
 static func _flat_mat(c: Color, emissive := false) -> StandardMaterial3D:
-	var cache := _lamp_mats if emissive else _detail_mats
-	var key := c.to_html()
-	if not cache.has(key):
+	var key := "%s|%s" % [c.to_html(), emissive]
+	if not _plain_mats.has(key):
 		var m := StandardMaterial3D.new()
 		m.albedo_color = c
 		m.roughness = 0.8
@@ -353,15 +346,16 @@ static func _flat_mat(c: Color, emissive := false) -> StandardMaterial3D:
 			m.emission_enabled = true
 			m.emission = c
 			m.emission_energy_multiplier = 1.5
-		cache[key] = m
-	return cache[key]
+		_plain_mats[key] = m
+	return _plain_mats[key]
 
 
-func _detail(mesh: Mesh, xf: Transform3D, c: Color, parent: Node3D = null) -> MeshInstance3D:
+## 기계에 덧붙이는 조각. coat = 겉면(SurfaceMaterials.COATS, 빈 글이면 무늬 없는 색).
+func _detail(mesh: Mesh, xf: Transform3D, c: Color, parent: Node3D = null, coat := "paint") -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	mi.transform = xf
-	mi.material_override = _flat_mat(c)
+	mi.material_override = _flat_mat(c) if coat.is_empty() else SurfaceMaterials.coated(coat, c)
 	(parent if parent != null else self).add_child(mi)
 	return mi
 
@@ -402,6 +396,8 @@ func _build_machine_visual() -> void:
 		var foot := BoxMesh.new()
 		foot.size = Vector3(sz.x * 0.96, 0.7, sz.z * 0.96)
 		_detail(foot, Transform3D(Basis(), Vector3(0, -0.3, 0)), dark)
+	if type in ["generator", "drill", "smelter", "assembler"]:
+		_detail(_frame_mesh(sz), Transform3D.IDENTITY, Color(0.2, 0.21, 0.21))
 	match type:
 		"generator":
 			var pipe := CylinderMesh.new()
@@ -417,11 +413,11 @@ func _build_machine_visual() -> void:
 		"solar_panel":
 			var cells := BoxMesh.new()
 			cells.size = Vector3(sz.x * 0.94, 0.02, sz.z * 0.94)
-			_detail(cells, Transform3D(Basis(), Vector3(0, sz.y + 0.005, 0)), Color(0.08, 0.13, 0.25))
+			_detail(cells, Transform3D(Basis(), Vector3(0, sz.y + 0.005, 0)), Color(0.08, 0.13, 0.25), null, "")
 		"power_pole":
 			var bar := BoxMesh.new()
 			bar.size = Vector3(1.2, 0.12, 0.12)
-			_detail(bar, Transform3D(Basis(), Vector3(0, sz.y - 0.3, 0)), Color(0.35, 0.26, 0.17))
+			_detail(bar, Transform3D(Basis(), Vector3(0, sz.y - 0.3, 0)), Color(0.35, 0.26, 0.17), null, "timber")
 			var ins := CylinderMesh.new()
 			ins.radial_segments = 10
 			ins.rings = 1
@@ -453,7 +449,7 @@ func _build_machine_visual() -> void:
 			_detail(chim, Transform3D(Basis(), Vector3(-sz.x * 0.25, sz.y + 0.5, -sz.z * 0.25)), Color(0.35, 0.3, 0.27))
 			var mouth := BoxMesh.new()
 			mouth.size = Vector3(0.6, 0.45, 0.04)
-			_detail(mouth, Transform3D(Basis(), Vector3(0, 0.6, sz.z * 0.5 + 0.02)), Color(0.9, 0.45, 0.1))
+			_detail(mouth, Transform3D(Basis(), Vector3(0, 0.6, sz.z * 0.5 + 0.02)), Color(0.9, 0.45, 0.1), null, "")
 		"assembler":
 			var top := BoxMesh.new()
 			top.size = Vector3(sz.x * 0.6, 0.4, sz.z * 0.6)
@@ -496,7 +492,7 @@ func _build_machine_visual() -> void:
 		"storage":
 			var lid := BoxMesh.new()
 			lid.size = Vector3(sz.x + 0.04, 0.08, sz.z + 0.04)
-			_detail(lid, Transform3D(Basis(), Vector3(0, sz.y - 0.1, 0)), Color(0.35, 0.25, 0.15))
+			_detail(lid, Transform3D(Basis(), Vector3(0, sz.y - 0.1, 0)), Color(0.35, 0.25, 0.15), null, "timber")
 		"caretaker":
 			_build_cabinet(sz)
 		"turret":
@@ -540,6 +536,39 @@ func _build_machine_visual() -> void:
 		set_lamp(Color(0.3, 0.3, 0.3))
 
 
+static var _frames: Dictionary = {}  # 크기 -> 메시
+
+
+## 큰 기계의 철제 틀: 모서리 기둥과 가로대, 옆면 가운데 보강대와 볼트, 뒷면 환기 살.
+static func _frame_mesh(sz: Vector3) -> ArrayMesh:
+	if _frames.has(sz):
+		return _frames[sz]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var put := func(size: Vector3, at: Vector3) -> void:
+		var b := BoxMesh.new()
+		b.size = size
+		st.append_from(b, 0, Transform3D(Basis(), at))
+	var h := sz * 0.5
+	const BAR := 0.08
+	for x: float in [-1.0, 1.0]:
+		for z: float in [-1.0, 1.0]:
+			put.call(Vector3(BAR, sz.y + 0.04, BAR), Vector3(x * h.x, h.y, z * h.z))
+	for y: float in [0.04, sz.y - 0.01]:
+		for s: float in [-1.0, 1.0]:
+			put.call(Vector3(sz.x, BAR, BAR), Vector3(0, y, s * h.z))
+			put.call(Vector3(BAR, BAR, sz.z), Vector3(s * h.x, y, 0))
+	for s: float in [-1.0, 1.0]:
+		put.call(Vector3(0.03, 0.06, sz.z), Vector3(s * (h.x + 0.012), sz.y * 0.55, 0))
+		for i in 5:
+			put.call(Vector3(0.025, 0.025, 0.025), Vector3(s * (h.x + 0.035), sz.y * 0.55, (i / 4.0 - 0.5) * sz.z * 0.86))
+	for i in 6:
+		put.call(Vector3(sz.x * 0.5, 0.025, 0.05), Vector3(0, sz.y * (0.3 + i * 0.075), -h.z - 0.015))
+	st.index()
+	_frames[sz] = st.commit()
+	return _frames[sz]
+
+
 ## 기지 관리함: 문 두 짝 달린 장, 위에 얹은 선반과 앞에 걸린 망치.
 func _build_cabinet(sz: Vector3) -> void:
 	var wood := Color(0.52, 0.38, 0.23)
@@ -547,41 +576,41 @@ func _build_cabinet(sz: Vector3) -> void:
 	for x: float in [-1.0, 1.0]:
 		var leaf := BoxMesh.new()
 		leaf.size = Vector3(sz.x * 0.46, sz.y * 0.8, 0.04)
-		_detail(leaf, Transform3D(Basis(), Vector3(x * sz.x * 0.24, sz.y * 0.5, -sz.z * 0.5 - 0.02)), wood)
+		_detail(leaf, Transform3D(Basis(), Vector3(x * sz.x * 0.24, sz.y * 0.5, -sz.z * 0.5 - 0.02)), wood, null, "timber")
 		var knob := BoxMesh.new()
 		knob.size = Vector3(0.03, 0.16, 0.04)
 		_detail(knob, Transform3D(Basis(), Vector3(x * 0.05, sz.y * 0.5, -sz.z * 0.5 - 0.05)), steel)
 	var top := BoxMesh.new()
 	top.size = Vector3(sz.x + 0.1, 0.06, sz.z + 0.1)
-	_detail(top, Transform3D(Basis(), Vector3(0, sz.y + 0.03, 0)), wood.darkened(0.3))
+	_detail(top, Transform3D(Basis(), Vector3(0, sz.y + 0.03, 0)), wood.darkened(0.3), null, "timber")
 	var tilt := Basis(Vector3.BACK, 0.6)
 	var at := Vector3(-sz.x * 0.24, sz.y * 0.68, -sz.z * 0.5 - 0.06)
 	var handle := BoxMesh.new()
 	handle.size = Vector3(0.035, 0.34, 0.03)
-	_detail(handle, Transform3D(tilt, at), Color(0.72, 0.55, 0.33))
+	_detail(handle, Transform3D(tilt, at), Color(0.72, 0.55, 0.33), null, "timber")
 	var head := BoxMesh.new()
 	head.size = Vector3(0.18, 0.07, 0.05)
 	_detail(head, Transform3D(tilt, at + tilt * Vector3(0, 0.17, 0)), steel)
 	for i in 3:  # 위에 쌓아 둔 판자
 		var plank := BoxMesh.new()
 		plank.size = Vector3(sz.x * 0.8, 0.05, 0.14)
-		_detail(plank, Transform3D(Basis(Vector3.UP, 0.05 * (i - 1)), Vector3(0, sz.y + 0.085 + i * 0.05, 0.02 * i)), Color(0.66, 0.5, 0.31))
+		_detail(plank, Transform3D(Basis(Vector3.UP, 0.05 * (i - 1)), Vector3(0, sz.y + 0.085 + i * 0.05, 0.02 * i)), Color(0.66, 0.5, 0.31), null, "timber")
 
 
 ## 침대: 나무 틀(기본 상자) 위에 매트리스·베개·담요, 머리 쪽(+Z) 머리판.
 func _build_bed(sz: Vector3) -> void:
 	var mat := BoxMesh.new()
 	mat.size = Vector3(sz.x * 0.9, 0.16, sz.z * 0.92)
-	_detail(mat, Transform3D(Basis(), Vector3(0, sz.y + 0.08, 0)), Color(0.86, 0.84, 0.78))
+	_detail(mat, Transform3D(Basis(), Vector3(0, sz.y + 0.08, 0)), Color(0.86, 0.84, 0.78), null, "cloth")
 	var blanket := BoxMesh.new()
 	blanket.size = Vector3(sz.x * 0.94, 0.06, sz.z * 0.55)
-	_detail(blanket, Transform3D(Basis(), Vector3(0, sz.y + 0.18, -sz.z * 0.2)), Color(0.36, 0.42, 0.3))
+	_detail(blanket, Transform3D(Basis(), Vector3(0, sz.y + 0.18, -sz.z * 0.2)), Color(0.36, 0.42, 0.3), null, "cloth")
 	var pillow := BoxMesh.new()
 	pillow.size = Vector3(sz.x * 0.6, 0.1, 0.32)
-	_detail(pillow, Transform3D(Basis(), Vector3(0, sz.y + 0.21, sz.z * 0.36)), Color(0.93, 0.92, 0.88))
+	_detail(pillow, Transform3D(Basis(), Vector3(0, sz.y + 0.21, sz.z * 0.36)), Color(0.93, 0.92, 0.88), null, "cloth")
 	var head := BoxMesh.new()
 	head.size = Vector3(sz.x, 0.55, 0.08)
-	_detail(head, Transform3D(Basis(), Vector3(0, sz.y + 0.2, sz.z * 0.5 - 0.04)), Color(0.36, 0.25, 0.15))
+	_detail(head, Transform3D(Basis(), Vector3(0, sz.y + 0.2, sz.z * 0.5 - 0.04)), Color(0.36, 0.25, 0.15), null, "timber")
 
 
 const SOIL_DRY := Color(0.47, 0.35, 0.23)
@@ -595,11 +624,11 @@ func _build_garden(sz: Vector3) -> void:
 	rim.size = Vector3(sz.x, 0.1, 0.1)
 	var rim_c := Color(0.36, 0.25, 0.15)
 	for zs: float in [-1.0, 1.0]:
-		_detail(rim, Transform3D(Basis(), Vector3(0, sz.y + 0.03, zs * (sz.z * 0.5 - 0.05))), rim_c)
-		_detail(rim, Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(zs * (sz.x * 0.5 - 0.05), sz.y + 0.03, 0)), rim_c)
+		_detail(rim, Transform3D(Basis(), Vector3(0, sz.y + 0.03, zs * (sz.z * 0.5 - 0.05))), rim_c, null, "timber")
+		_detail(rim, Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(zs * (sz.x * 0.5 - 0.05), sz.y + 0.03, 0)), rim_c, null, "timber")
 	var soil := BoxMesh.new()
 	soil.size = Vector3(sz.x - 0.2, 0.04, sz.z - 0.2)
-	garden_soil = _detail(soil, Transform3D(Basis(), Vector3(0, sz.y + 0.005, 0)), SOIL_DRY)
+	garden_soil = _detail(soil, Transform3D(Basis(), Vector3(0, sz.y + 0.005, 0)), SOIL_DRY, null, "")
 	garden_soil.name = "Soil"
 	garden_plants = Node3D.new()
 	garden_plants.name = "Plants"
@@ -616,10 +645,10 @@ func _build_garden(sz: Vector3) -> void:
 		plant.name = "Plant%d" % i
 		plant.position = Vector3(spot.x, sz.y + 0.02, spot.y)
 		garden_plants.add_child(plant)
-		_detail(stem, Transform3D(Basis(), Vector3(0, 0.1, 0)), Color(0.27, 0.45, 0.18), plant)
+		_detail(stem, Transform3D(Basis(), Vector3(0, 0.1, 0)), Color(0.27, 0.45, 0.18), plant, "")
 		for k in 5:
 			var b := Basis(Vector3.UP, k * TAU / 5.0 + i * 0.9) * Basis(Vector3.RIGHT, 0.75)
-			_detail(leaf, Transform3D(b, Vector3(0, 0.06, 0) + b * Vector3(0, 0.15, 0)), Color(0.33, 0.6, 0.22) if k % 2 == 0 else Color(0.28, 0.53, 0.19), plant)
+			_detail(leaf, Transform3D(b, Vector3(0, 0.06, 0) + b * Vector3(0, 0.15, 0)), Color(0.33, 0.6, 0.22) if k % 2 == 0 else Color(0.28, 0.53, 0.19), plant, "")
 	garden_harvest = Node3D.new()
 	garden_harvest.name = "Harvest"
 	garden_harvest.visible = false
@@ -630,7 +659,7 @@ func _build_garden(sz: Vector3) -> void:
 	tuber.radius = 0.07
 	tuber.height = 0.11
 	for j in 4:
-		_detail(tuber, Transform3D(Basis(), Vector3(-0.75 + 0.13 * j, sz.y + 0.07, -0.78 + 0.05 * (j % 2))), Color(0.69, 0.55, 0.34), garden_harvest)
+		_detail(tuber, Transform3D(Basis(), Vector3(-0.75 + 0.13 * j, sz.y + 0.07, -0.78 + 0.05 * (j % 2))), Color(0.69, 0.55, 0.34), garden_harvest, "")
 	set_garden_look(0.0, false, false, 0)
 
 
@@ -669,7 +698,7 @@ func _build_collector(sz: Vector3) -> void:
 	water.top_radius = 0.3
 	water.bottom_radius = 0.3
 	water.height = 0.02
-	_detail(water, Transform3D(Basis(), Vector3(0, sz.y + 0.02, 0)), Color(0.18, 0.27, 0.32))
+	_detail(water, Transform3D(Basis(), Vector3(0, sz.y + 0.02, 0)), Color(0.18, 0.27, 0.32), null, "")
 	var back := BoxMesh.new()
 	back.size = Vector3(0.1, 0.72, 0.02)
 	_detail(back, Transform3D(Basis(), Vector3(0, sz.y * 0.5, -sz.z * 0.5 + 0.01)), Color(0.12, 0.12, 0.12))

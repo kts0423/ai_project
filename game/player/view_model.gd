@@ -79,9 +79,6 @@ func _ready() -> void:
 	for side: String in ["right", "left"]:
 		var mi := MeshInstance3D.new()
 		mi.name = side.capitalize() + "Arm"
-		var part: Dictionary = ModelLibrary.arm_part(side)
-		mi.mesh = part.get("mesh")
-		mi.material_override = ModelLibrary.view_material(part.get("material"))
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
 		arms[side] = mi
@@ -116,8 +113,13 @@ func set_look(look: Dictionary) -> void:
 	if look == _look:
 		return
 	_look = look
-	for side: String in arms:
-		(arms[side] as MeshInstance3D).mesh = ModelLibrary.arm_part(side, look).get("mesh")
+	_dress_arms()
+
+
+## 쥐는 자세와 입은 것에 맞는 팔 모양.
+func _dress_arms() -> void:
+	for side: String in _hands:
+		(arms[side] as MeshInstance3D).mesh = ArmMesh.mesh_for(side, _hands[side]["pose"], _look)
 
 
 ## 든 물건 바꾸기. 빈 문자열 = 맨손. draw = 아래에서 꺼내 드는 동작.
@@ -135,6 +137,7 @@ func show_item(id: String, draw := true) -> void:
 	_aim_amount = 0.0
 	_hands = ModelLibrary.held_hands(id)
 	_mag_hand = ModelLibrary.held_magazine_hand(id)
+	_dress_arms()
 	for side: String in arms:
 		arms[side].visible = _hands.has(side)
 	weapon.visible = not id.is_empty()

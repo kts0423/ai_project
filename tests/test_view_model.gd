@@ -145,9 +145,30 @@ func test_hands_hidden_while_dead() -> void:
 
 
 func test_view_materials_do_not_touch_shared_materials() -> void:
-	var shared := ModelLibrary.vertex_color_material()
+	var shared := SurfaceMaterials.coated("paint", Color.RED)
 	var view := ModelLibrary.view_material(shared) as BaseMaterial3D
 	assert_true(view != shared and view.use_z_clip_scale, "벽에 파묻히지 않는 화면용 복사본")
 	assert_false(shared.use_z_clip_scale, "세상에 놓인 모델의 재질은 그대로")
 	assert_true(ModelLibrary.view_material(shared) == view, "하나를 공유")
-	assert_true(vm.arms["right"].material_override == view)
+	for side: String in ["left", "right"]:
+		var arm: Mesh = vm.arms[side].mesh
+		assert_gt(arm.get_surface_count(), 1, "살과 옷이 따로")
+		for i in arm.get_surface_count():
+			assert_true((arm.surface_get_material(i) as BaseMaterial3D).use_z_clip_scale, "%s 팔 %d면도 벽에 파묻히지 않음" % [side, i])
+
+
+## 자세마다 만들어 둔 팔이 있고, 긴 소매와 장갑을 끼면 그만큼 살이 가려진다.
+func test_arm_poses_and_clothes() -> void:
+	for pose: Array in [["right", "grip"], ["right", "fist"], ["right", "trigger"], ["left", "grip"], ["left", "fist"], ["left", "support"]]:
+		assert_true(ResourceLoader.exists(ArmMesh.FILE % pose), "%s %s 자세" % pose)
+	assert_true(ArmMesh.mesh_for("right", "grip") == ArmMesh.mesh_for("right", "grip"), "같은 모습은 하나를 공유")
+	var skin := func(look: Dictionary) -> int:
+		var m := ArmMesh.mesh_for("right", "grip", look)
+		for i in m.get_surface_count():
+			if m.surface_get_material(i) == ArmMesh.material("skin"):
+				return m.surface_get_array_index_len(i)
+		return 0
+	var bare: int = skin.call({})
+	var sleeved: int = skin.call({"sleeve": Color.GREEN})
+	assert_gt(bare, sleeved)
+	assert_gt(sleeved, skin.call({"sleeve": Color.GREEN, "glove": Color.BLACK}))

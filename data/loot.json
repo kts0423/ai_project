@@ -190,7 +190,7 @@
 		"toolbox": {"name": "공구함", "table": "tools", "size": [0.7, 0.4, 0.4], "color": "#8b2e22"},
 		"crate": {"name": "나무 상자", "table": "crate", "size": [0.9, 0.7, 0.9], "color": "#7a5a35"},
 		"shelf": {"name": "선반", "table": "store", "size": [1.6, 1.8, 0.5], "color": "#6a665c"},
-		"car_sports": {"name": "승용차", "table": "car", "size": [2.68, 1.86, 5.66], "color": "#7a6a3a", "view_distance": 170},
+		"car_sports": {"name": "승용차", "table": "car", "size": [1.77, 1.38, 4.38], "color": "#7a6a3a", "view_distance": 170},
 		"car_pickup": {"name": "픽업트럭", "table": "car", "size": [2.32, 1.85, 5.18], "color": "#4f6a7a", "view_distance": 170},
 		"car_truck": {"name": "화물 트럭", "table": "car", "size": [2.7, 2.88, 5.25], "color": "#7a7a4f", "view_distance": 170},
 		"electric_cabinet": {"name": "배전함", "table": "electrical", "size": [0.94, 1.88, 0.48], "color": "#77806f"},

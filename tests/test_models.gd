@@ -1,4 +1,4 @@
-## 실제 아트 2단계: CC0 모델(data/models.json, ModelLibrary)로 나무·덤불(TreeMesh)·바위·광맥(OreMesh)·고철·돌도끼(Kenney) 표시.
+## 실제 아트 2단계: CC0 모델(data/models.json, ModelLibrary)로 나무·덤불(TreeMesh)·바위·광맥(OreMesh)·고철·손 물건 표시.
 extends TestCase
 
 var arena: Node3D
@@ -16,12 +16,11 @@ func test_model_data_valid_and_recorded() -> void:
 	var errs := ModelLibrary.validate()
 	assert_true(errs.is_empty(), ", ".join(errs))
 	var ledger := FileAccess.get_file_as_string("res://docs/licenses/asset_ledger.csv")
-	assert_true(ledger.contains("assets/models/kenney_survival/"), "Kenney 모델이 장부에 기록됨")
-	assert_true(FileAccess.file_exists("res://assets/models/kenney_survival/License.txt"), "원본 라이선스 파일 동봉")
-	for f in DirAccess.get_files_at("res://assets/textures/nature") + DirAccess.get_files_at("res://assets/models/nature"):
-		if not f.ends_with(".import"):
-			assert_true(ledger.contains(f), "%s가 장부에 기록됨" % f)
-	assert_false(ledger.contains("assets/models/kenney_nature/"), "안 쓰는 Nature Kit은 장부에서 빠짐")
+	for dir: String in ["textures/nature", "models/nature", "textures/hands", "textures/held", "models/held", "textures/props", "models/props"]:
+		for f in DirAccess.get_files_at("res://assets/" + dir):
+			if not f.ends_with(".import"):
+				assert_true(ledger.contains(f), "%s/%s가 장부에 기록됨" % [dir, f])
+	assert_false(ledger.contains("assets/models/kenney"), "안 쓰는 모델 팩은 장부에서 빠짐")
 
 
 func test_resource_variants_fit_size_and_share_material() -> void:
@@ -122,13 +121,12 @@ func test_held_axe_model_and_fallback_bar() -> void:
 	var box := ModelLibrary.parts_aabb(ModelLibrary.held_parts("stone_axe"))
 	assert_gt(box.size.z, 0.4, "앞으로 뻗은 길이 %.2f" % box.size.z)
 	assert_lt(box.size.z, 0.8)
-	# 모델 파일이 없는 쇠파이프·나무 몽둥이는 설정의 원기둥(색 막대 대신)
+	# 쇠파이프·나무 몽둥이도 사진 재질 모델
 	for id in ["pipe", "wood_club"]:
 		player.set_equipped(id)
-		var prim := player.weapon_view.get_children().filter(func(c: Node) -> bool: return c.name.begins_with("Held"))
-		assert_eq(prim.size(), 1, "%s 원기둥 하나" % id)
-		assert_true(prim[0].mesh is CylinderMesh, "%s 원기둥" % id)
-		assert_lt((prim[0].mesh as CylinderMesh).radial_segments, 13, "원기둥 분할 수를 직접 줄임")
+		var shown := player.weapon_view.get_children().filter(func(c: Node) -> bool: return c.name.begins_with("Held"))
+		assert_eq(shown.size(), 1, "%s 메시 하나" % id)
+		assert_true((shown[0].mesh as Mesh).surface_get_material(0).albedo_texture != null, "%s 사진 재질" % id)
 		assert_true(player.weapon_view.mesh == null, "기본 막대는 숨김")
 	# 손 모델 설정이 없는 물건은 예전처럼 색칠한 막대
 	player.set_equipped("scrap_metal")
@@ -248,17 +246,15 @@ func test_loot_containers_use_fitted_models_and_darken_when_empty() -> void:
 	arena.add_child(b)
 	assert_eq(a._model_meshes.size(), ModelLibrary.container_parts("cabinet", a.size).size())
 	assert_true(a._model_meshes[0].mesh == b._model_meshes[0].mesh, "같은 종류는 메시·재질 공유")
-	var full_mat := a._model_meshes[0].material_override as StandardMaterial3D
+	assert_true(a._model_meshes[0].material_override == null, "처음에는 메시에 든 재질 그대로")
+	var full_mat := a._model_meshes[0].mesh.surface_get_material(0) as StandardMaterial3D
 	a.searched = true
 	a.set_items([])
 	assert_true(a.is_empty_looted())
 	var empty_mat := a._model_meshes[0].material_override as StandardMaterial3D
 	assert_lt(empty_mat.albedo_color.get_luminance(), full_mat.albedo_color.get_luminance() - 0.05, "다 뒤진 상자는 어둡게")
-	assert_true(b._model_meshes[0].material_override == full_mat, "다른 상자는 그대로")
+	assert_true(b._model_meshes[0].material_override == null, "다른 상자는 그대로")
 	assert_true(a._model_meshes[0].mesh == b._model_meshes[0].mesh, "어둡게 해도 메시는 공유")
-	var ledger := FileAccess.get_file_as_string("res://docs/licenses/asset_ledger.csv")
-	assert_true(ledger.contains("assets/models/kenney_furniture/"), "Furniture Kit이 장부에 기록됨")
-	assert_true(FileAccess.file_exists("res://assets/models/kenney_furniture/License.txt"))
 
 
 ## 조각들에서 높이 h 아래 정점들의 평균 위치(줄기 밑동 위치 확인용).
@@ -283,3 +279,21 @@ func _tri_count(mesh: Mesh) -> int:
 		var ix: Variant = a[Mesh.ARRAY_INDEX]
 		n += ((ix as PackedInt32Array).size() if ix != null else (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
 	return n
+
+
+## 직접 만든 메시(스캔 소품·손 물건)는 재질과 거리별 단계가 들어 있고 삼각형 한도를 지킨다.
+func test_built_meshes_have_materials_and_limits() -> void:
+	for dir: String in ["props", "held"]:
+		for f in ResourceLoader.list_directory("res://assets/models/%s" % dir):
+			if not f.ends_with(".res"):
+				continue
+			var m := load("res://assets/models/%s/%s" % [dir, f]) as Mesh
+			var tris := 0
+			for i in m.get_surface_count():
+				var mat := m.surface_get_material(i) as StandardMaterial3D
+				assert_true(mat != null and mat.albedo_texture != null and mat.normal_enabled, "%s/%s 면 %d 사진 재질" % [dir, f, i])
+				tris += m.surface_get_array_index_len(i) / 3
+			assert_lt(tris, 5300 if dir == "props" else 9500, "%s/%s 삼각형 %d" % [dir, f, tris])
+	var chest := load("res://assets/models/props/tool_chest.res") as Mesh
+	assert_lt(chest.get_aabb().size.y, 0.45, "공구함 뚜껑은 닫혀 있음")
+	assert_lt(chest.get_aabb().position.y, 0.001, "바닥이 원점")

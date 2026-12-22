@@ -47,6 +47,16 @@ func _ready() -> void:
 	for place: String in ["sun", "forest", "hills", "beach", "dusk", "low"]:
 		if only.has(place):
 			await _view(world, player, hud, place)
+	for id: String in ["rifle", "shotgun", "smg", "pistol", "iron_axe", "iron_pickaxe", "stone_axe", "sniper_rifle", "knife", "barbed_bat", "spear"]:
+		if only.has("hold_" + id):
+			hud._help_left = 0.0
+			if player.equipped_id != id:  # 이미 들고 있으면 다시 누르지 않는다(내려놓게 됨)
+				player.inventory.add_item(id, 1)
+				GameCommands.request_equip(player, id)
+			player.rotation.y = deg_to_rad(150)
+			for i in 40:
+				await get_tree().physics_frame
+			await _shot("hold_" + id)
 	if only.has("rocks"):
 		await _rocks(world, player, hud)
 	if only.has("fov90"):

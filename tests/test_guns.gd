@@ -67,14 +67,14 @@ func test_gun_data_models_recipes_and_loot() -> void:
 	db.load_from_json_text('{"items": [{"id": "g", "gun": {"damage": 1, "range": 1, "cooldown": 1, "magazine": 0, "reload": 1, "ammo": "nope", "noise": 1}}]}')
 	assert_gt(db.load_errors.size(), 1, "없는 탄약·탄창 0 오류")
 	db.free()
-	# 손 모델: 키트 모델 5종 + 원기둥 2종
+	# 손 모델(사진 재질)
 	assert_eq(ModelLibrary.validate().size(), 0, "모델 설정 오류 없음: %s" % [ModelLibrary.validate()])
 	for id in ["knife", "fire_axe", "barbed_bat", "pistol", "shotgun", "pipe", "wood_club", "stone_axe"]:
 		assert_gt(ModelLibrary.held_parts(id).size(), 0, "%s 손 모델" % id)
 	for id in ["knife", "fire_axe", "barbed_bat", "pistol", "shotgun"]:
 		var box := ModelLibrary.parts_aabb(ModelLibrary.held_parts(id))
 		assert_gt(box.size.z, box.size.y, "%s 앞으로 뻗음" % id)
-		assert_lt(box.size.z, 1.0, "%s 길이 %.2f" % [id, box.size.z])
+		assert_lt(box.size.z, 1.3, "%s 길이 %.2f" % [id, box.size.z])
 	# 제작법: 손으로 못 박힌 몽둥이, 자동 제작기로 탄약
 	assert_true(CraftingDB.is_hand_recipe("barbed_bat"))
 	var asm := MachineDB.recipes_for("assembler")
@@ -91,7 +91,7 @@ func test_gun_data_models_recipes_and_loot() -> void:
 		assert_true(found.has(id), "%s 파밍 가능" % id)
 	# 쓰는 모델 파일은 라이선스 장부에 적혀 있어야 한다
 	var ledger := FileAccess.get_file_as_string("res://docs/licenses/asset_ledger.csv")
-	for f in ["Pistol.gltf", "Shotgun.gltf", "Axe.gltf", "Knife.gltf", "WoodenBat_Barbed.gltf"]:
+	for f in ["pistol.res", "shotgun.res", "iron_axe.res", "knife.res", "barbed_bat.res"]:
 		assert_true(ledger.contains(f), "장부에 %s" % f)
 	var wavs := 0
 	for n in DirAccess.get_files_at("res://assets/sfx/"):

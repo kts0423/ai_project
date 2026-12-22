@@ -508,17 +508,9 @@ func test_new_game_flag_turns_on_progression() -> void:
 	assert_true(src.contains("SaveSystem.pending_new_game = false"), "이어하기는 끔")
 
 
-func test_models_and_ledger_for_new_machines() -> void:
+func test_models_for_new_machines() -> void:
 	for t in ["workbench", "campfire"]:
 		assert_false(ModelLibrary.machine_parts(t).is_empty(), "%s 모델" % t)
-	var ledger := FileAccess.get_file_as_string("res://docs/licenses/asset_ledger.csv")
-	for f in ["campfire-pit.glb", "workbench.glb"]:
-		assert_true(ledger.contains(f), "장부에 %s" % f)
-	var n := 0
-	for f in DirAccess.get_files_at("res://assets/models/kenney_survival/"):
-		if f.ends_with(".glb"):
-			n += 1
-	assert_true(ledger.contains("Kenney Survival Kit 2.0 (%d models used)" % n), "장부 모델 수 %d" % n)
 
 
 func test_build_ghost_shows_locked() -> void:

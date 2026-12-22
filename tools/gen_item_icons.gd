@@ -1,5 +1,5 @@
 ## 아이템 아이콘 만들기(개발용, 게임에 포함 안 됨): 아이템마다 작은 3D 장면을 찍어 assets/icons/items/<id>.png(64×64)로 저장한다.
-## 모델이 있는 아이템은 CC0 모델(Kenney Survival Kit, Quaternius Zombie Apocalypse Kit)을 그대로 쓰고,
+## 모델이 있는 아이템은 손 모델(assets/models/held)과 바위 모델을 그대로 쓰고,
 ## 모델이 없는 아이템(통조림·붕대·탄약 등)은 여기 적은 단순 도형으로 만든다. 결과 그림은 이 프로젝트의 자체 제작물(장부 기록).
 ## 실행(그래픽 필요): xvfb-run godot --path . res://tools/gen_item_icons.tscn [-- --only=id,id --out=폴더]
 ## 그 다음 godot --headless --path . --import 로 새 그림을 가져온다.
@@ -12,7 +12,7 @@ const PROP_VIEW := [24, -32, 0]
 ## 긴 물건(무기·막대)은 왼쪽 아래 → 오른쪽 위 대각선
 const LONG_VIEW := [0, 90, 42]
 
-## 아이템 -> 모양. held = 손 모델(data/models.json), ore = 광맥 모양(OreMesh), model = 모델 조각 설정, prims = 단순 도형 목록. view = 물체 회전(도)
+## 아이템 -> 모양. held = 손 모델(data/models.json), ore = 광맥 모양(OreMesh), resource = 자원 모양(바위), prims = 단순 도형 목록. view = 물체 회전(도)
 const ICONS := {
 	"wood": {"prims": [
 		{"shape": "cyl", "radius": 0.16, "height": 0.95, "pos": [0, 0, -0.17], "rot_deg": [0, 0, 90], "color": "#5e3a1a"},
@@ -21,7 +21,7 @@ const ICONS := {
 		{"shape": "cyl", "radius": 0.145, "height": 0.955, "pos": [0.05, 0, 0.17], "rot_deg": [0, 0, 90], "color": "#e8bd84"},
 		{"shape": "cyl", "radius": 0.16, "height": 0.95, "pos": [-0.04, 0.27, 0], "rot_deg": [0, 0, 90], "color": "#634019"},
 		{"shape": "cyl", "radius": 0.145, "height": 0.955, "pos": [-0.04, 0.27, 0], "rot_deg": [0, 0, 90], "color": "#e3b679"}], "view": [18, -38, 0]},
-	"stone": {"model": {"parts": [{"file": "kenney_survival/resource-stone.glb"}]}, "view": [22, -30, 0]},
+	"stone": {"resource": "rock", "view": [18, -24, 0]},
 	"scrap_metal": {"prims": [
 		{"shape": "box", "size": [0.72, 0.05, 0.5], "pos": [-0.15, 0, 0], "rot_deg": [0, 15, 10], "color": "#8a4f36", "metallic": 0.3, "roughness": 0.85},
 		{"shape": "box", "size": [0.5, 0.05, 0.45], "pos": [0.22, 0.14, 0.12], "rot_deg": [0, -30, -25], "color": "#7d878d", "metallic": 0.6, "roughness": 0.55},
@@ -222,20 +222,20 @@ const ICONS := {
 		{"shape": "cyl", "radius": 0.3, "height": 0.52, "color": "#7a1f3d", "roughness": 0.2},
 		{"shape": "cyl", "radius": 0.305, "height": 0.2, "pos": [0, -0.04, 0], "color": "#f0e6d0"},
 		{"shape": "cyl", "radius": 0.32, "height": 0.1, "pos": [0, 0.3, 0], "color": "#c9a227", "metallic": 0.7, "roughness": 0.35}], "view": [22, 0, 0]},
-	"pipe": {"held": "pipe", "view": LONG_VIEW},
+	"pipe": {"held": "pipe", "view": [0, 90, 220]},
 	"pipe_bomb": {"held": "pipe_bomb", "view": [0, 90, 220]},
 	"bow": {"held": "bow", "view": [0, 90, -45], "thick": 2.4},
 	"stone_arrow": {"held": "stone_arrow", "view": [20, 90, 225], "thick": 3.2},
 	"iron_arrow": {"held": "iron_arrow", "view": [20, 90, 225], "thick": 3.2},
-	"wood_club": {"held": "wood_club", "view": LONG_VIEW},
+	"wood_club": {"held": "wood_club", "view": [0, 90, 220]},
 	"stone_axe": {"held": "stone_axe", "view": [0, 90, 220]},
 	"knife": {"held": "knife", "view": [0, 90, 220]},
 	"fire_axe": {"held": "fire_axe", "view": [0, 90, 220]},
-	"barbed_bat": {"held": "barbed_bat", "view": LONG_VIEW},
+	"barbed_bat": {"held": "barbed_bat", "view": [0, 90, 220]},
 	"pistol": {"held": "pistol", "view": [0, 90, 0]},
-	"shotgun": {"held": "shotgun", "view": [0, 90, 12]},
-	"rifle": {"held": "rifle", "view": [0, 90, 12]},
-	"sniper_rifle": {"held": "sniper_rifle", "view": [0, 90, 12]},
+	"shotgun": {"held": "shotgun", "view": [0, 90, 35], "thick": 1.9},
+	"rifle": {"held": "rifle", "view": [0, 90, 35], "thick": 1.9},
+	"sniper_rifle": {"held": "sniper_rifle", "view": [0, 90, 35], "thick": 1.9},
 	"splint": {"prims": [
 		{"shape": "box", "size": [0.09, 0.62, 0.025], "pos": [-0.085, 0, 0], "color": "#b08a5a", "roughness": 0.9},
 		{"shape": "box", "size": [0.09, 0.62, 0.025], "pos": [0.085, 0, 0], "color": "#a47c4c", "roughness": 0.9},
@@ -245,12 +245,12 @@ const ICONS := {
 	], "view": [-14, 24, 32]},
 	"smg": {"held": "smg", "view": [0, 90, 0]},
 	"spear": {"held": "spear", "view": [0, 90, 225], "thick": 2.0},
-	"saw_bat": {"held": "saw_bat", "view": LONG_VIEW},
+	"saw_bat": {"held": "saw_bat", "view": [0, 90, 220]},
 	"building_plan": {"held": "building_plan", "view": [-8, 24, 8]},
-	"hammer": {"held": "hammer", "view": [0, 90, 42]},
-	"stone_pickaxe": {"held": "stone_pickaxe", "view": [0, 90, 220]},
-	"iron_axe": {"held": "iron_axe", "view": [0, 90, 42]},
-	"iron_pickaxe": {"held": "iron_pickaxe", "view": [0, 90, 42]},
+	"hammer": {"held": "hammer", "view": [0, 90, 220]},
+	"stone_pickaxe": {"held": "stone_pickaxe", "view": [0, 42, 226]},
+	"iron_axe": {"held": "iron_axe", "view": [0, 90, 220]},
+	"iron_pickaxe": {"held": "iron_pickaxe", "view": [0, 42, 226]},
 	"iron_ore": {"ore": "iron", "view": [18, -24, 0]},
 	"sulfur_ore": {"ore": "sulfur", "view": [18, 40, 0]},
 	"sulfur": {"prims": [
@@ -457,8 +457,8 @@ func _parts_for(spec: Dictionary) -> Array:
 		return ModelLibrary.held_parts(str(spec["held"]))
 	if spec.has("ore"):
 		return OreMesh.variants(str(spec["ore"]))[0]
-	if spec.has("model"):
-		return ModelLibrary.build(spec["model"])
+	if spec.has("resource"):
+		return ModelLibrary.resource_variants(str(spec["resource"]))[0]
 	var out: Array = []
 	for p: Dictionary in spec.get("prims", []):
 		out.append(_prim(p))

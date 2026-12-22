@@ -17,7 +17,7 @@ mkdir -p "$CB/content/windows" "$CB/scripts" "$CB/output"
 cp build/windows/* "$CB/content/windows/"
 cp tools/dist/README.txt tools/dist/run_mobile.bat tools/dist/run_compatibility.bat docs/THIRD_PARTY_NOTICES.md "$CB/content/windows/"
 cp -r "$LICENSES_DIR" "$CB/content/windows/licenses"
-# 모델 팩 원본 라이선스(CC0)도 함께: assets/models/kenney_survival/License.txt -> licenses/KENNEY_SURVIVAL_LICENSE.txt
+# 모델 팩 원본 라이선스(CC0)도 함께: assets/models/quaternius_town/License.txt -> licenses/QUATERNIUS_TOWN_LICENSE.txt
 for lic in assets/models/*/License.txt; do
   pack=$(basename "$(dirname "$lic")")
   cp "$lic" "$CB/content/windows/licenses/$(echo "$pack" | tr '[:lower:]' '[:upper:]')_LICENSE.txt"

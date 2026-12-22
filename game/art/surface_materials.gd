@@ -83,8 +83,74 @@ static func get_material(key: String, darken := 0.0, tint := Color.WHITE) -> Sta
 	_apply_triplanar(m, float(e["meters"]), false)
 	m.uv1_triplanar_sharpness = 4.0
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_add_relief(m, str(e["file"]))
 	_cache[ck] = m
 	return m
+
+
+# ---------------------------------------------------------------- 요철과 칠
+
+## 색을 곱해 쓰는 겉면: [그림(가운데 밝기 0.8의 회색), 그림 한 장의 크기(m)]
+const COATS := {
+	"paint": ["res://assets/textures/polyhaven/paint.jpg", 2.2],  # 칠한 금속: 긁힌 자국과 녹
+	"timber": ["res://assets/textures/polyhaven/timber.jpg", 1.6],  # 나무 판자
+	"cloth": ["res://assets/textures/hands/cloth.jpg", 0.5],  # 천
+}
+const COAT_GAIN := 1.25  # 재질 색이 그림의 평균 밝기만큼 어두워지지 않게
+
+static var _relief_on := true
+static var _relief_mats: Array[StandardMaterial3D] = []  # 요철 그림이 있는 재질
+static var _coated: Dictionary = {}  # "겉면|색|금속|거칠기" -> 재질
+
+
+## 같은 이름의 요철(_nor) 그림이 있으면 쓴다. 거칠기 그림은 쓰지 않는다(실내 바닥에 하늘빛이 비쳐 파랗게 보임).
+static func _add_relief(m: StandardMaterial3D, file: String) -> void:
+	var base := file.replace("_diff_1k.jpg", "").trim_suffix(".jpg")
+	if not ResourceLoader.exists(base + "_nor.jpg"):
+		return
+	m.normal_texture = load(base + "_nor.jpg")
+	m.normal_enabled = _relief_on
+	_relief_mats.append(m)
+
+
+## 설정 "effects"가 0이면 벽·기계의 요철을 끈다(그림을 덜 읽어 빠름).
+static func set_relief(on: bool) -> void:
+	if on == _relief_on:
+		return
+	_relief_on = on
+	for m in _relief_mats:
+		m.normal_enabled = on
+
+
+## 색을 입힌 겉면 재질(기계·가구·시설 장치). 같은 색은 하나를 공유하므로 받은 쪽에서 고치지 말 것.
+static func coated(kind: String, color: Color, metallic := 0.0, roughness := 0.8) -> StandardMaterial3D:
+	var key := "%s|%s|%.2f|%.2f" % [kind, color.to_html(), metallic, roughness]
+	if not _coated.has(key):
+		var coat: Array = COATS[kind]
+		var m := StandardMaterial3D.new()
+		m.albedo_texture = load(coat[0])
+		m.albedo_color = Color(color.r * COAT_GAIN, color.g * COAT_GAIN, color.b * COAT_GAIN, color.a)
+		m.metallic = metallic
+		m.roughness = roughness
+		_apply_triplanar(m, coat[1], false)
+		m.uv1_triplanar_sharpness = 4.0
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		_add_relief(m, coat[0])
+		_coated[key] = m
+	return _coated[key]
+
+
+## 색 칸·정점 색으로 칠한 모델(차량·소품)에 긁힌 칠과 녹 자국을 덧입힌다(두 번째 UV 자리, 세상 기준 투영).
+static func weather(m: StandardMaterial3D) -> void:
+	m.detail_enabled = true
+	m.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
+	m.detail_uv_layer = BaseMaterial3D.DETAIL_UV_2
+	m.detail_albedo = load("res://assets/textures/polyhaven/paint_soft.jpg")
+	m.uv2_triplanar = true
+	m.uv2_world_triplanar = true
+	m.uv2_scale = Vector3.ONE / float(COATS["paint"][1])
+	m.albedo_color = Color(COAT_GAIN, COAT_GAIN, COAT_GAIN)
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 
 
 ## 지면 메시의 재질 비중(숲, 모래, 흙자갈, 눈)을 담는 정점 칸 형식
@@ -140,6 +206,7 @@ static func road_material() -> StandardMaterial3D:
 		m.albedo_color = Color(boost, boost, boost)
 		_apply_triplanar(m, float(rd.get("meters", 2.0)), true)
 		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		_add_relief(m, path)
 	_road = m
 	return m
 

@@ -330,8 +330,8 @@ func test_town_assets_recorded_and_loadable() -> void:
 			continue
 		files += 1
 		assert_true(ledger.contains(f.get_basename() + " ") or ledger.contains(f.get_basename() + " .gltf"), "장부에 %s" % f)
-	assert_eq(files, 25, "마을·차량 모델 22개, 군용 모델 3개")
-	assert_true(ledger.contains("zombie_atlas_muted.png") and ledger.contains("asphalt_01_diff_1k.jpg") and ledger.contains("bookcaseOpen.glb"), "장부에 팔레트·아스팔트·선반")
+	assert_eq(files, 11, "마을·차량 모델 9개, 군용 모델 2개")
+	assert_true(ledger.contains("zombie_atlas_muted.png") and ledger.contains("asphalt_01_diff_1k.jpg"), "장부에 팔레트·아스팔트")
 	for model: String in ModelLibrary.cfg.get("props", {}):
 		if not model.begins_with("_"):
 			assert_false(ModelLibrary.prop_parts(model).is_empty(), "소품 모델 %s 읽힘" % model)

@@ -56,8 +56,6 @@ func _ready() -> void:
 	for i in files.size():
 		var inst: Node3D = (load(dir + files[i]) as PackedScene).instantiate()
 		for mi: MeshInstance3D in inst.find_children("*", "MeshInstance3D", true, false):
-			if mi.mesh.surface_get_material(0) == null:
-				mi.material_override = ModelLibrary.vertex_color_material()
 		inst.scale = Vector3.ONE * model_scale
 		inst.rotation_degrees.y = model_yaw
 		var row := i / cols

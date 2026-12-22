@@ -13,6 +13,7 @@ const SPIN_UP := 0.6  # 1초에 이만큼 빨라지거나 느려짐
 const GAUGE_CELLS := 5
 const STEEL := Color(0.62, 0.66, 0.69)
 const DARK := Color(0.17, 0.18, 0.19)
+const WOOD := Color(0.42, 0.31, 0.2)
 const WARM := Color(1.0, 0.86, 0.62)
 
 var kind := ""
@@ -67,16 +68,16 @@ func _ready() -> void:
 
 
 static func _mat(c: Color, glow_energy := 0.0) -> StandardMaterial3D:
+	if glow_energy <= 0.0:
+		return SurfaceMaterials.coated("timber" if c == WOOD else "paint", c, 0.3 if c == STEEL else 0.0, 0.6)
 	var key := "%s|%.1f" % [c.to_html(), glow_energy]
 	if not _mats.has(key):
 		var m := StandardMaterial3D.new()
 		m.albedo_color = c
 		m.roughness = 0.6
-		m.metallic = 0.3 if c == STEEL else 0.0
-		if glow_energy > 0.0:
-			m.emission_enabled = true
-			m.emission = c
-			m.emission_energy_multiplier = glow_energy
+		m.emission_enabled = true
+		m.emission = c
+		m.emission_energy_multiplier = glow_energy
 		_mats[key] = m
 	return _mats[key]
 
@@ -282,7 +283,7 @@ func set_eye(working: bool, sees: bool) -> void:
 # ---------------------------------------------------------------- 전기 울타리
 
 func _build_fence(sz: Vector3) -> void:
-	var post := Color(0.42, 0.31, 0.2)
+	var post := WOOD
 	var tip := SphereMesh.new()
 	tip.radius = 0.045
 	tip.height = 0.09
@@ -396,7 +397,7 @@ func _build_logger(sz: Vector3) -> void:
 		_part(_box(0.05, 0.07, 0.02), Transform3D(turn * Basis(Vector3.BACK, 0.5), turn * Vector3(0, 0.37, 0)), STEEL, rotor)
 	for i in 5:  # 쌓인 통나무
 		var row := i / 3
-		_part(_rod(0.09, 0.09, 0.9, 9), _at(0.42 - (i % 3) * 0.19 - row * 0.1, 0.29 + row * 0.16, -0.24, Basis(Vector3.RIGHT, PI * 0.5)), Color(0.5, 0.34, 0.2))
+		_part(_rod(0.09, 0.09, 0.9, 9), _at(0.42 - (i % 3) * 0.19 - row * 0.1, 0.29 + row * 0.16, -0.24, Basis(Vector3.RIGHT, PI * 0.5)), WOOD)
 
 
 ## 일하는 동안 톱날이 돈다.

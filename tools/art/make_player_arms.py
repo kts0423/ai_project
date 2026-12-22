@@ -1,187 +1,334 @@
-"""1인칭 손·팔 모델 생성(개발용). 이미 쓰는 Quaternius 생존자 모델(CC0) Characters_Lis의 무기 쥔 팔만 떼어 낸다.
-실행: python3 -I tools/art/make_player_arms.py  (저장소 루트에서)
-결과: assets/models/player_arms/arm_right.glb, arm_left.glb (정점 색, 뼈대 없음)
+"""1인칭 손·팔 모델 생성(개발용, 직접 만든 모양: 외부 모델 없음).
+손가락 마디·손바닥·팔뚝을 부드럽게 이어 붙인 거리 함수(SDF)로 적고, 표면을 뽑아 삼각형을 줄인다.
+실행: python3 tools/art/make_player_arms.py [자세 …]  (저장소 루트에서, numpy·scikit-image·fast-simplification 필요)
+결과: assets/models/player_arms/arm_<right|left>_<자세>.glb (면 0 = 살, 면 1 = 걷은 소매)
 
 좌표(손 기준, 단위 m): 원점 = 쥔 물건의 가운데, +Y = 엄지 쪽(쥔 막대가 뻗는 방향), +Z = 팔꿈치 쪽,
 오른손은 +X가 손등. data/models.json "held"의 hands가 이 좌표로 무기에 손을 놓는다.
+정점 색 rgb = 살색(그늘 포함), a = 그늘만(장갑·옷 색에 곱함). UV.x = 손톱이면 1,
+UV.y = 손목에서 팔꿈치 쪽으로 잰 거리(m, 손은 음수).
 """
-import base64
 import json
 import os
 import struct
 import sys
 
+import fast_simplification
 import numpy as np
-from PIL import Image
+from skimage.measure import marching_cubes
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-SRC = os.path.join(ROOT, "assets/models/quaternius_survivors/Characters_Lis.gltf")
-ATLAS = os.path.join(ROOT, "assets/models/quaternius_survivors/Characters_Lis_Zombie_Atlas.png")
 OUT = os.path.join(ROOT, "assets/models/player_arms")
-
-ANIMATION = "Idle_Gun"  # 무기를 쥔 자세(첫 프레임)
-HELD_NODE = "Axe"  # 이 무기 노드의 좌표에서 z축이 자루, 원점이 쥔 곳
-SIDE = ".L"  # 이 모델은 왼손에 무기를 든다 → 오른손은 거울상
-PARTS = ("LowerArm", "Index", "Middle", "Pinky", "Thumb")
-SCALE = 0.40  # 만화풍 큰 손을 화면 속 무기 크기에 맞춤(주먹 너비 약 10cm)
-WRIST = 0.23  # 원점에서 팔꿈치 쪽으로 이만큼(모델 단위)부터 팔뚝으로 보고 늘린다
-STRETCH = 3.4  # 원본 팔뚝이 짧아서
-WRIST_BEND = 20.0  # 손목을 더 꺾는 각도(도)
-SLEEVE_SIDES = 10
-_CLOTH, _CUFF = (0.27, 0.31, 0.24), (0.21, 0.24, 0.19)
-# 소매 고리 [손목에서 거리(m), 반지름(m), 앞 고리와 이 고리 사이 색(sRGB)]
-SLEEVE = [(0.125, 0.028, _CUFF), (0.120, 0.041, _CUFF), (0.130, 0.045, _CUFF), (0.158, 0.045, _CUFF), (0.166, 0.041, _CUFF),
-          (0.280, 0.045, _CLOTH), (0.440, 0.053, _CLOTH), (1.150, 0.060, _CLOTH)]
-
-
-def load(path):
-    doc = json.load(open(path, encoding="utf-8"))
-    bufs = [base64.b64decode(b["uri"].split(",", 1)[1]) for b in doc["buffers"]]
-    types = {5120: "i1", 5121: "u1", 5122: "i2", 5123: "u2", 5125: "u4", 5126: "f4"}
-    counts = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
-
-    def read(i):
-        a = doc["accessors"][i]
-        view = doc["bufferViews"][a["bufferView"]]
-        dt = np.dtype(types[a["componentType"]])
-        n = counts[a["type"]]
-        start = view.get("byteOffset", 0) + a.get("byteOffset", 0)
-        assert view.get("byteStride", dt.itemsize * n) == dt.itemsize * n, "끼워 넣은 배열은 지원하지 않음"
-        return np.frombuffer(bufs[view["buffer"]], dt, a["count"] * n, start).reshape(a["count"], n)
-
-    return doc, read
+VOXEL = 0.0016
+TRIANGLES = 10000
+# 자세: bar = 쥔 막대 반지름(m), index = 검지를 방아쇠에 거는가, sides = 만드는 손
+POSES = {
+    "grip": {"bar": 0.0145, "sides": ("right", "left")},
+    "fist": {"bar": 0.0075, "sides": ("right", "left")},
+    "trigger": {"bar": 0.0165, "index": True, "sides": ("right",)},
+    "support": {"bar": 0.0215, "sides": ("left",)},
+}
+# 손가락: 시작 높이 y, 막대 표면에서 손가락 뿌리까지 거리 보정, 뿌리 z, 마디 길이 셋, 반지름 넷(뿌리·둘째 마디·끝마디·끝)
+FINGERS = [
+    ("index", 0.0290, 0.000, 0.000, (0.044, 0.026, 0.021), (0.0106, 0.0098, 0.0087, 0.0074)),
+    ("middle", 0.0093, 0.003, -0.004, (0.049, 0.030, 0.022), (0.0109, 0.0100, 0.0089, 0.0076)),
+    ("ring", -0.0102, 0.001, 0.001, (0.045, 0.028, 0.022), (0.0104, 0.0095, 0.0085, 0.0073)),
+    ("little", -0.0285, -0.003, 0.009, (0.035, 0.021, 0.019), (0.0092, 0.0083, 0.0075, 0.0064)),
+]
+WRIST_Z = 0.090
+WRIST_BEND = np.radians(16.0)  # 팔뚝이 새끼손가락 쪽으로 꺾인 각도
+SLEEVE_START = 0.185  # 손목에서 소매 끝까지(m)
+SKIN = np.array([0.625, 0.462, 0.368])
+RED = np.array([0.610, 0.365, 0.290])
+NAIL = np.array([0.700, 0.545, 0.470])
+SHADE = np.array([0.36, 0.17, 0.12])  # 그늘진 살의 색 배율
 
 
-def rotation(q):
-    x, y, z, w = q / np.linalg.norm(q)
-    return np.array([
-        [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
-        [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
-        [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
+def unit(v):
+    return v / np.linalg.norm(v)
 
 
-def first_frame(doc, read, animation):
-    """애니메이션 첫 프레임의 노드별 전역 행렬."""
-    nodes = doc["nodes"]
-    trs = [{"translation": np.array(n.get("translation", [0, 0, 0]), float), "rotation": np.array(n.get("rotation", [0, 0, 0, 1]), float),
-            "scale": np.array(n.get("scale", [1, 1, 1]), float)} for n in nodes]
-    anim = next(a for a in doc["animations"] if a["name"] == animation)
-    for ch in anim["channels"]:
-        values = read(anim["samplers"][ch["sampler"]]["output"]).astype(float)
-        cubic = anim["samplers"][ch["sampler"]].get("interpolation") == "CUBICSPLINE"
-        trs[ch["target"]["node"]][ch["target"]["path"]] = values[1 if cubic else 0]
-    parent = {c: i for i, n in enumerate(nodes) for c in n.get("children", [])}
-    done = {}
-
-    def world(i):
-        if i not in done:
-            m = np.eye(4)
-            m[:3, :3] = rotation(trs[i]["rotation"]) * trs[i]["scale"]
-            m[:3, 3] = trs[i]["translation"]
-            done[i] = world(parent[i]) @ m if i in parent else m
-        return done[i]
-
-    return [world(i) for i in range(len(nodes))]
+def smin(a, b, k):
+    h = np.maximum(k - np.abs(a - b), 0.0) / k
+    return np.minimum(a, b) - h * h * k * 0.25
 
 
-def extract_arm():
-    """쥔 물건 좌표에서 본 팔: 정점, 법선, 색(sRGB 0~1), 삼각형."""
-    doc, read = load(SRC)
-    world = first_frame(doc, read, ANIMATION)
-    node = next(n for n in doc["nodes"] if "skin" in n)
-    prim = doc["meshes"][node["mesh"]]["primitives"][0]
-    skin = doc["skins"][node["skin"]]
-    inverse_bind = read(skin["inverseBindMatrices"]).reshape(-1, 4, 4).transpose(0, 2, 1).astype(float)
-    joints = np.array([world[j] @ inverse_bind[k] for k, j in enumerate(skin["joints"])])
-    attr = {k: read(v) for k, v in prim["attributes"].items()}
-    weights = attr["WEIGHTS_0"].astype(float)
-    index = attr["JOINTS_0"].astype(int)
-    held = next(i for i, n in enumerate(doc["nodes"]) if n.get("name") == HELD_NODE)
-    m = np.einsum("ij,vjk->vik", np.linalg.inv(world[held]), np.einsum("vk,vkij->vij", weights, joints[index]))
-    pos = np.einsum("vij,vj->vi", m[:, :3, :3], attr["POSITION"].astype(float)) + m[:, :3, 3]
-    nor = np.einsum("vij,vj->vi", m[:, :3, :3], attr["NORMAL"].astype(float))
-    names = [doc["nodes"][j]["name"] for j in skin["joints"]]
-    wanted = [k for k, n in enumerate(names) if n.endswith(SIDE) and n.startswith(PARTS)]
-    keep = np.isin(index[np.arange(len(index)), weights.argmax(1)], wanted)
-    tris = read(prim["indices"]).reshape(-1, 3).astype(int)
-    tris = tris[keep[tris].all(1)]
+def cone(p, a, b, r1, r2):
+    """굵기가 a에서 b로 바뀌는 둥근 막대까지의 거리."""
+    a, b = np.asarray(a, np.float32), np.asarray(b, np.float32)
+    ab = b - a
+    t = np.clip((p - a) @ ab / (ab @ ab), 0.0, 1.0)
+    return np.linalg.norm(p - a - t[:, None] * ab, axis=1) - (r1 + (r2 - r1) * t)
+
+
+def ball(p, c, r):
+    return np.linalg.norm(p - np.asarray(c, np.float32), axis=1) - r
+
+
+def ellipsoid(p, c, r, axes=np.eye(3)):
+    """축(axes 행)마다 반지름이 다른 공까지의 어림 거리."""
+    q = ((p - np.asarray(c, np.float32)) @ np.asarray(axes, np.float32).T) / np.asarray(r, np.float32)
+    return (np.linalg.norm(q, axis=1) - 1.0) * min(r)
+
+
+class Hand:
+    """한 자세의 뼈대와 거리 함수."""
+
+    def __init__(self, bar, index=False):
+        self.bar = bar
+        self.palm_x = bar + 0.0185  # 손바닥뼈가 놓인 깊이
+        self.fingers = []
+        for name, y, dx, z, lengths, radii in FINGERS:
+            at = np.array([self.palm_x + 0.003 + dx, z])
+            joints = [at]
+            for k, length in enumerate(lengths):
+                if index and name == "index":  # 방아쇠: 앞으로 뻗었다가 끝마디만 굽힌다
+                    turn = np.radians([24.0, 56.0, 84.0][k])
+                    way = np.array([-np.sin(turn), -np.cos(turn)])
+                else:  # 마디마다 막대 겉면에 닿는 방향으로 감는다
+                    far = np.linalg.norm(at)
+                    lean = np.arcsin(min(1.0, (bar + radii[k + 1]) / far))
+                    to = -at / far
+                    way = np.array([to[0] * np.cos(lean) + to[1] * np.sin(lean), -to[0] * np.sin(lean) + to[1] * np.cos(lean)])
+                    if way[1] > 0 and k == 0:
+                        way = np.array([to[0] * np.cos(lean) - to[1] * np.sin(lean), to[0] * np.sin(lean) + to[1] * np.cos(lean)])
+                at = at + way * length
+                joints.append(at)
+            lift = 0.010 if index and name == "index" else 0.0
+            gather = np.linspace(0.0, 1.0, 4) * -0.05 * y + lift * np.linspace(0.0, 1.0, 4)  # 끝으로 갈수록 조금 모인다
+            points = [np.array([j[0], y + g, j[1]]) for j, g in zip(joints, gather)]
+            self.fingers.append((points, radii))
+        side = bar - 0.0145  # 굵은 것을 쥘수록 엄지가 바깥으로
+        self.thumb = [np.array([0.020 + side, 0.021, 0.078]), np.array([0.006 + side * 0.4, 0.043, 0.046]),
+                      np.array([-0.0175 - side, 0.047, 0.020]), np.array([-0.0330 - side * 1.6, 0.0345, -0.004])]
+        self.wrist = np.array([self.palm_x - 0.003, -0.002, WRIST_Z])
+        self.axis = np.array([0.0, -np.sin(WRIST_BEND), np.cos(WRIST_BEND)])
+        self.up = np.array([0.0, np.cos(WRIST_BEND), np.sin(WRIST_BEND)])
+        self.nails = []
+        for points, radii in self.fingers + [(self.thumb[1:], (0.0, 0.0115, 0.0112, 0.0092))]:
+            way = unit(points[-1] - points[-2])
+            bend = unit(points[-2] - points[-3])
+            back = unit(bend - way * (bend @ way)) if abs(bend @ way) < 0.999 else np.array([1.0, 0.0, 0.0])
+            self.nails.append((points[-1], way, back, radii[-1]))
+
+    def along(self, p):
+        return (p - self.wrist) @ self.axis
+
+    def distance(self, p):
+        p = p.astype(np.float32)
+        x = self.palm_x
+        # 손바닥: 손목에서 손가락 뿌리로 뻗은 뼈 넷 + 엄지두덩 + 새끼두덩
+        palm = None
+        for i, (points, radii) in enumerate(self.fingers):
+            root = self.wrist + np.array([0.001, 0.0135 - 0.0095 * i, 0.002])
+            bone = cone(p, root, points[0] + [0.0005, 0, 0.002], 0.0145, radii[0] + 0.0022)
+            palm = bone if palm is None else smin(palm, bone, 0.012)
+        palm = smin(palm, ellipsoid(p, [x - 0.005, -0.002, 0.045], (0.0125, 0.034, 0.040)), 0.008)
+        palm = smin(palm, cone(p, [x - 0.007, -0.026, 0.070], [x - 0.006, -0.032, 0.030], 0.0135, 0.0115), 0.012)
+        t = self.thumb
+        palm = smin(palm, cone(p, t[0], t[1], 0.0165, 0.0125), 0.014)
+        palm = smin(palm, cone(p, [x - 0.004, 0.030, 0.045], [x - 0.001, 0.033, 0.012], 0.0085, 0.0070), 0.012)  # 엄지와 검지 사이
+        # 팔뚝: 손목에서 팔꿈치로 갈수록 굵어지는 타원 기둥
+        q = p - self.wrist
+        s = q @ self.axis.astype(np.float32)
+        u, v = q[:, 0], q @ self.up.astype(np.float32)
+        thick = np.interp(s, [-0.02, 0.02, 0.10, 0.22, 0.32], [0.0175, 0.0185, 0.0260, 0.0360, 0.0400])
+        wide = np.interp(s, [-0.02, 0.02, 0.10, 0.22, 0.32], [0.0250, 0.0265, 0.0330, 0.0420, 0.0450])
+        arm = (np.sqrt((u / thick) ** 2 + (v / wide) ** 2) - 1.0) * thick
+        arm = -smin(-arm, s + 0.030, 0.030)
+        body = smin(palm, arm, 0.030)
+        body = smin(body, ellipsoid(p, self.wrist + [0.0135, -0.018, 0.010], (0.008, 0.009, 0.010)), 0.010)  # 손목 옆 뼈
+        # 손등 힘줄과 손가락 뿌리 뼈
+        for i, (points, radii) in enumerate(self.fingers):
+            root = self.wrist + np.array([0.0125, 0.008 - 0.006 * i, -0.004])
+            body = smin(body, cone(p, root, points[0] + [radii[0] * 0.86, 0, 0.004], 0.0022, 0.0026), 0.006)
+            body = smin(body, ball(p, points[0] + [0.0036, 0, 0], radii[0] * 0.98), 0.007)
+        # 손가락
+        digits = None
+        for points, radii in self.fingers + [(t[1:], (0.0125, 0.0116, 0.0092))]:
+            one = None
+            last = len(points) - 2
+            for k in range(len(points) - 1):
+                mid = radii[k + 1] * (0.97 if k < last else 1.0)
+                seg = cone(p, points[k], points[k + 1], radii[k], mid)
+                one = seg if one is None else smin(one, seg, 0.0035)
+            for k in range(1, len(points) - 1):  # 마디 뼈
+                out = unit(unit(points[k] - points[k - 1]) - unit(points[k + 1] - points[k]))
+                one = smin(one, ball(p, points[k] + out * 0.0012, radii[k] * 1.03), 0.004)
+            root = cone(p, points[0], points[0] + (points[1] - points[0]) * 0.45, radii[0], radii[0] * 0.96)
+            body = smin(body, root, 0.007)
+            digits = one if digits is None else smin(digits, one, 0.0014)
+        body = smin(body, digits, 0.0024)
+        return body
+
+
+def noise(p, scale, seed):
+    """부드러운 3차원 잡음(-1~1)."""
+    q = p * scale
+    cell = np.floor(q).astype(np.int64)
+    f = q - cell
+    f = f * f * (3 - 2 * f)
+    out = np.zeros(len(p))
+    for c in range(8):
+        o = np.array([c & 1, c >> 1 & 1, c >> 2 & 1])
+        k = cell + o
+        h = (k[:, 0] * 73856093 ^ k[:, 1] * 19349663 ^ k[:, 2] * 83492791 ^ seed * 2654435761) & 0xFFFFFF
+        h = ((h * 1103515245 + 12345) & 0x7FFFFFFF) / 0x3FFFFFFF - 1.0
+        out += h * np.prod(np.where(o, f, 1 - f), axis=1)
+    return out
+
+
+def build(hand):
+    lo = np.array([-0.055, -0.150, -0.075])
+    hi = np.array([0.105, 0.075, WRIST_Z + 0.255])
+    axes = [np.arange(a, b, VOXEL, dtype=np.float32) for a, b in zip(lo, hi)]
+    shape = [len(a) for a in axes]
+    grid = np.empty(shape, np.float32)
+    yz = np.stack(np.meshgrid(axes[1], axes[2], indexing="ij"), -1).reshape(-1, 2)
+    for i in range(0, shape[0], 12):
+        xs = axes[0][i:i + 12]
+        p = np.c_[np.repeat(xs, len(yz)), np.tile(yz, (len(xs), 1))]
+        grid[i:i + 12] = hand.distance(p).reshape(len(xs), shape[1], shape[2])
+    pos, tris, _, _ = marching_cubes(grid, 0.0, spacing=(VOXEL,) * 3)
+    pos = pos.astype(np.float32) + lo.astype(np.float32)
+    pos, tris = fast_simplification.simplify(pos, tris.astype(np.int32), target_count=TRIANGLES)
+
+    def gradient(q):
+        e = 0.0007
+        g = np.stack([hand.distance(q + d) - hand.distance(q - d) for d in np.eye(3) * e], 1)
+        return g / np.maximum(np.linalg.norm(g, axis=1), 1e-9)[:, None]
+
+    nor = gradient(pos)
+    pos = pos - nor * np.clip(hand.distance(pos), -0.001, 0.001)[:, None]
+    nor = gradient(pos)
+    s = hand.along(pos)
+    keep = (s[tris] < SLEEVE_START + 0.03).any(1)  # 소매 속은 버린다
+    tris = tris[keep]
     used, tris = np.unique(tris, return_inverse=True)
-    atlas = np.asarray(Image.open(ATLAS).convert("RGB")) / 255.0
-    uv = attr["TEXCOORD_0"][used] % 1.0
-    color = atlas[(uv[:, 1] * (atlas.shape[0] - 1)).astype(int), (uv[:, 0] * (atlas.shape[1] - 1)).astype(int)]
-    return pos[used], nor[used], color, tris.reshape(-1, 3)
-
-
-def rotate_x(deg):
-    a = np.radians(deg)
-    return np.array([[1, 0, 0], [0, np.cos(a), -np.sin(a)], [0, np.sin(a), np.cos(a)]])
-
-
-def bend_wrist(pos, nor):
-    """손목에서 팔뚝을 새끼손가락 쪽으로 더 꺾는다(자루와 팔뚝이 이루는 각을 실제 쥐는 각도에 맞춤). 손목 둘레는 부드럽게."""
-    t = np.clip((pos[:, 2] - (WRIST - 0.08)) / 0.16, 0.0, 1.0)
-    pivot = pos[np.abs(pos[:, 2] - WRIST) < 0.03].mean(0)
-    turns = np.array([rotate_x(WRIST_BEND * k) for k in t])
-    return np.einsum("vij,vj->vi", turns, pos - pivot) + pivot, np.einsum("vij,vj->vi", turns, nor)
-
-
-def forearm(pos):
-    """(손목 가운데, 팔꿈치 방향 단위 벡터)"""
-    elbow_side = pos[pos[:, 2] > np.quantile(pos[:, 2], 0.97)].mean(0)
-    wrist = pos[np.abs(pos[:, 2] - WRIST) < 0.03].mean(0)
-    return wrist, (elbow_side - wrist) / np.linalg.norm(elbow_side - wrist)
-
-
-def stretch_forearm(pos):
-    """손목부터 팔꿈치 쪽을 팔뚝 방향으로 늘린다."""
-    wrist, axis = forearm(pos)
-    along = np.maximum((pos - wrist) @ axis, 0.0)
-    return pos + np.outer(along * (STRETCH - 1.0), axis)
-
-
-def sleeve(wrist, axis):
-    """걷어 올린 소매(원뿔대 고리). 원본 팔이 짧아 팔꿈치 너머까지 이어 준다."""
-    side = np.cross(axis, [0.0, 1.0, 0.0])
-    side /= np.linalg.norm(side)
-    up = np.cross(side, axis)
-    ang = np.linspace(0, 2 * np.pi, SLEEVE_SIDES + 1)
-    pos, nor, color, tris = [], [], [], []
-    for (d0, r0, _), (d1, r1, shade) in zip(SLEEVE, SLEEVE[1:]):
-        slope = np.array([r1 - r0, d1 - d0]) / np.hypot(r1 - r0, d1 - d0)
-        for k in range(SLEEVE_SIDES):
-            quad = []
-            for d, r, a in [(d0, r0, ang[k]), (d1, r1, ang[k]), (d1, r1, ang[k + 1]), (d0, r0, ang[k + 1])]:
-                out = side * np.cos(a) + up * np.sin(a)
-                quad.append(len(pos))
-                pos.append(wrist + axis * d + out * r)
-                nor.append(out * slope[1] - axis * slope[0])
-                color.append(shade)
-            tris += [[quad[0], quad[1], quad[2]], [quad[0], quad[2], quad[3]]]
-    pos, nor, tris = np.array(pos), np.array(nor), np.array(tris)
+    tris = tris.reshape(-1, 3)
+    pos, nor, s = pos[used], nor[used], s[used]
     face = np.cross(pos[tris[:, 1]] - pos[tris[:, 0]], pos[tris[:, 2]] - pos[tris[:, 0]])
     if np.einsum("ij,ij->i", face, nor[tris[:, 0]]).mean() < 0:
         tris = tris[:, ::-1]
-    return pos, nor, np.array(color), tris
+    # 그늘: 법선 쪽으로 나아가며 얼마나 막혔는지
+    ao = np.zeros(len(pos))
+    for h, w in ((0.002, 0.30), (0.005, 0.30), (0.010, 0.25), (0.018, 0.15)):
+        ao += w * np.clip(hand.distance(pos + nor * h) / h, 0.0, 1.0)
+    ao = np.clip(ao * 1.08, 0.0, 1.0)
+    return pos, nor, tris, s, ao
 
 
-def write_glb(path, pos, nor, color, tris):
-    blobs, views, accessors = [], [], []
-    for data, target, kind in [(pos.astype("<f4"), 34962, "VEC3"), (nor.astype("<f4"), 34962, "VEC3"),
-                               (np.c_[color, np.ones(len(color))].astype("<f4"), 34962, "VEC4"), (tris.astype("<u2").reshape(-1, 1), 34963, "SCALAR")]:
-        raw = data.tobytes()
-        raw += b"\0" * (-len(raw) % 4)
-        views.append({"buffer": 0, "byteOffset": sum(map(len, blobs)), "byteLength": data.nbytes, "target": target})
-        acc = {"bufferView": len(views) - 1, "componentType": 5123 if target == 34963 else 5126, "count": len(data), "type": kind}
-        if len(accessors) == 0:
-            acc["min"] = data.min(0).tolist()
-            acc["max"] = data.max(0).tolist()
-        accessors.append(acc)
-        blobs.append(raw)
+def skin_color(hand, pos, nor, s, ao):
+    red = np.zeros(len(pos))
+    for points, radii in hand.fingers + [(hand.thumb[1:], (0.012, 0.0108, 0.0082))]:
+        for k, amount in zip(range(len(points)), (0.55, 0.5, 0.45, 0.75)):
+            red = np.maximum(red, amount * np.exp(-(np.linalg.norm(pos - points[k], axis=1) / (radii[k] * 1.5)) ** 2))
+    red += 0.16 * noise(pos, 70.0, 3) + 0.10 * noise(pos, 190.0, 5)
+    color = SKIN + (RED - SKIN) * np.clip(red, 0.0, 1.0)[:, None]
+    color = color * (1.0 + 0.05 * noise(pos, 45.0, 7) + 0.05 * noise(pos, 260.0, 9))[:, None]
+    dirt = np.clip(noise(pos, 38.0, 11) * 0.9 + noise(pos, 120.0, 13) * 0.5 - 0.15, 0.0, 1.0)
+    color = color * (1.0 - 0.28 * dirt[:, None] * np.array([0.8, 1.0, 1.1]))
+    for at, way, back, r in hand.nails:  # 손톱 둘레 살은 조금 어둡고 붉게
+        q = pos - at
+        edge = np.hypot((q @ way + 0.1 * r) / (r * 1.15), (q @ np.cross(way, back)) / (r * 1.05))
+        color[(q @ back > r * 0.25) & (q @ back < r * 1.3) & (edge < 1.0)] *= np.array([0.86, 0.72, 0.68])
+    shade = SHADE + (1.0 - SHADE) * ao[:, None] ** 0.8
+    return np.clip(color * shade, 0.0, 1.0)
+
+
+def nails(hand):
+    """손톱: 끝마디 등에 얹은 휜 판. 끝은 살보다 조금 나온다."""
+    pos, nor, color, tris = [], [], [], []
+    rows, cols = 7, 7
+    for at, way, back, r in hand.nails:
+        across = np.cross(way, back)
+        base = len(pos)
+        for j in range(rows):
+            v = 2.0 * j / (rows - 1) - 1.0
+            width = np.radians(56.0) * (1.0 - 0.28 * max(0.0, -v - 0.3) ** 1.5 - 0.22 * max(0.0, v - 0.4))
+            for i in range(cols):
+                a = (2.0 * i / (cols - 1) - 1.0) * width
+                bulge = np.sqrt(max(0.0, 1.0 - (2.0 * i / (cols - 1) - 1.0) ** 2))
+                out = np.cos(a) * back + np.sin(a) * across
+                lift = 1.035 if 0 < i < cols - 1 and j > 0 else 0.97
+                pos.append(at + way * r * (-0.16 + 0.80 * v + 0.14 * bulge * v) + out * r * lift)
+                nor.append(unit(out + way * 0.12 * v))
+                tone = NAIL * (1.06 if v < -0.6 else 0.98)
+                if v > 0.6:
+                    tone = np.array([0.70, 0.64, 0.54])
+                if i in (0, cols - 1) or j == 0:
+                    tone = tone * [0.62, 0.48, 0.44]
+                color.append(np.r_[tone, 0.95])
+        for j in range(rows - 1):
+            for i in range(cols - 1):
+                q = base + j * cols + i
+                tris += [[q, q + 1, q + cols + 1], [q, q + cols + 1, q + cols]]
+    pos, nor, color, tris = np.array(pos), np.array(nor), np.array(color), np.array(tris)
+    face = np.cross(pos[tris[:, 1]] - pos[tris[:, 0]], pos[tris[:, 2]] - pos[tris[:, 0]])
+    back_side = np.einsum("ij,ij->i", face, nor[tris[:, 0]]) < 0
+    tris[back_side] = tris[back_side][:, ::-1]
+    return pos, nor, color, tris
+
+
+def sleeve(hand):
+    """걷어 올린 소매: 접힌 단과 주름진 천."""
+    sides, rows = 28, []
+    axis, up, right = hand.axis, hand.up, np.array([1.0, 0.0, 0.0])
+    # [손목에서 거리, 팔 겉에서 뜬 두께, 주름 크기, 그늘]
+    profile = [(0.012, 0.0005, 0.0, 0.35), (0.000, 0.0045, 0.0006, 0.75), (0.002, 0.0085, 0.0010, 1.0), (0.012, 0.0100, 0.0012, 1.0),
+               (0.024, 0.0098, 0.0012, 0.95), (0.031, 0.0080, 0.0010, 0.7), (0.030, 0.0050, 0.0010, 0.5), (0.040, 0.0068, 0.0022, 0.85),
+               (0.060, 0.0085, 0.0038, 1.0), (0.085, 0.0090, 0.0045, 1.0), (0.115, 0.0095, 0.0045, 1.0), (0.160, 0.0100, 0.0040, 1.0),
+               (0.230, 0.0120, 0.0040, 1.0), (0.340, 0.0140, 0.0030, 1.0), (0.560, 0.0160, 0.0, 1.0)]
+    for d, thick, fold, shade in profile:
+        at = SLEEVE_START + d
+        a = np.interp(at, [0.10, 0.22, 0.32, 0.8], [0.0260, 0.0360, 0.0400, 0.0440]) + thick
+        b = np.interp(at, [0.10, 0.22, 0.32, 0.8], [0.0330, 0.0420, 0.0450, 0.0490]) + thick
+        ang = np.linspace(0, 2 * np.pi, sides, endpoint=False)
+        ring = np.outer(np.cos(ang) * a, right) + np.outer(np.sin(ang) * b, up)
+        out = ring / np.linalg.norm(ring, axis=1)[:, None]
+        p = hand.wrist + axis * at + ring
+        wave = noise(p * [1.0, 1.0, 1.9], 52.0, 21) + 0.5 * noise(p, 105.0, 23)
+        rows.append((p + out * (wave * fold)[:, None], wave, shade, at))
+    pos = np.concatenate([r[0] for r in rows])
+    tris = []
+    for j in range(len(rows) - 1):
+        for i in range(sides):
+            a, b, c, d = j * sides + i, j * sides + (i + 1) % sides, (j + 1) * sides + i, (j + 1) * sides + (i + 1) % sides
+            tris += [[a, b, d], [a, d, c]]
+    tris = np.array(tris)
+    face = np.cross(pos[tris[:, 1]] - pos[tris[:, 0]], pos[tris[:, 2]] - pos[tris[:, 0]])
+    nor = np.zeros_like(pos)
+    for k in range(3):
+        np.add.at(nor, tris[:, k], face)
+    nor /= np.linalg.norm(nor, axis=1)[:, None]
+    outward = pos - (hand.wrist + np.outer(hand.along(pos), axis))
+    if np.einsum("ij,ij->i", nor, outward)[sides * 9:].mean() < 0:
+        nor, tris = -nor, tris[:, ::-1]
+    shade = np.concatenate([np.clip(r[2] * (0.92 + 0.22 * np.clip(r[1], -1, 1)), 0.2, 1.0) for r in rows])
+    s = np.concatenate([np.full(sides, r[3]) for r in rows])
+    return pos, nor, tris, s, shade
+
+
+def write_glb(path, surfaces):
+    blobs, views, accessors, prims = [], [], [], []
+    for pos, nor, color, uv, tris in surfaces:
+        ids = []
+        for data, target, kind in [(pos.astype("<f4"), 34962, "VEC3"), (nor.astype("<f4"), 34962, "VEC3"), (color.astype("<f4"), 34962, "VEC4"),
+                                   (uv.astype("<f4"), 34962, "VEC2"), (tris.astype("<u2").reshape(-1, 1), 34963, "SCALAR")]:
+            raw = data.tobytes()
+            raw += b"\0" * (-len(raw) % 4)
+            views.append({"buffer": 0, "byteOffset": sum(map(len, blobs)), "byteLength": data.nbytes, "target": target})
+            acc = {"bufferView": len(views) - 1, "componentType": 5123 if target == 34963 else 5126, "count": len(data), "type": kind}
+            if not ids:
+                acc["min"], acc["max"] = data.min(0).tolist(), data.max(0).tolist()
+            ids.append(len(accessors))
+            accessors.append(acc)
+            blobs.append(raw)
+        prims.append({"attributes": {"POSITION": ids[0], "NORMAL": ids[1], "COLOR_0": ids[2], "TEXCOORD_0": ids[3]}, "indices": ids[4]})
     blob = b"".join(blobs)
     name = os.path.splitext(os.path.basename(path))[0]
     doc = {"asset": {"version": "2.0", "generator": "tools/art/make_player_arms.py"}, "scene": 0, "scenes": [{"nodes": [0]}],
-           "nodes": [{"name": name, "mesh": 0}],
-           "meshes": [{"name": name, "primitives": [{"attributes": {"POSITION": 0, "NORMAL": 1, "COLOR_0": 2}, "indices": 3}]}],
+           "nodes": [{"name": name, "mesh": 0}], "meshes": [{"name": name, "primitives": prims}],
            "buffers": [{"byteLength": len(blob)}], "bufferViews": views, "accessors": accessors}
     head = json.dumps(doc, separators=(",", ":")).encode()
     head += b" " * (-len(head) % 4)
@@ -192,22 +339,24 @@ def write_glb(path, pos, nor, color, tris):
 
 
 def main():
-    pos, nor, color, tris = extract_arm()
-    # 자루 z → +Y(엄지 쪽), 팔 -x → +Z(팔꿈치 쪽), 손등 +y → +X. 뒤집힌 변환이라 왼팔이 오른팔이 된다
-    turn = np.array([[0, 1, 0], [0, 0, 1], [-1, 0, 0]], float)
-    pos, nor = bend_wrist(pos @ turn.T, nor @ turn.T)
-    pos = stretch_forearm(pos) * SCALE
-    nor /= np.linalg.norm(nor, axis=1)[:, None]
-    tris = tris[:, ::-1]
-    wrist, axis = forearm(pos / SCALE)
-    extra = sleeve(wrist * SCALE, axis)
-    tris = np.r_[tris, extra[3] + len(pos)]
-    pos, nor, color = np.r_[pos, extra[0]], np.r_[nor, extra[1]], np.r_[color, extra[2]]
     os.makedirs(OUT, exist_ok=True)
-    mirror = np.array([-1.0, 1.0, 1.0])
-    write_glb(os.path.join(OUT, "arm_right.glb"), pos, nor, color, tris)
-    write_glb(os.path.join(OUT, "arm_left.glb"), pos * mirror, nor * mirror, color, tris[:, ::-1])
-    print("정점 %d, 삼각형 %d, 크기 %s ~ %s" % (len(pos), len(tris), pos.min(0).round(3), pos.max(0).round(3)))
+    for pose in sys.argv[1:] or POSES:
+        cfg = POSES[pose]
+        hand = Hand(cfg["bar"], cfg.get("index", False))
+        pos, nor, tris, s, ao = build(hand)
+        color = np.c_[skin_color(hand, pos, nor, s, ao), ao]
+        n_pos, n_nor, n_color, n_tris = nails(hand)
+        tris = np.r_[tris, n_tris + len(pos)]
+        is_nail = np.r_[np.zeros(len(pos)), np.ones(len(n_pos))]
+        pos, nor, color, s = np.r_[pos, n_pos], np.r_[nor, n_nor], np.r_[color, n_color], np.r_[s, hand.along(n_pos)]
+        c_pos, c_nor, c_tris, c_s, c_shade = sleeve(hand)
+        for side in cfg["sides"]:
+            flip = np.array([1.0 if side == "right" else -1.0, 1.0, 1.0])
+            turn = 1 if side == "right" else -1
+            write_glb(os.path.join(OUT, "arm_%s_%s.glb" % (side, pose)), [
+                (pos * flip, nor * flip, color, np.c_[is_nail, s], tris[:, ::turn]),
+                (c_pos * flip, c_nor * flip, np.repeat(c_shade[:, None], 4, 1), np.c_[np.zeros(len(c_s)), c_s], c_tris[:, ::turn])])
+        print("%s: 정점 %d, 삼각형 %d + %d" % (pose, len(pos), len(tris), len(c_tris)))
     return 0
 
 

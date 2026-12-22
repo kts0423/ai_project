@@ -24,6 +24,10 @@ const FAR_UNDER := 140.0
 const UNDER_FOG := Color(0.012, 0.016, 0.02)
 const UNDER_FOG_DENSITY := 0.02
 ## 지하의 바탕 빛: 하늘 대신 이 색을 써서 낮밤이 같다
+## 주변광의 절반만 하늘빛에서 받는다(다 받으면 지붕 밑 바닥까지 파랗게 물듦). 나머지는 아래 색.
+const SKY_AMBIENT := 0.5
+const DAY_AMBIENT_COLOR := Color(0.7, 0.7, 0.68)
+const NIGHT_AMBIENT_COLOR := Color(0.06, 0.075, 0.1)
 const UNDER_AMBIENT := 0.09
 const UNDER_AMBIENT_COLOR := Color(0.62, 0.72, 0.8)
 const SKY_SHADER := preload("res://game/world/sky.gdshader")
@@ -104,8 +108,8 @@ func apply_now() -> void:
 	sun.shadow_enabled = dark < 0.85 and under < 1.0 and bool(Settings.get_value("shadows"))
 	sun.visible = under < 1.0
 	env.ambient_light_energy = lerpf(lerpf(0.6, 0.25, dark) * lerpf(1.0, light_mul, 0.5), UNDER_AMBIENT, under)
-	env.ambient_light_color = UNDER_AMBIENT_COLOR
-	env.ambient_light_sky_contribution = 1.0 - under
+	env.ambient_light_color = DAY_AMBIENT_COLOR.lerp(NIGHT_AMBIENT_COLOR, dark).lerp(UNDER_AMBIENT_COLOR, under)
+	env.ambient_light_sky_contribution = SKY_AMBIENT * (1.0 - under)
 	env.background_energy_multiplier = 1.0 - under  # 하늘이 벽에 비치지 않게
 	env.fog_density = lerpf(_fog_density(w) * lerpf(1.0, 1.3, dark), UNDER_FOG_DENSITY, under)
 	if cam != null:
@@ -143,13 +147,14 @@ func _set_sky(key: String, value: Variant) -> void:
 	sky_mat.set_shader_parameter(key, value)
 
 
-## 설정 "effects"(0 끔 / 1 기본 / 2 높음): 빛 번짐, 구석 그늘(SSAO), 그림자 거리, 땅의 울퉁불퉁한 빛.
+## 설정 "effects"(0 끔 / 1 기본 / 2 높음): 빛 번짐, 구석 그늘(SSAO), 그림자 거리, 땅과 벽의 울퉁불퉁한 빛.
 func _apply_effects() -> void:
 	var level := int(Settings.get_value("effects"))
 	env.glow_enabled = level >= 1
 	env.ssao_enabled = level >= 2
 	sun.directional_shadow_max_distance = 90.0 if level >= 2 else 60.0
 	SurfaceMaterials.terrain_material().set_shader_parameter("relief", 0.0 if level == 0 else 0.9)
+	SurfaceMaterials.set_relief(level >= 1)
 
 
 ## 섬 월드는 먼 산이 보이도록 안개가 옅다(판 1·2는 청크가 끝나는 곳을 안개로 가려야 해서 짙음).

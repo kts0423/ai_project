@@ -18,7 +18,7 @@
 ## 한눈에 보기
 - **시작부터 엔딩까지 이어지는 게임**: 파밍 → 제작·연구(기술 17종) → 건축 → 전력·컨베이어 자동화 → 3일마다 습격 → 무전기 구조 요청 → 최종 방어 → 엔딩
 - **시드로 만드는 섬**: 약 5km²의 섬에 설산·강·해안 도로·다리·마을을 만들고, 64m 청크로 나눠 불러오고 내림. 새 게임에서 시드를 고르고 지도로 미리 봄
-- **코드 약 3.7만 줄 + 시험 약 1.9만 줄**, 자동 시험 780개
+- **코드 약 3.7만 줄 + 시험 약 1.9만 줄**, 자동 시험 783개
 - **콘텐츠는 데이터로**: 아이템 75·제작법 50·기계 28·좀비 13종·과학자 4종과 전리품·습격·날씨 값이 모두 `data/*.json`
 
 ## 기술적으로 볼 만한 부분
@@ -93,6 +93,6 @@ GitHub에서는 [Actions](https://github.com/kts0423/ai_project/actions/workflow
 - 멀티플레이는 없습니다. 상태 변경을 한곳으로 모아 둔 구조까지만 준비돼 있습니다.
 
 ## 라이선스
-- 모델·텍스처: Kenney, Quaternius, Poly Haven(**CC0**). 글꼴: Noto Sans KR(**SIL OFL 1.1**). 엔진: Godot(**MIT**).
+- 모델·텍스처: Poly Haven, Quaternius(**CC0**). 글꼴: Noto Sans KR(**SIL OFL 1.1**). 엔진: Godot(**MIT**).
 - 출처·해시·확인 날짜는 [`asset_ledger.csv`](docs/licenses/asset_ledger.csv), 고지문은 [`THIRD_PARTY_NOTICES.md`](docs/THIRD_PARTY_NOTICES.md)에 있습니다.
 - 효과음·음악은 `tools/gen_sfx.py`·`tools/gen_music.py`로 합성했고, 아이템 아이콘은 `tools/gen_item_icons.gd`로 만들었습니다.

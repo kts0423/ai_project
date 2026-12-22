@@ -183,7 +183,9 @@ flowchart LR
 - **추위와 비**: 옷은 느끼는 기온을 올리되 쾌적한 기온까지만 올립니다. 비옷은 젖는 정도를 줄이고, 물에 빠지면 소용없습니다.
 - **골절**: 방어구가 막고 남은 피해가 클수록 [`SurvivalStats.try_injure`](../game/survival/survival_stats.gd)가 다리나 팔이 부러질 확률을 높입니다. 그래서 같은 충격도 잘 입으면 덜 부러집니다. 맞은 방식마다의 확률과 불편은 `data/survival.json`에 있습니다.
 - **겨누기**: [`GunAim`](../game/player/gun_aim.gd)이 총을 올린 정도와 손떨림을 계산합니다. 손떨림은 카메라 각도에 직접 더하므로 조준경 가운데가 언제나 탄이 가는 곳입니다.
-- **1인칭 손**: 팔 모델의 정점 색으로 살·장갑·소매를 구분해, 입은 것의 색과 두께로 바꾼 메시를 만들어 두고 씁니다(모델 추가 없음).
+- **1인칭 손**: 쥐는 자세마다 팔 모델이 하나씩 있고(`tools/art/make_player_arms.py`가 거리 함수로 빚음), [`ArmMesh`](../game/art/arm_mesh.gd)가 손목에서 잰 거리로 살·장갑·소매를 나눠 재질을 입힙니다.
+- **손에 드는 물건·소품 모델**: 공개 스캔 모델을 `tools/art/build_held.gd`·`build_props.gd`가 합치고 삼각형을 줄여 `assets/models/held`·`props`에 저장합니다. 상자·소품의 조립은 `data/models.json`에 적습니다.
+- **벽·기계 겉면**: [`SurfaceMaterials`](../game/art/surface_materials.gd)가 사진 무늬와 요철을 물체 기준 투영으로 입힙니다. 기계는 색만 정하면 칠한 금속·나무·천 겉면 가운데 하나가 됩니다. 설정의 화면 효과를 끄면 요철을 읽지 않습니다.
 
 ## 8-1. 풍경 그리기
 

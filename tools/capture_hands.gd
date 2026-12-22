@@ -1,10 +1,10 @@
-## 1인칭 손·무기 자세 확인용 캡처(개발용, 게임에 포함 안 됨): 월드 없이 플레이어만 놓고 무기 12종·맨손을 한 장에 모은다.
+## 1인칭 손·무기 자세 확인용 캡처(개발용, 게임에 포함 안 됨): 월드 없이 플레이어만 놓고 손에 드는 물건과 맨손을 한 장에 모은다.
 ## 실행: godot --path . res://tools/capture_hands.tscn -- --out=/경로/파일.png [--pose=rest|swing|reload|aim|bow] [--only=id,…]
 ## swing·reload는 동작 진행도별로 한 줄씩.
 extends Node3D
 
 const TILE := Vector2i(480, 270)
-const WEAPONS := ["", "knife", "pipe", "wood_club", "stone_axe", "fire_axe", "barbed_bat", "saw_bat", "spear", "pistol", "smg", "rifle", "sniper_rifle", "shotgun", "bow"]
+const WEAPONS := ["", "knife", "pipe", "wood_club", "stone_axe", "fire_axe", "barbed_bat", "saw_bat", "spear", "pistol", "smg", "rifle", "sniper_rifle", "shotgun", "bow", "stone_pickaxe", "iron_axe", "iron_pickaxe", "hammer", "pipe_bomb"]
 const GUNS := ["pistol", "smg", "rifle", "sniper_rifle", "shotgun"]
 
 var out := "user://hands.png"

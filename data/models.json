@@ -1,12 +1,8 @@
 {
-	"_comment": "3D 모델(glb). 파일은 assets/models/ 아래 경로, palettes는 그 첫 폴더(팩)별 공유 텍스처, recolor는 텍스처 없는 팩의 재질 이름별 색(default = 나머지). height = 높이를 이 값(m)에 맞춤, scale = 배율(숫자 또는 [x,y,z]). 출처·라이선스: docs/licenses/asset_ledger.csv",
+	"_comment": "3D 모델(glb). 파일은 assets/models/ 아래 경로, palettes는 그 첫 폴더(팩)별 공유 텍스처. 조각은 file(모델 파일), mesh(직접 만든 메시: 스캔 소품 props/…, 손 물건 held/…), primitive(단순 도형: coat = 겉면 paint/timber/cloth, surface = data/materials.json 표면) 가운데 하나. height = 높이를 이 값(m)에 맞춤, scale = 배율(숫자 또는 [x,y,z]). 출처·라이선스: docs/licenses/asset_ledger.csv",
 	"palettes": {
-		"kenney_survival": "res://assets/models/kenney_survival/Textures/colormap_muted.png",
 		"quaternius_town": "res://assets/models/quaternius_town/Textures/zombie_atlas_muted.png",
 		"quaternius_army": "res://assets/models/quaternius_army/Textures/atlas_army.png"
-	},
-	"recolor": {
-		"kenney_furniture": {"wood": "#6d5a45", "woodDark": "#4f3f30", "metal": "#7e8483", "metalLight": "#a3a39a", "metalMedium": "#5c6362", "metalDark": "#3a403f", "carpetWhite": "#b3b0a6", "glass": "#5f6f6a", "default": "#6a665c"}
 	},
 	"resources": {
 		"tree": [
@@ -27,29 +23,79 @@
 		],
 		"scrap": [
 			{"parts": [
-				{"file": "kenney_survival/metal-panel-screws.glb", "pos": [-0.15, 0.02, 0.0], "rot_deg": [-78, 15, 0]},
-				{"file": "kenney_survival/barrel.glb", "pos": [0.32, 0.0, 0.12], "rot_deg": [0, 30, 0]},
-				{"file": "kenney_survival/metal-panel-screws.glb", "pos": [0.1, 0.05, -0.18], "rot_deg": [-70, -40, 8]}
-			], "scale": 2.1}
+				{"mesh": "props/drum", "pos": [0.42, 0.29, -0.16], "rot_deg": [0, 24, 82], "scale": 0.92},
+				{"mesh": "props/tyre", "pos": [0.5, 0.0, 0.34], "rot_deg": [-62, 20, 0]},
+				{"mesh": "props/tyre", "pos": [-0.5, 0.1, 0.55], "rot_deg": [-84, 12, 0], "scale": 0.95},
+				{"primitive": [
+					{"shape": "box", "size": [1.15, 0.025, 0.8], "pos": [-0.2, 0.3, -0.12], "rot_deg": [-24, 14, 16], "surface": "metal_sheet"},
+					{"shape": "box", "size": [0.9, 0.025, 0.6], "pos": [0.05, 0.4, 0.12], "rot_deg": [18, -36, -20], "surface": "metal_frame"},
+					{"shape": "cylinder", "top_radius": 0.045, "height": 1.35, "segments": 10, "pos": [-0.1, 0.46, 0.1], "rot_deg": [80, 62, 0], "surface": "metal_sheet"},
+					{"shape": "box", "size": [0.07, 0.07, 1.3], "pos": [-0.3, 0.2, 0.3], "rot_deg": [-12, 78, 0], "coat": "paint", "color": "#5f5a50"}
+				]}
+			]}
 		]
 	},
 	"containers": {
 		"_comment": "파밍 상자(data/loot.json containers의 종류). 모델 앞(+Z)이 상자 앞. 상자 크기에 맞춰 늘이고 줄인다.",
-		"cabinet": {"parts": [{"file": "kenney_furniture/kitchenCabinetDrawer.glb"}]},
-		"fridge": {"parts": [{"file": "kenney_furniture/kitchenFridge.glb"}]},
-		"wardrobe": {"parts": [{"file": "kenney_furniture/bookcaseClosedDoors.glb"}]},
-		"medcabinet": {"parts": [{"file": "kenney_furniture/bathroomCabinetDrawer.glb"}]},
-		"toolbox": {"parts": [{"file": "kenney_survival/chest.glb"}]},
-		"crate": {"parts": [{"file": "kenney_survival/box-large.glb"}]},
-		"shelf": {"parts": [{"file": "kenney_furniture/bookcaseOpen.glb"}]},
+		"cabinet": {"parts": [{"mesh": "props/cabinet"}]},
+		"fridge": {"parts": [{"primitive": [
+				{"shape": "box", "size": [0.7, 1.62, 0.56], "pos": [0, 0.86, -0.03], "color": "#cfccc0", "metallic": 0.1, "roughness": 0.45},
+				{"shape": "box", "size": [0.66, 0.06, 0.5], "pos": [0, 0.03, -0.03], "color": "#26282a"},
+				{"shape": "box", "size": [0.68, 1.02, 0.05], "pos": [0, 0.6, 0.28], "color": "#d8d5c9", "metallic": 0.1, "roughness": 0.4},
+				{"shape": "box", "size": [0.68, 0.5, 0.05], "pos": [0, 1.4, 0.28], "color": "#d8d5c9", "metallic": 0.1, "roughness": 0.4},
+				{"shape": "box", "size": [0.03, 0.42, 0.035], "pos": [-0.28, 0.84, 0.32], "color": "#8d9092", "metallic": 0.8, "roughness": 0.4},
+				{"shape": "box", "size": [0.03, 0.26, 0.035], "pos": [-0.28, 1.36, 0.32], "color": "#8d9092", "metallic": 0.8, "roughness": 0.4}
+			]}]},
+		"wardrobe": {"parts": [{"mesh": "props/cupboard"}]},
+		"medcabinet": {"parts": [
+			{"primitive": [
+				{"shape": "box", "size": [0.6, 0.66, 0.27], "pos": [0, 0.35, -0.01], "color": "#d2d4cc", "roughness": 0.5},
+				{"shape": "box", "size": [0.56, 0.05, 0.24], "pos": [0, 0.025, -0.01], "color": "#4a4d4c"},
+				{"shape": "box", "size": [0.285, 0.6, 0.02], "pos": [-0.147, 0.35, 0.135], "color": "#dfe1da", "roughness": 0.45},
+				{"shape": "box", "size": [0.285, 0.6, 0.02], "pos": [0.147, 0.35, 0.135], "color": "#dfe1da", "roughness": 0.45},
+				{"shape": "box", "size": [0.012, 0.1, 0.02], "pos": [-0.03, 0.35, 0.15], "color": "#8d9092", "metallic": 0.8, "roughness": 0.4},
+				{"shape": "box", "size": [0.012, 0.1, 0.02], "pos": [0.03, 0.35, 0.15], "color": "#8d9092", "metallic": 0.8, "roughness": 0.4},
+				{"shape": "box", "size": [0.12, 0.036, 0.004], "pos": [-0.15, 0.48, 0.146], "color": "#2f7a4b"},
+				{"shape": "box", "size": [0.036, 0.12, 0.004], "pos": [-0.15, 0.48, 0.146], "color": "#2f7a4b"}
+			]},
+			{"mesh": "props/med_box", "scale": 0.72, "pos": [0.02, 0.68, -0.01], "rot_deg": [0, 6, 0]}
+		]},
+		"toolbox": {"parts": [{"mesh": "props/tool_chest"}]},
+		"crate": {"parts": [
+			{"mesh": "props/mil_crate", "pos": [0, 0, -0.27], "rot_deg": [0, 1.5, 0]},
+			{"mesh": "props/mil_crate", "pos": [0.01, 0, 0.27], "rot_deg": [0, 178, 0]},
+			{"mesh": "props/mil_crate", "pos": [-0.03, 0.46, 0.02], "rot_deg": [0, -5, 0]}
+		]},
+		"shelf": {"parts": [
+			{"mesh": "props/rack", "pos": [-0.46, 0, 0]},
+			{"mesh": "props/rack", "pos": [0.46, 0, 0]},
+			{"mesh": "props/carton", "scale": 0.8, "pos": [-0.62, 1.19, 0], "rot_deg": [0, 80, 0]},
+			{"mesh": "props/carton", "scale": 0.85, "pos": [0.3, 0.62, 0.02], "rot_deg": [0, 97, 0]},
+			{"mesh": "props/carton", "scale": 0.8, "pos": [0.68, 1.19, -0.03], "rot_deg": [0, 12, 0]},
+			{"mesh": "props/tool_chest", "scale": 0.6, "pos": [-0.42, 0.62, 0], "rot_deg": [0, 4, 0]}
+		]},
 		"_vehicles": "버려진 차량(Quaternius Zombie Apocalypse Kit). natural = 상자 크기에 맞춰 늘이지 않고 원래 크기(loot.json size가 모델 크기). 모델 앞(+Z)이 차 앞",
-		"car_sports": {"parts": [{"file": "quaternius_town/Vehicle_Sports.gltf"}], "natural": true},
+		"car_sports": {"parts": [{"mesh": "props/covered_car"}], "natural": true},
 		"car_pickup": {"parts": [{"file": "quaternius_town/Vehicle_Pickup.gltf"}], "natural": true},
 		"car_truck": {"parts": [{"file": "quaternius_town/Vehicle_Truck.gltf"}], "natural": true},
 		"army_truck": {"parts": [{"file": "quaternius_army/Vehicle_Truck_Armored.gltf"}], "natural": true},
 		"army_pickup": {"parts": [{"file": "quaternius_army/Vehicle_Pickup_Armored.gltf"}], "natural": true},
-		"ammo_crate": {"parts": [{"file": "quaternius_army/Chest_Special.gltf"}]},
-		"med_crate": {"parts": [{"file": "kenney_survival/box-large.glb"}]},
+		"ammo_crate": {"parts": [
+			{"mesh": "props/army_crate", "pos": [0, 0, 0]},
+			{"mesh": "props/army_crate", "pos": [0.02, 0.26, 0.01], "rot_deg": [0, 2.5, 0]}
+		]},
+		"med_crate": {"parts": [
+			{"primitive": [
+				{"shape": "box", "size": [0.86, 0.5, 0.66], "pos": [0, 0.29, 0], "color": "#a9ac9b"},
+				{"shape": "box", "size": [0.9, 0.07, 0.7], "pos": [0, 0.55, 0], "color": "#8d9080"},
+				{"shape": "box", "size": [0.9, 0.06, 0.7], "pos": [0, 0.05, 0], "color": "#8d9080"},
+				{"shape": "box", "size": [0.05, 0.5, 0.7], "pos": [-0.425, 0.29, 0], "color": "#8d9080"},
+				{"shape": "box", "size": [0.05, 0.5, 0.7], "pos": [0.425, 0.29, 0], "color": "#8d9080"},
+				{"shape": "box", "size": [0.2, 0.06, 0.006], "pos": [0, 0.32, 0.334], "color": "#2f7a4b"},
+				{"shape": "box", "size": [0.06, 0.2, 0.006], "pos": [0, 0.32, 0.334], "color": "#2f7a4b"}
+			]},
+			{"mesh": "props/med_box", "scale": 0.8, "pos": [0.1, 0.585, 0.02], "rot_deg": [0, -12, 0]}
+		]},
 		"army_locker": {"parts": [
 			{"primitive": [
 				{"shape": "box", "size": [0.9, 1.82, 0.46], "pos": [0, 0.99, -0.02], "color": "#5b6146", "metallic": 0.3, "roughness": 0.6},
@@ -109,25 +155,7 @@
 				{"shape": "box", "size": [0.2, 0.06, 0.01], "pos": [0, 0.84, 0.318], "color": "#c79d2c"}
 			]}
 		]},
-		"electric_cabinet": {"parts": [
-			{"primitive": [
-				{"shape": "box", "size": [0.9, 1.75, 0.42], "pos": [0, 0.95, -0.02], "color": "#77806f", "metallic": 0.3, "roughness": 0.55},
-				{"shape": "box", "size": [0.94, 0.1, 0.46], "pos": [0, 0.05, 0], "color": "#2a2d2c"},
-				{"shape": "box", "size": [0.94, 0.06, 0.48], "pos": [0, 1.85, 0], "color": "#5e6659", "metallic": 0.3, "roughness": 0.55},
-				{"shape": "box", "size": [0.41, 1.6, 0.03], "pos": [-0.215, 0.95, 0.2], "color": "#86907d", "metallic": 0.3, "roughness": 0.5},
-				{"shape": "box", "size": [0.41, 1.6, 0.03], "pos": [0.215, 0.95, 0.2], "color": "#86907d", "metallic": 0.3, "roughness": 0.5},
-				{"shape": "box", "size": [0.22, 0.2, 0.01], "pos": [-0.215, 1.45, 0.22], "color": "#d8b02c"},
-				{"shape": "box", "size": [0.05, 0.12, 0.012], "pos": [-0.205, 1.46, 0.224], "rot_deg": [0, 0, -18], "color": "#1c1c1a"},
-				{"shape": "box", "size": [0.05, 0.05, 0.012], "pos": [0.12, 1.5, 0.22], "color": "#c23a2a"},
-				{"shape": "box", "size": [0.05, 0.05, 0.012], "pos": [0.215, 1.5, 0.22], "color": "#3fa34d"},
-				{"shape": "box", "size": [0.05, 0.05, 0.012], "pos": [0.31, 1.5, 0.22], "color": "#d8b02c"},
-				{"shape": "box", "size": [0.26, 0.02, 0.01], "pos": [-0.215, 0.36, 0.22], "color": "#33372f"},
-				{"shape": "box", "size": [0.26, 0.02, 0.01], "pos": [-0.215, 0.42, 0.22], "color": "#33372f"},
-				{"shape": "box", "size": [0.26, 0.02, 0.01], "pos": [0.215, 0.36, 0.22], "color": "#33372f"},
-				{"shape": "box", "size": [0.26, 0.02, 0.01], "pos": [0.215, 0.42, 0.22], "color": "#33372f"},
-				{"shape": "box", "size": [0.03, 0.2, 0.03], "pos": [0.05, 0.95, 0.23], "color": "#b7b8b0", "metallic": 0.8, "roughness": 0.35}
-			]}
-		]},
+		"electric_cabinet": {"parts": [{"mesh": "props/utility_box"}]},
 		"security_locker": {"parts": [
 			{"primitive": [
 				{"shape": "box", "size": [0.9, 1.82, 0.46], "pos": [0, 0.99, -0.02], "color": "#33475a", "metallic": 0.35, "roughness": 0.5},
@@ -149,23 +177,8 @@
 			]}
 		]},
 		"security_desk": {"parts": [
+			{"mesh": "props/desk", "scale": [0.7, 0.99, 0.757]},
 			{"primitive": [
-				{"shape": "box", "size": [1.4, 0.05, 0.72], "pos": [0, 0.76, 0], "color": "#7b6a54", "roughness": 0.7},
-				{"shape": "box", "size": [0.42, 0.72, 0.66], "pos": [0.46, 0.37, 0], "color": "#6a7076", "metallic": 0.35, "roughness": 0.5},
-				{"shape": "box", "size": [0.42, 0.72, 0.66], "pos": [-0.46, 0.37, 0], "color": "#6a7076", "metallic": 0.35, "roughness": 0.5},
-				{"shape": "box", "size": [0.5, 0.5, 0.03], "pos": [0, 0.5, -0.3], "color": "#5a6066", "metallic": 0.35, "roughness": 0.5},
-				{"shape": "box", "size": [0.36, 0.2, 0.02], "pos": [-0.46, 0.18, 0.335], "color": "#7d848a", "metallic": 0.35, "roughness": 0.5},
-				{"shape": "box", "size": [0.36, 0.2, 0.02], "pos": [-0.46, 0.4, 0.335], "color": "#7d848a", "metallic": 0.35, "roughness": 0.5},
-				{"shape": "box", "size": [0.36, 0.2, 0.02], "pos": [-0.46, 0.62, 0.335], "color": "#7d848a", "metallic": 0.35, "roughness": 0.5},
-				{"shape": "box", "size": [0.36, 0.2, 0.02], "pos": [0.46, 0.18, 0.335], "color": "#7d848a", "metallic": 0.35, "roughness": 0.5},
-				{"shape": "box", "size": [0.36, 0.2, 0.02], "pos": [0.46, 0.4, 0.335], "color": "#7d848a", "metallic": 0.35, "roughness": 0.5},
-				{"shape": "box", "size": [0.36, 0.2, 0.02], "pos": [0.46, 0.62, 0.335], "color": "#7d848a", "metallic": 0.35, "roughness": 0.5},
-				{"shape": "box", "size": [0.14, 0.02, 0.03], "pos": [-0.46, 0.18, 0.35], "color": "#b9bec2", "metallic": 0.8, "roughness": 0.4},
-				{"shape": "box", "size": [0.14, 0.02, 0.03], "pos": [-0.46, 0.4, 0.35], "color": "#b9bec2", "metallic": 0.8, "roughness": 0.4},
-				{"shape": "box", "size": [0.14, 0.02, 0.03], "pos": [-0.46, 0.62, 0.35], "color": "#b9bec2", "metallic": 0.8, "roughness": 0.4},
-				{"shape": "box", "size": [0.14, 0.02, 0.03], "pos": [0.46, 0.18, 0.35], "color": "#b9bec2", "metallic": 0.8, "roughness": 0.4},
-				{"shape": "box", "size": [0.14, 0.02, 0.03], "pos": [0.46, 0.4, 0.35], "color": "#b9bec2", "metallic": 0.8, "roughness": 0.4},
-				{"shape": "box", "size": [0.14, 0.02, 0.03], "pos": [0.46, 0.62, 0.35], "color": "#b9bec2", "metallic": 0.8, "roughness": 0.4},
 				{"shape": "box", "size": [0.5, 0.32, 0.05], "pos": [-0.25, 1.0, -0.16], "color": "#1c1f22", "roughness": 0.45},
 				{"shape": "box", "size": [0.44, 0.26, 0.01], "pos": [-0.25, 1.0, -0.131], "color": "#24404a", "roughness": 0.45},
 				{"shape": "box", "size": [0.08, 0.06, 0.08], "pos": [-0.25, 0.81, -0.16], "color": "#26292c"},
@@ -243,18 +256,16 @@
 				{"shape": "box", "size": [0.08, 0.24, 0.06], "pos": [0.6, 0.4, 0.29], "color": "#3a4246", "metallic": 0.35, "roughness": 0.5}
 			]}
 		]},
-		"parts_crate": {"parts": [
-			{"primitive": [
-				{"shape": "box", "size": [1.1, 0.6, 0.7], "pos": [0, 0.4, 0], "color": "#8a6a43", "roughness": 0.95},
-				{"shape": "box", "size": [1.16, 0.08, 0.76], "pos": [0, 0.74, 0], "color": "#9c7a4e", "roughness": 0.95},
-				{"shape": "box", "size": [0.12, 0.1, 0.72], "pos": [-0.4, 0.05, 0], "color": "#6f5435", "roughness": 0.95},
-				{"shape": "box", "size": [0.12, 0.1, 0.72], "pos": [0.4, 0.05, 0], "color": "#6f5435", "roughness": 0.95},
-				{"shape": "box", "size": [0.09, 0.62, 0.74], "pos": [-0.46, 0.4, 0], "color": "#6f5435", "roughness": 0.95},
-				{"shape": "box", "size": [0.09, 0.62, 0.74], "pos": [0.46, 0.4, 0], "color": "#6f5435", "roughness": 0.95},
+		"parts_crate": {"parts": [{"primitive": [
+				{"shape": "box", "size": [1.1, 0.6, 0.7], "pos": [0, 0.4, 0], "color": "#d8c4a8", "roughness": 0.95, "surface": "planks"},
+				{"shape": "box", "size": [1.16, 0.08, 0.76], "pos": [0, 0.74, 0], "color": "#e6d6c0", "roughness": 0.95, "surface": "wood_beam"},
+				{"shape": "box", "size": [0.12, 0.1, 0.72], "pos": [-0.4, 0.05, 0], "color": "#c0ab94", "roughness": 0.95, "surface": "wood_beam"},
+				{"shape": "box", "size": [0.12, 0.1, 0.72], "pos": [0.4, 0.05, 0], "color": "#c0ab94", "roughness": 0.95, "surface": "wood_beam"},
+				{"shape": "box", "size": [0.09, 0.62, 0.74], "pos": [-0.46, 0.4, 0], "color": "#c0ab94", "roughness": 0.95, "surface": "wood_beam"},
+				{"shape": "box", "size": [0.09, 0.62, 0.74], "pos": [0.46, 0.4, 0], "color": "#c0ab94", "roughness": 0.95, "surface": "wood_beam"},
 				{"shape": "box", "size": [0.34, 0.22, 0.01], "pos": [0, 0.42, 0.352], "color": "#d9d2b8"},
 				{"shape": "box", "size": [0.2, 0.05, 0.012], "pos": [0, 0.45, 0.356], "color": "#b0432e"}
-			]}
-		]},
+			]}]},
 		"weapon_rack": {"parts": [
 			{"primitive": [
 				{"shape": "box", "size": [1.7, 1.9, 0.06], "pos": [0, 0.95, -0.2], "color": "#5b6146"},
@@ -270,31 +281,118 @@
 				{"shape": "box", "size": [0.03, 0.09, 0.1], "pos": [0.35, 1.17, 0.0], "color": "#2d2f2a"},
 				{"shape": "box", "size": [0.03, 0.09, 0.1], "pos": [0.7, 1.17, 0.0], "color": "#2d2f2a"}
 			]},
-			{"file": "quaternius_zombies/Rifle.gltf", "scale": 0.62, "pos": [-0.52, 0.55, 0.02], "rot_deg": [-90, 0, 0]},
-			{"file": "quaternius_zombies/Rifle.gltf", "scale": 0.62, "pos": [-0.17, 0.55, 0.02], "rot_deg": [-90, 0, 0]},
-			{"file": "quaternius_zombies/Shotgun.gltf", "scale": 0.72, "pos": [0.17, 0.27, 0.02], "rot_deg": [-90, 0, 0]},
-			{"file": "quaternius_zombies/SMG.gltf", "scale": 0.6, "pos": [0.52, 0.3, 0.02], "rot_deg": [-90, 0, 0]}
+			{"mesh": "held/rifle", "pos": [-0.52, 0.4, 0.02], "rot_deg": [90, 0, 0]},
+			{"mesh": "held/sniper_rifle", "pos": [-0.17, 0.4, 0.02], "rot_deg": [90, 0, 0]},
+			{"mesh": "held/shotgun", "pos": [0.17, 0.47, 0.02], "rot_deg": [90, 0, 0]},
+			{"mesh": "held/smg", "pos": [0.52, 0.85, 0.02], "rot_deg": [90, 0, 0]}
 		]}
 	},
 	"props": {
-		"_comment": "마을·길가 소품(Quaternius Zombie Apocalypse Kit, 원래 크기). collide = 충돌 상자 크기 [x,y,z](없으면 통과), collide_pos = 상자 가운데(모델 원점 기준), keep_origin = 모델 원점(기둥)을 그대로 둠. 높이 0이 땅. lamp = 밤에 켜지는 전구(surface = 전구 갓 면 번호, bulb = 갓 아래 가운데, 모델 파일 좌표)",
+		"_comment": "마을·길가 소품(원래 크기). collide = 충돌 상자 크기 [x,y,z](없으면 통과), collide_pos = 상자 가운데(모델 원점 기준), keep_origin = 모델 원점(기둥)을 그대로 둠. 높이 0이 땅. lamp = 밤에 켜지는 전구(surface = 전구 갓 면 번호, bulb = 갓 아래 가운데, 모델 파일 좌표)",
 		"street_light": {"parts": [{"file": "quaternius_town/StreetLights.gltf"}], "keep_origin": true, "collide": [0.36, 6.6, 0.36], "collide_pos": [0, 3.3, 0], "lamp": {"surface": 1, "bulb": [0.0, 6.296, 2.387]}},
 		"town_sign": {"parts": [{"file": "quaternius_town/TownSign.gltf"}], "keep_origin": true, "collide": [0.5, 5.3, 0.5], "collide_pos": [0, 2.65, 0]},
-		"hydrant": {"parts": [{"file": "quaternius_town/FireHydrant.gltf"}], "collide": [0.5, 0.77, 0.4], "collide_pos": [0, 0.385, 0]},
-		"trash_bag": {"parts": [{"file": "quaternius_town/TrashBag_1.gltf"}]},
-		"trash_bags": {"parts": [{"file": "quaternius_town/TrashBag_2.gltf"}]},
+		"hydrant": {"parts": [{"mesh": "props/hydrant"}], "collide": [0.36, 0.8, 0.36], "collide_pos": [0, 0.4, 0]},
+		"trash_bag": {"parts": [{"mesh": "props/trash_bag"}]},
+		"trash_bags": {"parts": [
+			{"mesh": "props/trash_bag", "pos": [-0.28, 0, 0]},
+			{"mesh": "props/trash_bag", "scale": 0.92, "pos": [0.27, 0, 0.08], "rot_deg": [0, 130, 0]},
+			{"mesh": "props/trash_bag", "scale": 0.8, "pos": [0.02, 0, 0.44], "rot_deg": [0, 250, 0]}
+		]},
 		"cone": {"parts": [{"file": "quaternius_town/TrafficCone_1.gltf"}]},
 		"cone_striped": {"parts": [{"file": "quaternius_town/TrafficCone_2.gltf"}]},
-		"barrier": {"parts": [{"file": "quaternius_town/TrafficBarrier_1.gltf"}], "collide": [1.56, 1.1, 0.4], "collide_pos": [0, 0.55, 0]},
-		"barrier_low": {"parts": [{"file": "quaternius_town/TrafficBarrier_2.gltf"}], "collide": [1.56, 0.8, 0.4], "collide_pos": [0, 0.4, 0]},
-		"pallet": {"parts": [{"file": "quaternius_town/Pallet.gltf"}]},
-		"pallet_broken": {"parts": [{"file": "quaternius_town/Pallet_Broken.gltf"}]},
-		"wheels_stack": {"parts": [{"file": "quaternius_town/Wheels_Stack.gltf"}], "collide": [0.66, 0.61, 0.57], "collide_pos": [0, 0.3, 0]},
-		"container_green": {"parts": [{"file": "quaternius_town/Container_Green.gltf"}], "collide": [5.71, 2.6, 2.56], "collide_pos": [0, 1.3, 0]},
-		"container_red": {"parts": [{"file": "quaternius_town/Container_Red.gltf"}], "collide": [5.71, 2.6, 2.56], "collide_pos": [0, 1.3, 0]},
+		"barrier": {"parts": [{"mesh": "props/barrier_plain"}], "collide": [1.56, 1.1, 0.44], "collide_pos": [0, 0.55, 0]},
+		"barrier_low": {"parts": [{"mesh": "props/barrier_striped"}], "collide": [1.54, 0.82, 0.6], "collide_pos": [0, 0.41, 0]},
+		"pallet": {"parts": [{"primitive": [
+				{"shape": "box", "size": [0.14, 0.02, 0.98], "pos": [-0.52, 0.135, 0], "color": "#b8a284", "surface": "twig"},
+				{"shape": "box", "size": [0.14, 0.02, 0.98], "pos": [-0.31, 0.135, 0], "color": "#c9b496", "surface": "twig"},
+				{"shape": "box", "size": [0.14, 0.02, 0.98], "pos": [-0.1, 0.135, 0], "color": "#b8a284", "surface": "twig"},
+				{"shape": "box", "size": [0.14, 0.02, 0.98], "pos": [0.11, 0.135, 0], "color": "#c9b496", "surface": "twig"},
+				{"shape": "box", "size": [0.14, 0.02, 0.98], "pos": [0.32, 0.135, 0], "color": "#b8a284", "surface": "twig"},
+				{"shape": "box", "size": [0.14, 0.02, 0.98], "pos": [0.53, 0.135, 0], "color": "#c9b496", "surface": "twig"},
+				{"shape": "box", "size": [1.2, 0.09, 0.09], "pos": [0, 0.08, -0.44], "color": "#a9957a", "surface": "twig"},
+				{"shape": "box", "size": [1.2, 0.09, 0.09], "pos": [0, 0.08, 0], "color": "#a9957a", "surface": "twig"},
+				{"shape": "box", "size": [1.2, 0.09, 0.09], "pos": [0, 0.08, 0.44], "color": "#a9957a", "surface": "twig"},
+				{"shape": "box", "size": [0.12, 0.02, 0.98], "pos": [-0.52, 0.025, 0], "color": "#a9957a", "surface": "twig"},
+				{"shape": "box", "size": [0.12, 0.02, 0.98], "pos": [0, 0.025, 0], "color": "#a9957a", "surface": "twig"},
+				{"shape": "box", "size": [0.12, 0.02, 0.98], "pos": [0.52, 0.025, 0], "color": "#a9957a", "surface": "twig"}
+			]}]},
+		"pallet_broken": {"parts": [{"primitive": [
+				{"shape": "box", "size": [0.14, 0.02, 0.98], "pos": [-0.52, 0.135, 0], "color": "#b8a284", "surface": "twig"},
+				{"shape": "box", "size": [0.14, 0.02, 0.98], "pos": [-0.31, 0.135, 0], "color": "#c9b496", "surface": "twig"},
+				{"shape": "box", "size": [0.14, 0.02, 0.98], "pos": [0.11, 0.135, 0], "color": "#c9b496", "surface": "twig"},
+				{"shape": "box", "size": [0.14, 0.02, 0.55], "pos": [0.53, 0.135, -0.2], "color": "#c9b496", "surface": "twig"},
+				{"shape": "box", "size": [1.2, 0.09, 0.09], "pos": [0, 0.08, -0.44], "color": "#a9957a", "surface": "twig"},
+				{"shape": "box", "size": [1.2, 0.09, 0.09], "pos": [0, 0.08, 0], "color": "#a9957a", "surface": "twig"},
+				{"shape": "box", "size": [1.2, 0.09, 0.09], "pos": [0, 0.08, 0.44], "color": "#a9957a", "surface": "twig"},
+				{"shape": "box", "size": [0.12, 0.02, 0.98], "pos": [-0.52, 0.025, 0], "color": "#a9957a", "surface": "twig"},
+				{"shape": "box", "size": [0.12, 0.02, 0.98], "pos": [0, 0.025, 0], "color": "#a9957a", "surface": "twig"},
+				{"shape": "box", "size": [0.12, 0.02, 0.98], "pos": [0.52, 0.025, 0], "color": "#a9957a", "surface": "twig"},
+				{"shape": "box", "size": [0.14, 0.02, 0.8], "pos": [0.35, 0.16, 0.35], "color": "#b8a284", "surface": "twig", "rot_deg": [4, 38, 3]}
+			]}]},
+		"wheels_stack": {"parts": [
+			{"mesh": "props/tyre", "pos": [0.010, 0.08, 0.300], "rot_deg": [-90, 0, 0]},
+			{"mesh": "props/tyre", "pos": [0.173, 0.24, 0.240], "rot_deg": [-90, 40, 0]},
+			{"mesh": "props/tyre", "pos": [0.315, 0.40, -0.062], "rot_deg": [-90, 100, 0]},
+			{"mesh": "props/tyre", "pos": [0.103, 0.56, -0.262], "rot_deg": [-90, 160, 0]}
+		], "collide": [0.62, 0.64, 0.62], "collide_pos": [0, 0.32, 0]},
+		"container_green": {"parts": [{"primitive": [
+				{"shape": "box", "size": [5.6, 2.44, 2.4], "pos": [0, 1.34, 0], "surface": "container_green"},
+				{"shape": "box", "size": [0.14, 2.6, 0.14], "pos": [-2.79, 1.3, -1.2], "color": "#3f5a3f", "metallic": 0.2, "roughness": 0.6},
+				{"shape": "box", "size": [0.14, 2.6, 0.14], "pos": [-2.79, 1.3, 1.2], "color": "#3f5a3f", "metallic": 0.2, "roughness": 0.6},
+				{"shape": "box", "size": [0.14, 2.6, 0.14], "pos": [2.79, 1.3, -1.2], "color": "#3f5a3f", "metallic": 0.2, "roughness": 0.6},
+				{"shape": "box", "size": [0.14, 2.6, 0.14], "pos": [2.79, 1.3, 1.2], "color": "#3f5a3f", "metallic": 0.2, "roughness": 0.6},
+				{"shape": "box", "size": [5.5, 0.16, 0.12], "pos": [0, 0.08, -1.2], "color": "#3f5a3f", "metallic": 0.2, "roughness": 0.6},
+				{"shape": "box", "size": [5.5, 0.16, 0.12], "pos": [0, 2.52, -1.2], "color": "#3f5a3f", "metallic": 0.2, "roughness": 0.6},
+				{"shape": "box", "size": [5.5, 0.16, 0.12], "pos": [0, 0.08, 1.2], "color": "#3f5a3f", "metallic": 0.2, "roughness": 0.6},
+				{"shape": "box", "size": [5.5, 0.16, 0.12], "pos": [0, 2.52, 1.2], "color": "#3f5a3f", "metallic": 0.2, "roughness": 0.6},
+				{"shape": "box", "size": [0.12, 0.16, 2.3], "pos": [-2.79, 0.08, 0], "color": "#3f5a3f", "metallic": 0.2, "roughness": 0.6},
+				{"shape": "box", "size": [0.12, 0.16, 2.3], "pos": [-2.79, 2.52, 0], "color": "#3f5a3f", "metallic": 0.2, "roughness": 0.6},
+				{"shape": "box", "size": [0.12, 0.16, 2.3], "pos": [2.79, 0.08, 0], "color": "#3f5a3f", "metallic": 0.2, "roughness": 0.6},
+				{"shape": "box", "size": [0.12, 0.16, 2.3], "pos": [2.79, 2.52, 0], "color": "#3f5a3f", "metallic": 0.2, "roughness": 0.6},
+				{"shape": "cylinder", "top_radius": 0.022, "height": 2.3, "pos": [2.86, 1.3, -0.75], "color": "#7d7f7c", "metallic": 0.7, "roughness": 0.5},
+				{"shape": "box", "size": [0.04, 0.05, 0.24], "pos": [2.88, 1.15, -0.75], "color": "#7d7f7c", "metallic": 0.7, "roughness": 0.5},
+				{"shape": "cylinder", "top_radius": 0.022, "height": 2.3, "pos": [2.86, 1.3, -0.28], "color": "#7d7f7c", "metallic": 0.7, "roughness": 0.5},
+				{"shape": "box", "size": [0.04, 0.05, 0.24], "pos": [2.88, 1.15, -0.28], "color": "#7d7f7c", "metallic": 0.7, "roughness": 0.5},
+				{"shape": "cylinder", "top_radius": 0.022, "height": 2.3, "pos": [2.86, 1.3, 0.28], "color": "#7d7f7c", "metallic": 0.7, "roughness": 0.5},
+				{"shape": "box", "size": [0.04, 0.05, 0.24], "pos": [2.88, 1.15, 0.28], "color": "#7d7f7c", "metallic": 0.7, "roughness": 0.5},
+				{"shape": "cylinder", "top_radius": 0.022, "height": 2.3, "pos": [2.86, 1.3, 0.75], "color": "#7d7f7c", "metallic": 0.7, "roughness": 0.5},
+				{"shape": "box", "size": [0.04, 0.05, 0.24], "pos": [2.88, 1.15, 0.75], "color": "#7d7f7c", "metallic": 0.7, "roughness": 0.5},
+				{"shape": "box", "size": [0.03, 2.3, 0.03], "pos": [2.82, 1.3, 0], "color": "#1c1d1c"}
+			]}], "collide": [5.72, 2.6, 2.56], "collide_pos": [0, 1.3, 0]},
+		"container_red": {"parts": [{"primitive": [
+				{"shape": "box", "size": [5.6, 2.44, 2.4], "pos": [0, 1.34, 0], "surface": "container_red"},
+				{"shape": "box", "size": [0.14, 2.6, 0.14], "pos": [-2.79, 1.3, -1.2], "color": "#6e3a2b", "metallic": 0.2, "roughness": 0.6},
+				{"shape": "box", "size": [0.14, 2.6, 0.14], "pos": [-2.79, 1.3, 1.2], "color": "#6e3a2b", "metallic": 0.2, "roughness": 0.6},
+				{"shape": "box", "size": [0.14, 2.6, 0.14], "pos": [2.79, 1.3, -1.2], "color": "#6e3a2b", "metallic": 0.2, "roughness": 0.6},
+				{"shape": "box", "size": [0.14, 2.6, 0.14], "pos": [2.79, 1.3, 1.2], "color": "#6e3a2b", "metallic": 0.2, "roughness": 0.6},
+				{"shape": "box", "size": [5.5, 0.16, 0.12], "pos": [0, 0.08, -1.2], "color": "#6e3a2b", "metallic": 0.2, "roughness": 0.6},
+				{"shape": "box", "size": [5.5, 0.16, 0.12], "pos": [0, 2.52, -1.2], "color": "#6e3a2b", "metallic": 0.2, "roughness": 0.6},
+				{"shape": "box", "size": [5.5, 0.16, 0.12], "pos": [0, 0.08, 1.2], "color": "#6e3a2b", "metallic": 0.2, "roughness": 0.6},
+				{"shape": "box", "size": [5.5, 0.16, 0.12], "pos": [0, 2.52, 1.2], "color": "#6e3a2b", "metallic": 0.2, "roughness": 0.6},
+				{"shape": "box", "size": [0.12, 0.16, 2.3], "pos": [-2.79, 0.08, 0], "color": "#6e3a2b", "metallic": 0.2, "roughness": 0.6},
+				{"shape": "box", "size": [0.12, 0.16, 2.3], "pos": [-2.79, 2.52, 0], "color": "#6e3a2b", "metallic": 0.2, "roughness": 0.6},
+				{"shape": "box", "size": [0.12, 0.16, 2.3], "pos": [2.79, 0.08, 0], "color": "#6e3a2b", "metallic": 0.2, "roughness": 0.6},
+				{"shape": "box", "size": [0.12, 0.16, 2.3], "pos": [2.79, 2.52, 0], "color": "#6e3a2b", "metallic": 0.2, "roughness": 0.6},
+				{"shape": "cylinder", "top_radius": 0.022, "height": 2.3, "pos": [2.86, 1.3, -0.75], "color": "#7d7f7c", "metallic": 0.7, "roughness": 0.5},
+				{"shape": "box", "size": [0.04, 0.05, 0.24], "pos": [2.88, 1.15, -0.75], "color": "#7d7f7c", "metallic": 0.7, "roughness": 0.5},
+				{"shape": "cylinder", "top_radius": 0.022, "height": 2.3, "pos": [2.86, 1.3, -0.28], "color": "#7d7f7c", "metallic": 0.7, "roughness": 0.5},
+				{"shape": "box", "size": [0.04, 0.05, 0.24], "pos": [2.88, 1.15, -0.28], "color": "#7d7f7c", "metallic": 0.7, "roughness": 0.5},
+				{"shape": "cylinder", "top_radius": 0.022, "height": 2.3, "pos": [2.86, 1.3, 0.28], "color": "#7d7f7c", "metallic": 0.7, "roughness": 0.5},
+				{"shape": "box", "size": [0.04, 0.05, 0.24], "pos": [2.88, 1.15, 0.28], "color": "#7d7f7c", "metallic": 0.7, "roughness": 0.5},
+				{"shape": "cylinder", "top_radius": 0.022, "height": 2.3, "pos": [2.86, 1.3, 0.75], "color": "#7d7f7c", "metallic": 0.7, "roughness": 0.5},
+				{"shape": "box", "size": [0.04, 0.05, 0.24], "pos": [2.88, 1.15, 0.75], "color": "#7d7f7c", "metallic": 0.7, "roughness": 0.5},
+				{"shape": "box", "size": [0.03, 2.3, 0.03], "pos": [2.82, 1.3, 0], "color": "#1c1d1c"}
+			]}], "collide": [5.72, 2.6, 2.56], "collide_pos": [0, 1.3, 0]},
 		"water_tower": {"parts": [{"file": "quaternius_town/WaterTower.gltf"}], "collide": [2.65, 9.4, 2.7], "collide_pos": [0, 4.7, 0]},
-		"barrel": {"parts": [{"file": "quaternius_town/Barrel.gltf"}], "collide": [0.7, 1.14, 0.7], "collide_pos": [0, 0.57, 0]},
-		"pipes": {"parts": [{"file": "quaternius_town/Pipes.gltf"}], "collide": [0.75, 0.67, 3.36], "collide_pos": [0, 0.335, 0]},
+		"barrel": {"parts": [{"mesh": "props/drum"}], "collide": [0.6, 0.93, 0.6], "collide_pos": [0, 0.465, 0]},
+		"pipes": {"parts": [{"primitive": [
+				{"shape": "cylinder", "top_radius": 0.165, "height": 3.36, "pos": [-0.2, 0.165, 0], "color": "#e8dccf", "surface": "metal_sheet", "segments": 14, "rot_deg": [90, 0, 0]},
+				{"shape": "cylinder", "top_radius": 0.165, "height": 3.3, "pos": [0.2, 0.165, 0.03], "color": "#d8cabb", "surface": "metal_sheet", "segments": 14, "rot_deg": [90, 0, 0]},
+				{"shape": "cylinder", "top_radius": 0.165, "height": 3.36, "pos": [0, 0.505, -0.02], "color": "#efe4d8", "surface": "metal_sheet", "segments": 14, "rot_deg": [90, 0, 0]},
+				{"shape": "cylinder", "top_radius": 0.135, "height": 3.364, "pos": [-0.2, 0.165, 0], "color": "#17181a", "rot_deg": [90, 0, 0], "segments": 14},
+				{"shape": "cylinder", "top_radius": 0.135, "height": 3.304, "pos": [0.2, 0.165, 0.03], "color": "#17181a", "rot_deg": [90, 0, 0], "segments": 14},
+				{"shape": "cylinder", "top_radius": 0.135, "height": 3.364, "pos": [0, 0.505, -0.02], "color": "#17181a", "rot_deg": [90, 0, 0], "segments": 14}
+			]}], "collide": [0.75, 0.67, 3.36], "collide_pos": [0, 0.335, 0]},
 		"cinder_block": {"parts": [{"file": "quaternius_town/CinderBlock.gltf"}]},
 		"plastic_barrier": {"parts": [{"file": "quaternius_town/PlasticBarrier.gltf"}], "scale": 1.6, "collide": [1.6, 0.95, 0.5], "collide_pos": [0, 0.475, 0]}
 	},
@@ -391,67 +489,47 @@
 		"head_bone": "Head"
 	},
 	"machines": {
-		"_comment": "모델로 보이는 기계(충돌은 data/machines.json size 상자). Kenney Survival Kit, 바닥 가운데가 원점",
-		"workbench": {"parts": [{"file": "kenney_survival/workbench.glb"}], "scale": 3.3},
-		"campfire": {"parts": [{"file": "kenney_survival/campfire-pit.glb"}], "scale": 4.3},
-		"rain_collector": {"parts": [{"file": "kenney_survival/barrel.glb"}], "scale": 3.0}
+		"_comment": "모델로 보이는 기계(충돌은 data/machines.json size 상자). 바닥 가운데가 원점",
+		"workbench": {"parts": [
+			{"mesh": "props/table", "scale": [0.97, 1.0, 1.28]},
+			{"mesh": "props/vice", "scale": 0.85, "pos": [0.36, 0.8, 0.26], "rot_deg": [0, 180, 0]},
+			{"mesh": "props/tool_chest", "scale": 0.72, "pos": [-0.22, 0.8, -0.2], "rot_deg": [0, 8, 0]},
+			{"primitive": [{"shape": "box", "size": [0.98, 0.03, 0.72], "pos": [0, 0.26, 0], "color": "#cdb79a", "surface": "wood_beam"}]}
+		]},
+		"campfire": {"parts": [
+			{"mesh": "props/fire_pit", "scale": 0.83},
+			{"primitive": [
+				{"shape": "cylinder", "top_radius": 0.055, "height": 0.62, "pos": [0.02, 0.16, 0.02], "color": "#8a7666", "surface": "wood_beam", "segments": 10, "rot_deg": [78, 30, 0]},
+				{"shape": "cylinder", "top_radius": 0.05, "height": 0.58, "pos": [-0.05, 0.19, 0], "color": "#7a685a", "surface": "wood_beam", "segments": 10, "rot_deg": [74, 150, 0]},
+				{"shape": "cylinder", "top_radius": 0.048, "height": 0.6, "pos": [0.03, 0.22, -0.03], "color": "#6d5d50", "surface": "wood_beam", "segments": 10, "rot_deg": [72, 265, 0]}
+			]}
+		]},
+		"rain_collector": {"parts": [{"mesh": "props/cask"}], "scale": [1.0, 1.17, 1.0]}
 	},
 	"hands": {
-		"_comment": "1인칭 손·팔(ViewModel). models = 팔 모델, view = 근접 무기 기본 자세, elbow = 팔꿈치 방향 기본값(카메라 기준), fists = 맨손 주먹 위치(카메라 기준)",
-		"models": {"right": "player_arms/arm_right.glb", "left": "player_arms/arm_left.glb"},
+		"_comment": "1인칭 손·팔(ViewModel). 팔 모양은 hands의 pose(grip·fist·trigger·support, ArmMesh)마다 하나. view = 근접 무기 기본 자세, elbow = 팔꿈치 방향 기본값(카메라 기준), fists = 맨손 주먹 위치(카메라 기준)",
 		"view": {"grip_at": [0.2, -0.2, -0.42], "rot_deg": [60, 22, 0]},
 		"elbow": {"right": [0.5, -0.35, 0.8], "left": [-0.5, -0.5, 0.7]},
-		"fists": {"right": {"at": [0.17, -0.2, -0.42], "thumb": [-0.35, 0.9, -0.2], "elbow": [0.3, -0.5, 0.8]}, "left": {"at": [-0.17, -0.2, -0.42], "thumb": [0.35, 0.9, -0.2], "elbow": [-0.3, -0.5, 0.8]}}
+		"fists": {"right": {"pose": "fist", "at": [0.17, -0.2, -0.42], "thumb": [-0.35, 0.9, -0.2], "elbow": [0.3, -0.5, 0.8]}, "left": {"pose": "fist", "at": [-0.17, -0.2, -0.42], "thumb": [0.35, 0.9, -0.2], "elbow": [-0.3, -0.5, 0.8]}}
 	},
 	"held": {
-		"_comment": "손에 든 물건. parts·height·scale은 resources와 같다(바닥 가운데가 원점). grip = 오른손이 쥐는 곳, view = 화면 자세(카메라 기준 rot_deg와 pos 또는 grip_at(쥔 곳의 위치), 없으면 hands.view), hands = 손마다 at(쥔 곳)·thumb(엄지 방향)·elbow(팔꿈치 방향, 카메라 기준), magazine = 재장전 때 왼손, swing = 휘두르는 방식(ViewModel.SWINGS), muzzle = 총구 위치(모델 상자 안 비율 [왼→오른쪽, 아래→위, 앞→뒤], 없으면 [0.5, 0.8, 0]), primitive = 모델 없는 물건용 단순 도형 하나 또는 목록(shape box·cylinder, 목록이면 pos·rot_deg로 놓음)",
-		"stone_axe": {"parts": [{"file": "kenney_survival/tool-axe.glb", "rot_deg": [-90, 0, 0]}], "scale": 2.1, "grip": [0.034, 0.033, 0.17], "view": {"grip_at": [0.2, -0.2, -0.42], "rot_deg": [52, 22, 80]}},
-		"stone_pickaxe": {"parts": [{"file": "kenney_survival/tool-pickaxe.glb", "rot_deg": [0, 90, -90]}], "scale": 2.1, "grip": [0, 0.1875, 0.16], "view": {"grip_at": [0.17, -0.2, -0.44], "rot_deg": [50, 24, 0]}},
-		"iron_axe": {"primitive": [
-			{"shape": "cylinder", "top_radius": 0.018, "bottom_radius": 0.021, "height": 0.62, "rot_deg": [-90, 0, 0], "color": "#6b4a2c", "roughness": 0.85},
-			{"shape": "cylinder", "top_radius": 0.0225, "bottom_radius": 0.0225, "height": 0.14, "pos": [0, 0, 0.21], "rot_deg": [-90, 0, 0], "color": "#2f2a26", "roughness": 0.95},
-			{"shape": "box", "size": [0.05, 0.05, 0.075], "pos": [0, 0, -0.262], "color": "#6f7a82", "metallic": 0.75, "roughness": 0.42},
-			{"shape": "box", "size": [0.018, 0.09, 0.09], "pos": [0, -0.062, -0.262], "color": "#7f8a92", "metallic": 0.8, "roughness": 0.36},
-			{"shape": "box", "size": [0.01, 0.05, 0.15], "pos": [0, -0.118, -0.262], "color": "#9aa5ad", "metallic": 0.85, "roughness": 0.28},
-			{"shape": "box", "size": [0.004, 0.014, 0.165], "pos": [0, -0.148, -0.262], "color": "#c4ccd2", "metallic": 0.9, "roughness": 0.2}],
-			"grip": [0, 0, 0.17], "hands": {"right": {"at": [0, 0, 0.17]}, "left": {"at": [0, 0, 0.27]}}, "view": {"grip_at": [0.17, -0.2, -0.44], "rot_deg": [52, 24, 0]}},
-		"iron_pickaxe": {"primitive": [
-			{"shape": "cylinder", "top_radius": 0.018, "bottom_radius": 0.021, "height": 0.66, "rot_deg": [-90, 0, 0], "color": "#6b4a2c", "roughness": 0.85},
-			{"shape": "cylinder", "top_radius": 0.0225, "bottom_radius": 0.0225, "height": 0.14, "pos": [0, 0, 0.23], "rot_deg": [-90, 0, 0], "color": "#2f2a26", "roughness": 0.95},
-			{"shape": "box", "size": [0.05, 0.075, 0.055], "pos": [0, 0, -0.29], "color": "#6f7a82", "metallic": 0.75, "roughness": 0.42},
-			{"shape": "box", "size": [0.032, 0.13, 0.036], "pos": [0, -0.092, -0.283], "rot_deg": [-10, 0, 0], "color": "#7f8a92", "metallic": 0.8, "roughness": 0.36},
-			{"shape": "box", "size": [0.022, 0.1, 0.024], "pos": [0, -0.196, -0.26], "rot_deg": [-19, 0, 0], "color": "#9aa5ad", "metallic": 0.85, "roughness": 0.28},
-			{"shape": "box", "size": [0.032, 0.13, 0.036], "pos": [0, 0.092, -0.283], "rot_deg": [10, 0, 0], "color": "#7f8a92", "metallic": 0.8, "roughness": 0.36},
-			{"shape": "box", "size": [0.05, 0.09, 0.016], "pos": [0, 0.19, -0.262], "rot_deg": [19, 0, 0], "color": "#9aa5ad", "metallic": 0.85, "roughness": 0.28}],
-			"grip": [0, 0, 0.19], "hands": {"right": {"at": [0, 0, 0.19]}, "left": {"at": [0, 0, 0.29]}}, "view": {"grip_at": [0.17, -0.2, -0.44], "rot_deg": [52, 24, 0]}},
-		"knife": {"parts": [{"file": "quaternius_zombies/Knife.gltf", "rot_deg": [0, 180, 90]}], "scale": 0.39, "grip": [0, 0.029, 0.1], "swing": "thrust", "view": {"grip_at": [0.19, -0.17, -0.44], "rot_deg": [50, 20, 180]}},
-		"fire_axe": {"parts": [{"file": "quaternius_zombies/Axe.gltf", "rot_deg": [0, 180, 90]}], "scale": 0.52, "grip": [0, 0.022, 0.17], "hands": {"right": {"at": [0, 0.022, 0.17]}, "left": {"at": [0, 0.022, 0.28]}}, "view": {"grip_at": [0.16, -0.2, -0.46], "rot_deg": [52, 30, 170]}},
-		"barbed_bat": {"parts": [{"file": "quaternius_zombies/WoodenBat_Barbed.gltf", "rot_deg": [0, 180, 0]}], "scale": 0.6, "grip": [-0.003, 0.056, 0.2], "hands": {"right": {"at": [-0.003, 0.056, 0.2]}, "left": {"at": [-0.003, 0.056, 0.31]}}, "view": {"grip_at": [0.16, -0.2, -0.46], "rot_deg": [52, 30, 0]}},
-		"pistol": {"parts": [{"file": "quaternius_zombies/Pistol.gltf", "rot_deg": [0, 180, 0]}], "scale": 0.26, "view": {"pos": [0.12, -0.2, -0.5], "rot_deg": [2, 3, 0]}, "muzzle": [0.5, 0.78, 0.41], "hands": {"right": {"at": [0.004, 0.03, 0.095], "thumb": [0, 1, -0.15]}, "left": {"at": [-0.012, 0.02, 0.085], "thumb": [0.1, 1, -0.2]}, "magazine": {"at": [0.0, -0.03, 0.09], "thumb": [0, 1, 0]}}},
-		"shotgun": {"parts": [{"file": "quaternius_zombies/Shotgun.gltf", "rot_deg": [0, 180, 0]}], "scale": 0.62, "view": {"pos": [0.17, -0.3, -0.47], "rot_deg": [2, 3, 0]}, "hands": {"right": {"at": [0, 0.1, 0.14], "thumb": [0, 0.8, -0.6]}, "left": {"at": [0, 0.13, -0.14], "thumb": [0.1, 0.1, -1]}, "magazine": {"at": [0, 0.1, 0.0], "thumb": [0.3, 0.3, -1]}}},
-		"rifle": {"parts": [{"file": "quaternius_zombies/Rifle.gltf", "rot_deg": [0, 180, 0]}], "scale": 0.45, "view": {"pos": [0.17, -0.3, -0.46], "rot_deg": [2, 3, 0]}, "hands": {"right": {"at": [0, 0.085, 0.105], "thumb": [0, 1, -0.2]}, "left": {"at": [0, 0.155, -0.17], "thumb": [0.1, 0.1, -1]}, "magazine": {"at": [0, 0.04, -0.045], "thumb": [0, 1, 0]}}},
-		"sniper_rifle": {"parts": [{"file": "quaternius_zombies/Rifle.gltf", "rot_deg": [0, 180, 0]}], "scale": 0.47, "muzzle": [0.5, 0.64, 0], "extra": [
-			{"shape": "cylinder", "top_radius": 0.0105, "bottom_radius": 0.0125, "height": 0.25, "pos": [0, 0.188, -0.5], "rot_deg": [-90, 0, 0], "color": "#2a2f33", "metallic": 0.7, "roughness": 0.4},
-			{"shape": "cylinder", "top_radius": 0.017, "bottom_radius": 0.017, "height": 0.06, "pos": [0, 0.188, -0.645], "rot_deg": [-90, 0, 0], "color": "#1d2023", "metallic": 0.7, "roughness": 0.4},
-			{"shape": "cylinder", "top_radius": 0.0165, "bottom_radius": 0.0165, "height": 0.12, "pos": [0, 0.188, -0.43], "rot_deg": [-90, 0, 0], "color": "#59603f", "metallic": 0.0, "roughness": 0.95},
-			{"shape": "cylinder", "top_radius": 0.0135, "bottom_radius": 0.0135, "height": 0.25, "pos": [0, 0.262, 0.0], "rot_deg": [-90, 0, 0], "color": "#1b1d1f", "metallic": 0.4, "roughness": 0.5},
-			{"shape": "cylinder", "top_radius": 0.023, "bottom_radius": 0.0135, "height": 0.035, "pos": [0, 0.262, -0.14], "rot_deg": [-90, 0, 0], "color": "#1b1d1f", "metallic": 0.4, "roughness": 0.5},
-			{"shape": "cylinder", "top_radius": 0.023, "bottom_radius": 0.023, "height": 0.05, "pos": [0, 0.262, -0.182], "rot_deg": [-90, 0, 0], "color": "#1b1d1f", "metallic": 0.4, "roughness": 0.5},
-			{"shape": "cylinder", "top_radius": 0.0195, "bottom_radius": 0.0195, "height": 0.055, "pos": [0, 0.262, 0.14], "rot_deg": [-90, 0, 0], "color": "#1b1d1f", "metallic": 0.4, "roughness": 0.5},
-			{"shape": "cylinder", "top_radius": 0.0195, "bottom_radius": 0.0195, "height": 0.002, "pos": [0, 0.262, -0.2075], "rot_deg": [-90, 0, 0], "color": "#35506b", "metallic": 0.2, "roughness": 0.15},
-			{"shape": "cylinder", "top_radius": 0.0165, "bottom_radius": 0.0165, "height": 0.002, "pos": [0, 0.262, 0.1685], "rot_deg": [-90, 0, 0], "color": "#35506b", "metallic": 0.2, "roughness": 0.15},
-			{"shape": "cylinder", "top_radius": 0.009, "bottom_radius": 0.009, "height": 0.022, "pos": [0, 0.284, 0.0], "rot_deg": [0, 0, 0], "color": "#1b1d1f", "metallic": 0.4, "roughness": 0.5},
-			{"shape": "cylinder", "top_radius": 0.009, "bottom_radius": 0.009, "height": 0.022, "pos": [0.021, 0.262, 0.0], "rot_deg": [0, 0, 90], "color": "#1b1d1f", "metallic": 0.4, "roughness": 0.5},
-			{"shape": "box", "size": [0.02, 0.04, 0.02], "pos": [0, 0.236, -0.075], "rot_deg": [0, 0, 0], "color": "#24272a", "metallic": 0.6, "roughness": 0.5},
-			{"shape": "box", "size": [0.02, 0.04, 0.02], "pos": [0, 0.236, 0.075], "rot_deg": [0, 0, 0], "color": "#24272a", "metallic": 0.6, "roughness": 0.5},
-			{"shape": "cylinder", "top_radius": 0.005, "bottom_radius": 0.005, "height": 0.2, "pos": [-0.016, 0.158, -0.4], "rot_deg": [-90, 0, 0], "color": "#2a2f33", "metallic": 0.6, "roughness": 0.45},
-			{"shape": "cylinder", "top_radius": 0.005, "bottom_radius": 0.005, "height": 0.2, "pos": [0.016, 0.158, -0.4], "rot_deg": [-90, 0, 0], "color": "#2a2f33", "metallic": 0.6, "roughness": 0.45}
-		], "view": {"pos": [0.17, -0.33, -0.44], "rot_deg": [2, 3, 0]}, "aim": {"pos": [0, -0.262, -0.34], "rot_deg": [0, 0, 0]}, "hands": {"right": {"at": [0, 0.089, 0.11], "thumb": [0, 1, -0.2]}, "left": {"at": [0, 0.162, -0.178], "thumb": [0.1, 0.1, -1]}, "magazine": {"at": [0, 0.042, -0.047], "thumb": [0, 1, 0]}}},
-		"smg": {"parts": [{"file": "quaternius_zombies/SMG.gltf", "rot_deg": [0, 180, 0]}], "scale": 0.34, "view": {"pos": [0.16, -0.25, -0.46], "rot_deg": [2, 3, 0]}, "hands": {"right": {"at": [0, 0.06, 0.1], "thumb": [0, 1, -0.2]}, "left": {"at": [0, 0.1, -0.08], "thumb": [0.1, 0.1, -1]}, "magazine": {"at": [0, 0.03, 0.0], "thumb": [0, 1, 0]}}},
-		"spear": {"parts": [{"file": "quaternius_zombies/Spear.gltf", "rot_deg": [0, 180, 0]}], "scale": 0.72, "grip": [-0.01, 0.069, 0.35], "hands": {"right": {"at": [-0.01, 0.069, 0.35]}, "left": {"at": [0, 0.069, -0.05]}}, "swing": "thrust", "view": {"grip_at": [0.2, -0.2, -0.36], "rot_deg": [8, 12, 0]}},
-		"saw_bat": {"parts": [{"file": "quaternius_zombies/WoodenBat_Saw.gltf", "rot_deg": [0, 180, 0]}], "scale": 0.6, "grip": [0, 0.062, 0.2], "hands": {"right": {"at": [0, 0.062, 0.2]}, "left": {"at": [0, 0.062, 0.31]}}, "view": {"grip_at": [0.16, -0.2, -0.46], "rot_deg": [52, 30, 90]}},
-		"pipe": {"primitive": {"shape": "cylinder", "top_radius": 0.022, "height": 0.75, "color": "#6f7a80", "metallic": 0.7, "roughness": 0.45}, "grip": [0, 0, 0.27]},
-		"wood_club": {"primitive": {"shape": "cylinder", "top_radius": 0.042, "bottom_radius": 0.022, "height": 0.65, "color": "#6e4a24"}, "grip": [0, 0, 0.23]},
+		"_comment": "손에 든 물건. model = assets/models/held의 모델(원점 = 쥔 곳, -Z = 앞, tools/art/build_held.gd). parts·height·scale은 resources와 같다(바닥 가운데가 원점). grip = 오른손이 쥐는 곳, view = 화면 자세(카메라 기준 rot_deg와 pos 또는 grip_at(쥔 곳의 위치), 없으면 hands.view), hands = 손마다 at(쥔 곳)·thumb(엄지 방향)·elbow(팔꿈치 방향, 카메라 기준), magazine = 재장전 때 왼손, swing = 휘두르는 방식(ViewModel.SWINGS), muzzle = 총구 위치(모델 상자 안 비율 [왼→오른쪽, 아래→위, 앞→뒤], 없으면 [0.5, 0.8, 0]), primitive = 모델 없는 물건용 단순 도형 하나 또는 목록(shape box·cylinder, 목록이면 pos·rot_deg로 놓음)",
+		"stone_axe": {"model": "stone_axe", "view": {"grip_at": [0.2, -0.2, -0.42], "rot_deg": [52, 22, 0]}},
+		"stone_pickaxe": {"model": "stone_pickaxe", "view": {"grip_at": [0.17, -0.2, -0.44], "rot_deg": [50, 24, 0]}},
+		"iron_axe": {"model": "iron_axe", "hands": {"right": {"at": [0, 0, 0]}, "left": {"at": [0, 0, 0.105]}}, "view": {"grip_at": [0.17, -0.2, -0.44], "rot_deg": [52, 24, 0]}},
+		"iron_pickaxe": {"model": "iron_pickaxe", "hands": {"right": {"at": [0, 0, 0]}, "left": {"at": [0, 0, 0.13]}}, "view": {"grip_at": [0.17, -0.2, -0.46], "rot_deg": [52, 24, 0]}},
+		"knife": {"model": "knife", "swing": "thrust", "view": {"grip_at": [0.19, -0.17, -0.44], "rot_deg": [50, 20, 0]}},
+		"fire_axe": {"model": "fire_axe", "hands": {"right": {"at": [0, 0, 0]}, "left": {"at": [0, 0, 0.13]}}, "view": {"grip_at": [0.16, -0.2, -0.46], "rot_deg": [52, 30, 0]}},
+		"barbed_bat": {"model": "barbed_bat", "hands": {"right": {"at": [0, 0, 0]}, "left": {"at": [0, 0, 0.105]}}, "view": {"grip_at": [0.16, -0.2, -0.46], "rot_deg": [52, 30, 0]}},
+		"pistol": {"model": "pistol", "muzzle": [0.49, 0.89, 0.01], "hands": {"right": {"pose": "trigger", "at": [0, 0, 0], "thumb": [0, 1, -0.15]}, "left": {"at": [-0.012, -0.012, -0.004], "thumb": [0.1, 1, -0.2]}, "magazine": {"at": [0, -0.05, 0], "thumb": [0, 1, 0]}}, "view": {"pos": [0.12, -0.16, -0.42], "rot_deg": [2, 3, 0]}},
+		"shotgun": {"model": "shotgun", "muzzle": [0.5, 0.875, 0], "hands": {"right": {"pose": "trigger", "at": [0, 0.014, 0.045], "thumb": [0, 0.93, -0.36]}, "left": {"pose": "support", "at": [0, 0.046, -0.325], "thumb": [0.1, 0.1, -1]}, "magazine": {"at": [0, 0.03, -0.09], "thumb": [0.3, 0.3, -1]}}, "view": {"pos": [0.15, -0.2, -0.36], "rot_deg": [2, 3, 0]}},
+		"rifle": {"model": "rifle", "muzzle": [0.35, 0.88, 0], "hands": {"right": {"pose": "trigger", "at": [0, 0, 0], "thumb": [0, 0.93, -0.36]}, "left": {"pose": "support", "at": [0, 0.03, -0.38], "thumb": [0.1, 0.1, -1]}, "magazine": {"at": [0, 0.0, -0.13], "thumb": [0, 1, 0]}}, "view": {"pos": [0.15, -0.19, -0.36], "rot_deg": [2, 3, 0]}},
+		"sniper_rifle": {"model": "sniper_rifle", "aim": {"pos": [0, -0.106, -0.32], "rot_deg": [0, 0, 0]}, "muzzle": [0.39, 0.78, 0], "hands": {"right": {"pose": "trigger", "at": [0, 0, 0], "thumb": [0, 0.93, -0.36]}, "left": {"pose": "support", "at": [0, 0.03, -0.38], "thumb": [0.1, 0.1, -1]}, "magazine": {"at": [0, 0.0, -0.13], "thumb": [0, 1, 0]}}, "view": {"pos": [0.15, -0.2, -0.36], "rot_deg": [2, 3, 0]}},
+		"smg": {"model": "smg", "muzzle": [0.29, 0.8, 0], "hands": {"right": {"pose": "trigger", "at": [0, 0, 0], "thumb": [0, 1, -0.2]}, "left": {"pose": "support", "at": [0, 0.07, -0.26], "thumb": [0.1, 0.1, -1]}, "magazine": {"at": [0, -0.05, -0.13], "thumb": [0, 1, 0]}}, "view": {"pos": [0.15, -0.19, -0.38], "rot_deg": [2, 3, 0]}},
+		"spear": {"model": "spear", "hands": {"right": {"at": [0, 0, 0]}, "left": {"at": [0, 0, -0.32]}}, "swing": "thrust", "view": {"grip_at": [0.2, -0.2, -0.36], "rot_deg": [8, 12, 0]}},
+		"saw_bat": {"model": "saw_bat", "hands": {"right": {"at": [0, 0, 0]}, "left": {"at": [0, 0, 0.105]}}, "view": {"grip_at": [0.16, -0.2, -0.46], "rot_deg": [52, 30, 0]}},
+		"pipe": {"model": "pipe"},
+		"wood_club": {"model": "wood_club"},
 		"building_plan": {"primitive": [
 			{"shape": "box", "size": [0.36, 0.25, 0.004], "color": "#2f6098", "roughness": 0.95},
 			{"shape": "box", "size": [0.32, 0.004, 0.006], "pos": [0, 0.095, 0], "color": "#cfe0ee"},
@@ -487,21 +565,7 @@
 			{"shape": "box", "size": [0.002, 0.026, 0.1], "pos": [-0.0000, 0.0160, -0.075], "rot_deg": [0, 0, 0], "color": "#2f5f94", "roughness": 1.0},
 			{"shape": "box", "size": [0.002, 0.026, 0.1], "pos": [-0.0139, -0.0080, -0.075], "rot_deg": [0, 0, 120], "color": "#c9cdd0", "roughness": 1.0},
 			{"shape": "box", "size": [0.002, 0.026, 0.1], "pos": [0.0139, -0.0080, -0.075], "rot_deg": [0, 0, 240], "color": "#c9cdd0", "roughness": 1.0}]},
-		"pipe_bomb": {"primitive": [
-			{"shape": "cylinder", "top_radius": 0.026, "bottom_radius": 0.026, "height": 0.17, "rot_deg": [-90, 0, 0], "color": "#6f777c", "metallic": 0.75, "roughness": 0.42},
-			{"shape": "cylinder", "top_radius": 0.032, "bottom_radius": 0.032, "height": 0.034, "pos": [0, 0, -0.082], "rot_deg": [-90, 0, 0], "color": "#4d5458", "metallic": 0.8, "roughness": 0.45},
-			{"shape": "cylinder", "top_radius": 0.032, "bottom_radius": 0.032, "height": 0.034, "pos": [0, 0, 0.082], "rot_deg": [-90, 0, 0], "color": "#4d5458", "metallic": 0.8, "roughness": 0.45},
-			{"shape": "cylinder", "top_radius": 0.0285, "bottom_radius": 0.0285, "height": 0.05, "pos": [0, 0, 0.012], "rot_deg": [-90, 0, 0], "color": "#8b2f24", "roughness": 0.95},
-			{"shape": "cylinder", "top_radius": 0.004, "bottom_radius": 0.004, "height": 0.05, "pos": [0, 0.006, -0.12], "rot_deg": [-68, 0, 0], "color": "#cdbb8f", "roughness": 1.0},
-			{"shape": "cylinder", "top_radius": 0.0035, "bottom_radius": 0.004, "height": 0.04, "pos": [0.004, 0.028, -0.152], "rot_deg": [-40, 0, -14], "color": "#d6c59a", "roughness": 1.0}],
-			"grip": [0, 0, 0.012], "view": {"grip_at": [0.17, -0.17, -0.4], "rot_deg": [48, 24, 0]}},
-		"hammer": {"primitive": [
-			{"shape": "cylinder", "top_radius": 0.013, "bottom_radius": 0.015, "height": 0.36, "rot_deg": [-90, 0, 0], "color": "#8a5f34"},
-			{"shape": "cylinder", "top_radius": 0.0145, "bottom_radius": 0.0165, "height": 0.13, "pos": [0, 0, 0.115], "rot_deg": [-90, 0, 0], "color": "#4b3a2a"},
-			{"shape": "box", "size": [0.036, 0.062, 0.036], "pos": [0, -0.004, -0.172], "color": "#7d848a", "metallic": 0.6, "roughness": 0.45},
-			{"shape": "cylinder", "top_radius": 0.022, "bottom_radius": 0.018, "height": 0.036, "pos": [0, -0.05, -0.172], "rot_deg": [180, 0, 0], "color": "#8f979d", "metallic": 0.7, "roughness": 0.35},
-			{"shape": "box", "size": [0.012, 0.07, 0.03], "pos": [-0.01, 0.05, -0.166], "rot_deg": [-24, 0, 4], "color": "#737a80", "metallic": 0.6, "roughness": 0.45},
-			{"shape": "box", "size": [0.012, 0.07, 0.03], "pos": [0.01, 0.05, -0.166], "rot_deg": [-24, 0, -4], "color": "#737a80", "metallic": 0.6, "roughness": 0.45}],
-			"grip": [0, 0, 0.115]}
+		"pipe_bomb": {"model": "pipe_bomb", "view": {"grip_at": [0.17, -0.17, -0.4], "rot_deg": [48, 24, 0]}},
+		"hammer": {"model": "hammer"}
 	}
 }

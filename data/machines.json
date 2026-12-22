@@ -44,11 +44,11 @@
 			"power_in": 5, "door_opener": {"reach": 2.8, "sense": 2.6, "close_after": 1.0}, "min_power": 0.5
 		},
 		"power_pole": {
-			"name": "전선주", "desc": "떨어진 기계까지 전기를 이음", "size": [0.3, 4.0, 0.3], "color": "#6b5136",
+			"coat": "timber", "name": "전선주", "desc": "떨어진 기계까지 전기를 이음", "size": [0.3, 4.0, 0.3], "color": "#6b5136",
 			"link_range": 12.0
 		},
 		"drill": {
-			"name": "채굴기", "desc": "전기로 땅에서 돌과 고철을 캐냄", "size": [1.6, 2.2, 1.6], "color": "#8a6d1f",
+			"name": "채굴기", "desc": "전기로 땅에서 돌과 고철을 캐냄", "size": [1.6, 2.2, 1.6], "color": "#7f6c3c",
 			"power_in": 20, "cycle": 6.0, "produce": {"stone": 1}, "bonus_every": 4, "bonus": {"scrap_metal": 1},
 			"buffer": 50, "ground_only": true
 		},
@@ -65,29 +65,29 @@
 			"power_in": 15, "station": "purifier", "buffer": 20
 		},
 		"smelter": {
-			"name": "제련기", "desc": "전기로 고철과 광석을 녹임", "size": [1.6, 1.8, 1.6], "color": "#7d6a5e",
+			"name": "제련기", "desc": "전기로 고철과 광석을 녹임", "size": [1.6, 1.8, 1.6], "color": "#6e655c",
 			"power_in": 25, "station": "smelter", "buffer": 50
 		},
 		"assembler": {
-			"name": "자동 제작기", "desc": "전기로 정한 물건을 스스로 만듦", "size": [2.0, 1.6, 2.0], "color": "#4f6b5a",
+			"name": "자동 제작기", "desc": "전기로 정한 물건을 스스로 만듦", "size": [2.0, 1.6, 2.0], "color": "#59675d",
 			"power_in": 30, "station": "assembler", "hand_recipes": true, "buffer": 50
 		},
 		"storage": {
-			"name": "보관함", "desc": "물건을 넣어 두는 상자", "size": [1.4, 1.0, 0.9], "color": "#7a5a35",
+			"coat": "timber", "name": "보관함", "desc": "물건을 넣어 두는 상자", "size": [1.4, 1.0, 0.9], "color": "#7a5a35",
 			"capacity": 300
 		},
 		"caretaker": {
-			"name": "기지 관리함", "desc": "넣어 둔 재료로 둘레의 부서진 건축물을 저절로 고침", "size": [1.1, 1.5, 0.55], "color": "#6d5233",
+			"coat": "timber", "name": "기지 관리함", "desc": "넣어 둔 재료로 둘레의 부서진 건축물을 저절로 고침", "size": [1.1, 1.5, 0.55], "color": "#6d5233",
 			"capacity": 400, "accept_items": ["wood", "stone", "scrap_metal", "metal_plate", "cloth"],
 			"caretaker": {"radius": 18.0, "rate": 0.04, "quiet": 20.0}
 		},
 		"turret": {
-			"name": "자동 포탑", "desc": "가까운 좀비를 쏨. 탄약과 전기 필요", "size": [1.0, 1.5, 1.0], "color": "#59626b",
+			"name": "자동 포탑", "desc": "가까운 좀비를 쏨. 탄약과 전기 필요", "size": [1.0, 1.5, 1.0], "color": "#5d6262",
 			"power_in": 15, "ammo": "ammo", "buffer": 100,
 			"range": 20.0, "damage": 22.0, "interval": 0.5, "noise": 14.0, "min_power": 0.5
 		},
 		"electric_fence": {
-			"name": "전기 울타리", "desc": "닿은 좀비를 감전시키고 잠깐 멈추게 함", "size": [2.4, 1.5, 0.2], "color": "#6b4f33",
+			"coat": "timber", "name": "전기 울타리", "desc": "닿은 좀비를 감전시키고 잠깐 멈추게 함", "size": [2.4, 1.5, 0.2], "color": "#6b4f33",
 			"power_in": 8, "fence": {"damage": 14.0, "every": 0.8, "stun": 0.45}, "min_power": 0.5
 		},
 		"sensor": {
@@ -125,13 +125,13 @@
 			"rain": {"item": "rain_water", "sec_per_item": 40.0}, "buffer": 10
 		},
 		"garden": {
-			"name": "텃밭", "desc": "물을 주면 감자가 자람", "size": [2.0, 0.35, 2.0], "color": "#6b4f33", "ground_only": true,
+			"coat": "timber", "name": "텃밭", "desc": "물을 주면 감자가 자람", "size": [2.0, 0.35, 2.0], "color": "#6b4f33", "ground_only": true,
 			"garden": {"seed": "potato", "seed_count": 1, "yield": 4, "grow_sec": 720.0,
 				"water": {"rain_water": 360.0, "river_water": 360.0, "boiled_water": 360.0, "water_bottle": 360.0}, "water_max": 720.0},
 			"buffer": 20
 		},
 		"bed": {
-			"name": "침대", "desc": "자면서 피로를 풂",
+			"coat": "timber", "name": "침대", "desc": "자면서 피로를 풂",
 			"size": [1.1, 0.5, 2.1],
 			"color": "#6b4f33",
 			"bed": true

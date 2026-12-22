@@ -65,13 +65,10 @@ func _ready() -> void:
 	var boxes: Array = []
 	for n in get_tree().get_nodes_in_group("structures"):
 		var piece := n as StructurePiece
-		for b: Dictionary in piece.nav_boxes():
-			var xf: Transform3D = b["xform"]
-			var hs: Vector3 = b["size"] * 0.5
+		for b: Dictionary in piece.nav_solids():
 			var pts: Array = []
-			for q: Vector2 in [Vector2(-hs.x, -hs.z), Vector2(hs.x, -hs.z), Vector2(hs.x, hs.z), Vector2(-hs.x, hs.z)]:
-				var w := xf * Vector3(q.x, 0, q.y)
-				pts.append([w.x, w.z])
+			for q in TerrainChunk.ground_outline(b["verts"], 0.0):
+				pts.append([q.x, q.y])
 			boxes.append({"type": piece.type, "pts": pts, "walkable": piece.is_nav_walkable()})
 	var paths: Array = []
 	for from: Vector3 in [Vector3(C.x + 1.0, h, C.z - 12.0), Vector3(C.x + 9.0, h, C.z - 8.0)]:

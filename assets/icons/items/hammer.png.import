@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://b76bwj1l6nfqt"
+path="res://.godot/imported/hammer.png-ec1fc720d50c2e8bfcc082a83cef669e.image"
+
+[deps]
+
+source_file="res://assets/icons/items/hammer.png"
+dest_files=["res://.godot/imported/hammer.png-ec1fc720d50c2e8bfcc082a83cef669e.image"]
+
+[params]
+

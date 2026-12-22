@@ -1,17 +1,13 @@
-## 건축 부품 정의(data/structures.json)와 부품 모양·연결 지점(소켓).
-## 모든 길이는 m. 격자 3m, 벽 높이 3m.
-## 부품 기준점: 토대·바닥 = 윗면 가운데, 벽류·계단·가시 = 바닥 가운데, 문 = 경첩 쪽 아래.
+## 건축 부품 정의(data/structures.json): 이름·종류(class)·등급별 재료와 내구도·메뉴 순서.
+## 모양과 연결 지점은 PieceShapes, 겉모습은 PieceLook.
 extends Node
 
 const DEFAULT_PATH := "res://data/structures.json"
-const G := 3.0
-const H := 3.0
-const T := 0.2
-const FLOOR_T := 0.2
-const DOOR_W := 1.2
-const DOOR_H := 2.2
-const STAIR_STEPS := 10
-const STAIR_W := 2.2
+const G := PieceShapes.G
+const H := PieceShapes.H
+const DOOR_W := PieceShapes.DOOR_W
+## 등급을 따로 정하지 않고 바로 놓을 때(도구·시험) 쓰는 등급. 플레이어가 놓는 것은 항상 첫 등급.
+const DEFAULT_TIER := "wood"
 const CONVEYOR := "conveyor"
 
 var pieces: Dictionary = {}
@@ -39,7 +35,7 @@ func load_from_dict(d: Dictionary) -> bool:
 	repair_cost_ratio = float(d.get("repair_cost_ratio", 0.5))
 	for t: String in d.get("tiers", {}):
 		var td: Dictionary = d["tiers"][t]
-		tiers[t] = {"name": str(td.get("name", t)), "hp_mult": float(td.get("hp_mult", 1.0)), "color": Color.from_string(str(td.get("color", "#888888")), Color.GRAY), "surface": str(td.get("surface", ""))}
+		tiers[t] = {"name": str(td.get("name", t)), "hp_mult": float(td.get("hp_mult", 1.0)), "color": Color.from_string(str(td.get("color", "#888888")), Color.GRAY), "surface": str(td.get("surface", "")), "trim": str(td.get("trim", td.get("surface", "")))}
 	for t: Variant in tier_order:
 		if not tiers.has(t):
 			load_errors.append("tier_order에 정의 없는 등급 %s" % t)
@@ -87,6 +83,14 @@ func piece_name(type: String) -> String:
 	return L.t(str(pieces.get(type, {}).get("name", type)))
 
 
+## 원형 메뉴에 보이는 한 줄 설명.
+func piece_desc(type: String) -> String:
+	if type == CONVEYOR:
+		return L.t(str(MachineDB.conveyor.get("desc", "")))
+	var d: Dictionary = MachineDB.get_def(type) if piece_class(type) == "machine" else pieces.get(type, {})
+	return L.t(str(d["desc"])) if d.has("desc") else ""
+
+
 func piece_class(type: String) -> String:
 	return str(pieces.get(type, {}).get("class", ""))
 
@@ -108,6 +112,11 @@ func tier_surface(tier: String) -> String:
 	return str(tiers.get(tier, {}).get("surface", ""))
 
 
+## 테두리·장식 표면 이름.
+func tier_trim(tier: String) -> String:
+	return str(tiers.get(tier, {}).get("trim", ""))
+
+
 ## 이 부품이 가질 수 있는 등급(낮은 것부터).
 func tiers_for(type: String) -> Array:
 	var out: Array = []
@@ -121,6 +130,16 @@ func tiers_for(type: String) -> Array:
 func first_tier(type: String) -> String:
 	var ts := tiers_for(type)
 	return ts[0] if not ts.is_empty() else ""
+
+
+func default_tier(type: String) -> String:
+	return DEFAULT_TIER if tiers_for(type).has(DEFAULT_TIER) else first_tier(type)
+
+
+## 지금보다 높은 등급들(낮은 것부터). 망치 메뉴는 이 가운데 아무 등급이나 바로 고를 수 있다.
+func higher_tiers(type: String, tier: String) -> Array:
+	var ts := tiers_for(type)
+	return ts.slice(ts.find(tier) + 1)
 
 
 func next_tier(type: String, tier: String) -> String:
@@ -148,108 +167,33 @@ static func cost_text(c: Dictionary) -> String:
 	return ", ".join(parts)
 
 
-## 부품 모양: 상자 목록 [{size, xform}] (부품 기준점 기준). depth는 토대 깊이.
-func boxes(type: String, depth := 1.0) -> Array:
-	match type:
-		"foundation":
-			return [_b(Vector3(G, depth, G), Vector3(0, -depth * 0.5, 0))]
-		"wall":
-			return [_b(Vector3(G, H, T), Vector3(0, H * 0.5, 0))]
-		"doorway":
-			var side := (G - DOOR_W) * 0.5
-			return [
-				_b(Vector3(side, H, T), Vector3(-(DOOR_W + side) * 0.5, H * 0.5, 0)),
-				_b(Vector3(side, H, T), Vector3((DOOR_W + side) * 0.5, H * 0.5, 0)),
-				_b(Vector3(DOOR_W, H - DOOR_H, T), Vector3(0, (H + DOOR_H) * 0.5, 0)),
-			]
-		"window":
-			var side := (G - DOOR_W) * 0.5
-			return [
-				_b(Vector3(side, H, T), Vector3(-(DOOR_W + side) * 0.5, H * 0.5, 0)),
-				_b(Vector3(side, H, T), Vector3((DOOR_W + side) * 0.5, H * 0.5, 0)),
-				_b(Vector3(DOOR_W, 1.0, T), Vector3(0, 0.5, 0)),
-				_b(Vector3(DOOR_W, 1.0, T), Vector3(0, 2.5, 0)),
-			]
-		"floor":
-			return [_b(Vector3(G, FLOOR_T, G), Vector3(0, -FLOOR_T * 0.5, 0))]
-		"stairs":
-			var out: Array = []
-			var step_h := H / STAIR_STEPS
-			var step_d := G / STAIR_STEPS
-			for i in STAIR_STEPS:
-				var top := (i + 1) * step_h
-				out.append(_b(Vector3(STAIR_W, top, step_d), Vector3(0, top * 0.5, G * 0.5 - (i + 0.5) * step_d)))
-			return out
-		"door":
-			return [_b(Vector3(DOOR_W - 0.02, DOOR_H - 0.02, 0.08), Vector3((DOOR_W - 0.02) * 0.5 + 0.01, (DOOR_H - 0.02) * 0.5, 0))]
-		"spikes":
-			return [_b(Vector3(2.4, 0.9, 0.5), Vector3(0, 0.45, 0))]
-	if piece_class(type) == "machine":
-		return machine_boxes(type)
-	return []
+## 부품의 충돌 덩어리들(PieceShapes.solids 형식).
+func solids(type: String, depth := 1.0, sides := 0) -> Array:
+	return machine_solids(type) if piece_class(type) == "machine" else PieceShapes.solids(type, depth, sides)
 
 
 ## 기계 충돌 상자(기준점 = 바닥 가운데).
-func machine_boxes(type: String) -> Array:
+func machine_solids(type: String) -> Array:
 	var sz := MachineDB.size_of(type)
-	match type:
-		"solar_panel":
-			return [_b(Vector3(0.25, sz.y - 0.15, 0.25), Vector3(0, (sz.y - 0.15) * 0.5, 0)),
-				_b(Vector3(sz.x, 0.12, sz.z), Vector3(0, sz.y - 0.06, 0))]
-	return [_b(sz, Vector3(0, sz.y * 0.5, 0))]
+	if type == "solar_panel":
+		return [PieceShapes.box(Vector3(0.25, sz.y - 0.15, 0.25), Vector3(0, (sz.y - 0.15) * 0.5, 0)),
+			PieceShapes.box(Vector3(sz.x, 0.12, sz.z), Vector3(0, sz.y - 0.06, 0))]
+	return [PieceShapes.box(sz, Vector3(0, sz.y * 0.5, 0))]
 
 
-## 겹침 검사용 상자(이웃 부품과 맞닿는 면은 피하도록 조금 줄임).
-func query_box(type: String) -> Dictionary:
-	match type:
-		"foundation":
-			return _b(Vector3(G - 0.1, 2.4, G - 0.1), Vector3(0, 1.25, 0))
-		"wall", "doorway", "window":
-			# 위쪽 0.3m는 비움(벽 위에 걸친 바닥과 닿지 않게)
-			return _b(Vector3(G - 0.5, H - 0.4, T - 0.06), Vector3(0, (H - 0.3) * 0.5 + 0.05, 0))
-		"floor":
-			return _b(Vector3(G - 0.5, FLOOR_T - 0.06, G - 0.5), Vector3(0, -FLOOR_T * 0.5, 0))
-		"stairs":
-			return _b(Vector3(STAIR_W - 0.1, H - 0.2, G - 0.5), Vector3(0, H * 0.5, 0))
-		"door":
-			return _b(Vector3(DOOR_W - 0.1, DOOR_H - 0.1, 0.06), Vector3(DOOR_W * 0.5, DOOR_H * 0.5, 0))
-		"spikes":
-			return _b(Vector3(2.3, 0.6, 0.45), Vector3(0, 0.6, 0))
+## 겹침 검사용 덩어리(이웃 부품과 맞닿는 면은 피하도록 조금 줄임).
+func query_solids(type: String) -> Array:
 	if piece_class(type) == "machine":
 		# 아래 0.45m는 비움(바닥·완만한 경사와 닿지 않게)
 		var sz := MachineDB.size_of(type)
 		var h := maxf(sz.y - 0.5, 0.2)
-		return _b(Vector3(maxf(sz.x - 0.1, 0.2), h, maxf(sz.z - 0.1, 0.2)), Vector3(0, 0.45 + h * 0.5, 0))
-	return {}
+		return [PieceShapes.box(Vector3(maxf(sz.x - 0.1, 0.2), h, maxf(sz.z - 0.1, 0.2)), Vector3(0, 0.45 + h * 0.5, 0))]
+	return PieceShapes.query_solids(type, piece_class(type))
 
 
-## 이 부품 위에 붙일 수 있는 자리: 부품 종류(class)별 [{"xform": 지역 Transform3D, "flip": 180도 회전 허용}]
-func sockets(type: String, cls: String) -> Array:
-	var out: Array = []
-	var pc := piece_class(type)
-	match pc:
-		"foundation", "floor":
-			if cls == pc:
-				for v: Vector3 in [Vector3(G, 0, 0), Vector3(-G, 0, 0), Vector3(0, 0, G), Vector3(0, 0, -G)]:
-					out.append({"xform": Transform3D(Basis(), v), "flip": false})
-			elif cls == "wall":
-				out.append({"xform": Transform3D(Basis(), Vector3(0, 0, G * 0.5)), "flip": true})
-				out.append({"xform": Transform3D(Basis(), Vector3(0, 0, -G * 0.5)), "flip": true})
-				out.append({"xform": Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(G * 0.5, 0, 0)), "flip": true})
-				out.append({"xform": Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-G * 0.5, 0, 0)), "flip": true})
-			elif cls == "stairs":
-				for q in 4:
-					out.append({"xform": Transform3D(Basis(Vector3.UP, q * PI * 0.5), Vector3.ZERO), "flip": false})
-		"wall":
-			if cls == "wall":
-				out.append({"xform": Transform3D(Basis(), Vector3(0, H, 0)), "flip": true})
-			elif cls == "floor":
-				out.append({"xform": Transform3D(Basis(), Vector3(0, H, G * 0.5)), "flip": false})
-				out.append({"xform": Transform3D(Basis(), Vector3(0, H, -G * 0.5)), "flip": false})
-			elif cls == "door" and type == "doorway":
-				out.append({"xform": Transform3D(Basis(), Vector3(-DOOR_W * 0.5, 0, 0)), "flip": false})
-				out.append({"xform": Transform3D(Basis(Vector3.UP, PI), Vector3(DOOR_W * 0.5, 0, 0)), "flip": false})
-	return out
+## type 부품에 child 부품을 붙일 수 있는 자리들(PieceShapes.sockets 형식).
+func sockets(type: String, child: String) -> Array:
+	return PieceShapes.sockets(type, piece_class(type), child, piece_class(child))
 
 
 ## 지형(또는 건물이 아닌 바닥) 위에 자유롭게 놓을 수 있는 부품.
@@ -260,7 +204,3 @@ func is_free_placeable(type: String) -> bool:
 ## 다른 부품의 지지 없이 서는 부품(땅에 박힘).
 func is_grounded(type: String) -> bool:
 	return piece_class(type) in ["foundation", "spikes"]
-
-
-static func _b(size: Vector3, center: Vector3) -> Dictionary:
-	return {"size": size, "xform": Transform3D(Basis(), center)}

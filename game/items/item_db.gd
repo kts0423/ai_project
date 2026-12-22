@@ -60,6 +60,7 @@ func load_from_json_text(text: String) -> bool:
 			"tool": _dict_or_empty(raw.get("tool")),
 			"gun": _dict_or_empty(raw.get("gun")),
 			"durability": maxi(0, int(raw.get("durability", 0))),
+			"build_tool": str(raw.get("build_tool", "")),
 		}
 		if _items[id]["durability"] > 0 and max_stack != 1:
 			load_errors.append("%s: 내구도가 있는 물건은 max_stack 1이어야 함" % id)
@@ -144,6 +145,19 @@ func get_weapon(id: String) -> Dictionary:
 
 func get_tool(id: String) -> Dictionary:
 	return _items[id]["tool"] if _items.has(id) else {}
+
+
+## 건축 도구 종류: "plan"(설계도), "hammer"(망치). 아니면 "".
+func get_build_tool(id: String) -> String:
+	return str(_items[id]["build_tool"]) if _items.has(id) else ""
+
+
+## 그 종류의 건축 도구 아이템 이름(id). 없으면 "".
+func find_build_tool(tool: String) -> String:
+	for id: String in _items:
+		if _items[id]["build_tool"] == tool:
+			return id
+	return ""
 
 
 ## 총 능력치(damage, pellets, spread_deg, range, cooldown, magazine, reload, ammo, noise, headshot). 총이 아니면 빈 Dictionary.

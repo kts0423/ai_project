@@ -265,7 +265,7 @@ func _update_view_bob(delta: float) -> void:
 func _process(delta: float) -> void:
 	view_model.visible = not stats.dead
 	view_model.set_reload(1.0 - reload_left / _reload_time if is_reloading() else -1.0)
-	if use_device_input and not _ui_blocking and not stats.dead:
+	if use_device_input and not _ui_blocking and not stats.dead and not build.menu_open():
 		apply_stick_look(Input.get_vector("look_left", "look_right", "look_up", "look_down"), delta)
 
 
@@ -520,6 +520,7 @@ func save_state() -> Dictionary:
 		"gun_mag": gun_mag.duplicate(),
 		"tech": tech.to_dict(),
 		"objectives": objectives.to_dict(),
+		"build_tools": true,
 	}
 
 
@@ -547,6 +548,12 @@ func load_state(data: Dictionary) -> void:
 			var g := ItemDB.get_gun(id)
 			if not g.is_empty():
 				gun_mag[id] = clampi(int(mags[id]), 0, int(g["magazine"]))
+	if not data.has("build_tools"):
+		# v0.32까지는 건축에 도구가 필요 없었다: 예전 저장에는 설계도와 망치를 넣어 준다
+		for tool: String in ["plan", "hammer"]:
+			var tool_id := ItemDB.find_build_tool(tool)
+			if inventory.count_item(tool_id) == 0:
+				inventory.add_item(tool_id, 1)
 	cancel_reload()
 	var eq := str(data.get("equipped", ""))
 	set_equipped(eq if inventory.count_item(eq) > 0 else "")

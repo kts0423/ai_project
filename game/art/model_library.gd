@@ -173,22 +173,38 @@ static func machine_parts(type: String) -> Array:
 	return _variants[key]
 
 
-## 모델 파일이 없는 손 무기(쇠파이프·나무 몽둥이)용 단순 원기둥 {shape, top_radius, bottom_radius, height, color, metallic}.
-## 다른 손 모델처럼 앞(-Z)으로 뻗고 가운데가 원점이다(top 쪽이 앞).
-static func primitive_parts(p: Dictionary) -> Array:
-	if str(p.get("shape", "")) != "cylinder":
-		return []
-	var m := CylinderMesh.new()
-	m.top_radius = float(p.get("top_radius", 0.03))
-	m.bottom_radius = float(p.get("bottom_radius", m.top_radius))
-	m.height = float(p.get("height", 0.8))
-	m.radial_segments = 8  # 기본값(64)은 삼각형이 너무 많다
-	m.rings = 1
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color.from_string(str(p.get("color", "#808080")), Color.GRAY)
-	mat.metallic = float(p.get("metallic", 0.0))
-	mat.roughness = float(p.get("roughness", 0.8))
-	return [{"mesh": m, "xform": Transform3D(Basis(Vector3.RIGHT, -PI / 2), Vector3.ZERO), "material": mat}]
+## 모델 파일이 없는 손 물건용 단순 도형. 하나(Dictionary)면 앞(-Z)으로 뻗은 원기둥(top 쪽이 앞),
+## 목록이면 도형마다 pos·rot_deg로 놓는다. 모르는 모양이 있으면 [].
+static func primitive_parts(p: Variant) -> Array:
+	var out: Array = []
+	for d: Dictionary in (p if p is Array else [p]):
+		var mesh := _primitive_mesh(d)
+		if mesh == null:
+			return []
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color.from_string(str(d.get("color", "#808080")), Color.GRAY)
+		mat.metallic = float(d.get("metallic", 0.0))
+		mat.roughness = float(d.get("roughness", 0.8))
+		var rot := _vec(d["rot_deg"]) * (PI / 180.0) if p is Array and d.has("rot_deg") else (Vector3.ZERO if p is Array else Vector3(-PI / 2, 0, 0))
+		out.append({"mesh": mesh, "xform": Transform3D(Basis.from_euler(rot), _vec(d.get("pos"))), "material": mat})
+	return out
+
+
+static func _primitive_mesh(d: Dictionary) -> Mesh:
+	match str(d.get("shape", "")):
+		"cylinder":
+			var m := CylinderMesh.new()
+			m.top_radius = float(d.get("top_radius", 0.03))
+			m.bottom_radius = float(d.get("bottom_radius", m.top_radius))
+			m.height = float(d.get("height", 0.8))
+			m.radial_segments = 8 if m.height > 0.5 else 12  # 기본값(64)은 삼각형이 너무 많다
+			m.rings = 1
+			return m
+		"box":
+			var b := BoxMesh.new()
+			b.size = _vec(d.get("size"))
+			return b
+	return null
 
 
 ## 손에 든 물건의 화면 자세(카메라 기준 WeaponView 변환). view의 pos = 물건 원점 위치, grip_at = 쥔 곳(held.grip)의 위치.

@@ -19,6 +19,7 @@ const DEFAULT_KEYS := {
 	"respawn": [KEY_R],
 	"reload": [KEY_R],
 	"toggle_build": [KEY_B],
+	"toggle_hammer": [KEY_H],
 	"rotate_piece": [KEY_R],
 	"upgrade_piece": [KEY_U],
 	"repair_piece": [KEY_G],
@@ -39,6 +40,7 @@ const DEFAULT_KEYS := {
 
 const DEFAULT_MOUSE := {
 	"attack": [MOUSE_BUTTON_LEFT],
+	"build_menu": [MOUSE_BUTTON_RIGHT],
 	"build_next": [MOUSE_BUTTON_WHEEL_DOWN],
 	"build_prev": [MOUSE_BUTTON_WHEEL_UP],
 }
@@ -55,6 +57,7 @@ const DEFAULT_PAD := {
 	"look_up": [["axis", JOY_AXIS_RIGHT_Y, -1.0]],
 	"look_down": [["axis", JOY_AXIS_RIGHT_Y, 1.0]],
 	"attack": [["axis", JOY_AXIS_TRIGGER_RIGHT, 1.0]],
+	"build_menu": [["axis", JOY_AXIS_TRIGGER_LEFT, 1.0]],
 	"jump": [["button", JOY_BUTTON_A]],
 	"respawn": [["button", JOY_BUTTON_A]],
 	"sprint": [["button", JOY_BUTTON_LEFT_STICK]],
@@ -83,9 +86,10 @@ const UI_PAD := {
 const REBINDABLE := [
 	["move_forward", "앞으로"], ["move_back", "뒤로"], ["move_left", "왼쪽"], ["move_right", "오른쪽"],
 	["jump", "점프"], ["sprint", "달리기"], ["interact", "줍기·채집·뒤지기·열기"], ["reload", "재장전"],
-	["toggle_inventory", "인벤토리"], ["toggle_crafting", "제작·연구"], ["toggle_build", "건축 모드"],
-	["build_category", "건축/기계 메뉴 바꾸기"], ["rotate_piece", "건축: 회전"], ["upgrade_piece", "건축: 강화"],
-	["repair_piece", "건축: 수리"], ["demolish_piece", "건축: 철거"], ["quick_save", "빠른 저장"], ["quick_load", "빠른 불러오기"],
+	["toggle_inventory", "인벤토리"], ["toggle_crafting", "제작·연구"], ["toggle_build", "건축 설계도 들기"],
+	["toggle_hammer", "건축 망치 들기"],
+	["build_category", "설계도: 건축/기계 목록"], ["rotate_piece", "건축: 회전"], ["upgrade_piece", "망치: 강화"],
+	["repair_piece", "망치: 수리"], ["demolish_piece", "망치: 철거"], ["quick_save", "빠른 저장"], ["quick_load", "빠른 불러오기"],
 ]
 
 ## 스틱이 이만큼 기울어야 입력으로 본다

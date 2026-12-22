@@ -783,8 +783,8 @@ func _on_focus_changed(prompt: String) -> void:
 func refresh_help() -> void:
 	var k := InputSetup.first_key
 	var move := "%s%s%s%s" % [k.call("move_forward"), k.call("move_left"), k.call("move_back"), k.call("move_right")]
-	_help.text = L.t("%s 이동 · %s 달리기 · %s 점프 · 좌클릭 공격 · %s 재장전 · %s 줍기/채집/뒤지기 · %s 건축 · %s 인벤토리 · %s 제작 · %s 저장 · %s 불러오기 · F3 정보 · Esc 메뉴") % [
-		move, k.call("sprint"), k.call("jump"), k.call("reload"), k.call("interact"), k.call("toggle_build"),
+	_help.text = L.t("%s 이동 · %s 달리기 · %s 점프 · 좌클릭 공격 · %s 재장전 · %s 줍기/채집/뒤지기 · %s 설계도 · %s 망치 · %s 인벤토리 · %s 제작 · %s 저장 · %s 불러오기 · F3 정보 · Esc 메뉴") % [
+		move, k.call("sprint"), k.call("jump"), k.call("reload"), k.call("interact"), k.call("toggle_build"), k.call("toggle_hammer"),
 		k.call("toggle_inventory"), k.call("toggle_crafting"), k.call("quick_save"), k.call("quick_load")]
 
 
@@ -921,7 +921,7 @@ func _process(delta: float) -> void:
 			else:
 				refresh_machine()
 	var bm: BuildMode = pl.get("build") if pl != null else null
-	_build_label.visible = bm != null and bm.active
+	_build_label.visible = bm != null and bm.active and not bm.menu_open()
 	if _build_label.visible:
 		_build_label.text = "\n".join(bm.status_lines())
 	if pl != null and pl.get("stats") != null:

@@ -347,7 +347,8 @@ func test_grass_hidden_under_structures_and_back_after_removal() -> void:
 			hidden_again += b
 	assert_eq(hidden_again, hidden, "다시 만든 풀도 토대 밑은 숨김")
 	# 2층 높이 상자는 풀을 가리지 않음
-	var high := [{"size": Vector3(3, 0.2, 3), "xform": Transform3D(Basis(), Vector3(C.x - o.x, h + 3.0, C.z - o.z)), "walkable": true}]
+	var slab := PieceShapes.box(Vector3(3, 0.2, 3), Vector3(C.x - o.x, h + 3.0, C.z - o.z))
+	var high := [{"verts": slab["verts"], "n": slab["n"], "walkable": true}]
 	ch.update_grass_cover(high)
 	var hidden_high := 0
 	for t: Dictionary in ch.grass_tiles:

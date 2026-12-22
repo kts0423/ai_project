@@ -289,7 +289,7 @@ func test_english_game_screens_have_no_hangul() -> void:
 	var texts: PackedStringArray = []
 	_texts(hud, texts)
 	assert_true(hud.get_help_text().begins_with("WASD move"), hud.get_help_text())
-	assert_true(hud.get_objective_text().begins_with("Goal 1/9: Gather 5 wood"), hud.get_objective_text())
+	assert_true(hud.get_objective_text().begins_with("Goal 1/10: Gather 5 wood"), hud.get_objective_text())
 	assert_true(hud.get_objective_text().contains("press E"), "키 자리표시 채움: " + hud.get_objective_text())
 	# 인벤토리·제작·연구
 	player.inventory.add_item("wood", 12)
@@ -315,6 +315,14 @@ func test_english_game_screens_have_no_hangul() -> void:
 	texts.append_array(player.build.status_lines())
 	player.build.category = 1
 	texts.append_array(player.build.status_lines())
+	player.build.open_menu()
+	_texts(player.build.menu, texts)
+	for c in 2:
+		player.build.set_category(c)
+		player.build.open_menu()
+		for i in player.build.menu.items.size():
+			player.build.menu.point_at(i)
+			texts.append(player.build.menu.center_text())
 	player.build.set_active(false)
 	# 알림: 재료 부족·작업대 없음·먼 곳·사용·장착
 	GameCommands.request_craft(player, "first_aid_kit")

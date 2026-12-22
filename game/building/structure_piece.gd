@@ -1,5 +1,5 @@
 ## 플레이어가 지은 건축 부품 하나(토대·벽·바닥·계단·문·가시·자동화 기계).
-## 모양은 StructureDB.boxes()로 만들고, 등급(나무·돌·철)에 따라 색과 내구도가 달라진다.
+## 충돌은 StructureDB.solids()로, 겉모습은 등급마다 PieceLook이 만든다.
 ## 기계의 동작(전력·생산)은 FactorySystem이 맡고, 여기서는 모양·내구도·상태등만 다룬다.
 class_name StructurePiece
 extends StaticBody3D
@@ -16,7 +16,8 @@ var hp := 1.0
 var depth := 1.0  # 토대 깊이
 var is_open := false  # 문
 var supporters: Array[int] = []
-var hops := 0  # 바닥이 벽에서 몇 칸 떨어져 지지되는가
+var stability := 1.0  # 안정도 0~1(BuildingSystem이 계산)
+var roof_sides := 0  # 지붕 옆 막이(1 왼쪽, 2 오른쪽)
 var grounded := false  # 땅에 바로 놓인 기계(토대 없이 섬)
 ## 기계: 상태등, 포탑 머리
 var lamp: MeshInstance3D
@@ -34,6 +35,7 @@ var _model_parts: Array[MeshInstance3D] = []
 var _shapes: Array[CollisionShape3D] = []
 var _meshes: Array[MeshInstance3D] = []
 var _closed_xforms: Array[Transform3D] = []
+var _solids: Array = []
 var _area: Area3D
 var _tick_left := 0.0
 
@@ -51,30 +53,52 @@ func setup(p_id: int, p_type: String, p_tier: String, p_depth := 1.0) -> void:
 
 func _ready() -> void:
 	add_to_group("structures")
-	collision_layer = LAYER_STRUCTURE | (LAYER_INTERACT if type == "door" else 0)
+	collision_layer = LAYER_STRUCTURE | (LAYER_INTERACT if is_door() else 0)
 	collision_mask = 0
-	for b: Dictionary in StructureDB.boxes(type, depth):
-		var shape := BoxShape3D.new()
-		shape.size = b["size"]
-		var cs := CollisionShape3D.new()
-		cs.shape = shape
-		cs.transform = b["xform"]
-		add_child(cs)
-		_shapes.append(cs)
-		var mesh := BoxMesh.new()
-		mesh.size = b["size"]
-		var mi := MeshInstance3D.new()
-		mi.mesh = mesh
-		mi.transform = b["xform"]
-		add_child(mi)
-		_meshes.append(mi)
-		_closed_xforms.append(b["xform"])
+	_build_shapes()
 	if StructureDB.piece_class(type) == "spikes":
 		_build_spikes()
 	if is_machine():
 		_build_machine_visual()
 	_update_look()
 	_apply_door()
+
+
+func _build_shapes() -> void:
+	for cs in _shapes:
+		cs.queue_free()
+	_shapes.clear()
+	_closed_xforms.clear()
+	_solids = StructureDB.solids(type, depth, roof_sides)
+	for s: Dictionary in _solids:
+		var cs := PieceShapes.collision_shape(s)
+		add_child(cs)
+		_shapes.append(cs)
+		_closed_xforms.append(cs.transform)
+	if not _meshes.is_empty():
+		return
+	# 겉모습: 문짝·기계는 덩어리마다, 나머지는 부품 하나로 합친 메시
+	var count := _solids.size() if is_door() or is_machine() else 1
+	for i in count:
+		var mi := MeshInstance3D.new()
+		if is_machine():
+			mi.mesh = PieceShapes.mesh_of([_solids[i]])
+		add_child(mi)
+		_meshes.append(mi)
+
+
+## 이어진 지붕 쪽 옆 막이를 없애거나 다시 세운다.
+func set_roof_sides(sides: int) -> void:
+	if sides == roof_sides:
+		return
+	roof_sides = sides
+	if is_node_ready():
+		_build_shapes()
+		_update_look()
+
+
+func is_door() -> bool:
+	return StructureDB.piece_class(type) == "door"
 
 
 func max_hp() -> float:
@@ -115,33 +139,36 @@ func apply_damage(amount: float) -> void:
 
 
 func _update_look() -> void:
-	var c := StructureDB.tier_color(tier)
-	if type == "door":
-		c = c.darkened(0.15)
-	elif is_machine():
-		c = MachineDB.color_of(type)
+	if _meshes.is_empty():
+		return
 	# 많이 부서질수록 어둡게
 	var dmg := 1.0 - (hp / max_hp() if max_hp() > 0.0 else 1.0)
-	if not is_machine():
-		var tex := SurfaceMaterials.get_material(StructureDB.tier_surface(tier), int(dmg * 4.0) * 0.08 + (0.15 if type == "door" else 0.0))
-		if tex != null:
-			for mi in _meshes:
-				mi.material_override = tex
-			return
-	var key := "%s|%d" % [c.to_html(), int(dmg * 4.0)]
-	if not _mat_cache.has(key):
-		var m := StandardMaterial3D.new()
-		m.albedo_color = c.darkened(int(dmg * 4.0) * 0.08)
-		m.roughness = 0.9
-		_mat_cache[key] = m
+	if is_machine():
+		var c := MachineDB.color_of(type)
+		var key := "%s|%d" % [c.to_html(), int(dmg * 4.0)]
+		if not _mat_cache.has(key):
+			var m := StandardMaterial3D.new()
+			m.albedo_color = c.darkened(int(dmg * 4.0) * 0.08)
+			m.roughness = 0.9
+			_mat_cache[key] = m
+		for mi in _meshes:
+			mi.material_override = _mat_cache[key]
+		return
+	if is_door():
+		for i in _meshes.size():
+			_meshes[i].mesh = PieceLook.leaf_mesh(_solids[i], tier, "%s%d" % [type, i])
+	else:
+		_meshes[0].mesh = PieceLook.mesh_for(type, StructureDB.piece_class(type), tier, depth, roof_sides)
+	var mats := PieceLook.materials(tier, dmg, 0.15 if is_door() else 0.0)
 	for mi in _meshes:
-		mi.material_override = _mat_cache[key]
+		for i in mi.mesh.get_surface_count():
+			mi.set_surface_override_material(i, mats[i])
 
 
 # --- 문 ---
 
 func can_interact() -> bool:
-	return type == "door" or (is_machine() and type != "power_pole")
+	return is_door() or (is_machine() and type != "power_pole")
 
 
 func get_interaction_prompt() -> String:
@@ -153,7 +180,7 @@ func get_interaction_prompt() -> String:
 		var fs := get_tree().get_first_node_in_group("factory_system") if is_inside_tree() else null
 		var st: String = fs.short_status(piece_id) if fs != null else ""
 		return "[E] %s%s" % [display_name(), (" · " + st) if not st.is_empty() else ""]
-	if type != "door":
+	if not is_door():
 		return ""
 	return L.t("[E] 문 %s") % (L.t("닫기") if is_open else L.t("열기"))
 
@@ -179,47 +206,51 @@ func set_open(open: bool) -> void:
 		EventBus.structure_nav_changed.emit(nav_rect())
 
 
-## 길찾기에서 걸을 수 있는 면(토대·바닥·계단 윗면)인지. 아니면 좀비가 돌아가는 장애물.
+## 길찾기에서 걸을 수 있는 면(토대·바닥·계단·경사로 윗면)인지. 아니면 좀비가 돌아가는 장애물.
 func is_nav_walkable() -> bool:
-	return StructureDB.piece_class(type) in ["foundation", "floor", "stairs"]
+	return StructureDB.piece_class(type) in ["foundation", "floor", "stairs", "ramp"]
 
 
-## 길찾기 굽기용 충돌 상자들 [{size, xform(월드)}]. 문은 열린 모양 그대로.
-func nav_boxes() -> Array:
+## 길찾기 굽기용 충돌 덩어리들 [{verts(월드), n}](PieceShapes 형식). 문은 열린 모양 그대로.
+func nav_solids() -> Array:
 	var out: Array = []
 	var base := global_transform if is_inside_tree() else transform
-	for cs in _shapes:
-		var box := cs.shape as BoxShape3D
-		if box != null:
-			out.append({"size": box.size, "xform": base * cs.transform})
+	for i in _solids.size():
+		var verts: PackedVector3Array = _solids[i]["verts"]
+		out.append({"verts": base * (_door_turn(i) * verts), "n": _solids[i]["n"]})
 	return out
 
 
-## 충돌 상자들이 차지하는 월드 XZ 범위.
+## 충돌 덩어리들이 차지하는 월드 XZ 범위.
 func nav_rect() -> Rect2:
 	var r := Rect2()
 	var first := true
-	for b: Dictionary in nav_boxes():
-		var h: Vector3 = b["size"] * 0.5
-		var xf: Transform3D = b["xform"]
-		for sx: float in [-1.0, 1.0]:
-			for sz: float in [-1.0, 1.0]:
-				var p := xf * Vector3(sx * h.x, 0.0, sz * h.z)
-				if first:
-					r = Rect2(Vector2(p.x, p.z), Vector2.ZERO)
-					first = false
-				else:
-					r = r.expand(Vector2(p.x, p.z))
+	for s: Dictionary in nav_solids():
+		for p: Vector3 in s["verts"]:
+			if first:
+				r = Rect2(Vector2(p.x, p.z), Vector2.ZERO)
+				first = false
+			else:
+				r = r.expand(Vector2(p.x, p.z))
 	return r.grow(0.01)
 
 
+## i번째 문짝의 열림 회전(경첩 기준). 문이 아니거나 닫혀 있으면 그대로.
+func _door_turn(i: int) -> Transform3D:
+	if not is_open or not is_door():
+		return Transform3D.IDENTITY
+	var hinge: Dictionary = PieceShapes.hinges(type)[i]
+	var pivot := Vector3(hinge["x"], 0, 0)
+	var b := Basis(Vector3.UP, hinge["turn"])
+	return Transform3D(b, pivot - b * pivot)
+
+
 func _apply_door() -> void:
-	if type != "door":
+	if not is_door():
 		return
-	var rot := Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3.ZERO) if is_open else Transform3D.IDENTITY
 	for i in _shapes.size():
-		_shapes[i].transform = rot * _closed_xforms[i]
-		_meshes[i].transform = rot * _closed_xforms[i]
+		_shapes[i].transform = _door_turn(i) * _closed_xforms[i]
+		_meshes[i].transform = _door_turn(i)
 
 
 # --- 가시 울타리: 닿은 좀비에게 주기적으로 피해, 그만큼 닳는다 ---

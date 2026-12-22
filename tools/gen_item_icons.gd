@@ -7,7 +7,6 @@ extends Node
 
 const OUT_DIR := "res://assets/icons/items"
 const RENDER := 192
-const SIZE := 64
 ## 기본 보기 각도(물체 회전, 도): 위를 살짝 보이게 기울이고 비스듬히 돌림
 const PROP_VIEW := [24, -32, 0]
 ## 긴 물건(무기·막대)은 왼쪽 아래 → 오른쪽 위 대각선
@@ -172,8 +171,12 @@ const ICONS := {
 	"smg": {"held": "smg", "view": [0, 90, 0]},
 	"spear": {"held": "spear", "view": [0, 90, 225], "thick": 2.0},
 	"saw_bat": {"held": "saw_bat", "view": LONG_VIEW},
+	"building_plan": {"held": "building_plan", "view": [-8, 24, 8]},
+	"hammer": {"held": "hammer", "view": [0, 90, 42]},
 }
 
+var icon_size := 64
+var brightness := 1.0
 var _vp: SubViewport
 var _pivot: Node3D
 var _cam: Camera3D
@@ -220,14 +223,14 @@ func _setup() -> void:
 	env.background_mode = Environment.BG_CLEAR_COLOR
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.62, 0.64, 0.7)
-	env.ambient_light_energy = 0.9
+	env.ambient_light_energy = 0.9 * brightness
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	var we := WorldEnvironment.new()
 	we.environment = env
 	_vp.add_child(we)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-48, -35, 0)
-	sun.light_energy = 1.25
+	sun.light_energy = 1.25 * brightness
 	_vp.add_child(sun)
 	var fill := DirectionalLight3D.new()
 	fill.rotation_degrees = Vector3(-10, 150, 0)
@@ -305,8 +308,6 @@ func _render(spec: Dictionary) -> Image:
 	if thick != 1.0:
 		var diag := Basis(Vector3.BACK, deg_to_rad(45.0))
 		turn = diag * Basis.from_scale(Vector3(1.0, thick, 1.0)) * diag.inverse() * turn
-	var box := AABB()
-	var first := true
 	for p: Dictionary in parts:
 		var mi := MeshInstance3D.new()
 		mi.mesh = p["mesh"]
@@ -314,7 +315,19 @@ func _render(spec: Dictionary) -> Image:
 		if p.get("material") != null:
 			mi.material_override = p["material"]
 		_pivot.add_child(mi)
-		var b: AABB = mi.transform * (mi.mesh as Mesh).get_aabb()
+	return await _shoot()
+
+
+## _pivot 아래에 놓인 보이는 메시를 모두 담아 찍는다.
+func _shoot() -> Image:
+	var box := AABB()
+	var first := true
+	_pivot.position = Vector3.ZERO
+	for n in _pivot.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi.mesh == null or not mi.is_visible_in_tree():
+			continue
+		var b: AABB = mi.global_transform * mi.mesh.get_aabb()
 		box = b if first else box.merge(b)
 		first = false
 	# 화면 가운데에 맞추고 가장 긴 쪽이 그림의 86%가 되게
@@ -324,21 +337,21 @@ func _render(spec: Dictionary) -> Image:
 		await RenderingServer.frame_post_draw
 	var img := _vp.get_texture().get_image()
 	img.convert(Image.FORMAT_RGBA8)
-	img.resize(SIZE, SIZE, Image.INTERPOLATE_LANCZOS)
+	img.resize(icon_size, icon_size, Image.INTERPOLATE_LANCZOS)
 	return _outlined(img)
 
 
 ## 1픽셀 어두운 테두리(어두운 창 배경에서도 모양이 보이게).
 func _outlined(img: Image) -> Image:
-	var out := Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
+	var out := Image.create(icon_size, icon_size, false, Image.FORMAT_RGBA8)
 	var edge := Color(0.05, 0.05, 0.06)
-	for y in SIZE:
-		for x in SIZE:
+	for y in icon_size:
+		for x in icon_size:
 			var a := 0.0
 			for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1)]:
 				var q := Vector2i(x, y) + d
-				if q.x >= 0 and q.y >= 0 and q.x < SIZE and q.y < SIZE:
+				if q.x >= 0 and q.y >= 0 and q.x < icon_size and q.y < icon_size:
 					a = maxf(a, img.get_pixel(q.x, q.y).a)
 			out.set_pixel(x, y, Color(edge, a * 0.85))
-	out.blend_rect(img, Rect2i(0, 0, SIZE, SIZE), Vector2i.ZERO)
+	out.blend_rect(img, Rect2i(0, 0, icon_size, icon_size), Vector2i.ZERO)
 	return out

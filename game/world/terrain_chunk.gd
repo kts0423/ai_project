@@ -70,7 +70,7 @@ func _pt(step: String) -> void:
 
 
 ## data = TerrainGen.build_chunk 결과, states = 저장된 자원 상태 {id: dict}
-## structures = 이 청크에 걸친 건축물 상자(ChunkManager.structure_boxes_for, 청크 기준 좌표)
+## structures = 이 청크에 걸친 건축물 덩어리(ChunkManager.structure_solids_for, 청크 기준 좌표)
 func setup(data: Dictionary, gen: TerrainGen, states: Dictionary, nav_cfg: NavigationMesh, structures: Array = []) -> void:
 	coord = Vector2i(data["cx"], data["cz"])
 	name = "Chunk_%d_%d" % [coord.x, coord.y]
@@ -450,7 +450,7 @@ func apply_grass_level(level: int) -> void:
 		mmi.multimesh.visible_instance_count = -1 if f >= 1.0 else int(round(int(t["count"]) * f))
 
 
-## 건축물(토대·바닥·벽 등) 밑의 풀을 숨긴다. boxes = ChunkManager.structure_boxes_for(청크 기준 상자). 바뀐 칸만 버퍼를 다시 넣는다.
+## 건축물(토대·바닥·벽 등) 밑의 풀을 숨긴다. boxes = ChunkManager.structure_solids_for(청크 기준). 바뀐 칸만 버퍼를 다시 넣는다.
 func update_grass_cover(boxes: Array) -> void:
 	if grass_tiles.is_empty():
 		return
@@ -499,27 +499,30 @@ const GRASS_COVER_MARGIN := 0.2
 
 
 func _footprint(b: Dictionary) -> Dictionary:
-	var xf: Transform3D = b["xform"]
-	var half: Vector3 = (b["size"] as Vector3) * 0.5
-	var rect := Rect2()
 	var bottom := INF
-	var first := true
-	for sx: float in [-1.0, 1.0]:
-		for sy: float in [-1.0, 1.0]:
-			for sz: float in [-1.0, 1.0]:
-				var w := xf * Vector3(half.x * sx, half.y * sy, half.z * sz)
-				bottom = minf(bottom, w.y)
-				var r := Rect2(w.x, w.z, 0.0, 0.0)
-				rect = r if first else rect.merge(r)
-				first = false
-	return {"inv": xf.affine_inverse(), "mid_y": xf.origin.y, "half": half + Vector3(GRASS_COVER_MARGIN, 0.0, GRASS_COVER_MARGIN),
-		"bottom": bottom, "rect": rect.grow(GRASS_COVER_MARGIN)}
+	for v: Vector3 in b["verts"]:
+		bottom = minf(bottom, v.y)
+	var poly := ground_outline(b["verts"], GRASS_COVER_MARGIN)
+	var rect := Rect2(poly[0], Vector2.ZERO)
+	for p in poly:
+		rect = rect.expand(p)
+	return {"poly": poly, "bottom": bottom, "rect": rect}
 
 
 func _in_footprint(f: Dictionary, p: Vector3) -> bool:
-	var l: Vector3 = (f["inv"] as Transform3D) * Vector3(p.x, float(f["mid_y"]), p.z)
-	var h: Vector3 = f["half"]
-	return absf(l.x) <= h.x and absf(l.z) <= h.z
+	var at := Vector2(p.x, p.z)
+	return (f["rect"] as Rect2).has_point(at) and Geometry2D.is_point_in_polygon(at, f["poly"])
+
+
+## 덩어리를 위에서 본 볼록 윤곽(XZ)을 margin만큼 넓힌 것.
+static func ground_outline(verts: PackedVector3Array, margin: float) -> PackedVector2Array:
+	var flat := PackedVector2Array()
+	for v in verts:
+		flat.append(Vector2(v.x, v.z))
+	var hull := Geometry2D.convex_hull(flat)  # 첫 점이 끝에 한 번 더 들어 있다
+	hull.resize(hull.size() - 1)
+	var grown := Geometry2D.offset_polygon(hull, margin, Geometry2D.JOIN_MITER)
+	return grown[0] if not grown.is_empty() else hull
 
 
 ## 버려진 차량 = 파밍 상자(트렁크·차 안). 모델은 loot.json 크기 그대로.
@@ -662,7 +665,7 @@ const STRUCTURE_NAV_MARGIN := 0.45
 
 
 ## 굽기 입력(지면 + 경계 여유 + 자원·건물·차량·소품·건축물). nm의 굽기 범위를 청크로 제한한다.
-## structures = [{size, xform(청크 기준), walkable}] — walkable(토대·바닥·계단)은 면으로, 나머지는 장애물로.
+## structures = [{verts(청크 기준), n, walkable}] — walkable(토대·바닥·계단)은 면으로, 나머지는 장애물로.
 static func nav_source(data: Dictionary, nm: NavigationMesh, size: float, structures: Array = []) -> NavigationMeshSourceGeometryData3D:
 	set_bake_bounds(nm, size)
 	var src := nav_source_base(data)
@@ -717,25 +720,23 @@ static func nav_source_base(data: Dictionary) -> NavigationMeshSourceGeometryDat
 ## 플레이어가 지은 건축물(걸을 수 있는 면 또는 장애물)을 길찾기 원본에 더한다.
 static func add_structures_to_source(src: NavigationMeshSourceGeometryData3D, structures: Array) -> void:
 	for s: Dictionary in structures:
-		var sz: Vector3 = s["size"]
-		var sxf: Transform3D = s["xform"]
 		if s["walkable"]:
-			src.add_faces(BuildingGen.box_tris(sz, Transform3D.IDENTITY), sxf)
+			src.add_faces(PieceShapes.tris(s), Transform3D.IDENTITY)
 		else:
-			_add_structure_obstruction(src, sxf, sz)
+			_add_structure_obstruction(src, s["verts"])
 
 
-## 건축물 상자 바닥 둘레(STRUCTURE_NAV_MARGIN만큼 넓힘)를 막는다. 상자 밑면 0.5m 아래부터 윗면까지.
-static func _add_structure_obstruction(src: NavigationMeshSourceGeometryData3D, xf: Transform3D, size: Vector3) -> void:
-	var h := size * 0.5
-	var m := STRUCTURE_NAV_MARGIN
-	var outline := PackedVector3Array()
+## 건축물 덩어리 둘레(STRUCTURE_NAV_MARGIN만큼 넓힘)를 막는다. 밑면 0.5m 아래부터 윗면까지.
+static func _add_structure_obstruction(src: NavigationMeshSourceGeometryData3D, verts: PackedVector3Array) -> void:
 	var low := INF
-	for c: Vector2 in [Vector2(-h.x - m, -h.z - m), Vector2(h.x + m, -h.z - m), Vector2(h.x + m, h.z + m), Vector2(-h.x - m, h.z + m)]:
-		var p := xf * Vector3(c.x, -h.y, c.y)
-		outline.append(p)
-		low = minf(low, p.y)
-	src.add_projected_obstruction(outline, low - 0.5, size.y + 0.5, true)
+	var high := -INF
+	for v in verts:
+		low = minf(low, v.y)
+		high = maxf(high, v.y)
+	var outline := PackedVector3Array()
+	for p in ground_outline(verts, STRUCTURE_NAV_MARGIN):
+		outline.append(Vector3(p.x, low, p.y))
+	src.add_projected_obstruction(outline, low - 0.5, high - low + 0.5, true)
 
 
 static func _add_box_obstruction(src: NavigationMeshSourceGeometryData3D, xf: Transform3D, size: Vector3, center: Vector3) -> void:

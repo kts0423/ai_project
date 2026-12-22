@@ -28,6 +28,12 @@ func _wait_result(cm: ChunkManager, c: Vector2i) -> bool:
 	return false
 
 
+## 건축물 덩어리 하나(ChunkManager.structure_solids_for와 같은 형식).
+func _solid(size: Vector3, center: Vector3, walkable: bool) -> Dictionary:
+	var b := PieceShapes.box(size, center)
+	return {"verts": b["verts"], "n": b["n"], "walkable": walkable}
+
+
 func test_streamed_chunk_finishes_over_three_frames() -> void:
 	var cm := _cm()
 	var c := cm.gen.chunk_of(C)
@@ -85,8 +91,8 @@ func test_split_and_direct_give_same_collision_and_nav() -> void:
 	assert_eq(faces_split.size(), faces_direct.size(), "지면 충돌 삼각형 수 같음")
 	assert_true(faces_split == faces_direct, "지면 충돌 같음")
 	# 길찾기 원본: 작업 스레드(기본) + 건축물 = 예전 한 번에 만들기와 같은 내용
-	var boxes := [{"size": Vector3(2, 3, 0.2), "xform": Transform3D(Basis(), Vector3(10, cm.gen.height(C.x + 10, C.z) + 1.5, 10)), "walkable": false},
-		{"size": Vector3(3, 0.2, 3), "xform": Transform3D(Basis(), Vector3(20, cm.gen.height(C.x + 20, C.z) + 0.1, 20)), "walkable": true}]
+	var boxes := [_solid(Vector3(2, 3, 0.2), Vector3(10, cm.gen.height(C.x + 10, C.z) + 1.5, 10), false),
+		_solid(Vector3(3, 0.2, 3), Vector3(20, cm.gen.height(C.x + 20, C.z) + 0.1, 20), true)]
 	var nm1 := NavigationMesh.new()
 	var whole := TerrainChunk.nav_source(data2, nm1, cm.gen.chunk_size, boxes)
 	var parts := TerrainChunk.nav_source_base(data2)
@@ -185,7 +191,7 @@ func test_worker_source_gets_current_structures_and_bounds() -> void:
 	data["nav_src"] = TerrainChunk.nav_source_base(data)
 	var base_obs := (data["nav_src"] as NavigationMeshSourceGeometryData3D).get_projected_obstructions().size()
 	var o := cm.gen.chunk_origin(c.x, c.y)
-	var wall := {"size": Vector3(2, 3, 0.2), "xform": Transform3D(Basis(), Vector3(10, cm.gen.height(o.x + 10, o.z + 10) + 1.5, 10)), "walkable": false}
+	var wall := _solid(Vector3(2, 3, 0.2), Vector3(10, cm.gen.height(o.x + 10, o.z + 10) + 1.5, 10), false)
 	var ch := TerrainChunk.new()
 	ch.defer_collision = true
 	ch.set_meta("chunk_size", cm.gen.chunk_size)

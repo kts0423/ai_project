@@ -6,6 +6,8 @@ extends Node
 const DEFAULT_PATH := "res://data/objectives.json"
 const KINDS := ["have_item", "crafted", "equipped", "looted", "built", "researched"]
 
+const V33_PLAN_STEP := 4
+
 static var _list: Array = []
 
 var active := false
@@ -140,7 +142,7 @@ func _advance() -> void:
 
 
 func to_dict() -> Dictionary:
-	return {"active": active, "step": step}
+	return {"active": active, "step": step, "id": str(current().get("id", ""))}
 
 
 func from_dict(d: Variant) -> void:
@@ -149,4 +151,12 @@ func from_dict(d: Variant) -> void:
 	if typeof(d) == TYPE_DICTIONARY:
 		active = bool(d.get("active", false))
 		step = clampi(int(d.get("step", 0)), 0, list().size())
+		if active and d.has("id"):
+			# 목표가 늘거나 순서가 바뀌어도 하던 목표를 이어 간다(다 끝냈으면 끝)
+			step = list().size()
+			for i in list().size():
+				if str(list()[i]["id"]) == str(d["id"]):
+					step = i
+		elif not d.has("id") and step >= V33_PLAN_STEP:
+			step = mini(step + 1, list().size())  # v0.32까지의 저장: '건축 설계도 만들기'가 없던 순서
 	EventBus.objective_changed.emit()

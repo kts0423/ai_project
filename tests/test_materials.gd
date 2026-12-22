@@ -28,7 +28,7 @@ func _place(type: String, aim: Dictionary) -> StructurePiece:
 
 func _tex_path(p: StructurePiece) -> String:
 	var mi: MeshInstance3D = p._meshes[0]
-	var m := mi.material_override as StandardMaterial3D
+	var m := mi.get_active_material(0) as StandardMaterial3D
 	return m.albedo_texture.resource_path if m != null and m.albedo_texture != null else ""
 
 
@@ -45,8 +45,9 @@ func test_surface_data_valid_and_recorded() -> void:
 			assert_true(SurfaceMaterials.has_surface(texs[part]), "%s.%s → %s 정의됨" % [t, part, texs[part]])
 			used += 1
 	assert_gt(used, 0)
-	for tier: String in ["wood", "stone", "metal"]:
+	for tier: String in ["twig", "wood", "stone", "metal", "steel"]:
 		assert_true(SurfaceMaterials.has_surface(StructureDB.tier_surface(tier)), "등급 %s 표면" % tier)
+		assert_true(SurfaceMaterials.has_surface(StructureDB.tier_trim(tier)), "등급 %s 테두리" % tier)
 	# 받은 텍스처 파일은 모두 에셋 장부에 출처와 함께 있어야 함
 	var ledger := FileAccess.get_file_as_string("res://docs/licenses/asset_ledger.csv")
 	for f in DirAccess.get_files_at("res://assets/textures/polyhaven"):
@@ -82,9 +83,9 @@ func test_structure_texture_follows_tier_and_damage() -> void:
 	assert_true(_tex_path(w).contains("rustic_stone_wall"), "돌 = 돌벽 텍스처")
 	assert_true(GameCommands.request_upgrade(player, w))
 	assert_true(_tex_path(w).contains("rusty_metal_sheet"), "철 = 철판 텍스처")
-	var before := (w._meshes[0].material_override as StandardMaterial3D).albedo_color.v
+	var before := (w._meshes[0].get_active_material(0) as StandardMaterial3D).albedo_color.v
 	w.apply_damage(w.max_hp() * 0.6)
-	var after := (w._meshes[0].material_override as StandardMaterial3D).albedo_color.v
+	var after := (w._meshes[0].get_active_material(0) as StandardMaterial3D).albedo_color.v
 	assert_lt(after, before, "부서지면 어두워짐")
 
 

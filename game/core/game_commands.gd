@@ -182,7 +182,7 @@ func request_equip(player: Node, item_id: String) -> String:
 		return "unequipped"
 	if player.inventory.count_item(item_id) <= 0:
 		return ""
-	if ItemDB.get_weapon(item_id).is_empty() and ItemDB.get_tool(item_id).is_empty() and not ItemDB.is_gun(item_id):
+	if ItemDB.get_weapon(item_id).is_empty() and ItemDB.get_tool(item_id).is_empty() and not ItemDB.is_gun(item_id) and ItemDB.get_build_tool(item_id).is_empty():
 		return ""
 	player.set_equipped(item_id)
 	EventBus.notification.emit(L.t("%s 장착") % ItemDB.get_display_name(item_id))
@@ -406,14 +406,14 @@ func _take_all(player: Node, c: Dictionary) -> void:
 		player.inventory.remove_item(k, int(c[k]))
 
 
-## 부품 배치. aim = 플레이어 시선 레이캐스트 결과. 결과 {ok, reason, piece}
+## 부품 배치(항상 첫 등급으로). aim = 플레이어 시선 레이캐스트 결과 + 시선(from, dir). 결과 {ok, reason, piece}
 func request_place(player: Node, type: String, aim: Dictionary, rot_steps := 0) -> Dictionary:
 	var out := {"ok": false, "reason": "", "piece": null}
 	var bs := _building_system()
 	if not _alive(player) or bs == null:
 		out["reason"] = L.t("지금은 지을 수 없습니다")
 		return out
-	if aim.is_empty() or player.get_eye_position().distance_to(aim["position"]) > MAX_BUILD_DISTANCE:
+	if aim.is_empty() or (aim.has("position") and player.get_eye_position().distance_to(aim["position"]) > MAX_BUILD_DISTANCE):
 		out["reason"] = L.t("너무 멉니다")
 		return out
 	if not _place_tech_ok(player, type):
@@ -424,13 +424,14 @@ func request_place(player: Node, type: String, aim: Dictionary, rot_steps := 0) 
 		out["reason"] = ev["reason"]
 		EventBus.notification.emit(ev["reason"])
 		return out
-	var c := StructureDB.cost(type, StructureDB.first_tier(type))
+	var tier := StructureDB.first_tier(type)
+	var c := StructureDB.cost(type, tier)
 	if not _has_all(player, c):
 		out["reason"] = L.t("재료 부족: %s") % StructureDB.cost_text(c)
 		EventBus.notification.emit(out["reason"])
 		return out
 	_take_all(player, c)
-	out["piece"] = bs.place(type, ev["xform"], ev["depth"], "", 0, bool(ev.get("grounded", false)))
+	out["piece"] = bs.place(type, ev["xform"], ev["depth"], tier, 0, bool(ev.get("grounded", false)))
 	if out["piece"] != null:
 		Sfx.play("build_place", out["piece"].global_position)
 		Fx.burst("dust", out["piece"].global_position + Vector3.UP * 0.2)
@@ -449,12 +450,12 @@ func _piece_ok(player: Node, piece: Node) -> bool:
 	return player.get_eye_position().distance_to(piece.global_position) <= MAX_BUILD_DISTANCE
 
 
-## 다음 등급으로 강화(나무→돌→철).
-func request_upgrade(player: Node, piece: Node) -> bool:
+## 등급 올리기(잔가지→나무→돌→철→강철). tier를 비우면 바로 다음 등급, 정하면 중간을 건너뛰고 그 등급으로.
+func request_upgrade(player: Node, piece: Node, tier := "") -> bool:
 	if not _piece_ok(player, piece):
 		return false
-	var nt := StructureDB.next_tier(piece.type, piece.tier)
-	if nt.is_empty():
+	var nt := tier if not tier.is_empty() else StructureDB.next_tier(piece.type, piece.tier)
+	if not StructureDB.higher_tiers(piece.type, piece.tier).has(nt):
 		EventBus.notification.emit(L.t("더 강화할 수 없습니다"))
 		return false
 	if not _tech_ok(player, "tiers", nt):
@@ -467,6 +468,18 @@ func request_upgrade(player: Node, piece: Node) -> bool:
 	piece.set_tier(nt)
 	Sfx.play(Sfx.hit_sound_for_tier(nt), piece.global_position + Vector3.UP)
 	EventBus.notification.emit(L.t("%s(으)로 강화") % piece.display_name())
+	EventBus.noise_emitted.emit(player.global_position, BUILD_NOISE)
+	return true
+
+
+## 놓인 부품 돌리기(벽 앞뒤, 계단·지붕 방향). 재료는 들지 않는다.
+func request_rotate(player: Node, piece: Node) -> bool:
+	if not _piece_ok(player, piece):
+		return false
+	if not _building_system().rotate_piece(piece):
+		EventBus.notification.emit(L.t("이 부품은 돌릴 수 없습니다"))
+		return false
+	Sfx.play("build_place", piece.global_position)
 	EventBus.noise_emitted.emit(player.global_position, BUILD_NOISE)
 	return true
 
@@ -802,7 +815,7 @@ func request_unlink(player: Node, link_id: int) -> bool:
 
 
 func request_toggle_door(player: Node, piece: Node) -> bool:
-	if not _alive(player) or not is_instance_valid(piece) or not piece is StructurePiece or piece.type != "door":
+	if not _alive(player) or not is_instance_valid(piece) or not piece is StructurePiece or not piece.is_door():
 		return false
 	if not _in_reach(player, piece):
 		return false

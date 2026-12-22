@@ -5,10 +5,11 @@
 		{"id": "stone", "text": "돌 3개 모으기", "hint": "바위를 바라보고 {interact}", "kind": "have_item", "item": "stone", "count": 3},
 		{"id": "axe", "text": "돌도끼 만들기", "hint": "{toggle_crafting} 제작 창에서 돌도끼를 더블클릭", "kind": "crafted", "recipe": "stone_axe"},
 		{"id": "equip", "text": "돌도끼 들기", "hint": "{toggle_inventory} 인벤토리에서 돌도끼를 더블클릭", "kind": "equipped", "item": "stone_axe"},
+		{"id": "plan", "text": "건축 설계도 만들기", "hint": "{toggle_crafting} 제작 창에서 건축 설계도를 더블클릭 (나무 5)", "kind": "crafted", "recipe": "building_plan"},
 		{"id": "loot", "text": "집에서 가구 뒤지기", "hint": "찬장·옷장·약장을 바라보고 {interact}", "kind": "looted"},
-		{"id": "workbench", "text": "작업대 짓기", "hint": "{toggle_build} 건축 → {build_category} 기계 메뉴 → 작업대 (나무 20, 돌 10)", "kind": "built", "type": "workbench"},
+		{"id": "workbench", "text": "작업대 짓기", "hint": "{toggle_build} 설계도 들기 → {build_category} 기계 목록 → 우클릭 메뉴에서 작업대를 골라 좌클릭 (나무 20, 돌 10)", "kind": "built", "type": "workbench"},
 		{"id": "research", "text": "기술 하나 연구하기", "hint": "작업대를 바라보고 {interact}, 또는 근처에서 {toggle_crafting} → 아래 연구 목록", "kind": "researched"},
-		{"id": "campfire", "text": "모닥불 짓기", "hint": "'불 피우기' 연구 후 {toggle_build} → {build_category} → 모닥불, 나무를 넣으면 불이 붙어 몸을 녹이고 조리", "kind": "built", "type": "campfire"},
-		{"id": "shelter", "text": "밤을 대비해 벽 세우기", "hint": "{toggle_build} 건축: 토대를 놓고 그 위에 벽", "kind": "built", "type": "wall"}
+		{"id": "campfire", "text": "모닥불 짓기", "hint": "'불 피우기' 연구 후 설계도의 기계 목록에서 모닥불. 나무를 넣으면 불이 붙어 몸을 녹이고 조리", "kind": "built", "type": "campfire"},
+		{"id": "shelter", "text": "밤을 대비해 벽 세우기", "hint": "{toggle_build} 설계도 → 우클릭 메뉴에서 토대를 놓고 그 위에 벽. 건축 망치를 들고 우클릭하면 더 튼튼하게 강화", "kind": "built", "type": "wall"}
 	]
 }

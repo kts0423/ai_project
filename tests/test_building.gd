@@ -36,13 +36,20 @@ func _foundation(pos := Vector3.ZERO) -> StructurePiece:
 
 func test_data_valid() -> void:
 	assert_eq(StructureDB.load_errors.size(), 0, "structures.json 오류: %s" % [StructureDB.load_errors])
-	assert_eq(StructureDB.menu.size(), 8)
-	for t: String in StructureDB.menu:
+	assert_eq(StructureDB.menu.size(), 23)
+	for t: String in StructureDB.menu + StructureDB.machine_menu:
+		assert_false(StructureDB.piece_desc(t).is_empty(), "%s 설명" % t)
+		if t == StructureDB.CONVEYOR:
+			continue
 		assert_false(StructureDB.first_tier(t).is_empty(), "%s 첫 등급" % t)
-		assert_gt(StructureDB.boxes(t, 1.0).size(), 0, "%s 모양" % t)
+		assert_gt(StructureDB.solids(t, 1.0).size(), 0, "%s 모양" % t)
+		assert_gt(StructureDB.query_solids(t).size(), 0, "%s 겹침 검사 모양" % t)
+	assert_eq(StructureDB.tiers_for("wall"), ["twig", "wood", "stone", "metal", "steel"])
 	assert_eq(StructureDB.next_tier("wall", "wood"), "stone")
-	assert_eq(StructureDB.next_tier("wall", "metal"), "")
+	assert_eq(StructureDB.next_tier("wall", "steel"), "")
+	assert_eq(StructureDB.higher_tiers("wall", "stone"), ["metal", "steel"])
 	assert_eq(StructureDB.next_tier("door", "wood"), "metal", "문은 나무→철")
+	assert_eq(StructureDB.default_tier("spikes"), "wood")
 
 
 func test_foundation_on_flat_ground() -> void:
@@ -66,7 +73,8 @@ func test_command_charges_materials() -> void:
 	player.inventory.add_item("wood", 25)
 	r = GameCommands.request_place(player, "foundation", aim)
 	assert_true(r["ok"], "재료 있으면 배치")
-	assert_eq(player.inventory.count_item("wood"), 5, "나무 20 소모")
+	assert_eq(player.inventory.count_item("wood"), 20, "잔가지 토대 나무 5 소모")
+	assert_eq(r["piece"].tier, "twig")
 	var far := GameCommands.request_place(player, "foundation", _aim(ground, Vector3(0, 0, -20)))
 	assert_false(far["ok"], "멀면 거부")
 
@@ -102,29 +110,32 @@ func test_wall_on_edge_faces_viewer_and_no_duplicates() -> void:
 	assert_true(_place("wall", _aim(f, Vector3(0, 0.1, -1.3))) != null, "뒷벽")
 
 
-func test_floor_needs_wall_and_hop_limit() -> void:
+func test_floor_needs_wall_and_reach_limit() -> void:
 	var f := _foundation()
 	await physics_frames(2)
 	var free := bs.evaluate("floor", _aim(ground, Vector3(5, 0, 5)), player.global_position, 0.0)
 	assert_false(free["ok"], "바닥은 땅에 못 놓음")
 	var w := _place("wall", _aim(f, Vector3(0, 0.1, 1.3)))
 	await physics_frames(2)
-	var fl1 := _place("floor", _aim(w, w.global_position + Vector3(0, 3.0, -0.8)))
-	assert_true(fl1 != null, "벽 위 바닥")
-	if fl1 == null:
+	assert_almost(w.stability, 0.95, 0.001, "토대 위 벽")
+	var last := _place("floor", _aim(w, w.global_position + Vector3(0, 3.0, -0.8)))
+	assert_true(last != null, "벽 위 바닥")
+	if last == null:
 		return
-	assert_lt(fl1.global_position.distance_to(Vector3(0, 3.1, 0)), 0.001, "토대 위 칸에 정확히")
-	assert_eq(fl1.hops, 0)
-	await physics_frames(2)
-	var fl2 := _place("floor", _aim(fl1, fl1.global_position + Vector3(1.4, 0, 0)))
-	assert_true(fl2 != null, "벽 바닥 옆 한 칸은 허용")
-	if fl2 == null:
-		return
-	assert_eq(fl2.hops, 1)
-	await physics_frames(2)
-	var fl3 := bs.evaluate("floor", _aim(fl2, fl2.global_position + Vector3(1.4, 0, 0)), player.global_position, 0.0)
-	assert_false(fl3["ok"], "두 칸째는 받침 부족")
-	assert_eq(fl3["reason"], "받침 없이 너무 멀리 뻗었습니다")
+	assert_lt(last.global_position.distance_to(Vector3(0, 3.1, 0)), 0.001, "토대 위 칸에 정확히")
+	assert_almost(last.stability, 0.475, 0.001, "벽 하나에 걸친 바닥은 절반")
+	# 받침 없이 옆으로 뻗을수록 약해지고, 한계를 넘으면 놓을 수 없다
+	var reached := 1
+	for i in 6:
+		await physics_frames(2)
+		var ev := bs.evaluate("floor", _aim(last, last.global_position + Vector3(1.4, 0, 0)), player.global_position, 0.0)
+		if not ev["ok"]:
+			assert_eq(ev["reason"], "안정도가 너무 낮습니다")
+			break
+		assert_lt(ev["stability"], last.stability, "뻗을수록 약함")
+		last = bs.place("floor", ev["xform"], ev["depth"])
+		reached += 1
+	assert_eq(reached, 2, "벽 하나로는 한 칸만 더")
 
 
 func test_collapse_when_support_removed() -> void:
@@ -163,6 +174,7 @@ func test_upgrade_repair_demolish() -> void:
 	var w := _place("wall", _aim(f, Vector3(0, 0.1, 1.3)))
 	player.inventory.add_item("stone", 30)
 	player.inventory.add_item("scrap_metal", 20)
+	player.inventory.add_item("metal_plate", 6)
 	var hp0 := w.max_hp()
 	assert_true(GameCommands.request_upgrade(player, w), "돌로 강화")
 	assert_eq(w.tier, "stone")
@@ -171,7 +183,6 @@ func test_upgrade_repair_demolish() -> void:
 	assert_almost(w.hp, w.max_hp(), 0.01, "가득 찬 채로 강화")
 	assert_true(GameCommands.request_upgrade(player, w), "철로 강화")
 	assert_eq(w.tier, "metal")
-	assert_false(GameCommands.request_upgrade(player, w), "최고 등급")
 	# 수리: 철 벽 12 고철 × 0.5 × 50% = 3
 	w.apply_damage(w.max_hp() * 0.5)
 	assert_eq(bs.repair_cost(w), {"scrap_metal": 3})
@@ -185,6 +196,14 @@ func test_upgrade_repair_demolish() -> void:
 	assert_true(GameCommands.request_demolish(player, w))
 	assert_eq(player.inventory.count_item("scrap_metal"), before + 6)
 	assert_false(bs.pieces.has(w.piece_id))
+	# 망치 메뉴처럼 중간 등급을 건너뛰어 바로 강철로. 더 올릴 수 없고, 낮출 수도 없다
+	assert_true(GameCommands.request_upgrade(player, f, "steel") == false, "철판 8개가 모자람")
+	player.inventory.add_item("metal_plate", 2)
+	assert_true(GameCommands.request_upgrade(player, f, "steel"), "나무 → 강철")
+	assert_eq(f.tier, "steel")
+	assert_eq(player.inventory.count_item("metal_plate"), 0)
+	assert_false(GameCommands.request_upgrade(player, f), "최고 등급")
+	assert_false(GameCommands.request_upgrade(player, f, "stone"), "낮은 등급으로는 못 바꿈")
 
 
 func test_door_blocks_and_toggles() -> void:

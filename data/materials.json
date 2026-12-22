@@ -3,6 +3,13 @@
 	"terrain_detail": {"file": "res://assets/textures/polyhaven/grass_ground_detail_512.png", "meters": 2.5, "boost": 1.15},
 	"road": {"file": "res://assets/textures/polyhaven/asphalt_01_diff_1k.jpg", "meters": 2.08, "boost": 1.6, "mark_color": "#9c8a4a"},
 	"surfaces": {
+		"twig": {"file": "res://assets/textures/polyhaven/weathered_planks_diff_1k.jpg", "meters": 0.9, "tint": "#e0c08a", "boost": 1.25},
+		"twig_frame": {"file": "res://assets/textures/polyhaven/weathered_planks_diff_1k.jpg", "meters": 0.9, "tint": "#a98a5c"},
+		"wood_beam": {"file": "res://assets/textures/polyhaven/weathered_brown_planks_diff_1k.jpg", "meters": 1.2, "tint": "#a98f74"},
+		"stone_trim": {"file": "res://assets/textures/polyhaven/cracked_concrete_wall_diff_1k.jpg", "meters": 1.5, "tint": "#8f8c84"},
+		"metal_frame": {"file": "res://assets/textures/polyhaven/rusty_metal_sheet_diff_1k.jpg", "meters": 2.0, "tint": "#7d7a78"},
+		"steel_plate": {"file": "res://assets/textures/polyhaven/painted_plaster_wall_diff_1k.jpg", "meters": 2.0, "tint": "#75818a"},
+		"steel_frame": {"file": "res://assets/textures/polyhaven/painted_plaster_wall_diff_1k.jpg", "meters": 2.0, "tint": "#454e55"},
 		"planks": {"file": "res://assets/textures/polyhaven/weathered_brown_planks_diff_1k.jpg", "meters": 1.8, "tint": "#ffffff"},
 		"stone_wall": {"file": "res://assets/textures/polyhaven/rustic_stone_wall_02_diff_1k.jpg", "meters": 1.5, "tint": "#ffffff"},
 		"metal_sheet": {"file": "res://assets/textures/polyhaven/rusty_metal_sheet_diff_1k.jpg", "meters": 2.0, "tint": "#c8c8c8"},

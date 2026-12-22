@@ -204,7 +204,7 @@ func _finish_grass() -> void:
 	var chunk: TerrainChunk = chunks.get(done)
 	if chunk != null and chunk.grass_state == TerrainChunk.GRASS_REQUESTED:
 		var t0 := Time.get_ticks_usec() if TerrainChunk.profile else 0
-		chunk.build_grass(tiles, structure_boxes_for(done))
+		chunk.build_grass(tiles, structure_solids_for(done))
 		if TerrainChunk.profile:
 			TerrainChunk.prof_add("TOTAL_grass", Time.get_ticks_usec() - t0)
 
@@ -213,7 +213,7 @@ func _finish_grass() -> void:
 func build_grass_now(c: Vector2i) -> void:
 	var chunk: TerrainChunk = chunks.get(c)
 	if chunk != null and chunk.grass_state != TerrainChunk.GRASS_BUILT and not chunk.grass_src.is_empty():
-		chunk.build_grass(Grass.place(gen, c.x, c.y, chunk.grass_src), structure_boxes_for(c))
+		chunk.build_grass(Grass.place(gen, c.x, c.y, chunk.grass_src), structure_solids_for(c))
 
 
 ## 플레이어(XZ)에서 청크 사각형까지 수평 거리(안이면 0).
@@ -306,7 +306,7 @@ func _instantiate(data: Dictionary, defer_collision := false) -> TerrainChunk:
 	var chunk := TerrainChunk.new()
 	chunk.defer_collision = defer_collision
 	chunk.set_meta("chunk_size", gen.chunk_size)
-	chunk.setup(data, gen, states.get(key(c), {}), _nav_template, structure_boxes_for(c))
+	chunk.setup(data, gen, states.get(key(c), {}), _nav_template, structure_solids_for(c))
 	chunk._pt("")
 	add_child(chunk)
 	chunk._pt("enter_tree")
@@ -426,8 +426,8 @@ func rebuild_world(version: int) -> void:
 
 # ---------------------------------------------------------------- 건축물 → 길찾기
 
-## 청크 c의 굽기 범위(경계 여유 포함)에 걸친 건축물 상자들 [{size, xform(청크 기준), walkable}].
-func structure_boxes_for(c: Vector2i) -> Array:
+## 청크 c의 굽기 범위(경계 여유 포함)에 걸친 건축물 덩어리들 [{verts(청크 기준), n, walkable}](PieceShapes 형식).
+func structure_solids_for(c: Vector2i) -> Array:
 	var out: Array = []
 	if not is_inside_tree():
 		return out
@@ -439,8 +439,8 @@ func structure_boxes_for(c: Vector2i) -> Array:
 		if piece == null or piece.is_queued_for_deletion() or not piece.nav_rect().intersects(rect):
 			continue
 		var walkable := piece.is_nav_walkable()
-		for b: Dictionary in piece.nav_boxes():
-			out.append({"size": b["size"], "xform": to_local * (b["xform"] as Transform3D), "walkable": walkable})
+		for b: Dictionary in piece.nav_solids():
+			out.append({"verts": to_local * (b["verts"] as PackedVector3Array), "n": b["n"], "walkable": walkable})
 	return out
 
 
@@ -465,7 +465,7 @@ func _process_grass_dirty() -> void:
 	for c: Vector2i in _grass_dirty:
 		var chunk: TerrainChunk = chunks.get(c)
 		if chunk != null:
-			chunk.update_grass_cover(structure_boxes_for(c))
+			chunk.update_grass_cover(structure_solids_for(c))
 	_grass_dirty.clear()
 
 
@@ -481,7 +481,7 @@ func _process_nav_dirty(delta: float) -> void:
 			_nav_dirty[c] = left
 			continue
 		_nav_dirty.erase(c)
-		chunk.rebake_nav(structure_boxes_for(c))
+		chunk.rebake_nav(structure_solids_for(c))
 
 
 ## 다시 굽기를 기다리거나, 구운 메시가 아직 길찾기 서버 지역에 들어가지 않은 청크가 있는지(시험용).

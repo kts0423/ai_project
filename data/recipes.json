@@ -30,6 +30,25 @@
 			}
 		},
 		{
+			"id": "building_plan",
+			"inputs": {
+				"wood": 5
+			},
+			"outputs": {
+				"building_plan": 1
+			}
+		},
+		{
+			"id": "hammer",
+			"inputs": {
+				"wood": 8,
+				"stone": 2
+			},
+			"outputs": {
+				"hammer": 1
+			}
+		},
+		{
 			"id": "pipe_weapon",
 			"inputs": {
 				"scrap_metal": 4

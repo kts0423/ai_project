@@ -53,6 +53,12 @@ const ICONS := {
 		{"shape": "cyl", "radius": 0.33, "height": 0.06, "pos": [0, 0.31, 0], "color": "#8a9599", "metallic": 0.5, "roughness": 0.4},
 		{"shape": "sphere", "radius": 0.06, "pos": [-0.16, 0.62, 0], "scale": [1.0, 1.7, 1.0], "color": "#4f9fd8"},
 		{"shape": "sphere", "radius": 0.05, "pos": [0.12, 0.74, 0], "scale": [1.0, 1.7, 1.0], "color": "#5aaee6"}], "view": [16, -20, 0]},
+	"river_water": {"prims": [
+		{"shape": "cyl", "radius": 0.3, "height": 0.62, "color": "#a9b8a2", "roughness": 0.15},
+		{"shape": "cyl", "radius": 0.305, "height": 0.46, "pos": [0, -0.07, 0], "color": "#5d7047", "roughness": 0.25},
+		{"shape": "cyl", "radius": 0.33, "height": 0.06, "pos": [0, 0.31, 0], "color": "#8a9599", "metallic": 0.5, "roughness": 0.4},
+		{"shape": "box", "size": [0.16, 0.05, 0.03], "pos": [0.08, 0.02, 0.31], "color": "#3f5a2c"},
+		{"shape": "box", "size": [0.05, 0.12, 0.03], "pos": [-0.1, -0.12, 0.3], "color": "#4a3b26"}], "view": [16, -20, 0]},
 	"boiled_water": {"prims": [
 		{"shape": "cyl", "radius": 0.38, "height": 0.46, "color": "#8c949a", "metallic": 0.7, "roughness": 0.35},
 		{"shape": "cyl", "radius": 0.34, "height": 0.02, "pos": [0, 0.22, 0], "color": "#7fc4ef", "emission": "#3d8fd0"},

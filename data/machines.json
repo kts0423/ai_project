@@ -44,6 +44,18 @@
 			"power_in": 20, "cycle": 6.0, "produce": {"stone": 1}, "bonus_every": 4, "bonus": {"scrap_metal": 1},
 			"buffer": 50, "ground_only": true
 		},
+		"logger": {
+			"name": "자동 벌목기", "desc": "전기로 둘레 나무의 가지를 베어 모음. 나무가 많은 곳일수록 빠름", "size": [1.4, 2.3, 1.4], "color": "#8a5a2b",
+			"power_in": 22, "cycle": 6.0, "produce": {"wood": 1}, "trees": {"range": 12.0, "full": 8}, "buffer": 50, "ground_only": true
+		},
+		"pump": {
+			"name": "양수기", "desc": "전기로 가까운 강에서 물을 길어 올림", "size": [1.1, 1.2, 1.1], "color": "#3f6f8a",
+			"power_in": 12, "cycle": 10.0, "produce": {"river_water": 1}, "river": {"range": 5.0}, "buffer": 20
+		},
+		"purifier": {
+			"name": "정수기", "desc": "전기와 숯으로 빗물이나 강물을 깨끗한 물로 만듦", "size": [1.2, 1.7, 0.9], "color": "#6f8f9f",
+			"power_in": 15, "station": "purifier", "buffer": 20
+		},
 		"smelter": {
 			"name": "제련기", "desc": "전기로 고철과 광석을 녹임", "size": [1.6, 1.8, 1.6], "color": "#7d6a5e",
 			"power_in": 25, "station": "smelter", "buffer": 50
@@ -107,7 +119,7 @@
 		"garden": {
 			"name": "텃밭", "desc": "물을 주면 감자가 자람", "size": [2.0, 0.35, 2.0], "color": "#6b4f33", "ground_only": true,
 			"garden": {"seed": "potato", "seed_count": 1, "yield": 4, "grow_sec": 720.0,
-				"water": {"rain_water": 360.0, "boiled_water": 360.0, "water_bottle": 360.0}, "water_max": 720.0},
+				"water": {"rain_water": 360.0, "river_water": 360.0, "boiled_water": 360.0, "water_bottle": 360.0}, "water_max": 720.0},
 			"buffer": 20
 		},
 		"bed": {

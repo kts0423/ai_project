@@ -50,6 +50,9 @@
 		"sensor": {"class": "machine", "base_hp": 90, "cost": {"machine": {"scrap_metal": 6, "metal_plate": 2}}},
 		"alarm": {"class": "machine", "base_hp": 120, "cost": {"machine": {"scrap_metal": 8, "metal_plate": 2}}},
 		"sorter": {"class": "machine", "base_hp": 220, "cost": {"machine": {"scrap_metal": 10, "metal_plate": 4}}},
+		"logger": {"class": "machine", "base_hp": 320, "cost": {"machine": {"scrap_metal": 14, "metal_plate": 4, "wood": 10}}},
+		"pump": {"class": "machine", "base_hp": 220, "cost": {"machine": {"scrap_metal": 8, "metal_plate": 3}}},
+		"purifier": {"class": "machine", "base_hp": 220, "cost": {"machine": {"scrap_metal": 8, "metal_plate": 5, "cloth": 2}}},
 		"caretaker": {"class": "machine", "base_hp": 300, "cost": {"machine": {"wood": 30, "scrap_metal": 6}}},
 		"storage": {"class": "machine", "base_hp": 250, "cost": {"machine": {"wood": 20}}},
 		"turret": {"class": "machine", "base_hp": 350, "cost": {"machine": {"metal_plate": 12, "scrap_metal": 10}}},
@@ -62,5 +65,5 @@
 		"bed": {"class": "machine", "base_hp": 100, "cost": {"machine": {"wood": 12, "cloth": 6}}}
 	},
 	"menu": ["foundation", "foundation_tri", "foundation_steps", "ramp", "wall", "doorway", "window", "wall_frame", "wall_half", "wall_low", "floor", "floor_tri", "floor_frame", "floor_tri_frame", "roof", "roof_tri", "stairs", "stairs_l", "stairs_u", "stairs_spiral", "door", "double_door", "ladder_hatch", "spikes"],
-	"machine_menu": ["workbench", "campfire", "furnace", "storage", "caretaker", "generator", "solar_panel", "wind_turbine", "battery", "power_pole", "light", "door_opener", "drill", "smelter", "assembler", "conveyor", "sorter", "turret", "electric_fence", "sensor", "alarm", "radio", "rain_collector", "garden", "bed"]
+	"machine_menu": ["workbench", "campfire", "furnace", "storage", "caretaker", "generator", "solar_panel", "wind_turbine", "battery", "power_pole", "light", "door_opener", "drill", "logger", "smelter", "assembler", "conveyor", "sorter", "turret", "electric_fence", "sensor", "alarm", "radio", "rain_collector", "pump", "purifier", "garden", "bed"]
 }

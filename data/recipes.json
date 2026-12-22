@@ -200,6 +200,44 @@
 			}
 		},
 		{
+			"id": "boil_river",
+			"name": "강물 끓이기",
+			"station": "campfire",
+			"time": 6.0,
+			"inputs": {
+				"river_water": 1
+			},
+			"outputs": {
+				"boiled_water": 1
+			}
+		},
+		{
+			"id": "purify_rain",
+			"name": "빗물 정수",
+			"station": "purifier",
+			"time": 16.0,
+			"inputs": {
+				"rain_water": 4,
+				"charcoal": 1
+			},
+			"outputs": {
+				"water_bottle": 4
+			}
+		},
+		{
+			"id": "purify_river",
+			"name": "강물 정수",
+			"station": "purifier",
+			"time": 16.0,
+			"inputs": {
+				"river_water": 4,
+				"charcoal": 1
+			},
+			"outputs": {
+				"water_bottle": 4
+			}
+		},
+		{
 			"id": "baked_potato",
 			"station": "campfire",
 			"time": 8.0,

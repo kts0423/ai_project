@@ -162,6 +162,18 @@
 			}
 		},
 		{
+			"id": "river_water",
+			"name": "강물",
+			"category": "drink",
+			"max_stack": 5,
+			"weight": 0.6,
+			"color": "#6f8a5f",
+			"use": {
+				"thirst": 40,
+				"upset": {"chance": 0.45, "hunger": -12, "thirst": -28}
+			}
+		},
+		{
 			"id": "boiled_water",
 			"name": "끓인 물",
 			"category": "drink",

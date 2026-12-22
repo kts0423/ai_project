@@ -382,6 +382,12 @@ func update_cover() -> void:
 		if bool(m.def.get("wind", false)):
 			m.site = _wind_site(m, space)
 			continue
+		if m.def.has("trees"):
+			_update_tree_site(m, space)
+			continue
+		if m.def.has("river"):
+			m.site = 1.0 if _river_near(m.pos, float(m.def["river"]["range"])) else 0.0
+			continue
 		if m.def.has("door_opener"):
 			_doors[id] = _doors_near(m)
 			m.wanted = not (_doors[id] as Array).is_empty()
@@ -411,6 +417,43 @@ func _wind_site(m: FactorySim.Machine, space: PhysicsDirectSpaceState3D) -> floa
 	if not space.intersect_ray(PhysicsRayQueryParameters3D.create(hub, hub + Vector3.UP * SKY_RAY, SKY_MASK, [p.get_rid()])).is_empty():
 		return 0.1
 	return high * lerpf(0.3, 1.0, float(open) / WIND_RAYS)
+
+
+## 자동 벌목기: 둘레에 서 있는 나무 수(full그루면 가장 빠름). 지형이 내려가 있는 동안에는 마지막으로 센 값을 그대로 쓴다.
+func _update_tree_site(m: FactorySim.Machine, space: PhysicsDirectSpaceState3D) -> void:
+	var r := float(m.def["trees"]["range"])
+	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
+	if cm != null:
+		for corner: Vector3 in [Vector3(-r, 0, -r), Vector3(r, 0, -r), Vector3(-r, 0, r), Vector3(r, 0, r)]:
+			if cm.chunk_at(m.pos + corner) == null:
+				return
+	var q := PhysicsShapeQueryParameters3D.new()
+	var zone := CylinderShape3D.new()
+	zone.radius = r
+	zone.height = 24.0
+	q.shape = zone
+	q.transform = Transform3D(Basis.IDENTITY, m.pos)
+	q.collision_mask = 2
+	var trees := 0
+	for hit in space.intersect_shape(q, 160):
+		var node := hit["collider"] as ResourceNode
+		if node != null and node.kind == "tree" and node.remaining > 0:
+			trees += 1
+	m.site = clampf(float(trees) / float(m.def["trees"]["full"]), 0.0, 1.0)
+
+
+## 이 둘레에 물이 흐르는 강이 있는가(바닷물은 못 쓴다).
+func _river_near(pos: Vector3, reach: float) -> bool:
+	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
+	if cm == null or cm.gen == null or cm.gen.island == null:
+		return false
+	for ring: float in [0.0, 0.5, 1.0]:
+		for i in 12:
+			var p := pos + Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 12.0) * reach * ring
+			var w := cm.gen.island.river_surface(p.x, p.z)
+			if w > pos.y - 6.0 and cm.gen.height(p.x, p.z) < w - 0.1:
+				return true
+	return false
 
 
 # --- 자동문 ---
@@ -482,6 +525,8 @@ func _update_power_looks() -> void:
 				look.set_wind(clampf(wind * m.site, 0.0, 1.0) if m.enabled else 0.0, toward)
 			"battery":
 				look.set_charge(sim.charge_ratio(m))
+			"logger":
+				look.set_saw(m.status == "working")
 			"electric_fence":
 				look.set_live(m.status == "live")
 			"sensor":
@@ -548,7 +593,7 @@ static func lamp_color(status: String) -> Color:
 	match status:
 		"working", "ready", "listening", "growing", "collecting", "watching", "repairing", "live", "armed", "charging", "full", "discharging":
 			return Color(0.2, 0.9, 0.3)
-		"no_power", "no_fuel", "no_ammo", "empty", "no_door", "no_material", "detected", "ringing":
+		"no_power", "no_fuel", "no_ammo", "empty", "no_door", "no_material", "no_tree", "no_river", "detected", "ringing":
 			return Color(0.95, 0.2, 0.15)
 		"off", "":
 			return Color(0.3, 0.3, 0.3)
@@ -727,7 +772,15 @@ func panel_info(id: int, inv: Inventory, tech: TechState = null) -> Dictionary:
 		lines.append(L.t("연료: %s · 타는 중 %d초 남음") % [", ".join(fuels), ceili(m.fuel_left)])
 	if m.def.has("warmth_radius"):
 		lines.append(L.t("온기: 불이 타는 동안 반경 %dm 안에서 +%d°C") % [int(m.def["warmth_radius"]), int(m.def.get("warmth_c", 0))])
-	if m.def.has("produce"):
+	if m.def.has("trees"):
+		var full := int(m.def["trees"]["full"])
+		var count := roundi(m.site * full)
+		lines.append(L.t("둘레 %dm 안의 나무: %s그루 · %d그루부터 가장 빠름") % [int(m.def["trees"]["range"]), str(count) + ("+" if count >= full else ""), full])
+		if count > 0:
+			lines.append(L.t("%s %d개에 %.1f초 · 나무는 베어 없어지지 않습니다") % [ItemDB.get_display_name("wood"), int(m.def["produce"]["wood"]), float(m.def["cycle"]) / m.site])
+	elif m.def.has("river"):
+		lines.append(L.t("강에서 %dm 안에 놓아야 합니다 · %d초마다 %s") % [int(m.def["river"]["range"]), int(m.def["cycle"]), _items_text(m.def["produce"])])
+	elif m.def.has("produce"):
 		lines.append(L.t("채굴: %d초마다 %s, %d번마다 %s") % [int(m.def["cycle"]), _items_text(m.def["produce"]), int(m.def.get("bonus_every", 0)), _items_text(m.def.get("bonus", {}))])
 	if m.def.has("station"):
 		var r := CraftingDB.get_recipe(m.recipe)

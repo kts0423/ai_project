@@ -15,6 +15,7 @@ const STATUS_TEXT := {
 	"charging": "충전 중", "discharging": "전기 내보내는 중", "full": "가득 참", "empty": "방전됨",
 	"calm": "바람이 약함", "watching": "살피는 중", "no_door": "가까운 문 없음", "standby": "어두워지면 켜짐",
 	"detected": "좀비 감지", "live": "전기 흐름", "armed": "센서 대기", "ringing": "경보 울림", "no_sensor": "센서 없음",
+	"no_tree": "가까운 나무 없음", "no_river": "가까운 강 없음",
 	"repairing": "고치는 중", "no_material": "재료 부족", "waiting_calm": "공격이 멎기를 기다림",
 	"growing": "자라는 중", "thirsty": "물 부족", "no_seed": "씨감자 없음", "": "",
 }
@@ -47,7 +48,7 @@ class Machine:
 	var covered := false
 	## 배터리: 모아 둔 전기(와트·초)
 	var charge := 0.0
-	## 풍력 발전기: 놓인 자리에서 바람을 받는 정도(높으면 1보다 크고 막히면 작다, FactorySystem이 정함)
+	## 자리의 좋고 나쁨(FactorySystem이 정함). 풍력: 바람을 받는 정도(높으면 1보다 크고 막히면 작다). 벌목기: 둘레 나무 0~1. 양수기: 강이 가까우면 1
 	var site := 1.0
 	## 전등: 지금 켜야 하는가(어두움). 자동문 장치: 가까운 문이 있는가. FactorySystem이 정함
 	var wanted := true
@@ -111,6 +112,8 @@ func add_machine(id: int, type: String, pos: Vector3) -> Machine:
 	m.type = type
 	m.def = MachineDB.get_def(type)
 	m.pos = pos
+	if needs_site(m):
+		m.site = 0.0
 	var rs := MachineDB.recipes_for(type)
 	m.recipe = rs[0] if not rs.is_empty() else ""
 	machines[id] = m
@@ -167,6 +170,11 @@ func get_machine(id: int) -> Machine:
 
 
 # --- 역할 ---
+
+## 둘레에 나무나 강이 있어야 일하는 기계(벌목기·양수기).
+static func needs_site(m: Machine) -> bool:
+	return m.def.has("trees") or m.def.has("river")
+
 
 func is_power_node(m: Machine) -> bool:
 	return m.def.has("power_in") or m.def.has("power_out") or m.def.has("link_range") or m.def.has("battery")
@@ -502,7 +510,7 @@ func _wants_power(m: Machine) -> bool:
 	if m.def.has("ammo"):
 		return true
 	if m.def.has("produce"):
-		return _produce_room(m)
+		return _produce_room(m) and (m.site > 0.0 or not needs_site(m))
 	if m.def.has("station"):
 		return m.job or _can_start(m)
 	return true
@@ -815,11 +823,14 @@ func _run_drill(m: Machine, dt: float) -> void:
 	if not _produce_room(m):
 		m.status = "output_full"
 		return
+	if needs_site(m) and m.site <= 0.0:
+		m.status = "no_tree" if m.def.has("trees") else "no_river"
+		return
 	m.status = _power_status(m)
 	if m.power <= 0.0:
 		return
 	var cycle := float(m.def["cycle"])
-	m.progress += dt * m.power
+	m.progress += dt * m.power * (m.site if needs_site(m) else 1.0)
 	while m.progress >= cycle and _produce_room(m):
 		m.progress -= cycle
 		_merge(m.outputs, m.def["produce"])
@@ -951,6 +962,8 @@ func machine_state(m: Machine) -> Dictionary:
 	}
 	if m.def.has("battery"):
 		d["charge"] = snappedf(m.charge, 0.1)
+	if needs_site(m):
+		d["site"] = snappedf(m.site, 0.001)
 	if not m.seen.is_empty():
 		d["seen"] = m.seen.keys()
 	if not m.debt.is_empty():
@@ -971,6 +984,8 @@ func apply_machine_state(m: Machine, d: Dictionary) -> void:
 	m.cycles = maxi(0, int(d.get("cycles", 0)))
 	if m.def.has("battery"):
 		m.charge = clampf(float(d.get("charge", 0.0)), 0.0, float(m.def["battery"]["capacity"]))
+	if needs_site(m):
+		m.site = clampf(float(d.get("site", 0.0)), 0.0, 1.0)
 	m.seen = {}
 	if m.def.has("sorter") and d.get("seen") is Array:
 		for item: Variant in d["seen"]:

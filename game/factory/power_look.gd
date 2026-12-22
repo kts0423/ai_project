@@ -1,9 +1,9 @@
-## 전력 기계의 겉모습(풍력 발전기·배터리·전등·자동문 장치·전기 울타리·센서·경보기·분류기). StructurePiece에 붙고, FactorySystem이 상태가 바뀔 때 show_state로 알린다.
+## 전력 기계의 겉모습(풍력 발전기·배터리·전등·자동문 장치·전기 울타리·센서·경보기·분류기·벌목기·양수기·정수기). StructurePiece에 붙고, FactorySystem이 상태가 바뀔 때 show_state로 알린다.
 ## 모양은 모두 단순 도형으로 만든다. 충돌은 data/machines.json의 size 상자.
 class_name PowerLook
 extends Node3D
 
-const KINDS := ["wind_turbine", "battery", "light", "door_opener", "electric_fence", "sensor", "alarm", "sorter"]
+const KINDS := ["wind_turbine", "battery", "light", "door_opener", "electric_fence", "sensor", "alarm", "sorter", "logger", "pump", "purifier"]
 const HUB_HEIGHT := 6.7
 const BLADE_LENGTH := 2.5
 const BLADES := 3
@@ -54,6 +54,9 @@ static func make(type: String, size: Vector3) -> PowerLook:
 		"sensor": look._build_sensor(size)
 		"alarm": look._build_alarm(size)
 		"sorter": look._build_sorter(size)
+		"logger": look._build_logger(size)
+		"pump": look._build_pump()
+		"purifier": look._build_purifier(size)
 	return look
 
 
@@ -352,3 +355,72 @@ func _build_sorter(sz: Vector3) -> void:
 		_part(_box(0.5, 0.34, 0.06), Transform3D(turn, turn * Vector3(0, 0.55, -sz.z * 0.36 - 0.02)), STEEL)
 		_part(_box(0.4, 0.24, 0.06), Transform3D(turn, turn * Vector3(0, 0.55, -sz.z * 0.36 - 0.035)), DARK)
 		_part(_box(0.5, 0.06, 0.07), Transform3D(turn, turn * Vector3(0, 0.77, -sz.z * 0.36 - 0.02)), marks[i])
+
+
+# ---------------------------------------------------------------- 자동 벌목기
+
+func _build_logger(sz: Vector3) -> void:
+	var paint := Color(0.78, 0.45, 0.16)
+	_part(_box(sz.x, 0.2, sz.z), _at(0, 0.1, 0), DARK)
+	_part(_box(0.74, 0.7, 0.62), _at(0.12, 0.55, 0.22), paint)
+	_part(_box(0.5, 0.3, 0.04), _at(0.12, 0.6, 0.55), DARK)
+	_part(_rod(0.09, 0.12, sz.y - 0.4), _at(-0.36, 0.2 + (sz.y - 0.4) * 0.5, 0), STEEL)
+	_part(_box(0.14, 0.14, 1.0), _at(-0.36, sz.y - 0.22, -0.32), paint)  # 톱을 든 팔
+	_part(_box(0.05, 0.05, 0.9), Transform3D(Basis(Vector3.RIGHT, 0.7), Vector3(-0.36, sz.y - 0.52, -0.3)), STEEL)
+	rotor = Node3D.new()
+	rotor.position = Vector3(-0.36, sz.y - 0.36, -0.82)
+	add_child(rotor)
+	var flat := Basis(Vector3.RIGHT, PI * 0.5)
+	_part(_rod(0.36, 0.36, 0.025, 24), _at(0, 0, 0, flat), Color(0.75, 0.77, 0.78), rotor)
+	_part(_rod(0.07, 0.07, 0.1, 10), _at(0, 0, 0, flat), DARK, rotor)
+	for i in 14:  # 톱니
+		var turn := Basis(Vector3.BACK, TAU * i / 14.0)
+		_part(_box(0.05, 0.07, 0.02), Transform3D(turn * Basis(Vector3.BACK, 0.5), turn * Vector3(0, 0.37, 0)), STEEL, rotor)
+	for i in 5:  # 쌓인 통나무
+		var row := i / 3
+		_part(_rod(0.09, 0.09, 0.9, 9), _at(0.42 - (i % 3) * 0.19 - row * 0.1, 0.29 + row * 0.16, -0.24, Basis(Vector3.RIGHT, PI * 0.5)), Color(0.5, 0.34, 0.2))
+
+
+## 일하는 동안 톱날이 돈다.
+func set_saw(on: bool) -> void:
+	spin_goal = FULL_SPIN * 2.0 if on else 0.0
+	if on or spin > 0.01:
+		set_process(true)
+
+
+# ---------------------------------------------------------------- 양수기
+
+func _build_pump() -> void:
+	var blue := Color(0.22, 0.42, 0.56)
+	_part(_box(1.1, 0.14, 1.1), _at(0, 0.07, 0), DARK)
+	_part(_rod(0.26, 0.26, 0.62, 16), _at(0.18, 0.5, 0.12), blue)
+	_part(_rod(0.16, 0.26, 0.14, 16), _at(0.18, 0.88, 0.12), blue.lightened(0.15))
+	_part(_rod(0.17, 0.17, 0.44, 12), _at(-0.28, 0.42, 0.12, Basis(Vector3.BACK, PI * 0.5)), Color(0.4, 0.43, 0.45))  # 전동기
+	_part(_rod(0.075, 0.075, 0.52, 12), _at(0.18, 0.42, -0.34, Basis(Vector3.RIGHT, PI * 0.5)), STEEL)  # 물을 빠는 관
+	_part(_rod(0.075, 0.075, 0.4, 12), _at(0.18, 0.24, -0.58), STEEL)
+	_part(_rod(0.11, 0.11, 0.05, 12), _at(0.18, 0.42, -0.5, Basis(Vector3.RIGHT, PI * 0.5)), DARK)
+	_part(_rod(0.05, 0.05, 0.24, 10), _at(0.18, 1.04, 0.12), STEEL)
+	var wheel := TorusMesh.new()
+	wheel.inner_radius = 0.09
+	wheel.outer_radius = 0.13
+	wheel.rings = 14
+	wheel.ring_segments = 6
+	_part(wheel, _at(0.18, 1.16, 0.12), Color(0.75, 0.2, 0.15))
+
+
+# ---------------------------------------------------------------- 정수기
+
+func _build_purifier(sz: Vector3) -> void:
+	_part(_box(sz.x, 0.16, sz.z), _at(0, 0.08, 0), DARK)
+	var tank := Color(0.72, 0.77, 0.79)
+	var waters := [Color(0.36, 0.42, 0.28), Color(0.13, 0.13, 0.14), Color(0.35, 0.68, 0.9)]  # 흐린 물 → 숯 → 맑은 물
+	for i in 3:
+		var x := (i - 1) * 0.37
+		_part(_rod(0.16, 0.16, 1.1, 14), _at(x, 0.72, 0.06), tank)
+		_part(_box(0.1, 0.72, 0.03), _at(x, 0.72, -0.1), waters[i])  # 들여다보는 창
+		_part(_rod(0.17, 0.17, 0.05, 14), _at(x, 1.29, 0.06), STEEL)
+		_part(_rod(0.035, 0.035, 0.16, 8), _at(x, 1.38, 0.06), STEEL)
+	_part(_rod(0.035, 0.035, 0.74, 8), _at(0, 1.46, 0.06, Basis(Vector3.BACK, PI * 0.5)), STEEL)
+	_part(_box(0.05, sz.y - 0.2, 0.05), _at(-sz.x * 0.5 + 0.05, sz.y * 0.5, 0.36), STEEL)
+	_part(_box(0.05, sz.y - 0.2, 0.05), _at(sz.x * 0.5 - 0.05, sz.y * 0.5, 0.36), STEEL)
+	_part(_box(sz.x, 0.3, 0.05), _at(0, sz.y - 0.2, 0.36), Color(0.3, 0.48, 0.58))

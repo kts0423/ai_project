@@ -16,6 +16,8 @@ var tier_order: Array = []
 var menu: Array = []
 ## 기계 메뉴(자동화). "conveyor"는 부품이 아니라 기계 사이 연결 도구.
 var machine_menu: Array = []
+## 기계 가운데 살림살이(작업대·보관함·침대·조리·물·텃밭·가구). 설계도에서 따로 보여 준다.
+var home_menu: Array = []
 var refund_ratio := 0.5
 var repair_cost_ratio := 0.5
 var load_errors: PackedStringArray = []
@@ -66,9 +68,20 @@ func load_from_dict(d: Dictionary) -> bool:
 	for id: Variant in d.get("machine_menu", []):
 		if pieces.has(id) or (id == CONVEYOR and not MachineDB.conveyor.is_empty()):
 			machine_menu.append(id)
+	home_menu = []
+	for id: Variant in d.get("home_menu", []):
+		if machine_menu.has(id):
+			home_menu.append(id)
+		else:
+			load_errors.append("home_menu: 기계 메뉴에 없는 %s" % id)
 	for e in load_errors:
 		push_warning(e)
 	return load_errors.is_empty()
+
+
+## 설계도의 세 목록: 건축 부품, 살림, 나머지 기계.
+func menus() -> Array:
+	return [menu, home_menu, machine_menu.filter(func(id: String) -> bool: return not home_menu.has(id))]
 
 
 func has_piece(type: String) -> bool:

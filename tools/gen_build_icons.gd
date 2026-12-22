@@ -16,7 +16,7 @@ const VIEWS := {
 	"wind_turbine": [10, 146, 0], "battery": [24, 150, 0], "grid_box": [18, 146, 0], "light": [-6, -30, 0], "door_opener": [16, 146, 0],
 	"ladder_hatch": [16, 24, 0], "caretaker": [14, 150, 0],
 	"electric_fence": [12, 152, 0], "sensor": [14, 150, 0], "alarm": [8, 150, 0], "sorter": [26, 146, 0],
-	"logger": [16, 140, 0], "pump": [22, 140, 0], "purifier": [14, 152, 0],
+	"logger": [16, 140, 0], "pump": [22, 140, 0], "purifier": [14, 152, 0], "ore_drill": [12, 146, 0], "stove": [24, 150, 0], "workbench_2": [20, 150, 0], "workbench_3": [20, 150, 0], "storage_big": [18, 146, 0],
 }
 ## 도형으로 그리는 동작·연결 도구
 const ACTIONS := {
@@ -56,7 +56,11 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(out)
 	_setup()
 	var failed := 0
-	for id: String in names():
+	var list := names()
+	for id in only:  # 메뉴에 없는 것(키운 작업대)도 이름을 대면 찍는다
+		if not list.has(id) and StructureDB.has_piece(id):
+			list.append(id)
+	for id: String in list:
 		if not only.is_empty() and not only.has(id):
 			continue
 		var img: Image

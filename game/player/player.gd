@@ -58,6 +58,7 @@ var tech := TechState.new()
 ## 새 게임 첫 목표 안내
 var objectives: Objectives
 var spawn_position := Vector3.ZERO
+var home_bed := 0  # 쓰러지면 일어날 침대의 건축물 번호(0 = 정하지 않음)
 var build: BuildMode
 ## 장착한 무기·도구 아이템 id. 빈 문자열이면 맨손.
 var equipped_id := ""
@@ -919,10 +920,32 @@ func respawn() -> void:
 	velocity = Vector3.ZERO
 
 
-## 사망 후 부활: 시작 위치에서 지친 채로 깨어난다(SurvivalStats.revive). 인벤토리는 유지(Phase 2 기준, 이후 규칙 결정).
+## 쓰러지면 일어날 침대: 마지막으로 놓거나 잔 침대, 그것이 없어졌으면 가장 나중에 놓은 침대. 없으면 null.
+func home_bed_piece() -> StructurePiece:
+	var bs := get_tree().get_first_node_in_group("building_system") as BuildingSystem if is_inside_tree() else null
+	if bs == null:
+		return null
+	var best := bs.get_piece(home_bed)
+	if best != null and best.is_bed():
+		return best
+	best = null
+	for p: StructurePiece in bs.pieces.values():
+		if p.is_bed() and (best == null or p.piece_id > best.piece_id):
+			best = p
+	return best
+
+
+## 쓰러진 뒤 일어나는 자리(침대 위, 침대가 없으면 처음 시작한 곳).
+func wake_point() -> Vector3:
+	var bed := home_bed_piece()
+	return bed.global_position + Vector3.UP * (MachineDB.size_of(bed.type).y + 0.3) if bed != null else spawn_position
+
+
+## 사망 후 부활: 침대(없으면 시작 위치)에서 지친 채로 깨어난다(SurvivalStats.revive). 인벤토리는 유지(Phase 2 기준, 이후 규칙 결정).
 func respawn_after_death() -> void:
 	stats.revive()
 	respawn()
+	global_position = wake_point()
 	EventBus.player_respawned.emit()
 
 
@@ -983,6 +1006,7 @@ func save_state() -> Dictionary:
 		"tech": tech.to_dict(),
 		"objectives": objectives.to_dict(),
 		"build_tools": true,
+		"home_bed": home_bed,
 	}
 
 
@@ -997,6 +1021,7 @@ func load_state(data: Dictionary) -> void:
 	rotation.y = float(data.get("yaw", rotation.y))
 	head.rotation.x = clampf(float(data.get("pitch", 0.0)), -PITCH_LIMIT, PITCH_LIMIT)
 	velocity = Vector3.ZERO
+	home_bed = int(data.get("home_bed", 0))
 	if typeof(data.get("inventory")) == TYPE_DICTIONARY:
 		var dropped := inventory.from_dict(data["inventory"])
 		if dropped > 0:

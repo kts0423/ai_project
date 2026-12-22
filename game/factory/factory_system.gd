@@ -387,6 +387,9 @@ func update_cover() -> void:
 		if m.def.has("trees"):
 			_update_tree_site(m, space)
 			continue
+		if m.def.has("vein"):
+			_update_vein_site(m, space)
+			continue
 		if m.def.has("grid"):
 			m.site = 1.0 if _road_near(m.pos, float(m.def["grid"]["range"])) else 0.0
 			continue
@@ -445,6 +448,34 @@ func _update_tree_site(m: FactorySim.Machine, space: PhysicsDirectSpaceState3D) 
 		if node != null and node.kind == "tree" and node.remaining > 0:
 			trees += 1
 	m.site = clampf(float(trees) / float(m.def["trees"]["full"]), 0.0, 1.0)
+
+
+## 광맥 채굴기: 둘레에서 가장 가까운 광맥의 광석을 캔다(광맥을 손으로 다 캐도 깊은 곳은 남아 있다). 지형이 내려가 있으면 마지막 값을 쓴다.
+func _update_vein_site(m: FactorySim.Machine, space: PhysicsDirectSpaceState3D) -> void:
+	var r := float(m.def["vein"]["range"])
+	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
+	if m.vein != "" and cm != null and cm.chunk_at(m.pos) == null:
+		return
+	var q := PhysicsShapeQueryParameters3D.new()
+	var zone := CylinderShape3D.new()
+	zone.radius = r
+	zone.height = 12.0
+	q.shape = zone
+	q.transform = Transform3D(Basis.IDENTITY, m.pos)
+	q.collision_mask = 2
+	var near := INF
+	var found := ""
+	for hit in space.intersect_shape(q, 64):
+		var node := hit["collider"] as ResourceNode
+		if node == null or not m.def["vein"]["kinds"].has(node.kind):
+			continue
+		var d := node.global_position.distance_to(m.pos)
+		if d < near:
+			near = d
+			found = str(m.def["vein"]["kinds"][node.kind])
+	if not found.is_empty():  # 한 번 뚫은 자리는 광맥이 다시 자라는 동안에도 계속 캔다
+		m.vein = found
+	m.site = 1.0 if m.vein != "" else 0.0
 
 
 ## 도로 가운데까지 reach(m) 안인지(전력 인입함).
@@ -612,7 +643,7 @@ static func lamp_color(status: String) -> Color:
 	match status:
 		"working", "ready", "listening", "growing", "collecting", "watching", "repairing", "live", "armed", "charging", "full", "discharging":
 			return Color(0.2, 0.9, 0.3)
-		"no_power", "no_fuel", "no_ammo", "empty", "no_door", "no_material", "no_tree", "no_river", "no_road", "detected", "ringing":
+		"no_power", "no_fuel", "no_ammo", "empty", "no_door", "no_material", "no_tree", "no_river", "no_ore", "no_road", "detected", "ringing":
 			return Color(0.95, 0.2, 0.15)
 		"off", "":
 			return Color(0.3, 0.3, 0.3)
@@ -804,6 +835,11 @@ func panel_info(id: int, inv: Inventory, tech: TechState = null) -> Dictionary:
 			lines.append(L.t("%s %d개에 %.1f초 · 나무는 베어 없어지지 않습니다") % [ItemDB.get_display_name("wood"), int(m.def["produce"]["wood"]), float(m.def["cycle"]) / m.site])
 	elif m.def.has("river"):
 		lines.append(L.t("강에서 %dm 안에 놓아야 합니다 · %d초마다 %s") % [int(m.def["river"]["range"]), int(m.def["cycle"]), _items_text(m.def["produce"])])
+	elif m.def.has("vein"):
+		if m.vein.is_empty():
+			lines.append(L.t("철이나 유황 광맥에서 %dm 안에 놓아야 합니다") % int(m.def["vein"]["range"]))
+		else:
+			lines.append(L.t("채굴: %d초마다 %s · 광맥은 줄어들지 않습니다") % [int(m.def["cycle"]), _items_text(FactorySim.yield_of(m))])
 	elif m.def.has("produce"):
 		lines.append(L.t("채굴: %d초마다 %s, %d번마다 %s") % [int(m.def["cycle"]), _items_text(m.def["produce"]), int(m.def.get("bonus_every", 0)), _items_text(m.def.get("bonus", {}))])
 	if m.def.has("station"):
@@ -1013,6 +1049,21 @@ func warmth_at(pos: Vector3) -> float:
 		var k := clampf((r - d) / (r * 0.6), 0.0, 1.0)  # 반경의 40% 안쪽은 최대
 		best = maxf(best, float(m.def.get("warmth_c", 0.0)) * k)
 	return best
+
+
+## pos에서 range_m 안에 있는 가장 좋은 작업대. 없으면 null.
+func bench_near(pos: Vector3, range_m := TechDB.workbench_range) -> StructurePiece:
+	var best: FactorySim.Machine = null
+	for m: FactorySim.Machine in sim.machines.values():
+		if MachineDB.bench_level(m.type) > 0 and m.pos.distance_to(pos) <= range_m and (best == null or MachineDB.bench_level(m.type) > MachineDB.bench_level(best.type)):
+			best = m
+	return machine_piece(best.id) if best != null else null
+
+
+## 가까운 작업대의 단계(없으면 0).
+func bench_level(pos: Vector3) -> int:
+	var b := bench_near(pos)
+	return MachineDB.bench_level(b.type) if b != null else 0
 
 
 ## pos에서 range_m 안에 이 종류의 기계가 있는가(작업대 근처 연구 등).

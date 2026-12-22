@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://cajkl0wmanvte"
+path="res://.godot/imported/circuit.png-bb9eb89ae1bdd1e75a279063999b5b68.image"
+
+[deps]
+
+source_file="res://assets/icons/items/circuit.png"
+dest_files=["res://.godot/imported/circuit.png-bb9eb89ae1bdd1e75a279063999b5b68.image"]
+
+[params]
+

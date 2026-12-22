@@ -564,6 +564,18 @@ func _remove(piece: StructurePiece, collapsed: bool) -> void:
 	EventBus.structure_nav_changed.emit(area)
 
 
+## 놓인 기계를 같은 자리에서 다른 종류로 바꾼다(작업대 키우기). 번호와 남은 내구도 비율은 그대로.
+func swap_machine(piece: StructurePiece, type: String) -> StructurePiece:
+	var frac := piece.hp / piece.max_hp()
+	var xf := piece.global_transform
+	var id := piece.piece_id
+	var on_ground := piece.grounded
+	_remove(piece, false)
+	var out := place(type, xf, 1.0, "", id, on_ground)
+	out.hp = out.max_hp() * frac
+	return out
+
+
 func get_piece(id: int) -> StructurePiece:
 	return pieces.get(id)
 

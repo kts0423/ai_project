@@ -150,6 +150,22 @@
 			"color": "#c07a3e"
 		},
 		{
+			"id": "gear",
+			"name": "톱니바퀴",
+			"category": "resource",
+			"max_stack": 50,
+			"weight": 0.8,
+			"color": "#a08a52"
+		},
+		{
+			"id": "circuit",
+			"name": "회로 기판",
+			"category": "resource",
+			"max_stack": 30,
+			"weight": 0.2,
+			"color": "#3f8a5a"
+		},
+		{
 			"id": "lab_keycard",
 			"name": "연구동 출입 카드",
 			"category": "resource",

@@ -41,6 +41,10 @@ msgid "건축"
 msgstr "Build"
 
 #: game/building/build_mode.gd:14
+msgid "살림"
+msgstr "Home"
+
+#: game/building/build_mode.gd:14
 msgid "기계"
 msgstr "Machines"
 
@@ -48,143 +52,143 @@ msgstr "Machines"
 msgid "%s이(가) 없습니다. 제작 창(%s)에서 만드세요: %s"
 msgstr "You don't have a %s. Craft one in the crafting window (%s): %s"
 
-#: game/building/build_mode.gd:195
+#: game/building/build_mode.gd:194
 msgid "강화할 건축물을 바라보세요"
 msgstr "Look at a structure to upgrade"
 
-#: game/building/build_mode.gd:198
+#: game/building/build_mode.gd:197
 msgid "버튼을 떼거나 좌클릭으로 선택 · 가운데에서 떼면 닫기"
 msgstr "Release or left-click to select · release in the center to close"
 
-#: game/building/build_mode.gd:210
+#: game/building/build_mode.gd:209
 msgid "연구 필요: "
 msgstr "Research needed: "
 
-#: game/building/build_mode.gd:212
+#: game/building/build_mode.gd:211
 msgid "%s 고르기"
 msgstr "Choose: %s"
 
-#: game/building/build_mode.gd:213
+#: game/building/build_mode.gd:212
 msgid "%s 또는 휠: %s 목록 · 버튼을 떼거나 좌클릭으로 선택"
 msgstr "%s or wheel: %s list · release or left-click to select"
 
-#: game/building/build_mode.gd:224
+#: game/building/build_mode.gd:223
 msgid "%s 등급으로 강화"
 msgstr "Upgrade to %s"
 
-#: game/building/build_mode.gd:225
+#: game/building/build_mode.gd:224
 msgid "내구도 %d"
 msgstr "Durability %d"
 
-#: game/building/build_mode.gd:228
+#: game/building/build_mode.gd:227
 msgid "수리"
 msgstr "Repair"
 
-#: game/building/build_mode.gd:229
+#: game/building/build_mode.gd:228
 msgid "내구도 %d/%d"
 msgstr "Durability %d/%d"
 
-#: game/building/build_mode.gd:230
+#: game/building/build_mode.gd:229
 msgid "수리할 필요가 없습니다"
 msgstr "No repair needed"
 
-#: game/building/build_mode.gd:232
+#: game/building/build_mode.gd:231
 msgid "회전"
 msgstr "Rotate"
 
-#: game/building/build_mode.gd:232
+#: game/building/build_mode.gd:231
 msgid "놓인 방향을 바꿉니다"
 msgstr "Changes which way it faces"
 
-#: game/building/build_mode.gd:234
+#: game/building/build_mode.gd:233
 msgid "철거"
 msgstr "Demolish"
 
-#: game/building/build_mode.gd:235
+#: game/building/build_mode.gd:234
 msgid "돌려받음: %s"
 msgstr "You get back: %s"
 
-#: game/building/build_mode.gd:235
+#: game/building/build_mode.gd:234
 msgid "돌려받는 재료 없음"
 msgstr "No materials returned"
 
-#: game/building/build_mode.gd:409
+#: game/building/build_mode.gd:408
 msgid "연구 필요"
 msgstr "Research needed"
 
-#: game/building/build_mode.gd:419
+#: game/building/build_mode.gd:418
 msgid "출발 기계를 바라보세요"
 msgstr "Look at a source machine"
 
-#: game/building/build_mode.gd:424
+#: game/building/build_mode.gd:423
 msgid "%s에서는 꺼낼 것이 없습니다"
 msgstr "Nothing can be taken out of %s"
 
-#: game/building/build_mode.gd:428
+#: game/building/build_mode.gd:427
 msgid "출발: %s → 도착 기계를 바라보고 좌클릭 (%s 취소)"
 msgstr "From: %s → look at the target machine and left-click (%s cancels)"
 
-#: game/building/build_mode.gd:521
+#: game/building/build_mode.gd:520
 msgid "출발 기계를 바라보고 좌클릭"
 msgstr "Look at a source machine and left-click"
 
-#: game/building/build_mode.gd:525
+#: game/building/build_mode.gd:524
 msgid "도착 기계를 바라보세요"
 msgstr "Look at a target machine"
 
-#: game/building/build_mode.gd:572
+#: game/building/build_mode.gd:571
 msgid "%s 내구도 %d/%d"
 msgstr "%s durability %d/%d"
 
-#: game/building/build_mode.gd:574
+#: game/building/build_mode.gd:573
 msgid " · 안정도 %d%%"
 msgstr " · stability %d%%"
 
-#: game/building/build_mode.gd:586
+#: game/building/build_mode.gd:585
 msgid "(잠김)"
 msgstr " (locked)"
 
-#: game/building/build_mode.gd:590
+#: game/building/build_mode.gd:589
 msgid "%s에서 → "
 msgstr "from %s → "
 
-#: game/building/build_mode.gd:593
+#: game/building/build_mode.gd:592
 msgid "연결 가능"
 msgstr "Can connect"
 
-#: game/building/build_mode.gd:595
+#: game/building/build_mode.gd:594
 msgid "출발 기계(채굴기·제작기·보관함)를 바라보고 좌클릭"
 msgstr "Look at a source machine (miner, crafter, storage) and left-click"
 
-#: game/building/build_mode.gd:601
+#: game/building/build_mode.gd:600
 msgid "놓을 수 있음"
 msgstr "Can place"
 
-#: game/building/build_mode.gd:609
-msgid "좌클릭 놓기 · 우클릭 부품 고르기 · 휠 앞뒤 부품 · %s 회전 · %s 건축/기계 · %s 넣기"
-msgstr "left-click place · right-click choose piece · wheel next/previous · %s rotate · %s blocks/machines · %s put away"
+#: game/building/build_mode.gd:608
+msgid "좌클릭 놓기 · 우클릭 부품 고르기 · 휠 앞뒤 부품 · %s 회전 · %s 목록 바꾸기 · %s 넣기"
+msgstr "Left click: place · Right click: choose · Wheel: next/previous · %s rotate · %s change list · %s put away"
 
-#: game/building/build_mode.gd:617
+#: game/building/build_mode.gd:616
 msgid "컨베이어 · %s 철거"
 msgstr "Conveyor · %s demolish"
 
-#: game/building/build_mode.gd:623
+#: game/building/build_mode.gd:622
 msgid "%s %s 강화(%s)"
 msgstr "%s upgrade to %s (%s)"
 
-#: game/building/build_mode.gd:626
+#: game/building/build_mode.gd:625
 msgid "좌클릭 수리(%s)"
 msgstr "left-click repair (%s)"
 
-#: game/building/build_mode.gd:627
+#: game/building/build_mode.gd:626
 msgid "%s 철거"
 msgstr "%s demolish"
 
-#: game/building/build_mode.gd:630
+#: game/building/build_mode.gd:629
 msgid "건축물을 바라보세요"
 msgstr "Look at a structure"
 
-#: game/building/build_mode.gd:631
+#: game/building/build_mode.gd:630
 msgid "우클릭 강화·회전·철거 메뉴 · %s 넣기"
 msgstr "right-click upgrade/rotate/demolish menu · %s put away"
 
@@ -268,7 +272,7 @@ msgstr "The lower end doesn't reach the ground"
 msgid "땅과 높이가 같아 필요 없습니다"
 msgstr "Not needed: level with the ground"
 
-#: game/building/structure_db.gd:80
+#: game/building/structure_db.gd:93
 msgid "컨베이어"
 msgstr "Conveyor"
 
@@ -436,163 +440,183 @@ msgstr "Not enough inventory space"
 msgid "%s 제작 완료"
 msgstr "Crafted %s"
 
-#: game/core/game_commands.gd:539
+#: game/core/game_commands.gd:540
 msgid "작업대 근처에서 연구할 수 있습니다"
 msgstr "Research must be done near a workbench"
 
-#: game/core/game_commands.gd:547
+#: game/core/game_commands.gd:543
+msgid "%d단계 작업대가 필요합니다. 연구 목록 맨 위에서 작업대를 키우세요"
+msgstr "Needs a level %d workbench. Upgrade yours at the top of the research list"
+
+#: game/core/game_commands.gd:551
 msgid "연구 완료: %s (%s)"
 msgstr "Research complete: %s — %s"
 
-#: game/core/game_commands.gd:668
+#: game/core/game_commands.gd:564
+msgid "작업대가 가까이 없습니다"
+msgstr "No workbench nearby"
+
+#: game/core/game_commands.gd:568
+msgid "더 키울 수 없습니다"
+msgstr "Already at the highest level"
+
+#: game/core/game_commands.gd:576
+msgid "작업대를 키웠습니다: %s"
+msgstr "Workbench upgraded: %s"
+
+#: game/core/game_commands.gd:697
 msgid "탄약 없음: %s"
 msgstr "Out of ammo: %s"
 
-#: game/core/game_commands.gd:727
+#: game/core/game_commands.gd:756
 msgid "화살 없음: 제작 창에서 만들 수 있습니다"
 msgstr "No arrows: craft some in the crafting window"
 
-#: game/core/game_commands.gd:771
+#: game/core/game_commands.gd:800
 msgid "쓸 화살: %s"
 msgstr "Arrow in use: %s"
 
-#: game/core/game_commands.gd:856
+#: game/core/game_commands.gd:885
 msgid "지금은 지을 수 없습니다"
 msgstr "Can't build right now"
 
-#: game/core/game_commands.gd:859
+#: game/core/game_commands.gd:888
 msgid "너무 멉니다"
 msgstr "Too far away"
 
-#: game/core/game_commands.gd:901
+#: game/core/game_commands.gd:932
 msgid "더 강화할 수 없습니다"
 msgstr "Can't be upgraded further"
 
-#: game/core/game_commands.gd:912
+#: game/core/game_commands.gd:943
 msgid "%s(으)로 강화"
 msgstr "Upgraded to %s"
 
-#: game/core/game_commands.gd:922
+#: game/core/game_commands.gd:954
 msgid "이 부품은 돌릴 수 없습니다"
 msgstr "This piece can't be rotated"
 
-#: game/core/game_commands.gd:942
+#: game/core/game_commands.gd:974
 msgid "%s 수리 완료"
 msgstr "Repaired %s"
 
-#: game/core/game_commands.gd:962
+#: game/core/game_commands.gd:994
 msgid "%s 철거%s"
 msgstr "Demolished %s%s"
 
-#: game/core/game_commands.gd:962
+#: game/core/game_commands.gd:994
 msgid " (받침 잃은 %d개 붕괴)"
 msgstr " (%d unsupported pieces collapsed)"
 
-#: game/core/game_commands.gd:1025
+#: game/core/game_commands.gd:1057
 msgid "교환할 수 없습니다: %s"
 msgstr "Can't trade: %s"
 
-#: game/core/game_commands.gd:1028
+#: game/core/game_commands.gd:1060
 msgid "재활용: %s → %s"
 msgstr "Recycled: %s → %s"
 
-#: game/core/game_commands.gd:1028
+#: game/core/game_commands.gd:1060
 msgid "교환: %s → %s"
 msgstr "Traded: %s → %s"
 
-#: game/core/game_commands.gd:1040
+#: game/core/game_commands.gd:1072
 msgid "적대 상태라 거래해 주지 않습니다"
 msgstr "No one will trade with you while you are hostile"
 
-#: game/core/game_commands.gd:1066
+#: game/core/game_commands.gd:1090
+msgid "이제 쓰러지면 이 침대에서 일어납니다"
+msgstr "You will now wake up in this bed after you fall"
+
+#: game/core/game_commands.gd:1106
 msgid "아직 졸리지 않습니다 (피로 %d%%)"
 msgstr "You are not sleepy yet (fatigue %d%%)"
 
-#: game/core/game_commands.gd:1068
+#: game/core/game_commands.gd:1108
 msgid "습격 중에는 잘 수 없습니다"
 msgstr "You cannot sleep during a raid"
 
-#: game/core/game_commands.gd:1070
+#: game/core/game_commands.gd:1110
 msgid "구조를 기다리는 동안에는 잘 수 없습니다"
 msgstr "You cannot sleep while waiting for rescue"
 
-#: game/core/game_commands.gd:1072
+#: game/core/game_commands.gd:1112
 msgid "근처에 좀비가 있어 잘 수 없습니다"
 msgstr "You cannot sleep with zombies nearby"
 
-#: game/core/game_commands.gd:1074
+#: game/core/game_commands.gd:1114
 msgid "사나운 짐승이 가까이 있어 잘 수 없습니다"
 msgstr "You can't sleep with a predator hunting nearby"
 
-#: game/core/game_commands.gd:1076
+#: game/core/game_commands.gd:1116
 msgid "무장 과학자들이 찾고 있어 잘 수 없습니다"
 msgstr "You can't sleep while armed scientists are searching for you"
 
-#: game/core/game_commands.gd:1115
+#: game/core/game_commands.gd:1155
 msgid "%.1f시간 잤습니다. 개운합니다"
 msgstr "Slept %.1f hours. You feel rested"
 
-#: game/core/game_commands.gd:1117
+#: game/core/game_commands.gd:1157
 msgid "%.1f시간 잤습니다"
 msgstr "Slept %.1f hours"
 
-#: game/core/game_commands.gd:1119
+#: game/core/game_commands.gd:1159
 msgid "습격이 다가와 잠에서 깼습니다 (%.1f시간)"
 msgstr "A raid is coming. You woke up (%.1f hours)"
 
-#: game/core/game_commands.gd:1121
+#: game/core/game_commands.gd:1161
 msgid "몸이 좋지 않아 잠에서 깼습니다 (%.1f시간)"
 msgstr "You woke up feeling unwell (%.1f hours)"
 
-#: game/core/game_commands.gd:1172
+#: game/core/game_commands.gd:1212
 msgid "%s x%d 넣음"
 msgstr "Put in %s x%d"
 
-#: game/core/game_commands.gd:1174
+#: game/core/game_commands.gd:1214
 msgid "넣을 수 없습니다(가득 참 또는 받지 않음)"
 msgstr "Can't put that in (full or not accepted)"
 
-#: game/core/game_commands.gd:1193
+#: game/core/game_commands.gd:1233
 msgid "%s x%d 꺼냄"
 msgstr "Took out %s x%d"
 
-#: game/core/game_commands.gd:1207
+#: game/core/game_commands.gd:1247
 msgid "제작법: %s"
 msgstr "Recipe: %s"
 
-#: game/core/game_commands.gd:1225
+#: game/core/game_commands.gd:1265
 msgid "켬"
 msgstr "On"
 
-#: game/core/game_commands.gd:1225
+#: game/core/game_commands.gd:1265
 msgid "끔"
 msgstr "Off"
 
-#: game/core/game_commands.gd:1233
+#: game/core/game_commands.gd:1273
 msgid "무전기를 바라보세요"
 msgstr "Look at the radio"
 
-#: game/core/game_commands.gd:1236
+#: game/core/game_commands.gd:1276
 msgid "지금은 구조를 요청할 수 없습니다"
 msgstr "You can't call for rescue right now"
 
-#: game/core/game_commands.gd:1251
+#: game/core/game_commands.gd:1291
 msgid "기계를 바라보세요"
 msgstr "Look at a machine"
 
-#: game/core/game_commands.gd:1254
+#: game/core/game_commands.gd:1294
 msgid "기계에만 연결할 수 있습니다"
 msgstr "Can only connect to machines"
 
-#: game/core/game_commands.gd:1276
+#: game/core/game_commands.gd:1317
 msgid "컨베이어 연결: %s → %s (%.1fm)"
 msgstr "Conveyor linked: %s → %s (%.1fm)"
 
-#: game/core/game_commands.gd:1300
+#: game/core/game_commands.gd:1341
 msgid "컨베이어 철거"
 msgstr "Conveyor removed"
 
-#: game/core/game_commands.gd:1310
+#: game/core/game_commands.gd:1351
 msgid "해치에 누가 있어 닫을 수 없습니다"
 msgstr "Someone is in the hatch, so it can't close"
 
@@ -661,8 +685,8 @@ msgid "손전등 켜기·끄기"
 msgstr "Flashlight on/off"
 
 #: game/core/input_setup.gd:95
-msgid "설계도: 건축/기계 목록"
-msgstr "Plan: blocks/machines list"
+msgid "설계도: 건축·살림·기계 목록"
+msgstr "Plan: building / home / machine list"
 
 #: game/core/input_setup.gd:95
 msgid "건축: 회전"
@@ -812,6 +836,10 @@ msgstr "No trees nearby"
 msgid "가까운 강 없음"
 msgstr "No river nearby"
 
+#: game/factory/factory_sim.gd:18
+msgid "가까운 광맥 없음"
+msgstr "No vein nearby"
+
 #: game/factory/factory_sim.gd:19
 msgid "가까운 도로 없음"
 msgstr "No road nearby"
@@ -844,15 +872,15 @@ msgstr "Needs water"
 msgid "씨감자 없음"
 msgstr "No seed potato"
 
-#: game/factory/factory_sim.gd:333
+#: game/factory/factory_sim.gd:342
 msgid "같은 기계입니다"
 msgstr "Same machine"
 
-#: game/factory/factory_sim.gd:337
+#: game/factory/factory_sim.gd:346
 msgid "%s에는 넣을 수 없습니다"
 msgstr "%s can't accept items"
 
-#: game/factory/factory_sim.gd:340
+#: game/factory/factory_sim.gd:349
 msgid "이미 연결되어 있습니다"
 msgstr "Already connected"
 
@@ -864,219 +892,227 @@ msgstr "Too long (max %dm)"
 msgid "중간이 막혔습니다"
 msgstr "Path is blocked"
 
-#: game/factory/factory_system.gd:739
+#: game/factory/factory_system.gd:770
 msgid "물건 %d/%d"
 msgstr "Items %d/%d"
 
-#: game/factory/factory_system.gd:759
+#: game/factory/factory_system.gd:790
 msgid " · 진행 %d%%"
 msgstr " · progress %d%%"
 
-#: game/factory/factory_system.gd:760
+#: game/factory/factory_system.gd:791
 msgid "상태: %s"
 msgstr "Status: %s"
 
-#: game/factory/factory_system.gd:763
+#: game/factory/factory_system.gd:794
 msgid "전력망: 공급 %dW / 사용 %dW%s"
 msgstr "Grid: supply %dW / use %dW%s"
 
-#: game/factory/factory_system.gd:763
+#: game/factory/factory_system.gd:794
 msgid " (부족 %d%%)"
 msgstr " (short %d%%)"
 
-#: game/factory/factory_system.gd:767
+#: game/factory/factory_system.gd:798
 msgid "발전량: 지금 %dW (최대 %dW) · 바람 %d%%"
 msgstr "Output: %dW now (max %dW) · wind %d%%"
 
-#: game/factory/factory_system.gd:768
+#: game/factory/factory_system.gd:799
 msgid "이 자리: 바람 %d%% 받음 · 높고 둘레가 트일수록 좋음"
 msgstr "This spot: catches %d%% of the wind · high, open ground is best"
 
-#: game/factory/factory_system.gd:770
+#: game/factory/factory_system.gd:801
 msgid "도로에서 %dm 안에 있어야 하고, 발전소가 도는 동안 %dW를 냅니다"
 msgstr "Must be within %d m of a road; gives %d W while the power plant runs"
 
-#: game/factory/factory_system.gd:773
+#: game/factory/factory_system.gd:804
 msgid "발전소: 앞으로 %d일 %d시간 가동"
 msgstr "Power plant: %d d %d h of fuel left"
 
-#: game/factory/factory_system.gd:773
+#: game/factory/factory_system.gd:804
 msgid "발전소: 멈춤. 지도에 표시된 발전소를 돌리세요"
 msgstr "Power plant: stopped. Start the plant marked on your map"
 
-#: game/factory/factory_system.gd:775
+#: game/factory/factory_system.gd:806
 msgid "발전량: %dW%s"
 msgstr "Output: %dW%s"
 
-#: game/factory/factory_system.gd:775
+#: game/factory/factory_system.gd:806
 msgid " (햇빛에 따라)"
 msgstr " (depends on sunlight)"
 
-#: game/factory/factory_system.gd:777
+#: game/factory/factory_system.gd:808
 msgid "이 배터리: %d%% 참 · 한꺼번에 최대 %dW"
 msgstr "This battery: %d%% full · up to %dW at once"
 
-#: game/factory/factory_system.gd:778
+#: game/factory/factory_system.gd:809
 msgid "햇빛과 바람에서 쓰고 남은 전기만 모읍니다"
 msgstr "Stores only what solar and wind have left over"
 
-#: game/factory/factory_system.gd:780
+#: game/factory/factory_system.gd:811
 msgid "맡은 문: %d개(%.1fm 안) · 전기가 끊기면 손으로 여닫습니다"
 msgstr "Doors in charge: %d (within %.1fm) · without power, use them by hand"
 
-#: game/factory/factory_system.gd:782
+#: game/factory/factory_system.gd:813
 msgid "둘레 %dm 안의 좀비를 벽 너머로도 느낍니다. 같은 전력망의 경보기와 전기 울타리에 알립니다"
 msgstr "Senses zombies within %dm, even through walls, and tells the alarms and electric fences on the same power grid"
 
-#: game/factory/factory_system.gd:784
+#: game/factory/factory_system.gd:815
 msgid "닿은 좀비에게 %.1f초마다 피해 %d, 잠깐 멈춤 · 사람은 다치지 않습니다"
 msgstr "Shocks touching zombies every %.1fs for %d damage and stuns them briefly · harmless to people"
 
-#: game/factory/factory_system.gd:785
+#: game/factory/factory_system.gd:816
 msgid "같은 전력망에 센서가 있으면 좀비가 가까울 때만 켜져 전기를 아낍니다"
 msgstr "With a sensor on the same grid it only switches on when zombies are near, saving power"
 
-#: game/factory/factory_system.gd:787
+#: game/factory/factory_system.gd:818
 msgid "센서가 좀비를 느끼면 방향과 수를 알리고 울립니다 · 소리는 %dm까지 좀비도 듣습니다"
 msgstr "Rings and reports direction and number when a sensor picks up zombies · zombies hear it up to %dm away"
 
-#: game/factory/factory_system.gd:789
+#: game/factory/factory_system.gd:820
 msgid "어두워지면 저절로 켜집니다 · 밝히는 거리 %dm"
 msgstr "Turns on by itself after dark · lights up %dm"
 
-#: game/factory/factory_system.gd:791
+#: game/factory/factory_system.gd:822
 msgid "필요 전력: %dW"
 msgstr "Power needed: %dW"
 
-#: game/factory/factory_system.gd:795
+#: game/factory/factory_system.gd:826
 msgid "%s(%d초)"
 msgstr "%s (%ds)"
 
-#: game/factory/factory_system.gd:796
+#: game/factory/factory_system.gd:827
 msgid "연료: %s · 타는 중 %d초 남음"
 msgstr "Fuel: %s · burning, %ds left"
 
-#: game/factory/factory_system.gd:798
+#: game/factory/factory_system.gd:829
 msgid "온기: 불이 타는 동안 반경 %dm 안에서 +%d°C"
 msgstr "Warmth: within %dm while burning, +%d°C"
 
-#: game/factory/factory_system.gd:802
+#: game/factory/factory_system.gd:833
 msgid "둘레 %dm 안의 나무: %s그루 · %d그루부터 가장 빠름"
 msgstr "Trees within %dm: %s · fastest with %d or more"
 
-#: game/factory/factory_system.gd:804
+#: game/factory/factory_system.gd:835
 msgid "%s %d개에 %.1f초 · 나무는 베어 없어지지 않습니다"
 msgstr "%s x%d every %.1fs · trees are not used up"
 
-#: game/factory/factory_system.gd:806
+#: game/factory/factory_system.gd:837
 msgid "강에서 %dm 안에 놓아야 합니다 · %d초마다 %s"
 msgstr "Must stand within %dm of a river · every %ds: %s"
 
-#: game/factory/factory_system.gd:808
+#: game/factory/factory_system.gd:840
+msgid "철이나 유황 광맥에서 %dm 안에 놓아야 합니다"
+msgstr "Must be within %dm of an iron or sulfur vein"
+
+#: game/factory/factory_system.gd:842
+msgid "채굴: %d초마다 %s · 광맥은 줄어들지 않습니다"
+msgstr "Mines every %ds: %s · the vein never runs out"
+
+#: game/factory/factory_system.gd:844
 msgid "채굴: %d초마다 %s, %d번마다 %s"
 msgstr "Mining: every %ds %s, every %d cycles %s"
 
-#: game/factory/factory_system.gd:811
+#: game/factory/factory_system.gd:847
 msgid "제작법: %s ← %s (%d초)"
 msgstr "Recipe: %s ← %s (%ds)"
 
-#: game/factory/factory_system.gd:818
+#: game/factory/factory_system.gd:854
 msgid "제작법 바꾸기 → %s"
 msgstr "Change recipe → %s"
 
-#: game/factory/factory_system.gd:821
+#: game/factory/factory_system.gd:857
 msgid "사거리 %dm · 한 발 피해 %d · 탄약 1개/발"
 msgstr "Range %dm · %d damage per shot · 1 ammo per shot"
 
-#: game/factory/factory_system.gd:824
+#: game/factory/factory_system.gd:860
 msgid "비가 오는 동안 %d초마다 %s 1개(폭풍 때 더 빨리) · 최대 %d개"
 msgstr "While it rains: every %ds, 1 %s (faster in storms) · holds %d"
 
-#: game/factory/factory_system.gd:825
+#: game/factory/factory_system.gd:861
 msgid "지붕·바닥 아래에서는 비를 받지 못합니다. 빗물은 모닥불에 끓여 마시세요"
 msgstr "Doesn't collect under a roof or floor. Boil rainwater at a campfire before drinking"
 
-#: game/factory/factory_system.gd:829
+#: game/factory/factory_system.gd:865
 msgid "%s %d개를 심으면 %s 뒤 %s %d개"
 msgstr "Plant %s x%d → after %s, %s x%d"
 
-#: game/factory/factory_system.gd:833
+#: game/factory/factory_system.gd:869
 msgid "물기 %s 남음 · 물이 있어야 자람 (%s 중 1개 = %s, 비를 맞으면 가득)"
 msgstr "Moisture left %s · grows only while watered (1 of %s = %s; rain fills it)"
 
-#: game/factory/factory_system.gd:835
+#: game/factory/factory_system.gd:871
 msgid "지붕 아래라 비를 맞지 않습니다"
 msgstr "Under a roof: rain can't reach it"
 
-#: game/factory/factory_system.gd:851
+#: game/factory/factory_system.gd:887
 msgid "컨베이어: 들어옴 %d · 나감 %d"
 msgstr "Conveyors: in %d · out %d"
 
-#: game/factory/factory_system.gd:855
+#: game/factory/factory_system.gd:891
 msgid "둘레 %dm 안에서 고칠 곳: %d"
 msgstr "Damaged pieces within %dm: %d"
 
-#: game/factory/factory_system.gd:858
+#: game/factory/factory_system.gd:894
 msgid "더 필요한 재료: %s"
 msgstr "More materials needed: %s"
 
-#: game/factory/factory_system.gd:862
+#: game/factory/factory_system.gd:898
 msgid "보관: %d/%d"
 msgstr "Stored: %d/%d"
 
-#: game/factory/factory_system.gd:865
+#: game/factory/factory_system.gd:901
 msgid "입력: %s"
 msgstr "Input: %s"
 
-#: game/factory/factory_system.gd:867
+#: game/factory/factory_system.gd:903
 msgid "출력: %s"
 msgstr "Output: %s"
 
-#: game/factory/factory_system.gd:873
+#: game/factory/factory_system.gd:909
 msgid "꺼내기 ◀ %s x%d"
 msgstr "Take ◀ %s x%d"
 
-#: game/factory/factory_system.gd:886
+#: game/factory/factory_system.gd:922
 msgid "넣기 ▶ %s (가진 것 %d)"
 msgstr "Put in ▶ %s (you have %d)"
 
-#: game/factory/factory_system.gd:888
+#: game/factory/factory_system.gd:924
 msgid "끄기"
 msgstr "Turn off"
 
-#: game/factory/factory_system.gd:888
+#: game/factory/factory_system.gd:924
 msgid "켜기"
 msgstr "Turn on"
 
-#: game/factory/factory_system.gd:905
+#: game/factory/factory_system.gd:941
 msgid "%s쪽 %dm %s"
 msgstr "%s %dm %s"
 
-#: game/factory/factory_system.gd:909
+#: game/factory/factory_system.gd:945
 msgid "%s: %s 보내기"
 msgstr "%s: send %s"
 
-#: game/factory/factory_system.gd:914
+#: game/factory/factory_system.gd:950
 msgid "컨베이어로 들어온 것을 나가는 컨베이어마다 정한 아이템만 보냅니다. 나가는 컨베이어를 이어 주세요"
 msgstr "Sends incoming items out by type, one choice per outgoing conveyor. Connect an outgoing conveyor"
 
-#: game/factory/factory_system.gd:916
+#: game/factory/factory_system.gd:952
 msgid "물건이 한 번 지나가면 컨베이어마다 맡길 아이템을 고를 수 있습니다"
 msgstr "Once an item has passed through, you can assign it to a conveyor"
 
-#: game/factory/factory_system.gd:920
+#: game/factory/factory_system.gd:956
 msgid "나머지 모두"
 msgstr "everything else"
 
-#: game/factory/factory_system.gd:925
+#: game/factory/factory_system.gd:961
 msgid "모아 둔 전기: %d%%"
 msgstr "Stored power: %d%%"
 
-#: game/factory/factory_system.gd:927
+#: game/factory/factory_system.gd:963
 msgid " · 지금대로면 %s 버팀"
 msgstr " · lasts %s at this rate"
 
-#: game/factory/factory_system.gd:929
+#: game/factory/factory_system.gd:965
 msgid " · %s 뒤 가득"
 msgstr " · full in %s"
 
@@ -1128,31 +1164,31 @@ msgstr "Met survivor %s"
 msgid "손전등이 없습니다"
 msgstr "You have no flashlight"
 
-#: game/player/player.gd:131
+#: game/player/player.gd:132
 msgid "부러진 다리가 다 나았습니다"
 msgstr "Your broken leg has healed"
 
-#: game/player/player.gd:131
+#: game/player/player.gd:132
 msgid "부러진 팔이 다 나았습니다"
 msgstr "Your broken arm has healed"
 
-#: game/player/player.gd:839
+#: game/player/player.gd:840
 msgid "물렸습니다! 감염됐습니다. 항생제를 구하세요"
 msgstr "You were bitten and infected! Find antibiotics"
 
-#: game/player/player.gd:845
+#: game/player/player.gd:846
 msgid "다리가 부러졌습니다! 부목을 대세요 (느려지고 달릴 수 없음)"
 msgstr "Your leg is broken! Apply a splint (slower, can't sprint)"
 
-#: game/player/player.gd:845
+#: game/player/player.gd:846
 msgid "팔이 부러졌습니다! 부목을 대세요 (조준이 흔들리고 손이 느려짐)"
 msgstr "Your arm is broken! Apply a splint (shaky aim, slower hands)"
 
-#: game/player/player.gd:853
+#: game/player/player.gd:854
 msgid "%s: 거의 망가졌습니다. 수리 도구로 고치세요"
 msgstr "%s: almost ruined. Fix it with a repair kit"
 
-#: game/player/player.gd:856
+#: game/player/player.gd:857
 msgid "%s: 부서졌습니다"
 msgstr "%s: broke apart"
 
@@ -1181,16 +1217,16 @@ msgid "'무전 통신' 연구하기"
 msgstr "Research 'Radio communication'"
 
 #: game/progress/endgame.gd:159
-msgid "작업대에서 연구(전기 설비 다음)"
-msgstr "Research it at a workbench (after Electrics)"
+msgid "정밀 작업대(3단계)에서 연구. 회로 기판은 큰 시설에서 찾음"
+msgstr "Research at a precision workbench (level 3). Circuit boards are found in large facilities"
 
 #: game/progress/endgame.gd:161
 msgid "무전기 짓기"
 msgstr "Build a radio"
 
 #: game/progress/endgame.gd:161
-msgid "{toggle_build} 건축 → {build_category} 기계 메뉴 → 무전기"
-msgstr "{toggle_build} build → {build_category} machine menu → radio"
+msgid "{toggle_build} 건축 → {build_category} 기계 목록 → 무전기"
+msgstr "{toggle_build} build → {build_category} machine list → radio"
 
 #: game/progress/endgame.gd:163
 msgid "무전기에 전기 연결하기"
@@ -1264,17 +1300,17 @@ msgstr "Rescue call sent. Rescue arrives in %s. Zombies heard the signal and are
 msgid "구조대가 신호를 찾았습니다! 조금만 더 버티세요"
 msgstr "The rescue team found your signal! Hold on a little longer"
 
-#: game/progress/objectives.gd:69
+#: game/progress/objectives.gd:75
 msgid "목표 완료! 이제 자유롭게 살아남으세요"
 msgstr "Goals complete! Now survive however you like"
 
-#: game/progress/objectives.gd:70
-msgid "목표 %d/%d: %s"
-msgstr "Goal %d/%d: %s"
-
-#: game/progress/objectives.gd:138
+#: game/progress/objectives.gd:201
 msgid "목표 완료: %s"
 msgstr "Goal complete: %s"
+
+#: game/progress/objectives.gd:205
+msgid "기지 발전: '%s' 완료"
+msgstr "Base growth: '%s' complete"
 
 #: game/progress/tech_state.gd:47
 msgid "설계도 필요: %s"
@@ -1488,239 +1524,247 @@ msgstr "%s: none"
 msgid "추위와 비를 막아 주는 옷이 없습니다"
 msgstr "Nothing keeps out the cold or rain"
 
-#: game/ui/hud.gd:218
+#: game/ui/hud.gd:219
 msgid "더블클릭/Enter: 먹기·입기·장착 · 숫자 1~6: 고른 물건을 빠른 칸(첫 줄)으로"
 msgstr "Double-click/Enter: eat, drink, wear, equip · 1-6: move to hotbar (first row)"
 
-#: game/ui/hud.gd:244
+#: game/ui/hud.gd:245
 msgid "제작"
 msgstr "Crafting"
 
-#: game/ui/hud.gd:255
+#: game/ui/hud.gd:256
 msgid "연구  (작업대 근처 · 더블클릭/Enter로 연구)"
 msgstr "Research  (near a workbench · double-click/Enter to research)"
 
-#: game/ui/hud.gd:289
+#: game/ui/hud.gd:290
 msgid "더블클릭/Enter: 실행"
 msgstr "Double-click/Enter: use"
 
-#: game/ui/hud.gd:311
+#: game/ui/hud.gd:312
 msgid "출혈 중 (붕대 필요)"
 msgstr "Bleeding (needs a bandage)"
 
-#: game/ui/hud.gd:329
+#: game/ui/hud.gd:330
 msgid "장착: 맨손"
 msgstr "Equipped: Bare hands"
 
-#: game/ui/hud.gd:360
-msgid "사망했습니다\nR 키(게임패드 A)를 눌러 시작 위치에서 다시 시작"
-msgstr "You died\nPress R (gamepad A) to respawn at the start"
+#: game/ui/hud.gd:361
+msgid "사망했습니다\nR 키(게임패드 A)를 눌러 다시 일어나기"
+msgstr "You died\nPress R (gamepad A) to get back up"
 
-#: game/ui/hud.gd:402
+#: game/ui/hud.gd:403
 msgid "전력망으로 달리는 중"
 msgstr "running on grid power"
 
-#: game/ui/hud.gd:403
+#: game/ui/hud.gd:404
 msgid "%d km/h · 다음 %s %dm · %s"
 msgstr "%d km/h · next %s %dm · %s"
 
-#: game/ui/hud.gd:404
+#: game/ui/hud.gd:405
 msgid "[%s] 가속 · [%s] 제동·후진 · [%s] 조작대 놓기"
 msgstr "[%s] Accelerate · [%s] Brake / reverse · [%s] Leave controls"
 
-#: game/ui/hud.gd:410
+#: game/ui/hud.gd:411
 msgid "%d km/h · 지구력 %d%% · 말 체력 %d%% · 배부름 %d%%"
 msgstr "%d km/h · stamina %d%% · horse health %d%% · fed %d%%"
 
-#: game/ui/hud.gd:412
+#: game/ui/hud.gd:413
 msgid "지침"
 msgstr "worn out"
 
-#: game/ui/hud.gd:413
+#: game/ui/hud.gd:414
 msgid "[%s] 앞으로 · [%s] 전속력 · [%s] 멈춤·뒤로 · [%s] 뛰어넘기 · [%s] 내리기"
 msgstr "[%s] forward · [%s] gallop · [%s] stop/back · [%s] jump · [%s] dismount"
 
-#: game/ui/hud.gd:428
+#: game/ui/hud.gd:429
 msgid " (격분)"
 msgstr " (enraged)"
 
-#: game/ui/hud.gd:548
+#: game/ui/hud.gd:549
 msgid "이 월드에는 지도가 없습니다(새 게임의 섬에서 쓸 수 있음)"
 msgstr "This world has no map (maps work on the island of a new game)"
 
-#: game/ui/hud.gd:676
+#: game/ui/hud.gd:677
 msgid "%s  (내구도 %d/%d)"
 msgstr "%s  (durability %d/%d)"
 
-#: game/ui/hud.gd:779
+#: game/ui/hud.gd:780
 msgid "[가능]"
 msgstr "[ready]"
 
-#: game/ui/hud.gd:779
+#: game/ui/hud.gd:780
 msgid "[재료 부족]"
 msgstr "[missing materials]"
 
-#: game/ui/hud.gd:804
+#: game/ui/hud.gd:808
 msgid "[완료]"
 msgstr "[done]"
 
-#: game/ui/hud.gd:810
+#: game/ui/hud.gd:814
 msgid "[작업대 근처에서]"
 msgstr "[near a workbench]"
 
 #: game/ui/hud.gd:816
+msgid "[%d단계 작업대 필요]"
+msgstr "[needs level %d workbench]"
+
+#: game/ui/hud.gd:822
 msgid "[연구 가능]"
 msgstr "[can research]"
 
-#: game/ui/hud.gd:825
+#: game/ui/hud.gd:831
 msgid "[뜯어보기 가능]"
 msgstr "[Can take apart]"
 
-#: game/ui/hud.gd:826
+#: game/ui/hud.gd:832
 msgid "뜯어보기 — %s 제작법  ←  %s   %s"
 msgstr "Take apart — %s recipe  ←  %s   %s"
 
-#: game/ui/hud.gd:915
+#: game/ui/hud.gd:845
+msgid "▲ 작업대 키우기: %s → %s  ←  %s   %s"
+msgstr "▲ Upgrade workbench: %s → %s  ←  %s   %s"
+
+#: game/ui/hud.gd:938
 msgid "구조 완료! 이제 자유롭게 살아남으세요"
 msgstr "Rescued! Now survive however you like"
 
-#: game/ui/hud.gd:944
+#: game/ui/hud.gd:965
 msgid "장착: "
 msgstr "Equipped: "
 
-#: game/ui/hud.gd:947
+#: game/ui/hud.gd:968
 msgid "  %d/%d (예비 %d)"
 msgstr "  %d/%d (reserve %d)"
 
-#: game/ui/hud.gd:949
+#: game/ui/hud.gd:970
 msgid "  재장전 중"
 msgstr "  reloading"
 
-#: game/ui/hud.gd:952
+#: game/ui/hud.gd:973
 msgid "  화살 없음"
 msgstr "  no arrows"
 
-#: game/ui/hud.gd:954
+#: game/ui/hud.gd:975
 msgid "  (%s 바꾸기)"
 msgstr "  (%s to switch)"
 
-#: game/ui/hud.gd:960
+#: game/ui/hud.gd:981
 msgid "  내구도 %d%%"
 msgstr "  Durability %d%%"
 
-#: game/ui/hud.gd:999
+#: game/ui/hud.gd:1020
 msgid "%s 이동 · %s 달리기 · %s 웅크리기 · %s 점프 · 좌클릭 공격 · 우클릭 겨누기 · %s 재장전 · %s 줍기/채집/뒤지기 · %s 설계도 · %s 망치 · %s 인벤토리 · %s 제작 · %s 지도 · %s 손전등 · %s/%s 저장·불러오기 · F3 정보 · Esc 메뉴"
 msgstr "%s move · %s sprint · %s crouch · %s jump · LMB attack · RMB aim · %s reload · %s pick up/search · %s plan · %s hammer · %s inventory · %s craft · %s map · %s flashlight · %s/%s save/load · F3 info · Esc menu"
 
-#: game/ui/hud.gd:1013
+#: game/ui/hud.gd:1034
 msgid "인벤토리  (%s·Esc 닫기 · 더블클릭/Enter 사용)"
 msgstr "Inventory  (%s/Esc close · double-click/Enter use)"
 
-#: game/ui/hud.gd:1016
+#: game/ui/hud.gd:1037
 msgid "제작  (%s·Esc 닫기 · 더블클릭/Enter로 제작)"
 msgstr "Crafting  (%s/Esc close · double-click/Enter to craft)"
 
-#: game/ui/hud.gd:1019
+#: game/ui/hud.gd:1040
 msgid "더블클릭/Enter: 실행 · %s/Esc: 닫기"
 msgstr "Double-click/Enter: use · %s/Esc: close"
 
-#: game/ui/hud.gd:1053
+#: game/ui/hud.gd:1074
 msgid "%s  x%d  내구도 %d/%d"
 msgstr "%s  x%d  Durability %d/%d"
 
-#: game/ui/hud.gd:1084
+#: game/ui/hud.gd:1105
 msgid "  내구도 %d/%d"
 msgstr "  Durability %d/%d"
 
-#: game/ui/hud.gd:1090
+#: game/ui/hud.gd:1111
 msgid "[%s] 버리기"
 msgstr "[%s] Drop"
 
-#: game/ui/hud.gd:1132
+#: game/ui/hud.gd:1153
 msgid "다리 골절"
 msgstr "Broken leg"
 
-#: game/ui/hud.gd:1132
+#: game/ui/hud.gd:1153
 msgid "팔 골절"
 msgstr "Broken arm"
 
-#: game/ui/hud.gd:1134
+#: game/ui/hud.gd:1155
 msgid "아무는 중 %d%%"
 msgstr "healing %d%%"
 
-#: game/ui/hud.gd:1134
+#: game/ui/hud.gd:1155
 msgid "부목 필요"
 msgstr "needs a splint"
 
-#: game/ui/hud.gd:1143
+#: game/ui/hud.gd:1164
 msgid "백신 효과 %.1f일 남음"
 msgstr "Vaccinated: %.1f days left"
 
-#: game/ui/hud.gd:1146
+#: game/ui/hud.gd:1167
 msgid "항생제 필요"
 msgstr "needs antibiotics"
 
-#: game/ui/hud.gd:1149
+#: game/ui/hud.gd:1170
 msgid "위독! 항생제 필요"
 msgstr "critical! needs antibiotics"
 
-#: game/ui/hud.gd:1152
+#: game/ui/hud.gd:1173
 msgid "발열, 항생제 필요"
 msgstr "fever, needs antibiotics"
 
-#: game/ui/hud.gd:1154
+#: game/ui/hud.gd:1175
 msgid "감염 %d%% (%s)"
 msgstr "Infection %d%% (%s)"
 
-#: game/ui/hud.gd:1158
+#: game/ui/hud.gd:1179
 msgid "기진맥진! 침대에서 자세요"
 msgstr "Exhausted! Sleep in a bed"
 
-#: game/ui/hud.gd:1158
+#: game/ui/hud.gd:1179
 msgid "피곤함 (침대에서 자세요)"
 msgstr "Tired (sleep in a bed)"
 
-#: game/ui/hud.gd:1200
+#: game/ui/hud.gd:1221
 msgid "  저체온! 체력 감소"
 msgstr "  Hypothermia! Losing health"
 
-#: game/ui/hud.gd:1202
+#: game/ui/hud.gd:1223
 msgid "  추움"
 msgstr "  Cold"
 
-#: game/ui/hud.gd:1204
+#: game/ui/hud.gd:1225
 msgid "  발열"
 msgstr "  Fever"
 
-#: game/ui/hud.gd:1206
+#: game/ui/hud.gd:1227
 msgid "  더움"
 msgstr "  Hot"
 
-#: game/ui/hud.gd:1208
+#: game/ui/hud.gd:1229
 msgid "체온 %.1f°C%s"
 msgstr "Body %.1f°C%s"
 
-#: game/ui/hud.gd:1232
+#: game/ui/hud.gd:1253
 msgid "%s · %s · 기온 %.0f°C%s%s"
 msgstr "%s · %s · air %.0f°C%s%s"
 
-#: game/ui/hud.gd:1232
+#: game/ui/hud.gd:1253
 msgid "  (밤)"
 msgstr "  (night)"
 
-#: game/ui/hud.gd:1241
+#: game/ui/hud.gd:1262
 msgid "\n지역 %s · 청크 %d개"
 msgstr "\nRegion %s · %d chunks"
 
-#: game/ui/hud.gd:1242
+#: game/ui/hud.gd:1263
 msgid "FPS %d\n렌더러 %s · %s\nGPU %s\n위치 %.1f, %.1f, %.1f\n네이티브 모듈 %s\n좀비 %d%s"
 msgstr "FPS %d\nRenderer %s · %s\nGPU %s\nPosition %.1f, %.1f, %.1f\nNative module %s\nZombies %d%s"
 
-#: game/ui/hud.gd:1251
+#: game/ui/hud.gd:1272
 msgid "\n3D 해상도 %d%% · %s"
 msgstr "\n3D resolution %d%% · %s"
 
-#: game/ui/hud.gd:1251
+#: game/ui/hud.gd:1272
 msgid "단순 확대"
 msgstr "Bilinear"
 
@@ -2012,11 +2056,11 @@ msgstr "Actions sharing a key: "
 msgid "클릭/Enter: 한 번 바꾸기 · Shift와 함께: 5번 · 매일 아침 6시에 다시 채워집니다"
 msgstr "Click/Enter: trade once · with Shift: 5 times · restocks every day at 6 AM"
 
-#: game/ui/shop_panel.gd:130
+#: game/ui/shop_panel.gd:133
 msgid "%d번 남음"
 msgstr "%d left"
 
-#: game/ui/shop_panel.gd:130
+#: game/ui/shop_panel.gd:133
 msgid "다 팔림"
 msgstr "Sold out"
 
@@ -2116,7 +2160,7 @@ msgstr "Call train"
 msgid "%s 역"
 msgstr "%s Station"
 
-#: game/world/metro_sign.gd:32
+#: game/world/metro_sign.gd:37
 msgid "승강장"
 msgstr "Platform"
 
@@ -2547,6 +2591,14 @@ msgstr "Metal plate"
 #: data/items.json
 msgid "구리 전선"
 msgstr "Copper Wire"
+
+#: data/items.json
+msgid "톱니바퀴"
+msgstr "Gear"
+
+#: data/items.json
+msgid "회로 기판"
+msgstr "Circuit board"
 
 #: data/items.json
 msgid "연구동 출입 카드"
@@ -3049,6 +3101,30 @@ msgid "전기로 땅에서 돌과 고철을 캐냄"
 msgstr "Uses power to dig up stone and scrap"
 
 #: data/machines.json
+msgid "광맥 채굴기"
+msgstr "Vein drill"
+
+#: data/machines.json
+msgid "전기로 가까운 철이나 유황 광맥의 깊은 곳에서 광석을 캠"
+msgstr "Uses power to dig ore from deep under a nearby iron or sulfur vein"
+
+#: data/machines.json
+msgid "전기 조리기"
+msgstr "Electric stove"
+
+#: data/machines.json
+msgid "연료 없이 전기로 물을 끓이고 음식을 익힘"
+msgstr "Boils water and cooks food with power, no fuel"
+
+#: data/machines.json
+msgid "큰 보관함"
+msgstr "Large storage"
+
+#: data/machines.json
+msgid "물건 900개를 넣는 철제 보관함"
+msgstr "Steel storage that holds 900 items"
+
+#: data/machines.json
 msgid "자동 벌목기"
 msgstr "Auto logger"
 
@@ -3153,6 +3229,22 @@ msgid "가까이에서 새 기술을 연구하는 곳"
 msgstr "Research new tech while standing near it"
 
 #: data/machines.json
+msgid "정비 작업대"
+msgstr "Workshop bench"
+
+#: data/machines.json
+msgid "2단계 작업대. 전기와 화약, 자동화를 연구하는 곳"
+msgstr "Level 2 workbench for researching power, gunpowder and automation"
+
+#: data/machines.json
+msgid "정밀 작업대"
+msgstr "Precision workbench"
+
+#: data/machines.json
+msgid "3단계 작업대. 가장 앞선 기술을 연구하는 곳"
+msgstr "Level 3 workbench for the most advanced technology"
+
+#: data/machines.json
 msgid "모닥불"
 msgstr "Campfire"
 
@@ -3199,6 +3291,10 @@ msgstr "Bed"
 #: data/machines.json
 msgid "자면서 피로를 풂"
 msgstr "Sleep to recover from fatigue"
+
+#: data/objectives.json
+msgid "첫날"
+msgstr "First day"
 
 #: data/objectives.json
 msgid "나무 5개 모으기"
@@ -3253,8 +3349,8 @@ msgid "작업대 짓기"
 msgstr "Build a workbench"
 
 #: data/objectives.json
-msgid "{toggle_build} 설계도 들기 → {build_category} 기계 목록 → 우클릭 메뉴에서 작업대를 골라 좌클릭 (나무 20, 돌 10)"
-msgstr "{toggle_build} hold the plan → {build_category} machines list → pick the workbench from the right-click menu and left-click (20 wood, 10 stone)"
+msgid "{toggle_build} 설계도 들기 → {build_category} 살림 목록 → 우클릭 메뉴에서 작업대를 골라 좌클릭 (나무 20, 돌 10)"
+msgstr "{toggle_build} hold the plan → {build_category} home list → pick the workbench in the right-click menu, then left click (20 wood, 10 stone)"
 
 #: data/objectives.json
 msgid "기술 하나 연구하기"
@@ -3269,8 +3365,8 @@ msgid "모닥불 짓기"
 msgstr "Build a campfire"
 
 #: data/objectives.json
-msgid "'불 피우기' 연구 후 설계도의 기계 목록에서 모닥불. 나무를 넣으면 불이 붙어 몸을 녹이고 조리"
-msgstr "Research 'Fire', then choose the campfire from the plan's machines list. Add wood to light it for warmth and cooking"
+msgid "'불 피우기' 연구 후 설계도의 살림 목록에서 모닥불. 나무를 넣으면 불이 붙어 몸을 녹이고 조리"
+msgstr "After researching 'Fire', choose the campfire in the plan's home list. Add wood to light it, get warm and cook"
 
 #: data/objectives.json
 msgid "밤을 대비해 벽 세우기"
@@ -3279,6 +3375,166 @@ msgstr "Put up walls before night"
 #: data/objectives.json
 msgid "{toggle_build} 설계도 → 우클릭 메뉴에서 토대를 놓고 그 위에 벽. 건축 망치를 들고 우클릭하면 더 튼튼하게 강화"
 msgstr "{toggle_build} plan → place a foundation from the right-click menu, then a wall on it. Right-click with the hammer to upgrade it"
+
+#: data/objectives.json
+msgid "내 집"
+msgstr "My home"
+
+#: data/objectives.json
+msgid "문 달기"
+msgstr "Fit a door"
+
+#: data/objectives.json
+msgid "문틀을 세우고 설계도에서 문을 골라 달기. 닫아 두면 좀비가 바로 들어오지 못함"
+msgstr "Put up a doorway, then fit a door from the plan. Keep it closed so zombies cannot walk straight in"
+
+#: data/objectives.json
+msgid "보관함 놓기"
+msgstr "Place a storage box"
+
+#: data/objectives.json
+msgid "{build_category} 살림 목록 → 보관함(나무 20). 무거운 물건을 두고 가볍게 탐험하기"
+msgstr "{build_category} home list → storage box (20 wood). Leave heavy things here and explore light"
+
+#: data/objectives.json
+msgid "침대 놓기"
+msgstr "Place a bed"
+
+#: data/objectives.json
+msgid "{build_category} 살림 목록 → 침대. 자면 피로가 풀리고, 쓰러지면 여기서 일어남"
+msgstr "{build_category} home list → bed. Sleep to recover, and wake up here after you fall"
+
+#: data/objectives.json
+msgid "돌 화로 짓기"
+msgstr "Build a stone furnace"
+
+#: data/objectives.json
+msgid "'채광과 제련' 연구 후 살림 목록에서 돌 화로. 철광석을 철판으로 녹임"
+msgstr "After researching 'Mining and Smelting', choose the stone furnace in the home list. It melts iron ore into metal plates"
+
+#: data/objectives.json
+msgid "기지를 돌로 강화하기"
+msgstr "Upgrade your base to stone"
+
+#: data/objectives.json
+msgid "'방어 시설' 연구 후 건축 망치를 들고 우클릭 → 돌 등급"
+msgstr "After researching 'Fortification', hold the hammer and right click → stone"
+
+#: data/objectives.json
+msgid "스스로 돌아가는 기지"
+msgstr "A base that runs itself"
+
+#: data/objectives.json
+msgid "텃밭 가꾸기"
+msgstr "Start a garden"
+
+#: data/objectives.json
+msgid "'농사와 물' 연구 후 살림 목록에서 텃밭. 감자를 심고 물 주기"
+msgstr "After researching 'Farming and water', choose the garden in the home list. Plant potatoes and water them"
+
+#: data/objectives.json
+msgid "톱니바퀴 4개 찾기"
+msgstr "Find 4 gears"
+
+#: data/objectives.json
+msgid "마을의 공구함과 버려진 차량, 발전소의 부품 상자에 있음. 안전 거점의 자원 자판기에서도 팖"
+msgstr "Found in town toolboxes, abandoned vehicles and power plant parts crates. The safe outpost's resource machine sells them too"
+
+#: data/objectives.json
+msgid "작업대를 2단계로 키우기"
+msgstr "Upgrade the workbench to level 2"
+
+#: data/objectives.json
+msgid "작업대를 바라보고 {interact} → 연구 목록 맨 위의 작업대 키우기"
+msgstr "Look at the workbench and press {interact} → 'Upgrade workbench' at the top of the research list"
+
+#: data/objectives.json
+msgid "전기 만들기"
+msgstr "Make electricity"
+
+#: data/objectives.json
+msgid "'금속 가공' 연구로 발전기, '전기 설비' 연구로 태양광 패널"
+msgstr "'Metalworking' unlocks the generator, 'Electrics' unlocks solar panels"
+
+#: data/objectives.json
+msgid "채굴기 놓기"
+msgstr "Place a drill"
+
+#: data/objectives.json
+msgid "'전기 설비' 연구 후 기계 목록에서 채굴기. 전기를 이으면 돌과 고철을 스스로 캠"
+msgstr "After researching 'Electrics', choose the drill in the machine list. With power it digs stone and scrap by itself"
+
+#: data/objectives.json
+msgid "컨베이어로 기계 잇기"
+msgstr "Link machines with a conveyor"
+
+#: data/objectives.json
+msgid "기계 목록에서 컨베이어 → 채굴기를 좌클릭하고 보관함을 좌클릭"
+msgstr "Machine list → conveyor, then left click the drill and left click the storage box"
+
+#: data/objectives.json
+msgid "공장이 된 기지"
+msgstr "A base with a factory"
+
+#: data/objectives.json
+msgid "자동 제작기 놓기"
+msgstr "Place an assembler"
+
+#: data/objectives.json
+msgid "'자동 제작' 연구 후 기계 목록에서 자동 제작기"
+msgstr "After researching 'Automation', choose the assembler in the machine list"
+
+#: data/objectives.json
+msgid "기지를 철로 강화하기"
+msgstr "Upgrade your base to metal"
+
+#: data/objectives.json
+msgid "'금속 가공' 연구 후 건축 망치 → 철 등급"
+msgstr "After researching 'Metalworking', use the hammer → metal"
+
+#: data/objectives.json
+msgid "회로 기판 4개 찾기"
+msgstr "Find 4 circuit boards"
+
+#: data/objectives.json
+msgid "발전소의 배전함, 군사시설 서류함, 연구시설, 은행 금고처럼 큰 시설에 있음(지도에 표시)"
+msgstr "Found in large facilities marked on the map: power plant cabinets, military files, the research lab and the bank vault"
+
+#: data/objectives.json
+msgid "작업대를 3단계로 키우기"
+msgstr "Upgrade the workbench to level 3"
+
+#: data/objectives.json
+msgid "작업대 곁에서 연구 목록 맨 위의 작업대 키우기. 구리 전선은 배전함과 자판기에서 구함"
+msgstr "Use 'Upgrade workbench' at the top of the research list. Copper wire comes from electrical cabinets and vending machines"
+
+#: data/objectives.json
+msgid "섬의 요새"
+msgstr "Fortress of the island"
+
+#: data/objectives.json
+msgid "광맥 채굴기 놓기"
+msgstr "Place a vein drill"
+
+#: data/objectives.json
+msgid "'깊은 채광' 연구 후 철이나 유황 광맥 곁에 놓기. 전선주로 전기를 잇거나 그 자리에 전초 기지 짓기"
+msgstr "After researching 'Deep mining', place it beside an iron or sulfur vein. Run power poles to it or build an outpost there"
+
+#: data/objectives.json
+msgid "자동 포탑 세우기"
+msgstr "Set up an auto turret"
+
+#: data/objectives.json
+msgid "'자동 방어' 연구 후 기계 목록에서 자동 포탑. 포탑 탄약은 자동 제작기로 만듦"
+msgstr "After researching 'Auto defense', choose the auto turret in the machine list. Assemblers make turret ammo"
+
+#: data/objectives.json
+msgid "기지를 강철로 강화하기"
+msgstr "Upgrade your base to steel"
+
+#: data/objectives.json
+msgid "건축 망치 → 강철 등급. 가장 튼튼한 벽"
+msgstr "Hammer → steel. The strongest walls there are"
 
 #: data/recipes.json
 msgid "강물 끓이기"
@@ -3721,8 +3977,8 @@ msgid "금속 가공"
 msgstr "Metalworking"
 
 #: data/tech.json
-msgid "발전기·전선주·제련기, 철판, 톱날 방망이, 철·강철 등급 강화"
-msgstr "Generator, power pole, smelter, metal plates, saw bat, metal and steel upgrades"
+msgid "발전기·전선주·제련기, 철판, 큰 보관함, 톱날 방망이, 철·강철 등급 강화"
+msgstr "Generator, power pole, smelter, metal plates, large storage, saw bat, metal and steel upgrades"
 
 #: data/tech.json
 msgid "철판 방어구"
@@ -3737,8 +3993,8 @@ msgid "전기 설비"
 msgstr "Electrics"
 
 #: data/tech.json
-msgid "태양광 패널·전등·채굴기·컨베이어"
-msgstr "Solar panel, lamp, drill, conveyor"
+msgid "태양광 패널·전등·전기 조리기·채굴기·컨베이어"
+msgstr "Solar panel, light, electric stove, drill, conveyor"
 
 #: data/tech.json
 msgid "물과 나무 자동화"
@@ -3771,6 +4027,14 @@ msgstr "Automation"
 #: data/tech.json
 msgid "자동 제작기, 자원 분류기, 탄약 제작"
 msgstr "Assembler, sorter, ammo crafting"
+
+#: data/tech.json
+msgid "깊은 채광"
+msgstr "Deep mining"
+
+#: data/tech.json
+msgid "광맥 채굴기(철·유황 광맥 곁에 놓으면 광석을 계속 캠)"
+msgstr "Vein drill (keeps digging ore when placed beside an iron or sulfur vein)"
 
 #: data/tech.json
 msgid "경보와 전기 울타리"

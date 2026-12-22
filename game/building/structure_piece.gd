@@ -376,10 +376,16 @@ func _build_machine_visual() -> void:
 			mi.material_override = p.get("material")
 			add_child(mi)
 			_model_parts.append(mi)
-		if type == "campfire":
+		if MachineDB.bench_level(type) > 1:
+			HomeLook.grow_bench(self, sz, MachineDB.bench_level(type))
+		elif type == "campfire":
 			_build_fire(Vector3(0, sz.y * 0.6, 0), Vector3(0, sz.y + 0.5, 0))
 		elif type == "rain_collector":
 			_build_collector(sz)
+		return
+	if HomeLook.build(self, type, sz):
+		for mi in _meshes:
+			mi.visible = false
 		return
 	power_look = PowerLook.make(type, sz)
 	if power_look != null:
@@ -523,17 +529,23 @@ func _build_machine_visual() -> void:
 			muzzle_flash.visible = false
 			turret_head.add_child(muzzle_flash)
 	if type != "power_pole" and type != "bed":
-		var lm := BoxMesh.new()
-		lm.size = Vector3(0.14, 0.14, 0.06)
 		var top_y := sz.y + 0.07 if type != "turret" else sz.y * 0.6
-		lamp = MeshInstance3D.new()
-		lamp.mesh = lm
-		lamp.position = Vector3(sz.x * 0.35, top_y, sz.z * 0.5 + 0.03) if type != "solar_panel" else Vector3(0.0, 0.6, 0.16)
+		var at := Vector3(sz.x * 0.35, top_y, sz.z * 0.5 + 0.03) if type != "solar_panel" else Vector3(0.0, 0.6, 0.16)
 		if type == "furnace":
-			lamp.position = Vector3(0.0, 0.73, -0.71)  # 아궁이 위
-		lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(lamp)
-		set_lamp(Color(0.3, 0.3, 0.3))
+			at = Vector3(0.0, 0.73, -0.71)  # 아궁이 위
+		add_lamp(at)
+
+
+## 상태등을 단다.
+func add_lamp(at: Vector3) -> void:
+	var lm := BoxMesh.new()
+	lm.size = Vector3(0.14, 0.14, 0.06)
+	lamp = MeshInstance3D.new()
+	lamp.mesh = lm
+	lamp.position = at
+	lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(lamp)
+	set_lamp(Color(0.3, 0.3, 0.3))
 
 
 static var _frames: Dictionary = {}  # 크기 -> 메시

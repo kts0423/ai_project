@@ -11,7 +11,7 @@ const REACH := 6.5
 const AIM_MASK := 1 | 16
 ## 철거 대상 찾기(컨베이어는 2번 층)
 const TARGET_MASK := 1 | 2 | 16
-const CATEGORY_NAMES := ["건축", "기계"]
+const CATEGORY_NAMES := ["건축", "살림", "기계"]
 const TOOL_OF_MODE := {Mode.PLAN: "plan", Mode.HAMMER: "hammer"}
 ## 숫자 키로 고를 수 있는 칸 수(1~9, 0 = 10번째)
 ## 메뉴 버튼을 이보다 오래 누르고 있다가 떼면 그때 가리킨 것을 고른다(짧게 누르면 열린 채로 두고 좌클릭으로 고른다).
@@ -139,7 +139,7 @@ func toggle_tool(tool: String) -> bool:
 # ---------------------------------------------------------------- 부품 고르기
 
 func menu_list() -> Array:
-	return StructureDB.machine_menu if category == 1 else StructureDB.menu
+	return StructureDB.menus()[category]
 
 
 func selected_type() -> String:
@@ -168,8 +168,7 @@ func set_category(c: int) -> void:
 ## 이름으로 고른다.
 func select_type(type: String) -> bool:
 	for c in CATEGORY_NAMES.size():
-		var list: Array = StructureDB.machine_menu if c == 1 else StructureDB.menu
-		var i := list.find(type)
+		var i: int = StructureDB.menus()[c].find(type)
 		if i >= 0:
 			if category != c:
 				set_category(c)
@@ -208,7 +207,7 @@ func _open_plan_menu(current: String) -> void:
 		var cost: Dictionary = MachineDB.conveyor_cost(1.0) if t == StructureDB.CONVEYOR else StructureDB.cost(t, StructureDB.first_tier(t))
 		list.append({"id": t, "icon": icon(t), "name": StructureDB.piece_name(t), "desc": StructureDB.piece_desc(t), "cost": _cost_list(p, cost),
 			"note": L.t("연구 필요: ") + lock if not lock.is_empty() else "", "enabled": lock.is_empty()})
-	var other: String = CATEGORY_NAMES[1 - category]
+	var other: String = CATEGORY_NAMES[(category + 1) % CATEGORY_NAMES.size()]
 	menu.open(L.t("%s 고르기") % L.t(CATEGORY_NAMES[category]), list, current,
 		L.t("%s 또는 휠: %s 목록 · 버튼을 떼거나 좌클릭으로 선택") % [_k("build_category"), L.t(other)])
 
@@ -606,7 +605,7 @@ func status_lines() -> PackedStringArray:
 			out.append(str(last_eval.get("reason", "")))
 	if target_piece != null and is_instance_valid(target_piece):
 		out.append(_piece_line(target_piece))
-	out.append(L.t("좌클릭 놓기 · 우클릭 부품 고르기 · 휠 앞뒤 부품 · %s 회전 · %s 건축/기계 · %s 넣기") % [_k("rotate_piece"), _k("build_category"), _k("toggle_build")])
+	out.append(L.t("좌클릭 놓기 · 우클릭 부품 고르기 · 휠 앞뒤 부품 · %s 회전 · %s 목록 바꾸기 · %s 넣기") % [_k("rotate_piece"), _k("build_category"), _k("toggle_build")])
 	return out
 
 

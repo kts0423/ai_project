@@ -161,7 +161,7 @@ func _menus() -> void:
 	await _save("menu_plan")
 	player.build.set_category(1)
 	player.build.open_menu()
-	player.build.menu.point_at(StructureDB.machine_menu.find("workbench"))
+	player.build.menu.point_at(StructureDB.home_menu.find("workbench"))
 	await _save("menu_machines")
 	player.build.menu.close()
 	GameCommands.request_equip(player, "hammer")

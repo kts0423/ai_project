@@ -32,6 +32,8 @@ signal ammo_changed(item_id: String)
 signal tech_unlocked(tech_id: String)
 signal item_crafted(recipe_id: String)
 signal structure_built(type: String)
+## 건축물 등급을 올림
+signal structure_upgraded(piece: Node)
 signal container_looted
 ## 첫 목표 안내가 바뀜(HUD).
 signal objective_changed

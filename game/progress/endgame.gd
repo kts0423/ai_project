@@ -156,9 +156,9 @@ func hud_text() -> String:
 		STAGE_PARTS:
 			return head + L.t("무전기 부품 모으기 (%d/%d)") % [mini(_parts_have(), parts_needed()), parts_needed()] + "\n" + L.t("마을의 공구함·차량을 뒤지거나 정비공 생존자와 교환")
 		STAGE_RESEARCH:
-			return head + L.t("'무전 통신' 연구하기") + "\n" + L.t("작업대에서 연구(전기 설비 다음)")
+			return head + L.t("'무전 통신' 연구하기") + "\n" + L.t("정밀 작업대(3단계)에서 연구. 회로 기판은 큰 시설에서 찾음")
 		STAGE_BUILD:
-			return head + L.t("무전기 짓기") + "\n" + InputSetup.fill_keys(L.t("{toggle_build} 건축 → {build_category} 기계 메뉴 → 무전기"))
+			return head + L.t("무전기 짓기") + "\n" + InputSetup.fill_keys(L.t("{toggle_build} 건축 → {build_category} 기계 목록 → 무전기"))
 		STAGE_POWER:
 			return head + L.t("무전기에 전기 연결하기") + "\n" + L.t("발전기·태양광 패널과 전선주로 무전기에 %dW 이상") % roundi(_radio_power_need())
 		STAGE_CALL:

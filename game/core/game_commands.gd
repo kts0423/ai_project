@@ -262,7 +262,7 @@ func request_analyze(player: Node, recipe: String) -> bool:
 		EventBus.notification.emit(L.t("이미 아는 제작법입니다: %s") % CraftingDB.get_display_name(recipe))
 		return false
 	var fs := _factory()
-	if fs == null or not fs.has_machine_near("workbench", player.global_position, TechDB.workbench_range):
+	if fs == null or fs.bench_level(player.global_position) < 1:
 		EventBus.notification.emit(L.t("작업대 근처에서 뜯어볼 수 있습니다"))
 		return false
 	var c := BlueprintDB.analyze_cost(recipe)
@@ -535,8 +535,12 @@ func request_research(player: Node, tech_id: String) -> bool:
 		EventBus.notification.emit(block)
 		return false
 	var fs := _factory()
-	if fs == null or not fs.has_machine_near("workbench", player.global_position, TechDB.workbench_range):
+	var bench := fs.bench_level(player.global_position) if fs != null else 0
+	if bench < 1:
 		EventBus.notification.emit(L.t("작업대 근처에서 연구할 수 있습니다"))
+		return false
+	if bench < TechDB.bench_of(tech_id):
+		EventBus.notification.emit(L.t("%d단계 작업대가 필요합니다. 연구 목록 맨 위에서 작업대를 키우세요") % TechDB.bench_of(tech_id))
 		return false
 	var c: Dictionary = TechDB.get_tech(tech_id)["cost"]
 	if not _has_all(player, c):
@@ -547,6 +551,31 @@ func request_research(player: Node, tech_id: String) -> bool:
 	EventBus.notification.emit(L.t("연구 완료: %s (%s)") % [TechDB.tech_name(tech_id), L.t(TechDB.get_tech(tech_id)["desc"])])
 	Sfx.play_ui("craft_done")
 	EventBus.tech_unlocked.emit(tech_id)
+	return true
+
+
+## 가까운 작업대를 그 자리에서 다음 단계로 키운다(탐험에서 찾은 부품이 든다).
+func request_upgrade_bench(player: Node) -> bool:
+	var fs := _factory()
+	if not _alive(player) or fs == null:
+		return false
+	var bench := fs.bench_near(player.global_position)
+	if bench == null:
+		EventBus.notification.emit(L.t("작업대가 가까이 없습니다"))
+		return false
+	var nxt := MachineDB.next_stage(bench.type)
+	if nxt.is_empty():
+		EventBus.notification.emit(L.t("더 키울 수 없습니다"))
+		return false
+	if not _has_all(player, nxt["cost"]):
+		EventBus.notification.emit(L.t("재료 부족: %s") % StructureDB.cost_text(nxt["cost"]))
+		return false
+	_take_all(player, nxt["cost"])
+	var made := fs.building().swap_machine(bench, str(nxt["type"]))
+	Sfx.play("build_place", made.global_position)
+	EventBus.notification.emit(L.t("작업대를 키웠습니다: %s") % made.display_name())
+	EventBus.noise_emitted.emit(player.global_position, BUILD_NOISE)
+	EventBus.structure_built.emit(made.type)
 	return true
 
 
@@ -877,6 +906,8 @@ func request_place(player: Node, type: String, aim: Dictionary, rot_steps := 0) 
 	if out["piece"] != null:
 		Sfx.play("build_place", out["piece"].global_position)
 		Fx.burst("dust", out["piece"].global_position + Vector3.UP * 0.2)
+		if out["piece"].is_bed():
+			set_home_bed(player, out["piece"])
 		EventBus.structure_built.emit(type)
 	out["ok"] = true
 	EventBus.noise_emitted.emit(player.global_position, BUILD_NOISE)
@@ -910,6 +941,7 @@ func request_upgrade(player: Node, piece: Node, tier := "") -> bool:
 	piece.set_tier(nt)
 	Sfx.play(Sfx.hit_sound_for_tier(nt), piece.global_position + Vector3.UP)
 	EventBus.notification.emit(L.t("%s(으)로 강화") % piece.display_name())
+	EventBus.structure_upgraded.emit(piece)
 	EventBus.noise_emitted.emit(player.global_position, BUILD_NOISE)
 	return true
 
@@ -1051,6 +1083,13 @@ func provoke(collider: Object) -> void:
 ## 기계 창 열기(상태는 바꾸지 않음).
 # --- 잠 ---
 
+## 이 침대를 쓰러진 뒤 일어날 자리로 정한다(놓거나 누울 때).
+func set_home_bed(player: Node, piece: StructurePiece) -> void:
+	if player.home_bed != piece.piece_id:
+		player.home_bed = piece.piece_id
+		EventBus.notification.emit(L.t("이제 쓰러지면 이 침대에서 일어납니다"))
+
+
 ## 침대에서 잔다: 피로가 다 풀릴 때까지(최대 sleep_max_sec) 시간을 건너뛴다. 그동안 기계도 돌아가고,
 ## 허기·갈증은 천천히 줄고 감염은 그대로 진행한다. 습격 시각이 되거나 몸이 나빠지면 깬다.
 ## 결과: slept(잤는지), hours(잔 게임 시간), reason(rested·max·raid·hurt·died 또는 못 잔 이유).
@@ -1058,6 +1097,7 @@ func request_sleep(player: Node, piece: Node) -> Dictionary:
 	var res := {"slept": false, "hours": 0.0, "reason": ""}
 	if _machine_ok(player, piece) == null or not bool(MachineDB.get_def(piece.type).get("bed", false)):
 		return res
+	set_home_bed(player, piece)
 	var why := sleep_blocker(player)
 	if not why.is_empty():
 		res["reason"] = why
@@ -1273,6 +1313,7 @@ func request_link(player: Node, from: Node, to: Node) -> Dictionary:
 	out["link_id"] = fs.create_link(from, to)
 	out["ok"] = true
 	Sfx.play("build_place", to.global_position)
+	EventBus.structure_built.emit(StructureDB.CONVEYOR)
 	EventBus.notification.emit(L.t("컨베이어 연결: %s → %s (%.1fm)") % [from.display_name(), to.display_name(), ev["length"]])
 	EventBus.noise_emitted.emit(player.global_position, BUILD_NOISE)
 	return out

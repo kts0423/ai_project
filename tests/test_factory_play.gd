@@ -91,7 +91,7 @@ func test_conveyor_build_mode_flow_and_delivery() -> void:
 	player.global_position = Vector3(0, 0.05, 4)
 	player.build.set_active(true)
 	assert_true(player.build.select_type("conveyor"))
-	assert_eq(player.build.category, 1, "기계 메뉴로 전환")
+	assert_eq(player.build.category, 2, "기계 메뉴로 전환")
 	# 발전기에서 시작하면 거부
 	_look_at(gen.global_position + Vector3(0, 0.6, 0))
 	await physics_frames(2)

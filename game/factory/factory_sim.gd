@@ -15,7 +15,7 @@ const STATUS_TEXT := {
 	"charging": "충전 중", "discharging": "전기 내보내는 중", "full": "가득 참", "empty": "방전됨",
 	"calm": "바람이 약함", "watching": "살피는 중", "no_door": "가까운 문 없음", "standby": "어두워지면 켜짐",
 	"detected": "좀비 감지", "live": "전기 흐름", "armed": "센서 대기", "ringing": "경보 울림", "no_sensor": "센서 없음",
-	"no_tree": "가까운 나무 없음", "no_river": "가까운 강 없음",
+	"no_tree": "가까운 나무 없음", "no_river": "가까운 강 없음", "no_ore": "가까운 광맥 없음",
 	"no_road": "가까운 도로 없음", "no_grid": "전기 안 들어옴",
 	"repairing": "고치는 중", "no_material": "재료 부족", "waiting_calm": "공격이 멎기를 기다림",
 	"growing": "자라는 중", "thirsty": "물 부족", "no_seed": "씨감자 없음", "": "",
@@ -51,6 +51,8 @@ class Machine:
 	var charge := 0.0
 	## 자리의 좋고 나쁨(FactorySystem이 정함). 풍력: 바람을 받는 정도(높으면 1보다 크고 막히면 작다). 벌목기: 둘레 나무 0~1. 양수기: 강이 가까우면 1
 	var site := 1.0
+	## 광맥 채굴기: 캐는 광석(아직 광맥을 못 찾았으면 "")
+	var vein := ""
 	## 전등: 지금 켜야 하는가(어두움). 자동문 장치: 가까운 문이 있는가. FactorySystem이 정함
 	var wanted := true
 	## 경보기: 같은 전력망에 센서가 있는가(GuardSystem이 정함)
@@ -172,9 +174,16 @@ func get_machine(id: int) -> Machine:
 
 # --- 역할 ---
 
-## 둘레에 나무나 강이 있어야 일하는 기계(벌목기·양수기).
+## 둘레에 나무·강·광맥이 있어야 일하는 기계(벌목기·양수기·광맥 채굴기).
 static func needs_site(m: Machine) -> bool:
-	return m.def.has("trees") or m.def.has("river")
+	return m.def.has("trees") or m.def.has("river") or m.def.has("vein")
+
+
+## 채굴 한 번에 나오는 것. 광맥 채굴기는 곁의 광맥에 따라 다르다.
+static func yield_of(m: Machine) -> Dictionary:
+	if m.def.has("vein"):
+		return {m.vein: 1} if not m.vein.is_empty() else {}
+	return m.def.get("produce", {})
 
 
 func is_power_node(m: Machine) -> bool:
@@ -641,8 +650,9 @@ func _burn(m: Machine, amount: float) -> void:
 
 func _produce_room(m: Machine) -> bool:
 	var cap := int(m.def.get("buffer", DEFAULT_BUFFER))
-	for item: String in m.def.get("produce", {}):
-		if int(m.outputs.get(item, 0)) + int(m.def["produce"][item]) > cap:
+	var made := yield_of(m)
+	for item: String in made:
+		if int(m.outputs.get(item, 0)) + int(made[item]) > cap:
 			return false
 	return true
 
@@ -833,7 +843,7 @@ func _run_drill(m: Machine, dt: float) -> void:
 		m.status = "output_full"
 		return
 	if needs_site(m) and m.site <= 0.0:
-		m.status = "no_tree" if m.def.has("trees") else "no_river"
+		m.status = "no_tree" if m.def.has("trees") else ("no_ore" if m.def.has("vein") else "no_river")
 		return
 	m.status = _power_status(m)
 	if m.power <= 0.0:
@@ -842,7 +852,7 @@ func _run_drill(m: Machine, dt: float) -> void:
 	m.progress += dt * m.power * (m.site if needs_site(m) else 1.0)
 	while m.progress >= cycle and _produce_room(m):
 		m.progress -= cycle
-		_merge(m.outputs, m.def["produce"])
+		_merge(m.outputs, yield_of(m))
 		m.cycles += 1
 		var every := int(m.def.get("bonus_every", 0))
 		if every > 0 and m.cycles % every == 0:
@@ -973,6 +983,8 @@ func machine_state(m: Machine) -> Dictionary:
 		d["charge"] = snappedf(m.charge, 0.1)
 	if needs_site(m):
 		d["site"] = snappedf(m.site, 0.001)
+	if not m.vein.is_empty():
+		d["vein"] = m.vein
 	if not m.seen.is_empty():
 		d["seen"] = m.seen.keys()
 	if not m.debt.is_empty():
@@ -995,6 +1007,9 @@ func apply_machine_state(m: Machine, d: Dictionary) -> void:
 		m.charge = clampf(float(d.get("charge", 0.0)), 0.0, float(m.def["battery"]["capacity"]))
 	if needs_site(m):
 		m.site = clampf(float(d.get("site", 0.0)), 0.0, 1.0)
+	if m.def.has("vein"):
+		m.vein = str(d.get("vein", "")) if (m.def["vein"]["kinds"] as Dictionary).values().has(str(d.get("vein", ""))) else ""
+		m.site = 1.0 if not m.vein.is_empty() else 0.0
 	m.seen = {}
 	if m.def.has("sorter") and d.get("seen") is Array:
 		for item: Variant in d["seen"]:

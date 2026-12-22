@@ -91,7 +91,7 @@ func refresh() -> void:
 	for at: Vector3 in herd.owned_horses() if herd != null else []:
 		list.append({"pos": Vector2(at.x, at.z), "color": Color(0.95, 0.75, 0.4), "size": 4.0, "label": L.t("내 말")})
 	if pl != null:
-		var home := Vector2(pl.spawn_position.x, pl.spawn_position.z)
+		var home := Vector2(pl.wake_point().x, pl.wake_point().z)
 		list.append({"pos": home, "color": Color(0.6, 1.0, 0.6), "size": 4.0, "label": L.t("되살아나는 곳")})
 		var p := Vector2(pl.global_position.x, pl.global_position.z)
 		list.append({"pos": p, "color": Color(1.0, 0.35, 0.25), "size": 8.0, "yaw": pl.rotation.y})

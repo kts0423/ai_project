@@ -113,7 +113,7 @@ func test_stages_follow_progress_and_hud_text() -> void:
 	player.inventory.add_item("scrap_metal", 30)
 	var r := GameCommands.request_place(player, "radio", _aim(Vector3(0, 0, 2)))
 	assert_false(r["ok"], "연구 전에는 못 지음")
-	_machine("workbench", Vector3(-2.5, 0, 6))
+	_machine("workbench_3", Vector3(-2.5, 0, 6))
 	await physics_frames(2)
 	for t: String in ["weapon_craft", "metalwork", "electric"]:
 		player.tech.unlock(t)

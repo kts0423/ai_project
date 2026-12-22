@@ -139,6 +139,7 @@ func test_research_needs_workbench_cost_and_prerequisites() -> void:
 	assert_eq(_last_note(), "이미 연구함")
 	assert_true(GameCommands.request_research(player, "metalwork"), "선행 기술 뒤에는 가능")
 	assert_eq(player.inventory.count_item("scrap_metal"), 9)
+	_machine("workbench_2", Vector3(-2.5, 0, 12))
 	# 재료가 모자라면 실패하고 아무것도 쓰지 않는다
 	assert_false(GameCommands.request_research(player, "electric"), "철판 없음")
 	assert_true(_last_note().begins_with("재료 부족"), _last_note())
@@ -382,7 +383,7 @@ func test_objectives_flow_and_hud() -> void:
 	player.objectives.start_new()
 	var obj := player.objectives
 	assert_eq(obj.step, 0)
-	assert_true(hud.get_objective_text().begins_with("목표 1/10: 나무 5개 모으기 (0/5)"), hud.get_objective_text())
+	assert_true(hud.get_objective_text().begins_with("첫날 1/10: 나무 5개 모으기 (0/5)"), hud.get_objective_text())
 	player.inventory.add_item("wood", 3)
 	assert_true(hud.get_objective_text().contains("(3/5)"), "개수 갱신: " + hud.get_objective_text())
 	player.inventory.add_item("wood", 30)
@@ -416,12 +417,19 @@ func test_objectives_flow_and_hud() -> void:
 	r = GameCommands.request_place(player, "campfire", _aim(ground, Vector3(-2, 0, 10)))
 	assert_true(r["ok"], r["reason"])
 	assert_eq(obj.step, 9, "모닥불 지음")
-	assert_false(obj.is_finished())
 	EventBus.structure_built.emit("wall")
+	assert_eq(obj.step, 10)
+	assert_false(obj.is_finished(), "첫날 다음 장이 이어짐")
+	assert_true(notes.has("기지 발전: '첫날' 완료"), "%s" % [notes])
+	assert_true(hud.get_objective_text().begins_with("내 집 1/5: 문 달기"), hud.get_objective_text())
+	obj.from_dict({"active": true, "step": 10, "id": ""})
+	assert_eq(obj.current()["id"], "door", "v0.59에서 다 끝낸 저장은 새 목표로 이어짐")
+	obj.step = Objectives.list().size()
+	EventBus.objective_changed.emit()
 	assert_true(obj.is_finished(), "모두 끝")
 	assert_eq(hud.get_objective_text(), "목표 완료! 이제 자유롭게 살아남으세요")
 	var d := obj.to_dict()
-	assert_eq(d, {"active": true, "step": 10, "id": ""})
+	assert_eq(d, {"active": true, "step": Objectives.list().size(), "id": ""})
 	# 하던 목표를 이름으로 이어 간다. 예전 저장(이름 없음)은 '설계도 만들기'가 끼어든 만큼 밀어 준다
 	obj.from_dict({"active": true, "step": 2, "id": "research"})
 	assert_eq(obj.current()["id"], "research")
@@ -470,7 +478,8 @@ func test_research_panel_in_crafting_window() -> void:
 	player.inventory.add_item("stone", 10)
 	hud.set_crafting_open(true)
 	lines = hud.get_research_lines()
-	assert_true(lines[0].contains("[연구 가능]"), lines[0])
+	assert_true(lines[0].contains("작업대 키우기"), lines[0])
+	assert_true(lines[1].contains("[연구 가능]"), lines[1])
 	var metal := ""
 	for l in lines:
 		if l.begins_with("금속 가공"):
@@ -480,9 +489,9 @@ func test_research_panel_in_crafting_window() -> void:
 	player.objectives.start_new()
 	hud._update_ui_blocking()
 	assert_false(hud._objective_label.visible, "창이 열리면 목표 문구 숨김(겹침 방지)")
-	hud._on_research_activated(0)
+	hud._on_research_activated(1)
 	assert_true(player.tech.has_tech("fire"), "목록에서 연구")
-	assert_true(hud.get_research_lines()[0].contains("[완료]"), hud.get_research_lines()[0])
+	assert_true(hud.get_research_lines()[1].contains("[완료]"), hud.get_research_lines()[1])
 	hud.set_crafting_open(false)
 	assert_true(hud._objective_label.visible, "창을 닫으면 다시 보임")
 

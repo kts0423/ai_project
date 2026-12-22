@@ -92,7 +92,7 @@ const REBINDABLE := [
 	["toggle_inventory", "인벤토리"], ["toggle_crafting", "제작·연구"], ["toggle_build", "건축 설계도 들기"],
 	["toggle_hammer", "건축 망치 들기"],
 	["toggle_map", "지도"], ["toggle_light", "손전등 켜기·끄기"],
-	["build_category", "설계도: 건축/기계 목록"], ["rotate_piece", "건축: 회전"], ["upgrade_piece", "망치: 강화"],
+	["build_category", "설계도: 건축·살림·기계 목록"], ["rotate_piece", "건축: 회전"], ["upgrade_piece", "망치: 강화"],
 	["repair_piece", "망치: 수리"], ["demolish_piece", "망치: 철거"], ["quick_save", "빠른 저장"], ["quick_load", "빠른 불러오기"],
 ]
 

@@ -46,7 +46,7 @@
 		"power_pole": {"class": "machine", "base_hp": 150, "cost": {"machine": {"wood": 6, "scrap_metal": 2}}},
 		"drill": {"class": "machine", "base_hp": 400, "cost": {"machine": {"scrap_metal": 15, "wood": 10}}},
 		"smelter": {"class": "machine", "base_hp": 450, "cost": {"machine": {"stone": 30, "scrap_metal": 6}}},
-		"assembler": {"class": "machine", "base_hp": 400, "cost": {"machine": {"metal_plate": 8, "wood": 15}}},
+		"assembler": {"class": "machine", "base_hp": 400, "cost": {"machine": {"metal_plate": 8, "wood": 15, "gear": 2}}},
 		"electric_fence": {"class": "machine", "base_hp": 260, "cost": {"machine": {"wood": 8, "scrap_metal": 6, "metal_plate": 1}}},
 		"sensor": {"class": "machine", "base_hp": 90, "cost": {"machine": {"scrap_metal": 6, "metal_plate": 2}}},
 		"alarm": {"class": "machine", "base_hp": 120, "cost": {"machine": {"scrap_metal": 8, "metal_plate": 2}}},
@@ -56,8 +56,13 @@
 		"purifier": {"class": "machine", "base_hp": 220, "cost": {"machine": {"scrap_metal": 8, "metal_plate": 5, "cloth": 2}}},
 		"caretaker": {"class": "machine", "base_hp": 300, "cost": {"machine": {"wood": 30, "scrap_metal": 6}}},
 		"storage": {"class": "machine", "base_hp": 250, "cost": {"machine": {"wood": 20}}},
-		"turret": {"class": "machine", "base_hp": 350, "cost": {"machine": {"metal_plate": 12, "scrap_metal": 10}}},
+		"turret": {"class": "machine", "base_hp": 350, "cost": {"machine": {"metal_plate": 12, "scrap_metal": 10, "gear": 1, "circuit": 1}}},
 		"workbench": {"class": "machine", "base_hp": 250, "cost": {"machine": {"wood": 20, "stone": 10}}},
+		"workbench_2": {"class": "machine", "base_hp": 400, "cost": {"machine": {"wood": 50, "stone": 10, "gear": 4, "metal_plate": 10}}},
+		"workbench_3": {"class": "machine", "base_hp": 550, "cost": {"machine": {"wood": 50, "stone": 10, "gear": 8, "metal_plate": 30, "circuit": 4, "copper_wire": 4}}},
+		"ore_drill": {"class": "machine", "base_hp": 400, "cost": {"machine": {"gear": 4, "metal_plate": 10, "scrap_metal": 10}}},
+		"stove": {"class": "machine", "base_hp": 200, "cost": {"machine": {"metal_plate": 4, "scrap_metal": 4}}},
+		"storage_big": {"class": "machine", "base_hp": 500, "cost": {"machine": {"metal_plate": 8, "wood": 30}}},
 		"campfire": {"class": "machine", "base_hp": 150, "cost": {"machine": {"wood": 8, "stone": 6}}},
 		"furnace": {"class": "machine", "base_hp": 260, "cost": {"machine": {"stone": 40, "wood": 10}}},
 		"radio": {"class": "machine", "base_hp": 300, "cost": {"machine": {"radio_parts": 3, "metal_plate": 6, "scrap_metal": 8}}},
@@ -66,5 +71,6 @@
 		"bed": {"class": "machine", "base_hp": 100, "cost": {"machine": {"wood": 12, "cloth": 6}}}
 	},
 	"menu": ["foundation", "foundation_tri", "foundation_steps", "ramp", "wall", "doorway", "window", "wall_frame", "wall_half", "wall_low", "floor", "floor_tri", "floor_frame", "floor_tri_frame", "roof", "roof_tri", "stairs", "stairs_l", "stairs_u", "stairs_spiral", "door", "double_door", "ladder_hatch", "spikes"],
-	"machine_menu": ["workbench", "campfire", "furnace", "storage", "caretaker", "generator", "solar_panel", "wind_turbine", "grid_box", "battery", "power_pole", "light", "door_opener", "drill", "logger", "smelter", "assembler", "conveyor", "sorter", "turret", "electric_fence", "sensor", "alarm", "radio", "rain_collector", "pump", "purifier", "garden", "bed"]
+	"home_menu": ["workbench", "campfire", "furnace", "storage", "storage_big", "caretaker", "bed", "rain_collector", "garden", "stove"],
+	"machine_menu": ["workbench", "campfire", "furnace", "storage", "storage_big", "caretaker", "generator", "solar_panel", "wind_turbine", "grid_box", "battery", "power_pole", "light", "door_opener", "drill", "ore_drill", "logger", "smelter", "assembler", "conveyor", "sorter", "turret", "electric_fence", "sensor", "alarm", "radio", "rain_collector", "pump", "purifier", "stove", "garden", "bed"]
 }

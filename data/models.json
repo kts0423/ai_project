@@ -566,6 +566,18 @@
 			{"mesh": "props/tool_chest", "scale": 0.72, "pos": [-0.22, 0.8, -0.2], "rot_deg": [0, 8, 0]},
 			{"primitive": [{"shape": "box", "size": [0.98, 0.03, 0.72], "pos": [0, 0.26, 0], "color": "#cdb79a", "surface": "wood_beam"}]}
 		]},
+		"workbench_2": {"parts": [
+			{"mesh": "props/table", "scale": [0.97, 1.0, 1.28]},
+			{"mesh": "props/vice", "scale": 0.85, "pos": [0.36, 0.8, 0.26], "rot_deg": [0, 180, 0]},
+			{"mesh": "props/tool_chest", "scale": 0.72, "pos": [-0.22, 0.8, -0.2], "rot_deg": [0, 8, 0]},
+			{"primitive": [{"shape": "box", "size": [0.98, 0.03, 0.72], "pos": [0, 0.26, 0], "color": "#cdb79a", "surface": "wood_beam"}]}
+		]},
+		"workbench_3": {"parts": [
+			{"mesh": "props/table", "scale": [0.97, 1.0, 1.28]},
+			{"mesh": "props/vice", "scale": 0.85, "pos": [0.36, 0.8, 0.26], "rot_deg": [0, 180, 0]},
+			{"mesh": "props/tool_chest", "scale": 0.72, "pos": [-0.22, 0.8, -0.2], "rot_deg": [0, 8, 0]},
+			{"primitive": [{"shape": "box", "size": [0.98, 0.03, 0.72], "pos": [0, 0.26, 0], "color": "#cdb79a", "surface": "wood_beam"}]}
+		]},
 		"campfire": {"parts": [
 			{"mesh": "props/fire_pit", "scale": 0.83},
 			{"primitive": [

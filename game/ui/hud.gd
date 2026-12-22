@@ -76,6 +76,7 @@ var _mach_opened_frame := -1
 const BOSS_BAR_DISTANCE := 60.0
 ## 연구 목록에서 뜯어보기 줄의 값 앞에 붙는 표시
 const ANALYZE := "analyze:"
+const GROW_BENCH := "bench"
 var _boss_box: VBoxContainer
 var _boss_label: Label
 var _boss_bar: ProgressBar
@@ -357,7 +358,7 @@ func _build() -> void:
 	_death_overlay.visible = false
 	root.add_child(_death_overlay)
 	var dl := Label.new()
-	L.set_text(dl, "사망했습니다\nR 키(게임패드 A)를 눌러 시작 위치에서 다시 시작")
+	L.set_text(dl, "사망했습니다\nR 키(게임패드 A)를 눌러 다시 일어나기")
 	dl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	dl.add_theme_font_size_override("font_size", 30)
 	_place(dl, Vector2(0.5, 0.5), Rect2(-300, -50, 600, 100))
@@ -793,7 +794,10 @@ func _refresh_research() -> void:
 	if not on:
 		return
 	var fs := get_tree().get_first_node_in_group("factory_system") as FactorySystem
-	var near: bool = fs != null and fs.has_machine_near("workbench", p.global_position, TechDB.workbench_range)
+	var bench := fs.bench_near(p.global_position) if fs != null else null
+	var level := MachineDB.bench_level(bench.type) if bench != null else 0
+	var near := level > 0
+	_add_bench_row(p, bench)
 	for id in TechDB.order:
 		var t := TechDB.get_tech(id)
 		if t["start"]:
@@ -808,6 +812,8 @@ func _refresh_research() -> void:
 				tag = "[%s]" % block
 			elif not near:
 				tag = L.t("[작업대 근처에서]")
+			elif level < TechDB.bench_of(id):
+				tag = L.t("[%d단계 작업대 필요]") % TechDB.bench_of(id)
 			else:
 				var has_all := true
 				for item: String in t["cost"]:
@@ -828,11 +834,26 @@ func _refresh_research() -> void:
 		_research_list.set_item_custom_fg_color(i, Color(0.6, 0.85, 0.6) if done else (Color(0.95, 0.95, 0.9) if has_all and near else Color(0.5, 0.5, 0.5)))
 
 
+## 연구 목록 첫 줄: 곁의 작업대를 다음 단계로 키우기.
+func _add_bench_row(p: Node, bench: StructurePiece) -> void:
+	var nxt := MachineDB.next_stage(bench.type) if bench != null else {}
+	if nxt.is_empty():
+		return
+	var ok := true
+	for item: String in nxt["cost"]:
+		ok = ok and p.inventory.count_item(item) >= int(nxt["cost"][item])
+	var i := _research_list.add_item(L.t("▲ 작업대 키우기: %s → %s  ←  %s   %s") % [bench.display_name(), MachineDB.machine_name(nxt["type"]), StructureDB.cost_text(nxt["cost"]), L.t("[가능]") if ok else L.t("[재료 부족]")])
+	_research_list.set_item_metadata(i, GROW_BENCH)
+	_research_list.set_item_custom_fg_color(i, Color(1.0, 0.85, 0.45) if ok else Color(0.7, 0.62, 0.42))
+
+
 func _on_research_activated(index: int) -> void:
 	var p := _player()
 	if p != null:
 		var id: String = _research_list.get_item_metadata(index)
-		if id.begins_with(ANALYZE):
+		if id == GROW_BENCH:
+			GameCommands.request_upgrade_bench(p)
+		elif id.begins_with(ANALYZE):
 			GameCommands.request_analyze(p, id.trim_prefix(ANALYZE))
 		else:
 			GameCommands.request_research(p, id)
@@ -911,10 +932,10 @@ func refresh_objective() -> void:
 		text = obj.display_text()
 		var eg := get_tree().get_first_node_in_group(Endgame.GROUP) as Endgame if is_inside_tree() else null
 		if eg != null:
-			if obj.is_finished():
-				text = L.t("구조 완료! 이제 자유롭게 살아남으세요") if eg.rescued else eg.hud_text()
-			elif not obj.active and eg.called and not eg.rescued:
+			if eg.called and not eg.rescued:  # 구조를 요청했으면 남은 시간이 먼저
 				text = eg.hud_text()
+			elif obj.is_finished():
+				text = L.t("구조 완료! 이제 자유롭게 살아남으세요") if eg.rescued else eg.hud_text()
 	_objective_label.text = text
 
 

@@ -33,7 +33,8 @@ static func _find_spot(g: TerrainGen, def: Dictionary, others: Array, relax: flo
 	var max_cut := float(pc["max_cut"]) * relax
 	var max_grade := float(pc["max_grade"]) * relax
 	var near := float(pc["start_dist"][0]) / relax
-	var far := float(pc["start_dist"][1]) * relax
+	var far := float(pc["start_dist"][1]) * relax * float(g.island.cfg["facility"][0])  # 큰 섬에서는 더 멀리까지
+	var apart := maxf(float(g.island.cfg["facility"][1]) / relax, 200.0)
 	var front := road_edge(rn) + float(def["gap"]) + m + lhalf.y
 	var best := {}
 	var best_score := INF
@@ -59,7 +60,7 @@ static func _find_spot(g: TerrainGen, def: Dictionary, others: Array, relax: flo
 					if cut < 0.0:
 						continue
 					var score := cut + grade * 60.0 + d * float(pc.get("near_weight", 0.0))
-					if score < best_score and _is_clear(g, spot, lhalf + Vector2(m, m), pc, others):
+					if score < best_score and _is_clear(g, spot, lhalf + Vector2(m, m), pc, others, apart):
 						best_score = score
 						best = spot
 			t += STEP
@@ -88,7 +89,7 @@ static func _ground_range(g: TerrainGen, spot: Dictionary, half: Vector2, h: flo
 
 
 ## 강·마을·다른 시설·도로와 겹치지 않는지(비탈 폭까지).
-static func _is_clear(g: TerrainGen, spot: Dictionary, half: Vector2, pc: Dictionary, others: Array) -> bool:
+static func _is_clear(g: TerrainGen, spot: Dictionary, half: Vector2, pc: Dictionary, others: Array, apart: float) -> bool:
 	var rn := g.roads
 	var box := bounds(spot, half)
 	if g._river_near(box.grow(6.0)):
@@ -97,7 +98,7 @@ static func _is_clear(g: TerrainGen, spot: Dictionary, half: Vector2, pc: Dictio
 		if (t["bbox"] as Rect2).grow(float(pc["town_gap"])).intersects(box):
 			return false
 	for o: Dictionary in others:
-		if (o["reach_rect"] as Rect2).grow(200.0).intersects(box):
+		if (o["reach_rect"] as Rect2).grow(apart).intersects(box):
 			return false
 	# 둘레와 안쪽 점이 모든 도로(앞 도로의 굽은 곳 포함)에서 비탈 폭만큼 떨어져 있는지
 	var need := road_edge(rn) + 11.0

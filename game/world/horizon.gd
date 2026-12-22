@@ -11,8 +11,8 @@ const TREES_OPEN := 0.14
 ## 배경 나무를 묶는 구역 한 변(m)과 그리는 거리(m)
 const TREE_SECTOR := 416.0
 const TREE_RANGE := 1700.0
-## 섬 둘레로 바다를 그리는 폭(m)
-const OCEAN_SIZE := 9000.0
+## 섬 둘레로 그리는 바다의 한 변(섬 반지름의 배수)
+const OCEAN_SIZE := 7.0
 
 var _gen: TerrainGen
 var _mask := Image.new()
@@ -72,7 +72,7 @@ func setup(gen: TerrainGen) -> void:
 	om.set_shader_parameter("height_rect", Vector4(isl.origin.x - isl.cell * 0.5, isl.origin.y - isl.cell * 0.5, isl.n * isl.cell, isl.n * isl.cell))
 	om.set_shader_parameter("sea_level", isl.sea)
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(OCEAN_SIZE, OCEAN_SIZE)
+	plane.size = Vector2.ONE * isl.radius * OCEAN_SIZE
 	plane.subdivide_width = 24
 	plane.subdivide_depth = 24
 	_ocean = MeshInstance3D.new()

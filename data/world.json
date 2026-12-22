@@ -16,7 +16,7 @@
 			"clear": {
 				"name": "맑음",
 				"fog_density": 0.012,
-				"fog_density_island": 0.0026,
+				"fog_density_island": 0.0018,
 				"light": 1.0,
 				"temp_offset_c": 0.0,
 				"wet": false,
@@ -155,7 +155,7 @@
 			}
 		},
 		"island": {
-			"_comment": "월드 판 3(v0.35~): 바다로 둘러싸인 큰 섬. 좌표는 월드 XZ(m), 시작점은 원점(섬 남쪽 해안 평지). radius = 중심에서 해안까지 평균 거리, coast_noise = 해안선 굴곡 비율, cell = 섬 전체 격자 칸(강·도로·지도·먼 풍경 계산용), mountain_* = 중앙 산맥, snow_line = 눈이 덮이는 높이",
+			"_comment": "월드 판 3(v0.35~): 바다로 둘러싸인 큰 섬. 좌표는 월드 XZ(m), 시작점은 원점(섬 남쪽 해안 평지). radius = 중심에서 해안까지 평균 거리, coast_noise = 해안선 굴곡 비율, edge_sea = 지도 끝에서 이만큼 안쪽부터 땅을 바다로 낮춤(0 = 안 함), cell = 섬 전체 격자 칸(강·도로·지도·먼 풍경 계산용), mountain_* = 중앙 산맥(mountain_mass = [산이 있는 곳을 정하는 잡음의 진동수, 더하는 값, 안쪽으로 갈수록 더하는 값]), facility = 큰 시설 [멀리 둘 수 있는 거리 배율, 시설끼리 떨어질 거리], snow_line = 눈이 덮이는 높이",
 			"center": [0.0, -1180.0],
 			"radius": 1300.0,
 			"sea_level": -3.0,
@@ -165,8 +165,11 @@
 			"cell": 16.0,
 			"cells": 208,
 			"mountain_height": 118.0,
+			"mountain_mass": [0.0013, 0.12, 0.42],
+			"facility": [1.0, 200.0],
 			"hill_height": 13.0,
 			"beach_width": 34.0,
+			"edge_sea": 0.0,
 			"hills_line": 26.0,
 			"snow_line": 68.0,
 			"rivers": {
@@ -180,16 +183,38 @@
 				"valley": [9.0, 30.0]
 			},
 			"roads": {
-				"_comment": "도로: ring_inland = 해안 일주 도로가 해안에서 떨어진 거리, ring_points = 거쳐 가는 점 수, crossings = 산을 넘는 도로 수, max_grade = 최대 기울기, bridge_clearance = 다리 밑 수면까지 높이, falloff = 비탈 폭 [최소, 최대]",
+				"_comment": "도로: ring_inland = 해안 일주 도로가 해안에서 떨어진 거리, ring_points = 거쳐 가는 점 수, crossings = 산을 넘는 도로 수, keep_apart = 먼저 놓인 길과 나란히 붙지 않게 하는 칸 수, max_grade = 최대 기울기, bridge_clearance = 다리 밑 수면까지 높이, falloff = 비탈 폭 [최소, 최대]",
 				"ring_inland": 235.0,
 				"ring_points": 12,
 				"crossings": 3,
+				"keep_apart": 3,
 				"max_grade": 0.13,
 				"bridge_clearance": 2.4,
 				"falloff": [9.0, 24.0],
 				"start_z": -62.0,
 				"start_x": [-150.0, 300.0],
 				"town_chance": 0.72
+			}
+		},
+		"island_large": {
+			"_comment": "월드 판 8(v0.53~)의 섬: 한 변 4.5km 지도. 위 island에서 달라지는 값만 적는다(예전 판의 저장은 island 그대로).",
+			"since_world": 8,
+			"center": [0.0, -1760.0],
+			"radius": 1880.0,
+			"coast_noise": 0.22,
+			"edge_sea": 220.0,
+			"cells": 281,
+			"mountain_height": 135.0,
+			"mountain_mass": [0.001, -0.08, 0.42],
+			"facility": [1.45, 900.0],
+			"rivers": {
+				"count": 6,
+				"source_gap": 560.0
+			},
+			"roads": {
+				"ring_points": 16,
+				"crossings": 5,
+				"keep_apart": 8
 			}
 		},
 		"biomes": {

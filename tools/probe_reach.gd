@@ -1,0 +1,63 @@
+## 시설 길찾기 점검(개발용): 시드마다 큰 시설 셋을 실제로 올려 길을 굽고, 정문 앞에서 방·문·주둔 자리까지 이어지는지 본다.
+## 인자: --world=판 --seeds=1,2,3 --kind=시설
+extends Node
+
+## 시설마다 출발점(시설 기준 z)과 꼭 닿아야 하는 방 [x, z, 높이]
+const FROM_Z := {"military": 52.0, "power_plant": 58.0, "research_lab": 50.0}
+const ROOMS := {
+	"military": [[7.2, 33.6, 0.0], [0.5, -20.5, 0.0], [-37.5, 23.0, 0.0], [-37.5, 1.5, 0.0]],
+	"power_plant": [[7.2, 39.6, 0.0], [-4.0, -8.5, 0.0], [-24.0, -9.0, 0.0], [16.0, 14.0, 0.0], [34.0, 33.0, 0.0], [-39.5, 9.0, 0.0], [30.0, 9.0, 0.0]],
+	"research_lab": [[7.2, 35.6, 0.0], [0.0, -3.0, 0.0], [-15.0, -14.0, -5.2], [-10.0, -2.0, -10.8]],
+}
+
+
+func _ready() -> void:
+	var seeds := PackedStringArray(["20261217", "1", "3"])
+	var world := TerrainGen.LATEST_WORLD
+	var kind := ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--seeds="):
+			seeds = a.substr(8).split(",")
+		elif a.begins_with("--world="):
+			world = int(a.substr(8))
+		elif a.begins_with("--kind="):
+			kind = a.substr(7)
+	var cm := ChunkManager.new()
+	add_child(cm)
+	for sd in seeds:
+		cm.rebuild_world(world, int(sd))
+		for f: Dictionary in cm.gen.facilities():
+			if kind == "" or f["kind"] == kind:
+				await _check(cm, f, "판 %d 시드 %s %s" % [world, sd, f["kind"]])
+	get_tree().quit()
+
+
+func _at(f: Dictionary, x: float, z: float, y: float) -> Vector3:
+	var w := FacilityGen.to_world(f, Vector2(x, z))
+	return Vector3(w.x, float(f["pad_h"]) + y, w.y)
+
+
+func _check(cm: ChunkManager, f: Dictionary, tag: String) -> void:
+	cm.load_around_now(_at(f, 0, 0, 0), 2)
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 25000:
+		await get_tree().physics_frame
+		if cm.chunks.values().all(func(c: TerrainChunk) -> bool: return c.is_nav_on_map()):
+			break
+	var spots: Array = (ROOMS[f["kind"]] as Array).duplicate()
+	for r: Array in f["def"]["residents"]:
+		spots.append([r[1], r[2], r[3] if r.size() > 3 else 0.0])
+	for lv: Dictionary in f["def"].get("underground", {}).get("levels", []):
+		for d: Array in lv["doors"]:
+			spots.append([d[0], d[1], lv["y"]])
+	var map := cm.get_world_3d().navigation_map
+	var from := _at(f, 0.0, FROM_Z[f["kind"]], 0.0)
+	from.y = cm.gen.height(from.x, from.z)
+	var bad: Array = []
+	for s: Array in spots:
+		var to := _at(f, s[0], s[1], s[2])
+		var path := TestHelpers.floor_path(map, from, to)
+		var off := path[path.size() - 1].distance_to(to) if path.size() > 1 else 99.0
+		if off > 1.3:
+			bad.append("%s(%.1f)" % [s, off])
+	print("%s 각도 %.0f: %d곳 중 못 닿음 %d %s" % [tag, rad_to_deg(f["yaw"]), spots.size(), bad.size(), bad.slice(0, 5)])

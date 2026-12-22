@@ -206,6 +206,7 @@ func sandbags(at: Vector3, yaw: float, length: float, rows := 4) -> void:
 
 
 # ---------------------------------------------------------------- 건물
+# 방에 들어가는 하나뿐인 문은 너비 2m 이상: 시설이 비스듬히 놓이면 그보다 좁은 문은 좀비 길찾기에서 막힌다.
 
 ## 초소: 정문 옆 작은 방. 세 면이 창.
 func _guardhouse() -> void:
@@ -214,12 +215,12 @@ func _guardhouse() -> void:
 	var h := 2.7
 	slab_floor(w - 0.3, d - 0.3)
 	wall(Vector3(0, 0, d * 0.5 - T * 0.5), true, w, h, [[-1.1, 1.1, 1.0, 2.1]], PLASTER)
-	wall(Vector3(0, 0, -d * 0.5 + T * 0.5), true, w, h, [[-0.65, 0.65, 0.0, 2.2]], PLASTER)
+	wall(Vector3(0, 0, -d * 0.5 + T * 0.5), true, w, h, [[-1.0, 1.0, 0.0, 2.2]], PLASTER)
 	for s: float in [-1.0, 1.0]:
 		wall(Vector3(s * (w * 0.5 - T * 0.5), 0, 0), false, d - 2.0 * T, h, [[-0.8, 0.8, 1.0, 2.1]], PLASTER)
 		window_trim(Vector3(s * (w * 0.5 - T * 0.5), 1.55, 0), Vector3(s, 0, 0), 1.6, 1.1)
 	window_trim(Vector3(0, 1.55, d * 0.5 - T * 0.5), Vector3(0, 0, 1), 2.2, 1.1)
-	door_trim(Vector3(0, 0, -d * 0.5 + T * 0.5), Vector3(0, 0, -1), 1.3, 2.2)
+	door_trim(Vector3(0, 0, -d * 0.5 + T * 0.5), Vector3(0, 0, -1), 2.0, 2.2)
 	box(Vector3(w + 0.7, 0.16, d + 0.7), Vector3(0, h + 0.08, 0), METAL)
 	deco(Vector3(w + 0.74, 0.1, d + 0.74), Vector3(0, h + 0.02, 0), OLIVE_DARK)
 	box(Vector3(1.7, 0.06, 0.5), Vector3(-0.4, 0.82, d * 0.5 - T - 0.28), DETAIL, true, WOOD)
@@ -234,7 +235,7 @@ func _barracks() -> void:
 	var d := 8.0
 	var h := 3.0
 	slab_floor(w - 0.3, d - 0.3)
-	var front: Array = [[-0.9, 0.9, 0.0, 2.3]]
+	var front: Array = [[-1.0, 1.0, 0.0, 2.3]]
 	var back: Array = []
 	for x: float in [-7.0, -4.2, 4.2, 7.0]:
 		front.append([x - 0.6, x + 0.6, 1.1, 2.1])
@@ -246,7 +247,7 @@ func _barracks() -> void:
 	wall(Vector3(0, 0, -d * 0.5 + T * 0.5), true, w, h, back, PLASTER)
 	wall(Vector3(-w * 0.5 + T * 0.5, 0, 0), false, d - 2.0 * T, h, [], PLASTER)
 	wall(Vector3(w * 0.5 - T * 0.5, 0, 0), false, d - 2.0 * T, h, [[-0.75, 0.75, 0.0, 2.2]], PLASTER)
-	door_trim(Vector3(0, 0, d * 0.5 - T * 0.5), Vector3(0, 0, 1), 1.8, 2.3)
+	door_trim(Vector3(0, 0, d * 0.5 - T * 0.5), Vector3(0, 0, 1), 2.0, 2.3)
 	door_trim(Vector3(w * 0.5 - T * 0.5, 0, 0), Vector3(1, 0, 0), 1.5, 2.2)
 	base_band(w, d, 1.8)
 	_gable_roof(w, d, h, 17.0, METAL, PLASTER)

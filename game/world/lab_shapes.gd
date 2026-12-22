@@ -140,9 +140,9 @@ static func _main_ground(s: FacilityShapes, xr: float, zf: float, h: float) -> v
 	var xi := xr - T
 	var zi := zf - T
 	# 보안실 x 5.2~xi, z 0.6~zi
-	s.wall(Vector3(5.2, 0, (0.6 + zi) * 0.5), false, zi - 0.6, h, [[-1.9, -0.3, 0.0, 2.3], [0.7, 2.3, 1.0, 2.2]], wall, 0.16)
+	s.wall(Vector3(5.2, 0, (0.6 + zi) * 0.5), false, zi - 0.6, h, [[-2.2, 0.0, 0.0, 2.3], [0.7, 2.3, 1.0, 2.2]], wall, 0.16)
 	s.wall(Vector3((5.12 + xi) * 0.5, 0, 0.6), true, xi - 5.12, h, [], wall, 0.16)
-	s.door_trim(Vector3(5.2, 0, (0.6 + zi) * 0.5 - 1.1), Vector3.RIGHT, 1.6, 2.3, TEAL)
+	s.door_trim(Vector3(5.2, 0, (0.6 + zi) * 0.5 - 1.1), Vector3.RIGHT, 2.2, 2.3, TEAL)
 	s.box(Vector3(0.75, 0.06, 2.8), Vector3(7.0, 0.8, zi - 1.7), FacilityShapes.DETAIL, true, WHITE)
 	s.box(Vector3(0.6, 0.78, 0.4), Vector3(7.0, 0.39, zi - 2.8), FacilityShapes.DETAIL, true, GREY)
 	s.box(Vector3(0.6, 0.78, 0.4), Vector3(7.0, 0.39, zi - 0.6), FacilityShapes.DETAIL, true, GREY)
@@ -155,8 +155,8 @@ static func _main_ground(s: FacilityShapes, xr: float, zf: float, h: float) -> v
 	s.loot("file_cabinet", 9.0, 0.95, 0.0, 0.8)
 	LabRooms._stain(s, Vector3(9.4, 0.03, 3.0), 1.4)
 	# 시료 접수실 x -xi~-5.6, z -0.4~zi
-	s.wall(Vector3(-5.6, 0, (zi - 0.4) * 0.5), false, zi + 0.4, h, [[-2.6, -0.9, 0.0, 2.3], [0.6, 2.6, 1.0, 2.2]], wall, 0.16)
-	s.wall(Vector3((-5.52 - xi) * 0.5, 0, -0.4), true, xi - 5.52, h, [[1.2, 2.8, 0.0, 2.3]], wall, 0.16)
+	s.wall(Vector3(-5.6, 0, (zi - 0.4) * 0.5), false, zi + 0.4, h, [[-2.8, -0.6, 0.0, 2.3], [0.6, 2.6, 1.0, 2.2]], wall, 0.16)
+	s.wall(Vector3((-5.52 - xi) * 0.5, 0, -0.4), true, xi - 5.52, h, [[0.9, 3.1, 0.0, 2.3]], wall, 0.16)
 	LabRooms._bench(s, Vector3(-9.4, 0, 3.0), 3.6, 90.0, true)
 	LabRooms._chair(s, Vector3(-8.3, 0, 3.4), true)
 	s.loot("lab_cabinet", -xi + 0.27, 5.6, 90.0)
@@ -179,7 +179,7 @@ static func _main_ground(s: FacilityShapes, xr: float, zf: float, h: float) -> v
 static func _main_upper(s: FacilityShapes, xr: float, zf: float, y: float) -> void:
 	var xi := xr - T
 	var zi := zf - T
-	s.wall(Vector3(-3.4, y, 0), false, zi * 2.0, 3.6, [[-1.0, 0.8, 0.0, 2.3]], FacilityShapes.LAB_WALL, 0.16)
+	s.wall(Vector3(-3.4, y, 0), false, zi * 2.0, 3.6, [[-1.2, 0.9, 0.0, 2.3]], FacilityShapes.LAB_WALL, 0.16)
 	s.box(Vector3(1.5, 0.08, 5.2), Vector3(-8.4, y + 0.78, 0.6), FacilityShapes.DETAIL, true, FacilityShapes.WOOD)
 	for z: float in [-1.6, 2.8]:
 		s.box(Vector3(0.9, 0.74, 0.2), Vector3(-8.4, y + 0.37, z), FacilityShapes.DETAIL, true, GREY)

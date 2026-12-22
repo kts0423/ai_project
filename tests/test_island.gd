@@ -2,6 +2,10 @@
 extends TestCase
 
 const SLOT := "unit_test_island"
+## v0.52의 판 7 땅 높이 [x, z, 높이]: 군사시설·발전소 땅, 산, 바다 밑, 들판
+const OLD_HEIGHTS := [
+	[448.0, -728.0, 5.62856], [-906.0, -734.0, 4.73947], [200.0, -1300.0, 70.48922], [-700.0, -2100.0, -17.27190], [600.0, -1700.0, 6.59904],
+]
 
 var cfg: Dictionary
 var g: TerrainGen
@@ -18,6 +22,7 @@ func after_each() -> void:
 	SaveSystem.delete_save(SLOT)
 	SaveSystem.pending_new_game = false
 	SaveSystem.pending_seed = -1
+	SaveSystem.pending_load_slot = ""
 
 
 ## 다리(물 위)인 첫 점 [길 번호, 점 번호].
@@ -73,6 +78,44 @@ func test_every_seed_makes_a_usable_island() -> void:
 		assert_true(gs.in_town(170.0, -62.0), tag + "첫 마을은 시작 집 뒤 동쪽")
 		assert_gt((gs.first_town()["lots"] as Array).size(), 7, tag + "첫 마을 필지")
 		assert_gt(gs.all_towns().size(), 4, tag + "마을 수")
+
+
+## 판 8: 한 변 4.5km 지도의 큰 섬. 시작 구역은 그대로이고 도로·마을·시설이 넓게 퍼진다.
+func test_large_island_fills_the_new_map() -> void:
+	for s: int in [20261217, 1, 77]:
+		var gs := TerrainGen.new(cfg, {}, 8, s)
+		var m := gs.island
+		var tag := "시드 %d: " % s
+		assert_almost(m.n * m.cell, 4500.0, 20.0, tag + "지도 한 변")
+		var land := 0
+		var edge := 0
+		for k in m.land.size():
+			if m.land[k] > m.sea:
+				land += 1
+				edge += 1 if k < m.n or k >= m.n * (m.n - 1) or k % m.n in [0, m.n - 1] else 0
+		assert_gt(land * m.cell * m.cell / 1e6, 10.0, tag + "섬 넓이(km²)")
+		assert_eq(edge, 0, tag + "지도 끝은 모두 바다")
+		assert_almost(gs.height(0, 0), 0.0, 0.001, tag + "시작점은 평지")
+		assert_lt(gs.height(0, 260), m.sea, tag + "남쪽은 바다")
+		assert_true(gs.in_town(170.0, -62.0), tag + "첫 마을 자리는 그대로")
+		assert_gt(m.roads.lines[0].length(), 9000.0, tag + "해안 일주 도로")
+		assert_gt(gs.all_towns().size(), 11, tag + "마을 수")
+		var list := gs.facilities()
+		assert_eq(list.size(), 3, tag + "시설")
+		for i in list.size():
+			for j in i:
+				assert_gt((list[i]["center"] as Vector2).distance_to(list[j]["center"]), 600.0, tag + "시설끼리 떨어짐")
+		assert_true(gs.metro() != null, tag + "지하철")
+
+
+## 예전 판의 저장은 예전 섬 그대로: 기지 밑의 땅이 바뀌면 안 된다(v0.52에서 잰 높이).
+func test_older_worlds_keep_the_old_island() -> void:
+	for v: int in [3, 7]:
+		var old := TerrainGen.new(cfg, {}, v)
+		assert_eq([old.island.n, old.island.radius], [209, 1300.0], "판 %d 섬 크기" % v)
+	var g7 := TerrainGen.new(cfg, {}, 7)
+	for e: Array in OLD_HEIGHTS:
+		assert_almost(g7.height(e[0], e[1]), e[2], 0.0005, "판 7 (%s, %s)" % [e[0], e[1]])
 
 
 func test_same_seed_same_island_other_seed_differs() -> void:
@@ -316,6 +359,25 @@ func test_seed_saved_and_old_worlds_still_open() -> void:
 		assert_eq(other.horizon.get_children().filter(func(n: Node) -> bool: return not n.is_queued_for_deletion()).size(), 0, "예전 월드에는 먼 풍경 없음")
 
 
+## 이어하기는 기본 섬을 거치지 않고 저장에 적힌 월드로 바로 시작한다.
+func test_continue_starts_in_the_saved_world() -> void:
+	SaveSystem.pending_load_slot = SLOT
+	assert_eq(SaveSystem.take_start_world(), [0, -1] as Array[int], "저장이 없으면 기본 월드")
+	assert_eq(SaveSystem.save_game(SLOT), OK)
+	assert_eq(SaveSystem.take_start_world(), [0, -1] as Array[int], "월드가 없는 저장")
+	var cm := ChunkManager.new()
+	SaveSystem.pending_load_slot = ""
+	add_child(cm)
+	cm.rebuild_world(5, 4242)
+	assert_eq(SaveSystem.save_game(SLOT), OK)
+	SaveSystem.pending_load_slot = SLOT
+	assert_eq(SaveSystem.take_start_world(), [5, 4242] as Array[int])
+	var other := ChunkManager.new()
+	add_child(other)
+	SaveSystem.pending_load_slot = ""
+	assert_eq([other.gen.world_version, other.gen.seed_value], [5, 4242])
+
+
 func test_horizon_hides_loaded_chunks() -> void:
 	var cm := ChunkManager.new()
 	add_child(cm)
@@ -344,6 +406,17 @@ func test_map_picture_grid_names_and_toggle() -> void:
 	assert_eq(view.cell_name(view.world_rect().position + Vector2(1, 1)), "A1")
 	assert_eq(view.cell_name(view.world_rect().position + Vector2(MapView.GRID_M * 2.5, MapView.GRID_M * 4.5)), "C5")
 	assert_eq(view.cell_name(Vector2(99999, 0)), "-")
+	assert_eq([MapView.column_name(25), MapView.column_name(26), MapView.column_name(30)], ["Z", "AA", "AE"])
+	# 확대: 가리킨 땅은 제자리에 있고, 끌어도 섬 지도 밖은 보이지 않는다
+	assert_eq(view.visible_rect(), view.world_rect())
+	var under := view.to_world(Vector2(300, 200))
+	view.zoom_at(Vector2(300, 200), 3.0)
+	assert_almost(view.visible_rect().size.x, view.world_rect().size.x / 3.0, 0.01)
+	assert_lt(view.to_map(under).distance_to(Vector2(300, 200)), 0.1)
+	view.pan(Vector2(99999, 0))
+	assert_almost(view.visible_rect().position.x, view.world_rect().position.x, 0.01)
+	view.zoom_at(Vector2(10, 10), 0.01)
+	assert_eq(view.visible_rect(), view.world_rect(), "끝까지 줄이면 섬 전체")
 	# HUD에서 열고 닫기
 	var cm := ChunkManager.new()
 	add_child(cm)
@@ -372,7 +445,9 @@ func test_new_game_panel_picks_seed() -> void:
 	assert_eq(p.get_seed(), int(cfg["seed"]), "비우면 기본 섬")
 	p._on_random()
 	assert_true(p.get_seed() >= 1 and p.get_seed() <= NewGamePanel.MAX_SEED)
+	p.view.finish_now()
 	assert_eq(p.view.gen.seed_value, p.get_seed(), "미리보기도 그 섬")
+	assert_true(p.view.is_drawn())
 	var got: Array = []
 	p.started.connect(func(s: int) -> void: got.append(s))
 	p._on_start()

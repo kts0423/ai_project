@@ -170,8 +170,16 @@ func _write_atomic(path: String, text: String) -> Error:
 	return DirAccess.rename_absolute(tmp, path)
 
 
-## 새 게임 시드를 꺼낸다(다음 월드에는 남지 않음). 이어하기면 저장에 적힌 시드로 다시 만들므로 -1.
-func take_new_seed() -> int:
-	var v := pending_seed if pending_new_game else -1
+## 처음 만들 월드 [판(0 = 최신), 섬 시드(-1 = 기본)]: 새 게임이면 고른 시드(한 번만 쓰임), 이어하기면 저장에 적힌 월드.
+## 이어하기에서 못 읽으면 기본 월드로 시작하고, 곧이어 load_game이 저장에 맞게 다시 만든다.
+func take_start_world() -> Array[int]:
+	var out: Array[int] = [0, pending_seed if pending_new_game else -1]
 	pending_seed = -1
-	return v
+	if pending_load_slot.is_empty() or not FileAccess.file_exists(get_save_path(pending_load_slot)):
+		return out
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(get_save_path(pending_load_slot)))
+	var nodes: Variant = data.get("nodes") if typeof(data) == TYPE_DICTIONARY else null
+	var world: Variant = nodes.get(ChunkManager.PERSIST_KEY) if typeof(nodes) == TYPE_DICTIONARY else null
+	if typeof(world) == TYPE_DICTIONARY and world.has("world"):
+		return [int(world["world"]), int(world.get("seed", -1))]
+	return out

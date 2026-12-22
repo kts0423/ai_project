@@ -17,8 +17,8 @@ var _sky_values := {}  # 셰이더에 마지막으로 넣은 값
 ## 지하로 들어간 정도(0 = 땅 위, 1 = 바깥 빛이 전혀 없음)
 var under := 0.0
 
-## 카메라가 그리는 거리(m): 섬은 먼 산까지, 예전 월드는 안개 끝까지
-const FAR_ISLAND := 3600.0
+## 카메라가 그리는 거리(m): 섬은 반대편 산까지(섬 반지름의 두 배 + 이 값), 예전 월드는 안개 끝까지
+const FAR_ISLAND := 1000.0
 const FAR_NEAR := 400.0
 const FAR_UNDER := 140.0
 const UNDER_FOG := Color(0.012, 0.016, 0.02)
@@ -113,7 +113,7 @@ func apply_now() -> void:
 	env.background_energy_multiplier = 1.0 - under  # 하늘이 벽에 비치지 않게
 	env.fog_density = lerpf(_fog_density(w) * lerpf(1.0, 1.3, dark), UNDER_FOG_DENSITY, under)
 	if cam != null:
-		cam.far = FAR_UNDER if under >= 1.0 else (FAR_ISLAND if _on_island() else FAR_NEAR)
+		cam.far = FAR_UNDER if under >= 1.0 else (_gen().island.radius * 2.0 + FAR_ISLAND if _on_island() else FAR_NEAR)
 	env.fog_sky_affect = 0.12 if _on_island() else 0.6
 	env.fog_light_color = (DAY_FOG_ISLAND.lerp(CLEAR_FOG, clear) if _on_island() else DAY_FOG).lerp(NIGHT_FOG, dark) * lerpf(1.0, light_mul, 0.6)
 	env.fog_light_color = env.fog_light_color.lerp(UNDER_FOG, under)
@@ -160,7 +160,8 @@ func _apply_effects() -> void:
 ## 섬 월드는 먼 산이 보이도록 안개가 옅다(판 1·2는 청크가 끝나는 곳을 안개로 가려야 해서 짙음).
 func _fog_density(w: Dictionary) -> float:
 	var near := float(w.get("fog_density", 0.02))
-	return float(w.get("fog_density_island", near)) if _on_island() else near
+	# 섬이 클수록 옅게: 섬 어디서나 비슷한 비율로 먼 산이 보인다(반지름 1300m 섬 기준 값)
+	return float(w.get("fog_density_island", near)) * 1300.0 / _gen().island.radius if _on_island() else near
 
 
 func _on_island() -> bool:

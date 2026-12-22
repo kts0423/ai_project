@@ -244,27 +244,27 @@ msgstr "Not needed: level with the ground"
 msgid "컨베이어"
 msgstr "Conveyor"
 
-#: game/building/structure_piece.gd:210
+#: game/building/structure_piece.gd:204
 msgid "[E] %s · 제작·연구"
 msgstr "[E] %s · craft/research"
 
-#: game/building/structure_piece.gd:212
+#: game/building/structure_piece.gd:206
 msgid "[E] %s · 잠자기"
 msgstr "[E] %s · Sleep"
 
-#: game/building/structure_piece.gd:218
+#: game/building/structure_piece.gd:212
 msgid "[E] 해치 %s"
 msgstr "[E] %s hatch"
 
-#: game/building/structure_piece.gd:218
+#: game/building/structure_piece.gd:212
 msgid "[E] 문 %s"
 msgstr "[E] %s door"
 
-#: game/building/structure_piece.gd:218
+#: game/building/structure_piece.gd:212
 msgid "닫기"
 msgstr "Close"
 
-#: game/building/structure_piece.gd:218
+#: game/building/structure_piece.gd:212
 msgid "열기"
 msgstr "Open"
 
@@ -1616,39 +1616,39 @@ msgstr "Integrated graphics detected: starting with Low graphics quality. You ca
 msgid "이어하기 (%s)"
 msgstr "Continue (%s)"
 
-#: game/ui/map_screen.gd:52
-msgid "섬 지도  (%s·Esc 닫기)"
-msgstr "Island map  (%s/Esc to close)"
+#: game/ui/map_screen.gd:80
+msgid "섬 지도  (휠 확대·끌어서 이동, %s·Esc 닫기)"
+msgstr "Island map  (wheel to zoom, drag to move, %s/Esc to close)"
 
-#: game/ui/map_screen.gd:64
+#: game/ui/map_screen.gd:92
 msgid "되살아나는 곳"
 msgstr "Respawn point"
 
-#: game/ui/map_screen.gd:67
+#: game/ui/map_screen.gd:95
 msgid "현재 칸 %s · 지역 %s · 높이 %dm · 섬 시드 %d"
 msgstr "Grid %s · %s · %dm above sea · island seed %d"
 
-#: game/ui/map_view.gd:156
+#: game/ui/map_view.gd:213
 msgid "지도를 그리는 중…"
 msgstr "Drawing the map…"
 
-#: game/ui/map_view.gd:173
+#: game/ui/map_view.gd:233
 msgid "마을"
 msgstr "Town"
 
-#: game/ui/new_game_panel.gd:24
+#: game/ui/new_game_panel.gd:25
 msgid "새 게임: 섬 고르기"
 msgstr "New game: choose an island"
 
-#: game/ui/new_game_panel.gd:37
+#: game/ui/new_game_panel.gd:38
 msgid "섬 시드"
 msgstr "Island seed"
 
-#: game/ui/new_game_panel.gd:44
+#: game/ui/new_game_panel.gd:45
 msgid "무작위"
 msgstr "Random"
 
-#: game/ui/new_game_panel.gd:49
+#: game/ui/new_game_panel.gd:50
 msgid "시작"
 msgstr "Start"
 

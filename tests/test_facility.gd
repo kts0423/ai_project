@@ -252,7 +252,8 @@ func test_command_stairs_connect_at_any_angle() -> void:
 		var region := NavigationServer3D.region_create()
 		NavigationServer3D.region_set_map(region, map)
 		NavigationServer3D.region_set_navigation_mesh(region, nm)
-		for i in 200:  # 길찾기 맵에 실제로 들어갈 때까지(비동기)
+		var t0 := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t0 < 8000:  # 길찾기 맵에 실제로 들어갈 때까지(비동기)
 			await physics_frames(1)
 			if NavigationServer3D.map_get_iteration_id(map) > 0 and NavigationServer3D.map_get_closest_point_owner(map, xf * Vector3(0, 0, 9)) == region:
 				break

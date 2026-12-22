@@ -3,6 +3,8 @@
 class_name IslandPaths
 extends RefCounted
 
+## 산길이 일주 도로에서 갈라지는 자리(한 바퀴 = 1, 첫 산길 기준)
+const CROSS_AT: Array[float] = [0.0, 0.25, 0.75, 0.12, 0.62, 0.37, 0.87]
 
 static func _grid_for(m: IslandMap) -> AStarGrid2D:
 	var a := AStarGrid2D.new()
@@ -189,7 +191,8 @@ static func make_roads(m: IslandMap) -> Array[PathLine]:
 	var out: Array[PathLine] = []
 	var ring := _ring_cells(m, astar, rc)
 	out.append(PathLine.smooth_from(ring, true))
-	_mark(m, astar, out[0])
+	var apart := int(rc["keep_apart"])
+	_mark(m, astar, out[0], apart)
 	# 산길: 일주 도로의 한쪽에서 반대쪽으로
 	var ring_pts := out[0].pts
 	var cnt := ring_pts.size() - 1
@@ -197,7 +200,7 @@ static func make_roads(m: IslandMap) -> Array[PathLine]:
 	var pass_at := _inner_pass(m, astar)
 	for k in int(rc["crossings"]):
 		# 0번: 한쪽 해안 → 섬 가운데 → 반대쪽 해안, 그다음: 해안 → 섬 가운데(먼저 놓인 길을 만나면 거기서 끝남)
-		var a := _good_junction(m, out[0], int((base + [0.0, 0.25, 0.75, 0.12][k % 4]) * cnt) % cnt)
+		var a := _good_junction(m, out[0], int((base + CROSS_AT[k % CROSS_AT.size()]) * cnt) % cnt)
 		var ids := astar.get_id_path(_to_cell(m, ring_pts[a]), pass_at)
 		if k == 0:
 			var b := _good_junction(m, out[0], (a + cnt / 2) % cnt)
@@ -205,7 +208,7 @@ static func make_roads(m: IslandMap) -> Array[PathLine]:
 		var line := _crossing(m, ids, out)
 		if line != null:
 			out.append(line)
-			_mark(m, astar, line)
+			_mark(m, astar, line, apart)
 	m.land = land
 	for i in out.size():
 		_road_profile(m, out[i], rc, out.slice(0, i))
@@ -229,13 +232,13 @@ static func _inner_pass(m: IslandMap, astar: AStarGrid2D) -> Vector2i:
 	return best
 
 
-## 이미 놓인 길 둘레는 비싸게: 새 길이 옆에 나란히 붙지 않는다.
-static func _mark(m: IslandMap, astar: AStarGrid2D, line: PathLine) -> void:
+## 이미 놓인 길 둘레 apart칸은 비싸게: 새 길이 옆에 나란히 붙지 않는다.
+static func _mark(m: IslandMap, astar: AStarGrid2D, line: PathLine, apart: int) -> void:
 	var seen: Dictionary = {}
 	for i in range(0, line.pts.size(), 3):
 		var c := _to_cell(m, line.pts[i])
-		for dz in range(-3, 4):
-			for dx in range(-3, 4):
+		for dz in range(-apart, apart + 1):
+			for dx in range(-apart, apart + 1):
 				var q := c + Vector2i(dx, dz)
 				if seen.has(q) or not astar.region.has_point(q) or astar.is_point_solid(q):
 					continue

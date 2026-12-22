@@ -261,7 +261,7 @@ func test_zombies_can_walk_between_floors() -> void:
 	var map := cm.get_world_3d().navigation_map
 	var from := _at(0.0, 50.0)
 	from.y = cm.gen.height(from.x, from.z)
-	var spots: Array = [["로비", 0.0, -3.0, 0.0], ["검문실", -15.0, -14.0, B1], ["격리실 앞", -10.0, -2.0, B2]]
+	var spots: Array = [["로비", 0.0, -3.0, 0.0], ["보안실", 9.0, -4.5, 0.0], ["시료 접수실", -9.0, -4.5, 0.0], ["초소", 7.2, 35.6, 0.0], ["검문실", -15.0, -14.0, B1], ["격리실 앞", -10.0, -2.0, B2]]
 	for lv: Dictionary in f["def"]["underground"]["levels"]:
 		for d: Array in lv["doors"]:
 			spots.append(["문 %s" % [d], d[0], d[1], float(lv["y"])])
@@ -272,7 +272,7 @@ func test_zombies_can_walk_between_floors() -> void:
 		spots.append(["격리실 %s" % [g], g[0], g[2], g[1]])
 	for e: Array in spots:
 		var to := _at(e[1], e[2], e[3])
-		var path := NavigationServer3D.map_get_path(map, from, to, true)
+		var path := TestHelpers.floor_path(map, from, to)
 		var off: float = path[path.size() - 1].distance_to(to) if path.size() > 0 else -1.0
 		assert_true(path.size() > 1 and off < 1.3, "%s까지 닿음 (%.2f)" % [e[0], off])
 

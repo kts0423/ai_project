@@ -350,15 +350,15 @@ static func _control_room(s: FacilityShapes) -> void:
 	var d := 8.4
 	var h := 3.3
 	s.slab_floor(w - 0.3, d - 0.3)
-	s.wall(Vector3(0, 0, d * 0.5 - FacilityShapes.T * 0.5), true, w, h, [[-4.9, -1.3, 1.0, 2.4], [-0.2, 1.4, 0.0, 2.35], [2.3, 4.9, 1.0, 2.4]], FacilityShapes.PLASTER)
+	s.wall(Vector3(0, 0, d * 0.5 - FacilityShapes.T * 0.5), true, w, h, [[-4.9, -1.3, 1.0, 2.4], [-0.5, 1.7, 0.0, 2.35], [2.3, 4.9, 1.0, 2.4]], FacilityShapes.PLASTER)
 	s.window_trim(Vector3(-3.1, 1.7, d * 0.5 - FacilityShapes.T * 0.5), Vector3(0, 0, 1), 3.6, 1.4)
 	s.window_trim(Vector3(3.6, 1.7, d * 0.5 - FacilityShapes.T * 0.5), Vector3(0, 0, 1), 2.6, 1.4)
-	s.door_trim(Vector3(0.6, 0, d * 0.5 - FacilityShapes.T * 0.5), Vector3(0, 0, 1), 1.6, 2.35, BLUE_DARK)
+	s.door_trim(Vector3(0.6, 0, d * 0.5 - FacilityShapes.T * 0.5), Vector3(0, 0, 1), 2.2, 2.35, BLUE_DARK)
 	s.wall(Vector3(0, 0, -d * 0.5 + FacilityShapes.T * 0.5), true, w, h, [], FacilityShapes.PLASTER)
 	for e: float in [-1.0, 1.0]:
 		s.wall(Vector3(e * (w * 0.5 - FacilityShapes.T * 0.5), 0, 0), false, d - 2.0 * FacilityShapes.T, h, [[0.4, 2.4, 1.0, 2.4]], FacilityShapes.PLASTER)
 		s.window_trim(Vector3(e * (w * 0.5 - FacilityShapes.T * 0.5), 1.7, 1.4), Vector3(e, 0, 0), 2.0, 1.4)
-	s.base_band(w, d, 1.6)
+	s.base_band(w, d, 2.2)
 	s.box(Vector3(w + 0.7, 0.3, d + 0.7), Vector3(0, h + 0.15, 0), FacilityShapes.CONCRETE)
 	s.deco(Vector3(w + 0.76, 0.16, d + 0.76), Vector3(0, h + 0.24, 0), BLUE)
 	s.box(Vector3(1.8, 1.0, 1.3), Vector3(-3.2, h + 0.8, -1.6), FacilityShapes.STEEL)

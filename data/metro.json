@@ -17,7 +17,7 @@
 	"train": {
 		"_comment": "열차: 숯을 태워 달린다(전력망이 켜져 있으면 연료 없이). meters_per_fuel = 숯 하나로 가는 거리, tank = 실을 수 있는 숯, ram = 들이받는 피해(속도 1m/s마다)",
 		"max_speed": 14.0, "reverse_speed": 5.0, "accel": 1.6, "brake": 4.0, "drag": 0.25, "call_speed": 18.0,
-		"fuel_item": "charcoal", "meters_per_fuel": 160.0, "tank": 30, "start_fuel": 8, "ram_min_speed": 2.5, "ram": 14.0, "noise": 40.0
+		"fuel_item": "charcoal", "meters_per_fuel": 240.0, "tank": 30, "start_fuel": 8, "ram_min_speed": 2.5, "ram": 14.0, "noise": 40.0
 	},
 	"station": {
 		"_comment": "역 하나(모든 역이 같은 구조). 좌표는 역 기준(m): 원점 = 입구 가운데 땅, +Z = 도로 쪽, 선로는 X 방향으로 z = track_z. 지하 1층 = 표 사는 곳(-6), 지하 2층 = 승강장(선로 바닥 -13, 승강장 +1). 형식은 facilities.json underground와 같고, 방의 lift = 바닥을 높이는 정도, 문 다섯째 값 = 문턱 높이, 계단 base = 아래쪽 끝 높이.",

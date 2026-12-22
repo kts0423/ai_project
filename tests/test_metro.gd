@@ -107,7 +107,7 @@ func _stand_in_train() -> void:
 # ---------------------------------------------------------------- 노선(계산)
 
 func test_every_facility_has_a_station_on_one_ring() -> void:
-	assert_eq(TerrainGen.LATEST_WORLD, 7)
+	assert_gt(TerrainGen.LATEST_WORLD, 6)
 	for seed_v: int in [20261217, 2, 9, 77]:
 		var g := TerrainGen.new(cfg, {}, 7, seed_v)
 		var map := g.metro()
@@ -292,7 +292,7 @@ func test_call_board_and_drive() -> void:
 	var gone := m.along(t0, sys.t)
 	assert_true(gone > 40.0 and gone < 60.0, "8초에 간 거리 %.1f" % gone)
 	assert_almost(sys.v, 1.6 * 8.0, 0.4)
-	assert_almost(sys.fuel, 3.0 - gone / 160.0, 0.02)
+	assert_almost(sys.fuel, 3.0 - gone / float(MetroSystem.cfg()["meters_per_fuel"]), 0.02)
 	assert_true(player.global_position.distance_to(sys.train.seat(1.0)) < 0.05, "조작대에 붙어 있음")
 	assert_true(sys.train._beams[0].visible and not sys.train._beams[1].visible, "앞 전조등")
 	await get_tree().process_frame
@@ -358,10 +358,11 @@ func test_train_rams_zombies_and_hurts_player_on_track() -> void:
 	player.move_input = Vector2.ZERO
 	sys.v = 0.0
 	# 부른 열차가 선로에 선 사람을 친다
-	player.global_position = m.pose(sys.t + 12.0).origin + Vector3.UP * 0.05
+	var to := m.next_station(sys.t + 20.0, 1.0)
+	player.global_position = m.pose(sys.t + 12.0 * signf(m.along(sys.t, to["t"]))).origin + Vector3.UP * 0.05  # 가까운 쪽으로 돌아온다
 	var hp := player.stats.health
 	sys.fuel = 20.0
-	assert_true(sys.call_to(m.next_station(sys.t + 20.0, 1.0)["id"]))
+	assert_true(sys.call_to(to["id"]), "열차를 부름")
 	for i in 60 * 8:
 		await get_tree().physics_frame
 		if player.stats.health < hp - 5.0:

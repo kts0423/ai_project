@@ -7,7 +7,7 @@ signal closed
 
 const MAX_SEED := 99999999
 const PREVIEW_PX := 340.0
-## 숫자를 치는 동안에는 이만큼(초) 쉬었을 때만 미리보기를 다시 그린다(섬 계산이 0.2초 안팎이라)
+## 숫자를 치는 동안에는 이만큼(초) 쉬었을 때만 미리보기를 다시 그린다(섬 계산이 0.5초 안팎이라 작업 스레드에서 함)
 const TYPE_DELAY := 0.45
 
 var seed_edit := LineEdit.new()
@@ -15,6 +15,7 @@ var view := MapView.new()
 var _cfg: Dictionary = DataFiles.load_dict("res://data/world.json")["terrain"]
 var _seed := 0
 var _preview_left := -1.0
+var _shown := -1  # 미리보기에 그렸거나 그리고 있는 시드
 var _start_button: Button
 
 
@@ -83,8 +84,11 @@ func set_seed(v: int) -> void:
 
 func _preview() -> void:
 	_preview_left = -1.0
-	if view.gen == null or view.gen.seed_value != _seed:
-		view.set_gen(TerrainGen.new(_cfg, {}, TerrainGen.LATEST_WORLD, _seed))
+	if _shown != _seed:
+		_shown = _seed
+		var cfg := _cfg
+		var island_seed := _seed
+		view.set_source(func() -> TerrainGen: return TerrainGen.new(cfg, {}, TerrainGen.LATEST_WORLD, island_seed))
 
 
 func _process(delta: float) -> void:

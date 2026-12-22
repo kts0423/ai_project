@@ -5,9 +5,10 @@ extends RefCounted
 
 ## 월드 생성 판. 1 = 도로·마을 없음(v0.14까지의 저장), 2 = 끝없는 땅과 격자 도로(v0.15~v0.34),
 ## 3 = 바다로 둘러싸인 섬: 산맥·강·일주 도로(v0.35~, IslandMap), 4 = 섬에 군사시설(v0.44~, FacilityGen), 5 = 발전소도(v0.45~),
-## 6 = 연구시설도(v0.46~), 7 = 모든 시설을 잇는 지하철(v0.47~, MetroMap).
+## 6 = 연구시설도(v0.46~), 7 = 모든 시설을 잇는 지하철(v0.47~, MetroMap),
+## 8 = 한 변 4.5km 지도의 큰 섬(v0.53~, data/world.json island_large).
 ## 예전 저장은 저장된 판 그대로 연다(이미 지은 기지 밑의 땅이 바뀌지 않게).
-const LATEST_WORLD := 7
+const LATEST_WORLD := 8
 ## 마른 평원에 섞이는 아직 푸른 풀밭 색
 const MEADOW_GREEN := Color("686a46")
 const ROCK_TINT := Color("595048")
@@ -75,10 +76,25 @@ func _init(terrain_cfg: Dictionary, buildings_cfg: Dictionary = {}, world := LAT
 	for b: String in cfg["biomes"]:
 		_biome_colors[b] = Color.from_string(str(cfg["biomes"][b]["color"]), Color.GRAY)
 	if world_version >= 3:
-		island = IslandMap.shared(cfg["island"], seed_value)
+		island = IslandMap.shared(island_cfg(cfg, world_version), seed_value)
 		roads = IslandRoads.new(cfg["roads"], island)
 	elif world_version >= 2 and cfg.has("roads"):
 		roads = RoadNet.new(cfg["roads"], seed_value)
+
+
+## 이 월드 판의 섬 설정: 기본 섬(island) 위에 큰 섬(island_large)에서 달라지는 값만 덮어쓴다.
+static func island_cfg(terrain_cfg: Dictionary, world: int) -> Dictionary:
+	var out: Dictionary = terrain_cfg["island"]
+	var large: Dictionary = terrain_cfg.get("island_large", {})
+	if large.is_empty() or world < int(large["since_world"]):
+		return out
+	out = out.duplicate(true)
+	for k: String in large:
+		if typeof(large[k]) == TYPE_DICTIONARY:
+			(out[k] as Dictionary).merge(large[k], true)
+		else:
+			out[k] = large[k]
+	return out
 
 
 ## 지면 높이(m).

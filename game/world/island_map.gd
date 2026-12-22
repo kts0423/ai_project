@@ -27,8 +27,11 @@ var build_ms := 0.0
 var _floor: float
 var _shore_z: float
 var _coast_amp: float
+var _edge: float  # 지도 끝을 바다로 낮추는 폭
 var _beach: float
 var _mountain_h: float
+var _mass_base: float  # 산이 있는 곳을 정하는 값: 바탕과 안쪽으로 갈수록 더하는 값
+var _mass_in: float
 var _hill_h: float
 var _bank: float
 var _valley: Vector2
@@ -69,14 +72,17 @@ func _init(island_cfg: Dictionary, seed_v: int) -> void:
 	_floor = float(cfg["sea_floor"])
 	_shore_z = float(cfg["start_shore_z"])
 	_coast_amp = float(cfg["coast_noise"])
+	_edge = float(cfg["edge_sea"])
 	_beach = float(cfg["beach_width"])
 	_mountain_h = float(cfg["mountain_height"])
+	_mass_base = float(cfg["mountain_mass"][1])
+	_mass_in = float(cfg["mountain_mass"][2])
 	_hill_h = float(cfg["hill_height"])
 	var rc: Dictionary = cfg["rivers"]
 	_bank = float(rc["bank"])
 	_valley = Vector2(float(rc["valley"][0]), float(rc["valley"][1]))
 	_set_noise(_coast_noise, 21, 0.0013, 4)
-	_set_noise(_mass_noise, 22, 0.0013, 2)
+	_set_noise(_mass_noise, 22, float(cfg["mountain_mass"][0]), 2)
 	_set_noise(_ridge_noise, 23, 0.0026, 4)
 	_ridge_noise.fractal_type = FastNoiseLite.FRACTAL_RIDGED
 	_set_noise(_hill_noise, 24, 0.0065, 3)
@@ -112,6 +118,8 @@ func _inland_start(x: float, z: float) -> Vector2:
 	var dx := x - center.x
 	var dz := z - center.y
 	var c := radius - sqrt(dx * dx + dz * dz) + _coast_noise.get_noise_2d(x, z) * _coast_amp * radius * 2.0
+	if _edge > 0.0:
+		c -= maxf(maxf(absf(dx), absf(dz)) - ((n - 1) * cell * 0.5 - _edge), 0.0) * 4.0
 	var w := 1.0 - TerrainGen.smooth01((sqrt(x * x + z * z) - 260.0) / 260.0)
 	if w > 0.0:
 		c = lerpf(c, _shore_z - z + _coast_noise.get_noise_2d(x * 4.0, z * 4.0) * 40.0, w)
@@ -129,7 +137,7 @@ func shape(x: float, z: float) -> float:
 	h += (_hill_noise.get_noise_2d(x, z) * 0.5 + 0.5) * _hill_h * (1.0 - 0.6 * cs.y) * TerrainGen.smooth01((c - _beach) / 220.0)
 	var in_f := TerrainGen.smooth01((c - 330.0) / 420.0)
 	if in_f > 0.0:
-		var mass := TerrainGen.smooth01(_mass_noise.get_noise_2d(x, z) * 1.25 + 0.12 + in_f * 0.42)
+		var mass := TerrainGen.smooth01(_mass_noise.get_noise_2d(x, z) * 1.25 + _mass_base + in_f * _mass_in)
 		var ridge := _ridge_noise.get_noise_2d(x, z) * 0.5 + 0.5
 		h += in_f * mass * _mountain_h * (0.2 + 0.8 * ridge * ridge)
 	return maxf(h, sea + 0.25)

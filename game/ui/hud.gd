@@ -144,7 +144,7 @@ func _build() -> void:
 	_place(compass, Vector2(0.5, 0), Rect2(-230, 14, 460, 30))
 	root.add_child(compass)
 
-	_place(map_screen, Vector2(0.5, 0.5), Rect2(-272, -312, 544, 584))
+	_place(map_screen, Vector2(0.5, 0.5), Rect2(-328, -352, 656, 704))
 	map_screen.z_index = 5
 	root.add_child(map_screen)
 

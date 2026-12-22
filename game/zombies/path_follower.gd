@@ -42,6 +42,11 @@ var _moved_from := Vector3.INF
 var _stuck_for := 0.0
 var _generation := 0
 var _sent_generation := -1
+## 길 하나를 찾을 때 살펴볼 다각형 수: 보통은 엔진 기본값, 목표가 다른 층이면(지하실로 돌아 내려가는 길) 더 넓게.
+## 한도에 걸리면 목표 바로 위 같은 엉뚱한 곳에서 길이 끝난다.
+const SEARCH := 4096
+const SEARCH_FLOORS := 12000
+const FLOOR_GAP := 3.0
 var _query := NavigationPathQueryParameters3D.new()
 var _result := NavigationPathQueryResult3D.new()
 
@@ -139,6 +144,7 @@ func prepare() -> bool:
 	_query.map = body.get_world_3d().navigation_map
 	_query.start_position = body.global_position
 	_query.target_position = target
+	_query.path_search_max_polygons = SEARCH_FLOORS if absf(target.y - body.global_position.y) > FLOOR_GAP else SEARCH
 	_map_iteration = NavigationServer3D.map_get_iteration_id(_query.map)
 	return true
 

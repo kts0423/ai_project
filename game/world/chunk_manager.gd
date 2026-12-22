@@ -62,7 +62,8 @@ func _ready() -> void:
 	cfg = DataFiles.load_dict("res://data/world.json")["terrain"]
 	view_radius = int(Settings.get_value("view_radius"))
 	Settings.changed.connect(_on_settings_changed)
-	gen = TerrainGen.new(cfg, {}, TerrainGen.LATEST_WORLD, SaveSystem.take_new_seed())
+	var start := SaveSystem.take_start_world()
+	gen = TerrainGen.new(cfg, {}, start[0] if start[0] > 0 else TerrainGen.LATEST_WORLD, start[1])
 	add_child(horizon)
 	horizon.setup(gen)
 	_nav_template = NavigationMesh.new()

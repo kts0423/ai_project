@@ -5,8 +5,9 @@ extends Control
 
 ## 바탕 그림: 섬 격자 한 칸(16m)을 이만큼의 화소로
 const PX_PER_CELL := 2
-## 모눈 한 칸(m)과 이름(A1 …)
-const GRID_M := 416.0
+## 모눈 한 칸(m)과 이름(A1 … Z1, AA1 …). 섬 크기와 관계없이 같다.
+const GRID_M := 146.3
+const MAX_ZOOM := 6.0
 const WATER_DEEP := Color(0.11, 0.21, 0.28)
 const WATER_SHALLOW := Color(0.25, 0.42, 0.46)
 const RIVER := Color(0.24, 0.42, 0.52)
@@ -16,12 +17,17 @@ const TOWN := Color(0.95, 0.85, 0.55)
 
 var gen: TerrainGen
 var show_towns := true
+## 확대(1 = 섬 전체)와 가운데에 둘 곳(월드 XZ). 섬 지도 밖이 보이지 않게 맞춘다.
+var zoom := 1.0
+var focus := Vector2.ZERO
 ## 표시들 [{pos(월드 XZ), color, size, yaw(있으면 화살표), label}]
 var markers: Array = []
 var _tex: ImageTexture
 var _task := -1
 var _image: Image  # 작업 스레드가 다 그리면 채워짐
 var _job_gen: TerrainGen
+var _make := Callable()  # 섬을 작업 스레드에서 만들 때 부를 함수(set_source)
+var _job_make := Callable()
 var _towns: Array = []
 var _facilities: Array = []
 var _metro: MetroMap
@@ -37,12 +43,26 @@ func set_gen(g: TerrainGen) -> void:
 	if g == gen:
 		return
 	gen = g
+	_make = Callable()
+	_clear()
+	if _task < 0 and g != null and g.island != null:
+		_start_job()
+
+
+## 섬 만들기(약 0.5초)까지 작업 스레드에 맡긴다. make = TerrainGen을 돌려주는 함수. 끝나면 gen이 채워진다.
+func set_source(make: Callable) -> void:
+	gen = null
+	_make = make
+	_clear()
+	if _task < 0:
+		_start_job()
+
+
+func _clear() -> void:
 	_tex = null
 	_towns = []
 	_facilities = []
 	_metro = null
-	if _task < 0 and g != null and g.island != null:
-		_start_job()
 	queue_redraw()
 
 
@@ -52,11 +72,14 @@ func is_drawn() -> bool:
 
 func _start_job() -> void:
 	_job_gen = gen
+	_job_make = _make
 	_image = null
 	_task = WorkerThreadPool.add_task(_paint_job, true, "island map")
 
 
 func _paint_job() -> void:
+	if _job_gen == null:
+		_job_gen = _job_make.call()
 	if show_towns:
 		_job_gen.all_towns()  # 처음이면 여기서 계산해 둔다
 		_job_gen.facilities()
@@ -72,10 +95,11 @@ func _process(_delta: float) -> void:
 func _finish_job() -> void:
 	WorkerThreadPool.wait_for_task_completion(_task)
 	_task = -1
-	if _job_gen != gen:
-		if gen != null and gen.island != null:
+	if _job_make != _make or (_job_make.is_null() and _job_gen != gen):  # 그리는 사이에 다른 섬으로 바뀜
+		if not _make.is_null() or (gen != null and gen.island != null):
 			_start_job()
 		return
+	gen = _job_gen
 	_tex = ImageTexture.create_from_image(_image)
 	if show_towns:
 		_towns = gen.all_towns()
@@ -104,18 +128,51 @@ func world_rect() -> Rect2:
 	return Rect2(isl.origin - Vector2(half, half), Vector2.ONE * isl.n * isl.cell)
 
 
+## 지금 보이는 월드 범위.
+func visible_rect() -> Rect2:
+	var all := world_rect()
+	var part := all.size / clampf(zoom, 1.0, MAX_ZOOM)
+	return Rect2((focus - part * 0.5).clamp(all.position, all.end - part), part)
+
+
 func to_map(p: Vector2) -> Vector2:
-	var r := world_rect()
+	var r := visible_rect()
 	return (p - r.position) / r.size * size
 
 
-## 모눈 칸 이름: 서→동 A, B, …, 북→남 1, 2, …
+func to_world(m: Vector2) -> Vector2:
+	var r := visible_rect()
+	return r.position + m / size * r.size
+
+
+## 지도 위의 점 at(화소) 밑의 땅이 그대로 있게 확대·축소한다.
+func zoom_at(at: Vector2, factor: float) -> void:
+	var p := to_world(at)
+	zoom = clampf(zoom * factor, 1.0, MAX_ZOOM)
+	var part := world_rect().size / zoom
+	focus = p + (Vector2(0.5, 0.5) - at / size) * part
+	focus = visible_rect().get_center()
+	queue_redraw()
+
+
+## 지도를 화소만큼 끌어 옮긴다.
+func pan(by: Vector2) -> void:
+	focus = visible_rect().get_center() - by / size * visible_rect().size
+	focus = visible_rect().get_center()
+	queue_redraw()
+
+
+## 모눈 칸 이름: 서→동 A, B, … Z, AA, …, 북→남 1, 2, …
 func cell_name(p: Vector2) -> String:
 	var c := ((p - world_rect().position) / GRID_M).floor()
 	var cols := ceili(world_rect().size.x / GRID_M)
 	if c.x < 0 or c.y < 0 or c.x >= cols or c.y >= cols:
 		return "-"
-	return "%s%d" % [String.chr(65 + int(c.x)), int(c.y) + 1]
+	return "%s%d" % [column_name(int(c.x)), int(c.y) + 1]
+
+
+static func column_name(i: int) -> String:
+	return String.chr(65 + i) if i < 26 else String.chr(64 + i / 26) + String.chr(65 + i % 26)
 
 
 # ---------------------------------------------------------------- 그리기
@@ -150,13 +207,16 @@ static func paint(g: TerrainGen) -> Image:
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), WATER_DEEP)
-	if gen == null or gen.island == null:
+	if gen == null and _task < 0 or gen != null and gen.island == null:
 		return
 	if _tex == null:
 		_text(size * 0.5 + Vector2(-60, 0), L.t("지도를 그리는 중…"), Color(0.8, 0.85, 0.88))
 		return
-	draw_texture_rect(_tex, Rect2(Vector2.ZERO, size), false)
-	var scale_px := size.x / world_rect().size.x
+	var all := world_rect()
+	var part := visible_rect()
+	var tex_scale := _tex.get_size() / all.size
+	draw_texture_rect_region(_tex, Rect2(Vector2.ZERO, size), Rect2((part.position - all.position) * tex_scale, part.size * tex_scale))
+	var scale_px := size.x / part.size.x
 	for l in gen.island.rivers.lines:
 		_line(l, RIVER, maxf(9.0 * scale_px, 1.6))
 	for l in gen.island.roads.lines:
@@ -169,7 +229,7 @@ func _draw() -> void:
 		var c := to_map((t["bbox"] as Rect2).get_center())
 		draw_rect(Rect2(c - Vector2(4, 4), Vector2(8, 8)), Color(0, 0, 0, 0.7))
 		draw_rect(Rect2(c - Vector2(3, 3), Vector2(6, 6)), TOWN)
-		if size.x > 420.0:
+		if size.x > 420.0 and scale_px > 0.2:  # 섬 전체를 볼 때는 이름이 겹치므로 표시만
 			_text(c + Vector2(8, 5), L.t("마을"), TOWN, 13)
 	for s: Dictionary in _metro.stations if _metro != null else []:
 		var c := to_map(s["center"])
@@ -203,19 +263,30 @@ func _dashes(l: PathLine, c: Color) -> void:
 		t += 48.0
 
 
+## 모눈: 칸이 크게 보이면 칸마다 이름을, 작으면 위쪽에 글자·왼쪽에 숫자만 적는다.
 func _draw_grid() -> void:
-	var r := world_rect()
-	var cells := ceili(r.size.x / GRID_M)
+	var all := world_rect()
+	var cells := ceili(all.size.x / GRID_M)
+	var px := GRID_M / visible_rect().size.x * size.x
+	var at := to_map(all.position)
 	var c := Color(0, 0, 0, 0.16)
 	for i in range(1, cells):
-		var a := i * GRID_M / r.size.x * size.x
-		draw_line(Vector2(a, 0), Vector2(a, size.y), c, 1.0)
-		draw_line(Vector2(0, a), Vector2(size.x, a), c, 1.0)
+		draw_line(Vector2(at.x + i * px, 0), Vector2(at.x + i * px, size.y), c, 1.0)
+		draw_line(Vector2(0, at.y + i * px), Vector2(size.x, at.y + i * px), c, 1.0)
 	if size.x < 420.0:
+		return
+	var ink := Color(1, 1, 1, 0.5)
+	if px < 36.0:
+		for i in cells:
+			_text(Vector2(at.x + i * px + 3.0, 11), column_name(i), ink, 10)
+			if i > 0:
+				_text(Vector2(2, at.y + i * px + 13.0), str(i + 1), ink, 10)
 		return
 	for j in cells:
 		for i in cells:
-			_text(Vector2(i, j) * GRID_M / r.size.x * size.x + Vector2(5, 15), "%s%d" % [String.chr(65 + i), j + 1], Color(1, 1, 1, 0.45), 12)
+			var p := at + Vector2(i, j) * px
+			if p.x > -px and p.y > -px and p.x < size.x and p.y < size.y:
+				_text(p + Vector2(4, 13), "%s%d" % [column_name(i), j + 1], ink, 11)
 
 
 func _marker(m: Dictionary) -> void:

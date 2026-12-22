@@ -33,7 +33,7 @@ func _ready() -> void:
 	player.use_device_input = false
 	cm = world.get_node("ChunkManager")
 	cam.fov = 70.0
-	cam.far = 3600.0
+	cam.far = 4800.0
 	add_child(cam)
 	var isl := cm.gen.island
 	if _want("start"):

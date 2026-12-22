@@ -1,9 +1,12 @@
 ## 지도 창(M): 섬 전체 지도에 내 위치·잠자리·내 건물을 표시한다. 열려 있는 동안에도 시간은 흐른다.
+## 휠(패드 LB·RB)로 확대·축소하고, 끌어서(패드 오른쪽 스틱) 옮긴다.
 class_name MapScreen
 extends PanelContainer
 
-const VIEW_PX := 520.0
+const VIEW_PX := 632.0
 const REFRESH_SEC := 0.25
+const ZOOM_STEP := 1.25
+const PAD_PAN := 520.0  # 스틱을 끝까지 기울였을 때 초당 화소
 
 var view := MapView.new()
 var _title := Label.new()
@@ -25,6 +28,8 @@ func _init() -> void:
 	_title.add_theme_font_size_override("font_size", 18)
 	box.add_child(_title)
 	view.custom_minimum_size = Vector2(VIEW_PX, VIEW_PX)
+	view.mouse_filter = Control.MOUSE_FILTER_STOP
+	view.gui_input.connect(_on_view_input)
 	box.add_child(view)
 	_info.add_theme_font_size_override("font_size", 14)
 	_info.modulate = Color(0.85, 0.85, 0.85)
@@ -45,11 +50,34 @@ func available() -> bool:
 func open() -> void:
 	view.set_gen(_gen())
 	visible = true
+	var pl := get_tree().get_first_node_in_group("player") as Player
+	if pl != null:  # 확대해 둔 채로 다시 열면 내가 있는 곳부터
+		view.focus = Vector2(pl.global_position.x, pl.global_position.z)
 	refresh()
 
 
+func _on_view_input(event: InputEvent) -> void:
+	var mb := event as InputEventMouseButton
+	if mb != null and mb.pressed and mb.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		if view.is_drawn():
+			view.zoom_at(mb.position, ZOOM_STEP if mb.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / ZOOM_STEP)
+		view.accept_event()
+	var mm := event as InputEventMouseMotion
+	if mm != null and mm.button_mask & MOUSE_BUTTON_MASK_LEFT and view.is_drawn():
+		view.pan(mm.relative)
+		view.accept_event()
+
+
+func _input(event: InputEvent) -> void:
+	if not visible or not view.is_drawn() or not event is InputEventJoypadButton:
+		return
+	if event.is_action_pressed("build_next") or event.is_action_pressed("build_prev"):
+		view.zoom_at(view.size * 0.5, ZOOM_STEP if event.is_action_pressed("build_next") else 1.0 / ZOOM_STEP)
+		get_viewport().set_input_as_handled()
+
+
 func refresh() -> void:
-	_title.text = L.t("섬 지도  (%s·Esc 닫기)") % InputSetup.first_key("toggle_map")
+	_title.text = L.t("섬 지도  (휠 확대·끌어서 이동, %s·Esc 닫기)") % InputSetup.first_key("toggle_map")
 	var pl := get_tree().get_first_node_in_group("player") as Player
 	var list: Array = []
 	var seen: Dictionary = {}
@@ -72,6 +100,9 @@ func refresh() -> void:
 func _process(delta: float) -> void:
 	if not visible:
 		return
+	var stick := Input.get_vector("look_left", "look_right", "look_up", "look_down")
+	if stick != Vector2.ZERO and view.is_drawn():
+		view.pan(-stick * PAD_PAN * delta)
 	_left -= delta
 	if _left <= 0.0:
 		_left = REFRESH_SEC

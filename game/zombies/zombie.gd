@@ -55,6 +55,8 @@ var stun_left := 0.0
 var _push_left := -1.0  # 길이 끊긴 목표로 곧장 밀고 가는 남은 시간(-1 = 아직 시작 안 함)
 ## 습격 좀비: 플레이어 위치를 계속 알고 찾아온다
 var hunting := false
+## 큰 시설의 주둔 자리("시설 id#번호", 없으면 빈 문자열). FacilitySystem이 정하고, 내려가면 지워진다.
+var post := ""
 const HUNT_SPEED_RATIO := 0.75
 ## 특수 능력(data/zombies.json "special")
 var screams := 0
@@ -174,6 +176,7 @@ func activate(p_type: String, pos: Vector3, seed_value: int = 0) -> void:
 	attack_left = 0.0
 	lost_sight_for = 0.0
 	hunting = false
+	post = ""
 	screams = 0
 	scream_left = 0.0
 	fuse_left = -1.0
@@ -199,6 +202,7 @@ func activate(p_type: String, pos: Vector3, seed_value: int = 0) -> void:
 
 
 func deactivate() -> void:
+	post = ""
 	_clear_arrows()
 	_drop_ragdoll()
 	_leave_boss_group()
@@ -1102,6 +1106,8 @@ func save_state() -> Dictionary:
 	var d := {"type": type_id, "position": [p.x, p.y, p.z], "health": health, "yaw": rotation.y, "hunting": hunting}
 	if max_health != float(cfg["health"]):
 		d["max_health"] = max_health
+	if not post.is_empty():
+		d["post"] = post
 	skills.save_into(d)
 	if not lodged.is_empty():
 		d["arrows"] = lodged.duplicate()
@@ -1114,6 +1120,7 @@ func load_state(d: Dictionary) -> void:
 	health = clampf(float(d.get("health", max_health)), 1.0, max_health)
 	rotation.y = float(d.get("yaw", 0.0))
 	hunting = bool(d.get("hunting", false))
+	post = str(d.get("post", ""))
 	skills.load_from(d)
 	var arrows: Variant = d.get("arrows")
 	if arrows is Dictionary:  # 박힌 모습은 되살리지 않고 수만 기억한다

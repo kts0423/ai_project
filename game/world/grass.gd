@@ -77,6 +77,8 @@ static func place(gen: TerrainGen, cx: int, cz: int, src: Dictionary) -> Array:
 					var on_site := false
 					for s: Dictionary in sites:
 						if gen._site_distance(s, wx, wz) < SITE_MARGIN:
+							if s.has("clear") and FacilityGen.grass_grows(s, wx, wz, gen.facility_noise(wx, wz)):
+								continue
 							on_site = true
 							break
 					if on_site:

@@ -137,6 +137,24 @@ func _selfcheck_world() -> String:
 	return "OK(world %d, %d road chunks, %d vehicles, %d props)" % [chunks.gen.world_version, road_chunks, vehicles, props]
 
 
+## 큰 시설 점검: 자리가 정해졌고, 건물 조각·상자 모델·병사 좀비 모델이 내보낸 파일에 들어 있는지.
+func _selfcheck_facility() -> String:
+	var list := chunks.gen.facilities()
+	if list.is_empty():
+		return "FAIL(no facility, world %d)" % chunks.gen.world_version
+	var boxes := 0
+	var no_model: PackedStringArray = []
+	for f: Dictionary in list:
+		for b: Dictionary in f["def"]["buildings"]:
+			for c: Dictionary in FacilityShapes.build(b["type"], 1, "check_", Transform3D())["containers"]:
+				boxes += 1
+				if ModelLibrary.container_parts(c["kind"], LootDB.container_def(c["kind"])["size"]).is_empty() and not no_model.has(c["kind"]):
+					no_model.append(c["kind"])
+	if not no_model.is_empty() or boxes == 0 or not ModelLibrary.has_zombie_model("soldier") or FacilitySystem.find(get_tree()) == null:
+		return "FAIL(%d containers, no model: %s)" % [boxes, ", ".join(no_model)]
+	return "OK(%d facility, %d containers)" % [list.size(), boxes]
+
+
 ## 가로등 점검: 관리 노드·발광 셰이더가 내보낸 파일에 들어 있고, 올라온 마을 청크의 가로등이 등록됐는지.
 func _selfcheck_lamps() -> String:
 	var sl := get_node_or_null("StreetLights") as StreetLights
@@ -382,6 +400,7 @@ func _run_selfcheck() -> void:
 	var input_result := _selfcheck_input()
 	var lang_result := _selfcheck_lang()
 	var world_result := _selfcheck_world()
+	var facility_result := _selfcheck_facility()
 	var lamps_result := _selfcheck_lamps()
 	var grass_result := _selfcheck_grass()
 	var music_result := _selfcheck_music()
@@ -413,6 +432,7 @@ func _run_selfcheck() -> void:
 		"input=%s" % input_result,
 		"lang=%s" % lang_result,
 		"world=%s" % world_result,
+		"facility=%s" % facility_result,
 		"lamps=%s" % lamps_result,
 		"grass=%s" % grass_result,
 		"music=%s" % music_result,
@@ -429,7 +449,7 @@ func _run_selfcheck() -> void:
 	var ok: bool = player.is_on_floor() and ItemDB.get_all_ids().size() > 0 \
 		and ItemDB.load_errors.is_empty() and CraftingDB.load_errors.is_empty() and LootDB.load_errors.is_empty() \
 		and StructureDB.load_errors.is_empty() and build_result.begins_with("OK") \
-		and MachineDB.load_errors.is_empty() and factory_result.begins_with("OK") and raid_result.begins_with("OK") and Sfx.validate().is_empty() and art_result.begins_with("OK") and progress_result.begins_with("OK") and input_result.begins_with("OK") and lang_result.begins_with("OK") and world_result.begins_with("OK") and lamps_result.begins_with("OK") and grass_result.begins_with("OK") and music_result.begins_with("OK") and survivors_result.begins_with("OK") and buildings_result.begins_with("OK") and endgame_result.begins_with("OK") and farm_result.begins_with("OK") and power_result.begins_with("OK") \
+		and MachineDB.load_errors.is_empty() and factory_result.begins_with("OK") and raid_result.begins_with("OK") and Sfx.validate().is_empty() and art_result.begins_with("OK") and progress_result.begins_with("OK") and input_result.begins_with("OK") and lang_result.begins_with("OK") and world_result.begins_with("OK") and facility_result.begins_with("OK") and lamps_result.begins_with("OK") and grass_result.begins_with("OK") and music_result.begins_with("OK") and survivors_result.begins_with("OK") and buildings_result.begins_with("OK") and endgame_result.begins_with("OK") and farm_result.begins_with("OK") and power_result.begins_with("OK") \
 		and chunks.chunks.size() >= 9 and nav_ok and spawner.active_count() > 0 and buildings > 0
 	lines.append("RESULT=%s" % ("PASS" if ok else "FAIL"))
 	var text := "\n".join(lines)

@@ -147,7 +147,7 @@ func setup(data: Dictionary, gen: TerrainGen, states: Dictionary, nav_cfg: Navig
 	_pt("vehicles_survivors")
 	# 길찾기 메시는 비동기로 굽고, 다 구운 뒤에 지역 노드를 만든다(_on_nav_baked).
 	_nav_cfg = nav_cfg
-	for k in ["cx", "cz", "nav_faces", "road", "objects", "building", "buildings", "vehicles", "props", "survivors"]:
+	for k in ["cx", "cz", "nav_faces", "nav_edge", "road", "objects", "building", "buildings", "vehicles", "props", "survivors"]:
 		if data.has(k):
 			_nav_data[k] = data[k]
 	var nm: NavigationMesh = nav_cfg.duplicate()
@@ -321,6 +321,8 @@ func _build_building(b: Dictionary, states: Dictionary) -> void:
 			lc.preset_state(states[lc.node_id])
 		bnode.add_child(lc)
 		containers.append(lc)
+	for n: Dictionary in b.get("nodes", []):  # 큰 시설: 고정 사다리·발전기·셔터·경고등
+		bnode.add_child(FacilityNodes.make(n))
 
 
 ## 도로: 아스팔트 띠(정점 색 × 아스팔트 사진)와 중앙선, 윗면 충돌(땅과 같은 층).
@@ -743,6 +745,8 @@ static func nav_source_base(data: Dictionary) -> NavigationMeshSourceGeometryDat
 	var src := NavigationMeshSourceGeometryData3D.new()
 	if not (data["nav_faces"] as PackedVector3Array).is_empty():  # 깊은 바다 청크는 걸을 땅이 없다
 		src.add_faces(data["nav_faces"], Transform3D.IDENTITY)
+	if not (data.get("nav_edge", PackedVector3Array()) as PackedVector3Array).is_empty():  # 이웃 청크 건물이 넘어온 벽
+		src.add_faces(data["nav_edge"], Transform3D.IDENTITY)
 	var road: Dictionary = data.get("road", {})
 	if not (road.get("rails", []) as Array).is_empty():  # 다리가 있는 청크만: 상판 위로도 걸어서 건넌다
 		src.add_faces(road["collision"], Transform3D.IDENTITY)

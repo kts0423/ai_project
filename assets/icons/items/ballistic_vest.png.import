@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://6gaxtlbw7i38"
+path="res://.godot/imported/ballistic_vest.png-dd256086921c484f8e274d6e60b408ba.image"
+
+[deps]
+
+source_file="res://assets/icons/items/ballistic_vest.png"
+dest_files=["res://.godot/imported/ballistic_vest.png-dd256086921c484f8e274d6e60b408ba.image"]
+
+[params]
+

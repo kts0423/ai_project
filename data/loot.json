@@ -68,6 +68,56 @@
 			{"item": "water_bottle", "weight": 1, "min": 1, "max": 1},
 			{"item": "painkillers", "weight": 3, "min": 1, "max": 2}, {"item": "splint", "weight": 2, "min": 1, "max": 1},
 			{"item": "first_aid_kit", "weight": 1, "min": 1, "max": 1}, {"item": "antibiotics", "weight": 2, "min": 1, "max": 1}
+		]},
+		"army_ammo": {"rolls": [2, 3], "empty_chance": 0.1, "entries": [
+			{"item": "rifle_ammo", "weight": 5, "min": 6, "max": 14},
+			{"item": "pistol_ammo", "weight": 4, "min": 10, "max": 24},
+			{"item": "shotgun_shell", "weight": 3, "min": 5, "max": 12},
+			{"item": "gunpowder", "weight": 2, "min": 3, "max": 8},
+			{"item": "pipe_bomb", "weight": 1, "min": 1, "max": 1}
+		]},
+		"armory": {"rolls": [1, 2], "empty_chance": 0.0, "entries": [
+			{"item": "rifle", "weight": 4, "min": 1, "max": 1},
+			{"item": "sniper_rifle", "weight": 2, "min": 1, "max": 1},
+			{"item": "smg", "weight": 3, "min": 1, "max": 1},
+			{"item": "shotgun", "weight": 2, "min": 1, "max": 1},
+			{"item": "ballistic_vest", "weight": 2, "min": 1, "max": 1},
+			{"item": "combat_helmet", "weight": 2, "min": 1, "max": 1},
+			{"item": "pipe_bomb", "weight": 2, "min": 1, "max": 3}
+		]},
+		"army_kit": {"rolls": [1, 3], "empty_chance": 0.2, "entries": [
+			{"item": "cloth", "weight": 4, "min": 1, "max": 4},
+			{"item": "canned_food", "weight": 4, "min": 1, "max": 2},
+			{"item": "energy_bar", "weight": 3, "min": 1, "max": 3},
+			{"item": "bandage", "weight": 3, "min": 1, "max": 2},
+			{"item": "pistol_ammo", "weight": 3, "min": 4, "max": 12},
+			{"item": "combat_boots", "weight": 2, "min": 1, "max": 1},
+			{"item": "combat_helmet", "weight": 1, "min": 1, "max": 1},
+			{"item": "ballistic_vest", "weight": 0.6, "min": 1, "max": 1},
+			{"item": "pistol", "weight": 1, "min": 1, "max": 1},
+			{"item": "knife", "weight": 1, "min": 1, "max": 1},
+			{"item": "repair_kit", "weight": 1.5, "min": 1, "max": 1}
+		]},
+		"command_files": {"rolls": [1, 2], "empty_chance": 0.25, "entries": [
+			{"item": "radio_parts", "weight": 4, "min": 1, "max": 2},
+			{"item": "painkillers", "weight": 2, "min": 1, "max": 2},
+			{"item": "energy_bar", "weight": 2, "min": 1, "max": 2},
+			{"item": "pistol_ammo", "weight": 2, "min": 5, "max": 12},
+			{"item": "water_bottle", "weight": 2, "min": 1, "max": 1}
+		]},
+		"command_safe": {"rolls": [2, 3], "empty_chance": 0.0, "entries": [
+			{"item": "radio_parts", "weight": 4, "min": 2, "max": 3},
+			{"item": "sniper_rifle", "weight": 1, "min": 1, "max": 1},
+			{"item": "rifle_ammo", "weight": 3, "min": 8, "max": 16},
+			{"item": "antibiotics", "weight": 2, "min": 1, "max": 2},
+			{"item": "first_aid_kit", "weight": 2, "min": 1, "max": 2}
+		]},
+		"army_medicine": {"rolls": [2, 3], "empty_chance": 0.1, "entries": [
+			{"item": "bandage", "weight": 4, "min": 2, "max": 4},
+			{"item": "first_aid_kit", "weight": 3, "min": 1, "max": 1},
+			{"item": "antibiotics", "weight": 3, "min": 1, "max": 2},
+			{"item": "painkillers", "weight": 2, "min": 1, "max": 3},
+			{"item": "splint", "weight": 2, "min": 1, "max": 2}
 		]}
 	},
 	"containers": {
@@ -80,6 +130,14 @@
 		"shelf": {"name": "선반", "table": "store", "size": [1.6, 1.8, 0.5], "color": "#6a665c"},
 		"car_sports": {"name": "승용차", "table": "car", "size": [2.68, 1.86, 5.66], "color": "#7a6a3a", "view_distance": 170},
 		"car_pickup": {"name": "픽업트럭", "table": "car", "size": [2.32, 1.85, 5.18], "color": "#4f6a7a", "view_distance": 170},
-		"car_truck": {"name": "화물 트럭", "table": "car", "size": [2.7, 2.88, 5.25], "color": "#7a7a4f", "view_distance": 170}
+		"car_truck": {"name": "화물 트럭", "table": "car", "size": [2.7, 2.88, 5.25], "color": "#7a7a4f", "view_distance": 170},
+		"ammo_crate": {"name": "탄약 상자", "table": "army_ammo", "size": [0.98, 0.47, 0.55], "color": "#4d5436", "view_distance": 60},
+		"weapon_rack": {"name": "무기 거치대", "table": "armory", "size": [1.7, 1.9, 0.5], "color": "#4d5436"},
+		"army_locker": {"name": "관물대", "table": "army_kit", "size": [0.9, 1.9, 0.5], "color": "#5b6146"},
+		"file_cabinet": {"name": "서류함", "table": "command_files", "size": [0.9, 1.0, 0.5], "color": "#6d6f66"},
+		"command_safe": {"name": "지휘관 금고", "table": "command_safe", "size": [0.75, 0.95, 0.65], "color": "#43484a"},
+		"med_crate": {"name": "의무 상자", "table": "army_medicine", "size": [0.9, 0.65, 0.7], "color": "#8d8f7c"},
+		"army_truck": {"name": "군용 트럭", "table": "army_ammo", "size": [2.98, 2.9, 5.59], "color": "#4d5436", "view_distance": 190},
+		"army_pickup": {"name": "군용 정찰차", "table": "army_kit", "size": [2.65, 2.0, 5.51], "color": "#4d5436", "view_distance": 190}
 	}
 }

@@ -300,7 +300,7 @@ func test_seed_saved_and_old_worlds_still_open() -> void:
 	assert_eq(cm.gen.seed_value, 77, "새 게임에서 고른 시드")
 	assert_eq(SaveSystem.pending_seed, -1, "한 번만 쓰임")
 	var st := cm.save_state()
-	assert_eq([int(st["world"]), int(st["seed"])], [3, 77])
+	assert_eq([int(st["world"]), int(st["seed"])], [TerrainGen.LATEST_WORLD, 77])
 	var h := cm.gen.height(300, -500)
 	SaveSystem.pending_new_game = false
 	var other := ChunkManager.new()

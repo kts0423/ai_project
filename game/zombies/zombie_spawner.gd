@@ -54,13 +54,16 @@ func current_max() -> int:
 	return int(round(max_alive * (night_multiplier if WorldTime.is_night() else 1.0) * town_multiplier()))
 
 
-## 플레이어가 마을 안이면 좀비가 더 많다(물자가 많은 대신 위험). data/world.json roads.town.zombie_multiplier
+## 지금 있는 곳의 떠도는 좀비 배율. 마을 안이면 더 많다(물자가 많은 대신 위험). data/world.json roads.town.zombie_multiplier
 func town_multiplier() -> float:
 	var player := get_tree().get_first_node_in_group("player") as Node3D
 	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
 	if player == null or cm == null or cm.gen.roads == null:
 		return 1.0
 	var p := player.global_position
+	var f := cm.gen.facility_at(p.x, p.z, 12.0)
+	if not f.is_empty():  # 시설에는 주둔 좀비가 따로 있어 떠도는 좀비는 줄인다
+		return float(f["def"].get("wander_multiplier", 1.0))
 	if not cm.gen.in_town(p.x, p.z):
 		return 1.0
 	return float(cm.gen.cfg["roads"]["town"].get("zombie_multiplier", 1.0))

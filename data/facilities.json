@@ -1,0 +1,72 @@
+{
+	"_comment": "큰 시설(월드 판 4~, FacilityGen). 섬마다 시드로 자리를 정해 하나씩 둔다. 좌표는 시설 기준(m): 가운데가 원점, +Z = 도로와 정문 쪽. half = 담장 안쪽을 포함한 땅의 반크기, margin = 그 밖으로 더 평평한 폭, falloff = 원래 땅으로 이어지는 비탈 폭, gap = 도로 길가와 시설 땅 사이, place = 자리 조건(start_dist 시작점에서 거리, max_grade 앞 도로 기울기, max_cut 땅을 깎거나 메우는 최대 높이).",
+	"military": {
+		"name": "군사시설",
+		"since_world": 4,
+		"color": "#e2694a",
+		"half": [52.0, 40.0],
+		"margin": 2.5,
+		"falloff": 15.0,
+		"gap": 14.0,
+		"driveway": 4.0,
+		"place": {"start_dist": [650.0, 2600.0], "max_grade": 0.05, "max_cut": 6.5, "town_gap": 40.0},
+		"ground": "#77705f",
+		"wander_multiplier": 0.4,
+		"power": {"_comment": "비상 발전기: seconds 동안 버티면 무기고가 열린다. noise = 사이렌이 들리는 거리, waves = [시동 뒤 초, {종류: 수}], leave_distance보다 멀어지면 꺼짐", "seconds": 60.0, "noise": 130.0, "leave_distance": 95.0, "waves": [[1.0, {"walker": 3, "soldier": 2}], [16.0, {"runner": 3, "soldier": 2}], [32.0, {"walker": 3, "soldier": 3, "screamer": 1}], [46.0, {"runner": 3, "armored": 1}]]},
+		"residents": [
+			["soldier", -2.5, 31.0], ["soldier", 4.5, 27.0], ["walker", 11.0, 30.0], ["soldier", -9.0, 3.5], ["soldier", 7.0, -4.0], ["armored", 0.0, -14.5],
+			["soldier", -37.5, 27.0], ["walker", -37.5, 18.5], ["soldier", -37.5, 5.0], ["walker", -37.5, -2.5], ["runner", -28.5, 9.0],
+			["soldier", -30.0, -13.0], ["armored", -36.5, -17.0], ["soldier", -44.0, -20.0], ["soldier", 1.5, -22.5], ["soldier", -4.0, -21.0],
+			["soldier", 27.5, 5.0], ["walker", 34.0, 6.0], ["walker", 20.5, 26.5], ["runner", 27.0, 22.0], ["soldier", 29.0, -20.0], ["soldier", 34.5, -25.0], ["brute", 14.0, -25.0], ["soldier", -20.0, 26.0]
+		],
+		"_layout": "buildings = 건물(FacilityShapes 종류, 가운데 pos, 앞면이 볼 방향 yaw_deg: 0 = 정문 쪽). paving = 바닥판 [x0, z0, x1, z1]. fence = 담장(gate_half 정문 반폭, breaches = 무너진 곳 [변, 위치, 반폭]). sandbags = [x, z, 방향(도), 길이, 줄]. props = 소품 [모델, x, z, 방향(도)]. vehicles = [종류, x, z, 방향(도)]. residents = 주둔 좀비 자리 [종류, x, z]",
+		"buildings": [
+			{"type": "guardhouse", "pos": [7.2, 33.6], "yaw_deg": 180},
+			{"type": "barracks", "pos": [-37.5, 23.0], "yaw_deg": 90},
+			{"type": "barracks", "pos": [-37.5, 1.5], "yaw_deg": 90},
+			{"type": "armory", "pos": [-36.0, -26.0], "yaw_deg": 0},
+			{"type": "command", "pos": [0.0, -23.0], "yaw_deg": 0},
+			{"type": "motor_pool", "pos": [36.5, 6.0], "yaw_deg": -90},
+			{"type": "med_tent", "pos": [20.5, 26.5], "yaw_deg": 0},
+			{"type": "med_tent", "pos": [32.0, 28.0], "yaw_deg": 180},
+			{"type": "generator", "pos": [17.0, -30.5], "yaw_deg": 0},
+			{"type": "radio_mast", "pos": [-14.0, -31.5], "yaw_deg": 0},
+			{"type": "tower", "pos": [-45.0, 34.2], "yaw_deg": 180},
+			{"type": "tower", "pos": [45.0, 34.2], "yaw_deg": 180},
+			{"type": "tower", "pos": [45.0, -34.0], "yaw_deg": 0}
+		],
+		"paving": [
+			{"rect": [-4.0, 7.0, 4.0, 40.0], "tone": "asphalt"},
+			{"rect": [-16.0, -13.0, 16.0, 7.0], "tone": "slab"},
+			{"rect": [-32.5, -7.0, -16.0, -1.0], "tone": "asphalt"},
+			{"rect": [-33.0, -19.0, -27.0, -7.0], "tone": "asphalt"},
+			{"rect": [-41.0, -21.5, -27.0, -18.0], "tone": "asphalt"},
+			{"rect": [16.0, -6.0, 31.0, 0.0], "tone": "asphalt"},
+			{"rect": [24.0, 0.0, 31.5, 15.0], "tone": "asphalt"},
+			{"rect": [23.0, -30.0, 39.0, -14.0], "tone": "slab"}
+		],
+		"helipad": [31.0, -22.0, 7.0],
+		"fence": {"inset": 1.6, "gate_half": 4.2, "breaches": [["left", -13.0, 2.4], ["back", 27.0, 3.0], ["right", 20.5, 1.8]]},
+		"flagpole": [0.0, 4.2],
+		"sandbags": [
+			[-7.5, 37.0, 20, 3.4, 5], [11.6, 36.8, -15, 2.6, 5],
+			[-3.4, 45.5, 0, 3.0, 4], [3.6, 50.0, 0, 3.0, 4],
+			[-4.2, -16.4, 0, 3.6, 5], [4.2, -16.4, 0, 3.6, 5],
+			[-31.5, -17.2, 25, 3.0, 4], [22.0, -11.5, 60, 3.4, 4], [-12.5, 10.5, 90, 4.0, 4], [13.0, 12.5, -20, 3.4, 4]
+		],
+		"props": [
+			["street_light", -5.6, 24.0, 90], ["street_light", 5.6, 13.0, -90], ["street_light", -17.0, -3.0, 90], ["street_light", 17.0, -9.0, -90], ["street_light", -25.0, -20.0, 0], ["street_light", 23.0, 16.5, 180],
+			["container_green", -20.0, 33.5, 4], ["container_green", -20.6, 30.0, -3], ["container_red", 40.5, -11.0, 90], ["container_green", 43.4, -11.4, 88],
+			["plastic_barrier", -2.4, 41.6, 8], ["plastic_barrier", 0.4, 41.4, -5], ["barrier", 6.4, 41.2, 0], ["barrier_low", -6.8, 41.6, 12],
+			["pallet", -16.0, 31.6, 20], ["pallet", -15.4, 33.4, 75], ["pallet_broken", -24.5, 28.2, 40], ["pallet", 38.0, -8.0, 10],
+			["barrel", 28.2, 17.0, 0], ["barrel", 29.1, 17.4, 40], ["barrel", 28.7, 18.1, 80], ["barrel", 24.0, -33.0, 0], ["barrel", 25.0, -33.4, 30],
+			["wheels_stack", 28.5, -4.2, 0], ["wheels_stack", 29.4, -3.9, 40], ["pipes", 40.0, -17.0, 0],
+			["trash_bags", -31.5, 12.5, 0], ["trash_bag", -31.8, 11.4, 70], ["cinder_block", 12.0, 32.0, 10], ["cinder_block", 11.4, 31.2, 60],
+			["cone_striped", 24.4, -15.0, 0], ["cone_striped", 37.6, -15.2, 0], ["cone_striped", 24.4, -28.8, 0], ["cone_striped", 37.8, -29.0, 30],
+			["water_tower", -24.0, -33.0, 0]
+		],
+		"vehicles": [
+			["army_truck", 34.5, 12.0, 92], ["army_pickup", 35.5, 0.0, 86], ["army_truck", -7.5, 17.5, 158], ["army_pickup", 19.5, 5.5, 35], ["army_truck", -2.2, 47.8, 62]
+		]
+	}
+}

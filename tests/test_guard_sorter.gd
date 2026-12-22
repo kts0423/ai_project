@@ -130,13 +130,14 @@ func test_fence_ring_holds_against_real_zombies() -> void:
 	var zs: Array[Zombie] = []
 	for x: float in [-1.0, 0.0, 1.0]:
 		zs.append(spawner.spawn("walker", Vector3(x, 0, -7), 7))
+	# 먼저 죽은 좀비는 3초 뒤 시체가 치워져 is_dead가 풀리므로 체력으로 본다
 	for i in 180:
 		for z in zs:
 			z.hear_noise(player.global_position, 40.0)
 		await physics_frames(10)
-		if zs.all(func(z: Zombie) -> bool: return z.is_dead()):
+		if zs.all(func(z: Zombie) -> bool: return z.health <= 0.0):
 			break
-	assert_true(zs.all(func(z: Zombie) -> bool: return z.is_dead()), "남은 체력 %s" % str(zs.map(func(z: Zombie) -> float: return z.health)))
+	assert_true(zs.all(func(z: Zombie) -> bool: return z.health <= 0.0), "남은 체력 %s" % str(zs.map(func(z: Zombie) -> float: return z.health)))
 	assert_gt(zs.reduce(func(n: int, z: Zombie) -> int: return n + z.bash_hits, 0), 0, "울타리를 때리기는 함")
 	assert_eq(bs.pieces.size(), 5, "울타리가 모두 버팀")
 

@@ -90,6 +90,9 @@ func evaluate(type: String, aim: Dictionary, viewer_pos: Vector3, viewer_yaw: fl
 	if (StructureDB.is_grounded(type) or res["grounded"] or cls == "machine") and _too_deep(xf.origin):
 		res["reason"] = L.t("물이 너무 깊습니다")
 		return res
+	if _in_facility(xf.origin):
+		res["reason"] = L.t("시설 안에는 지을 수 없습니다")
+		return res
 	if (cls == "foundation" and _is_taken(type, cls, xf, _near(xf.origin))) or _overlaps(type, cls, xf):
 		res["reason"] = L.t("다른 물체와 겹칩니다")
 		return res
@@ -116,6 +119,12 @@ const MAX_BUILD_WATER := 1.2
 func _too_deep(at: Vector3) -> bool:
 	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager if is_inside_tree() else null
 	return cm != null and cm.gen != null and cm.gen.island != null and at.y < cm.gen.water_level(at.x, at.z) + 0.5 and cm.gen.water_depth(at.x, at.z) > MAX_BUILD_WATER
+
+
+## 군사시설 같은 큰 시설의 담장 안에는 짓지 못한다(주둔 좀비·전리품 자리).
+func _in_facility(at: Vector3) -> bool:
+	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager if is_inside_tree() else null
+	return cm != null and cm.gen != null and not cm.gen.facility_at(at.x, at.z, 3.0).is_empty()
 
 
 ## 기계 자리. 놓을 수 없으면 까닭을 돌려준다.

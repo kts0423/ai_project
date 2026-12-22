@@ -205,6 +205,24 @@ func request_drink_river(player: Node) -> bool:
 	return true
 
 
+## 큰 시설의 비상 발전기: 처음엔 수리 도구 하나로 고치고 시동을 건다. 고쳐 둔 것은 바로 다시 건다.
+func request_start_generator(player: Node, gen: Node) -> bool:
+	if not _alive(player) or not is_instance_valid(gen) or not gen is FacilityGenerator or not _in_reach(player, gen):
+		return false
+	var sys := FacilitySystem.find(get_tree())
+	if sys == null or sys.power(gen.facility) != FacilitySystem.POWER_OFF:
+		return false
+	var need := not bool(sys.state_of(gen.facility)["repaired"])
+	if need and player.inventory.count_item(FacilityGenerator.REPAIR_ITEM) < 1:
+		EventBus.notification.emit(L.t("%s가 필요합니다") % ItemDB.get_display_name(FacilityGenerator.REPAIR_ITEM))
+		return false
+	if not sys.start_generator(gen.facility):
+		return false
+	if need:
+		player.inventory.remove_item(FacilityGenerator.REPAIR_ITEM, 1)
+	return true
+
+
 ## 인벤토리 칸 옮기기(빠른 칸 정리). 같은 물건이면 합치고 다르면 맞바꾼다.
 func request_move_slot(player: Node, from: int, to: int) -> bool:
 	return _alive(player) and player.inventory.move_slot(from, to)

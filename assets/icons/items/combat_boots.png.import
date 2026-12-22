@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://cbdabeadvjvrj"
+path="res://.godot/imported/combat_boots.png-d42621ec246f83c833a89d3df423d9d5.image"
+
+[deps]
+
+source_file="res://assets/icons/items/combat_boots.png"
+dest_files=["res://.godot/imported/combat_boots.png-d42621ec246f83c833a89d3df423d9d5.image"]
+
+[params]
+

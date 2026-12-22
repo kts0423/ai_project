@@ -1,4 +1,4 @@
-## 사다리 오르내리기. 사다리 해치("ladders" 그룹)의 통로 안에 있으면 중력 대신 오르내리는 속도를 쓴다.
+## 사다리 오르내리기. "ladders" 그룹(지은 사다리 해치 StructurePiece, 망루의 고정 사다리 FixedLadder: climb_height()가 있음)의 통로 안에 있으면 중력 대신 오르내리는 속도를 쓴다.
 ## 사다리를 보고 앞으로 = 오르기(아래를 내려다보면 내려가기), 뒤로 = 내려가기, 점프 = 손 놓기. 아무것도 안 누르면 매달려 있다.
 class_name LadderClimb
 extends RefCounted
@@ -14,7 +14,7 @@ const LET_GO_SEC := 0.45
 const RUNG := 0.45  # 이만큼 움직일 때마다 발소리
 
 var on := false
-var ladder: StructurePiece
+var ladder: Node3D
 var speed := 0.0  # 위아래 속도(+ 위)
 var _let_go := 0.0
 var _moved := 0.0
@@ -28,8 +28,8 @@ func update(player: Player, input: Vector2, delta: float) -> bool:
 	speed = 0.0
 	if _let_go > 0.0:
 		return false
-	for p: StructurePiece in player.get_tree().get_nodes_in_group("ladders"):
-		if p.global_position.distance_squared_to(player.global_position) < 16.0 and _grabs(p, player, input):
+	for p: Node3D in player.get_tree().get_nodes_in_group("ladders"):
+		if p.global_position.distance_squared_to(player.global_position) < 64.0 and _grabs(p, player, input):
 			ladder = p
 			on = true
 			break
@@ -52,9 +52,9 @@ func update(player: Player, input: Vector2, delta: float) -> bool:
 	return true
 
 
-func _grabs(p: StructurePiece, player: Player, input: Vector2) -> bool:
+func _grabs(p: Node3D, player: Player, input: Vector2) -> bool:
 	var at := p.global_transform.affine_inverse() * player.global_position
-	if absf(at.x) > HALF_WIDTH or at.z < FRONT or at.y > 0.02 or at.y < -PieceShapes.H - 0.2:
+	if absf(at.x) > HALF_WIDTH or at.z < FRONT or at.y > 0.02 or at.y < -float(p.call("climb_height")) - 0.2:
 		return false
 	if not player.is_on_floor():
 		return at.z <= REACH_AIR

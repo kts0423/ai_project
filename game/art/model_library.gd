@@ -104,7 +104,11 @@ static func build(spec: Dictionary) -> Array:
 	for p: Dictionary in spec.get("parts", []):
 		var rot: Array = p.get("rot_deg", [0, 0, 0])
 		var pos: Array = p.get("pos", [0, 0, 0])
-		var local := Transform3D(Basis.from_euler(Vector3(deg_to_rad(rot[0]), deg_to_rad(rot[1]), deg_to_rad(rot[2]))), Vector3(pos[0], pos[1], pos[2]))
+		var local := Transform3D(Basis.from_euler(Vector3(deg_to_rad(rot[0]), deg_to_rad(rot[1]), deg_to_rad(rot[2]))) * float(p.get("scale", 1.0)), Vector3(pos[0], pos[1], pos[2]))
+		if p.has("primitive"):  # 기본 도형으로 만든 조각(관물대·금고 등)
+			for fp: Dictionary in primitive_parts(p["primitive"]):
+				raw.append({"mesh": fp["mesh"], "xform": local * fp["xform"], "material": fp["material"]})
+			continue
 		for fp: Dictionary in file_parts(str(p.get("file", ""))):
 			raw.append({"mesh": fp["mesh"], "xform": local * fp["xform"], "material": fp["material"]})
 	if raw.is_empty():
@@ -466,6 +470,10 @@ static func validate() -> PackedStringArray:
 				if spec.has("primitive") and primitive_parts(spec["primitive"]).is_empty():
 					out.append("%s/%s: 모르는 기본 모양" % [group, key])
 				for p: Dictionary in spec.get("parts", []):
+					if p.has("primitive"):
+						if primitive_parts(p["primitive"]).is_empty():
+							out.append("%s/%s: 모르는 기본 모양" % [group, key])
+						continue
 					var file := str(p.get("file", ""))
 					if file_parts(file).is_empty():
 						out.append("%s/%s: 모델을 읽을 수 없음 %s" % [group, key, file])
@@ -636,8 +644,8 @@ static func _attach_mesh(key: String, specs: Array, to_bone: Transform3D) -> Mes
 			var s := SphereMesh.new()
 			s.radius = float(a["radius"])
 			s.height = s.radius * 2.0
-			s.radial_segments = 10
-			s.rings = 5
+			s.radial_segments = 14 if a.has("scale") else 10
+			s.rings = 7 if a.has("scale") else 5
 			shape = s
 		else:
 			var b := BoxMesh.new()
@@ -646,6 +654,8 @@ static func _attach_mesh(key: String, specs: Array, to_bone: Transform3D) -> Mes
 		var rot: Array = a.get("rot_deg", [0, 0, 0])
 		var pos: Array = a.get("pos", [0, 0, 0])
 		var basis := Basis.from_euler(Vector3(deg_to_rad(rot[0]), deg_to_rad(rot[1]), deg_to_rad(rot[2])))
+		if a.has("scale"):  # 납작한 공(철모)
+			basis = basis.scaled_local(Vector3(a["scale"][0], a["scale"][1], a["scale"][2]))
 		st.append_from(shape, 0, to_bone * Transform3D(basis, Vector3(pos[0], pos[1], pos[2])))
 	_attach_meshes[key] = st.commit()
 	return _attach_meshes[key]

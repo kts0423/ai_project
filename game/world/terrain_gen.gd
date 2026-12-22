@@ -4,8 +4,9 @@ class_name TerrainGen
 extends RefCounted
 
 ## 월드 생성 판. 1 = 도로·마을 없음(v0.14까지의 저장), 2 = 끝없는 땅과 격자 도로(v0.15~v0.34),
-## 3 = 바다로 둘러싸인 섬: 산맥·강·일주 도로(v0.35~, IslandMap). 예전 저장은 저장된 판 그대로 연다.
-const LATEST_WORLD := 3
+## 3 = 바다로 둘러싸인 섬: 산맥·강·일주 도로(v0.35~, IslandMap), 4 = 섬에 큰 시설(군사시설, v0.44~, FacilityGen).
+## 예전 저장은 저장된 판 그대로 연다(이미 지은 기지 밑의 땅이 바뀌지 않게).
+const LATEST_WORLD := 4
 
 var cfg: Dictionary
 var seed_value: int
@@ -14,11 +15,14 @@ var resolution: int
 var world_version := LATEST_WORLD
 ## 도로망(월드 판 1이면 null)
 var roads: RoadNet = null
-## 섬 설계도(월드 판 3만, 아니면 null)
+## 섬 설계도(월드 판 3부터, 아니면 null)
 var island: IslandMap = null
 var _towns: Array = []  # 판 3: 섬의 모든 마을(처음 쓸 때 한 번 계산)
 var _towns_ready := false
 var _town_mutex := Mutex.new()
+var _facilities: Array = []  # 판 4: 섬의 큰 시설(처음 쓸 때 한 번 계산)
+var _facilities_ready := false
+var _facility_mutex := Mutex.new()
 var _height_noise := FastNoiseLite.new()
 var _road_noise := FastNoiseLite.new()  # 자연 지형의 큰 굴곡(앞 두 옥타브)만: 도로 높이
 var _detail_noise := FastNoiseLite.new()
@@ -141,8 +145,8 @@ func _island_ground(x: float, z: float) -> float:
 ## 부지 하나를 적용: 여유 폭(m) 안은 부지 높이, 그 밖 falloff 폭에서 원래 높이로 이어진다.
 func _apply_site(s: Dictionary, x: float, z: float, h: float, core: float) -> float:
 	var d := _site_distance(s, x, z)
-	var m := float(bcfg["pad_margin"])
-	var f := float(bcfg["pad_falloff"])
+	var m: float = s["margin"] if s.has("margin") else float(bcfg["pad_margin"])
+	var f: float = s["falloff"] if s.has("falloff") else float(bcfg["pad_falloff"])
 	var out: float
 	if d <= m:
 		out = s["pad_h"]
@@ -250,8 +254,11 @@ func biome_name(id: String) -> String:
 	return L.t(str(cfg["biomes"][id]["name"]))
 
 
-## HUD에 보일 지역 이름: 마을 안이면 "마을", 아니면 바이옴 이름.
+## HUD에 보일 지역 이름: 시설 이름, 마을 안이면 "마을", 아니면 바이옴 이름.
 func area_name(x: float, z: float) -> String:
+	var f := facility_at(x, z)
+	if not f.is_empty():
+		return L.t(f["name"])
 	return L.t("마을") if in_town(x, z) else biome_name(biome(x, z))
 
 
@@ -451,6 +458,10 @@ func chunk_ctx(cx: int, cz: int) -> Dictionary:
 		for lot: Dictionary in t["lots"]:
 			if (lot["reach_rect"] as Rect2).intersects(rect):
 				sites.append(lot)
+	for f: Dictionary in facilities_near(rect):
+		for s: Dictionary in f["sites"]:
+			if (s["reach_rect"] as Rect2).intersects(rect):
+				sites.append(s)
 	sites.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return str(a["key"]) < str(b["key"]))
 	var ctx := {"roads": near_roads, "sites": sites}
 	_store(_ctx_cache, key, ctx)
@@ -553,6 +564,8 @@ func _compute_site(cx: int, cz: int) -> Dictionary:
 		for t: Dictionary in towns_near(area):
 			if (t["bbox"] as Rect2).intersects(area):
 				return {}
+		if not facilities_near(area).is_empty():
+			return {}
 	return s
 
 
@@ -653,6 +666,32 @@ func all_towns() -> Array:
 	return _towns
 
 
+## 섬의 큰 시설 전부(판 4부터). 처음 부를 때 한 번만 계산한다.
+func facilities() -> Array:
+	if island == null or world_version < 4:
+		return []
+	_facility_mutex.lock()
+	if not _facilities_ready:
+		_facilities = FacilityGen.compute_all(self, DataFiles.load_dict(FacilityGen.DATA_PATH))
+		_facilities_ready = true
+	_facility_mutex.unlock()
+	return _facilities
+
+
+## rect(월드 XZ)에 땅 모양이 영향을 주는 시설들.
+func facilities_near(rect: Rect2) -> Array:
+	return facilities().filter(func(f: Dictionary) -> bool: return (f["reach_rect"] as Rect2).intersects(rect))
+
+
+## 이 점이 들어 있는 시설(담장 안 땅). grow만큼 넓혀 볼 수 있다. 없으면 {}.
+func facility_at(x: float, z: float, grow := 0.0) -> Dictionary:
+	for f: Dictionary in facilities():
+		var p := FacilityGen.to_local(f, Vector2(x, z)).abs() - Vector2(grow, grow)
+		if p.x <= f["lhalf"].x and p.y <= f["lhalf"].y:
+			return f
+	return {}
+
+
 ## 도로 road의 cell번째 칸의 마을(없으면 {}).
 func town(road: Vector2i, cell: int) -> Dictionary:
 	var key := Vector3i(road.x, road.y, cell)
@@ -676,6 +715,10 @@ func in_town(x: float, z: float) -> bool:
 
 func chunk_origin(cx: int, cz: int) -> Vector3:
 	return Vector3(cx * chunk_size, 0.0, cz * chunk_size)
+
+
+func chunk_of_xz(p: Vector2) -> Vector2i:
+	return Vector2i(floori(p.x / chunk_size), floori(p.y / chunk_size))
 
 
 func chunk_of(pos: Vector3) -> Vector2i:
@@ -746,15 +789,21 @@ func build_chunk(cx: int, cz: int) -> Dictionary:
 					normals[k] = nrm
 					colors[k] = col
 					k += 1
+	_paint_facility_ground(ctx["sites"], origin, verts, colors)
 	var buildings: Array = []
 	for s: Dictionary in sites_for_chunk(cx, cz):
 		buildings.append(BuildingGen.build(s, bcfg["types"][s["type"]], str(s["id_prefix"])))
 	var road := RoadMesh.build(self, cx, cz, ctx["roads"]) if roads != null else {}
 	var extras := TownGen.chunk_extras(self, cx, cz) if roads != null else {"vehicles": [], "props": [], "survivors": []}
+	var facility := FacilityGen.chunk_parts(self, cx, cz)
+	buildings.append_array(facility["buildings"])
+	extras["vehicles"].append_array(facility["vehicles"])
+	extras["props"].append_array(facility["props"])
 	return {
 		"cx": cx, "cz": cz,
 		"verts": verts, "normals": normals, "colors": colors,
 		"nav_faces": _nav_faces_from_grid(grid, gw, cell, m, wet),
+		"nav_edge": _town_nav_edge(cx, cz) + facility["nav"],
 		"objects": _place_objects(cx, cz, ctx),
 		"building": buildings[0] if not buildings.is_empty() else {},
 		"buildings": buildings,
@@ -769,6 +818,25 @@ func build_chunk(cx: int, cz: int) -> Dictionary:
 
 
 const NAV_MARGIN_CELLS := 3
+
+
+## 이웃 청크가 맡은 마을 건물이 이 청크로 넘어온 벽(길찾기 면, 청크 기준). 없으면 경계에서 벽을 뚫는 길이 생긴다.
+func _town_nav_edge(cx: int, cz: int) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	if roads == null:
+		return out
+	var o := chunk_origin(cx, cz)
+	var rect := Rect2(o.x, o.z, chunk_size, chunk_size).grow(FacilityGen.NAV_EDGE)
+	for t: Dictionary in towns_near(rect):
+		for lot: Dictionary in t["lots"]:
+			if lot["yard"] or (lot["cx"] == cx and lot["cz"] == cz):
+				continue
+			var half: Vector2 = lot["half"]
+			if Rect2((lot["center"] as Vector2) - half, half * 2.0).intersects(rect):
+				var b := BuildingGen.build(lot, bcfg["types"][lot["type"]], str(lot["id_prefix"]))
+				var c := (b["xform"] as Transform3D).translated(chunk_origin(lot["cx"], lot["cz"]) - o)
+				out.append_array(c * (b["nav_faces"] as PackedVector3Array))
+	return out
 
 
 ## 길찾기 굽기용 면: 청크보다 m칸 넓게 만들어 경계에서 길이 끊기지 않게 한다.
@@ -818,6 +886,31 @@ func _ground_color(x: float, z: float, y: float, nrm: Vector3) -> Color:
 	# 높이와 작은 잡음으로 약간의 명암
 	var v := 1.0 + clampf(y / 40.0, -0.15, 0.15) + _detail_noise.get_noise_2d(x * 3.1, z * 3.1) * 0.05
 	return Color(c.r * v, c.g * v, c.b * v)
+
+
+## 시설 땅은 다져진 자갈 색으로(풀이 나는 얼룩은 원래 색에 가깝게).
+func _paint_facility_ground(sites: Array, origin: Vector3, verts: PackedVector3Array, colors: PackedColorArray) -> void:
+	for s: Dictionary in sites:
+		if not s.has("ground"):
+			continue
+		var ground: Color = s["ground"]
+		for k in range(0, verts.size(), 3):
+			var c := (verts[k] + verts[k + 1] + verts[k + 2]) / 3.0
+			var x := origin.x + c.x
+			var z := origin.z + c.z
+			var d := _site_distance(s, x, z)
+			if d > 5.0:
+				continue
+			var n := facility_noise(x, z)
+			var a := (1.0 - smooth01(d / 5.0)) * clampf(0.92 - maxf(n - FacilityGen.GRASS_NOISE + 0.06, 0.0) * 4.0, 0.25, 0.92)
+			var col := colors[k].lerp(ground * (1.0 + n * 0.16), a)
+			col.a = 1.0
+			for i in 3:
+				colors[k + i] = col
+
+
+func facility_noise(x: float, z: float) -> float:
+	return _detail_noise.get_noise_2d(x * 2.3 + 500.0, z * 2.3)
 
 
 ## 섬의 산은 가팔라서 바위·광맥은 이 기울기까지 놓는다

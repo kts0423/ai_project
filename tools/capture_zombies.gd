@@ -9,14 +9,14 @@ var sp: ZombieSpawner
 var cm: ChunkManager
 var specials_only := false
 const TYPES := ["walker", "runner", "screamer", "brute", "bloater"]
-const SPECIALS := ["spitter", "armored", "tyrant"]
+const SPECIALS := ["spitter", "armored", "tyrant", "soldier"]
 
 
 func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):
 			out_dir = arg.substr(6)
-		elif arg == "--specials":  # 특수 좀비 3종만
+		elif arg == "--specials":  # 특수 좀비 3종과 병사 좀비만
 			specials_only = true
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	WorldTime.time_scale = 0.0
@@ -95,7 +95,7 @@ func _ready() -> void:
 	Sfx.quit_game(0)
 
 
-## 산성꾼·철갑꾼·폭군: 앞모습, 옆모습, 산성 침과 웅덩이, 폭군의 준비 동작과 체력 막대.
+## 산성꾼·철갑꾼·폭군·병사 좀비: 앞모습, 옆모습, 산성 침과 웅덩이, 폭군의 준비 동작과 체력 막대.
 func _capture_specials(base: Vector3) -> void:
 	var zs: Array[Zombie] = []
 	for i in SPECIALS.size():

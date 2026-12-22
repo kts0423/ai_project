@@ -226,6 +226,25 @@ const ICONS := {
 		{"shape": "box", "size": [0.12, 0.42, 0.06], "pos": [0, -0.12, 0.5], "color": "#97a1a8", "metallic": 0.6, "roughness": 0.42},
 		{"shape": "box", "size": [0.1, 0.05, 0.8], "pos": [0, 0.54, 0], "color": "#5b666e", "metallic": 0.6, "roughness": 0.5},
 		{"shape": "sphere", "radius": 0.03, "pos": [-0.3, -0.05, 0.36], "color": "#4c565d"}, {"shape": "sphere", "radius": 0.03, "pos": [0.3, -0.05, 0.36], "color": "#4c565d"}], "view": [12, -28, 0]},
+	"combat_helmet": {"prims": [
+		{"shape": "dome", "radius": 0.45, "scale": [1.0, 1.0, 1.14], "pos": [0, 0.02, 0], "color": "#5f6648", "roughness": 0.85},
+		{"shape": "cyl", "radius": 0.455, "bottom_radius": 0.5, "height": 0.14, "scale": [1.0, 1.0, 1.14], "pos": [0, -0.03, 0], "color": "#565d41", "roughness": 0.85},
+		{"shape": "box", "size": [0.5, 0.04, 0.2], "pos": [0, 0.0, 0.56], "rot_deg": [14, 0, 0], "color": "#4b5138", "roughness": 0.85},
+		{"shape": "torus", "inner": 0.44, "radius": 0.475, "scale": [1.0, 1.6, 1.14], "pos": [0, 0.08, 0], "color": "#2f3324", "roughness": 0.95},
+		{"shape": "box", "size": [0.05, 0.34, 0.09], "pos": [0.42, -0.22, 0.12], "rot_deg": [0, 0, -12], "color": "#3a3c2c"},
+		{"shape": "box", "size": [0.05, 0.34, 0.09], "pos": [-0.42, -0.22, 0.12], "rot_deg": [0, 0, 12], "color": "#3a3c2c"}], "view": [14, -34, 0]},
+	"ballistic_vest": {"prims": [
+		{"shape": "box", "size": [0.66, 0.66, 0.26], "pos": [0, -0.02, 0], "color": "#5a6046", "roughness": 0.95},
+		{"shape": "box", "size": [0.46, 0.4, 0.06], "pos": [0, 0.1, 0.15], "color": "#686f52", "roughness": 0.95},
+		{"shape": "box", "size": [0.17, 0.24, 0.1], "pos": [-0.21, -0.2, 0.17], "color": "#4a5038", "roughness": 0.95},
+		{"shape": "box", "size": [0.17, 0.24, 0.1], "pos": [0, -0.2, 0.17], "color": "#4a5038", "roughness": 0.95},
+		{"shape": "box", "size": [0.17, 0.24, 0.1], "pos": [0.21, -0.2, 0.17], "color": "#4a5038", "roughness": 0.95},
+		{"shape": "box", "size": [0.18, 0.07, 0.12], "pos": [-0.21, -0.1, 0.18], "color": "#7a8162"},
+		{"shape": "box", "size": [0.18, 0.07, 0.12], "pos": [0, -0.1, 0.18], "color": "#7a8162"},
+		{"shape": "box", "size": [0.18, 0.07, 0.12], "pos": [0.21, -0.1, 0.18], "color": "#7a8162"},
+		{"shape": "box", "size": [0.15, 0.3, 0.3], "pos": [-0.25, 0.4, 0], "rot_deg": [0, 0, 12], "color": "#4d533b", "roughness": 0.95},
+		{"shape": "box", "size": [0.15, 0.3, 0.3], "pos": [0.25, 0.4, 0], "rot_deg": [0, 0, -12], "color": "#4d533b", "roughness": 0.95},
+		{"shape": "box", "size": [0.7, 0.1, 0.29], "pos": [0, -0.31, 0], "color": "#3b402c"}], "view": [12, -24, 0]},
 	"padded_jacket": {"prims": [
 		{"shape": "box", "size": [0.62, 0.74, 0.3], "color": "#4f5f7a", "roughness": 0.95},
 		{"shape": "box", "size": [0.64, 0.02, 0.32], "pos": [0, 0.16, 0], "color": "#33405a"},
@@ -294,6 +313,15 @@ const ICONS := {
 		{"shape": "torus", "inner": 0.13, "radius": 0.23, "pos": [-0.14, 0.46, 0], "color": "#c9b083", "roughness": 0.95},
 		{"shape": "box", "size": [0.05, 0.03, 0.22], "pos": [0.05, 0.12, 0], "rot_deg": [0, 0, -45], "color": "#e0cfa2"},
 		{"shape": "box", "size": [0.05, 0.03, 0.24], "pos": [0.02, 0.24, 0], "rot_deg": [0, 0, -70], "color": "#e0cfa2"}], "view": [16, -22, 0]},
+	"combat_boots": {"prims": [
+		{"shape": "cyl", "radius": 0.165, "bottom_radius": 0.185, "height": 0.7, "pos": [-0.16, 0.24, 0], "color": "#4a463e", "roughness": 0.6},
+		{"shape": "sphere", "radius": 0.2, "scale": [1.75, 0.9, 1.0], "pos": [0.06, -0.1, 0], "color": "#57524a", "roughness": 0.55},
+		{"shape": "box", "size": [0.82, 0.12, 0.38], "pos": [0.04, -0.28, 0], "color": "#201e1b"},
+		{"shape": "torus", "inner": 0.12, "radius": 0.2, "pos": [-0.16, 0.58, 0], "color": "#6b6456", "roughness": 0.9},
+		{"shape": "box", "size": [0.04, 0.03, 0.2], "pos": [0.07, 0.07, 0], "rot_deg": [0, 0, -45], "color": "#b3ab96"},
+		{"shape": "box", "size": [0.04, 0.03, 0.2], "pos": [0.015, 0.19, 0], "rot_deg": [0, 0, -75], "color": "#b3ab96"},
+		{"shape": "box", "size": [0.04, 0.03, 0.2], "pos": [0.01, 0.31, 0], "rot_deg": [0, 0, -85], "color": "#b3ab96"},
+		{"shape": "box", "size": [0.04, 0.03, 0.2], "pos": [0.005, 0.43, 0], "rot_deg": [0, 0, -85], "color": "#b3ab96"}], "view": [16, -22, 0]},
 }
 
 var icon_size := 64

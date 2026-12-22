@@ -15,6 +15,7 @@
 [ext_resource type="Script" path="res://game/npc/survivor_registry.gd" id="13_survivors"]
 [ext_resource type="Script" path="res://game/progress/endgame.gd" id="14_endgame"]
 [ext_resource type="Script" path="res://game/ui/ending_screen.gd" id="15_ending"]
+[ext_resource type="Script" path="res://game/world/facility_system.gd" id="16_facilities"]
 
 [sub_resource type="ProceduralSkyMaterial" id="Sky_mat"]
 sky_top_color = Color(0.16, 0.19, 0.24, 1)
@@ -57,6 +58,9 @@ environment_path = NodePath("../WorldEnvironment")
 
 [node name="Survivors" type="Node" parent="."]
 script = ExtResource("13_survivors")
+
+[node name="Facilities" type="Node" parent="."]
+script = ExtResource("16_facilities")
 
 [node name="ChunkManager" type="Node3D" parent="."]
 script = ExtResource("4_chunks")

@@ -110,6 +110,11 @@ func has_ladder() -> bool:
 	return type == "ladder_hatch"
 
 
+## 사다리를 타고 내려가는 길이(LadderClimb).
+func climb_height() -> float:
+	return PieceShapes.H
+
+
 ## 해치 구멍에 사람이나 좀비가 있어 닫을 수 없는가.
 func is_hole_blocked() -> bool:
 	if not has_ladder():

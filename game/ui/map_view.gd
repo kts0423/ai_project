@@ -22,6 +22,7 @@ var _task := -1
 var _image: Image  # 작업 스레드가 다 그리면 채워짐
 var _job_gen: TerrainGen
 var _towns: Array = []
+var _facilities: Array = []
 
 
 func _init() -> void:
@@ -36,6 +37,7 @@ func set_gen(g: TerrainGen) -> void:
 	gen = g
 	_tex = null
 	_towns = []
+	_facilities = []
 	if _task < 0 and g != null and g.island != null:
 		_start_job()
 	queue_redraw()
@@ -54,6 +56,7 @@ func _start_job() -> void:
 func _paint_job() -> void:
 	if show_towns:
 		_job_gen.all_towns()  # 처음이면 여기서 계산해 둔다
+		_job_gen.facilities()
 	_image = paint(_job_gen)
 
 
@@ -72,6 +75,7 @@ func _finish_job() -> void:
 	_tex = ImageTexture.create_from_image(_image)
 	if show_towns:
 		_towns = gen.all_towns()
+		_facilities = gen.facilities()
 	queue_redraw()
 
 
@@ -159,6 +163,14 @@ func _draw() -> void:
 		draw_rect(Rect2(c - Vector2(3, 3), Vector2(6, 6)), TOWN)
 		if size.x > 420.0:
 			_text(c + Vector2(8, 5), L.t("마을"), TOWN, 13)
+	for f: Dictionary in _facilities:
+		var c := to_map(f["center"])
+		var col := Color.from_string(str(f["def"]["color"]), Color.ORANGE_RED)
+		for e: Array in [[7.5, Color(0, 0, 0, 0.75)], [6.0, col]]:  # 마을보다 큰 마름모
+			var r: float = e[0]
+			draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r), c + Vector2(r, 0), c + Vector2(0, r), c + Vector2(-r, 0)]), e[1])
+		if size.x > 420.0:
+			_text(c + Vector2(10, 5), L.t(f["name"]), col.lightened(0.25), 13)
 	for m: Dictionary in markers:
 		_marker(m)
 

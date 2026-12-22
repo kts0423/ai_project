@@ -325,12 +325,12 @@ func test_town_assets_recorded_and_loadable() -> void:
 	var ledger := FileAccess.get_file_as_string("res://docs/licenses/asset_ledger.csv")
 	assert_true(FileAccess.file_exists("res://assets/models/quaternius_town/License.txt"), "원본 라이선스 동봉")
 	var files := 0
-	for f in DirAccess.get_files_at("res://assets/models/quaternius_town"):
+	for f in DirAccess.get_files_at("res://assets/models/quaternius_town") + DirAccess.get_files_at("res://assets/models/quaternius_army"):
 		if not f.ends_with(".gltf"):
 			continue
 		files += 1
 		assert_true(ledger.contains(f.get_basename() + " ") or ledger.contains(f.get_basename() + " .gltf"), "장부에 %s" % f)
-	assert_eq(files, 21, "마을·차량 모델 21개")
+	assert_eq(files, 25, "마을·차량 모델 22개, 군용 모델 3개")
 	assert_true(ledger.contains("zombie_atlas_muted.png") and ledger.contains("asphalt_01_diff_1k.jpg") and ledger.contains("bookcaseOpen.glb"), "장부에 팔레트·아스팔트·선반")
 	for model: String in ModelLibrary.cfg.get("props", {}):
 		if not model.begins_with("_"):

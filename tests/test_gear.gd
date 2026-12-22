@@ -73,7 +73,7 @@ func test_data() -> void:
 
 
 func _is_loot(id: String) -> bool:
-	for table: String in ["wardrobe", "tools"]:
+	for table: String in LootDB.get_table_ids():
 		for e: Dictionary in LootDB.table_entries(table):
 			if e["item"] == id:
 				return true

@@ -1,5 +1,5 @@
 ## 큰 시설 화면 확인용 캡처(개발용, 게임에 포함 안 됨).
-## 실행: godot --path . --resolution 1280x720 res://tools/capture_facility.tscn -- --out=/경로 [--only=이름,…] [--seed=N] [--hour=10] [--lang=en] [--garrison] [--kind=power_plant|research_lab|metro|outpost|city|industrial] [--on(발전기·발전소·배양이 도는 모습)] [--breaker(연구시설 비상 전원만 켠 모습)] [--light(손전등)] [--horde(카메라로 몰려오는 좀비 무리)]
+## 실행: godot --path . --resolution 1280x720 res://tools/capture_facility.tscn -- --out=/경로 [--only=이름,…] [--seed=N] [--hour=10] [--lang=en] [--quality=high] [--garrison] [--kind=power_plant|research_lab|metro|outpost|city|industrial] [--on(발전기·발전소·배양이 도는 모습)] [--breaker(연구시설 비상 전원만 켠 모습)] [--light(손전등)] [--horde(카메라로 몰려오는 좀비 무리)]
 extends Node
 
 ## 이름: [눈 x, 눈 z, 눈 높이, 볼 x, 볼 z, 볼 높이] (시설 기준)
@@ -216,6 +216,8 @@ func _ready() -> void:
 			SaveSystem.pending_seed = int(a.substr(7))
 		elif a.begins_with("--lang="):
 			Settings.set_value("language", a.substr(7))
+		elif a.begins_with("--quality="):
+			Settings.apply_quality(a.substr(10))
 		elif a == "--garrison":
 			garrison = true
 		elif a.begins_with("--kind="):

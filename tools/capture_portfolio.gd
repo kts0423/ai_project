@@ -1,72 +1,144 @@
-## README용 화면·움직이는 그림 캡처(개발용, 게임에 포함 안 됨). F3 정보는 끄고 찍는다.
-## 실행: godot --path . --resolution 1600x900 res://tools/capture_portfolio.tscn -- --out=/경로 [--lang=en]
-##   습격 장면을 프레임별로(ffmpeg으로 묶음): --fixed-fps 12 --resolution 1280x720 ... -- --out=/경로 --clip=raid
+## README용 화면·움직이는 그림 캡처(개발용, 게임에 포함 안 됨). 실제 섬 위에서 찍고 F3 정보와 조작 안내 줄만 끈다.
+## 화면: godot --path . --resolution 1280x720 res://tools/capture_portfolio.tscn -- --out=/경로 --only=base,yard,home,ride,map,combat [--lang=en]
+## 움직이는 그림(프레임별 jpg, ffmpeg으로 묶음): --fixed-fps 12 --resolution 640x360 ... -- --out=/경로 --clip=ride|chop|build
 extends Node
 
-const CLIP_SEC := 6.0
 const CLIP_FPS := 12
-const EYE := 1.6
+const G := PieceShapes.G
+const H := PieceShapes.H
 
 var out_dir := "user://captures"
+var only: PackedStringArray = []
 var clip := ""
-var lang := ""
 var world: Node3D
 var player: Player
+var cm: ChunkManager
 var bs: BuildingSystem
 var fs: FactorySystem
 var sp: ZombieSpawner
+var hud: CanvasLayer
+var cam := Camera3D.new()
+var base := Transform3D()  # 기지의 원점(왼쪽 뒤 토대 가운데)과 방향. +Z가 앞
+var placed := {}  # 이름 -> StructurePiece
 
 
 func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):
 			out_dir = arg.substr(6)
+		elif arg.begins_with("--only="):
+			only = arg.substr(7).split(",")
 		elif arg.begins_with("--clip="):
 			clip = arg.substr(7)
 		elif arg.begins_with("--lang="):
-			lang = arg.substr(7)
+			Settings.set_value("language", arg.substr(7))
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	DevMode.forced = false
-	if not lang.is_empty():
-		Settings.set_value("language", lang)
+	Settings.apply_quality("high")
 	WorldTime.time_scale = 0.0
+	WorldTime.day = 12
 	WorldTime.set_hour(10.0)
 	WorldTime.force_weather("clear")
 	world = load("res://game/world/open_world.tscn").instantiate()
 	world.get_node("ZombieSpawner").enabled = false
 	world.get_node("RaidDirector").enabled = false
+	world.get_node("Animals").enabled = false
 	add_child(world)
 	player = world.get_node("Player")
 	player.use_device_input = false
+	cm = world.get_node("ChunkManager")
 	bs = world.get_node("BuildingSystem")
 	fs = world.get_node("FactorySystem")
 	sp = world.get_node("ZombieSpawner")
-	get_tree().physics_frame.connect(func() -> void: player.stats.health = maxf(player.stats.health, 72.0))
-	await _hour(10.0)
-	await _settle(4)
-	_build_base()
-	await _frames(4)
-	_build_factory()
-	if clip == "raid":
-		await _clip_raid()
-	else:
-		await _stills()
+	hud = world.get_node("HUD")
+	(hud.get("_help") as Label).self_modulate.a = 0.0
+	cam.fov = 62.0
+	cam.far = 4800.0
+	add_child(cam)
+	get_tree().physics_frame.connect(func() -> void: player.stats.health = maxf(player.stats.health, 82.0))
+	get_viewport().disable_3d = true
+	match clip:
+		"ride":
+			await _clip_ride()
+		"chop":
+			await _clip_chop()
+		"build":
+			await _clip_build()
+		_:
+			await _stills()
 	print("CAPTURE_DONE ", ProjectSettings.globalize_path(out_dir))
 	Sfx.quit_game(0)
 
 
+func _want(n: String) -> bool:
+	return only.is_empty() or only.has(n)
+
+
+# --- 화면 ---
+
 func _stills() -> void:
-	# 1) 기지와 공장
-	_stand(Vector3(-0.5, 0, 3.6), Vector3(-4.4, 1.3, -6.0))
-	player.inventory.add_item("fire_axe", 1)
-	GameCommands.request_equip(player, "fire_axe")
-	await _settle(12)
-	await _shot("base")
-	_stand(Vector3(0.4, 0, 1.6), Vector3(2.6, 0.7, -3.5))
-	await _settle(12)
-	await _shot("factory")
-	# 2) 마을 전투(산탄총)
-	var cm: ChunkManager = world.get_node("ChunkManager")
+	if _want("base") or _want("yard") or _want("home"):
+		await _find_site()
+		for step in _plan():
+			_do(step)
+		await _start_machines()
+	if _want("base"):
+		await _hour(16.4)
+		await _view(Vector3(-4.5, 3.2, 20.0), Vector3(7.6, 2.7, 2.0), "base")
+	if _want("yard"):
+		await _hour(10.5)
+		await _view(Vector3(26.6, 4.4, 9.4), Vector3(17.6, 0.7, 1.6), "factory")
+	if _want("home"):
+		await _hour(18.6)
+		hud.visible = true
+		player.visible = true
+		player.global_position = base * Vector3(3.0, 0.05, 5.4)
+		player.velocity = Vector3.ZERO
+		_look_at(base * Vector3(1.0, 0.9, -1.0))
+		player.camera.make_current()
+		await _physics(90)
+		await _shot("home")
+	if _want("ride"):
+		await _hour(9.0)
+		await _saddle()
+		await _physics(120)
+		await _shot("ride")
+		player.mount.ride.dismount()
+		player.move_input = Vector2.ZERO
+		player.sprint_input = false
+	if _want("map"):
+		await _map()
+	if _want("combat"):
+		await _combat()
+
+
+## 산불 감시탑에 올라 둘러본 뒤의 지도.
+func _map() -> void:
+	await _hour(10.0)
+	hud.visible = true
+	player.camera.make_current()
+	var f: Dictionary = cm.gen.places().filter(func(e: Dictionary) -> bool: return e["kind"] == "fire_tower")[2]
+	var at: Vector3 = f["xform"] * Vector3(0, 0.2, 5.0)
+	await _go(at)
+	for n: Node in world.find_children("*", "StaticBody3D", true, false):
+		if n is Lookout and n.place == f["id"]:
+			player.global_position = n.global_position + (f["xform"] as Transform3D).basis * Vector3(0, 0.05, 1.0)
+			player.rotation.y = f["yaw"]
+			await _physics(20)
+			GameCommands.request_lookout(player, n)
+	await _physics(900)  # 알림이 사라질 때까지
+	hud.call("set_map_open", true)
+	hud.get("map_screen").view.finish_now()
+	await _physics(20)
+	await _shot("map")
+	hud.call("set_map_open", false)
+
+
+## 마을 길에서 산탄총으로 좀비 여섯과 맞선다.
+func _combat() -> void:
+	await _hour(10.0)
+	hud.visible = true
+	player.camera.make_current()
 	var g := cm.gen
 	var town := g.first_town()
 	var road: Vector2i = town["road"]
@@ -74,8 +146,8 @@ func _stills() -> void:
 	var a := g.roads.point(road, t)
 	var b := g.roads.point(road, t + 30.0)
 	var fwd := (b - a).normalized()
-	_stand(Vector3(a.x, 0, a.y), Vector3(b.x, g.height(b.x, b.y) + 1.2, b.y))
-	await _settle(12)
+	await _go(Vector3(a.x, 0, a.y))
+	_look_at(Vector3(b.x, g.height(b.x, b.y) + 1.2, b.y))
 	player.inventory.add_item("shotgun", 1)
 	player.inventory.add_item("shotgun_shell", 24)
 	GameCommands.request_equip(player, "shotgun")
@@ -89,179 +161,291 @@ func _stills() -> void:
 		z.go_investigate(player.global_position)
 	await _physics(45)
 	player.try_attack()
-	await _frames(1)
+	await get_tree().process_frame
 	await _shot("combat")
 	sp.despawn_all()
-	# 3) 생존자 교환 창
-	var sv := get_tree().get_first_node_in_group(Survivor.GROUP) as Survivor
-	if sv != null:
-		for e: Array in [["scrap_metal", 14], ["cloth", 8], ["canned_food", 3], ["berries", 12]]:
-			player.inventory.add_item(e[0], e[1])
-		var f3 := -sv.global_transform.basis.z
-		player.global_position = sv.global_position + f3 * 2.6 + Vector3.UP * 0.05
-		_look_at(sv.global_position + Vector3.UP * 1.4)
-		await _settle(12)
-		GameCommands.request_talk(player, sv)
-		await _frames(6)
-		await _shot("trade")
-		(world.get_node("HUD")).close_machine()
 
 
-func _clip_raid() -> void:
-	await _hour(16.0)
-	player.inventory.add_item("smg", 1)
-	player.inventory.add_item("pistol_ammo", 180)
-	GameCommands.request_equip(player, "smg")
-	player.set_mag("smg", 30)
-	_stand(Vector3(1.4, 0, 9.4), Vector3(1.4, 1.2, 24.0))
-	await _settle(12)
-	var mix: Array[String] = ["walker", "runner", "walker", "brute", "walker", "runner", "bloater", "walker", "walker", "runner"]
-	for i in 26:
-		var x := -9.0 + float((i * 7) % 21)
-		var zz := 19.0 + float(i % 9) * 1.9
-		var z := sp.spawn(mix[i % mix.size()], _ground(Vector3(x, 0, zz)) + Vector3.UP * 0.1, 60 + i)
-		z.hunting = true
-		z.go_investigate(player.global_position)
-	await _physics(50)
+# --- 움직이는 그림 ---
+
+func _clip_ride() -> void:
+	await _hour(9.0)
+	await _saddle()
+	await _physics(20)
+	hud.visible = false
+	await _film("ride", 36, func(_i: int) -> void: pass)
+
+
+## 숲에서 도끼로 나무 한 그루를 베어 넘긴다.
+func _clip_chop() -> void:
+	await _hour(10.0)
+	hud.visible = true
+	player.camera.make_current()
+	player.inventory.add_item("fire_axe", 1)
+	GameCommands.request_equip(player, "fire_axe")
+	await _go(_open_ground("forest", 0))
+	var tree: ResourceNode = null
+	for n: Node in get_tree().get_nodes_in_group("resource_nodes"):
+		var r := n as ResourceNode
+		if r.kind == "tree" and (tree == null or r.global_position.distance_to(player.global_position) < tree.global_position.distance_to(player.global_position)):
+			tree = r
+	var away := (player.global_position - tree.global_position).slide(Vector3.UP).normalized()
+	await _go(tree.global_position + away * 1.9)
+	_look_at(tree.global_position + Vector3.UP * 1.5)
+	tree.set_remaining(maxi(1, mini(tree.capacity, 9)))
+	hud.visible = false
+	await _film("chop", 60, func(_i: int) -> void:
+		if tree.remaining > 0:
+			player.try_attack()
+		else:
+			player.head.rotation.x = lerpf(player.head.rotation.x, 0.16, 0.12))
+
+
+## 빈 들판에서 기지가 자라나는 모습. 그동안 해가 뜨고 진다.
+func _clip_build() -> void:
+	await _find_site()
+	var steps := _plan()
+	var n := 84
+	cam.make_current()
+	hud.visible = false
+	player.visible = false
+	var done := [0]
+	await _film("build", n, func(i: int) -> void:
+		var k := clampf(float(i) / float(n - 14), 0.0, 1.0)
+		while done[0] < int(k * steps.size()):
+			_do(steps[done[0]])
+			done[0] += 1
+		WorldTime.set_hour(lerpf(8.0, 18.9, float(i) / n))
+		var a := lerpf(-0.42, 0.12, smoothstep(0.0, 1.0, float(i) / n))
+		var mid := base * Vector3(7.5, 1.8, 3.0)
+		cam.global_position = mid + base.basis * (Vector3(sin(a), 0, cos(a)) * 21.5 + Vector3.UP * 4.6)
+		cam.look_at(mid))
+
+
+func _film(prefix: String, n: int, each: Callable) -> void:
 	get_viewport().disable_3d = false
-	for n in roundi(CLIP_SEC * CLIP_FPS):
-		_track_nearest(0.3)
+	for i in 3:
+		await get_tree().process_frame
+	for i in n:
+		each.call(i)
 		await get_tree().process_frame
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_jpg("%s/raid_%03d.jpg" % [out_dir, n], 0.92)
-	print("CLIP kills=%d turret_shots=%d" % [26 - sp.active_count(), fs.shots_fired])
-
-
-## 가장 가까운 좀비 쪽으로 부드럽게 조준하고, 조준이 맞으면 쏜다.
-func _track_nearest(rate: float) -> void:
-	var best: Zombie = null
-	for z in sp.get_active():
-		if best == null or z.global_position.distance_to(player.global_position) < best.global_position.distance_to(player.global_position):
-			best = z
-	player.attack_held = false
-	if best == null:
-		return
-	var to := best.global_position + Vector3.UP * 1.2 - player.get_eye_position()
-	var yaw := atan2(-to.x, -to.z)
-	player.rotation.y = lerp_angle(player.rotation.y, yaw, rate)
-	player.head.rotation.x = lerpf(player.head.rotation.x, atan2(to.y, Vector2(to.x, to.z).length()), rate)
-	player.attack_held = absf(angle_difference(player.rotation.y, yaw)) < 0.06
+		get_viewport().get_texture().get_image().save_jpg("%s/%s_%03d.jpg" % [out_dir, prefix, i], 0.95)
+	get_viewport().disable_3d = true
 
 
 # --- 기지 ---
 
-func _build_base() -> void:
-	var f00 := _found(Vector3(-9.0, 0, -9.0))
-	var f10 := _snap("foundation", f00, Vector3(1.4, 0, 0))
-	var f01 := _snap("foundation", f00, Vector3(0, 0, 1.4))
-	var f11 := _snap("foundation", f10, Vector3(0, 0, 1.4))
-	var mid := (f00.global_position + f11.global_position) * 0.5
-	var walls: Array[StructurePiece] = []
-	for s: Array in [[f01, Vector3(0, 0, 1.4), "window"], [f11, Vector3(0, 0, 1.4), "doorway"], [f00, Vector3(0, 0, -1.4), "wall"],
-			[f10, Vector3(0, 0, -1.4), "wall"], [f00, Vector3(-1.4, 0, 0), "wall"], [f01, Vector3(-1.4, 0, 0), "wall"],
-			[f10, Vector3(1.4, 0, 0), "wall"], [f11, Vector3(1.4, 0, 0), "window"]]:
-		var f: StructurePiece = s[0]
-		var at: Vector3 = f.global_position + s[1]
-		walls.append(_eval_place(s[2], {"collider": f, "position": at + Vector3(0, 0.1, 0), "normal": Vector3.UP}, mid + (at - mid).normalized() * 20.0))
-	_eval_place("door", {"collider": walls[1], "position": walls[1].global_position + Vector3(0.1, 1.0, 0), "normal": Vector3.UP}, walls[1].global_position + Vector3(0, 0, 6))
-	for w: StructurePiece in walls:
-		w.set_tier("stone")
-	for i: int in [0, 1, 2, 3]:
-		var w := walls[i]
-		_eval_place("floor", {"collider": w, "position": w.global_position + Vector3(0, 3.0, 0) + (mid - w.global_position).normalized() * 0.8, "normal": Vector3.UP}, w.global_position + Vector3(0, 0, 8))
+## 섬 가운데 산이 뒤로 보이는 평평한 들판을 찾는다.
+func _find_site() -> void:
+	var at := _open_ground("plains", 1)
+	var to := Vector3(-at.x, 0, -at.z).normalized()
+	base = Transform3D(Basis(Vector3.UP, atan2(-to.x, -to.z)), Vector3.ZERO)
+	base.origin = at - base.basis * Vector3(9.0, 0, 3.0)
+	var top := -INF
+	for x in range(-1, 12):
+		for z in range(-1, 9):
+			var p := base * Vector3(x, 0, z)
+			top = maxf(top, cm.gen.height(p.x, p.z))
+	base.origin.y = top + 0.25
+	print("site ", base.origin.round())
+	await _go(base * Vector3(5, 0, 16))
+	player.visible = false
+	hud.visible = false
+	for r: Node in get_tree().get_nodes_in_group("resource_nodes"):  # 집터의 나무와 바위는 먼저 캔 것으로 친다
+		var p := base.affine_inverse() * (r as Node3D).global_position
+		if p.x > -13.0 and p.x < 29.0 and p.z > -5.0 and p.z < 30.0:
+			(r as ResourceNode).set_remaining(0)
 
 
-func _build_factory() -> void:
-	var drill := _put("drill", Vector3(6.5, 0, -3.0))
-	var store := _put("storage", Vector3(3.5, 0, -3.0))
-	var smelter := _put("smelter", Vector3(0.6, 0, -3.0))
-	var asm := _put("assembler", Vector3(-2.5, 0, -3.0))
-	var t1 := _put("turret", Vector3(-2.4, 0, 8.6))
-	var t2 := _put("turret", Vector3(5.6, 0, 8.6))
-	var gen := _put("generator", Vector3(5.2, 0, -6.4))
-	_put("power_pole", Vector3(1.8, 0, -6.0))
-	_put("power_pole", Vector3(6.5, 0, 4.2))
-	_put("solar_panel", Vector3(8.6, 0, 0.2))
-	for i in 4:
-		_put("spikes", Vector3(-4.5 + i * 3.6, 0, 13.5))
-	for pair: Array in [[drill, store], [store, smelter], [smelter, asm]]:
-		if pair[0] == null or pair[1] == null or not fs.evaluate_link(pair[0], pair[1])["ok"]:
-			push_warning("컨베이어 실패")
+## 평평하고 트인 땅(pick번째). 들판은 뒤에 산이 있는 쪽만 고른다.
+func _open_ground(biome: String, pick: int) -> Vector3:
+	var g := cm.gen
+	var sys: AnimalSystem = world.get_node("Animals")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var n := 0
+	for i in 40000:
+		var x := rng.randf_range(-1500, 1500)
+		var z := rng.randf_range(-1500, 1500)
+		if g.biome(x, z) != biome:
 			continue
-		fs.create_link(pair[0], pair[1])
-	for e: Array in [[gen, "wood", 40], [store, "scrap_metal", 24], [asm, "stone", 20], [t1, "ammo", 100], [t2, "ammo", 100]]:
-		if e[0] != null:
-			fs.sim.insert(fs.sim.get_machine(e[0].piece_id), e[1], e[2])
-	if asm != null:
-		fs.sim.set_recipe(fs.sim.get_machine(asm.piece_id), "ammo")
-	for i in 900:
-		fs.sim.tick(0.1, 1.0)
-	for id: int in fs.sim.machines:
-		var m: FactorySim.Machine = fs.sim.machines[id]
-		print("MACHINE %s %s" % [m.type, m.status])
+		var h := g.height(x, z)
+		if not sys.is_wild_place(g, Vector3(x, h, z)):
+			continue
+		var ok := true
+		for k in 12:
+			var d := Vector2.from_angle(k * TAU / 12.0) * (8.0 if k % 2 == 0 else 17.0)
+			ok = ok and absf(g.height(x + d.x, z + d.y) - h) < 1.0 and g.water_depth(x + d.x, z + d.y) <= 0.0
+		if ok and biome == "plains":
+			var to := -Vector2(x, z).normalized()
+			ok = g.height(x + to.x * 500.0, z + to.y * 500.0) > h + 50.0 or g.height(x + to.x * 750.0, z + to.y * 750.0) > h + 80.0
+		if ok:
+			if n == pick:
+				return Vector3(x, h, z)
+			n += 1
+	return Vector3.ZERO
 
 
-func _ground(p: Vector3) -> Vector3:
-	var hit := _ray_down(p.x, p.z)
-	return hit["position"] if not hit.is_empty() else p
+## 짓는 순서대로 [종류, 자리(기지 기준), 도, 등급, 땅에 놓는가, 이름]
+func _plan() -> Array:
+	var s := []
+	for z in 3:
+		for x in 4:
+			s.append(["foundation", Vector3(x * G, 0, z * G), 0, "stone"])
+	s.append(["foundation_steps", Vector3(2 * G, 0, 2.5 * G), 0, "stone"])
+	for x in 4:
+		s.append(["window" if x == 1 else "wall", Vector3(x * G, 0, -0.5 * G), 180, "stone"])
+	for z in 3:
+		s.append(["window" if z == 1 else "wall", Vector3(-0.5 * G, 0, z * G), -90, "stone"])
+		s.append(["window" if z == 1 else "wall", Vector3(3.5 * G, 0, z * G), 90, "stone"])
+	for x in 4:
+		s.append([["window", "window", "doorway", "wall_frame"][x], Vector3(x * G, 0, 2.5 * G), 0, "stone"])
+	s.append(["door", Vector3(2 * G - PieceShapes.DOOR_W * 0.5, 0, 2.5 * G), 0, "metal"])
+	s.append(["double_door", Vector3(3 * G, 0, 2.5 * G), 0, "metal"])
+	for z in 3:
+		s.append(["doorway" if z == 2 else "wall", Vector3(1.5 * G, 0, z * G), 90, "stone"])
+	s.append(["stairs_u", Vector3(3 * G, 0, 0), 180, "wood"])
+	for z in 3:
+		for x in 4:
+			s.append(["floor_frame" if x == 3 and z == 0 else "floor", Vector3(x * G, H, z * G), 0, "wood"])
+	# 위층 두 칸 × 두 칸과 맞배지붕, 앞과 옆은 옥상 마당
+	for x in 2:
+		s.append(["window", Vector3(x * G, H, -0.5 * G), 180, "wood"])
+		s.append(["doorway" if x == 1 else "window", Vector3(x * G, H, 1.5 * G), 0, "wood"])
+	for z in 2:
+		s.append(["wall" if z == 0 else "window", Vector3(-0.5 * G, H, z * G), -90, "wood"])
+		s.append(["window" if z == 0 else "wall", Vector3(1.5 * G, H, z * G), 90, "wood"])
+	for x in 2:
+		s.append(["roof", Vector3(x * G, 2 * H, 0), 180, "wood"])
+		s.append(["roof", Vector3(x * G, 2 * H, G), 0, "wood"])
+	for x in 4:
+		s.append(["wall_low", Vector3(x * G, H, 2.5 * G), 0, "wood"])
+	for z in 3:
+		s.append(["wall_low", Vector3(3.5 * G, H, z * G), 90, "wood"])
+	s.append(["wall_low", Vector3(-0.5 * G, H, 2 * G), -90, "wood"])
+	for x in [2, 3]:
+		s.append(["wall_low", Vector3(x * G, H, -0.5 * G), 180, "wood"])
+	# 살림
+	for e: Array in [["rug", 1.53, 1.75, 0], ["fireplace", 1.4, -0.95, 0], ["bed", -0.6, 0.6, 0], ["sofa", 3.7, 2.2, -90], ["table", 1.53, 1.75, 0], ["chair", 0.25, 1.75, -90], ["shelf", 3.4, -1.0, 0], ["planter", 0.1, -1.0, 0], ["lantern", 4.0, 0.2, 0],
+			["workbench_3", 6.2, 0.0, 0], ["storage_big", 6.0, 6.0, 0], ["planter", 4.0, 6.6, 0]]:
+		s.append([e[0], Vector3(e[1], 0.3, e[2]), e[3], "", "in", e[0]])
+	# 마당: 자동화 줄과 전기, 텃밭
+	s.append(["generator", Vector3(14.6, 0, -2.6), 0, "", "ground", "gen"])
+	s.append(["wind_turbine", Vector3(20.0, 0, -4.0), 0, "", "ground", "wind"])
+	s.append(["power_pole", Vector3(16.4, 0, 0.0), 0, "", "ground", ""])
+	for i in 4:
+		s.append([["drill", "storage", "smelter", "assembler"][i], Vector3(24.4 - i * 3.1, 0, 3.2), 0, "", "ground", ["drill", "store", "smelter", "asm"][i]])
+	for i in 3:
+		s.append(["link", ["drill", "store", "smelter"][i], ["store", "smelter", "asm"][i]])
+	s.append(["power_pole", Vector3(20.0, 0, 6.2), 0, "", "ground", ""])
+	s.append(["solar_panel", Vector3(6.6, H + 0.3, 0.6), 0, "", "in", ""])
+	s.append(["solar_panel", Vector3(6.6, H + 0.3, 3.2), 0, "", "in", ""])
+	for i in 3:
+		s.append(["garden", Vector3(5.6 + i * 2.6, 0, 12.6), 0, "", "ground", "garden"])
+	s.append(["rain_collector", Vector3(12.4, 0, 7.0), 0, "", "ground", ""])
+	s.append(["campfire", Vector3(1.2, 0, 11.4), 0, "", "ground", "fire"])
+	s.append(["light", Vector3(4.2, 0, 8.6), 0, "", "ground", "lamp"])
+	s.append(["light", Vector3(10.8, 0, 8.9), 0, "", "ground", "lamp2"])
+	s.append(["power_pole", Vector3(12.8, 0, 9.4), 0, "", "ground", ""])
+	s.append(["turret", Vector3(9.0, H + 0.3, 5.6), 0, "", "in", ""])
+	return s
 
 
-func _ray_down(x: float, z: float) -> Dictionary:
-	return world.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, 60, z), Vector3(x, -60, z), 1))
-
-
-func _found(pos: Vector3) -> StructurePiece:
-	return _eval_place("foundation", _ray_down(pos.x, pos.z), pos + Vector3(0, 0, 8))
-
-
-func _snap(type: String, parent: StructurePiece, off: Vector3) -> StructurePiece:
-	var p := parent.global_position
-	return _eval_place(type, {"collider": parent, "position": p + off, "normal": Vector3.UP}, p + Vector3(0, 0, 8))
-
-
-func _put(type: String, pos: Vector3) -> StructurePiece:
-	return _eval_place(type, _ray_down(pos.x, pos.z), pos + Vector3(0, 0, 6))
-
-
-func _eval_place(type: String, aim: Dictionary, viewer: Vector3) -> StructurePiece:
-	var ev := bs.evaluate(type, aim, viewer, 0.0)
+func _do(e: Array) -> void:
+	if e[0] == "link":
+		var a: StructurePiece = placed.get(e[1])
+		var b: StructurePiece = placed.get(e[2])
+		if a != null and b != null and fs.evaluate_link(a, b)["ok"]:
+			fs.create_link(a, b)
+		else:
+			print("컨베이어 실패 ", e)
+		return
+	var type: String = e[0]
+	if e.size() < 5:
+		var tier: String = e[3] if StructureDB.tiers_for(type).has(e[3]) else StructureDB.default_tier(type)
+		bs.place(type, base * Transform3D(Basis(Vector3.UP, deg_to_rad(e[2])), e[1]), 1.0, tier, 0, type.begins_with("foundation"))
+		return
+	# 살림과 기계는 게임과 같은 배치 검사를 거친다
+	var at := base * (e[1] as Vector3)
+	var inside: bool = e[4] == "in"
+	var from := at + Vector3.UP * (1.6 if inside else 40.0)
+	var q := PhysicsRayQueryParameters3D.create(from, at + Vector3.DOWN * (1.4 if inside else 40.0), 1 | 16 if inside else 1)
+	var hit := world.get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty():
+		print("바닥 없음 ", e)
+		return
+	var ev := bs.evaluate(type, hit, at + base.basis * Vector3(0, 1.6, 2.0), base.basis.get_euler().y + deg_to_rad(e[2]))
 	if not ev["ok"]:
-		push_warning("%s 실패: %s" % [type, ev["reason"]])
-		return null
-	return bs.place(type, ev["xform"], ev["depth"], "", 0, bool(ev.get("grounded", false)))
+		print("배치 실패 ", type, " ", ev["reason"])
+		return
+	var p := bs.place(type, ev["xform"], ev["depth"], "", 0, bool(ev["grounded"]))
+	if e[5] != "":
+		placed[e[5]] = p
+	for f: Array in [["gen", "wood", 40], ["store", "scrap_metal", 24], ["asm", "stone", 20], ["fireplace", "wood", 20], ["fire", "wood", 10], ["garden", "potato", 1], ["garden", "river_water", 2]]:
+		if e[5] == f[0]:
+			fs.sim.insert(fs.sim.get_machine(p.piece_id), f[1], f[2])
+	if e[5] == "asm":
+		fs.sim.set_recipe(fs.sim.get_machine(p.piece_id), "ammo")
+
+
+func _start_machines() -> void:
+	await _physics(4)
+	for i in 90:
+		fs.advance(1.0)
+	for id: int in fs.sim.machines:
+		print("MACHINE %s %s" % [fs.sim.machines[id].type, fs.sim.machines[id].status])
 
 
 # --- 시점·대기 ---
 
+## 들판의 말에 올라 달리기 시작한다.
+func _saddle() -> void:
+	hud.visible = true
+	player.camera.make_current()
+	var at := _open_ground("plains", 3)
+	await _go(at)
+	var sys: AnimalSystem = world.get_node("Animals")
+	var h := sys.spawn("horse", sys.ground_at(at) + Vector3.UP * 0.1, 0, 7, "horse_a")
+	h.ride.saddled = true
+	h.refresh_model()
+	h.rotation.y = atan2(at.x, at.z)
+	h.ride.mount(player)
+	player.rotation.y = h.rotation.y
+	player.head.rotation.x = -0.1
+	player.move_input = Vector2(0, 1)
+	player.sprint_input = true
+
+
 func _hour(h: float) -> void:
 	WorldTime.set_hour(h)
 	world.get_node("EnvironmentController").apply_now()
-	await _frames(2)
+	await get_tree().process_frame
 
 
-func _stand(pos: Vector3, target: Vector3) -> void:
-	var cm: ChunkManager = world.get_node("ChunkManager")
+func _view(from: Vector3, to: Vector3, shot_name: String) -> void:
+	hud.visible = false
+	player.visible = false
+	cam.make_current()
+	cam.look_at_from_position(base * from, base * to)
+	await _physics(30)
+	await _shot(shot_name)
+
+
+func _go(pos: Vector3) -> void:
+	cm.load_around_now(pos, 1)
 	player.global_position = Vector3(pos.x, cm.gen.height(pos.x, pos.z) + 0.05, pos.z)
 	player.velocity = Vector3.ZERO
-	_look_at(target)
+	for i in 260:
+		await get_tree().physics_frame
+		if i > 20 and cm._pending.is_empty() and cm._collision_queue.is_empty() and cm._grass_queue.is_empty():
+			break
 
 
 func _look_at(target: Vector3) -> void:
-	var to := target - (player.global_position + Vector3.UP * EYE)
+	var to := target - player.get_eye_position()
 	player.rotation.y = atan2(-to.x, -to.z)
 	player.head.rotation.x = atan2(to.y, Vector2(to.x, to.z).length())
-
-
-## 청크·길찾기가 다 올라올 때까지(최대 40초) 기다린 뒤 n프레임 더. 기다리는 동안은 3D를 그리지 않는다(소프트웨어 렌더러에서 느림).
-func _settle(n: int) -> void:
-	get_viewport().disable_3d = true
-	var cm: ChunkManager = world.get_node("ChunkManager")
-	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 40000:
-		await get_tree().process_frame
-		if cm.wanted_chunks(player.global_position).all(func(c: Vector2i) -> bool: return cm.chunks.has(c) and cm.chunks[c].is_nav_on_map()):
-			break
-	await _frames(n)
 
 
 func _physics(n: int) -> void:
@@ -269,14 +453,11 @@ func _physics(n: int) -> void:
 		await get_tree().physics_frame
 
 
-func _frames(n: int) -> void:
-	for i in n:
-		await get_tree().process_frame
-
-
 func _shot(shot_name: String) -> void:
 	get_viewport().disable_3d = false
-	await _frames(3)
+	for i in 6:
+		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [out_dir, shot_name])
+	get_viewport().disable_3d = true
 	print("shot ", shot_name)

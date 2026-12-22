@@ -817,8 +817,9 @@ static func wait_all_bakes(timeout_ms := 5000) -> int:
 
 ## 건축 장애물을 실제 상자보다 넓히는 폭(m). 좀비 몸 반지름(0.35)보다 조금 크게(길이 모서리를 스치면 걸려서 부수기 시작함).
 ## 장애물은 agent_radius만큼 더 넓히지 않고(carve) 이 폭만 쓴다: agent_radius 0.5는 격자(0.25m) 2칸으로 깎여
-## 문틀 틈(1.2m)이 막히기 때문. 0.45면 남는 0.3m에 격자 중심이 늘 1개 이상 들어가 길이 남는다(위치 20곳 시험).
-const STRUCTURE_NAV_MARGIN := 0.45
+## 문틀 틈(1.2m)이 막히기 때문. 0.4면 틈이 0.4m 남아 어느 각도로 지은 문틀이든 길이 이어진다
+## (각도 30개 × 위치 24곳에서 막힘 0. 0.45는 비스듬한 문틀의 셋 중 하나가 막혔음).
+const STRUCTURE_NAV_MARGIN := 0.4
 
 
 ## 굽기 입력(지면 + 경계 여유 + 자원·건물·차량·소품·건축물). nm의 굽기 범위를 청크로 제한한다.
@@ -844,9 +845,9 @@ static func nav_source_base(data: Dictionary) -> NavigationMeshSourceGeometryDat
 		src.add_faces(data["nav_faces"], Transform3D.IDENTITY)
 	if not (data.get("nav_edge", PackedVector3Array()) as PackedVector3Array).is_empty():  # 이웃 청크 건물이 넘어온 벽
 		src.add_faces(data["nav_edge"], Transform3D.IDENTITY)
-	var road: Dictionary = data.get("road", {})
-	if not (road.get("rails", []) as Array).is_empty():  # 다리가 있는 청크만: 상판 위로도 걸어서 건넌다
-		src.add_faces(road["collision"], Transform3D.IDENTITY)
+	var deck: PackedVector3Array = (data.get("road", {}) as Dictionary).get("nav_deck", PackedVector3Array())
+	if not deck.is_empty():  # 다리가 있는 청크만: 상판 위로도 걸어서 건넌다
+		src.add_faces(deck, Transform3D.IDENTITY)
 	for o: Dictionary in data["objects"]:
 		var p: Vector3 = o["pos"]
 		var r := 1.0 if o["kind"] in ["rock", "iron", "sulfur"] else 0.6

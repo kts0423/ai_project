@@ -18,7 +18,10 @@ static func josa(text: String) -> String:
 	for pair: Array in [["이(가)", "이", "가"], ["을(를)", "을", "를"], ["(으)로", "으로", "로"]]:
 		var i := text.find(pair[0])
 		while i > 0:
-			var c := text.unicode_at(i - 1) - 0xAC00
+			var at := i - 1
+			while at > 0 and text[at] == ")":  # "리스 (요리사)"는 괄호 안 끝 글자를 따른다
+				at -= 1
+			var c := text.unicode_at(at) - 0xAC00
 			if c < 0 or c >= 11172:
 				i = text.find(pair[0], i + 1)
 				continue
@@ -41,3 +44,21 @@ static func retranslate(root: Node) -> void:
 		root.set("text", t(str(root.get_meta(META))))
 	for c in root.get_children(true):
 		retranslate(c)
+
+
+## 한글은 엔진이 낱말 가운데에서도 줄을 바꾸므로, 폭에 맞춰 띄어쓰기에서만 줄을 바꾼 글을 돌려준다.
+static func wrap_words(l: Label, text: String, width: float) -> String:
+	var font := l.get_theme_font("font")
+	var size := l.get_theme_font_size("font_size")
+	var out: PackedStringArray = []
+	for para in text.split("\n"):
+		var line := ""
+		for word in para.split(" "):
+			var more := word if line.is_empty() else line + " " + word
+			if not line.is_empty() and font.get_string_size(more, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width - 2.0:
+				out.append(line)
+				line = word
+			else:
+				line = more
+		out.append(line)
+	return "\n".join(out)

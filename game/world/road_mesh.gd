@@ -9,11 +9,12 @@ const ACROSS: Array[float] = [-1.0, -0.5, 0.0, 0.5, 1.0]  # 반폭 비율(가로
 const SKIRT := 0.2
 const BRIDGE_THICK := 0.55  ## 다리 상판 두께
 const RAIL_HEIGHT := 0.95  ## 다리 난간 높이
+const NAV_REACH := 3.0  ## 길찾기 원본에 넣는 이웃 구간의 폭(굽기 테두리 1m + 몸 반지름보다 넉넉히)
 const DASH_HALF_WIDTH := 0.08
 const DASH_RAISE := 0.012
 
 
-## {verts, normals, colors(아스팔트), collision(윗면 삼각형), marks, marks_normals(중앙선)}. 좌표는 청크 기준.
+## {verts, normals, colors(아스팔트), collision(윗면 삼각형), nav_deck(다리 길찾기 면), marks, marks_normals(중앙선)}. 좌표는 청크 기준.
 static func build(g: TerrainGen, cx: int, cz: int, near_roads: Array[Vector2i]) -> Dictionary:
 	var rn := g.roads
 	var o := g.chunk_origin(cx, cz)
@@ -71,7 +72,29 @@ static func build(g: TerrainGen, cx: int, cz: int, near_roads: Array[Vector2i]) 
 				var p0 := _mark_pts(g, road, s0, lf, o)
 				var p1 := _mark_pts(g, road, s1, lf, o)
 				_mark_quad(out, p0[0], p0[1], p1[1], p1[0])
-	return out.to_dict()
+	var made := out.to_dict()
+	made["nav_deck"] = _nav_deck(g, near_roads, rect, me, o, out)
+	return made
+
+
+## 다리가 지나는 청크의 길찾기용 도로 면(다리가 없으면 빈 배열). 이웃 청크가 맡은 구간도 경계 너머 NAV_REACH만큼 넣는다:
+## 굽기는 면의 끝을 몸 반지름만큼 깎으므로, 자기 구간만 넣으면 다리 한가운데의 청크 경계에 틈이 생겨 길이 끊긴다.
+static func _nav_deck(g: TerrainGen, near_roads: Array[Vector2i], rect: Rect2, me: Vector2i, o: Vector3, own: Mesh3) -> PackedVector3Array:
+	var rn := g.roads
+	var extra := Mesh3.new()
+	var bridge := not own.rails.is_empty()
+	for road in near_roads:
+		for i in rn.steps_in(road, rect.grow(NAV_REACH + rn.half_width), STEP):
+			var mid := rn.point(road, (i + 0.5) * STEP)
+			if g.chunk_of(Vector3(mid.x, 0.0, mid.y)) == me:
+				continue
+			bridge = bridge or rn.is_bridge(road, (i + 0.5) * STEP)
+			var lf := rn.lift(road)
+			var ra := _row(g, road, i * STEP, lf, o)
+			var rb := _row(g, road, (i + 1) * STEP, lf, o)
+			for j in ACROSS.size() - 1:
+				_quad(extra, ra[j], ra[j + 1], rb[j + 1], rb[j], Vector3.UP, true)
+	return own.collision + extra.collision if bridge else PackedVector3Array()
 
 
 ## 이 청크가 맡는 구간들을 이어진 묶음 (첫 번호, 끝 번호)로.

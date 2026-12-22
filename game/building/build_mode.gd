@@ -95,6 +95,9 @@ func _on_equipped_changed(_id: String) -> void:
 	var p := player()
 	if p == null:
 		return
+	if p.mount != null or p.riding != null:  # 말이나 열차를 모는 동안에는 짓지 않는다
+		_set_mode(Mode.OFF)
+		return
 	match ItemDB.get_build_tool(p.equipped_id):
 		"plan":
 			_set_mode(Mode.PLAN)
@@ -103,6 +106,17 @@ func _on_equipped_changed(_id: String) -> void:
 		_:
 			_last_weapon = p.equipped_id
 			_set_mode(Mode.OFF)
+
+
+## 말이나 열차에 타고 내릴 때: 든 도구에 맞게 다시 맞춘다.
+func refresh_mode() -> void:
+	if _holds_tool():
+		_on_equipped_changed("")
+
+
+func _holds_tool() -> bool:
+	var p := player()
+	return p != null and not ItemDB.get_build_tool(p.equipped_id).is_empty()
 
 
 ## 설계도 상태를 물건 없이 바로 켜고 끈다(시험·도구용). 게임에서는 드는 물건이 정한다.

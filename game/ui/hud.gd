@@ -6,7 +6,10 @@ const NOTIFY_SECONDS := 3.0
 ## 긴 알림은 더 오래 보인다: 이 글자 수를 넘으면 한 글자마다 늘어나는 초
 const NOTIFY_SHORT_CHARS := 40
 const NOTIFY_SECONDS_PER_CHAR := 0.05
+const BRAKE_NOTICE_SEC := 3.0  # 열차가 역에 서려면 제동해야 할 때를 이만큼 먼저 알린다
+const MACHINE_WIDTH := 600.0
 const NOTIFY_WIDTH := 360.0
+const OBJECTIVE_WIDTH := 520.0  # 넓으면 왼쪽 알림과 겹친다
 ## 오른쪽 아래 묶음(얻은 물건 → 몸 상태 → 생존 수치)의 폭. 가운데 창들의 오른쪽 끝(x 1040)과 겹치지 않는다.
 const STACK_WIDTH := 204.0
 ## 조작 안내 줄은 시작하고 이만큼(초)만 보인다. 그 뒤에는 설정의 키 설정에서 본다.
@@ -57,6 +60,7 @@ var _equip_label: Label
 var hotbar: Hotbar
 var gains: GainFeed
 var _objective_label: Label
+var _objective_text := ""  # 줄을 나누기 전 목표 글
 var _death_overlay: ColorRect
 var _clock_label: Label
 var _build_label: Label
@@ -75,6 +79,7 @@ var _shop: Node3D
 var _zone_label: Label
 var _mach_actions: Array = []
 var _mach_refresh := 0.0
+var _picking := false  # 기계 창에서 제작법 목록을 연 상태
 var _objective_refresh := 0.0
 var _mach_opened_frame := -1
 const BOSS_BAR_DISTANCE := 60.0
@@ -101,6 +106,11 @@ func _ready() -> void:
 	EventBus.gear_changed.connect(func(_g: WornGear) -> void: _refresh_gear())
 	EventBus.ammo_changed.connect(func(_id: String) -> void: refresh_equip_label())
 	EventBus.objective_changed.connect(refresh_objective)
+	# 엔딩 화면 뒤로 안내 글이 비치지 않게 숨겼다가, 계속하면 다시 보인다
+	EventBus.rescue_arrived.connect(func(_stats: Dictionary) -> void: visible = false)
+	EventBus.ui_blocking_changed.connect(func(blocking: bool) -> void:
+		if not blocking:
+			visible = true)
 	EventBus.machine_opened.connect(open_machine)
 	EventBus.survivor_opened.connect(open_shop)
 	EventBus.player_slept.connect(_on_player_slept)
@@ -271,7 +281,7 @@ func _build() -> void:
 	_mach_panel = PanelContainer.new()
 	_mach_panel.add_theme_stylebox_override("panel", panel_box())
 	_mach_panel.name = "MachinePanel"
-	_place(_mach_panel, Vector2(0.5, 0.5), Rect2(-300, -250, 600, 500))
+	_place(_mach_panel, Vector2(0.5, 0.5), Rect2(-MACHINE_WIDTH * 0.5, -250, MACHINE_WIDTH, 500))
 	_mach_panel.visible = false
 	root.add_child(_mach_panel)
 	var mvb := VBoxContainer.new()
@@ -327,7 +337,8 @@ func _build() -> void:
 		_bars[spec[0]] = bar
 
 	_objective_label = _label(root, "Objective", 17)
-	_place(_objective_label, Vector2(0.5, 0), Rect2(-320, 72, 640, 56))  # 나침반·시계 아래(왼쪽 위는 알림)
+	_place(_objective_label, Vector2(0.5, 0), Rect2(-OBJECTIVE_WIDTH * 0.5, 72, OBJECTIVE_WIDTH, 56))  # 나침반·시계 아래(왼쪽 위는 알림)
+	_objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_objective_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_objective_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.6))
 	_build_boss_bar(root)
@@ -409,7 +420,14 @@ func _refresh_ride(p: Player) -> void:
 	var info := sys.ride_info()
 	var fs := FacilitySystem.find(get_tree())
 	var power := L.t("전력망으로 달리는 중") if fs != null and fs.grid_on() else "%s %.1f/%d" % [ItemDB.get_display_name(sys.fuel_item()), sys.fuel, sys.tank()]
+	var brake := sys.stopping_distance()
+	var near := brake > 1.0 and float(info[2]) < brake + float(info[0]) / 3.6 * BRAKE_NOTICE_SEC
+	var note := ("\n" + L.t("곧 역입니다. [%s]로 멈추세요") % InputSetup.first_key("move_back")) if near else ""
+	var here := sys.stopped_at()
+	if not here.is_empty():
+		note = "\n" + L.t("%s에 섰습니다. 조작대를 놓고 승강장으로 내리세요") % MetroMap.station_name(here)
 	_ride_label.text = L.t("%d km/h · 다음 %s %dm · %s") % [roundi(info[0]), info[1], roundi(info[2]), power] \
+		+ note \
 		+ "\n" + L.t("[%s] 가속 · [%s] 제동·후진 · [%s] 조작대 놓기") % [InputSetup.first_key("move_forward"), InputSetup.first_key("move_back"), InputSetup.first_key("interact")]
 
 
@@ -433,6 +451,7 @@ func _refresh_boss_bar(pl: Node3D) -> void:
 				best = d
 				boss = n
 	_boss_box.visible = boss != null
+	_boss_box.offset_top = maxf(128.0, _objective_label.offset_top + _objective_label.get_minimum_size().y + 6.0)  # 목표가 여러 줄이면 그 아래로
 	if boss != null:
 		_boss_label.text = ZombieDB.display_name(boss.type_id) + (L.t(" (격분)") if boss.skills.enraged else "")
 		_boss_bar.value = boss.health / boss.max_health
@@ -639,8 +658,9 @@ func open_machine(piece: Node) -> void:
 		set_crafting_open(false)
 	_close_shop()
 	_mach_piece = piece
+	_picking = false
 	machine_open = true
-	_place(_mach_panel, Vector2(0.5, 0.5), Rect2(-300, -250, 600, 500))
+	_place(_mach_panel, Vector2(0.5, 0.5), Rect2(-MACHINE_WIDTH * 0.5, -250, MACHINE_WIDTH, 500))
 	Sfx.play_ui("ui_click")
 	_mach_opened_frame = Engine.get_process_frames()
 	_mach_panel.visible = true
@@ -692,10 +712,13 @@ func refresh_machine() -> void:
 		return
 	var info := fs.panel_info(_mach_piece.piece_id, p.inventory if p != null else null, p.tech if p != null else null)
 	_mach_title.text = L.t("%s  (내구도 %d/%d)") % [info.get("title", ""), roundi(_mach_piece.hp), roundi(_mach_piece.max_hp())]
-	_mach_info.text = "\n".join(info.get("lines", PackedStringArray()))
+	_mach_info.text = L.wrap_words(_mach_info, "\n".join(info.get("lines", PackedStringArray())), MACHINE_WIDTH - 24.0)
 	var sel := _mach_list.get_selected_items()
 	var keep := sel[0] if not sel.is_empty() else -1
 	_mach_actions = info.get("actions", [])
+	if _picking:
+		_mach_actions = [{"label": L.t("◂ 돌아가기"), "kind": "pick_back"}]
+		_mach_actions.append_array(fs.recipe_actions(_mach_piece.piece_id, p.inventory if p != null else null, p.tech if p != null else null))
 	_mach_list.clear()
 	for a: Dictionary in _mach_actions:
 		_mach_list.add_item(str(a["label"]), ItemDB.get_icon(str(a.get("item", ""))) if a.has("item") else null)
@@ -742,6 +765,11 @@ func _on_machine_action(index: int) -> void:
 			GameCommands.request_machine_take(p, _mach_piece, str(a["item"]))
 		"recipe":
 			GameCommands.request_machine_recipe(p, _mach_piece, str(a["recipe"]))
+			_show_picking(false)
+		"pick_recipe":
+			_show_picking(true)
+		"pick_back":
+			_show_picking(false)
 		"filter":
 			GameCommands.request_sorter_filter(p, _mach_piece, int(a["link"]), str(a["filter"]))
 		"toggle":
@@ -749,6 +777,12 @@ func _on_machine_action(index: int) -> void:
 		"call_rescue":
 			GameCommands.request_call_rescue(p, _mach_piece)
 	refresh_machine()
+
+
+func _show_picking(on: bool) -> void:
+	_picking = on
+	_mach_list.deselect_all()
+	_mach_list.get_v_scroll_bar().value = 0.0
 
 
 func _player() -> Node:
@@ -1007,7 +1041,8 @@ func refresh_objective() -> void:
 				text = eg.hud_text()
 			elif obj.is_finished():
 				text = L.t("구조 완료! 이제 자유롭게 살아남으세요") if eg.rescued else eg.hud_text()
-	_objective_label.text = text
+	_objective_text = text
+	_objective_label.text = L.wrap_words(_objective_label, text, OBJECTIVE_WIDTH)
 
 
 ## 언어를 바꾸면 한 번만 정한 글자(L.set_text)와 목록·안내를 다시 쓴다. 알림·바라보는 대상 안내는 다음에 바뀔 때 새 언어로 나온다.
@@ -1026,7 +1061,7 @@ func _on_language_changed() -> void:
 
 
 func get_objective_text() -> String:
-	return _objective_label.text
+	return _objective_text
 
 
 ## "장착: 권총 8/12 (예비 20)" — 총이면 탄창/최대(인벤토리 탄약), 재장전 중이면 표시.
@@ -1056,7 +1091,7 @@ func refresh_equip_label() -> void:
 func show_notification(text: String) -> void:
 	var l := _label(_notify_box, "Note", 17)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.text = text
+	l.text = L.wrap_words(l, text, NOTIFY_WIDTH)
 	var tw := create_tween()
 	tw.tween_interval(NOTIFY_SECONDS + maxi(0, text.length() - NOTIFY_SHORT_CHARS) * NOTIFY_SECONDS_PER_CHAR)
 	tw.tween_property(l, "modulate:a", 0.0, 0.5)

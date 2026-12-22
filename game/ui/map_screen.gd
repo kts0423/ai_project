@@ -98,7 +98,7 @@ func refresh() -> void:
 	_found.visible = places != null and view.gen != null and not view.gen.places().is_empty()
 	if _found.visible:
 		list.append_array(places.map_markers(view.gen))
-		_found.text = places_text(places.tally(view.gen))
+		_found.text = L.wrap_words(_found, places_text(places.tally(view.gen)), VIEW_PX)
 	var herd := AnimalSystem.find(get_tree())
 	for at: Vector3 in herd.owned_horses() if herd != null else []:
 		list.append({"pos": Vector2(at.x, at.z), "color": Color(0.95, 0.75, 0.4), "size": 4.0, "label": L.t("내 말")})

@@ -240,7 +240,11 @@ func signal_flare(parent: Node, pos: Vector3) -> Node3D:
 	glow.initial_velocity_max = 1.4
 	glow.gravity = Vector3.ZERO
 	glow.color = Color(1.0, 0.25, 0.15)
-	glow.mesh = _flare_mesh(0.09, true)
+	glow.mesh = puff_mesh(0.3)
+	var fire: StandardMaterial3D = glow.mesh.material
+	fire.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fire.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	fire.disable_fog = true
 	glow.position = Vector3(0, 0.55, 0)
 	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(glow)
@@ -263,7 +267,7 @@ func signal_flare(parent: Node, pos: Vector3) -> Node3D:
 	fade.set_color(0, Color(0.85, 0.2, 0.15, 0.85))
 	fade.set_color(1, Color(0.6, 0.35, 0.32, 0.0))
 	smoke.color_ramp = fade
-	smoke.mesh = _flare_mesh(0.9, false)
+	smoke.mesh = puff_mesh(1.3)
 	smoke.position = Vector3(0, 0.7, 0)
 	smoke.local_coords = false
 	smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -279,17 +283,3 @@ func signal_flare(parent: Node, pos: Vector3) -> Node3D:
 	glow.emitting = true
 	smoke.emitting = true
 	return root
-
-
-func _flare_mesh(size: float, unshaded: bool) -> BoxMesh:
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(size, size, size)
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true  # 색 띠는 sRGB 값
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	if unshaded:
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.disable_fog = true
-	mesh.material = mat
-	return mesh

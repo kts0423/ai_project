@@ -9,6 +9,7 @@ extends Node3D
 const PERSIST_KEY := "metro"
 const GROUP := "metro_system"
 const STOP_GAP := 3.0  # 역에 섰다고 보는 거리(m)
+const STOPPED_RANGE := 12.0  # 이 안에 서면 옆문이 승강장에 닿아 내릴 수 있다(m)
 const HIT_WAIT := 0.6  # 같은 상대를 다시 칠 때까지(초)
 const FAR := 260.0  # 이보다 먼 열차는 부르면 FAR_SPEED로 온다(보이지 않을 때 오래 기다리지 않게)
 const FAR_SPEED := 45.0
@@ -148,6 +149,7 @@ func board(player: Player, end: float) -> bool:
 	player.velocity = Vector3.ZERO
 	player.global_position = train.seat(way)
 	player.rotation.y = train.global_rotation.y + (0.0 if way > 0.0 else PI)
+	player.build.refresh_mode()
 	return true
 
 
@@ -157,6 +159,7 @@ func leave() -> void:
 		return
 	driver.riding = null
 	driver.velocity = Vector3.ZERO
+	driver.build.refresh_mode()
 	driver = null
 	throttle = 0.0
 
@@ -206,6 +209,19 @@ func ride_info() -> Array:
 	var dir := signf(v) if absf(v) > 0.2 else way
 	var s := map.next_station(t, dir)
 	return [absf(v) * 3.6, MetroMap.station_name(s), fposmod((float(s["t"]) - t) * dir, map.line.length())]
+
+
+## 지금 속도에서 끝까지 제동하면 가는 거리(m).
+func stopping_distance() -> float:
+	return v * v / (2.0 * float(cfg()["brake"]))
+
+
+## 멈춰 선 역(승강장에 내릴 수 있는 자리일 때만, 아니면 {}).
+func stopped_at() -> Dictionary:
+	if map == null or absf(v) > 0.3:
+		return {}
+	var s := map.nearest_station(t)
+	return s if not s.is_empty() and distance_to(s["id"]) < STOPPED_RANGE else {}
 
 
 # ---------------------------------------------------------------- 부르기

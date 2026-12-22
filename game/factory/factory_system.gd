@@ -7,6 +7,7 @@ extends Node3D
 ## 자폭꾼 거리 점수 배율(작을수록 먼저 노림): 2배 거리까지는 자폭꾼 우선
 const TURRET_BLOATER_PRIORITY := 0.25
 const PERSIST_KEY := "factory"
+const RECIPE_ROWS := 3  # 제작법이 이보다 많으면 기계 창에 바로 늘어놓지 않는다
 const PORT_HEIGHT := 0.55
 const TURRET_SCAN_SEC := 0.25
 const TURRET_SIGHT_MASK := 1 | 16
@@ -823,9 +824,11 @@ func panel_info(id: int, inv: Inventory, tech: TechState = null) -> Dictionary:
 		lines.append(L.t("필요 전력: %dW") % int(m.def["power_in"]))
 	if m.def.has("fuel"):
 		var fuels: PackedStringArray = []
+		var burn := m.fuel_left
 		for f: String in m.def["fuel"]:
 			fuels.append(L.t("%s(%d초)") % [ItemDB.get_display_name(f), int(m.def["fuel"][f])])
-		lines.append(L.t("연료: %s · 타는 중 %d초 남음") % [", ".join(fuels), ceili(m.fuel_left)])
+			burn += float(m.inputs.get(f, 0)) * float(m.def["fuel"][f])
+		lines.append(L.t("연료: %s · 넣은 연료로 %s 더 탐") % [", ".join(fuels), _clock(burn)])
 	if m.def.has("warmth_radius"):
 		lines.append(L.t("온기: 불이 타는 동안 반경 %dm 안에서 +%d°C") % [int(m.def["warmth_radius"]), int(m.def.get("warmth_c", 0))])
 	if m.def.has("trees"):
@@ -846,14 +849,12 @@ func panel_info(id: int, inv: Inventory, tech: TechState = null) -> Dictionary:
 	if m.def.has("station"):
 		var r := CraftingDB.get_recipe(m.recipe)
 		lines.append(L.t("제작법: %s ← %s (%d초)") % [CraftingDB.get_display_name(m.recipe), CraftingDB.describe_inputs(m.recipe), int(CraftingDB.recipe_time(m.recipe))])
-		if not r.is_empty() and MachineDB.recipes_for(m.type).size() > 1:
-			var rs := MachineDB.recipes_for(m.type)
-			var at := rs.find(m.recipe)
-			for step in range(1, rs.size()):
-				var nxt: String = rs[(at + step) % rs.size()]
-				if tech == null or tech.is_unlocked("recipes", nxt):
-					actions.append({"label": L.t("제작법 바꾸기 → %s") % CraftingDB.get_display_name(nxt), "kind": "recipe", "recipe": nxt})
-					break
+		if not r.is_empty():
+			var others := recipe_actions(id, inv, tech)
+			if others.size() > RECIPE_ROWS:  # 많으면 따로 목록을 연다
+				actions.append({"label": L.t("제작법 고르기 ▸ (%d가지)") % others.size(), "kind": "pick_recipe"})
+			else:
+				actions.append_array(others)
 	if m.def.has("ammo"):
 		lines.append(L.t("사거리 %dm · 한 발 피해 %d · 탄약 1개/발") % [int(m.def.get("range", 0)), int(m.def.get("damage", 0))])
 	if m.def.has("rain"):
@@ -927,6 +928,22 @@ func panel_info(id: int, inv: Inventory, tech: TechState = null) -> Dictionary:
 	if m.type != "power_pole" and (not m.def.has("capacity") or m.def.has("caretaker")):
 		actions.append({"label": L.t("끄기") if m.enabled else L.t("켜기"), "kind": "toggle"})
 	return {"title": title, "lines": lines, "actions": actions}
+
+
+## 이 기계에서 고를 수 있는(연구한) 다른 제작법 줄. 가진 재료로 바로 되는 것이 위.
+func recipe_actions(id: int, inv: Inventory, tech: TechState = null) -> Array:
+	var m: FactorySim.Machine = sim.machines.get(id)
+	var ready: Array = []
+	var rest: Array = []
+	if m == null:
+		return ready
+	for rid in MachineDB.recipes_for(m.type):
+		if rid == m.recipe or (tech != null and not tech.is_unlocked("recipes", rid)):
+			continue
+		var out: Dictionary = CraftingDB.get_recipe(rid).get("outputs", {})
+		var a := {"label": L.t("제작법 바꾸기 → %s  ←  %s") % [CraftingDB.get_display_name(rid), CraftingDB.describe_inputs(rid)], "kind": "recipe", "recipe": rid, "item": str(out.keys()[0]) if not out.is_empty() else ""}
+		(ready if inv != null and CraftingDB.has_inputs(inv, rid) else rest).append(a)
+	return ready + rest
 
 
 ## 자원 분류기: 나가는 컨베이어마다 어디로 무엇을 보내는지와, 맡을 아이템 바꾸기.

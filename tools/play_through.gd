@@ -25,6 +25,7 @@ var held := {}
 var skip := {}
 var base := Vector3.INF  # 기지 토대 가운데
 var fights := 0
+var _asked := {}
 var t0 := 0
 
 
@@ -106,14 +107,15 @@ func _run() -> void:
 		await stash()
 	for g in give.split(",", false):
 		p.inventory.add_item(g.get_slice(":", 0), int(g.get_slice(":", 1)))
+	await before_goals()
 	var last := ""
-	var tries := 0
+	var tried := 0
 	while p.objectives.active and not p.objectives.is_finished():
 		var o := p.objectives.current()
 		var id: String = o["id"]
-		tries = tries + 1 if id == last else 0
+		tried = tried + 1 if id == last else 0
 		last = id
-		if tries > 12:
+		if tried > 12:
 			say("!! 막힘: " + id)
 			await shot("stuck_" + id)
 			break
@@ -124,7 +126,7 @@ func _run() -> void:
 		await _care()
 		await stash()
 		await sleep_night()
-		say("-- 시도 %d: %s" % [tries, id])
+		say("-- 시도 %d: %s" % [tried, id])
 		if has_method("do_" + id):
 			await call("do_" + id)
 		else:
@@ -132,15 +134,35 @@ func _run() -> void:
 			break
 		if p.objectives.current().get("id", "") != id:
 			await shot("done_" + id)
-			if id == "bed":
+			if id == "bed" and not from_save:
 				await check_save()
+			await keep_save(id)
+	if p.objectives.is_finished():
+		await finale()
 	await wait(30)
 	await shot("end")
 	say("끝")
 	get_tree().quit()
 
 
+## 뒤쪽 도구(play_late.gd)가 채운다.
+func before_goals() -> void:
+	pass
+
+
+func finale() -> void:
+	pass
+
+
+var _beat := 0
+var _beat_frames := 0
+
+
 func _process(_delta: float) -> void:
+	if Time.get_ticks_msec() - _beat > 20000:  # 살아 있는지, 얼마나 빨리 도는지
+		say("박동: 초당 %d물리, 그리기 %s" % [(Engine.get_physics_frames() - _beat_frames) * 1000 / maxi(1, Time.get_ticks_msec() - _beat), RenderingServer.render_loop_enabled])
+		_beat = Time.get_ticks_msec()
+		_beat_frames = Engine.get_physics_frames()
 	if tough and p != null and is_instance_valid(p) and p.stats != null:
 		p.stats.health = 100.0
 		p.stats.bleeding = false
@@ -148,7 +170,8 @@ func _process(_delta: float) -> void:
 		(cm.get_parent().get_node("ZombieSpawner") as ZombieSpawner).enabled = false
 		cm.get_parent().get_node("ZombieSpawner").despawn_all()
 		for a: Animal in Animal.everyone.duplicate():
-			a.deactivate()
+			if a.type_id != "horse":
+				a.deactivate()
 
 
 func _bind() -> void:
@@ -176,11 +199,13 @@ func shot(what: String) -> void:
 	if not quiet.is_empty():
 		return
 	RenderingServer.render_loop_enabled = true
+	RenderingServer.viewport_set_active(get_viewport().get_viewport_rid(), true)
 	get_viewport().disable_3d = false
 	for i in 3:
 		await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
 	RenderingServer.render_loop_enabled = false
+	RenderingServer.viewport_set_active(get_viewport().get_viewport_rid(), false)
 	get_viewport().disable_3d = true  # 끄지 않으면 그리지 않을 때도 소프트웨어 렌더러에서 열 배 넘게 느리다
 	shot_no += 1
 	img.save_jpg("%s/%02d_%s.jpg" % [out_dir, shot_no, what], 0.85)
@@ -380,6 +405,24 @@ func flat(a: Vector3) -> float:
 	return Vector2(a.x - p.global_position.x, a.z - p.global_position.z).length()
 
 
+## 길찾기. 게임을 실제보다 빨리 돌리면 새 청크의 길이 늦게 이어지므로, 가까운데 끊겨 있으면 잠깐(실제 시간) 기다렸다 다시 찾는다.
+func _path(to: Vector3) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for k in 4:
+		out = NavigationServer3D.map_get_path(p.get_world_3d().navigation_map, p.global_position, to, true)
+		if flat(to) > 60.0 or (not out.is_empty() and Vector2(out[-1].x - to.x, out[-1].z - to.z).length() < 4.0) or _asked.has(Vector3i(to)):
+			break
+		release_all()
+		var until_ms := Time.get_ticks_msec() + 600
+		while Time.get_ticks_msec() < until_ms:
+			await wait(2)
+	_asked[Vector3i(to)] = true
+	if skip.has("trace"):
+		var near := NavigationServer3D.map_get_closest_point(p.get_world_3d().navigation_map, p.global_position)
+		print("길: 나 %s 바닥 %s → %s : %s" % [p.global_position.snappedf(0.1), near.snappedf(0.1), to.round(), Array(out).slice(0, 5).map(func(v: Vector3) -> Vector3: return v.snappedf(0.1))])
+	return out
+
+
 func go(to: Vector3, reach := 1.8, limit := 240.0) -> bool:
 	var spent := 0.0
 	var best := INF
@@ -399,11 +442,13 @@ func go(to: Vector3, reach := 1.8, limit := 240.0) -> bool:
 		again -= 0.1
 		if again <= 0.0:
 			again = 3.0
-			path = NavigationServer3D.map_get_path(p.get_world_3d().navigation_map, p.global_position, to, true)
+			path = await _path(to)
 			i = 1
 		while i < path.size() - 1 and flat(path[i]) < 0.6:
 			i += 1
 		var wp := path[i] if i < path.size() else to
+		if i >= path.size() - 1 and flat(wp) < 1.5 and flat(to) > reach + 3.0:  # 길이 물가에서 끝났으면 곧장 헤엄쳐 건넌다
+			wp = to
 		look(Vector3(wp.x, p.get_eye_position().y - 0.25, wp.z))
 		hold("move_forward", true)
 		hold("sprint", p.stats.stamina > (15.0 if p.is_sprinting else 60.0) and flat(to) > 10.0)
@@ -421,7 +466,18 @@ func go(to: Vector3, reach := 1.8, limit := 240.0) -> bool:
 			if stuck > 3.0 and fmod(stuck, 3.0) < 0.11:  # 옆으로 비켜 돌아간다
 				var side := "move_left" if fmod(stuck, 6.0) < 1.0 else "move_right"
 				hold("move_forward", false)
-				hold("move_back", true)
+				var wall: StructurePiece = null
+				for q: StructurePiece in bs.pieces.values():
+					if q.global_position.distance_to(p.global_position) < 2.6 and (wall == null or flat(q.global_position) < flat(wall.global_position)) and StructureDB.piece_class(q.type) == "wall":
+						wall = q
+				if wall != null:  # 벽에 바짝 붙으면 길의 시작이 벽 너머로 잡히므로 먼저 벽에서 물러난다
+					var out := p.global_position - wall.global_position
+					var n := wall.global_basis.z * signf(out.dot(wall.global_basis.z))
+					look(p.get_eye_position() + n * 5.0)
+					hold("move_forward", true)
+					await wait(40)
+					hold("move_forward", false)
+				hold("move_back", wall == null)
 				await wait(30)
 				hold("move_back", false)
 				hold(side, true)
@@ -984,6 +1040,16 @@ func check_save() -> void:
 	_compare("새 게임에서 불러오기", want)
 
 
+## 목표를 이룰 때마다 빠른 저장하고 저장 폴더를 out_dir/save_목표id로 베껴 둔다(뒤쪽을 이어서 다시 볼 때 play.sh의 FROM=).
+func keep_save(id: String) -> void:
+	await act("quick_save")
+	await wait(20)
+	var to := "%s/save_%s" % [out_dir, id]
+	DirAccess.make_dir_recursive_absolute(to)
+	for f in DirAccess.get_files_at("user://saves"):
+		DirAccess.copy_absolute(ProjectSettings.globalize_path("user://saves/" + f), to + "/" + f)
+
+
 func _digest() -> Dictionary:
 	var kinds := {}
 	for q: StructurePiece in bs.pieces.values():
@@ -1017,6 +1083,11 @@ func do_furnace() -> void:
 		await place_near("furnace")
 
 
+## 부품을 강화할 때 설 자리(뒤에 덧지은 칸은 그 앞에 선다).
+func upgrade_spot(_q: StructurePiece) -> Vector3:
+	return base
+
+
 func upgrade(tier: String, count: int) -> void:
 	if p.inventory.count_item("hammer") == 0:
 		await need({"wood": 8, "stone": 2})
@@ -1027,7 +1098,7 @@ func upgrade(tier: String, count: int) -> void:
 		if p.objectives.current().get("kind", "") != "tier":
 			return
 		await need(StructureDB.cost(q.type, tier))
-		await go(base, 0.6)
+		await go(base if q.global_position.distance_to(base) < 4.0 else upgrade_spot(q), 0.6)
 		if p.build.mode != BuildMode.Mode.HAMMER:
 			await act("toggle_hammer")
 			await wait(10)
@@ -1147,7 +1218,7 @@ func stash() -> void:
 		return
 	await shot("storage_before")
 	await panel_do("insert_all", "")
-	for item: String in ["gear", "metal_plate", "iron_ore", "wood", "stone", "cloth", "scrap_metal", "hammer"]:
+	for item: String in ["gear", "metal_plate", "iron_ore", "wood", "stone", "cloth", "scrap_metal", "hammer", "circuit", "copper_wire", "steel", "charcoal", "radio_parts", "ammo"]:
 		await panel_do("take", item)
 	await shot("storage_after")
 	await press(KEY_ESCAPE)

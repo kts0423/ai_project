@@ -206,19 +206,17 @@ func test_machine_recipes_respect_tech() -> void:
 	assert_eq(_last_note(), "연구 필요: 응급 처치")
 	player.tech.unlock("automation")
 	var m := fs.sim.get_machine(asm.piece_id)
-	var seen := {}
-	for i in 20:
-		seen[m.recipe] = true
-		var next := ""
-		for a: Dictionary in fs.panel_info(asm.piece_id, player.inventory, player.tech)["actions"]:
-			if a["kind"] == "recipe":
-				next = a["recipe"]
-		if next.is_empty():
-			break
-		assert_true(player.tech.is_unlocked("recipes", next), "잠긴 %s로 넘어가지 않음" % next)
-		assert_true(GameCommands.request_machine_recipe(player, asm, next), next)
+	var info: Dictionary = fs.panel_info(asm.piece_id, player.inventory, player.tech)
+	assert_true(info["actions"].any(func(a: Dictionary) -> bool: return a["kind"] == "pick_recipe"), "제작법이 많으면 고르기 줄 하나")
+	assert_false(info["actions"].any(func(a: Dictionary) -> bool: return a["kind"] == "recipe"), "바로 늘어놓지는 않음")
+	var seen := {m.recipe: true}
+	for a: Dictionary in fs.recipe_actions(asm.piece_id, player.inventory, player.tech):
+		seen[a["recipe"]] = true
+		assert_true(player.tech.is_unlocked("recipes", a["recipe"]), "잠긴 %s는 목록에 없음" % a["recipe"])
+	assert_true(GameCommands.request_machine_recipe(player, asm, "stone_axe"), "한 번에 고름")
+	assert_eq(m.recipe, "stone_axe")
 	for want in ["ammo", "pistol_ammo", "shotgun_shell", "bandage", "stone_axe"]:
-		assert_true(seen.has(want), "%s 순환에 포함" % want)
+		assert_true(seen.has(want), "%s 목록에 포함" % want)
 	for locked in ["first_aid_kit", "pipe_weapon", "barbed_bat"]:
 		assert_false(seen.has(locked), "%s 건너뜀" % locked)
 

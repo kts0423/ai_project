@@ -441,3 +441,17 @@ func test_save_and_load_in_train() -> void:
 	assert_almost(sys.t, t0, 0.01)
 	assert_almost(sys.fuel, 12.5, 0.01)
 	assert_true(sys.train.is_inside(player.global_position), "불러오면 열차 안에 그대로")
+
+
+## 역에 서면 다음 역이 아니라 선 역을 알려 준다(조금 지나쳐 서도).
+func test_stopped_at_names_the_station() -> void:
+	_start()
+	var id: String = sys.map.nearest_station(sys.t)["id"]
+	sys.v = 0.0
+	sys.t += 5.0
+	assert_eq(sys.stopped_at().get("id", ""), id, "5m 지나쳐도 그 역")
+	sys.v = 6.0
+	assert_true(sys.stopped_at().is_empty(), "달리는 중에는 없음")
+	sys.v = 0.0
+	sys.t += 30.0
+	assert_true(sys.stopped_at().is_empty(), "승강장에서 멀면 없음")

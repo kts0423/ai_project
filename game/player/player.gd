@@ -389,6 +389,7 @@ func on_mounted(horse: Animal) -> void:
 	$CollisionShape3D.position.y = STAND_HEIGHT * 0.5
 	collision_mask = 0  # 몸은 말이 옮긴다
 	rotation.y = horse.rotation.y
+	build.refresh_mode()
 	_update_focus()
 
 
@@ -397,6 +398,7 @@ func on_dismounted(at: Vector3, speed: Vector3) -> void:
 	collision_mask = BODY_MASK
 	global_position = at
 	velocity = speed
+	build.refresh_mode()
 
 
 ## 광선 판정에서 뺄 것: 내 몸과 타고 있는 말.

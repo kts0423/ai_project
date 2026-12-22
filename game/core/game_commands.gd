@@ -320,7 +320,7 @@ func request_analyze(player: Node, recipe: String) -> bool:
 		return false
 	var c := BlueprintDB.analyze_cost(recipe)
 	if not _has_all(player, c):
-		EventBus.notification.emit(L.t("재료 부족: %s") % StructureDB.cost_text(c))
+		EventBus.notification.emit(L.t("재료 부족: %s") % _lack_text(player, c))
 		return false
 	_take_all(player, c)
 	_finish_learning(player, recipe)
@@ -597,7 +597,7 @@ func request_research(player: Node, tech_id: String) -> bool:
 		return false
 	var c: Dictionary = TechDB.get_tech(tech_id)["cost"]
 	if not _has_all(player, c):
-		EventBus.notification.emit(L.t("재료 부족: %s") % StructureDB.cost_text(c))
+		EventBus.notification.emit(L.t("재료 부족: %s") % _lack_text(player, c))
 		return false
 	_take_all(player, c)
 	player.tech.unlock(tech_id)
@@ -621,7 +621,7 @@ func request_upgrade_bench(player: Node) -> bool:
 		EventBus.notification.emit(L.t("더 키울 수 없습니다"))
 		return false
 	if not _has_all(player, nxt["cost"]):
-		EventBus.notification.emit(L.t("재료 부족: %s") % StructureDB.cost_text(nxt["cost"]))
+		EventBus.notification.emit(L.t("재료 부족: %s") % _lack_text(player, nxt["cost"]))
 		return false
 	_take_all(player, nxt["cost"])
 	var made := fs.building().swap_machine(bench, str(nxt["type"]))
@@ -925,6 +925,16 @@ func _has_all(player: Node, c: Dictionary) -> bool:
 	return true
 
 
+## 모자란 재료만 "가진 수/필요한 수"로.
+func _lack_text(player: Node, c: Dictionary) -> String:
+	var out: PackedStringArray = []
+	for item: String in c:
+		var have: int = player.inventory.count_item(item)
+		if have < int(c[item]):
+			out.append("%s %d/%d" % [ItemDB.get_display_name(item), have, int(c[item])])
+	return ", ".join(out)
+
+
 func _take_all(player: Node, c: Dictionary) -> void:
 	for k: String in c:
 		player.inventory.remove_item(k, int(c[k]))
@@ -951,7 +961,7 @@ func request_place(player: Node, type: String, aim: Dictionary, rot_steps := 0) 
 	var tier := StructureDB.first_tier(type)
 	var c := StructureDB.cost(type, tier)
 	if not _has_all(player, c):
-		out["reason"] = L.t("재료 부족: %s") % StructureDB.cost_text(c)
+		out["reason"] = L.t("재료 부족: %s") % _lack_text(player, c)
 		EventBus.notification.emit(out["reason"])
 		return out
 	_take_all(player, c)
@@ -988,7 +998,7 @@ func request_upgrade(player: Node, piece: Node, tier := "") -> bool:
 		return false
 	var c := StructureDB.cost(piece.type, nt)
 	if not _has_all(player, c):
-		EventBus.notification.emit(L.t("재료 부족: %s") % StructureDB.cost_text(c))
+		EventBus.notification.emit(L.t("재료 부족: %s") % _lack_text(player, c))
 		return false
 	_take_all(player, c)
 	piece.set_tier(nt)
@@ -1019,7 +1029,7 @@ func request_repair(player: Node, piece: Node) -> bool:
 		EventBus.notification.emit(L.t("수리할 필요가 없습니다"))
 		return false
 	if not _has_all(player, c):
-		EventBus.notification.emit(L.t("재료 부족: %s") % StructureDB.cost_text(c))
+		EventBus.notification.emit(L.t("재료 부족: %s") % _lack_text(player, c))
 		return false
 	_take_all(player, c)
 	piece.repair_full()
@@ -1376,7 +1386,7 @@ func request_link(player: Node, from: Node, to: Node) -> Dictionary:
 		return out
 	var c: Dictionary = ev["cost"]
 	if not _has_all(player, c):
-		out["reason"] = L.t("재료 부족: %s") % StructureDB.cost_text(c)
+		out["reason"] = L.t("재료 부족: %s") % _lack_text(player, c)
 		EventBus.notification.emit(out["reason"])
 		return out
 	_take_all(player, c)

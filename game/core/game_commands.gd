@@ -223,6 +223,31 @@ func request_start_generator(player: Node, gen: Node) -> bool:
 	return true
 
 
+## 발전소 조작 장치: 투입구는 필요한 물건을 넣고, 밸브는 열고, 조작대는 준비가 끝났으면 시동을 건다.
+func request_use_device(player: Node, dev: Node) -> bool:
+	if not _alive(player) or not is_instance_valid(dev) or not dev is FacilityDevice or not _in_reach(player, dev):
+		return false
+	var sys := FacilitySystem.find(get_tree())
+	if sys == null or sys.power(dev.facility) != FacilitySystem.POWER_OFF or dev.is_done():
+		return false
+	if dev.kind == "lever":
+		if not sys.missing_steps(dev.facility).is_empty():
+			EventBus.notification.emit(dev.get_interaction_prompt())
+			return false
+		return sys.start_generator(dev.facility)
+	var needs := sys.step_needs(dev.facility, dev.step)
+	for id: String in needs:
+		if player.inventory.count_item(id) < int(needs[id]):
+			EventBus.notification.emit(L.t("%s가 필요합니다") % ("%s %d" % [ItemDB.get_display_name(id), int(needs[id])]))
+			return false
+	for id: String in needs:
+		player.inventory.remove_item(id, int(needs[id]))
+	sys.do_step(dev.facility, dev.step)
+	Sfx.play("build_place", dev.global_position + Vector3.UP)
+	EventBus.noise_emitted.emit(dev.global_position, BUILD_NOISE)
+	return true
+
+
 ## 인벤토리 칸 옮기기(빠른 칸 정리). 같은 물건이면 합치고 다르면 맞바꾼다.
 func request_move_slot(player: Node, from: int, to: int) -> bool:
 	return _alive(player) and player.inventory.move_slot(from, to)

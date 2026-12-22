@@ -16,6 +16,7 @@ const STATUS_TEXT := {
 	"calm": "바람이 약함", "watching": "살피는 중", "no_door": "가까운 문 없음", "standby": "어두워지면 켜짐",
 	"detected": "좀비 감지", "live": "전기 흐름", "armed": "센서 대기", "ringing": "경보 울림", "no_sensor": "센서 없음",
 	"no_tree": "가까운 나무 없음", "no_river": "가까운 강 없음",
+	"no_road": "가까운 도로 없음", "no_grid": "전기 안 들어옴",
 	"repairing": "고치는 중", "no_material": "재료 부족", "waiting_calm": "공격이 멎기를 기다림",
 	"growing": "자라는 중", "thirsty": "물 부족", "no_seed": "씨감자 없음", "": "",
 }
@@ -516,13 +517,19 @@ func _wants_power(m: Machine) -> bool:
 	return true
 
 
-## 태양광·풍력이 지금 만드는 전기(W).
+## 섬 전력망에 전기가 들어오는지(발전소가 도는지). FactorySystem이 적는다.
+var grid_on := false
+
+
+## 태양광·풍력·전력 인입함이 지금 내는 전기(W).
 func free_output(m: Machine, solar: float, wind: float) -> float:
 	var out := float(m.def.get("power_out", 0.0))
 	if bool(m.def.get("solar", false)):
 		return out * clampf(solar, 0.0, 1.0)
 	if bool(m.def.get("wind", false)):
 		return out * clampf(wind * m.site, 0.0, 1.0)
+	if m.def.has("grid"):
+		return out if grid_on and m.site > 0.0 else 0.0
 	return out
 
 
@@ -576,6 +583,8 @@ func _update_power(dt: float, solar: float, wind: float) -> void:
 				m.status = "off" if not m.enabled else ("working" if solar > 0.01 else "night")
 			elif bool(m.def.get("wind", false)):
 				m.status = "off" if not m.enabled else ("working" if wind * m.site > 0.05 else "calm")
+			elif m.def.has("grid"):
+				m.status = "off" if not m.enabled else ("no_road" if m.site <= 0.0 else ("working" if grid_on else "no_grid"))
 			elif m.def.has("fuel") or (m.def.has("battery") and not m.enabled):
 				m.status = "off"
 

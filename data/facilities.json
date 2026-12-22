@@ -1,5 +1,5 @@
 {
-	"_comment": "큰 시설(월드 판 4~, FacilityGen). 섬마다 시드로 자리를 정해 하나씩 둔다. 좌표는 시설 기준(m): 가운데가 원점, +Z = 도로와 정문 쪽. half = 담장 안쪽을 포함한 땅의 반크기, margin = 그 밖으로 더 평평한 폭, falloff = 원래 땅으로 이어지는 비탈 폭, gap = 도로 길가와 시설 땅 사이, place = 자리 조건(start_dist 시작점에서 거리, max_grade 앞 도로 기울기, max_cut 땅을 깎거나 메우는 최대 높이).",
+	"_comment": "큰 시설(월드 판 4~, FacilityGen). 섬마다 시드로 자리를 정해 하나씩 둔다. 좌표는 시설 기준(m): 가운데가 원점, +Z = 도로와 정문 쪽. half = 담장 안쪽을 포함한 땅의 반크기, margin = 그 밖으로 더 평평한 폭, falloff = 원래 땅으로 이어지는 비탈 폭, gap = 도로 길가와 시설 땅 사이, place = 자리 조건(start_dist 시작점에서 거리, max_grade 앞 도로 기울기, max_cut 땅을 깎거나 메우는 최대 높이, near_weight 멀수록 덜 고르는 정도).",
 	"military": {
 		"name": "군사시설",
 		"since_world": 4,
@@ -12,7 +12,7 @@
 		"place": {"start_dist": [650.0, 2600.0], "max_grade": 0.05, "max_cut": 6.5, "town_gap": 40.0},
 		"ground": "#77705f",
 		"wander_multiplier": 0.4,
-		"power": {"_comment": "비상 발전기: seconds 동안 버티면 무기고가 열린다. noise = 사이렌이 들리는 거리, waves = [시동 뒤 초, {종류: 수}], leave_distance보다 멀어지면 꺼짐", "seconds": 60.0, "noise": 130.0, "leave_distance": 95.0, "waves": [[1.0, {"walker": 3, "soldier": 2}], [16.0, {"runner": 3, "soldier": 2}], [32.0, {"walker": 3, "soldier": 3, "screamer": 1}], [46.0, {"runner": 3, "armored": 1}]]},
+		"power": {"_comment": "비상 발전기: seconds 동안 버티면 무기고가 열린다. noise = 사이렌이 들리는 거리, waves = [시동 뒤 초, {종류: 수}], leave_distance보다 멀어지면 꺼짐", "texts": {"start": "발전기 시동! 무기고가 열릴 때까지 %d초 버티세요", "tick": "무기고 개방까지 %d초", "done": "무기고가 열렸습니다", "stop": "발전기가 멈췄습니다. 다시 시동을 걸어야 합니다"}, "seconds": 60.0, "noise": 130.0, "leave_distance": 95.0, "waves": [[1.0, {"walker": 3, "soldier": 2}], [16.0, {"runner": 3, "soldier": 2}], [32.0, {"walker": 3, "soldier": 3, "screamer": 1}], [46.0, {"runner": 3, "armored": 1}]]},
 		"residents": [
 			["soldier", -2.5, 31.0], ["soldier", 4.5, 27.0], ["walker", 11.0, 30.0], ["soldier", -9.0, 3.5], ["soldier", 7.0, -4.0], ["armored", 0.0, -14.5],
 			["soldier", -37.5, 27.0], ["walker", -37.5, 18.5], ["soldier", -37.5, 5.0], ["walker", -37.5, -2.5], ["runner", -28.5, 9.0],
@@ -30,7 +30,7 @@
 			{"type": "med_tent", "pos": [20.5, 26.5], "yaw_deg": 0},
 			{"type": "med_tent", "pos": [32.0, 28.0], "yaw_deg": 180},
 			{"type": "generator", "pos": [17.0, -30.5], "yaw_deg": 0},
-			{"type": "radio_mast", "pos": [-14.0, -31.5], "yaw_deg": 0},
+			{"type": "radio_mast", "pos": [-14.0, -31.5], "yaw_deg": 0, "far": true},
 			{"type": "tower", "pos": [-45.0, 34.2], "yaw_deg": 180},
 			{"type": "tower", "pos": [45.0, 34.2], "yaw_deg": 180},
 			{"type": "tower", "pos": [45.0, -34.0], "yaw_deg": 0}
@@ -67,6 +67,65 @@
 		],
 		"vehicles": [
 			["army_truck", 34.5, 12.0, 92], ["army_pickup", 35.5, 0.0, 86], ["army_truck", -7.5, 17.5, 158], ["army_pickup", 19.5, 5.5, 35], ["army_truck", -2.2, 47.8, 62]
+		]
+	},
+	"power_plant": {
+		"name": "발전소",
+		"since_world": 5,
+		"color": "#e0b43c",
+		"half": [58.0, 46.0],
+		"margin": 2.5,
+		"falloff": 16.0,
+		"gap": 14.0,
+		"driveway": 4.0,
+		"place": {"start_dist": [500.0, 2600.0], "max_grade": 0.05, "max_cut": 7.0, "town_gap": 40.0, "near_weight": 0.0015},
+		"ground": "#6c675b",
+		"wander_multiplier": 0.4,
+		"power": {"_comment": "발전소 시동: steps(준비)를 마치고 조작대를 쓰면 seconds 동안 버틴 뒤 run_days일 동안 돈다. at = 사이렌이 울리는 건물", "at": "turbine_hall", "run_days": 4.0,
+			"steps": [{"id": "fuel", "name": "연료 넣기", "needs": {"charcoal": 15}}, {"id": "valve", "name": "증기 밸브 열기"}],
+			"texts": {"start": "보일러 점화! 터빈이 돌 때까지 %d초 버티세요", "tick": "터빈 가동까지 %d초", "done": "발전소가 돌기 시작했습니다. 섬 전체에 전기가 들어옵니다", "stop": "보일러가 꺼졌습니다. 다시 시동을 걸어야 합니다", "end": "발전소의 연료가 떨어져 멈췄습니다"},
+			"seconds": 75.0, "noise": 150.0, "leave_distance": 110.0, "waves": [[1.0, {"walker": 3, "worker": 3}], [18.0, {"runner": 3, "worker": 2}], [36.0, {"worker": 4, "screamer": 1}], [54.0, {"runner": 3, "bloater": 2, "worker": 2}]]},
+		"residents": [
+			["worker", 2.5, 34.0], ["walker", -6.0, 28.0], ["worker", 11.0, 31.0], ["worker", -22.0, 27.0], ["runner", -15.0, 20.0], ["worker", 3.0, 6.0],
+			["worker", -4.0, -13.0], ["worker", 5.5, -9.0], ["walker", -14.0, -10.0], ["brute", -4.0, -3.0], ["worker", -24.0, -10.0], ["worker", -21.5, -18.0],
+			["worker", -40.5, 24.0], ["walker", -36.5, 1.0], ["bloater", -41.0, 9.0], ["worker", 16.0, 13.0], ["worker", 12.5, 9.5], ["walker", 24.0, 20.0],
+			["worker", 36.0, 9.5], ["worker", 30.0, 9.0], ["worker", 34.0, 33.0], ["runner", 27.0, 36.0], ["walker", -38.0, -22.0], ["worker", 27.5, -10.0]
+		],
+		"buildings": [
+			{"type": "guardhouse", "pos": [7.2, 39.6], "yaw_deg": 180},
+			{"type": "turbine_hall", "pos": [-4.0, -14.0], "yaw_deg": 0, "far": true},
+			{"type": "boiler_house", "pos": [-26.0, -14.0], "yaw_deg": 0, "far": true},
+			{"type": "chimney", "pos": [-26.0, -32.0], "yaw_deg": 0, "far": true},
+			{"type": "cooling_tower", "pos": [40.0, -26.0], "yaw_deg": 0, "far": true},
+			{"type": "cooling_tower", "pos": [17.0, -33.0], "yaw_deg": 20, "far": true},
+			{"type": "coal_yard", "pos": [-44.0, 8.0], "yaw_deg": 0},
+			{"type": "control_room", "pos": [16.0, 13.0], "yaw_deg": 0},
+			{"type": "substation", "pos": [36.0, 3.0], "yaw_deg": 0},
+			{"type": "fuel_tanks", "pos": [-48.0, -26.0], "yaw_deg": 0},
+			{"type": "workshop", "pos": [36.0, 33.0], "yaw_deg": -90},
+			{"type": "pylon", "pos": [51.5, 5.0], "yaw_deg": 0, "far": true}
+		],
+		"paving": [
+			{"rect": [-4.0, 4.0, 4.0, 46.0], "tone": "asphalt"},
+			{"rect": [-17.0, -7.0, 10.0, 4.0], "tone": "slab"},
+			{"rect": [-34.0, -7.0, -17.0, 0.0], "tone": "asphalt"},
+			{"rect": [10.0, -3.0, 26.0, 3.0], "tone": "asphalt"},
+			{"rect": [-32.0, 20.0, -4.0, 36.0], "tone": "asphalt"},
+			{"rect": [4.0, 22.0, 31.0, 29.0], "tone": "asphalt"}
+		],
+		"fence": {"style": "metal", "inset": 1.6, "gate_half": 4.2, "breaches": [["left", 30.0, 2.4], ["back", -8.0, 3.0], ["right", 20.0, 1.8]]},
+		"sandbags": [],
+		"props": [
+			["street_light", -5.6, 30.0, 90], ["street_light", 5.6, 16.0, -90], ["street_light", -18.0, 3.0, 180], ["street_light", 10.5, 4.4, 180], ["street_light", -33.5, 19.0, 0], ["street_light", 26.0, 30.5, 180], ["street_light", -35.0, -8.5, 90],
+			["container_red", -27.0, 33.6, 3], ["container_green", -20.0, 34.0, -4], ["container_green", 47.0, 20.0, 90], ["container_red", 47.4, 26.2, 88],
+			["barrier", -6.2, 47.6, 10], ["barrier_low", 3.0, 48.4, -14], ["cone_striped", 0.4, 47.4, 0], ["cone_striped", -1.8, 48.0, 0],
+			["pallet", 8.0, 22.8, 15], ["pallet", 8.8, 21.2, 60], ["pallet_broken", -13.0, 9.0, 40], ["pallet", 28.0, 40.0, 5], ["pallet", 29.6, 40.4, 80],
+			["barrel", -43.0, -20.0, 0], ["barrel", -42.2, -20.6, 40], ["barrel", -42.8, -21.4, 80], ["barrel", 12.4, -4.6, 0], ["barrel", 13.3, -4.9, 30], ["barrel", 29.0, 25.6, 0],
+			["pipes", -12.5, 12.0, 10], ["pipes", -14.0, 13.6, 14], ["pipes", 28.0, -13.0, 80], ["wheels_stack", 29.4, 38.0, 0], ["wheels_stack", -9.0, 34.0, 0],
+			["cinder_block", -10.0, 10.0, 10], ["cinder_block", -9.2, 10.8, 60], ["trash_bags", 10.0, 36.4, 0], ["trash_bag", 22.6, 9.0, 70], ["hydrant", -5.4, 7.0, 0], ["water_tower", -39.0, 36.0, 0]
+		],
+		"vehicles": [
+			["car_truck", -12.0, 25.0, 88], ["car_pickup", -26.0, 26.0, 4], ["car_pickup", 25.0, 25.0, 80], ["car_truck", -30.0, 3.6, 95], ["car_sports", -19.5, 30.5, -88]
 		]
 	}
 }

@@ -102,6 +102,8 @@ func step(delta: float) -> void:
 	_pick_left -= delta
 	if _pick_left <= 0.0:
 		_pick_left = PICK_INTERVAL
+		var sys := FacilitySystem.find(get_tree()) if is_inside_tree() else null
+		_apply_grid(chunks, sys != null and sys.grid_on())
 		_pick(chunks)
 	_apply()
 
@@ -117,6 +119,20 @@ func _focus() -> Variant:
 		return focus_override
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	return cam.global_position if cam != null else null
+
+
+## 발전소가 돌면 꺼졌거나 깜빡이던 가로등도 모두 켜지고, 멈추면 원래대로 돌아간다.
+func _apply_grid(chunks: Array, grid: bool) -> void:
+	for c: Node in chunks:
+		for lamp: Dictionary in (c as TerrainChunk).lamps:
+			var own: int = lamp.get("own_state", lamp["state"])
+			var want := ON if grid else own
+			if lamp["state"] == want:
+				continue
+			lamp["own_state"] = own
+			lamp["state"] = want
+			lamp["value"] = 0.0 if want == BROKEN else 1.0
+			(lamp["mmi"] as MultiMeshInstance3D).multimesh.set_instance_custom_data(lamp["index"], custom_data(lamp))
 
 
 func _update_flicker(chunks: Array) -> void:

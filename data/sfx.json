@@ -47,6 +47,7 @@
 		"door": {"files": ["door"], "volume_db": -8.0, "pitch_var": 0.06, "max_distance": 20.0},
 		"zap": {"files": ["zap_1", "zap_2"], "volume_db": -7.0, "pitch_var": 0.1, "max_distance": 30.0},
 		"siren": {"files": ["siren"], "volume_db": -3.0, "pitch_var": 0.0, "max_distance": 90.0},
+		"turbine_hall": {"files": ["turbine_loop"], "volume_db": -7.0, "pitch_var": 0.0, "max_distance": 60.0, "loop": true},
 		"turbine": {"files": ["turbine_loop"], "volume_db": -16.0, "pitch_var": 0.0, "max_distance": 30.0, "loop": true},
 		"generator": {"files": ["generator_loop"], "volume_db": -14.0, "pitch_var": 0.0, "max_distance": 22.0, "loop": true},
 		"pickup": {"files": ["pickup"], "volume_db": -12.0, "pitch_var": 0.05, "ui": true},

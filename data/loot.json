@@ -69,6 +69,22 @@
 			{"item": "painkillers", "weight": 3, "min": 1, "max": 2}, {"item": "splint", "weight": 2, "min": 1, "max": 1},
 			{"item": "first_aid_kit", "weight": 1, "min": 1, "max": 1}, {"item": "antibiotics", "weight": 2, "min": 1, "max": 1}
 		]},
+		"electrical": {"rolls": [2, 3], "empty_chance": 0.1, "entries": [
+			{"item": "copper_wire", "weight": 6, "min": 1, "max": 3},
+			{"item": "scrap_metal", "weight": 3, "min": 2, "max": 4},
+			{"item": "radio_parts", "weight": 2, "min": 1, "max": 2},
+			{"item": "metal_plate", "weight": 2, "min": 1, "max": 2}
+		]},
+		"plant_parts": {"rolls": [2, 4], "empty_chance": 0.1, "entries": [
+			{"item": "metal_plate", "weight": 4, "min": 2, "max": 5},
+			{"item": "scrap_metal", "weight": 4, "min": 3, "max": 7},
+			{"item": "charcoal", "weight": 3, "min": 3, "max": 8},
+			{"item": "copper_wire", "weight": 2, "min": 1, "max": 2},
+			{"item": "pipe", "weight": 2, "min": 1, "max": 1},
+			{"item": "repair_kit", "weight": 2, "min": 1, "max": 1},
+			{"item": "sulfur", "weight": 1, "min": 2, "max": 5},
+			{"item": "work_boots", "weight": 1, "min": 1, "max": 1}
+		]},
 		"army_ammo": {"rolls": [2, 3], "empty_chance": 0.1, "entries": [
 			{"item": "rifle_ammo", "weight": 5, "min": 6, "max": 14},
 			{"item": "pistol_ammo", "weight": 4, "min": 10, "max": 24},
@@ -131,6 +147,8 @@
 		"car_sports": {"name": "승용차", "table": "car", "size": [2.68, 1.86, 5.66], "color": "#7a6a3a", "view_distance": 170},
 		"car_pickup": {"name": "픽업트럭", "table": "car", "size": [2.32, 1.85, 5.18], "color": "#4f6a7a", "view_distance": 170},
 		"car_truck": {"name": "화물 트럭", "table": "car", "size": [2.7, 2.88, 5.25], "color": "#7a7a4f", "view_distance": 170},
+		"electric_cabinet": {"name": "배전함", "table": "electrical", "size": [0.94, 1.88, 0.48], "color": "#77806f"},
+		"parts_crate": {"name": "부품 상자", "table": "plant_parts", "size": [1.16, 0.78, 0.76], "color": "#8a6a43"},
 		"ammo_crate": {"name": "탄약 상자", "table": "army_ammo", "size": [0.98, 0.47, 0.55], "color": "#4d5436", "view_distance": 60},
 		"weapon_rack": {"name": "무기 거치대", "table": "armory", "size": [1.7, 1.9, 0.5], "color": "#4d5436"},
 		"army_locker": {"name": "관물대", "table": "army_kit", "size": [0.9, 1.9, 0.5], "color": "#5b6146"},

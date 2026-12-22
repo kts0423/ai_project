@@ -102,9 +102,8 @@ func test_every_seed_gets_a_flat_reachable_base() -> void:
 
 ## 예전 저장(판 3)에는 시설이 없고 지형도 그대로다.
 func test_old_worlds_keep_their_ground() -> void:
-	var g4 := TerrainGen.new(cfg)
+	var g4 := TerrainGen.new(cfg, {}, 4)
 	var g3 := TerrainGen.new(cfg, {}, 3)
-	assert_eq(TerrainGen.LATEST_WORLD, 4)
 	assert_eq(g3.facilities().size(), 0)
 	assert_eq(TerrainGen.new(cfg, {}, 2).facilities().size(), 0)
 	var b: Dictionary = g4.facilities()[0]
@@ -422,7 +421,7 @@ func test_map_shows_the_base() -> void:
 	view.set_gen(g)
 	view.finish_now()
 	await process_frames(3)
-	assert_eq(view._facilities.size(), 1)
+	assert_eq(view._facilities.size(), g.facilities().size())
 	assert_eq(str(view._facilities[0]["name"]), "군사시설")
 
 

@@ -110,6 +110,37 @@
 				{"shape": "box", "size": [0.2, 0.06, 0.01], "pos": [0, 0.84, 0.318], "color": "#c79d2c"}
 			]}
 		]},
+		"electric_cabinet": {"parts": [
+			{"primitive": [
+				{"shape": "box", "size": [0.9, 1.75, 0.42], "pos": [0, 0.95, -0.02], "color": "#77806f", "metallic": 0.3, "roughness": 0.55},
+				{"shape": "box", "size": [0.94, 0.1, 0.46], "pos": [0, 0.05, 0], "color": "#2a2d2c"},
+				{"shape": "box", "size": [0.94, 0.06, 0.48], "pos": [0, 1.85, 0], "color": "#5e6659", "metallic": 0.3, "roughness": 0.55},
+				{"shape": "box", "size": [0.41, 1.6, 0.03], "pos": [-0.215, 0.95, 0.2], "color": "#86907d", "metallic": 0.3, "roughness": 0.5},
+				{"shape": "box", "size": [0.41, 1.6, 0.03], "pos": [0.215, 0.95, 0.2], "color": "#86907d", "metallic": 0.3, "roughness": 0.5},
+				{"shape": "box", "size": [0.22, 0.2, 0.01], "pos": [-0.215, 1.45, 0.22], "color": "#d8b02c"},
+				{"shape": "box", "size": [0.05, 0.12, 0.012], "pos": [-0.205, 1.46, 0.224], "rot_deg": [0, 0, -18], "color": "#1c1c1a"},
+				{"shape": "box", "size": [0.05, 0.05, 0.012], "pos": [0.12, 1.5, 0.22], "color": "#c23a2a"},
+				{"shape": "box", "size": [0.05, 0.05, 0.012], "pos": [0.215, 1.5, 0.22], "color": "#3fa34d"},
+				{"shape": "box", "size": [0.05, 0.05, 0.012], "pos": [0.31, 1.5, 0.22], "color": "#d8b02c"},
+				{"shape": "box", "size": [0.26, 0.02, 0.01], "pos": [-0.215, 0.36, 0.22], "color": "#33372f"},
+				{"shape": "box", "size": [0.26, 0.02, 0.01], "pos": [-0.215, 0.42, 0.22], "color": "#33372f"},
+				{"shape": "box", "size": [0.26, 0.02, 0.01], "pos": [0.215, 0.36, 0.22], "color": "#33372f"},
+				{"shape": "box", "size": [0.26, 0.02, 0.01], "pos": [0.215, 0.42, 0.22], "color": "#33372f"},
+				{"shape": "box", "size": [0.03, 0.2, 0.03], "pos": [0.05, 0.95, 0.23], "color": "#b7b8b0", "metallic": 0.8, "roughness": 0.35}
+			]}
+		]},
+		"parts_crate": {"parts": [
+			{"primitive": [
+				{"shape": "box", "size": [1.1, 0.6, 0.7], "pos": [0, 0.4, 0], "color": "#8a6a43", "roughness": 0.95},
+				{"shape": "box", "size": [1.16, 0.08, 0.76], "pos": [0, 0.74, 0], "color": "#9c7a4e", "roughness": 0.95},
+				{"shape": "box", "size": [0.12, 0.1, 0.72], "pos": [-0.4, 0.05, 0], "color": "#6f5435", "roughness": 0.95},
+				{"shape": "box", "size": [0.12, 0.1, 0.72], "pos": [0.4, 0.05, 0], "color": "#6f5435", "roughness": 0.95},
+				{"shape": "box", "size": [0.09, 0.62, 0.74], "pos": [-0.46, 0.4, 0], "color": "#6f5435", "roughness": 0.95},
+				{"shape": "box", "size": [0.09, 0.62, 0.74], "pos": [0.46, 0.4, 0], "color": "#6f5435", "roughness": 0.95},
+				{"shape": "box", "size": [0.34, 0.22, 0.01], "pos": [0, 0.42, 0.352], "color": "#d9d2b8"},
+				{"shape": "box", "size": [0.2, 0.05, 0.012], "pos": [0, 0.45, 0.356], "color": "#b0432e"}
+			]}
+		]},
 		"weapon_rack": {"parts": [
 			{"primitive": [
 				{"shape": "box", "size": [1.7, 1.9, 0.06], "pos": [0, 0.95, -0.2], "color": "#5b6146"},
@@ -178,6 +209,15 @@
 			"stalker": {"model": "basic", "tint": "#b8bcd0", "texture": "quaternius_zombies/variants/basic_stalker.png", "attach": [
 				{"bone": "Head", "radius": 0.05, "pos": [-0.15, 1.38, -0.335], "color": "#ffd27a", "glow": 2.5},
 				{"bone": "Head", "radius": 0.05, "pos": [0.15, 1.38, -0.335], "color": "#ffd27a", "glow": 2.5}
+			]},
+			"worker": {"model": "basic", "tint": "#d0ccc0", "texture": "quaternius_zombies/variants/basic_worker.png", "attach": [
+				{"bone": "Head", "radius": 0.45, "scale": [1.0, 0.72, 1.02], "pos": [0, 1.58, 0.02], "color": "#d9a71f", "roughness": 0.45},
+				{"bone": "Head", "size": [0.86, 0.04, 1.02], "pos": [0, 1.54, -0.06], "color": "#c4951a", "roughness": 0.45},
+				{"bone": "Head", "size": [0.09, 0.05, 0.86], "pos": [0, 1.9, 0.02], "color": "#e6bd4a", "roughness": 0.45},
+				{"bone": "Torso", "size": [0.5, 0.42, 0.05], "pos": [0, 0.88, -0.13], "rot_deg": [-3, 0, 0], "color": "#d0641e", "roughness": 0.95},
+				{"bone": "Torso", "size": [0.48, 0.46, 0.05], "pos": [0, 0.9, 0.25], "color": "#d0641e", "roughness": 0.95},
+				{"bone": "Torso", "size": [0.51, 0.06, 0.055], "pos": [0, 0.84, -0.135], "rot_deg": [-3, 0, 0], "color": "#e3e0c4", "roughness": 0.6},
+				{"bone": "Torso", "size": [0.49, 0.06, 0.055], "pos": [0, 0.84, 0.255], "color": "#e3e0c4", "roughness": 0.6}
 			]},
 			"soldier": {"model": "basic", "tint": "#c8ccc0", "texture": "quaternius_zombies/variants/basic_soldier.png", "attach": [
 				{"bone": "Head", "radius": 0.45, "scale": [1.0, 0.76, 1.04], "pos": [0, 1.57, 0.02], "color": "#4b5038", "roughness": 0.85},

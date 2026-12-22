@@ -1,4 +1,4 @@
-## 먼 풍경(월드 판 3): 청크가 올라오는 거리 밖의 섬 전체와 바다를 성긴 메시로 보여 준다.
+## 먼 풍경(월드 판 3): 청크가 올라오는 거리 밖의 섬 전체와 바다, 시설의 높은 건물을 성긴 메시로 보여 준다.
 ## 그리기 전용이라 충돌·길찾기·저장이 없다. 올라온 청크 자리는 작은 마스크 그림(청크 하나 = 한 칸)으로 가린다.
 class_name Horizon
 extends Node3D
@@ -16,6 +16,7 @@ var _side := 0
 var _dirty := false
 var _land: MeshInstance3D
 var _ocean: MeshInstance3D
+var landmarks := {}  # 청크 -> [Node3D] 굴뚝·냉각탑처럼 멀리서도 보이는 건물
 
 
 func _init() -> void:
@@ -29,6 +30,7 @@ func setup(gen: TerrainGen) -> void:
 		c.queue_free()
 	_land = null
 	_ocean = null
+	landmarks.clear()
 	if gen.island == null:
 		_side = 0
 		return
@@ -69,7 +71,26 @@ func setup(gen: TerrainGen) -> void:
 	_ocean.position = Vector3(isl.center.x, isl.sea - 0.03, isl.center.y)
 	_ocean.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_ocean)
+	for e: Dictionary in FacilityGen.landmarks(gen):
+		_add_landmark(e)
 	_dirty = true
+
+
+func _add_landmark(e: Dictionary) -> void:
+	var holder := Node3D.new()
+	holder.name = "Landmark_%s" % e["data"]["type"]
+	holder.transform = e["xform"]
+	var mi := MeshInstance3D.new()
+	mi.mesh = TerrainChunk.building_mesh(e["data"])
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(mi)
+	for n: Dictionary in e["data"]["nodes"]:
+		if n["kind"] == "smoke":
+			holder.add_child(FacilityNodes.make(n))
+	add_child(holder)
+	if not landmarks.has(e["chunk"]):
+		landmarks[e["chunk"]] = []
+	landmarks[e["chunk"]].append(holder)
 
 
 ## 청크가 올라오거나 내려갔다(다음 프레임에 마스크를 한 번만 다시 만든다).
@@ -88,6 +109,9 @@ func _process(_delta: float) -> void:
 
 ## r = 둘레까지 모두 올라온 청크(먼 땅을 버림), g = 올라온 청크(먼 바다를 버리고 먼 땅을 가라앉힘).
 func update_mask(loaded: Dictionary) -> void:
+	for c: Vector2i in landmarks:
+		for lm: Node3D in landmarks[c]:
+			lm.visible = not loaded.has(c)
 	_mask.fill(Color.BLACK)
 	for c: Vector2i in loaded:
 		var p := c - _first

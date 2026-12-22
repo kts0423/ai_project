@@ -1,4 +1,4 @@
-## 큰 시설 건물에 붙는 노드 만들기: 고정 사다리, 비상 발전기, 무기고 셔터, 철탑 경고등.
+## 큰 시설 건물에 붙는 노드 만들기: 고정 사다리, 비상 발전기, 무기고 셔터, 철탑 경고등, 발전소 조작 장치·굴뚝 연기·터빈 소리.
 class_name FacilityNodes
 extends RefCounted
 
@@ -17,7 +17,17 @@ static func make(spec: Dictionary) -> Node3D:
 			(n as FacilityGenerator).setup(spec)
 		"beacon":
 			n = _beacon()
+		"device":
+			n = FacilityDevice.new()
+			(n as FacilityDevice).setup(spec)
+		"smoke":
+			n = FacilityPlume.new()
+			(n as FacilityPlume).setup(spec)
+		"plant_hum":
+			n = FacilityHum.new()
+			(n as FacilityHum).facility = str(spec.get("facility", ""))
 	n.position = spec["pos"]
+	n.rotation.y = float(spec.get("yaw", 0.0))
 	return n
 
 

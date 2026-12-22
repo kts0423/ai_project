@@ -291,22 +291,10 @@ func _build_building(b: Dictionary, states: Dictionary) -> void:
 		cs.transform = bx["xform"]
 		body.add_child(cs)
 	bnode.add_child(body)
-	var mesh := ArrayMesh.new()
-	for mat_name: String in b["mesh"]:
-		var e: Dictionary = b["mesh"][mat_name]
-		var arrays := []
-		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = e["verts"]
-		arrays[Mesh.ARRAY_NORMAL] = e["normals"]
-		if e.has("colors"):
-			arrays[Mesh.ARRAY_COLOR] = e["colors"]  # 장식 색(SurfaceMaterials "detail"이 텍스처에 곱함)
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		var tex_mat := SurfaceMaterials.get_material(str(e.get("texture", "")), 0.0, e.get("tint", Color.WHITE))
-		mesh.surface_set_material(mesh.get_surface_count() - 1, tex_mat if tex_mat != null else _flat_material(e["color"]))
 	var mi := MeshInstance3D.new()
 	mi.name = "Mesh"
-	mi.mesh = mesh
-	mi.visibility_range_end = 260.0
+	mi.mesh = building_mesh(b)
+	mi.visibility_range_end = 0.0 if b.get("far", false) else 260.0
 	bnode.add_child(mi)
 	for c: Dictionary in b["containers"]:
 		if not LootDB.has_container(c["kind"]):
@@ -323,6 +311,23 @@ func _build_building(b: Dictionary, states: Dictionary) -> void:
 		containers.append(lc)
 	for n: Dictionary in b.get("nodes", []):  # 큰 시설: 고정 사다리·발전기·셔터·경고등
 		bnode.add_child(FacilityNodes.make(n))
+
+
+## 건물 데이터의 재질별 면을 메시 하나로(먼 풍경의 이정표도 같이 씀).
+static func building_mesh(b: Dictionary) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	for mat_name: String in b["mesh"]:
+		var e: Dictionary = b["mesh"][mat_name]
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = e["verts"]
+		arrays[Mesh.ARRAY_NORMAL] = e["normals"]
+		if e.has("colors"):
+			arrays[Mesh.ARRAY_COLOR] = e["colors"]  # 장식 색(SurfaceMaterials "detail"이 텍스처에 곱함)
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		var tex_mat := SurfaceMaterials.get_material(str(e.get("texture", "")), 0.0, e.get("tint", Color.WHITE))
+		mesh.surface_set_material(mesh.get_surface_count() - 1, tex_mat if tex_mat != null else _flat_material(e["color"]))
+	return mesh
 
 
 ## 도로: 아스팔트 띠(정점 색 × 아스팔트 사진)와 중앙선, 윗면 충돌(땅과 같은 층).
@@ -760,7 +765,8 @@ static func nav_source_base(data: Dictionary) -> NavigationMeshSourceGeometryDat
 		blist = [data["building"]]
 	for bld: Dictionary in blist:
 		var bxf: Transform3D = bld["xform"]
-		src.add_faces(bld["nav_faces"], bxf)
+		if not (bld["nav_faces"] as PackedVector3Array).is_empty():
+			src.add_faces(bld["nav_faces"], bxf)
 		for c: Dictionary in bld["containers"]:
 			var def := LootDB.container_def(c["kind"])
 			if def.is_empty():

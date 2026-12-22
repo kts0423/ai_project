@@ -55,7 +55,7 @@ func _ready() -> void:
 	cm.spread_free = spread
 	get_tree().physics_frame.connect(func() -> void: player.stats.health = 100.0)
 	if through_facility:
-		var f: Dictionary = cm.gen.facilities()[0]
+		var f: Dictionary = cm.gen.facilities()[-1 if OS.get_cmdline_user_args().has("--plant") else 0]
 		path = [Vector2(0, 210), Vector2(0, 60), Vector2(0, -60), Vector2(0, -210)].map(func(p: Vector2) -> Vector2: return FacilityGen.to_world(f, p))
 		player.global_position = Vector3(path[0].x, cm.gen.height(path[0].x, path[0].y) + 1.0, path[0].y)
 		cm.load_around_now(player.global_position, 1)

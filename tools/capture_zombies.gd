@@ -9,7 +9,7 @@ var sp: ZombieSpawner
 var cm: ChunkManager
 var specials_only := false
 const TYPES := ["walker", "runner", "screamer", "brute", "bloater"]
-const SPECIALS := ["spitter", "armored", "tyrant", "soldier"]
+const SPECIALS := ["spitter", "armored", "tyrant", "soldier", "worker"]
 
 
 func _ready() -> void:

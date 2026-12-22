@@ -51,7 +51,9 @@ static func build(type: String, seed_v: int, prefix: String, xform: Transform3D)
 		"med_tent": s._med_tent()
 		"generator": s._generator()
 		"radio_mast": s._radio_mast()
-		_: push_error("FacilityShapes: 모르는 건물 %s" % type)
+		_:
+			if not PlantShapes.build(type, s):
+				push_error("FacilityShapes: 모르는 건물 %s" % type)
 	return s.finish(type, xform)
 
 

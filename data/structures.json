@@ -39,6 +39,7 @@
 		"generator": {"class": "machine", "base_hp": 400, "cost": {"machine": {"scrap_metal": 12, "stone": 10}}},
 		"solar_panel": {"class": "machine", "base_hp": 200, "cost": {"machine": {"metal_plate": 6, "stone": 4}}},
 		"wind_turbine": {"class": "machine", "base_hp": 300, "cost": {"machine": {"metal_plate": 8, "scrap_metal": 12, "wood": 10}}},
+		"grid_box": {"class": "machine", "base_hp": 260, "cost": {"machine": {"copper_wire": 4, "metal_plate": 6, "scrap_metal": 6}}},
 		"battery": {"class": "machine", "base_hp": 200, "cost": {"machine": {"metal_plate": 5, "sulfur": 10, "scrap_metal": 4}}},
 		"light": {"class": "machine", "base_hp": 60, "cost": {"machine": {"scrap_metal": 3}}},
 		"door_opener": {"class": "machine", "base_hp": 120, "cost": {"machine": {"metal_plate": 3, "scrap_metal": 6}}},
@@ -65,5 +66,5 @@
 		"bed": {"class": "machine", "base_hp": 100, "cost": {"machine": {"wood": 12, "cloth": 6}}}
 	},
 	"menu": ["foundation", "foundation_tri", "foundation_steps", "ramp", "wall", "doorway", "window", "wall_frame", "wall_half", "wall_low", "floor", "floor_tri", "floor_frame", "floor_tri_frame", "roof", "roof_tri", "stairs", "stairs_l", "stairs_u", "stairs_spiral", "door", "double_door", "ladder_hatch", "spikes"],
-	"machine_menu": ["workbench", "campfire", "furnace", "storage", "caretaker", "generator", "solar_panel", "wind_turbine", "battery", "power_pole", "light", "door_opener", "drill", "logger", "smelter", "assembler", "conveyor", "sorter", "turret", "electric_fence", "sensor", "alarm", "radio", "rain_collector", "pump", "purifier", "garden", "bed"]
+	"machine_menu": ["workbench", "campfire", "furnace", "storage", "caretaker", "generator", "solar_panel", "wind_turbine", "grid_box", "battery", "power_pole", "light", "door_opener", "drill", "logger", "smelter", "assembler", "conveyor", "sorter", "turret", "electric_fence", "sensor", "alarm", "radio", "rain_collector", "pump", "purifier", "garden", "bed"]
 }

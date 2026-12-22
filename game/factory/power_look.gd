@@ -3,7 +3,7 @@
 class_name PowerLook
 extends Node3D
 
-const KINDS := ["wind_turbine", "battery", "light", "door_opener", "electric_fence", "sensor", "alarm", "sorter", "logger", "pump", "purifier"]
+const KINDS := ["wind_turbine", "battery", "light", "door_opener", "electric_fence", "sensor", "alarm", "sorter", "logger", "pump", "purifier", "grid_box"]
 const HUB_HEIGHT := 6.7
 const BLADE_LENGTH := 2.5
 const BLADES := 3
@@ -48,6 +48,7 @@ static func make(type: String, size: Vector3) -> PowerLook:
 	match type:
 		"wind_turbine": look._build_turbine()
 		"battery": look._build_battery(size)
+		"grid_box": look._build_grid_box(size)
 		"light": look._build_light(size)
 		"door_opener": look._build_opener(size)
 		"electric_fence": look._build_fence(size)
@@ -197,6 +198,23 @@ func _build_battery(sz: Vector3) -> void:
 		gauge.append(cell)
 	gauge_on = -1
 	set_charge(0.0)
+
+
+## 전력 인입함: 땅속 전선이 들어오는 회색 함, 위의 애자 셋, 앞의 전기 표시등.
+func _build_grid_box(sz: Vector3) -> void:
+	var body := Color(0.47, 0.5, 0.43)
+	_part(_box(sz.x, 0.12, sz.z), _at(0, 0.06, 0), DARK)
+	_part(_box(sz.x * 0.94, sz.y - 0.42, sz.z * 0.86), _at(0, sz.y * 0.5 - 0.09, 0), body)
+	_part(_box(sz.x, 0.07, sz.z), _at(0, sz.y - 0.28, 0), body.darkened(0.25))
+	for x: float in [-0.23, 0.23]:
+		_part(_box(sz.x * 0.44, sz.y - 0.6, 0.03), _at(x * sz.x, sz.y * 0.48, -sz.z * 0.43 - 0.012), body.lightened(0.1))
+		_part(_rod(0.05, 0.05, 0.5, 8), _at(x * sz.x * 1.4, 0.2, sz.z * 0.5 + 0.02), DARK)
+	_part(_box(0.2, 0.18, 0.02), _at(-0.23 * sz.x, sz.y * 0.66, -sz.z * 0.43 - 0.035), Color(0.85, 0.69, 0.17))
+	_part(_box(0.03, 0.18, 0.03), _at(0.03, sz.y * 0.46, -sz.z * 0.43 - 0.04), STEEL)
+	for x: float in [-0.3, 0.0, 0.3]:
+		_part(_rod(0.055, 0.075, 0.2, 8), _at(x * sz.x, sz.y - 0.14, 0), Color(0.46, 0.31, 0.22))
+		_part(_rod(0.02, 0.02, 0.1, 6), _at(x * sz.x, sz.y - 0.02, 0), Color(0.72, 0.5, 0.25))
+	eye = _part(_box(0.09, 0.09, 0.03), _at(0.23 * sz.x, sz.y * 0.7, -sz.z * 0.43 - 0.035), DARK)
 
 
 ## 충전된 비율만큼 칸을 켠다. 조금이라도 있으면 첫 칸은 켜지고, 가득 차야 다섯 칸.

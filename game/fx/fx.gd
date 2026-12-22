@@ -104,6 +104,20 @@ func _make(k: Dictionary) -> CPUParticles3D:
 	return p
 
 
+## 늘 카메라를 보는 부드러운 점(굴뚝 연기처럼 계속 나오는 입자용). 색은 입자 색을 쓴다.
+static func puff_mesh(size: float) -> QuadMesh:
+	var mesh := QuadMesh.new()
+	mesh.size = Vector2(size, size)
+	var mat := StandardMaterial3D.new()
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.billboard_keep_scale = true
+	mat.albedo_texture = _soft_dot()
+	mat.vertex_color_use_as_albedo = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mesh.material = mat
+	return mesh
+
+
 static var _dot: GradientTexture2D
 
 static func _soft_dot() -> GradientTexture2D:

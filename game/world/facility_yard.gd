@@ -14,6 +14,7 @@ static func fence(f: Dictionary, pick: Callable) -> void:
 	var h: Vector2 = (f["lhalf"] as Vector2) - Vector2.ONE * float(fc["inset"])
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([f["seed"], "fence"])
+	var metal: bool = fc.get("style", "") == "metal"  # 공장 울타리(골함석)
 	# 변: [이름, 가운데, 벽을 따라가는 방향, 바깥 방향, 반길이]
 	var sides: Array = [
 		["front", Vector3(0, 0, h.y), Vector3.RIGHT, Vector3.BACK, h.x], ["back", Vector3(0, 0, -h.y), Vector3.RIGHT, Vector3.FORWARD, h.x],
@@ -52,7 +53,10 @@ static func fence(f: Dictionary, pick: Callable) -> void:
 				var tone := rng.randf_range(0.0, 0.18)
 				s = pick.call(c.x, c.z)
 				if s != null:
-					_panel(s, c, basis, out, w, tone)
+					if metal:
+						_metal_panel(s, c, basis, w, tone)
+					else:
+						_panel(s, c, basis, out, w, tone)
 		for gp: Array in gaps:
 			var c: Vector3 = e[1] + along * float(gp[0])
 			if gp[2]:
@@ -75,6 +79,17 @@ static func _panel(s: FacilityShapes, at: Vector3, basis: Basis, out: Vector3, w
 	var lean := (Vector3.UP + out * 0.8).normalized()
 	for k in 3:
 		s.deco(Vector3(w, 0.022, 0.022), at + Vector3.UP * (FENCE_H + 0.1) + lean * (0.22 + k * 0.24), Color(0.38, 0.36, 0.33), basis)
+
+
+## 공장 울타리: 골이 진 철판과 위아래 가로대.
+static func _metal_panel(s: FacilityShapes, at: Vector3, basis: Basis, w: float, tone: float) -> void:
+	s.box(Vector3(w - 0.26, FENCE_H - 0.2, 0.08), at + Vector3.UP * (FENCE_H * 0.5), FacilityShapes.METAL, true, Color.WHITE, basis)
+	var c := PlantShapes.BLUE.darkened(tone)
+	var n := int(w / 0.5)
+	for i in n:
+		s.deco(Vector3(0.14, FENCE_H - 0.25, 0.14), at + basis.x * ((i + 0.5) / n - 0.5) * (w - 0.3) + Vector3.UP * (FENCE_H * 0.5), c, basis)
+	for y: float in [0.35, FENCE_H - 0.1]:
+		s.deco(Vector3(w, 0.1, 0.18), at + Vector3.UP * y, FacilityShapes.FRAMECOL, basis)
 
 
 ## 무너진 곳: 기울어 쓰러진 판과 낮은 조각(넘어 다닐 수 있는 높이).

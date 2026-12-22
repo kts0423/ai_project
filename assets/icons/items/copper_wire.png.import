@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://ci6csbq72wq84"
+path="res://.godot/imported/copper_wire.png-ea8c93693a02d2026f4e2ca7b7472e8c.image"
+
+[deps]
+
+source_file="res://assets/icons/items/copper_wire.png"
+dest_files=["res://.godot/imported/copper_wire.png-ea8c93693a02d2026f4e2ca7b7472e8c.image"]
+
+[params]
+

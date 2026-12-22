@@ -1,6 +1,7 @@
 ## 큰 시설의 상태(열린 월드의 "Facilities" 노드, 저장됨): 주둔 좀비와 비상 발전기.
 ## - 주둔 좀비: 시설마다 정해진 자리에 서 있다. 플레이어가 다가오면 세우고, 죽은 자리는 RESPAWN_DAYS 뒤에 다시 채운다.
-## - 비상 발전기: 수리 도구로 고쳐 시동을 걸면 정해진 시간 동안 사이렌이 울리며 좀비가 몰려온다. 버티면 무기고 셔터가 열린다(계속 열려 있음).
+## - 비상 발전기(군사시설): 수리 도구로 고쳐 시동을 걸면 정해진 시간 동안 사이렌이 울리며 좀비가 몰려온다. 버티면 무기고 셔터가 열린다(계속 열려 있음).
+## - 발전소: 준비(연료·밸브)를 마치고 시동을 걸어 버티면 며칠 동안 돈다(run_days). 도는 동안 섬의 가로등이 모두 켜지고 전력 인입함이 전기를 낸다.
 class_name FacilitySystem
 extends Node
 
@@ -16,7 +17,7 @@ const POWER_OFF := "off"
 const POWER_STARTING := "starting"
 const POWER_ON := "on"
 
-## 시설 id -> {power, left(남은 시동 시간), repaired, killed: {자리 번호: 죽은 날}}
+## 시설 id -> {power, left(남은 시동 시간), repaired, killed: {자리 번호: 죽은 날}, steps: {끝낸 준비}, until(멈출 때, 일)}
 var states: Dictionary = {}
 var _posts: Dictionary = {}  # 시설 id -> {자리 번호: Zombie}
 var _left := 0.0
@@ -61,7 +62,7 @@ static func find(tree: SceneTree) -> FacilitySystem:
 
 func state_of(id: String) -> Dictionary:
 	if not states.has(id):
-		states[id] = {"power": POWER_OFF, "left": 0.0, "repaired": false, "killed": {}}
+		states[id] = {"power": POWER_OFF, "left": 0.0, "repaired": false, "killed": {}, "steps": {}, "until": 0.0}
 	return states[id]
 
 
@@ -82,6 +83,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_left = TICK
 	for f: Dictionary in gen.facilities():
+		_check_run_out(f)
 		_keep_garrison(f, player)
 
 
@@ -170,8 +172,66 @@ func start_generator(id: String) -> bool:
 	_siren_left = 0.0
 	_told = -1
 	EventBus.facility_power_changed.emit(id, POWER_STARTING)
-	EventBus.notification.emit(L.t("발전기 시동! 무기고가 열릴 때까지 %d초 버티세요") % int(st["left"]))
+	EventBus.notification.emit(L.t(str(power_cfg(f)["texts"]["start"])) % int(st["left"]))
 	return true
+
+
+## 아직 안 한 준비 [{id, name, needs}].
+func missing_steps(id: String) -> Array:
+	var f := _facility(id)
+	if f.is_empty():
+		return []
+	return (power_cfg(f).get("steps", []) as Array).filter(func(s: Dictionary) -> bool: return not has_step(id, s["id"]))
+
+
+func has_step(id: String, step: String) -> bool:
+	return bool((state_of(id)["steps"] as Dictionary).get(step, false))
+
+
+## 준비에 드는 물건 {아이템: 수}.
+func step_needs(id: String, step: String) -> Dictionary:
+	var f := _facility(id)
+	if not f.is_empty():
+		for s: Dictionary in power_cfg(f).get("steps", []):
+			if s["id"] == step:
+				return s.get("needs", {})
+	return {}
+
+
+func do_step(id: String, step: String) -> void:
+	state_of(id)["steps"][step] = true
+	EventBus.facility_power_changed.emit(id, power(id))
+
+
+## 지금(일 단위, 시각 포함).
+static func now_days() -> float:
+	return WorldTime.day + WorldTime.hour / 24.0
+
+
+## 연료가 떨어진 발전소를 세운다. 다음에는 준비부터 다시 해야 한다.
+func _check_run_out(f: Dictionary) -> void:
+	var st := state_of(f["id"])
+	if st["power"] != POWER_ON or not power_cfg(f).has("run_days") or now_days() < float(st["until"]):
+		return
+	st["power"] = POWER_OFF
+	st["steps"] = {}
+	EventBus.facility_power_changed.emit(f["id"], POWER_OFF)
+	EventBus.notification.emit(L.t(str(power_cfg(f)["texts"]["end"])))
+
+
+## 섬 전력망에 전기가 들어오는지(발전소가 도는지).
+func grid_on() -> bool:
+	return grid_days_left() > 0.0
+
+
+## 전력망이 앞으로 며칠 더 도는지(안 돌면 0).
+func grid_days_left() -> float:
+	var gen := _gen()
+	if gen != null:
+		for f: Dictionary in gen.facilities():
+			if power_cfg(f).has("run_days") and power(f["id"]) == POWER_ON:
+				return maxf(float(state_of(f["id"])["until"]) - now_days(), 0.0)
+	return 0.0
 
 
 func _facility(id: String) -> Dictionary:
@@ -186,7 +246,7 @@ func _facility(id: String) -> Dictionary:
 ## 발전기 자리(월드).
 func generator_position(f: Dictionary) -> Vector3:
 	for b: Dictionary in f["def"]["buildings"]:
-		if b["type"] == "generator":
+		if b["type"] == str(power_cfg(f).get("at", "generator")):
 			var w := FacilityGen.to_world(f, Vector2(b["pos"][0], b["pos"][1]))
 			return Vector3(w.x, f["pad_h"], w.y)
 	return Vector3(f["center"].x, f["pad_h"], f["center"].y)
@@ -200,7 +260,7 @@ func _run_startup(f: Dictionary, player: Player, delta: float) -> void:
 	if player.stats.dead or player.global_position.distance_to(at) > float(pc["leave_distance"]):
 		st["power"] = POWER_OFF
 		EventBus.facility_power_changed.emit(id, POWER_OFF)
-		EventBus.notification.emit(L.t("발전기가 멈췄습니다. 다시 시동을 걸어야 합니다"))
+		EventBus.notification.emit(L.t(str(pc["texts"]["stop"])))
 		return
 	var total := float(pc["seconds"])
 	var before := total - float(st["left"])
@@ -217,12 +277,14 @@ func _run_startup(f: Dictionary, player: Player, delta: float) -> void:
 	var sec := ceili(float(st["left"]))
 	if sec != _told and sec > 0 and (sec % 15 == 0 or sec == 5):
 		_told = sec
-		EventBus.notification.emit(L.t("무기고 개방까지 %d초") % sec)
+		EventBus.notification.emit(L.t(str(pc["texts"]["tick"])) % sec)
 	if float(st["left"]) <= 0.0:
 		st["power"] = POWER_ON
 		st["left"] = 0.0
+		if pc.has("run_days"):
+			st["until"] = now_days() + float(pc["run_days"])
 		EventBus.facility_power_changed.emit(id, POWER_ON)
-		EventBus.notification.emit(L.t("무기고가 열렸습니다"))
+		EventBus.notification.emit(L.t(str(pc["texts"]["done"])))
 
 
 func _send_wave(at: Vector3, types: Dictionary, player: Player) -> void:
@@ -266,6 +328,10 @@ func load_state(d: Dictionary) -> void:
 			st["power"] = str(e.get("power", POWER_OFF)) if str(e.get("power", "")) in [POWER_OFF, POWER_STARTING, POWER_ON] else POWER_OFF
 			st["left"] = maxf(float(e.get("left", 0.0)), 0.0)
 			st["repaired"] = bool(e.get("repaired", false))
+			st["until"] = float(e.get("until", 0.0))
+			if typeof(e.get("steps")) == TYPE_DICTIONARY:
+				for k: String in e["steps"]:
+					st["steps"][k] = bool(e["steps"][k])
 			if typeof(e.get("killed")) == TYPE_DICTIONARY:
 				for k: String in e["killed"]:
 					st["killed"][k] = int(e["killed"][k])

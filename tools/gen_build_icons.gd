@@ -13,7 +13,7 @@ const VIEWS := {
 	"roof": [20, -52, 0], "roof_tri": [26, -44, 0],
 	"stairs": [20, -58, 0], "stairs_l": [34, -36, 0], "stairs_u": [36, 20, 0], "stairs_spiral": [30, -20, 0],
 	"spikes": [22, -34, 0], "power_pole": [14, -30, 0], "radio": [16, 150, 0], "furnace": [16, 152, 0], "workbench": [26, 150, 0], "turret": [18, 140, 0], "bed": [30, 130, 0],
-	"wind_turbine": [10, 146, 0], "battery": [24, 150, 0], "light": [-6, -30, 0], "door_opener": [16, 146, 0],
+	"wind_turbine": [10, 146, 0], "battery": [24, 150, 0], "grid_box": [18, 146, 0], "light": [-6, -30, 0], "door_opener": [16, 146, 0],
 	"ladder_hatch": [16, 24, 0], "caretaker": [14, 150, 0],
 	"electric_fence": [12, 152, 0], "sensor": [14, 150, 0], "alarm": [8, 150, 0], "sorter": [26, 146, 0],
 	"logger": [16, 140, 0], "pump": [22, 140, 0], "purifier": [14, 152, 0],

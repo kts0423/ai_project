@@ -58,7 +58,7 @@ static func _find_spot(g: TerrainGen, def: Dictionary, others: Array, relax: flo
 					var cut := _ground_range(g, spot, lhalf + Vector2(m, m), h, max_cut)
 					if cut < 0.0:
 						continue
-					var score := cut + grade * 60.0
+					var score := cut + grade * 60.0 + d * float(pc.get("near_weight", 0.0))
 					if score < best_score and _is_clear(g, spot, lhalf + Vector2(m, m), pc, others):
 						best_score = score
 						best = spot
@@ -187,6 +187,8 @@ static func _clear_rects(f: Dictionary) -> Array[Rect2]:
 const SIZES := {
 	"guardhouse": Vector2(2.0, 1.9), "barracks": Vector2(9.4, 4.5), "armory": Vector2(5.8, 4.3), "command": Vector2(6.8, 5.8),
 	"motor_pool": Vector2(9.4, 5.8), "med_tent": Vector2(3.8, 3.8), "generator": Vector2(2.8, 2.2), "radio_mast": Vector2(1.3, 1.3), "tower": Vector2(2.2, 2.2),
+	"turbine_hall": Vector2(13.4, 6.9), "boiler_house": Vector2(6.7, 6.7), "chimney": Vector2(3.0, 3.0), "cooling_tower": Vector2(10.4, 10.4), "coal_yard": Vector2(9.0, 12.0),
+	"control_room": Vector2(6.1, 4.6), "substation": Vector2(9.0, 5.8), "fuel_tanks": Vector2(3.6, 6.9), "workshop": Vector2(5.9, 4.1), "pylon": Vector2(2.1, 2.1),
 }
 
 
@@ -225,6 +227,7 @@ static func chunk_parts(g: TerrainGen, cx: int, cz: int) -> Dictionary:
 				continue
 			var xf := to_chunk * Transform3D(Basis(Vector3.UP, deg_to_rad(float(b["yaw_deg"]))), Vector3(at.x, 0, at.y))
 			var data := FacilityShapes.build(b["type"], hash([f["seed"], i]), "%s_b%d_" % [f["id"], i], xf)
+			data["far"] = b.get("far", false)
 			for n: Dictionary in data["nodes"]:
 				n["facility"] = f["id"]
 				n["key"] = "%s_n%d" % [f["id"], i]
@@ -243,6 +246,25 @@ static func chunk_parts(g: TerrainGen, cx: int, cz: int) -> Dictionary:
 			var w := to_world(f, Vector2(p[1], p[2]))
 			if g.chunk_of_xz(w) == me:
 				out["props"].append({"model": p[0], "xform": _stand(g, f, w, float(p[3]), o)})
+	return out
+
+
+## 멀리서도 보이는 높은 건물("far": true)들 [{chunk, data, xform(월드)}]. 청크가 내려가 있을 때 먼 풍경이 대신 그린다.
+static func landmarks(g: TerrainGen) -> Array:
+	var out := []
+	for f: Dictionary in g.facilities():
+		var i := 0
+		for b: Dictionary in f["def"]["buildings"]:
+			i += 1
+			if not b.get("far", false):
+				continue
+			var at := Vector2(b["pos"][0], b["pos"][1])
+			var xf := (f["xform"] as Transform3D) * Transform3D(Basis(Vector3.UP, deg_to_rad(float(b["yaw_deg"]))), Vector3(at.x, 0, at.y))
+			var data := FacilityShapes.build(b["type"], hash([f["seed"], i]), "%s_far%d_" % [f["id"], i], xf)
+			for n: Dictionary in data["nodes"]:
+				n["facility"] = f["id"]
+				n["key"] = "%s_n%d" % [f["id"], i]
+			out.append({"chunk": g.chunk_of_xz(to_world(f, at)), "data": data, "xform": xf})
 	return out
 
 

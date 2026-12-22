@@ -33,6 +33,12 @@ const ICONS := {
 		{"shape": "sphere", "radius": 0.04, "pos": [-0.36, 0.04, 0.36], "color": "#5f6b73"},
 		{"shape": "sphere", "radius": 0.04, "pos": [0.36, 0.04, -0.36], "color": "#5f6b73"},
 		{"shape": "sphere", "radius": 0.04, "pos": [-0.36, 0.04, -0.36], "color": "#5f6b73"}], "view": [48, -30, 0]},
+	"copper_wire": {"prims": [
+		{"shape": "torus", "inner": 0.24, "radius": 0.46, "scale": [1.0, 1.1, 1.0], "pos": [0, -0.1, 0], "color": "#c8793a", "metallic": 0.5, "roughness": 0.4},
+		{"shape": "torus", "inner": 0.27, "radius": 0.46, "scale": [1.0, 1.0, 1.0], "pos": [0.01, 0.06, 0], "color": "#dd9350", "metallic": 0.5, "roughness": 0.38},
+		{"shape": "torus", "inner": 0.25, "radius": 0.43, "scale": [1.0, 1.0, 1.0], "pos": [-0.01, 0.2, 0.01], "color": "#c8793a", "metallic": 0.5, "roughness": 0.4},
+		{"shape": "cyl", "radius": 0.035, "height": 0.42, "pos": [0.44, 0.02, 0.24], "rot_deg": [62, 0, 18], "color": "#e0a062", "metallic": 0.5, "roughness": 0.4},
+		{"shape": "box", "size": [0.12, 0.5, 0.26], "pos": [-0.33, 0.05, 0.16], "rot_deg": [0, -28, 0], "color": "#38404a"}], "view": [34, -24, 0]},
 	"radio_parts": {"prims": [
 		{"shape": "box", "size": [0.9, 0.05, 0.62], "color": "#2f6b3e"},
 		{"shape": "box", "size": [0.22, 0.08, 0.22], "pos": [-0.2, 0.06, -0.08], "color": "#1c1f22"},

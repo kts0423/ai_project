@@ -300,6 +300,8 @@ func advance(dt: float) -> void:
 			m.wanted = dark
 	if dt >= 1.0:
 		guards.set_quiet(sim)
+	var fs := FacilitySystem.find(get_tree()) if is_inside_tree() else null
+	sim.grid_on = fs != null and fs.grid_on()
 	sim.tick(dt, solar_now(), rain_now(), wind_now())
 	_elapsed += dt
 	if _bs != null:
@@ -385,6 +387,9 @@ func update_cover() -> void:
 		if m.def.has("trees"):
 			_update_tree_site(m, space)
 			continue
+		if m.def.has("grid"):
+			m.site = 1.0 if _road_near(m.pos, float(m.def["grid"]["range"])) else 0.0
+			continue
 		if m.def.has("river"):
 			m.site = 1.0 if _river_near(m.pos, float(m.def["river"]["range"])) else 0.0
 			continue
@@ -440,6 +445,18 @@ func _update_tree_site(m: FactorySim.Machine, space: PhysicsDirectSpaceState3D) 
 		if node != null and node.kind == "tree" and node.remaining > 0:
 			trees += 1
 	m.site = clampf(float(trees) / float(m.def["trees"]["full"]), 0.0, 1.0)
+
+
+## 도로 가운데까지 reach(m) 안인지(전력 인입함).
+func _road_near(pos: Vector3, reach: float) -> bool:
+	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
+	if cm == null or cm.gen == null or cm.gen.roads == null:
+		return false
+	var rn := cm.gen.roads
+	for road in rn.roads_near(pos.x, pos.z, pos.x, pos.z, reach + 20.0):
+		if rn.distance(road, pos.x, pos.z) <= reach:
+			return true
+	return false
 
 
 ## 이 둘레에 물이 흐르는 강이 있는가(바닷물은 못 쓴다).
@@ -529,6 +546,8 @@ func _update_power_looks() -> void:
 				look.set_saw(m.status == "working")
 			"electric_fence":
 				look.set_live(m.status == "live")
+			"grid_box":
+				look.set_eye(m.status == "working", true)
 			"sensor":
 				look.set_eye(m.status in ["watching", "detected"], m.status == "detected")
 			"alarm":
@@ -593,7 +612,7 @@ static func lamp_color(status: String) -> Color:
 	match status:
 		"working", "ready", "listening", "growing", "collecting", "watching", "repairing", "live", "armed", "charging", "full", "discharging":
 			return Color(0.2, 0.9, 0.3)
-		"no_power", "no_fuel", "no_ammo", "empty", "no_door", "no_material", "no_tree", "no_river", "detected", "ringing":
+		"no_power", "no_fuel", "no_ammo", "empty", "no_door", "no_material", "no_tree", "no_river", "no_road", "detected", "ringing":
 			return Color(0.95, 0.2, 0.15)
 		"off", "":
 			return Color(0.3, 0.3, 0.3)
@@ -747,6 +766,11 @@ func panel_info(id: int, inv: Inventory, tech: TechState = null) -> Dictionary:
 	if bool(m.def.get("wind", false)):
 		lines.append(L.t("발전량: 지금 %dW (최대 %dW) · 바람 %d%%") % [roundi(sim.free_output(m, 0.0, wind_now())) if m.enabled else 0, int(m.def["power_out"]), roundi(wind_now() * 100.0)])
 		lines.append(L.t("이 자리: 바람 %d%% 받음 · 높고 둘레가 트일수록 좋음") % roundi(m.site * 100.0))
+	elif m.def.has("grid"):
+		lines.append(L.t("도로에서 %dm 안에 있어야 하고, 발전소가 도는 동안 %dW를 냅니다") % [int(m.def["grid"]["range"]), int(m.def["power_out"])])
+		var fs := FacilitySystem.find(get_tree()) if is_inside_tree() else null
+		var left := fs.grid_days_left() if fs != null else 0.0
+		lines.append(L.t("발전소: 앞으로 %d일 %d시간 가동") % [int(left), int(fposmod(left, 1.0) * 24.0)] if left > 0.0 else L.t("발전소: 멈춤. 지도에 표시된 발전소를 돌리세요"))
 	elif m.def.has("power_out"):
 		lines.append(L.t("발전량: %dW%s") % [int(m.def["power_out"]), L.t(" (햇빛에 따라)") if bool(m.def.get("solar", false)) else ""])
 	if m.def.has("battery"):

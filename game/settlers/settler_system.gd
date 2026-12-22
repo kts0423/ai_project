@@ -11,6 +11,8 @@ const IDLE_SEC := 12.0  # 할 일이 없을 때 다시 찾아보는 간격
 const BODY_SEC := 0.25
 const STAND_GAP := 0.5  # 기계·침대에서 이만큼 떨어져 선다
 const HOLD := 12.0  # 이만큼 더 멀어져야 몸을 거둔다
+const ROOMY := 3.0  # 서는 자리에서 적어도 이만큼은 걸어 나갈 수 있어야 한다(가구와 벽, 침대와 침대 사이에 갇힌 조각이 아니게)
+const STAND_KEEP := 5.0  # 고른 자리를 이만큼(초) 다시 쓴다
 
 var persist_order := 20  # 건축물(0)과 기계(10) 다음
 var people: Array[Settler] = []
@@ -19,6 +21,8 @@ var spots: Dictionary = {}
 ## 시험용: 몸을 세우지 않는다
 var bodies_allowed := true
 
+var _stand := {}  # 기계·침대의 번호 → {at, center, until}
+var _clock := 0.0
 var _scan_left := 0.0
 var _body_left := 0.0
 var _skipping := false
@@ -29,6 +33,7 @@ func _ready() -> void:
 	add_to_group(GROUP)
 	add_to_group("persist")
 	WorldTime.day_started.connect(_on_day)
+	EventBus.structure_nav_changed.connect(func(_area: Rect2) -> void: _stand.clear())
 
 
 static func find(tree: SceneTree) -> SettlerSystem:
@@ -251,9 +256,15 @@ func bed_step(s: Settler) -> Dictionary:
 	return {"at": at, "look": s.home, "reach": 0.7, "act": "lie", "sec": 20.0, "fixed": true, "do": ""}
 
 
-## 후보 가운데 걸어서 설 수 있고 벽 너머가 아닌 첫 자리. 길찾기 바닥이 없으면(멀리 있을 때) 첫 후보.
+## 후보 가운데 걸어서 설 수 있고 벽 너머가 아니며 걸어 나갈 수도 있는 첫 자리(모두 좁으면 가장 넓은 곳). 길찾기 바닥이 없으면(멀리 있을 때) 첫 후보.
 func _standing_place(p: StructurePiece, center: Vector3, offsets: Array) -> Vector3:
+	var id := p.piece_id if p != null else 0
+	var kept: Dictionary = _stand.get(id, {})
+	if not kept.is_empty() and _clock < kept["until"] and kept["center"] == center:
+		return kept["at"]
 	var world_3d := get_world_3d()
+	var best := Vector3.INF
+	var widest := -1.0
 	if NavigationServer3D.map_get_iteration_id(world_3d.navigation_map) > 0:
 		for o: Vector3 in offsets:
 			var at := center + o
@@ -263,9 +274,32 @@ func _standing_place(p: StructurePiece, center: Vector3, offsets: Array) -> Vect
 			var ray := PhysicsRayQueryParameters3D.create(center + Vector3.UP * 0.4, at + Vector3.UP * 0.4, SettlerBody.LAYER_STRUCTURE)
 			if p != null:
 				ray.exclude = [p.get_rid()]
-			if world_3d.direct_space_state.intersect_ray(ray).is_empty():
-				return Vector3(on.x, at.y, on.z)
-	return center + offsets[0]
+			if not world_3d.direct_space_state.intersect_ray(ray).is_empty():
+				continue
+			var wide := room_at(on)
+			if wide > widest:
+				widest = wide
+				best = Vector3(on.x, at.y, on.z)
+			if wide >= ROOMY:
+				break
+	if best == Vector3.INF:
+		return center + offsets[0]
+	if id > 0:
+		_stand[id] = {"at": best, "center": center, "until": _clock + STAND_KEEP}
+	return best
+
+
+## 이 자리에서 걸어서 얼마나 멀리 나갈 수 있는가(ROOMY에 이르면 그만 잰다). 가구와 벽 사이에는 둘레와 이어지지 않은 길찾기 조각이 남는다.
+func room_at(at: Vector3) -> float:
+	var map := get_world_3d().navigation_map
+	var out := 0.0
+	for i in 8:
+		var path := NavigationServer3D.map_get_path(map, at, at + Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 8.0) * (ROOMY + 0.5), true)
+		if not path.is_empty():
+			out = maxf(out, Vector2(path[-1].x - at.x, path[-1].z - at.z).length())
+			if out >= ROOMY:
+				break
+	return out
 
 
 ## 쉬는 자리: 가까운 의자·소파·불 곁 가운데 하나, 없으면 침대 곁.
@@ -281,7 +315,15 @@ func rest_step(s: Settler) -> Dictionary:
 
 func guard_spot(s: Settler) -> Vector3:
 	var a := _rng.randf() * TAU
-	return s.home + Vector3(cos(a), 0, sin(a)) * (SettlerDB.num("guard", "ring") + _rng.randf() * 3.0)
+	var at := s.home + Vector3(cos(a), 0, sin(a)) * (SettlerDB.num("guard", "ring") + _rng.randf() * 3.0)
+	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
+	if cm != null:  # 침대가 위층에 있어도 땅에서 돈다
+		at.y = cm.gen.height(at.x, at.z)
+		if _land_ready(at):
+			var on := NavigationServer3D.map_get_closest_point(get_world_3d().navigation_map, at + Vector3.UP * 0.5)
+			if on.distance_to(at) < 5.0:
+				at = on
+	return at
 
 
 func spots_near(s: Settler, kind: String) -> Array:
@@ -291,7 +333,14 @@ func spots_near(s: Settler, kind: String) -> Array:
 
 func pick_spot(s: Settler, kind: String) -> Vector3:
 	var list := spots_near(s, kind)
+	var calm := list.filter(func(p: Vector3) -> bool: return not _zombie_near(p, SettlerDB.num("danger", "flee")))
+	if not calm.is_empty():
+		list = calm
 	return list[_rng.randi() % list.size()]
+
+
+func _zombie_near(at: Vector3, r: float) -> bool:
+	return get_tree().get_nodes_in_group("zombies").any(func(n: Node) -> bool: return n is Zombie and n.is_active() and not n.is_dead() and n.global_position.distance_to(at) < r)
 
 
 ## 둘레의 채집할 자리를 다시 적는다. 땅이 올라와 있는 동안만(아니면 기억한 것을 그대로 쓴다).
@@ -326,6 +375,7 @@ func scan_spots() -> void:
 func _physics_process(delta: float) -> void:
 	if people.is_empty() or factory() == null:
 		return
+	_clock += delta
 	_scan_left -= delta
 	if _scan_left <= 0.0:
 		_scan_left = SCAN_SEC
@@ -375,10 +425,13 @@ func _tick(s: Settler, dt: float) -> void:
 			s.health = SettlerDB.num("health", "max")
 			EventBus.notification.emit(L.josa(L.t("%s이(가) 다시 일어났습니다") % s.display_name()))
 		return
-	s.health = minf(SettlerDB.num("health", "max"), s.health + SettlerDB.num("health", "regen") * dt)
+	s.health = minf(SettlerDB.num("health", "max"), s.health + SettlerDB.num("health", "regen_rest" if s.weary else "regen") * dt)
+	s.update_weary()
 	if not _has_bed(s):
 		if not s.steps.is_empty():
 			s.clear_steps()
+		if s.note != "잘 침대가 없음":  # 침대가 부서지거나 치워진 때 한 번만 알린다
+			EventBus.notification.emit(L.josa(L.t("%s의 침대가 없어져 일을 멈췄습니다. 빈 침대를 놓아 주세요") % s.display_name()))
 		s.note = "잘 침대가 없음"
 		return
 	if not _skipping and s.body != null and s.body.is_busy_with_danger():

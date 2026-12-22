@@ -23,6 +23,9 @@ static func plan(sys: SettlerSystem, s: Settler) -> Array:
 			return []
 	if is_bedtime(s.job):
 		return [sys.bed_step(s)]
+	if s.weary:
+		s.note = "다쳐서 쉬는 중"
+		return []
 	if stores.is_empty():
 		s.note = "침대 가까이에 보관함이 없음"
 		return []

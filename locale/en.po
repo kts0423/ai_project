@@ -1561,70 +1561,74 @@ msgid "보관함에 먹을 것이 없음"
 msgstr "No food in storage"
 
 #: game/settlers/settler_jobs.gd:27
+msgid "다쳐서 쉬는 중"
+msgstr "Recovering from injuries"
+
+#: game/settlers/settler_jobs.gd:30
 msgid "침대 가까이에 보관함이 없음"
 msgstr "No storage near the bed"
 
-#: game/settlers/settler_jobs.gd:86
+#: game/settlers/settler_jobs.gd:89
 msgid "보관함이 가득 참"
 msgstr "Storage is full"
 
-#: game/settlers/settler_jobs.gd:176
+#: game/settlers/settler_jobs.gd:179
 msgid "심을 감자가 없음"
 msgstr "No potatoes to plant"
 
-#: game/settlers/settler_jobs.gd:187
+#: game/settlers/settler_jobs.gd:190
 msgid "텃밭에 줄 물이 없음"
 msgstr "No water for the garden"
 
-#: game/settlers/settler_jobs.gd:194
+#: game/settlers/settler_jobs.gd:197
 msgid "가까운 텃밭이 없음"
 msgstr "No garden nearby"
 
-#: game/settlers/settler_jobs.gd:194
+#: game/settlers/settler_jobs.gd:197
 msgid "감자가 자라기를 기다림"
 msgstr "Waiting for potatoes to grow"
 
-#: game/settlers/settler_jobs.gd:204
+#: game/settlers/settler_jobs.gd:207
 msgid "익힐 재료가 없음"
 msgstr "Nothing to cook"
 
-#: game/settlers/settler_jobs.gd:218
+#: game/settlers/settler_jobs.gd:221
 msgid "땔감이 없음"
 msgstr "No firewood"
 
-#: game/settlers/settler_jobs.gd:224
+#: game/settlers/settler_jobs.gd:227
 msgid "불 위의 음식을 기다림"
 msgstr "Waiting for food on the fire"
 
-#: game/settlers/settler_jobs.gd:230
+#: game/settlers/settler_jobs.gd:233
 msgid "조리기에 전기가 없음"
 msgstr "The stove has no power"
 
-#: game/settlers/settler_jobs.gd:256
+#: game/settlers/settler_jobs.gd:259
 msgid "가까운 불이나 조리기가 없음"
 msgstr "No fire or stove nearby"
 
-#: game/settlers/settler_jobs.gd:301
+#: game/settlers/settler_jobs.gd:304
 msgid "넣어 줄 땔감이나 탄약이 없음"
 msgstr "No fuel or ammo to load"
 
-#: game/settlers/settler_jobs.gd:320
+#: game/settlers/settler_jobs.gd:323
 msgid "옮길 것이 없음"
 msgstr "Nothing to haul"
 
-#: game/settlers/settler_jobs.gd:332
+#: game/settlers/settler_jobs.gd:335
 msgid "고칠 곳이 없음"
 msgstr "Nothing to repair"
 
-#: game/settlers/settler_jobs.gd:397
+#: game/settlers/settler_jobs.gd:400
 msgid "가까운 나무나 바위가 없음"
 msgstr "No trees or rocks nearby"
 
-#: game/settlers/settler_jobs.gd:397
+#: game/settlers/settler_jobs.gd:400
 msgid "넉넉히 모아 둠"
 msgstr "Enough gathered"
 
-#: game/settlers/settler_jobs.gd:414
+#: game/settlers/settler_jobs.gd:417
 msgid "권총탄이 없어 맨손으로 지킴"
 msgstr "No pistol ammo, guarding bare-handed"
 
@@ -1664,87 +1668,87 @@ msgstr "Really send back (press again)"
 msgid "마을로 돌려보내기"
 msgstr "Send back to town"
 
-#: game/settlers/settler_system.gd:100
+#: game/settlers/settler_system.gd:105
 msgid "조금 더 친해져야 함 (교환 %d/%d번)"
 msgstr "Get to know them better (%d/%d trades)"
 
-#: game/settlers/settler_system.gd:102
+#: game/settlers/settler_system.gd:107
 msgid "기지에는 %d명까지 함께 살 수 있음"
 msgstr "Up to %d people can live at the base"
 
-#: game/settlers/settler_system.gd:104
+#: game/settlers/settler_system.gd:109
 msgid "기지에 내 침대 말고 빈 침대가 하나 더 필요함"
 msgstr "The base needs a free bed besides yours"
 
-#: game/settlers/settler_system.gd:106
+#: game/settlers/settler_system.gd:111
 msgid "빈 침대에서 %dm 안에 음식을 넣은 보관함이 필요함"
 msgstr "Needs storage with food within %d m of the free bed"
 
-#: game/settlers/settler_system.gd:128
+#: game/settlers/settler_system.gd:133
 msgid "%s: 기지로 갈게. %d분쯤 뒤에 보자"
 msgstr "%s: I'll head to your base. See you in about %d min"
 
-#: game/settlers/settler_system.gd:144
+#: game/settlers/settler_system.gd:149
 msgid "%s: 신세 졌어. 마을에서 또 보자"
 msgstr "%s: Thanks for everything. See you in town"
 
-#: game/settlers/settler_system.gd:373
-msgid "다쳐서 쉬는 중"
-msgstr "Recovering from injuries"
-
-#: game/settlers/settler_system.gd:376
+#: game/settlers/settler_system.gd:426
 msgid "%s이(가) 다시 일어났습니다"
 msgstr "%s is back on their feet"
 
-#: game/settlers/settler_system.gd:382
+#: game/settlers/settler_system.gd:433
 msgid "잘 침대가 없음"
 msgstr "No bed to sleep in"
 
-#: game/settlers/settler_system.gd:430
+#: game/settlers/settler_system.gd:434
+msgid "%s의 침대가 없어져 일을 멈췄습니다. 빈 침대를 놓아 주세요"
+msgstr "%s has lost their bed and stopped working. Please place a free bed"
+
+#: game/settlers/settler_system.gd:483
 msgid "%s이(가) 기지에 도착했습니다. 말을 걸어 일을 맡기세요"
 msgstr "%s has arrived at the base. Talk to them to assign a job"
 
-#: game/settlers/settler_system.gd:439
+#: game/settlers/settler_system.gd:492
 msgid "%s이(가) 쓰러졌습니다! 침대에서 한동안 쉬어야 합니다"
 msgstr "%s was knocked down! They need to rest in bed for a while"
 
-#: game/settlers/settler_system.gd:449
+#: game/settlers/settler_system.gd:502
 msgid "%s 어제 한 일: %s"
 msgstr "%s did yesterday: %s"
 
-#: game/settlers/settler_system.gd:452
+#: game/settlers/settler_system.gd:505
 msgid "%s이(가) 배고파합니다. 보관함에 음식을 넣어 주세요"
 msgstr "%s is hungry. Put food in storage"
 
-#: game/settlers/settler_system.gd:458
+#: game/settlers/settler_system.gd:511
 msgid "수리 %d곳"
 msgstr "%d repairs"
 
-#: game/settlers/settler_system.gd:465
+#: game/settlers/settler_system.gd:518
 msgid "기지로 오는 중"
 msgstr "On the way to the base"
 
-#: game/settlers/settler_system.gd:469
+#: game/settlers/settler_system.gd:522
 msgid "위험을 피하는 중"
 msgstr "Hiding from danger"
 
-#: game/settlers/settler_system.gd:471
+#: game/settlers/settler_system.gd:524
 msgid "좀비와 싸우는 중"
 msgstr "Fighting zombies"
 
-#: game/settlers/settler_system.gd:473
+#: game/settlers/settler_system.gd:526
 msgid "자는 중"
 msgstr "Sleeping"
 
-#: game/settlers/settler_system.gd:478
+#: game/settlers/settler_system.gd:531
 msgid "밥 먹는 중"
 msgstr "Eating"
 
-#: game/settlers/settler_system.gd:480
+#: game/settlers/settler_system.gd:533
 msgid "보관함에 넣는 중"
 msgstr "Storing items"
 
-#: game/settlers/settler_system.gd:481
+#: game/settlers/settler_system.gd:534
 msgid "일하는 중: %s"
 msgstr "Working: %s"
 

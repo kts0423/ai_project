@@ -1,14 +1,21 @@
 ## 함께 사는 생존자를 진짜 섬에서 돌려 보는 도구(개발용, 게임에 포함 안 됨).
 ## 문 달린 돌집에 침대·보관함을 놓고 셋에게 일을 맡겨, 걷기·문·잠자리와 건너뛴 횟수를 적는다.
-## 실행: godot --headless --fixed-fps 60 --path . res://tools/capture_settlers.tscn -- [--sec=900] [--hour=15] [--at=x,z]
+## 실행: godot --headless --fixed-fps 60 --path . res://tools/capture_settlers.tscn -- [--sec=900] [--hour=15] [--at=x,z] [--jobs=guard,farm,cook]
+## --stairs=stairs|stairs_l|stairs_u|stairs_spiral|ladder_hatch: 침대를 위층에 둔 2층 집. --foes: 떠도는 좀비를 켜고 플레이어는 집 안에 선다. --day=8 --raid=초: 그때 습격을 부름
+## --door-open: 문을 열어 둔 채로 시작. --trace: 걷는 자취를 0.5초마다 적음
 ## 그림: godot --path . res://tools/capture_settlers.tscn -- --out=/경로 --shots
 extends "res://tools/capture_home.gd"
 
-const JOBS := [["farm", "medic", "lis"], ["cook", "trader", "matt"], ["gather", "mechanic", "lis"]]
+const PEOPLE := [["medic", "lis"], ["trader", "matt"], ["mechanic", "lis"]]
 
 var sys: SettlerSystem
 var store: FactorySim.Machine
 var door: StructurePiece
+var jobs: PackedStringArray = ["farm", "cook", "gather"]
+var stairs := ""  # 비어 있으면 단층집
+var foes := false
+var raid_at := -1.0
+var inside := Vector3.ZERO  # 플레이어가 집 안에서 설 자리
 
 
 func _ready() -> void:
@@ -27,6 +34,16 @@ func _ready() -> void:
 			at = Vector2(float(arg.substr(5).get_slice(",", 0)), float(arg.substr(5).get_slice(",", 1)))
 		elif arg == "--shots":
 			shots = true
+		elif arg.begins_with("--jobs="):
+			jobs = arg.substr(7).split(",")
+		elif arg.begins_with("--stairs="):
+			stairs = arg.substr(9)
+		elif arg == "--foes":
+			foes = true
+		elif arg.begins_with("--raid="):
+			raid_at = float(arg.substr(7))
+		elif arg.begins_with("--day="):
+			WorldTime.day = int(arg.substr(6))
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	WorldTime.set_hour(hour)
 	WorldTime.force_weather("clear")
@@ -56,6 +73,35 @@ func _base(at: Vector2) -> Vector3:
 	var o := Vector3(at.x, 0.0, at.y)
 	cm.load_around_now(o, 1)
 	o.y = cm.gen.height(o.x, o.z) + 0.6
+	if stairs != "":
+		await _two_floors(o)
+	else:
+		await _one_floor(o)
+	var garden := _put("garden", o + Vector3(9, 0, 3), PI)
+	var fire := _put("campfire", o + Vector3(7, 0, 8), PI)
+	print("[살기] 텃밭 %s 모닥불 %s 보관함 %s" % [garden, fire, store])
+	for item: Array in [["potato", 16], ["wood", 80], ["raw_meat", 10], ["canned_food", 8], ["rain_water", 14], ["pistol_ammo", 60]]:
+		fs.sim.insert(store, item[0], item[1])
+	player.global_position = o + Vector3(12, 1, 12)
+	await _settle(60)
+	var t0 := Time.get_ticks_msec()
+	while cm.nav_rebuild_pending() and Time.get_ticks_msec() - t0 < 60000:
+		await get_tree().process_frame
+	for k in jobs.size():
+		var s := Settler.new()
+		s.key = "cap_%d" % k
+		s.job = jobs[k]
+		s.role = PEOPLE[k][0]
+		s.character = PEOPLE[k][1]
+		s.health = SettlerDB.num("health", "max")
+		s.fed = 60.0 + k * 40.0
+		sys._give_bed(s, sys.free_beds()[0])
+		s.pos = sys.bed_step(s)["at"]
+		sys.people.append(s)
+	return o
+
+
+func _one_floor(o: Vector3) -> void:
 	var g := PieceShapes.G
 	for x in 2:
 		for z in 2:
@@ -77,28 +123,42 @@ func _base(at: Vector2) -> Vector3:
 		if p != null and it[0] == "storage":
 			store = fs.sim.get_machine(p.piece_id)
 	player.home_bed = _put("bed", o + Vector3(-7, 0, 3), 0.0).piece_id  # 셋이 집 안 침대를 쓰게 내 것은 밖에
-	var garden := _put("garden", o + Vector3(9, 0, 3), PI)
-	var fire := _put("campfire", o + Vector3(7, 0, 8), PI)
-	print("[살기] 텃밭 %s 모닥불 %s 보관함 %s" % [garden, fire, store])
-	for item: Array in [["potato", 16], ["wood", 80], ["raw_meat", 10], ["canned_food", 8], ["rain_water", 14]]:
-		fs.sim.insert(store, item[0], item[1])
+	inside = o + Vector3(2.0, 0.05, 2.0)
+
+
+## 2×3칸 2층 집: 가운데 왼쪽 칸에 계단, 침대는 위층, 보관함은 아래층.
+func _two_floors(o: Vector3) -> void:
+	var g := PieceShapes.G
+	for x in 2:
+		for z in 3:
+			bs.place("foundation", Transform3D(Basis(), o + Vector3(x * g, 0, z * g)), 1.0, "stone", 0, true)
+	for up in 2:
+		var y := Vector3.UP * PieceShapes.H * up
+		for x in 2:
+			_wall("wall", o + y + Vector3(x * g, 0, -0.5 * g), 180)
+			_wall("doorway" if x == 1 and up == 0 else "wall", o + y + Vector3(x * g, 0, 2.5 * g), 0)
+		for z in 3:
+			_wall("window" if z == 1 else "wall", o + y + Vector3(-0.5 * g, 0, z * g), -90)
+			_wall("window" if z == 1 and up == 1 else "wall", o + y + Vector3(1.5 * g, 0, z * g), 90)
+		for x in 2:
+			for z in 3:
+				if up == 1 or x == 1 or z != 1:
+					_wall("floor", o + y + Vector3(x * g, PieceShapes.H, z * g), 0)
+	if stairs == "ladder_hatch":
+		_wall("floor_frame", o + Vector3(0, PieceShapes.H, g), 0)
+		_wall(stairs, o + Vector3(0, PieceShapes.H, g), 0)
+	else:
+		_wall(stairs, o + Vector3(0, 0, g), 0)
+	_wall("foundation_steps", o + Vector3(g, 0, 2.5 * g), 0)
+	door = bs.place("door", Transform3D(Basis(), o + Vector3(g - PieceShapes.DOOR_W * 0.5, 0, 2.5 * g)), 1.0, "")
 	player.global_position = o + Vector3(12, 1, 12)
-	await _settle(60)
-	var t0 := Time.get_ticks_msec()
-	while cm.nav_rebuild_pending() and Time.get_ticks_msec() - t0 < 60000:
-		await get_tree().process_frame
-	for k in JOBS.size():
-		var s := Settler.new()
-		s.key = "cap_%d" % k
-		s.job = JOBS[k][0]
-		s.role = JOBS[k][1]
-		s.character = JOBS[k][2]
-		s.health = SettlerDB.num("health", "max")
-		s.fed = 60.0 + k * 40.0
-		sys._give_bed(s, sys.free_beds()[0])
-		s.pos = sys.bed_step(s)["at"]
-		sys.people.append(s)
-	return o
+	await _frames(4)
+	var top := o + Vector3.UP * PieceShapes.H
+	for it: Array in [["bed", 3.7, 0.0, 0], ["bed", 3.7, 3.4, 0], ["bed", 3.7, 6.3, 0], ["lantern", 1.4, 7.0, 0]]:
+		_put_in(str(it[0]), top + Vector3(it[1], 0, it[2]), deg_to_rad(float(it[3])))
+	store = fs.sim.get_machine(_put_in("storage", o + Vector3(3.6, 0, -0.9), 0.0).piece_id)
+	player.home_bed = _put("bed", o + Vector3(-7, 0, 3), 0.0).piece_id
+	inside = o + Vector3(3.0, 0.05, 2.5)
 
 
 func _live(sec: float) -> void:
@@ -107,20 +167,79 @@ func _live(sec: float) -> void:
 	var opened := 0
 	var was_open := false
 	var warps := {}
+	var alarms := {}
+	var was := {}
+	var hurt := {}
+	var still := {}  # 걷는 중인데 제자리인 시간
+	var kills := [0]
+	EventBus.zombie_killed.connect(func(_z: Variant = null, _b: Variant = null) -> void: kills[0] += 1)
+	var spawner := world.get_node("ZombieSpawner") as ZombieSpawner
+	if foes:
+		spawner.enabled = true
+		player.global_position = inside
+	if OS.get_cmdline_user_args().has("--door-open"):  # 플레이어가 문을 열어 둔 집
+		door.set_open(true)
 	while t < sec:
 		await get_tree().physics_frame
 		t += get_physics_process_delta_time()
-		if door.is_open != was_open:
+		if foes:
+			player.stats.health = 100.0
+			player.stats.hunger = 80.0
+			player.stats.thirst = 80.0
+		if raid_at >= 0.0 and t >= raid_at:
+			raid_at = -1.0
+			var rd := world.get_node("RaidDirector") as RaidDirector
+			rd.enabled = true
+			rd.start_raid()
+		if is_instance_valid(door) and door.is_open != was_open:
 			was_open = door.is_open
 			opened += int(was_open)
 		for s in sys.people:
-			if s.body != null and s.body.warps > int(warps.get(s.key, 0)):
-				warps[s.key] = s.body.warps
-				print("[건너뜀] %.0f초 %s %s → %s" % [t, s.job, sys.status_text(s), (s.pos - sys.people[0].home).snapped(Vector3.ONE * 0.1)])
+			var b := s.body
+			if b == null:
+				continue
+			var k := s.key
+			if b.warps > int(warps.get(k, 0)):
+				warps[k] = b.warps
+				print("[건너뜀] %.0f초 %s %s %s" % [t, s.job, sys.status_text(s), b.last_warp])
+			if s.health < float(hurt.get(k, s.health)) - 0.5:
+				print("[다침] %.0f초 %s %.0f %s @%s" % [t, s.job, s.health, sys.status_text(s), (s.pos - s.home).snapped(Vector3.ONE * 0.1)])
+			hurt[k] = s.health
+			var now := sys.status_text(s)
+			if now != str(was.get(k, "")):
+				if s.hiding:
+					alarms[k] = int(alarms.get(k, 0)) + 1
+				if foes and (s.hiding or s.is_down() or b.foe != null):
+					print("[위험] %.0f초 %s %s @%s 좀비 %s" % [t, s.job, now, (s.pos - s.home).snapped(Vector3.ONE * 0.1), _nearest(s.pos)])
+				was[k] = now
+			if OS.get_cmdline_user_args().has("--trace") and b._speed > 0.0 and Engine.get_physics_frames() % 30 == 0:
+				print("[자취] %.1f초 %s 늦음 %.0f 문 %s %s" % [t, s.job, b._late, door.is_open if is_instance_valid(door) else "부서짐", b.trace()])
+			var c: Dictionary = still.get_or_add(k, {"at": s.pos, "for": 0.0})
+			if b._speed == 0.0 or s.pos.distance_to(c["at"]) > 0.4:
+				c["at"] = s.pos
+				c["for"] = 0.0
+			else:
+				c["for"] += get_physics_process_delta_time()
+				if c["for"] > 4.0:
+					c["for"] = -20.0
+					print("[제자리] %.0f초 %s %s 문 %s %s" % [t, s.job, now, door.is_open if is_instance_valid(door) else "부서짐", b.trace()])
 		if t >= next:
 			next += 30.0
-			print("[살기] %.0f초 %.1f시 문%d %s" % [t, WorldTime.hour, opened, " | ".join(sys.people.map(func(s: Settler) -> String: return "%s %s %s" % [s.job, sys.status_text(s), (s.pos - s.home).snapped(Vector3.ONE * 0.1)]))])
+			print("[살기] %.0f초 %.1f시 문%d %s%s" % [t, WorldTime.hour, opened, " | ".join(sys.people.map(func(s: Settler) -> String: return "%s %s %s" % [s.job, sys.status_text(s), (s.pos - s.home).snapped(Vector3.ONE * 0.1)])), " 좀비 %d %s" % [spawner.active_count(), _nearest(player.global_position)] if foes else ""])
 	print("[살기] 끝: 문 연 횟수 %d, 건너뜀 %s, 보관함 %s, 한 일 %s" % [opened, warps, store.inputs, sys.people.map(func(s: Settler) -> Dictionary: return s.tally)])
+	if foes:
+		print("[살기] 처치 %d, 숨은 횟수 %s, 쏜 수 %s, 부품 %d개" % [kills[0], alarms, sys.people.map(func(s: Settler) -> int: return s.body.shots if s.body != null else -1), bs.pieces.size()])
+
+
+## 가장 가까운 좀비: 거리와 상태.
+func _nearest(at: Vector3) -> String:
+	var best := "없음"
+	var d := 40.0
+	for z in (world.get_node("ZombieSpawner") as ZombieSpawner).get_active():
+		if z.global_position.distance_to(at) < d:
+			d = z.global_position.distance_to(at)
+			best = "%s %.0fm %s" % [z.type_id, d, Zombie.State.keys()[z.state]]
+	return best
 
 
 ## 일하는 모습, 자는 모습, 창 두 개를 찍는다.

@@ -271,6 +271,159 @@ func side(x: float, z: float) -> Vector3:
 	return base + Vector3(x, 0, z)
 
 
+## 생존자를 만나 세 번 바꾸고 기지로 부른다. 처음 하는 사람처럼: 만나서 목록을 보고 → 재료를 모아 와 바꾸고 → 집에 자리와 음식을 마련하고 → 부른다.
+func do_settler() -> void:
+	var sys := SettlerSystem.find(get_tree())
+	var at := _nearest_survivor()
+	if at == Vector3.INF:
+		say("!! 생존자가 있는 마을이 없음")
+		return
+	say("생존자까지 기지에서 %.0fm, 여기서 %.0fm" % [at.distance_to(base), flat(at)])
+	var who := await _meet(at)
+	if who == null:
+		return
+	await shot("survivor_first")
+	say("상인 창: %s | %s" % [hud.shop_panel._title.text, hud.shop_panel.invite.text])
+	await close()
+	var need_trades := int(SettlerDB.num("invite", "trades"))
+	for k in 6:
+		if who == null or int(who.state.get("trades", 0)) >= need_trades or p.stats.dead:
+			break
+		var pick := _easy_offer(who)
+		var o: Dictionary = who.offers()[pick]
+		var n := mini(need_trades - int(who.state.get("trades", 0)), int(who.panel_info(p.inventory)["actions"][pick]["left"]))
+		var want := {}
+		for item: String in o["give"]:
+			want[item] = int(o["give"][item]) * n
+		say("바꿀 것: %s ×%d → %s" % [o["give"], n, o["get"]])
+		await need(want)
+		who = await _meet(at)
+		if who == null:
+			return
+		for j in n:
+			await _reveal(hud.shop_panel, pick)
+			await click_at(hud.shop_panel.rows[pick])
+			await wait(6)
+		say("교환 %d번 | %s" % [int(who.state.get("trades", 0)), hud.shop_panel.invite.text])
+		await shot("survivor_traded")
+		await close()
+	if hud.shop_panel.invite.disabled:
+		say("집 준비: 빈 침대 %d, 준비된 침대 %s" % [sys.free_beds().size(), sys.ready_bed()])
+		if sys.free_beds().is_empty():
+			await place_near("bed")
+		for q: StructurePiece in machines("storage"):
+			if sys.ready_bed() == null:
+				await _stock_food(q)
+		await shot("home_ready")
+	if sys.people.is_empty():
+		who = await _meet(at)
+		if who == null:
+			return
+		say("부르기 전: " + hud.shop_panel.invite.text)
+		await shot("survivor_invite")
+		if not hud.shop_panel.invite.disabled:
+			await click_at(hud.shop_panel.invite)
+			await wait(10)
+		if hud.machine_open:
+			await close()
+	if sys.people.is_empty():
+		say("!! 부르지 못함")
+		return
+	say("부름: %.0f초 뒤 도착" % sys.people[0].arrive_left)
+	await go(base + Vector3(0, 0, 5.0), 1.5)
+	for i in 600:
+		if sys.people[0].is_here() and sys.people[0].body != null:
+			break
+		await _care()
+		if _threat(8.0) != null:
+			await fight()
+		await wait(60)
+	var s := sys.people[0]
+	if s.body == null:
+		say("!! 도착하지 않음, 남은 %.0f초" % s.arrive_left)
+		return
+	await wait(120)
+	for k in 8:
+		await go(s.body.global_position, 1.8, 30.0)
+		await interact_with(s.body._touch, s.body._touch.global_position)
+		await wait(8)
+		if hud.settler_panel.visible:
+			break
+	if not hud.settler_panel.visible:
+		say("!! 식구에게 말을 못 검: %s @%s 안내 '%s'" % [sys.status_text(s), s.pos, hud.get_prompt_text()])
+		await shot("settler_no_talk")
+		return
+	await shot("settler_panel")
+	for job: String in ["gather", "haul", "gather"]:
+		await click_at(hud.settler_panel.jobs[job])
+		await wait(8)
+	say("맡긴 일: %s | %s" % [s.job, hud.settler_panel._state.text])
+	await press(KEY_ESCAPE)
+	await wait(4)
+	for i in 6:
+		await wait(1200)
+		say("식구: %s 한 일 %s 건너뜀 %d %s" % [sys.status_text(s), s.tally, s.body.warps if s.body != null else -1, s.body.last_warp if s.body != null else ""])
+	await shot("settler_at_work")
+
+
+## 가장 가까운, 생존자가 있는 마을(지도와 표지로 찾는 셈).
+func _nearest_survivor() -> Vector3:
+	var out := Vector3.INF
+	for t: Dictionary in cm.gen.all_towns():
+		var s: Dictionary = t.get("survivor", {})
+		if s.is_empty():
+			continue
+		var at := Vector3(s["pos"].x, cm.gen.height(s["pos"].x, s["pos"].y), s["pos"].y)
+		if out == Vector3.INF or base.distance_to(at) < base.distance_to(out):
+			out = at
+	return out
+
+
+## 생존자에게 가서 거래 창을 연다.
+func _meet(at: Vector3) -> Survivor:
+	if not await go_far(at, 2.2):
+		say("!! 생존자에게 못 감: %.0fm 남음" % flat(at))
+		await shot("survivor_far")
+		return null
+	for n in get_tree().get_nodes_in_group(Survivor.GROUP):
+		var sv := n as Survivor
+		if flat(sv.global_position) > 6.0:
+			continue
+		await interact_with(sv, sv.global_position + Vector3.UP * 1.2)
+		await wait(8)
+		if hud.machine_open:
+			return sv
+	say("!! 거래 창이 안 열림, 안내 '%s'" % hud.get_prompt_text())
+	await shot("survivor_no_talk")
+	return null
+
+
+## 줍거나 캐서 채우기 쉬운 교환.
+func _easy_offer(who: Survivor) -> int:
+	var ease := {"berries": 1.0, "wood": 1.0, "scrap_metal": 2.0, "cloth": 2.5, "canned_food": 8.0, "metal_plate": 6.0, "water_bottle": 8.0}
+	var best := 0
+	var low := INF
+	for i in who.offers().size():
+		if int(who.panel_info(p.inventory)["actions"][i]["left"]) <= 0:
+			continue
+		var cost := 0.0
+		for item: String in who.offers()[i]["give"]:
+			cost += float(ease.get(item, 50.0)) * maxi(0, int(who.offers()[i]["give"][item]) * 3 - p.inventory.count_item(item))
+		if cost < low:
+			low = cost
+			best = i
+	return best
+
+
+func _stock_food(q: StructurePiece) -> void:
+	await need({"berries": 14})
+	if await open_at(q):
+		for item: String in SettlerDB.cfg()["meal"]["eats"]:
+			if p.inventory.count_item(item) > 0:
+				await panel_do("insert", item)
+		await close()
+
+
 func do_power() -> void:
 	if not await research("metalwork"):
 		return
@@ -413,19 +566,24 @@ func buy(shop: String, item: String, n: int) -> void:
 		if (sp.actions[i]["get"] as Dictionary).has(item):
 			var had := p.inventory.count_item(item)
 			for k in n:
-				for w in 20:  # 휠로 줄이 보일 때까지
-					var r: Rect2 = sp.rows[i].get_global_rect()
-					var area: Rect2 = sp._scroll.get_global_rect()
-					if area.encloses(r.grow(-6)):
-						break
-					var wh := MOUSE_BUTTON_WHEEL_DOWN if r.position.y > area.position.y else MOUSE_BUTTON_WHEEL_UP
-					mouse(wh, true, area.get_center())
-					mouse(wh, false, area.get_center())
-					await wait(2)
+				await _reveal(sp, i)
 				await click_at(sp.rows[i])
 				await wait(4)
 			say("산 것: %s %d → %d (고철 %d)" % [item, had, p.inventory.count_item(item), p.inventory.count_item("scrap_metal")])
 	await close()
+
+
+## 거래 창의 줄이 보일 때까지 휠을 굴린다.
+func _reveal(sp: ShopPanel, i: int) -> void:
+	for w in 20:
+		var r: Rect2 = sp.rows[i].get_global_rect()
+		var area: Rect2 = sp._scroll.get_global_rect()
+		if area.encloses(r.grow(-6)):
+			return
+		var wh := MOUSE_BUTTON_WHEEL_DOWN if r.position.y > area.position.y else MOUSE_BUTTON_WHEEL_UP
+		mouse(wh, true, area.get_center())
+		mouse(wh, false, area.get_center())
+		await wait(2)
 
 
 func try_trade() -> void:

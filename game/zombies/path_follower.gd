@@ -9,6 +9,7 @@ const WAYPOINT_DISTANCE := 0.35  # 옆으로 이만큼 가까워지면 다음 �
 ## 높이 차이는 이만큼까지 같은 자리로 본다. 길 점은 바닥보다 0.5m쯤 위에 있고 턱 앞에서는 더 벌어져서(0.86m),
 ## 거리를 높이까지 재면 턱 아래에 선 좀비가 점을 영영 못 지난다. 한 층(3m)보다는 작아야 한다.
 const WAYPOINT_HEIGHT := 1.5
+const START_SLACK := 0.8  # 길의 첫 점은 이만큼 떨어져 있어도 지난 것으로 본다
 const TARGET_DISTANCE := 0.8  # 목표에 이만큼 가까우면 도착
 const MAX_OFF_PATH := 5.0  # 길에서 이만큼 벗어나면 다시 찾는다
 const CHECK_SEC := 0.25  # 길이 아직 쓸 만한지(지도 변경·벗어남) 확인하는 간격
@@ -25,6 +26,8 @@ var body: Node3D
 var target := Vector3.ZERO
 var path := PackedVector3Array()
 var index := 0
+## 길 점을 지난 것으로 볼 거리. 좁은 계단을 오르내리는 사람은 더 작게 잡아 모퉁이를 질러가지 않는다
+var waypoint_distance := WAYPOINT_DISTANCE
 ## 도착했거나, 길이 끝났는데 목표에는 갈 수 없음
 var finished := false
 ## PathJobs 대기열에 들어 있음
@@ -89,6 +92,16 @@ func falls_short() -> bool:
 	return not path.is_empty() and not queued and not in_flight and not _reaches_target
 
 
+## 지금 길을 따라 끝까지 남은 거리(계단처럼 돌아가는 길은 곧은 거리로는 나아가는지 알 수 없다).
+func remaining(origin: Vector3) -> float:
+	if path.is_empty():
+		return INF
+	var sum := origin.distance_to(path[index])
+	for i in range(index, path.size() - 1):
+		sum += path[i].distance_to(path[i + 1])
+	return sum
+
+
 ## 이번 프레임에 향할 점. 아직 길이 없으면 제자리(부르는 쪽이 목표로 곧장 간다).
 func next_position(origin: Vector3, delta: float) -> Vector3:
 	_age += delta
@@ -100,7 +113,8 @@ func next_position(origin: Vector3, delta: float) -> Vector3:
 	if path.is_empty():
 		return origin
 	var last := path.size() - 1
-	while index < last and _reached(origin, path[index]):
+	# 첫 점은 떠난 자리를 길찾기 바닥에 맞춘 것이라 벽이나 턱에 붙어 있으면 닿지 못한다. 대강 지나면 된다
+	while index < last and (_reached(origin, path[index]) or index == 0 and origin.distance_to(path[0]) < START_SLACK):
 		index += 1
 	if not finished:
 		if origin.distance_to(target) < TARGET_DISTANCE:
@@ -110,9 +124,9 @@ func next_position(origin: Vector3, delta: float) -> Vector3:
 	return path[index]
 
 
-static func _reached(origin: Vector3, point: Vector3) -> bool:
+func _reached(origin: Vector3, point: Vector3) -> bool:
 	var d := point - origin
-	return absf(d.y) < WAYPOINT_HEIGHT and d.x * d.x + d.z * d.z < WAYPOINT_DISTANCE * WAYPOINT_DISTANCE
+	return absf(d.y) < WAYPOINT_HEIGHT and d.x * d.x + d.z * d.z < waypoint_distance * waypoint_distance
 
 
 ## CHECK_SEC마다 한 번 부른다.

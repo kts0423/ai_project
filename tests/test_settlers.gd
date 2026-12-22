@@ -428,7 +428,7 @@ func test_body_walks_works_and_carries() -> void:
 	assert_gt(t, 5.0, "걸어서 옮김: %s" % sys.status_text(s))
 	for a: String in ["work_walk", "work_busy", "work_carry"]:
 		assert_true(seen.has(a), "%s 동작: %s" % [a, seen.keys()])
-	assert_eq(s.body.warps, 0, "건너뛰지 않음")
+	assert_eq(s.body.warps, 0, "건너뛰지 않음 " + s.body.last_warp)
 	player.global_position = Vector3(-6, 0.1, 9)
 	s.body.global_position = Vector3(-6, 0.1, 9.2)
 	await physics_frames(5)
@@ -496,6 +496,130 @@ func test_knocked_down_people_rest_and_return() -> void:
 	assert_gt(s.health, 100.0)
 	await physics_frames(5)
 	assert_true(s.body.is_target())
+
+
+## 빈 총으로 여럿과 맞붙지 않고 탄을 가지러 갔다 와서 다시 쏜다.
+func test_empty_guard_fetches_ammo_under_attack() -> void:
+	await _base({"pistol_ammo": 30, "canned_food": 5}, true)
+	WorldTime.set_hour(20.5)
+	player.global_position = Vector3(-25, 0.1, -25)
+	var b := _settler("guard")
+	await physics_frames(20)
+	b.body.global_position = Vector3(2, 0.1, 5)
+	b.rounds = 0
+	var spawner := get_tree().get_first_node_in_group("zombie_spawner") as ZombieSpawner
+	var zs := [spawner.spawn("walker", Vector3(1, 0.1, 14)), spawner.spawn("walker", Vector3(3, 0.1, 14)), spawner.spawn("walker", Vector3(5, 0.1, 14))]
+	assert_true((await _until(func() -> bool: return b.rounds > 0, 12.0)) >= 0.0, "탄을 채움: %s" % sys.status_text(b))
+	assert_true((await _until(func() -> bool: return zs.all(func(z: Zombie) -> bool: return z.is_dead() or not z.is_active()), 40.0)) >= 0.0, "모두 잡음")
+	assert_false(b.is_down())
+
+
+func test_worker_fights_one_but_runs_from_many() -> void:
+	await _base({"canned_food": 5}, true)
+	WorldTime.set_hour(12.0)
+	player.global_position = Vector3(-25, 0.1, -25)
+	var a := _settler("haul")
+	await physics_frames(20)
+	var spawner := get_tree().get_first_node_in_group("zombie_spawner") as ZombieSpawner
+	a.body.global_position = Vector3(0, 0.1, 14)
+	var z := spawner.spawn("walker", Vector3(0, 0.1, 19))
+	assert_true((await _until(func() -> bool: return z.is_dead(), 25.0)) >= 0.0, "혼자 온 좀비는 쫓아냄: %s" % sys.status_text(a))
+	a.health = 120.0
+	a.body.global_position = Vector3(0, 0.1, 14)
+	for i in 3:
+		spawner.spawn("walker", Vector3(-2 + i * 2, 0.1, 19)).go_investigate(a.pos)
+	assert_true((await _until(func() -> bool: return a.hiding, 6.0)) >= 0.0, "여럿이면 달아남: %s" % sys.status_text(a))
+	assert_true((await _until(func() -> bool: return a.body.is_near(sys.bed_step(a)), 12.0)) >= 0.0, "침대 곁까지")
+	assert_false(a.is_down())
+
+
+## 가구와 벽 사이처럼 둘레와 끊긴 길찾기 조각에는 서지 않는다.
+func test_stands_only_where_it_can_walk_away() -> void:
+	await _base({}, true)
+	var pocket := NavigationMesh.new()  # 보관함(30, 0)의 왼쪽은 외딴 조각, 오른쪽은 넓은 바닥
+	pocket.vertices = PackedVector3Array([Vector3(-0.4, 0, -0.4), Vector3(0.4, 0, -0.4), Vector3(0.4, 0, 0.4), Vector3(-0.4, 0, 0.4)])
+	pocket.add_polygon(PackedInt32Array([0, 1, 2, 3]))
+	var r := NavigationRegion3D.new()
+	r.navigation_mesh = pocket
+	r.position = Vector3(200, 0, 0)
+	arena.add_child(r)
+	var wide := NavigationRegion3D.new()
+	var nm := NavigationMesh.new()
+	nm.vertices = PackedVector3Array([Vector3(-3, 0, -3), Vector3(3, 0, -3), Vector3(3, 0, 3), Vector3(-3, 0, 3)])
+	nm.add_polygon(PackedInt32Array([0, 1, 2, 3]))
+	wide.navigation_mesh = nm
+	wide.position = Vector3(205, 0, 0)
+	arena.add_child(wide)
+	var map := player.get_world_3d().navigation_map
+	var t0 := Time.get_ticks_msec()
+	while NavigationServer3D.map_get_closest_point(map, Vector3(200, 0, 0)).distance_to(Vector3(200, 0, 0)) > 0.3 and Time.get_ticks_msec() - t0 < 5000:
+		await get_tree().physics_frame
+	assert_lt(sys.room_at(Vector3(200, 0, 0)), SettlerSystem.ROOMY, "외딴 조각")
+	assert_true(sys.room_at(Vector3(205, 0, 0)) >= SettlerSystem.ROOMY, "넓은 바닥")
+	assert_almost(sys._standing_place(null, Vector3(201.2, 0, 0), [Vector3(-1.2, 0, 0), Vector3(1.8, 0, 0)]).x, 203.0, 0.1, "넓은 쪽을 고름")
+
+
+func test_path_to_a_rock_is_not_cut() -> void:
+	await _base({}, true)
+	var s := _settler("gather")
+	await physics_frames(20)
+	var b := s.body
+	b._goal = Vector3(10, 0, 0)
+	b._reach = 1.9
+	b.nav.path = PackedVector3Array([Vector3.ZERO, Vector3(8.5, 0.5, 0)])
+	b.nav._reaches_target = false
+	b.nav.queued = false
+	b.nav.in_flight = false
+	assert_false(b._is_cut(), "손이 닿는 데서 끝난 길")
+	b._reach = 0.7
+	assert_true(b._is_cut(), "못 미친 길")
+	b.nav.index = 0
+	assert_almost(b.nav.remaining(Vector3.ZERO), 8.51, 0.05)
+
+
+## 나선 계단과 사다리 해치는 길찾기 바닥이 없어도 오르내린다.
+func test_climbs_spiral_stairs_and_ladder() -> void:
+	await _base({}, true)
+	var upper := NavigationRegion3D.new()  # 시험장에는 청크가 없어 위층 길찾기 바닥을 따로 깐다
+	upper.navigation_mesh = NavigationMesh.new()
+	upper.navigation_mesh.vertices = PackedVector3Array([Vector3(-1.4, 0, 0), Vector3(1.4, 0, 0), Vector3(1.4, 0, 3.4), Vector3(-1.4, 0, 3.4)])
+	upper.navigation_mesh.add_polygon(PackedInt32Array([0, 1, 2, 3]))
+	upper.position = Vector3(0, 3.2, 15.6)
+	arena.add_child(upper)
+	var s := _settler("haul")
+	await physics_frames(20)
+	for type: String in ["stairs_spiral", "ladder_hatch", "stairs_u"]:
+		var top := 3.0 if type == "ladder_hatch" else 0.0
+		var p := _put(type, Vector3(0, top, 14))
+		var way := SettlerBody.climb_ways(p)[0]
+		for i in 4:  # 나가는 쪽 바닥
+			_put("floor", Vector3(0, 3, 14) + Vector3(0, 0, 3).rotated(Vector3.UP, i * PI * 0.5))
+		await physics_frames(4)
+		s.body.global_position = way[0] + Vector3.UP * 0.05
+		s.clear_steps()
+		s.steps = [{"at": Vector3(0, 3, 17.5), "reach": 0.7, "act": "idle", "sec": 60.0, "do": ""}]
+		assert_true((await _until(func() -> bool: return s.working and s.pos.y > 2.8, 25.0)) >= 0.0, "%s로 올라감: %s" % [type, s.pos])
+		assert_eq(s.body.warps, 0, "오르며 건너뛰지 않음 " + s.body.last_warp)
+		s.clear_steps()
+		s.steps = [{"at": way[0] + Vector3(6, 0, 0), "reach": 0.7, "act": "idle", "sec": 60.0, "do": ""}]
+		assert_true((await _until(func() -> bool: return s.working and s.pos.y < 0.3, 30.0)) >= 0.0, "%s로 내려감: %s" % [type, s.pos])
+		assert_eq(s.body.warps, 0, "건너뛰지 않음 " + s.body.last_warp)
+		bs.destroy(p)
+		await physics_frames(4)
+
+
+func test_badly_hurt_people_rest_until_well() -> void:
+	await _base({"canned_food": 5})
+	WorldTime.set_hour(12.0)
+	var s := _settler("gather")
+	s.health = 40.0
+	_pass(5.0)
+	assert_true(s.weary)
+	assert_eq(sys.status_text(s), "다쳐서 쉬는 중")
+	_pass(60.0)
+	assert_true(s.weary, "조금 나은 것으로는 나가지 않음: %.0f" % s.health)
+	_pass(40.0)
+	assert_false(s.weary, "%.0f" % s.health)
 
 
 func test_far_away_work_goes_on_without_a_body() -> void:
@@ -581,3 +705,41 @@ func test_broken_save_is_ignored() -> void:
 	sys.load_state({"people": [5, {"key": "a", "character": "nobody"}, {"key": "b", "character": "lis", "role": "medic", "job": "x", "carry": {"zzz": 3}}], "spots": {"moon": [1]}})
 	assert_eq(sys.people.size(), 1)
 	assert_eq([sys.people[0].job, sys.people[0].carry, sys.spots], ["haul", {}, {}])
+
+
+func test_losing_the_bed_is_told_once_and_work_resumes_with_a_new_one() -> void:
+	await _base()
+	var s := _settler("gather")
+	var told: Array[String] = []
+	var hear := func(text: String) -> void:
+		if text.contains("침대"):
+			told.append(text)
+	EventBus.notification.connect(hear)
+	for b in sys.free_beds():
+		bs.destroy(b)
+	bs.destroy(sys.piece(s.bed_id))
+	_pass(5.0)
+	EventBus.notification.disconnect(hear)
+	assert_eq(told.size(), 1, "한 번만 알림")
+	assert_eq(s.note, "잘 침대가 없음", "일을 멈춤")
+	_put("bed", Vector3(4, 0, 0))
+	_pass(2.0)
+	assert_true(s.bed_id > 0 and s.note != "잘 침대가 없음", "새 침대가 생기면 다시 일함")
+
+
+func test_an_open_door_leaf_does_not_trap_people() -> void:
+	await _base({}, true)
+	var door := _put("door", Vector3(0, 0, 6))
+	door.set_open(true)
+	var leaf: Vector3 = door._shapes[0].global_position
+	var s := _settler("gather")
+	await physics_frames(20)
+	var b := s.body
+	s.clear_steps()
+	s.steps = [{"at": Vector3(leaf.x + 3.0, 0, leaf.z), "reach": 0.8, "act": "idle", "sec": 5.0, "do": ""}]
+	b.global_position = Vector3(leaf.x - 1.0, 0.1, leaf.z)
+	b._walk_to(s.steps[0]["at"], 1.5)
+	assert_true((await _until(func() -> bool: return b._slipped.has(door), 5.0)) >= 0.0, "문짝에 끼면 비켜 준 것으로 봄")
+	door.set_open(false)
+	b._mind_doors()
+	assert_true(b._slipped.is_empty() and not b.get_collision_exceptions().has(door), "닫히면 다시 막힘")

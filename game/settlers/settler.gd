@@ -36,6 +36,8 @@ var note := ""
 var asleep := false
 ## 위험을 피해 침대 곁에 숨어 있음
 var hiding := false
+## 많이 다쳐서 나을 때까지 쉬는 중(danger.weak 밑으로 떨어지면 켜지고 danger.well까지 나으면 꺼짐)
+var weary := false
 var cozy := 0.0
 var body: SettlerBody = null
 
@@ -53,6 +55,11 @@ func clear_steps() -> void:
 
 func is_down() -> bool:
 	return down_left > 0.0
+
+
+func update_weary() -> void:
+	var full := SettlerDB.num("health", "max")
+	weary = health < full * SettlerDB.num("danger", "well" if weary else "weak")
 
 
 func is_here() -> bool:

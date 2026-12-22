@@ -21,7 +21,7 @@
 			"id": "scrap_metal",
 			"name": "고철",
 			"category": "resource",
-			"max_stack": 30,
+			"max_stack": 200,
 			"weight": 2.0,
 			"color": "#5f6b73"
 		},
@@ -1005,6 +1005,70 @@
 				"rain": 0.25,
 				"speed": 0.02
 			}
+		},
+		{
+			"id": "bp_pistol",
+			"name": "권총 설계도",
+			"category": "blueprint",
+			"max_stack": 5,
+			"weight": 0.1,
+			"color": "#3f78b8"
+		},
+		{
+			"id": "bp_shotgun",
+			"name": "산탄총 설계도",
+			"category": "blueprint",
+			"max_stack": 5,
+			"weight": 0.1,
+			"color": "#3f78b8"
+		},
+		{
+			"id": "bp_smg",
+			"name": "기관단총 설계도",
+			"category": "blueprint",
+			"max_stack": 5,
+			"weight": 0.1,
+			"color": "#3f78b8"
+		},
+		{
+			"id": "bp_rifle",
+			"name": "소총 설계도",
+			"category": "blueprint",
+			"max_stack": 5,
+			"weight": 0.1,
+			"color": "#3f78b8"
+		},
+		{
+			"id": "bp_combat_helmet",
+			"name": "방탄모 설계도",
+			"category": "blueprint",
+			"max_stack": 5,
+			"weight": 0.1,
+			"color": "#3f78b8"
+		},
+		{
+			"id": "bp_ballistic_vest",
+			"name": "방탄복 설계도",
+			"category": "blueprint",
+			"max_stack": 5,
+			"weight": 0.1,
+			"color": "#3f78b8"
+		},
+		{
+			"id": "bp_combat_boots",
+			"name": "군화 설계도",
+			"category": "blueprint",
+			"max_stack": 5,
+			"weight": 0.1,
+			"color": "#3f78b8"
+		},
+		{
+			"id": "bp_antibiotics",
+			"name": "항생제 설계도",
+			"category": "blueprint",
+			"max_stack": 5,
+			"weight": 0.1,
+			"color": "#3f78b8"
 		}
 	]
 }

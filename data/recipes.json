@@ -520,6 +520,14 @@
 			"outputs": {
 				"metal_leg_guards": 1
 			}
-		}
+		},
+		{"id": "pistol", "inputs": {"metal_plate": 8, "scrap_metal": 10, "wood": 2}, "outputs": {"pistol": 1}},
+		{"id": "shotgun", "inputs": {"metal_plate": 12, "scrap_metal": 14, "wood": 6}, "outputs": {"shotgun": 1}},
+		{"id": "smg", "inputs": {"metal_plate": 16, "scrap_metal": 18}, "outputs": {"smg": 1}},
+		{"id": "rifle", "inputs": {"metal_plate": 22, "scrap_metal": 20, "wood": 8}, "outputs": {"rifle": 1}},
+		{"id": "combat_helmet", "inputs": {"metal_plate": 8, "cloth": 6}, "outputs": {"combat_helmet": 1}},
+		{"id": "ballistic_vest", "inputs": {"metal_plate": 14, "cloth": 16}, "outputs": {"ballistic_vest": 1}},
+		{"id": "combat_boots", "inputs": {"cloth": 10, "scrap_metal": 8}, "outputs": {"combat_boots": 1}},
+		{"id": "antibiotics", "inputs": {"tissue_sample": 1, "berries": 8, "water_bottle": 1}, "outputs": {"antibiotics": 1}}
 	]
 }

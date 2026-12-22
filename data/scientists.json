@@ -1,5 +1,5 @@
 {
-	"_comment": "무장 과학자(총을 쏘는 적 NPC). 자리는 facilities.json·metro.json의 guards. respawn_days = 쓰러진 자리가 다시 차는 날수. model = 몸(Quaternius 사람 모델, CC0)과 동작 이름. senses = 알아채기: see_sec 가까이·멀리서 완전히 알아채는 시간(초), close_m 이 안은 등 뒤도 앎, dark_sight 어두운 곳에 선 사람을 보는 거리 비율, torch_sight 손전등을 켠 사람, wary 경계 중에 더 빨리 알아채는 배율. squad = 분대: call_sec 동료에게 알리는 데 걸리는 시간, call_range 들리는 거리, max_shooters 한꺼번에 쏘는 수, lose_sec 이만큼 못 보면 수색, search_sec 수색 시간, wary_sec 수색 뒤 경계. aim = 빗나감: settle_sec 조준이 안정되는 시간, unsettled 막 조준했을 때 퍼짐 배율, per_speed 움직이는 표적 1m/s마다, moving 걸으며 쏠 때, dark 어두운 표적. 종류: burst 한 번에 쏘는 수, rest 사격 사이 쉬는 시간, keep 싸우는 거리 [가깝게, 멀게], armor 몸 피해를 막는 비율, push 밀고 들어옴, glint 쏘기 전 조준경이 번쩍이는 시간, attach 몸에 붙이는 장비(models.json 좀비 attach와 같은 형식).",
+	"_comment": "ally = 안전 거점 경비: 플레이어가 적대 상태(SafeZone)일 때만 쏘고 좀비는 zombie_sight 안에서 늘 쏨. 무장 과학자(총을 쏘는 적 NPC). 자리는 facilities.json·metro.json의 guards. respawn_days = 쓰러진 자리가 다시 차는 날수. model = 몸(Quaternius 사람 모델, CC0)과 동작 이름. senses = 알아채기: see_sec 가까이·멀리서 완전히 알아채는 시간(초), close_m 이 안은 등 뒤도 앎, dark_sight 어두운 곳에 선 사람을 보는 거리 비율, torch_sight 손전등을 켠 사람, wary 경계 중에 더 빨리 알아채는 배율. squad = 분대: call_sec 동료에게 알리는 데 걸리는 시간, call_range 들리는 거리, max_shooters 한꺼번에 쏘는 수, lose_sec 이만큼 못 보면 수색, search_sec 수색 시간, wary_sec 수색 뒤 경계. aim = 빗나감: settle_sec 조준이 안정되는 시간, unsettled 막 조준했을 때 퍼짐 배율, per_speed 움직이는 표적 1m/s마다, moving 걸으며 쏠 때, dark 어두운 표적. 종류: burst 한 번에 쏘는 수, rest 사격 사이 쉬는 시간, keep 싸우는 거리 [가깝게, 멀게], armor 몸 피해를 막는 비율, push 밀고 들어옴, glint 쏘기 전 조준경이 번쩍이는 시간, attach 몸에 붙이는 장비(models.json 좀비 attach와 같은 형식).",
 	"respawn_days": 3,
 	"model": {
 		"scene": "quaternius_survivors/Characters_Matt.gltf",
@@ -26,7 +26,7 @@
 			"name": "무장 과학자", "health": 95, "walk_speed": 1.5, "run_speed": 4.1, "sight_range": 46, "fov_deg": 130, "hearing": 1.0,
 			"armor": 0.15, "keep": [9.0, 24.0], "outfit": "guard",
 			"gun": {"model": "SMG", "sound": "smg_shot", "damage": 7, "burst": [3, 5], "interval": 0.11, "rest": [0.7, 1.5], "spread_deg": 3.0, "range": 60, "far": 25, "magazine": 24, "reload": 2.4, "noise": 45},
-			"loot": [{"item": "pistol_ammo", "chance": 0.75, "min": 6, "max": 14}, {"item": "bandage", "chance": 0.35, "min": 1, "max": 2}, {"item": "first_aid_kit", "chance": 0.1, "min": 1, "max": 1}, {"item": "smg", "chance": 0.07, "min": 1, "max": 1}, {"item": "copper_wire", "chance": 0.3, "min": 1, "max": 3}, {"item": "energy_bar", "chance": 0.25, "min": 1, "max": 1}],
+			"loot": [{"item": "scrap_metal", "chance": 0.6, "min": 4, "max": 9}, {"item": "pistol_ammo", "chance": 0.75, "min": 6, "max": 14}, {"item": "bandage", "chance": 0.35, "min": 1, "max": 2}, {"item": "first_aid_kit", "chance": 0.1, "min": 1, "max": 1}, {"item": "smg", "chance": 0.07, "min": 1, "max": 1}, {"item": "copper_wire", "chance": 0.3, "min": 1, "max": 3}, {"item": "energy_bar", "chance": 0.25, "min": 1, "max": 1}],
 			"attach": [
 				{"bone": "Head", "size": [0.2, 0.13, 0.12], "pos": [0, 1.33, -0.12], "color": "#24282b", "roughness": 0.7},
 				{"bone": "Head", "size": [0.4, 0.14, 0.08], "pos": [0, 1.47, -0.09], "color": "#2f5a66", "metallic": 0.2, "roughness": 0.15},
@@ -40,7 +40,7 @@
 			"name": "무장 과학자", "health": 85, "walk_speed": 1.5, "run_speed": 4.3, "sight_range": 44, "fov_deg": 130, "hearing": 1.1,
 			"armor": 0.1, "keep": [8.0, 20.0], "outfit": "guard",
 			"gun": {"model": "Pistol", "sound": "pistol_shot", "damage": 10, "burst": [2, 3], "interval": 0.34, "rest": [0.8, 1.6], "spread_deg": 1.9, "range": 55, "far": 22, "magazine": 12, "reload": 1.7, "noise": 42},
-			"loot": [{"item": "pistol_ammo", "chance": 0.7, "min": 4, "max": 10}, {"item": "bandage", "chance": 0.35, "min": 1, "max": 1}, {"item": "painkillers", "chance": 0.15, "min": 1, "max": 1}, {"item": "pistol", "chance": 0.12, "min": 1, "max": 1}, {"item": "antibiotics", "chance": 0.08, "min": 1, "max": 1}, {"item": "water_bottle", "chance": 0.25, "min": 1, "max": 1}],
+			"loot": [{"item": "scrap_metal", "chance": 0.6, "min": 3, "max": 8}, {"item": "pistol_ammo", "chance": 0.7, "min": 4, "max": 10}, {"item": "bandage", "chance": 0.35, "min": 1, "max": 1}, {"item": "painkillers", "chance": 0.15, "min": 1, "max": 1}, {"item": "pistol", "chance": 0.12, "min": 1, "max": 1}, {"item": "antibiotics", "chance": 0.08, "min": 1, "max": 1}, {"item": "water_bottle", "chance": 0.25, "min": 1, "max": 1}],
 			"attach": [
 				{"bone": "Head", "size": [0.2, 0.13, 0.12], "pos": [0, 1.33, -0.12], "color": "#24282b", "roughness": 0.7},
 				{"bone": "Head", "size": [0.4, 0.14, 0.08], "pos": [0, 1.47, -0.09], "color": "#2f5a66", "metallic": 0.2, "roughness": 0.15},
@@ -52,7 +52,7 @@
 			"name": "중무장 과학자", "health": 170, "walk_speed": 1.4, "run_speed": 3.3, "sight_range": 48, "fov_deg": 120, "hearing": 1.0,
 			"armor": 0.45, "keep": [7.0, 18.0], "push": true, "outfit": "heavy",
 			"gun": {"model": "Rifle", "sound": "rifle_shot", "damage": 11, "burst": [2, 4], "interval": 0.3, "rest": [0.9, 1.7], "spread_deg": 1.7, "range": 90, "far": 40, "magazine": 20, "reload": 3.0, "noise": 60},
-			"loot": [{"item": "rifle_ammo", "chance": 0.8, "min": 4, "max": 10}, {"item": "first_aid_kit", "chance": 0.3, "min": 1, "max": 1}, {"item": "metal_plate", "chance": 0.5, "min": 1, "max": 3}, {"item": "rifle", "chance": 0.1, "min": 1, "max": 1}, {"item": "ballistic_vest", "chance": 0.06, "min": 1, "max": 1}, {"item": "combat_helmet", "chance": 0.08, "min": 1, "max": 1}, {"item": "gunpowder", "chance": 0.3, "min": 2, "max": 6}],
+			"loot": [{"item": "scrap_metal", "chance": 0.8, "min": 8, "max": 16}, {"item": "rifle_ammo", "chance": 0.8, "min": 4, "max": 10}, {"item": "first_aid_kit", "chance": 0.3, "min": 1, "max": 1}, {"item": "metal_plate", "chance": 0.5, "min": 1, "max": 3}, {"item": "rifle", "chance": 0.1, "min": 1, "max": 1}, {"item": "ballistic_vest", "chance": 0.06, "min": 1, "max": 1}, {"item": "combat_helmet", "chance": 0.08, "min": 1, "max": 1}, {"item": "gunpowder", "chance": 0.3, "min": 2, "max": 6}],
 			"attach": [
 				{"bone": "Head", "radius": 0.34, "scale": [0.9, 0.86, 1.0], "pos": [0, 1.58, 0.14], "color": "#2b3238", "roughness": 0.6, "metallic": 0.2},
 				{"bone": "Head", "size": [0.2, 0.13, 0.12], "pos": [0, 1.33, -0.12], "color": "#1c1f22", "roughness": 0.7},
@@ -67,12 +67,25 @@
 			"name": "저격 과학자", "health": 80, "walk_speed": 1.4, "run_speed": 3.8, "sight_range": 85, "fov_deg": 110, "hearing": 1.0,
 			"armor": 0.1, "keep": [22.0, 60.0], "glint": 1.5, "outfit": "marksman",
 			"gun": {"model": "Rifle", "sound": "sniper_shot", "damage": 38, "burst": [1, 1], "interval": 1.0, "rest": [1.8, 3.2], "spread_deg": 0.45, "range": 140, "far": 100, "magazine": 5, "reload": 3.4, "noise": 85},
-			"loot": [{"item": "rifle_ammo", "chance": 0.9, "min": 3, "max": 8}, {"item": "sniper_rifle", "chance": 0.1, "min": 1, "max": 1}, {"item": "bandage", "chance": 0.4, "min": 1, "max": 2}, {"item": "energy_bar", "chance": 0.3, "min": 1, "max": 1}],
+			"loot": [{"item": "scrap_metal", "chance": 0.7, "min": 6, "max": 12}, {"item": "rifle_ammo", "chance": 0.9, "min": 3, "max": 8}, {"item": "sniper_rifle", "chance": 0.1, "min": 1, "max": 1}, {"item": "bandage", "chance": 0.4, "min": 1, "max": 2}, {"item": "energy_bar", "chance": 0.3, "min": 1, "max": 1}],
 			"attach": [
 				{"bone": "Head", "radius": 0.34, "scale": [0.9, 0.8, 1.0], "pos": [0, 1.58, 0.14], "color": "#5a5f49", "roughness": 0.6, "metallic": 0.0},
 				{"bone": "Head", "size": [0.2, 0.13, 0.12], "pos": [0, 1.33, -0.12], "color": "#24282b", "roughness": 0.7},
 				{"bone": "Head", "size": [0.4, 0.14, 0.08], "pos": [0, 1.47, -0.09], "color": "#4a5230", "metallic": 0.2, "roughness": 0.15},
 				{"bone": "Torso", "size": [0.4, 0.5, 0.1], "pos": [0, 0.96, 0.42], "color": "#565b45", "roughness": 0.95}
+			]
+		},
+		"warden": {
+			"name": "거점 경비", "health": 260, "walk_speed": 1.4, "run_speed": 4.2, "sight_range": 60, "fov_deg": 150, "hearing": 1.0, "ally": true, "zombie_sight": 42.0, "respawn_days": 1,
+			"armor": 0.6, "keep": [8.0, 26.0], "outfit": "warden",
+			"gun": {"model": "Rifle", "sound": "rifle_shot", "damage": 24, "burst": [2, 4], "interval": 0.28, "rest": [0.6, 1.2], "spread_deg": 0.9, "range": 90, "far": 45, "magazine": 30, "reload": 2.2, "noise": 22},
+			"loot": [{"item": "rifle_ammo", "chance": 0.6, "min": 3, "max": 8}, {"item": "bandage", "chance": 0.4, "min": 1, "max": 2}],
+			"attach": [
+				{"bone": "Head", "radius": 0.34, "scale": [0.9, 0.82, 1.0], "pos": [0, 1.58, 0.14], "color": "#33475a", "roughness": 0.6, "metallic": 0.1},
+				{"bone": "Head", "size": [0.56, 0.05, 0.42], "pos": [0, 1.5, 0.08], "color": "#28384a", "roughness": 0.8},
+				{"bone": "Torso", "size": [0.44, 0.4, 0.1], "pos": [0, 0.96, -0.06], "color": "#2f4152", "roughness": 0.85},
+				{"bone": "Torso", "size": [0.42, 0.44, 0.12], "pos": [0, 0.98, 0.42], "color": "#2f4152", "roughness": 0.85},
+				{"bone": "Torso", "size": [0.3, 0.09, 0.02], "pos": [0, 1.06, -0.12], "color": "#d8b23c", "roughness": 0.7}
 			]
 		}
 	}

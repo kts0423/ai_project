@@ -845,6 +845,25 @@ def bullet_whiz():
 V48_SOUNDS = {"radio_alert": radio_alert, "radio_calm": radio_calm, "guard_down": guard_down, "bullet_whiz": bullet_whiz}
 
 
+# --- v0.54 자판기: 고철이 들어가고, 기계가 돌고, 물건이 떨어진다 ---
+
+def vend_drop():
+    d = 1.05
+    t = t_axis(d)
+    out = np.zeros_like(t)
+    for at, f in ((0.02, 2900), (0.11, 3300), (0.17, 2600)):
+        k = np.maximum(t - at, 0)
+        out += (t >= at) * np.exp(-k / 0.05) * (np.sin(2 * np.pi * f * k) + 0.5 * np.sin(2 * np.pi * f * 1.53 * k)) * 0.35
+    motor = np.clip((t - 0.26) / 0.03, 0, 1) * np.clip((0.68 - t) / 0.04, 0, 1)
+    out += fft_filter(saw(95 * (1 + 0.02 * np.sin(2 * np.pi * 9 * t)), d), 90, 1500) * motor * 0.4
+    k = np.maximum(t - 0.74, 0)
+    out += (t >= 0.74) * (np.exp(-k / 0.06) * np.sin(2 * np.pi * 120 * k) * 1.2 + fft_filter(noise(d), 200, 2600) * np.exp(-k / 0.03) * 0.8)
+    return out
+
+
+V54_SOUNDS = {"vend_drop": vend_drop}
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     for name, fn in SOUNDS.items():
@@ -878,6 +897,8 @@ def main():
     for name, fn in TRAIN_LOOPS.items():
         write(name, fn(), peak=0.6, loop=True)
     for name, fn in V48_SOUNDS.items():
+        write(name, fn())
+    for name, fn in V54_SOUNDS.items():
         write(name, fn())
     total = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT) if f.endswith(".wav"))
     print("wrote %d sounds, %.1f KB" % (len(SOUNDS) + len(LOOPS) + len(WEAPON_SOUNDS) + len(WEAPON2_SOUNDS) + len(SPECIAL_SOUNDS), total / 1024))

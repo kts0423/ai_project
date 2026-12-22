@@ -19,8 +19,12 @@ var character := ""
 var role := ""
 ## 처음 서 있는 방향(도로 쪽, 월드 XZ)
 var post_dir := Vector2(0, 1)
-## 상태: {"stock": [남은 횟수...], "day": 마지막으로 채운 날, "met": 만났는지}
-var state: Dictionary = {}
+## 안전 거점의 상인인가(역할·모델이 정해져 있고, 플레이어가 적대 상태면 거래하지 않음)
+var outpost := false
+var counter := TradeCounter.new()
+## 교환 창구의 상태(TradeCounter.state와 같은 객체)
+var state: Dictionary:
+	get: return counter.state
 ## 시험용: 쏜 횟수
 var shots := 0
 var target: Zombie = null
@@ -45,6 +49,13 @@ func setup(p_key: String, p_seed: int, face: Vector2) -> void:
 	var p := SurvivorDB.pick(p_seed)
 	character = str(p.get("character", ""))
 	role = str(p.get("role", ""))
+
+
+## 안전 거점의 상인으로 정한다(setup 뒤, 트리에 넣기 전).
+func setup_outpost(p_role: String, p_character: String) -> void:
+	outpost = true
+	role = p_role
+	character = p_character
 
 
 func _ready() -> void:
@@ -84,18 +95,7 @@ func _ready() -> void:
 
 ## 저장소의 상태를 다시 읽는다(없으면 새로 만든다).
 func reload_state() -> void:
-	var reg := _registry()
-	var s: Variant = reg.state_of(key) if reg != null else null
-	if s == null:
-		s = {"stock": _full_stock(), "day": WorldTime.day, "met": false}
-		if reg != null:
-			reg.put(key, s)
-	state = s
-	var stock: Array = state.get("stock", [])
-	var full := _full_stock()
-	if stock.size() != full.size():
-		state["stock"] = full  # 데이터가 바뀐 예전 저장
-	_restock_if_new_day()
+	counter.attach(key, offers(), _registry())
 
 
 func _registry() -> SurvivorRegistry:
@@ -104,22 +104,8 @@ func _registry() -> SurvivorRegistry:
 	return get_tree().get_first_node_in_group(SurvivorRegistry.GROUP) as SurvivorRegistry
 
 
-func _full_stock() -> Array:
-	var out: Array = []
-	for o: Dictionary in offers():
-		out.append(int(o.get("stock", 1)))
-	return out
-
-
 func offers() -> Array:
 	return SurvivorDB.role(role).get("offers", [])
-
-
-## 새 날 restock_hour시가 지났으면 교환 횟수를 다시 채운다.
-func _restock_if_new_day() -> void:
-	if WorldTime.day > int(state.get("day", 0)) and WorldTime.hour >= float(SurvivorDB.value("restock_hour", 6.0)):
-		state["stock"] = _full_stock()
-		state["day"] = WorldTime.day
 
 
 func display_name() -> String:
@@ -143,7 +129,7 @@ func interact(player: Node) -> void:
 
 ## 말을 걸었다: 처음이면 알림, 손을 흔든다.
 func on_talk() -> void:
-	_restock_if_new_day()
+	counter.restock_if_new_day()
 	if not bool(state.get("met", false)):
 		state["met"] = true
 		EventBus.notification.emit(L.t("생존자 %s을(를) 만났습니다") % display_name())
@@ -151,75 +137,34 @@ func on_talk() -> void:
 
 
 func stock_left(i: int) -> int:
-	var stock: Array = state.get("stock", [])
-	return int(stock[i]) if i >= 0 and i < stock.size() else 0
+	return counter.left(i)
 
 
 ## 교환 i를 할 수 없는 이유("" = 가능).
 func trade_block(inv: Inventory, i: int) -> String:
-	if i < 0 or i >= offers().size():
-		return L.t("없는 교환")
-	if stock_left(i) <= 0:
-		return L.t("오늘은 다 바꿈")
-	var give: Dictionary = offers()[i]["give"]
-	for item: String in give:
-		if inv.count_item(item) < int(give[item]):
-			return L.t("재료 부족")
-	return ""
+	return counter.block(inv, i)
 
 
-## 교환 i: 주는 것을 빼고 받는 것을 넣는다. 가방이 넘치면 되돌린다. 결과 문구("" = 성공).
+## 교환 i. 결과 문구("" = 성공).
 func trade(inv: Inventory, i: int) -> String:
-	_restock_if_new_day()
-	var why := trade_block(inv, i)
-	if why != "":
-		_play_oneshot("no")
-		return why
-	var o: Dictionary = offers()[i]
-	var give: Dictionary = o["give"]
-	var get_items: Dictionary = o["get"]
-	for item: String in give:
-		inv.remove_item(item, int(give[item]))
-	var added: Dictionary = {}
-	var overflow := false
-	for item: String in get_items:
-		var left := inv.add_item(item, int(get_items[item]))
-		added[item] = int(get_items[item]) - left
-		if left > 0:
-			overflow = true
-			break
-	if overflow:
-		for item: String in added:
-			if int(added[item]) > 0:
-				inv.remove_item(item, int(added[item]))
-		for item: String in give:
-			inv.add_item(item, int(give[item]))
-		_play_oneshot("no")
-		return L.t("가방이 가득 참")
-	(state["stock"] as Array)[i] = stock_left(i) - 1
-	_play_oneshot("yes")
-	return ""
+	var why := counter.trade(inv, i)
+	_play_oneshot("yes" if why == "" else "no")
+	return why
 
 
-static func items_text(items: Dictionary) -> String:
-	var parts: PackedStringArray = []
-	for item: String in items:
-		parts.append("%s %d" % [ItemDB.get_display_name(item), int(items[item])])
-	return ", ".join(parts)
-
-
-## 교환 창 내용: {title, lines, actions[{label, kind "trade", index, item}]}.
+## 거래 창 내용: {title, note, actions(TradeCounter.rows)}.
 func panel_info(inv: Inventory) -> Dictionary:
-	_restock_if_new_day()
-	var actions: Array = []
-	for i in offers().size():
-		var o: Dictionary = offers()[i]
-		var why := trade_block(inv, i) if inv != null else ""
-		var tag := L.t("[가능]") if why == "" else "[%s]" % why
-		var label := L.t("%s → %s  (오늘 %d번 남음)  %s") % [items_text(o["give"]), items_text(o["get"]), stock_left(i), tag]
-		actions.append({"label": label, "kind": "trade", "index": i, "item": str((o["get"] as Dictionary).keys()[0]), "ok": why == ""})
-	var lines := PackedStringArray(["\"%s\"" % greeting(), L.t("교환 목록에서 고른 뒤 Enter 또는 더블클릭. 교환 횟수는 매일 아침 %d시에 다시 채워집니다.") % int(SurvivorDB.value("restock_hour", 6.0))])
-	return {"title": display_name(), "lines": lines, "actions": actions}
+	counter.restock_if_new_day()
+	return {"title": display_name(), "note": "\"%s\"" % greeting(), "actions": counter.rows(inv)}
+
+
+## 플레이어에게 맞았다: 쓰러지지는 않지만 거점에서는 경비가 나선다.
+func on_attacked_by_player() -> void:
+	_play_oneshot("no")
+	if outpost:
+		var z := SafeZone.find(get_tree())
+		if z != null:
+			z.offend()
 
 
 # --- 움직임·방어 ---

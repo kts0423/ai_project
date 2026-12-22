@@ -34,7 +34,7 @@ static func _find_spot(g: TerrainGen, def: Dictionary, others: Array, relax: flo
 	var max_grade := float(pc["max_grade"]) * relax
 	var near := float(pc["start_dist"][0]) / relax
 	var far := float(pc["start_dist"][1]) * relax * float(g.island.cfg["facility"][0])  # 큰 섬에서는 더 멀리까지
-	var apart := maxf(float(g.island.cfg["facility"][1]) / relax, 200.0)
+	var apart := maxf(float(pc.get("apart", g.island.cfg["facility"][1])) / relax, 200.0)
 	var front := road_edge(rn) + float(def["gap"]) + m + lhalf.y
 	var best := {}
 	var best_score := INF
@@ -199,7 +199,7 @@ const SIZES := {
 	"turbine_hall": Vector2(13.4, 6.9), "boiler_house": Vector2(6.7, 6.7), "chimney": Vector2(3.0, 3.0), "cooling_tower": Vector2(10.4, 10.4), "coal_yard": Vector2(9.0, 12.0),
 	"control_room": Vector2(6.1, 4.6), "substation": Vector2(9.0, 5.8), "fuel_tanks": Vector2(3.6, 6.9), "workshop": Vector2(5.9, 4.1), "pylon": Vector2(2.1, 2.1),
 	"lab_main": Vector2(13.8, 8.6), "greenhouse": Vector2(6.2, 3.7), "kennel": Vector2(6.3, 4.3), "dish": Vector2(4.4, 4.4), "vent_stack": Vector2(1.6, 1.6), "lab_store": Vector2(5.4, 3.9),
-	"metro_entrance": Vector2(7.9, 2.6),
+	"metro_entrance": Vector2(7.9, 2.6), "market": Vector2(10.6, 5.2), "vending_hall": Vector2(7.6, 2.8),
 }
 
 
@@ -222,7 +222,7 @@ const GRASS_NOISE := 0.08
 ## 청크 하나에 놓일 시설 부분. 좌표는 청크 기준.
 ## {buildings: [건물(가운데가 이 청크)], nav: 이웃 청크 것이 넘어온 벽의 길찾기 면, vehicles, props}
 static func chunk_parts(g: TerrainGen, cx: int, cz: int) -> Dictionary:
-	var out := {"buildings": [], "nav": PackedVector3Array(), "vehicles": [], "props": []}
+	var out := {"buildings": [], "nav": PackedVector3Array(), "vehicles": [], "props": [], "survivors": []}
 	var o := g.chunk_origin(cx, cz)
 	var rect := Rect2(o.x, o.z, g.chunk_size, g.chunk_size)
 	var me := Vector2i(cx, cz)
@@ -239,6 +239,8 @@ static func chunk_parts(g: TerrainGen, cx: int, cz: int) -> Dictionary:
 			var xf := to_chunk * Transform3D(Basis(Vector3.UP, deg_to_rad(float(b["yaw_deg"]))), Vector3(at.x, 0, at.y))
 			var data := FacilityShapes.build(b["type"], hash([f["seed"], i]), "%s_b%d_" % [f["id"], i], xf)
 			data["far"] = b.get("far", false)
+			if f["def"].get("safe", false):  # 거점 물건은 뒤지지 않는다
+				data["containers"] = []
 			for n: Dictionary in data["nodes"]:
 				n["facility"] = f["id"]
 				n["key"] = "%s_n%d" % [f["id"], i]
@@ -258,7 +260,12 @@ static func chunk_parts(g: TerrainGen, cx: int, cz: int) -> Dictionary:
 		for p: Array in f["def"]["props"]:
 			var w := to_world(f, Vector2(p[1], p[2]))
 			if g.chunk_of_xz(w) == me:
-				out["props"].append({"model": p[0], "xform": _stand(g, f, w, float(p[3]), o)})
+				out["props"].append({"model": p[0], "xform": _stand(g, f, w, float(p[3]), o), "lit": f["def"].get("safe", false)})
+		for v: Array in f["def"].get("vendors", []):  # [역할, 모델, x, z, 방향]
+			var w := to_world(f, Vector2(v[2], v[3]))
+			if g.chunk_of_xz(w) == me:
+				var yaw := float(f["yaw"]) + deg_to_rad(float(v[4]))
+				out["survivors"].append({"key": "%s_%s" % [f["id"], v[0]], "seed": hash([f["seed"], v[0]]), "face": Vector2(sin(yaw), cos(yaw)), "pos": _stand(g, f, w, 0.0, o).origin, "role": v[0], "character": v[1]})
 	MetroShapes.chunk_parts(g, me, rect, out)
 	return out
 

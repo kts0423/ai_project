@@ -8,7 +8,7 @@ extends RefCounted
 ## 6 = 연구시설도(v0.46~), 7 = 모든 시설을 잇는 지하철(v0.47~, MetroMap),
 ## 8 = 한 변 4.5km 지도의 큰 섬(v0.53~, data/world.json island_large).
 ## 예전 저장은 저장된 판 그대로 연다(이미 지은 기지 밑의 땅이 바뀌지 않게).
-const LATEST_WORLD := 8
+const LATEST_WORLD := 9
 ## 마른 평원에 섞이는 아직 푸른 풀밭 색
 const MEADOW_GREEN := Color("686a46")
 const ROCK_TINT := Color("595048")
@@ -900,6 +900,7 @@ func build_chunk(cx: int, cz: int) -> Dictionary:
 	buildings.append_array(facility["buildings"])
 	extras["vehicles"].append_array(facility["vehicles"])
 	extras["props"].append_array(facility["props"])
+	extras["survivors"].append_array(facility["survivors"])
 	return {
 		"cx": cx, "cz": cz,
 		"verts": verts, "normals": normals, "colors": colors, "mix": mix,

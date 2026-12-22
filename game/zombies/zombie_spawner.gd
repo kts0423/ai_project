@@ -122,6 +122,7 @@ func try_spawn_ring(center: Vector3, r_min: float, r_max: float, type := "") -> 
 	if active_count() >= hard_cap:
 		return null
 	var map := get_world_3d().navigation_map
+	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
 	for attempt in 8:
 		var a := _rng.randf() * TAU
 		var r := _rng.randf_range(r_min, r_max)
@@ -131,6 +132,8 @@ func try_spawn_ring(center: Vector3, r_min: float, r_max: float, type := "") -> 
 			continue
 		var d := Vector2(p.x - center.x, p.z - center.z).length()
 		if d < r_min * 0.8 or d > r_max * 1.2:
+			continue
+		if cm != null and SafeZone.covers(cm.gen, p):  # 거점 안에서는 생기지 않는다
 			continue
 		return spawn(type if not type.is_empty() else ZombieDB.pick_weighted(_rng, WorldTime.is_night()), p + Vector3.UP * 0.05)
 	return null

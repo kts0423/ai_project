@@ -228,7 +228,7 @@ func test_tech_save_load_and_old_save() -> void:
 	player.objectives.start_new()
 	player.objectives.step = 3
 	var d := player.save_state()
-	assert_eq(d["tech"], {"enabled": true, "unlocked": ["basics", "fire"]})
+	assert_eq(d["tech"], {"enabled": true, "unlocked": ["basics", "fire"], "blueprints": []})
 	player.tech.unlock("fortify")
 	player.objectives.step = 0
 	player.load_state(d)
@@ -459,7 +459,7 @@ func test_research_panel_in_crafting_window() -> void:
 	hud.set_crafting_open(true)
 	assert_true(hud._research_list.visible)
 	var lines: PackedStringArray = hud.get_research_lines()
-	assert_eq(lines.size(), TechDB.order.size() - 1, "시작 기술 빼고 모두")
+	assert_eq(lines.size(), TechDB.order.size() - 1 + BlueprintDB.all().size(), "시작 기술 빼고 모두 + 뜯어보기")
 	assert_true(lines[0].begins_with("불 피우기") and lines[0].contains("[작업대 근처에서]"), lines[0])
 	var craft := "\n".join(PackedStringArray(range(hud._craft_list.item_count).map(func(i: int) -> String: return hud._craft_list.get_item_text(i))))
 	assert_true(craft.contains("쇠파이프") and craft.contains("[연구 필요: 무기 제작]"), craft)

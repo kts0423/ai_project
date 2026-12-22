@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://cw7turcguy010"
+path="res://.godot/imported/bp_shotgun.png-e86c7bd9c8a66fa7edbaeb8ba1974e69.image"
+
+[deps]
+
+source_file="res://assets/icons/items/bp_shotgun.png"
+dest_files=["res://.godot/imported/bp_shotgun.png-e86c7bd9c8a66fa7edbaeb8ba1974e69.image"]
+
+[params]
+

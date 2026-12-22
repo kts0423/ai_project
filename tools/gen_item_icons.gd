@@ -12,7 +12,7 @@ const PROP_VIEW := [24, -32, 0]
 ## 긴 물건(무기·막대)은 왼쪽 아래 → 오른쪽 위 대각선
 const LONG_VIEW := [0, 90, 42]
 
-## 아이템 -> 모양. held = 손 모델(data/models.json), ore = 광맥 모양(OreMesh), resource = 자원 모양(바위), prims = 단순 도형 목록. view = 물체 회전(도)
+## 아이템 -> 모양. print = 그 아이템의 아이콘을 흰 선으로 옮긴 파란 설계도, held = 손 모델(data/models.json), ore = 광맥 모양(OreMesh), resource = 자원 모양(바위), prims = 단순 도형 목록. view = 물체 회전(도)
 const ICONS := {
 	"wood": {"prims": [
 		{"shape": "cyl", "radius": 0.16, "height": 0.95, "pos": [0, 0, -0.17], "rot_deg": [0, 0, 90], "color": "#5e3a1a"},
@@ -246,6 +246,14 @@ const ICONS := {
 	"smg": {"held": "smg", "view": [0, 90, 0]},
 	"spear": {"held": "spear", "view": [0, 90, 225], "thick": 2.0},
 	"saw_bat": {"held": "saw_bat", "view": [0, 90, 220]},
+	"bp_pistol": {"print": "pistol"},
+	"bp_shotgun": {"print": "shotgun"},
+	"bp_smg": {"print": "smg"},
+	"bp_rifle": {"print": "rifle"},
+	"bp_combat_helmet": {"print": "combat_helmet"},
+	"bp_ballistic_vest": {"print": "ballistic_vest"},
+	"bp_combat_boots": {"print": "combat_boots"},
+	"bp_antibiotics": {"print": "antibiotics"},
 	"building_plan": {"held": "building_plan", "view": [-8, 24, 8]},
 	"hammer": {"held": "hammer", "view": [0, 90, 220]},
 	"stone_pickaxe": {"held": "stone_pickaxe", "view": [0, 42, 226]},
@@ -521,6 +529,8 @@ func _prim(p: Dictionary) -> Dictionary:
 func _render(spec: Dictionary) -> Image:
 	for c in _pivot.get_children():
 		c.free()
+	if spec.has("print"):
+		return _blueprint(str(spec["print"]))
 	var parts := _parts_for(spec)
 	if parts.is_empty():
 		return null
@@ -539,6 +549,47 @@ func _render(spec: Dictionary) -> Image:
 			mi.material_override = p["material"]
 		_pivot.add_child(mi)
 	return await _shoot()
+
+
+## 설계도: 모눈이 그려진 파란 종이, 접힌 모서리, 물건 아이콘의 윤곽과 안쪽 선. 물건 아이콘이 먼저 있어야 한다.
+func _blueprint(item: String) -> Image:
+	var src := Image.load_from_file(ProjectSettings.globalize_path(OUT_DIR.path_join(item + ".png")))
+	if src == null:
+		return null
+	const N := 256
+	const FOLD := 52
+	src.convert(Image.FORMAT_RGBA8)
+	src.resize(176, 176, Image.INTERPOLATE_CUBIC)
+	var img := Image.create(N, N, false, Image.FORMAT_RGBA8)
+	var paper := Rect2i(20, 12, 216, 232)
+	for y in range(paper.position.y, paper.end.y):
+		for x in range(paper.position.x, paper.end.x):
+			var fx := paper.end.x - x
+			var fy := y - paper.position.y
+			if fx + fy < FOLD:
+				continue
+			var c := Color("2f6fb5").lerp(Color("24588f"), y / float(N))
+			if fx < FOLD and fy < FOLD:
+				c = Color("9cc4ea")  # 접힌 모서리
+			elif (x - 20) % 27 < 2 or (y - 12) % 29 < 2:
+				c = c.lightened(0.16)
+			if x < 26 or y > 237 or (fx < 7 and fy >= FOLD) or (fy < 6 and fx > FOLD):
+				c = Color("bcd8f2")
+			img.set_pixel(x, y, c)
+	var at := Vector2i(40, 46)
+	for y in range(3, 173):
+		for x in range(3, 173):
+			var p := src.get_pixel(x, y)
+			var line := 0.0
+			for d: Vector2i in [Vector2i(3, 0), Vector2i(-3, 0), Vector2i(0, 3), Vector2i(0, -3)]:
+				var q := src.get_pixel(x + d.x, y + d.y)
+				line = maxf(line, maxf(absf(q.a - p.a) * 1.4, absf(q.get_luminance() - p.get_luminance()) * minf(p.a, q.a) * 2.2))
+			var k := clampf(maxf(line, p.a * 0.42), 0.0, 1.0)
+			if k > 0.02:
+				var t := at + Vector2i(x, y)
+				img.set_pixelv(t, img.get_pixelv(t).lerp(Color("eef6ff"), k))
+	img.resize(icon_size, icon_size, Image.INTERPOLATE_LANCZOS)
+	return _outlined(img)
 
 
 ## _pivot 아래에 놓인 보이는 메시를 모두 담아 찍는다.

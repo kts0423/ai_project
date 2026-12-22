@@ -47,6 +47,8 @@ signal zombie_bash_noise(position: Vector3, radius: float, target: Vector3, sour
 signal machine_opened(piece: Node)
 ## 생존자에게 말을 걺(교환 창 열기)
 signal survivor_opened(survivor: Node)
+## 설계도나 뜯어보기로 제작법을 배움
+signal blueprint_learned(recipe_id: String)
 ## 비명꾼이 소리를 질렀다(주변에 좀비를 더 부른다).
 signal zombie_screamed(position: Vector3, calls: int, source: Node)
 ## 플레이어 건축물이 피해를 입었다(기지 공격 알림용).

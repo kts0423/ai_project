@@ -1,5 +1,5 @@
 ## 큰 시설 화면 확인용 캡처(개발용, 게임에 포함 안 됨).
-## 실행: godot --path . --resolution 1280x720 res://tools/capture_facility.tscn -- --out=/경로 [--only=이름,…] [--seed=N] [--hour=10] [--lang=en] [--garrison] [--kind=power_plant|research_lab|metro] [--on(발전기·발전소·배양이 도는 모습)] [--breaker(연구시설 비상 전원만 켠 모습)] [--light(손전등)]
+## 실행: godot --path . --resolution 1280x720 res://tools/capture_facility.tscn -- --out=/경로 [--only=이름,…] [--seed=N] [--hour=10] [--lang=en] [--garrison] [--kind=power_plant|research_lab|metro|outpost] [--on(발전기·발전소·배양이 도는 모습)] [--breaker(연구시설 비상 전원만 켠 모습)] [--light(손전등)]
 extends Node
 
 ## 이름: [눈 x, 눈 z, 눈 높이, 볼 x, 볼 z, 볼 높이] (시설 기준)
@@ -84,6 +84,16 @@ const LAB_VIEWS := {
 }
 
 ## 지하철역(역 기준 좌표). 열차는 이 역에 서 있다
+const OUTPOST_VIEWS := {
+	"road": [-18.0, 54.0, 3.0, 0.0, 20.0, 2.6],
+	"gate": [1.5, 42.0, 1.7, 0.0, 10.0, 2.4],
+	"air": [-44.0, 62.0, 30.0, 0.0, -4.0, 0.0],
+	"market": [-3.0, -2.5, 1.7, 0.0, -13.0, 1.6],
+	"stall": [1.4, -9.2, 1.7, -0.4, -14.5, 1.3],
+	"vending": [-12.5, 6.0, 1.7, -22.0, 1.0, 1.4],
+	"machine": [-19.6, 2.6, 1.6, -23.0, 1.2, 1.2],
+	"shop": [-19.6, 2.0, 1.6, -23.0, 2.0, 1.2],
+}
 const METRO_VIEWS := {
 	"road": [-14.0, 12.0, 2.2, -1.0, 0.0, 1.4],
 	"entrance": [-10.5, 1.2, 1.7, 2.0, -0.2, -1.6],
@@ -186,7 +196,7 @@ func _ready() -> void:
 		st["ran"] = true
 		st["yield"] = 3
 		EventBus.facility_power_changed.emit(f["id"], FacilitySystem.POWER_ON)
-	var views: Dictionary = {"power_plant": PLANT_VIEWS, "research_lab": LAB_VIEWS, "metro": METRO_VIEWS}.get(kind, VIEWS)
+	var views: Dictionary = {"power_plant": PLANT_VIEWS, "research_lab": LAB_VIEWS, "metro": METRO_VIEWS, "outpost": OUTPOST_VIEWS}.get(kind, VIEWS)
 	for n: String in views:
 		if only.is_empty() or only.has(n):
 			await _view(n, views[n])
@@ -269,6 +279,12 @@ func _view(n: String, v: Array) -> void:
 	if (world.get_node("ZombieSpawner") as ZombieSpawner).enabled:
 		for i in 400:
 			await get_tree().physics_frame
+	if n == "shop":  # 거래 창이 열린 모습
+		(world.get_node("HUD") as CanvasLayer).visible = true
+		player.inventory.add_item("scrap_metal", 130)
+		var near := get_tree().get_nodes_in_group(VendingMachine.GROUP)
+		near.sort_custom(func(a: Node3D, b: Node3D) -> bool: return a.global_position.distance_to(player.global_position) < b.global_position.distance_to(player.global_position))
+		GameCommands.request_talk(player, near[0])
 	get_viewport().disable_3d = false
 	for i in 6:
 		await get_tree().process_frame

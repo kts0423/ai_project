@@ -420,10 +420,13 @@ func _build_props(props: Array) -> void:
 	if props.is_empty():
 		return
 	var by_model: Dictionary = {}
+	var lit: Dictionary = {}  # 늘 멀쩡한 가로등(안전 거점)의 자리
 	for p: Dictionary in props:
 		if not by_model.has(p["model"]):
 			by_model[p["model"]] = []
 		by_model[p["model"]].append(p["xform"])
+		if p.get("lit", false):
+			lit[(p["xform"] as Transform3D).origin] = true
 	var body: StaticBody3D = null
 	for model: String in by_model:
 		var xforms: Array = by_model[model]
@@ -449,6 +452,9 @@ func _build_props(props: Array) -> void:
 				for i in xforms.size():
 					var local: Vector3 = (xforms[i] as Transform3D) * (lamp["bulb"] as Vector3)
 					var info := StreetLights.lamp_info(position + local)
+					if lit.has((xforms[i] as Transform3D).origin):
+						info["state"] = StreetLights.ON
+						info["value"] = 1.0
 					info["local"] = local
 					info["mmi"] = mmi
 					info["index"] = i
@@ -637,6 +643,8 @@ func _build_survivors(list: Array) -> void:
 	for d: Dictionary in list:
 		var sv := Survivor.new()
 		sv.setup(str(d["key"]), int(d["seed"]), d["face"])
+		if d.has("role"):
+			sv.setup_outpost(d["role"], d["character"])
 		sv.position = d["pos"]
 		add_child(sv)
 		survivors.append(sv)

@@ -109,6 +109,8 @@ func _hit_body(z: Creature, hit: Dictionary) -> void:
 func _hit_solid(hit: Dictionary) -> void:
 	var what: Object = hit["collider"]
 	var pos: Vector3 = hit["position"]
+	if shooter is Player and is_instance_valid(shooter):
+		GameCommands.provoke(what)
 	Sfx.play("arrow_hit", pos)
 	Fx.burst("impact", pos, hit["normal"])
 	EventBus.noise_emitted.emit(pos, IMPACT_NOISE)
@@ -135,7 +137,7 @@ static func can_stick_to(what: Object) -> bool:
 		return (what as ResourceNode).kind == "tree"
 	if what is StructurePiece:
 		return not (what as StructurePiece).is_door()
-	return what is StaticBody3D and not (what is LootContainer or what is Survivor)
+	return what is StaticBody3D and not (what is LootContainer or what is Survivor or what is VendingMachine)
 
 
 func _roll_break(mult: float) -> bool:

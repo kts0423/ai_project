@@ -65,13 +65,17 @@ var _mach_title: Label
 var _mach_info: Label
 var _mach_list: ItemList
 var _mach_piece: StructurePiece
-## 교환 창으로 쓸 때의 생존자(기계 창과 같은 창)
-var _mach_survivor: Survivor
+## 거래 창과 지금 거래하는 상대(Survivor 또는 VendingMachine)
+var shop_panel := ShopPanel.new()
+var _shop: Node3D
+var _zone_label: Label
 var _mach_actions: Array = []
 var _mach_refresh := 0.0
 var _objective_refresh := 0.0
 var _mach_opened_frame := -1
 const BOSS_BAR_DISTANCE := 60.0
+## 연구 목록에서 뜯어보기 줄의 값 앞에 붙는 표시
+const ANALYZE := "analyze:"
 var _boss_box: VBoxContainer
 var _boss_label: Label
 var _boss_bar: ProgressBar
@@ -93,7 +97,7 @@ func _ready() -> void:
 	EventBus.ammo_changed.connect(func(_id: String) -> void: refresh_equip_label())
 	EventBus.objective_changed.connect(refresh_objective)
 	EventBus.machine_opened.connect(open_machine)
-	EventBus.survivor_opened.connect(open_survivor)
+	EventBus.survivor_opened.connect(open_shop)
 	EventBus.player_slept.connect(_on_player_slept)
 	Settings.language_changed.connect(_on_language_changed)
 	if not DisplayServer.get_name() == "headless":
@@ -285,6 +289,11 @@ func _build() -> void:
 	mhint.text = L.t("더블클릭/Enter: 실행")
 	mvb.add_child(mhint)
 
+	shop_panel.add_theme_stylebox_override("panel", panel_box())
+	_place(shop_panel, Vector2(0.5, 0.5), Rect2(-400, -270, 760, 540))
+	root.add_child(shop_panel)
+	shop_panel.trade_requested.connect(_on_trade)
+
 	# 오른쪽 아래: 위에서부터 얻은 물건, 몸 상태(있을 때만), 가는 줄(스태미나·휴식), 체력·물·음식
 	_stack = VBoxContainer.new()
 	_stack.name = "Bars"
@@ -295,6 +304,7 @@ func _build() -> void:
 	root.add_child(_stack)
 	gains = GainFeed.new()
 	_stack.add_child(gains)
+	_zone_label = _status("Zone")
 	_temp_label = _status("BodyTemp")
 	_fracture_label = _status("Fracture")
 	_bleed_label = _status("Bleeding")
@@ -597,8 +607,8 @@ func open_machine(piece: Node) -> void:
 		set_inventory_open(false)
 	if crafting_open:
 		set_crafting_open(false)
+	_close_shop()
 	_mach_piece = piece
-	_mach_survivor = null
 	machine_open = true
 	_place(_mach_panel, Vector2(0.5, 0.5), Rect2(-300, -250, 600, 500))
 	Sfx.play_ui("ui_click")
@@ -609,39 +619,42 @@ func open_machine(piece: Node) -> void:
 	_update_ui_blocking()
 
 
-## 생존자 교환 창(기계 창 틀을 함께 쓴다).
-func open_survivor(survivor: Node) -> void:
-	if not survivor is Survivor:
+## 거래 창(상인·마을 생존자·자판기).
+func open_shop(shop: Node) -> void:
+	if not (shop is Survivor or shop is VendingMachine):
 		return
 	if inventory_open:
 		set_inventory_open(false)
 	if crafting_open:
 		set_crafting_open(false)
 	_mach_piece = null
-	_mach_survivor = survivor
+	_mach_panel.visible = false
+	_shop = shop
 	machine_open = true
-	# 교환 줄이 길어 넓힌다(오른쪽 끝은 생존 수치와 겹치지 않게)
-	_place(_mach_panel, Vector2(0.5, 0.5), Rect2(-400, -250, 800, 500))
 	Sfx.play_ui("ui_click")
 	_mach_opened_frame = Engine.get_process_frames()
-	_mach_panel.visible = true
-	refresh_machine()
-	_mach_list.grab_focus()
+	var p := _player()
+	shop_panel.open(_shop.panel_info(p.inventory), p.inventory)
 	_update_ui_blocking()
+
+
+func _close_shop() -> void:
+	_shop = null
+	shop_panel.visible = false
 
 
 func close_machine() -> void:
 	machine_open = false
 	_mach_piece = null
-	_mach_survivor = null
 	_mach_panel.visible = false
+	_close_shop()
 	_update_ui_blocking()
 
 
 func refresh_machine() -> void:
 	var p := _player()
-	if _mach_survivor != null:
-		_refresh_survivor(p)
+	if _shop != null:
+		_refresh_shop(p)
 		return
 	var fs := get_tree().get_first_node_in_group("factory_system") as FactorySystem
 	if fs == null or _mach_piece == null or not is_instance_valid(_mach_piece) or fs.machine_piece(_mach_piece.piece_id) != _mach_piece:
@@ -660,22 +673,20 @@ func refresh_machine() -> void:
 		_mach_list.select(keep)
 
 
-func _refresh_survivor(p: Node) -> void:
-	if not is_instance_valid(_mach_survivor) or not _mach_survivor.is_inside_tree():
+func _refresh_shop(p: Node) -> void:
+	if not is_instance_valid(_shop) or not _shop.is_inside_tree() or p == null:
 		close_machine()
 		return
-	var info := _mach_survivor.panel_info(p.inventory if p != null else null)
-	_mach_title.text = str(info.get("title", ""))
-	_mach_info.text = "\n".join(info.get("lines", PackedStringArray()))
-	var sel := _mach_list.get_selected_items()
-	var keep := sel[0] if not sel.is_empty() else -1
-	_mach_actions = info.get("actions", [])
-	_mach_list.clear()
-	for a: Dictionary in _mach_actions:
-		var i := _mach_list.add_item(str(a["label"]), ItemDB.get_icon(str(a.get("item", ""))) if a.has("item") else null)
-		_mach_list.set_item_custom_fg_color(i, Color(0.95, 0.95, 0.9) if bool(a.get("ok", true)) else Color(0.55, 0.55, 0.55))
-	if keep >= 0 and keep < _mach_list.item_count:
-		_mach_list.select(keep)
+	shop_panel.refresh(_shop.panel_info(p.inventory), p.inventory)
+
+
+func _on_trade(index: int, times: int) -> void:
+	var p := _player()
+	if p == null or _shop == null or not is_instance_valid(_shop):
+		return
+	Sfx.play_ui("ui_click")
+	GameCommands.request_trade(p, _shop, index, times)
+	refresh_machine()
 
 
 ## 기계 창 동작 문구들(테스트·도구용).
@@ -688,13 +699,11 @@ func get_machine_lines() -> PackedStringArray:
 
 func _on_machine_action(index: int) -> void:
 	var p := _player()
-	if p == null or index < 0 or index >= _mach_actions.size() or (_mach_piece == null and _mach_survivor == null):
+	if p == null or index < 0 or index >= _mach_actions.size() or _mach_piece == null:
 		return
 	var a: Dictionary = _mach_actions[index]
 	Sfx.play_ui("ui_click")
 	match str(a.get("kind", "")):
-		"trade":
-			GameCommands.request_trade(p, _mach_survivor, int(a["index"]))
 		"insert":
 			GameCommands.request_machine_insert(p, _mach_piece, str(a["item"]))
 		"take":
@@ -755,7 +764,7 @@ func _refresh_crafting() -> void:
 	for id in CraftingDB.get_recipe_ids():
 		var need: String = p.tech.lock_reason("recipes", id) if p != null else ""
 		var ok: bool = p != null and need.is_empty() and CraftingDB.has_inputs(p.inventory, id)
-		var tag := L.t("[연구 필요: %s]") % need if not need.is_empty() else (L.t("[가능]") if ok else L.t("[재료 부족]"))
+		var tag := "[%s]" % p.tech.lock_text("recipes", id) if not need.is_empty() else (L.t("[가능]") if ok else L.t("[재료 부족]"))
 		var i := _craft_list.add_item("%s  ←  %s   %s" % [CraftingDB.get_display_name(id), CraftingDB.describe_inputs(id), tag], _recipe_icon(id))
 		_craft_list.set_item_metadata(i, id)
 		_craft_list.set_item_custom_fg_color(i, Color(0.95, 0.95, 0.9) if ok else (Color(0.5, 0.5, 0.5) if need.is_empty() else Color(0.55, 0.45, 0.35)))
@@ -796,12 +805,25 @@ func _refresh_research() -> void:
 		var i := _research_list.add_item("%s — %s  ←  %s   %s" % [L.t(t["name"]), L.t(t["desc"]), StructureDB.cost_text(t["cost"]), tag])
 		_research_list.set_item_metadata(i, id)
 		_research_list.set_item_custom_fg_color(i, Color(0.6, 0.85, 0.6) if p.tech.unlocked.has(id) else (Color(0.95, 0.95, 0.9) if ok else Color(0.5, 0.5, 0.5)))
+	# 설계도로 배우는 것: 같은 물건이 있으면 뜯어보고 배울 수 있다
+	for recipe: String in BlueprintDB.all():
+		var c := BlueprintDB.analyze_cost(recipe)
+		var done: bool = not p.tech.can_learn(recipe)
+		var has_all: bool = p.inventory.count_item(BlueprintDB.sample_of(recipe)) >= 1 and p.inventory.count_item(BlueprintDB.CURRENCY) >= int(c[BlueprintDB.CURRENCY])
+		var tag := L.t("[완료]") if done else (L.t("[작업대 근처에서]") if not near else (L.t("[뜯어보기 가능]") if has_all else L.t("[재료 부족]")))
+		var i := _research_list.add_item(L.t("뜯어보기 — %s 제작법  ←  %s   %s") % [CraftingDB.get_display_name(recipe), StructureDB.cost_text(c), tag])
+		_research_list.set_item_metadata(i, ANALYZE + recipe)
+		_research_list.set_item_custom_fg_color(i, Color(0.6, 0.85, 0.6) if done else (Color(0.95, 0.95, 0.9) if has_all and near else Color(0.5, 0.5, 0.5)))
 
 
 func _on_research_activated(index: int) -> void:
 	var p := _player()
 	if p != null:
-		GameCommands.request_research(p, _research_list.get_item_metadata(index))
+		var id: String = _research_list.get_item_metadata(index)
+		if id.begins_with(ANALYZE):
+			GameCommands.request_analyze(p, id.trim_prefix(ANALYZE))
+		else:
+			GameCommands.request_research(p, id)
 		_refresh_crafting()
 
 
@@ -1141,7 +1163,7 @@ func _process(delta: float) -> void:
 			_mach_refresh = 0.3
 			if pl != null and _mach_piece != null and is_instance_valid(_mach_piece) and pl.get_eye_position().distance_to(_mach_piece.global_position) > 6.0:
 				close_machine()
-			elif pl != null and _mach_survivor != null and is_instance_valid(_mach_survivor) and pl.get_eye_position().distance_to(_mach_survivor.global_position) > 6.0:
+			elif pl != null and _shop != null and is_instance_valid(_shop) and (pl.get_eye_position().distance_to(_shop.global_position) > 6.0 or (_shop.outpost and SafeZone.is_hostile(get_tree()))):
 				close_machine()
 			else:
 				refresh_machine()
@@ -1184,7 +1206,12 @@ func _process(delta: float) -> void:
 	_refresh_boss_bar(pl as Node3D)
 	_objective_refresh -= delta
 	if _objective_refresh <= 0.0:
-		_objective_refresh = 0.5  # 최종 목표 남은 시간·부품 수
+		_objective_refresh = 0.5
+		var zone := SafeZone.find(get_tree())
+		_zone_label.text = zone.hud_text() if zone != null else ""
+		_zone_label.visible = not _zone_label.text.is_empty()
+		_tint(_zone_label, Color("ff7a5c") if zone != null and zone.hostile_left > 0.0 else Color("9fe08a"))
+		# 최종 목표 남은 시간·부품 수
 		var eg := get_tree().get_first_node_in_group(Endgame.GROUP) as Endgame
 		if eg != null and eg.called and not eg.rescued:
 			refresh_objective()

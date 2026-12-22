@@ -1,0 +1,13 @@
+{
+	"_comment": "설계도로만 배우는 제작법(기술 연구와 겹치지 않음: 기술은 여러 가지를 묶어 여는 갈래, 설계도는 주워야만 하던 완성품 하나). item = 쓰면 배우는 설계도. analyze = 작업대에서 같은 물건 하나를 뜯어보고 직접 배울 때 드는 고철.",
+	"blueprints": {
+		"pistol": {"item": "bp_pistol", "analyze": 40},
+		"shotgun": {"item": "bp_shotgun", "analyze": 60},
+		"smg": {"item": "bp_smg", "analyze": 90},
+		"rifle": {"item": "bp_rifle", "analyze": 120},
+		"combat_helmet": {"item": "bp_combat_helmet", "analyze": 45},
+		"ballistic_vest": {"item": "bp_ballistic_vest", "analyze": 80},
+		"combat_boots": {"item": "bp_combat_boots", "analyze": 25},
+		"antibiotics": {"item": "bp_antibiotics", "analyze": 40}
+	}
+}

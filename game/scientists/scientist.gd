@@ -178,6 +178,16 @@ func is_target() -> bool:
 	return is_inside_tree() and is_active() and not is_dead() and not is_fixed()
 
 
+## 안전 거점 경비인가
+func is_ally() -> bool:
+	return bool(cfg.get("ally", false))
+
+
+## 플레이어를 건드리지 않는 경비(플레이어가 적대 상태가 아닐 때)
+func is_peaceful() -> bool:
+	return is_ally() and not SafeZone.is_hostile(get_tree())
+
+
 func is_fixed() -> bool:
 	return bool(post.get("fixed", false))
 
@@ -300,7 +310,7 @@ func hear_call(sec: float) -> void:
 
 ## 무언가 수상하다: 두 명까지는 가 보고 나머지는 그쪽을 본다.
 func suspect(pos: Vector3) -> void:
-	if state in [State.COMBAT, State.DEAD, State.INACTIVE]:
+	if state in [State.COMBAT, State.DEAD, State.INACTIVE] or is_peaceful():
 		return
 	var go := not is_fixed() and squad.investigators() < 2 and global_position.distance_to(pos) < 45.0
 	if state == State.SUSPECT and walks_to_noise:
@@ -481,6 +491,9 @@ func _off_axis(pos: Vector3) -> float:
 
 func _sense(p: Player, dt: float) -> void:
 	_find_zombie()
+	if is_peaceful():
+		_ignore_player()
+		return
 	sees_player = p != null and not p.stats.dead and can_see(p)
 	if not sees_player:
 		tracked_for = maxf(0.0, tracked_for - dt * 2.0)
@@ -507,9 +520,20 @@ func _sense(p: Player, dt: float) -> void:
 		engage()
 
 
+## 적대 상태가 풀렸거나 처음부터 아닌 플레이어: 싸우던 중이면 그만두고 돌아간다.
+func _ignore_player() -> void:
+	sees_player = false
+	awareness = 0.0
+	tracked_for = 0.0
+	if squad.contact or squad.search_left > 0.0:
+		squad.stand_down()
+	if state in [State.COMBAT, State.SEARCH, State.SUSPECT]:
+		go_back()
+
+
 ## 소리: 총소리처럼 크면 싸우는 중에도 위치를 다시 안다.
 func hear(pos: Vector3, radius: float) -> void:
-	if state in [State.DEAD, State.INACTIVE]:
+	if state in [State.DEAD, State.INACTIVE] or is_peaceful():
 		return
 	var reach := radius * float(cfg["hearing"]) * WorldTime.zombie_hearing_multiplier()
 	if absf(pos.y - global_position.y) > 4.5:
@@ -532,10 +556,10 @@ static func is_watched(at: Vector3, p: Node3D) -> bool:
 ## 곁의 좀비: 가까우면 등 뒤라도 알고, 멀면 보여야 한다. 망루에 있으면 상관하지 않는다.
 func _find_zombie() -> void:
 	foe = null
-	if is_fixed():
+	if is_fixed() and not is_ally():
 		return
 	var near := float(ScientistDB.senses("zombie_near"))
-	var best := near if (state == State.COMBAT and squad.unseen_for < 3.0) or not is_watched(global_position, _get_player()) else float(ScientistDB.senses("zombie_sight"))
+	var best := near if (state == State.COMBAT and squad.unseen_for < 3.0) or not is_watched(global_position, _get_player()) else float(cfg.get("zombie_sight", ScientistDB.senses("zombie_sight")))
 	var eye := get_eye_position()
 	for n in get_tree().get_nodes_in_group("zombies"):
 		var z := n as Zombie
@@ -870,7 +894,8 @@ func shoot(aim: Vector3, spread: float, p: Player = null) -> bool:
 	var from := get_eye_position()
 	var space := get_world_3d().direct_space_state
 	var straight := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, aim, SHOT_MASK, [get_rid()]))
-	if ZombieHitbox.owner_of(straight.get("collider")) is Scientist:
+	var in_line := ZombieHitbox.owner_of(straight.get("collider"))
+	if in_line is Scientist or (is_ally() and (in_line is Survivor or (in_line is Player and is_peaceful()))):
 		return false
 	mag -= 1
 	shots += 1
@@ -906,6 +931,8 @@ func _scatter(dir: Vector3, spread: float) -> Vector3:
 func _land(hit: Dictionary, dir: Vector3, dist: float) -> void:
 	var dmg := float(gun["damage"]) * lerpf(1.0, 0.6, clampf((dist - float(gun["far"])) / float(gun["far"]), 0.0, 1.0))
 	var target := ZombieHitbox.owner_of(hit["collider"])
+	if target is Player and is_peaceful():
+		return  # 좀비를 쏘다 빗나간 총알이 손님을 다치게 하지는 않는다
 	if target is Player:
 		hits_on_player += 1
 		EventBus.player_shot_from.emit(global_position)
@@ -927,7 +954,7 @@ func _fight_zombie(_delta: float) -> bool:
 	_face = foe.global_position
 	var away := global_position - foe.global_position
 	away.y = 0.0
-	if away.length() < 4.0:
+	if away.length() < 4.0 and not is_fixed():
 		_goal = global_position + away.normalized() * 2.0
 		_direct = true
 		_speed = 1.8
@@ -962,6 +989,11 @@ func _on_struck(_amount: float, _source: Node3D) -> void:
 
 func _on_wounded(_amount: float, source: Node3D) -> void:
 	if source is Player:
+		var zone := SafeZone.find(get_tree()) if is_ally() else null
+		if zone != null:
+			zone.offend()
+		if is_peaceful():
+			return
 		var d := source.global_position.distance_to(global_position)
 		var blur := Vector3(_rng.randf_range(-1, 1), 0, _rng.randf_range(-1, 1)) * d * 0.06
 		squad.report(self, source.global_position + blur)

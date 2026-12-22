@@ -90,7 +90,7 @@ static func stand_for(g: TerrainGen, f: Dictionary) -> Vector2:
 static func make_station(g: TerrainGen, f: Dictionary, at: Vector2) -> Dictionary:
 	var sc: Dictionary = cfg()["station"]
 	var s := {
-		"id": "m_%s" % f["kind"], "kind": "metro_station", "facility": f["id"], "name": f["name"], "def": station_def(str(f["def"]["color"])),
+		"id": "m_%s" % f["kind"], "kind": "metro_station", "facility": f["id"], "name": f["name"], "def": station_def(str(f["def"]["color"]), bool(f["def"].get("safe", false))),
 		"center": FacilityGen.to_world(f, at), "yaw": f["yaw"], "pad_h": f["pad_h"], "lhalf": Vector2(26.0, 19.0),
 		"seed": hash([g.seed_value, f["kind"], "metro"]), "metro": true,
 	}
@@ -112,13 +112,17 @@ static func station_name(s: Dictionary) -> String:
 
 
 ## 역 설계(벽의 색 띠만 시설 색으로 바꾼 것).
-static func station_def(stripe: String) -> Dictionary:
+## safe = 안전 거점 앞 역: 과학자와 좀비 없이 비어 있다.
+static func station_def(stripe: String, safe := false) -> Dictionary:
 	_defs_mutex.lock()
 	if not _defs.has(stripe):
 		var d: Dictionary = (cfg()["station"] as Dictionary).duplicate(true)
 		for lv: Dictionary in d["underground"]["levels"]:
 			for room: Dictionary in lv["rooms"]:
 				room["stripe"] = stripe
+		if safe:
+			d["guards"] = []
+			d["residents"] = []
 		_defs[stripe] = d
 	var out: Dictionary = _defs[stripe]
 	_defs_mutex.unlock()

@@ -265,7 +265,7 @@ func _selfcheck_music() -> String:
 
 ## 생존자 점검: 데이터가 맞고, 모델 4종이 무기 하나·동작과 함께 만들어지는지, 가까운 마을(첫 마을)에 생존자가 서 있는지.
 func _selfcheck_survivors() -> String:
-	var errors := SurvivorDB.validate()
+	var errors := SurvivorDB.validate() + ShopDB.validate() + BlueprintDB.validate()
 	for id: String in SurvivorDB.characters():
 		var m := ModelLibrary.make_survivor_model(id)
 		if m.is_empty() or m["weapon"] == null or not (m["anims"] as Dictionary).has("idle") or not (m["anims"] as Dictionary).has("wave"):

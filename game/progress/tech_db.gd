@@ -103,7 +103,7 @@ func validate() -> PackedStringArray:
 			if not ItemDB.has_item(item):
 				out.append("%s: 없는 재료 %s" % [id, item])
 	for r: String in CraftingDB._all_order:
-		if unlocked_by("recipes", r).is_empty():
+		if unlocked_by("recipes", r).is_empty() and not BlueprintDB.has(r):
 			out.append("어느 기술에도 없는 제작법 %s" % r)
 	for p: String in StructureDB.menu:
 		if unlocked_by("pieces", p).is_empty():

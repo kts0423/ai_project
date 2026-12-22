@@ -264,5 +264,57 @@
 		"vehicles": [
 			["car_truck", 24.0, 26.0, 92], ["army_truck", -8.0, 21.0, 200], ["car_sports", -13.0, 27.0, 12], ["car_pickup", 12.5, 13.0, 74], ["army_pickup", 1.8, 49.0, 66]
 		]
+	},
+	"outpost": {
+		"name": "안전 거점",
+		"since_world": 9,
+		"safe": true,
+		"color": "#6fbf73",
+		"half": [34.0, 28.0],
+		"margin": 2.5,
+		"falloff": 14.0,
+		"gap": 14.0,
+		"driveway": 4.0,
+		"place": {"start_dist": [300.0, 1500.0], "max_grade": 0.05, "max_cut": 6.0, "town_gap": 40.0, "near_weight": 0.004, "apart": 420.0},
+		"ground": "#7c745f",
+		"wander_multiplier": 0.0,
+		"_safe": "safe = 안전 구역(SafeZone): 좀비가 생기지 않고 상자가 없으며, 상인·자판기·경비가 있다. vendors = 상인 [역할(survivors.json outpost_roles), 모델, x, z, 볼 방향(도, 0 = 정문 쪽)]. 자판기는 vending_hall 건물 안에 종류(shops.json)대로 선다",
+		"power": {},
+		"vendors": [["scrap_buyer", "matt", -6.0, -13.6, 0], ["arms_dealer", "shaun", 0.0, -13.6, 0], ["cook", "lis", 6.0, -13.6, 0]],
+		"guards": [
+			{"type": "warden", "at": [-3.2, 22.6]},
+			{"type": "warden", "at": [3.0, 30.4], "patrol": [[3.0, 30.4], [-3.4, 30.0]]},
+			{"type": "warden", "at": [-10.0, -5.0], "patrol": [[-10.0, -5.0], [11.0, -5.0], [11.0, 13.0], [-11.0, 13.0]]},
+			{"type": "warden", "at": [12.0, -10.0], "yaw": -30},
+			{"type": "warden", "at": [-28.0, 21.9, 5.45], "fixed": true},
+			{"type": "warden", "at": [28.0, -21.9, 5.45], "yaw": 180, "fixed": true}
+		],
+		"residents": [],
+		"buildings": [
+			{"type": "guardhouse", "pos": [7.2, 21.6], "yaw_deg": 180},
+			{"type": "market", "pos": [0.0, -13.0], "yaw_deg": 0},
+			{"type": "vending_hall", "pos": [-21.0, 2.0], "yaw_deg": 90},
+			{"type": "barracks", "pos": [23.5, 2.0], "yaw_deg": -90},
+			{"type": "med_tent", "pos": [-20.0, -17.0], "yaw_deg": 0},
+			{"type": "radio_mast", "pos": [17.0, -22.0], "yaw_deg": 0, "far": true},
+			{"type": "tower", "pos": [-28.0, 21.7], "yaw_deg": 180},
+			{"type": "tower", "pos": [28.0, -21.7], "yaw_deg": 0}
+		],
+		"paving": [
+			{"rect": [-4.0, 8.0, 4.0, 28.0], "tone": "asphalt"},
+			{"rect": [-16.0, -8.0, 16.0, 8.0], "tone": "slab"},
+			{"rect": [-19.0, -6.0, -16.0, 10.0], "tone": "slab"}
+		],
+		"fence": {"inset": 1.6, "gate_half": 4.2, "breaches": []},
+		"flagpole": [0.0, 1.0],
+		"sandbags": [[-7.0, 24.0, 15, 3.0, 5], [-5.6, 31.0, 0, 3.0, 4], [6.2, 31.4, 0, 3.0, 4]],
+		"props": [
+			["street_light", -5.6, 16.0, 90], ["street_light", 5.6, 11.0, -90], ["street_light", -14.5, -7.2, 0], ["street_light", 14.5, -7.2, 0], ["street_light", -14.5, 11.0, 180], ["street_light", 16.0, 13.0, 180],
+			["container_green", 25.5, 21.5, 90], ["container_red", 20.0, 22.4, 4], ["pallet", 13.6, 21.0, 20], ["pallet", 12.6, 22.6, 70],
+			["barrel", -12.0, 12.6, 0], ["barrel", -12.9, 13.0, 40], ["barrel", 12.6, -15.0, 0], ["barrel", 13.4, -15.6, 30],
+			["wheels_stack", 13.0, 17.8, 0], ["pipes", -10.0, -22.0, 80], ["trash_bags", 12.0, -18.2, 0], ["cinder_block", -24.0, 13.0, 10], ["water_tower", -27.0, -22.0, 0],
+			["barrier", 6.6, 34.4, 0], ["barrier_low", -7.0, 34.6, 8]
+		],
+		"vehicles": []
 	}
 }

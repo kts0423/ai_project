@@ -108,11 +108,11 @@ func _fill_posts(gen: TerrainGen, here: Vector3) -> void:
 			continue
 		for i in guards.size():
 			var key := "%s#%d" % [f["id"], i]
-			if _by_post.has(key) or (killed.has(key) and WorldTime.day - int(killed[key]) < int(ScientistDB.cfg()["respawn_days"])):
+			if _by_post.has(key) or (killed.has(key) and WorldTime.day - int(killed[key]) < int(ScientistDB.get_type(guards[i]["type"]).get("respawn_days", ScientistDB.cfg()["respawn_days"]))):
 				continue
 			var p := make_post(f, i)
 			var d := Vector2(here.x - p["pos"].x, here.z - p["pos"].z).length()
-			if d < SPAWN_MIN or d > (SPAWN_RANGE_BELOW if guards[i]["at"].size() > 2 and float(guards[i]["at"][2]) < 0.0 else SPAWN_RANGE):
+			if d < (0.0 if ScientistDB.get_type(guards[i]["type"]).has("ally") else SPAWN_MIN) or d > (SPAWN_RANGE_BELOW if guards[i]["at"].size() > 2 and float(guards[i]["at"][2]) < 0.0 else SPAWN_RANGE):
 				continue
 			if active().size() >= MAX_ALIVE:
 				return

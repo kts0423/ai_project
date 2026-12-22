@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://cypbn3yl3ppb6"
+path="res://.godot/imported/bp_combat_helmet.png-47a457cb2a6d7c98ea11c0d0df3d05a1.image"
+
+[deps]
+
+source_file="res://assets/icons/items/bp_combat_helmet.png"
+dest_files=["res://.godot/imported/bp_combat_helmet.png-47a457cb2a6d7c98ea11c0d0df3d05a1.image"]
+
+[params]
+

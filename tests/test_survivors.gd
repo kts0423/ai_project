@@ -428,12 +428,12 @@ func test_open_world_survivor_state_survives_reload_and_save() -> void:
 	assert_true(GameCommands.request_talk(wp, s))
 	var hud = world.get_node("HUD")
 	assert_true(hud.machine_open, "교환 창 열림")
-	assert_eq(hud.get_machine_lines().size(), s.offers().size(), "교환 줄 수")
+	assert_eq(hud.shop_panel.rows.size(), s.offers().size(), "교환 줄 수")
 	var greys := 0
 	for i in s.offers().size():
-		var col: Color = hud._mach_list.get_item_custom_fg_color(i)
-		assert_eq(col.r < 0.7, s.trade_block(wp.inventory, i) != "", "할 수 없는 교환은 회색 %d" % i)
-		if col.r < 0.7:
+		var can: bool = hud.shop_panel.row_ok(i)
+		assert_eq(can, s.trade_block(wp.inventory, i) == "", "할 수 없는 교환은 흐리게 %d" % i)
+		if not can:
 			greys += 1
 	assert_gt(greys, 0, "재료가 모자란 줄이 있음")
 	var idx := -1
@@ -445,7 +445,7 @@ func test_open_world_survivor_state_survives_reload_and_save() -> void:
 	if idx < 0:
 		return
 	var before := s.stock_left(idx)
-	hud._on_machine_action(idx)
+	hud.shop_panel.rows[idx].pressed.emit()
 	assert_eq(s.stock_left(idx), before - 1, "창에서 고른 교환이 됨")
 	wp.global_position = at + Vector3(10, 0.5, 0)
 	await process_frames(30)

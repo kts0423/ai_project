@@ -35,6 +35,9 @@ static func make(spec: Dictionary) -> Node3D:
 		"plant_hum":
 			n = FacilityHum.new()
 			(n as FacilityHum).facility = str(spec.get("facility", ""))
+		"vending":
+			n = VendingMachine.new()
+			(n as VendingMachine).setup(spec)
 		"metro_call":
 			n = MetroCall.new()
 			(n as MetroCall).station = str(spec.get("facility", ""))

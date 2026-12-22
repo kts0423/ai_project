@@ -30,8 +30,13 @@ static func character(id: String) -> Dictionary:
 	return cfg().get("characters", {}).get(id, {})
 
 
+## 안전 거점에만 서는 상인(마을에서는 뽑히지 않는다).
+static func outpost_roles() -> Array:
+	return (cfg().get("outpost_roles", {}) as Dictionary).keys()
+
+
 static func role(id: String) -> Dictionary:
-	return cfg().get("roles", {}).get(id, {})
+	return cfg().get("roles", {}).get(id, cfg().get("outpost_roles", {}).get(id, {}))
 
 
 static func value(key: String, fallback: Variant) -> Variant:
@@ -60,22 +65,9 @@ static func validate() -> PackedStringArray:
 			errors.append("모델 없음: %s" % id)
 		if str(ch.get("name", "")) == "":
 			errors.append("이름 없음: %s" % id)
-	for id: String in roles():
+	for id: String in roles() + outpost_roles():
 		var r := role(id)
 		if (r.get("greeting", []) as Array).is_empty():
 			errors.append("인사말 없음: %s" % id)
-		var offers: Array = r.get("offers", [])
-		if offers.is_empty():
-			errors.append("교환 없음: %s" % id)
-		for i in offers.size():
-			var o: Dictionary = offers[i]
-			for side in ["give", "get"]:
-				var items: Dictionary = o.get(side, {})
-				if items.is_empty():
-					errors.append("%s %d: %s 없음" % [id, i, side])
-				for item: String in items:
-					if not ItemDB.has_item(item) or int(items[item]) <= 0:
-						errors.append("%s %d: 모르는 아이템·수량 %s" % [id, i, item])
-			if int(o.get("stock", 0)) <= 0:
-				errors.append("%s %d: stock 0" % [id, i])
+		errors.append_array(TradeCounter.validate_offers(id, r.get("offers", [])))
 	return errors

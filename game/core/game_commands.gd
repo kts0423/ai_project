@@ -145,6 +145,8 @@ func request_use_slot(player: Node, slot: int) -> String:
 		return ""
 	var id: String = s["id"]
 	var effects := ItemDB.get_use_effects(id)
+	if not BlueprintDB.recipe_of(id).is_empty():
+		return "learned" if _learn_blueprint(player, slot, id) else ""
 	if effects.has("repair"):
 		return _use_repair_kit(player, slot, float(effects["repair"]))
 	if not effects.is_empty():
@@ -165,6 +167,44 @@ func request_use_slot(player: Node, slot: int) -> String:
 	if id == Flashlight.ITEM:
 		return "light" if player.flashlight.toggle() else ""
 	return request_equip(player, id)
+
+
+## 설계도를 읽어 제작법을 배운다. 이미 알면 쓰지 않는다.
+func _learn_blueprint(player: Node, slot: int, id: String) -> bool:
+	var recipe := BlueprintDB.recipe_of(id)
+	if not player.tech.can_learn(recipe):
+		EventBus.notification.emit(L.t("이미 아는 제작법입니다: %s") % CraftingDB.get_display_name(recipe))
+		return false
+	player.inventory.take_from_slot(slot, 1)
+	_finish_learning(player, recipe)
+	return true
+
+
+func _finish_learning(player: Node, recipe: String) -> void:
+	player.tech.learn(recipe)
+	EventBus.notification.emit(L.t("제작법을 배웠습니다: %s") % CraftingDB.get_display_name(recipe))
+	Sfx.play_ui("craft_done")
+	EventBus.blueprint_learned.emit(recipe)
+
+
+## 작업대에서 물건 하나를 뜯어보고 제작법을 배운다(물건과 고철이 든다).
+func request_analyze(player: Node, recipe: String) -> bool:
+	if not _alive(player):
+		return false
+	if not player.tech.can_learn(recipe):
+		EventBus.notification.emit(L.t("이미 아는 제작법입니다: %s") % CraftingDB.get_display_name(recipe))
+		return false
+	var fs := _factory()
+	if fs == null or not fs.has_machine_near("workbench", player.global_position, TechDB.workbench_range):
+		EventBus.notification.emit(L.t("작업대 근처에서 뜯어볼 수 있습니다"))
+		return false
+	var c := BlueprintDB.analyze_cost(recipe)
+	if not _has_all(player, c):
+		EventBus.notification.emit(L.t("재료 부족: %s") % StructureDB.cost_text(c))
+		return false
+	_take_all(player, c)
+	_finish_learning(player, recipe)
+	return true
 
 
 ## 인벤토리 칸의 옷·방어구를 입는다. 그 부위에 입고 있던 것은 그 칸으로 돌아온다.
@@ -407,10 +447,10 @@ func request_craft(player: Node, recipe_id: String) -> bool:
 
 ## 기술로 잠겨 있으면 알림을 띄우고 false.
 func _tech_ok(player: Node, kind: String, id: String) -> bool:
-	var need: String = player.tech.lock_reason(kind, id)
+	var need: String = player.tech.lock_text(kind, id)
 	if need.is_empty():
 		return true
-	EventBus.notification.emit(L.t("연구 필요: %s") % need)
+	EventBus.notification.emit(need)
 	return false
 
 
@@ -467,6 +507,7 @@ func request_melee(player: Node) -> Dictionary:
 	_push_loose(player, from, to if hit.is_empty() else hit["position"], float(w["damage"]) * Creature.HIT_PUSH)
 	if hit.is_empty():
 		return result
+	provoke(hit["collider"])
 	var target := ZombieHitbox.owner_of(hit["collider"])
 	if target != null and target.has_method("take_damage"):
 		if target is Creature:
@@ -585,6 +626,7 @@ func request_shoot(player: Node) -> Dictionary:
 				per_target[target][3] += dmg
 			per_target[target][0] += dmg
 		else:
+			provoke(hit["collider"])
 			Fx.burst("impact", hit["position"], hit["normal"])
 	for target: Object in per_target:
 		var e: Array = per_target[target]
@@ -889,36 +931,51 @@ func _machine_ok(player: Node, piece: Node, reach := MAX_INTERACT_DISTANCE + 1.0
 	return fs.sim.get_machine(piece.piece_id)
 
 
-## 생존자에게 말 걸기(손이 닿는 거리에서만): 교환 창을 연다.
-func request_talk(player: Node, survivor: Node) -> bool:
-	if not _survivor_ok(player, survivor):
+## 상인·생존자·자판기와 거래 시작(손이 닿는 거리에서만): 거래 창을 연다.
+func request_talk(player: Node, shop: Node) -> bool:
+	if not _shop_ok(player, shop):
 		return false
-	(survivor as Survivor).on_talk()
-	EventBus.survivor_opened.emit(survivor)
+	shop.on_talk()
+	EventBus.survivor_opened.emit(shop)
 	return true
 
 
-## 생존자와 교환 index. 성공하면 true.
-func request_trade(player: Node, survivor: Node, index: int) -> bool:
-	if not _survivor_ok(player, survivor):
+## 교환 index를 times번까지. 한 번이라도 바꿨으면 true.
+func request_trade(player: Node, shop: Node, index: int, times := 1) -> bool:
+	if not _shop_ok(player, shop):
 		return false
-	var s := survivor as Survivor
-	var why := s.trade(player.inventory, index)
-	if why != "":
+	var done := 0
+	var why := ""
+	while done < times:
+		why = shop.trade(player.inventory, index)
+		if why != "":
+			break
+		done += 1
+	if done == 0:
 		EventBus.notification.emit(L.t("교환할 수 없습니다: %s") % why)
 		return false
-	var o: Dictionary = s.offers()[index]
-	EventBus.notification.emit(L.t("교환: %s → %s") % [Survivor.items_text(o["give"]), Survivor.items_text(o["get"])])
+	var o: Dictionary = shop.offers()[index]
+	EventBus.notification.emit(L.t("교환: %s → %s") % [TradeCounter.items_text(o["give"], done), TradeCounter.items_text(o["get"], done)])
 	Sfx.play_ui("pickup")
 	return true
 
 
-func _survivor_ok(player: Node, survivor: Node) -> bool:
-	if player == null or not (survivor is Survivor) or not is_instance_valid(survivor) or not survivor.is_inside_tree():
+func _shop_ok(player: Node, shop: Node) -> bool:
+	if player == null or not is_instance_valid(shop) or not (shop is Survivor or shop is VendingMachine) or not shop.is_inside_tree():
 		return false
-	var reach := float(SurvivorDB.value("talk_range", 3.5))
-	var center: Vector3 = (survivor as Node3D).global_position + Vector3.UP * 1.0
-	return player.get_eye_position().distance_to(center) <= reach + 0.8
+	var center: Vector3 = (shop as Node3D).global_position + Vector3.UP * 1.0
+	if player.get_eye_position().distance_to(center) > float(SurvivorDB.value("talk_range", 3.5)) + 0.8:
+		return false
+	if shop.outpost and SafeZone.is_hostile(get_tree()):
+		EventBus.notification.emit(L.t("적대 상태라 거래해 주지 않습니다"))
+		return false
+	return true
+
+
+## 플레이어가 상인·자판기를 때리거나 쐈다(경비를 맞힌 것은 Scientist가 스스로 안다).
+func provoke(collider: Object) -> void:
+	if collider is Survivor or collider is VendingMachine:
+		collider.on_attacked_by_player()
 
 
 ## 기계 창 열기(상태는 바꾸지 않음).

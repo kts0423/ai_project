@@ -910,6 +910,9 @@ func panel_info(id: int, inv: Inventory, tech: TechState = null) -> Dictionary:
 			actions.append({"label": L.t("꺼내기 ◀ %s x%d") % [ItemDB.get_display_name(item), int(d[item])], "kind": "take", "item": item})
 	# 넣기(가진 것 중 받는 것)
 	if inv != null:
+		var bag := sim.bag_items_for(m, inv) if m.def.has("capacity") else PackedStringArray()
+		if bag.size() > 1 and sim.room_for(m, bag[0]) > 0:
+			actions.push_front({"label": L.t("모두 넣기 ▶ 빠른 칸 물건만 남김 (%d종)") % bag.size(), "kind": "insert_all"})
 		var seen := {}
 		for i in inv.slot_count:
 			var s: Variant = inv.get_slot(i)

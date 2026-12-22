@@ -31,7 +31,10 @@ const UNDER_FOG_DENSITY := 0.02
 ## 주변광의 절반만 하늘빛에서 받는다(다 받으면 지붕 밑 바닥까지 파랗게 물듦). 나머지는 아래 색.
 const SKY_AMBIENT := 0.5
 const DAY_AMBIENT_COLOR := Color(0.7, 0.7, 0.68)
-const NIGHT_AMBIENT_COLOR := Color(0.06, 0.075, 0.1)
+## 밤에도 손전등 없이 발밑과 물건의 윤곽은 보이게 한다(화면 톤 변환과 대비가 아주 어두운 값을 0으로 깎으므로 넉넉히 준다)
+const NIGHT_AMBIENT_COLOR := Color(0.36, 0.45, 0.62)
+const NIGHT_AMBIENT := 1.8
+const MOON_LIGHT := 0.5
 const UNDER_AMBIENT := 0.09
 const UNDER_AMBIENT_COLOR := Color(0.62, 0.72, 0.8)
 const SKY_SHADER := preload("res://game/world/sky.gdshader")
@@ -110,12 +113,12 @@ func apply_now() -> void:
 	var low := 1.0 - smoothstep(0.15, 0.62, sin(clampf(t, 0.0, 1.0) * PI))
 	sun.light_color = SUN_COLOR.lerp(LOW_SUN_COLOR, low).lerp(MOON_COLOR, dark)
 	var clear := clampf((light_mul - 0.7) / 0.3, 0.0, 1.0)
-	sun.light_energy = lerpf(lerpf(CLOUDY_SUN, CLEAR_SUN, clear), 0.2, dark) * light_mul * (1.0 - under)
+	sun.light_energy = lerpf(lerpf(CLOUDY_SUN, CLEAR_SUN, clear), MOON_LIGHT, dark) * light_mul * (1.0 - under)
 	sun.shadow_enabled = dark < 0.85 and under < 1.0 and bool(Settings.get_value("shadows"))
 	sun.visible = under < 1.0
 	_set_sky_sun()
 	_update_ground_shadows(elev)
-	env.ambient_light_energy = lerpf(lerpf(0.6, 0.25, dark) * lerpf(1.0, light_mul, 0.5), UNDER_AMBIENT, under)
+	env.ambient_light_energy = lerpf(lerpf(0.6, NIGHT_AMBIENT, dark) * lerpf(1.0, light_mul, 0.5), UNDER_AMBIENT, under)
 	env.ambient_light_color = DAY_AMBIENT_COLOR.lerp(NIGHT_AMBIENT_COLOR, dark).lerp(UNDER_AMBIENT_COLOR, under)
 	env.ambient_light_sky_contribution = SKY_AMBIENT * (1.0 - under)
 	env.background_energy_multiplier = 1.0 - under  # 하늘이 벽에 비치지 않게

@@ -37,7 +37,7 @@ func owned() -> bool:
 ## 켜고 끈다. 손전등이 없으면 알려 주고 false.
 func toggle() -> bool:
 	if not on and not owned():
-		EventBus.notification.emit(L.t("손전등이 없습니다"))
+		EventBus.notification.emit(L.t("손전등이 없습니다. '무기 제작'을 연구하면 만들 수 있습니다"))
 		return false
 	switch(not on)
 	Sfx.play_ui("ui_click", -4.0)

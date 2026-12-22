@@ -30,7 +30,8 @@
 		"sprint_min_to_start": 10
 	},
 	"bleeding": {
-		"damage_per_sec": 1.0
+		"damage_per_sec": 1.0,
+		"stops_after_sec": 40
 	},
 	"river_water": {
 		"thirst": 25,

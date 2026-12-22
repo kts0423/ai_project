@@ -131,7 +131,7 @@ func toggle_tool(tool: String) -> bool:
 		return false
 	if p.inventory.count_item(id) <= 0:
 		var c: Dictionary = CraftingDB.get_recipe(id).get("inputs", {})
-		EventBus.notification.emit(L.t("%s이(가) 없습니다. 제작 창(%s)에서 만드세요: %s") % [ItemDB.get_display_name(id), _k("toggle_crafting"), StructureDB.cost_text(c)])
+		EventBus.notification.emit(L.josa(L.t("%s이(가) 없습니다. 제작 창(%s)에서 만드세요: %s") % [ItemDB.get_display_name(id), _k("toggle_crafting"), StructureDB.cost_text(c)]))
 		return false
 	return GameCommands.request_equip(p, id) == "equipped"
 
@@ -588,14 +588,14 @@ func status_lines() -> PackedStringArray:
 		if link_from != null and is_instance_valid(link_from):
 			line += L.t("%s에서 → ") % link_from.display_name()
 			if last_eval.has("cost") and not (last_eval["cost"] as Dictionary).is_empty():
-				line += "%.1fm, %s · " % [float(last_eval.get("length", 0.0)), _have_text(p, last_eval["cost"])]
+				line += "%.1fm, %s · " % [float(last_eval.get("length", 0.0)), have_text(p, last_eval["cost"])]
 			line += L.t("연결 가능") if last_eval.get("ok", false) else str(last_eval.get("reason", ""))
 		else:
 			line += L.t("출발 기계(채굴기·제작기·보관함)를 바라보고 좌클릭")
 		out.append("%s · %s" % [head, line])
 	elif not type.is_empty():
 		var c := StructureDB.cost(type, StructureDB.first_tier(type))
-		out.append("%s · %s" % [head, _have_text(p, c)])
+		out.append("%s · %s" % [head, have_text(p, c)])
 		if last_eval.get("ok", false):
 			var st := L.t("놓을 수 있음")
 			if not StructureDB.machine_menu.has(type):
@@ -631,7 +631,7 @@ func _hammer_lines() -> PackedStringArray:
 	return out
 
 
-static func _have_text(p: Player, c: Dictionary) -> String:
+static func have_text(p: Player, c: Dictionary) -> String:
 	var have: PackedStringArray = []
 	for k: String in c:
 		have.append("%s %d/%d" % [ItemDB.get_display_name(k), p.inventory.count_item(k), c[k]])

@@ -157,7 +157,7 @@ func run_query() -> void:
 ## 결과 받기(메인 스레드).
 func apply_result() -> void:
 	in_flight = false
-	if _sent_generation != _generation or not is_instance_valid(body):
+	if _sent_generation != _generation or not is_instance_valid(body) or not body.is_inside_tree():
 		return
 	_age = 0.0
 	path = _result.path

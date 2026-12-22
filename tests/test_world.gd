@@ -169,8 +169,8 @@ func test_hud_crafting_and_use() -> void:
 	hud.set_crafting_open(true)
 	var lines: PackedStringArray = hud.get_crafting_lines()
 	assert_eq(lines.size(), CraftingDB.get_recipe_ids().size())
-	var idx := Array(CraftingDB.get_recipe_ids()).find("bandage")
-	assert_true(lines[idx].contains("[가능]"), lines[idx])
+	var idx := 0  # 만들 수 있는 것이 맨 위
+	assert_true(lines[idx].begins_with("붕대") and lines[idx].contains("[가능]"), lines[idx])
 	hud._on_recipe_activated(idx)
 	assert_eq(player.inventory.count_item("bandage"), 1, "제작 창에서 제작")
 	hud.set_inventory_open(true)

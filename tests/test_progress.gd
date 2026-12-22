@@ -468,7 +468,7 @@ func test_research_panel_in_crafting_window() -> void:
 	assert_true(hud._research_list.visible)
 	var lines: PackedStringArray = hud.get_research_lines()
 	assert_eq(lines.size(), TechDB.order.size() - 1 + BlueprintDB.all().size(), "시작 기술 빼고 모두 + 뜯어보기")
-	assert_true(lines[0].begins_with("불 피우기") and lines[0].contains("[작업대 근처에서]"), lines[0])
+	assert_true(lines[0].begins_with("[작업대 근처에서] 불 피우기"), lines[0])
 	var craft := "\n".join(PackedStringArray(range(hud._craft_list.item_count).map(func(i: int) -> String: return hud._craft_list.get_item_text(i))))
 	assert_true(craft.contains("쇠파이프") and craft.contains("[연구 필요: 무기 제작]"), craft)
 	hud.set_crafting_open(false)
@@ -482,7 +482,7 @@ func test_research_panel_in_crafting_window() -> void:
 	assert_true(lines[1].contains("[연구 가능]"), lines[1])
 	var metal := ""
 	for l in lines:
-		if l.begins_with("금속 가공"):
+		if l.contains(" 금속 가공  ←"):
 			metal = l
 	assert_true(metal.contains("[먼저 연구: 무기 제작]"), metal)
 	player.tech.start_new()
@@ -491,7 +491,8 @@ func test_research_panel_in_crafting_window() -> void:
 	assert_false(hud._objective_label.visible, "창이 열리면 목표 문구 숨김(겹침 방지)")
 	hud._on_research_activated(1)
 	assert_true(player.tech.has_tech("fire"), "목록에서 연구")
-	assert_true(hud.get_research_lines()[1].contains("[완료]"), hud.get_research_lines()[1])
+	lines = hud.get_research_lines()
+	assert_true(lines[lines.size() - 1 - BlueprintDB.all().size()].begins_with("[완료] 불 피우기"), "끝난 연구는 맨 뒤")
 	hud.set_crafting_open(false)
 	assert_true(hud._objective_label.visible, "창을 닫으면 다시 보임")
 

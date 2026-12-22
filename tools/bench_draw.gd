@@ -10,7 +10,7 @@ const NAMES := {"grass": ["Grass_"], "near_trees": ["MM_tree", "MM_bush"], "hori
 ## 시설을 바라보고 서는 자리(시설 기준)
 const STAND := {"city": Vector2(-15.0, 62.0)}
 
-var args := {"spots": "field,forest,town,city", "q": "low,medium,high", "cuts": "", "frames": "1", "seconds": "30", "shot": "", "hour": "10"}
+var args := {"spots": "field,forest,town,city", "q": "low,medium,high", "cuts": "", "frames": "1", "seconds": "30", "shot": "", "hour": "10", "weather": "clear"}
 var world: Node3D
 var player: Player
 var cm: ChunkManager
@@ -25,7 +25,7 @@ func _ready() -> void:
 	Settings.reset_to_defaults()
 	WorldTime.time_scale = 0.0
 	WorldTime.set_hour(float(args["hour"]))
-	WorldTime.force_weather("clear")
+	WorldTime.force_weather(str(args["weather"]))
 	world = load("res://game/world/open_world.tscn").instantiate()
 	world.get_node("ZombieSpawner").enabled = false
 	add_child(world)

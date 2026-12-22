@@ -5,6 +5,10 @@ extends CharacterBody3D
 
 const PERSIST_KEY := "player"
 const FALL_RESPAWN_Y := -50.0
+const DUSK_HOUR := 18
+const WAKE_CLEAR_ZOMBIES := 30.0
+const WAKE_CLEAR_ANIMALS := 50.0
+const WAKE_SHY_SEC := 45.0
 const PITCH_LIMIT := deg_to_rad(89.0)
 ## 이 높이까지의 턱(토대 가장자리, 계단 한 칸)은 걸어서 오른다.
 const STEP_HEIGHT := 0.45
@@ -156,6 +160,7 @@ func _ready() -> void:
 	_muzzle_light.shadow_enabled = false
 	camera.add_child(_muzzle_light)
 	flashlight = Flashlight.new(self)
+	WorldTime.hour_changed.connect(_on_hour_changed)
 	camera.add_child(flashlight)
 	_muzzle_flash = MeshInstance3D.new()
 	_muzzle_flash.name = "MuzzleFlash"
@@ -825,12 +830,19 @@ func set_equipped(item_id: String) -> void:
 	EventBus.equipped_changed.emit(equipped_id)
 
 
+## 첫날 해 질 녘에 한 번, 손전등이 없으면 밤을 넘기는 법을 알린다.
+func _on_hour_changed(hour: int) -> void:
+	if hour == DUSK_HOUR and WorldTime.day == 1 and not stats.dead and not flashlight.owned():
+		EventBus.notification.emit(L.t("곧 어두워집니다. 침대에서 자면 아침이 됩니다. 손전등은 '무기 제작' 연구 뒤 만들 수 있습니다"))
+
+
 ## 받은 피해 처리. bleed = 출혈, infect = 감염(물림) 유발 여부(확률 판정은 공격자 쪽).
 ## hit = 맞은 방식(survival.json armor.hits). 비어 있으면 입은 것이 막지 못한다.
 func apply_damage(amount: float, bleed := false, infect := false, hit := "") -> void:
 	if stats.dead:
 		return
 	var was_infected := stats.is_infected()
+	var was_bleeding := stats.bleeding
 	if not hit.is_empty() and not gear.is_empty():
 		var res := gear.absorb(amount, hit)
 		amount = res["damage"]
@@ -841,6 +853,8 @@ func apply_damage(amount: float, bleed := false, infect := false, hit := "") -> 
 	stats.take_damage(amount, bleed, infect)
 	stats.try_injure(hit, amount)
 	EventBus.player_damaged.emit(amount)
+	if stats.bleeding and not was_bleeding and not stats.dead and inventory.count_item("bandage") == 0:
+		EventBus.notification.emit(L.t("피가 납니다. 붕대를 감으면 바로 멎습니다 (제작 창에서 천 조각 2개로 만듦)"))
 	if infect and not was_infected and stats.is_infected() and not stats.dead:
 		EventBus.notification.emit(L.t("물렸습니다! 감염됐습니다. 항생제를 구하세요"))
 
@@ -967,7 +981,22 @@ func respawn_after_death() -> void:
 	stats.revive()
 	respawn()
 	global_position = wake_point()
+	_clear_waking_place()
 	EventBus.player_respawned.emit()
+
+
+## 깨어나는 자리에 있던 떠도는 좀비와 짐승이 일어나자마자 다시 쓰러뜨리는 일이 되풀이되지 않게 물린다.
+## 습격으로 온 좀비는 기지를 노리는 것이므로 그대로 둔다.
+func _clear_waking_place() -> void:
+	var raid := get_tree().get_first_node_in_group("raid_director") as RaidDirector
+	var spawner := get_tree().get_first_node_in_group("zombie_spawner") as ZombieSpawner
+	if spawner != null and (raid == null or not raid.active):
+		for z in spawner.get_active():
+			if not z.is_dead() and z.global_position.distance_to(global_position) < WAKE_CLEAR_ZOMBIES:
+				z.deactivate()
+	for a: Animal in Animal.everyone.duplicate():
+		if a.global_position.distance_to(global_position) < WAKE_CLEAR_ANIMALS:
+			a.back_off(global_position, WAKE_SHY_SEC)
 
 
 func _on_died() -> void:
@@ -1042,6 +1071,7 @@ func load_state(data: Dictionary) -> void:
 	rotation.y = float(data.get("yaw", rotation.y))
 	head.rotation.x = clampf(float(data.get("pitch", 0.0)), -PITCH_LIMIT, PITCH_LIMIT)
 	velocity = Vector3.ZERO
+	objectives.active = false  # 아래에서 물건을 되돌리는 동안 하던 판의 목표가 이루어진 것으로 치지 않게
 	home_bed = int(data.get("home_bed", 0))
 	if typeof(data.get("inventory")) == TYPE_DICTIONARY:
 		var dropped := inventory.from_dict(data["inventory"])

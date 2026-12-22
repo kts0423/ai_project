@@ -712,6 +712,13 @@ func _stop_hunt(shy: float, away := false) -> void:
 		_rest(2.0)
 
 
+## 플레이어가 침대에서 깨어날 때: 곁에 있던 사나운 짐승은 물러나 shy초 동안 다시 덤비지 않는다.
+func back_off(from: Vector3, shy: float) -> void:
+	if is_target() and state != State.RIDDEN:
+		_stop_hunt(shy)
+		flee(from, 6.0)
+
+
 ## 울기(늑대)·일어서서 포효(곰). 그동안은 제자리.
 func call_out() -> void:
 	if not cfg.has("call"):

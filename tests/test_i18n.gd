@@ -3,7 +3,7 @@ extends TestCase
 ## 문구 찾는 규칙은 tools/i18n/extract.py와 같다(개발자용 경고·검사 함수·자체 점검 문구는 뺌).
 
 const PO := "res://locale/en.po"
-const SKIP_FUNCS := ["validate", "_validate", "load_from_file", "load_from_dict"]
+const SKIP_FUNCS := ["validate", "_validate", "load_from_file", "load_from_dict", "josa"]
 ## 영어 화면에서도 일부러 한국어로 두는 글자(언어 고르기 항목)
 const ALLOWED_HANGUL := ["한국어", "(언어)"]
 
@@ -301,7 +301,7 @@ func test_english_game_screens_have_no_hangul() -> void:
 	hud.set_inventory_open(false)
 	hud.set_crafting_open(true)
 	_texts(hud, texts)
-	assert_true(hud.get_research_lines()[0].begins_with("Fire — "), hud.get_research_lines()[0])
+	assert_true(hud.get_research_lines()[0].contains("] Fire  ← "), hud.get_research_lines()[0])
 	hud.set_crafting_open(false)
 	# 기계 창(모닥불·발전기·보관함)
 	for spec: Array in [["campfire", Vector3(-3, 0, 9)], ["generator", Vector3(3, 0, 9)], ["storage", Vector3(0, 0, 7)]]:
@@ -411,3 +411,12 @@ func test_menus_switch_language_live() -> void:
 	assert_true(hud.get_help_text().begins_with("WASD 이동"), hud.get_help_text())
 	pause.queue_free()
 	menu.queue_free()
+
+
+func test_josa_follows_the_last_letter() -> void:
+	assert_eq(L.josa("돌 사각 토대(으)로 강화"), "돌 사각 토대로 강화")
+	assert_eq(L.josa("돌 벽(으)로 강화"), "돌 벽으로 강화")
+	assert_eq(L.josa("창틀(으)로 강화"), "창틀로 강화", "ㄹ 받침")
+	assert_eq(L.josa("건축 망치이(가) 없습니다"), "건축 망치가 없습니다")
+	assert_eq(L.josa("생존자 한솔을(를) 만났습니다"), "생존자 한솔을 만났습니다")
+	assert_eq(L.josa("Bat이(가) 부서졌습니다"), "Bat이(가) 부서졌습니다", "한글이 아니면 그대로")

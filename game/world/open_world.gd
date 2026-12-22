@@ -76,6 +76,7 @@ func _physics_process(_delta: float) -> void:
 
 ## 새 게임: 기술은 기초만, 첫 목표 안내 시작.
 func start_new_game() -> void:
+	WorldTime.reset()  # 하던 게임에서 시작 메뉴로 나왔다가 새로 시작해도 첫날 아침부터
 	var player := get_node_or_null("Player") as Player
 	if player != null:
 		player.tech.start_new()

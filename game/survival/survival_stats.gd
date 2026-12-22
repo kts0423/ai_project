@@ -25,6 +25,7 @@ var stamina: float
 ## 체온(°C)
 var body_temp: float
 var bleeding := false
+var bleed_left := 0.0  # 붕대가 없어도 이만큼(초) 지나면 피가 멎는다. 다시 물리면 처음부터
 var dead := false
 ## 감염 0~100(0 = 감염 안 됨). 100이면 빠르게 죽는다.
 var infection := 0.0
@@ -168,6 +169,10 @@ func _health_step(delta: float) -> void:
 		dmg += _c("thirst", "dehydrate_damage_per_sec")
 	if bleeding:
 		dmg += _c("bleeding", "damage_per_sec")
+		if bleed_left <= 0.0:
+			bleed_left = _c("bleeding", "stops_after_sec")
+		bleed_left -= delta
+		bleeding = bleed_left > 0.0
 	if is_hypothermic():
 		dmg += _c("temperature", "hypothermia_damage_per_sec")
 	dmg += infection_drain()
@@ -398,6 +403,7 @@ func take_damage(amount: float, cause_bleeding := false, cause_infection := fals
 		return
 	if cause_bleeding:
 		bleeding = true
+		bleed_left = _c("bleeding", "stops_after_sec")
 	if cause_infection:
 		infect()
 	_apply_damage(amount)
@@ -492,7 +498,7 @@ func _die() -> void:
 
 
 func to_dict() -> Dictionary:
-	return {"health": health, "hunger": hunger, "thirst": thirst, "stamina": stamina, "body_temp": body_temp, "bleeding": bleeding, "dead": dead,
+	return {"health": health, "hunger": hunger, "thirst": thirst, "stamina": stamina, "body_temp": body_temp, "bleeding": bleeding, "bleed_left": bleed_left, "dead": dead,
 		"infection": infection, "fatigue": fatigue, "fractures": fractures.duplicate(true), "numb": numb_left,
 		"immune": immune_left, "rested": rested}
 
@@ -504,6 +510,7 @@ func from_dict(d: Dictionary) -> void:
 	stamina = clampf(float(d.get("stamina", max_of("stamina"))), 0.0, max_of("stamina"))
 	body_temp = clampf(float(d.get("body_temp", _c("temperature", "normal"))), _c("temperature", "min"), _c("temperature", "max"))
 	bleeding = bool(d.get("bleeding", false))
+	bleed_left = clampf(float(d.get("bleed_left", _c("bleeding", "stops_after_sec"))), 0.0, _c("bleeding", "stops_after_sec")) if bleeding else 0.0
 	infection = clampf(float(d.get("infection", 0.0)), 0.0, max_of("infection"))  # 예전 저장은 0
 	immune_left = maxf(0.0, float(d.get("immune", 0.0)))
 	rested = clampf(float(d.get("rested", 0.0)), 0.0, _c("comfort", "rested_max"))

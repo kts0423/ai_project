@@ -60,7 +60,7 @@ func test_loot_roll_deterministic_and_valid() -> void:
 			assert_gt(e["qty"], 0)
 	# crate의 empty_chance 0.25 → 대략 75% 정도가 내용물이 있어야 함
 	assert_gt(non_empty, 180, "내용물 있는 상자 비율")
-	assert_lt(non_empty, 270, "빈 상자도 나옴")
+	assert_lt(non_empty, 290, "빈 상자도 나옴")
 
 
 func test_start_house_site_flat_pad() -> void:

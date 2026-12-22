@@ -37,7 +37,7 @@ func _arena(walls: Array = [], player_at := Vector3(0, 0.1, 20), size := 90.0) -
 	while Time.get_ticks_msec() - t0 < 5000:
 		await get_tree().physics_frame
 		var map := player.get_world_3d().navigation_map
-		if NavigationServer3D.map_get_iteration_id(map) > 0 and NavigationServer3D.map_get_closest_point(map, Vector3(5, 0, 5)).distance_to(Vector3(5, 0, 5)) < 1.0:
+		if NavigationServer3D.map_get_iteration_id(map) > 0 and NavigationServer3D.map_get_closest_point_owner(map, Vector3(5, 0, 5)) == (a["region"] as NavigationRegion3D).get_rid():
 			break
 
 
@@ -491,3 +491,18 @@ func test_wild_choice_follows_biome_and_first_day() -> void:
 		sys._wait.clear()
 		seen[sys.pick_type("forest", player, player.spawn_position + Vector3(60, 0, 0))] = true
 	assert_true(seen.has("bear") and seen.has("wolf"), "숲에 곰과 늑대")
+
+
+func test_waking_up_after_death_is_not_an_ambush() -> void:
+	await _arena()
+	var w := _animal("wolf", Vector3(4, 0.1, 0))
+	w._hunt(player)
+	var near := spawner.spawn("walker", Vector3(6, 0.1, 0))
+	var far := spawner.spawn("walker", Vector3(38, 0.1, 0))
+	player.spawn_position = Vector3(0, 0.2, 0)
+	player.stats.take_damage(999.0)
+	player.respawn_after_death()
+	assert_false(near.is_active(), "깨어난 자리 곁의 떠도는 좀비는 사라짐")
+	assert_true(far.is_active(), "먼 좀비는 그대로")
+	assert_eq(w.state, Animal.State.FLEE, "곁의 늑대는 물러남")
+	assert_eq(await _until(func() -> bool: return w.state == Animal.State.HUNT and w.prey == player, 15.0), -1.0, "한동안 다시 덤비지 않음")

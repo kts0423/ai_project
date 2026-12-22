@@ -92,10 +92,10 @@ func test_research_list_shows_bench_row() -> void:
 	player.tech.unlock("metalwork")
 	hud.set_crafting_open(true)
 	var rows: PackedStringArray = hud.get_research_lines()
-	assert_true(rows[0].contains("작업대 키우기") and rows[0].contains("톱니바퀴 4"), rows[0])
+	assert_true(rows[0].contains("작업대 키우기") and rows[0].contains("톱니바퀴 0/4"), rows[0])
 	var found := ""
 	for r in rows:
-		if r.begins_with("전기 설비"):
+		if r.contains("] 전기 설비 "):
 			found = r
 	assert_true(found.contains("[2단계 작업대 필요]"), found)
 	_give(MachineDB.next_stage("workbench")["cost"])
@@ -158,13 +158,13 @@ func test_growth_objectives_track_real_base() -> void:
 	for i in 9:
 		walls.append(bs.place("foundation", Transform3D(Basis(), Vector3(i * 3.0 - 30, 0.3, -20)), 1.0, "wood"))
 	player.tech.unlock("fortify")
-	assert_true(obj.display_text().contains("(0/8)"), obj.display_text())
-	for i in 7:
+	assert_true(obj.display_text().contains("(0/6)"), obj.display_text())
+	for i in 5:
 		walls[i].set_tier("stone")
 		EventBus.structure_upgraded.emit(walls[i])
-	assert_true(obj.display_text().contains("(7/8)"), obj.display_text())
-	walls[7].set_tier("metal")
-	EventBus.structure_upgraded.emit(walls[7])
+	assert_true(obj.display_text().contains("(5/6)"), obj.display_text())
+	walls[5].set_tier("metal")
+	EventBus.structure_upgraded.emit(walls[5])
 	assert_eq(obj.current()["id"], "garden", "더 높은 등급도 셈")
 	assert_true(notes.has("기지 발전: '내 집' 완료"), str(notes))
 	# 이미 작업대를 키웠으면 톱니바퀴 찾기는 건너뜀

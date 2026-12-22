@@ -34,8 +34,9 @@ func _arena(walls: Array = [], player_at := Vector3(0, 0.1, 20)) -> void:
 	var t0 := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < 5000:
 		await get_tree().physics_frame
+		# 앞 시험의 바닥이 맵에 잠깐 남으므로, 새 시험장의 지역이 답할 때까지 기다린다.
 		var map := player.get_world_3d().navigation_map
-		if NavigationServer3D.map_get_iteration_id(map) > 0 and NavigationServer3D.map_get_closest_point(map, Vector3(5, 0, 5)).distance_to(Vector3(5, 0, 5)) < 1.0:
+		if NavigationServer3D.map_get_iteration_id(map) > 0 and NavigationServer3D.map_get_closest_point_owner(map, Vector3(5, 0, 5)) == (a["region"] as NavigationRegion3D).get_rid():
 			break
 
 

@@ -495,6 +495,7 @@ func _ready() -> void:
 	for id: String in ICONS:
 		if not only.is_empty() and not only.has(id):
 			continue
+		_keep_dark = KEEP_DARK.has(id)
 		var img := await _render(ICONS[id])
 		if img == null:
 			push_error("아이콘 실패: " + id)
@@ -696,7 +697,35 @@ func _shoot() -> Image:
 
 
 ## 1픽셀 어두운 테두리(어두운 창 배경에서도 모양이 보이게).
+## 어두운 물건(도구·총)은 어두운 칸 위에서 안 보인다: 평균 밝기가 모자라면 감마로 올린다.
+const LIGHT_GOAL := 112.0
+const KEEP_DARK := ["charcoal"]
+var _keep_dark := false
+
+
+func _lifted(img: Image) -> void:
+	if _keep_dark:
+		return
+	var sum := 0.0
+	var n := 0
+	for y in icon_size:
+		for x in icon_size:
+			var c := img.get_pixel(x, y)
+			if c.a > 0.8:
+				sum += (c.r * 0.3 + c.g * 0.59 + c.b * 0.11) * 255.0
+				n += 1
+	var mean := sum / maxi(1, n)
+	if mean >= LIGHT_GOAL or mean < 1.0:
+		return
+	var gamma := maxf(0.55, log(LIGHT_GOAL / 255.0) / log(mean / 255.0))
+	for y in icon_size:
+		for x in icon_size:
+			var c := img.get_pixel(x, y)
+			img.set_pixel(x, y, Color(pow(c.r, gamma), pow(c.g, gamma), pow(c.b, gamma), c.a))
+
+
 func _outlined(img: Image) -> Image:
+	_lifted(img)
 	var out := Image.create(icon_size, icon_size, false, Image.FORMAT_RGBA8)
 	var edge := Color(0.05, 0.05, 0.06)
 	for y in icon_size:

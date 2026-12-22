@@ -57,6 +57,12 @@ func _ready() -> void:
 	_hint.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 	_hint.add_theme_constant_override("outline_size", 4)
 	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var back := StyleBoxFlat.new()  # 손에 든 밝은 설계도 위에서도 읽히게
+	back.bg_color = Color(0, 0, 0, 0.6)
+	back.set_corner_radius_all(4)
+	back.content_margin_left = 12
+	back.content_margin_right = 12
+	_hint.add_theme_stylebox_override("normal", back)
 	add_child(_hint)
 	resized.connect(_layout)
 
@@ -86,8 +92,9 @@ func _layout() -> void:
 		l.add_theme_font_size_override("font_size", roundi(int(l.get_meta("font_size")) * k))
 		l.custom_minimum_size.x = w
 	_hint.add_theme_font_size_override("font_size", roundi(15 * k))
-	_hint.size = Vector2(size.x, 24 * k)
-	_hint.position = Vector2(0, size.y * 0.5 + (R_OUT + 14.0) * k)
+	_hint.size = Vector2.ZERO  # 글자 폭만큼
+	_hint.size = _hint.get_combined_minimum_size()
+	_hint.position = Vector2((size.x - _hint.size.x) * 0.5, size.y * 0.5 + (R_OUT + 14.0) * k)
 	queue_redraw()
 
 

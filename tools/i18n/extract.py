@@ -10,7 +10,7 @@ ROOT = os.path.join(os.path.dirname(__file__), "..", "..")
 HANGUL = re.compile(r"[\uac00-\ud7a3]")
 STRLIT = re.compile(r'"((?:[^"\\]|\\.)*)"')
 DEV = re.compile(r"push_warning|push_error|printerr|\bprint\(|load_errors\.append|assert\(")
-SKIP_FUNCS = {"validate", "_validate", "load_from_file", "load_from_dict"}
+SKIP_FUNCS = {"validate", "_validate", "load_from_file", "load_from_dict", "josa"}
 SKIP_FUNC_PREFIX = ("_selfcheck",)
 
 

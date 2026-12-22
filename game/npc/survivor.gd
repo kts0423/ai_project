@@ -132,7 +132,7 @@ func on_talk() -> void:
 	counter.restock_if_new_day()
 	if not bool(state.get("met", false)):
 		state["met"] = true
-		EventBus.notification.emit(L.t("생존자 %s을(를) 만났습니다") % display_name())
+		EventBus.notification.emit(L.josa(L.t("생존자 %s을(를) 만났습니다") % display_name()))
 	_play_oneshot("wave")
 
 

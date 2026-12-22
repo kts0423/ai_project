@@ -201,7 +201,7 @@ func request_loot(player: Node, container: Node) -> int:
 	elif left.is_empty():
 		EventBus.notification.emit(L.t("%s: 비어 있음") % cname)
 	if not left.is_empty():
-		EventBus.notification.emit(L.t("인벤토리가 가득 차 %d종을 남겼습니다") % left.size())
+		EventBus.notification.emit(L.t("인벤토리가 가득 차 %d종을 남겼습니다. 보관함에 옮기거나 버려서 비우세요") % left.size())
 	EventBus.noise_emitted.emit(container.global_position, LOOT_NOISE)
 	return total
 
@@ -515,7 +515,7 @@ func wear_equipped(player: Node, amount := 1) -> bool:
 		player.inventory.slots[slot] = null
 		player.inventory.changed.emit()  # 마지막 하나였으면 Player가 맨손으로 바꾼다
 		Sfx.play_ui("break", -4.0)
-		EventBus.notification.emit(L.t("%s이(가) 부서졌습니다") % ItemDB.get_display_name(id))
+		EventBus.notification.emit(L.josa(L.t("%s이(가) 부서졌습니다") % ItemDB.get_display_name(id)))
 		return true
 	player.inventory.set_durability(slot, after)
 	if before * 5 > mx and after * 5 <= mx:
@@ -993,7 +993,7 @@ func request_upgrade(player: Node, piece: Node, tier := "") -> bool:
 	_take_all(player, c)
 	piece.set_tier(nt)
 	Sfx.play(Sfx.hit_sound_for_tier(nt), piece.global_position + Vector3.UP)
-	EventBus.notification.emit(L.t("%s(으)로 강화") % piece.display_name())
+	EventBus.notification.emit(L.josa(L.t("%s(으)로 강화") % piece.display_name()))
 	EventBus.structure_upgraded.emit(piece)
 	EventBus.noise_emitted.emit(player.global_position, BUILD_NOISE)
 	return true
@@ -1267,6 +1267,22 @@ func request_machine_insert(player: Node, piece: Node, item: String, qty := -1) 
 	elif want > 0:
 		EventBus.notification.emit(L.t("넣을 수 없습니다(가득 참 또는 받지 않음)"))
 	return n
+
+
+## 빠른 칸을 뺀 가방의 물건을 보관함에 모두 넣는다(빠른 칸에도 있는 종류는 남김). 넣은 종류 수.
+func request_machine_insert_all(player: Node, piece: Node) -> int:
+	var m := _machine_ok(player, piece)
+	if m == null:
+		return 0
+	var kinds := 0
+	for item in _factory().sim.bag_items_for(m, player.inventory):
+		var have: int = player.inventory.count_item(item)
+		var n := _factory().sim.insert(m, item, have, player.inventory.peek_wear(item, have))
+		if n > 0:
+			player.inventory.remove_item(item, n)
+			kinds += 1
+	EventBus.notification.emit(L.t("%d종 넣음") % kinds if kinds > 0 else L.t("넣을 수 없습니다(가득 참 또는 받지 않음)"))
+	return kinds
 
 
 ## 기계 → 플레이어. 꺼낸 개수(인벤토리가 차면 나머지는 기계에 남음).

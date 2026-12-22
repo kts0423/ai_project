@@ -222,6 +222,16 @@ func accepts(m: Machine, item: String) -> bool:
 	return false
 
 
+## 한꺼번에 넣을 가방 물건 종류: 빠른 칸에 있는 종류와 받지 않는 것은 뺀다.
+func bag_items_for(m: Machine, inv: Inventory) -> PackedStringArray:
+	var out: PackedStringArray = []
+	for i in range(Inventory.HOTBAR_SLOTS, inv.slots.size()):
+		var s: Variant = inv.get_slot(i)
+		if s != null and not out.has(s["id"]) and accepts(m, s["id"]) and inv.first_slot_of(s["id"]) >= Inventory.HOTBAR_SLOTS:
+			out.append(s["id"])
+	return out
+
+
 func room_for(m: Machine, item: String) -> int:
 	if m.def.has("capacity"):
 		return maxi(0, int(m.def["capacity"]) - _total(m.inputs))

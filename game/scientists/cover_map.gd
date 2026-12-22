@@ -70,7 +70,9 @@ func step(space: PhysicsDirectSpaceState3D, budget := CELLS_PER_FRAME) -> void:
 	var n := mini(budget, _queue.size())
 	for i in n:
 		var k := _queue[i]
-		cells[k] = _measure(space, k, _queue_y[k])
+		# 아직 길찾기가 준비되지 않은 칸은 적어 두지 않는다. 적으면 준비된 뒤에도 못 쓰는 칸으로 남는다.
+		if _nav_ready(Vector3((k.x + 0.5) * CELL, _queue_y[k], (k.z + 0.5) * CELL)):
+			cells[k] = _measure(space, k, _queue_y[k])
 		_queued.erase(k)
 		_queue_y.erase(k)
 	_queue = _queue.slice(n)
@@ -85,6 +87,15 @@ func forget(area: Rect2) -> void:
 	for k: Vector3i in cells.keys():
 		if a.has_point(Vector2((k.x + 0.5) * CELL, (k.z + 0.5) * CELL)):
 			cells.erase(k)
+
+
+## want가 있는 청크의 길찾기를 물을 수 있는지(청크가 없는 시험장은 늘 참).
+func _nav_ready(want: Vector3) -> bool:
+	var cm := tree.get_first_node_in_group("chunk_manager") as ChunkManager
+	if cm == null:
+		return true
+	var chunk := cm.chunk_at(want)
+	return chunk != null and chunk.is_nav_synced()
 
 
 func _measure(space: PhysicsDirectSpaceState3D, k: Vector3i, y: float) -> Dictionary:

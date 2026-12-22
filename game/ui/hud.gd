@@ -35,6 +35,9 @@ var _help: Label
 var _last_inventory: Inventory
 var _craft_panel: PanelContainer
 var _craft_list: ItemList
+## 제작·연구 목록의 순서: 창을 열 때와 연구를 마쳤을 때만 정한다(열어 둔 동안 줄이 움직이면 잘못 누르기 쉽다)
+var _craft_order: PackedStringArray = []
+var _research_order: PackedStringArray = []
 var _research_title: Label
 var _research_list: ItemList
 var _bars: Dictionary = {}
@@ -156,9 +159,8 @@ func _build() -> void:
 
 	_help = _label(root, "Help", 13)
 	_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_help.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	_place(_help, Vector2(0.5, 1), Rect2(-400, -158, 800, 48))
+	_place(_help, Vector2(0.5, 1), Rect2(-440, -158, 880, 48))
 	refresh_help()
 	Settings.changed.connect(refresh_help)
 	Settings.changed.connect(_refresh_panel_hints)
@@ -248,6 +250,7 @@ func _build() -> void:
 	cvb.add_child(ctitle)
 	_craft_list = ItemList.new()
 	_craft_list.name = "Recipes"
+	_craft_list.allow_search = false  # 글자 키는 창 여닫기에 쓴다
 	_craft_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_craft_list.add_theme_font_size_override("font_size", 17)
 	_craft_list.fixed_icon_size = Vector2i(28, 28)
@@ -259,6 +262,7 @@ func _build() -> void:
 	cvb.add_child(_research_title)
 	_research_list = ItemList.new()
 	_research_list.name = "Research"
+	_research_list.allow_search = false
 	_research_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_research_list.add_theme_font_size_override("font_size", 16)
 	_research_list.item_activated.connect(_on_research_activated)
@@ -281,6 +285,7 @@ func _build() -> void:
 	mvb.add_child(_mach_info)
 	_mach_list = ItemList.new()
 	_mach_list.name = "MachineActions"
+	_mach_list.allow_search = false
 	_mach_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_mach_list.add_theme_font_size_override("font_size", 17)
 	_mach_list.fixed_icon_size = Vector2i(28, 28)
@@ -497,6 +502,12 @@ func _label(parent: Node, n: String, font_size: int) -> Label:
 	return l
 
 
+## 창의 목록이 고른 상태면 Tab은 옆 목록으로 옮기는 데 쓰여 여기까지 오지 않는다 → 먼저 받아 창을 여닫는다.
+func _input(event: InputEvent) -> void:
+	if (inventory_open or crafting_open or machine_open or map_open) and event.is_action_pressed("toggle_inventory"):
+		_unhandled_input(event)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("quick_save"):
 		SaveSystem.save_game("quicksave")
@@ -597,7 +608,10 @@ func set_crafting_open(open: bool) -> void:
 	crafting_open = open
 	_craft_panel.visible = open
 	if open:
+		_sort_crafting()
 		_refresh_crafting()
+		_craft_list.get_v_scroll_bar().value = 0.0
+		_research_list.get_v_scroll_bar().value = 0.0
 		_craft_list.grab_focus()
 	_update_ui_blocking()
 
@@ -722,6 +736,8 @@ func _on_machine_action(index: int) -> void:
 	match str(a.get("kind", "")):
 		"insert":
 			GameCommands.request_machine_insert(p, _mach_piece, str(a["item"]))
+		"insert_all":
+			GameCommands.request_machine_insert_all(p, _mach_piece)
 		"take":
 			GameCommands.request_machine_take(p, _mach_piece, str(a["item"]))
 		"recipe":
@@ -774,22 +790,90 @@ func _on_recipe_activated(index: int) -> void:
 		_refresh_crafting()
 
 
-func _refresh_crafting() -> void:
-	_craft_list.clear()
+## 지금 만들 수 있는 것 → 재료가 모자란 것 → 연구가 필요한 것. 연구는 할 수 있는 것부터, 끝난 것은 맨 뒤.
+func _sort_crafting() -> void:
 	var p := _player()
+	if p == null:
+		return
+	var ranked: Array = []
 	for id in CraftingDB.get_recipe_ids():
+		var locked: bool = not str(p.tech.lock_reason("recipes", id)).is_empty()
+		ranked.append([2 if locked else (0 if CraftingDB.has_inputs(p.inventory, id) else 1), ranked.size(), id])
+	_craft_order = _ids_by_rank(ranked)
+	var level := _bench_level(p)
+	ranked = []
+	for id in TechDB.order:
+		if not TechDB.get_tech(id)["start"]:
+			ranked.append([_research_state(p, id, level)[0], ranked.size(), id])
+	_research_order = _ids_by_rank(ranked)
+
+
+static func _ids_by_rank(ranked: Array) -> PackedStringArray:
+	ranked.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
+	var out: PackedStringArray = []
+	for r: Array in ranked:
+		out.append(r[2])
+	return out
+
+
+func _bench_level(p: Node) -> int:
+	var fs := get_tree().get_first_node_in_group("factory_system") as FactorySystem
+	var bench := fs.bench_near(p.global_position) if fs != null else null
+	return MachineDB.bench_level(bench.type) if bench != null else 0
+
+
+## 연구 하나의 [순서(0 = 바로 할 수 있음 ~ 4 = 끝남), 꼬리표].
+func _research_state(p: Node, id: String, level: int) -> Array:
+	if p.tech.unlocked.has(id):
+		return [4, L.t("[완료]")]
+	var block: String = p.tech.research_block(id)
+	if not block.is_empty():
+		return [3, "[%s]" % block]
+	if level > 0 and level < TechDB.bench_of(id) or level == 0 and TechDB.bench_of(id) > 1:
+		return [2, L.t("[%d단계 작업대 필요]") % TechDB.bench_of(id)]
+	var has_all := true
+	var cost: Dictionary = TechDB.get_tech(id)["cost"]
+	for item: String in cost:
+		has_all = has_all and p.inventory.count_item(item) >= int(cost[item])
+	if level == 0:
+		return [0 if has_all else 1, L.t("[작업대 근처에서]")]
+	return [0, L.t("[연구 가능]")] if has_all else [1, L.t("[재료 부족]")]
+
+
+## 다시 채워도 고른 줄과 보던 곳을 지킨다(같은 것을 이어서 만들 때).
+func _refill(list: ItemList, fill: Callable) -> void:
+	var sel := list.get_selected_items()
+	var keep: Variant = list.get_item_metadata(sel[0]) if not sel.is_empty() else null
+	var scroll := list.get_v_scroll_bar().value
+	list.clear()
+	fill.call()
+	for i in list.item_count:
+		if keep != null and list.get_item_metadata(i) == keep:
+			list.select(i)
+	list.get_v_scroll_bar().set_deferred("value", scroll)
+
+
+func _refresh_crafting() -> void:
+	if _craft_order.is_empty():
+		_sort_crafting()
+	_refill(_craft_list, _fill_recipes)
+	_refill(_research_list, _fill_research)
+
+
+func _fill_recipes() -> void:
+	var p := _player()
+	for id in _craft_order:
 		var need: String = p.tech.lock_reason("recipes", id) if p != null else ""
 		var ok: bool = p != null and need.is_empty() and CraftingDB.has_inputs(p.inventory, id)
 		var tag := "[%s]" % p.tech.lock_text("recipes", id) if not need.is_empty() else (L.t("[가능]") if ok else L.t("[재료 부족]"))
-		var i := _craft_list.add_item("%s  ←  %s   %s" % [CraftingDB.get_display_name(id), CraftingDB.describe_inputs(id), tag], _recipe_icon(id))
+		var inputs: Dictionary = CraftingDB.get_recipe(id)["inputs"]
+		var i := _craft_list.add_item("%s  ←  %s   %s" % [CraftingDB.get_display_name(id), BuildMode.have_text(p, inputs) if p != null else CraftingDB.describe_inputs(id), tag], _recipe_icon(id))
 		_craft_list.set_item_metadata(i, id)
 		_craft_list.set_item_custom_fg_color(i, Color(0.95, 0.95, 0.9) if ok else (Color(0.5, 0.5, 0.5) if need.is_empty() else Color(0.55, 0.45, 0.35)))
-	_refresh_research()
 
 
 ## 연구 목록: 새 게임(진행 요소 켜짐)에서만 보인다.
-func _refresh_research() -> void:
-	_research_list.clear()
+func _fill_research() -> void:
 	var p := _player()
 	var on: bool = p != null and p.tech.enabled
 	_research_title.visible = on
@@ -801,31 +885,14 @@ func _refresh_research() -> void:
 	var level := MachineDB.bench_level(bench.type) if bench != null else 0
 	var near := level > 0
 	_add_bench_row(p, bench)
-	for id in TechDB.order:
+	for id in _research_order:
 		var t := TechDB.get_tech(id)
-		if t["start"]:
-			continue
-		var tag := ""
-		var ok := false
-		if p.tech.unlocked.has(id):
-			tag = L.t("[완료]")
-		else:
-			var block: String = p.tech.research_block(id)
-			if not block.is_empty():
-				tag = "[%s]" % block
-			elif not near:
-				tag = L.t("[작업대 근처에서]")
-			elif level < TechDB.bench_of(id):
-				tag = L.t("[%d단계 작업대 필요]") % TechDB.bench_of(id)
-			else:
-				var has_all := true
-				for item: String in t["cost"]:
-					has_all = has_all and p.inventory.count_item(item) >= int(t["cost"][item])
-				ok = has_all
-				tag = L.t("[연구 가능]") if has_all else L.t("[재료 부족]")
-		var i := _research_list.add_item("%s — %s  ←  %s   %s" % [L.t(t["name"]), L.t(t["desc"]), StructureDB.cost_text(t["cost"]), tag])
+		var st := _research_state(p, id, level)
+		var done: bool = st[0] == 4
+		# 줄이 길면 끝이 잘리므로 꼬리표와 재료를 설명보다 앞에 적는다
+		var i := _research_list.add_item("%s %s  ←  %s — %s" % [st[1], L.t(t["name"]), StructureDB.cost_text(t["cost"]) if done else BuildMode.have_text(p, t["cost"]), L.t(t["desc"])])
 		_research_list.set_item_metadata(i, id)
-		_research_list.set_item_custom_fg_color(i, Color(0.6, 0.85, 0.6) if p.tech.unlocked.has(id) else (Color(0.95, 0.95, 0.9) if ok else Color(0.5, 0.5, 0.5)))
+		_research_list.set_item_custom_fg_color(i, Color(0.6, 0.85, 0.6) if done else (Color(0.95, 0.95, 0.9) if st[0] == 0 and near else Color(0.5, 0.5, 0.5)))
 	# 설계도로 배우는 것: 같은 물건이 있으면 뜯어보고 배울 수 있다
 	for recipe: String in BlueprintDB.all():
 		var c := BlueprintDB.analyze_cost(recipe)
@@ -845,7 +912,7 @@ func _add_bench_row(p: Node, bench: StructurePiece) -> void:
 	var ok := true
 	for item: String in nxt["cost"]:
 		ok = ok and p.inventory.count_item(item) >= int(nxt["cost"][item])
-	var i := _research_list.add_item(L.t("▲ 작업대 키우기: %s → %s  ←  %s   %s") % [bench.display_name(), MachineDB.machine_name(nxt["type"]), StructureDB.cost_text(nxt["cost"]), L.t("[가능]") if ok else L.t("[재료 부족]")])
+	var i := _research_list.add_item(L.t("▲ 작업대 키우기: %s → %s  ←  %s   %s") % [bench.display_name(), MachineDB.machine_name(nxt["type"]), BuildMode.have_text(p, nxt["cost"]), L.t("[가능]") if ok else L.t("[재료 부족]")])
 	_research_list.set_item_metadata(i, GROW_BENCH)
 	_research_list.set_item_custom_fg_color(i, Color(1.0, 0.85, 0.45) if ok else Color(0.7, 0.62, 0.42))
 
@@ -860,6 +927,7 @@ func _on_research_activated(index: int) -> void:
 			GameCommands.request_analyze(p, id.trim_prefix(ANALYZE))
 		else:
 			GameCommands.request_research(p, id)
+		_sort_crafting()
 		_refresh_crafting()
 
 
@@ -1020,9 +1088,18 @@ func _on_focus_changed(prompt: String) -> void:
 func refresh_help() -> void:
 	var k := InputSetup.first_key
 	var move := "%s%s%s%s" % [k.call("move_forward"), k.call("move_left"), k.call("move_back"), k.call("move_right")]
-	_help.text = L.t("%s 이동 · %s 달리기 · %s 웅크리기 · %s 점프 · 좌클릭 공격 · 우클릭 겨누기 · %s 재장전 · %s 줍기/채집/뒤지기 · %s 설계도 · %s 망치 · %s 인벤토리 · %s 제작 · %s 지도 · %s 손전등 · %s/%s 저장·불러오기 · F3 정보 · Esc 메뉴") % [
+	var line := L.t("%s 이동 · %s 달리기 · %s 웅크리기 · %s 점프 · 좌클릭 공격 · 우클릭 겨누기 · %s 재장전 · %s 줍기/채집/뒤지기 · %s 설계도 · %s 망치 · %s 인벤토리 · %s 제작 · %s 지도 · %s 손전등 · %s/%s 저장·불러오기 · F3 정보 · Esc 메뉴") % [
 		move, k.call("sprint"), k.call("crouch"), k.call("jump"), k.call("reload"), k.call("interact"), k.call("toggle_build"), k.call("toggle_hammer"),
 		k.call("toggle_inventory"), k.call("toggle_crafting"), k.call("toggle_map"), k.call("toggle_light"), k.call("quick_save"), k.call("quick_load")]
+	# 두 줄로 나눈다: 자동 줄바꿈은 한글 낱말 가운데를 자른다
+	var parts := line.split(" · ")
+	_help.text = line
+	var half := 0
+	for i in parts.size():
+		half += parts[i].length() + 3
+		if half >= line.length() / 2:
+			_help.text = " · ".join(parts.slice(0, i + 1)) + "\n" + " · ".join(parts.slice(i + 1))
+			break
 
 
 func get_help_text() -> String:
@@ -1211,7 +1288,14 @@ func _process(delta: float) -> void:
 			else:
 				refresh_machine()
 	var bm: BuildMode = pl.get("build") if pl != null else null
-	_build_label.visible = bm != null and bm.active and not bm.menu_open()
+	var menu_open := bm != null and bm.menu_open()
+	_build_label.visible = bm != null and bm.active and not menu_open
+	# 원형 메뉴는 화면 가운데를 다 쓴다: 겹치는 안내와 빠른 칸은 비켜 준다
+	var blocked := inventory_open or crafting_open or machine_open or map_open
+	_prompt.visible = not blocked and not menu_open
+	_objective_label.visible = not blocked and not menu_open
+	_equip_label.visible = not blocked and not menu_open
+	hotbar.visible = not menu_open
 	if _build_label.visible:
 		_build_label.text = "\n".join(bm.status_lines())
 	if pl != null and pl.get("stats") != null:
@@ -1245,7 +1329,7 @@ func _process(delta: float) -> void:
 		compass.look((pl as Player).get_aim_direction())
 	if _help_left > 0.0:
 		_help_left -= delta
-	_help.visible = _help_left > 0.0 and not (_build_label.visible or _ride_label.visible or inventory_open or crafting_open or machine_open or map_open)
+	_help.visible = _help_left > 0.0 and not (_build_label.visible or _ride_label.visible or inventory_open or crafting_open or machine_open or map_open or menu_open)
 	_refresh_boss_bar(pl as Node3D)
 	_objective_refresh -= delta
 	if _objective_refresh <= 0.0:

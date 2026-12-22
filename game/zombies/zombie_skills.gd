@@ -166,7 +166,7 @@ func _slam(p: Node3D) -> void:
 	Fx.burst("debris", at)
 	Fx.burst("dust", at)
 	var cfg := zombie.cfg
-	if AreaHit.damage_player(p, center, radius, float(cfg["damage"]), zombie.roll(float(cfg["bleed_chance"])), zombie.roll(float(cfg.get("infect_chance", 0.0)))):
+	if AreaHit.damage_player(p, center, radius, float(cfg["damage"]), "slam", zombie.roll(float(cfg["bleed_chance"])), zombie.roll(float(cfg.get("infect_chance", 0.0)))):
 		var away := p.global_position - zombie.global_position
 		away.y = 0.0
 		if p.has_method("push"):

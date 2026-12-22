@@ -62,6 +62,7 @@ var _punch_hand := "left"
 var _kick := 0.0  # 반동 1 → 0
 var _kick_amount := 0.0
 var _reload := -1.0  # 진행도 0~1, 음수 = 재장전 아님
+var _look: Dictionary = {}  # 입은 장갑·옷의 색(WornGear.look)
 var _thrown := false  # 던진 직후: 손이 비었다가 다음 것을 꺼낸다
 
 
@@ -96,6 +97,15 @@ func _process(delta: float) -> void:
 ## 움직이는 동작이 없음(자세가 걸음 흔들림에만 따름).
 func is_idle() -> bool:
 	return _draw_left <= 0.0 and _kick <= 0.0 and _swing < 0.0
+
+
+## 입은 장갑과 소매를 손에 보인다. 빈 Dictionary = 맨팔에 걷은 소매.
+func set_look(look: Dictionary) -> void:
+	if look == _look:
+		return
+	_look = look
+	for side: String in arms:
+		(arms[side] as MeshInstance3D).mesh = ModelLibrary.arm_part(side, look).get("mesh")
 
 
 ## 든 물건 바꾸기. 빈 문자열 = 맨손. draw = 아래에서 꺼내 드는 동작.

@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://cucupm7avbmov"
+path="res://.godot/imported/metal_helmet.png-30abbb5b0b4b875874eef11708b744b6.image"
+
+[deps]
+
+source_file="res://assets/icons/items/metal_helmet.png"
+dest_files=["res://.godot/imported/metal_helmet.png-30abbb5b0b4b875874eef11708b744b6.image"]
+
+[params]
+

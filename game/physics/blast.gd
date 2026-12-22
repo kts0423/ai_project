@@ -25,7 +25,7 @@ static func explode(at_node: Node3D, center: Vector3, spec: Dictionary, skip: Zo
 			victims.append(z)
 	var p := tree.get_first_node_in_group("player") as Node3D
 	if p != null:
-		AreaHit.damage_player(p, center, r, float(spec.get("player_damage", 0.0)))
+		AreaHit.damage_player(p, center, r, float(spec.get("player_damage", 0.0)), "blast")
 		if p is Player:
 			(p as Player).feel_blast(center, r)
 	AreaHit.damage_structures(space, center, r, float(spec.get("structure_damage", 0.0)))

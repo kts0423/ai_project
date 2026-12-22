@@ -296,191 +296,203 @@ msgstr "Used %s"
 msgid "배탈이 났습니다. 빗물은 모닥불에 끓여 마시세요"
 msgstr "Upset stomach! Boil rainwater at a campfire before drinking"
 
-#: game/core/game_commands.gd:172
+#: game/core/game_commands.gd:175
+msgid "%s 입음"
+msgstr "Put on %s"
+
+#: game/core/game_commands.gd:185
+msgid "인벤토리에 자리가 없어 벗을 수 없습니다"
+msgstr "No room in your inventory to take it off"
+
+#: game/core/game_commands.gd:190
+msgid "%s 벗음"
+msgstr "Took off %s"
+
+#: game/core/game_commands.gd:202
 msgid "배탈이 났습니다. 강물은 급할 때만 마시세요"
 msgstr "You feel sick. Drink river water only in an emergency"
 
-#: game/core/game_commands.gd:186
-msgid "고칠 무기나 도구를 손에 드세요"
-msgstr "Hold the weapon or tool you want to repair"
-
-#: game/core/game_commands.gd:191
-msgid "이미 멀쩡합니다: %s"
-msgstr "Already in good condition: %s"
-
-#: game/core/game_commands.gd:199
+#: game/core/game_commands.gd:223
 msgid "%s 수리 (내구도 %d%%)"
 msgstr "%s repaired (durability %d%%)"
 
-#: game/core/game_commands.gd:218
+#: game/core/game_commands.gd:226
+msgid "고칠 무기나 도구를 손에 드세요"
+msgstr "Hold the weapon or tool you want to repair"
+
+#: game/core/game_commands.gd:228
+msgid "이미 멀쩡합니다: %s"
+msgstr "Already in good condition: %s"
+
+#: game/core/game_commands.gd:255
 msgid "%s이(가) 부서졌습니다"
 msgstr "%s broke"
 
-#: game/core/game_commands.gd:222
+#: game/core/game_commands.gd:259
 msgid "%s 내구도가 얼마 남지 않았습니다 (%d%%). 수리 도구로 고치세요"
 msgstr "%s is almost broken (%d%%). Use a repair kit"
 
-#: game/core/game_commands.gd:236
+#: game/core/game_commands.gd:273
 msgid "맨손"
 msgstr "Bare hands"
 
-#: game/core/game_commands.gd:243
+#: game/core/game_commands.gd:280
 msgid "%s 장착"
 msgstr "Equipped %s"
 
-#: game/core/game_commands.gd:251
+#: game/core/game_commands.gd:288
 msgid "기계에서만 만들 수 있습니다"
 msgstr "Can only be made in a machine"
 
-#: game/core/game_commands.gd:256
+#: game/core/game_commands.gd:293
 msgid "재료가 부족합니다"
 msgstr "Not enough materials"
 
-#: game/core/game_commands.gd:259
+#: game/core/game_commands.gd:296
 msgid "인벤토리 공간이 부족합니다"
 msgstr "Not enough inventory space"
 
-#: game/core/game_commands.gd:261
+#: game/core/game_commands.gd:298
 msgid "%s 제작 완료"
 msgstr "Crafted %s"
 
-#: game/core/game_commands.gd:273
+#: game/core/game_commands.gd:310
 msgid "연구 필요: %s"
 msgstr "Research needed: %s"
 
-#: game/core/game_commands.gd:292
+#: game/core/game_commands.gd:329
 msgid "작업대 근처에서 연구할 수 있습니다"
 msgstr "Research must be done near a workbench"
 
-#: game/core/game_commands.gd:296
+#: game/core/game_commands.gd:333
 msgid "재료 부족: %s"
 msgstr "Missing materials: %s"
 
-#: game/core/game_commands.gd:300
+#: game/core/game_commands.gd:337
 msgid "연구 완료: %s (%s)"
 msgstr "Research complete: %s — %s"
 
-#: game/core/game_commands.gd:420
+#: game/core/game_commands.gd:457
 msgid "탄약 없음: %s"
 msgstr "Out of ammo: %s"
 
-#: game/core/game_commands.gd:543
+#: game/core/game_commands.gd:580
 msgid "지금은 지을 수 없습니다"
 msgstr "Can't build right now"
 
-#: game/core/game_commands.gd:546
+#: game/core/game_commands.gd:583
 msgid "너무 멉니다"
 msgstr "Too far away"
 
-#: game/core/game_commands.gd:588
+#: game/core/game_commands.gd:625
 msgid "더 강화할 수 없습니다"
 msgstr "Can't be upgraded further"
 
-#: game/core/game_commands.gd:599
+#: game/core/game_commands.gd:636
 msgid "%s(으)로 강화"
 msgstr "Upgraded to %s"
 
-#: game/core/game_commands.gd:609
+#: game/core/game_commands.gd:646
 msgid "이 부품은 돌릴 수 없습니다"
 msgstr "This piece can't be rotated"
 
-#: game/core/game_commands.gd:629
+#: game/core/game_commands.gd:666
 msgid "%s 수리 완료"
 msgstr "Repaired %s"
 
-#: game/core/game_commands.gd:649
+#: game/core/game_commands.gd:686
 msgid "%s 철거%s"
 msgstr "Demolished %s%s"
 
-#: game/core/game_commands.gd:649
+#: game/core/game_commands.gd:686
 msgid " (받침 잃은 %d개 붕괴)"
 msgstr " (%d unsupported pieces collapsed)"
 
-#: game/core/game_commands.gd:704
+#: game/core/game_commands.gd:741
 msgid "교환할 수 없습니다: %s"
 msgstr "Can't trade: %s"
 
-#: game/core/game_commands.gd:707
+#: game/core/game_commands.gd:744
 msgid "교환: %s → %s"
 msgstr "Traded: %s → %s"
 
-#: game/core/game_commands.gd:735
+#: game/core/game_commands.gd:772
 msgid "아직 졸리지 않습니다 (피로 %d%%)"
 msgstr "You are not sleepy yet (fatigue %d%%)"
 
-#: game/core/game_commands.gd:737
+#: game/core/game_commands.gd:774
 msgid "습격 중에는 잘 수 없습니다"
 msgstr "You cannot sleep during a raid"
 
-#: game/core/game_commands.gd:739
+#: game/core/game_commands.gd:776
 msgid "구조를 기다리는 동안에는 잘 수 없습니다"
 msgstr "You cannot sleep while waiting for rescue"
 
-#: game/core/game_commands.gd:741
+#: game/core/game_commands.gd:778
 msgid "근처에 좀비가 있어 잘 수 없습니다"
 msgstr "You cannot sleep with zombies nearby"
 
-#: game/core/game_commands.gd:779
+#: game/core/game_commands.gd:817
 msgid "%.1f시간 잤습니다. 개운합니다"
 msgstr "Slept %.1f hours. You feel rested"
 
-#: game/core/game_commands.gd:781
+#: game/core/game_commands.gd:819
 msgid "%.1f시간 잤습니다"
 msgstr "Slept %.1f hours"
 
-#: game/core/game_commands.gd:783
+#: game/core/game_commands.gd:821
 msgid "습격이 다가와 잠에서 깼습니다 (%.1f시간)"
 msgstr "A raid is coming. You woke up (%.1f hours)"
 
-#: game/core/game_commands.gd:785
+#: game/core/game_commands.gd:823
 msgid "몸이 좋지 않아 잠에서 깼습니다 (%.1f시간)"
 msgstr "You woke up feeling unwell (%.1f hours)"
 
-#: game/core/game_commands.gd:830
+#: game/core/game_commands.gd:868
 msgid "%s x%d 넣음"
 msgstr "Put in %s x%d"
 
-#: game/core/game_commands.gd:832
+#: game/core/game_commands.gd:870
 msgid "넣을 수 없습니다(가득 참 또는 받지 않음)"
 msgstr "Can't put that in (full or not accepted)"
 
-#: game/core/game_commands.gd:851
+#: game/core/game_commands.gd:889
 msgid "%s x%d 꺼냄"
 msgstr "Took out %s x%d"
 
-#: game/core/game_commands.gd:865
+#: game/core/game_commands.gd:903
 msgid "제작법: %s"
 msgstr "Recipe: %s"
 
-#: game/core/game_commands.gd:874
+#: game/core/game_commands.gd:912
 msgid "켬"
 msgstr "On"
 
-#: game/core/game_commands.gd:874
+#: game/core/game_commands.gd:912
 msgid "끔"
 msgstr "Off"
 
-#: game/core/game_commands.gd:882
+#: game/core/game_commands.gd:920
 msgid "무전기를 바라보세요"
 msgstr "Look at the radio"
 
-#: game/core/game_commands.gd:885
+#: game/core/game_commands.gd:923
 msgid "지금은 구조를 요청할 수 없습니다"
 msgstr "You can't call for rescue right now"
 
-#: game/core/game_commands.gd:900
+#: game/core/game_commands.gd:938
 msgid "기계를 바라보세요"
 msgstr "Look at a machine"
 
-#: game/core/game_commands.gd:903
+#: game/core/game_commands.gd:941
 msgid "기계에만 연결할 수 있습니다"
 msgstr "Can only connect to machines"
 
-#: game/core/game_commands.gd:925
+#: game/core/game_commands.gd:963
 msgid "컨베이어 연결: %s → %s (%.1fm)"
 msgstr "Conveyor linked: %s → %s (%.1fm)"
 
-#: game/core/game_commands.gd:949
+#: game/core/game_commands.gd:987
 msgid "컨베이어 철거"
 msgstr "Conveyor removed"
 
@@ -812,9 +824,17 @@ msgstr "%s → %s  (%d left today)  %s"
 msgid "교환 목록에서 고른 뒤 Enter 또는 더블클릭. 교환 횟수는 매일 아침 %d시에 다시 채워집니다."
 msgstr "Pick a trade and press Enter or double-click. Trades refill every morning at %d:00."
 
-#: game/player/player.gd:552
+#: game/player/player.gd:565
 msgid "물렸습니다! 감염됐습니다. 항생제를 구하세요"
 msgstr "You were bitten and infected! Find antibiotics"
+
+#: game/player/player.gd:573
+msgid "%s: 거의 망가졌습니다. 수리 도구로 고치세요"
+msgstr "%s: almost ruined. Fix it with a repair kit"
+
+#: game/player/player.gd:576
+msgid "%s: 부서졌습니다"
+msgstr "%s: broke apart"
 
 #: game/player/water_sense.gd:99
 msgid "바닷물은 짜서 마실 수 없습니다"
@@ -972,6 +992,54 @@ msgstr "No save file"
 msgid "불러오기 실패: %s"
 msgstr "Load failed: %s"
 
+#: game/survival/worn_gear.gd:10
+msgid "머리"
+msgstr "Head"
+
+#: game/survival/worn_gear.gd:10
+msgid "몸통"
+msgstr "Body"
+
+#: game/survival/worn_gear.gd:10
+msgid "팔·손"
+msgstr "Arms"
+
+#: game/survival/worn_gear.gd:10
+msgid "다리"
+msgstr "Legs"
+
+#: game/survival/worn_gear.gd:10
+msgid "발"
+msgstr "Feet"
+
+#: game/survival/worn_gear.gd:12
+msgid "좀비 공격"
+msgstr "Zombie hits"
+
+#: game/survival/worn_gear.gd:12
+msgid "충격"
+msgstr "Impact"
+
+#: game/survival/worn_gear.gd:12
+msgid "폭발"
+msgstr "Blast"
+
+#: game/survival/worn_gear.gd:12
+msgid "산성"
+msgstr "Acid"
+
+#: game/survival/worn_gear.gd:250
+msgid "추위 %s°C 막음"
+msgstr "Cold guard %s°C"
+
+#: game/survival/worn_gear.gd:252
+msgid "비 %d%% 막음"
+msgstr "Rain guard %d%%"
+
+#: game/survival/worn_gear.gd:254
+msgid "걸음 −%d%%"
+msgstr "Pace −%d%%"
+
 #: game/ui/ending_screen.gd:44
 msgid "계속 살아남기"
 msgstr "Keep surviving"
@@ -1004,199 +1072,211 @@ msgstr "Structures built: %d"
 msgid "계속하면 같은 세계에서 자유롭게 살아남을 수 있습니다."
 msgstr "Continue to keep surviving freely in the same world."
 
-#: game/ui/hud.gd:175
-msgid "더블클릭/Enter: 먹기·마시기·장착 · 숫자 1~6: 고른 물건을 빠른 칸(첫 줄)으로"
-msgstr "Double-click/Enter: eat, drink, equip · 1-6: move item to hotbar"
+#: game/ui/gear_panel.gd:47
+msgid "입은 것  (더블클릭/Enter 벗기)"
+msgstr "Worn  (double-click/Enter to take off)"
 
-#: game/ui/hud.gd:187
+#: game/ui/gear_panel.gd:55
+msgid "%s: 없음"
+msgstr "%s: none"
+
+#: game/ui/gear_panel.gd:67
+msgid "추위와 비를 막아 주는 옷이 없습니다"
+msgstr "Nothing keeps out the cold or rain"
+
+#: game/ui/hud.gd:180
+msgid "더블클릭/Enter: 먹기·입기·장착 · 숫자 1~6: 고른 물건을 빠른 칸(첫 줄)으로"
+msgstr "Double-click/Enter: eat, drink, wear, equip · 1-6: move to hotbar (first row)"
+
+#: game/ui/hud.gd:204
 msgid "제작"
 msgstr "Crafting"
 
-#: game/ui/hud.gd:198
+#: game/ui/hud.gd:215
 msgid "연구  (작업대 근처 · 더블클릭/Enter로 연구)"
 msgstr "Research  (near a workbench · double-click/Enter to research)"
 
-#: game/ui/hud.gd:231
+#: game/ui/hud.gd:248
 msgid "더블클릭/Enter: 실행"
 msgstr "Double-click/Enter: use"
 
-#: game/ui/hud.gd:239
+#: game/ui/hud.gd:256
 msgid "체력"
 msgstr "Health"
 
-#: game/ui/hud.gd:239
+#: game/ui/hud.gd:256
 msgid "허기"
 msgstr "Hunger"
 
-#: game/ui/hud.gd:239
+#: game/ui/hud.gd:256
 msgid "갈증"
 msgstr "Thirst"
 
-#: game/ui/hud.gd:239
+#: game/ui/hud.gd:256
 msgid "스태미나"
 msgstr "Stamina"
 
-#: game/ui/hud.gd:239
+#: game/ui/hud.gd:256
 msgid "휴식"
 msgstr "Rest"
 
-#: game/ui/hud.gd:264
+#: game/ui/hud.gd:281
 msgid "출혈 중 (붕대 필요)"
 msgstr "Bleeding (needs a bandage)"
 
-#: game/ui/hud.gd:283
+#: game/ui/hud.gd:300
 msgid "장착: 맨손"
 msgstr "Equipped: Bare hands"
 
-#: game/ui/hud.gd:313
+#: game/ui/hud.gd:330
 msgid "사망했습니다\nR 키(게임패드 A)를 눌러 시작 위치에서 다시 시작"
 msgstr "You died\nPress R (gamepad A) to respawn at the start"
 
-#: game/ui/hud.gd:356
+#: game/ui/hud.gd:373
 msgid " (격분)"
 msgstr " (enraged)"
 
-#: game/ui/hud.gd:435
+#: game/ui/hud.gd:452
 msgid "이 월드에는 지도가 없습니다(새 게임의 섬에서 쓸 수 있음)"
 msgstr "This world has no map (maps work on the island of a new game)"
 
-#: game/ui/hud.gd:558
+#: game/ui/hud.gd:577
 msgid "%s  (내구도 %d/%d)"
 msgstr "%s  (durability %d/%d)"
 
-#: game/ui/hud.gd:663
+#: game/ui/hud.gd:682
 msgid "[연구 필요: %s]"
 msgstr "[needs research: %s]"
 
-#: game/ui/hud.gd:663
+#: game/ui/hud.gd:682
 msgid "[재료 부족]"
 msgstr "[missing materials]"
 
-#: game/ui/hud.gd:688
+#: game/ui/hud.gd:707
 msgid "[완료]"
 msgstr "[done]"
 
-#: game/ui/hud.gd:694
+#: game/ui/hud.gd:713
 msgid "[작업대 근처에서]"
 msgstr "[near a workbench]"
 
-#: game/ui/hud.gd:700
+#: game/ui/hud.gd:719
 msgid "[연구 가능]"
 msgstr "[can research]"
 
-#: game/ui/hud.gd:786
+#: game/ui/hud.gd:805
 msgid "구조 완료! 이제 자유롭게 살아남으세요"
 msgstr "Rescued! Now survive however you like"
 
-#: game/ui/hud.gd:815
+#: game/ui/hud.gd:834
 msgid "장착: "
 msgstr "Equipped: "
 
-#: game/ui/hud.gd:818
+#: game/ui/hud.gd:837
 msgid "  %d/%d (예비 %d)"
 msgstr "  %d/%d (reserve %d)"
 
-#: game/ui/hud.gd:820
+#: game/ui/hud.gd:839
 msgid "  재장전 중"
 msgstr "  reloading"
 
-#: game/ui/hud.gd:826
+#: game/ui/hud.gd:845
 msgid "  내구도 %d%%"
 msgstr "  Durability %d%%"
 
-#: game/ui/hud.gd:865
+#: game/ui/hud.gd:884
 msgid "%s 이동 · %s 달리기 · %s 점프 · 좌클릭 공격 · %s 재장전 · %s 줍기/채집/뒤지기 · %s 설계도 · %s 망치 · %s 인벤토리 · %s 제작 · %s 지도 · %s/%s 저장·불러오기 · F3 정보 · Esc 메뉴"
 msgstr "%s move · %s sprint · %s jump · left-click attack · %s reload · %s pick up/gather/search · %s plan · %s hammer · %s inventory · %s craft · %s map · %s/%s save/load · F3 info · Esc menu"
 
-#: game/ui/hud.gd:879
+#: game/ui/hud.gd:898
 msgid "인벤토리  (%s·Esc 닫기 · 더블클릭/Enter 사용)"
 msgstr "Inventory  (%s/Esc close · double-click/Enter use)"
 
-#: game/ui/hud.gd:882
+#: game/ui/hud.gd:901
 msgid "제작  (%s·Esc 닫기 · 더블클릭/Enter로 제작)"
 msgstr "Crafting  (%s/Esc close · double-click/Enter to craft)"
 
-#: game/ui/hud.gd:885
+#: game/ui/hud.gd:904
 msgid "더블클릭/Enter: 실행 · %s/Esc: 닫기"
 msgstr "Double-click/Enter: use · %s/Esc: close"
 
-#: game/ui/hud.gd:919
+#: game/ui/hud.gd:938
 msgid "%s  x%d  내구도 %d/%d"
 msgstr "%s  x%d  Durability %d/%d"
 
-#: game/ui/hud.gd:936
-msgid "[%s] 버리기"
-msgstr "[%s] Drop"
-
-#: game/ui/hud.gd:938
+#: game/ui/hud.gd:969
 msgid "  내구도 %d/%d"
 msgstr "  Durability %d/%d"
 
-#: game/ui/hud.gd:971
+#: game/ui/hud.gd:975
+msgid "[%s] 버리기"
+msgstr "[%s] Drop"
+
+#: game/ui/hud.gd:1012
 msgid "항생제 필요"
 msgstr "needs antibiotics"
 
-#: game/ui/hud.gd:974
+#: game/ui/hud.gd:1015
 msgid "위독! 항생제 필요"
 msgstr "critical! needs antibiotics"
 
-#: game/ui/hud.gd:977
+#: game/ui/hud.gd:1018
 msgid "발열, 항생제 필요"
 msgstr "fever, needs antibiotics"
 
-#: game/ui/hud.gd:979
+#: game/ui/hud.gd:1020
 msgid "감염 %d%% (%s)"
 msgstr "Infection %d%% (%s)"
 
-#: game/ui/hud.gd:983
+#: game/ui/hud.gd:1024
 msgid "기진맥진! 침대에서 자세요"
 msgstr "Exhausted! Sleep in a bed"
 
-#: game/ui/hud.gd:983
+#: game/ui/hud.gd:1024
 msgid "피곤함 (침대에서 자세요)"
 msgstr "Tired (sleep in a bed)"
 
-#: game/ui/hud.gd:1022
+#: game/ui/hud.gd:1063
 msgid "  저체온! 체력 감소"
 msgstr "  Hypothermia! Losing health"
 
-#: game/ui/hud.gd:1024
+#: game/ui/hud.gd:1065
 msgid "  추움"
 msgstr "  Cold"
 
-#: game/ui/hud.gd:1026
+#: game/ui/hud.gd:1067
 msgid "  발열"
 msgstr "  Fever"
 
-#: game/ui/hud.gd:1028
+#: game/ui/hud.gd:1069
 msgid "  더움"
 msgstr "  Hot"
 
-#: game/ui/hud.gd:1029
+#: game/ui/hud.gd:1070
 msgid "체온 %.1f°C%s"
 msgstr "Body %.1f°C%s"
 
-#: game/ui/hud.gd:1040
+#: game/ui/hud.gd:1081
 msgid "%s · %s · 기온 %.0f°C%s%s"
 msgstr "%s · %s · air %.0f°C%s%s"
 
-#: game/ui/hud.gd:1040
+#: game/ui/hud.gd:1081
 msgid "  (밤)"
 msgstr "  (night)"
 
-#: game/ui/hud.gd:1049
+#: game/ui/hud.gd:1090
 msgid "\n지역 %s · 청크 %d개"
 msgstr "\nRegion %s · %d chunks"
 
-#: game/ui/hud.gd:1050
+#: game/ui/hud.gd:1091
 msgid "FPS %d\n렌더러 %s · %s\nGPU %s\n위치 %.1f, %.1f, %.1f\n네이티브 모듈 %s\n좀비 %d%s"
 msgstr "FPS %d\nRenderer %s · %s\nGPU %s\nPosition %.1f, %.1f, %.1f\nNative module %s\nZombies %d%s"
 
-#: game/ui/hud.gd:1059
+#: game/ui/hud.gd:1100
 msgid "\n3D 해상도 %d%% · %s"
 msgstr "\n3D resolution %d%% · %s"
 
-#: game/ui/hud.gd:1059
+#: game/ui/hud.gd:1100
 msgid "단순 확대"
 msgstr "Bilinear"
 
@@ -1784,6 +1864,54 @@ msgstr "Gunpowder"
 msgid "사제 폭탄"
 msgstr "Homemade bomb"
 
+#: data/items.json
+msgid "털모자"
+msgstr "Beanie"
+
+#: data/items.json
+msgid "안전모"
+msgstr "Hard hat"
+
+#: data/items.json
+msgid "철판 투구"
+msgstr "Plate helmet"
+
+#: data/items.json
+msgid "누비 재킷"
+msgstr "Quilted jacket"
+
+#: data/items.json
+msgid "비옷"
+msgstr "Raincoat"
+
+#: data/items.json
+msgid "나무판 갑옷"
+msgstr "Plank vest"
+
+#: data/items.json
+msgid "철판 조끼"
+msgstr "Plate vest"
+
+#: data/items.json
+msgid "작업 장갑"
+msgstr "Work gloves"
+
+#: data/items.json
+msgid "철판 팔 보호대"
+msgstr "Plate bracers"
+
+#: data/items.json
+msgid "누비 바지"
+msgstr "Quilted trousers"
+
+#: data/items.json
+msgid "철판 다리 보호대"
+msgstr "Plate leg guards"
+
+#: data/items.json
+msgid "작업화"
+msgstr "Work boots"
+
 #: data/loot.json
 msgid "찬장"
 msgstr "Cupboard"
@@ -2313,6 +2441,14 @@ msgid "응급 처치"
 msgstr "First aid"
 
 #: data/tech.json
+msgid "옷과 가벼운 방어구"
+msgstr "Clothes and light armor"
+
+#: data/tech.json
+msgid "털모자·누비 재킷·누비 바지·작업 장갑·작업화, 나무판 갑옷"
+msgstr "Beanie, quilted jacket and trousers, work gloves, work boots, plank vest"
+
+#: data/tech.json
 msgid "무기 제작"
 msgstr "Weapon crafting"
 
@@ -2339,6 +2475,14 @@ msgstr "Metalworking"
 #: data/tech.json
 msgid "발전기·전선주·제련기, 철판, 톱날 방망이, 철·강철 등급 강화"
 msgstr "Generator, power pole, smelter, metal plates, saw bat, metal and steel upgrades"
+
+#: data/tech.json
+msgid "철판 방어구"
+msgstr "Plate armor"
+
+#: data/tech.json
+msgid "철판 투구·조끼·팔 보호대·다리 보호대"
+msgstr "Plate helmet, vest, bracers, leg guards"
 
 #: data/tech.json
 msgid "전기 설비"

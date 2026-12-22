@@ -135,8 +135,8 @@ func request_loot(player: Node, container: Node) -> int:
 	return total
 
 
-## 인벤토리 칸의 아이템 사용: 소비 아이템이면 먹고, 무기·도구면 장착/해제.
-## 결과: "used", "equipped", "unequipped", "" (실패)
+## 인벤토리 칸의 아이템 사용: 소비 아이템이면 먹고, 입는 것이면 입고, 무기·도구면 장착/해제.
+## 결과: "used", "worn", "equipped", "unequipped", "" (실패)
 func request_use_slot(player: Node, slot: int) -> String:
 	if not _alive(player):
 		return ""
@@ -158,7 +158,37 @@ func request_use_slot(player: Node, slot: int) -> String:
 		if player.stats.last_upset:
 			EventBus.notification.emit(L.t("배탈이 났습니다. 빗물은 모닥불에 끓여 마시세요"))
 		return "used"
+	if not ItemDB.get_wear(id).is_empty():
+		return "worn" if request_wear(player, slot) else ""
 	return request_equip(player, id)
+
+
+## 인벤토리 칸의 옷·방어구를 입는다. 그 부위에 입고 있던 것은 그 칸으로 돌아온다.
+func request_wear(player: Node, slot: int) -> bool:
+	var s: Variant = player.inventory.get_slot(slot) if _alive(player) else null
+	if s == null or WornGear.slot_of(s["id"]).is_empty():
+		return false
+	var before: Dictionary = player.gear.put_on(s)
+	player.inventory.slots[slot] = {"id": before["id"], "count": 1, "dur": before["dur"]} if not before.is_empty() else null
+	player.inventory.changed.emit()
+	Sfx.play_ui("gear_metal" if bool(ItemDB.get_wear(s["id"]).get("hard", false)) else "gear_cloth")
+	EventBus.notification.emit(L.t("%s 입음") % ItemDB.get_display_name(s["id"]))
+	return true
+
+
+## 입은 것을 벗어 인벤토리에 넣는다. 자리가 없으면 벗지 못한다.
+func request_take_off(player: Node, gear_slot: String) -> bool:
+	if not _alive(player) or player.gear.worn_id(gear_slot).is_empty():
+		return false
+	var id: String = player.gear.worn_id(gear_slot)
+	if player.inventory.room_for(id) <= 0:
+		EventBus.notification.emit(L.t("인벤토리에 자리가 없어 벗을 수 없습니다"))
+		return false
+	var item: Dictionary = player.gear.take_off(gear_slot)
+	player.inventory.add_item(id, 1, [item["dur"]])
+	Sfx.play_ui("gear_metal" if bool(ItemDB.get_wear(id).get("hard", false)) else "gear_cloth")
+	EventBus.notification.emit(L.t("%s 벗음") % ItemDB.get_display_name(id))
+	return true
 
 
 ## 강물을 그 자리에서 마신다. 끓이지 않은 물이라 배탈이 날 수 있다(효과 = data/survival.json river_water).
@@ -178,17 +208,24 @@ func request_move_slot(player: Node, from: int, to: int) -> bool:
 	return _alive(player) and player.inventory.move_slot(from, to)
 
 
-## 수리 도구: 손에 든 무기·도구의 내구도를 최대치의 ratio만큼 되살린다.
+## 수리 도구: 손에 든 무기·도구의 내구도를 최대치의 ratio만큼 되살린다. 든 것이 멀쩡하면 입은 것 가운데 가장 닳은 것을 고친다.
 func _use_repair_kit(player: Node, slot: int, ratio: float) -> String:
 	var eq: String = player.equipped_id
-	var ws: int = player.inventory.first_slot_of(eq) if not eq.is_empty() else -1
-	if ws < 0 or not ItemDB.has_durability(eq):
-		EventBus.notification.emit(L.t("고칠 무기나 도구를 손에 드세요"))
-		return ""
+	var ws: int = player.inventory.first_slot_of(eq) if ItemDB.has_durability(eq) else -1
 	var mx := ItemDB.get_max_durability(eq)
-	var cur: int = player.inventory.get_durability(ws)
-	if cur >= mx:
-		EventBus.notification.emit(L.t("이미 멀쩡합니다: %s") % ItemDB.get_display_name(eq))
+	var cur: int = player.inventory.get_durability(ws) if ws >= 0 else 0
+	if ws < 0 or cur >= mx:
+		var worn: String = player.gear.most_worn_slot()
+		if not worn.is_empty():
+			player.inventory.take_from_slot(slot, 1)
+			var ratio_now: float = player.gear.repair(worn, ratio)
+			Sfx.play_ui("craft_done")
+			EventBus.notification.emit(L.t("%s 수리 (내구도 %d%%)") % [ItemDB.get_display_name(player.gear.worn_id(worn)), roundi(100.0 * ratio_now)])
+			return "used"
+		if ws < 0:
+			EventBus.notification.emit(L.t("고칠 무기나 도구를 손에 드세요"))
+		else:
+			EventBus.notification.emit(L.t("이미 멀쩡합니다: %s") % ItemDB.get_display_name(eq))
 		return ""
 	player.inventory.slots[slot]["count"] -= 1
 	if player.inventory.slots[slot]["count"] <= 0:
@@ -744,7 +781,8 @@ func request_sleep(player: Node, piece: Node) -> Dictionary:
 	var fcfg: Dictionary = st.cfg["fatigue"]
 	var fs := _factory()
 	var rd := get_tree().get_first_node_in_group("raid_director") as RaidDirector
-	var extra_warmth: float = player.warmth()
+	var away: float = player.local_temperature() - WorldTime.ambient_temperature() + player.warmth()  # 높은 산의 추위와 모닥불은 자는 동안 그대로
+	var comfort := float(st.cfg["temperature"]["comfort_low_c"])
 	var max_sec := float(fcfg["sleep_max_sec"])
 	var wake_hp := float(fcfg["wake_health_below"])
 	var start_hp := st.health
@@ -757,7 +795,7 @@ func request_sleep(player: Node, piece: Node) -> Dictionary:
 		WorldTime.advance(SLEEP_STEP)
 		if fs != null and not fs.sim.machines.is_empty():
 			fs.sim.tick(SLEEP_STEP, fs.solar_now(), fs.rain_now())
-		st.sleep_tick(SLEEP_STEP, WorldTime.ambient_temperature() + extra_warmth)
+		st.sleep_tick(SLEEP_STEP, player.gear.felt_temperature(WorldTime.ambient_temperature() + away, comfort))
 		slept += SLEEP_STEP
 		if st.dead:
 			reason = "died"

@@ -14,6 +14,12 @@ static var _palette_mats: Dictionary = {}  # 팩 이름 -> StandardMaterial3D
 static var _vc_mat: StandardMaterial3D = null
 static var _view_mats: Dictionary = {}  # 원래 재질 -> 1인칭 화면용 재질
 const VIEW_CLIP_SCALE := 0.25
+static var _dressed_arms: Dictionary = {}  # "쪽|입은 색" -> 옷 입은 팔 메시
+## 1인칭 팔 모델에서 살과 장갑·소매를 가르는 값(정점 색의 빨강, 손목 위치 m)과 옷 두께(m)
+const ARM_SKIN_RED := 0.5
+const ARM_WRIST_Z := 0.065
+const GLOVE_THICKNESS := 0.0025
+const SLEEVE_THICKNESS := 0.009
 
 
 static func _ensure() -> void:
@@ -266,12 +272,43 @@ static func _vec(v: Variant) -> Vector3:
 
 
 ## 1인칭 팔 모델 조각({mesh, xform, material}). side = right/left.
-static func arm_part(side: String) -> Dictionary:
+## look = 입은 것의 색: glove(손을 덮는 장갑), sleeve(손목까지 내려오는 소매).
+static func arm_part(side: String, look: Dictionary = {}) -> Dictionary:
 	_ensure()
 	var parts := file_parts(str(cfg.get("hands", {}).get("models", {}).get(side, "")))
 	if parts.is_empty():
 		return {}
-	return {"mesh": parts[0]["mesh"], "xform": parts[0]["xform"], "material": vertex_color_material()}
+	var mesh: Mesh = parts[0]["mesh"]
+	if not look.is_empty():
+		var key := "%s|%s" % [side, look]
+		if not _dressed_arms.has(key):
+			_dressed_arms[key] = _dress_arm(mesh, look)
+		mesh = _dressed_arms[key]
+	return {"mesh": mesh, "xform": parts[0]["xform"], "material": vertex_color_material()}
+
+
+## 팔 메시의 살·장갑·소매를 정점 색으로 구분해 입은 것의 색으로 바꾸고 옷 두께만큼 부풀린다. 원점 = 손, +Z = 팔꿈치 쪽.
+static func _dress_arm(mesh: Mesh, look: Dictionary) -> ArrayMesh:
+	var arrays := mesh.surface_get_arrays(0)
+	var pos: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var nor: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var col: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	for i in pos.size():
+		var skin := col[i].r > ARM_SKIN_RED
+		var old_sleeve := col[i].g > col[i].r
+		var on_hand := not old_sleeve and (not skin or pos[i].z < ARM_WRIST_Z)
+		if on_hand and look.has("glove"):
+			col[i] = (look["glove"] as Color) * (1.0 if skin else 0.72)  # 손등 덧댐은 더 어둡게
+			pos[i] += nor[i] * GLOVE_THICKNESS
+		elif not on_hand and look.has("sleeve"):
+			col[i] = look["sleeve"]
+			pos[i] += nor[i] * (SLEEVE_THICKNESS if not old_sleeve else 0.002)
+		col[i].a = 1.0
+	arrays[Mesh.ARRAY_VERTEX] = pos
+	arrays[Mesh.ARRAY_COLOR] = col
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return out
 
 
 ## 1인칭 화면용 재질(손·든 물건): 깊이를 앞으로 당겨 벽에 바짝 붙어도 벽 속으로 파묻히지 않는다. 원래 재질마다 하나를 공유.

@@ -324,6 +324,102 @@
 			"outputs": {
 				"pipe_bomb": 1
 			}
+		},
+		{
+			"id": "beanie",
+			"inputs": {
+				"cloth": 5
+			},
+			"outputs": {
+				"beanie": 1
+			}
+		},
+		{
+			"id": "padded_jacket",
+			"inputs": {
+				"cloth": 16
+			},
+			"outputs": {
+				"padded_jacket": 1
+			}
+		},
+		{
+			"id": "padded_pants",
+			"inputs": {
+				"cloth": 12
+			},
+			"outputs": {
+				"padded_pants": 1
+			}
+		},
+		{
+			"id": "work_gloves",
+			"inputs": {
+				"cloth": 6
+			},
+			"outputs": {
+				"work_gloves": 1
+			}
+		},
+		{
+			"id": "work_boots",
+			"inputs": {
+				"cloth": 6,
+				"scrap_metal": 2
+			},
+			"outputs": {
+				"work_boots": 1
+			}
+		},
+		{
+			"id": "wood_vest",
+			"inputs": {
+				"wood": 25,
+				"cloth": 4
+			},
+			"outputs": {
+				"wood_vest": 1
+			}
+		},
+		{
+			"id": "metal_helmet",
+			"inputs": {
+				"metal_plate": 3,
+				"cloth": 2
+			},
+			"outputs": {
+				"metal_helmet": 1
+			}
+		},
+		{
+			"id": "metal_vest",
+			"inputs": {
+				"metal_plate": 7,
+				"cloth": 5
+			},
+			"outputs": {
+				"metal_vest": 1
+			}
+		},
+		{
+			"id": "metal_bracers",
+			"inputs": {
+				"metal_plate": 2,
+				"cloth": 2
+			},
+			"outputs": {
+				"metal_bracers": 1
+			}
+		},
+		{
+			"id": "metal_leg_guards",
+			"inputs": {
+				"metal_plate": 4,
+				"cloth": 3
+			},
+			"outputs": {
+				"metal_leg_guards": 1
+			}
 		}
 	]
 }

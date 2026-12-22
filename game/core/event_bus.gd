@@ -22,6 +22,8 @@ signal player_damaged(amount: float)
 signal player_died
 signal player_respawned
 signal equipped_changed(item_id: String)
+## 입은 것이 바뀌거나 닳음
+signal gear_changed(gear: WornGear)
 ## 총 탄창·재장전 상태가 바뀜(HUD 표시용).
 signal ammo_changed(item_id: String)
 ## 진행: 기술 연구 완료, 손 제작, 건축·기계 설치, 상자 뒤짐(목표 안내가 구독).

@@ -223,7 +223,7 @@ func _crush(b: LooseChunk) -> void:
 			if give < 1.0:
 				continue
 			if body is Player:
-				(body as Player).apply_damage(give)
+				(body as Player).apply_damage(give, false, false, "crush")
 			elif body.has_method("take_damage"):
 				if body is Zombie:
 					(body as Zombie).note_hit(n.global_position + Vector3.UP, b.linear_velocity * b.mass * 0.05)

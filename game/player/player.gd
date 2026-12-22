@@ -13,6 +13,7 @@ const STEP_FORWARD := 0.3
 const SAFE_FALL_SPEED := 9.5
 const DEADLY_FALL_SPEED := 18.5
 const LAND_DIP_MAX := 0.28
+const BLOCK_SOUND_MIN := 1.0  # 이만큼은 막아야 막는 소리가 난다(산성 웅덩이처럼 잦은 작은 피해는 조용히)
 const FISTS := {"damage": 8.0, "range": 1.7, "cooldown": 0.5, "stamina": 5.0, "noise": 3.0}
 
 @export var walk_speed := 4.5
@@ -42,6 +43,7 @@ var sprint_input := false
 
 var inventory: Inventory
 var stats: SurvivalStats
+var gear := WornGear.new()  ## 입은 옷과 방어구
 ## 기술 해금 상태(새 게임만 진행 요소가 켜짐)
 var tech := TechState.new()
 ## 새 게임 첫 목표 안내
@@ -99,6 +101,7 @@ func _ready() -> void:
 	inventory.changed.connect(_on_inventory_changed)
 	stats = SurvivalStats.new()
 	stats.died.connect(_on_died)
+	gear.changed.connect(_on_gear_changed)
 	interact_ray.add_exception(self)
 	EventBus.ui_blocking_changed.connect(func(b: bool) -> void: _ui_blocking = b)
 	build = BuildMode.new()
@@ -227,9 +230,10 @@ func _physics_process(delta: float) -> void:
 	dir.y = 0.0
 	if dir.length() > 1.0:
 		dir = dir.normalized()
-	var speed := (sprint_speed if is_sprinting else walk_speed) * stats.speed_multiplier()
+	var pace := stats.speed_multiplier() * gear.speed_multiplier()
+	var speed := (sprint_speed if is_sprinting else walk_speed) * pace
 	if water.depth > 0.3:
-		speed = walk_speed * stats.speed_multiplier() * water.speed_factor(is_sprinting) if water.swimming else speed * water.speed_factor(false)
+		speed = walk_speed * pace * water.speed_factor(is_sprinting) if water.swimming else speed * water.speed_factor(false)
 	var accel := ground_accel if is_on_floor() else air_accel
 	var t := clampf(accel * delta, 0.0, 1.0)
 	velocity.x = lerpf(velocity.x, dir.x * speed, t)
@@ -246,7 +250,8 @@ func _physics_process(delta: float) -> void:
 	_update_view_bob(delta)
 
 	var moving := Vector2(velocity.x, velocity.z).length() > 0.5
-	stats.tick(delta, is_sprinting and moving, local_temperature() + warmth(), water.wet_left > 0.0 or (WorldTime.is_wet() and not is_sheltered()))
+	var wet := wetness()
+	stats.tick(delta, is_sprinting and moving, felt_temperature(wet), wet)
 
 	if global_position.y < FALL_RESPAWN_Y:
 		respawn()
@@ -261,7 +266,7 @@ func _land(speed: float) -> void:
 	var dmg := fall_damage(speed - minf(water.depth, 1.5) * 6.0)
 	if dmg <= 0.0:
 		return
-	apply_damage(dmg)
+	apply_damage(dmg, false, false, "fall")
 	Sfx.play_ui("break", -4.0)
 	_shake = maxf(_shake, 0.4)
 	velocity.x *= 0.3
@@ -542,14 +547,33 @@ func set_equipped(item_id: String) -> void:
 
 
 ## 받은 피해 처리. bleed = 출혈, infect = 감염(물림) 유발 여부(확률 판정은 공격자 쪽).
-func apply_damage(amount: float, bleed := false, infect := false) -> void:
+## hit = 맞은 방식(survival.json armor.hits). 비어 있으면 입은 것이 막지 못한다.
+func apply_damage(amount: float, bleed := false, infect := false, hit := "") -> void:
 	if stats.dead:
 		return
 	var was_infected := stats.is_infected()
+	if not hit.is_empty() and not gear.is_empty():
+		var res := gear.absorb(amount, hit)
+		amount = res["damage"]
+		var kept_out := gear.guard(res["part"])
+		bleed = bleed and gear.rng.randf() >= kept_out
+		infect = infect and gear.rng.randf() >= kept_out
+		_feel_block(res)
 	stats.take_damage(amount, bleed, infect)
 	EventBus.player_damaged.emit(amount)
 	if infect and not was_infected and stats.is_infected() and not stats.dead:
 		EventBus.notification.emit(L.t("물렸습니다! 감염됐습니다. 항생제를 구하세요"))
+
+
+## 막은 소리와 닳음 알림.
+func _feel_block(res: Dictionary) -> void:
+	if res["blocked"] >= BLOCK_SOUND_MIN:
+		Sfx.play_ui("armor_hit" if res["hard"] else "cloth_hit")
+	for id: String in res["worn_out"]:
+		EventBus.notification.emit(L.t("%s: 거의 망가졌습니다. 수리 도구로 고치세요") % ItemDB.get_display_name(id))
+	for id: String in res["broken"]:
+		Sfx.play_ui("armor_break", -4.0)
+		EventBus.notification.emit(L.t("%s: 부서졌습니다") % ItemDB.get_display_name(id))
 
 
 ## 강한 공격에 밀려난다(속도를 더한다. 땅에서는 금방 멈춘다).
@@ -577,6 +601,18 @@ func local_temperature() -> float:
 	var g := water.gen_of(self)
 	var high := g.cold_at(global_position.x, global_position.z) if g != null else 0.0
 	return WorldTime.ambient_temperature() - high - water.chill()
+
+
+## 젖은 정도 0~1: 물에 빠지면 흠뻑, 비는 옷이 막는 만큼 덜 젖는다.
+func wetness() -> float:
+	if water.wet_left > 0.0:
+		return 1.0
+	return 1.0 - gear.rain_guard() if WorldTime.is_wet() and not is_sheltered() else 0.0
+
+
+## 몸이 느끼는 기온(°C): 서 있는 곳 + 모닥불 + 입은 옷.
+func felt_temperature(wet := 0.0) -> float:
+	return gear.felt_temperature(local_temperature() + warmth(), float(stats.cfg["temperature"]["comfort_low_c"]), wet)
 
 
 ## 머리 위에 막는 것이 있으면 비를 피한다(Phase 4 건축 지붕도 같은 방식으로 인정).
@@ -610,6 +646,11 @@ func _on_inventory_changed() -> void:
 	EventBus.inventory_changed.emit(inventory)
 
 
+func _on_gear_changed() -> void:
+	view_model.set_look(gear.look())
+	EventBus.gear_changed.emit(gear)
+
+
 func _update_focus() -> void:
 	var target: Object = null
 	if interact_ray.is_colliding():
@@ -640,6 +681,7 @@ func save_state() -> Dictionary:
 		"pitch": head.rotation.x,
 		"inventory": inventory.to_dict(),
 		"stats": stats.to_dict(),
+		"gear": gear.to_dict(),
 		"equipped": equipped_id,
 		"gun_mag": gun_mag.duplicate(),
 		"tech": tech.to_dict(),
@@ -663,6 +705,7 @@ func load_state(data: Dictionary) -> void:
 		stats.from_dict(data["stats"])
 	else:
 		stats.reset()
+	gear.from_dict(data.get("gear"))  # 없으면(예전 세이브) 아무것도 안 입음
 	tech.from_dict(data.get("tech"))  # 없으면(예전 세이브) 모두 해금
 	objectives.from_dict(data.get("objectives"))  # 없으면 안내 없음
 	gun_mag = {}

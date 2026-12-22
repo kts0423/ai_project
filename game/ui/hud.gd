@@ -21,6 +21,7 @@ var _notify_box: VBoxContainer
 var _inv_panel: PanelContainer
 var _inv_list: ItemList
 var _inv_detail: Label
+var gear_panel := GearPanel.new()
 ## 인벤토리 칸 그림(테두리 + 아이콘) 캐시: 아이템 id("" = 빈 칸) -> ImageTexture
 var _slot_tex: Dictionary = {}
 const INV_COLUMNS := 6
@@ -75,6 +76,7 @@ func _ready() -> void:
 	EventBus.player_died.connect(func() -> void: _set_dead(true))
 	EventBus.player_respawned.connect(func() -> void: _set_dead(false))
 	EventBus.equipped_changed.connect(_on_equipped_changed)
+	EventBus.gear_changed.connect(func(_g: WornGear) -> void: _refresh_gear())
 	EventBus.ammo_changed.connect(func(_id: String) -> void: refresh_equip_label())
 	EventBus.objective_changed.connect(refresh_objective)
 	EventBus.machine_opened.connect(open_machine)
@@ -141,8 +143,9 @@ func _build() -> void:
 	_debug.visible = debug_visible
 
 	_inv_panel = PanelContainer.new()
+	_inv_panel.add_theme_stylebox_override("panel", panel_box())
 	_inv_panel.name = "InventoryPanel"
-	_place(_inv_panel, Vector2(0.5, 0.5), Rect2(-240, -230, 480, 460))
+	_place(_inv_panel, Vector2(0.5, 0.5), Rect2(-240, -258, 480, 516))
 	_inv_panel.visible = false
 	root.add_child(_inv_panel)
 	var vb := VBoxContainer.new()
@@ -165,17 +168,34 @@ func _build() -> void:
 	_inv_list.add_theme_font_size_override("font_size", 14)
 	_inv_list.allow_search = false  # 숫자 키는 빠른 칸으로 옮기기에 쓴다
 	_inv_list.item_activated.connect(_on_inventory_activated)
-	_inv_list.item_selected.connect(func(_i: int) -> void: _refresh_inv_detail())
+	_inv_list.item_selected.connect(func(_i: int) -> void:
+		gear_panel.list.deselect_all()
+		_refresh_inv_detail())
 	vb.add_child(_inv_list)
 	_inv_detail = Label.new()
 	_inv_detail.name = "SlotDetail"
 	_inv_detail.add_theme_font_size_override("font_size", 17)
+	_inv_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vb.add_child(_inv_detail)
 	var inv_hint := Label.new()
-	L.set_text(inv_hint, "더블클릭/Enter: 먹기·마시기·장착 · 숫자 1~6: 고른 물건을 빠른 칸(첫 줄)으로")
+	L.set_text(inv_hint, "더블클릭/Enter: 먹기·입기·장착 · 숫자 1~6: 고른 물건을 빠른 칸(첫 줄)으로")
+	inv_hint.add_theme_font_size_override("font_size", 14)
+	inv_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vb.add_child(inv_hint)
 
+	_place(gear_panel, Vector2(0.5, 0.5), Rect2(248, -258, 290, 516))
+	gear_panel.add_theme_stylebox_override("panel", panel_box())
+	gear_panel.visible = false
+	root.add_child(gear_panel)
+	gear_panel.take_off_requested.connect(_on_take_off)
+	gear_panel.slot_selected.connect(func() -> void:  # 두 목록 가운데 한쪽만 골라진 상태로
+		_inv_list.deselect_all()
+		_refresh_inv_detail())
+	_inv_list.focus_neighbor_right = _inv_list.get_path_to(gear_panel.list)
+	gear_panel.list.focus_neighbor_left = gear_panel.list.get_path_to(_inv_list)
+
 	_craft_panel = PanelContainer.new()
+	_craft_panel.add_theme_stylebox_override("panel", panel_box())
 	_craft_panel.name = "CraftingPanel"
 	_place(_craft_panel, Vector2(0.5, 0.5), Rect2(-350, -290, 860, 580))  # 연구 줄이 길어(특히 영어) 오른쪽으로 넓힘. 왼쪽 끝은 상태 막대(왼쪽 아래)와 겹치지 않게 그대로
 	_craft_panel.visible = false
@@ -206,6 +226,7 @@ func _build() -> void:
 	cvb.add_child(_research_list)
 
 	_mach_panel = PanelContainer.new()
+	_mach_panel.add_theme_stylebox_override("panel", panel_box())
 	_mach_panel.name = "MachinePanel"
 	_place(_mach_panel, Vector2(0.5, 0.5), Rect2(-300, -250, 600, 500))
 	_mach_panel.visible = false
@@ -369,6 +390,17 @@ func _place(c: Control, anchor: Vector2, rect: Rect2) -> void:
 	c.offset_bottom = rect.position.y + rect.size.y
 
 
+## 창 바탕: 뒤의 풍경에 글이 묻히지 않는 짙은 색과 안쪽 여백.
+static func panel_box() -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(0.1, 0.11, 0.12, 0.88)
+	box.border_color = Color(0.42, 0.44, 0.47, 0.6)
+	box.set_border_width_all(1)
+	box.set_corner_radius_all(6)
+	box.set_content_margin_all(10)
+	return box
+
+
 func _label(parent: Node, n: String, font_size: int) -> Label:
 	var l := Label.new()
 	l.name = n
@@ -460,8 +492,10 @@ func set_inventory_open(open: bool) -> void:
 		Sfx.play_ui("ui_click")
 	inventory_open = open
 	_inv_panel.visible = open
+	gear_panel.visible = open
 	if open:
 		_refresh_inventory()
+		_refresh_gear()
 		_inv_list.grab_focus()
 	_update_ui_blocking()
 
@@ -927,8 +961,28 @@ func _refresh_inventory() -> void:
 	_refresh_inv_detail()
 
 
-## 고른 칸의 이름·개수(아래 줄).
+func _refresh_gear() -> void:
+	var p := _player() as Player
+	if inventory_open and p != null:
+		gear_panel.refresh(p.gear, slot_texture)
+		_refresh_inv_detail()
+
+
+## 입은 것을 벗어 인벤토리로.
+func _on_take_off(slot: String) -> void:
+	if _player() != null:
+		GameCommands.request_take_off(_player(), slot)
+		_refresh_gear()
+
+
+## 고른 칸의 이름·개수(아래 줄). 입는 것이면 막는 정도도 적는다.
 func _refresh_inv_detail() -> void:
+	var worn := gear_panel.selected_slot()
+	if not worn.is_empty():
+		var g: WornGear = (_player() as Player).gear if _player() is Player else null
+		var id := g.worn_id(worn) if g != null else ""
+		_inv_detail.text = "" if id.is_empty() else "%s\n%s" % [ItemDB.get_display_name(id) + L.t("  내구도 %d/%d") % [int(g.get_worn(worn)["dur"]), ItemDB.get_max_durability(id)], WornGear.describe(id)]
+		return
 	var sel := _inv_list.get_selected_items()
 	var s: Variant = _last_inventory.get_slot(sel[0]) if not sel.is_empty() and _last_inventory != null else null
 	_inv_detail.text = "%s  x%d" % [ItemDB.get_display_name(s["id"]), s["count"]] if s != null else ""
@@ -936,6 +990,8 @@ func _refresh_inv_detail() -> void:
 		_inv_detail.text += "   " + L.t("[%s] 버리기") % InputSetup.key_text("drop_item")
 	if s != null and s.has("dur"):
 		_inv_detail.text += L.t("  내구도 %d/%d") % [int(s["dur"]), ItemDB.get_max_durability(s["id"])]
+	if s != null and not ItemDB.get_wear(s["id"]).is_empty():
+		_inv_detail.text += "\n" + WornGear.describe(s["id"])
 
 
 ## 인벤토리 칸 그림: 어두운 칸 테두리 위에 아이템 아이콘(없는 아이템은 아이템 색 네모).

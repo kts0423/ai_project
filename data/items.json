@@ -605,6 +605,211 @@
 				"push": 8.5,
 				"noise": 60
 			}
+		},
+		{
+			"id": "beanie",
+			"name": "털모자",
+			"category": "wear",
+			"max_stack": 1,
+			"durability": 80,
+			"weight": 0.1,
+			"color": "#8c3b34",
+			"wear": {
+				"slot": "head",
+				"protect": {"claw": 0.08, "blunt": 0.05},
+				"guard": 0.15,
+				"cold": 3,
+				"rain": 0.05
+			}
+		},
+		{
+			"id": "hard_hat",
+			"name": "안전모",
+			"category": "wear",
+			"max_stack": 1,
+			"durability": 160,
+			"weight": 0.4,
+			"color": "#e0b43a",
+			"wear": {
+				"slot": "head",
+				"protect": {"claw": 0.25, "blunt": 0.5, "blast": 0.2, "acid": 0.15},
+				"hard": true,
+				"guard": 0.3,
+				"rain": 0.15
+			}
+		},
+		{
+			"id": "metal_helmet",
+			"name": "철판 투구",
+			"category": "wear",
+			"max_stack": 1,
+			"durability": 260,
+			"weight": 1.8,
+			"color": "#8b959c",
+			"wear": {
+				"slot": "head",
+				"protect": {"claw": 0.5, "blunt": 0.5, "blast": 0.35, "acid": 0.3},
+				"hard": true,
+				"guard": 0.7,
+				"cold": 0.5,
+				"rain": 0.1,
+				"speed": -0.01
+			}
+		},
+		{
+			"id": "padded_jacket",
+			"name": "누비 재킷",
+			"category": "wear",
+			"max_stack": 1,
+			"durability": 160,
+			"weight": 1.4,
+			"color": "#4f5f7a",
+			"wear": {
+				"slot": "body",
+				"covers": {"hands": 0.6},
+				"protect": {"claw": 0.2, "blunt": 0.15, "blast": 0.1, "acid": 0.1},
+				"guard": 0.35,
+				"cold": 7,
+				"rain": 0.2,
+				"look": {"sleeve": "#4f5f7a"}
+			}
+		},
+		{
+			"id": "raincoat",
+			"name": "비옷",
+			"category": "wear",
+			"max_stack": 1,
+			"durability": 90,
+			"weight": 0.6,
+			"color": "#d9a928",
+			"wear": {
+				"slot": "body",
+				"covers": {"hands": 0.6},
+				"protect": {"claw": 0.08, "acid": 0.45},
+				"guard": 0.1,
+				"cold": 2,
+				"rain": 0.8,
+				"look": {"sleeve": "#d9a928"}
+			}
+		},
+		{
+			"id": "wood_vest",
+			"name": "나무판 갑옷",
+			"category": "wear",
+			"max_stack": 1,
+			"durability": 140,
+			"weight": 4.5,
+			"color": "#8a6238",
+			"wear": {
+				"slot": "body",
+				"protect": {"claw": 0.35, "blunt": 0.35, "blast": 0.2, "acid": 0.1},
+				"hard": true,
+				"guard": 0.5,
+				"cold": 1,
+				"speed": -0.04
+			}
+		},
+		{
+			"id": "metal_vest",
+			"name": "철판 조끼",
+			"category": "wear",
+			"max_stack": 1,
+			"durability": 340,
+			"weight": 6.5,
+			"color": "#8b959c",
+			"wear": {
+				"slot": "body",
+				"protect": {"claw": 0.5, "blunt": 0.45, "blast": 0.4, "acid": 0.25},
+				"hard": true,
+				"guard": 0.7,
+				"cold": 1,
+				"rain": 0.05,
+				"speed": -0.06
+			}
+		},
+		{
+			"id": "work_gloves",
+			"name": "작업 장갑",
+			"category": "wear",
+			"max_stack": 1,
+			"durability": 110,
+			"weight": 0.2,
+			"color": "#a9793f",
+			"wear": {
+				"slot": "hands",
+				"protect": {"claw": 0.2, "blunt": 0.15, "blast": 0.05, "acid": 0.2},
+				"guard": 0.4,
+				"cold": 1.5,
+				"look": {"glove": "#7d6238"}
+			}
+		},
+		{
+			"id": "metal_bracers",
+			"name": "철판 팔 보호대",
+			"category": "wear",
+			"max_stack": 1,
+			"durability": 200,
+			"weight": 1.6,
+			"color": "#7d878d",
+			"wear": {
+				"slot": "hands",
+				"protect": {"claw": 0.45, "blunt": 0.4, "blast": 0.25, "acid": 0.2},
+				"hard": true,
+				"guard": 0.65,
+				"cold": 0.5,
+				"speed": -0.01,
+				"look": {"glove": "#4b4640", "sleeve": "#8b959c"}
+			}
+		},
+		{
+			"id": "padded_pants",
+			"name": "누비 바지",
+			"category": "wear",
+			"max_stack": 1,
+			"durability": 130,
+			"weight": 1.0,
+			"color": "#3f4a5a",
+			"wear": {
+				"slot": "legs",
+				"protect": {"claw": 0.18, "blunt": 0.12, "blast": 0.08, "acid": 0.1},
+				"guard": 0.35,
+				"cold": 4,
+				"rain": 0.1
+			}
+		},
+		{
+			"id": "metal_leg_guards",
+			"name": "철판 다리 보호대",
+			"category": "wear",
+			"max_stack": 1,
+			"durability": 260,
+			"weight": 3.2,
+			"color": "#8b959c",
+			"wear": {
+				"slot": "legs",
+				"protect": {"claw": 0.45, "blunt": 0.4, "blast": 0.3, "acid": 0.2},
+				"hard": true,
+				"guard": 0.65,
+				"cold": 0.5,
+				"speed": -0.03
+			}
+		},
+		{
+			"id": "work_boots",
+			"name": "작업화",
+			"category": "wear",
+			"max_stack": 1,
+			"durability": 180,
+			"weight": 1.2,
+			"color": "#5b4028",
+			"wear": {
+				"slot": "feet",
+				"covers": {"legs": 0.2},
+				"protect": {"claw": 0.25, "blunt": 0.35, "blast": 0.15, "acid": 0.35},
+				"guard": 0.5,
+				"cold": 2,
+				"rain": 0.15
+			}
 		}
 	]
 }

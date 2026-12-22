@@ -37,14 +37,14 @@ static func damage_structures(space: PhysicsDirectSpaceState3D, center: Vector3,
 
 
 ## 플레이어가 반경 안에 있고 벽에 가리지 않았으면 피해를 준다(플레이어 몸 가운데 기준).
-static func damage_player(p: Node3D, center: Vector3, radius: float, amount: float, bleed := false, infect := false) -> bool:
+static func damage_player(p: Node3D, center: Vector3, radius: float, amount: float, hit := "", bleed := false, infect := false) -> bool:
 	if p == null or not p.has_method("apply_damage"):
 		return false
 	var body := p.global_position + Vector3.UP * PLAYER_CENTER
 	var d := center.distance_to(body)
 	if d > radius or is_covered(p.get_world_3d().direct_space_state, center, body):
 		return false
-	p.apply_damage(amount * falloff(d, radius), bleed, infect)
+	p.apply_damage(amount * falloff(d, radius), bleed, infect, hit)
 	return true
 
 

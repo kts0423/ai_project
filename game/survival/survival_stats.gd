@@ -62,8 +62,8 @@ func _c(section: String, key: String) -> float:
 
 
 ## 매 물리 프레임 호출. sprinting = 실제로 달리는 중(입력+이동).
-## ambient_c = 바깥 기온, wet = 비에 젖는 중.
-func tick(delta: float, sprinting: bool, ambient_c: float = 20.0, wet: bool = false) -> void:
+## ambient_c = 몸이 느끼는 기온, wet = 젖은 정도(0~1).
+func tick(delta: float, sprinting: bool, ambient_c: float = 20.0, wet: float = 0.0) -> void:
 	if dead:
 		return
 	_update_body_temp(delta, sprinting, ambient_c, wet)
@@ -145,7 +145,7 @@ func infection_drain() -> float:
 func sleep_tick(delta: float, ambient_c: float = 20.0) -> void:
 	if dead:
 		return
-	_update_body_temp(delta, false, ambient_c, false)
+	_update_body_temp(delta, false, ambient_c, 0.0)
 	hunger = maxf(0.0, hunger - _c("hunger", "decay_per_sec") * _c("fatigue", "sleep_hunger_multiplier") * delta)
 	thirst = maxf(0.0, thirst - _c("thirst", "decay_per_sec") * _c("fatigue", "sleep_thirst_multiplier") * delta)
 	fatigue = maxf(0.0, fatigue - _c("fatigue", "sleep_recover_per_sec") * delta)
@@ -157,7 +157,7 @@ func sleep_tick(delta: float, ambient_c: float = 20.0) -> void:
 
 
 ## 기온·젖음·달리기로 정해지는 목표 체온.
-func target_body_temp(ambient_c: float, wet: bool, sprinting: bool) -> float:
+func target_body_temp(ambient_c: float, wet: float, sprinting: bool) -> float:
 	var t := _c("temperature", "normal")
 	if is_fevered():
 		t += _c("infection", "fever_temp_c")
@@ -167,14 +167,13 @@ func target_body_temp(ambient_c: float, wet: bool, sprinting: bool) -> float:
 		t -= (lo - ambient_c) * _c("temperature", "cold_per_degree")
 	elif ambient_c > hi:
 		t += (ambient_c - hi) * _c("temperature", "heat_per_degree")
-	if wet:
-		t -= _c("temperature", "wet_penalty")
+	t -= _c("temperature", "wet_penalty") * wet
 	if sprinting:
 		t += _c("temperature", "sprint_bonus")
 	return clampf(t, _c("temperature", "min"), _c("temperature", "max"))
 
 
-func _update_body_temp(delta: float, sprinting: bool, ambient_c: float, wet: bool) -> void:
+func _update_body_temp(delta: float, sprinting: bool, ambient_c: float, wet: float) -> void:
 	body_temp = move_toward(body_temp, target_body_temp(ambient_c, wet, sprinting), _c("temperature", "change_per_sec") * delta)
 
 

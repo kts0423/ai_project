@@ -222,7 +222,7 @@ func test_chunk_data_carries_survivor_in_owning_chunk() -> void:
 func test_trade_rules_stock_and_restock() -> void:
 	var s := _survivor("trader", Vector3.ZERO)
 	await process_frames(2)
-	assert_eq(s.offers().size(), 5, "상인 교환 5가지(감자 포함)")
+	assert_eq(s.offers().size(), 6, "상인 교환 6가지(감자·비옷 포함)")
 	var inv := _inv({"scrap_metal": 9})
 	assert_eq(s.trade(inv, 0), "재료 부족", "산딸기 없음")
 	assert_eq(inv.count_item("scrap_metal"), 9, "실패하면 그대로")

@@ -107,7 +107,7 @@ func _physics_process(delta: float) -> void:
 		if tick and _stands_in(p):
 			dps = maxf(dps, p.dps)  # 겹친 웅덩이는 센 것 하나만
 	if dps > 0.0:
-		_get_player().apply_damage(dps * POOL_TICK_SEC)
+		_get_player().apply_damage(dps * POOL_TICK_SEC, false, false, "acid_pool")
 	if not busy:
 		set_physics_process(false)
 
@@ -145,9 +145,9 @@ func _impact(s: Shot, hit: Dictionary) -> void:
 	if rock:
 		Fx.burst("dust", at, normal)
 	if hit["collider"] == _get_player():
-		_get_player().apply_damage(float(spec.get("damage", 10.0)))  # 바로 맞으면 거리와 상관없이 온전히
+		_get_player().apply_damage(float(spec.get("damage", 10.0)), false, false, "rock" if rock else "acid")  # 바로 맞으면 거리와 상관없이 온전히
 	else:
-		AreaHit.damage_player(_get_player(), at, radius, float(spec.get("damage", 10.0)))
+		AreaHit.damage_player(_get_player(), at, radius, float(spec.get("damage", 10.0)), "rock" if rock else "acid")
 	AreaHit.damage_structures(get_world_3d().direct_space_state, at, radius, float(spec.get("structure_damage", 0.0)))
 	if spec.has("pool"):
 		_spill(at, spec["pool"])

@@ -159,6 +159,6 @@ func _crush() -> void:
 			if Vector2(near.x - c.x, near.z - c.z).length() > CRUSH_RADIUS or absf(near.y - c.y) > 1.6:
 				continue
 			if g == "player" and body.has_method("apply_damage"):
-				body.apply_damage(CRUSH_PLAYER)
+				body.apply_damage(CRUSH_PLAYER, false, false, "crush")
 			elif g == "zombies" and body.has_method("take_damage"):
 				body.take_damage(CRUSH_ZOMBIE, null)

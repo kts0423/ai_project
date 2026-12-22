@@ -24,7 +24,8 @@
 				{"give": {"scrap_metal": 4}, "get": {"water_bottle": 1}, "stock": 5},
 				{"give": {"cloth": 5}, "get": {"energy_bar": 1}, "stock": 4},
 				{"give": {"canned_food": 2}, "get": {"pistol_ammo": 6}, "stock": 3},
-				{"give": {"berries": 4}, "get": {"potato": 2}, "stock": 3}
+				{"give": {"berries": 4}, "get": {"potato": 2}, "stock": 3},
+				{"give": {"canned_food": 3}, "get": {"raincoat": 1}, "stock": 1}
 			]
 		},
 		"mechanic": {
@@ -38,7 +39,8 @@
 				{"give": {"metal_plate": 4}, "get": {"radio_parts": 1}, "stock": 1},
 				{"give": {"metal_plate": 2}, "get": {"rifle_ammo": 5}, "stock": 3},
 				{"give": {"metal_plate": 15}, "get": {"rifle": 1}, "stock": 1},
-				{"give": {"scrap_metal": 5}, "get": {"repair_kit": 1}, "stock": 3}
+				{"give": {"scrap_metal": 5}, "get": {"repair_kit": 1}, "stock": 3},
+				{"give": {"scrap_metal": 8}, "get": {"hard_hat": 1}, "stock": 1}
 			]
 		},
 		"medic": {

@@ -60,6 +60,7 @@ func load_from_json_text(text: String) -> bool:
 			"tool": _dict_or_empty(raw.get("tool")),
 			"gun": _dict_or_empty(raw.get("gun")),
 			"throw": _dict_or_empty(raw.get("throw")),
+			"wear": _dict_or_empty(raw.get("wear")),
 			"durability": maxi(0, int(raw.get("durability", 0))),
 			"build_tool": str(raw.get("build_tool", "")),
 		}
@@ -76,6 +77,14 @@ func load_from_json_text(text: String) -> bool:
 			load_errors.append("%s: 없는 탄약 %s" % [id, g.get("ammo", "")])
 		if int(g.get("magazine", 0)) < 1 or int(g.get("pellets", 1)) < 1:
 			load_errors.append("%s: 탄창·산탄 수는 1 이상" % id)
+	for id: String in _items:
+		var w: Dictionary = _items[id]["wear"]
+		if w.is_empty():
+			continue
+		if not WornGear.SLOTS.has(str(w.get("slot", ""))):
+			load_errors.append("%s: 없는 입는 칸 %s" % [id, w.get("slot", "")])
+		if int(_items[id]["durability"]) <= 0:
+			load_errors.append("%s: 입는 물건은 내구도가 있어야 함" % id)
 	for e in load_errors:
 		push_warning(e)
 	return load_errors.is_empty()
@@ -181,6 +190,11 @@ func is_gun(id: String) -> bool:
 ## 던지는 물건의 수치(speed, fuse, radius, 피해, push, noise, cooldown, stamina). 아니면 빈 Dictionary.
 func get_throwable(id: String) -> Dictionary:
 	return _items[id]["throw"] if _items.has(id) else {}
+
+
+## 입는 물건의 수치(slot, covers, protect, guard, cold, rain, speed, look). 아니면 빈 Dictionary.
+func get_wear(id: String) -> Dictionary:
+	return _items[id]["wear"] if _items.has(id) else {}
 
 
 ## 최대 내구도(쓸 때마다 1씩 닳고 0이면 부서짐). 내구도가 없는 물건은 0.

@@ -598,6 +598,49 @@ WATER_LOOPS = {"waves_loop": waves_loop, "river_loop": river_loop}
 HARVEST_SOUNDS = {"hit_weak": hit_weak, "tree_creak": tree_creak, "tree_thud": tree_thud, "ore_break": ore_break}
 
 
+# --- 방어구(v0.37). 이것도 뒤에 이어 만든다. ---
+
+def gear_cloth():
+    """천이 스치는 소리 두 번."""
+    d = 0.42
+    out = np.zeros(int(SR * d))
+    for at, amp in ((0.0, 1.0), (0.17, 0.75)):
+        seg = fft_filter(noise(0.22), 900, 5200) * env_ar(0.22, 0.05, 0.15) * amp
+        k = int(SR * at)
+        out[k:k + len(seg)] += seg[:len(out) - k]
+    return out
+
+
+def gear_metal():
+    """철판이 자리를 잡는 소리: 스침 + 버클 두 번."""
+    d = 0.5
+    out = np.zeros(int(SR * d))
+    rub = fft_filter(noise(0.25), 700, 4200) * env_ar(0.25, 0.05, 0.18) * 0.5
+    out[:len(rub)] += rub
+    for at, f in ((0.12, 1450.0), (0.27, 1900.0)):
+        clink = decaying_partials([f, f * 1.51, f * 2.37], [0.05, 0.035, 0.02], 0.18, [1.0, 0.6, 0.35])
+        k = int(SR * at)
+        out[k:k + len(clink)] += clink[:len(out) - k] * 0.7
+    return out
+
+
+def armor_hit():
+    """철판·나무판이 막는 둔탁한 소리."""
+    d = 0.32
+    thud = fft_filter(noise(d), 70, 420) * env_exp(d, 0.05)
+    ring = decaying_partials([410.0, 655.0, 1130.0], [0.09, 0.06, 0.03], d, [0.7, 0.45, 0.3])
+    return normalize(thud) + 0.55 * normalize(ring)
+
+
+def cloth_hit():
+    """두꺼운 천이 막는 소리."""
+    d = 0.2
+    return fft_filter(noise(d), 60, 900) * env_exp(d, 0.035)
+
+
+GEAR_SOUNDS = {"gear_cloth": gear_cloth, "gear_metal": gear_metal, "armor_hit": armor_hit, "cloth_hit": cloth_hit}
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     for name, fn in SOUNDS.items():
@@ -616,6 +659,8 @@ def main():
         write(name, fn())
     for name, fn in WATER_LOOPS.items():
         write(name, fn(), peak=0.6, loop=True)
+    for name, fn in GEAR_SOUNDS.items():
+        write(name, fn())
     total = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT) if f.endswith(".wav"))
     print("wrote %d sounds, %.1f KB" % (len(SOUNDS) + len(LOOPS) + len(WEAPON_SOUNDS) + len(WEAPON2_SOUNDS) + len(SPECIAL_SOUNDS), total / 1024))
 

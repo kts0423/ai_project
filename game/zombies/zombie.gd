@@ -780,7 +780,7 @@ func _physics_process(delta: float) -> void:
 					Sfx.play("zombie_attack", global_position + Vector3.UP * 1.5)
 					attack_anim = 1.0
 					if p.has_method("apply_damage"):
-						p.apply_damage(float(cfg["damage"]), _rng.randf() < float(cfg["bleed_chance"]), _rng.randf() < float(cfg.get("infect_chance", 0.0)))
+						p.apply_damage(float(cfg["damage"]), _rng.randf() < float(cfg["bleed_chance"]), _rng.randf() < float(cfg.get("infect_chance", 0.0)), "bite")
 	if state in [State.CHASE, State.INVESTIGATE]:
 		if skills.holding:
 			speed = 0.0

@@ -134,7 +134,7 @@ static func make_post(f: Dictionary, i: int) -> Dictionary:
 	return {
 		"key": "%s#%d" % [f["id"], i], "pos": _world(f, at[0], at[1], y),
 		"yaw": float(f["yaw"]) + PI + deg_to_rad(float(g.get("yaw", 0.0))),  # 0 = 정문(+Z) 쪽
-		"patrol": patrol, "fixed": bool(g.get("fixed", false)),
+		"patrol": patrol, "fixed": bool(g.get("fixed", false)), "below": y < 0.0,
 	}
 
 

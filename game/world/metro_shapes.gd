@@ -172,7 +172,7 @@ static func _ticket(s: FacilityShapes, r: Rect2, y: float) -> void:
 	for x: float in [8.4, 9.6]:
 		_machine(s, Vector3(x, y, r.end.y - 0.34), Vector3.FORWARD, TILE)
 	_line_board(s, Vector3(12.0, y + 1.75, r.end.y - 0.03), Vector3.FORWARD)
-	for x: float in [16.0, 21.0]:  # 기둥
+	for x: float in [16.0, 20.2]:  # 기둥(매점 카운터와 줄을 맞춰 뒤쪽 길을 막지 않게)
 		_solid(s, Vector3(0.5, 3.4, 0.5), Vector3(x, y, -0.6), CREAM)
 		s.deco(Vector3(0.54, 0.5, 0.54), Vector3(x, y + 1.3, -0.6), TILE)
 	# 매점: 카운터와 선반

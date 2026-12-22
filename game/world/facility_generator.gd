@@ -9,6 +9,7 @@ var _lamp: MeshInstance3D
 var _light: OmniLight3D
 var _loop: AudioStreamPlayer3D
 var _state := ""
+var _works := true  # 이 시설을 돌리는 발전기인가(아니면 장식)
 
 
 func setup(spec: Dictionary) -> void:
@@ -59,10 +60,11 @@ func _build_look() -> void:
 ## 상태에 맞춰 불빛과 소리를 바꾼다.
 func refresh() -> void:
 	var sys := FacilitySystem.find(get_tree()) if is_inside_tree() else null
-	_state = sys.power(facility) if sys != null else FacilitySystem.POWER_OFF
+	_works = sys != null and sys.runs_on_generator(facility)
+	_state = sys.power(facility) if _works else FacilitySystem.POWER_OFF
 	var running := _state != FacilitySystem.POWER_OFF
 	_light.visible = running
-	_lamp.material_override = FacilityNodes.lamp_material(Color(0.2, 1.0, 0.3) if _state == FacilitySystem.POWER_ON else Color(1.0, 0.7, 0.15) if running else Color(1.0, 0.15, 0.1), 2.5)
+	_lamp.material_override = FacilityNodes.lamp_material(Color(0.2, 1.0, 0.3) if _state == FacilitySystem.POWER_ON else Color(1.0, 0.7, 0.15) if running else Color(1.0, 0.15, 0.1), 2.5 if _works else 0.0)
 	if running and _loop == null:
 		_loop = Sfx.loop_at("generator", self)
 		_loop.position.y = 1.0
@@ -73,7 +75,7 @@ func refresh() -> void:
 
 
 func can_interact() -> bool:
-	return _state == FacilitySystem.POWER_OFF
+	return _works and _state == FacilitySystem.POWER_OFF
 
 
 func get_interaction_prompt() -> String:

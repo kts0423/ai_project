@@ -549,6 +549,29 @@ func test_more_zombies_in_town() -> void:
 	var mul := float(cfg["roads"]["town"]["zombie_multiplier"])
 	assert_eq(sp.town_multiplier(), mul, "마을 안 배율")
 	assert_eq(sp.current_max(), int(round(base * mul)), "마을 안 좀비 최대 수")
+	# 쓰러뜨린 만큼 한동안 덜 생긴다(마을처럼 몰린 곳에서만)
+	sp.grows_by_day = true
+	WorldTime.day = 12
+	var full := sp.current_max()
+	var calm: Dictionary = DataFiles.load_dict(RaidDirector.PATH)["wandering"]["calm"]
+	var here := p.global_position
+	for i in 4:
+		sp.spawn("walker", here + Vector3(30 + i * 2, 0, 0)).take_damage(1000.0)
+	var guard := sp.spawn("walker", here + Vector3(40, 0, 4))
+	guard.post = "x#0"
+	guard.take_damage(1000.0)
+	sp._tick_calm(here, 0.0)
+	sp._tick_calm(here, 0.0)
+	assert_almost(sp.calmed, 4.0, 0.1, "자리를 지키던 좀비는 세지 않고, 두 번 세지 않음")
+	assert_eq(sp.current_max(), full - 4)
+	sp._tick_calm(here, float(calm["refill_sec"]) * 2.0)
+	assert_almost(sp.calmed, 2.0, 0.1, "시간이 지나면 돌아옴")
+	sp.calmed = 100.0
+	assert_eq(sp.current_max(), int(round(full * float(calm["least"]))), "아주 비지는 않음")
+	p.global_position = Vector3(0, 0.3, 0)
+	assert_eq(sp.current_max(), 10, "들판에서는 줄지 않음")
+	sp._tick_calm(here + Vector3(500, 0, 0), 0.0)
+	assert_eq(sp.calmed, 0.0, "멀리 가면 풀림")
 
 
 func test_town_chunk_build_time() -> void:

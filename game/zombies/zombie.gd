@@ -40,6 +40,8 @@ var _push_left := -1.0  # 길이 끊긴 목표로 곧장 밀고 가는 남은 �
 var hunting := false
 ## 큰 시설의 주둔 자리("시설 id#번호", 없으면 빈 문자열). FacilitySystem이 정하고, 내려가면 지워진다.
 var post := ""
+## 쓰러진 것을 스포너가 셌는가
+var counted := false
 const HUNT_SPEED_RATIO := 0.75
 ## 특수 능력(data/zombies.json "special")
 var screams := 0
@@ -148,6 +150,7 @@ func activate(p_type: String, pos: Vector3, seed_value: int = 0) -> void:
 	attack_left = 0.0
 	lost_sight_for = 0.0
 	hunting = false
+	counted = false
 	post = ""
 	screams = 0
 	scream_left = 0.0

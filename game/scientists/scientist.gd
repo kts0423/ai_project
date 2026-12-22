@@ -311,9 +311,11 @@ func hear_call(sec: float) -> void:
 func suspect(pos: Vector3) -> void:
 	if state in [State.COMBAT, State.DEAD, State.INACTIVE] or is_peaceful():
 		return
-	var go := not is_fixed() and squad.investigators() < 2 and global_position.distance_to(pos) < 45.0
+	# 지하를 지키는 사람은 지상의 소리에 올라오지 않는다(역 경비가 시설 정문 싸움에 끼어들지 않게)
+	var upstairs := bool(post.get("below", false)) and pos.y > float(post["pos"].y) + 4.5
+	var go := not is_fixed() and not upstairs and squad.investigators() < 2 and global_position.distance_to(pos) < 45.0
 	if state == State.SUSPECT and walks_to_noise:
-		go = true
+		go = not upstairs
 	_set_state(State.SUSPECT)
 	walks_to_noise = go
 	_suspect_pos = pos

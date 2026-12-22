@@ -263,6 +263,24 @@ func test_split_building_keeps_box_state() -> void:
 
 # ---------------------------------------------------------------- 은행 금고
 
+func test_checkpoint_generator_does_not_run_the_drill() -> void:
+	await _go(-42.0, -63.0, 0.15)
+	var list := _nodes(FacilityGenerator)
+	assert_eq(list.size(), 1, "검문소의 발전기")
+	if list.is_empty():
+		return
+	var gen: FacilityGenerator = list[0]
+	assert_false(sys.runs_on_generator(ID))
+	assert_false(gen.can_interact(), "은행 드릴과 상관없는 장식")
+	player.inventory.add_item("repair_kit", 1)
+	player.global_position = gen.global_transform * Vector3(0, 0.05, 1.3)
+	await physics_frames(2)
+	assert_false(GameCommands.request_start_generator(player, gen))
+	assert_eq(sys.power(ID), FacilitySystem.POWER_OFF)
+	assert_eq(player.inventory.count_item("repair_kit"), 1, "수리 도구를 헛되이 쓰지 않음")
+	assert_true(sys.runs_on_generator("f_military"), "군사시설은 발전기로 돎")
+
+
 func test_drill_opens_the_vault() -> void:
 	await _go(12.0, 24.0, 0.15, 2)
 	var sh: FacilityShutter = _nodes(FacilityShutter)[0]

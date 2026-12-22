@@ -1,6 +1,6 @@
 ## 습격 난이도 측정(개발용): 실제 오픈월드의 평지에 6x6m 기지를 짓고 회차별 습격을 끝까지 돌린다.
 ## 봇은 지붕에 서서 가장 가까운 좀비를 쏜다(반응 0.3초, 조준 흔들림 aim_deg, 피하지 않음). 쓴 탄약·부서진 정도·다친 양을 적는다.
-## 인자: --raid=회차 --tier=wood|stone|metal --gun=무기(none이면 안에 숨어 있기만) --turrets=수 --spikes=수 --aim= --seed= --final(최종 습격)
+## 인자: --raid=회차 --tier=wood|stone|metal --gun=무기(none이면 안에 숨어 있기만) --turrets=수 --spikes=수 --aim= --seed= --ammo=(총알 수, 포탑에는 그 1/4) --final(최종 습격)
 extends Node
 
 const G := 9.8
@@ -11,7 +11,7 @@ var fs: FactorySystem
 var rd: RaidDirector
 var sp: ZombieSpawner
 var cm: ChunkManager
-var opt := {"raid": "1", "tier": "wood", "gun": "bow", "turrets": "0", "spikes": "0", "aim": "2.5", "seed": "1", "final": ""}
+var opt := {"raid": "1", "tier": "wood", "gun": "bow", "turrets": "0", "spikes": "0", "aim": "2.5", "seed": "1", "final": "", "ammo": "400"}
 var rng := RandomNumberGenerator.new()
 var kills := {}
 var shots := 0
@@ -56,9 +56,9 @@ func _ready() -> void:
 	var gun: String = opt["gun"]
 	if gun != "none":
 		player.inventory.add_item(gun, 1)
-		player.inventory.add_item("iron_arrow" if gun == "bow" else str(ItemDB.get_gun(gun)["ammo"]), 400)
-		GameCommands.request_equip(player, gun)
 		player.inventory.add_item("repair_kit", 5)
+		player.inventory.add_item("iron_arrow" if gun == "bow" else str(ItemDB.get_gun(gun)["ammo"]), int(opt["ammo"]))
+		GameCommands.request_equip(player, gun)
 	var hp0 := _hp()
 	var n0 := bs.pieces.size()
 	WorldTime.set_hour(21.1)
@@ -66,7 +66,7 @@ func _ready() -> void:
 	rd.enabled = true
 	if opt["final"] != "":
 		var fc: Dictionary = DataFiles.load_dict("res://data/endgame.json")["final_raid"]
-		rd.start_final_raid(int(fc["waves"]), int(fc["size_base"]) + WorldTime.day * int(fc["size_per_day"]), fc["boss_waves"])
+		rd.start_final_raid(int(fc["waves"]), mini(int(fc["size_base"]) + WorldTime.day * int(fc["size_per_day"]), int(fc["size_max"])), fc["boss_waves"])
 	else:
 		rd.start_raid()
 	var t := 0.0
@@ -154,16 +154,17 @@ func _build() -> void:
 		await _put("spikes", at, cm.chunk_at(at), "metal" if tier in ["metal", "steel"] else "wood")
 	var n := int(opt["turrets"])
 	if n > 0:
-		var gen := await _put("generator", base[0].global_position + Vector3(0.3, 0.02, 0.3), base[0])
+		var gen := await _put("generator", base[0].global_position + Vector3(0.75, 0.02, 0.75), base[0])
 		if gen != null:
 			fs.sim.insert(fs.sim.get_machine(gen.piece_id), "wood", 50)
+			await _put("power_pole", roof[1].global_position + Vector3.UP * 0.02, roof[1])  # 지붕 가운데에서 포탑 넷으로 잇는다
 		for k in n:
 			var deck: StructurePiece = roof[[0, 3, 1, 2][k % 4]]
 			var t := await _put("turret", deck.global_position + (deck.global_position - center) * Vector3(0.35, 0, 0.35) + Vector3.UP * 0.02, deck)
 			if t != null:
-				fs.sim.insert(fs.sim.get_machine(t.piece_id), "ammo", 100)
+				fs.sim.insert(fs.sim.get_machine(t.piece_id), "ammo", maxi(100, int(opt["ammo"]) / 4))
 		await _ticks(30)
-		print("전기 ", fs.sim.machines.values().map(func(m: FactorySim.Machine) -> String: return "%s %s" % [m.type, m.inputs]))
+		print("전기 ", fs.sim.machines.values().map(func(m: FactorySim.Machine) -> String: return "%s %s %s" % [m.type, m.inputs, fs.sim.network_of(m).satisfaction if fs.sim.network_of(m) != null else -1.0]))
 	if opt["gun"] == "none":
 		player.global_position = center + Vector3(0, 0.6, 0)
 

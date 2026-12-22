@@ -148,6 +148,29 @@ func test_noise_brings_two_to_look_then_back() -> void:
 	assert_eq(all[1].state, Scientist.State.POST, "동료가 낸 소리에는 놀라지 않음")
 
 
+func test_station_guard_stays_below_when_noise_is_upstairs() -> void:
+	await _arena([], Vector3(35, 0.1, 35))
+	var up := Vector3(8, 6.0, -20)  # 지하 1층에서 6m 위 = 역 입구
+	var below := _sci("guard", Vector3(0, 0.1, -20), Vector3(0, 0, -30), {"below": true})
+	var other := _sci("guard", Vector3(3, 0.1, -20), Vector3(3, 0, -30), {}, "u")
+	await physics_frames(5)
+	EventBus.noise_emitted.emit(up, 75.0)
+	assert_eq(below.state, Scientist.State.SUSPECT, "들리기는 함")
+	assert_false(below.walks_to_noise, "지상의 소리에는 자리를 뜨지 않음")
+	assert_true(other.walks_to_noise, "지상을 지키는 사람은 살피러 감")
+	EventBus.noise_emitted.emit(Vector3(8, 0, -20), 40.0)
+	assert_true(below.walks_to_noise, "같은 층의 소리에는 살피러 감")
+	var st: Dictionary = {"id": "s", "yaw": 0.0, "pad_h": 5.0, "center": Vector2.ZERO, "def": {"guards": [{"type": "guard", "at": [1.0, 1.0, -6.0]}, {"type": "guard", "at": [1.0, 1.0]}]}, "xform": Transform3D()}
+	assert_true(ScientistSystem.make_post(st, 0)["below"])
+	assert_false(ScientistSystem.make_post(st, 1)["below"])
+
+
+func test_one_rifle_shot_downs_a_marksman() -> void:
+	var t := ScientistDB.get_type("marksman")
+	var rifle := float(ItemDB.get_gun("rifle")["damage"])
+	assert_true(rifle * (1.0 - float(t["armor"])) >= float(t["health"]), "망루 저격수는 소총 한 발")
+
+
 # ---------------------------------------------------------------- 엄폐와 사격
 
 func test_cover_map_finds_low_wall_and_corner() -> void:

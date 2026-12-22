@@ -208,7 +208,7 @@ func test_zombies_can_path_from_street_to_tunnel() -> void:
 	await _go(_at(4.0, 8.0, 0.3))
 	await _wait_nav()
 	var nav := world.get_world_3d().navigation_map
-	for goal: Vector3 in [_at(19.0, 0.0, -6.0), _at(0.0, 10.8, -12.0), _at(40.0, 16.0, -13.0), _at(-34.0, 16.0, -13.0)]:
+	for goal: Vector3 in [_at(19.0, 0.0, -6.0), _at(21.4, -3.0, -6.0), _at(0.0, 10.8, -12.0), _at(40.0, 16.0, -13.0), _at(-34.0, 16.0, -13.0)]:
 		var path := NavigationServer3D.map_get_path(nav, _at(-6.4, 6.0), goal, true)
 		assert_true(path.size() > 1 and path[-1].distance_to(goal) < 2.2, "%s까지 길 (끝 %s)" % [goal, path[-1] if path.size() > 0 else null])
 	for r: Dictionary in m.rooms:  # 옆방 하나까지

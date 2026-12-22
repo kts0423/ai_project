@@ -221,6 +221,12 @@ func power_cfg(f: Dictionary) -> Dictionary:
 	return f["def"]["power"]
 
 
+## 비상 발전기가 이 시설의 장치인가. 대도시 검문소의 발전기처럼 다른 장치(은행 드릴)로 도는 곳에서는 장식일 뿐이다.
+func runs_on_generator(id: String) -> bool:
+	var f := _facility(id)
+	return not f.is_empty() and str(power_cfg(f).get("at", "generator")) == "generator" and (power_cfg(f).get("steps", []) as Array).is_empty()
+
+
 ## 시동을 건다. 이미 돌고 있으면 false.
 func start_generator(id: String) -> bool:
 	var st := state_of(id)

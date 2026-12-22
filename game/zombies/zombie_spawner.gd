@@ -25,6 +25,10 @@ const PERSIST_KEY := "zombies"
 const SHADOW_UPDATE_SEC := 0.25
 var _shadow_left := 0.0
 static var _by_day: Array = []
+## 둘레에서 쓰러뜨린 떠도는 좀비 수: 마을과 대도시처럼 좀비가 몰린 곳에서는 그만큼 한동안 덜 생겨서 싸워 치운 보람이 있다(raids.json wandering.calm). 시간이 지나거나 멀리 가면 풀린다.
+var calmed := 0.0
+static var _calm: Dictionary = {}
+var _calm_at := Vector3.INF
 
 ## 지금까지 새로 만든 인스턴스 수(풀링 확인용)
 var instantiated_count := 0
@@ -54,7 +58,24 @@ func get_active() -> Array[Zombie]:
 
 
 func current_max() -> int:
-	return int(round(max_alive * (night_multiplier if WorldTime.is_night() else 1.0) * town_multiplier() * (day_multiplier(WorldTime.day) if grows_by_day else 1.0)))
+	var dense := town_multiplier()
+	var full := max_alive * (night_multiplier if WorldTime.is_night() else 1.0) * dense * (day_multiplier(WorldTime.day) if grows_by_day else 1.0)
+	return int(round(full if dense <= 1.0 else maxf(full - calmed, full * float(_calm.get("least", 0.0)))))
+
+
+## 떠도는 좀비가 쓰러질 때마다 센다. 자리를 지키던 것과 습격·장치 소리에 몰려온 것은 빼고.
+func _tick_calm(here: Vector3, delta: float) -> void:
+	if _calm.is_empty():
+		_calm = DataFiles.load_dict(RaidDirector.PATH)["wandering"]["calm"]
+	calmed = maxf(0.0, calmed - delta / float(_calm["refill_sec"]))
+	if calmed <= 0.0 or here.distance_to(_calm_at) > float(_calm["radius"]):
+		calmed = 0.0
+		_calm_at = here
+	for z in _all:
+		if z.is_dead() and not z.counted:
+			z.counted = true
+			if z.post.is_empty() and not z.hunting:
+				calmed = minf(calmed + 1.0, max_alive * 3.0)
 
 
 ## 그날의 떠도는 좀비 배율: 표에 적힌 날 사이는 고르게 이어지고, 마지막 날 뒤로는 그대로.
@@ -97,6 +118,8 @@ func _physics_process(delta: float) -> void:
 			z.deactivate()
 		elif z.is_active() and not z.is_dead() and player != null and z.global_position.distance_to(player.global_position) > despawn_distance:
 			z.deactivate()
+	if grows_by_day and player != null:
+		_tick_calm(player.global_position, delta)
 	_shadow_left -= delta
 	if _shadow_left <= 0.0 and player != null:
 		_shadow_left = SHADOW_UPDATE_SEC
@@ -213,6 +236,7 @@ func save_state() -> Dictionary:
 
 func load_state(d: Dictionary) -> void:
 	despawn_all()
+	calmed = 0.0
 	for e: Variant in d.get("zombies", []):
 		if typeof(e) != TYPE_DICTIONARY or typeof(e.get("position")) != TYPE_ARRAY or e["position"].size() != 3:
 			continue

@@ -31,9 +31,9 @@
 			"loot": [{"item": "scrap_metal", "chance": 0.8, "min": 8, "max": 16}, {"item": "rifle_ammo", "chance": 0.8, "min": 4, "max": 10}, {"item": "first_aid_kit", "chance": 0.3, "min": 1, "max": 1}, {"item": "metal_plate", "chance": 0.5, "min": 1, "max": 3}, {"item": "rifle", "chance": 0.1, "min": 1, "max": 1}, {"item": "ballistic_vest", "chance": 0.06, "min": 1, "max": 1}, {"item": "combat_helmet", "chance": 0.08, "min": 1, "max": 1}, {"item": "gunpowder", "chance": 0.3, "min": 2, "max": 6}]
 		},
 		"marksman": {
-			"name": "저격 과학자", "health": 80, "walk_speed": 1.4, "run_speed": 3.8, "sight_range": 85, "fov_deg": 110, "hearing": 1.0,
+			"name": "저격 과학자", "health": 65, "walk_speed": 1.4, "run_speed": 3.8, "sight_range": 85, "fov_deg": 110, "hearing": 1.0,
 			"armor": 0.1, "keep": [22.0, 60.0], "glint": 1.5, "model": "marksman",
-			"gun": {"model": "sniper_rifle", "sound": "sniper_shot", "damage": 38, "burst": [1, 1], "interval": 1.0, "rest": [1.8, 3.2], "spread_deg": 0.45, "range": 140, "far": 100, "magazine": 5, "reload": 3.4, "noise": 85},
+			"gun": {"model": "sniper_rifle", "sound": "sniper_shot", "damage": 38, "burst": [1, 1], "interval": 1.0, "rest": [2.6, 4.2], "spread_deg": 0.45, "range": 140, "far": 100, "magazine": 5, "reload": 3.4, "noise": 85},
 			"loot": [{"item": "scrap_metal", "chance": 0.7, "min": 6, "max": 12}, {"item": "rifle_ammo", "chance": 0.9, "min": 3, "max": 8}, {"item": "sniper_rifle", "chance": 0.1, "min": 1, "max": 1}, {"item": "bandage", "chance": 0.4, "min": 1, "max": 2}, {"item": "energy_bar", "chance": 0.3, "min": 1, "max": 1}]
 		},
 		"warden": {

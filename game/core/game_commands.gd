@@ -372,7 +372,7 @@ func request_start_generator(player: Node, gen: Node) -> bool:
 	if not _alive(player) or not is_instance_valid(gen) or not gen is FacilityGenerator or not _in_reach(player, gen):
 		return false
 	var sys := FacilitySystem.find(get_tree())
-	if sys == null or sys.power(gen.facility) != FacilitySystem.POWER_OFF:
+	if sys == null or not sys.runs_on_generator(gen.facility) or sys.power(gen.facility) != FacilitySystem.POWER_OFF:
 		return false
 	var need := not bool(sys.state_of(gen.facility)["repaired"])
 	if need and player.inventory.count_item(FacilityGenerator.REPAIR_ITEM) < 1:

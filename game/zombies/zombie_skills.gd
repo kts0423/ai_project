@@ -1,8 +1,10 @@
-## 특수 좀비의 기술(data/zombies.json "special"의 ranged·slam·armor·enrage). 좀비 한 마리분.
+## 특수 좀비의 기술(data/zombies.json "special"의 ranged·slam·armor·enrage·lunge·light). 좀비 한 마리분.
 ## - ranged: 멈춰서 준비한 뒤 산성 침·돌을 던진다. 플레이어가 벽 뒤에 있으면 가린 건축물을 노린다(습격 좀비만).
 ## - slam: 앞을 내려쳐 둘레의 플레이어와 건축물에 피해를 준다.
 ## - armor: 앞에서 맞은 피해를 판이 대신 받는다. 머리·뒤·가시·폭발은 막지 못한다.
 ## - enrage: 체력이 줄면 빨라지고 주변 좀비를 부른다.
+## - lunge: 가까워지면 잠깐 매우 빠르게 달려든다.
+## - light: 밝은 곳(햇빛·전등·모닥불·가로등)에서는 느리고 약해지고, 햇빛을 바로 받으면 탄다.
 ## 기술이 없는 좀비는 enabled가 꺼져 있어 매 프레임 드는 비용이 없다.
 class_name ZombieSkills
 extends RefCounted
@@ -17,6 +19,10 @@ const SPIT_GLOW := Color(0.12, 0.28, 0.02)
 const SLAM_GLOW := Color(0.4, 0.12, 0.02)
 const RAGE_GLOW := Color(0.22, 0.02, 0.0)
 
+const BURN_STEP := 0.5  # 햇빛에 타는 피해를 주는 간격(초)
+const LIGHT_CHECK_SEC := 0.4
+const DAYLIGHT_BELOW := 0.35  # 어둠(WorldTime.darkness)이 이보다 옅으면 햇빛이 해롭다
+
 var zombie: Zombie
 ## 매 프레임 볼 기술(ranged·slam)이 있는가
 var enabled := false
@@ -24,6 +30,16 @@ var ranged: Dictionary = {}
 var slam: Dictionary = {}
 var enrage: Dictionary = {}
 var armor_cfg: Dictionary = {}
+var lunge: Dictionary = {}
+var light: Dictionary = {}
+## 달려드는 중인 남은 시간, 다시 달려들 때까지 남은 시간
+var lunge_time := 0.0
+var lunge_left := 0.0
+## 밝은 곳에 있는가, 그 가운데 햇빛에 타는 중인가
+var lit := false
+var burning := false
+var _light_left := 0.0
+var _burn_left := 0.0
 ## 준비 중인 기술("", "ranged", "slam")과 남은 시간
 var cast := ""
 var cast_left := 0.0
@@ -49,7 +65,15 @@ func setup(special: Dictionary, rng: RandomNumberGenerator) -> void:
 	slam = special.get("slam", {})
 	enrage = special.get("enrage", {})
 	armor_cfg = special.get("armor", {})
-	enabled = not ranged.is_empty() or not slam.is_empty()
+	lunge = special.get("lunge", {})
+	light = special.get("light", {})
+	enabled = not (ranged.is_empty() and slam.is_empty() and lunge.is_empty() and light.is_empty())
+	lunge_time = 0.0
+	lunge_left = 0.0
+	lit = false
+	burning = false
+	_light_left = 0.0
+	_burn_left = BURN_STEP
 	cancel()
 	holding = false
 	enraged = false
@@ -64,7 +88,15 @@ func cancel() -> void:
 
 
 func speed_multiplier() -> float:
-	return float(enrage.get("speed", 1.0)) if enraged else 1.0
+	var m := float(enrage.get("speed", 1.0)) if enraged else 1.0
+	if lunge_time > 0.0:
+		m *= float(lunge["speed"])
+	return m * float(light["speed"]) if lit else m
+
+
+## 할퀴는 피해에 곱할 값.
+func damage_multiplier() -> float:
+	return float(light["damage"]) if lit else 1.0
 
 
 func cooldown_multiplier() -> float:
@@ -86,6 +118,10 @@ func glow() -> Color:
 ## 좀비가 판단할 때마다: 던질 곳이 있으면 준비를 시작하고, 거리가 알맞으면 그 자리에 선다.
 func think(p: Node3D, dist: float, sees: bool) -> void:
 	holding = false
+	if not lunge.is_empty() and sees and not lit and lunge_left <= 0.0 and dist <= float(lunge["range"]) and dist >= float(lunge.get("min_range", 0.0)):
+		lunge_time = float(lunge["time"])
+		lunge_left = float(lunge["cooldown"])
+		Sfx.play(str(lunge.get("sound", "zombie_attack")), zombie.global_position + Vector3.UP * CAST_HEIGHT)
 	if ranged.is_empty() or dist > float(ranged["range"]):
 		return
 	var aim := p.global_position + Vector3.UP * AreaHit.PLAYER_CENTER
@@ -130,6 +166,10 @@ func _begin(kind: String, target: Vector3, windup: float, tracks_player: bool) -
 ## 매 물리 프레임. 준비 중이면 true(좀비는 그 자리에 선다).
 func tick(delta: float, p: Node3D) -> bool:
 	ranged_left = maxf(0.0, ranged_left - delta)
+	lunge_time = maxf(0.0, lunge_time - delta)
+	lunge_left = maxf(0.0, lunge_left - delta)
+	if not light.is_empty():
+		_feel_light(delta)
 	if cast == "":
 		return false
 	cast_left -= delta
@@ -173,6 +213,29 @@ func _slam(p: Node3D) -> void:
 			p.push((away.normalized() + Vector3.UP * KNOCKBACK_UP) * float(slam.get("knockback", 0.0)))
 	if AreaHit.damage_structures(zombie.get_world_3d().direct_space_state, center, radius, float(slam.get("structure_damage", 0.0))) > 0:
 		EventBus.zombie_bash_noise.emit(zombie.global_position, SLAM_NOISE, zombie.last_known_pos, zombie)
+
+
+# --- 빛 ---
+
+func _feel_light(delta: float) -> void:
+	_light_left -= delta
+	if _light_left <= 0.0:
+		_light_left = LIGHT_CHECK_SEC
+		burning = WorldTime.darkness() < DAYLIGHT_BELOW and _under_sky()
+		lit = burning or LightMap.is_lit(zombie.get_tree(), zombie.global_position)
+	if not burning:
+		return
+	_burn_left -= delta
+	if _burn_left <= 0.0:
+		_burn_left = BURN_STEP
+		Fx.burst("smoulder", zombie.global_position + Vector3.UP * 1.3)
+		zombie.take_damage(float(light["burn_per_sec"]) * BURN_STEP)
+
+
+func _under_sky() -> bool:
+	var from := zombie.global_position + Vector3.UP * CAST_HEIGHT
+	return zombie.get_world_3d().direct_space_state.intersect_ray(
+		PhysicsRayQueryParameters3D.create(from, from + Vector3.UP * 30.0, AreaHit.LAYER_WORLD | AreaHit.LAYER_STRUCTURE)).is_empty()
 
 
 # --- 맞을 때 ---

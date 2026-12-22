@@ -4,11 +4,15 @@
 ## 추위(체온 낮음) → 스태미나 회복 감소·허기 증가, 저체온 → 체력 감소, 더위 → 갈증 증가.
 ## 감염(좀비에 물림) → 점점 심해져 발열(체온↑ → 갈증↑)·체력 회복 멈춤·체력 감소, 항생제로 낮춘다.
 ## 피로(깨어 있으면 쌓임, 침대에서 자면 풀림) → 스태미나 회복 감소, 심하면 이동 속도·체력 회복 감소.
+## 골절(높은 곳에서 떨어짐·내려치기·돌·깔림) → 다리: 느려지고 달리지 못함, 팔: 조준이 흔들리고 손이 느려짐.
+## 부목을 대면 덜 불편하고 빨리 붙는다. 진통제는 잠시 덜 아프게 한다.
 class_name SurvivalStats
 extends RefCounted
 
 signal changed
 signal died
+signal injured(part: String)
+signal healed(part: String)
 
 const CONFIG_PATH := "res://data/survival.json"
 
@@ -27,7 +31,11 @@ var infection := 0.0
 var fatigue := 0.0
 ## 마지막 apply_effects에서 배탈이 났는가(끓이지 않은 빗물 등, 효과 "upset")
 var last_upset := false
-## 배탈 확률 굴림(시험은 seed를 정해 결과를 고정)
+## 부러진 곳 {"leg"/"arm": {"left": 나을 때까지 남은 정도 1~0, "splint": 부목을 댔는가}}
+var fractures: Dictionary = {}
+## 진통제가 듣는 남은 시간(초)
+var numb_left := 0.0
+## 배탈·골절 확률 굴림(시험은 seed를 정해 결과를 고정)
 var rng := RandomNumberGenerator.new()
 
 var _stamina_regen_wait := 0.0
@@ -49,6 +57,8 @@ func reset() -> void:
 	dead = false
 	infection = 0.0
 	fatigue = 0.0
+	fractures = {}
+	numb_left = 0.0
 	_stamina_regen_wait = 0.0
 	changed.emit()
 
@@ -77,6 +87,9 @@ func tick(delta: float, sprinting: bool, ambient_c: float = 20.0, wet: float = 0
 	thirst = maxf(0.0, thirst - thirst_rate * delta)
 	fatigue = minf(max_of("fatigue"), fatigue + _c("fatigue", "per_sec") * (_c("fatigue", "sprint_multiplier") if sprinting else 1.0) * delta)
 	_grow_infection(delta)
+	numb_left = maxf(0.0, numb_left - delta)
+	if not sprinting:  # 다친 다리로 뛰는 동안에는 낫지 않는다
+		_knit(delta)
 
 	if sprinting:
 		stamina = maxf(0.0, stamina - _c("stamina", "sprint_cost_per_sec") * delta)
@@ -150,6 +163,8 @@ func sleep_tick(delta: float, ambient_c: float = 20.0) -> void:
 	thirst = maxf(0.0, thirst - _c("thirst", "decay_per_sec") * _c("fatigue", "sleep_thirst_multiplier") * delta)
 	fatigue = maxf(0.0, fatigue - _c("fatigue", "sleep_recover_per_sec") * delta)
 	_grow_infection(delta)
+	numb_left = maxf(0.0, numb_left - delta)
+	_knit(delta * _c("injury", "sleep_heal_multiplier"))
 	stamina = max_of("stamina")
 	_stamina_regen_wait = 0.0
 	_health_step(delta)
@@ -214,22 +229,102 @@ func is_exhausted() -> bool:
 	return fatigue >= _c("fatigue", "exhausted_at")
 
 
-## 이동 속도 배율(갈증 낮음·기진맥진·심한 감염이면 감소, 곱해짐).
+# --- 골절 ---
+
+## hit 방식으로 amount만큼 다쳤을 때(방어구가 막고 난 뒤의 피해) 뼈가 부러지는지 굴린다. 부러진 곳("leg"/"arm"), 아니면 "".
+func try_injure(hit: String, amount: float) -> String:
+	var c: Dictionary = (cfg["injury"]["causes"] as Dictionary).get(hit, {})
+	if dead or c.is_empty() or amount <= float(c["from"]):
+		return ""
+	if rng.randf() >= (amount - float(c["from"])) / (float(c["full"]) - float(c["from"])):
+		return ""
+	var parts: Dictionary = c["parts"]
+	var total := 0.0
+	for part: String in parts:
+		total += float(parts[part])
+	var r := rng.randf() * total
+	for part: String in parts:
+		r -= float(parts[part])
+		if r <= 0.0:
+			fracture(part)
+			return part
+	return ""
+
+
+## 부러진다. 낫던 중이면 처음부터 다시, 댔던 부목도 망가진다.
+func fracture(part: String) -> void:
+	fractures[part] = {"left": 1.0, "splint": false}
+	injured.emit(part)
+	changed.emit()
+
+
+## 부목을 댄다: 안 댄 곳 가운데 다리 먼저. 댈 곳이 없으면 false.
+func splint() -> bool:
+	for part: String in ["leg", "arm"]:
+		if fractures.has(part) and not fractures[part]["splint"]:
+			fractures[part]["splint"] = true
+			return true
+	return false
+
+
+func _knit(delta: float) -> void:
+	for part: String in fractures.keys():
+		var f: Dictionary = fractures[part]
+		f["left"] -= delta / _c("injury", "splint_heal_sec" if f["splint"] else "heal_sec")
+		if f["left"] <= 0.0:
+			fractures.erase(part)
+			healed.emit(part)
+
+
+## 그곳을 다쳐 불편한 정도 0(멀쩡)~1(부러진 채). 부목과 진통제가 줄인다.
+func _penalty(part: String) -> float:
+	if not fractures.has(part):
+		return 0.0
+	return (_c("injury", "splint_penalty") if fractures[part]["splint"] else 1.0) * (_c("injury", "numb_penalty") if numb_left > 0.0 else 1.0)
+
+
+func leg_penalty() -> float:
+	return _penalty("leg")
+
+
+func arm_penalty() -> float:
+	return _penalty("arm")
+
+
+## 재장전·활 당기기에 걸리는 시간 배율.
+func arm_slowdown() -> float:
+	return lerpf(1.0, _c("injury", "arm_slowdown"), arm_penalty())
+
+
+## 휘두르는 힘 배율.
+func arm_strength() -> float:
+	return lerpf(1.0, _c("injury", "arm_strength"), arm_penalty())
+
+
+func jump_multiplier() -> float:
+	return lerpf(1.0, _c("injury", "leg_jump"), leg_penalty())
+
+
+func _can_run() -> bool:
+	return leg_penalty() <= _c("injury", "run_below")
+
+
+## 이동 속도 배율(갈증 낮음·기진맥진·심한 감염·다리 골절이면 감소, 곱해짐).
 func speed_multiplier() -> float:
 	var m := _c("thirst", "low_speed_multiplier") if is_thirsty() else 1.0
 	if is_exhausted():
 		m *= _c("fatigue", "exhausted_speed_multiplier")
 	if is_severely_infected():
 		m *= _c("infection", "severe_speed_multiplier")
-	return m
+	return m * lerpf(1.0, _c("injury", "leg_speed"), leg_penalty())
 
 
 func can_start_sprint() -> bool:
-	return stamina >= _c("stamina", "sprint_min_to_start")
+	return stamina >= _c("stamina", "sprint_min_to_start") and _can_run()
 
 
 func can_keep_sprinting() -> bool:
-	return stamina > 0.0
+	return stamina > 0.0 and _can_run()
 
 
 ## 스태미나를 쓴다. 모자라면 쓰지 않고 false.
@@ -297,6 +392,12 @@ func apply_effects(effects: Dictionary) -> bool:
 				if infection > 0.0:
 					infection = maxf(0.0, infection - float(v))
 					applied = true
+			"splint":
+				# 부러진 곳이 없으면 쓰지 않는다
+				applied = splint() or applied
+			"numb":
+				numb_left = maxf(numb_left, float(v))
+				applied = true
 			"fatigue":
 				fatigue = clampf(fatigue + float(v), 0.0, max_of("fatigue"))
 				applied = true
@@ -336,7 +437,7 @@ func _die() -> void:
 
 func to_dict() -> Dictionary:
 	return {"health": health, "hunger": hunger, "thirst": thirst, "stamina": stamina, "body_temp": body_temp, "bleeding": bleeding, "dead": dead,
-		"infection": infection, "fatigue": fatigue}
+		"infection": infection, "fatigue": fatigue, "fractures": fractures.duplicate(true), "numb": numb_left}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -348,6 +449,13 @@ func from_dict(d: Dictionary) -> void:
 	bleeding = bool(d.get("bleeding", false))
 	infection = clampf(float(d.get("infection", 0.0)), 0.0, max_of("infection"))  # 예전 저장은 0
 	fatigue = clampf(float(d.get("fatigue", 0.0)), 0.0, max_of("fatigue"))
+	numb_left = maxf(0.0, float(d.get("numb", 0.0)))
+	fractures = {}
+	var broken: Variant = d.get("fractures")
+	if broken is Dictionary:
+		for part: String in ["leg", "arm"]:
+			if broken.get(part) is Dictionary:
+				fractures[part] = {"left": clampf(float(broken[part].get("left", 1.0)), 0.01, 1.0), "splint": bool(broken[part].get("splint", false))}
 	dead = bool(d.get("dead", false)) or health <= 0.0
 	_stamina_regen_wait = 0.0
 	changed.emit()

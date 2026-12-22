@@ -728,6 +728,46 @@ def siren():
 GUARD_SOUNDS = {"zap_1": lambda: zap(1), "zap_2": lambda: zap(2), "siren": siren}
 
 
+# --- v0.43 저격총·골절·야행꾼 ---
+
+def sniper_shot():
+    d = 1.8
+    t = t_axis(d)
+    crack = fft_filter(noise(d), 1500, 11000) * np.exp(-t / 0.008)
+    body = fft_filter(noise(d), 80, 1400) * np.exp(-t / 0.08)
+    thump = sine(85 * np.exp(-t * 2.5), d) * np.exp(-t / 0.11)
+    out = 1.2 * crack + 0.9 * body + 1.1 * thump
+    for start, amp, low in [(0.16, 0.4, 1600), (0.42, 0.22, 1000), (0.75, 0.12, 700)]:  # 멀리서 되돌아오는 메아리
+        out += fft_filter(noise(d), 120, low) * np.exp(-np.maximum(t - start, 0) / 0.28) * smooth_on(t, start) * amp
+    return out
+
+
+def smooth_on(t, start):
+    return np.clip((t - start) / 0.04, 0, 1)
+
+
+def bone_crack():
+    d = 0.5
+    t = t_axis(d)
+    out = 0.5 * sine(70 * np.exp(-t * 5), d) * np.exp(-t / 0.05)
+    for start, amp in [(0.0, 1.0), (0.018, 0.7), (0.05, 0.45), (0.085, 0.25)]:  # 마른 가지가 이어 부러지는 소리
+        k = int(SR * start)
+        snap = fft_filter(noise(0.12), 900, 6500) * env_exp(0.12, 0.007) * amp
+        out[k:k + len(snap)] += snap
+    return out
+
+
+def stalker_lunge():
+    d = 0.7
+    t = t_axis(d)
+    f0 = 260 * np.exp(-t * 1.2) * (1 + 0.08 * np.sin(2 * np.pi * 27 * t))
+    src = 0.5 * saw(f0, d) + 1.1 * noise(d)
+    return formant(src, [(900, 0.6), (2400, 1.0), (4200, 0.6)], 600) * env_ar(d, 0.05, 0.35)
+
+
+V43_SOUNDS = {"sniper_shot": sniper_shot, "bone_crack": bone_crack, "stalker_lunge": stalker_lunge}
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     for name, fn in SOUNDS.items():
@@ -753,6 +793,8 @@ def main():
     for name, fn in BOW_SOUNDS.items():
         write(name, fn())
     for name, fn in GUARD_SOUNDS.items():
+        write(name, fn())
+    for name, fn in V43_SOUNDS.items():
         write(name, fn())
     total = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT) if f.endswith(".wav"))
     print("wrote %d sounds, %.1f KB" % (len(SOUNDS) + len(LOOPS) + len(WEAPON_SOUNDS) + len(WEAPON2_SOUNDS) + len(SPECIAL_SOUNDS), total / 1024))

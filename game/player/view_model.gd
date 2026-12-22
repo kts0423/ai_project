@@ -65,7 +65,8 @@ var _kick_amount := 0.0
 var _reload := -1.0  # 진행도 0~1, 음수 = 재장전 아님
 var _look: Dictionary = {}  # 입은 장갑·옷의 색(WornGear.look)
 var bow: BowView  # 활을 들었을 때만
-var _aim := Transform3D.IDENTITY  # 활을 겨눈 자세
+var _aim := Transform3D.IDENTITY  # 활·총을 겨눈 자세
+var _aim_amount := 0.0  # 총을 눈앞으로 올린 정도 0~1
 var _nock := -1.0  # 쏜 뒤 다음 화살을 거는 진행도 0~1, 음수 = 아님
 var _nock_time := 0.5
 var _nock_from := Vector3.ZERO  # 놓은 순간 오른손이 있던 곳(물건 기준)
@@ -130,7 +131,8 @@ func show_item(id: String, draw := true) -> void:
 	bow = null
 	_draw_left = DRAW_TIME if draw else 0.0
 	_rest = ModelLibrary.held_view(id)
-	_aim = ModelLibrary.held_view(id, "aim")
+	_aim = ModelLibrary.held_aim(id)
+	_aim_amount = 0.0
 	_hands = ModelLibrary.held_hands(id)
 	_mag_hand = ModelLibrary.held_magazine_hand(id)
 	for side: String in arms:
@@ -245,6 +247,14 @@ func set_reload(progress: float) -> void:
 	apply_pose()
 
 
+## 총을 눈앞으로 올린 정도(0~1).
+func set_aim(amount: float) -> void:
+	if is_equal_approx(amount, _aim_amount):
+		return
+	_aim_amount = amount
+	apply_pose()
+
+
 func set_bob(offset: Vector3) -> void:
 	bob = offset
 	apply_pose()
@@ -252,7 +262,7 @@ func set_bob(offset: Vector3) -> void:
 
 ## 모든 동작을 합쳐 물건과 손을 놓는다.
 func apply_pose() -> void:
-	var body := Transform3D(Basis.IDENTITY, bob)
+	var body := Transform3D(Basis.IDENTITY, bob * (1.0 - 0.8 * _aim_amount))
 	if _draw_left > 0.0:
 		var k := ease(_draw_left / DRAW_TIME, 2.0)
 		body.origin.y -= DRAW_DROP * k
@@ -265,12 +275,11 @@ func apply_pose() -> void:
 		var key := _sample_swing(_swing)
 		body = body * _about(SWING_PIVOT, key[0], key[1])
 		elbow_drop = key[2]
-	var t := body * _rest
-	if bow != null:
-		t = body * _rest.interpolate_with(_aim, _bow_raise())
+	var pose := _rest.interpolate_with(_aim, _bow_raise() if bow != null else smoothstep(0.0, 1.0, _aim_amount))
+	var t := body * pose
 	if _reload >= 0.0:
 		var k := smoothstep(0.0, 0.16, _reload) * (1.0 - smoothstep(0.84, 1.0, _reload))
-		t = body * Transform3D(Basis.IDENTITY, RELOAD_DROP * k) * _rest * Transform3D(_euler(RELOAD_TILT * k), Vector3.ZERO)
+		t = body * Transform3D(Basis.IDENTITY, RELOAD_DROP * k) * pose * Transform3D(_euler(RELOAD_TILT * k), Vector3.ZERO)
 	if _kick > 0.0:
 		var kick := _kick * _kick * _kick_amount
 		t = t * Transform3D(Basis(Vector3.RIGHT, kick * 2.5), Vector3(0, 0, kick))

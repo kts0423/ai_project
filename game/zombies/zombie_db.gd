@@ -5,13 +5,15 @@ extends RefCounted
 const PATH := "res://data/zombies.json"
 const REQUIRED := ["health", "wander_speed", "chase_speed", "damage", "attack_range", "attack_cooldown", "sight_range", "fov_deg", "hearing_multiplier", "bleed_chance"]
 
-const SPECIAL_KINDS := ["scream", "explode", "spit", "armor", "boss"]
+const SPECIAL_KINDS := ["scream", "explode", "spit", "armor", "boss", "night"]
 ## special 안의 기술 묶음과 꼭 있어야 하는 값(ZombieSkills)
 const SKILL_KEYS := {
 	"ranged": ["kind", "range", "cooldown", "speed", "damage", "radius"],
 	"slam": ["radius", "structure_damage"],
 	"armor": ["health", "block", "front_deg"],
 	"enrage": ["at", "speed"],
+	"lunge": ["range", "speed", "time", "cooldown"],
+	"light": ["speed", "damage", "burn_per_sec"],
 }
 
 static var _types: Dictionary = {}
@@ -56,14 +58,25 @@ static func validate() -> PackedStringArray:
 	return errors
 
 
-## spawn_weight 비율로 종류를 고른다.
-static func pick_weighted(rng: RandomNumberGenerator) -> String:
+## 밤에만 나오는 종류인가(밝으면 약해지고 햇빛에 탄다).
+static func is_nocturnal(id: String) -> bool:
+	return str((get_type(id).get("special", {}) as Dictionary).get("kind", "")) == "night"
+
+
+## 나올 비중. 밤에는 night_weight가 있으면 그것을 쓴다.
+static func weight(id: String, night: bool) -> float:
+	var t := get_type(id)
+	return float(t["night_weight"] if night and t.has("night_weight") else t.get("spawn_weight", 0))
+
+
+## 비중대로 종류를 고른다.
+static func pick_weighted(rng: RandomNumberGenerator, night := false) -> String:
 	var total := 0.0
 	for id: String in types():
-		total += float(types()[id].get("spawn_weight", 0))
+		total += weight(id, night)
 	var r := rng.randf() * total
 	for id: String in types():
-		r -= float(types()[id].get("spawn_weight", 0))
+		r -= weight(id, night)
 		if r <= 0.0:
 			return id
 	return types().keys()[0]

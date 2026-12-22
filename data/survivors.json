@@ -41,7 +41,8 @@
 				{"give": {"metal_plate": 15}, "get": {"rifle": 1}, "stock": 1},
 				{"give": {"scrap_metal": 5}, "get": {"repair_kit": 1}, "stock": 3},
 				{"give": {"scrap_metal": 8}, "get": {"hard_hat": 1}, "stock": 1},
-				{"give": {"scrap_metal": 4}, "get": {"iron_arrow": 5}, "stock": 3}
+				{"give": {"scrap_metal": 4}, "get": {"iron_arrow": 5}, "stock": 3},
+				{"give": {"rifle": 1, "metal_plate": 14}, "get": {"sniper_rifle": 1}, "stock": 1}
 			]
 		},
 		"medic": {
@@ -51,7 +52,8 @@
 				{"give": {"cloth": 4}, "get": {"bandage": 2}, "stock": 5},
 				{"give": {"canned_food": 2}, "get": {"painkillers": 1}, "stock": 4},
 				{"give": {"water_bottle": 2, "canned_food": 2}, "get": {"first_aid_kit": 1}, "stock": 2},
-				{"give": {"canned_food": 2, "cloth": 3}, "get": {"antibiotics": 1}, "stock": 2}
+				{"give": {"canned_food": 2, "cloth": 3}, "get": {"antibiotics": 1}, "stock": 2},
+				{"give": {"wood": 4, "cloth": 2}, "get": {"splint": 1}, "stock": 3}
 			]
 		}
 	},

@@ -178,6 +178,14 @@ const ICONS := {
 	"pistol": {"held": "pistol", "view": [0, 90, 0]},
 	"shotgun": {"held": "shotgun", "view": [0, 90, 12]},
 	"rifle": {"held": "rifle", "view": [0, 90, 12]},
+	"sniper_rifle": {"held": "sniper_rifle", "view": [0, 90, 12]},
+	"splint": {"prims": [
+		{"shape": "box", "size": [0.09, 0.62, 0.025], "pos": [-0.085, 0, 0], "color": "#b08a5a", "roughness": 0.9},
+		{"shape": "box", "size": [0.09, 0.62, 0.025], "pos": [0.085, 0, 0], "color": "#a47c4c", "roughness": 0.9},
+		{"shape": "box", "size": [0.29, 0.06, 0.05], "pos": [0, 0.19, 0], "color": "#ebe4d4", "roughness": 1.0},
+		{"shape": "box", "size": [0.29, 0.06, 0.05], "pos": [0, 0, 0], "color": "#e2dac8", "roughness": 1.0},
+		{"shape": "box", "size": [0.29, 0.06, 0.05], "pos": [0, -0.19, 0], "color": "#ebe4d4", "roughness": 1.0}
+	], "view": [-14, 24, 32]},
 	"smg": {"held": "smg", "view": [0, 90, 0]},
 	"spear": {"held": "spear", "view": [0, 90, 225], "thick": 2.0},
 	"saw_bat": {"held": "saw_bat", "view": LONG_VIEW},

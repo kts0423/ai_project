@@ -168,6 +168,8 @@ static func held_parts(item_id: String) -> Array:
 			_variants[key] = primitive_parts(spec["primitive"])
 		else:
 			_variants[key] = build(spec) if not spec.is_empty() else []
+		if spec.has("extra"):  # 모델에 덧붙인 조각(조준경 등). 크기를 맞춘 뒤의 자리
+			_variants[key].append_array(primitive_parts(spec["extra"]))
 	return _variants[key]
 
 
@@ -228,6 +230,22 @@ static func held_view(item_id: String, pose := "view") -> Transform3D:
 	else:
 		t.origin = _vec(v.get("pos"))
 	return t
+
+
+const SIGHT_GAP := 0.012  # 겨눌 때 총 윗면이 화면 가운데보다 이만큼 아래에 온다
+const SIGHT_FORWARD := 0.04
+
+
+## 겨눈 자세. "aim"이 없는 총은 총 윗면이 화면 가운데 바로 아래에 곧게 오게 한다.
+static func held_aim(item_id: String) -> Transform3D:
+	_ensure()
+	if cfg.get("held", {}).get(item_id, {}).has("aim") or ItemDB.get_gun(item_id).is_empty():
+		return held_view(item_id, "aim")
+	var parts := held_parts(item_id)
+	if parts.is_empty():
+		return held_view(item_id)
+	var box := parts_aabb(parts)
+	return Transform3D(Basis.IDENTITY, Vector3(-box.get_center().x, -box.end.y - SIGHT_GAP, held_view(item_id).origin.z + SIGHT_FORWARD))
 
 
 ## 쥐는 손 {"right"/"left": {at, thumb, elbow}}(Vector3). at·thumb는 든 물건 기준(맨손이면 카메라 기준), elbow는 카메라 기준.

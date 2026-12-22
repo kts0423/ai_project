@@ -345,7 +345,7 @@ func test_new_types_arrive_in_their_raid() -> void:
 	director._announce_new_types(1)
 	assert_eq(notes.size(), 0)
 	director._announce_new_types(2)
-	assert_eq(notes.size(), 2, "처음 나오는 회차에 알려 줌: %s" % ", ".join(notes))
+	assert_eq(notes.size(), 3, "처음 나오는 회차에 알려 줌(산성꾼·야행꾼·폭군): %s" % ", ".join(notes))
 
 
 func test_boss_in_last_wave_from_second_raid() -> void:

@@ -21,12 +21,14 @@
 			"bloater": 8,
 			"screamer": 4,
 			"spitter": 7,
-			"armored": 6
+			"armored": 6,
+			"stalker": 8
 		},
 		"specials_from_raid": 1,
 		"type_from_raid": {
 			"spitter": 2,
-			"armored": 3
+			"armored": 3,
+			"stalker": 2
 		},
 		"boss": {
 			"type": "tyrant",
@@ -45,7 +47,8 @@
 		"mix": {
 			"walker": 70,
 			"runner": 25,
-			"screamer": 5
+			"screamer": 5,
+			"stalker": 12
 		}
 	}
 }

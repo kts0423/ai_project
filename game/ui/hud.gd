@@ -37,6 +37,9 @@ var _bars: Dictionary = {}
 var _bleed_label: Label
 var _infection_label: Label
 var _fatigue_label: Label
+var _fracture_label: Label
+var _scope := ScopeView.new()
+var _cross: ColorRect
 var _sleep_fade: ColorRect
 var _equip_label: Label
 var hotbar: Hotbar
@@ -94,7 +97,10 @@ func _build() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 
+	root.add_child(_scope)
+
 	var cross := ColorRect.new()
+	_cross = cross
 	cross.name = "Crosshair"
 	cross.color = Color(1, 1, 1, 0.85)
 	_place(cross, Vector2(0.5, 0.5), Rect2(-2, -2, 4, 4))
@@ -291,6 +297,10 @@ func _build() -> void:
 	_fatigue_label = _label(root, "Fatigue", 18)
 	_place(_fatigue_label, Vector2(0, 1), Rect2(290, -118, 360, 26))
 	_fatigue_label.visible = false
+
+	_fracture_label = _label(root, "Fracture", 18)
+	_place(_fracture_label, Vector2(0, 1), Rect2(290, -196, 420, 26))
+	_fracture_label.visible = false
 
 	_objective_label = _label(root, "Objective", 17)
 	_place(_objective_label, Vector2(0.5, 0), Rect2(-320, 42, 640, 56))  # 시계 아래(왼쪽 위는 알림)
@@ -903,7 +913,7 @@ func _on_focus_changed(prompt: String) -> void:
 func refresh_help() -> void:
 	var k := InputSetup.first_key
 	var move := "%s%s%s%s" % [k.call("move_forward"), k.call("move_left"), k.call("move_back"), k.call("move_right")]
-	_help.text = L.t("%s 이동 · %s 달리기 · %s 점프 · 좌클릭 공격 · %s 재장전 · %s 줍기/채집/뒤지기 · %s 설계도 · %s 망치 · %s 인벤토리 · %s 제작 · %s 지도 · %s/%s 저장·불러오기 · F3 정보 · Esc 메뉴") % [
+	_help.text = L.t("%s 이동 · %s 달리기 · %s 점프 · 좌클릭 공격 · 우클릭 겨누기 · %s 재장전 · %s 줍기/채집/뒤지기 · %s 설계도 · %s 망치 · %s 인벤토리 · %s 제작 · %s 지도 · %s/%s 저장·불러오기 · F3 정보 · Esc 메뉴") % [
 		move, k.call("sprint"), k.call("jump"), k.call("reload"), k.call("interact"), k.call("toggle_build"), k.call("toggle_hammer"),
 		k.call("toggle_inventory"), k.call("toggle_crafting"), k.call("toggle_map"), k.call("quick_save"), k.call("quick_load")]
 
@@ -1027,6 +1037,22 @@ func _recipe_icon(recipe_id: String) -> Texture2D:
 	return ItemDB.get_icon(str(outs.keys()[0])) if not outs.is_empty() else null
 
 
+## 골절 상태 줄: "다리 골절 (부목 필요)", 부목을 댔으면 나은 정도. 둘 다 다쳤으면 이어서.
+func _refresh_fractures(st: SurvivalStats) -> void:
+	_fracture_label.visible = not st.fractures.is_empty()
+	if not _fracture_label.visible:
+		return
+	var lines: PackedStringArray = []
+	var bare := false
+	for part: String in st.fractures:
+		var f: Dictionary = st.fractures[part]
+		var where := L.t("다리 골절") if part == "leg" else L.t("팔 골절")
+		bare = bare or not f["splint"]
+		lines.append("%s (%s)" % [where, L.t("아무는 중 %d%%") % floori((1.0 - float(f["left"])) * 100.0) if f["splint"] else L.t("부목 필요")])
+	_fracture_label.text = " · ".join(lines)
+	_fracture_label.add_theme_color_override("font_color", Color("ff7f7f") if bare else Color("e8d44d"))
+
+
 ## 감염·피로 상태 줄(없으면 숨김).
 func _refresh_conditions(st: SurvivalStats) -> void:
 	_infection_label.visible = st.is_infected()
@@ -1049,7 +1075,7 @@ func _refresh_conditions(st: SurvivalStats) -> void:
 
 func get_condition_text() -> String:
 	var parts: PackedStringArray = []
-	for l: Label in [_bleed_label, _infection_label, _fatigue_label]:
+	for l: Label in [_fracture_label, _bleed_label, _infection_label, _fatigue_label]:
 		if l.visible:
 			parts.append(l.text)
 	return " | ".join(parts)
@@ -1080,6 +1106,7 @@ func _process(delta: float) -> void:
 		_bars["rest"].value = st.max_of("fatigue") - st.fatigue
 		_bleed_label.visible = st.bleeding
 		_refresh_conditions(st)
+		_refresh_fractures(st)
 		var state := ""
 		if st.is_hypothermic():
 			state = L.t("  저체온! 체력 감소")
@@ -1091,6 +1118,8 @@ func _process(delta: float) -> void:
 			state = L.t("  더움")
 		_temp_label.text = L.t("체온 %.1f°C%s") % [st.body_temp, state]
 		_temp_label.add_theme_color_override("font_color", Color("7fb3ff") if st.is_cold() else (Color("ff9f43") if st.is_hot() else Color.WHITE))
+	_scope.show_for(pl as Player)
+	_cross.visible = not _scope.visible
 	_refresh_boss_bar(pl as Node3D)
 	_objective_refresh -= delta
 	if _objective_refresh <= 0.0:

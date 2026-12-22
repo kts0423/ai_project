@@ -755,7 +755,7 @@ func can_see(p: Node3D) -> bool:
 func sight_range() -> float:
 	var r := float(cfg["sight_range"]) * WorldTime.zombie_sight_multiplier()
 	if WorldTime.is_night():
-		r *= 0.8
+		r *= float(cfg.get("night_sight_multiplier", 0.8))
 	return r
 
 
@@ -791,7 +791,8 @@ func _physics_process(delta: float) -> void:
 	groan_left -= delta
 	if groan_left <= 0.0:
 		groan_left = _rng.randf_range(GROAN_MIN_SEC, GROAN_MAX_SEC)
-		Sfx.play("groan", global_position + Vector3.UP * 1.5)
+		if not cfg.get("silent", false):
+			Sfx.play("groan", global_position + Vector3.UP * 1.5)
 	if fuse_left >= 0.0:
 		fuse_left -= delta
 		# 심지가 타는 동안 부풀었다 줄었다 한다
@@ -805,7 +806,10 @@ func _physics_process(delta: float) -> void:
 	var dist := 1e9
 	if p != null:
 		dist = global_position.distance_to(p.global_position)
-	if skills.enabled and skills.tick(delta, p):
+	var busy := skills.enabled and skills.tick(delta, p)
+	if state == State.DEAD:  # 햇빛에 타 쓰러졌다
+		return
+	if busy:
 		# 기술을 준비하는 동안에는 그 자리에 선다
 		velocity.x = 0.0
 		velocity.z = 0.0
@@ -864,7 +868,7 @@ func _physics_process(delta: float) -> void:
 					Sfx.play("zombie_attack", global_position + Vector3.UP * 1.5)
 					attack_anim = 1.0
 					if p.has_method("apply_damage"):
-						p.apply_damage(float(cfg["damage"]), _rng.randf() < float(cfg["bleed_chance"]), _rng.randf() < float(cfg.get("infect_chance", 0.0)), "bite")
+						p.apply_damage(float(cfg["damage"]) * skills.damage_multiplier(), _rng.randf() < float(cfg["bleed_chance"]), _rng.randf() < float(cfg.get("infect_chance", 0.0)), "bite")
 	if state in [State.CHASE, State.INVESTIGATE]:
 		if skills.holding:
 			speed = 0.0

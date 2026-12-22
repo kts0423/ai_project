@@ -264,7 +264,7 @@ func _pick(mix: Dictionary, specials_ok: bool, k := FINAL_RAID_INDEX) -> String:
 	var allowed: Array[String] = []
 	var total := 0.0
 	for t: String in mix:
-		if (not specials_ok and ZombieDB.get_type(t).has("special")) or k < int(from_raid.get(t, 0)):
+		if (not specials_ok and ZombieDB.get_type(t).has("special")) or k < int(from_raid.get(t, 0)) or (ZombieDB.is_nocturnal(t) and not WorldTime.is_night()):
 			continue
 		allowed.append(t)
 		total += float(mix[t])

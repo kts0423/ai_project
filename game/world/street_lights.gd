@@ -17,6 +17,7 @@ const PICK_INTERVAL := 0.25
 const LIGHT_RADIUS := 60.0
 const FADE_BEGIN := 38.0
 const FADE_LENGTH := 18.0
+const MANAGER_GROUP := "street_light_manager"
 const LIGHT_RANGE := 18.0
 const LIGHT_ANGLE := 58.0
 const LIGHT_ENERGY := 10.0
@@ -42,6 +43,7 @@ var _night_set := -1.0
 
 
 func _ready() -> void:
+	add_to_group(MANAGER_GROUP)
 	_warm_up()
 	for i in MAX_LIGHTS:
 		var l := SpotLight3D.new()
@@ -173,7 +175,16 @@ func _apply() -> void:
 		l.visible = e > 0.001
 
 
-## 지금 실제 빛이 맡은 가로등들(시험·확인용).
+## 실제로 빛나는 가로등 아래(reach m 안)인가.
+func is_lit(pos: Vector3, reach: float) -> bool:
+	for lamp: Dictionary in lit_lamps():
+		var at: Vector3 = lamp["world"]
+		if Vector2(at.x - pos.x, at.z - pos.z).length() <= reach and at.y > pos.y - 1.0 and at.y < pos.y + 10.0:
+			return true
+	return false
+
+
+## 지금 실제 빛이 맡은 가로등들.
 func lit_lamps() -> Array:
 	var out: Array = []
 	for i in lights.size():

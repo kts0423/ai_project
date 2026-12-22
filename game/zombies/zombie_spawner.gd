@@ -127,7 +127,7 @@ func try_spawn_ring(center: Vector3, r_min: float, r_max: float, type := "") -> 
 		var d := Vector2(p.x - center.x, p.z - center.z).length()
 		if d < r_min * 0.8 or d > r_max * 1.2:
 			continue
-		return spawn(type if not type.is_empty() else ZombieDB.pick_weighted(_rng), p + Vector3.UP * 0.05)
+		return spawn(type if not type.is_empty() else ZombieDB.pick_weighted(_rng, WorldTime.is_night()), p + Vector3.UP * 0.05)
 	return null
 
 
@@ -138,6 +138,8 @@ func _closest_nav_point(map: RID, cand: Vector3) -> Vector3:
 		var chunk := cm.chunk_at(cand)
 		if chunk != null and chunk.is_nav_synced():
 			return NavigationServer3D.region_get_closest_point(chunk.nav_region.get_rid(), cand)
+	if NavigationServer3D.map_get_iteration_id(map) == 0:  # 게임을 막 시작해 길찾기 지도가 아직 없다
+		return Vector3.ZERO
 	return NavigationServer3D.map_get_closest_point(map, cand)
 
 

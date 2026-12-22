@@ -149,6 +149,8 @@ func request_use_slot(player: Node, slot: int) -> String:
 		return _use_repair_kit(player, slot, float(effects["repair"]))
 	if not effects.is_empty():
 		if not player.stats.apply_effects(effects):
+			if effects.has("splint"):
+				EventBus.notification.emit(L.t("부러진 곳이 없습니다"))
 			return ""
 		player.inventory.slots[slot]["count"] -= 1
 		if player.inventory.slots[slot]["count"] <= 0:
@@ -368,7 +370,7 @@ func request_melee(player: Node) -> Dictionary:
 	if target != null and target.has_method("take_damage"):
 		if target is Zombie:
 			(target as Zombie).note_hit(hit["position"], player.get_aim_direction() * float(w["damage"]) * Zombie.HIT_PUSH)
-		var dmg: float = target.take_damage(float(w["damage"]), player)
+		var dmg: float = target.take_damage(float(w["damage"]) * player.stats.arm_strength(), player)
 		target.hit_fx(hit["position"], hit["normal"])
 		result["hit"] = true
 		result["target"] = target
@@ -462,7 +464,7 @@ func request_shoot(player: Node) -> Dictionary:
 	var from: Vector3 = player.get_eye_position()
 	var aim: Vector3 = player.get_aim_direction()
 	var space: PhysicsDirectSpaceState3D = player.get_world_3d().direct_space_state
-	var spread := deg_to_rad(float(g.get("spread_deg", 0.0)))
+	var spread := deg_to_rad(float(g.get("spread_deg", 0.0))) * float(player.aiming.spread_multiplier(g, player.stats.arm_penalty()))
 	var per_target := {}  # 좀비 -> [피해 합, 처음 맞은 곳, 법선, 그중 머리에 맞은 피해]
 	for i in int(g.get("pellets", 1)):
 		var dir := _spread_dir(aim, spread)
@@ -594,7 +596,7 @@ func request_reload(player: Node) -> bool:
 	if player.inventory.count_item(str(g["ammo"])) <= 0:
 		EventBus.notification.emit(L.t("탄약 없음: %s") % ItemDB.get_display_name(str(g["ammo"])))
 		return false
-	player.start_reload(id, float(g["reload"]))
+	player.start_reload(id, float(g["reload"]) * player.stats.arm_slowdown())
 	Sfx.play_ui("reload")
 	EventBus.noise_emitted.emit(player.global_position, 3.0)
 	return true

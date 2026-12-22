@@ -963,6 +963,19 @@ func load_state(d: Dictionary) -> void:
 	_wires_dirty = true
 
 
+## 이 위치가 켜진 전등이나 타는 불 곁인가(밤에만 다니는 좀비가 싫어하는 밝은 자리).
+func is_lit(pos: Vector3) -> bool:
+	for m: FactorySim.Machine in sim.machines.values():
+		var reach := 0.0
+		if m.def.has("light"):
+			reach = float(m.def["light"]["range"]) * LightMap.LAMP_REACH if m.enabled and m.wanted and m.power > 0.0 else 0.0
+		elif sim.is_burning(m):
+			reach = float(m.def.get("warmth_radius", 0.0))
+		if reach > 0.0 and Vector2(pos.x - m.pos.x, pos.z - m.pos.z).length() <= reach and absf(pos.y - m.pos.y) <= 4.0:
+			return true
+	return false
+
+
 ## 이 위치가 받는 모닥불 온기(°C, 주변 기온에 더한다). 가까울수록 크고 반경 밖은 0.
 func warmth_at(pos: Vector3) -> float:
 	var best := 0.0

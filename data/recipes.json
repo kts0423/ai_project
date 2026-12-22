@@ -11,6 +11,27 @@
 			}
 		},
 		{
+			"id": "splint",
+			"inputs": {
+				"wood": 3,
+				"cloth": 2
+			},
+			"outputs": {
+				"splint": 1
+			}
+		},
+		{
+			"id": "sniper_rifle",
+			"inputs": {
+				"rifle": 1,
+				"metal_plate": 10,
+				"scrap_metal": 8
+			},
+			"outputs": {
+				"sniper_rifle": 1
+			}
+		},
+		{
 			"id": "wood_club",
 			"inputs": {
 				"wood": 6

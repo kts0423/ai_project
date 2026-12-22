@@ -1,11 +1,11 @@
 ## 1인칭 손·무기 자세 확인용 캡처(개발용, 게임에 포함 안 됨): 월드 없이 플레이어만 놓고 무기 12종·맨손을 한 장에 모은다.
-## 실행: godot --path . res://tools/capture_hands.tscn -- --out=/경로/파일.png [--pose=rest|swing|reload|bow] [--only=id,…]
+## 실행: godot --path . res://tools/capture_hands.tscn -- --out=/경로/파일.png [--pose=rest|swing|reload|aim|bow] [--only=id,…]
 ## swing·reload는 동작 진행도별로 한 줄씩.
 extends Node3D
 
 const TILE := Vector2i(480, 270)
-const WEAPONS := ["", "knife", "pipe", "wood_club", "stone_axe", "fire_axe", "barbed_bat", "saw_bat", "spear", "pistol", "smg", "rifle", "shotgun", "bow"]
-const GUNS := ["pistol", "smg", "rifle", "shotgun"]
+const WEAPONS := ["", "knife", "pipe", "wood_club", "stone_axe", "fire_axe", "barbed_bat", "saw_bat", "spear", "pistol", "smg", "rifle", "sniper_rifle", "shotgun", "bow"]
+const GUNS := ["pistol", "smg", "rifle", "sniper_rifle", "shotgun"]
 
 var out := "user://hands.png"
 var pose := "rest"
@@ -52,6 +52,9 @@ func _ready() -> void:
 	elif pose == "reload":
 		steps = [0.0, 0.2, 0.4, 0.65, 0.8]
 		ids = ids.filter(func(id: String) -> bool: return GUNS.has(id))
+	elif pose == "aim":  # 총을 눈앞으로 올리는 세 순간
+		steps = [0.0, 0.5, 1.0]
+		ids = ids.filter(func(id: String) -> bool: return GUNS.has(id))
 	elif pose == "bow":  # 내린 활, 반쯤·다 당김, 쏜 뒤 새 화살을 거는 세 순간
 		steps = [0.0, 0.5, 1.0, 1.15, 1.4, 1.7]
 		ids = ["bow"]
@@ -68,6 +71,8 @@ func _ready() -> void:
 				vm._swing = p
 			elif pose == "reload":
 				vm._reload = p
+			elif pose == "aim":
+				vm.set_aim(p)
 			elif pose == "bow":
 				vm.set_bow(minf(p, 1.0), "stone_arrow")
 				if p > 1.0:

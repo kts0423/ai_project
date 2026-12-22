@@ -71,6 +71,8 @@ var _draw_blocked := false  # 그만둔 뒤에는 버튼을 뗐다가 다시 눌
 var _base_fov := 75.0
 const BOW_ZOOM := 0.8  # 다 당겼을 때 시야각 비율
 const BOW_WALK := 0.6
+var aiming := GunAim.new()  ## 총 겨누기·조준경
+var _was_scoped := false
 var _muzzle_light: OmniLight3D
 var _muzzle_flash: MeshInstance3D  # 총구 불꽃(잠깐 보이는 빛나는 덩어리)
 var _muzzle_light_left := 0.0
@@ -110,6 +112,8 @@ func _ready() -> void:
 	inventory.changed.connect(_on_inventory_changed)
 	stats = SurvivalStats.new()
 	stats.died.connect(_on_died)
+	stats.injured.connect(_on_injured)
+	stats.healed.connect(func(part: String) -> void: EventBus.notification.emit(L.t("부러진 다리가 다 나았습니다") if part == "leg" else L.t("부러진 팔이 다 나았습니다")))
 	gear.changed.connect(_on_gear_changed)
 	interact_ray.add_exception(self)
 	EventBus.ui_blocking_changed.connect(func(b: bool) -> void: _ui_blocking = b)
@@ -160,7 +164,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var rel: Vector2 = event.screen_relative
-		rotate_look(-rel.x * mouse_sensitivity, -rel.y * mouse_sensitivity)
+		var slow := look_scale()
+		rotate_look(-rel.x * mouse_sensitivity * slow, -rel.y * mouse_sensitivity * slow)
 	elif event.is_action_pressed("interact"):
 		try_interact()
 	elif event.is_action_pressed("attack") and pointer_ok(event) and not build.active:
@@ -208,9 +213,14 @@ func _physics_process(delta: float) -> void:
 		if not Input.is_action_pressed("attack"):
 			_attack_latched = false
 		attack_held = _attack_latched and not (_ui_blocking or stats.dead or build.active)
+		var free := not (_ui_blocking or stats.dead or build.active)
+		aiming.held = free and Input.is_action_pressed("build_menu")
+		aiming.hold_breath = free and Input.is_action_pressed("sprint")
 		if _ui_blocking:
 			cancel_draw()  # 창을 열면 쏘지 않고 내린다
 	_update_bow(delta)
+	aiming.update(self, delta)
+	_update_zoom(delta)
 	if attack_held and not stats.dead and not build.active and attack_cooldown_left <= 0.0 and can_auto_fire():
 		try_shoot()
 	if reload_left > 0.0:
@@ -239,12 +249,12 @@ func _physics_process(delta: float) -> void:
 	elif not is_on_floor():
 		velocity.y -= _gravity * delta
 	if _jump_requested and is_on_floor() and stats.spend_stamina(stats.jump_cost()):
-		velocity.y = jump_velocity
+		velocity.y = jump_velocity * stats.jump_multiplier()
 	_jump_requested = false
 
 	# 달리기: 앞으로 갈 때만, 시작에는 최소 스태미나 필요, 0이 되면 멈춤
 	var forward := input_dir.y > 0.0
-	if sprint_wanted and forward and not drawing:
+	if sprint_wanted and forward and not drawing and aiming.amount <= 0.0:
 		is_sprinting = stats.can_keep_sprinting() if is_sprinting else stats.can_start_sprint()
 	else:
 		is_sprinting = false
@@ -254,7 +264,7 @@ func _physics_process(delta: float) -> void:
 	if dir.length() > 1.0:
 		dir = dir.normalized()
 	var pace := stats.speed_multiplier() * gear.speed_multiplier()
-	var speed := (sprint_speed if is_sprinting else walk_speed) * pace * (BOW_WALK if drawing else 1.0)
+	var speed := (sprint_speed if is_sprinting else walk_speed) * pace * (BOW_WALK if drawing else lerpf(1.0, GunAim.WALK, aiming.amount))
 	if water.depth > 0.3:
 		speed = walk_speed * pace * water.speed_factor(is_sprinting) if water.swimming else speed * water.speed_factor(false)
 	var accel := ground_accel if is_on_floor() else air_accel
@@ -371,7 +381,8 @@ func _update_view_bob(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
-	view_model.visible = not stats.dead and not water.swimming
+	view_model.visible = not stats.dead and not water.swimming and not is_scoped()
+	view_model.set_aim(aiming.amount)
 	view_model.set_reload(1.0 - reload_left / _reload_time if is_reloading() else -1.0)
 	if view_model.bow != null:
 		view_model.set_bow(bow_draw, current_arrow())
@@ -384,7 +395,8 @@ func apply_stick_look(stick: Vector2, delta: float) -> void:
 	if stick == Vector2.ZERO:
 		return
 	var curved := stick * stick.length()
-	rotate_look(-curved.x * stick_speed * delta, -curved.y * stick_speed * delta)
+	var slow := look_scale()
+	rotate_look(-curved.x * stick_speed * delta * slow, -curved.y * stick_speed * delta * slow)
 
 
 ## 클릭이 게임 조작인가: 마우스가 잡혀 있거나(창 밖 클릭 아님) 게임패드 입력.
@@ -495,7 +507,9 @@ func try_shoot() -> Dictionary:
 		return {"fired": false}
 	var result := GameCommands.request_shoot(self)
 	if result.get("fired", false):
-		view_model.play_recoil(float(ItemDB.get_gun(equipped_id).get("recoil", 0.06)))
+		var recoil := float(ItemDB.get_gun(equipped_id).get("recoil", 0.06))
+		view_model.play_recoil(recoil)
+		aiming.kick(recoil)
 		_flash_muzzle()
 	return result
 
@@ -513,14 +527,33 @@ func _update_bow(delta: float) -> void:
 		if drawing:
 			loose_arrow()
 	elif drawing:
-		bow_draw = minf(1.0, bow_draw + delta / float(b["draw"]))
+		bow_draw = minf(1.0, bow_draw + delta / (float(b["draw"]) * stats.arm_slowdown()))
 		if bow_draw >= 1.0 and not stats.spend_stamina(float(b.get("hold_stamina", 0.0)) * delta):
 			cancel_draw()
 	elif not _draw_blocked and attack_cooldown_left <= 0.0:
 		drawing = not GameCommands.request_draw(self).is_empty()
 		_draw_blocked = not drawing
+
+
+## 활을 당기거나 총을 겨눈 만큼 시야각을 좁히고, 손떨림만큼 시점을 흔든다. 조준경은 눈을 대고 뗄 때 바로 바뀐다.
+func _update_zoom(delta: float) -> void:
 	var goal := lerpf(1.0, BOW_ZOOM, smoothstep(0.3, 1.0, bow_draw)) * _base_fov
-	camera.fov = lerpf(camera.fov, goal, 1.0 - exp(-12.0 * delta))
+	if aiming.amount > 0.0:
+		goal = aiming.fov(_base_fov, GunAim.spec(ItemDB.get_gun(equipped_id)))
+	var scoped := is_scoped()
+	camera.fov = goal if scoped or _was_scoped else lerpf(camera.fov, goal, 1.0 - exp(-12.0 * delta))
+	_was_scoped = scoped
+	camera.rotation = Vector3(aiming.sway.y, aiming.sway.x, 0.0)
+
+
+## 조준경을 들여다보고 있는가.
+func is_scoped() -> bool:
+	return aiming.is_scoped(GunAim.spec(ItemDB.get_gun(equipped_id)))
+
+
+## 확대해 볼 때는 같은 손놀림에 화면이 같은 만큼 움직이게 시점을 천천히 돌린다.
+func look_scale() -> float:
+	return tan(deg_to_rad(camera.fov) * 0.5) / tan(deg_to_rad(_base_fov) * 0.5) if aiming.amount > 0.0 else 1.0
 
 
 ## 당긴 만큼의 힘으로 쏜다. 날아가는 화살(덜 당겼으면 null).
@@ -636,6 +669,7 @@ func set_equipped(item_id: String) -> void:
 		return
 	cancel_reload()  # 무기를 바꾸면 재장전 취소(탄은 옮겨지지 않는다)
 	cancel_draw()
+	aiming.drop()
 	equipped_id = item_id
 	view_model.show_item(item_id)
 	EventBus.equipped_changed.emit(equipped_id)
@@ -655,9 +689,16 @@ func apply_damage(amount: float, bleed := false, infect := false, hit := "") -> 
 		infect = infect and gear.rng.randf() >= kept_out
 		_feel_block(res)
 	stats.take_damage(amount, bleed, infect)
+	stats.try_injure(hit, amount)
 	EventBus.player_damaged.emit(amount)
 	if infect and not was_infected and stats.is_infected() and not stats.dead:
 		EventBus.notification.emit(L.t("물렸습니다! 감염됐습니다. 항생제를 구하세요"))
+
+
+func _on_injured(part: String) -> void:
+	Sfx.play_ui("bone_crack")
+	_shake = maxf(_shake, 0.5)
+	EventBus.notification.emit(L.t("다리가 부러졌습니다! 부목을 대세요 (느려지고 달릴 수 없음)") if part == "leg" else L.t("팔이 부러졌습니다! 부목을 대세요 (조준이 흔들리고 손이 느려짐)"))
 
 
 ## 막은 소리와 닳음 알림.

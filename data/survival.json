@@ -55,6 +55,26 @@
 		"cold_hunger_multiplier": 1.4,
 		"heat_thirst_multiplier": 1.6
 	},
+	"injury": {
+		"_comment": "골절. causes: 맞은 방식 → 방어구가 막은 뒤 피해가 from이면 확률 0, full이면 1. parts: 부러지는 곳의 비중. heal_sec·splint_heal_sec: 다 나을 때까지. *_penalty: 부목·진통제가 있을 때 불편이 남는 비율. leg_*·arm_*: 부러진 채일 때의 배율",
+		"causes": {
+			"fall": {"from": 12, "full": 45, "parts": {"leg": 1}},
+			"slam": {"from": 16, "full": 70, "parts": {"leg": 1, "arm": 1}},
+			"rock": {"from": 14, "full": 60, "parts": {"leg": 2, "arm": 3}},
+			"crush": {"from": 14, "full": 60, "parts": {"leg": 1, "arm": 2}},
+			"blast": {"from": 25, "full": 90, "parts": {"leg": 1, "arm": 1}}
+		},
+		"heal_sec": 2400,
+		"splint_heal_sec": 480,
+		"sleep_heal_multiplier": 2.0,
+		"splint_penalty": 0.4,
+		"numb_penalty": 0.25,
+		"run_below": 0.25,
+		"leg_speed": 0.55,
+		"leg_jump": 0.6,
+		"arm_slowdown": 1.7,
+		"arm_strength": 0.65
+	},
 	"infection": {
 		"max": 100,
 		"start": 5,

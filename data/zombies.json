@@ -100,8 +100,8 @@
 			"night_speed_multiplier": 1.1,
 			"structure_damage_multiplier": 3.0,
 			"head_hitbox": {
-				"height": 1.95,
-				"radius": 0.3
+				"height": 2.08,
+				"radius": 0.2
 			}
 		},
 		"screamer": {
@@ -153,6 +153,10 @@
 			"infect_chance": 0.0,
 			"color": "#8f9a3a",
 			"scale": 1.2,
+			"head_hitbox": {
+				"height": 1.83,
+				"radius": 0.17
+			},
 			"spawn_weight": 4,
 			"loot": [
 				{
@@ -312,6 +316,10 @@
 			"infect_chance": 0.25,
 			"color": "#7a4a5a",
 			"scale": 1.18,
+			"head_hitbox": {
+				"height": 1.97,
+				"radius": 0.19
+			},
 			"spawn_weight": 0,
 			"loot": [
 				{"item": "tissue_sample", "chance": 1.0, "min": 2, "max": 3},
@@ -440,8 +448,8 @@
 				"height": 2.15
 			},
 			"head_hitbox": {
-				"height": 2.15,
-				"radius": 0.42
+				"height": 2.42,
+				"radius": 0.27
 			},
 			"loot": [
 				{

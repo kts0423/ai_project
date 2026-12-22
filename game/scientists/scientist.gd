@@ -22,7 +22,6 @@ const AIM_SEC := 0.35  # 내다본 뒤 첫 발까지 적어도 이만큼
 const NEAR_MISS := 1.3  # 총알이 머리에서 이 안으로 지나가면 휙 소리
 const ANIM_DISTANCE := 75.0
 const SHADOW_DISTANCE := 22.0
-const CROUCH_AT := 0.2  # 숙이기 동작에서 몸이 가장 낮은 순간(초)
 const FLASH_SEC := 0.05
 const STRIDE := 1.9
 
@@ -1060,7 +1059,7 @@ func _animate(delta: float, speed: float) -> void:
 	_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if far < SHADOW_DISTANCE else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if _oneshot != "":
 		if _anim.is_playing():
-			_anim.advance(dt * 1.6)
+			_anim.advance(dt)
 			return
 		_oneshot = ""
 	var m: Dictionary = ScientistDB.cfg()["model"]
@@ -1073,9 +1072,6 @@ func _animate(delta: float, speed: float) -> void:
 		_anim.speed_scale = clampf(speed / float(m["walk_ref"]), 0.7, 1.8)
 	elif crouched:
 		_play("crouch")
-		if _anim.current_animation_position >= CROUCH_AT:
-			return  # 가장 낮은 순간에서 멈춘다
-		dt = minf(dt, CROUCH_AT - _anim.current_animation_position + 0.001)
 	else:
 		_play("idle")
 	_anim.advance(dt)

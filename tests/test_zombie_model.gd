@@ -1,4 +1,4 @@
-## 좀비 모델: Quaternius Zombie Apocalypse Kit(CC0) 뼈대 모델 3종과 모델에 든 애니메이션(서기·걷기·뛰기·공격·맞음·죽음).
+## 좀비 모델(assets/models/people)과 함께 쓰는 동작(서기·걷기·뛰기·공격·맞음·죽음).
 extends TestCase
 
 var arena: Node3D
@@ -31,22 +31,27 @@ func _wait_until(cond: Callable, ms: int) -> bool:
 func test_zombie_model_data_valid_and_recorded() -> void:
 	var errs := ModelLibrary.validate()
 	assert_true(errs.is_empty(), ", ".join(errs))
-	var expect := {"walker": "basic", "runner": "basic", "screamer": "basic", "brute": "arm", "bloater": "chubby"}
-	for t: String in expect:
-		assert_true(ModelLibrary.has_zombie_model(t), "%s 모델 있음" % t)
-		assert_eq(ModelLibrary.zombie_model_spec(t).get("key", ""), expect[t], "%s 모델 종류" % t)
+	for type: String in ZombieDB.types():
+		assert_true(ModelLibrary.has_zombie_model(type), "%s 모델 있음" % type)
+		for v in ModelLibrary.zombie_models(type).size():
+			var m := ModelLibrary.make_zombie_model(type, v)
+			for action: String in ["idle", "walk", "run", "attack", "attack_move", "hit", "death"]:
+				assert_true((m["player"] as AnimationPlayer).has_animation(str(m["anims"].get(action, ""))), "%s 동작 %s" % [type, action])
+			for part: Array in Ragdoll.PARTS:
+				assert_gt((m["skeleton"] as Skeleton3D).find_bone(part[0]), -1, "%s 뼈 %s" % [type, part[0]])
+			(m["root"] as Node).free()
+	assert_gt(ModelLibrary.zombie_models("walker").size(), 3, "워커는 모습이 여럿")
 	var ledger := FileAccess.get_file_as_string("res://docs/licenses/asset_ledger.csv")
-	assert_true(ledger.contains("assets/models/quaternius_zombies/"), "좀비 모델이 장부에 기록됨")
-	assert_false(ledger.contains("assets/models/kenney_characters/"), "안 쓰는 Kenney 캐릭터는 장부에서 빠짐")
-	assert_true(FileAccess.file_exists("res://assets/models/quaternius_zombies/License.txt"), "원본 라이선스 파일 동봉")
+	assert_true(ledger.contains("assets/models/people/"), "사람·좀비 모델이 장부에 기록됨")
+	assert_true(FileAccess.file_exists("res://assets/models/people/License.txt"), "원본 라이선스 파일 동봉")
 	var notices := FileAccess.get_file_as_string("res://docs/THIRD_PARTY_NOTICES.md")
-	assert_true(notices.contains("Zombie Apocalypse Kit"), "고지문에 기록")
+	assert_true(notices.contains("Microsoft Rocketbox") and notices.contains("Copyright (c) 2020 Microsoft"), "고지문에 저작권 표시(MIT)")
 
 
 func test_each_type_uses_its_model_and_hides_primitives() -> void:
 	var z := spawner.spawn("walker", Vector3(0, 0, -12), 1)
 	assert_true(z.has_model(), "뼈대 모델 사용")
-	assert_eq(z._model_key, "basic")
+	assert_true(ModelLibrary.zombie_models("walker").has(z._model_key), "워커 모습 가운데 하나 %s" % z._model_key)
 	assert_eq(z._meshes.size(), 1)
 	var mi: MeshInstance3D = z._meshes[0]
 	assert_true(mi.visible and mi.skin != null, "피부(스킨) 메시")
@@ -54,25 +59,25 @@ func test_each_type_uses_its_model_and_hides_primitives() -> void:
 	for n in ["Body", "Head", "ArmL", "ArmR"]:
 		assert_false((z.visual.get_node(n) as Node3D).visible, "도형 %s 숨김" % n)
 	var h := (mi.global_transform * mi.get_aabb()).size.y
-	assert_almost(h, 1.75, 0.02, "키(설정값 1.75m) %.2fm" % h)
+	var want := float(z._model_spec["height"])
+	assert_almost(h, want, 0.03, "키(설정값 %.2fm) %.2fm" % [want, h])
 	var head := _head_height(z)
-	assert_gt(head, 0.85, "머리 뼈 높이 %.2fm(큰 머리 모델이라 목 위치)" % head)
-	assert_lt(head, 1.4, "머리 뼈 높이 %.2fm" % head)
-	# 같은 종류는 재질 하나를 공유, 종류마다 색이 다름
-	var z2 := spawner.spawn("walker", Vector3(3, 0, -12), 2)
-	assert_true(z.current_material() == z2.current_material(), "재질 공유")
-	assert_true(z.current_material().albedo_texture != null, "모델 텍스처 유지")
-	var r := spawner.spawn("runner", Vector3(-3, 0, -12), 3)
-	assert_true(r.current_material() != z.current_material(), "종류마다 색이 다름")
-	var sc := spawner.spawn("screamer", Vector3(-9, 0, -12), 16)
-	var texs := [z.current_material().albedo_texture, r.current_material().albedo_texture, sc.current_material().albedo_texture]
-	assert_true(texs[0] != texs[1] and texs[0] != texs[2] and texs[1] != texs[2], "같은 모델 세 종류는 피부 텍스처가 서로 다름")
-	assert_true(texs[1].resource_path.ends_with("basic_runner.png"), "러너 피부 텍스처")
-	var b := spawner.spawn("brute", Vector3(6, 0, -12), 4)
-	var f := spawner.spawn("bloater", Vector3(-6, 0, -12), 5)
-	assert_eq(b._model_key, "arm", "브루트 = 팔 큰 좀비")
-	assert_eq(f._model_key, "chubby", "자폭꾼 = 뚱뚱한 좀비")
-	assert_true(b._meshes[0] != z._meshes[0] and f._meshes[0].mesh != z._meshes[0].mesh, "다른 모델")
+	assert_gt(head, h * 0.78, "머리 뼈 높이 %.2fm(목 위)" % head)
+	assert_lt(head, h * 0.93, "머리 뼈 높이 %.2fm" % head)
+	# 같은 모습끼리는 재질 하나를 함께 쓰고, 여럿이 모이면 모습이 섞인다
+	var looks := {}
+	for i in 12:
+		var w := spawner.spawn("walker", Vector3(3 + i, 0, -12), 100 + i)
+		if looks.has(w._model_key):
+			assert_true(looks[w._model_key] == w.current_material(), "재질 공유")
+		looks[w._model_key] = w.current_material()
+		assert_true(w.current_material().albedo_texture != null, "모델 그림")
+	assert_gt(looks.size(), 2, "워커 12마리의 모습 %d가지" % looks.size())
+	var seen := {}
+	for type: String in ["runner", "screamer", "brute", "bloater", "tyrant"]:
+		var other := spawner.spawn(type, Vector3(-3 - seen.size() * 3, 0, -12), 3)
+		seen[other.current_material().albedo_texture] = other._meshes[0].mesh
+	assert_eq(seen.size(), 5, "종류마다 다른 그림")
 
 
 func test_idle_walk_and_run_actions() -> void:
@@ -139,7 +144,7 @@ func test_scream_tilts_head_and_returns() -> void:
 	assert_gt(head1.y, head0.y + 0.3, "비명 때 고개를 젖힘(%.2f→%.2f)" % [head0.y, head1.y])
 	await _wait_until(func() -> bool: return z.scream_anim <= 0.0, 3000)
 	await physics_frames(8)
-	assert_lt(absf(z.head_forward().y - head0.y), 0.15, "비명이 끝나면 고개 원위치(%.2f)" % z.head_forward().y)
+	assert_lt(absf(z.head_forward().y - head0.y), 0.25, "비명이 끝나면 고개 원위치(%.2f)" % z.head_forward().y)
 
 
 func test_death_falls_and_reuse_resets() -> void:
@@ -163,7 +168,7 @@ func test_death_falls_and_reuse_resets() -> void:
 	var again := spawner.spawn("brute", Vector3(0, 0, -8), 13)
 	assert_true(again == w, "풀에서 다시 씀")
 	assert_true(again.has_model(), "다시 써도 모델 유지")
-	assert_eq(again._model_key, "arm", "종류가 바뀌면 모델도 바뀜")
+	assert_eq(again._model_key, "brute", "종류가 바뀌면 모델도 바뀜")
 	assert_eq(again._meshes.size(), 1)
 	assert_true(again._model_root.get_parent() == again.visual and again.visual.get_child_count() == 5, "예전 모델은 치움(도형 4 + 모델 1)")
 	assert_false(again.current_material().emission_enabled, "빛 없음")

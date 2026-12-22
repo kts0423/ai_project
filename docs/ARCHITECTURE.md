@@ -194,6 +194,8 @@ flowchart LR
 - **겨누기**: [`GunAim`](../game/player/gun_aim.gd)이 총을 올린 정도와 손떨림을 계산합니다. 손떨림은 카메라 각도에 직접 더하므로 조준경 가운데가 언제나 탄이 가는 곳입니다.
 - **1인칭 손**: 쥐는 자세마다 팔 모델이 하나씩 있고(`tools/art/make_player_arms.py`가 거리 함수로 빚음), [`ArmMesh`](../game/art/arm_mesh.gd)가 손목에서 잰 거리로 살·장갑·소매를 나눠 재질을 입힙니다.
 - **손에 드는 물건·소품 모델**: 공개 스캔 모델을 `tools/art/build_held.gd`·`build_props.gd`가 합치고 삼각형을 줄여 `assets/models/held`·`props`에 저장합니다. 상자·소품의 조립은 `data/models.json`에 적습니다.
+- **사람 모델**: 좀비·생존자·과학자 24명이 뼈 28개짜리 같은 뼈대를 씁니다. `tools/art/people/`이 공개 모델의 뼈를 줄이고 텍스처를 한 장으로 모으고, 좀비는 체형과 피부를 바꿉니다. 뼈대가 같아서 동작 파일 하나(`anims.glb`)를 모두가 나눠 쓰고, [`People`](../game/art/people.gd)이 모델·재질·손에 든 물건을 붙입니다.
+- **버려진 차량**: `tools/art/build_vehicles.py`가 차체·창틀·바퀴를 도형으로 쌓고, 칠·녹·흙먼지·구석 그늘을 텍스처 한 벌로 굽습니다. 차마다 메시와 재질이 하나뿐이라 그리기 호출이 적습니다.
 - **벽·기계 겉면**: [`SurfaceMaterials`](../game/art/surface_materials.gd)가 사진 무늬와 요철을 물체 기준 투영으로 입힙니다. 기계는 색만 정하면 칠한 금속·나무·천 겉면 가운데 하나가 됩니다. 설정의 화면 효과를 끄면 요철을 읽지 않습니다.
 
 ## 8-1. 풍경 그리기

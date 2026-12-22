@@ -3,7 +3,6 @@ class_name SurvivorDB
 extends RefCounted
 
 const PATH := "res://data/survivors.json"
-const MODEL_DIR := "res://assets/models/"
 
 static var _cfg: Dictionary = {}
 
@@ -61,7 +60,7 @@ static func validate() -> PackedStringArray:
 		return PackedStringArray(["파일 없음 " + PATH])
 	for id: String in characters():
 		var ch := character(id)
-		if not ResourceLoader.exists(MODEL_DIR + str(ch.get("scene", ""))):
+		if not People.exists(str(ch.get("model", ""))):
 			errors.append("모델 없음: %s" % id)
 		if str(ch.get("name", "")) == "":
 			errors.append("이름 없음: %s" % id)

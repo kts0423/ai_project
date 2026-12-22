@@ -77,8 +77,8 @@ func test_data_valid_and_pick_covers_roles() -> void:
 		sv.free()
 	assert_eq(seen_chars.size(), 4, "모델 넷 모두 나옴")
 	var ledger := FileAccess.get_file_as_string("res://docs/licenses/asset_ledger.csv")
-	assert_true(ledger.contains("assets/models/quaternius_survivors/"), "사람 모델이 에셋 장부에 기록됨")
-	assert_true(FileAccess.file_exists("res://assets/models/quaternius_survivors/License.txt"), "원본 라이선스 파일 함께 둠")
+	assert_true(ledger.contains("assets/models/people/"), "사람 모델이 에셋 장부에 기록됨")
+	assert_true(FileAccess.file_exists("res://assets/models/people/License.txt"), "원본 라이선스 파일 함께 둠")
 	# 잘못된 데이터는 잡아낸다
 	var good := SurvivorDB.cfg()
 	var bad := good.duplicate(true)
@@ -99,14 +99,13 @@ func test_models_keep_one_pistol_and_have_actions() -> void:
 		var root: Node3D = m["root"]
 		var visible_meshes: Array = []
 		for n in root.find_children("*", "MeshInstance3D", true, false):
-			if (n as MeshInstance3D).visible:
+			if (n as MeshInstance3D).visible and n != m["hair"]:
 				visible_meshes.append(n.name)
 		assert_eq(visible_meshes.size(), 2, "%s: 몸 + 권총만 보임 %s" % [id, visible_meshes])
-		assert_true(m["weapon"] != null and (m["weapon"] as Node).name == "Pistol", id + " 권총")
+		assert_true(m["weapon"] != null and (m["weapon"] as Node).name == "pistol", id + " 권총")
 		var anims: Dictionary = m["anims"]
 		for action in ["idle", "wave", "yes", "no"]:
-			assert_true(anims.has(action), "%s 동작 %s" % [id, action])
-		assert_eq(anims.get("idle"), "Idle_Gun", "총 든 서기")
+			assert_true((m["player"] as AnimationPlayer).has_animation(str(anims.get(action))), "%s 동작 %s" % [id, action])
 		var ap: AnimationPlayer = m["player"]
 		assert_eq(ap.get_animation(anims["idle"]).loop_mode, Animation.LOOP_LINEAR, "서기 반복")
 		assert_eq(ap.get_animation(anims["wave"]).loop_mode, Animation.LOOP_NONE, "손 흔들기는 한 번")

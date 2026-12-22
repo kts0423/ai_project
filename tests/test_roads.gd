@@ -325,12 +325,18 @@ func test_town_assets_recorded_and_loadable() -> void:
 	var ledger := FileAccess.get_file_as_string("res://docs/licenses/asset_ledger.csv")
 	assert_true(FileAccess.file_exists("res://assets/models/quaternius_town/License.txt"), "원본 라이선스 동봉")
 	var files := 0
-	for f in DirAccess.get_files_at("res://assets/models/quaternius_town") + DirAccess.get_files_at("res://assets/models/quaternius_army"):
+	for f in DirAccess.get_files_at("res://assets/models/quaternius_town"):
 		if not f.ends_with(".gltf"):
 			continue
 		files += 1
 		assert_true(ledger.contains(f.get_basename() + " ") or ledger.contains(f.get_basename() + " .gltf"), "장부에 %s" % f)
-	assert_eq(files, 11, "마을·차량 모델 9개, 군용 모델 2개")
+	assert_eq(files, 7, "마을 소품 모델 7개")
+	for id: String in ["car_pickup", "car_truck", "army_truck", "army_pickup"]:
+		assert_true(ledger.contains(id), "장부에 %s" % id)
+		var parts := ModelLibrary.container_parts(id, LootDB.container_def(id)["size"])
+		assert_true(parts.size() == 1 and parts[0]["material"] != null, "%s: 메시 하나와 구운 재질" % id)
+		var size: Vector3 = LootDB.container_def(id)["size"]
+		assert_true((ModelLibrary.parts_aabb(parts).size - size).length() < 0.2, "%s: 모델과 충돌 상자 크기가 같음" % id)
 	assert_true(ledger.contains("zombie_atlas_muted.png") and ledger.contains("asphalt_01_diff_1k.jpg"), "장부에 팔레트·아스팔트")
 	for model: String in ModelLibrary.cfg.get("props", {}):
 		if not model.begins_with("_"):

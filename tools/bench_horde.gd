@@ -1,5 +1,5 @@
 ## 호드 렌더링·처리 측정(개발용, 게임에 포함 안 됨).
-## 실행: godot --path . res://tools/bench_horde.tscn -- --count=120 [--at=x,z] [--lod=1.0] [--hour=22] [--yaw=-90] [--specials=1] [--quality=low|medium|high] [--scale=0.75] [--fsr=0]
+## 실행: godot --path . res://tools/bench_horde.tscn -- --count=120 [--at=x,z] [--frames=600] [--lod=1.0] [--hour=22] [--yaw=-90] [--specials=1] [--quality=low|medium|high] [--scale=0.75] [--fsr=0]
 ## (--at: 시작 위치, 예: 숲 96,-32 / 첫 마을 거리 103,-53. --lod: 메시 LOD 기준 픽셀. --hour: 시각(밤 가로등 측정). --yaw: 바라볼 방향(도))
 ## --specials=1: 최종 습격 비율로 산성꾼·철갑꾼을 섞고 폭군 2마리를 더한다(끄면 v0.30과 같은 구성).
 ## 오픈월드 시작 지점에서 좀비 count마리를 6~70m 둘레에 만들고(습격 좀비처럼 다가옴) 600프레임을 잰다.
@@ -8,6 +8,7 @@
 extends Node
 
 var count := 120
+var frames := 600
 var at := Vector2.INF
 var hour := 10.0
 var yaw := 0.0
@@ -25,6 +26,8 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--count="):
 			count = int(arg.substr(8))
+		elif arg.begins_with("--frames="):
+			frames = int(arg.substr(9))
 		elif arg.begins_with("--lod="):
 			get_viewport().mesh_lod_threshold = float(arg.substr(6))
 		elif arg.begins_with("--at="):
@@ -95,7 +98,7 @@ func _ready() -> void:
 	var phys := 0.0
 	var cpu_r := 0.0
 	var gpu_r := 0.0
-	var n := 600
+	var n := frames
 	get_tree().physics_frame.connect(_on_physics_frame)
 	get_tree().process_frame.connect(_close_tick)
 	_last_us = Time.get_ticks_usec()

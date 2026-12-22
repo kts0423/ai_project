@@ -88,7 +88,8 @@ func test_data_valid_and_ordinary_zombies_have_no_skills() -> void:
 	for t: String in ["spitter", "armored", "tyrant"]:
 		var z := _spawn(t, Vector3(0, 0.05, -20))
 		assert_true(z.has_model(), "%s 모델" % t)
-		assert_gt(z._attachments.size(), 0, "%s 장식" % t)
+		assert_eq(z._attachments.size() > 0, t == "spitter", "%s 장식" % t)
+		assert_eq(z._armor_mesh != null, t == "armored", "%s 방어판" % t)
 		assert_false(str(z.cfg.get("hint", "")).is_empty(), "%s 대처법" % t)
 		z.deactivate()
 	for t: String in ["walker", "runner", "brute", "screamer", "bloater"]:
@@ -204,17 +205,15 @@ func test_armor_breaks_and_plates_disappear() -> void:
 	var z := _spawn("armored", Vector3(0, 0.05, -6))
 	_freeze(z)
 	z.health = 10000.0
-	var plates := z._attachments.filter(func(a: Node3D) -> bool: return a.has_meta("armor"))
-	assert_gt(plates.size(), 0)
-	assert_true(plates[0].visible)
+	assert_true(z._armor_mesh.visible)
 	var through := z.take_damage(300.0, player)
 	assert_almost(through, 120.0, 0.01, "판이 남은 만큼만 막음(180)")
 	assert_eq(z.skills.armor, 0.0)
-	assert_false(plates[0].visible, "부서진 판은 사라짐")
+	assert_false(z._armor_mesh.visible, "부서진 판은 사라짐")
 	assert_almost(z.take_damage(50.0, player), 50.0, 0.01, "그 뒤로는 그대로")
 	z.deactivate()
 	var again := _spawn("armored", Vector3(0, 0.05, -6))
-	assert_true(again == z and again._attachments[0].visible and again.skills.armor == 180.0, "다시 쓰면 새 판")
+	assert_true(again == z and again._armor_mesh.visible and again.skills.armor == 180.0, "다시 쓰면 새 판")
 
 
 func test_shooting_armored_body_and_head() -> void:

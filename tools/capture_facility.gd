@@ -1,5 +1,5 @@
 ## 큰 시설 화면 확인용 캡처(개발용, 게임에 포함 안 됨).
-## 실행: godot --path . --resolution 1280x720 res://tools/capture_facility.tscn -- --out=/경로 [--only=이름,…] [--seed=N] [--hour=10] [--lang=en] [--garrison] [--kind=power_plant|research_lab|metro|outpost] [--on(발전기·발전소·배양이 도는 모습)] [--breaker(연구시설 비상 전원만 켠 모습)] [--light(손전등)]
+## 실행: godot --path . --resolution 1280x720 res://tools/capture_facility.tscn -- --out=/경로 [--only=이름,…] [--seed=N] [--hour=10] [--lang=en] [--garrison] [--kind=power_plant|research_lab|metro|outpost] [--on(발전기·발전소·배양이 도는 모습)] [--breaker(연구시설 비상 전원만 켠 모습)] [--light(손전등)] [--horde(카메라로 몰려오는 좀비 무리)]
 extends Node
 
 ## 이름: [눈 x, 눈 z, 눈 높이, 볼 x, 볼 z, 볼 높이] (시설 기준)
@@ -123,6 +123,10 @@ var f: Dictionary
 var torch := false
 
 
+var horde := false
+const HORDE := ["walker", "runner", "walker", "brute", "soldier", "walker", "screamer", "bloater", "worker", "armored", "walker", "spitter"]
+
+
 func _ready() -> void:
 	var hour := 10.0
 	var garrison := false
@@ -151,6 +155,8 @@ func _ready() -> void:
 			breaker = true
 		elif a == "--light":
 			torch = true
+		elif a == "--horde":
+			horde = true
 	DirAccess.make_dir_recursive_absolute(out)
 	DevMode.forced = false
 	WorldTime.time_scale = 0.0
@@ -278,6 +284,15 @@ func _view(n: String, v: Array) -> void:
 			break
 	if (world.get_node("ZombieSpawner") as ZombieSpawner).enabled:
 		for i in 400:
+			await get_tree().physics_frame
+	if horde:
+		var sp: ZombieSpawner = world.get_node("ZombieSpawner")
+		var fwd := -cam.global_basis.z.slide(Vector3.UP).normalized()
+		for i in HORDE.size():
+			var p := cam.global_position + fwd * (6.5 + float(i / 4) * 2.6) + cam.global_basis.x * ((i % 4 - 1.5) * 1.9 + float(i / 4) * 0.5)
+			p.y = f["pad_h"] + 0.1
+			sp.spawn(HORDE[i], p, 40 + i).face(cam.global_position)
+		for i in 45:
 			await get_tree().physics_frame
 	if n == "shop":  # 거래 창이 열린 모습
 		(world.get_node("HUD") as CanvasLayer).visible = true

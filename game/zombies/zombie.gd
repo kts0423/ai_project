@@ -91,7 +91,7 @@ var _head_base: Transform3D
 var _model_root: Node3D = null
 var _model_key := ""
 var _model_spec: Dictionary = {}  # 모델 설정(걷기·뛰기 기준 속도 포함)
-var _model_src_mat: Material = null  # 모델 원래 재질(텍스처). 종류 색·빛남은 이것을 복사해 입힌다.
+var _armor_mesh: MeshInstance3D = null  # 부서지는 방어판(철갑꾼)
 var _prim_meshes: Array[MeshInstance3D] = []
 var _anim_names: Dictionary = {}  # 동작(idle, walk, run, attack, attack_move, hit, death) -> 모델 안 애니메이션 이름
 var _oneshot := ""  # 한 번 재생 중인 동작(공격·맞음·죽음). 끝나면 걷기·서기로 돌아간다.
@@ -141,7 +141,7 @@ func activate(p_type: String, pos: Vector3, seed_value: int = 0) -> void:
 	home = pos
 	velocity = Vector3.ZERO
 	visual.rotation = Vector3.ZERO
-	_ensure_model()
+	_ensure_model(seed_value)
 	_reset_pose()
 	visual.scale = base_visual_scale()
 	_base_color = Color.from_string(str(cfg.get("color", "#5d7a4a")), Color.DARK_OLIVE_GREEN)
@@ -372,31 +372,35 @@ func refresh_look() -> void:
 
 ## 종류에 맞는 뼈대 모델을 붙인다(풀에서 다른 종류로 다시 쓰면 모델을 바꾼다). 모델이 없으면 도형 몸.
 ## 도형 팔·머리 노드는 숨긴 채 가까이(ANIM_FULL_RATE_DISTANCE)에서만 계산한다(도형 모드와 같은 시험이 돌도록).
-func _ensure_model() -> void:
-	var ms := ModelLibrary.zombie_model_spec(type_id)
+func _ensure_model(pick := 0) -> void:
+	var variant := absi(hash(pick)) if pick != 0 else get_index()
+	var kept := ModelLibrary.zombie_models(type_id).find(_model_key)
+	if kept >= 0 and _anim != null:  # 풀에서 같은 종류로 다시 쓰면 모습도 그대로(모델을 새로 만들지 않는다)
+		variant = kept
+	var ms := ModelLibrary.zombie_model_spec(type_id, variant)
 	var key := str(ms.get("key", ""))
 	for a in _attachments:
 		a.free()
 	_attachments.clear()
-	_swap_model(ms, key)
+	_swap_model(ms, key, variant)
 	if _anim != null:
 		_attachments.assign(ModelLibrary.attach_zombie_parts(type_id, _model_root, _meshes[0], _skel))
 
 
 ## 방어판 모양을 보이거나 숨긴다(부서지면 떨어져 나간다).
 func show_armor(on: bool) -> void:
-	for a in _attachments:
-		if a.has_meta("armor"):
-			a.visible = on
+	if _armor_mesh != null:
+		_armor_mesh.visible = on
 
 
-func _swap_model(ms: Dictionary, key: String) -> void:
+func _swap_model(ms: Dictionary, key: String, variant: int) -> void:
 	if key == _model_key and (key == "" or _anim != null):
 		return
 	if _model_root != null:
 		visual.remove_child(_model_root)
 		_model_root.free()
 	_model_root = null
+	_armor_mesh = null
 	_anim = null
 	_skel = null
 	_model_key = ""
@@ -405,7 +409,7 @@ func _swap_model(ms: Dictionary, key: String) -> void:
 		m.visible = true
 	if key == "":
 		return
-	var model := ModelLibrary.make_zombie_model(type_id)
+	var model := ModelLibrary.make_zombie_model(type_id, variant)
 	if model.is_empty():
 		return
 	_model_root = model["root"]
@@ -414,7 +418,7 @@ func _swap_model(ms: Dictionary, key: String) -> void:
 		m.visible = false
 	_meshes.clear()
 	_meshes.append(model["mesh"])
-	_model_src_mat = (model["mesh"] as MeshInstance3D).mesh.surface_get_material(0)
+	_armor_mesh = model["armor"]
 	_anim = model["player"]
 	_skel = model["skeleton"]
 	_anim_names = model["anims"]
@@ -551,7 +555,7 @@ func head_forward() -> Vector3:
 
 func _set_look(glow: Color) -> void:
 	if _anim != null:
-		var mm := ModelLibrary.zombie_material(type_id, _model_src_mat, glow)
+		var mm := ModelLibrary.zombie_material(type_id, _model_key, glow)
 		for mi in _meshes:
 			mi.material_override = mm
 		return

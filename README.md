@@ -95,6 +95,6 @@ GitHub에서는 [Actions](https://github.com/kts0423/ai_project/actions/workflow
 - 멀티플레이는 없습니다. 상태 변경을 한곳으로 모아 둔 구조까지만 준비돼 있습니다.
 
 ## 라이선스
-- 모델·텍스처: Poly Haven, Quaternius(**CC0**). 글꼴: Noto Sans KR(**SIL OFL 1.1**). 엔진: Godot(**MIT**).
+- 모델·텍스처: Poly Haven, Quaternius(**CC0**), 사람은 Microsoft Rocketbox(**MIT**). 글꼴: Noto Sans KR(**SIL OFL 1.1**). 엔진: Godot(**MIT**).
 - 출처·해시·확인 날짜는 [`asset_ledger.csv`](docs/licenses/asset_ledger.csv), 고지문은 [`THIRD_PARTY_NOTICES.md`](docs/THIRD_PARTY_NOTICES.md)에 있습니다.
 - 효과음·음악은 `tools/gen_sfx.py`·`tools/gen_music.py`로 합성했고, 아이템 아이콘은 `tools/gen_item_icons.gd`로 만들었습니다.

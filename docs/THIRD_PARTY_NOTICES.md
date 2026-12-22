@@ -19,4 +19,34 @@ CC0이라 고지 의무는 없지만 감사의 뜻으로 적는다. https://poly
 사용 목록과 제작자: docs/licenses/asset_ledger.csv (assets/textures/의 polyhaven, ground, grass, nature, hands, held, props와 assets/models/의 nature, held, props)
 
 ## Quaternius 모델 (CC0 1.0, 출처 표기 의무 없음)
-Zombie Apocalypse Kit (March 2024), quaternius.com. 원본 라이선스: assets/models/quaternius_zombies/License.txt (좀비), assets/models/quaternius_town/License.txt (차량·거리 소품), assets/models/quaternius_army/License.txt (군용 차량), assets/models/quaternius_survivors/License.txt (생존자 4명)
+Zombie Apocalypse Kit (March 2024), quaternius.com. 원본 라이선스: assets/models/quaternius_town/License.txt (거리 소품)
+
+## Microsoft Rocketbox 사람 모델·동작 (MIT)
+https://github.com/microsoft/Microsoft-Rocketbox. 좀비·생존자·과학자·경비의 몸과 동작(고쳐서 씀). 원문: assets/models/people/License.txt
+
+```
+MIT License
+
+Copyright (c) 2020 Microsoft
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## Quaternius Universal Animation Library (CC0 1.0)
+맞기·쓰러지기·숙이기 동작 3개(고쳐서 씀). quaternius.com

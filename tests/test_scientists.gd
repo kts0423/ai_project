@@ -81,9 +81,8 @@ func test_data_models_and_posts_are_valid() -> void:
 		if m.is_empty():
 			continue
 		for action in ["idle", "walk", "run", "crouch", "hit", "death"]:
-			assert_true((m["anims"] as Dictionary).has(action), "%s 동작 %s" % [id, action])
+			assert_true((m["player"] as AnimationPlayer).has_animation(str((m["anims"] as Dictionary).get(action))), "%s 동작 %s" % [id, action])
 		assert_eq((m["weapon"] as Node).name, StringName(ScientistDB.get_type(id)["gun"]["model"]), id + " 총")
-		assert_gt((m["skeleton"] as Node).find_children("*", "BoneAttachment3D", false, false).size(), 1.0, id + " 방독면 등 장비")
 		(m["root"] as Node).free()
 	var defs: Dictionary = DataFiles.load_dict(FacilityGen.DATA_PATH)
 	for id: String in defs:

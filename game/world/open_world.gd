@@ -157,6 +157,18 @@ func _selfcheck_facility() -> String:
 	return "OK(%d facility, %d containers)" % [list.size(), boxes]
 
 
+## 볼거리 점검: 종류마다 하나 이상 있고, 상자 모델과 발견 소리가 내보낸 파일에 들어 있는지.
+func _selfcheck_places() -> String:
+	var errors := PlaceGen.validate()
+	var list := chunks.gen.places()
+	var kinds := {}
+	for f: Dictionary in list:
+		kinds[f["kind"]] = true
+	if not errors.is_empty() or kinds.size() < 5 or PlaceSystem.find(get_tree()) == null:
+		return "FAIL(%d places, %d kinds: %s)" % [list.size(), kinds.size(), ", ".join(errors)]
+	return "OK(%d places, %d kinds)" % [list.size(), kinds.size()]
+
+
 ## 지하철 점검: 노선·역이 시설 수만큼 있고, 역·옆방의 상자 모델과 열차 소리가 내보낸 파일에 들어 있는지.
 func _selfcheck_metro() -> String:
 	var map := chunks.gen.metro()
@@ -453,6 +465,7 @@ func _run_selfcheck() -> void:
 	var lang_result := _selfcheck_lang()
 	var world_result := _selfcheck_world()
 	var facility_result := _selfcheck_facility()
+	var places_result := _selfcheck_places()
 	var scientists_result := _selfcheck_scientists()
 	var animals_result := _selfcheck_animals()
 	var metro_result := _selfcheck_metro()
@@ -488,6 +501,7 @@ func _run_selfcheck() -> void:
 		"lang=%s" % lang_result,
 		"world=%s" % world_result,
 		"facility=%s" % facility_result,
+		"places=%s" % places_result,
 		"scientists=%s" % scientists_result,
 		"animals=%s" % animals_result,
 		"metro=%s" % metro_result,
@@ -507,7 +521,7 @@ func _run_selfcheck() -> void:
 	var ok: bool = player.is_on_floor() and ItemDB.get_all_ids().size() > 0 \
 		and ItemDB.load_errors.is_empty() and CraftingDB.load_errors.is_empty() and LootDB.load_errors.is_empty() \
 		and StructureDB.load_errors.is_empty() and build_result.begins_with("OK") \
-		and MachineDB.load_errors.is_empty() and factory_result.begins_with("OK") and raid_result.begins_with("OK") and Sfx.validate().is_empty() and art_result.begins_with("OK") and progress_result.begins_with("OK") and input_result.begins_with("OK") and lang_result.begins_with("OK") and world_result.begins_with("OK") and facility_result.begins_with("OK") and scientists_result.begins_with("OK") and animals_result.begins_with("OK") and metro_result.begins_with("OK") and lamps_result.begins_with("OK") and grass_result.begins_with("OK") and music_result.begins_with("OK") and survivors_result.begins_with("OK") and buildings_result.begins_with("OK") and endgame_result.begins_with("OK") and farm_result.begins_with("OK") and power_result.begins_with("OK") \
+		and MachineDB.load_errors.is_empty() and factory_result.begins_with("OK") and raid_result.begins_with("OK") and Sfx.validate().is_empty() and art_result.begins_with("OK") and progress_result.begins_with("OK") and input_result.begins_with("OK") and lang_result.begins_with("OK") and world_result.begins_with("OK") and facility_result.begins_with("OK") and places_result.begins_with("OK") and scientists_result.begins_with("OK") and animals_result.begins_with("OK") and metro_result.begins_with("OK") and lamps_result.begins_with("OK") and grass_result.begins_with("OK") and music_result.begins_with("OK") and survivors_result.begins_with("OK") and buildings_result.begins_with("OK") and endgame_result.begins_with("OK") and farm_result.begins_with("OK") and power_result.begins_with("OK") \
 		and chunks.chunks.size() >= 9 and nav_ok and spawner.active_count() > 0 and buildings > 0
 	lines.append("RESULT=%s" % ("PASS" if ok else "FAIL"))
 	var text := "\n".join(lines)

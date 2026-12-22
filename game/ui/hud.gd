@@ -150,7 +150,7 @@ func _build() -> void:
 	_place(compass, Vector2(0.5, 0), Rect2(-230, 14, 460, 30))
 	root.add_child(compass)
 
-	_place(map_screen, Vector2(0.5, 0.5), Rect2(-328, -352, 656, 704))
+	_place(map_screen, Vector2(0.5, 0.5), Rect2(-306, -352, 612, 704))
 	map_screen.z_index = 5
 	root.add_child(map_screen)
 
@@ -1112,6 +1112,8 @@ func _refresh_inv_detail() -> void:
 	_inv_detail.text = "%s  x%d" % [ItemDB.get_display_name(s["id"]), s["count"]] if s != null else ""
 	if s != null:
 		_inv_detail.text += "   " + L.t("[%s] 버리기") % InputSetup.key_text("drop_item")
+		if s["id"] == GameCommands.STASH_NOTE:
+			_inv_detail.text += "\n" + L.t("읽으면(더블클릭) 숨긴 물건의 자리가 지도에 표시됩니다")
 	if s != null and s.has("dur"):
 		_inv_detail.text += L.t("  내구도 %d/%d") % [int(s["dur"]), ItemDB.get_max_durability(s["id"])]
 	if s != null and not ItemDB.get_wear(s["id"]).is_empty():
@@ -1251,6 +1253,10 @@ func _process(delta: float) -> void:
 		var zone := SafeZone.find(get_tree())
 		_zone_label.text = zone.hud_text() if zone != null else ""
 		_zone_label.visible = not _zone_label.text.is_empty()
+		var places := PlaceSystem.find(get_tree())
+		if places != null and places.current_gen() != null and pl is Player:
+			var here := (pl as Player).global_position
+			compass.set_marks(places.compass_marks(places.current_gen(), Vector2(here.x, here.z)))
 		_tint(_zone_label, Color("ff7a5c") if zone != null and zone.hostile_left > 0.0 else Color("9fe08a"))
 		# 최종 목표 남은 시간·부품 수
 		var eg := get_tree().get_first_node_in_group(Endgame.GROUP) as Endgame

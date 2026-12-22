@@ -8,7 +8,7 @@ signal remaining_changed(node: ResourceNode)
 signal felled(node: ResourceNode, dir: Vector3)
 
 @export var node_id := ""
-@export_enum("tree", "rock", "iron", "sulfur", "scrap", "bush") var kind := "tree"
+@export_enum("tree", "rock", "iron", "sulfur", "scrap", "bush", "barrel", "potato_plant") var kind := "tree"
 ## true면 모양을 스스로 만들지 않는다(청크가 MultiMesh로 한꺼번에 그림).
 @export var external_visual := false
 ## 크기 배율(청크가 모양과 같은 배율을 줘서 충돌 크기가 보이는 크기와 맞게 한다).
@@ -353,6 +353,18 @@ func _build_shape() -> void:
 			shape.radius = 0.6
 			col.shape = shape
 			col.position.y = 0.5
+		"barrel":
+			var shape := CylinderShape3D.new()
+			shape.radius = 0.31 * size_scale
+			shape.height = 0.9 * size_scale
+			col.shape = shape
+			col.position.y = 0.45 * size_scale
+		"potato_plant":
+			var shape := CylinderShape3D.new()
+			shape.radius = 0.45
+			shape.height = 0.7
+			col.shape = shape
+			col.position.y = 0.35
 	if not external_visual:
 		var variants := visual_variants(kind)
 		for part: Dictionary in variants[ModelLibrary.variant_index(node_id, variants.size())]:

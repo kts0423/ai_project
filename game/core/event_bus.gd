@@ -37,6 +37,8 @@ signal structure_upgraded(piece: Node)
 ## 아늑한 집에 들어섬(아늑함 0~100)
 signal came_home(comfort: float)
 signal container_looted
+## 작은 볼거리를 발견함(PlaceSystem)
+signal place_found(place_id: String)
 ## 첫 목표 안내가 바뀜(HUD).
 signal objective_changed
 ## 좀비.

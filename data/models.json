@@ -32,11 +32,36 @@
 					{"shape": "box", "size": [0.07, 0.07, 1.3], "pos": [-0.3, 0.2, 0.3], "rot_deg": [-12, 78, 0], "coat": "paint", "color": "#5f5a50"}
 				]}
 			]}
+		],
+		"barrel": [
+			{"parts": [{"mesh": "props/drum"}], "height": 0.92},
+			{"parts": [{"mesh": "props/drum_red"}], "height": 0.92}
+		],
+		"potato_plant": [
+			{"tree": "bush", "seed": 3, "height": 0.7}
 		]
 	},
 	"containers": {
 		"_comment": "파밍 상자(data/loot.json containers의 종류). 모델 앞(+Z)이 상자 앞. 상자 크기에 맞춰 늘이고 줄인다.",
 		"cabinet": {"parts": [{"mesh": "props/cabinet"}]},
+		"backpack": {"parts": [{"primitive": [
+			{"shape": "box", "size": [0.38, 0.46, 0.22], "pos": [0, 0.24, 0], "color": "#5b6a3e", "roughness": 0.95},
+			{"shape": "box", "size": [0.4, 0.14, 0.25], "pos": [0, 0.5, 0.01], "rot_deg": [6, 0, 0], "color": "#4c5a34", "roughness": 0.95},
+			{"shape": "box", "size": [0.26, 0.2, 0.08], "pos": [0, 0.15, 0.14], "color": "#66754a", "roughness": 0.95},
+			{"shape": "box", "size": [0.09, 0.24, 0.14], "pos": [0.22, 0.15, 0], "color": "#53613a", "roughness": 0.95},
+			{"shape": "box", "size": [0.09, 0.24, 0.14], "pos": [-0.22, 0.15, 0], "color": "#53613a", "roughness": 0.95},
+			{"shape": "cylinder", "top_radius": 0.075, "height": 0.46, "segments": 14, "pos": [0, 0.62, 0], "rot_deg": [0, 0, 90], "color": "#8a7a56", "roughness": 1.0},
+			{"shape": "box", "size": [0.03, 0.34, 0.012], "pos": [0.1, 0.4, 0.14], "color": "#2b2a22"},
+			{"shape": "box", "size": [0.03, 0.34, 0.012], "pos": [-0.1, 0.4, 0.14], "color": "#2b2a22"}
+		]}]},
+		"cooler": {"parts": [{"primitive": [
+			{"shape": "box", "size": [0.68, 0.32, 0.4], "pos": [0, 0.16, 0], "color": "#3f7fa6", "roughness": 0.55},
+			{"shape": "box", "size": [0.72, 0.09, 0.44], "pos": [0, 0.36, 0], "color": "#e6e4da", "roughness": 0.6},
+			{"shape": "box", "size": [0.12, 0.05, 0.02], "pos": [0, 0.33, 0.23], "color": "#c9c7bd"},
+			{"shape": "box", "size": [0.03, 0.16, 0.06], "pos": [0.35, 0.24, 0], "color": "#c9c7bd"},
+			{"shape": "box", "size": [0.03, 0.16, 0.06], "pos": [-0.35, 0.24, 0], "color": "#c9c7bd"}
+		]}]},
+		"stash": {"parts": [{"mesh": "props/wood_chest"}]},
 		"fridge": {"parts": [{"primitive": [
 				{"shape": "box", "size": [0.7, 1.62, 0.56], "pos": [0, 0.86, -0.03], "color": "#cfccc0", "metallic": 0.1, "roughness": 0.45},
 				{"shape": "box", "size": [0.66, 0.06, 0.5], "pos": [0, 0.03, -0.03], "color": "#26282a"},

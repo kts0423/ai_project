@@ -57,6 +57,7 @@ static func validate() -> PackedStringArray:
 		var d := def(kind)
 		var items: Array = [str(d.get("item", ""))]
 		items.append_array((d.get("finish", {}) as Dictionary).keys())
+		items.append_array((d.get("chance", {}) as Dictionary).keys())
 		for id: String in items:
 			if not ItemDB.has_item(id):
 				out.append("%s: 없는 아이템 %s" % [kind, id])

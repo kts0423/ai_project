@@ -19,6 +19,8 @@ const SPAWN_MIN := 24.0
 const GATE_MIN := 7.0
 ## 지하철역의 좀비를 세우는 거리(역은 길가에 있어 지나칠 때마다 세우지 않게)
 const STATION_RANGE := 48.0
+## 작은 볼거리의 좀비를 세우는 거리
+const PLACE_RANGE := 62.0
 ## 터널 좀비 자리의 상태 이름
 const TUNNEL_ID := "metro_tunnel"
 ## 이 준비를 마치면 시설 천장등이 켜진다
@@ -60,6 +62,15 @@ static func _warm_up() -> void:
 			_note_kinds(shape, kinds)
 		for i in (Underground.summary(defs[id]).get("levels", []) as Array).size():
 			_note_kinds(Underground.build_level(defs[id], i, 1, "warm_", Transform3D()), kinds)
+	for kind: String in PlaceGen.kinds():
+		var def: Dictionary = PlaceGen.kinds()[kind]
+		for v: Array in def["vehicles"]:
+			kinds[v[0]] = true
+		for p: Array in def["props"]:
+			ModelLibrary.prop_parts(p[0])
+		for b: Dictionary in def["buildings"]:
+			_note_kinds(FacilityShapes.build(b["type"], 1, "warm_", Transform3D()), kinds)
+	kinds["stash"] = true
 	var metro := MetroMap.station_def("")
 	_note_kinds(FacilityShapes.build("metro_entrance", 1, "warm_", Transform3D()), kinds)
 	for i in (Underground.summary(metro).get("levels", []) as Array).size():
@@ -110,6 +121,8 @@ func _physics_process(delta: float) -> void:
 		_keep_garrison(f, player)
 	for s: Dictionary in gen.metro_stations():
 		_keep_garrison(s, player, STATION_RANGE)
+	for p: Dictionary in gen.places():
+		_keep_garrison(p, player, PLACE_RANGE)
 	_keep_tunnel(gen, player)
 
 

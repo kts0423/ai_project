@@ -871,10 +871,16 @@ func build_chunk(cx: int, cz: int) -> Dictionary:
 	colors.resize(n * n * 6)
 	mix.resize(n * n * 6)
 	var k := 0
+	var steepest := 0.0  # 가장 가파른 삼각형의 기울기(높이 ÷ 거리)
 	for j in n:
 		for i in n:
 			var p00 := j * (n + 1) + i
 			var p11 := p00 + n + 2
+			var ex := hs[p00 + 1] - hs[p00]
+			var ez := hs[p11] - hs[p00 + 1]
+			var fx := hs[p11] - hs[p11 - 1]
+			var fz := hs[p11 - 1] - hs[p00]
+			steepest = maxf(steepest, maxf(ex * ex + ez * ez, fx * fx + fz * fz))
 			# Godot 앞면은 시계 방향. (p00, p10, p11)은 위에서 볼 때 시계 방향이다.
 			for v: int in [p00, p00 + 1, p11, p00, p11, p00 + n + 1]:
 				verts[k] = pts[v]
@@ -882,6 +888,8 @@ func build_chunk(cx: int, cz: int) -> Dictionary:
 				colors[k] = pc[v]
 				mix[k] = pm[v]
 				k += 1
+	steepest = sqrt(steepest) / cell
+	var shared := {"points": pts, "normals": pn, "colors": pc, "mix": pm, "n": n}
 	var nav_faces := _nav_faces_from_grid(grid, gw, cell, m, wet)
 	for f: Dictionary in built_sites_near(Rect2(origin.x - 6.0, origin.z - 6.0, chunk_size + 12.0, chunk_size + 12.0)):
 		if not (f["under"] as Dictionary).is_empty():  # 지하로 내려가는 구멍
@@ -890,6 +898,8 @@ func build_chunk(cx: int, cz: int) -> Dictionary:
 			normals = opened["normals"]
 			colors = opened["colors"]
 			mix = opened["mix"]
+			shared = {}
+			steepest = INF
 			nav_faces = Underground.cut(f, origin, nav_faces)["verts"]
 	var buildings: Array = []
 	for s: Dictionary in sites_for_chunk(cx, cz):
@@ -904,6 +914,8 @@ func build_chunk(cx: int, cz: int) -> Dictionary:
 	return {
 		"cx": cx, "cz": cz,
 		"verts": verts, "normals": normals, "colors": colors, "mix": mix,
+		"shared": shared,  # 같은 땅을 점을 나눠 쓰는 격자로(그리기용, 땅에 구멍이 났으면 빔)
+		"steepest": steepest,
 		"nav_faces": nav_faces,
 		"nav_edge": _town_nav_edge(cx, cz) + facility["nav"],
 		"objects": _place_objects(cx, cz, ctx),

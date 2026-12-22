@@ -212,7 +212,7 @@ func test_horizon_trees_stand_on_land() -> void:
 	var cfg: Dictionary = DataFiles.load_dict("res://data/world.json")["terrain"]
 	var gen := TerrainGen.new(cfg)
 	var trees := {}
-	Horizon._land_mesh(gen, trees)
+	Horizon._land_meshes(gen, trees)
 	var kinds := ModelLibrary.resource_variants("tree").size()
 	var total := 0
 	for key: Vector2i in trees:

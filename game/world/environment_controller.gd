@@ -14,6 +14,10 @@ var rain: GPUParticles3D
 var _left := 0.0
 var _clouds := Vector2.ZERO
 var _sky_values := {}  # 셰이더에 마지막으로 넣은 값
+var _bake_dir := Vector3.ZERO  # 하늘빛을 구울 때 쓴 해
+var _bake_light := Vector3.ZERO
+## 해가 이만큼(도) 움직이면 하늘빛을 다시 굽는다
+const BAKE_SUN_STEP := 3.0
 ## 지하로 들어간 정도(0 = 땅 위, 1 = 바깥 빛이 전혀 없음)
 var under := 0.0
 
@@ -65,6 +69,8 @@ func _ready() -> void:
 	sky_mat.shader = SKY_SHADER
 	sky_mat.set_shader_parameter("clouds", CLOUDS)
 	env.sky.sky_material = sky_mat
+	# 해를 하늘 셰이더의 조명에서 빼고 직접 넣는다: 조명으로 두면 해가 조금만 움직여도 하늘빛을 다시 구워, 게임 내내 굽게 된다
+	sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	Settings.changed.connect(_apply_effects)
 	_apply_effects()
 	_build_rain()
@@ -107,6 +113,8 @@ func apply_now() -> void:
 	sun.light_energy = lerpf(lerpf(CLOUDY_SUN, CLEAR_SUN, clear), 0.2, dark) * light_mul * (1.0 - under)
 	sun.shadow_enabled = dark < 0.85 and under < 1.0 and bool(Settings.get_value("shadows"))
 	sun.visible = under < 1.0
+	_set_sky_sun()
+	_update_ground_shadows(elev)
 	env.ambient_light_energy = lerpf(lerpf(0.6, 0.25, dark) * lerpf(1.0, light_mul, 0.5), UNDER_AMBIENT, under)
 	env.ambient_light_color = DAY_AMBIENT_COLOR.lerp(NIGHT_AMBIENT_COLOR, dark).lerp(UNDER_AMBIENT_COLOR, under)
 	env.ambient_light_sky_contribution = SKY_AMBIENT * (1.0 - under)
@@ -115,6 +123,7 @@ func apply_now() -> void:
 	if cam != null:
 		cam.far = FAR_UNDER if under >= 1.0 else (_gen().island.radius * 2.0 + FAR_ISLAND if _on_island() else FAR_NEAR)
 	env.fog_sky_affect = 0.12 if _on_island() else 0.6
+	_set_sky("fog_glow", env.fog_sun_scatter * env.fog_sky_affect / (1.0 - env.fog_sky_affect))
 	env.fog_light_color = (DAY_FOG_ISLAND.lerp(CLEAR_FOG, clear) if _on_island() else DAY_FOG).lerp(NIGHT_FOG, dark) * lerpf(1.0, light_mul, 0.6)
 	env.fog_light_color = env.fog_light_color.lerp(UNDER_FOG, under)
 	var dim := lerpf(1.0, light_mul, 0.5)
@@ -131,6 +140,29 @@ func apply_now() -> void:
 		rain.emitting = wet and rain_amount > 0
 		if wet:
 			rain.amount_ratio = 1.0 if WorldTime.weather == "storm" else 0.6
+
+
+## 화면의 해는 늘 따라가고, 하늘빛을 굽는 해는 BAKE_SUN_STEP도 넘게 움직였거나 밝기가 달라졌을 때만 바꾼다.
+func _set_sky_sun() -> void:
+	var dir := sun.global_basis.z.normalized()
+	var c := sun.light_color.srgb_to_linear() * (sun.light_energy if sun.visible else 0.0)
+	var light := Vector3(c.r, c.g, c.b)
+	RenderingServer.global_shader_parameter_set("sky_sun_dir", dir)
+	RenderingServer.global_shader_parameter_set("sky_sun_light", light)
+	if dir.angle_to(_bake_dir) > deg_to_rad(BAKE_SUN_STEP) or (light - _bake_light).abs().dot(Vector3.ONE) > 0.06:
+		_bake_dir = dir
+		_bake_light = light
+		sky_mat.set_shader_parameter("bake_sun_dir", dir)
+		sky_mat.set_shader_parameter("bake_sun_light", light)
+
+
+## 땅이 던지는 그림자: 청크에서 가장 가파른 곳보다 해가 높으면 그 땅은 그림자를 만들 수 없으므로 그림자 그리기에서 뺀다.
+func _update_ground_shadows(elev: float) -> void:
+	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
+	if cm != null:
+		var limit := tan(elev) * 0.9
+		for c: Vector2i in cm.chunks:
+			(cm.chunks[c] as TerrainChunk).set_ground_shadow(limit)
 
 
 ## 바뀐 값만 넣는다: 하늘 재질이 바뀔 때마다 하늘빛(주변광·반사)을 다시 굽기 때문.
@@ -153,7 +185,13 @@ func _apply_effects() -> void:
 	env.glow_enabled = level >= 1
 	env.ssao_enabled = level >= 2
 	sun.directional_shadow_max_distance = 90.0 if level >= 2 else 60.0
+	# 그림자 지도를 네 겹 대신 두 겹만: 같은 물체를 겹마다 다시 그리는 일이 절반 가까이 준다(가까운 15m는 촘촘하게)
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if level >= 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_split_1 = 0.1 if level >= 2 else 0.25
 	SurfaceMaterials.terrain_material().set_shader_parameter("relief", 0.0 if level == 0 else 0.9)
+	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
+	if cm != null:
+		cm.horizon.set_relief(level >= 1)
 	SurfaceMaterials.set_relief(level >= 1)
 
 

@@ -1,8 +1,15 @@
 // 하늘: 위·지평선 색, 해와 햇무리, 바람에 흐르는 구름, 밤에는 달과 별. 색과 구름 양은 EnvironmentController가 정한다.
-// TIME을 쓰면 하늘빛(반사·주변광)을 프레임마다 다시 굽게 되므로, 구름 이동은 전역 값 cloud_shift로 받는다.
+// TIME이나 LIGHT0을 쓰면 구름과 해가 움직일 때마다 하늘빛(반사·주변광)을 다시 굽게 되므로, 구름 이동과 해는 전역 값으로 받는다.
+// 하늘빛에는 가끔만 바뀌는 bake_sun_*을 쓴다(EnvironmentController가 눈에 띄게 달라졌을 때만 넣음).
 shader_type sky;
 
 global uniform vec2 cloud_shift;
+global uniform vec3 sky_sun_dir;    // 해(달)가 있는 쪽
+global uniform vec3 sky_sun_light;  // 해 빛의 색 x 세기(선형)
+uniform vec3 bake_sun_dir = vec3(0.0, 1.0, 0.0);
+uniform vec3 bake_sun_light = vec3(0.0);
+// 해 둘레 안개가 번지는 빛(엔진은 LIGHT0을 쓰는 하늘에만 더해 주므로 같은 식으로 직접 더한다)
+uniform float fog_glow = 0.0;
 
 uniform sampler2D clouds : filter_linear_mipmap, repeat_enable;
 uniform vec3 top_color : source_color = vec3(0.16, 0.34, 0.66);
@@ -34,8 +41,8 @@ void sky() {
 	float h = max(dir.y, 0.0);
 	// 지평선 가까이는 뿌옇고 위로 갈수록 빠르게 짙어진다
 	vec3 c = mix(horizon_color, top_color, 1.0 - exp(-h * 3.6));
-	vec3 sun_dir = LIGHT0_ENABLED ? LIGHT0_DIRECTION : vec3(0.0, 1.0, 0.0);
-	vec3 sun = LIGHT0_ENABLED ? LIGHT0_COLOR * LIGHT0_ENERGY : vec3(0.0);
+	vec3 sun_dir = AT_CUBEMAP_PASS ? bake_sun_dir : sky_sun_dir;
+	vec3 sun = AT_CUBEMAP_PASS ? bake_sun_light : sky_sun_light;
 	float s = max(dot(dir, sun_dir), 0.0);
 	c += sun * (pow(s, 6.0) * 0.045 + pow(s, 48.0) * 0.10) * (1.0 - night * 0.6);
 	if (dir.y < 0.0) {
@@ -66,6 +73,9 @@ void sky() {
 		float fade = smoothstep(0.015, 0.16, dir.y);
 		cc = mix(horizon_color, cc, smoothstep(0.02, 0.32, dir.y) * 0.75 + 0.25);
 		c = mix(c + bright * (1.0 - a), cc, a * fade * 0.94);
+	}
+	if (!AT_CUBEMAP_PASS) {
+		c += sun * pow(s, 8.0) * fog_glow;
 	}
 	COLOR = c;
 }

@@ -7,6 +7,8 @@ render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 // 풀이 덮은 가까운 풀밭은 그늘진 흙색으로 어둡게, 풀이 끝나는 거리부터는 풀 색 그대로(0 = 풀 끔)
 uniform float grass_end = 0.0;
 uniform float grass_shade = 0.55;
+// 울퉁불퉁한 빛이 옅어지기 시작해 사라지는 거리(m): 그보다 멀면 밉맵이 평평해져 거의 안 보이므로 그림을 읽지 않는다
+const vec2 RELIEF_FADE = vec2(45.0, 75.0);
 
 varying vec3 world_pos;
 varying vec3 world_normal;
@@ -22,9 +24,11 @@ void vertex() {
 void fragment() {
 	vec3 albedo;
 	vec3 n;
-	blend_ground(world_pos, normalize(world_normal), layer_mix, COLOR.rgb, OUTPUT_IS_SRGB, albedo, n);
+	float far = distance(world_pos, CAMERA_POSITION_WORLD);
+	float bump = relief * (1.0 - smoothstep(RELIEF_FADE.x, RELIEF_FADE.y, far));
+	blend_ground(world_pos, normalize(world_normal), layer_mix, COLOR.rgb, OUTPUT_IS_SRGB, bump, albedo, n);
 	float turf = max(1.0 - dot(layer_mix, vec4(0.4, 1.0, 1.0, 1.0)), 0.0) * smoothstep(0.78, 0.86, world_normal.y);
-	float cover = 1.0 - smoothstep(grass_end * 0.55, max(grass_end, 0.01), distance(world_pos, CAMERA_POSITION_WORLD));
+	float cover = 1.0 - smoothstep(grass_end * 0.55, max(grass_end, 0.01), far);
 	ALBEDO = albedo * mix(1.0, grass_shade, turf * cover);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	ROUGHNESS = 0.95;

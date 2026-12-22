@@ -10,6 +10,8 @@ const TREES_FOREST := 1.7
 const TREES_OPEN := 0.14
 ## 배경 나무를 묶는 구역 한 변(m)과 그리는 거리(m)
 const TREE_SECTOR := 416.0
+## 먼 땅을 나누는 구역 한 변(격자 칸 수, 한 칸 16m): 화면 밖 구역은 통째로 빠진다
+const LAND_SECTOR := 48
 const TREE_RANGE := 1700.0
 ## 섬 둘레로 그리는 바다의 한 변(섬 반지름의 배수)
 const OCEAN_SIZE := 7.0
@@ -20,7 +22,8 @@ var _mask_tex: ImageTexture
 var _first := Vector2i.ZERO  # 마스크 (0, 0)의 청크
 var _side := 0
 var _dirty := false
-var _land: MeshInstance3D
+var _land_mat: ShaderMaterial
+var _lands: Array[MeshInstance3D] = []
 var _ocean: MeshInstance3D
 var landmarks := {}  # 청크 -> [Node3D] 굴뚝·냉각탑처럼 멀리서도 보이는 건물
 
@@ -34,7 +37,7 @@ func setup(gen: TerrainGen) -> void:
 	_gen = gen
 	for c in get_children():
 		c.queue_free()
-	_land = null
+	_lands.clear()
 	_ocean = null
 	landmarks.clear()
 	if gen.island == null:
@@ -54,15 +57,19 @@ func setup(gen: TerrainGen) -> void:
 	tm.set_shader_parameter("loaded_soft", _mask_tex)
 	SurfaceMaterials.set_ground_layers(tm)
 	tm.set_shader_parameter("layer_stretch", 9.0)
-	tm.set_shader_parameter("relief", 0.8)
-	_land = MeshInstance3D.new()
-	_land.name = "FarLand"
+	_land_mat = tm
+	set_relief(int(Settings.get_value("effects")) >= 1)
 	var trees := {}  # 구역 -> MultiMesh 버퍼
-	_land.mesh = _land_mesh(gen, trees)
+	for mesh in _land_meshes(gen, trees):
+		var land := MeshInstance3D.new()
+		land.name = "FarLand_%d" % _lands.size()
+		land.mesh = mesh
+		land.material_override = tm
+		land.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		land.extra_cull_margin = 4.0  # 셰이더가 가장자리를 가라앉히는 깊이
+		add_child(land)
+		_lands.append(land)
 	_add_trees(trees, rect)
-	_land.material_override = tm
-	_land.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_land)
 	var om := ShaderMaterial.new()
 	om.shader = OCEAN_SHADER
 	om.set_shader_parameter("mask_rect", rect)
@@ -85,6 +92,12 @@ func setup(gen: TerrainGen) -> void:
 	for e: Dictionary in FacilityGen.landmarks(gen):
 		_add_landmark(e)
 	_dirty = true
+
+
+## 먼 산의 울퉁불퉁한 빛(설정 "effects" 0이면 끔).
+func set_relief(on: bool) -> void:
+	if _land_mat != null:
+		_land_mat.set_shader_parameter("relief", 0.8 if on else 0.0)
 
 
 func _add_landmark(e: Dictionary) -> void:
@@ -138,8 +151,8 @@ func is_hidden_at(c: Vector2i) -> bool:
 	return p.x >= 0 and p.y >= 0 and p.x < _side and p.y < _side and _mask.get_pixelv(p).r > 0.5
 
 
-## 섬 땅 메시: 16m 격자(물에 깊이 잠긴 칸은 뺌), 점마다 바이옴 색.
-static func _land_mesh(gen: TerrainGen, trees: Dictionary) -> ArrayMesh:
+## 섬 땅 메시: 16m 격자(물에 깊이 잠긴 칸은 뺌), 점마다 바이옴 색. LAND_SECTOR칸씩 나눈 메시들을 준다(땅이 없는 구역은 뺌).
+static func _land_meshes(gen: TerrainGen, trees: Dictionary) -> Array[ArrayMesh]:
 	var isl := gen.island
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([gen.seed_value, "far_trees"])
@@ -179,23 +192,42 @@ static func _land_mesh(gen: TerrainGen, trees: Dictionary) -> ArrayMesh:
 						var at := Vector2(x + rng.randf_range(-0.5, 0.5) * isl.cell, z + rng.randf_range(-0.5, 0.5) * isl.cell)
 						var vi := rng.randi() % kinds
 						_add_tree(trees, isl, at, vi, sides[vi] * rng.randf_range(0.8, 1.2), rng.randf() * PI)
-	var index := PackedInt32Array()
-	for j in n - 1:
-		for i in n - 1:
-			var k := j * n + i
-			if maxf(maxf(isl.land[k], isl.land[k + 1]), maxf(isl.land[k + n], isl.land[k + n + 1])) < low:
+	var out: Array[ArrayMesh] = []
+	for sj in range(0, n - 1, LAND_SECTOR):
+		for si in range(0, n - 1, LAND_SECTOR):
+			var ni := mini(LAND_SECTOR, n - 1 - si)
+			var nj := mini(LAND_SECTOR, n - 1 - sj)
+			var index := PackedInt32Array()
+			for j in nj:
+				for i in ni:
+					var k := (sj + j) * n + si + i
+					if maxf(maxf(isl.land[k], isl.land[k + 1]), maxf(isl.land[k + n], isl.land[k + n + 1])) < low:
+						continue
+					var o := j * (ni + 1) + i
+					index.append_array([o, o + 1, o + ni + 2, o, o + ni + 2, o + ni + 1])
+			if index.is_empty():
 				continue
-			index.append_array([k, k + 1, k + n + 1, k, k + n + 1, k + n])
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = verts
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_COLOR] = colors
-	arrays[Mesh.ARRAY_CUSTOM0] = SurfaceMaterials.pack_mix(mix)
-	arrays[Mesh.ARRAY_INDEX] = index
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, SurfaceMaterials.MIX_FORMAT)
-	return mesh
+			var arrays := []
+			arrays.resize(Mesh.ARRAY_MAX)
+			var v := PackedVector3Array()
+			var nor := PackedVector3Array()
+			var col := PackedColorArray()
+			var mx := PackedColorArray()
+			for j in nj + 1:  # 이웃 구역과 가장자리 점을 똑같이 가져 틈이 없다
+				var from := (sj + j) * n + si
+				v.append_array(verts.slice(from, from + ni + 1))
+				nor.append_array(normals.slice(from, from + ni + 1))
+				col.append_array(colors.slice(from, from + ni + 1))
+				mx.append_array(mix.slice(from, from + ni + 1))
+			arrays[Mesh.ARRAY_VERTEX] = v
+			arrays[Mesh.ARRAY_NORMAL] = nor
+			arrays[Mesh.ARRAY_COLOR] = col
+			arrays[Mesh.ARRAY_CUSTOM0] = SurfaceMaterials.pack_mix(mx)
+			arrays[Mesh.ARRAY_INDEX] = index
+			var mesh := ArrayMesh.new()
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, SurfaceMaterials.MIX_FORMAT)
+			out.append(mesh)
+	return out
 
 
 ## 배경 나무 하나를 구역 버퍼(변환 12 + 사용자 값 4)에 더한다. 사용자 값 x = 그림 칸 번호.

@@ -20,7 +20,7 @@ vec3 vertex_color_linear(vec3 c, bool srgb_out) {
 }
 
 // 층 하나의 색 무늬와 월드 법선 기울기. 바위만 가파른 면을 옆에서 투영한다.
-void layer_at(int layer, vec3 p, vec3 n, vec3 dpx, vec3 dpy, out vec3 tone, out vec3 tilt, out float height) {
+void layer_at(int layer, vec3 p, vec3 n, vec3 dpx, vec3 dpy, float bump, out vec3 tone, out vec3 tilt, out float height) {
 	float s = 1.0 / (LAYER_SIZE[layer] * layer_stretch);
 	vec2 uv = p.xz;
 	vec2 gx = dpx.xz;
@@ -42,19 +42,18 @@ void layer_at(int layer, vec3 p, vec3 n, vec3 dpx, vec3 dpy, out vec3 tone, out 
 	}
 	vec3 at = vec3(uv * s, float(layer));
 	tone = textureGrad(ground_color, at, gx * s, gy * s).rgb;
-	if (relief > 0.0) {
+	height = dot(tone, vec3(0.6));
+	tilt = vec3(0.0);
+	if (bump > 0.0) {
 		vec3 t = textureGrad(ground_shape, at, gx * s, gy * s).rgb;
-		vec2 d = (t.xy * 2.0 - 1.0) * relief;
+		vec2 d = (t.xy * 2.0 - 1.0) * bump;
 		tilt = u_axis * d.x + v_axis * d.y;
-		height = t.z;
-	} else {
-		tilt = vec3(0.0);
-		height = dot(tone, vec3(0.6));
+		height = mix(height, t.z, min(bump / relief, 1.0));
 	}
 }
 
-// w = 정점 비중(숲, 모래, 흙자갈, 눈). 나머지는 풀밭, 비탈은 바위.
-void blend_ground(vec3 p, vec3 n, vec4 w, vec3 base, bool srgb_out, out vec3 albedo, out vec3 normal_ws) {
+// bump = 울퉁불퉁한 빛의 세기(0이면 그 그림을 읽지 않는다). w = 정점 비중(숲, 모래, 흙자갈, 눈). 나머지는 풀밭, 비탈은 바위.
+void blend_ground(vec3 p, vec3 n, vec4 w, vec3 base, bool srgb_out, float bump, out vec3 albedo, out vec3 normal_ws) {
 	float steep = smoothstep(0.84, 0.70, n.y);
 	float keep = 1.0 - steep;
 	float weight[6] = {max(1.0 - w.x - w.y - w.z - w.w, 0.0) * keep, w.x * keep, w.y * keep, w.z * keep, steep, w.w * mix(1.0, 0.35, steep)};
@@ -77,13 +76,13 @@ void blend_ground(vec3 p, vec3 n, vec4 w, vec3 base, bool srgb_out, out vec3 alb
 	vec3 tone;
 	vec3 tilt;
 	float ha;
-	layer_at(a, p, n, dpx, dpy, tone, tilt, ha);
+	layer_at(a, p, n, dpx, dpy, bump, tone, tilt, ha);
 	float rock = a == LAYER_ROCK ? 1.0 : 0.0;
 	if (weight[b] > 0.04) {
 		vec3 tone_b;
 		vec3 tilt_b;
 		float hb;
-		layer_at(b, p, n, dpx, dpy, tone_b, tilt_b, hb);
+		layer_at(b, p, n, dpx, dpy, bump, tone_b, tilt_b, hb);
 		// 높은 돌·잎이 먼저 드러나게 높이로 경계를 가른다
 		float sum = weight[a] + weight[b];
 		float k = smoothstep(-0.18, 0.18, (weight[b] / sum - 0.5) * 1.3 + (hb - ha) * 0.35);

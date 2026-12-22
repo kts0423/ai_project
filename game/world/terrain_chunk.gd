@@ -81,16 +81,21 @@ func setup(data: Dictionary, gen: TerrainGen, states: Dictionary, nav_cfg: Navig
 	# 지면 메시
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = data["verts"]
-	arrays[Mesh.ARRAY_NORMAL] = data["normals"]
-	arrays[Mesh.ARRAY_COLOR] = data["colors"]
-	arrays[Mesh.ARRAY_CUSTOM0] = SurfaceMaterials.pack_mix(data["mix"])
+	var shared: Dictionary = data.get("shared", {})
+	arrays[Mesh.ARRAY_VERTEX] = data["verts"] if shared.is_empty() else shared["points"]
+	arrays[Mesh.ARRAY_NORMAL] = data["normals"] if shared.is_empty() else shared["normals"]
+	arrays[Mesh.ARRAY_COLOR] = data["colors"] if shared.is_empty() else shared["colors"]
+	arrays[Mesh.ARRAY_CUSTOM0] = SurfaceMaterials.pack_mix(data["mix"] if shared.is_empty() else shared["mix"])
+	if not shared.is_empty():
+		arrays[Mesh.ARRAY_INDEX] = _grid_index(shared["n"])
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, SurfaceMaterials.MIX_FORMAT)
 	mesh.surface_set_material(0, SurfaceMaterials.terrain_material())
 	var mi := MeshInstance3D.new()
 	mi.name = "Ground"
 	mi.mesh = mesh
+	_ground = mi
+	_steepest = float(data.get("steepest", INF))
 	add_child(mi)
 	_pt("ground_mesh")
 	# 지면 충돌(메시와 같은 삼각형)
@@ -170,6 +175,31 @@ func setup(data: Dictionary, gen: TerrainGen, states: Dictionary, nav_cfg: Navig
 	if not defer_collision:
 		start_nav_bake()
 	_pt("nav_bake_call")
+
+
+## 해 높이의 기울기(tan)보다 완만한 땅은 그림자를 만들 수 없다: 그런 청크는 그림자 그리기에서 뺀다(지하 구멍이 난 청크는 늘 그림).
+func set_ground_shadow(sun_slope: float) -> void:
+	var cast := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _steepest > sun_slope else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if _ground != null and _ground.cast_shadow != cast:
+		_ground.cast_shadow = cast
+
+
+## n x n칸 땅의 삼각형 순서(TerrainGen.build_chunk와 같은 감김). 모든 청크가 같다.
+static func _grid_index(n: int) -> PackedInt32Array:
+	if not _grid_indices.has(n):
+		var out := PackedInt32Array()
+		for j in n:
+			for i in n:
+				var a := j * (n + 1) + i
+				var c := a + n + 2
+				out.append_array([a, a + 1, c, a, c, a + n + 1])
+		_grid_indices[n] = out
+	return _grid_indices[n]
+
+
+static var _grid_indices := {}
+var _ground: MeshInstance3D
+var _steepest := INF
 
 
 ## 이보다 조각이 많은 건물(대도시 등)은 다음 프레임들에 하나씩 세운다.

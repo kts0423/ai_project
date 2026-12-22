@@ -7,6 +7,7 @@ const EPS := 0.0005
 
 
 ## parts([{mesh, xform, material?}])를 높이 y(조각을 놓은 뒤의 좌표)에서 잘라 {"top", "bottom"} 메시로 합친다.
+## leaf 조각(잎 카드)은 자르지 않고 통째로 위쪽에 넣는다(자른 면이 잎까지 넓어지지 않게).
 ## 위쪽 메시는 자른 높이가 y=0이 되도록 내려 둔다(쓰러지는 나무의 회전 중심).
 static func split(parts: Array, y: float) -> Dictionary:
 	var top := ArrayMesh.new()
@@ -18,13 +19,13 @@ static func split(parts: Array, y: float) -> Dictionary:
 			var mat: Material = part.get("material")
 			if mat == null:
 				mat = mesh.surface_get_material(s)
-			_split_surface(mesh.surface_get_arrays(s), part["xform"], y, mat, top, bottom, rim)
+			_split_surface(mesh.surface_get_arrays(s), part["xform"], y, mat, top, bottom, rim, part.get("leaf", false))
 	_add_cap(rim, top, 0.0, false)
 	_add_cap(rim, bottom, y, true)
 	return {"top": top, "bottom": bottom}
 
 
-static func _split_surface(arrays: Array, xf: Transform3D, y: float, mat: Material, top: ArrayMesh, bottom: ArrayMesh, rim: PackedVector2Array) -> void:
+static func _split_surface(arrays: Array, xf: Transform3D, y: float, mat: Material, top: ArrayMesh, bottom: ArrayMesh, rim: PackedVector2Array, whole: bool) -> void:
 	var verts: PackedVector3Array = xf * (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array)
 	var normals := PackedVector3Array()
 	if arrays[Mesh.ARRAY_NORMAL] != null:
@@ -57,7 +58,7 @@ static func _split_surface(arrays: Array, xf: Transform3D, y: float, mat: Materi
 				colors[i] if not colors.is_empty() else Color.WHITE])
 		var above := 0
 		for v: Array in tri:
-			above += 1 if (v[0] as Vector3).y >= y else 0
+			above += 1 if whole or (v[0] as Vector3).y >= y else 0
 		if above == 3:
 			hi_n += _emit(hi, tri, -y, not uvs.is_empty(), not colors.is_empty())
 		elif above == 0:
@@ -82,6 +83,8 @@ static func _split_surface(arrays: Array, xf: Transform3D, y: float, mat: Materi
 	for e: Array in [[hi, hi_n, top], [lo, lo_n, bottom]]:
 		if int(e[1]) > 0:
 			var am: ArrayMesh = e[2]
+			if not uvs.is_empty():  # 껍질 결(법선 그림)에 필요
+				(e[0] as SurfaceTool).generate_tangents()
 			(e[0] as SurfaceTool).commit(am)
 			am.surface_set_material(am.get_surface_count() - 1, mat)
 

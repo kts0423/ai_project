@@ -1,14 +1,32 @@
-## 광맥 모양(직접 만든 메시): 각진 바위에 철은 녹슨 쇳덩이 줄기, 유황은 노란 결정이 박혀 있다.
-## 바위 = 공을 임의의 평면 여러 개로 깎은 볼록 덩어리라서, 어느 방향의 겉면 위치든 식으로 바로 나온다.
+## 바위와 광맥 모양: 스캔한 바위(Poly Haven, CC0)를 줄인 메시에 사진 재질을 입힌다(tools/art/build_rocks.gd).
+## 광맥은 같은 바위에 광석 색이 드러난 자리와 겉면에 박힌 덩이(철은 녹슨 쇳덩이, 유황은 노란 결정)를 더한다.
 class_name OreMesh
 extends RefCounted
 
-const VARIANTS := 3
-const RADIUS := 0.95
-const SQUASH := Vector3(1.0, 0.82, 0.92)
+const ROCKS: Array[Mesh] = [
+	preload("res://assets/models/nature/rock_a.res"),
+	preload("res://assets/models/nature/rock_b.res"),
+	preload("res://assets/models/nature/rock_c.res"),
+]
+const PHOTOS: Array[Texture2D] = [
+	preload("res://assets/textures/nature/rock_a_diff_1k.jpg"),
+	preload("res://assets/textures/nature/rock_b_diff_1k.jpg"),
+	preload("res://assets/textures/nature/rock_c_diff_1k.jpg"),
+]
+const BUMPS: Array[Texture2D] = [
+	preload("res://assets/textures/nature/rock_a_nor_gl_1k.jpg"),
+	preload("res://assets/textures/nature/rock_b_nor_gl_1k.jpg"),
+	preload("res://assets/textures/nature/rock_c_nor_gl_1k.jpg"),
+]
+const SHADER := preload("res://game/art/rock.gdshader")
+const NOISE := preload("res://assets/textures/nature/ore_noise.png")
+## 사진마다 밝기가 달라 비슷한 회갈색 바위로 맞추는 배율
+const TINT: Array[Color] = [Color(1.0, 1.0, 1.0), Color(0.94, 0.94, 0.94), Color(1.5, 1.5, 1.5)]
+## 광맥 하나의 땅 위 높이(m)
+const HEIGHT := 1.25
 const LOOK := {
-	"iron": {"rock": Color("5d5853"), "seed": 4101},
-	"sulfur": {"rock": Color("77736a"), "seed": 7203},
+	"iron": {"seed": 4101, "rock": Color(0.8, 0.78, 0.76), "dark": Color("382219"), "light": Color("8a6048"), "metallic": 0.45, "amount": 0.44},
+	"sulfur": {"seed": 7203, "rock": Color(1.0, 0.98, 0.92), "dark": Color("6e6132"), "light": Color("cdbf72"), "metallic": 0.0, "amount": 0.42},
 }
 
 static var _cache: Dictionary = {}
@@ -22,120 +40,95 @@ static func has_kind(kind: String) -> bool:
 static func variants(kind: String) -> Array:
 	if not _cache.has(kind):
 		var out: Array = []
-		for i in VARIANTS:
+		for i in ROCKS.size():
 			out.append([{"mesh": build(kind, i), "xform": Transform3D.IDENTITY}])
 		_cache[kind] = out
 	return _cache[kind]
 
 
+## 보통 바위 조각. data/models.json의 {"rock": 모양 번호, "height": 땅 위 높이}.
+static func rock_parts(spec: Dictionary) -> Array:
+	var i := int(spec["rock"]) % ROCKS.size()
+	var mesh := _scaled(i, float(spec.get("height", 1.0)))
+	var mat := _rock_mat(i, "")
+	mesh.surface_set_material(0, mat)
+	return [{"mesh": mesh, "xform": Transform3D.IDENTITY, "material": mat}]
+
+
 static func build(kind: String, variant: int) -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(LOOK[kind]["seed"]) + variant * 131
-	var mesh := ArrayMesh.new()
-	var rock := SurfaceTool.new()
-	rock.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var mesh := _scaled(variant, HEIGHT)
+	mesh.surface_set_material(0, _rock_mat(variant, kind))
+	var skin := mesh.generate_triangle_mesh()
 	var vein := SurfaceTool.new()
 	vein.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var base: Color = LOOK[kind]["rock"]
-	var lumps: Array = [[Vector3(0, 0.38, 0), RADIUS]]  # 큰 덩어리 하나와 곁 덩어리 둘
-	var a0 := rng.randf() * TAU
-	for i in 2:
-		var a := a0 + i * rng.randf_range(1.8, 2.8)
-		lumps.append([Vector3(cos(a) * 0.78, 0.14, sin(a) * 0.72), RADIUS * rng.randf_range(0.42, 0.55)])
-	for li in lumps.size():
-		var c: Vector3 = lumps[li][0]
-		var r: float = lumps[li][1]
-		var planes := _random_planes(rng, 14 if li == 0 else 9)
-		_add_rock(rock, rng, c, r, planes, base, 2 if li == 0 else 1)
-		if kind == "iron":
-			_add_iron(vein, rng, c, r, planes, 4 if li == 0 else 1)
-		else:
-			_add_sulfur(vein, rng, c, r, planes, 6 if li == 0 else 2)
-	rock.commit(mesh)
-	mesh.surface_set_material(0, _rock_mat())
+	if kind == "iron":
+		_add_iron(vein, rng, skin, 5)
+	else:
+		_add_sulfur(vein, rng, skin, 8)
 	vein.commit(mesh)
 	mesh.surface_set_material(1, _vein_mat(kind))
 	return mesh
 
 
-## 공을 깎는 평면 [법선, 거리(반지름 1 기준)].
-static func _random_planes(rng: RandomNumberGenerator, n: int) -> Array:
-	var out: Array = []
-	for i in n:
-		# 고르게 퍼지도록 황금각 나선에 흔들림을 더한다
-		var y := 1.0 - 2.0 * (i + 0.5) / n
-		var a := i * 2.39996 + rng.randf_range(-0.35, 0.35)
-		var h := sqrt(maxf(0.0, 1.0 - y * y))
-		var v := Vector3(cos(a) * h, y + rng.randf_range(-0.2, 0.2), sin(a) * h).normalized()
-		out.append([v, rng.randf_range(0.68, 0.9)])
-	return out
+## 높이 1m로 저장된 바위를 height배 한 사본.
+static func _scaled(i: int, height: float) -> ArrayMesh:
+	var a := ROCKS[i].surface_get_arrays(0)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	for k in v.size():
+		v[k] *= height
+	a[Mesh.ARRAY_VERTEX] = v
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return mesh
 
 
-## 가운데에서 dir 방향의 겉면까지 거리(반지름 1 기준)와 그 면의 법선.
-static func _surface(planes: Array, dir: Vector3) -> Array:
-	var best := 1.0
-	var nrm := dir
-	for p: Array in planes:
-		var k := dir.dot(p[0])
-		if k > 0.0001 and float(p[1]) / k < best:
-			best = float(p[1]) / k
-			nrm = p[0]
-	return [best, nrm]
-
-
-static func _add_rock(st: SurfaceTool, rng: RandomNumberGenerator, c: Vector3, r: float, planes: Array, base: Color, level: int) -> void:
-	for tri: Array in _ico_tris(level):
-		var p: Array = []
-		for d: Vector3 in tri:
-			p.append(c + d * float(_surface(planes, d)[0]) * r * SQUASH)
-		var n: Vector3 = ((p[2] as Vector3) - p[0]).cross((p[1] as Vector3) - p[0]).normalized()
-		var low := clampf(((p[0].y + p[1].y + p[2].y) / 3.0) / 0.9, 0.0, 1.0)
-		var col := base * lerpf(0.72, 1.08, low) * rng.randf_range(0.94, 1.06)
-		col.a = 1.0
-		for v: Vector3 in p:
-			st.set_normal(n)
-			st.set_color(col)
-			st.add_vertex(v)
+## 바위 가운데에서 dir 방향의 겉면 [위치, 법선]. 스캔 바닥의 구멍으로 빠지면 [].
+static func _surface(skin: TriangleMesh, dir: Vector3) -> Array:
+	var from := Vector3(0, HEIGHT * 0.3, 0)
+	var hit := skin.intersect_ray(from + dir * 6.0, -dir)
+	return [] if hit.is_empty() else [hit["position"], hit["normal"]]
 
 
 ## 철: 겉면을 따라 이어지는 녹슨 쇳덩이 줄기.
-static func _add_iron(st: SurfaceTool, rng: RandomNumberGenerator, c: Vector3, r: float, planes: Array, veins: int) -> void:
+static func _add_iron(st: SurfaceTool, rng: RandomNumberGenerator, skin: TriangleMesh, veins: int) -> void:
 	for i in veins:
 		var a := TAU * (i + rng.randf_range(-0.2, 0.2)) / veins
-		var e := rng.randf_range(0.25, 0.7)
+		var e := rng.randf_range(0.2, 0.7)
 		var turn := rng.randf_range(-0.28, 0.28)
 		for k in rng.randi_range(4, 6):
-			var d := Vector3(cos(a) * cos(e), sin(e), sin(a) * cos(e))
-			var s := _surface(planes, d)
-			var at: Vector3 = c + d * float(s[0]) * r * SQUASH
-			var size := rng.randf_range(0.085, 0.15) * r
-			var col := Color("8f4a2a").lerp(Color("c07a48"), rng.randf()) * rng.randf_range(0.85, 1.1)
-			col.a = 1.0
-			_add_blob(st, rng, at, size, s[1], col)
+			var s := _surface(skin, Vector3(cos(a) * cos(e), sin(e), sin(a) * cos(e)))
 			a += rng.randf_range(0.13, 0.22) * (1.0 if turn >= 0.0 else -1.0)
 			e = clampf(e + turn + rng.randf_range(-0.08, 0.08), 0.1, 1.35)
+			var col := Color("50352a").lerp(Color("85634f"), rng.randf()) * rng.randf_range(0.85, 1.1)
+			if not s.is_empty():
+				_add_blob(st, rng, s[0], rng.randf_range(0.06, 0.12), s[1], col)
 
 
 ## 유황: 겉면에서 솟은 노란 육각 결정 다발.
-static func _add_sulfur(st: SurfaceTool, rng: RandomNumberGenerator, c: Vector3, r: float, planes: Array, clusters: int) -> void:
+static func _add_sulfur(st: SurfaceTool, rng: RandomNumberGenerator, skin: TriangleMesh, clusters: int) -> void:
 	for i in clusters:
 		var a := TAU * (i + rng.randf_range(-0.25, 0.25)) / clusters
 		var e := rng.randf_range(0.2, 1.1)
 		var d := Vector3(cos(a) * cos(e), sin(e), sin(a) * cos(e))
-		for k in rng.randi_range(3, 5):
+		for k in rng.randi_range(4, 7):
 			var dd := (d + Vector3(rng.randf_range(-0.2, 0.2), rng.randf_range(-0.15, 0.15), rng.randf_range(-0.2, 0.2))).normalized()
-			var s := _surface(planes, dd)
-			var at: Vector3 = c + dd * float(s[0]) * r * SQUASH
-			var axis := ((s[1] as Vector3) + Vector3(rng.randf_range(-0.45, 0.45), rng.randf_range(-0.1, 0.5), rng.randf_range(-0.45, 0.45))).normalized()
-			var col := Color("d9b528").lerp(Color("f2dc62"), rng.randf())
-			_add_crystal(st, at - axis * 0.04, axis, rng.randf_range(0.035, 0.065) * (0.6 + 0.4 * r), rng.randf_range(0.12, 0.26) * (0.6 + 0.4 * r), rng.randf() * TAU, col)
+			var s := _surface(skin, dd)
+			var lean := Vector3(rng.randf_range(-0.45, 0.45), rng.randf_range(-0.1, 0.5), rng.randf_range(-0.45, 0.45))
+			var size := rng.randf_range(0.022, 0.045)
+			var col := Color("b3a045").lerp(Color("d6c66e"), rng.randf())
+			var spin := rng.randf() * TAU
+			if not s.is_empty():
+				var axis := ((s[1] as Vector3) + lean).normalized()
+				_add_crystal(st, (s[0] as Vector3) - axis * 0.04, axis, size, size * rng.randf_range(2.2, 4.0), spin, col)
 
 
 static func _add_blob(st: SurfaceTool, rng: RandomNumberGenerator, at: Vector3, size: float, nrm: Vector3, col: Color) -> void:
 	var b := _basis_from(nrm)
 	var k := Vector3(rng.randf_range(0.9, 1.4), rng.randf_range(0.5, 0.8), rng.randf_range(0.8, 1.2)) * size
 	var jitter := {}
-	for tri: Array in _ico_tris(0):
+	for tri: Array in _ico_tris():
 		var p: Array = []
 		for d: Vector3 in tri:
 			if not jitter.has(d):
@@ -173,15 +166,12 @@ static func _basis_from(up: Vector3) -> Basis:
 	return Basis(x, up, x.cross(up))
 
 
-static var _ico: Dictionary = {}
+static var _ico: Array = []
 
 
-## 정이십면체를 level번 나눈 삼각형(단위 공 위의 점, 바깥에서 볼 때 시계 방향).
-static func _ico_tris(level: int) -> Array:
-	if _ico.has(level):
-		return _ico[level]
-	var out: Array = []
-	if level == 0:
+## 정이십면체 삼각형(단위 공 위의 점, 바깥에서 볼 때 시계 방향).
+static func _ico_tris() -> Array:
+	if _ico.is_empty():
 		var t := (1.0 + sqrt(5.0)) / 2.0
 		var v: Array = [Vector3(-1, t, 0), Vector3(1, t, 0), Vector3(-1, -t, 0), Vector3(1, -t, 0), Vector3(0, -1, t), Vector3(0, 1, t),
 			Vector3(0, -1, -t), Vector3(0, 1, -t), Vector3(t, 0, -1), Vector3(t, 0, 1), Vector3(-t, 0, -1), Vector3(-t, 0, 1)]
@@ -191,26 +181,37 @@ static func _ico_tris(level: int) -> Array:
 			var b: Vector3 = (v[f[1]] as Vector3).normalized()
 			var c: Vector3 = (v[f[2]] as Vector3).normalized()
 			# 앞면(시계 방향): (c-a)×(b-a)가 바깥을 본다
-			out.append([a, b, c] if (c - a).cross(b - a).dot(a) > 0.0 else [a, c, b])
-	else:
-		for tri: Array in _ico_tris(level - 1):
-			var ab: Vector3 = ((tri[0] as Vector3) + (tri[1] as Vector3)).normalized()
-			var bc: Vector3 = ((tri[1] as Vector3) + (tri[2] as Vector3)).normalized()
-			var ca: Vector3 = ((tri[2] as Vector3) + (tri[0] as Vector3)).normalized()
-			out.append_array([[tri[0], ab, ca], [ab, tri[1], bc], [ca, bc, tri[2]], [ab, bc, ca]])
-	_ico[level] = out
-	return out
+			_ico.append([a, b, c] if (c - a).cross(b - a).dot(a) > 0.0 else [a, c, b])
+	return _ico
 
 
 static var _mats: Dictionary = {}
 
 
-static func _rock_mat() -> StandardMaterial3D:
-	return _mat("rock", 0.95, 0.0)
+## 바위 사진 재질. kind가 비면 보통 바위, 아니면 그 광석이 드러난 바위.
+static func _rock_mat(i: int, kind: String) -> ShaderMaterial:
+	var key := "%d/%s" % [i, kind]
+	if not _mats.has(key):
+		var m := ShaderMaterial.new()
+		m.shader = SHADER
+		m.set_shader_parameter("rock", PHOTOS[i])
+		m.set_shader_parameter("rock_normal", BUMPS[i])
+		var tint := TINT[i]
+		if kind != "":
+			var look: Dictionary = LOOK[kind]
+			tint *= look["rock"] as Color
+			m.set_shader_parameter("ore_noise", NOISE)
+			m.set_shader_parameter("ore_dark", look["dark"])
+			m.set_shader_parameter("ore_light", look["light"])
+			m.set_shader_parameter("ore_metallic", look["metallic"])
+			m.set_shader_parameter("ore_amount", look["amount"])
+		m.set_shader_parameter("tint", tint)
+		_mats[key] = m
+	return _mats[key]
 
 
 static func _vein_mat(kind: String) -> StandardMaterial3D:
-	return _mat("iron", 0.45, 0.55) if kind == "iron" else _mat("sulfur", 0.4, 0.0)
+	return _mat("iron", 0.5, 0.55) if kind == "iron" else _mat("sulfur", 0.4, 0.0)
 
 
 static func _mat(key: String, roughness: float, metallic: float) -> StandardMaterial3D:

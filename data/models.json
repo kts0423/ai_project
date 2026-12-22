@@ -6,25 +6,24 @@
 		"quaternius_army": "res://assets/models/quaternius_army/Textures/atlas_army.png"
 	},
 	"recolor": {
-		"quaternius_nature": {"Green": "#3e5330", "DarkGreen": "#2f4026", "Wood": "#4f3a30", "LightWood": "#6b4c40", "Berry": "#8e2230", "Rock": "#6d6d68", "Mushroom_Top": "#5a4c46", "Mushroom_Bottom": "#857266", "default": "#4b4a3f"},
 		"kenney_furniture": {"wood": "#6d5a45", "woodDark": "#4f3f30", "metal": "#7e8483", "metalLight": "#a3a39a", "metalMedium": "#5c6362", "metalDark": "#3a403f", "carpetWhite": "#b3b0a6", "glass": "#5f6f6a", "default": "#6a665c"}
 	},
-	"simplify": {"quaternius_nature": {"_comment": "파일 이름 앞부분 → 최대 삼각형 수(가져올 때 자동 LOD로 줄임, tools/import/recolor_post_import.gd)", "CommonTree": 600, "PineTree": 600, "BushBerries": 300}},
 	"resources": {
 		"tree": [
-			{"parts": [{"file": "quaternius_nature/CommonTree_1.fbx"}], "height": 6.5, "keep_origin": true},
-			{"parts": [{"file": "quaternius_nature/CommonTree_4.fbx"}], "height": 6.0, "keep_origin": true},
-			{"parts": [{"file": "quaternius_nature/PineTree_2.fbx"}], "height": 8.0, "keep_origin": true},
-			{"parts": [{"file": "quaternius_nature/PineTree_4.fbx"}], "height": 7.5, "keep_origin": true}
+			{"tree": "fir", "seed": 1, "height": 11.0},
+			{"tree": "oak", "seed": 2, "height": 8.4},
+			{"tree": "fir", "seed": 3, "height": 8.6},
+			{"tree": "fir", "seed": 4, "height": 6.4},
+			{"tree": "oak", "seed": 5, "height": 7.2, "leaf": 1}
 		],
 		"rock": [
-			{"parts": [{"file": "quaternius_nature/Rock_Moss_3.fbx"}], "height": 1.0},
-			{"parts": [{"file": "quaternius_nature/Rock_Moss_5.fbx"}], "height": 0.95},
-			{"parts": [{"file": "quaternius_nature/Rock_Moss_6.fbx"}], "height": 1.15}
+			{"rock": 0, "height": 1.05},
+			{"rock": 1, "height": 0.95},
+			{"rock": 2, "height": 1.0}
 		],
 		"bush": [
-			{"parts": [{"file": "quaternius_nature/BushBerries_1.fbx"}], "height": 1.0},
-			{"parts": [{"file": "quaternius_nature/BushBerries_2.fbx", "rot_deg": [0, 40, 0]}], "height": 0.9}
+			{"tree": "bush", "seed": 1, "height": 1.05},
+			{"tree": "bush", "seed": 2, "height": 0.9}
 		],
 		"scrap": [
 			{"parts": [

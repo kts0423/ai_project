@@ -5,6 +5,12 @@ extends Node3D
 
 const TERRAIN_SHADER := preload("res://game/world/far_terrain.gdshader")
 const OCEAN_SHADER := preload("res://game/world/far_ocean.gdshader")
+## 배경 나무: 섬 땅 한 칸(16m)에 세우는 평균 그루 수(가까운 숲의 밀도와 비슷하게). 자리는 진짜 나무와 다르고, 청크가 올라오면 숨는다.
+const TREES_FOREST := 1.7
+const TREES_OPEN := 0.14
+## 배경 나무를 묶는 구역 한 변(m)과 그리는 거리(m)
+const TREE_SECTOR := 416.0
+const TREE_RANGE := 1700.0
 ## 섬 둘레로 바다를 그리는 폭(m)
 const OCEAN_SIZE := 9000.0
 
@@ -51,7 +57,9 @@ func setup(gen: TerrainGen) -> void:
 	tm.set_shader_parameter("relief", 0.8)
 	_land = MeshInstance3D.new()
 	_land.name = "FarLand"
-	_land.mesh = _land_mesh(gen)
+	var trees := {}  # 구역 -> MultiMesh 버퍼
+	_land.mesh = _land_mesh(gen, trees)
+	_add_trees(trees, rect)
 	_land.material_override = tm
 	_land.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_land)
@@ -131,8 +139,14 @@ func is_hidden_at(c: Vector2i) -> bool:
 
 
 ## 섬 땅 메시: 16m 격자(물에 깊이 잠긴 칸은 뺌), 점마다 바이옴 색.
-static func _land_mesh(gen: TerrainGen) -> ArrayMesh:
+static func _land_mesh(gen: TerrainGen, trees: Dictionary) -> ArrayMesh:
 	var isl := gen.island
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([gen.seed_value, "far_trees"])
+	var kinds := ModelLibrary.resource_variants("tree").size()
+	var sides := PackedFloat32Array()
+	for vi in kinds:
+		sides.append(TreeMesh.far_side(ModelLibrary.resource_variants("tree")[vi]))
 	var n := isl.n
 	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
@@ -159,6 +173,12 @@ static func _land_mesh(gen: TerrainGen) -> ArrayMesh:
 				var g := gen.ground_point(x, z)
 				colors[k] = _far_color(g[0], g[1], h).srgb_to_linear()
 				mix[k] = g[1]
+				if h > isl.sea + 2.5 and normals[k].y > 0.8:
+					var want := lerpf(TREES_OPEN, TREES_FOREST, g[1].r) * (1.0 - g[1].a)
+					for _t in int(want + rng.randf()):
+						var at := Vector2(x + rng.randf_range(-0.5, 0.5) * isl.cell, z + rng.randf_range(-0.5, 0.5) * isl.cell)
+						var vi := rng.randi() % kinds
+						_add_tree(trees, isl, at, vi, sides[vi] * rng.randf_range(0.8, 1.2), rng.randf() * PI)
 	var index := PackedInt32Array()
 	for j in n - 1:
 		for i in n - 1:
@@ -176,6 +196,46 @@ static func _land_mesh(gen: TerrainGen) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, SurfaceMaterials.MIX_FORMAT)
 	return mesh
+
+
+## 배경 나무 하나를 구역 버퍼(변환 12 + 사용자 값 4)에 더한다. 사용자 값 x = 그림 칸 번호.
+static func _add_tree(trees: Dictionary, isl: IslandMap, at: Vector2, vi: int, side: float, yaw: float) -> void:
+	var key := Vector2i((at / TREE_SECTOR).floor())
+	if not trees.has(key):
+		trees[key] = PackedFloat32Array()
+	var c := cos(yaw) * side
+	var s := sin(yaw) * side
+	trees[key].append_array([  # as로 바꾸면 사본에 더해지므로 그대로 부른다
+		c, 0.0, s, at.x - (key.x + 0.5) * TREE_SECTOR,
+		0.0, side, 0.0, isl.coarse(at.x, at.y) - 0.15,
+		-s, 0.0, c, at.y - (key.y + 0.5) * TREE_SECTOR,
+		float(vi), 0.0, 0.0, 0.0])
+
+
+func _add_trees(trees: Dictionary, mask_rect: Vector4) -> void:
+	var mat := ShaderMaterial.new()
+	mat.shader = TreeMesh.FAR_SHADER
+	mat.set_shader_parameter("trees", TreeMesh.FAR)
+	mat.set_shader_parameter("masked", true)
+	mat.set_shader_parameter("loaded_mask", _mask_tex)
+	mat.set_shader_parameter("mask_rect", mask_rect)
+	var mesh := TreeMesh.far_mesh(-1, 1.0)
+	for key: Vector2i in trees:
+		var buf: PackedFloat32Array = trees[key]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.mesh = mesh
+		mm.instance_count = buf.size() / 16
+		mm.buffer = buf
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = "FarTrees_%d_%d" % [key.x, key.y]
+		mmi.multimesh = mm
+		mmi.material_override = mat
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi.position = Vector3((key.x + 0.5) * TREE_SECTOR, 0.0, (key.y + 0.5) * TREE_SECTOR)
+		mmi.visibility_range_end = TREE_RANGE
+		add_child(mmi)
 
 
 ## 멀리서 본 땅 색: 숲은 나무 때문에 더 어둡게(가파른 산의 바위는 셰이더가 정한다).

@@ -153,11 +153,21 @@ static func resource_variants(kind: String) -> Array:
 		return _variants[key]
 	var out: Array = []
 	for spec: Dictionary in cfg.get("resources", {}).get(kind, []):
-		var parts := build(spec)
+		var parts := TreeMesh.parts(spec) if spec.has("tree") else OreMesh.rock_parts(spec) if spec.has("rock") else build(spec)
 		if not parts.is_empty():
 			out.append(parts)
 	_variants[key] = out
 	return out
+
+
+## 나무 모양 후보 vi를 멀리서 대신 그리는 그림 카드 메시. 나무가 아니면 null.
+static func resource_far(kind: String, vi: int) -> ArrayMesh:
+	var key := "far/%s/%d" % [kind, vi]
+	if not _variants.has(key):
+		var specs: Array = cfg.get("resources", {}).get(kind, [])
+		var tall: bool = kind == "tree" and vi < specs.size() and (specs[vi] as Dictionary).has("tree")
+		_variants[key] = [TreeMesh.far_mesh(vi, TreeMesh.far_side(resource_variants(kind)[vi]))] if tall else [null]
+	return _variants[key][0]
 
 
 ## 손에 든 물건 모델(조각 배열). 없으면 [].

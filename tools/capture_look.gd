@@ -47,6 +47,8 @@ func _ready() -> void:
 	for place: String in ["sun", "forest", "hills", "beach", "dusk", "low"]:
 		if only.has(place):
 			await _view(world, player, hud, place)
+	if only.has("rocks"):
+		await _rocks(world, player, hud)
 	if only.has("fov90"):
 		Settings.set_value("fov", 90.0)
 		await _shot("fov90")
@@ -106,6 +108,32 @@ func _view(world: Node3D, player: Player, hud: Node, place: String) -> void:
 	await _shot(place, 3)
 	Settings.reset_to_defaults()
 	WorldTime.set_hour(10.0)
+
+
+## 바위·광맥·덤불을 앞에 늘어놓고 찍는다.
+func _rocks(world: Node3D, player: Player, hud: Node) -> void:
+	hud._help_left = 0.0
+	player.set_equipped("")
+	player.rotation.y = 0.0
+	player.head.rotation.x = -0.12
+	var cm: ChunkManager = world.get_node("ChunkManager")
+	var seen := {}
+	for i in 200:  # 종류마다 모양 세 가지가 모두 나올 때까지 id를 바꿔 본다
+		var kind: String = ["rock", "iron", "sulfur"][i % 3]
+		var vi := ModelLibrary.variant_index("cap_%d" % i, 3)
+		if seen.has([kind, vi]):
+			continue
+		seen[[kind, vi]] = true
+		var n := ResourceNode.new()
+		n.node_id = "cap_%d" % i
+		n.kind = kind
+		var x := player.global_position.x + (vi - 1) * 2.7
+		var z := player.global_position.z - 3.6 - (i % 3) * 2.4
+		world.add_child(n)
+		n.global_position = Vector3(x, cm.gen.height(x, z), z)
+	for i in 20:
+		await get_tree().physics_frame
+	await _shot("rocks")
 
 
 func _shot(name_: String, frames := 4) -> void:

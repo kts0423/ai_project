@@ -208,19 +208,34 @@ func _build_multimesh(kind: String, groups: Dictionary) -> void:
 	var variants := ResourceNode.visual_variants(kind)
 	var arr: Array = []
 	for vi: int in groups:
+		var far := ModelLibrary.resource_far(kind, vi)
 		for part: Dictionary in variants[vi]:
-			var mm := MultiMesh.new()
-			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.mesh = part["mesh"]
-			mm.instance_count = groups[vi].size()
-			var mmi := MultiMeshInstance3D.new()
-			mmi.name = "MM_%s_%d" % [kind, vi]
-			mmi.multimesh = mm
-			mmi.material_override = part.get("material")
-			mmi.visibility_range_end = 220.0
-			add_child(mmi)
+			var mmi := _add_multimesh("MM_%s_%d" % [kind, vi], part["mesh"], part.get("material"), groups[vi].size())
+			# 나무는 그루마다 셰이더가 LOD_DISTANCE에서 그림 카드로 바꾼다. 청크 전체가 그보다 멀면 자세한 모양을 통째로 뺀다.
+			mmi.visibility_range_end = 220.0 if far == null else TreeMesh.LOD_DISTANCE + FAR_MARGIN
 			arr.append({"mmi": mmi, "xform": part["xform"], "variant": vi})
+		if far != null:
+			# 가까운 청크에서도 그림자는 그림 카드가 만든다(tree_wind.gdshaderinc SHADOW_LOD)
+			var mmi := _add_multimesh("MM_%s_%d_far" % [kind, vi], far, null, groups[vi].size())
+			arr.append({"mmi": mmi, "xform": Transform3D.IDENTITY, "variant": vi})
 	_multimeshes[kind] = arr
+
+
+## 청크 가운데에서 모서리까지의 거리(높낮이 여유 포함): 보이는 거리는 노드 가운데 기준이라서 더하고 뺀다.
+const FAR_MARGIN := 56.0
+
+
+func _add_multimesh(node_name: String, mesh: Mesh, material: Material, count: int) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = count
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = node_name
+	mmi.multimesh = mm
+	mmi.material_override = material
+	add_child(mmi)
+	return mmi
 
 
 func _on_resource_changed(r: ResourceNode) -> void:

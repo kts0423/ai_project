@@ -232,7 +232,7 @@ func test_falling_tree_crushes_zombie() -> void:
 	assert_gt((cut["bottom"] as ArrayMesh).get_surface_count(), 1, "그루터기 + 자른 면")
 	var bottom: AABB = cut["bottom"].get_aabb()
 	assert_almost(bottom.end.y, ResourceNode.STUMP_HEIGHT, 0.01)
-	assert_almost((cut["top"] as ArrayMesh).get_aabb().position.y, 0.0, 0.01)
+	assert_gt((cut["top"] as ArrayMesh).get_aabb().position.y, -ResourceNode.STUMP_HEIGHT - 0.01, "자른 높이가 0, 처진 잎도 땅 위")
 	var dirs: Array = []
 	n.felled.connect(func(_r: ResourceNode, d: Vector3) -> void: dirs.append(d))
 	player.stats.stamina = 100.0

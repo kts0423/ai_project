@@ -1,4 +1,4 @@
-## 실제 아트 2단계: CC0 모델(data/models.json, ModelLibrary)로 나무·바위·덤불(Quaternius Ultimate Nature)·고철·돌도끼(Kenney) 표시.
+## 실제 아트 2단계: CC0 모델(data/models.json, ModelLibrary)로 나무·덤불(TreeMesh)·바위·광맥(OreMesh)·고철·돌도끼(Kenney) 표시.
 extends TestCase
 
 var arena: Node3D
@@ -18,8 +18,9 @@ func test_model_data_valid_and_recorded() -> void:
 	var ledger := FileAccess.get_file_as_string("res://docs/licenses/asset_ledger.csv")
 	assert_true(ledger.contains("assets/models/kenney_survival/"), "Kenney 모델이 장부에 기록됨")
 	assert_true(FileAccess.file_exists("res://assets/models/kenney_survival/License.txt"), "원본 라이선스 파일 동봉")
-	assert_true(ledger.contains("assets/models/quaternius_nature/"), "Quaternius 자연 모델이 장부에 기록됨")
-	assert_true(FileAccess.file_exists("res://assets/models/quaternius_nature/License.txt"), "원본 라이선스 파일 동봉")
+	for f in DirAccess.get_files_at("res://assets/textures/nature") + DirAccess.get_files_at("res://assets/models/nature"):
+		if not f.ends_with(".import"):
+			assert_true(ledger.contains(f), "%s가 장부에 기록됨" % f)
 	assert_false(ledger.contains("assets/models/kenney_nature/"), "안 쓰는 Nature Kit은 장부에서 빠짐")
 
 
@@ -33,20 +34,21 @@ func test_resource_variants_fit_size_and_share_material() -> void:
 		# 가지가 한쪽으로 뻗어도 줄기 밑동은 원점(충돌 원기둥 자리)
 		var base := _low_vertex_center(v, 0.4)
 		assert_lt(Vector2(base.x, base.z).length(), 0.3, "줄기 밑동이 원점에(%.2f, %.2f)" % [base.x, base.z])
-		var mesh: Mesh = v[0]["mesh"]
-		var tris := (mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
-		assert_lt(tris, 601, "숲에 수백 그루라 가져올 때 줄인 모양(삼각형 %d)" % tris)
-		assert_gt(tris, 200, "너무 줄이지 않음(삼각형 %d)" % tris)
-		assert_true(_is_flat_shaded(mesh), "줄여도 각진 음영(면마다 법선)")
+		var tris := 0
+		for part: Dictionary in v:
+			tris += _tri_count(part["mesh"])
+		assert_lt(tris, 1500, "숲에 수백 그루라 삼각형을 아낌(%d)" % tris)
+		assert_gt(tris, 200, "너무 성기지 않음(%d)" % tris)
+		assert_eq(v.size(), 2, "줄기와 잎 두 조각")
+		assert_true(v[1]["material"] == TreeMesh.leaf_material(), "잎 재질은 모든 나무가 공유")
 	var rocks := ModelLibrary.resource_variants("rock")
 	for v: Array in rocks:
 		var box := ModelLibrary.parts_aabb(v)
 		assert_gt(box.size.y, 0.8)
 		assert_lt(box.size.y, 1.4)
-	# 같은 팩은 재질 하나를 공유(재질 수·그리기 상태 변경 절약)
-	var m1: Material = trees[0][0]["material"]
-	var m2: Material = rocks[0][0]["material"]
-	assert_true(m1 != null and m1 == m2, "정점 색 재질 공유")
+		assert_lt(_tri_count(v[0]["mesh"]), 901, "스캔한 바위를 줄여서 씀")
+		var center := _low_vertex_center(v, 0.3)
+		assert_lt(Vector2(center.x, center.z).length(), 0.5, "바위가 원점 둘레에 놓임")
 	assert_true(ResourceNode.visual_variants("tree") == trees, "자원이 모델 모양을 씀")
 	# 고철 더미는 여러 조각을 모은 모양
 	assert_gt(ModelLibrary.resource_variants("scrap")[0].size(), 1)
@@ -98,11 +100,11 @@ func test_chunk_draws_models_and_hides_harvested() -> void:
 	assert_gt(entries.size(), 0)
 	var mm: MultiMesh = entries[0]["mmi"].multimesh
 	assert_true(mm.mesh == ResourceNode.visual_variants("tree")[vi][0]["mesh"], "모델 메시로 그림")
-	assert_true(entries[0]["mmi"].material_override == ModelLibrary.vertex_color_material(), "정점 색 재질 입힘")
+	assert_true(entries[0]["mmi"].material_override == ResourceNode.visual_variants("tree")[vi][0]["material"], "나무 재질 입힘")
 	assert_gt(mm.instance_count, idx, "칸 번호가 이 모양 묶음 안")
 	# (헤드리스 렌더링 서버는 MultiMesh 변환을 저장하지 않아 그리는 변환 계산을 직접 확인)
 	var xf := chunk.part_transform(tree, entries[0])
-	assert_gt(xf.basis.get_scale().y, 3.0, "보이는 상태, 모델 배율 적용")
+	assert_almost(xf.basis.get_scale().y, tree.size_scale, 0.01, "보이는 상태, 크기 배율 적용")
 	assert_lt(xf.origin.distance_to(tree.global_position - chunk.global_position), 0.15, "자원 위치에 그림(모델 가운데 맞춤 오차만)")
 	# 충돌 크기도 같은 배율
 	var shape := (tree.get_child(0) as CollisionShape3D).shape as CylinderShape3D
@@ -136,33 +138,95 @@ func test_held_axe_model_and_fallback_bar() -> void:
 	assert_false(player.weapon_view.visible)
 
 
-func test_bush_uses_recolored_nature_model() -> void:
+func test_bush_is_leafy_and_low() -> void:
 	var bushes := ModelLibrary.resource_variants("bush")
 	assert_gt(bushes.size(), 1, "덤불 모양 여러 가지")
-	assert_true(bushes[0][0]["mesh"] == ModelLibrary.file_parts("quaternius_nature/BushBerries_1.fbx")[0]["mesh"], "모델 파일의 메시를 복사하지 않고 공유")
-	var recolor := ModelLibrary.recolor_map("quaternius_nature")
 	for v: Array in bushes:
-		for p: Dictionary in v:
-			var m: Mesh = p["mesh"]
-			assert_eq(m.get_surface_count(), 1, "잎·줄기를 한 면으로 합침(그리기 호출 1번)")
-			assert_true(p["material"] == ModelLibrary.vertex_color_material(), "공유 정점 색 재질")
-	# 가져올 때 구운 색이 지금 설정과 같아야 한다(설정만 바꾸고 다시 가져오지 않으면 실패)
-	var cols: PackedColorArray = (bushes[0][0]["mesh"] as Mesh).surface_get_arrays(0)[Mesh.ARRAY_COLOR]
-	var want := {}
-	for k: String in recolor:
-		want[Color.html(str(recolor[k])).to_html()] = true
-	var seen := {}
-	for c in cols:
-		seen[c.to_html()] = true
-	assert_true(seen.has(Color.html(str(recolor["Green"])).to_html()), "잎을 게임 색감(어두운 녹색)으로 다시 칠함")
-	assert_true(seen.has(Color.html(str(recolor["Berry"])).to_html()), "열매가 보임(딸 수 있는 덤불)")
-	for h: String in seen:
-		assert_true(want.has(h), "구운 색 %s가 recolor 설정에 있음(설정을 바꿨으면 glb 다시 가져오기)" % h)
-	var box := ModelLibrary.parts_aabb(bushes[0])
-	assert_gt(box.size.x, 1.0, "덤불 폭 %.2fm" % box.size.x)
-	assert_lt(box.size.y, 1.2, "덤불 높이 %.2fm" % box.size.y)
-	var ledger := FileAccess.get_file_as_string("res://docs/licenses/asset_ledger.csv")
-	assert_true(ledger.contains("assets/models/quaternius_nature/"), "Ultimate Nature Pack이 장부에 기록됨")
+		var box := ModelLibrary.parts_aabb(v)
+		assert_gt(box.size.x, 0.9, "덤불 폭 %.2fm" % box.size.x)
+		assert_lt(box.size.y, 1.6, "덤불 높이 %.2fm" % box.size.y)
+		assert_true(v.any(func(p: Dictionary) -> bool: return p["material"] == TreeMesh.leaf_material()), "잎·열매 카드가 있음")
+	assert_true(ModelLibrary.resource_far("bush", 0) == null, "덤불은 먼 그림이 없음")
+
+
+## 멀리서는 나무 대신 그림 카드 두 장. 청크마다 모양별로 하나씩 있고, 다 벤 나무는 같이 숨는다.
+func test_far_tree_cards_match_real_trees() -> void:
+	var trees := ModelLibrary.resource_variants("tree")
+	assert_lt(trees.size(), TreeMesh.FAR_GRID.x * TreeMesh.FAR_GRID.y + 1, "그림 칸 수 안")
+	for vi in trees.size():
+		var far := ModelLibrary.resource_far("tree", vi)
+		assert_lt(_tri_count(far), 5, "그림 카드 두 장")
+		var box := ModelLibrary.parts_aabb(trees[vi])
+		var side := TreeMesh.far_side(trees[vi])
+		assert_almost(far.get_aabb().size.y, side, 0.01)
+		assert_gt(side + 0.001, box.end.y, "그림이 나무 전체를 담음")
+		assert_lt(side, maxf(box.size.y, maxf(box.size.x, box.size.z)) * 1.3, "빈자리가 너무 크지 않음")
+
+
+## 껍질과 바위는 한쪽 면만 그리므로 앞면이 바깥을 봐야 한다(뒤집히면 줄기 안쪽이 보임).
+func test_bark_and_rock_faces_point_outward() -> void:
+	for v: Array in ModelLibrary.resource_variants("tree") + ModelLibrary.resource_variants("rock"):
+		var a := (v[0]["mesh"] as Mesh).surface_get_arrays(0)
+		var pv: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var pn: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+		var ix: PackedInt32Array = PackedInt32Array(range(pv.size())) if a[Mesh.ARRAY_INDEX] == null else a[Mesh.ARRAY_INDEX]
+		var wrong := 0
+		for t in range(0, ix.size(), 3):
+			var face := (pv[ix[t + 2]] - pv[ix[t]]).cross(pv[ix[t + 1]] - pv[ix[t]])
+			wrong += 1 if face.dot(pn[ix[t]] + pn[ix[t + 1]] + pn[ix[t + 2]]) < 0.0 else 0
+		assert_lt(wrong, ix.size() / 3 / 20 + 1, "뒤집힌 면 %d개" % wrong)
+
+
+## 밑동을 자를 때 낮은 가지의 잎은 통째로 위쪽에 붙고, 자른 면은 줄기 굵기만 하다.
+func test_tree_cut_keeps_leaves_off_the_stump() -> void:
+	for vi in ModelLibrary.resource_variants("tree").size():
+		var cut := ResourceNode.cut_meshes("tree", vi)
+		var box: AABB = (cut["bottom"] as Mesh).get_aabb()
+		assert_lt(maxf(box.size.x, box.size.z), 1.2, "그루터기 폭 %.2f" % box.size.x)
+		var top: ArrayMesh = cut["top"]
+		var cap := top.get_surface_count() - 1
+		var flat := AABB()
+		for p in (top.surface_get_arrays(cap)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+			flat = flat.expand(p)
+		assert_lt(maxf(flat.size.x, flat.size.z), 1.0, "자른 면 폭 %.2f" % flat.size.x)
+
+
+func test_ore_nodes_show_their_ore() -> void:
+	for kind: String in OreMesh.LOOK:
+		var list := ResourceNode.visual_variants(kind)
+		assert_eq(list.size(), 3, "%s 모양 세 가지" % kind)
+		for v: Array in list:
+			var mesh: Mesh = v[0]["mesh"]
+			assert_eq(mesh.get_surface_count(), 2, "바위와 박힌 광석")
+			var rock: ShaderMaterial = mesh.surface_get_material(0)
+			assert_gt(float(rock.get_shader_parameter("ore_amount")), 0.1, "겉면에 광석이 드러남")
+			var ore: PackedVector3Array = mesh.surface_get_arrays(1)[Mesh.ARRAY_VERTEX]
+			assert_gt(ore.size(), 300, "%s 광석 덩이가 여럿" % kind)
+			var box := mesh.get_aabb()
+			assert_gt(box.end.y, 1.0, "광맥 높이 %.2f" % box.end.y)
+			assert_lt(box.end.y, 1.6)
+	var plain: ShaderMaterial = ResourceNode.visual_variants("rock")[0][0]["material"]
+	assert_true(plain.get_shader_parameter("ore_amount") == null, "보통 바위에는 광석이 없음")
+
+
+## 섬 전체 배경 나무: 바다·눈산 비탈에는 없고, 나무 모양 번호가 맞다.
+func test_horizon_trees_stand_on_land() -> void:
+	var cfg: Dictionary = DataFiles.load_dict("res://data/world.json")["terrain"]
+	var gen := TerrainGen.new(cfg)
+	var trees := {}
+	Horizon._land_mesh(gen, trees)
+	var kinds := ModelLibrary.resource_variants("tree").size()
+	var total := 0
+	for key: Vector2i in trees:
+		var buf: PackedFloat32Array = trees[key]
+		assert_eq(buf.size() % 16, 0)
+		total += buf.size() / 16
+		for i in range(0, buf.size(), 16 * 40):
+			assert_gt(buf[i + 7], gen.island.sea, "물 위에 서지 않음")
+			assert_true(buf[i + 12] >= 0.0 and buf[i + 12] < kinds, "모양 번호")
+			assert_lt(absf(buf[i + 3]), Horizon.TREE_SECTOR * 0.5 + 16.0, "구역 안 자리")
+	assert_gt(total, 5000, "섬에 숲이 보임(%d그루)" % total)
+	assert_lt(total, 60000, "너무 많지 않음(%d그루)" % total)
 
 
 func test_loot_containers_use_fitted_models_and_darken_when_empty() -> void:
@@ -212,15 +276,10 @@ func _low_vertex_center(parts: Array, h: float) -> Vector3:
 
 
 ## 정점 법선이 그 삼각형의 면 법선과 같은지(인덱스 없는 메시).
-func _is_flat_shaded(mesh: Mesh) -> bool:
-	var a := mesh.surface_get_arrays(0)
-	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-	var nn: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
-	if v.size() % 3 != 0 or nn.size() != v.size():
-		return false
-	for t in range(0, v.size(), 3):
-		var fn := (v[t + 2] - v[t]).cross(v[t + 1] - v[t]).normalized()
-		for k in 3:
-			if nn[t + k].dot(fn) < 0.99:
-				return false
-	return true
+func _tri_count(mesh: Mesh) -> int:
+	var n := 0
+	for si in mesh.get_surface_count():
+		var a := mesh.surface_get_arrays(si)
+		var ix: Variant = a[Mesh.ARRAY_INDEX]
+		n += ((ix as PackedInt32Array).size() if ix != null else (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
+	return n

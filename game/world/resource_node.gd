@@ -251,6 +251,8 @@ func surface_toward(a: float, h: float, elev: float) -> Dictionary:
 	var scl := size_scale * stage_scale()
 	var best := {}
 	for part: Dictionary in variants[ModelLibrary.variant_index(node_id, variants.size())]:
+		if part.get("leaf", false) and kind == "tree":  # 도끼는 줄기에 맞는다
+			continue
 		var xf := Transform3D(Basis().scaled(Vector3.ONE * scl), Vector3.ZERO) * (part["xform"] as Transform3D)
 		var inv := xf.affine_inverse()
 		var hit := _tri_mesh(part["mesh"]).intersect_segment(inv * from, inv * (target - (from - target) * 0.3))

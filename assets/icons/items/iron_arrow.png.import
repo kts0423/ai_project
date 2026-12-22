@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://ci6k2mqje0j87"
+path="res://.godot/imported/iron_arrow.png-bf9b51b7d02f868f9e13cac9e7033514.image"
+
+[deps]
+
+source_file="res://assets/icons/items/iron_arrow.png"
+dest_files=["res://.godot/imported/iron_arrow.png-bf9b51b7d02f868f9e13cac9e7033514.image"]
+
+[params]
+

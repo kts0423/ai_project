@@ -586,6 +586,52 @@
 			"color": "#4b4f52"
 		},
 		{
+			"id": "bow",
+			"name": "나무 활",
+			"category": "weapon",
+			"max_stack": 1,
+			"durability": 150,
+			"weight": 0.9,
+			"color": "#8a5a34",
+			"bow": {
+				"draw": 0.85,
+				"min_draw": 0.3,
+				"speed": 46.0,
+				"cooldown": 0.55,
+				"stamina": 6,
+				"hold_stamina": 5.0,
+				"noise": 5,
+				"spread_deg": 3.0,
+				"headshot": 2.2,
+				"arrows": ["stone_arrow", "iron_arrow"]
+			}
+		},
+		{
+			"id": "stone_arrow",
+			"name": "돌촉 화살",
+			"category": "ammo",
+			"max_stack": 30,
+			"weight": 0.06,
+			"color": "#8f8a7c",
+			"arrow": {
+				"damage": 46,
+				"break": 0.3
+			}
+		},
+		{
+			"id": "iron_arrow",
+			"name": "철촉 화살",
+			"category": "ammo",
+			"max_stack": 30,
+			"weight": 0.07,
+			"color": "#8f9aa3",
+			"arrow": {
+				"damage": 66,
+				"pierce": 30,
+				"break": 0.12
+			}
+		},
+		{
 			"id": "pipe_bomb",
 			"name": "사제 폭탄",
 			"category": "weapon",

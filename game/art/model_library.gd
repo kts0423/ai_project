@@ -162,7 +162,9 @@ static func held_parts(item_id: String) -> Array:
 	var key := "held/" + item_id
 	if not _variants.has(key):
 		var spec: Dictionary = cfg.get("held", {}).get(item_id, {})
-		if spec.has("primitive"):
+		if bool(spec.get("bow", false)):
+			_variants[key] = BowView.parts()
+		elif spec.has("primitive"):
 			_variants[key] = primitive_parts(spec["primitive"])
 		else:
 			_variants[key] = build(spec) if not spec.is_empty() else []
@@ -215,10 +217,11 @@ static func _primitive_mesh(d: Dictionary) -> Mesh:
 
 ## 손에 든 물건의 화면 자세(카메라 기준 WeaponView 변환). view의 pos = 물건 원점 위치, grip_at = 쥔 곳(held.grip)의 위치.
 ## view가 없으면 근접 무기 기본 자세(models.json hands.view).
-static func held_view(item_id: String) -> Transform3D:
+## 겨눌 때 자세가 따로 있는 물건(활)은 pose = "aim".
+static func held_view(item_id: String, pose := "view") -> Transform3D:
 	_ensure()
 	var spec: Dictionary = cfg.get("held", {}).get(item_id, {})
-	var v: Dictionary = spec.get("view", cfg.get("hands", {}).get("view", {}))
+	var v: Dictionary = spec.get(pose, spec.get("view", cfg.get("hands", {}).get("view", {})))
 	var t := Transform3D(Basis.from_euler(_vec(v.get("rot_deg")) * (PI / 180.0)), Vector3.ZERO)
 	if v.has("grip_at"):
 		t.origin = _vec(v["grip_at"]) - t.basis * _vec(spec.get("grip"))

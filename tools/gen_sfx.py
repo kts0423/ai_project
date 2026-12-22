@@ -655,6 +655,46 @@ def turbine_loop():
 POWER_LOOPS = {"turbine_loop": turbine_loop}
 
 
+# --- 활(v0.39) ---
+
+def bow_draw():
+    """활대가 휘며 나는 나무 삐걱임과 시위가 조여드는 소리."""
+    d = 0.7
+    t = t_axis(d)
+    out = fft_filter(noise(d), 250, 1500) * np.linspace(0.15, 0.5, len(t)) * env_ar(d, 0.08, 0.2) * 0.4
+    at = 0.04
+    step = 0.085
+    while at < d - 0.08:  # 점점 촘촘해지는 작은 삐걱임
+        tick = decaying_partials([310.0 + 260.0 * at, 720.0 + 300.0 * at], [0.018, 0.01], 0.06, [1.0, 0.5])
+        k = int(SR * at)
+        out[k:k + len(tick)] += tick[:len(out) - k] * (0.35 + 0.5 * at)
+        at += step
+        step *= 0.88
+        step = max(step, 0.03)
+    return out
+
+
+def bow_shot():
+    """시위가 튕기는 낮은 울림과 화살이 떠나는 바람 소리."""
+    d = 0.45
+    twang = decaying_partials([118.0, 236.0, 357.0, 590.0], [0.09, 0.06, 0.04, 0.02], d, [1.0, 0.6, 0.4, 0.2])
+    snap = fft_filter(noise(d), 700, 5200) * env_exp(d, 0.012)
+    whoosh = fft_filter(noise(d), 900, 3800) * env_exp(d, 0.09, 0.02)
+    return normalize(twang) + 0.7 * normalize(snap) + 0.35 * normalize(whoosh)
+
+
+def arrow_hit():
+    """화살이 박히는 소리: 짧은 둔탁함 뒤에 화살대가 떤다."""
+    d = 0.4
+    t = t_axis(d)
+    thud = fft_filter(noise(d), 90, 900) * env_exp(d, 0.02)
+    shaft = decaying_partials([205.0, 540.0], [0.07, 0.03], d, [1.0, 0.4]) * (0.6 + 0.4 * np.sin(2 * np.pi * 31 * t))
+    return normalize(thud) + 0.4 * normalize(shaft)
+
+
+BOW_SOUNDS = {"bow_draw": bow_draw, "bow_shot": bow_shot, "arrow_hit": arrow_hit}
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     for name, fn in SOUNDS.items():
@@ -677,6 +717,8 @@ def main():
         write(name, fn())
     for name, fn in POWER_LOOPS.items():
         write(name, fn(), peak=0.6, loop=True)
+    for name, fn in BOW_SOUNDS.items():
+        write(name, fn())
     total = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT) if f.endswith(".wav"))
     print("wrote %d sounds, %.1f KB" % (len(SOUNDS) + len(LOOPS) + len(WEAPON_SOUNDS) + len(WEAPON2_SOUNDS) + len(SPECIAL_SOUNDS), total / 1024))
 

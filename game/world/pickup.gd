@@ -14,6 +14,7 @@ var durability := -1
 
 const PARCEL := Vector3(0.34, 0.26, 0.34)
 
+var stuck := false  # 화살이 벽·나무에 박혀 있음(원점 = 촉 끝, -Z = 박힌 방향)
 var toss: ItemToss = null  # 날아가거나 구르는 동안의 물리 몸
 var _size := PARCEL
 
@@ -125,10 +126,41 @@ static func parcel_mesh(id: String) -> ArrayMesh:
 	return mesh
 
 
+# ---------------------------------------------------------------- 박힌 화살
+
+const STUCK_MASK := 1 | 16
+
+func stick_at(xf: Transform3D) -> void:
+	stuck = true
+	global_transform = xf.orthonormalized()
+	_place_look(Vector3(0, 0, _size.z * 0.5))
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(0.24, 0.24, _size.z + 0.1)
+	_shape.shape = shape
+
+
+## 물건 모양과 겨누는 상자의 가운데를 옮긴다(놓인 물건은 가운데가 원점, 박힌 화살은 촉 끝이 원점).
+func _place_look(center: Vector3) -> void:
+	_mesh.position = center
+	_shape.position = center
+
+
+## 촉이 아직 무언가에 박혀 있는가.
+func is_held_fast() -> bool:
+	var dir := -global_basis.z
+	var q := PhysicsRayQueryParameters3D.create(global_position - dir * 0.35, global_position + dir * 0.1, STUCK_MASK)
+	q.hit_from_inside = true
+	return not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
 # ---------------------------------------------------------------- 물리
 
 ## velocity로 던진다. 멈출 때까지 튀고 구른다.
 func throw_with(velocity: Vector3, spin := Vector3.ZERO) -> void:
+	if stuck:
+		stuck = false
+		global_position += global_basis.z * _size.z * 0.5
+		_place_look(Vector3.ZERO)
 	toss = ItemToss.start(self, velocity, spin)
 
 

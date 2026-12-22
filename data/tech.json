@@ -14,6 +14,8 @@
 			"unlocks": {"recipes": ["first_aid_kit"]}},
 		{"id": "tailoring", "name": "옷과 가벼운 방어구", "cost": {"cloth": 10}, "desc": "털모자·누비 재킷·누비 바지·작업 장갑·작업화, 나무판 갑옷",
 			"unlocks": {"recipes": ["beanie", "padded_jacket", "padded_pants", "work_gloves", "work_boots", "wood_vest"]}},
+		{"id": "archery", "name": "활과 화살", "cost": {"wood": 15, "cloth": 4}, "desc": "나무 활, 돌촉 화살·철촉 화살. 소리가 거의 나지 않고 화살은 다시 주울 수 있음",
+			"unlocks": {"recipes": ["bow", "stone_arrow", "iron_arrow"]}},
 		{"id": "weapon_craft", "name": "무기 제작", "cost": {"scrap_metal": 6, "wood": 10}, "desc": "쇠파이프, 못 박힌 몽둥이, 창, 수리 도구",
 			"unlocks": {"recipes": ["pipe_weapon", "barbed_bat", "spear", "repair_kit"]}},
 		{"id": "gunpowder", "name": "화약", "requires": ["mining", "weapon_craft"], "cost": {"sulfur": 8, "charcoal": 8, "metal_plate": 2}, "desc": "화약, 손으로 만드는 권총 탄·산탄·소총 탄, 사제 폭탄",

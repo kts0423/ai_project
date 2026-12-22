@@ -24,7 +24,7 @@
 			{"item": "scrap_metal", "weight": 5, "min": 1, "max": 3},
 			{"item": "wood", "weight": 3, "min": 2, "max": 5},
 			{"item": "pipe", "weight": 1, "min": 1, "max": 1}, {"item": "repair_kit", "weight": 2, "min": 1, "max": 1},
-			{"item": "fire_axe", "weight": 1, "min": 1, "max": 1},
+			{"item": "fire_axe", "weight": 1, "min": 1, "max": 1}, {"item": "iron_arrow", "weight": 1, "min": 2, "max": 5},
 			{"item": "radio_parts", "weight": 1, "min": 1, "max": 1},
 			{"item": "hard_hat", "weight": 1, "min": 1, "max": 1}, {"item": "work_gloves", "weight": 1, "min": 1, "max": 1}
 		]},

@@ -262,7 +262,7 @@ func wear_equipped(player: Node, amount := 1) -> bool:
 
 ## 손에 들 수 있는 물건인가(무기·총·도구·건축 도구).
 func can_equip(item_id: String) -> bool:
-	return not (ItemDB.get_weapon(item_id).is_empty() and ItemDB.get_tool(item_id).is_empty() and not ItemDB.is_gun(item_id) and ItemDB.get_throwable(item_id).is_empty() and ItemDB.get_build_tool(item_id).is_empty())
+	return not (ItemDB.get_weapon(item_id).is_empty() and ItemDB.get_tool(item_id).is_empty() and not ItemDB.is_gun(item_id) and ItemDB.get_throwable(item_id).is_empty() and ItemDB.get_bow(item_id).is_empty() and ItemDB.get_build_tool(item_id).is_empty())
 
 
 func request_equip(player: Node, item_id: String) -> String:
@@ -494,6 +494,70 @@ func request_shoot(player: Node) -> Dictionary:
 	EventBus.noise_emitted.emit(player.global_position, float(g["noise"]))
 	wear_equipped(player)
 	return result
+
+
+# --- 활 ---
+
+const ARROW_FROM := 0.35  # 눈앞 이만큼에서 화살이 나간다(벽에 붙어 서면 눈에서)
+const DRAW_NOISE := 2.0
+
+
+## 활을 당기기 시작해도 되는가: 화살과 스태미나가 있어야 한다. 쓸 화살 id, 안 되면 "".
+func request_draw(player: Node) -> String:
+	if not _alive(player) or player.attack_cooldown_left > 0.0:
+		return ""
+	var b := ItemDB.get_bow(player.equipped_id)
+	if b.is_empty():
+		return ""
+	var id: String = player.current_arrow()
+	if id.is_empty():
+		Sfx.play_ui("dry_fire", -4.0)
+		EventBus.notification.emit(L.t("화살 없음: 제작 창에서 만들 수 있습니다"))
+		return ""
+	if not player.stats.spend_stamina(float(b["stamina"])):
+		return ""
+	Sfx.play_ui("bow_draw")
+	EventBus.noise_emitted.emit(player.global_position, DRAW_NOISE)
+	return id
+
+
+## 당긴 활을 놓는다. draw = 당긴 정도(0~1): 약하게 당기면 느리고 약하고 덜 정확하다. 날아가는 화살, 못 쏘면 null.
+func request_loose(player: Node, draw: float) -> Arrow:
+	if not _alive(player):
+		return null
+	var b := ItemDB.get_bow(player.equipped_id)
+	var id: String = player.current_arrow()
+	if b.is_empty() or id.is_empty() or draw < float(b["min_draw"]):
+		return null
+	player.attack_cooldown_left = float(b["cooldown"])
+	player.inventory.remove_item(id, 1)
+	var k := clampf(draw, 0.0, 1.0)
+	var aim: Vector3 = player.get_aim_direction()
+	var eye: Vector3 = player.get_eye_position()
+	var from := eye + aim * ARROW_FROM
+	if AreaHit.is_covered(player.get_world_3d().direct_space_state, eye, from):
+		from = eye
+	var dir := _spread_dir(aim, deg_to_rad(float(b.get("spread_deg", 0.0))) * (1.0 - k))
+	var arrow := Arrow.shoot(player.get_parent(), id, from, dir * float(b["speed"]) * lerpf(0.4, 1.0, k), player, shoot_rng, lerpf(0.3, 1.0, k), float(b.get("headshot", 1.0)))
+	Sfx.play_ui("bow_shot")
+	EventBus.noise_emitted.emit(player.global_position, float(b["noise"]))
+	wear_equipped(player)
+	return arrow
+
+
+## 가진 화살 가운데 다음 종류를 쓴다. 바뀐 화살 id(하나뿐이면 그대로).
+func request_switch_arrow(player: Node) -> String:
+	if not _alive(player):
+		return ""
+	var have: Array = player.usable_arrows()
+	if have.is_empty():
+		return ""
+	var next: String = have[(have.find(player.current_arrow()) + 1) % have.size()]
+	if next != player.current_arrow():
+		player.set_arrow(next)
+		Sfx.play_ui("pickup", -6.0)
+		EventBus.notification.emit(L.t("쓸 화살: %s") % ItemDB.get_display_name(next))
+	return next
 
 
 ## 총알·휘두르기가 지나간 길에 있는 조각·시체·바닥 물건을 민다(막지는 않는다).

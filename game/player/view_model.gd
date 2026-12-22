@@ -11,6 +11,7 @@ const SWING_COOLDOWN_RATIO := 0.9  # 휘두르기 동작은 공격 간격 안에
 const SWING_MAX_TIME := 0.6
 const RELOAD_TILT := Vector3(16.0, 8.0, -34.0)  # 재장전 때 총을 기울이는 각도(도)
 const RELOAD_DROP := Vector3(-0.05, 0.05, -0.05)
+const QUIVER := Vector3(0.24, -0.5, -0.2)  # 새 화살을 꺼내는 오른손 위치(카메라 기준, 화면 아래)
 const POUCH := Vector3(-0.12, -0.52, -0.36)  # 새 탄창을 꺼내는 왼손 위치(카메라 기준, 화면 아래)
 
 ## 휘두르기 동작표: [진행도, 앞뒤 기울기(도), 좌우(도), 비틀기(도), 이동(m), 팔꿈치를 옆으로 내리는 정도(0~1)]. 어깨(SWING_PIVOT)를 중심으로 돈다.
@@ -63,6 +64,12 @@ var _kick := 0.0  # 반동 1 → 0
 var _kick_amount := 0.0
 var _reload := -1.0  # 진행도 0~1, 음수 = 재장전 아님
 var _look: Dictionary = {}  # 입은 장갑·옷의 색(WornGear.look)
+var bow: BowView  # 활을 들었을 때만
+var _aim := Transform3D.IDENTITY  # 활을 겨눈 자세
+var _nock := -1.0  # 쏜 뒤 다음 화살을 거는 진행도 0~1, 음수 = 아님
+var _nock_time := 0.5
+var _nock_from := Vector3.ZERO  # 놓은 순간 오른손이 있던 곳(물건 기준)
+var _has_arrow := false
 var _thrown := false  # 던진 직후: 손이 비었다가 다음 것을 꺼낸다
 
 
@@ -85,6 +92,10 @@ func _process(delta: float) -> void:
 		return
 	_draw_left = maxf(0.0, _draw_left - delta)
 	_kick = maxf(0.0, _kick - delta / RECOIL_TIME)
+	if _nock >= 0.0:
+		_nock += delta / _nock_time
+		if _nock >= 1.0:
+			_nock = -1.0
 	if _swing >= 0.0:
 		_swing += delta / _swing_time
 		if _swing >= 1.0:
@@ -96,7 +107,7 @@ func _process(delta: float) -> void:
 
 ## 움직이는 동작이 없음(자세가 걸음 흔들림에만 따름).
 func is_idle() -> bool:
-	return _draw_left <= 0.0 and _kick <= 0.0 and _swing < 0.0
+	return _draw_left <= 0.0 and _kick <= 0.0 and _swing < 0.0 and _nock < 0.0
 
 
 ## 입은 장갑과 소매를 손에 보인다. 빈 Dictionary = 맨팔에 걷은 소매.
@@ -115,8 +126,11 @@ func show_item(id: String, draw := true) -> void:
 	_kick = 0.0
 	_reload = -1.0
 	_thrown = false
+	_nock = -1.0
+	bow = null
 	_draw_left = DRAW_TIME if draw else 0.0
 	_rest = ModelLibrary.held_view(id)
+	_aim = ModelLibrary.held_view(id, "aim")
 	_hands = ModelLibrary.held_hands(id)
 	_mag_hand = ModelLibrary.held_magazine_hand(id)
 	for side: String in arms:
@@ -131,6 +145,13 @@ func show_item(id: String, draw := true) -> void:
 
 
 func _build_weapon() -> void:
+	if not ItemDB.get_bow(item_id).is_empty():
+		weapon.mesh = null
+		weapon.material_override = null
+		bow = BowView.new()
+		bow.name = "HeldBow"
+		weapon.add_child(bow)
+		return
 	var parts := ModelLibrary.held_parts(item_id)
 	if parts.is_empty():
 		# 모델이 없는 물건은 색칠한 막대로 표시
@@ -188,6 +209,34 @@ func play_recoil(amount: float) -> void:
 	apply_pose()
 
 
+## 활: 당긴 정도(0~1)와 시위에 건 화살(""이면 없음).
+func set_bow(draw: float, arrow: String) -> void:
+	_has_arrow = not arrow.is_empty()
+	bow.set_arrow(arrow)
+	if is_equal_approx(draw, bow.draw):
+		return
+	if draw <= 0.0 and _nock < 0.0:
+		bow.set_draw(0.0)
+	elif draw > 0.0:
+		_nock = -1.0
+		bow.set_draw(draw)
+	apply_pose()
+
+
+## 쏜 직후: 시위가 튕겨 돌아오고, 오른손이 새 화살을 꺼내 건다.
+func play_loose(cooldown: float) -> void:
+	if bow == null:
+		return
+	_draw_left = 0.0
+	_nock_from = BowView.nock(bow.draw)
+	_nock = 0.0
+	_nock_time = maxf(cooldown, 0.2)
+	_kick = 1.0
+	_kick_amount = 0.03
+	bow.set_draw(0.0)
+	apply_pose()
+
+
 ## 재장전 진행도(0~1). 음수면 재장전 자세를 푼다.
 func set_reload(progress: float) -> void:
 	if progress < 0.0 and _reload < 0.0:
@@ -217,6 +266,8 @@ func apply_pose() -> void:
 		body = body * _about(SWING_PIVOT, key[0], key[1])
 		elbow_drop = key[2]
 	var t := body * _rest
+	if bow != null:
+		t = body * _rest.interpolate_with(_aim, _bow_raise())
 	if _reload >= 0.0:
 		var k := smoothstep(0.0, 0.16, _reload) * (1.0 - smoothstep(0.84, 1.0, _reload))
 		t = body * Transform3D(Basis.IDENTITY, RELOAD_DROP * k) * _rest * Transform3D(_euler(RELOAD_TILT * k), Vector3.ZERO)
@@ -227,8 +278,35 @@ func apply_pose() -> void:
 	for side: String in _hands:
 		if side == "left" and _reload >= 0.0:
 			arms[side].transform = _reload_hand(t)
+		elif side == "right" and bow != null:
+			arms[side].transform = _string_hand(t)
 		else:
 			arms[side].transform = _held_arm(side, t, elbow_drop)
+
+
+## 활을 얼마나 들어 겨눴는가(0 = 옆에 내림). 쏜 뒤에는 천천히 내린다.
+func _bow_raise() -> float:
+	if _nock >= 0.0:
+		return 1.0 - smoothstep(0.1, 0.7, _nock)
+	return smoothstep(0.0, 0.35, bow.draw)
+
+
+## 시위를 당기는 오른손. 쏜 뒤에는 아래로 내려가 새 화살을 꺼내 온다(화살은 손을 따라온다).
+func _string_hand(weapon_xf: Transform3D) -> Transform3D:
+	var hand: Dictionary = _hands["right"]
+	var grip: Vector3 = hand["at"]
+	var home := ModelLibrary.arm_transform({"at": BowView.nock(bow.draw) + grip, "thumb": hand["thumb"]}, weapon_xf, hand["elbow"])
+	if _nock < 0.0:
+		bow.arrow.position = BowView.nock(bow.draw)
+		arms["right"].visible = _has_arrow
+		return home
+	var back := ModelLibrary.arm_transform({"at": _nock_from + grip, "thumb": hand["thumb"]}, weapon_xf, hand["elbow"])
+	var down := Transform3D(home.basis, QUIVER)
+	var out := back.interpolate_with(down, smoothstep(0.0, 0.45, _nock)) if _nock < 0.5 else down.interpolate_with(home, smoothstep(0.5, 1.0, _nock))
+	arms["right"].visible = _nock < 0.5 or _has_arrow
+	bow.arrow.visible = _nock >= 0.5 and _has_arrow
+	bow.arrow.position = weapon_xf.affine_inverse() * out.origin - grip
+	return out
 
 
 ## 물건을 쥔 팔. 휘두를 때는 팔이 무기와 함께 돌면서 팔꿈치만 drop(0~1)만큼 SWING_ELBOW 쪽으로 내려간다.

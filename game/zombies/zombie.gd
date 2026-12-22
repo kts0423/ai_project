@@ -108,6 +108,9 @@ var _head_base: Transform3D
 ## 뼈대 모델(data/models.json "zombie", 종류마다 다른 모델). 없으면 도형 몸을 쓴다.
 var _anim: AnimationPlayer = null
 var _skel: Skeleton3D = null
+const MAX_ARROWS_SEEN := 6
+var lodged: Dictionary = {}  # 몸에 박힌 화살 id -> 수
+var _arrow_nodes: Array[Node3D] = []
 var _model_root: Node3D = null
 var _model_key := ""
 var _model_spec: Dictionary = {}  # 모델 설정(걷기·뛰기 기준 속도 포함)
@@ -178,6 +181,7 @@ func activate(p_type: String, pos: Vector3, seed_value: int = 0) -> void:
 	_stall_time = 0.0
 	_hit_impulse = Vector3.ZERO
 	_drop_ragdoll()
+	_clear_arrows()
 	nav.reset()
 	skills.setup(cfg.get("special", {}), _rng)
 	show_armor(skills.armor > 0.0)
@@ -192,6 +196,7 @@ func activate(p_type: String, pos: Vector3, seed_value: int = 0) -> void:
 
 
 func deactivate() -> void:
+	_clear_arrows()
 	_drop_ragdoll()
 	_leave_boss_group()
 	_set_state(State.INACTIVE)
@@ -294,6 +299,57 @@ func take_damage(amount: float, source: Node3D = null, pierce := 0.0) -> float:
 			_set_state(State.CHASE)
 			think_left = 0.0
 	return amount
+
+
+## 화살이 박힌다: 가까운 뼈에 붙어 함께 움직이고, 쓰러질 때 떨어져 다시 주울 수 있다.
+func lodge_arrow(id: String, tip: Transform3D) -> void:
+	lodged[id] = int(lodged.get(id, 0)) + 1
+	if _arrow_nodes.size() >= MAX_ARROWS_SEEN:
+		return
+	var holder: Node3D = visual
+	if _skel != null:
+		var local := _skel.global_transform.affine_inverse() * tip.origin
+		var best := 0
+		var best_d := INF
+		for b in _skel.get_bone_count():
+			var d := _skel.get_bone_global_pose(b).origin.distance_squared_to(local)
+			if d < best_d:
+				best_d = d
+				best = b
+		var bone := BoneAttachment3D.new()
+		_skel.add_child(bone)
+		bone.bone_idx = best
+		bone.transform = _skel.get_bone_global_pose(best)
+		holder = bone
+		_arrow_nodes.append(bone)
+	var look := Node3D.new()
+	for part: Dictionary in ModelLibrary.held_parts(id):
+		var mi := MeshInstance3D.new()
+		mi.mesh = part["mesh"]
+		mi.material_override = part["material"]
+		mi.transform = (part["xform"] as Transform3D).translated(Vector3(0, 0, Arrow.LENGTH))
+		look.add_child(mi)
+	holder.add_child(look)
+	look.global_transform = tip.orthonormalized()
+	if holder == visual:
+		_arrow_nodes.append(look)
+
+
+func _clear_arrows() -> void:
+	lodged.clear()
+	for n in _arrow_nodes:
+		if is_instance_valid(n):
+			n.queue_free()
+	_arrow_nodes.clear()
+
+
+## 쓰러지면 박혀 있던 화살이 몸 옆에 떨어진다.
+func _drop_arrows() -> void:
+	var root := get_tree().get_first_node_in_group("dynamic_pickups_root")
+	if root != null:
+		for id: String in lodged:
+			root.toss(id, lodged[id], global_position + Vector3.UP * 0.9, Vector3(randf_range(-1, 1), 1.5, randf_range(-1, 1)))
+	_clear_arrows()
 
 
 ## 맞은 자리의 소리·입자: 방어판이 막았으면 쇳소리와 불꽃, 아니면 피.
@@ -631,6 +687,7 @@ func _die() -> void:
 		tw.tween_property(visual, "rotation:x", -PI / 2, 0.35)
 	EventBus.zombie_killed.emit(type_id, global_position)
 	GameCommands.drop_loot(global_position, cfg.get("loot", []), _rng)
+	_drop_arrows()
 
 
 ## 가까이서 죽으면 물리 몸으로 쓰러진다(멀거나 자리가 없으면 애니메이션).
@@ -1015,6 +1072,8 @@ func save_state() -> Dictionary:
 	if max_health != float(cfg["health"]):
 		d["max_health"] = max_health
 	skills.save_into(d)
+	if not lodged.is_empty():
+		d["arrows"] = lodged.duplicate()
 	return d
 
 
@@ -1025,3 +1084,8 @@ func load_state(d: Dictionary) -> void:
 	rotation.y = float(d.get("yaw", 0.0))
 	hunting = bool(d.get("hunting", false))
 	skills.load_from(d)
+	var arrows: Variant = d.get("arrows")
+	if arrows is Dictionary:  # 박힌 모습은 되살리지 않고 수만 기억한다
+		for id: String in arrows:
+			if not ItemDB.get_arrow(id).is_empty():
+				lodged[id] = maxi(0, int(arrows[id]))

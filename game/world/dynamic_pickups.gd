@@ -4,7 +4,11 @@ extends Node3D
 const PICKUP_SCENE := preload("res://game/world/pickup.tscn")
 const PERSIST_KEY := "dynamic_pickups"
 
+const STUCK_CHECK_SEC := 1.0
+const STUCK_CHECK_RANGE := 60.0
+
 var _next_id := 1
+var _stuck_left := STUCK_CHECK_SEC
 
 
 func _ready() -> void:
@@ -36,13 +40,35 @@ func toss(item_id: String, qty: int, pos: Vector3, velocity: Vector3, dur := -1)
 	return p
 
 
+## 화살이 박힌 채로 남는다. xf = 촉 끝의 자리와 방향.
+func stick(item_id: String, xf: Transform3D, id := "") -> Pickup:
+	var p := spawn(item_id, 1, xf.origin, id)
+	if p != null:
+		p.stick_at(xf)
+	return p
+
+
+## 박혀 있던 것(벽·나무)이 없어지면 화살이 떨어진다. 멀리 있는 것은 청크가 없을 수 있어 가까운 것만 본다.
+func _physics_process(delta: float) -> void:
+	_stuck_left -= delta
+	if _stuck_left > 0.0:
+		return
+	_stuck_left = STUCK_CHECK_SEC
+	var player := get_tree().get_first_node_in_group("player") as Node3D
+	if player == null:
+		return
+	for p: Pickup in get_children():
+		if p.stuck and p.quantity > 0 and p.global_position.distance_to(player.global_position) < STUCK_CHECK_RANGE and not p.is_held_fast():
+			p.throw_with(Vector3.ZERO)
+
+
 ## 건축물이 바뀐 곳에 놓여 있던 물건은 다시 떨어진다(바닥이 무너지면 같이 내려간다).
 func _on_structures_changed(area: Rect2) -> void:
 	if area.size == Vector2.ZERO:
 		return
 	var zone := area.grow(0.5)
 	for p: Pickup in get_children():
-		if p.quantity > 0 and not p.is_moving() and zone.has_point(Vector2(p.global_position.x, p.global_position.z)):
+		if p.quantity > 0 and not p.stuck and not p.is_moving() and zone.has_point(Vector2(p.global_position.x, p.global_position.z)):
 			p.throw_with(Vector3.ZERO)
 
 
@@ -58,6 +84,9 @@ func save_state() -> Dictionary:
 			var e := {"id": p.pickup_id, "item": p.item_id, "qty": p.quantity, "pos": [v.x, v.y, v.z]}
 			if p.durability > 0:
 				e["dur"] = p.durability
+			if p.stuck:
+				var q := p.global_basis.get_rotation_quaternion()
+				e["stuck"] = [q.x, q.y, q.z, q.w]
 			list.append(e)
 	return {"next_id": _next_id, "pickups": list}
 
@@ -69,4 +98,9 @@ func load_state(d: Dictionary) -> void:
 	_next_id = int(d.get("next_id", 1))
 	for e: Variant in d.get("pickups", []):
 		if typeof(e) == TYPE_DICTIONARY and typeof(e.get("pos")) == TYPE_ARRAY and e["pos"].size() == 3:
-			spawn(str(e.get("item", "")), int(e.get("qty", 0)), Vector3(float(e["pos"][0]), float(e["pos"][1]), float(e["pos"][2])), str(e.get("id", "")), int(e.get("dur", -1)))
+			var at := Vector3(float(e["pos"][0]), float(e["pos"][1]), float(e["pos"][2]))
+			var q: Variant = e.get("stuck")
+			if q is Array and (q as Array).size() == 4:
+				stick(str(e.get("item", "")), Transform3D(Basis(Quaternion(float(q[0]), float(q[1]), float(q[2]), float(q[3])).normalized()), at), str(e.get("id", "")))
+			else:
+				spawn(str(e.get("item", "")), int(e.get("qty", 0)), at, str(e.get("id", "")), int(e.get("dur", -1)))

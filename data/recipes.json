@@ -315,6 +315,36 @@
 			}
 		},
 		{
+			"id": "bow",
+			"inputs": {
+				"wood": 12,
+				"cloth": 5
+			},
+			"outputs": {
+				"bow": 1
+			}
+		},
+		{
+			"id": "stone_arrow",
+			"inputs": {
+				"wood": 3,
+				"stone": 2
+			},
+			"outputs": {
+				"stone_arrow": 4
+			}
+		},
+		{
+			"id": "iron_arrow",
+			"inputs": {
+				"wood": 3,
+				"metal_plate": 1
+			},
+			"outputs": {
+				"iron_arrow": 5
+			}
+		},
+		{
 			"id": "pipe_bomb",
 			"inputs": {
 				"scrap_metal": 2,

@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://yqlp84kemgxg"
+path="res://.godot/imported/stone_arrow.png-edc3bf227a315c2df2bda1a591b4b725.image"
+
+[deps]
+
+source_file="res://assets/icons/items/stone_arrow.png"
+dest_files=["res://.godot/imported/stone_arrow.png-edc3bf227a315c2df2bda1a591b4b725.image"]
+
+[params]
+

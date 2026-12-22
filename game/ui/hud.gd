@@ -852,6 +852,11 @@ func refresh_equip_label() -> void:
 		text += L.t("  %d/%d (예비 %d)") % [p.get_mag(id), int(g["magazine"]), p.inventory.count_item(str(g["ammo"]))]
 		if p.is_reloading():
 			text += L.t("  재장전 중")
+	if p != null and not ItemDB.get_bow(id).is_empty():
+		var arrow: String = p.current_arrow()
+		text += L.t("  화살 없음") if arrow.is_empty() else "  %s x%d" % [ItemDB.get_display_name(arrow), p.inventory.count_item(arrow)]
+		if p.usable_arrows().size() > 1:
+			text += L.t("  (%s 바꾸기)") % InputSetup.first_key("reload")
 	if p != null and not ItemDB.get_throwable(id).is_empty():
 		text += "  x%d" % p.inventory.count_item(id)
 	if p != null:

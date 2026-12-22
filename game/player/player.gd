@@ -63,6 +63,14 @@ var gun_mag: Dictionary = {}
 var reload_left := 0.0
 var reloading_id := ""
 var _reload_time := 1.0  # 이번 재장전에 걸리는 전체 시간
+## 활: 당기는 중인지, 당긴 정도(0~1), 고른 화살(없으면 가진 것 가운데 처음)
+var drawing := false
+var bow_draw := 0.0
+var arrow_id := ""
+var _draw_blocked := false  # 그만둔 뒤에는 버튼을 뗐다가 다시 눌러야 당긴다
+var _base_fov := 75.0
+const BOW_ZOOM := 0.8  # 다 당겼을 때 시야각 비율
+const BOW_WALK := 0.6
 var _muzzle_light: OmniLight3D
 var _muzzle_flash: MeshInstance3D  # 총구 불꽃(잠깐 보이는 빛나는 덩어리)
 var _muzzle_light_left := 0.0
@@ -111,6 +119,7 @@ func _ready() -> void:
 	objectives.name = "Objectives"
 	add_child(objectives)
 	_camera_base = camera.position
+	_base_fov = camera.fov
 	Settings.changed.connect(apply_settings)
 	apply_settings()
 	_muzzle_light = OmniLight3D.new()
@@ -156,8 +165,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("attack") and pointer_ok(event) and not build.active:
 		_attack_latched = true
 		try_attack()
+	elif event.is_action_pressed("build_menu") and drawing:
+		cancel_draw()
 	elif event.is_action_pressed("reload") and not build.active:
-		GameCommands.request_reload(self)
+		if ItemDB.get_bow(equipped_id).is_empty():
+			GameCommands.request_reload(self)
+		else:
+			GameCommands.request_switch_arrow(self)
 	elif event.is_action_pressed("drop_item"):
 		drop_held()
 	elif event.is_action_pressed("build_next"):  # 설계도를 들었으면 BuildMode가 먼저 받는다
@@ -193,6 +207,9 @@ func _physics_process(delta: float) -> void:
 		if not Input.is_action_pressed("attack"):
 			_attack_latched = false
 		attack_held = _attack_latched and not (_ui_blocking or stats.dead or build.active)
+		if _ui_blocking:
+			cancel_draw()  # 창을 열면 쏘지 않고 내린다
+	_update_bow(delta)
 	if attack_held and not stats.dead and not build.active and attack_cooldown_left <= 0.0 and can_auto_fire():
 		try_shoot()
 	if reload_left > 0.0:
@@ -221,7 +238,7 @@ func _physics_process(delta: float) -> void:
 
 	# 달리기: 앞으로 갈 때만, 시작에는 최소 스태미나 필요, 0이 되면 멈춤
 	var forward := input_dir.y > 0.0
-	if sprint_wanted and forward:
+	if sprint_wanted and forward and not drawing:
 		is_sprinting = stats.can_keep_sprinting() if is_sprinting else stats.can_start_sprint()
 	else:
 		is_sprinting = false
@@ -231,7 +248,7 @@ func _physics_process(delta: float) -> void:
 	if dir.length() > 1.0:
 		dir = dir.normalized()
 	var pace := stats.speed_multiplier() * gear.speed_multiplier()
-	var speed := (sprint_speed if is_sprinting else walk_speed) * pace
+	var speed := (sprint_speed if is_sprinting else walk_speed) * pace * (BOW_WALK if drawing else 1.0)
 	if water.depth > 0.3:
 		speed = walk_speed * pace * water.speed_factor(is_sprinting) if water.swimming else speed * water.speed_factor(false)
 	var accel := ground_accel if is_on_floor() else air_accel
@@ -342,6 +359,8 @@ func _update_view_bob(delta: float) -> void:
 func _process(delta: float) -> void:
 	view_model.visible = not stats.dead and not water.swimming
 	view_model.set_reload(1.0 - reload_left / _reload_time if is_reloading() else -1.0)
+	if view_model.bow != null:
+		view_model.set_bow(bow_draw, current_arrow())
 	if use_device_input and not _ui_blocking and not stats.dead and not build.menu_open():
 		apply_stick_look(Input.get_vector("look_left", "look_right", "look_up", "look_down"), delta)
 
@@ -421,6 +440,8 @@ func try_attack() -> Dictionary:
 		return {"attacked": false, "hit": false}
 	if ItemDB.is_gun(equipped_id):
 		return try_shoot()
+	if not ItemDB.get_bow(equipped_id).is_empty():  # 활은 누르고 있는 동안 당기고 떼면 쏜다(_update_bow)
+		return {"attacked": false, "hit": false}
 	if not ItemDB.get_throwable(equipped_id).is_empty():
 		return {"attacked": try_throw() != null, "hit": false}
 	var result := GameCommands.request_melee(self)
@@ -463,6 +484,65 @@ func try_shoot() -> Dictionary:
 		view_model.play_recoil(float(ItemDB.get_gun(equipped_id).get("recoil", 0.06)))
 		_flash_muzzle()
 	return result
+
+
+# --- 활 ---
+
+## 공격 버튼을 누르고 있으면 당기고, 떼면 쏜다. 덜 당겼으면 그냥 내린다. 힘이 다하면 놓치지 않고 내린다.
+func _update_bow(delta: float) -> void:
+	var b := ItemDB.get_bow(equipped_id)
+	if b.is_empty() or stats.dead or build.active or water.swimming:
+		cancel_draw()
+		_draw_blocked = attack_held
+	elif not attack_held:
+		_draw_blocked = false
+		if drawing:
+			loose_arrow()
+	elif drawing:
+		bow_draw = minf(1.0, bow_draw + delta / float(b["draw"]))
+		if bow_draw >= 1.0 and not stats.spend_stamina(float(b.get("hold_stamina", 0.0)) * delta):
+			cancel_draw()
+	elif not _draw_blocked and attack_cooldown_left <= 0.0:
+		drawing = not GameCommands.request_draw(self).is_empty()
+		_draw_blocked = not drawing
+	var goal := lerpf(1.0, BOW_ZOOM, smoothstep(0.3, 1.0, bow_draw)) * _base_fov
+	camera.fov = lerpf(camera.fov, goal, 1.0 - exp(-12.0 * delta))
+
+
+## 당긴 만큼의 힘으로 쏜다. 날아가는 화살(덜 당겼으면 null).
+func loose_arrow() -> Arrow:
+	var shot := GameCommands.request_loose(self, bow_draw)
+	drawing = false
+	bow_draw = 0.0
+	if shot != null and not ItemDB.get_bow(equipped_id).is_empty():  # 마지막 내구도로 쏘면 활이 부서진다
+		view_model.play_loose(float(ItemDB.get_bow(equipped_id)["cooldown"]))
+	return shot
+
+
+func cancel_draw() -> void:
+	if not drawing:
+		return
+	drawing = false
+	bow_draw = 0.0
+	_draw_blocked = true
+
+
+## 든 활에 쓸 수 있고 가지고 있는 화살들.
+func usable_arrows() -> Array:
+	return (ItemDB.get_bow(equipped_id).get("arrows", []) as Array).filter(func(id: String) -> bool: return inventory.count_item(id) > 0)
+
+
+## 지금 쏠 화살. 고른 것이 떨어지면 다른 것. 없으면 "".
+func current_arrow() -> String:
+	var have := usable_arrows()
+	if have.has(arrow_id):
+		return arrow_id
+	return have[0] if not have.is_empty() else ""
+
+
+func set_arrow(id: String) -> void:
+	arrow_id = id
+	EventBus.ammo_changed.emit(id)
 
 
 # --- 총 ---
@@ -541,6 +621,7 @@ func set_equipped(item_id: String) -> void:
 	if equipped_id == item_id:
 		return
 	cancel_reload()  # 무기를 바꾸면 재장전 취소(탄은 옮겨지지 않는다)
+	cancel_draw()
 	equipped_id = item_id
 	view_model.show_item(item_id)
 	EventBus.equipped_changed.emit(equipped_id)
@@ -684,6 +765,7 @@ func save_state() -> Dictionary:
 		"gear": gear.to_dict(),
 		"equipped": equipped_id,
 		"gun_mag": gun_mag.duplicate(),
+		"arrow": arrow_id,
 		"tech": tech.to_dict(),
 		"objectives": objectives.to_dict(),
 		"build_tools": true,
@@ -715,6 +797,7 @@ func load_state(data: Dictionary) -> void:
 			var g := ItemDB.get_gun(id)
 			if not g.is_empty():
 				gun_mag[id] = clampi(int(mags[id]), 0, int(g["magazine"]))
+	arrow_id = str(data.get("arrow", ""))
 	if not data.has("build_tools"):
 		# v0.32까지는 건축에 도구가 필요 없었다: 예전 저장에는 설계도와 망치를 넣어 준다
 		for tool: String in ["plan", "hammer"]:

@@ -23,7 +23,8 @@ const DEFAULTS := {
 	"fullscreen": false,
 	"shadows": true,
 	"view_radius": 3,
-	"grass": 2,
+	"grass": 3,
+	"effects": 2,
 	"max_fps": 0,
 	"render_scale": 1.0,
 	"fsr": true,
@@ -31,8 +32,14 @@ const DEFAULTS := {
 ## 3D 해상도 배율 선택지(1.0 = 화면 해상도 그대로). 낮을수록 3D를 작게 그려 키운다(빠름, 흐림).
 const RENDER_SCALES := [1.0, 0.85, 0.75, 0.6]
 ## 그래픽 품질 단계: 고르면 아래 값을 한꺼번에 바꾼다. 값이 어느 단계와도 다르면 "custom"(사용자 지정).
-## "high"는 예전 기본값과 같다(이전 판 사용자는 그대로).
+## 기본값은 "high"와 같다.
 const QUALITY_PRESETS := {
+	"low": {"shadows": false, "view_radius": 2, "grass": 1, "effects": 0, "render_scale": 0.75},
+	"medium": {"shadows": true, "view_radius": 3, "grass": 2, "effects": 1, "render_scale": 0.85},
+	"high": {"shadows": true, "view_radius": 3, "grass": 3, "effects": 2, "render_scale": 1.0},
+}
+## v0.49까지의 단계(풀 0~2, "effects" 없음). 그때 저장한 설정이 이 중 하나와 같으면 같은 이름의 새 단계로 옮긴다.
+const OLD_PRESETS := {
 	"low": {"shadows": false, "view_radius": 2, "grass": 0, "render_scale": 0.75},
 	"medium": {"shadows": true, "view_radius": 3, "grass": 1, "render_scale": 0.85},
 	"high": {"shadows": true, "view_radius": 3, "grass": 2, "render_scale": 1.0},
@@ -158,6 +165,8 @@ func _sanitize(key: String, v: Variant) -> Variant:
 			if key == "view_radius":
 				return clampi(int(v), VIEW_RADIUS_RANGE.x, VIEW_RADIUS_RANGE.y)
 			if key == "grass":
+				return clampi(int(v), 0, Grass.MAX_LEVEL)
+			if key == "effects":
 				return clampi(int(v), 0, 2)
 			if key == "max_fps":
 				return int(v) if FPS_CHOICES.has(int(v)) else 0
@@ -242,6 +251,8 @@ func _apply_render_scale(vp: Viewport) -> void:
 	var s := float(get_value("render_scale"))
 	vp.scaling_3d_scale = s
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if uses_fsr() else Viewport.SCALING_3D_MODE_BILINEAR
+	# 풀잎·나뭇잎의 계단 모양 가장자리를 다듬는다
+	vp.screen_space_aa = [Viewport.SCREEN_SPACE_AA_DISABLED, Viewport.SCREEN_SPACE_AA_FXAA, Viewport.SCREEN_SPACE_AA_SMAA][int(get_value("effects"))]
 
 
 ## 지금 FSR 확대를 쓰는가(배율 < 1, FSR 켬, Forward+).
@@ -269,6 +280,8 @@ func load_file() -> Error:
 	for k: String in DEFAULTS:
 		if cf.has_section_key("settings", k):
 			values[k] = _sanitize(k, cf.get_value("settings", k))
+	if cf.has_section("settings") and not cf.has_section_key("settings", "effects"):
+		_upgrade_quality()
 	auto_quality_checked = bool(cf.get_value("meta", "auto_quality", false))
 	key_overrides.clear()
 	if cf.has_section("keys"):
@@ -277,3 +290,16 @@ func load_file() -> Error:
 			if InputSetup.is_rebindable(a) and code > 0 and code != KEY_ESCAPE:
 				key_overrides[a] = code
 	return OK
+
+
+## 예전 설정 파일을 새 품질 단계로 옮긴다. 직접 고른 값(사용자 지정)은 두고, 새 항목인 화면 효과만 그림자 설정에 맞춘다.
+func _upgrade_quality() -> void:
+	for q: String in OLD_PRESETS:
+		var same := true
+		for k: String in OLD_PRESETS[q]:
+			same = same and is_equal_approx(float(values[k]), float(OLD_PRESETS[q][k]))
+		if same:
+			for k: String in QUALITY_PRESETS[q]:
+				values[k] = QUALITY_PRESETS[q][k]
+			return
+	values["effects"] = 1 if bool(values["shadows"]) else 0

@@ -195,7 +195,7 @@
 		"biomes": {
 			"plains": {
 				"name": "평원",
-				"color": "#6f7a3e",
+				"color": "#846f4e",
 				"density": {
 					"tree": 2,
 					"rock": 1,
@@ -207,7 +207,7 @@
 			},
 			"forest": {
 				"name": "숲",
-				"color": "#3e5230",
+				"color": "#4a4736",
 				"density": {
 					"tree": 28,
 					"rock": 2,
@@ -231,7 +231,7 @@
 			},
 			"beach": {
 				"name": "해변",
-				"color": "#a8986c",
+				"color": "#9f9279",
 				"density": {
 					"tree": 0,
 					"rock": 2,

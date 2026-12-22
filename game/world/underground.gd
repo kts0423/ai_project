@@ -75,19 +75,24 @@ static func depth(g: TerrainGen, p: Vector3) -> float:
 
 ## 삼각형 목록에서 시설의 구멍 안쪽을 잘라 낸다. origin = 청크 원점. normals·colors는 비워 두면 다루지 않는다.
 ## 바뀐 {verts, normals, colors}를 돌려준다. 구멍에 안 걸리는 면은 그대로다.
-static func cut(f: Dictionary, origin: Vector3, verts: PackedVector3Array, normals := PackedVector3Array(), colors := PackedColorArray()) -> Dictionary:
-	var out := {"verts": verts, "normals": normals, "colors": colors}
+static func cut(f: Dictionary, origin: Vector3, verts: PackedVector3Array, normals := PackedVector3Array(), colors := PackedColorArray(), mix := PackedColorArray()) -> Dictionary:
+	var out := {"verts": verts, "normals": normals, "colors": colors, "mix": mix}
 	for hole: Rect2 in f["under"]["holes"]:
-		out = _cut_one(f, hole, origin, out["verts"], out["normals"], out["colors"])
+		out = _cut_one(f, hole, origin, out)
 	return out
 
 
-static func _cut_one(f: Dictionary, hole: Rect2, origin: Vector3, verts: PackedVector3Array, normals: PackedVector3Array, colors: PackedColorArray) -> Dictionary:
+static func _cut_one(f: Dictionary, hole: Rect2, origin: Vector3, mesh: Dictionary) -> Dictionary:
+	var verts: PackedVector3Array = mesh["verts"]
+	var normals: PackedVector3Array = mesh["normals"]
+	var colors: PackedColorArray = mesh["colors"]
+	var mix: PackedColorArray = mesh["mix"]
 	var world := FacilityGen.bounds(f, hole.size * 0.5, hole.get_center())
 	var box := Rect2(world.position - Vector2(origin.x, origin.z), world.size)
 	var out_v := PackedVector3Array()
 	var out_n := PackedVector3Array()
 	var out_c := PackedColorArray()
+	var out_m := PackedColorArray()
 	var shade := not normals.is_empty()
 	var o2 := Vector2(origin.x, origin.z)
 	for k in range(0, verts.size(), 3):
@@ -98,15 +103,24 @@ static func _cut_one(f: Dictionary, hole: Rect2, origin: Vector3, verts: PackedV
 		var x1 := maxf(a.x, maxf(b.x, c.x))
 		var z0 := minf(a.z, minf(b.z, c.z))
 		var z1 := maxf(a.z, maxf(b.z, c.z))
+		if not (x1 > box.position.x and x0 < box.end.x and z1 > box.position.y and z0 < box.end.y):
+			for i in 3:
+				out_v.append(verts[k + i])
+				if shade:
+					out_n.append(normals[k + i])
+					out_c.append(colors[k + i])
+					out_m.append(mix[k + i])
+			continue
 		var tris: Array[Vector3] = [a, b, c]
-		if x1 > box.position.x and x0 < box.end.x and z1 > box.position.y and z0 < box.end.y:
-			tris = _outside(tris, hole, func(v: Vector3) -> Vector2: return FacilityGen.to_local(f, Vector2(v.x, v.z) + o2))
+		tris = _outside(tris, hole, func(v: Vector3) -> Vector2: return FacilityGen.to_local(f, Vector2(v.x, v.z) + o2))
 		for v in tris:
 			out_v.append(v)
-			if shade:
-				out_n.append(normals[k])
-				out_c.append(colors[k])
-	return {"verts": out_v, "normals": out_n, "colors": out_c}
+			if shade:  # 잘린 점의 법선·색은 원래 삼각형 안에서 보간
+				var w := Geometry3D.get_triangle_barycentric_coords(Vector3(v.x, 0, v.z), Vector3(a.x, 0, a.z), Vector3(b.x, 0, b.z), Vector3(c.x, 0, c.z))
+				out_n.append((normals[k] * w.x + normals[k + 1] * w.y + normals[k + 2] * w.z).normalized())
+				out_c.append(colors[k] * w.x + colors[k + 1] * w.y + colors[k + 2] * w.z)
+				out_m.append(mix[k] * w.x + mix[k + 1] * w.y + mix[k + 2] * w.z)
+	return {"verts": out_v, "normals": out_n, "colors": out_c, "mix": out_m}
 
 
 ## 삼각형에서 사각형 밖의 부분(삼각형들). 네 변마다 바깥쪽을 떼어 내고 남은 안쪽은 버린다.

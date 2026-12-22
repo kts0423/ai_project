@@ -84,8 +84,9 @@ func setup(data: Dictionary, gen: TerrainGen, states: Dictionary, nav_cfg: Navig
 	arrays[Mesh.ARRAY_VERTEX] = data["verts"]
 	arrays[Mesh.ARRAY_NORMAL] = data["normals"]
 	arrays[Mesh.ARRAY_COLOR] = data["colors"]
+	arrays[Mesh.ARRAY_CUSTOM0] = SurfaceMaterials.pack_mix(data["mix"])
 	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, SurfaceMaterials.MIX_FORMAT)
 	mesh.surface_set_material(0, SurfaceMaterials.terrain_material())
 	var mi := MeshInstance3D.new()
 	mi.name = "Ground"
@@ -485,7 +486,6 @@ func build_grass(tiles: Array, structures: Array) -> void:
 		mmi.position = t["center"]
 		mmi.material_override = mat
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mmi.visibility_range_end = Grass.TILE_RANGE
 		add_child(mmi)
 		var hidden := PackedByteArray()
 		hidden.resize(t["count"])
@@ -511,13 +511,14 @@ func grass_count() -> int:
 	return k
 
 
-## 설정 grass(0 끔 / 1 적게 / 2 보통)에 맞춰 칸마다 앞에서부터 일부만 그린다(배치 순서가 섞여 있어 고르게 줄어듦).
+## 설정 grass(0 끔 / 1 적게 / 2 보통 / 3 많이)에 맞춰 칸마다 앞에서부터 일부만 그린다(배치 순서가 섞여 있어 고르게 줄어듦).
 func apply_grass_level(level: int) -> void:
 	grass_level = level
 	var f := Grass.level_fraction(level)
 	for t: Dictionary in grass_tiles:
 		var mmi: MultiMeshInstance3D = t["mmi"]
 		mmi.visible = f > 0.0
+		mmi.visibility_range_end = Grass.tile_range(level)
 		mmi.multimesh.visible_instance_count = -1 if f >= 1.0 else int(round(int(t["count"]) * f))
 
 
@@ -566,7 +567,7 @@ func update_grass_cover(boxes: Array) -> void:
 ## 풀을 덮는 건축물: 바닥이 풀 뿌리보다 이 높이(m) 안이면 그 밑 풀을 숨긴다(2층 바닥 밑은 그대로).
 const GRASS_COVER_HEIGHT := 1.0
 ## 건축물 가장자리 밖으로 더 숨기는 폭(m, 풀잎이 벽 밖으로 삐져나오지 않게)
-const GRASS_COVER_MARGIN := 0.2
+const GRASS_COVER_MARGIN := 0.45
 
 
 func _footprint(b: Dictionary) -> Dictionary:

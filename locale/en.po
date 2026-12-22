@@ -1092,23 +1092,23 @@ msgstr "Your broken leg has healed"
 msgid "부러진 팔이 다 나았습니다"
 msgstr "Your broken arm has healed"
 
-#: game/player/player.gd:763
+#: game/player/player.gd:766
 msgid "물렸습니다! 감염됐습니다. 항생제를 구하세요"
 msgstr "You were bitten and infected! Find antibiotics"
 
-#: game/player/player.gd:769
+#: game/player/player.gd:772
 msgid "다리가 부러졌습니다! 부목을 대세요 (느려지고 달릴 수 없음)"
 msgstr "Your leg is broken! Apply a splint (slower, can't sprint)"
 
-#: game/player/player.gd:769
+#: game/player/player.gd:772
 msgid "팔이 부러졌습니다! 부목을 대세요 (조준이 흔들리고 손이 느려짐)"
 msgstr "Your arm is broken! Apply a splint (shaky aim, slower hands)"
 
-#: game/player/player.gd:777
+#: game/player/player.gd:780
 msgid "%s: 거의 망가졌습니다. 수리 도구로 고치세요"
 msgstr "%s: almost ruined. Fix it with a repair kit"
 
-#: game/player/player.gd:780
+#: game/player/player.gd:783
 msgid "%s: 부서졌습니다"
 msgstr "%s: broke apart"
 
@@ -1820,35 +1820,47 @@ msgstr "Off (fastest)"
 msgid "적게"
 msgstr "Low"
 
+#: game/ui/settings_panel.gd:66
+msgid "많이"
+msgstr "Dense"
+
 #: game/ui/settings_panel.gd:67
+msgid "화면 효과"
+msgstr "Effects"
+
+#: game/ui/settings_panel.gd:67
+msgid "기본"
+msgstr "Basic"
+
+#: game/ui/settings_panel.gd:68
 msgid "FPS 제한"
 msgstr "FPS limit"
 
-#: game/ui/settings_panel.gd:67
+#: game/ui/settings_panel.gd:68
 msgid "제한 없음"
 msgstr "Unlimited"
 
-#: game/ui/settings_panel.gd:74
+#: game/ui/settings_panel.gd:75
 msgid "키 설정"
 msgstr "Key bindings"
 
-#: game/ui/settings_panel.gd:78
+#: game/ui/settings_panel.gd:79
 msgid "기본값"
 msgstr "Defaults"
 
-#: game/ui/settings_panel.gd:108
+#: game/ui/settings_panel.gd:109
 msgid "바꿀 항목을 누른 뒤 새 키를 누르세요 (Esc 취소). 공격은 왼쪽 클릭 고정.\n게임패드 배치는 README의 [게임패드]를 보세요."
 msgstr "Click an action, then press a new key (Esc cancels). Attack is always left-click.\nSee [Gamepad] in the README for the gamepad layout."
 
-#: game/ui/settings_panel.gd:139
+#: game/ui/settings_panel.gd:140
 msgid "키 기본값"
 msgstr "Default keys"
 
-#: game/ui/settings_panel.gd:195
+#: game/ui/settings_panel.gd:196
 msgid "새 키를 누르세요…"
 msgstr "Press a new key…"
 
-#: game/ui/settings_panel.gd:203
+#: game/ui/settings_panel.gd:204
 msgid "같은 키를 쓰는 항목: "
 msgstr "Actions sharing a key: "
 

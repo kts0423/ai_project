@@ -8,6 +8,11 @@ extends RefCounted
 ## 6 = 연구시설도(v0.46~), 7 = 모든 시설을 잇는 지하철(v0.47~, MetroMap).
 ## 예전 저장은 저장된 판 그대로 연다(이미 지은 기지 밑의 땅이 바뀌지 않게).
 const LATEST_WORLD := 7
+## 마른 평원에 섞이는 아직 푸른 풀밭 색
+const MEADOW_GREEN := Color("686a46")
+const ROCK_TINT := Color("595048")
+const RIVER_BED := Color("8a8069")
+const DEEP_BED := Color("4a5550")
 
 var cfg: Dictionary
 var seed_value: int
@@ -240,18 +245,32 @@ func _island_biome(x: float, z: float) -> String:
 
 ## 땅 색의 바탕. 섬은 바이옴 사이를 매끈하게 섞는다(바이옴 판정은 그대로 뚜렷하게 나뉨).
 func base_color(x: float, z: float) -> Color:
+	return ground_point(x, z)[0]
+
+
+## 땅 한 점의 [바탕 색, 사진 재질 비중(숲 바닥, 모래, 흙자갈, 눈)]. 나머지 비중은 풀밭이고, 비탈의 바위는 셰이더가 정한다.
+func ground_point(x: float, z: float) -> Array[Color]:
 	if island == null:
-		return _biome_colors[biome(x, z)]
+		var b := biome(x, z)
+		return [_biome_colors[b], Color(1.0 if b == "forest" else 0.0, 0.0, 0.7 if b == "hills" else 0.0, 0.0)]
 	var h := island.coarse(x, z)
 	var n := _biome_noise.get_noise_2d(x, z)
 	var j := _detail_noise.get_noise_2d(x, z)
-	var c: Color = _biome_colors["plains"].lerp(_biome_colors["forest"], smooth01((n + j * 0.05 + 0.09) / 0.18))
-	c = c.lerp(_biome_colors["beach"], 1.0 - smooth01((h - island.sea - 1.9 + j * 0.8) / 1.1))
+	var wood := smooth01((n + j * 0.05 + 0.09) / 0.18)
+	var shore := 1.0 - smooth01((h - island.sea - 1.9 + j * 0.8) / 1.1)
+	# 평원은 마른 금빛 풀밭에 아직 푸른 자리가 섞인다
+	var meadow: Color = _biome_colors["plains"].lerp(MEADOW_GREEN, smooth01((_detail_noise.get_noise_2d(x * 0.31 + 900.0, z * 0.31) + 0.02) / 0.5) * 0.55)
+	var c: Color = meadow.lerp(_biome_colors["forest"], wood)
+	c = c.lerp(_biome_colors["beach"], shore)
+	var mix := Color(wood * (1.0 - shore), shore, 0.0, 0.0)
 	var line := float(island.cfg["hills_line"]) + j * 5.0
 	if h > line - 7.0:
-		c = c.lerp(_biome_colors["hills"], smooth01((h - line + 7.0) / 12.0))
-		c = c.lerp(_biome_colors["snow"], smooth01((h - float(island.cfg["snow_line"]) - n * 14.0 + 4.0 + j * 6.0) / 8.0))
-	return c
+		var high := smooth01((h - line + 7.0) / 12.0)
+		var white := smooth01((h - float(island.cfg["snow_line"]) - n * 14.0 + 4.0 + j * 6.0) / 8.0)
+		c = c.lerp(_biome_colors["hills"], high)
+		c = c.lerp(_biome_colors["snow"], white)
+		mix = mix.lerp(Color(0.0, 0.0, 0.8, 0.0), high).lerp(Color(0.0, 0.0, 0.0, 1.0), white)
+	return [c, mix]
 
 
 func biome_name(id: String) -> String:
@@ -822,42 +841,39 @@ func build_chunk(cx: int, cz: int) -> Dictionary:
 	for j in n + 1:
 		for i in n + 1:
 			hs[j * (n + 1) + i] = grid[(j + m) * gw + (i + m)]
+	var skin := _ground_skin(ctx["sites"], origin, grid, gw, cell, m, wet)
+	var pts: PackedVector3Array = skin["points"]
+	var pn: PackedVector3Array = skin["normals"]
+	var pc: PackedColorArray = skin["colors"]
+	var pm: PackedColorArray = skin["mix"]
 	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
+	var mix := PackedColorArray()
 	verts.resize(n * n * 6)
 	normals.resize(n * n * 6)
 	colors.resize(n * n * 6)
+	mix.resize(n * n * 6)
 	var k := 0
 	for j in n:
 		for i in n:
-			var p00 := Vector3(i * cell, hs[j * (n + 1) + i], j * cell)
-			var p10 := Vector3((i + 1) * cell, hs[j * (n + 1) + i + 1], j * cell)
-			var p01 := Vector3(i * cell, hs[(j + 1) * (n + 1) + i], (j + 1) * cell)
-			var p11 := Vector3((i + 1) * cell, hs[(j + 1) * (n + 1) + i + 1], (j + 1) * cell)
-			for tri: Array in [[p00, p10, p11], [p00, p11, p01]]:
-				var a: Vector3 = tri[0]
-				var b: Vector3 = tri[1]
-				var c: Vector3 = tri[2]
-				# Godot 앞면은 시계 방향. (p00, p10, p11)은 위에서 볼 때 시계 방향이다.
-				var nrm := (c - a).cross(b - a).normalized()
-				var center := (a + b + c) / 3.0
-				var col := _ground_color(origin.x + center.x, origin.z + center.z, center.y, nrm)
-				if not wet.is_empty():
-					col = _shore_color(col, center.y, wet[(j + m) * gw + i + m])
-				for v: Vector3 in [a, b, c]:
-					verts[k] = v
-					normals[k] = nrm
-					colors[k] = col
-					k += 1
-	_paint_facility_ground(ctx["sites"], origin, verts, colors)
+			var p00 := j * (n + 1) + i
+			var p11 := p00 + n + 2
+			# Godot 앞면은 시계 방향. (p00, p10, p11)은 위에서 볼 때 시계 방향이다.
+			for v: int in [p00, p00 + 1, p11, p00, p11, p00 + n + 1]:
+				verts[k] = pts[v]
+				normals[k] = pn[v]
+				colors[k] = pc[v]
+				mix[k] = pm[v]
+				k += 1
 	var nav_faces := _nav_faces_from_grid(grid, gw, cell, m, wet)
 	for f: Dictionary in built_sites_near(Rect2(origin.x - 6.0, origin.z - 6.0, chunk_size + 12.0, chunk_size + 12.0)):
 		if not (f["under"] as Dictionary).is_empty():  # 지하로 내려가는 구멍
-			var opened := Underground.cut(f, origin, verts, normals, colors)
+			var opened := Underground.cut(f, origin, verts, normals, colors, mix)
 			verts = opened["verts"]
 			normals = opened["normals"]
 			colors = opened["colors"]
+			mix = opened["mix"]
 			nav_faces = Underground.cut(f, origin, nav_faces)["verts"]
 	var buildings: Array = []
 	for s: Dictionary in sites_for_chunk(cx, cz):
@@ -870,7 +886,7 @@ func build_chunk(cx: int, cz: int) -> Dictionary:
 	extras["props"].append_array(facility["props"])
 	return {
 		"cx": cx, "cz": cz,
-		"verts": verts, "normals": normals, "colors": colors,
+		"verts": verts, "normals": normals, "colors": colors, "mix": mix,
 		"nav_faces": nav_faces,
 		"nav_edge": _town_nav_edge(cx, cz) + facility["nav"],
 		"objects": _place_objects(cx, cz, ctx),
@@ -939,43 +955,58 @@ func _nav_faces_from_grid(grid: PackedFloat32Array, gw: int, cell: float, m: int
 	return faces
 
 
-## 물가와 물 밑은 자갈·모래 색(강가는 회색 자갈, 바다는 바이옴 "beach"의 모래색이 이미 칠해져 있음).
-func _shore_color(c: Color, y: float, surface: float) -> Color:
-	if surface == NO_WATER or y > surface + 0.6:
-		return c
-	var under := clampf((surface - y) / 4.0, 0.0, 1.0)
-	var bed := Color("8a8069") if surface > island.sea + 0.05 else c
-	return bed.lerp(Color("4a5550"), under * 0.7)
-
-
-func _ground_color(x: float, z: float, y: float, nrm: Vector3) -> Color:
-	var c := base_color(x, z)
-	if nrm.y < 0.8:
-		c = c.lerp(Color("595048"), 0.6)
-	# 높이와 작은 잡음으로 약간의 명암
-	var v := 1.0 + clampf(y / 40.0, -0.15, 0.15) + _detail_noise.get_noise_2d(x * 3.1, z * 3.1) * 0.05
-	return Color(c.r * v, c.g * v, c.b * v)
-
-
-## 시설 땅은 다져진 자갈 색으로(풀이 나는 얼룩은 원래 색에 가깝게).
-func _paint_facility_ground(sites: Array, origin: Vector3, verts: PackedVector3Array, colors: PackedColorArray) -> void:
-	for s: Dictionary in sites:
-		if not s.has("ground"):
-			continue
-		var ground: Color = s["ground"]
-		for k in range(0, verts.size(), 3):
-			var c := (verts[k] + verts[k + 1] + verts[k + 2]) / 3.0
-			var x := origin.x + c.x
-			var z := origin.z + c.z
-			var d := _site_distance(s, x, z)
-			if d > 5.0:
-				continue
-			var n := facility_noise(x, z)
-			var a := (1.0 - smooth01(d / 5.0)) * clampf(0.92 - maxf(n - FacilityGen.GRASS_NOISE + 0.06, 0.0) * 4.0, 0.25, 0.92)
-			var col := colors[k].lerp(ground * (1.0 + n * 0.16), a)
-			col.a = 1.0
-			for i in 3:
-				colors[k + i] = col
+## 지면 격자 점((n+1)²)마다 위치·매끈한 법선·색·재질 비중. 이웃 청크와 같은 값이라 경계가 이어진다.
+func _ground_skin(sites: Array, origin: Vector3, grid: PackedFloat32Array, gw: int, cell: float, m: int, wet: PackedFloat32Array) -> Dictionary:
+	var n := gw - 2 * m - 1
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	var mix := PackedColorArray()
+	var total := (n + 1) * (n + 1)
+	points.resize(total)
+	normals.resize(total)
+	colors.resize(total)
+	mix.resize(total)
+	var painted := sites.filter(func(s: Dictionary) -> bool: return s.has("ground"))
+	for j in n + 1:
+		for i in n + 1:
+			var k := j * (n + 1) + i
+			var g := (j + m) * gw + i + m
+			var y := grid[g]
+			var x := origin.x + i * cell
+			var z := origin.z + j * cell
+			points[k] = Vector3(i * cell, y, j * cell)
+			var nrm := Vector3(grid[g - 1] - grid[g + 1], 2.0 * cell, grid[g - gw] - grid[g + gw]).normalized()
+			normals[k] = nrm
+			var gp := ground_point(x, z)
+			var c := gp[0]
+			var w := gp[1]
+			if nrm.y < 0.8:
+				c = c.lerp(ROCK_TINT, 0.35)
+			# 높이와 작은 잡음으로 약간의 명암
+			var v := 1.0 + clampf(y / 40.0, -0.15, 0.15) + _detail_noise.get_noise_2d(x * 3.1, z * 3.1) * 0.09
+			c = Color(c.r * v, c.g * v, c.b * v)
+			if not wet.is_empty() and wet[g] != NO_WATER and y < wet[g] + 0.6:
+				# 물가와 물 밑: 강은 자갈, 바다는 이미 칠해진 모래
+				var under := clampf((wet[g] - y) / 4.0, 0.0, 1.0)
+				var wetness := smooth01((wet[g] + 0.6 - y) / 0.5)
+				if wet[g] > island.sea + 0.05:
+					c = c.lerp(RIVER_BED, wetness)
+					w = w.lerp(Color(0.0, 0.0, 1.0, 0.0), wetness)
+				c = c.lerp(DEEP_BED, under * 0.7)
+			for s: Dictionary in painted:
+				# 시설 땅은 다져진 자갈 색으로(풀이 나는 얼룩은 원래 색에 가깝게)
+				var d := _site_distance(s, x, z)
+				if d > 5.0:
+					continue
+				var fn := facility_noise(x, z)
+				var a := (1.0 - smooth01(d / 5.0)) * clampf(0.92 - maxf(fn - FacilityGen.GRASS_NOISE + 0.06, 0.0) * 4.0, 0.25, 0.92)
+				c = c.lerp((s["ground"] as Color) * (1.0 + fn * 0.16), a)
+				w = w.lerp(Color(0.0, 0.0, 1.0, 0.0), a)
+			c.a = 1.0
+			colors[k] = c
+			mix[k] = w
+	return {"points": points, "normals": normals, "colors": colors, "mix": mix}
 
 
 func facility_noise(x: float, z: float) -> float:

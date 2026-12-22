@@ -49,7 +49,7 @@ var _grass_level := -1
 var _grass_queue: Array = []  # [Vector2i, grass_src] (작업 스레드)
 var _grass_results: Dictionary = {}  # Vector2i -> 칸 배열
 ## 청크 사각형이 플레이어에서 이 거리(m) 안이면 풀을 만들고, GRASS_FAR보다 멀어지면 내린다(먼 청크는 풀이 안 보임).
-const GRASS_NEAR := Grass.TILE_RANGE + 10.0
+const GRASS_NEAR := Grass.MAX_RANGE + Grass.TILE * 0.75 + 4.0
 const GRASS_FAR := GRASS_NEAR + 40.0
 
 ## 건축물이 바뀐 뒤 길찾기 메시를 다시 굽기까지 기다리는 시간(초)
@@ -73,6 +73,7 @@ func _ready() -> void:
 	_nav_template.edge_max_error = 1.0
 	EventBus.structure_nav_changed.connect(_on_structure_nav_changed)
 	_grass_level = int(Settings.get_value("grass"))
+	Grass.set_level(_grass_level)
 	Grass.warm_up(self)
 	for kind: String in OreMesh.LOOK:  # 광맥 모양(약 20ms씩)을 걷는 중이 아니라 시작할 때 만들어 둔다
 		ResourceNode.visual_variants(kind)
@@ -560,5 +561,6 @@ func _on_settings_changed() -> void:
 	var level := int(Settings.get_value("grass"))
 	if level != _grass_level:
 		_grass_level = level
+		Grass.set_level(level)
 		for c: Vector2i in chunks:
 			(chunks[c] as TerrainChunk).apply_grass_level(level)

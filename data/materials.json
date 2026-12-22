@@ -1,6 +1,6 @@
 {
 	"_comment": "표면 재질. 텍스처는 Poly Haven(CC0) 원본, 크기(meters)는 Poly Haven이 밝힌 실제 크기. 장부: docs/licenses/asset_ledger.csv",
-	"terrain_detail": {"file": "res://assets/textures/polyhaven/grass_ground_detail_512.png", "meters": 2.5, "boost": 1.15},
+	"ground_layers": {"color": "res://assets/textures/ground/ground_color.jpg", "shape": "res://assets/textures/ground/ground_shape.jpg"},
 	"road": {"file": "res://assets/textures/polyhaven/asphalt_01_diff_1k.jpg", "meters": 2.08, "boost": 1.6, "mark_color": "#9c8a4a"},
 	"surfaces": {
 		"twig": {"file": "res://assets/textures/polyhaven/weathered_planks_diff_1k.jpg", "meters": 0.9, "tint": "#e0c08a", "boost": 1.25},

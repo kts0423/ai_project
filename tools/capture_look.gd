@@ -40,10 +40,13 @@ func _ready() -> void:
 	player.rotation.y = deg_to_rad(-32)
 	player.head.rotation.x = -0.04
 	world.get_node("EnvironmentController").apply_now()
-	for i in 240:
+	for i in 60 if only.size() == 1 else 240:
 		await get_tree().physics_frame
 	if only.has("field"):
 		await _shot("field")
+	for place: String in ["sun", "forest", "hills", "beach", "dusk", "low"]:
+		if only.has(place):
+			await _view(world, player, hud, place)
 	if only.has("fov90"):
 		Settings.set_value("fov", 90.0)
 		await _shot("fov90")
@@ -71,6 +74,38 @@ func _ready() -> void:
 		hud.set_crafting_open(true)
 		await _shot("crafting")
 	get_tree().quit()
+
+
+## 풍경 보기: 자리를 찾아 옮기고 둘레 청크와 풀이 다 올라올 때까지 기다린 뒤 찍는다.
+func _view(world: Node3D, player: Player, hud: Node, place: String) -> void:
+	hud._help_left = 0.0
+	var cm: ChunkManager = world.get_node("ChunkManager")
+	var at := player.global_position
+	if place == "dusk":
+		WorldTime.set_hour(17.4)
+	if place == "low":
+		Settings.set_value("quality", "low")
+	if place in ["forest", "hills", "beach"]:
+		var best := INF
+		for i in 90:
+			for j in 90:
+				var x := at.x + (i - 45) * 16.0
+				var z := at.z + (j - 45) * 16.0
+				var d := Vector2(x - at.x, z - at.z).length()
+				if d < best and cm.gen.biome(x, z) == place and cm.gen.biome(x + 14, z) == place and cm.gen.biome(x - 14, z + 9) == place and cm.gen.slope(x, z) < 0.3:
+					best = d
+					player.global_position = Vector3(x, cm.gen.height(x, z) + 0.1, z)
+	cm.load_around_now(player.global_position, 2)
+	player.rotation.y = deg_to_rad({"sun": 150.0, "hills": 60.0, "beach": 200.0}.get(place, -32.0))
+	player.velocity = Vector3.ZERO
+	world.get_node("EnvironmentController").apply_now()
+	for i in 90:
+		await get_tree().physics_frame
+	while world._grass_near_built() == 0:
+		await get_tree().process_frame
+	await _shot(place, 3)
+	Settings.reset_to_defaults()
+	WorldTime.set_hour(10.0)
 
 
 func _shot(name_: String, frames := 4) -> void:

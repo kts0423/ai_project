@@ -46,6 +46,9 @@ func setup(gen: TerrainGen) -> void:
 	tm.set_shader_parameter("mask_rect", rect)
 	tm.set_shader_parameter("loaded_mask", _mask_tex)
 	tm.set_shader_parameter("loaded_soft", _mask_tex)
+	SurfaceMaterials.set_ground_layers(tm)
+	tm.set_shader_parameter("layer_stretch", 9.0)
+	tm.set_shader_parameter("relief", 0.8)
 	_land = MeshInstance3D.new()
 	_land.name = "FarLand"
 	_land.mesh = _land_mesh(gen)
@@ -132,9 +135,13 @@ static func _land_mesh(gen: TerrainGen) -> ArrayMesh:
 	var isl := gen.island
 	var n := isl.n
 	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
+	var mix := PackedColorArray()
 	verts.resize(n * n)
+	normals.resize(n * n)
 	colors.resize(n * n)
+	mix.resize(n * n)
 	var low := isl.sea - 5.0
 	for j in n:
 		var z := isl.origin.y + j * isl.cell
@@ -143,8 +150,15 @@ static func _land_mesh(gen: TerrainGen) -> ArrayMesh:
 			var h := isl.land[k]
 			var x := isl.origin.x + i * isl.cell
 			verts[k] = Vector3(x, h, z)
+			var l := isl.land[k - 1 if i > 0 else k]
+			var r := isl.land[k + 1 if i < n - 1 else k]
+			var u := isl.land[k - n if j > 0 else k]
+			var d := isl.land[k + n if j < n - 1 else k]
+			normals[k] = Vector3(l - r, 2.0 * isl.cell, u - d).normalized()
 			if h > low:
-				colors[k] = _far_color(gen, x, z, h).srgb_to_linear()
+				var g := gen.ground_point(x, z)
+				colors[k] = _far_color(g[0], g[1], h).srgb_to_linear()
+				mix[k] = g[1]
 	var index := PackedInt32Array()
 	for j in n - 1:
 		for i in n - 1:
@@ -155,22 +169,17 @@ static func _land_mesh(gen: TerrainGen) -> ArrayMesh:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_CUSTOM0] = SurfaceMaterials.pack_mix(mix)
 	arrays[Mesh.ARRAY_INDEX] = index
 	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, SurfaceMaterials.MIX_FORMAT)
 	return mesh
 
 
-## 멀리서 본 땅 색: 숲은 나무 때문에 더 어둡게, 가파른 산은 바위색으로.
-static func _far_color(gen: TerrainGen, x: float, z: float, h: float) -> Color:
-	var b := gen.biome(x, z)
-	var c := gen.base_color(x, z)
-	if b == "forest":
-		c = c.lerp(Color("26361f"), 0.45)
-	elif b == "hills" or b == "snow":
-		var c0 := gen.island.cell
-		var s := Vector2(gen.island.coarse(x + c0, z) - gen.island.coarse(x - c0, z), gen.island.coarse(x, z + c0) - gen.island.coarse(x, z - c0)).length() / (2.0 * c0)
-		c = c.lerp(Color("595048"), clampf((s - 0.45) * 1.6, 0.0, 0.6))
+## 멀리서 본 땅 색: 숲은 나무 때문에 더 어둡게(가파른 산의 바위는 셰이더가 정한다).
+static func _far_color(c: Color, mix: Color, h: float) -> Color:
+	c = c.lerp(Color("26361f"), mix.r * 0.45)
 	var v := 1.0 + clampf(h / 200.0, -0.05, 0.15)
 	return Color(c.r * v, c.g * v, c.b * v)

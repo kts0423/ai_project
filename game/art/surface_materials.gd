@@ -8,7 +8,7 @@ const CONFIG_PATH := "res://data/materials.json"
 static var cfg: Dictionary = {}
 static var load_errors: PackedStringArray = []
 static var _cache: Dictionary = {}
-static var _terrain: StandardMaterial3D = null
+static var _terrain: ShaderMaterial = null
 static var _road: StandardMaterial3D = null
 static var _road_mark: StandardMaterial3D = null
 
@@ -39,8 +39,6 @@ static func validate() -> PackedStringArray:
 	_ensure()
 	var out := load_errors.duplicate()
 	var entries: Dictionary = cfg["surfaces"].duplicate()
-	if cfg.has("terrain_detail"):
-		entries["terrain_detail"] = cfg["terrain_detail"]
 	if cfg.has("road"):
 		entries["road"] = cfg["road"]
 	for key: String in entries:
@@ -52,6 +50,10 @@ static func validate() -> PackedStringArray:
 			out.append("%s: 텍스처 아님 %s" % [key, path])
 		if float(e.get("meters", 0.0)) <= 0.0:
 			out.append("%s: meters는 0보다 커야 함" % key)
+	for key: String in ["color", "shape"]:
+		var path := str(cfg.get("ground_layers", {}).get(key, ""))
+		if not (ResourceLoader.exists(path) and load(path) is TextureLayered and (load(path) as TextureLayered).get_layers() == 6):
+			out.append("ground_layers.%s: 여섯 장짜리 그림이 아님 %s" % [key, path])
 	return out
 
 
@@ -85,25 +87,29 @@ static func get_material(key: String, darken := 0.0, tint := Color.WHITE) -> Sta
 	return m
 
 
-## 지면 재질: 정점 색(바이옴)에 흑백 잔무늬를 곱한다. 월드 기준 투영이라 청크 경계가 이어진다.
-static func terrain_material() -> StandardMaterial3D:
+## 지면 메시의 재질 비중(숲, 모래, 흙자갈, 눈)을 담는 정점 칸 형식
+const MIX_FORMAT := Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+
+
+## 비중 색 배열 → 정점 CUSTOM0.
+static func pack_mix(mix: PackedColorArray) -> PackedFloat32Array:
+	return mix.to_byte_array().to_float32_array()
+
+
+## 지면 재질: 정점 색(바이옴)에 사진 재질 여섯 장의 무늬를 곱한다. 월드 기준 투영이라 청크 경계가 이어진다.
+static func terrain_material() -> ShaderMaterial:
+	if _terrain == null:
+		_terrain = ShaderMaterial.new()
+		_terrain.shader = preload("res://game/world/terrain.gdshader")
+		set_ground_layers(_terrain)
+	return _terrain
+
+
+static func set_ground_layers(m: ShaderMaterial) -> void:
 	_ensure()
-	if _terrain != null:
-		return _terrain
-	var m := StandardMaterial3D.new()
-	m.vertex_color_use_as_albedo = true
-	m.vertex_color_is_srgb = true  # 정점 색은 sRGB 값(없으면 물 빠진 듯 밝게 보임)
-	m.roughness = 1.0
-	var td: Dictionary = cfg.get("terrain_detail", {})
-	var path := str(td.get("file", ""))
-	if path != "" and ResourceLoader.exists(path):
-		m.albedo_texture = load(path)
-		var boost := float(td.get("boost", 1.0))
-		m.albedo_color = Color(boost, boost, boost)
-		_apply_triplanar(m, float(td.get("meters", 2.5)), true)
-		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	_terrain = m
-	return m
+	var g: Dictionary = cfg.get("ground_layers", {})
+	m.set_shader_parameter("ground_color", load(str(g.get("color", ""))))
+	m.set_shader_parameter("ground_shape", load(str(g.get("shape", ""))))
 
 
 static var _water: ShaderMaterial

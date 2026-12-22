@@ -9,9 +9,11 @@ extends Node
 
 var sun: DirectionalLight3D
 var env: Environment
-var sky_mat: ProceduralSkyMaterial
+var sky_mat: ShaderMaterial
 var rain: GPUParticles3D
 var _left := 0.0
+var _clouds := Vector2.ZERO
+var _sky_values := {}  # 셰이더에 마지막으로 넣은 값
 ## 지하로 들어간 정도(0 = 땅 위, 1 = 바깥 빛이 전혀 없음)
 var under := 0.0
 
@@ -24,19 +26,30 @@ const UNDER_FOG_DENSITY := 0.02
 ## 지하의 바탕 빛: 하늘 대신 이 색을 써서 낮밤이 같다
 const UNDER_AMBIENT := 0.09
 const UNDER_AMBIENT_COLOR := Color(0.62, 0.72, 0.8)
-const DAY_SKY_TOP := Color(0.32, 0.40, 0.52)
-const DAY_SKY_HORIZON := Color(0.62, 0.62, 0.60)
+const SKY_SHADER := preload("res://game/world/sky.gdshader")
+const CLOUDS := preload("res://assets/textures/sky/clouds.png")
+const DAY_SKY_TOP := Color(0.40, 0.47, 0.56)
+const DAY_SKY_HORIZON := Color(0.66, 0.68, 0.69)
 ## 맑은 날(날씨 light 1.0)은 파란 하늘. 흐릴수록 위의 회색으로 간다.
-const CLEAR_SKY_TOP := Color(0.13, 0.31, 0.62)
-const CLEAR_SKY_HORIZON := Color(0.62, 0.74, 0.84)
-const CLEAR_FOG := Color(0.60, 0.70, 0.79)
-const CLEAR_SUN := 1.3
+const CLEAR_SKY_TOP := Color(0.36, 0.57, 0.83)
+const CLEAR_SKY_HORIZON := Color(0.84, 0.92, 0.98)
+const CLEAR_FOG := Color(0.70, 0.79, 0.90)
+const CLEAR_SUN := 2.1
+const CLOUDY_SUN := 1.35
+## 날씨가 맑을수록 구름이 적다(하늘을 덮는 정도)
+const COVER_CLEAR := 0.42
+const COVER_DULL := 0.95
+## 구름이 흐르는 빠르기(무늬 한 장을 1로 볼 때 초당, 바람 0~1에 비례)
+const CLOUD_SPEED := Vector2(0.00035, 0.0011)
+const LOW_SKY_HORIZON := Color(0.95, 0.74, 0.55)
 const NIGHT_SKY_TOP := Color(0.02, 0.03, 0.06)
 const NIGHT_SKY_HORIZON := Color(0.06, 0.07, 0.10)
 const DAY_FOG := Color(0.55, 0.56, 0.56)
 const DAY_FOG_ISLAND := Color(0.60, 0.65, 0.69)
 const NIGHT_FOG := Color(0.05, 0.06, 0.08)
-const SUN_COLOR := Color(1.0, 0.93, 0.83)
+const SUN_COLOR := Color(1.0, 0.91, 0.76)
+## 해가 낮을 때(아침·저녁)의 색
+const LOW_SUN_COLOR := Color(1.0, 0.68, 0.42)
 const MOON_COLOR := Color(0.55, 0.62, 0.85)
 
 
@@ -44,13 +57,20 @@ func _ready() -> void:
 	sun = get_node(sun_path)
 	var we: WorldEnvironment = get_node(environment_path)
 	env = we.environment
-	if env.sky != null and env.sky.sky_material is ProceduralSkyMaterial:
-		sky_mat = env.sky.sky_material
+	sky_mat = ShaderMaterial.new()
+	sky_mat.shader = SKY_SHADER
+	sky_mat.set_shader_parameter("clouds", CLOUDS)
+	env.sky.sky_material = sky_mat
+	Settings.changed.connect(_apply_effects)
+	_apply_effects()
 	_build_rain()
 	apply_now()
 
 
 func _process(delta: float) -> void:
+	var speed := lerpf(CLOUD_SPEED.x, CLOUD_SPEED.y, WorldTime.wind_strength())
+	_clouds = (_clouds + Vector2(0.86, 0.5) * speed * delta).posmod(1.0)
+	RenderingServer.global_shader_parameter_set("cloud_shift", _clouds)
 	_left -= delta
 	if _left <= 0.0:
 		_left = update_interval
@@ -77,9 +97,10 @@ func apply_now() -> void:
 	else:
 		elev = deg_to_rad(40.0)
 	sun.rotation = Vector3(-elev, deg_to_rad(-30.0) + t * PI * 0.6, 0.0)
-	sun.light_color = SUN_COLOR.lerp(MOON_COLOR, dark)
+	var low := 1.0 - smoothstep(0.15, 0.62, sin(clampf(t, 0.0, 1.0) * PI))
+	sun.light_color = SUN_COLOR.lerp(LOW_SUN_COLOR, low).lerp(MOON_COLOR, dark)
 	var clear := clampf((light_mul - 0.7) / 0.3, 0.0, 1.0)
-	sun.light_energy = lerpf(lerpf(1.0, CLEAR_SUN, clear), 0.2, dark) * light_mul * (1.0 - under)
+	sun.light_energy = lerpf(lerpf(CLOUDY_SUN, CLEAR_SUN, clear), 0.2, dark) * light_mul * (1.0 - under)
 	sun.shadow_enabled = dark < 0.85 and under < 1.0 and bool(Settings.get_value("shadows"))
 	sun.visible = under < 1.0
 	env.ambient_light_energy = lerpf(lerpf(0.6, 0.25, dark) * lerpf(1.0, light_mul, 0.5), UNDER_AMBIENT, under)
@@ -92,16 +113,43 @@ func apply_now() -> void:
 	env.fog_sky_affect = 0.12 if _on_island() else 0.6
 	env.fog_light_color = (DAY_FOG_ISLAND.lerp(CLEAR_FOG, clear) if _on_island() else DAY_FOG).lerp(NIGHT_FOG, dark) * lerpf(1.0, light_mul, 0.6)
 	env.fog_light_color = env.fog_light_color.lerp(UNDER_FOG, under)
-	if sky_mat != null:
-		sky_mat.sky_top_color = DAY_SKY_TOP.lerp(CLEAR_SKY_TOP, clear).lerp(NIGHT_SKY_TOP, dark) * lerpf(1.0, light_mul, 0.5)
-		sky_mat.sky_horizon_color = DAY_SKY_HORIZON.lerp(CLEAR_SKY_HORIZON, clear).lerp(NIGHT_SKY_HORIZON, dark) * lerpf(1.0, light_mul, 0.5)
-		sky_mat.ground_horizon_color = sky_mat.sky_horizon_color
+	var dim := lerpf(1.0, light_mul, 0.5)
+	var horizon := DAY_SKY_HORIZON.lerp(CLEAR_SKY_HORIZON, clear).lerp(LOW_SKY_HORIZON, low * 0.6).lerp(NIGHT_SKY_HORIZON, dark) * dim
+	_set_sky("top_color", DAY_SKY_TOP.lerp(CLEAR_SKY_TOP, clear).lerp(NIGHT_SKY_TOP, dark) * dim)
+	_set_sky("horizon_color", horizon)
+	_set_sky("cloud_light", Color(1.0, 0.98, 0.95).lerp(Color(1.0, 0.80, 0.62), low * 0.7))
+	_set_sky("cloud_energy", lerpf(1.0, 0.05, dark) * dim)
+	_set_sky("cover", lerpf(COVER_DULL, COVER_CLEAR, clear))
+	_set_sky("night", dark)
 	Grass.material().set_shader_parameter("wind", lerpf(0.08, 0.34, WorldTime.wind_strength()))
 	if rain != null:
 		var wet := WorldTime.is_wet() and under <= 0.3
 		rain.emitting = wet and rain_amount > 0
 		if wet:
 			rain.amount_ratio = 1.0 if WorldTime.weather == "storm" else 0.6
+
+
+## 바뀐 값만 넣는다: 하늘 재질이 바뀔 때마다 하늘빛(주변광·반사)을 다시 굽기 때문.
+func _set_sky(key: String, value: Variant) -> void:
+	var old: Variant = _sky_values.get(key)
+	if old is Color:
+		var o: Color = old
+		var c: Color = value
+		if absf(o.r - c.r) + absf(o.g - c.g) + absf(o.b - c.b) < 0.004:
+			return
+	elif old is float and absf(float(old) - float(value)) < 0.004:
+		return
+	_sky_values[key] = value
+	sky_mat.set_shader_parameter(key, value)
+
+
+## 설정 "effects"(0 끔 / 1 기본 / 2 높음): 빛 번짐, 구석 그늘(SSAO), 그림자 거리, 땅의 울퉁불퉁한 빛.
+func _apply_effects() -> void:
+	var level := int(Settings.get_value("effects"))
+	env.glow_enabled = level >= 1
+	env.ssao_enabled = level >= 2
+	sun.directional_shadow_max_distance = 90.0 if level >= 2 else 60.0
+	SurfaceMaterials.terrain_material().set_shader_parameter("relief", 0.0 if level == 0 else 0.9)
 
 
 ## 섬 월드는 먼 산이 보이도록 안개가 옅다(판 1·2는 청크가 끝나는 곳을 안개로 가려야 해서 짙음).

@@ -68,8 +68,9 @@ func test_materials_shared_and_triplanar() -> void:
 	assert_lt(dark.albedo_color.v, a.albedo_color.v, "부서지면 어둡게")
 	var t := SurfaceMaterials.terrain_material()
 	assert_true(t == SurfaceMaterials.terrain_material(), "지면 재질은 청크끼리 공유")
-	assert_true(t.vertex_color_use_as_albedo and t.albedo_texture != null, "바이옴 색 × 잔무늬")
-	assert_true(t.uv1_world_triplanar, "지면은 월드 기준(청크 경계가 이어짐)")
+	for key: String in ["ground_color", "ground_shape"]:
+		var tex: TextureLayered = t.get_shader_parameter(key)
+		assert_true(tex != null and tex.get_layers() == 6, "사진 재질 여섯 장: %s" % key)
 
 
 func test_structure_texture_follows_tier_and_damage() -> void:

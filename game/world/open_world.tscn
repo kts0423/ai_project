@@ -19,6 +19,7 @@
 [ext_resource type="Script" path="res://game/world/metro_system.gd" id="17_metro"]
 [ext_resource type="Script" path="res://game/scientists/scientist_system.gd" id="18_scientists"]
 [ext_resource type="Script" path="res://game/trade/safe_zone.gd" id="19_safe"]
+[ext_resource type="Script" path="res://game/animals/animal_system.gd" id="20_animals"]
 
 [sub_resource type="Sky" id="Sky_1"]
 radiance_size = 2
@@ -89,6 +90,9 @@ max_alive = 10
 
 [node name="Scientists" type="Node3D" parent="."]
 script = ExtResource("18_scientists")
+
+[node name="Animals" type="Node3D" parent="."]
+script = ExtResource("20_animals")
 
 [node name="BuildingSystem" type="Node3D" parent="."]
 script = ExtResource("8_bsys")

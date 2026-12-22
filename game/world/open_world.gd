@@ -23,6 +23,7 @@ func _ready() -> void:
 	ModelLibrary.preload_zombie_models()  # 첫 좀비가 나올 때 모델 읽기로 멈칫하지 않게
 	ModelLibrary.preload_survivor_models()
 	ModelLibrary.preload_scientist_models()
+	AnimalDB.preload_models()
 	start_load_ms = (Time.get_ticks_usec() - t0) / 1000.0
 	EventBus.game_loaded.connect(_on_game_loaded)
 	Music.enter_world()
@@ -192,6 +193,19 @@ func _selfcheck_scientists() -> String:
 	if ScientistSystem.find(get_tree()) == null or posts == 0:
 		errors.append("자리 없음")
 	return "OK(%d types, %d posts)" % [ScientistDB.types().size(), posts] if errors.is_empty() else "FAIL(%s)" % ", ".join(errors)
+
+
+func _selfcheck_animals() -> String:
+	var errors := AnimalDB.validate()
+	var sys := AnimalSystem.find(get_tree())
+	if sys == null:
+		return "FAIL(no AnimalSystem)"
+	for id: String in AnimalDB.types():
+		var a := sys.spawn(id, player.global_position + Vector3(0, 0.1, 8))
+		if a.current_action() == "" or not a.is_active():
+			errors.append("모델 %s" % id)
+		a.deactivate()
+	return "OK(%d types)" % AnimalDB.types().size() if errors.is_empty() else "FAIL(%s)" % ", ".join(errors)
 
 
 func _selfcheck_lamps() -> String:
@@ -440,6 +454,7 @@ func _run_selfcheck() -> void:
 	var world_result := _selfcheck_world()
 	var facility_result := _selfcheck_facility()
 	var scientists_result := _selfcheck_scientists()
+	var animals_result := _selfcheck_animals()
 	var metro_result := _selfcheck_metro()
 	var lamps_result := _selfcheck_lamps()
 	var grass_result := _selfcheck_grass()
@@ -474,6 +489,7 @@ func _run_selfcheck() -> void:
 		"world=%s" % world_result,
 		"facility=%s" % facility_result,
 		"scientists=%s" % scientists_result,
+		"animals=%s" % animals_result,
 		"metro=%s" % metro_result,
 		"lamps=%s" % lamps_result,
 		"grass=%s" % grass_result,
@@ -491,7 +507,7 @@ func _run_selfcheck() -> void:
 	var ok: bool = player.is_on_floor() and ItemDB.get_all_ids().size() > 0 \
 		and ItemDB.load_errors.is_empty() and CraftingDB.load_errors.is_empty() and LootDB.load_errors.is_empty() \
 		and StructureDB.load_errors.is_empty() and build_result.begins_with("OK") \
-		and MachineDB.load_errors.is_empty() and factory_result.begins_with("OK") and raid_result.begins_with("OK") and Sfx.validate().is_empty() and art_result.begins_with("OK") and progress_result.begins_with("OK") and input_result.begins_with("OK") and lang_result.begins_with("OK") and world_result.begins_with("OK") and facility_result.begins_with("OK") and scientists_result.begins_with("OK") and metro_result.begins_with("OK") and lamps_result.begins_with("OK") and grass_result.begins_with("OK") and music_result.begins_with("OK") and survivors_result.begins_with("OK") and buildings_result.begins_with("OK") and endgame_result.begins_with("OK") and farm_result.begins_with("OK") and power_result.begins_with("OK") \
+		and MachineDB.load_errors.is_empty() and factory_result.begins_with("OK") and raid_result.begins_with("OK") and Sfx.validate().is_empty() and art_result.begins_with("OK") and progress_result.begins_with("OK") and input_result.begins_with("OK") and lang_result.begins_with("OK") and world_result.begins_with("OK") and facility_result.begins_with("OK") and scientists_result.begins_with("OK") and animals_result.begins_with("OK") and metro_result.begins_with("OK") and lamps_result.begins_with("OK") and grass_result.begins_with("OK") and music_result.begins_with("OK") and survivors_result.begins_with("OK") and buildings_result.begins_with("OK") and endgame_result.begins_with("OK") and farm_result.begins_with("OK") and power_result.begins_with("OK") \
 		and chunks.chunks.size() >= 9 and nav_ok and spawner.active_count() > 0 and buildings > 0
 	lines.append("RESULT=%s" % ("PASS" if ok else "FAIL"))
 	var text := "\n".join(lines)

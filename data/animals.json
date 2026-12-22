@@ -1,0 +1,77 @@
+{
+	"_comment": "동물: 닭·늑대·곰·말. 속도 m/s, 거리 m, 시간 초. body = 움직일 때 부딪히는 캡슐(front·back = 앞뒤로 하나씩 더 둘 자리), hit = 총알·화살이 맞는 가로 캡슐, yield = 시체 한 마리에서 칼로 얻는 양.",
+	"spawn": {
+		"interval": 4.0,
+		"min_distance": 48.0,
+		"max_distance": 88.0,
+		"despawn_distance": 130.0,
+		"max_wild": 14,
+		"base_clear": 24.0,
+		"calm_days": 1,
+		"calm_radius": 160.0
+	},
+	"butcher": {
+		"tools": {"": 0.45, "knife": 1.0, "stone_axe": 0.7, "fire_axe": 0.75, "iron_axe": 0.8},
+		"other": 0.5,
+		"cooldown": 0.55,
+		"stamina": 3.0,
+		"corpse_sec": 240.0
+	},
+	"types": {
+		"chicken": {
+			"name": "닭", "models": ["hen_white", "hen_brown", "hen_brown", "rooster"], "size": 1.2, "fur": false,
+			"health": 22, "mass_push": 0.3,
+			"body": {"radius": 0.16, "height": 0.42}, "hit": {"radius": 0.21, "length": 0.58, "y": 0.28}, "head_radius": 0.1,
+			"walk_speed": 0.45, "run_speed": 4.4, "turn": 9.0, "walk_ref": 0.4, "run_ref": 2.2, "eye": 0.35,
+			"mood": "timid", "sight": 7.0, "hearing": 0.7, "wander": 6.0, "eat_share": 0.6,
+			"yield": {"raw_meat": 2, "feather": 6}, "cuts": 2,
+			"sounds": {"idle": "hen_cluck", "scared": "hen_squawk", "hurt": "hen_squawk", "death": "hen_squawk"}, "idle_sound_every": [7, 18],
+			"spawn": {"group": [2, 4], "max": 6, "every": 45, "biomes": {"plains": 1.0, "forest": 0.5, "beach": 0.2}}
+		},
+		"wolf": {
+			"name": "늑대", "models": ["wolf"], "size": 1.0, "fur": true,
+			"health": 105, "mass_push": 1.0,
+			"body": {"radius": 0.32, "height": 0.9}, "hit": {"radius": 0.27, "length": 1.35, "y": 0.62}, "head_radius": 0.2,
+			"walk_speed": 1.2, "trot_speed": 3.0, "run_speed": 7.0, "turn": 7.0, "walk_ref": 1.05, "trot_ref": 2.7, "run_ref": 7.6, "eye": 0.8,
+			"mood": "hunter", "sight": 26.0, "night_sight": 38.0, "hearing": 0.0, "wander": 16.0, "eat_share": 0.1,
+			"alone_range": 12.0, "hunts": ["chicken", "horse"], "lose_range": 60.0, "lose_sec": 7.0, "flee_health": 0.25,
+			"attack": {"damage": 14, "range": 1.55, "cooldown": 1.3, "at": 0.29, "bleed": 0.18, "dodge": 0.45, "sound": "wolf_bite"},
+			"call": {"sound": "wolf_howl", "hit_at": 0.7},
+			"yield": {"raw_meat": 4, "leather": 3}, "cuts": 4,
+			"sounds": {"idle": "", "angry": "wolf_growl", "hurt": "wolf_yelp", "death": "wolf_yelp"}, "idle_sound_every": [40, 90],
+			"spawn": {"group": [2, 4], "max": 4, "every": 200, "night": 2.0, "biomes": {"forest": 1.0, "plains": 0.35, "hills": 0.7, "snow": 1.0}}
+		},
+		"bear": {
+			"name": "곰", "models": ["bear"], "size": 1.0, "fur": true,
+			"health": 340, "mass_push": 3.0,
+			"body": {"radius": 0.5, "height": 1.2, "front": 0.45, "back": 0.45}, "hit": {"radius": 0.46, "length": 1.75, "y": 0.72}, "head_radius": 0.3,
+			"walk_speed": 1.1, "trot_speed": 2.8, "run_speed": 6.6, "turn": 4.5, "walk_ref": 1.0, "trot_ref": 2.6, "run_ref": 6.8, "eye": 1.0,
+			"mood": "warner", "sight": 24.0, "hearing": 0.0, "wander": 14.0, "eat_share": 0.35,
+			"charge_range": 10.0, "warn_sec": 4.5, "hunts": [], "lose_range": 45.0, "lose_sec": 6.0,
+			"attack": {"damage": 34, "range": 2.1, "cooldown": 1.9, "at": 0.42, "bleed": 0.3, "push": 7.0, "sound": "bear_attack"},
+			"call": {"sound": "bear_roar", "hit_at": 0.75},
+			"yield": {"raw_meat": 14, "leather": 10}, "cuts": 9,
+			"sounds": {"idle": "", "angry": "bear_growl", "hurt": "bear_growl", "death": "bear_growl"}, "idle_sound_every": [25, 60],
+			"spawn": {"group": [1, 1], "max": 1, "every": 300, "biomes": {"forest": 0.7, "hills": 1.0, "snow": 0.8}}
+		},
+		"horse": {
+			"name": "말", "models": ["horse_a", "horse_b"], "saddled_suffix": "_saddle", "size": 1.0, "fur": false,
+			"health": 220, "mass_push": 3.0,
+			"body": {"radius": 0.38, "height": 1.7, "front": 0.62, "back": 0.62}, "hit": {"radius": 0.36, "length": 2.0, "y": 1.12}, "head_radius": 0.34,
+			"walk_speed": 1.5, "trot_speed": 3.8, "run_speed": 10.0, "turn": 3.6, "walk_ref": 1.5, "trot_ref": 3.7, "run_ref": 10.5, "eye": 1.7,
+			"mood": "steady", "sight": 14.0, "hearing": 0.6, "wander": 14.0, "eat_share": 0.6,
+			"saddled_share": 0.45,
+			"yield": {"raw_meat": 10, "leather": 6}, "cuts": 7,
+			"sounds": {"idle": "horse_snort", "scared": "horse_whinny", "hurt": "horse_whinny", "death": "horse_whinny"}, "idle_sound_every": [14, 40],
+			"ride": {
+				"seat": [0, 0.68, 0.34], "trot": 5.0, "gallop": 10.5, "back": 1.4, "accel": 3.2, "gallop_accel": 4.2, "brake": 8.0,
+				"turn_slow": 2.1, "turn_fast": 0.95, "jump": 4.9, "jump_stamina": 9,
+				"stamina": 100, "gallop_cost": 7.0, "recover_trot": 2.5, "recover_stand": 7.0, "tired": 15.0,
+				"hunger_per_100m": 1.3, "graze": 0.35, "hungry_cap": 0.4,
+				"wade": 1.15, "ram_speed": 6.0, "ram_damage": 9.0, "throw_damage": 9.0
+			},
+			"feed": {"potato": {"fed": 40, "health": 20, "stamina": 40}, "berries": {"fed": 12, "health": 6, "stamina": 12}},
+			"spawn": {"group": [1, 3], "max": 4, "every": 150, "biomes": {"plains": 1.0, "forest": 0.2, "beach": 0.15}}
+		}
+	}
+}

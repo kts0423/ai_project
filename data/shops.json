@@ -12,7 +12,8 @@
 				{"give": {"scrap_metal": 16}, "get": {"metal_plate": 5}, "stock": 6},
 				{"give": {"scrap_metal": 14}, "get": {"sulfur": 15}, "stock": 4},
 				{"give": {"scrap_metal": 10}, "get": {"charcoal": 15}, "stock": 4},
-				{"give": {"scrap_metal": 18}, "get": {"copper_wire": 2}, "stock": 4}
+				{"give": {"scrap_metal": 18}, "get": {"copper_wire": 2}, "stock": 4},
+				{"give": {"scrap_metal": 60}, "get": {"saddle": 1}, "stock": 1}
 			]
 		},
 		"medicine": {

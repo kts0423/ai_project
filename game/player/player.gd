@@ -9,6 +9,7 @@ const PITCH_LIMIT := deg_to_rad(89.0)
 ## 이 높이까지의 턱(토대 가장자리, 계단 한 칸)은 걸어서 오른다.
 const STEP_HEIGHT := 0.45
 const STEP_FORWARD := 0.3
+const BODY_MASK := 25  # 지형, 좀비·동물, 건축물(player.tscn과 같은 값)
 ## 떨어질 때 다치기 시작하는 속도(m/s, 약 4.6m 높이)와 죽는 속도(약 17m)
 const SAFE_FALL_SPEED := 9.5
 const DEADLY_FALL_SPEED := 18.5
@@ -92,6 +93,7 @@ var water := WaterSense.new()  ## 물에 잠긴 깊이·헤엄·마시기
 var _stroke_left := 0.0
 var ladder := LadderClimb.new()  ## 사다리 오르내리기
 var flashlight: Flashlight
+var mount: Animal  ## 타고 있는 말
 var riding: MetroSystem  ## 몰고 있는 열차(조작대를 잡은 동안 제자리에 서 있다)
 
 var _jump_requested := false
@@ -264,6 +266,9 @@ func _physics_process(delta: float) -> void:
 	if riding != null:
 		_ride(input_dir, delta)
 		return
+	if mount != null:
+		_ride_horse(input_dir, sprint_wanted, delta)
+		return
 	match water.update(self, delta):
 		"enter":
 			Sfx.play_ui("splash", clampf(-velocity.y - 4.0, -4.0, 5.0))
@@ -340,6 +345,68 @@ func _ride(input_dir: Vector2, delta: float) -> void:
 	_update_view_bob(delta)
 	stats.tick(delta, false, felt_temperature(0.0), 0.0)
 	_update_focus()
+
+
+## 말을 탄 동안: 앞뒤 입력은 속도, 좌우는 방향, 달리기 키는 습보, 점프는 말이 뛴다. 몸은 안장을 따라가고 시선은 자유롭다.
+func _ride_horse(input_dir: Vector2, gallop: bool, delta: float) -> void:
+	var r := mount.ride
+	r.throttle = input_dir.y
+	r.steer = input_dir.x
+	r.gallop = gallop
+	r.jump = _jump_requested
+	_jump_requested = false
+	is_sprinting = false
+	_air_time = 0.0
+	global_position = r.seat()
+	velocity = mount.velocity
+	water.update(self, delta)
+	bob_offset = r.bob if view_bob else 0.0
+	_land_dip = 0.0
+	_shake = move_toward(_shake, 0.0, delta * 1.6)
+	camera.position = _camera_base + Vector3(0, bob_offset, 0)
+	view_model.set_bob(Vector3(0, bob_offset * 0.4, 0))
+	var wet := wetness()
+	stats.tick(delta, false, felt_temperature(wet), wet)
+	_update_focus()
+
+
+func on_mounted(horse: Animal) -> void:
+	mount = horse
+	_crouch_latched = false
+	is_crouching = false
+	_body.height = STAND_HEIGHT
+	$CollisionShape3D.position.y = STAND_HEIGHT * 0.5
+	collision_mask = 0  # 몸은 말이 옮긴다
+	rotation.y = horse.rotation.y
+	_update_focus()
+
+
+func on_dismounted(at: Vector3, speed: Vector3) -> void:
+	mount = null
+	collision_mask = BODY_MASK
+	global_position = at
+	velocity = speed
+
+
+## 광선 판정에서 뺄 것: 내 몸과 타고 있는 말.
+func own_rids() -> Array[RID]:
+	var out: Array[RID] = [get_rid()]
+	if mount != null:
+		out.append_array(mount.body_rids())
+	return out
+
+
+## 시체를 한 번 자른다(든 도구의 간격을 따른다). 잘랐으면 true.
+func butcher(animal: Animal) -> bool:
+	if stats.dead or attack_cooldown_left > 0.0:
+		return false
+	var cooldown := maxf(float(get_weapon_stats()["cooldown"]), float(AnimalDB.cfg()["butcher"]["cooldown"]))
+	attack_cooldown_left = cooldown
+	if not ItemDB.is_gun(equipped_id):
+		view_model.play_attack(cooldown)
+	var before := animal.cuts_left
+	GameCommands.request_butcher(self, animal)
+	return animal.cuts_left < before
 
 
 ## 착지: 빠를수록 시점이 크게 내려앉고, 너무 높으면 다친다(물이 받아 주면 덜하다).
@@ -430,7 +497,7 @@ func _update_view_bob(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
-	view_model.visible = not stats.dead and not water.swimming and not is_scoped()
+	view_model.visible = not stats.dead and not water.swimming and not is_scoped() and (mount == null or not equipped_id.is_empty())  # 맨손으로 말을 타면 주먹을 들지 않는다
 	view_model.set_aim(aiming.amount)
 	view_model.set_reload(1.0 - reload_left / _reload_time if is_reloading() else -1.0)
 	if view_model.bow != null:
@@ -480,7 +547,7 @@ func get_chest_position() -> Vector3:
 
 ## 웅크리기: 몸(충돌 캡슐)과 눈높이를 함께 낮춘다. 머리 위가 막혀 있으면 키를 놓아도 일어서지 못한다.
 func _update_crouch(delta: float) -> void:
-	var want := crouch_input and not stats.dead and not water.swimming and not ladder.on and riding == null
+	var want := crouch_input and not stats.dead and not water.swimming and not ladder.on and riding == null and mount == null
 	if want != is_crouching and (want or can_stand_up()):
 		is_crouching = want
 		_body.height = CROUCH_HEIGHT if want else STAND_HEIGHT
@@ -522,6 +589,9 @@ func try_interact() -> bool:
 	if riding != null:
 		riding.leave()
 		return true
+	if mount != null:
+		mount.ride.dismount()
+		return true
 	var target := get_focused()
 	if target == null:
 		return false
@@ -535,6 +605,9 @@ func try_interact() -> bool:
 func try_attack() -> Dictionary:
 	if water.swimming:
 		return {"attacked": false, "hit": false}
+	var body := get_focused() as AnimalBody
+	if body != null and body.animal.is_dead() and not ItemDB.is_gun(equipped_id) and ItemDB.get_bow(equipped_id).is_empty() and ItemDB.get_throwable(equipped_id).is_empty():
+		return {"attacked": butcher(body.animal), "hit": false}
 	if ItemDB.is_gun(equipped_id):
 		return try_shoot()
 	if not ItemDB.get_bow(equipped_id).is_empty():  # 활은 누르고 있는 동안 당기고 떼면 쏜다(_update_bow)
@@ -840,6 +913,8 @@ func is_sheltered() -> bool:
 func respawn() -> void:
 	if riding != null:
 		riding.leave()
+	if mount != null:
+		mount.ride.dismount()
 	global_position = spawn_position
 	velocity = Vector3.ZERO
 
@@ -852,6 +927,8 @@ func respawn_after_death() -> void:
 
 
 func _on_died() -> void:
+	if mount != null:
+		mount.ride.dismount()
 	is_sprinting = false
 	cancel_reload()
 	EventBus.player_died.emit()
@@ -870,12 +947,12 @@ func _on_gear_changed() -> void:
 
 func _update_focus() -> void:
 	var target: Object = null
-	if interact_ray.is_colliding():
+	if mount == null and interact_ray.is_colliding():
 		var c := interact_ray.get_collider()
 		if c != null and c.has_method("interact") and c.has_method("get_interaction_prompt"):
 			if not c.has_method("can_interact") or c.can_interact():
 				target = c
-	if target == null and not water.swimming and water.look(self, get_eye_position(), get_aim_direction()):
+	if target == null and mount == null and not water.swimming and water.look(self, get_eye_position(), get_aim_direction()):
 		target = water
 	# 같은 대상이라도 문구가 바뀌면 다시 알린다(남은 양, 바꿔 든 도구)
 	var text: String = target.get_interaction_prompt() if target != null else ""
@@ -912,6 +989,8 @@ func save_state() -> Dictionary:
 func load_state(data: Dictionary) -> void:
 	if riding != null:
 		riding.leave()
+	if mount != null:
+		mount.ride.dismount()
 	var pos: Variant = data.get("position")
 	if typeof(pos) == TYPE_ARRAY and pos.size() == 3:
 		global_position = Vector3(float(pos[0]), float(pos[1]), float(pos[2]))

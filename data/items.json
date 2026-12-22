@@ -1069,6 +1069,55 @@
 			"max_stack": 5,
 			"weight": 0.1,
 			"color": "#3f78b8"
-		}
+		},
+		{
+			"id": "raw_meat",
+			"name": "날고기",
+			"category": "food",
+			"max_stack": 20,
+			"weight": 0.4,
+			"color": "#b5423c",
+			"use": {
+				"hunger": 12,
+				"upset": {"chance": 0.6, "hunger": -15, "thirst": -18}
+			}
+		},
+		{
+			"id": "cooked_meat",
+			"name": "구운 고기",
+			"category": "food",
+			"max_stack": 20,
+			"weight": 0.3,
+			"color": "#7a4526",
+			"use": {
+				"hunger": 38,
+				"body_temp": 0.2
+			}
+		},
+		{
+			"id": "leather",
+			"name": "가죽",
+			"category": "resource",
+			"max_stack": 50,
+			"weight": 0.3,
+			"color": "#8a5a34"
+		},
+		{
+			"id": "feather",
+			"name": "깃털",
+			"category": "resource",
+			"max_stack": 100,
+			"weight": 0.02,
+			"color": "#e6e0d2"
+		},
+		{
+			"id": "saddle",
+			"name": "안장",
+			"category": "tool",
+			"max_stack": 1,
+			"weight": 5.0,
+			"color": "#6e4224"
+		},
+		{"id": "fur_coat", "name": "털가죽 외투", "category": "wear", "max_stack": 1, "durability": 220, "weight": 3.0, "color": "#6b4a30", "wear": {"slot": "body", "covers": {"hands": 0.6, "legs": 0.3}, "protect": {"claw": 0.32, "blunt": 0.25, "blast": 0.12, "acid": 0.15}, "guard": 0.5, "cold": 11, "rain": 0.35, "speed": -0.02, "look": {"sleeve": "#6b4a30"}}}
 	]
 }

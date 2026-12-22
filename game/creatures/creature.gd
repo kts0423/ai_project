@@ -1,4 +1,4 @@
-## 살아 움직이는 몸(좀비, 무장 과학자)의 공통 부분: 체력과 피해, 박힌 화살, 쓰러지는 몸, 길 따라가기, 턱 오르기.
+## 살아 움직이는 몸(좀비, 무장 과학자, 동물)의 공통 부분: 체력과 피해, 박힌 화살, 쓰러지는 몸, 길 따라가기, 턱 오르기.
 ## 무엇을 노리고 어떻게 움직일지는 물려받는 쪽이 정한다. 총·화살·폭발·포탑처럼 때리는 쪽은 이 클래스만 안다.
 class_name Creature
 extends CharacterBody3D
@@ -59,6 +59,21 @@ func is_dead() -> bool:
 
 func is_boss() -> bool:
 	return false
+
+
+## 좀비가 노릴 수 있는가.
+func is_target() -> bool:
+	return false
+
+
+## 자동 포탑이 쏠 상대인가(닭·말처럼 해를 끼치지 않는 동물은 아니다).
+func is_threat() -> bool:
+	return true
+
+
+## 포탑이 겨누는 높이(발에서).
+func aim_height() -> float:
+	return 1.1
 
 
 func body_radius() -> float:

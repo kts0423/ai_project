@@ -73,6 +73,7 @@ func _run() -> void:
 			# 시간·날씨를 고정해 테스트가 우연에 흔들리지 않게 한다(필요한 테스트가 직접 바꿈)
 			WorldTime.reset(4242)
 			ScientistSystem.allowed = false  # 총 쏘는 과학자는 그 시험에서만 켠다
+			AnimalSystem.allowed = false  # 돌아다니는 동물도 마찬가지
 			WorldTime.force_weather("clear")
 			WorldTime.set_hour(12.0)
 			WorldTime.time_scale = 0.0

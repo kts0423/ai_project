@@ -87,6 +87,9 @@ func refresh() -> void:
 		if not seen.has(k):  # 가까이 모인 부품은 점 하나로
 			seen[k] = true
 			list.append({"pos": at, "color": Color(0.45, 0.85, 1.0), "size": 3.0})
+	var herd := AnimalSystem.find(get_tree())
+	for at: Vector3 in herd.owned_horses() if herd != null else []:
+		list.append({"pos": Vector2(at.x, at.z), "color": Color(0.95, 0.75, 0.4), "size": 4.0, "label": L.t("내 말")})
 	if pl != null:
 		var home := Vector2(pl.spawn_position.x, pl.spawn_position.z)
 		list.append({"pos": home, "color": Color(0.6, 1.0, 0.6), "size": 4.0, "label": L.t("되살아나는 곳")})

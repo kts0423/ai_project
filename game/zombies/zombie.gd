@@ -29,7 +29,7 @@ var think_count := 0
 var _think_offset := 0.0
 
 var _player: Node3D
-## 지금 노리는 사람: 플레이어, 또는 더 가까이 보이는 무장 과학자
+## 지금 노리는 상대: 플레이어, 또는 더 가까이 보이는 무장 과학자·큰 동물
 var prey: Node3D
 ## 길을 막은 건축물(부수는 중)
 var bash_target: StructurePiece
@@ -691,7 +691,7 @@ func _physics_process(delta: float) -> void:
 	var dist := 1e9
 	if player != null:
 		dist = global_position.distance_to(player.global_position)
-	if prey is Scientist and not (prey as Scientist).is_target():
+	if prey is Creature and not (prey as Creature).is_target():
 		prey = null
 	var p := prey if prey != null else player
 	var reach := dist if p == player else global_position.distance_to(p.global_position)
@@ -912,11 +912,11 @@ func _update_bash() -> bool:
 	return true
 
 
-## 플레이어보다 가까이 보이는 과학자가 있으면 그쪽을 노린다.
+## 플레이어보다 가까이 보이는 과학자나 큰 동물이 있으면 그쪽을 노린다. 사람이 탄 말은 언제나 말이 먼저 물린다.
 func _choose_prey(player: Node3D, dist: float) -> void:
 	prey = player
 	var best := minf(dist, sight_range())
-	for s in Scientist.everyone:
+	for s: Creature in Scientist.everyone + Animal.everyone:
 		if not s.is_target():
 			continue
 		var d := s.global_position.distance_to(global_position)

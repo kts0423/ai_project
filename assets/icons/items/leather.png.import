@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://b44xgtxayna1f"
+path="res://.godot/imported/leather.png-c94ec4135e1812f614750c0d359b46d0.image"
+
+[deps]
+
+source_file="res://assets/icons/items/leather.png"
+dest_files=["res://.godot/imported/leather.png-c94ec4135e1812f614750c0d359b46d0.image"]
+
+[params]
+

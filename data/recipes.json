@@ -528,6 +528,11 @@
 		{"id": "combat_helmet", "inputs": {"metal_plate": 8, "cloth": 6}, "outputs": {"combat_helmet": 1}},
 		{"id": "ballistic_vest", "inputs": {"metal_plate": 14, "cloth": 16}, "outputs": {"ballistic_vest": 1}},
 		{"id": "combat_boots", "inputs": {"cloth": 10, "scrap_metal": 8}, "outputs": {"combat_boots": 1}},
-		{"id": "antibiotics", "inputs": {"tissue_sample": 1, "berries": 8, "water_bottle": 1}, "outputs": {"antibiotics": 1}}
+		{"id": "antibiotics", "inputs": {"tissue_sample": 1, "berries": 8, "water_bottle": 1}, "outputs": {"antibiotics": 1}},
+		{"id": "cooked_meat", "station": "campfire", "time": 8.0, "inputs": {"raw_meat": 1}, "outputs": {"cooked_meat": 1}},
+		{"id": "feather_arrow", "name": "깃털 화살", "inputs": {"wood": 2, "stone": 2, "feather": 3}, "outputs": {"stone_arrow": 6}},
+		{"id": "feather_iron_arrow", "name": "깃털 철촉 화살", "inputs": {"wood": 2, "metal_plate": 1, "feather": 3}, "outputs": {"iron_arrow": 8}},
+		{"id": "saddle", "inputs": {"leather": 12, "cloth": 6, "scrap_metal": 4}, "outputs": {"saddle": 1}},
+		{"id": "fur_coat", "inputs": {"leather": 14, "cloth": 6}, "outputs": {"fur_coat": 1}}
 	]
 }

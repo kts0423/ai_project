@@ -390,8 +390,11 @@ func _build_boss_bar(root: Control) -> void:
 
 ## 열차를 모는 동안: 속도·다음 역·연료와 조작 안내.
 func _refresh_ride(p: Player) -> void:
-	_ride_label.visible = p != null and p.riding != null and not p.stats.dead
+	_ride_label.visible = p != null and (p.riding != null or p.mount != null) and not p.stats.dead
 	if not _ride_label.visible:
+		return
+	if p.mount != null:
+		_ride_label.text = _horse_text(p.mount)
 		return
 	var sys := p.riding
 	var info := sys.ride_info()
@@ -399,6 +402,15 @@ func _refresh_ride(p: Player) -> void:
 	var power := L.t("전력망으로 달리는 중") if fs != null and fs.grid_on() else "%s %.1f/%d" % [ItemDB.get_display_name(sys.fuel_item()), sys.fuel, sys.tank()]
 	_ride_label.text = L.t("%d km/h · 다음 %s %dm · %s") % [roundi(info[0]), info[1], roundi(info[2]), power] \
 		+ "\n" + L.t("[%s] 가속 · [%s] 제동·후진 · [%s] 조작대 놓기") % [InputSetup.first_key("move_forward"), InputSetup.first_key("move_back"), InputSetup.first_key("interact")]
+
+
+## 말을 탄 동안: 속도·지구력·체력·배부름과 조작 안내.
+func _horse_text(horse: Animal) -> String:
+	var r := horse.ride
+	var top := L.t("%d km/h · 지구력 %d%% · 말 체력 %d%% · 배부름 %d%%") % [roundi(absf(r.v) * 3.6), roundi(r.stamina / float(r.cfg["stamina"]) * 100.0), roundi(horse.health / horse.max_health * 100.0), roundi(r.fed)]
+	if r.tired:
+		top += " · " + L.t("지침")
+	return top + "\n" + L.t("[%s] 앞으로 · [%s] 전속력 · [%s] 멈춤·뒤로 · [%s] 뛰어넘기 · [%s] 내리기") % [InputSetup.first_key("move_forward"), InputSetup.first_key("sprint"), InputSetup.first_key("move_back"), InputSetup.first_key("jump"), InputSetup.first_key("interact")]
 
 
 ## 가까운 보스가 있으면 막대를 보인다(여럿이면 가장 가까운 것).

@@ -62,7 +62,9 @@ func _physics_process(delta: float) -> void:
 	var from := global_position
 	var to := from + velocity * delta
 	var skip: Array[RID] = []
-	if shooter is CollisionObject3D and is_instance_valid(shooter):
+	if shooter is Player and is_instance_valid(shooter):
+		skip = (shooter as Player).own_rids()
+	elif shooter is CollisionObject3D and is_instance_valid(shooter):
 		skip.append((shooter as CollisionObject3D).get_rid())
 	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, MASK, skip))
 	if hit.is_empty():

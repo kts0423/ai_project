@@ -21,8 +21,8 @@ CC0이라 고지 의무는 없지만 감사의 뜻으로 적는다. https://poly
 ## Quaternius 모델 (CC0 1.0, 출처 표기 의무 없음)
 Zombie Apocalypse Kit (March 2024), quaternius.com. 원본 라이선스: assets/models/quaternius_town/License.txt (거리 소품)
 
-## Microsoft Rocketbox 사람 모델·동작 (MIT)
-https://github.com/microsoft/Microsoft-Rocketbox. 좀비·생존자·과학자·경비의 몸과 동작(고쳐서 씀). 원문: assets/models/people/License.txt
+## Microsoft Rocketbox 사람·동물 모델과 동작 (MIT)
+https://github.com/microsoft/Microsoft-Rocketbox. 좀비·생존자·과학자·경비의 몸과 동작(고쳐서 씀), 닭·말·늑대·곰의 몸(늑대와 곰은 개를 고쳐 만듦). 원문: assets/models/people/License.txt, assets/models/animals/License.txt
 
 ```
 MIT License

@@ -864,6 +864,135 @@ def vend_drop():
 V54_SOUNDS = {"vend_drop": vend_drop}
 
 
+# --- 동물 (v0.56) ---
+
+def voice(points, d, bands, width, breath, rough=0.0, rough_hz=30):
+    """높이가 points[(초, Hz)]를 따라 움직이는 목소리."""
+    t = t_axis(d)
+    f0 = np.interp(t, [p[0] for p in points], [p[1] for p in points])
+    src = saw(f0, d) + 0.5 * np.sin(2 * np.pi * np.cumsum(f0) / SR) + breath * noise(d)
+    if rough > 0:
+        src *= 1 - rough * (0.5 + 0.5 * np.sign(np.sin(2 * np.pi * rough_hz * t)))
+    return formant(src, bands, width)
+
+
+def hen_cluck(i):
+    d = 0.75
+    t = t_axis(d)
+    out = np.zeros_like(t)
+    for at, f, g in ((0.02, 520, 0.7), (0.24, 560, 0.8), (0.46, 640, 1.0))[: 3 - i]:
+        k = np.clip(t - at, 0, None)
+        pitch = f * (1 + 0.35 * np.exp(-k / 0.03))
+        out += g * (t >= at) * np.exp(-k / 0.045) * np.clip(k / 0.006, 0, 1) * saw(pitch, d)
+    return formant(out, [(900, 1.0), (1900, 0.8), (3100, 0.3)], 700)
+
+
+def hen_squawk():
+    d = 0.95
+    x = voice([(0, 620), (0.12, 1150), (0.5, 980), (0.95, 520)], d, [(1200, 1.0), (2400, 0.9), (3700, 0.4)], 900, 0.5, 0.5, 38)
+    t = t_axis(d)
+    flap = fft_filter(noise(d), 200, 1500) * (np.sin(2 * np.pi * 11 * t) > 0.2) * 0.35
+    return x * env_ar(d, 0.02, 0.5) + flap * env_ar(d, 0.05, 0.3)
+
+
+def wolf_howl():
+    d = 3.8
+    t = t_axis(d)
+    f0 = np.interp(t, [0, 0.5, 0.9, 2.4, 3.8], [290, 470, 520, 500, 330]) * (1 + 0.012 * np.sin(2 * np.pi * 5.2 * t) * np.clip(t - 0.8, 0, 1))
+    ph = 2 * np.pi * np.cumsum(f0) / SR
+    x = np.sin(ph) + 0.42 * np.sin(2 * ph) + 0.16 * np.sin(3 * ph) + 0.05 * np.sin(4 * ph)
+    x += 0.05 * fft_filter(noise(d), 400, 2200)
+    x *= env_ar(d, 0.35, 1.3)
+    out = x.copy()
+    for delay, g in ((0.19, 0.22), (0.37, 0.14), (0.61, 0.08)):  # 숲에 울리는 소리
+        k = int(SR * delay)
+        out[k:] += x[:-k] * g
+    return out
+
+
+def wolf_growl():
+    d = 1.5
+    return voice([(0, 78), (0.7, 96), (1.5, 72)], d, [(260, 1.0), (620, 0.8), (1500, 0.35)], 300, 0.6, 0.55, 27) * env_ar(d, 0.2, 0.5)
+
+
+def wolf_bite():
+    d = 0.42
+    snarl = voice([(0, 170), (0.15, 240), (0.42, 130)], d, [(600, 1.0), (1400, 0.8), (2600, 0.4)], 420, 0.9, 0.5, 44) * env_ar(d, 0.02, 0.2)
+    t = t_axis(d)
+    k = np.clip(t - 0.27, 0, None)
+    return snarl + (t >= 0.27) * np.exp(-k / 0.008) * fft_filter(noise(d), 900, 5200) * 1.6
+
+
+def wolf_yelp():
+    d = 0.5
+    return voice([(0, 640), (0.07, 1060), (0.25, 760), (0.5, 420)], d, [(900, 1.0), (1800, 0.6), (3000, 0.25)], 500, 0.15) * env_ar(d, 0.015, 0.3)
+
+
+def bear_roar():
+    d = 2.3
+    low = voice([(0, 62), (0.5, 108), (1.4, 96), (2.3, 54)], d, [(300, 1.0), (680, 0.9), (1300, 0.4)], 320, 1.1, 0.4, 24)
+    return low * env_ar(d, 0.18, 0.9) + 0.4 * fft_filter(noise(d), 40, 220) * env_ar(d, 0.3, 1.0)
+
+
+def bear_growl():
+    d = 1.2
+    return voice([(0, 56), (0.4, 74), (1.2, 48)], d, [(210, 1.0), (480, 0.8), (1000, 0.3)], 240, 0.8, 0.5, 19) * env_ar(d, 0.12, 0.5)
+
+
+def bear_attack():
+    d = 0.9
+    t = t_axis(d)
+    k = np.clip(t - 0.36, 0, None)
+    swipe = sweep_filter(noise(d), 500, 1500, 900) * np.exp(-((t - 0.34) / 0.08) ** 2)
+    return voice([(0, 80), (0.3, 128), (0.9, 66)], d, [(360, 1.0), (800, 0.8)], 340, 1.0, 0.45, 25) * env_ar(d, 0.05, 0.4) + 0.8 * swipe + 0.5 * (t >= 0.36) * np.exp(-k / 0.05) * np.sin(2 * np.pi * 85 * k)
+
+
+def horse_snort():
+    d = 0.8
+    t = t_axis(d)
+    flutter = 0.55 + 0.45 * np.sin(2 * np.pi * 23 * t * (1 - 0.25 * t))
+    return fft_filter(noise(d), 150, 2600) * flutter * env_ar(d, 0.04, 0.5)
+
+
+def horse_whinny():
+    d = 1.9
+    t = t_axis(d)
+    f0 = np.interp(t, [0, 0.18, 0.6, 1.3, 1.9], [620, 1080, 940, 620, 330]) * (1 + 0.11 * np.sin(2 * np.pi * 11.5 * t) * np.clip(t / 0.3, 0, 1))
+    src = saw(f0, d) + 0.35 * noise(d)
+    return formant(src, [(950, 1.0), (1900, 0.75), (3000, 0.4)], 620) * env_ar(d, 0.05, 0.8) * (0.8 + 0.2 * np.sin(2 * np.pi * 11.5 * t))
+
+
+def hoof_hit(d, at, f, g):
+    t = t_axis(d)
+    k = np.clip(t - at, 0, None)
+    return g * (t >= at) * (np.exp(-k / 0.028) * np.sin(2 * np.pi * f * k) + 0.5 * np.exp(-k / 0.012) * fft_filter(noise(d), 300, 2400))
+
+
+def hoof(i):
+    d = 0.2
+    return hoof_hit(d, 0.004, 96 + 14 * i, 1.0)
+
+
+def hoof_gallop():
+    d = 0.42
+    return hoof_hit(d, 0.004, 92, 0.8) + hoof_hit(d, 0.09, 104, 0.9) + hoof_hit(d, 0.18, 84, 1.0)
+
+
+def butcher():
+    d = 0.45
+    t = t_axis(d)
+    rip = sweep_filter(noise(d), 700, 2600, 1300) * (0.5 + 0.5 * np.abs(np.sin(2 * np.pi * 26 * t))) * env_ar(d, 0.03, 0.2)
+    wet = fft_filter(noise(d), 120, 700) * np.exp(-np.abs(t - 0.1) / 0.06)
+    return rip * 0.8 + wet
+
+
+V56_SOUNDS = {"hen_cluck_1": lambda: hen_cluck(0), "hen_cluck_2": lambda: hen_cluck(1), "hen_squawk": hen_squawk,
+              "wolf_howl": wolf_howl, "wolf_growl": wolf_growl, "wolf_bite": wolf_bite, "wolf_yelp": wolf_yelp,
+              "bear_roar": bear_roar, "bear_growl": bear_growl, "bear_attack": bear_attack,
+              "horse_snort": horse_snort, "horse_whinny": horse_whinny, "hoof_1": lambda: hoof(0), "hoof_2": lambda: hoof(1),
+              "hoof_gallop": hoof_gallop, "butcher": butcher}
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     for name, fn in SOUNDS.items():
@@ -899,6 +1028,8 @@ def main():
     for name, fn in V48_SOUNDS.items():
         write(name, fn())
     for name, fn in V54_SOUNDS.items():
+        write(name, fn())
+    for name, fn in V56_SOUNDS.items():
         write(name, fn())
     total = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT) if f.endswith(".wav"))
     print("wrote %d sounds, %.1f KB" % (len(SOUNDS) + len(LOOPS) + len(WEAPON_SOUNDS) + len(WEAPON2_SOUNDS) + len(SPECIAL_SOUNDS), total / 1024))

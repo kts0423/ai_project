@@ -80,6 +80,70 @@ func request_harvest(player: Node, node: Node) -> int:
 	return got
 
 
+# --- 동물 ---
+
+## 시체를 한 번 자른다. 얻은 것 {아이템: 개수}. 인벤토리에 다 안 들어가면 곁에 떨어뜨린다.
+func request_butcher(player: Node, animal: Animal) -> Dictionary:
+	if not _alive(player) or not is_instance_valid(animal) or not animal.is_dead() or not animal.is_active() or not _in_reach(player, animal.hitbox()):
+		return {}
+	if not player.stats.spend_stamina(float(AnimalDB.cfg()["butcher"]["stamina"])):
+		EventBus.notification.emit(L.t("스태미나가 부족합니다"))
+		return {}
+	var tool: String = player.equipped_id
+	var at := animal.global_position + Vector3.UP * 0.35
+	var got := animal.cut(AnimalDB.butcher_share(tool))
+	var root := get_tree().get_first_node_in_group("dynamic_pickups_root")
+	for id: String in got:
+		var left: int = player.inventory.add_item(id, got[id])
+		if left > 0 and root != null:
+			root.toss(id, left, at + Vector3.UP * 0.4, Vector3(randf_range(-1, 1), 2.0, randf_range(-1, 1)))
+		if got[id] > left:
+			EventBus.item_picked_up.emit(id, got[id] - left)
+			EventBus.harvested.emit(id, got[id] - left, false)
+	if (AnimalDB.cfg()["butcher"]["tools"] as Dictionary).has(tool) and tool != "":
+		wear_equipped(player)
+	Sfx.play("butcher", at)
+	Fx.burst("blood", at, Vector3.UP)
+	EventBus.noise_emitted.emit(at, LOOT_NOISE)
+	return got
+
+
+## 말: 안장이 있으면 타고, 없으면 가진 안장을 얹는다.
+func request_horse(player: Node, horse: Animal) -> bool:
+	if not _alive(player) or horse.ride == null or horse.is_dead() or not _in_reach(player, horse.hitbox()):
+		return false
+	if horse.ride.saddled:
+		return horse.ride.mount(player)
+	if player.inventory.count_item("saddle") <= 0:
+		EventBus.notification.emit(L.t("안장이 있어야 탈 수 있습니다 (가죽으로 제작)"))
+		return false
+	player.inventory.remove_item("saddle", 1)
+	horse.ride.saddled = true
+	horse.ride.owned = true
+	horse.home = horse.global_position
+	horse.refresh_model()
+	Sfx.play_ui("gear_cloth")
+	EventBus.notification.emit(L.t("안장을 얹었습니다. 이제 탈 수 있습니다"))
+	return true
+
+
+## slot 칸의 먹이를 말에게 하나 준다.
+func request_feed(player: Node, horse: Animal, slot: int) -> bool:
+	var s: Variant = player.inventory.get_slot(slot) if _alive(player) else null
+	if s == null or horse.ride == null or horse.is_dead() or not _in_reach(player, horse.hitbox()):
+		return false
+	var food := AnimalDB.feed(s["id"])
+	if food.is_empty():
+		return false
+	if not horse.ride.eat(food):
+		EventBus.notification.emit(L.t("말이 배가 부릅니다"))
+		return false
+	player.inventory.take_from_slot(slot, 1)
+	horse.nibble()
+	EventBus.notification.emit(L.t("말에게 %s 먹임 (배부름 %d%%)") % [ItemDB.get_display_name(s["id"]), roundi(horse.ride.fed)])
+	return true
+
+
 ## 다 캤을 때 덤(들어가는 만큼만)과 효과.
 func _finish_harvest(player: Node, res: ResourceNode, def: Dictionary, at: Vector3) -> void:
 	for id: String in def.get("finish", {}):
@@ -145,6 +209,9 @@ func request_use_slot(player: Node, slot: int) -> String:
 		return ""
 	var id: String = s["id"]
 	var effects := ItemDB.get_use_effects(id)
+	var body := player.get_focused() as AnimalBody
+	if body != null and body.animal.ride != null and not body.animal.is_dead() and not AnimalDB.feed(id).is_empty():  # 말을 바라보고 먹이를 쓰면 말이 먹는다
+		return "fed" if request_feed(player, body.animal, slot) else ""
 	if not BlueprintDB.recipe_of(id).is_empty():
 		return "learned" if _learn_blueprint(player, slot, id) else ""
 	if effects.has("repair"):
@@ -160,7 +227,7 @@ func request_use_slot(player: Node, slot: int) -> String:
 		player.inventory.changed.emit()
 		EventBus.notification.emit(L.t("%s 사용") % ItemDB.get_display_name(id))
 		if player.stats.last_upset:
-			EventBus.notification.emit(L.t("배탈이 났습니다. 빗물은 모닥불에 끓여 마시세요"))
+			EventBus.notification.emit(L.t("배탈이 났습니다. 날고기는 모닥불에 구워 드세요") if id == "raw_meat" else L.t("배탈이 났습니다. 빗물은 모닥불에 끓여 마시세요"))
 		return "used"
 	if not ItemDB.get_wear(id).is_empty():
 		return "worn" if request_wear(player, slot) else ""
@@ -491,7 +558,7 @@ func request_melee(player: Node) -> Dictionary:
 	var w: Dictionary = player.get_weapon_stats()
 	var from: Vector3 = player.get_eye_position()
 	var to: Vector3 = from + player.get_aim_direction() * float(w["range"])
-	var q := PhysicsRayQueryParameters3D.create(from, to, LAYER_WORLD | LAYER_ZOMBIE | LAYER_STRUCTURE | ZombieHitbox.LAYER, [player.get_rid()])
+	var q := PhysicsRayQueryParameters3D.create(from, to, LAYER_WORLD | LAYER_ZOMBIE | LAYER_STRUCTURE | ZombieHitbox.LAYER, player.own_rids())
 	var hit: Dictionary = player.get_world_3d().direct_space_state.intersect_ray(q)
 	var node := hit.get("collider") as ResourceNode
 	if node != null and node.is_strike():  # 스태미나는 채집 쪽 값으로 쓴다
@@ -610,7 +677,7 @@ func request_shoot(player: Node) -> Dictionary:
 	var per_target := {}  # 맞은 몸 -> [피해 합, 처음 맞은 곳, 법선, 그중 머리에 맞은 피해]
 	for i in int(g.get("pellets", 1)):
 		var dir := _spread_dir(aim, spread)
-		var q := PhysicsRayQueryParameters3D.create(from, from + dir * float(g["range"]), LAYER_WORLD | LAYER_ZOMBIE | LAYER_STRUCTURE | ZombieHitbox.LAYER, [player.get_rid()])
+		var q := PhysicsRayQueryParameters3D.create(from, from + dir * float(g["range"]), LAYER_WORLD | LAYER_ZOMBIE | LAYER_STRUCTURE | ZombieHitbox.LAYER, player.own_rids())
 		var hit := space.intersect_ray(q)
 		_push_loose(player, from, q.to if hit.is_empty() else hit["position"], float(g["damage"]) * Creature.HIT_PUSH)
 		if hit.is_empty():
@@ -1000,6 +1067,8 @@ func request_sleep(player: Node, piece: Node) -> Dictionary:
 				EventBus.notification.emit(L.t("구조를 기다리는 동안에는 잘 수 없습니다"))
 			"zombies":
 				EventBus.notification.emit(L.t("근처에 좀비가 있어 잘 수 없습니다"))
+			"animals":
+				EventBus.notification.emit(L.t("사나운 짐승이 가까이 있어 잘 수 없습니다"))
 			"scientists":
 				EventBus.notification.emit(L.t("무장 과학자들이 찾고 있어 잘 수 없습니다"))
 		return res
@@ -1051,7 +1120,7 @@ func request_sleep(player: Node, piece: Node) -> Dictionary:
 	return res
 
 
-## 지금 잘 수 없는 이유(없으면 ""): not_tired, raid, rescue, zombies, scientists.
+## 지금 잘 수 없는 이유(없으면 ""): not_tired, raid, rescue, zombies, scientists, animals.
 func sleep_blocker(player: Node) -> String:
 	var st: SurvivalStats = player.stats
 	if st.fatigue < float(st.cfg["fatigue"]["sleep_need_min"]):
@@ -1074,6 +1143,9 @@ func sleep_blocker(player: Node) -> String:
 	for s in Scientist.everyone:
 		if s.state in [Scientist.State.COMBAT, Scientist.State.SEARCH] and s.global_position.distance_to(player.global_position) < SLEEP_ZOMBIE_CHASE:
 			return "scientists"
+	for a in Animal.everyone:
+		if a.state == Animal.State.HUNT and a.global_position.distance_to(player.global_position) < SLEEP_ZOMBIE_CHASE:
+			return "animals"
 	return ""
 
 

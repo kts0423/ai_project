@@ -5,10 +5,10 @@ extends StaticBody3D
 
 const LAYER := 32
 
-var zombie: Zombie
+var zombie: Creature
 
 
-func _init(p_zombie: Zombie, height: float, radius: float) -> void:
+func _init(p_zombie: Creature, height: float, radius: float) -> void:
 	zombie = p_zombie
 	name = "HeadHitbox"
 	collision_layer = LAYER

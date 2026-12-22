@@ -675,7 +675,7 @@ func _update_turrets(delta: float) -> void:
 		if z == null or z.is_dead() or not z.is_active():
 			st["target"] = null
 			continue
-		var aim := z.global_position + Vector3.UP * 1.1
+		var aim := z.global_position + Vector3.UP * z.aim_height()
 		_aim_head(piece, aim)
 		if float(st["cool"]) > 0.0:
 			continue
@@ -701,9 +701,9 @@ func _find_target(piece: StructurePiece, range_m: float) -> Creature:
 	var eye := piece.turret_head.global_position
 	for n in get_tree().get_nodes_in_group(Creature.GROUP):
 		var z := n as Creature
-		if z == null or z.is_dead() or not z.is_active():
+		if z == null or z.is_dead() or not z.is_active() or not z.is_threat():
 			continue
-		var aim := z.global_position + Vector3.UP * 1.1
+		var aim := z.global_position + Vector3.UP * z.aim_height()
 		var d := eye.distance_squared_to(aim)
 		if d > max_d:
 			continue

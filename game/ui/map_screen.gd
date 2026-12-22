@@ -3,7 +3,7 @@
 class_name MapScreen
 extends PanelContainer
 
-const VIEW_PX := 632.0
+const VIEW_PX := 588.0
 const REFRESH_SEC := 0.25
 const ZOOM_STEP := 1.25
 const PAD_PAN := 520.0  # 스틱을 끝까지 기울였을 때 초당 화소
@@ -11,6 +11,7 @@ const PAD_PAN := 520.0  # 스틱을 끝까지 기울였을 때 초당 화소
 var view := MapView.new()
 var _title := Label.new()
 var _info := Label.new()
+var _found := Label.new()  # 볼거리 발견 기록
 var _left := 0.0
 
 
@@ -34,6 +35,12 @@ func _init() -> void:
 	_info.add_theme_font_size_override("font_size", 14)
 	_info.modulate = Color(0.85, 0.85, 0.85)
 	box.add_child(_info)
+	_found.name = "MapPlaces"
+	_found.add_theme_font_size_override("font_size", 13)
+	_found.modulate = Color(0.95, 0.86, 0.62)
+	_found.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_found.custom_minimum_size.x = VIEW_PX
+	box.add_child(_found)
 
 
 func _gen() -> TerrainGen:
@@ -87,6 +94,11 @@ func refresh() -> void:
 		if not seen.has(k):  # 가까이 모인 부품은 점 하나로
 			seen[k] = true
 			list.append({"pos": at, "color": Color(0.45, 0.85, 1.0), "size": 3.0})
+	var places := PlaceSystem.find(get_tree())
+	_found.visible = places != null and view.gen != null and not view.gen.places().is_empty()
+	if _found.visible:
+		list.append_array(places.map_markers(view.gen))
+		_found.text = places_text(places.tally(view.gen))
 	var herd := AnimalSystem.find(get_tree())
 	for at: Vector3 in herd.owned_horses() if herd != null else []:
 		list.append({"pos": Vector2(at.x, at.z), "color": Color(0.95, 0.75, 0.4), "size": 4.0, "label": L.t("내 말")})
@@ -98,6 +110,27 @@ func refresh() -> void:
 		_info.text = L.t("현재 칸 %s · 지역 %s · 높이 %dm · 섬 시드 %d") % [view.cell_name(p), view.gen.area_name(p.x, p.y), roundi(pl.global_position.y - view.gen.island.sea), view.gen.seed_value]
 	view.markers = list
 	view.queue_redraw()
+
+
+## 볼거리 기록 한 줄: 찾은 종류만 이름을 적고, 못 찾은 종류는 수만 알린다.
+static func places_text(tally: Array) -> String:
+	var found := 0
+	var total := 0
+	var unseen := 0
+	var parts: PackedStringArray = []
+	for e: Dictionary in tally:
+		found += int(e["found"])
+		total += int(e["total"])
+		if int(e["found"]) > 0:
+			parts.append("%s %d/%d" % [L.t(e["name"]), e["found"], e["total"]])
+		elif int(e["total"]) > 0:
+			unseen += 1
+	var text := L.t("발견한 볼거리 %d/%d") % [found, total]
+	if not parts.is_empty():
+		text += "  ·  " + "  ·  ".join(parts)
+	if unseen > 0:
+		text += "  ·  " + L.t("아직 못 본 종류 %d") % unseen
+	return text
 
 
 func _process(delta: float) -> void:

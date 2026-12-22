@@ -29,7 +29,8 @@ func update(player: Player, input: Vector2, delta: float) -> bool:
 	if _let_go > 0.0:
 		return false
 	for p: Node3D in player.get_tree().get_nodes_in_group("ladders"):
-		if p.global_position.distance_squared_to(player.global_position) < 64.0 and _grabs(p, player, input):
+		var off := player.global_position - p.global_position  # 원점은 꼭대기라 높은 사다리는 발밑이 멀다
+		if off.x * off.x + off.z * off.z < 9.0 and _grabs(p, player, input):
 			ladder = p
 			on = true
 			break

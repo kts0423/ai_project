@@ -335,8 +335,8 @@ static func rural_vehicle(g: TerrainGen, road: Vector2i, seg: int) -> Dictionary
 	var tw := g.town(road, g.roads.town_cell(road, t))
 	if not tw.is_empty() and t > float(tw["t0"]) - 30.0 and t < float(tw["t1"]) + 30.0:
 		return {}  # 마을 안 차량은 마을이 정한다
-	for f: Dictionary in g.facilities():
-		if f["road"] == road and absf(t - float(f["t"])) < 16.0:
+	for f: Dictionary in g.facilities() + g.places():
+		if f.get("road") == road and absf(t - float(f["t"])) < 16.0:
 			return {}  # 시설 진입로 앞은 비운다
 	return _vehicle(g, road, t, rng, "v%d_%d_%d" % [road.x, road.y, seg], vcfg["kinds"])
 

@@ -6,9 +6,10 @@ extends RefCounted
 ## 월드 생성 판. 1 = 도로·마을 없음(v0.14까지의 저장), 2 = 끝없는 땅과 격자 도로(v0.15~v0.34),
 ## 3 = 바다로 둘러싸인 섬: 산맥·강·일주 도로(v0.35~, IslandMap), 4 = 섬에 군사시설(v0.44~, FacilityGen), 5 = 발전소도(v0.45~),
 ## 6 = 연구시설도(v0.46~), 7 = 모든 시설을 잇는 지하철(v0.47~, MetroMap),
-## 8 = 한 변 4.5km 지도의 큰 섬(v0.53~, data/world.json island_large).
+## 8 = 한 변 4.5km 지도의 큰 섬(v0.53~, data/world.json island_large), 9 = 안전 거점, 10 = 대도시, 11 = 산업단지,
+## 12 = 시설 사이 빈 땅의 작은 볼거리와 길가 드럼통(v0.62~, PlaceGen).
 ## 예전 저장은 저장된 판 그대로 연다(이미 지은 기지 밑의 땅이 바뀌지 않게).
-const LATEST_WORLD := 11
+const LATEST_WORLD := 12
 ## 마른 평원에 섞이는 아직 푸른 풀밭 색
 const MEADOW_GREEN := Color("686a46")
 const ROCK_TINT := Color("595048")
@@ -30,6 +31,9 @@ var _town_mutex := Mutex.new()
 var _facilities: Array = []  # 판 4: 섬의 큰 시설(처음 쓸 때 한 번 계산)
 var _facilities_ready := false
 var _facility_mutex := Mutex.new()
+var _places: Array = []  # 판 12: 작은 볼거리(처음 쓸 때 한 번 계산)
+var _places_ready := false
+var _place_mutex := Mutex.new()
 var _metro: MetroMap = null  # 판 7: 지하철 노선(처음 쓸 때 한 번 계산)
 var _metro_ready := false
 var _metro_mutex := Mutex.new()
@@ -301,6 +305,9 @@ func area_name(x: float, z: float) -> String:
 	var s := station_at(x, z)
 	if not s.is_empty():
 		return MetroMap.station_name(s)
+	var p := place_at(x, z)
+	if not p.is_empty():
+		return L.t(p["name"])
 	return L.t("마을") if in_town(x, z) else biome_name(biome(x, z))
 
 
@@ -500,7 +507,7 @@ func chunk_ctx(cx: int, cz: int) -> Dictionary:
 		for lot: Dictionary in t["lots"]:
 			if (lot["reach_rect"] as Rect2).intersects(rect):
 				sites.append(lot)
-	for f: Dictionary in facilities_near(rect):
+	for f: Dictionary in facilities_near(rect) + places_near(rect):
 		for s: Dictionary in f["sites"]:
 			if (s["reach_rect"] as Rect2).intersects(rect):
 				sites.append(s)
@@ -606,7 +613,7 @@ func _compute_site(cx: int, cz: int) -> Dictionary:
 		for t: Dictionary in towns_near(area):
 			if (t["bbox"] as Rect2).intersects(area):
 				return {}
-		if not facilities_near(area).is_empty():
+		if not facilities_near(area).is_empty() or not places_near(area).is_empty():
 			return {}
 	return s
 
@@ -720,6 +727,32 @@ func facilities() -> Array:
 	return _facilities
 
 
+## 작은 볼거리 전부(판 12부터, 형식은 시설과 같음). 처음 부를 때 한 번만 계산한다.
+func places() -> Array:
+	if island == null or world_version < 12:
+		return []
+	_place_mutex.lock()
+	if not _places_ready:
+		_places = PlaceGen.compute_all(self)
+		_places_ready = true
+	_place_mutex.unlock()
+	return _places
+
+
+## rect(월드 XZ)에 땅 모양이 영향을 주는 볼거리들.
+func places_near(rect: Rect2) -> Array:
+	return places().filter(func(f: Dictionary) -> bool: return (f["reach_rect"] as Rect2).intersects(rect))
+
+
+## 이 점이 들어 있는 볼거리(없으면 {}).
+func place_at(x: float, z: float, grow := 0.0) -> Dictionary:
+	for f: Dictionary in places():
+		var p := FacilityGen.to_local(f, Vector2(x, z)).abs() - Vector2(grow, grow)
+		if p.x <= f["lhalf"].x and p.y <= f["lhalf"].y:
+			return f
+	return {}
+
+
 ## 지하철 노선(판 7부터, 없으면 null). 처음 부를 때 한 번만 계산한다.
 func metro() -> MetroMap:
 	if world_version < 7 or island == null:
@@ -738,14 +771,14 @@ func metro_stations() -> Array:
 	return m.stations if m != null else []
 
 
-## rect에 걸친, 건물 조각이나 땅 구멍이 있는 곳들(시설 + 지하철역).
+## rect에 걸친, 건물 조각이나 땅 구멍이 있는 곳들(시설 + 볼거리 + 지하철역).
 func built_sites_near(rect: Rect2) -> Array:
-	return facilities_near(rect) + metro_stations().filter(func(s: Dictionary) -> bool: return (s["reach_rect"] as Rect2).intersects(rect))
+	return facilities_near(rect) + places_near(rect) + metro_stations().filter(func(s: Dictionary) -> bool: return (s["reach_rect"] as Rect2).intersects(rect))
 
 
 ## id로 시설 또는 역 찾기(없으면 {}).
 func built_site(id: String) -> Dictionary:
-	for f: Dictionary in facilities() + metro_stations():
+	for f: Dictionary in facilities() + metro_stations() + places():
 		if f["id"] == id:
 			return f
 	return {}
@@ -911,6 +944,14 @@ func build_chunk(cx: int, cz: int) -> Dictionary:
 	extras["vehicles"].append_array(facility["vehicles"])
 	extras["props"].append_array(facility["props"])
 	extras["survivors"].append_array(facility["survivors"])
+	var objects := _place_objects(cx, cz, ctx)
+	if world_version >= 12:
+		var busy := PackedVector2Array()
+		for e: Dictionary in extras["vehicles"] + extras["props"]:
+			busy.append(Vector2(e["xform"].origin.x, e["xform"].origin.z))
+		for e: Dictionary in extras["survivors"]:
+			busy.append(Vector2(e["pos"].x, e["pos"].z))
+		objects.append_array(PlaceGen.chunk_objects(self, cx, cz, busy))
 	return {
 		"cx": cx, "cz": cz,
 		"verts": verts, "normals": normals, "colors": colors, "mix": mix,
@@ -918,7 +959,7 @@ func build_chunk(cx: int, cz: int) -> Dictionary:
 		"steepest": steepest,
 		"nav_faces": nav_faces,
 		"nav_edge": _town_nav_edge(cx, cz) + facility["nav"],
-		"objects": _place_objects(cx, cz, ctx),
+		"objects": objects,
 		"building": buildings[0] if not buildings.is_empty() else {},
 		"buildings": buildings,
 		"road": road,

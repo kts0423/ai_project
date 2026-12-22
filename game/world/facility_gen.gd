@@ -203,6 +203,8 @@ static func _clear_rects(f: Dictionary) -> Array[Rect2]:
 
 ## 건물이 차지하는 반크기(m, 풀 비우기·이웃 청크 길찾기·시험용)
 const SIZES := {
+	"gas_shop": Vector2(5.9, 3.9), "gas_canopy": Vector2(9.8, 4.8), "farm_barn": Vector2(9.4, 4.7), "farm_field": Vector2(7.2, 6.2), "fire_tower": Vector2(4.6, 3.2), "lighthouse": Vector2(3.2, 3.2), "keeper_hut": Vector2(3.4, 3.0),
+	"quarry_works": Vector2(8.4, 4.2), "quarry_face": Vector2(7.6, 3.4), "crash_front": Vector2(8.2, 8.0), "crash_tail": Vector2(6.8, 4.8), "camp_site": Vector2(5.8, 5.0), "shipwreck": Vector2(9.8, 5.6), "relay_hut": Vector2(3.5, 2.9),
 	"guardhouse": Vector2(2.0, 1.9), "barracks": Vector2(9.4, 4.5), "armory": Vector2(5.8, 4.3), "command": Vector2(6.8, 5.8),
 	"motor_pool": Vector2(9.4, 5.8), "med_tent": Vector2(3.8, 3.8), "generator": Vector2(2.8, 2.2), "radio_mast": Vector2(1.3, 1.3), "tower": Vector2(2.2, 2.2),
 	"turbine_hall": Vector2(13.4, 6.9), "boiler_house": Vector2(6.7, 6.7), "chimney": Vector2(3.0, 3.0), "cooling_tower": Vector2(10.4, 10.4), "coal_yard": Vector2(9.0, 12.0),
@@ -263,7 +265,7 @@ static func chunk_parts(g: TerrainGen, cx: int, cz: int) -> Dictionary:
 			else:
 				_add_near(out["nav"], xf * (data["nav_faces"] as PackedVector3Array), g.chunk_size)
 		_underground_parts(g, f, me, rect, to_chunk, out)
-		if not f.has("metro"):
+		if not f.has("metro") and not PlaceGen.is_place(f):
 			_loose_parts(g, f, me, to_chunk, out)
 		i = 0
 		for v: Array in f["def"]["vehicles"]:
@@ -322,7 +324,7 @@ static func _add_near(to: PackedVector3Array, faces: PackedVector3Array, side: f
 ## 멀리서도 보이는 높은 건물("far": true)들 [{chunk, data, xform(월드)}]. 청크가 내려가 있을 때 먼 풍경이 대신 그린다.
 static func landmarks(g: TerrainGen) -> Array:
 	var out := []
-	for f: Dictionary in g.facilities():
+	for f: Dictionary in g.facilities() + g.places():
 		var i := 0
 		for b: Dictionary in f["def"]["buildings"]:
 			i += 1

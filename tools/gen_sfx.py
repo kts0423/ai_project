@@ -1016,6 +1016,21 @@ V56_SOUNDS = {"hen_cluck_1": lambda: hen_cluck(0), "hen_cluck_2": lambda: hen_cl
               "hoof_gallop": hoof_gallop, "butcher": butcher}
 
 
+
+def discover():
+    """새 곳을 찾음: 낮은 음에서 밝은 음으로 천천히 올라가는 세 음과 옅은 바람."""
+    d = 1.5
+    out = np.zeros_like(t_axis(d))
+    for at, f, a in ((0.0, 392.0, 0.7), (0.17, 587.3, 0.8), (0.34, 784.0, 1.0)):
+        k = np.maximum(t_axis(d) - at, 0)
+        body = np.sin(2 * np.pi * f * k) + 0.35 * np.sin(2 * np.pi * f * 2.0 * k) + 0.12 * np.sin(2 * np.pi * f * 3.01 * k)
+        out += a * body * np.exp(-k / 0.42) * np.clip(k / 0.012, 0, 1)
+    return out + fft_filter(noise(d), 600, 2400) * np.exp(-t_axis(d) / 0.5) * 0.08
+
+
+V62_SOUNDS = {"discover": discover}
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     for name, fn in SOUNDS.items():
@@ -1055,6 +1070,8 @@ def main():
     for name, fn in V56_SOUNDS.items():
         write(name, fn())
     for name, fn in V58_SOUNDS.items():
+        write(name, fn())
+    for name, fn in V62_SOUNDS.items():
         write(name, fn())
     total = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT) if f.endswith(".wav"))
     print("wrote %d sounds, %.1f KB" % (len(SOUNDS) + len(LOOPS) + len(WEAPON_SOUNDS) + len(WEAPON2_SOUNDS) + len(SPECIAL_SOUNDS), total / 1024))

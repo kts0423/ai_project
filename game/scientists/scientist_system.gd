@@ -102,7 +102,7 @@ func _clean_up(here: Vector3) -> void:
 
 ## 가까운 빈자리에 한 번에 한 명씩 세운다(끊김 방지).
 func _fill_posts(gen: TerrainGen, here: Vector3) -> void:
-	for f: Dictionary in gen.facilities() + gen.metro_stations():
+	for f: Dictionary in gen.facilities() + gen.metro_stations() + gen.places():
 		var guards: Array = f["def"].get("guards", [])
 		if guards.is_empty() or Vector2(here.x, here.z).distance_to(f["center"]) > SPAWN_RANGE + (f["lhalf"] as Vector2).length():
 			continue
@@ -256,7 +256,7 @@ func _post_named(key: String) -> Dictionary:
 	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
 	if cm == null:
 		return {}
-	for f: Dictionary in cm.gen.facilities() + cm.gen.metro_stations():
+	for f: Dictionary in cm.gen.facilities() + cm.gen.metro_stations() + cm.gen.places():
 		if key.get_slice("#", 0) == f["id"] and int(key.get_slice("#", 1)) < (f["def"].get("guards", []) as Array).size():
 			return make_post(f, int(key.get_slice("#", 1)))
 	return {}

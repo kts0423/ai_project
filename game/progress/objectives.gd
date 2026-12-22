@@ -5,7 +5,7 @@ class_name Objectives
 extends Node
 
 const DEFAULT_PATH := "res://data/objectives.json"
-const KINDS := ["have_item", "crafted", "equipped", "looted", "built", "researched", "tier", "comfort"]
+const KINDS := ["have_item", "crafted", "equipped", "looted", "built", "researched", "tier", "comfort", "places"]
 
 const V33_PLAN_STEP := 4
 const V59_COUNT := 10  # v0.59까지의 저장은 첫날 목표 10개가 전부였다
@@ -49,6 +49,7 @@ func _ready() -> void:
 	EventBus.structure_built.connect(func(t: String) -> void: _on_event("built", t))
 	EventBus.tech_unlocked.connect(func(t: String) -> void: _on_event("researched", t))
 	EventBus.structure_upgraded.connect(_on_upgraded)
+	EventBus.place_found.connect(_on_place)
 	EventBus.came_home.connect(func(_c: float) -> void: _on_comfort())
 	EventBus.structure_built.connect(func(_t: String) -> void: _on_comfort())
 
@@ -82,6 +83,8 @@ func display_text() -> String:
 			text += " (%d/%d)" % [mini(_count(str(o["item"])), int(o["count"])), int(o["count"])]
 		"comfort":
 			text += " (%d/%d)" % [mini(_comfort(), int(o["count"])), int(o["count"])]
+		"places":
+			text += " (%d/%d)" % [mini(_places_found(), int(o["count"])), int(o["count"])]
 		"tier":
 			text += " (%d/%d)" % [mini(_tier_count(str(o["tier"])), int(o["count"])), int(o["count"])]
 	return text + "\n" + InputSetup.fill_keys(L.t(str(o.get("hint", ""))))
@@ -178,7 +181,22 @@ func _already_done(o: Dictionary) -> bool:
 			return _comfort() >= int(o["count"])
 		"tier":
 			return _tier_count(str(o["tier"])) >= int(o["count"])
+		"places":  # 볼거리가 없는 예전 월드에서는 건너뛴다
+			var ps := PlaceSystem.find(get_tree())
+			var gen := ps.current_gen() if ps != null else null
+			return gen == null or gen.places().is_empty() or _places_found() >= int(o["count"])
 	return false
+
+
+func _places_found() -> int:
+	var ps := PlaceSystem.find(get_tree()) if is_inside_tree() else null
+	return ps.found_count() if ps != null else 0
+
+
+func _on_place(_id: String) -> void:
+	if str(current().get("kind", "")) == "places":
+		_check_state()
+		EventBus.objective_changed.emit()
 
 
 func _comfort() -> int:

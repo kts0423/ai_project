@@ -20,7 +20,7 @@ var show_towns := true
 ## 확대(1 = 섬 전체)와 가운데에 둘 곳(월드 XZ). 섬 지도 밖이 보이지 않게 맞춘다.
 var zoom := 1.0
 var focus := Vector2.ZERO
-## 표시들 [{pos(월드 XZ), color, size, yaw(있으면 화살표), label}]
+## 표시들 [{pos(월드 XZ), color, size, yaw(있으면 화살표), glyph(원 대신 글자), label, label_zoom(이만큼 확대해야 이름을 적음)}]
 var markers: Array = []
 var _tex: ImageTexture
 var _task := -1
@@ -300,10 +300,15 @@ func _marker(m: Dictionary) -> void:
 		draw_colored_polygon(tri, m["color"])
 		tri.append(tri[0])
 		draw_polyline(tri, Color.BLACK, 1.5, true)
+	elif m.has("glyph"):
+		var px := roundi(s * 2.6)
+		draw_circle(p, s + 2.0, Color(0, 0, 0, 0.6))
+		var w := get_theme_default_font().get_string_size(m["glyph"], HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		_text(p + Vector2(-w * 0.5, px * 0.36), m["glyph"], m["color"], px)
 	else:
 		draw_circle(p, s + 1.0, Color(0, 0, 0, 0.75))
 		draw_circle(p, s, m["color"])
-	if m.has("label"):
+	if m.has("label") and zoom >= float(m.get("label_zoom", 0.0)):
 		_text(p + Vector2(s + 5, 5), m["label"], m["color"], 13)
 
 

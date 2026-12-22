@@ -1023,6 +1023,14 @@
 			}
 		},
 		{
+			"id": "stash_note",
+			"name": "숨긴 물건 쪽지",
+			"category": "note",
+			"max_stack": 10,
+			"weight": 0.02,
+			"color": "#d9c79a"
+		},
+		{
 			"id": "bp_pistol",
 			"name": "권총 설계도",
 			"category": "blueprint",

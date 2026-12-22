@@ -83,6 +83,19 @@ const LAB_VIEWS := {
 	"pump": [7.0, 2.2, -9.1, 13.0, -2.0, -9.9],
 }
 
+## 작은 볼거리(종류 -> 보기)
+const PLACE_VIEWS := {
+	"gas_station": {"front": [-12.0, 22.0, 2.4, -1.0, 0.0, 2.0], "store": [-2.0, 1.0, 1.7, -3.0, -6.0, 1.4], "in": [-1.0, -3.6, 1.7, -6.0, -7.4, 1.0]},
+	"farmstead": {"front": [-2.0, 24.0, 3.4, -3.0, 0.0, 2.0], "barn": [-9.0, 2.0, 1.7, -9.0, -8.0, 2.4], "field": [0.6, 6.0, 1.9, 9.0, 0.0, 0.4]},
+	"fire_tower": {"front": [9.0, 13.0, 2.0, 0.0, 0.0, 7.0], "top": [0.0, 1.9, 14.2, 0.0, -3.0, 13.6], "far": [90.0, 120.0, 6.0, 0.0, 0.0, 9.0]},
+	"lighthouse": {"front": [10.0, 15.0, 2.0, -1.0, 0.0, 7.0], "in": [-2.6, 3.4, 1.7, -2.6, -1.0, 3.0], "hut": [5.0, 4.0, 1.7, 4.6, -3.0, 1.4], "top": [-2.6, 4.0, 17.6, -2.6, 0.0, 17.4]},
+	"quarry": {"front": [-2.0, 25.0, 5.0, 0.0, 0.0, 1.0], "ore": [4.0, 4.0, 1.7, 9.0, -6.0, 1.0], "works": [6.0, 4.0, 1.7, -7.0, -4.0, 4.0]},
+	"crash_site": {"front": [12.0, 17.0, 4.4, -2.0, 0.0, 0.6], "in": [2.6, 0.6, 1.75, -7.0, 0.6, 1.2], "tail": [2.0, 6.0, 1.7, 9.4, -2.0, 1.6]},
+	"camp": {"front": [1.0, 10.0, 2.6, 0.0, 0.0, 0.4], "bag": [2.2, 3.2, 1.7, -2.0, -2.0, 0.4]},
+	"shipwreck": {"front": [-8.0, 17.0, 3.4, 0.0, 0.0, 2.0], "back": [14.0, -9.0, 2.4, 0.0, 0.0, 2.0], "deck": [6.0, 6.2, 1.7, -1.0, 0.0, 1.4]},
+	"relay": {"front": [6.0, 17.0, 3.0, 0.0, -2.0, 3.0], "hut": [-3.0, 4.6, 1.7, -3.6, -3.0, 1.4], "in": [-3.6, -0.6, 1.7, -4.0, -5.0, 1.0]},
+}
+
 ## 지하철역(역 기준 좌표). 열차는 이 역에 서 있다
 const OUTPOST_VIEWS := {
 	"recycler": [-9.0, 12.0, 1.7, -11.6, 19.0, 1.2],
@@ -232,7 +245,7 @@ func _ready() -> void:
 	cam.fov = 70.0
 	cam.far = 3600.0
 	add_child(cam)
-	for e: Dictionary in cm.gen.facilities():
+	for e: Dictionary in cm.gen.places() + cm.gen.facilities():
 		if e["kind"] == kind:
 			f = e
 	if kind == "metro":
@@ -260,7 +273,17 @@ func _ready() -> void:
 		st["ran"] = true
 		st["yield"] = 3
 		EventBus.facility_power_changed.emit(f["id"], FacilitySystem.POWER_ON)
-	var views: Dictionary = {"power_plant": PLANT_VIEWS, "research_lab": LAB_VIEWS, "metro": METRO_VIEWS, "outpost": OUTPOST_VIEWS, "city": CITY_VIEWS, "industrial": INDUSTRY_VIEWS}.get(kind, VIEWS)
+	if kind == "places":  # 볼거리 전부(또는 --only에 적은 종류/보기)를 한 번에
+		for k: String in PLACE_VIEWS:
+			for e: Dictionary in cm.gen.places():
+				if e["kind"] == k:
+					f = e
+			for n: String in PLACE_VIEWS[k]:
+				if only.is_empty() or only.has(k) or only.has(k + "/" + n):
+					await _view(n, PLACE_VIEWS[k][n])
+		Sfx.quit_game(0)
+		return
+	var views: Dictionary = {"power_plant": PLANT_VIEWS, "research_lab": LAB_VIEWS, "metro": METRO_VIEWS, "outpost": OUTPOST_VIEWS, "city": CITY_VIEWS, "industrial": INDUSTRY_VIEWS}.get(kind, PLACE_VIEWS.get(kind, VIEWS))
 	for n: String in views:
 		if only.is_empty() or only.has(n):
 			await _view(n, views[n])
@@ -369,5 +392,5 @@ func _view(n: String, v: Array) -> void:
 	for i in 6:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png("%s/%s_%s.png" % [out, {"military": "fac", "power_plant": "pp", "metro_station": "metro"}.get(f["kind"], "lab"), n])
-	print("shot %s 그리기 %d번 삼각형 %.2f백만" % [n, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1e6])
+	get_viewport().get_texture().get_image().save_png("%s/%s_%s.png" % [out, {"military": "fac", "power_plant": "pp", "metro_station": "metro"}.get(f["kind"], f["kind"] if PlaceGen.is_place(f) else "lab"), n])
+	print("shot %.1fs %s 그리기 %d번 삼각형 %.2f백만" % [Time.get_ticks_msec() / 1000.0, n, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1e6])

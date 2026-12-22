@@ -20,6 +20,7 @@
 [ext_resource type="Script" path="res://game/scientists/scientist_system.gd" id="18_scientists"]
 [ext_resource type="Script" path="res://game/trade/safe_zone.gd" id="19_safe"]
 [ext_resource type="Script" path="res://game/animals/animal_system.gd" id="20_animals"]
+[ext_resource type="Script" path="res://game/world/place_system.gd" id="21_places"]
 
 [sub_resource type="Sky" id="Sky_1"]
 radiance_size = 2
@@ -68,6 +69,9 @@ script = ExtResource("13_survivors")
 
 [node name="Facilities" type="Node" parent="."]
 script = ExtResource("16_facilities")
+
+[node name="Places" type="Node3D" parent="."]
+script = ExtResource("21_places")
 
 [node name="SafeZone" type="Node" parent="."]
 script = ExtResource("19_safe")

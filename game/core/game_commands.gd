@@ -144,6 +144,9 @@ func request_feed(player: Node, horse: Animal, slot: int) -> bool:
 	return true
 
 
+var _harvest_rng := RandomNumberGenerator.new()
+
+
 ## 다 캤을 때 덤(들어가는 만큼만)과 효과.
 func _finish_harvest(player: Node, res: ResourceNode, def: Dictionary, at: Vector3) -> void:
 	for id: String in def.get("finish", {}):
@@ -152,6 +155,10 @@ func _finish_harvest(player: Node, res: ResourceNode, def: Dictionary, at: Vecto
 		if got > 0:
 			EventBus.item_picked_up.emit(id, got)
 			EventBus.harvested.emit(id, got, false)
+	for id: String in def.get("chance", {}):  # 운이 좋으면 더 나오는 것(드럼통)
+		if _harvest_rng.randf() < float(def["chance"][id]) and player.inventory.add_item(id, 1) == 0:
+			EventBus.item_picked_up.emit(id, 1)
+			EventBus.harvested.emit(id, 1, false)
 	if int(def.get("stages", 0)) > 0:
 		Sfx.play("ore_break", at)
 		Fx.burst("debris", res.global_position + Vector3.UP * 0.4)
@@ -214,6 +221,8 @@ func request_use_slot(player: Node, slot: int) -> String:
 		return "fed" if request_feed(player, body.animal, slot) else ""
 	if not BlueprintDB.recipe_of(id).is_empty():
 		return "learned" if _learn_blueprint(player, slot, id) else ""
+	if id == STASH_NOTE:
+		return "read" if _read_stash_note(player, slot) else ""
 	if effects.has("repair"):
 		return _use_repair_kit(player, slot, float(effects["repair"]))
 	if not effects.is_empty():
@@ -234,6 +243,50 @@ func request_use_slot(player: Node, slot: int) -> String:
 	if id == Flashlight.ITEM:
 		return "light" if player.flashlight.toggle() else ""
 	return request_equip(player, id)
+
+
+## 숨긴 물건 쪽지
+const STASH_NOTE := "stash_note"
+
+
+## 쪽지를 읽어 숨긴 물건의 자리를 지도에 표시한다.
+func _read_stash_note(player: Node, slot: int) -> bool:
+	var places := PlaceSystem.find(get_tree())
+	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
+	if places == null or cm == null or cm.gen.island == null:
+		EventBus.notification.emit(L.t("이 월드에는 지도가 없습니다(새 게임의 섬에서 쓸 수 있음)"))
+		return false
+	if not places.can_read():
+		EventBus.notification.emit(L.t("이미 찾고 있는 숨긴 물건이 %d곳입니다. 지도의 ×부터 찾아보세요") % places.stashes.size())
+		return false
+	var from := Vector2(player.global_position.x, player.global_position.z)
+	var at := places.read_note(cm.gen, from)
+	if at == Vector2.INF:
+		EventBus.notification.emit(L.t("쪽지의 그림이 이 근처와 맞지 않습니다. 다른 곳에서 다시 보세요"))
+		return false
+	player.inventory.take_from_slot(slot, 1)
+	var to := at - from
+	EventBus.notification.emit(L.t("숨긴 물건: %s쪽 약 %dm, 지도에 × 표시") % [GuardSystem.compass(Vector3(to.x, 0, to.y)), roundi(to.length() / 10.0) * 10])
+	Sfx.play_ui("discover")
+	return true
+
+
+## 감시탑·등대의 쌍안경으로 둘러본다. 새로 드러난 볼거리 수(-1 = 못 함).
+func request_lookout(player: Node, node: Node) -> int:
+	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
+	var places := PlaceSystem.find(get_tree())
+	if not _alive(player) or not is_instance_valid(node) or not node is Lookout or not _in_reach(player, node) or cm == null or places == null:
+		return -1
+	var f := cm.gen.built_site(node.place)
+	if f.is_empty():
+		return -1
+	var n := places.look_around(cm.gen, node.global_position, float(f["def"].get("lookout", 0.0)))
+	if n > 0:
+		EventBus.notification.emit(L.t("멀리 볼거리 %d곳이 보입니다. 지도에 ?로 표시했습니다") % n)
+		Sfx.play_ui("discover")
+	else:
+		EventBus.notification.emit(L.t("둘러보아도 새로 보이는 곳이 없습니다"))
+	return n
 
 
 ## 설계도를 읽어 제작법을 배운다. 이미 알면 쓰지 않는다.

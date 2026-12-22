@@ -48,6 +48,8 @@ func _survey(sd: int, radius: float) -> void:
 					_count(boxes, ring, c["kind"])
 			for v: Dictionary in TownGen.chunk_extras(gen, cx, cz)["vehicles"]:
 				_count(boxes, ring, v["kind"])
+			for n: Dictionary in PlaceGen.chunk_objects(gen, cx, cz, PackedVector2Array()):
+				_count(nodes, "볼거리·길가 " + ring, n["kind"])
 			if at.length() < radius:
 				for n: Dictionary in gen._place_objects(cx, cz, gen.chunk_ctx(cx, cz)):
 					_count(nodes, ring, n["kind"])
@@ -64,6 +66,13 @@ func _survey(sd: int, radius: float) -> void:
 				_count(boxes, tag, c["kind"])
 		for v: Array in f["def"]["vehicles"]:
 			_count(boxes, tag, v[0])
+	for f: Dictionary in gen.places():
+		var ring := _ring((f["center"] as Vector2).length())
+		for b: Dictionary in f["def"]["buildings"]:
+			for c: Dictionary in FacilityShapes.build(b["type"], 1, "p", Transform3D())["containers"]:
+				_count(boxes, "볼거리 " + ring, c["kind"])
+		for v: Array in f["def"]["vehicles"]:
+			_count(boxes, "볼거리 " + ring, v[0])
 	for where: String in boxes:
 		var total := {}
 		var n := 0

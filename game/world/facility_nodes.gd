@@ -32,6 +32,11 @@ static func make(spec: Dictionary) -> Node3D:
 		"tank", "vat":
 			n = FacilityTank.new()
 			(n as FacilityTank).setup(spec)
+		"lookout":
+			n = Lookout.new()
+			(n as Lookout).place = str(spec.get("facility", ""))
+		"light_beam":
+			n = LighthouseLamp.new()
 		"plant_hum":
 			n = FacilityHum.new()
 			(n as FacilityHum).facility = str(spec.get("facility", ""))

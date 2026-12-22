@@ -1,5 +1,6 @@
 ## 시설 길찾기 점검(개발용): 시드마다 큰 시설 셋을 실제로 올려 길을 굽고, 정문 앞에서 방·문·주둔 자리까지 이어지는지 본다.
-## 인자: --world=판 --seeds=1,2,3 --kind=시설
+## 볼거리(--kind=places)는 땅 가장자리에서 좀비·경비 자리와 바닥에 놓인 상자 앞까지 이어지는지 본다.
+## 인자: --world=판 --seeds=1,2,3 --kind=시설|places|places:종류
 extends Node
 
 ## 시설마다 출발점(시설 기준 z)과 꼭 닿아야 하는 방 [x, z, 높이]
@@ -31,6 +32,9 @@ func _ready() -> void:
 	add_child(cm)
 	for sd in seeds:
 		cm.rebuild_world(world, int(sd))
+		for f: Dictionary in cm.gen.places() if kind.begins_with("places") else []:
+			if kind == "places" or kind == "places:" + f["kind"]:
+				await _check(cm, f, "판 %d 시드 %s %s" % [world, sd, f["id"]])
 		for f: Dictionary in cm.gen.facilities():
 			if kind == "" or f["kind"] == kind:
 				await _check(cm, f, "판 %d 시드 %s %s" % [world, sd, f["kind"]])
@@ -49,14 +53,23 @@ func _check(cm: ChunkManager, f: Dictionary, tag: String) -> void:
 		await get_tree().physics_frame
 		if cm.chunks.values().all(func(c: TerrainChunk) -> bool: return c.is_nav_on_map()):
 			break
-	var spots: Array = (ROOMS[f["kind"]] as Array).duplicate()
+	var spots: Array = (ROOMS.get(f["kind"], []) as Array).duplicate()
+	if PlaceGen.is_place(f):
+		for g: Dictionary in f["def"]["guards"]:
+			spots.append([g["at"][0], g["at"][1], 0.0])
+		for b: Dictionary in f["def"]["buildings"]:
+			var xf := Transform3D(Basis(Vector3.UP, deg_to_rad(float(b["yaw_deg"]))), Vector3(b["pos"][0], 0, b["pos"][1]))
+			for c: Dictionary in FacilityShapes.build(b["type"], 1, "r", Transform3D())["containers"]:
+				var p := xf * ((c["pos"] as Vector3) + Basis(Vector3.UP, c["yaw"]) * Vector3(0, 0, 1.0))
+				if absf(p.y) < 1.0:
+					spots.append([p.x, p.z, p.y])
 	for r: Array in f["def"]["residents"]:
 		spots.append([r[1], r[2], r[3] if r.size() > 3 else 0.0])
 	for lv: Dictionary in f["def"].get("underground", {}).get("levels", []):
 		for d: Array in lv["doors"]:
 			spots.append([d[0], d[1], lv["y"]])
 	var map := cm.get_world_3d().navigation_map
-	var from := _at(f, 0.0, FROM_Z[f["kind"]], 0.0)
+	var from := _at(f, 0.0, FROM_Z.get(f["kind"], f["lhalf"].y - 0.3), 0.0)
 	from.y = cm.gen.height(from.x, from.z)
 	var bad: Array = []
 	for s: Array in spots:

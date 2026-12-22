@@ -87,7 +87,7 @@ static func build(type: String, seed_v: int, prefix: String, xform: Transform3D)
 		"generator": s._generator()
 		"radio_mast": s._radio_mast()
 		_:
-			if not PlantShapes.build(type, s) and not LabShapes.build(type, s) and not MetroShapes.build(type, s) and not OutpostShapes.build(type, s) and not CityBuildings.build(type, s) and not IndustryShapes.build(type, s):
+			if not PlantShapes.build(type, s) and not LabShapes.build(type, s) and not MetroShapes.build(type, s) and not OutpostShapes.build(type, s) and not CityBuildings.build(type, s) and not IndustryShapes.build(type, s) and not PlaceShapes.build(type, s):
 				push_error("FacilityShapes: 모르는 건물 %s" % type)
 	return s.finish(type, xform)
 

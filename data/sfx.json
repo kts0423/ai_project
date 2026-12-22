@@ -58,6 +58,7 @@
 		"vend_drop": {"files": ["vend_drop"], "volume_db": -7.0, "pitch_var": 0.04, "max_distance": 25.0},
 		"pickup": {"files": ["pickup"], "volume_db": -12.0, "pitch_var": 0.05, "ui": true},
 		"ui_click": {"files": ["ui_click"], "volume_db": -10.0, "pitch_var": 0.0, "ui": true},
+		"discover": {"files": ["discover"], "volume_db": -11.0, "pitch_var": 0.0, "ui": true},
 		"craft_done": {"files": ["craft_done"], "volume_db": -10.0, "pitch_var": 0.0, "ui": true},
 		"raid_horn": {"files": ["raid_horn"], "volume_db": -4.0, "pitch_var": 0.0, "ui": true},
 		"player_hurt": {"files": ["player_hurt"], "volume_db": -6.0, "pitch_var": 0.1, "ui": true},

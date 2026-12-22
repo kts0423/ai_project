@@ -65,6 +65,7 @@ var is_sprinting := false
 var _jump_requested := false
 var _ui_blocking := false
 var _focused: Variant = null
+var _focus_text := ""
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 
 @onready var head: Node3D = $Head
@@ -86,6 +87,7 @@ func _ready() -> void:
 	add_to_group("persist")
 	spawn_position = global_position
 	inventory = Inventory.new(inventory_slots, ItemDB)
+	inventory.reserved = Inventory.HOTBAR_SLOTS
 	inventory.changed.connect(_on_inventory_changed)
 	stats = SurvivalStats.new()
 	stats.died.connect(_on_died)
@@ -145,6 +147,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		try_attack()
 	elif event.is_action_pressed("reload") and not build.active:
 		GameCommands.request_reload(self)
+	elif event.is_action_pressed("build_next"):  # 설계도를 들었으면 BuildMode가 먼저 받는다
+		cycle_hotbar(1)
+	elif event.is_action_pressed("build_prev"):
+		cycle_hotbar(-1)
+	else:
+		for i in Inventory.HOTBAR_SLOTS:
+			if event.is_action_pressed("hotbar_%d" % (i + 1)):
+				GameCommands.request_use_slot(self, i)
+				return
 
 
 func _physics_process(delta: float) -> void:
@@ -312,6 +323,19 @@ func get_focused() -> Object:
 	return null
 
 
+## 빠른 칸에서 손에 들 수 있는 다음(dir 1)·이전(-1) 물건을 든다. 없으면 그대로.
+func cycle_hotbar(dir: int) -> void:
+	var cur := inventory.first_slot_of(equipped_id) if not equipped_id.is_empty() else -1
+	if cur < 0 or cur >= Inventory.HOTBAR_SLOTS:
+		cur = -1 if dir > 0 else Inventory.HOTBAR_SLOTS
+	for k in Inventory.HOTBAR_SLOTS:
+		cur = posmod(cur + dir, Inventory.HOTBAR_SLOTS)
+		var s: Variant = inventory.get_slot(cur)
+		if s != null and s["id"] != equipped_id and GameCommands.can_equip(s["id"]):
+			GameCommands.request_equip(self, s["id"])
+			return
+
+
 ## 바라보는 대상과 상호작용. 대상이 있었으면 true.
 func try_interact() -> bool:
 	if stats.dead:
@@ -412,10 +436,15 @@ func get_weapon_stats() -> Dictionary:
 	return w if not w.is_empty() else FISTS
 
 
-func get_harvest_multiplier() -> int:
-	if equipped_id.is_empty():
-		return 1
-	return int(ItemDB.get_tool(equipped_id).get("harvest_multiplier", 1))
+## 나무·바위·광맥을 휘둘러 캔다(E). 왼쪽 클릭으로 맞힌 것과 같고, 든 도구의 간격을 따른다.
+func swing_at(node: ResourceNode) -> int:
+	if stats.dead or attack_cooldown_left > 0.0:
+		return 0
+	var cooldown := float(get_weapon_stats()["cooldown"])
+	attack_cooldown_left = cooldown
+	if not ItemDB.is_gun(equipped_id):
+		view_model.play_attack(cooldown)
+	return GameCommands.request_harvest(self, node)
 
 
 ## 장착 상태 직접 설정(검증은 GameCommands.request_equip에서).
@@ -497,10 +526,12 @@ func _update_focus() -> void:
 		if c != null and c.has_method("interact") and c.has_method("get_interaction_prompt"):
 			if not c.has_method("can_interact") or c.can_interact():
 				target = c
-	var prev := get_focused()
-	if target != prev or (_focused != null and prev == null):
+	# 같은 대상이라도 문구가 바뀌면 다시 알린다(남은 양, 바꿔 든 도구)
+	var text: String = target.get_interaction_prompt() if target != null else ""
+	if target != get_focused() or text != _focus_text:
 		_focused = target
-		EventBus.interaction_focus_changed.emit(target.get_interaction_prompt() if target != null else "")
+		_focus_text = text
+		EventBus.interaction_focus_changed.emit(text)
 
 
 # --- 저장 ---

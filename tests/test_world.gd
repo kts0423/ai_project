@@ -103,10 +103,11 @@ func test_hud_prompt_and_inventory_list() -> void:
 	hud.set_inventory_open(true)
 	var lines: PackedStringArray = hud.get_inventory_lines()
 	assert_eq(lines.size(), player.inventory.slot_count)
-	assert_true(lines[0].contains("나무") and lines[0].contains("x12"), "첫 줄: " + lines[0])
+	var bag := Inventory.HOTBAR_SLOTS  # 재료는 빠른 칸 다음부터
+	assert_true(lines[bag].contains("나무") and lines[bag].contains("x12"), "배낭 첫 칸: " + lines[bag])
 	player.inventory.add_item("stone", 3)
 	lines = hud.get_inventory_lines()
-	assert_true(lines[1].contains("돌") and lines[1].contains("x3"), "열린 채로 갱신: " + lines[1])
+	assert_true(lines[bag + 1].contains("돌") and lines[bag + 1].contains("x3"), "열린 채로 갱신: " + lines[bag + 1])
 	hud.set_inventory_open(false)
 
 

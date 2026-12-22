@@ -12,7 +12,7 @@ const VIEWS := {
 	"floor": [34, -38, 0], "floor_tri": [38, -24, 0], "floor_frame": [38, -38, 0], "floor_tri_frame": [42, -24, 0],
 	"roof": [20, -52, 0], "roof_tri": [26, -44, 0],
 	"stairs": [20, -58, 0], "stairs_l": [34, -36, 0], "stairs_u": [36, 20, 0], "stairs_spiral": [30, -20, 0],
-	"spikes": [22, -34, 0], "power_pole": [14, -30, 0], "radio": [16, 150, 0], "workbench": [26, 150, 0], "turret": [18, 140, 0], "bed": [30, 130, 0],
+	"spikes": [22, -34, 0], "power_pole": [14, -30, 0], "radio": [16, 150, 0], "furnace": [16, 152, 0], "workbench": [26, 150, 0], "turret": [18, 140, 0], "bed": [30, 130, 0],
 }
 ## 도형으로 그리는 동작·연결 도구
 const ACTIONS := {

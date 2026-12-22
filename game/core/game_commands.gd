@@ -2,9 +2,6 @@
 ## 지금은 로컬에서 바로 실행하지만, 멀티플레이 때는 서버가 같은 검증을 거쳐 실행한다(서버 권한 구조).
 extends Node
 
-## 채집 대상별 타격음
-const HARVEST_SOUNDS := {"tree": "hit_wood", "rock": "hit_stone", "scrap": "hit_metal", "bush": "step"}
-const HARVEST_FX := {"tree": "chips_wood", "rock": "chips_stone", "scrap": "chips_metal", "bush": "leaves"}
 const MAX_INTERACT_DISTANCE := 3.5
 const LAYER_WORLD := 1
 const LAYER_ZOMBIE := 8
@@ -42,30 +39,66 @@ func request_pickup(player: Node, pickup: Node) -> int:
 	return picked
 
 
-## 채집 요청. 얻은 개수를 돌려준다.
+## 채집 요청. 얻은 주된 자원 개수를 돌려준다. 도구 힘·약점은 HarvestDB·ResourceNode 규칙.
+## 휘둘러 캐는 대상(나무·바위·광맥)은 바라보는 곳이 약점 표시면 더 얻고, 다 베면 플레이어 반대쪽으로 쓰러진다.
 func request_harvest(player: Node, node: Node) -> int:
-	if not _alive(player) or not is_instance_valid(node):
+	if not _alive(player) or not is_instance_valid(node) or not node is ResourceNode:
 		return 0
-	if not node.can_interact() or not _in_reach(player, node):
+	var res := node as ResourceNode
+	if not res.can_interact() or not _in_reach(player, res):
+		return 0
+	var tool: String = player.equipped_id
+	if not HarvestDB.can_harvest(res.kind, tool):
+		EventBus.notification.emit(L.t("%s: 곡괭이가 있어야 캘 수 있습니다") % res.display_name())
+		return 0
+	if player.inventory.room_for(res.item_id) <= 0:
+		EventBus.notification.emit(L.t("인벤토리가 가득 찼습니다"))
 		return 0
 	if not player.stats.spend_stamina(HARVEST_STAMINA):
 		EventBus.notification.emit(L.t("스태미나가 부족합니다"))
 		return 0
-	var want: int = mini(node.yield_per_harvest * player.get_harvest_multiplier(), node.remaining)
-	var leftover: int = player.inventory.add_item(node.item_id, want)
-	var got := want - leftover
-	if got <= 0:
-		EventBus.notification.emit(L.t("인벤토리가 가득 찼습니다"))
-		return 0
-	node.take_yield(got)
-	if player.get_harvest_multiplier() > 1:
-		wear_equipped(player)  # 도끼 등 도구로 캐면 도구가 닳는다
-	Sfx.play(HARVEST_SOUNDS.get(str(node.get("kind")), "hit_wood"), node.global_position + Vector3.UP)
-	Fx.burst(HARVEST_FX.get(str(node.get("kind")), "chips_wood"), node.global_position + Vector3.UP)
-	EventBus.item_picked_up.emit(node.item_id, got)
-	EventBus.notification.emit(L.t("%s x%d 획득") % [ItemDB.get_display_name(node.item_id), got])
-	EventBus.noise_emitted.emit(node.global_position, HARVEST_NOISE)
+	var def := HarvestDB.def(res.kind)
+	var eye: Vector3 = player.get_eye_position()
+	var on_weak := res.aims_at_weak(eye, player.get_aim_direction())
+	var want := mini(HarvestDB.amount(res.kind, tool, res.weak_bonus(on_weak)), res.remaining)
+	var got: int = want - player.inventory.add_item(res.item_id, want)
+	var at := res.to_global(res.weak_pos) if on_weak else _harvest_point(player, res)
+	var away: Vector3 = res.global_position - player.global_position
+	away.y = 0.0
+	if ItemDB.get_tool(tool).has(str(def.get("skill", ""))):
+		wear_equipped(player)  # 도구로 캐면 도구가 닳는다
+	Sfx.play("hit_weak" if on_weak else str(def.get("sound", "hit_wood")), at)
+	Fx.burst(str(def.get("fx", "chips_wood")), at, (eye - at).normalized())
+	res.take_yield(got, away.normalized() if away.length() > 0.05 else player.get_aim_direction())
+	EventBus.item_picked_up.emit(res.item_id, got)
+	EventBus.harvested.emit(res.item_id, got, on_weak)
+	if res.remaining > 0:
+		res.refresh_weak(eye, on_weak)
+	else:
+		_finish_harvest(player, res, def, at)
+	EventBus.noise_emitted.emit(res.global_position, HARVEST_NOISE)
 	return got
+
+
+## 다 캤을 때 덤(들어가는 만큼만)과 효과.
+func _finish_harvest(player: Node, res: ResourceNode, def: Dictionary, at: Vector3) -> void:
+	for id: String in def.get("finish", {}):
+		var n := int(def["finish"][id])
+		var got: int = n - player.inventory.add_item(id, n)
+		if got > 0:
+			EventBus.item_picked_up.emit(id, got)
+			EventBus.harvested.emit(id, got, false)
+	if int(def.get("stages", 0)) > 0:
+		Sfx.play("ore_break", at)
+		Fx.burst("debris", res.global_position + Vector3.UP * 0.4)
+
+
+## 바라보는 곳의 겉면(효과를 낼 자리). 조준선이 비껴가면 자원의 가슴 높이.
+func _harvest_point(player: Node, res: ResourceNode) -> Vector3:
+	var from: Vector3 = player.get_eye_position()
+	var q := PhysicsRayQueryParameters3D.create(from, from + player.get_aim_direction() * MAX_INTERACT_DISTANCE, LAYER_WORLD, [player.get_rid()])
+	var hit: Dictionary = player.get_world_3d().direct_space_state.intersect_ray(q)
+	return hit["position"] if not hit.is_empty() and hit["collider"] == res else res.global_position + Vector3.UP
 
 
 ## 파밍 상자 뒤지기: 처음이면 내용물을 정하고, 들어가는 만큼 가져온다. 가져온 총 개수를 돌려준다.
@@ -128,6 +161,11 @@ func request_use_slot(player: Node, slot: int) -> String:
 	return request_equip(player, id)
 
 
+## 인벤토리 칸 옮기기(빠른 칸 정리). 같은 물건이면 합치고 다르면 맞바꾼다.
+func request_move_slot(player: Node, from: int, to: int) -> bool:
+	return _alive(player) and player.inventory.move_slot(from, to)
+
+
 ## 수리 도구: 손에 든 무기·도구의 내구도를 최대치의 ratio만큼 되살린다.
 func _use_repair_kit(player: Node, slot: int, ratio: float) -> String:
 	var eq: String = player.equipped_id
@@ -173,6 +211,11 @@ func wear_equipped(player: Node, amount := 1) -> bool:
 	return false
 
 
+## 손에 들 수 있는 물건인가(무기·총·도구·건축 도구).
+func can_equip(item_id: String) -> bool:
+	return not (ItemDB.get_weapon(item_id).is_empty() and ItemDB.get_tool(item_id).is_empty() and not ItemDB.is_gun(item_id) and ItemDB.get_build_tool(item_id).is_empty())
+
+
 func request_equip(player: Node, item_id: String) -> String:
 	if not _alive(player):
 		return ""
@@ -182,7 +225,7 @@ func request_equip(player: Node, item_id: String) -> String:
 		return "unequipped"
 	if player.inventory.count_item(item_id) <= 0:
 		return ""
-	if ItemDB.get_weapon(item_id).is_empty() and ItemDB.get_tool(item_id).is_empty() and not ItemDB.is_gun(item_id) and ItemDB.get_build_tool(item_id).is_empty():
+	if not can_equip(item_id):
 		return ""
 	player.set_equipped(item_id)
 	EventBus.notification.emit(L.t("%s 장착") % ItemDB.get_display_name(item_id))
@@ -248,20 +291,26 @@ func request_research(player: Node, tech_id: String) -> bool:
 	return true
 
 
-## 근접 공격. 쿨다운·스태미나 검사 후 조준 방향으로 광선 판정.
+## 근접 공격. 쿨다운·스태미나 검사 후 조준 방향으로 광선 판정. 나무·바위·광맥을 맞히면 캔다(harvested = 얻은 개수).
 func request_melee(player: Node) -> Dictionary:
-	var result := {"attacked": false, "hit": false, "target": null, "damage": 0.0}
+	var result := {"attacked": false, "hit": false, "target": null, "damage": 0.0, "harvested": 0}
 	if not _alive(player) or player.attack_cooldown_left > 0.0:
 		return result
 	var w: Dictionary = player.get_weapon_stats()
-	if not player.stats.spend_stamina(float(w["stamina"])):
-		return result
-	player.attack_cooldown_left = float(w["cooldown"])
-	result["attacked"] = true
 	var from: Vector3 = player.get_eye_position()
 	var to: Vector3 = from + player.get_aim_direction() * float(w["range"])
 	var q := PhysicsRayQueryParameters3D.create(from, to, LAYER_WORLD | LAYER_ZOMBIE | LAYER_STRUCTURE | ZombieHitbox.LAYER, [player.get_rid()])
 	var hit: Dictionary = player.get_world_3d().direct_space_state.intersect_ray(q)
+	var node := hit.get("collider") as ResourceNode
+	if node != null and node.is_strike():  # 스태미나는 채집 쪽 값으로 쓴다
+		player.attack_cooldown_left = float(w["cooldown"])
+		result["attacked"] = true
+		result["harvested"] = request_harvest(player, node)
+		return result
+	if not player.stats.spend_stamina(float(w["stamina"])):
+		return result
+	player.attack_cooldown_left = float(w["cooldown"])
+	result["attacked"] = true
 	EventBus.noise_emitted.emit(player.global_position, float(w["noise"]))
 	if hit.is_empty():
 		return result
@@ -635,6 +684,9 @@ func request_sleep(player: Node, piece: Node) -> Dictionary:
 		if st.health < wake_hp and st.health < start_hp:
 			reason = "hurt"
 			break
+	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
+	if cm != null:
+		cm.skip_time(slept)
 	var hours := slept * 24.0 / float(WorldTime.cfg["time"]["day_length_sec"])
 	player.velocity = Vector3.ZERO
 	res = {"slept": true, "hours": hours, "reason": reason}

@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://bbufgen0lip35"
+path="res://.godot/imported/stone_pickaxe.png-3c4111b5a9e4546ea637487aed43a727.image"
+
+[deps]
+
+source_file="res://assets/icons/items/stone_pickaxe.png"
+dest_files=["res://.godot/imported/stone_pickaxe.png-3c4111b5a9e4546ea637487aed43a727.image"]
+
+[params]
+

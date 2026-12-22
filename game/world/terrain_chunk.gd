@@ -39,6 +39,7 @@ var _multimeshes: Dictionary = {}  # kind -> Array[{mmi, xform, variant}] (모�
 var _index_in_kind: Dictionary = {}  # node_id -> 같은 종류·모양 후보 안에서의 순번
 var _variant_of: Dictionary = {}  # node_id -> 모양 후보 번호
 var _base_xforms: Dictionary = {}  # node_id -> Transform3D
+var _stumps: Dictionary = {}  # node_id -> 그루터기 MeshInstance3D(베어 낸 나무만)
 ## 측정용(개발·벤치): 켜면 setup 단계별 메인 스레드 시간(µs)을 prof에 모은다. 끄면 비용 없음.
 static var profile := false
 ## 참이면 setup에서 지면 충돌·첫 길찾기 굽기를 미뤄 둔다(ChunkManager가 다음 프레임들에 build_ground_collision·start_nav_bake).
@@ -110,6 +111,7 @@ func setup(data: Dictionary, gen: TerrainGen, states: Dictionary, nav_cfg: Navig
 		add_child(r)
 		resources.append(r)
 		r.remaining_changed.connect(_on_resource_changed)
+		r.felled.connect(_on_resource_felled)
 		if not by_kind.has(r.kind):
 			by_kind[r.kind] = {}
 		var vi := ModelLibrary.variant_index(r.node_id, ResourceNode.visual_variants(r.kind).size())
@@ -226,14 +228,40 @@ func _on_resource_changed(r: ResourceNode) -> void:
 	for e: Dictionary in _multimeshes[r.kind]:
 		if e["variant"] == vi:
 			e["mmi"].multimesh.set_instance_transform(idx, part_transform(r, e))
+	_update_stump(r)
 
 
-## 자원 하나의 모양 조각(MultiMesh 항목 e)이 그려질 변환. 다 쓴 자원은 크기 0(숨김).
+## 자원 하나의 모양 조각(MultiMesh 항목 e)이 그려질 변환. 다 쓴 자원은 크기 0(숨김), 바위·광맥은 캘수록 작아진다.
 func part_transform(r: ResourceNode, e: Dictionary) -> Transform3D:
 	var base: Transform3D = _base_xforms[r.node_id]
 	if r.remaining > 0:
-		return base * e["xform"]
+		return base.scaled_local(Vector3.ONE * r.stage_scale()) * e["xform"]
 	return Transform3D(Basis().scaled(Vector3.ZERO), base.origin)
+
+
+## 베어 낸 나무 자리의 그루터기: 비어 있는 동안만 보인다.
+func _update_stump(r: ResourceNode) -> void:
+	var stump: MeshInstance3D = _stumps.get(r.node_id)
+	if r.remaining > 0 or not bool(HarvestDB.def(r.kind).get("fells", false)):
+		if stump != null:
+			_stumps.erase(r.node_id)
+			stump.queue_free()
+		return
+	if stump != null:
+		return
+	stump = MeshInstance3D.new()
+	stump.name = "Stump_%s" % r.node_id
+	stump.mesh = ResourceNode.cut_meshes(r.kind, _variant_of[r.node_id])["bottom"]
+	stump.transform = _base_xforms[r.node_id]
+	stump.visibility_range_end = 120.0
+	add_child(stump)
+	_stumps[r.node_id] = stump
+
+
+func _on_resource_felled(r: ResourceNode, dir: Vector3) -> void:
+	var base: Transform3D = _base_xforms[r.node_id]
+	var at := to_global(base * Vector3(0, ResourceNode.STUMP_HEIGHT, 0))
+	FallingTree.spawn(self, ResourceNode.cut_meshes(r.kind, _variant_of[r.node_id])["top"], at, base.basis, dir)
 
 
 ## 건물: 충돌 상자, 재질별로 합친 메시 하나, 파밍 상자.
@@ -686,7 +714,7 @@ static func nav_source_base(data: Dictionary) -> NavigationMeshSourceGeometryDat
 	src.add_faces(data["nav_faces"], Transform3D.IDENTITY)
 	for o: Dictionary in data["objects"]:
 		var p: Vector3 = o["pos"]
-		var r := 0.6 if o["kind"] != "rock" else 1.0
+		var r := 1.0 if o["kind"] in ["rock", "iron", "sulfur"] else 0.6
 		var outline := PackedVector3Array([p + Vector3(-r, 0, -r), p + Vector3(r, 0, -r), p + Vector3(r, 0, r), p + Vector3(-r, 0, r)])
 		src.add_projected_obstruction(outline, p.y - 0.5, 3.0, false)
 	var blist: Array = data.get("buildings", [])

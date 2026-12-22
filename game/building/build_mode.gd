@@ -14,7 +14,6 @@ const TARGET_MASK := 1 | 2 | 16
 const CATEGORY_NAMES := ["건축", "기계"]
 const TOOL_OF_MODE := {Mode.PLAN: "plan", Mode.HAMMER: "hammer"}
 ## 숫자 키로 고를 수 있는 칸 수(1~9, 0 = 10번째)
-const SLOT_KEYS := 10
 ## 메뉴 버튼을 이보다 오래 누르고 있다가 떼면 그때 가리킨 것을 고른다(짧게 누르면 열린 채로 두고 좌클릭으로 고른다).
 const HOLD_SEC := 0.2
 const HAMMER_COOLDOWN := 0.5
@@ -349,10 +348,6 @@ func _plan_input(event: InputEvent) -> bool:
 	elif event.is_action_pressed("attack") and Player.pointer_ok(event):
 		place_now()
 	else:
-		for i in SLOT_KEYS:
-			if event.is_action_pressed("build_slot_%d" % (i + 1)):
-				select(i)
-				return true
 		return false
 	return true
 

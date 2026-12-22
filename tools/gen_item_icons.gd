@@ -12,7 +12,7 @@ const PROP_VIEW := [24, -32, 0]
 ## 긴 물건(무기·막대)은 왼쪽 아래 → 오른쪽 위 대각선
 const LONG_VIEW := [0, 90, 42]
 
-## 아이템 -> 모양. held = 손 모델(data/models.json), model = 모델 조각 설정, prims = 단순 도형 목록. view = 물체 회전(도)
+## 아이템 -> 모양. held = 손 모델(data/models.json), ore = 광맥 모양(OreMesh), model = 모델 조각 설정, prims = 단순 도형 목록. view = 물체 회전(도)
 const ICONS := {
 	"wood": {"prims": [
 		{"shape": "cyl", "radius": 0.16, "height": 0.95, "pos": [0, 0, -0.17], "rot_deg": [0, 0, 90], "color": "#5e3a1a"},
@@ -173,6 +173,26 @@ const ICONS := {
 	"saw_bat": {"held": "saw_bat", "view": LONG_VIEW},
 	"building_plan": {"held": "building_plan", "view": [-8, 24, 8]},
 	"hammer": {"held": "hammer", "view": [0, 90, 42]},
+	"stone_pickaxe": {"held": "stone_pickaxe", "view": [0, 90, 220]},
+	"iron_axe": {"held": "iron_axe", "view": [0, 90, 42]},
+	"iron_pickaxe": {"held": "iron_pickaxe", "view": [0, 90, 42]},
+	"iron_ore": {"ore": "iron", "view": [18, -24, 0]},
+	"sulfur_ore": {"ore": "sulfur", "view": [18, 40, 0]},
+	"sulfur": {"prims": [
+		{"shape": "cyl", "radius": 0.06, "bottom_radius": 0.48, "height": 0.42, "segments": 10, "color": "#ead25a", "roughness": 0.95},
+		{"shape": "box", "size": [0.16, 0.14, 0.15], "pos": [0.34, -0.12, 0.3], "rot_deg": [10, 30, 20], "color": "#f3e07a", "roughness": 0.9},
+		{"shape": "box", "size": [0.13, 0.12, 0.12], "pos": [-0.36, -0.13, 0.28], "rot_deg": [20, 10, 40], "color": "#dcc043", "roughness": 0.9},
+		{"shape": "box", "size": [0.12, 0.1, 0.12], "pos": [0.02, -0.12, 0.48], "rot_deg": [0, 50, 15], "color": "#f0da68", "roughness": 0.9}], "view": [24, -20, 0]},
+	"charcoal": {"prims": [
+		{"shape": "box", "size": [0.5, 0.26, 0.3], "pos": [-0.16, -0.08, 0.06], "rot_deg": [4, 24, 6], "color": "#3a3735", "roughness": 0.9},
+		{"shape": "box", "size": [0.42, 0.24, 0.28], "pos": [0.26, -0.08, 0.1], "rot_deg": [0, -38, -8], "color": "#2e2c2b", "roughness": 0.85},
+		{"shape": "box", "size": [0.4, 0.22, 0.26], "pos": [0.04, 0.15, -0.02], "rot_deg": [8, 10, 14], "color": "#45413f", "roughness": 0.9},
+		{"shape": "box", "size": [0.16, 0.12, 0.14], "pos": [-0.32, -0.14, 0.34], "rot_deg": [15, 45, 0], "color": "#363331", "roughness": 0.9}], "view": [26, -22, 0]},
+	"gunpowder": {"prims": [
+		{"shape": "cyl", "radius": 0.36, "bottom_radius": 0.3, "height": 0.44, "segments": 12, "color": "#8a6d48", "roughness": 0.95},
+		{"shape": "cyl", "radius": 0.39, "height": 0.08, "pos": [0, 0.22, 0], "segments": 12, "color": "#a3845a", "roughness": 0.95},
+		{"shape": "cyl", "radius": 0.02, "bottom_radius": 0.33, "height": 0.2, "pos": [0, 0.33, 0], "segments": 10, "color": "#3d4144", "roughness": 0.95},
+		{"shape": "cyl", "radius": 0.03, "bottom_radius": 0.2, "height": 0.1, "pos": [0.42, -0.18, 0.2], "segments": 8, "color": "#3d4144", "roughness": 0.95}], "view": [26, -16, 0]},
 }
 
 var icon_size := 64
@@ -249,6 +269,8 @@ func _setup() -> void:
 func _parts_for(spec: Dictionary) -> Array:
 	if spec.has("held"):
 		return ModelLibrary.held_parts(str(spec["held"]))
+	if spec.has("ore"):
+		return OreMesh.variants(str(spec["ore"]))[0]
 	if spec.has("model"):
 		return ModelLibrary.build(spec["model"])
 	var out: Array = []
@@ -270,7 +292,7 @@ func _prim(p: Dictionary) -> Dictionary:
 			c.top_radius = float(p.get("radius", 0.3))
 			c.bottom_radius = float(p.get("bottom_radius", c.top_radius))
 			c.height = float(p.get("height", 1.0))
-			c.radial_segments = 20
+			c.radial_segments = int(p.get("segments", 20))
 			c.rings = 1
 			mesh = c
 		"sphere":

@@ -26,7 +26,7 @@ func test_harvest_tree_by_looking_and_e() -> void:
 	assert_eq(player.get_focused(), n, "나무를 바라봄")
 	assert_true(player.try_interact())
 	assert_eq(player.inventory.count_item("wood"), 3)
-	assert_eq(n.remaining, 12)
+	assert_eq(n.remaining, n.capacity - 3)
 	assert_almost(player.stats.stamina, 100.0 - GameCommands.HARVEST_STAMINA, 0.01)
 
 
@@ -60,6 +60,7 @@ func test_deplete_and_respawn() -> void:
 	assert_false(n.visible)
 	assert_eq(n.collision_layer, 0)
 	assert_eq(GameCommands.request_harvest(player, n), 0, "다 캔 뒤엔 0")
+	player.global_position = Vector3(28, 0.1, 0)  # 눈앞에서는 다시 생기지 않는다
 	await physics_frames(70)
 	assert_eq(n.remaining, n.capacity, "1초 뒤 다시 생김")
 	assert_true(n.visible)
@@ -97,10 +98,11 @@ func test_eat_and_drink_from_slot() -> void:
 func test_use_non_consumable_equips() -> void:
 	player.inventory.add_item("wood", 5)
 	player.inventory.add_item("pipe", 1)
-	assert_eq(GameCommands.request_use_slot(player, 0), "", "나무는 사용 불가")
-	assert_eq(GameCommands.request_use_slot(player, 1), "equipped")
+	assert_eq(GameCommands.request_use_slot(player, player.inventory.first_slot_of("wood")), "", "나무는 사용 불가")
+	var slot := player.inventory.first_slot_of("pipe")
+	assert_eq(GameCommands.request_use_slot(player, slot), "equipped")
 	assert_eq(player.equipped_id, "pipe")
-	assert_eq(GameCommands.request_use_slot(player, 1), "unequipped")
+	assert_eq(GameCommands.request_use_slot(player, slot), "unequipped")
 	assert_eq(player.equipped_id, "")
 
 

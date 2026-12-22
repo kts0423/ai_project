@@ -152,7 +152,9 @@
 					"tree": 2,
 					"rock": 1,
 					"bush": 4,
-					"scrap": 1
+					"scrap": 1,
+					"iron": 0.6,
+					"sulfur": 0.3
 				}
 			},
 			"forest": {
@@ -162,7 +164,9 @@
 					"tree": 28,
 					"rock": 2,
 					"bush": 5,
-					"scrap": 0
+					"scrap": 0,
+					"iron": 0.5,
+					"sulfur": 0.2
 				}
 			},
 			"hills": {
@@ -172,7 +176,9 @@
 					"tree": 4,
 					"rock": 10,
 					"bush": 1,
-					"scrap": 1
+					"scrap": 1,
+					"iron": 4,
+					"sulfur": 3
 				}
 			}
 		}

@@ -5,7 +5,12 @@ extends RefCounted
 
 signal changed
 
+## 앞쪽 몇 칸이 화면 아래 빠른 칸인가(플레이어 인벤토리)
+const HOTBAR_SLOTS := 6
+
 var slot_count: int
+## 앞의 이만큼은 빠른 칸: 재료·탄약처럼 바로 쓰지 않는 것은 뒤 칸이 다 찼을 때만 들어간다. 0 = 구분 없음(상자 등).
+var reserved := 0
 ## 각 원소는 null(빈칸) 또는 {"id": String, "count": int}. 내구도가 있는 물건(무기·도구, 한 칸에 1개)은 "dur": int도 가진다.
 var slots: Array = []
 ## 마지막 remove_item으로 뺀 내구도 있는 물건들의 내구도(뺀 순서). 보관함·기계로 옮길 때 그대로 넘긴다.
@@ -52,9 +57,11 @@ func add_item(id: String, quantity: int, wear: Array = []) -> int:
 	# 2) 빈 슬롯에 새 묶음을 만든다.
 	var max_dur := _max_dur(id)
 	var wi := 0
-	for i in slot_count:
+	var bag_from := reserved if reserved < slot_count and _db.has_method("is_handy") and not _db.is_handy(id) else 0
+	for k in slot_count:
 		if remaining == 0:
 			break
+		var i := (k + bag_from) % slot_count
 		if slots[i] == null:
 			var moved := mini(remaining, max_stack)
 			slots[i] = {"id": id, "count": moved}

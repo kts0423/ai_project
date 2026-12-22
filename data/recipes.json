@@ -30,6 +30,16 @@
 			}
 		},
 		{
+			"id": "stone_pickaxe",
+			"inputs": {
+				"wood": 5,
+				"stone": 5
+			},
+			"outputs": {
+				"stone_pickaxe": 1
+			}
+		},
+		{
 			"id": "building_plan",
 			"inputs": {
 				"wood": 5
@@ -209,6 +219,99 @@
 			},
 			"outputs": {
 				"repair_kit": 1
+			}
+		},
+		{
+			"id": "iron_axe",
+			"inputs": {
+				"wood": 10,
+				"metal_plate": 5
+			},
+			"outputs": {
+				"iron_axe": 1
+			}
+		},
+		{
+			"id": "iron_pickaxe",
+			"inputs": {
+				"wood": 10,
+				"metal_plate": 6
+			},
+			"outputs": {
+				"iron_pickaxe": 1
+			}
+		},
+		{
+			"id": "smelt_iron",
+			"station": "smelter",
+			"time": 8.0,
+			"inputs": {
+				"iron_ore": 2
+			},
+			"outputs": {
+				"metal_plate": 1
+			}
+		},
+		{
+			"id": "smelt_sulfur",
+			"station": "smelter",
+			"time": 6.0,
+			"inputs": {
+				"sulfur_ore": 2
+			},
+			"outputs": {
+				"sulfur": 1
+			}
+		},
+		{
+			"id": "charcoal",
+			"station": "campfire",
+			"time": 6.0,
+			"inputs": {
+				"wood": 3
+			},
+			"outputs": {
+				"charcoal": 2
+			}
+		},
+		{
+			"id": "gunpowder",
+			"inputs": {
+				"charcoal": 2,
+				"sulfur": 2
+			},
+			"outputs": {
+				"gunpowder": 4
+			}
+		},
+		{
+			"id": "pistol_ammo_powder",
+			"inputs": {
+				"metal_plate": 1,
+				"gunpowder": 2
+			},
+			"outputs": {
+				"pistol_ammo": 15
+			}
+		},
+		{
+			"id": "shotgun_shell_powder",
+			"inputs": {
+				"metal_plate": 1,
+				"gunpowder": 3
+			},
+			"outputs": {
+				"shotgun_shell": 8
+			}
+		},
+		{
+			"id": "rifle_ammo_powder",
+			"inputs": {
+				"metal_plate": 1,
+				"gunpowder": 4
+			},
+			"outputs": {
+				"rifle_ammo": 8
 			}
 		}
 	]

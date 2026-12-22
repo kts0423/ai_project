@@ -21,7 +21,7 @@ func test_data_loaded_without_errors() -> void:
 		assert_true(MachineDB.has_machine(t), t)
 	assert_true(CraftingDB.get_recipe_ids().has("bandage"), "손 제작법 유지")
 	assert_false(CraftingDB.get_recipe_ids().has("metal_plate"), "기계 전용 제작법은 손 제작 목록에 없음")
-	assert_eq(Array(MachineDB.recipes_for("smelter")), ["metal_plate"])
+	assert_eq(Array(MachineDB.recipes_for("smelter")), ["metal_plate", "smelt_iron", "smelt_sulfur"])
 	assert_true(MachineDB.recipes_for("assembler").has("ammo"))
 	assert_true(MachineDB.recipes_for("assembler").has("bandage"), "자동 제작기는 손 제작법도 만듦")
 

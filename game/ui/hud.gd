@@ -36,6 +36,8 @@ var _infection_label: Label
 var _fatigue_label: Label
 var _sleep_fade: ColorRect
 var _equip_label: Label
+var hotbar: Hotbar
+var gains: GainFeed
 var _objective_label: Label
 var _death_overlay: ColorRect
 var _clock_label: Label
@@ -65,6 +67,7 @@ func _ready() -> void:
 	_refresh_panel_hints()
 	EventBus.interaction_focus_changed.connect(_on_focus_changed)
 	EventBus.notification.connect(show_notification)
+	EventBus.harvested.connect(gains.add)
 	EventBus.inventory_changed.connect(_on_inventory_changed)
 	EventBus.player_damaged.connect(_on_player_damaged)
 	EventBus.player_died.connect(func() -> void: _set_dead(true))
@@ -105,6 +108,13 @@ func _build() -> void:
 	_notify_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_notify_box)
 
+	hotbar = Hotbar.new()
+	_place(hotbar, Vector2(0.5, 1), Rect2(-200, -94, 400, Hotbar.CELL))
+	root.add_child(hotbar)
+	gains = GainFeed.new()
+	_place(gains, Vector2(1, 1), Rect2(-316, -290, 300, 210))
+	root.add_child(gains)
+
 	_help = _label(root, "Help", 15)
 	_place(_help, Vector2(0, 1), Rect2(16, -34, 1200, 24))
 	refresh_help()
@@ -113,7 +123,7 @@ func _build() -> void:
 
 	_build_label = _label(root, "Build", 16)
 	_build_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_place(_build_label, Vector2(0.5, 1), Rect2(-350, -200, 700, 160))  # 왼쪽 아래 상태 막대와 겹치지 않게 폭 제한·줄바꿈
+	_place(_build_label, Vector2(0.5, 1), Rect2(-350, -262, 700, 160))  # 왼쪽 아래 상태 막대와 겹치지 않게 폭 제한·줄바꿈
 	_build_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_build_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	_build_label.visible = false
@@ -147,6 +157,7 @@ func _build() -> void:
 	_inv_list.fixed_icon_size = Vector2i(SLOT_PX, SLOT_PX)
 	_inv_list.max_text_lines = 1
 	_inv_list.add_theme_font_size_override("font_size", 14)
+	_inv_list.allow_search = false  # 숫자 키는 빠른 칸으로 옮기기에 쓴다
 	_inv_list.item_activated.connect(_on_inventory_activated)
 	_inv_list.item_selected.connect(func(_i: int) -> void: _refresh_inv_detail())
 	vb.add_child(_inv_list)
@@ -155,7 +166,7 @@ func _build() -> void:
 	_inv_detail.add_theme_font_size_override("font_size", 17)
 	vb.add_child(_inv_detail)
 	var inv_hint := Label.new()
-	L.set_text(inv_hint, "더블클릭/Enter: 먹기·마시기·장착")
+	L.set_text(inv_hint, "더블클릭/Enter: 먹기·마시기·장착 · 숫자 1~6: 고른 물건을 빠른 칸(첫 줄)으로")
 	vb.add_child(inv_hint)
 
 	_craft_panel = PanelContainer.new()
@@ -375,6 +386,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("toggle_inventory"):
 		set_inventory_open(not inventory_open)
 		get_viewport().set_input_as_handled()
+	elif inventory_open and _move_to_hotbar(event):
+		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("toggle_crafting"):
 		set_crafting_open(not crafting_open)
 		get_viewport().set_input_as_handled()
@@ -577,6 +590,19 @@ func _on_inventory_activated(index: int) -> void:
 		_refresh_inventory()
 
 
+## 인벤토리 창에서 숫자 키: 고른 칸의 물건을 그 번호의 빠른 칸으로 옮긴다(있던 것과 맞바꿈).
+func _move_to_hotbar(event: InputEvent) -> bool:
+	for i in Inventory.HOTBAR_SLOTS:
+		if not event.is_action_pressed("hotbar_%d" % (i + 1)):
+			continue
+		var sel := _inv_list.get_selected_items()
+		if not sel.is_empty() and GameCommands.request_move_slot(_player(), sel[0], i):
+			_inv_list.select(i)
+			_refresh_inv_detail()
+		return true
+	return false
+
+
 func _on_recipe_activated(index: int) -> void:
 	var p := _player()
 	if p != null:
@@ -693,6 +719,13 @@ func is_sleep_fade_visible() -> bool:
 
 func _on_equipped_changed(_item_id: String) -> void:
 	refresh_equip_label()
+	refresh_hotbar()
+
+
+func refresh_hotbar() -> void:
+	var p := _player()
+	if p != null:
+		hotbar.refresh(p.inventory, p.equipped_id)
 
 
 ## 첫 목표(튜토리얼) 줄. 첫 목표를 다 하면 최종 목표(구조 요청) 줄로 바뀐다.
@@ -808,6 +841,7 @@ func _refresh_panel_hints() -> void:
 
 func _on_inventory_changed(inv: Inventory) -> void:
 	_last_inventory = inv
+	refresh_hotbar()
 	refresh_equip_label()  # 예비 탄약 수
 	refresh_objective()  # 모은 개수
 	if inventory_open:
@@ -840,6 +874,8 @@ func _refresh_inventory() -> void:
 			else:
 				_inv_list.add_item("x%d" % n if n > 1 else " ", slot_texture(s["id"]))
 				_inv_list.set_item_tooltip(i, "%s  x%d" % [ItemDB.get_display_name(s["id"]), n])
+	for i in mini(Inventory.HOTBAR_SLOTS, _inv_list.item_count):
+		_inv_list.set_item_custom_bg_color(i, Color(0.91, 0.69, 0.29, 0.16))  # 빠른 칸 줄
 	if not keep.is_empty() and keep[0] < _inv_list.item_count:
 		_inv_list.select(keep[0])
 	_refresh_inv_detail()

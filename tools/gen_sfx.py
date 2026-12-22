@@ -483,6 +483,58 @@ SPECIAL_SOUNDS = {"spit_windup": spit_windup, "spit": spit, "acid_splash": acid_
                   "boss_windup": boss_windup, "boss_roar": boss_roar, "boss_slam": boss_slam}
 
 
+def hit_weak():
+    # 약점을 맞혔을 때: 또렷한 울림이 얹힌 타격
+    d = 0.42
+    ring = decaying_partials([990, 1485, 2475], [0.14, 0.09, 0.05], d, [1, 0.6, 0.3])
+    knock = decaying_partials([260, 540], [0.06, 0.035], d)
+    return 0.55 * ring + knock + 0.35 * fft_filter(noise(d), 1800, 7000) * env_exp(d, 0.007)
+
+
+def tree_creak():
+    # 나무가 기울며 갈라지는 소리: 점점 잦아지는 짧은 파열음 + 낮은 삐걱임
+    d = 2.2
+    out = np.zeros(int(SR * d))
+    at = 0.05
+    gap = 0.3
+    while at < d - 0.15:
+        seg = decaying_partials([rng.uniform(240, 420), rng.uniform(700, 1100)], [0.03, 0.015], 0.12) + 0.8 * fft_filter(noise(0.12), 900, 6000) * env_exp(0.12, 0.008)
+        k = int(SR * at)
+        out[k:k + len(seg)] += seg[: len(out) - k] * rng.uniform(0.35, 1.0)
+        at += gap * rng.uniform(0.6, 1.3)
+        gap = max(0.045, gap * 0.82)
+    t = t_axis(d)
+    groan = saw(70 + 26 * np.sin(2 * np.pi * 0.7 * t) + 30 * t / d, d)
+    return out + 0.35 * fft_filter(groan, 90, 900) * env_ar(d, 0.5, 0.7)
+
+
+def tree_thud():
+    # 나무가 땅에 떨어짐: 묵직한 저음 + 잔가지 부러지는 소리
+    d = 1.5
+    t = t_axis(d)
+    boom = sine(58 * np.exp(-t * 0.9), d) * np.exp(-t / 0.28)
+    dirt = fft_filter(noise(d), 40, 900) * np.exp(-t / 0.16)
+    twigs = np.zeros(len(t))
+    for k in sorted(rng.integers(0, int(SR * 0.7), 26)):
+        seg = fft_filter(noise(0.06), 1200, 7500) * env_exp(0.06, 0.01)
+        twigs[k:k + len(seg)] += seg[: len(twigs) - k] * rng.uniform(0.15, 0.6)
+    return 1.3 * boom + 0.9 * dirt + 0.5 * twigs
+
+
+def ore_break():
+    # 바위가 쪼개져 흩어짐
+    d = 0.95
+    out = np.zeros(int(SR * d))
+    for k in sorted(np.concatenate([[0], rng.integers(int(SR * 0.03), int(SR * 0.55), 12)])):
+        f = rng.uniform(500, 1500)
+        seg = decaying_partials([f, f * 1.9, f * 2.9], [0.03, 0.02, 0.012], 0.14) + 0.7 * fft_filter(noise(0.14), 900, 7000) * env_exp(0.14, 0.012)
+        out[k:k + len(seg)] += seg[: len(out) - k] * (1.0 if k == 0 else rng.uniform(0.15, 0.55))
+    return out + 0.7 * fft_filter(noise(d), 60, 700) * env_exp(d, 0.09)
+
+
+HARVEST_SOUNDS = {"hit_weak": hit_weak, "tree_creak": tree_creak, "tree_thud": tree_thud, "ore_break": ore_break}
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     for name, fn in SOUNDS.items():
@@ -494,6 +546,8 @@ def main():
     for name, fn in WEAPON2_SOUNDS.items():
         write(name, fn())
     for name, fn in SPECIAL_SOUNDS.items():
+        write(name, fn())
+    for name, fn in HARVEST_SOUNDS.items():
         write(name, fn())
     total = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT) if f.endswith(".wav"))
     print("wrote %d sounds, %.1f KB" % (len(SOUNDS) + len(LOOPS) + len(WEAPON_SOUNDS) + len(WEAPON2_SOUNDS) + len(SPECIAL_SOUNDS), total / 1024))

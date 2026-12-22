@@ -269,7 +269,7 @@ func test_loot_leftover_stays_when_inventory_full() -> void:
 		return
 	var p := _player(target.global_position + target.global_basis.z * 1.2 + Vector3.UP * 0.1)
 	await physics_frames(10)
-	p.inventory.add_item("stone", 50 * p.inventory.slots.size())
+	p.inventory.add_item("stone", ItemDB.get_max_stack("stone") * p.inventory.slots.size())
 	assert_eq(GameCommands.request_loot(p, target), 0, "가득 차면 못 가져감")
 	assert_true(target.searched, "뒤진 것으로 기록")
 	assert_false(target.items.is_empty(), "물건은 상자에 남음")

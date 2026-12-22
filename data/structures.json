@@ -45,11 +45,12 @@
 		"turret": {"class": "machine", "base_hp": 350, "cost": {"machine": {"metal_plate": 12, "scrap_metal": 10}}},
 		"workbench": {"class": "machine", "base_hp": 250, "cost": {"machine": {"wood": 20, "stone": 10}}},
 		"campfire": {"class": "machine", "base_hp": 150, "cost": {"machine": {"wood": 8, "stone": 6}}},
+		"furnace": {"class": "machine", "base_hp": 260, "cost": {"machine": {"stone": 40, "wood": 10}}},
 		"radio": {"class": "machine", "base_hp": 300, "cost": {"machine": {"radio_parts": 3, "metal_plate": 6, "scrap_metal": 8}}},
 		"rain_collector": {"class": "machine", "base_hp": 150, "cost": {"machine": {"wood": 12, "scrap_metal": 3, "cloth": 2}}},
 		"garden": {"class": "machine", "base_hp": 120, "cost": {"machine": {"wood": 16, "stone": 6}}},
 		"bed": {"class": "machine", "base_hp": 100, "cost": {"machine": {"wood": 12, "cloth": 6}}}
 	},
 	"menu": ["foundation", "foundation_tri", "foundation_steps", "ramp", "wall", "doorway", "window", "wall_frame", "wall_half", "wall_low", "floor", "floor_tri", "floor_frame", "floor_tri_frame", "roof", "roof_tri", "stairs", "stairs_l", "stairs_u", "stairs_spiral", "door", "double_door", "spikes"],
-	"machine_menu": ["workbench", "campfire", "storage", "generator", "solar_panel", "power_pole", "drill", "smelter", "assembler", "turret", "conveyor", "radio", "rain_collector", "garden", "bed"]
+	"machine_menu": ["workbench", "campfire", "furnace", "storage", "generator", "solar_panel", "power_pole", "drill", "smelter", "assembler", "turret", "conveyor", "radio", "rain_collector", "garden", "bed"]
 }

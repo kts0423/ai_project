@@ -147,6 +147,14 @@ func get_tool(id: String) -> Dictionary:
 	return _items[id]["tool"] if _items.has(id) else {}
 
 
+## 손에 들거나 바로 쓰는 물건인가(빠른 칸에 둘 만한 것). 재료·탄약은 아니다.
+func is_handy(id: String) -> bool:
+	if not _items.has(id):
+		return false
+	var it: Dictionary = _items[id]
+	return not (it["use"].is_empty() and it["weapon"].is_empty() and it["tool"].is_empty() and it["gun"].is_empty() and str(it["build_tool"]).is_empty())
+
+
 ## 건축 도구 종류: "plan"(설계도), "hammer"(망치). 아니면 "".
 func get_build_tool(id: String) -> String:
 	return str(_items[id]["build_tool"]) if _items.has(id) else ""

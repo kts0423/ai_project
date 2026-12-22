@@ -13,6 +13,9 @@ var gen: TerrainGen
 var cfg: Dictionary
 var chunks: Dictionary = {}  # Vector2i -> TerrainChunk
 var states: Dictionary = {}  # "cx,cz" -> {resource_id: state}
+## 월드가 흘러간 시간(초). 내려간 청크의 자원도 그동안 다시 자란 것으로 친다.
+var clock := 0.0
+var _left_at: Dictionary = {}  # "cx,cz" -> 내릴 때의 clock
 var _pending: Dictionary = {}  # Vector2i -> true (생성 대기·진행 중)
 var _results: Dictionary = {}  # Vector2i -> data
 ## 청크 완성을 여러 프레임으로 나눈다(길찾기 원본은 작업 스레드, 지면 충돌·굽기 시작은 다음 프레임들). false = v0.25까지 방식(비교 측정용).
@@ -67,6 +70,8 @@ func _ready() -> void:
 	EventBus.structure_nav_changed.connect(_on_structure_nav_changed)
 	_grass_level = int(Settings.get_value("grass"))
 	Grass.warm_up(self)
+	for kind: String in OreMesh.LOOK:  # 광맥 모양(약 20ms씩)을 걷는 중이 아니라 시작할 때 만들어 둔다
+		ResourceNode.visual_variants(kind)
 	# 지형 계산 전용 스레드 하나(작업 순서가 예측 가능하고 엔진 작업 풀과 섞이지 않음)
 	_thread = Thread.new()
 	_thread.start(_worker_loop)
@@ -155,6 +160,7 @@ func wanted_chunks(pos: Vector3) -> Array[Vector2i]:
 
 
 func _physics_process(delta: float) -> void:
+	clock += delta
 	_process_nav_dirty(delta)
 	_process_grass_dirty()
 	_left -= delta
@@ -306,13 +312,50 @@ func _instantiate(data: Dictionary, defer_collision := false) -> TerrainChunk:
 	var chunk := TerrainChunk.new()
 	chunk.defer_collision = defer_collision
 	chunk.set_meta("chunk_size", gen.chunk_size)
+	var regrown := _catch_up(key(c))
 	chunk.setup(data, gen, states.get(key(c), {}), _nav_template, structure_solids_for(c))
 	chunk._pt("")
 	add_child(chunk)
 	chunk._pt("enter_tree")
 	chunks[c] = chunk
+	for r in chunk.resources:
+		r.hide_if_built_over()
+		if regrown.has(r.node_id) and r.is_built_over():
+			r.set_remaining(0)
+			r.respawn_left = float(HarvestDB.cfg()["respawn_retry"])
 	loaded_count_total += 1
 	return chunk
+
+
+## 내려가 있던 시간만큼 그 청크 자원의 다시 생기는 시간을 보낸다. 다 지난 것은 저장 상태에서 지우고(= 새것) 그 id들을 돌려준다.
+func _catch_up(k: String) -> PackedStringArray:
+	var regrown: PackedStringArray = []
+	if not states.has(k):
+		_left_at.erase(k)
+		return regrown
+	var passed := clock - float(_left_at.get(k, clock))
+	_left_at[k] = clock
+	if passed <= 0.0:
+		return regrown
+	var st: Dictionary = states[k]
+	for id: String in st.keys():
+		var e: Dictionary = st[id]
+		if e.has("respawn_left") and int(e.get("remaining", 0)) <= 0:
+			e["respawn_left"] = float(e["respawn_left"]) - passed
+			if float(e["respawn_left"]) <= 0.0:
+				st.erase(id)
+				regrown.append(id)
+	if st.is_empty():
+		states.erase(k)
+	return regrown
+
+
+## 잠처럼 시간을 건너뛸 때: 올라와 있는 자원과 내려간 청크 모두 seconds만큼 보낸다.
+func skip_time(seconds: float) -> void:
+	clock += seconds
+	for c: Vector2i in chunks:
+		for r: ResourceNode in chunks[c].resources:
+			r.skip_time(seconds)
 
 
 func unload(c: Vector2i) -> void:
@@ -324,6 +367,7 @@ func unload(c: Vector2i) -> void:
 		states.erase(key(c))
 	else:
 		states[key(c)] = st
+		_left_at[key(c)] = clock
 	chunks.erase(c)
 	_nav_dirty.erase(c)
 	_grass_dirty.erase(c)
@@ -374,6 +418,8 @@ func get_persist_key() -> String:
 
 
 func save_state() -> Dictionary:
+	for k: String in states.keys():
+		_catch_up(k)
 	var all := states.duplicate(true)
 	for c: Vector2i in chunks:
 		var st: Dictionary = chunks[c].collect_states()
@@ -392,6 +438,9 @@ func load_state(d: Dictionary) -> void:
 		rebuild_world(v)
 	var s: Variant = d.get("states", {})
 	states = s if typeof(s) == TYPE_DICTIONARY else {}
+	_left_at.clear()
+	for k: String in states:
+		_left_at[k] = clock
 	# 불러온 상태를 지금 올라와 있는 청크에도 적용
 	for c: Vector2i in chunks:
 		var st: Dictionary = states.get(key(c), {})
@@ -456,6 +505,9 @@ func _on_structure_nav_changed(area: Rect2) -> void:
 		if all or _nav_rect(c).intersects(area):
 			_nav_dirty[c] = NAV_REBAKE_DELAY
 			_grass_dirty[c] = true
+			if all:  # 불러온 건물 자리에 새로 생긴 광맥이 겹치면 숨긴다
+				for r: ResourceNode in chunks[c].resources:
+					r.hide_if_built_over()
 
 
 ## 건축물이 바뀐 청크의 풀 가림을 다시 계산한다(한 프레임에 여러 번 바뀌어도 한 번만).

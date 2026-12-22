@@ -717,7 +717,7 @@ func _run_crafter(m: Machine, dt: float) -> void:
 	m.status = _power_status(m)
 	if m.power <= 0.0:
 		return
-	m.progress += dt * m.power
+	m.progress += dt * m.power * float(m.def.get("craft_speed", 1.0))
 	var t := CraftingDB.recipe_time(m.recipe)
 	if m.progress >= t:
 		_merge(m.outputs, CraftingDB.get_recipe(m.recipe)["outputs"])

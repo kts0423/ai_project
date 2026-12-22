@@ -5,7 +5,7 @@
 			"id": "wood",
 			"name": "나무",
 			"category": "resource",
-			"max_stack": 50,
+			"max_stack": 100,
 			"weight": 1.0,
 			"color": "#8a5a2b"
 		},
@@ -13,7 +13,7 @@
 			"id": "stone",
 			"name": "돌",
 			"category": "resource",
-			"max_stack": 50,
+			"max_stack": 100,
 			"weight": 1.5,
 			"color": "#8c8c8c"
 		},
@@ -116,7 +116,9 @@
 				"noise": 6
 			},
 			"tool": {
-				"harvest_multiplier": 2
+				"wood": 2.0,
+				"ore": 1.0,
+				"scrap": 2.0
 			}
 		},
 		{
@@ -283,7 +285,9 @@
 				"noise": 7
 			},
 			"tool": {
-				"harvest_multiplier": 3
+				"wood": 3.0,
+				"ore": 1.0,
+				"scrap": 2.0
 			}
 		},
 		{
@@ -477,6 +481,109 @@
 			"weight": 1.2,
 			"color": "#8b8f92",
 			"build_tool": "hammer"
+		},
+		{
+			"id": "stone_pickaxe",
+			"name": "돌곡괭이",
+			"category": "tool",
+			"max_stack": 1,
+			"durability": 120,
+			"weight": 2.4,
+			"color": "#86867c",
+			"weapon": {
+				"damage": 22,
+				"range": 2.1,
+				"cooldown": 0.75,
+				"stamina": 11,
+				"noise": 6
+			},
+			"tool": {
+				"wood": 0.7,
+				"ore": 2.0,
+				"scrap": 2.0
+			}
+		},
+		{
+			"id": "iron_axe",
+			"name": "철도끼",
+			"category": "tool",
+			"max_stack": 1,
+			"durability": 320,
+			"weight": 2.6,
+			"color": "#8f9aa3",
+			"weapon": {
+				"damage": 38,
+				"range": 2.1,
+				"cooldown": 0.7,
+				"stamina": 11,
+				"noise": 6
+			},
+			"tool": {
+				"wood": 3.5,
+				"ore": 1.0,
+				"scrap": 3.0
+			}
+		},
+		{
+			"id": "iron_pickaxe",
+			"name": "철곡괭이",
+			"category": "tool",
+			"max_stack": 1,
+			"durability": 320,
+			"weight": 3.0,
+			"color": "#7f8a93",
+			"weapon": {
+				"damage": 34,
+				"range": 2.1,
+				"cooldown": 0.75,
+				"stamina": 12,
+				"noise": 6
+			},
+			"tool": {
+				"wood": 1.0,
+				"ore": 3.5,
+				"scrap": 3.0
+			}
+		},
+		{
+			"id": "iron_ore",
+			"name": "철광석",
+			"category": "resource",
+			"max_stack": 100,
+			"weight": 1.8,
+			"color": "#9c5a36"
+		},
+		{
+			"id": "sulfur_ore",
+			"name": "유황 광석",
+			"category": "resource",
+			"max_stack": 100,
+			"weight": 1.5,
+			"color": "#c9ab3a"
+		},
+		{
+			"id": "sulfur",
+			"name": "유황",
+			"category": "resource",
+			"max_stack": 100,
+			"weight": 0.5,
+			"color": "#ead25a"
+		},
+		{
+			"id": "charcoal",
+			"name": "숯",
+			"category": "resource",
+			"max_stack": 100,
+			"weight": 0.3,
+			"color": "#2e2c2b"
+		},
+		{
+			"id": "gunpowder",
+			"name": "화약",
+			"category": "resource",
+			"max_stack": 100,
+			"weight": 0.1,
+			"color": "#4b4f52"
 		}
 	]
 }

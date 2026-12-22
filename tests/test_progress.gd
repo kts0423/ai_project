@@ -194,15 +194,6 @@ func test_building_gates() -> void:
 	var line := "\n".join(bm.status_lines())
 	assert_true(line.contains("자동 포탑(잠김)"), line)
 	assert_eq(bm.lock_reason("turret"), "자동 방어")
-	# 0 키로 10번째 칸을 고른다
-	bm.select_type("workbench")
-	player.use_device_input = true
-	var ev := InputEventAction.new()
-	ev.action = "build_slot_10"
-	ev.pressed = true
-	bm._unhandled_input(ev)
-	player.use_device_input = false
-	assert_eq(bm.selected_type(), StructureDB.machine_menu[9], "0 키 = 10번째")
 	bm.set_active(false)
 
 

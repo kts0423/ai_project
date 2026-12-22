@@ -350,7 +350,7 @@ func _build_machine_visual() -> void:
 			add_child(mi)
 			_model_parts.append(mi)
 		if type == "campfire":
-			_build_fire(sz)
+			_build_fire(Vector3(0, sz.y * 0.6, 0), Vector3(0, sz.y + 0.5, 0))
 		elif type == "rain_collector":
 			_build_collector(sz)
 		return
@@ -398,6 +398,8 @@ func _build_machine_visual() -> void:
 			var tower := BoxMesh.new()
 			tower.size = Vector3(0.35, 1.0, 0.35)
 			_detail(tower, Transform3D(Basis(), Vector3(0, sz.y + 0.5, 0)), Color(0.55, 0.44, 0.15))
+		"furnace":
+			_build_furnace(sz)
 		"smelter":
 			var chim := CylinderMesh.new()
 			chim.radial_segments = 10
@@ -486,6 +488,8 @@ func _build_machine_visual() -> void:
 		lamp = MeshInstance3D.new()
 		lamp.mesh = lm
 		lamp.position = Vector3(sz.x * 0.35, top_y, sz.z * 0.5 + 0.03) if type != "solar_panel" else Vector3(0.0, 0.6, 0.16)
+		if type == "furnace":
+			lamp.position = Vector3(0.0, 0.73, -0.71)  # 아궁이 위
 		lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(lamp)
 		set_lamp(Color(0.3, 0.3, 0.3))
@@ -616,14 +620,42 @@ func set_collector_fill(fill: float) -> void:
 	collector_gauge.scale = Vector3(1, maxf(0.02, f), 1)
 
 
-func _build_fire(sz: Vector3) -> void:
+## 돌 화로: 아래가 넓은 팔각 돌 몸통, 앞(-Z) 아궁이, 테두리와 굴뚝. 충돌은 상자 그대로.
+func _build_furnace(sz: Vector3) -> void:
+	for mi in _meshes:
+		mi.visible = false
+	var stone := SurfaceMaterials.get_material("stone_wall", 0.12)
+	var trim := SurfaceMaterials.get_material("stone_trim", 0.2)
+	var turn := Basis(Vector3.UP, PI / 8.0)
+	# [윗반지름, 밑반지름, 높이, 가운데 높이, 재질]
+	for r: Array in [[0.74, 0.76, 0.5, -0.03, trim], [0.5, 0.72, 0.95, 0.68, stone], [0.56, 0.56, 0.12, 1.2, trim], [0.2, 0.34, 0.45, 1.46, stone]]:
+		var ring := CylinderMesh.new()
+		ring.radial_segments = 8
+		ring.rings = 1
+		ring.top_radius = r[0]
+		ring.bottom_radius = r[1]
+		ring.height = r[2]
+		_detail(ring, Transform3D(turn, Vector3(0, r[3], 0)), Color.WHITE).material_override = r[4]
+	var frame := BoxMesh.new()
+	frame.size = Vector3(0.66, 0.56, 0.16)
+	_detail(frame, Transform3D(Basis(), Vector3(0, 0.5, -0.62)), Color.WHITE).material_override = trim
+	var hole := BoxMesh.new()
+	hole.size = Vector3(0.44, 0.36, 0.02)
+	_detail(hole, Transform3D(Basis(), Vector3(0, 0.46, -0.705)), Color(0.05, 0.045, 0.04))
+	_build_fire(Vector3(0, 0.36, -0.74), Vector3(0, 0.6, -1.0))
+	fire_particles.emission_sphere_radius = 0.11
+	fire_particles.scale_amount_max = 1.0
+
+
+## 불꽃과 불빛. flame_at = 불꽃 자리, light_at = 빛 자리(부품 기준).
+func _build_fire(flame_at: Vector3, light_at: Vector3) -> void:
 	fire_light = OmniLight3D.new()
 	fire_light.name = "FireLight"
 	fire_light.light_color = Color(1.0, 0.6, 0.25)
 	fire_light.light_energy = 1.6
 	fire_light.omni_range = 7.0
 	fire_light.shadow_enabled = false
-	fire_light.position = Vector3(0, sz.y + 0.5, 0)
+	fire_light.position = light_at
 	fire_light.visible = false
 	add_child(fire_light)
 	fire_particles = CPUParticles3D.new()
@@ -657,7 +689,7 @@ func _build_fire(sz: Vector3) -> void:
 	mat.disable_fog = true
 	fm.material = mat
 	fire_particles.mesh = fm
-	fire_particles.position = Vector3(0, sz.y * 0.6, 0)
+	fire_particles.position = flame_at
 	fire_particles.emitting = false
 	fire_particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(fire_particles)

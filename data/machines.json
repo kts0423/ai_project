@@ -29,7 +29,7 @@
 			"buffer": 50, "ground_only": true
 		},
 		"smelter": {
-			"name": "제련기", "desc": "전기로 고철을 녹여 철판을 만듦", "size": [1.6, 1.8, 1.6], "color": "#7d6a5e",
+			"name": "제련기", "desc": "전기로 고철과 광석을 녹임", "size": [1.6, 1.8, 1.6], "color": "#7d6a5e",
 			"power_in": 25, "station": "smelter", "buffer": 50
 		},
 		"assembler": {
@@ -53,6 +53,11 @@
 			"name": "모닥불", "desc": "나무를 태워 몸을 녹이고 음식을 익힘", "size": [1.2, 0.45, 1.2], "color": "#4a3c30",
 			"station": "campfire", "fuel": {"wood": 40.0}, "buffer": 20,
 			"warmth_radius": 5.0, "warmth_c": 18.0
+		},
+		"furnace": {
+			"name": "돌 화로", "desc": "나무나 숯을 태워 광석을 녹임. 전기 없이 되지만 제련기보다 느림", "size": [1.4, 1.7, 1.4], "color": "#77736b",
+			"station": "smelter", "fuel": {"wood": 20.0, "charcoal": 45.0}, "craft_speed": 0.6, "buffer": 50,
+			"warmth_radius": 3.5, "warmth_c": 12.0
 		},
 		"radio": {
 			"name": "무전기", "desc": "구조를 요청해 탈출함", "size": [1.2, 1.1, 0.8], "color": "#4a5a4e",

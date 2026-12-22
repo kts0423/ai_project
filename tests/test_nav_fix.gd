@@ -11,6 +11,9 @@ var g: TerrainGen
 
 func before_each() -> void:
 	cfg = DataFiles.load_dict("res://data/world.json")["terrain"]
+	for b: String in cfg["biomes"]:  # KNOWN을 찾은 때(광맥이 생기기 전)의 장애물 배치로 재현한다
+		cfg["biomes"][b]["density"].erase("iron")
+		cfg["biomes"][b]["density"].erase("sulfur")
 	g = TerrainGen.new(cfg)
 
 

@@ -8,6 +8,8 @@ signal interaction_focus_changed(prompt: String)
 signal inventory_changed(inventory: Inventory)
 ## 아이템을 실제로 획득했다.
 signal item_picked_up(item_id: String, quantity: int)
+## 채집으로 얻음(HUD가 모아서 보여 준다). weak = 약점을 맞힘.
+signal harvested(item_id: String, quantity: int, weak: bool)
 ## 화면 알림 문구.
 signal notification(text: String)
 ## 저장/불러오기 결과.

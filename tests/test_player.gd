@@ -161,7 +161,7 @@ func test_server_rejects_far_pickup() -> void:
 func test_partial_pickup_when_nearly_full() -> void:
 	for i in player.inventory.slot_count - 1:
 		player.inventory.add_item("pipe", 1)
-	player.inventory.add_item("wood", 48)
+	player.inventory.add_item("wood", ItemDB.get_max_stack("wood") - 2)
 	var pk := TestHelpers.make_pickup(arena, "t5", "wood", 5, Vector3(0, 1.6, -1.5))
 	await physics_frames(1)
 	assert_eq(GameCommands.request_pickup(player, pk), 2)

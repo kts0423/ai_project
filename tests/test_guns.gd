@@ -269,7 +269,7 @@ func test_new_melee_weapons() -> void:
 		assert_true(r["hit"], "%s 명중" % id)
 		assert_almost(z.health, 200.0 - float(w["damage"]), 0.01, "%s 피해" % id)
 		z.deactivate()
-	assert_eq(player.get_harvest_multiplier(), 3, "도끼 채집 3배")
+	assert_eq(HarvestDB.power("tree", player.equipped_id), 3.0, "도끼 채집 3배")
 
 
 func test_save_and_load_keep_magazine() -> void:

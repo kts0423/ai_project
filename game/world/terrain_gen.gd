@@ -555,6 +555,18 @@ func _ground_color(x: float, z: float, y: float, nrm: Vector3) -> Color:
 	return Color(c.r * v, c.g * v, c.b * v)
 
 
+## 광맥이 다른 자원과 떨어지는 최소 거리(m)
+const ORE_SPACING := 2.6
+
+
+static func _near_any(objects: Array, at: Vector2, dist: float) -> bool:
+	for o: Dictionary in objects:
+		var p: Vector3 = o["pos"]
+		if Vector2(p.x, p.z).distance_to(at) < dist:
+			return true
+	return false
+
+
 ## 바이옴 밀도에 따라 자원 배치. id는 청크 좌표와 순번으로 고정(저장 키).
 ## 건물 부지·도로 둘레는 비워 둔다.
 func _place_objects(cx: int, cz: int, ctx: Dictionary) -> Array:
@@ -570,8 +582,12 @@ func _place_objects(cx: int, cz: int, ctx: Dictionary) -> Array:
 	if roads != null:
 		road_clear = roads.half_width + roads.shoulder + roads.falloff * 0.6
 	var idx := 0
-	for kind: String in ["tree", "rock", "bush", "scrap"]:
+	# 새 종류는 맨 뒤에 더한다(앞쪽 난수 순서가 그대로라 예전 저장의 나무·바위 자리와 id가 바뀌지 않음)
+	for kind: String in ["tree", "rock", "bush", "scrap", "iron", "sulfur"]:
+		var ore := kind in ["iron", "sulfur"]
 		var count := int(dens.get(kind, 0))
+		if ore:  # 드문 것은 소수 밀도(0.3 = 청크 셋에 하나꼴)
+			count += 1 if rng.randf() < fposmod(float(dens.get(kind, 0.0)), 1.0) else 0
 		for t in count:
 			var lx := rng.randf_range(1.0, chunk_size - 1.0)
 			var lz := rng.randf_range(1.0, chunk_size - 1.0)
@@ -597,6 +613,8 @@ func _place_objects(cx: int, cz: int, ctx: Dictionary) -> Array:
 				var ld := float(cfg["biomes"][local_b]["density"].get(kind, 0))
 				if rng.randf() * maxf(1.0, count) > ld:
 					continue
+			if ore and _near_any(out, Vector2(lx, lz), ORE_SPACING):
+				continue
 			out.append({
 				"id": "c%d_%d_%s%d" % [cx, cz, kind, idx],
 				"kind": kind,

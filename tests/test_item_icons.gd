@@ -73,6 +73,7 @@ func test_inventory_grid_shows_icons_and_counts() -> void:
 	var hud: Node = load("res://game/ui/hud.gd").new()
 	arena.add_child(hud)
 	await process_frames(1)
+	player.inventory.reserved = 0  # 넣은 순서대로 앞 칸부터
 	player.inventory.add_item("wood", 12)
 	player.inventory.add_item("bandage", 1)
 	player.inventory.add_item("knife", 1)

@@ -4,9 +4,10 @@ class_name TerrainGen
 extends RefCounted
 
 ## 월드 생성 판. 1 = 도로·마을 없음(v0.14까지의 저장), 2 = 끝없는 땅과 격자 도로(v0.15~v0.34),
-## 3 = 바다로 둘러싸인 섬: 산맥·강·일주 도로(v0.35~, IslandMap), 4 = 섬에 군사시설(v0.44~, FacilityGen), 5 = 발전소도(v0.45~).
+## 3 = 바다로 둘러싸인 섬: 산맥·강·일주 도로(v0.35~, IslandMap), 4 = 섬에 군사시설(v0.44~, FacilityGen), 5 = 발전소도(v0.45~),
+## 6 = 연구시설도(v0.46~), 7 = 모든 시설을 잇는 지하철(v0.47~, MetroMap).
 ## 예전 저장은 저장된 판 그대로 연다(이미 지은 기지 밑의 땅이 바뀌지 않게).
-const LATEST_WORLD := 6
+const LATEST_WORLD := 7
 
 var cfg: Dictionary
 var seed_value: int
@@ -23,6 +24,9 @@ var _town_mutex := Mutex.new()
 var _facilities: Array = []  # 판 4: 섬의 큰 시설(처음 쓸 때 한 번 계산)
 var _facilities_ready := false
 var _facility_mutex := Mutex.new()
+var _metro: MetroMap = null  # 판 7: 지하철 노선(처음 쓸 때 한 번 계산)
+var _metro_ready := false
+var _metro_mutex := Mutex.new()
 var _height_noise := FastNoiseLite.new()
 var _road_noise := FastNoiseLite.new()  # 자연 지형의 큰 굴곡(앞 두 옥타브)만: 도로 높이
 var _detail_noise := FastNoiseLite.new()
@@ -259,6 +263,9 @@ func area_name(x: float, z: float) -> String:
 	var f := facility_at(x, z)
 	if not f.is_empty():
 		return L.t(f["name"])
+	var s := station_at(x, z)
+	if not s.is_empty():
+		return MetroMap.station_name(s)
 	return L.t("마을") if in_town(x, z) else biome_name(biome(x, z))
 
 
@@ -678,6 +685,37 @@ func facilities() -> Array:
 	return _facilities
 
 
+## 지하철 노선(판 7부터, 없으면 null). 처음 부를 때 한 번만 계산한다.
+func metro() -> MetroMap:
+	if world_version < 7 or island == null:
+		return null
+	_metro_mutex.lock()
+	if not _metro_ready:
+		_metro = MetroMap.compute(self)
+		_metro_ready = true
+	_metro_mutex.unlock()
+	return _metro
+
+
+## 지하철역 전부(시설과 같은 형식).
+func metro_stations() -> Array:
+	var m := metro()
+	return m.stations if m != null else []
+
+
+## rect에 걸친, 건물 조각이나 땅 구멍이 있는 곳들(시설 + 지하철역).
+func built_sites_near(rect: Rect2) -> Array:
+	return facilities_near(rect) + metro_stations().filter(func(s: Dictionary) -> bool: return (s["reach_rect"] as Rect2).intersects(rect))
+
+
+## id로 시설 또는 역 찾기(없으면 {}).
+func built_site(id: String) -> Dictionary:
+	for f: Dictionary in facilities() + metro_stations():
+		if f["id"] == id:
+			return f
+	return {}
+
+
 ## rect(월드 XZ)에 땅 모양이 영향을 주는 시설들.
 func facilities_near(rect: Rect2) -> Array:
 	return facilities().filter(func(f: Dictionary) -> bool: return (f["reach_rect"] as Rect2).intersects(rect))
@@ -690,6 +728,24 @@ func facility_at(x: float, z: float, grow := 0.0) -> Dictionary:
 		if p.x <= f["lhalf"].x and p.y <= f["lhalf"].y:
 			return f
 	return {}
+
+
+## 이 점에 있는 지하철역 입구(없으면 {}).
+func station_at(x: float, z: float, grow := 0.0) -> Dictionary:
+	var half: Array = MetroMap.cfg()["station"]["half"]
+	for s: Dictionary in metro_stations():
+		var p := FacilityGen.to_local(s, Vector2(x, z)).abs()
+		if p.x <= float(half[0]) + grow and p.y <= float(half[1]) + grow:
+			return s
+	return {}
+
+
+## 지하철(역의 지하·터널·옆방) 안인지.
+func in_metro(p: Vector3) -> bool:
+	if metro() == null:
+		return false
+	var space := basement_at(p)
+	return not space.is_empty() and (space.has("metro") or (space["facility"] as Dictionary).has("metro"))
 
 
 ## 이 점이 든 지하 공간(없으면 {}, 형식은 Underground.at). 지하에서는 땅 높이·수면이 뜻이 없다.
@@ -796,7 +852,7 @@ func build_chunk(cx: int, cz: int) -> Dictionary:
 					k += 1
 	_paint_facility_ground(ctx["sites"], origin, verts, colors)
 	var nav_faces := _nav_faces_from_grid(grid, gw, cell, m, wet)
-	for f: Dictionary in facilities_near(Rect2(origin.x - 6.0, origin.z - 6.0, chunk_size + 12.0, chunk_size + 12.0)):
+	for f: Dictionary in built_sites_near(Rect2(origin.x - 6.0, origin.z - 6.0, chunk_size + 12.0, chunk_size + 12.0)):
 		if not (f["under"] as Dictionary).is_empty():  # 지하로 내려가는 구멍
 			var opened := Underground.cut(f, origin, verts, normals, colors)
 			verts = opened["verts"]

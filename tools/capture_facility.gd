@@ -1,5 +1,5 @@
 ## 큰 시설 화면 확인용 캡처(개발용, 게임에 포함 안 됨).
-## 실행: godot --path . --resolution 1280x720 res://tools/capture_facility.tscn -- --out=/경로 [--only=이름,…] [--seed=N] [--hour=10] [--lang=en] [--garrison] [--kind=power_plant|research_lab] [--on(발전기·발전소·배양이 도는 모습)] [--breaker(연구시설 비상 전원만 켠 모습)] [--light(손전등)]
+## 실행: godot --path . --resolution 1280x720 res://tools/capture_facility.tscn -- --out=/경로 [--only=이름,…] [--seed=N] [--hour=10] [--lang=en] [--garrison] [--kind=power_plant|research_lab|metro] [--on(발전기·발전소·배양이 도는 모습)] [--breaker(연구시설 비상 전원만 켠 모습)] [--light(손전등)]
 extends Node
 
 ## 이름: [눈 x, 눈 z, 눈 높이, 볼 x, 볼 z, 볼 높이] (시설 기준)
@@ -83,6 +83,26 @@ const LAB_VIEWS := {
 	"pump": [7.0, 2.2, -9.1, 13.0, -2.0, -9.9],
 }
 
+## 지하철역(역 기준 좌표). 열차는 이 역에 서 있다
+const METRO_VIEWS := {
+	"road": [-14.0, 12.0, 2.2, -1.0, 0.0, 1.4],
+	"entrance": [-10.5, 1.2, 1.7, 2.0, -0.2, -1.6],
+	"stairs": [5.8, 0.9, -4.4, -3.0, 0.0, -1.2],
+	"ticket": [8.2, -3.6, -4.3, 20.0, 2.6, -5.0],
+	"office": [13.4, -5.8, -4.4, 9.0, -9.6, -5.2],
+	"down": [18.4, 6.5, -4.4, 8.0, 6.5, -10.6],
+	"platform": [-12.6, 9.6, -10.3, 6.0, 13.6, -11.2],
+	"platform_back": [20.5, 9.2, -10.3, 0.0, 14.6, -11.4],
+	"call": [6.2, 11.2, -10.4, 3.0, 8.4, -11.0],
+	"train_side": [1.6, 11.6, -10.3, 5.4, 16.0, -10.8],
+	"train_in": [6.6, 15.4, -10.3, 1.0, 16.3, -10.9],
+	"track": [-24.0, 16.4, -11.3, -2.0, 15.6, -11.6],
+	"tunnel": [31.0, 17.0, -11.3, 60.0, 17.0, -12.0],
+	"drive": [],  # 열차를 몰아 굽은 터널을 달리는 1인칭 모습(화면 글자 포함)
+	"room": [],  # 첫 옆방
+	"map": [],  # 지도의 노선과 역
+}
+
 var out := "user://"
 var only: PackedStringArray = []
 var world: Node3D
@@ -141,6 +161,20 @@ func _ready() -> void:
 	for e: Dictionary in cm.gen.facilities():
 		if e["kind"] == kind:
 			f = e
+	if kind == "metro":
+		var sys: MetroSystem = world.get_node("Metro")
+		sys.ensure_ready()
+		f = sys.map.stations[0]
+		sys.t = f["t"]
+		sys._put()
+		if running:
+			for e: Dictionary in cm.gen.facilities():
+				var fs := FacilitySystem.find(get_tree())
+				if bool(fs.power_cfg(e).get("grid", false)):
+					fs.state_of(e["id"])["power"] = FacilitySystem.POWER_ON
+					fs.state_of(e["id"])["until"] = 999.0
+		running = false
+		breaker = false
 	if running or breaker:
 		for s: Dictionary in FacilitySystem.find(get_tree()).power_cfg(f).get("steps", []):
 			if running or s["id"] != "samples":
@@ -152,14 +186,65 @@ func _ready() -> void:
 		st["ran"] = true
 		st["yield"] = 3
 		EventBus.facility_power_changed.emit(f["id"], FacilitySystem.POWER_ON)
-	var views: Dictionary = {"power_plant": PLANT_VIEWS, "research_lab": LAB_VIEWS}.get(kind, VIEWS)
+	var views: Dictionary = {"power_plant": PLANT_VIEWS, "research_lab": LAB_VIEWS, "metro": METRO_VIEWS}.get(kind, VIEWS)
 	for n: String in views:
 		if only.is_empty() or only.has(n):
 			await _view(n, views[n])
 	Sfx.quit_game(0)
 
 
+## 정해진 자리가 아닌 지하철 모습.
+func _metro_scene(n: String) -> void:
+	var sys: MetroSystem = world.get_node("Metro")
+	var p := cam.global_position
+	match n:
+		"drive":
+			sys.t += 46.0
+			sys._put()
+			sys.fuel = 21.5
+			p = sys.train.global_position
+			(world.get_node("HUD") as CanvasLayer).visible = true
+		"room":
+			var r: Dictionary = sys.map.rooms[0]
+			cam.global_position = (r["xform"] as Transform3D) * Vector3(1.6, 1.7, 3.6)
+			cam.look_at((r["xform"] as Transform3D) * Vector3(-0.8, 0.8, -1.6))
+			p = (r["xform"] as Transform3D) * Vector3(0, 0.1, 3.6)
+		"map":
+			var view := MapView.new()
+			view.size = Vector2(540, 540)
+			view.position = Vector2(210, 0)
+			var layer := CanvasLayer.new()
+			add_child(layer)
+			layer.add_child(view)
+			view.set_gen(cm.gen)
+			view.finish_now()
+	player.global_position = p
+	cm.load_around_now(p, 1)
+	get_viewport().disable_3d = true
+	for i in 60:
+		await get_tree().physics_frame
+	if n == "drive":
+		sys.board(player, 1.0)
+		sys.v = 11.0
+		player.move_input = Vector2(0, 1)
+		player.camera.current = true
+		for i in 40:
+			await get_tree().physics_frame
+	else:
+		cam.current = true
+	get_viewport().disable_3d = false
+	for i in 6:
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("%s/metro_%s.png" % [out, n])
+	sys.leave()
+	print("shot ", n)
+
+
 func _view(n: String, v: Array) -> void:
+	if v.is_empty():
+		await _metro_scene(n)
+		return
 	var at := FacilityGen.to_world(f, Vector2(v[0], v[1]))
 	var to := FacilityGen.to_world(f, Vector2(v[3], v[4]))
 	player.global_position = Vector3(at.x, maxf(cm.gen.height(at.x, at.y), f["pad_h"]) + 0.1, at.y)
@@ -176,6 +261,7 @@ func _view(n: String, v: Array) -> void:
 		player.rotation.y = cam.global_rotation.y
 		player.head.rotation.x = cam.global_rotation.x
 		player.flashlight.switch(true)
+	get_viewport().disable_3d = true  # 청크를 기다리는 동안은 그리지 않는다(소프트웨어 렌더링에서 빠르게)
 	for i in 260:
 		await get_tree().physics_frame
 		if i > 20 and cm._pending.is_empty() and cm._collision_queue.is_empty() and cm._grass_queue.is_empty():
@@ -183,8 +269,9 @@ func _view(n: String, v: Array) -> void:
 	if (world.get_node("ZombieSpawner") as ZombieSpawner).enabled:
 		for i in 400:
 			await get_tree().physics_frame
+	get_viewport().disable_3d = false
 	for i in 6:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png("%s/%s_%s.png" % [out, {"military": "fac", "power_plant": "pp"}.get(f["kind"], "lab"), n])
+	get_viewport().get_texture().get_image().save_png("%s/%s_%s.png" % [out, {"military": "fac", "power_plant": "pp", "metro_station": "metro"}.get(f["kind"], "lab"), n])
 	print("shot ", n)

@@ -768,6 +768,37 @@ def stalker_lunge():
 V43_SOUNDS = {"sniper_shot": sniper_shot, "bone_crack": bone_crack, "stalker_lunge": stalker_lunge}
 
 
+def train_loop():
+    """작업 열차: 낮은 엔진 떨림 위로 바퀴가 레일 이음매를 두 번씩 친다."""
+    d = 2.4
+    t = t_axis(d)
+    rumble = normalize(fft_filter(noise(d), 40, 260)) * (0.75 + 0.25 * np.sin(2 * np.pi * 7.5 * t))
+    engine = sum(np.sin(2 * np.pi * 45 * k * t) / k for k in (1, 2, 3, 5)) * 0.28
+    clack = np.zeros_like(t)
+    knock = normalize(fft_filter(noise(d), 500, 2600))
+    for k in range(3):
+        for off in (0.0, 0.17):
+            c = 0.1 + k * 0.8 + off
+            clack += knock * np.exp(-np.clip(t - c, 0, None) * 45) * (t >= c)
+    return make_loop(rumble * 0.7 + engine + clack * 0.5)
+
+
+def train_bell():
+    """열차 종: 쇠 종을 두 번 친다."""
+    d = 1.6
+    t = t_axis(d)
+    out = np.zeros_like(t)
+    for c, amp in ((0.02, 1.0), (0.36, 0.85)):
+        s = np.clip(t - c, 0, None)
+        for f, a, decay in ((880, 1.0, 4.0), (1410, 0.6, 5.5), (2230, 0.4, 8.0), (3160, 0.2, 12.0)):
+            out += amp * a * np.sin(2 * np.pi * f * s) * np.exp(-s * decay) * (t >= c)
+    return out
+
+
+TRAIN_SOUNDS = {"train_bell": train_bell}
+TRAIN_LOOPS = {"train_loop": train_loop}
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     for name, fn in SOUNDS.items():
@@ -796,6 +827,10 @@ def main():
         write(name, fn())
     for name, fn in V43_SOUNDS.items():
         write(name, fn())
+    for name, fn in TRAIN_SOUNDS.items():
+        write(name, fn())
+    for name, fn in TRAIN_LOOPS.items():
+        write(name, fn(), peak=0.6, loop=True)
     total = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT) if f.endswith(".wav"))
     print("wrote %d sounds, %.1f KB" % (len(SOUNDS) + len(LOOPS) + len(WEAPON_SOUNDS) + len(WEAPON2_SOUNDS) + len(SPECIAL_SOUNDS), total / 1024))
 

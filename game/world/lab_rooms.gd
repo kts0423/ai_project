@@ -35,11 +35,12 @@ static func furnish(s: FacilityShapes, room: Dictionary, y: float) -> void:
 		"vault": _vault(s, r, y)
 		"control": _control(s, r, y)
 		"pump": _pump(s, r, y)
+		_: MetroShapes.furnish(s, str(room.get("kit", "")), r, y)
 	for l: Array in room.get("lamps", []):  # [x, z, 종류(main·red·always), 닿는 거리]
 		_lamp(s, l, y + float(room.get("lamp_y", room["h"])) - 0.04)
 
 
-## 천장등. main = 비상 차단기를 올리면 켜짐, red = 그 전까지 켜져 있는 비상등, always = 늘 켜짐.
+## 천장등. main = 비상 차단기를 올리면 켜짐, red = 그 전까지 켜져 있는 비상등, grid = 섬 전력망이 켜진 동안, always = 늘 켜짐.
 static func _lamp(s: FacilityShapes, l: Array, y: float) -> void:
 	var kind := str(l[2])
 	var at := Vector3(l[0], y, l[1])

@@ -1,6 +1,6 @@
 ## 이동 중 끊김 측정(개발용, 게임에 포함 안 됨): 플레이어를 정해진 길로 일정 속도로 옮기며
 ## 청크 완성·내리기·풀·길찾기 마무리의 메인 스레드 시간(TerrainChunk.prof)과 물리 프레임 시간을 잰다.
-## 실행: godot --headless --path . res://tools/bench_stream.tscn [-- --speed=8 --frames=6000 --split=0 --spread=0(예전 방식 비교) --facility]
+## 실행: godot --headless --path . res://tools/bench_stream.tscn [-- --speed=8 --frames=6000 --split=0 --spread=0(예전 방식 비교) --facility|--metro(열차를 몰고 순환선을 달림)]
 ## (헤드리스는 그리기 비용 없이 CPU 쪽만. 화면 있는 실행은 xvfb.)
 ## --fixed-fps 60을 붙이면 쉬지 않고 돌아 작업 스레드와 메인 스레드가 CPU를 다투는 최악 경우가 되고,
 ## 빼면 실제처럼 1초 60프레임으로 쉬어 가며 돈다. 어느 쪽이든 busy(메인 스레드 처리 시간)를 함께 본다.
@@ -59,8 +59,20 @@ func _ready() -> void:
 		path = [Vector2(0, 210), Vector2(0, 60), Vector2(0, -60), Vector2(0, -210)].map(func(p: Vector2) -> Vector2: return FacilityGen.to_world(f, p))
 		player.global_position = Vector3(path[0].x, cm.gen.height(path[0].x, path[0].y) + 1.0, path[0].y)
 		cm.load_around_now(player.global_position, 1)
+	var ride: MetroSystem = null
+	if OS.get_cmdline_user_args().has("--metro"):
+		ride = world.get_node("Metro")
+		ride.ensure_ready()
+		cm.load_around_now(ride.train.global_position, 1)
+		player.global_position = ride.train.global_position
 	for i in 240:
 		await get_tree().physics_frame
+	if ride != null:
+		player.set_physics_process(true)
+		ride.fuel = 30.0
+		ride.board(player, 1.0)
+		player.move_input = Vector2(0, 1)
+	var dark := 0
 	TerrainChunk.profile = true
 	TerrainChunk.prof.clear()
 	process_priority = 1 << 30
@@ -68,6 +80,24 @@ func _ready() -> void:
 	var pos: Vector2 = path[0]
 	var last := Time.get_ticks_usec()
 	var frames := 0
+	while ride != null and frames < max_frames:
+		var ran := _counts()
+		await get_tree().physics_frame
+		var t := Time.get_ticks_usec()
+		_t_start = t
+		_before_busy = _counts()
+		_frame_us.append(t - last)
+		if t - last > 8000:
+			_slow.append([t - last, _ran_since(ran)])
+		last = t
+		frames += 1
+		if cm.chunk_at(ride.map.pose(ride.t + 60.0).origin) == null:
+			dark += 1
+	if ride != null:
+		print("[stream] metro: %.0fm at up to %.1fm/s, frames without the chunk 60m ahead: %d" % [ride.v * frames / 60.0, ride.v, dark])
+		_report(frames)
+		get_tree().quit()
+		return
 	while seg < path.size() - 1 and frames < max_frames:
 		var target: Vector2 = path[seg + 1]
 		var step := speed / 60.0

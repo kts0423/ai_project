@@ -155,6 +155,27 @@ func _selfcheck_facility() -> String:
 	return "OK(%d facility, %d containers)" % [list.size(), boxes]
 
 
+## 지하철 점검: 노선·역이 시설 수만큼 있고, 역·옆방의 상자 모델과 열차 소리가 내보낸 파일에 들어 있는지.
+func _selfcheck_metro() -> String:
+	var map := chunks.gen.metro()
+	var ms := MetroSystem.find(get_tree())
+	if map == null or ms == null or not ms.ensure_ready() or map.stations.size() != chunks.gen.facilities().size():
+		return "FAIL(no line, world %d)" % chunks.gen.world_version
+	var kinds := {}
+	for i in 2:
+		for c: Dictionary in Underground.build_level(MetroMap.station_def("#ffffff"), i, 1, "check_", Transform3D())["containers"]:
+			kinds[c["kind"]] = true
+	for r: Dictionary in map.rooms:
+		for e: Array in MetroMap.cfg()["rooms"][r["kind"]]["loot"]:
+			kinds[e[0]] = true
+	for k: String in kinds:
+		if ModelLibrary.container_parts(k, LootDB.container_def(k)["size"]).is_empty():
+			return "FAIL(no model: %s)" % k
+	if not Sfx.has_sound("train_run") or not Sfx.has_sound("train_bell") or ms.train.solids.is_empty():
+		return "FAIL(train)"
+	return "OK(%d stations, %.1f km, %d rooms)" % [map.stations.size(), map.line.length() / 1000.0, map.rooms.size()]
+
+
 ## 가로등 점검: 관리 노드·발광 셰이더가 내보낸 파일에 들어 있고, 올라온 마을 청크의 가로등이 등록됐는지.
 func _selfcheck_lamps() -> String:
 	var sl := get_node_or_null("StreetLights") as StreetLights
@@ -401,6 +422,7 @@ func _run_selfcheck() -> void:
 	var lang_result := _selfcheck_lang()
 	var world_result := _selfcheck_world()
 	var facility_result := _selfcheck_facility()
+	var metro_result := _selfcheck_metro()
 	var lamps_result := _selfcheck_lamps()
 	var grass_result := _selfcheck_grass()
 	var music_result := _selfcheck_music()
@@ -433,6 +455,7 @@ func _run_selfcheck() -> void:
 		"lang=%s" % lang_result,
 		"world=%s" % world_result,
 		"facility=%s" % facility_result,
+		"metro=%s" % metro_result,
 		"lamps=%s" % lamps_result,
 		"grass=%s" % grass_result,
 		"music=%s" % music_result,
@@ -449,7 +472,7 @@ func _run_selfcheck() -> void:
 	var ok: bool = player.is_on_floor() and ItemDB.get_all_ids().size() > 0 \
 		and ItemDB.load_errors.is_empty() and CraftingDB.load_errors.is_empty() and LootDB.load_errors.is_empty() \
 		and StructureDB.load_errors.is_empty() and build_result.begins_with("OK") \
-		and MachineDB.load_errors.is_empty() and factory_result.begins_with("OK") and raid_result.begins_with("OK") and Sfx.validate().is_empty() and art_result.begins_with("OK") and progress_result.begins_with("OK") and input_result.begins_with("OK") and lang_result.begins_with("OK") and world_result.begins_with("OK") and facility_result.begins_with("OK") and lamps_result.begins_with("OK") and grass_result.begins_with("OK") and music_result.begins_with("OK") and survivors_result.begins_with("OK") and buildings_result.begins_with("OK") and endgame_result.begins_with("OK") and farm_result.begins_with("OK") and power_result.begins_with("OK") \
+		and MachineDB.load_errors.is_empty() and factory_result.begins_with("OK") and raid_result.begins_with("OK") and Sfx.validate().is_empty() and art_result.begins_with("OK") and progress_result.begins_with("OK") and input_result.begins_with("OK") and lang_result.begins_with("OK") and world_result.begins_with("OK") and facility_result.begins_with("OK") and metro_result.begins_with("OK") and lamps_result.begins_with("OK") and grass_result.begins_with("OK") and music_result.begins_with("OK") and survivors_result.begins_with("OK") and buildings_result.begins_with("OK") and endgame_result.begins_with("OK") and farm_result.begins_with("OK") and power_result.begins_with("OK") \
 		and chunks.chunks.size() >= 9 and nav_ok and spawner.active_count() > 0 and buildings > 0
 	lines.append("RESULT=%s" % ("PASS" if ok else "FAIL"))
 	var text := "\n".join(lines)

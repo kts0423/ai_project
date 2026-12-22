@@ -11,6 +11,7 @@ const WATER_DEEP := Color(0.11, 0.21, 0.28)
 const WATER_SHALLOW := Color(0.25, 0.42, 0.46)
 const RIVER := Color(0.24, 0.42, 0.52)
 const ROAD := Color(0.13, 0.12, 0.11)
+const METRO := Color(0.97, 0.76, 0.22)
 const TOWN := Color(0.95, 0.85, 0.55)
 
 var gen: TerrainGen
@@ -23,6 +24,7 @@ var _image: Image  # 작업 스레드가 다 그리면 채워짐
 var _job_gen: TerrainGen
 var _towns: Array = []
 var _facilities: Array = []
+var _metro: MetroMap
 
 
 func _init() -> void:
@@ -38,6 +40,7 @@ func set_gen(g: TerrainGen) -> void:
 	_tex = null
 	_towns = []
 	_facilities = []
+	_metro = null
 	if _task < 0 and g != null and g.island != null:
 		_start_job()
 	queue_redraw()
@@ -57,6 +60,7 @@ func _paint_job() -> void:
 	if show_towns:
 		_job_gen.all_towns()  # 처음이면 여기서 계산해 둔다
 		_job_gen.facilities()
+		_job_gen.metro()
 	_image = paint(_job_gen)
 
 
@@ -76,6 +80,7 @@ func _finish_job() -> void:
 	if show_towns:
 		_towns = gen.all_towns()
 		_facilities = gen.facilities()
+		_metro = gen.metro()
 	queue_redraw()
 
 
@@ -156,6 +161,9 @@ func _draw() -> void:
 		_line(l, RIVER, maxf(9.0 * scale_px, 1.6))
 	for l in gen.island.roads.lines:
 		_line(l, ROAD, maxf(9.0 * scale_px, 1.8))
+	if _metro != null:  # 지하철: 어두운 띠 위의 노란 점선
+		_line(_metro.line, Color(0, 0, 0, 0.45), 4.0)
+		_dashes(_metro.line, METRO)
 	_draw_grid()
 	for t: Dictionary in _towns:
 		var c := to_map((t["bbox"] as Rect2).get_center())
@@ -163,6 +171,11 @@ func _draw() -> void:
 		draw_rect(Rect2(c - Vector2(3, 3), Vector2(6, 6)), TOWN)
 		if size.x > 420.0:
 			_text(c + Vector2(8, 5), L.t("마을"), TOWN, 13)
+	for s: Dictionary in _metro.stations if _metro != null else []:
+		var c := to_map(s["center"])
+		draw_circle(c, 5.5, Color(0, 0, 0, 0.8))
+		draw_circle(c, 4.2, METRO)
+		draw_circle(c, 2.0, Color(0.1, 0.1, 0.1))
 	for f: Dictionary in _facilities:
 		var c := to_map(f["center"])
 		var col := Color.from_string(str(f["def"]["color"]), Color.ORANGE_RED)
@@ -181,6 +194,13 @@ func _line(l: PathLine, c: Color, width: float) -> void:
 		pts.append(to_map(l.pts[i]))
 	pts.append(to_map(l.pts[l.pts.size() - 1]))
 	draw_polyline(pts, c, width, true)
+
+
+func _dashes(l: PathLine, c: Color) -> void:
+	var t := 0.0
+	while t < l.length():
+		draw_line(to_map(l.point(t)), to_map(l.point(minf(t + 28.0, l.length()))), c, 2.0, true)
+		t += 48.0
 
 
 func _draw_grid() -> void:

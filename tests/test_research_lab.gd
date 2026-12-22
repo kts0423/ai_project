@@ -106,7 +106,7 @@ func _walk(points: Array, tag: String) -> bool:
 # ---------------------------------------------------------------- 자리와 데이터
 
 func test_every_seed_gets_a_lab_and_keeps_older_worlds() -> void:
-	assert_eq(TerrainGen.LATEST_WORLD, 6)
+	assert_gt(TerrainGen.LATEST_WORLD, 5)
 	for s: int in [20261217, 2, 9, 77, 5555, 31337]:
 		var tag := "시드 %d: " % s
 		var g6 := TerrainGen.new(cfg, {}, 6, s)

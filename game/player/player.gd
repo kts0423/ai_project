@@ -81,6 +81,7 @@ var water := WaterSense.new()  ## 물에 잠긴 깊이·헤엄·마시기
 var _stroke_left := 0.0
 var ladder := LadderClimb.new()  ## 사다리 오르내리기
 var flashlight: Flashlight
+var riding: MetroSystem  ## 몰고 있는 열차(조작대를 잡은 동안 제자리에 서 있다)
 
 var _jump_requested := false
 var _ui_blocking := false
@@ -241,6 +242,9 @@ func _physics_process(delta: float) -> void:
 			_muzzle_light.visible = false
 			_muzzle_flash.visible = false
 
+	if riding != null:
+		_ride(input_dir, delta)
+		return
 	match water.update(self, delta):
 		"enter":
 			Sfx.play_ui("splash", clampf(-velocity.y - 4.0, -4.0, 5.0))
@@ -302,6 +306,17 @@ func _physics_process(delta: float) -> void:
 
 	if global_position.y < FALL_RESPAWN_Y:
 		respawn()
+	_update_focus()
+
+
+## 열차를 모는 동안: 앞뒤 입력은 가속과 제동이 되고, 몸은 열차가 옮긴다(MetroSystem).
+func _ride(input_dir: Vector2, delta: float) -> void:
+	riding.throttle = input_dir.y
+	is_sprinting = false
+	_jump_requested = false
+	_air_time = 0.0
+	_update_view_bob(delta)
+	stats.tick(delta, false, felt_temperature(0.0), 0.0)
 	_update_focus()
 
 
@@ -460,6 +475,9 @@ func cycle_hotbar(dir: int) -> void:
 func try_interact() -> bool:
 	if stats.dead:
 		return false
+	if riding != null:
+		riding.leave()
+		return true
 	var target := get_focused()
 	if target == null:
 		return false
@@ -776,6 +794,8 @@ func is_sheltered() -> bool:
 
 
 func respawn() -> void:
+	if riding != null:
+		riding.leave()
 	global_position = spawn_position
 	velocity = Vector3.ZERO
 
@@ -846,6 +866,8 @@ func save_state() -> Dictionary:
 
 
 func load_state(data: Dictionary) -> void:
+	if riding != null:
+		riding.leave()
 	var pos: Variant = data.get("position")
 	if typeof(pos) == TYPE_ARRAY and pos.size() == 3:
 		global_position = Vector3(float(pos[0]), float(pos[1]), float(pos[2]))

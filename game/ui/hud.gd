@@ -48,6 +48,7 @@ var _objective_label: Label
 var _death_overlay: ColorRect
 var _clock_label: Label
 var _build_label: Label
+var _ride_label: Label
 var _temp_label: Label
 var _damage_flash: ColorRect
 var _mach_panel: PanelContainer
@@ -141,6 +142,11 @@ func _build() -> void:
 	_build_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_build_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	_build_label.visible = false
+	_ride_label = _label(root, "Ride", 17)
+	_ride_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_ride_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	_place(_ride_label, Vector2(0.5, 1), Rect2(-350, -230, 700, 100))
+	_ride_label.visible = false
 
 	_debug = _label(root, "Debug", 15)
 	_debug.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -370,6 +376,19 @@ func _build_boss_bar(root: Control) -> void:
 		box.bg_color = part[1]
 		_boss_bar.add_theme_stylebox_override(part[0], box)
 	_boss_box.add_child(_boss_bar)
+
+
+## 열차를 모는 동안: 속도·다음 역·연료와 조작 안내.
+func _refresh_ride(p: Player) -> void:
+	_ride_label.visible = p != null and p.riding != null and not p.stats.dead
+	if not _ride_label.visible:
+		return
+	var sys := p.riding
+	var info := sys.ride_info()
+	var fs := FacilitySystem.find(get_tree())
+	var power := L.t("전력망으로 달리는 중") if fs != null and fs.grid_on() else "%s %.1f/%d" % [ItemDB.get_display_name(sys.fuel_item()), sys.fuel, sys.tank()]
+	_ride_label.text = L.t("%d km/h · 다음 %s %dm · %s") % [roundi(info[0]), info[1], roundi(info[2]), power] \
+		+ "\n" + L.t("[%s] 가속 · [%s] 제동·후진 · [%s] 조작대 놓기") % [InputSetup.first_key("move_forward"), InputSetup.first_key("move_back"), InputSetup.first_key("interact")]
 
 
 ## 가까운 보스가 있으면 막대를 보인다(여럿이면 가장 가까운 것).
@@ -1122,6 +1141,7 @@ func _process(delta: float) -> void:
 		_temp_label.text = L.t("체온 %.1f°C%s") % [st.body_temp, state]
 		_temp_label.add_theme_color_override("font_color", Color("7fb3ff") if st.is_cold() else (Color("ff9f43") if st.is_hot() else Color.WHITE))
 	_scope.show_for(pl as Player)
+	_refresh_ride(pl as Player)
 	_cross.visible = not _scope.visible
 	_refresh_boss_bar(pl as Node3D)
 	_objective_refresh -= delta

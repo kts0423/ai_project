@@ -254,6 +254,45 @@ func request_use_device(player: Node, dev: Node) -> bool:
 	return true
 
 
+## 승강장 호출기: 열차를 부른다. 열차에 실린 숯이 모자라면 그만큼 넣는다.
+func request_call_train(player: Node, box: Node) -> bool:
+	if not _alive(player) or not is_instance_valid(box) or not box is MetroCall or not _in_reach(player, box):
+		return false
+	var sys := MetroSystem.find(get_tree())
+	if sys == null or not sys.call_state(box.station).is_empty():
+		return false
+	var need := sys.call_cost(box.station)
+	if need > 0:
+		if player.inventory.count_item(sys.fuel_item()) < need:
+			EventBus.notification.emit(L.t("%s가 필요합니다") % ("%s %d" % [ItemDB.get_display_name(sys.fuel_item()), need]))
+			return false
+		player.inventory.remove_item(sys.fuel_item(), need)
+		sys.fuel += need
+	return sys.call_to(box.station)
+
+
+## 열차: 조작대를 잡거나, 화구에 숯을 넣거나, 선로에서 올라탄다.
+func request_use_train(player: Node, part: Node) -> bool:
+	if not _alive(player) or not is_instance_valid(part) or not part is MetroTrainPart or not part.can_interact() or not _in_reach(player, part):
+		return false
+	var sys := MetroSystem.find(get_tree())
+	match part.kind:
+		"controls":
+			return sys.board(player, part.way)
+		"step":
+			player.global_position = sys.train.global_transform * Vector3(part.way * 0.5, MetroTrain.FLOOR_Y + 0.05, 0)
+			player.velocity = Vector3.ZERO
+			return true
+	var n: int = mini(sys.room_for_fuel(), player.inventory.count_item(sys.fuel_item()))
+	if n <= 0:
+		EventBus.notification.emit(L.t("%s가 필요합니다") % ItemDB.get_display_name(sys.fuel_item()))
+		return false
+	player.inventory.remove_item(sys.fuel_item(), n)
+	sys.fuel += n
+	Sfx.play("build_place", part.global_position + Vector3.UP)
+	return true
+
+
 ## 시설이 만들어 낸 것(백신)을 가방에 들어가는 만큼 꺼낸다.
 func _take_yield(player: Node, sys: FacilitySystem, dev: Node) -> bool:
 	var id := sys.yield_item(dev.facility)

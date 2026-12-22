@@ -163,7 +163,14 @@ static func _facility(g: TerrainGen, kind: String, def: Dictionary, spot: Dictio
 		_pad(f, f["id"] + "_pad", Vector2.ZERO, lhalf, m, float(def["falloff"])),
 		_pad(f, f["id"] + "_way", Vector2(0, (z0 + z1) * 0.5), Vector2(float(def["driveway"]), (z1 - z0) * 0.5), 0.8, 6.0),
 	]
-	f["reach_rect"] = (f["sites"][0]["reach_rect"] as Rect2).merge(f["sites"][1]["reach_rect"])
+	if g.world_version >= int(MetroMap.cfg()["since_world"]):  # 정문 앞 지하철역 입구 자리
+		var at := MetroMap.stand_for(g, f)
+		var sh: Array = MetroMap.cfg()["station"]["half"]
+		f["station"] = MetroMap.make_station(g, f, at)
+		f["sites"].append(_pad(f, f["id"] + "_metro", at, Vector2(sh[0], sh[1]), 1.0, 6.0))
+	f["reach_rect"] = f["sites"][0]["reach_rect"]
+	for s: Dictionary in f["sites"]:
+		f["reach_rect"] = (f["reach_rect"] as Rect2).merge(s["reach_rect"])
 	f["sites"][0]["ground"] = Color.from_string(str(def["ground"]), Color.GRAY)
 	f["sites"][0]["clear"] = _clear_rects(f)
 	f["under"] = Underground.summary(def)
@@ -191,6 +198,7 @@ const SIZES := {
 	"turbine_hall": Vector2(13.4, 6.9), "boiler_house": Vector2(6.7, 6.7), "chimney": Vector2(3.0, 3.0), "cooling_tower": Vector2(10.4, 10.4), "coal_yard": Vector2(9.0, 12.0),
 	"control_room": Vector2(6.1, 4.6), "substation": Vector2(9.0, 5.8), "fuel_tanks": Vector2(3.6, 6.9), "workshop": Vector2(5.9, 4.1), "pylon": Vector2(2.1, 2.1),
 	"lab_main": Vector2(13.8, 8.6), "greenhouse": Vector2(6.2, 3.7), "kennel": Vector2(6.3, 4.3), "dish": Vector2(4.4, 4.4), "vent_stack": Vector2(1.6, 1.6), "lab_store": Vector2(5.4, 3.9),
+	"metro_entrance": Vector2(7.9, 2.6),
 }
 
 
@@ -217,7 +225,7 @@ static func chunk_parts(g: TerrainGen, cx: int, cz: int) -> Dictionary:
 	var o := g.chunk_origin(cx, cz)
 	var rect := Rect2(o.x, o.z, g.chunk_size, g.chunk_size)
 	var me := Vector2i(cx, cz)
-	for f: Dictionary in g.facilities_near(rect):
+	for f: Dictionary in g.built_sites_near(rect):
 		var to_chunk := Transform3D(Basis(), -o) * (f["xform"] as Transform3D)
 		var i := 0
 		for b: Dictionary in f["def"]["buildings"]:
@@ -238,7 +246,8 @@ static func chunk_parts(g: TerrainGen, cx: int, cz: int) -> Dictionary:
 			else:
 				out["nav"].append_array(xf * (data["nav_faces"] as PackedVector3Array))
 		_underground_parts(g, f, me, rect, to_chunk, out)
-		_loose_parts(g, f, me, to_chunk, out)
+		if not f.has("metro"):
+			_loose_parts(g, f, me, to_chunk, out)
 		i = 0
 		for v: Array in f["def"]["vehicles"]:
 			i += 1
@@ -249,6 +258,7 @@ static func chunk_parts(g: TerrainGen, cx: int, cz: int) -> Dictionary:
 			var w := to_world(f, Vector2(p[1], p[2]))
 			if g.chunk_of_xz(w) == me:
 				out["props"].append({"model": p[0], "xform": _stand(g, f, w, float(p[3]), o)})
+	MetroShapes.chunk_parts(g, me, rect, out)
 	return out
 
 

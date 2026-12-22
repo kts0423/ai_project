@@ -1,4 +1,4 @@
-## 큰 시설의 상태(열린 월드의 "Facilities" 노드, 저장됨): 주둔 좀비와 비상 발전기.
+## 큰 시설의 상태(열린 월드의 "Facilities" 노드, 저장됨): 주둔 좀비(지하철역·터널 포함)와 비상 발전기.
 ## - 주둔 좀비: 시설마다 정해진 자리에 서 있다. 플레이어가 다가오면 세우고, 죽은 자리는 RESPAWN_DAYS 뒤에 다시 채운다.
 ## - 비상 발전기(군사시설): 수리 도구로 고쳐 시동을 걸면 정해진 시간 동안 사이렌이 울리며 좀비가 몰려온다. 버티면 무기고 셔터가 열린다(계속 열려 있음).
 ## - 발전소: 준비(연료·밸브)를 마치고 시동을 걸어 버티면 며칠 동안 돈다(run_days). 도는 동안 섬의 가로등이 모두 켜지고 전력 인입함이 전기를 낸다.
@@ -16,6 +16,10 @@ const SPAWN_RANGE := 85.0
 const SPAWN_MIN := 24.0
 ## 버티기 때 좀비가 나오는 자리와 플레이어 사이 최소 거리
 const GATE_MIN := 7.0
+## 지하철역의 좀비를 세우는 거리(역은 길가에 있어 지나칠 때마다 세우지 않게)
+const STATION_RANGE := 48.0
+## 터널 좀비 자리의 상태 이름
+const TUNNEL_ID := "metro_tunnel"
 ## 이 준비를 마치면 시설 천장등이 켜진다
 const LIGHTS_STEP := "breaker"
 const POWER_OFF := "off"
@@ -55,6 +59,13 @@ static func _warm_up() -> void:
 			_note_kinds(shape, kinds)
 		for i in (Underground.summary(defs[id]).get("levels", []) as Array).size():
 			_note_kinds(Underground.build_level(defs[id], i, 1, "warm_", Transform3D()), kinds)
+	var metro := MetroMap.station_def("")
+	_note_kinds(FacilityShapes.build("metro_entrance", 1, "warm_", Transform3D()), kinds)
+	for i in (Underground.summary(metro).get("levels", []) as Array).size():
+		_note_kinds(Underground.build_level(metro, i, 1, "warm_", Transform3D()), kinds)
+	for r: String in MetroMap.cfg()["rooms"]:
+		for e: Array in MetroMap.cfg()["rooms"][r].get("loot", []) if not r.begins_with("_") else []:
+			kinds[e[0]] = true
 	for k: String in kinds:
 		if LootDB.has_container(k):
 			ModelLibrary.container_parts(k, LootDB.container_def(k)["size"])
@@ -96,6 +107,9 @@ func _physics_process(delta: float) -> void:
 	for f: Dictionary in gen.facilities():
 		_check_run_out(f)
 		_keep_garrison(f, player)
+	for s: Dictionary in gen.metro_stations():
+		_keep_garrison(s, player, STATION_RANGE)
+	_keep_tunnel(gen, player)
 
 
 func _gen() -> TerrainGen:
@@ -109,24 +123,49 @@ func _spawner() -> ZombieSpawner:
 
 # ---------------------------------------------------------------- 주둔 좀비
 
-func _keep_garrison(f: Dictionary, player: Player) -> void:
-	var sp := _spawner()
-	if sp == null or not sp.enabled:
+func _keep_garrison(f: Dictionary, player: Player, reach := SPAWN_RANGE) -> void:
+	var here := Vector2(player.global_position.x, player.global_position.z)
+	if here.distance_to(f["center"]) > reach + (f["lhalf"] as Vector2).length():
+		_note_losses(f["id"])
 		return
-	var id: String = f["id"]
+	var list: Array = []
+	for r: Array in f["def"].get("residents", []):
+		var at := FacilityGen.to_world(f, Vector2(r[1], r[2]))
+		list.append([r[0], Vector3(at.x, float(f["pad_h"]) + (float(r[3]) if r.size() > 3 else 0.0), at.y)])  # 넷째 값 = 지하 높이
+	_keep_posts(f["id"], list, here)
+
+
+## 터널과 옆방의 좀비: 플레이어가 지하철 안에 있을 때만 세운다.
+func _keep_tunnel(gen: TerrainGen, player: Player) -> void:
+	var m := gen.metro()
+	if m == null:
+		return
+	if m.space_at(player.global_position, 4.0).is_empty() and not MetroMap.sees_tracks(gen, player.global_position):
+		_note_losses(TUNNEL_ID)
+		return
+	_keep_posts(TUNNEL_ID, m.posts, Vector2(player.global_position.x, player.global_position.z))
+
+
+## 죽었거나 내려간 좀비의 자리를 정리한다.
+func _note_losses(id: String) -> Dictionary:
 	var posts: Dictionary = _posts.get_or_add(id, {})
-	var killed: Dictionary = state_of(id)["killed"]
 	for k: String in posts.keys():
 		var z: Zombie = posts[k]
 		if z.post != _post_key(id, k):  # 멀어져 내려갔거나 다른 데 다시 쓰임
 			posts.erase(k)
 		elif z.is_dead():
-			killed[k] = WorldTime.day
+			state_of(id)["killed"][k] = WorldTime.day
 			posts.erase(k)
-	var here := Vector2(player.global_position.x, player.global_position.z)
-	if here.distance_to(f["center"]) > SPAWN_RANGE + (f["lhalf"] as Vector2).length():
+	return posts
+
+
+## list = [[종류, 자리(월드)], …]. 가까운 빈자리에 하나씩 세운다.
+func _keep_posts(id: String, list: Array, here: Vector2) -> void:
+	var sp := _spawner()
+	if sp == null or not sp.enabled:
 		return
-	var list: Array = f["def"].get("residents", [])
+	var posts := _note_losses(id)
+	var killed: Dictionary = state_of(id)["killed"]
 	for i in list.size():
 		var k := str(i)
 		if posts.has(k):
@@ -134,11 +173,10 @@ func _keep_garrison(f: Dictionary, player: Player) -> void:
 		if killed.has(k):
 			if WorldTime.day - int(killed[k]) < RESPAWN_DAYS:
 				continue
-		var at := FacilityGen.to_world(f, Vector2(list[i][1], list[i][2]))
-		var d := here.distance_to(at)
+		var p: Vector3 = list[i][1]
+		var d := here.distance_to(Vector2(p.x, p.z))
 		if d > SPAWN_RANGE or d < SPAWN_MIN:
 			continue
-		var p := Vector3(at.x, float(f["pad_h"]) + (float(list[i][3]) if list[i].size() > 3 else 0.0), at.y)  # 넷째 값 = 지하 높이
 		var chunk := (get_tree().get_first_node_in_group("chunk_manager") as ChunkManager).chunk_at(p)
 		if chunk == null or not chunk.is_nav_synced():
 			continue

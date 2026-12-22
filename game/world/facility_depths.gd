@@ -6,6 +6,8 @@ extends Node3D
 const CHECK_SEC := 0.15
 const NEAR_OPENING := 16.0
 const LAYER_GAP := 0.4
+## 시설 id 대신 이 값이면 지하철 터널 조각
+const TUNNEL := "tunnel"
 
 var level := 0
 var facility := ""
@@ -34,9 +36,17 @@ func update_now() -> void:
 	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager if is_inside_tree() else null
 	if cam == null or cm == null:
 		return
-	for f: Dictionary in cm.gen.facilities():
-		if f["id"] == facility:
-			(get_parent() as Node3D).visible = is_seen(f, level, cam.global_position)
+	var show := false
+	if facility == TUNNEL:
+		show = MetroMap.sees_tracks(cm.gen, cam.global_position)
+	else:
+		var f := cm.gen.built_site(facility)
+		if f.is_empty():
+			return
+		show = is_seen(f, level, cam.global_position)
+		if f.has("metro") and level == (f["under"]["levels"] as Array).size() - 1:  # 승강장은 터널에서도 보인다
+			show = show or MetroMap.sees_tracks(cm.gen, cam.global_position)
+	(get_parent() as Node3D).visible = show
 
 
 static func is_seen(f: Dictionary, index: int, eye: Vector3) -> bool:

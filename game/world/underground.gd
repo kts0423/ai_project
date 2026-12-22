@@ -48,9 +48,15 @@ static func to_rect(a: Array) -> Rect2:
 
 
 ## 월드 점 p가 든 지하 공간 {top 위쪽 땅 높이, low 가장 낮은 바닥, temp_c, facility}. 지하가 아니면 {}. grow = 옆으로 더 넓게 볼 폭(m).
-## 다른 종류의 지하(터널 등)를 더하려면 여기서 같은 형식으로 돌려주면 물·구조·온도·빛·소리가 모두 따라온다.
+## 지하철 터널은 facility가 빈 채로 {metro, t}가 더 있다(MetroMap.space_at). 다른 종류의 지하를 더하려면 여기서 같은 형식으로 돌려주면
+## 물·구조·온도·빛·소리가 모두 따라온다.
 static func at(g: TerrainGen, p: Vector3, grow := 0.5) -> Dictionary:
-	for f: Dictionary in g.facilities():
+	var m := g.metro()
+	if m != null:
+		var tunnel := m.space_at(p, grow)
+		if not tunnel.is_empty():
+			return tunnel
+	for f: Dictionary in g.facilities() + g.metro_stations():
 		var u: Dictionary = f["under"]
 		if u.is_empty() or p.y > float(f["pad_h"]) - BELOW or p.y < float(f["pad_h"]) + float(u["low"]) - 3.0:
 			continue
@@ -156,7 +162,7 @@ static func build_level(def: Dictionary, index: int, seed_v: int, prefix: String
 	for st: Dictionary in lv.get("stairs", []):
 		_stairs(s, st, y)
 	for room: Dictionary in lv["rooms"]:
-		LabRooms.furnish(s, room, y)
+		LabRooms.furnish(s, room, y + float(room.get("lift", 0.0)))
 	for n: Dictionary in lv.get("nodes", []):  # 셔터·장치·등처럼 노드로 만드는 것(좌표를 데이터에 적음)
 		var spec := n.duplicate()
 		spec["pos"] = Vector3(n["at"][0], y + n["at"][1], n["at"][2])
@@ -168,8 +174,11 @@ static func build_level(def: Dictionary, index: int, seed_v: int, prefix: String
 	return s.finish("under_%d" % index, xform)
 
 
-static func _room(s: FacilityShapes, room: Dictionary, y: float, doors: Array) -> void:
+## y = 층 바닥. 방 바닥은 lift만큼 높을 수 있고(승강장으로 이어지는 방), 문턱(문 다섯째 값)은 층 바닥에서 잰다.
+static func _room(s: FacilityShapes, room: Dictionary, level_y: float, doors: Array) -> void:
 	var r := to_rect(room["rect"])
+	var lift := float(room.get("lift", 0.0))
+	var y := level_y + lift
 	var h := float(room["h"])
 	var wall_h := float(room.get("wall_h", h + 0.1))
 	var wall := str(room.get("wall", FacilityShapes.LAB_WALL))
@@ -189,7 +198,8 @@ static func _room(s: FacilityShapes, room: Dictionary, y: float, doors: Array) -
 			var across: float = d[1] if along_x else d[0]
 			var u: float = (d[0] if along_x else d[1]) - mid
 			if absf(across - line) < 0.2 and absf(u) + d[2] * 0.5 < span * 0.5 + 0.01:
-				cuts.append([u - d[2] * 0.5, u + d[2] * 0.5, 0.0, float(d[3]) if d.size() > 3 else DOOR_H])
+				var sill := maxf((float(d[4]) if d.size() > 4 else 0.0) - lift, 0.0)
+				cuts.append([u - d[2] * 0.5, u + d[2] * 0.5, sill, sill + (float(d[3]) if d.size() > 3 else DOOR_H)])
 		var inward: float = line + e[2] * WALL_T * 0.5
 		var base := Vector3(mid, y, inward) if along_x else Vector3(inward, y, mid)
 		s.wall(base, along_x, span, wall_h, cuts, wall, WALL_T)
@@ -228,7 +238,7 @@ static func _door_frame(s: FacilityShapes, d: Array, y: float, rooms: Array) -> 
 		if (absf(r.position.y - d[1]) < 0.2 or absf(r.end.y - d[1]) < 0.2) and d[0] > r.position.x and d[0] < r.end.x:
 			along_x = true
 	var b := Basis() if along_x else Basis(Vector3.UP, PI * 0.5)
-	var at_v := Vector3(d[0], y, d[1])
+	var at_v := Vector3(d[0], y + (float(d[4]) if d.size() > 4 else 0.0), d[1])
 	var c := Color(0.26, 0.29, 0.31)
 	for k: float in [-1.0, 1.0]:
 		s.deco(Vector3(0.1, h, WALL_T * 2.0 + 0.08), at_v + b * Vector3(k * (w * 0.5 - 0.03), h * 0.5, 0), c, b)
@@ -236,9 +246,9 @@ static func _door_frame(s: FacilityShapes, d: Array, y: float, rooms: Array) -> 
 	s.deco(Vector3(w - 0.14, 0.02, WALL_T * 2.0 + 0.06), at_v + Vector3.UP * 0.005, Color(0.42, 0.36, 0.14), b)
 
 
-## 곧은 계단: top = 위쪽 끝 가운데 [x, z], dir = 내려가는 방향 [x, z], to = 위층 바닥 높이.
+## 곧은 계단: top = 위쪽 끝 가운데 [x, z], dir = 내려가는 방향 [x, z], to = 위층 바닥 높이, base = 아래쪽 끝이 층 바닥보다 높은 정도.
 static func _stairs(s: FacilityShapes, st: Dictionary, y: float) -> void:
-	var drop := float(st["to"]) - y
+	var drop := float(st["to"]) - y - float(st.get("base", 0.0))
 	var n := int(ceil(drop / RISE - 0.001))
 	var rise := drop / n
 	var dir := Vector3(st["dir"][0], 0, st["dir"][1])

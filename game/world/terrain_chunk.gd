@@ -290,6 +290,12 @@ func _build_building(b: Dictionary, states: Dictionary) -> void:
 		cs.shape = shape
 		cs.transform = bx["xform"]
 		body.add_child(cs)
+	if b.has("faces"):  # 상자로 만들 수 없는 굽은 면(지하철 터널)
+		var bent := ConcavePolygonShape3D.new()
+		bent.set_faces(b["faces"])
+		var fs := CollisionShape3D.new()
+		fs.shape = bent
+		body.add_child(fs)
 	bnode.add_child(body)
 	var mi := MeshInstance3D.new()
 	mi.name = "Mesh"

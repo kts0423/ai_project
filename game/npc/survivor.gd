@@ -96,6 +96,16 @@ func _ready() -> void:
 ## 저장소의 상태를 다시 읽는다(없으면 새로 만든다).
 func reload_state() -> void:
 	counter.attach(key, offers(), _registry())
+	_set_here(not bool(state.get("joined", false)))
+
+
+## 플레이어의 기지로 떠난 동안은 이 자리에 없다.
+func _set_here(on: bool) -> void:
+	if visible == on:
+		return
+	visible = on
+	collision_layer = (LAYER_WORLD | 2) if on else 0
+	set_physics_process(on)
 
 
 func _registry() -> SurvivorRegistry:
@@ -148,14 +158,20 @@ func trade_block(inv: Inventory, i: int) -> String:
 ## 교환 i. 결과 문구("" = 성공).
 func trade(inv: Inventory, i: int) -> String:
 	var why := counter.trade(inv, i)
+	if why == "":
+		state["trades"] = int(state.get("trades", 0)) + 1  # 기지로 부르려면 얼마쯤 친해져야 한다
 	_play_oneshot("yes" if why == "" else "no")
 	return why
 
 
-## 거래 창 내용: {title, note, actions(TradeCounter.rows)}.
+## 거래 창 내용: {title, note, actions(TradeCounter.rows), invite(기지로 부를 수 없는 이유, "" = 부를 수 있음. 부를 수 없는 상대면 없음)}.
 func panel_info(inv: Inventory) -> Dictionary:
 	counter.restock_if_new_day()
-	return {"title": display_name(), "note": "\"%s\"" % greeting(), "actions": counter.rows(inv)}
+	var info := {"title": display_name(), "note": "\"%s\"" % greeting(), "actions": counter.rows(inv)}
+	var home := SettlerSystem.find(get_tree()) if not outpost else null
+	if home != null:
+		info["invite"] = home.invite_block(self)
+	return info
 
 
 ## 플레이어에게 맞았다: 쓰러지지는 않지만 거점에서는 경비가 나선다.

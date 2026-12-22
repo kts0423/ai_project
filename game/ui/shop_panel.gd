@@ -4,6 +4,7 @@ class_name ShopPanel
 extends PanelContainer
 
 signal trade_requested(index: int, times: int)
+signal invite_requested
 
 const BULK := 5
 const ICON := 44
@@ -20,6 +21,7 @@ var _wallet := Label.new()
 var _box := VBoxContainer.new()
 var _scroll := ScrollContainer.new()
 var _hint := Label.new()
+var invite := Button.new()
 const HINT := "클릭/Enter: 한 번 바꾸기 · Shift와 함께: 5번 · 매일 아침 6시에 다시 채워집니다"
 
 
@@ -44,6 +46,10 @@ func _init() -> void:
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_note.custom_minimum_size.x = 600
 	vb.add_child(_note)
+	invite.name = "Invite"
+	invite.custom_minimum_size.y = 38
+	invite.pressed.connect(func() -> void: invite_requested.emit())
+	vb.add_child(invite)
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.follow_focus = true
@@ -76,6 +82,11 @@ func refresh(info: Dictionary, inv: Inventory) -> void:
 	_title.text = str(info.get("title", ""))
 	_note.text = str(info.get("note", ""))
 	_note.visible = not _note.text.is_empty()
+	invite.visible = info.has("invite")
+	if invite.visible:
+		var why := str(info["invite"])
+		invite.disabled = why != ""
+		invite.text = L.t("기지로 부르기: 침대와 음식을 주고 일을 맡김") if why == "" else L.t("기지로 부르기: %s") % why
 	_wallet.text = str(inv.count_item(BlueprintDB.CURRENCY)) if inv != null else "0"
 	while rows.size() < actions.size():
 		_add_row(actions[rows.size()])

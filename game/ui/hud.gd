@@ -76,6 +76,8 @@ var _mach_piece: StructurePiece
 ## 거래 창과 지금 거래하는 상대(Survivor 또는 VendingMachine)
 var shop_panel := ShopPanel.new()
 var storage_panel := StoragePanel.new()
+var settler_panel := SettlerPanel.new()
+var _settler: SettlerBody  ## 창을 연 기지 식구
 var _shop: Node3D
 var _zone_label: Label
 var _mach_actions: Array = []
@@ -114,6 +116,7 @@ func _ready() -> void:
 			visible = true)
 	EventBus.machine_opened.connect(open_machine)
 	EventBus.survivor_opened.connect(open_shop)
+	EventBus.settler_opened.connect(open_settler)
 	EventBus.player_slept.connect(_on_player_slept)
 	Settings.language_changed.connect(_on_language_changed)
 	if not DisplayServer.get_name() == "headless":
@@ -324,6 +327,15 @@ func _build() -> void:
 	_place(shop_panel, Vector2(0.5, 0.5), Rect2(-400, -270, 760, 540))
 	root.add_child(shop_panel)
 	shop_panel.trade_requested.connect(_on_trade)
+	shop_panel.invite_requested.connect(_on_invite)
+	settler_panel.add_theme_stylebox_override("panel", panel_box())
+	_place(settler_panel, Vector2(0.5, 0.5), Rect2(-320, -270, 640, 540))
+	root.add_child(settler_panel)
+	settler_panel.job_chosen.connect(_on_settler_job)
+	settler_panel.trade_pressed.connect(func() -> void:
+		if is_instance_valid(_settler):
+			open_shop(_settler))
+	settler_panel.leave_pressed.connect(_on_settler_leave)
 	storage_panel.add_theme_stylebox_override("panel", panel_box())
 	_place(storage_panel, Vector2(0.5, 0.5), Rect2(-460, -280, 880, 560))
 	root.add_child(storage_panel)
@@ -675,6 +687,7 @@ func open_machine(piece: Node) -> void:
 	if crafting_open:
 		set_crafting_open(false)
 	_close_shop()
+	_close_settler()
 	_mach_piece = piece
 	_picking = false
 	machine_open = true
@@ -693,8 +706,9 @@ func open_machine(piece: Node) -> void:
 
 ## 거래 창(상인·마을 생존자·자판기).
 func open_shop(shop: Node) -> void:
-	if not (shop is Survivor or shop is VendingMachine or shop is Recycler):
+	if not (shop is Survivor or shop is SettlerBody or shop is VendingMachine or shop is Recycler):
 		return
+	_close_settler()
 	if inventory_open:
 		set_inventory_open(false)
 	if crafting_open:
@@ -711,6 +725,48 @@ func open_shop(shop: Node) -> void:
 	_update_ui_blocking()
 
 
+## 기지에 사는 생존자의 창.
+func open_settler(body: Node) -> void:
+	if not body is SettlerBody:
+		return
+	if inventory_open:
+		set_inventory_open(false)
+	if crafting_open:
+		set_crafting_open(false)
+	_close_shop()
+	_mach_piece = null
+	_mach_panel.visible = false
+	storage_panel.visible = false
+	_settler = body
+	machine_open = true
+	Sfx.play_ui("ui_click")
+	_mach_opened_frame = Engine.get_process_frames()
+	settler_panel.open(_settler.sys, _settler.who)
+	_update_ui_blocking()
+
+
+func _close_settler() -> void:
+	_settler = null
+	settler_panel.visible = false
+
+
+func _on_settler_job(job: String) -> void:
+	if is_instance_valid(_settler):
+		Sfx.play_ui("ui_click")
+		GameCommands.request_settler_job(_player(), _settler, job)
+	refresh_machine()
+
+
+func _on_settler_leave() -> void:
+	if is_instance_valid(_settler) and GameCommands.request_settler_leave(_player(), _settler):
+		close_machine()
+
+
+func _on_invite() -> void:
+	if is_instance_valid(_shop) and GameCommands.request_invite(_player(), _shop):
+		close_machine()
+
+
 func _close_shop() -> void:
 	_shop = null
 	shop_panel.visible = false
@@ -722,11 +778,18 @@ func close_machine() -> void:
 	_mach_panel.visible = false
 	storage_panel.visible = false
 	_close_shop()
+	_close_settler()
 	_update_ui_blocking()
 
 
 func refresh_machine() -> void:
 	var p := _player()
+	if settler_panel.visible:
+		if is_instance_valid(_settler) and _settler.is_active() and p != null and p.get_eye_position().distance_to(_settler.global_position) < 6.0:
+			settler_panel.refresh(_settler.sys, _settler.who)
+		else:
+			close_machine()
+		return
 	if _shop != null:
 		_refresh_shop(p)
 		return

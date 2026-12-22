@@ -915,11 +915,11 @@ func _update_bash() -> bool:
 	return true
 
 
-## 플레이어보다 가까이 보이는 과학자나 큰 동물이 있으면 그쪽을 노린다. 사람이 탄 말은 언제나 말이 먼저 물린다.
+## 플레이어보다 가까이 보이는 과학자나 큰 동물, 기지에 사는 사람이 있으면 그쪽을 노린다. 사람이 탄 말은 언제나 말이 먼저 물린다.
 func _choose_prey(player: Node3D, dist: float) -> void:
 	prey = player
 	var best := minf(dist, sight_range())
-	for s: Creature in Scientist.everyone + Animal.everyone:
+	for s: Creature in Scientist.everyone + Animal.everyone + SettlerBody.everyone:
 		if not s.is_target():
 			continue
 		var d := s.global_position.distance_to(global_position)

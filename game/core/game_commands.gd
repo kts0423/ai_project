@@ -1179,8 +1179,47 @@ func request_trade(player: Node, shop: Node, index: int, times := 1) -> bool:
 	return true
 
 
+## 마을 생존자를 기지로 부른다.
+func request_invite(player: Node, who: Node) -> bool:
+	var home := SettlerSystem.find(get_tree())
+	if home == null or not who is Survivor or who.outpost or not who.visible or not _shop_ok(player, who):
+		return false
+	var why := home.invite_block(who)
+	if why != "":
+		EventBus.notification.emit(why)
+		return false
+	home.invite(who)
+	Sfx.play_ui("craft_done")
+	EventBus.settlers_changed.emit()
+	return true
+
+
+## 기지에 사는 생존자에게 말을 건다: 일 맡기는 창을 연다.
+func request_settler(player: Node, body: Node) -> bool:
+	if not body is SettlerBody or not _shop_ok(player, body):
+		return false
+	body.on_talk()
+	EventBus.settler_opened.emit(body)
+	return true
+
+
+func request_settler_job(player: Node, body: Node, job: String) -> bool:
+	if not body is SettlerBody or not _shop_ok(player, body) or not body.sys.set_job(body.who, job):
+		return false
+	EventBus.notification.emit(L.t("%s: 알았어. %s 맡을게") % [body.who.display_name(), SettlerDB.job_name(job)])
+	return true
+
+
+func request_settler_leave(player: Node, body: Node) -> bool:
+	if not body is SettlerBody or not _shop_ok(player, body):
+		return false
+	body.sys.dismiss(body.who)
+	EventBus.settlers_changed.emit()
+	return true
+
+
 func _shop_ok(player: Node, shop: Node) -> bool:
-	if player == null or not is_instance_valid(shop) or not (shop is Survivor or shop is VendingMachine or shop is Recycler) or not shop.is_inside_tree():
+	if player == null or not is_instance_valid(shop) or not (shop is Survivor or shop is SettlerBody or shop is VendingMachine or shop is Recycler) or not shop.is_inside_tree():
 		return false
 	var center: Vector3 = (shop as Node3D).global_position + Vector3.UP * 1.0
 	if player.get_eye_position().distance_to(center) > float(SurvivorDB.value("talk_range", 3.5)) + 0.8:
@@ -1244,6 +1283,7 @@ func request_sleep(player: Node, piece: Node) -> Dictionary:
 	var start_hp := st.health
 	var slept := 0.0
 	var reason := "max"
+	var settlers := SettlerSystem.find(get_tree())
 	while slept < max_sec:
 		if rd != null and rd.raid_due():
 			reason = "raid"
@@ -1251,6 +1291,8 @@ func request_sleep(player: Node, piece: Node) -> Dictionary:
 		WorldTime.advance(SLEEP_STEP)
 		if fs != null and not fs.sim.machines.is_empty():
 			fs.advance(SLEEP_STEP)
+		if settlers != null:
+			settlers.skip(SLEEP_STEP)
 		st.sleep_tick(SLEEP_STEP, player.gear.felt_temperature(WorldTime.ambient_temperature() + away, comfort))
 		slept += SLEEP_STEP
 		if st.dead:
@@ -1265,6 +1307,8 @@ func request_sleep(player: Node, piece: Node) -> Dictionary:
 	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
 	if cm != null:
 		cm.skip_time(slept)
+	if settlers != null:
+		settlers.end_skip()
 	var hours := slept * 24.0 / float(WorldTime.cfg["time"]["day_length_sec"])
 	player.velocity = Vector3.ZERO
 	res = {"slept": true, "hours": hours, "reason": reason}

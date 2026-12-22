@@ -84,6 +84,11 @@ func has_path() -> bool:
 	return not path.is_empty()
 
 
+## 받은 길이 목표까지 이어지지 않는가(닫힌 문·벽).
+func falls_short() -> bool:
+	return not path.is_empty() and not queued and not in_flight and not _reaches_target
+
+
 ## 이번 프레임에 향할 점. 아직 길이 없으면 제자리(부르는 쪽이 목표로 곧장 간다).
 func next_position(origin: Vector3, delta: float) -> Vector3:
 	_age += delta

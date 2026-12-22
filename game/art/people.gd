@@ -1,5 +1,5 @@
 ## 사람·좀비 모델(assets/models/people): 뼈대 하나와 동작 파일 하나(anims.glb)를 모두가 함께 쓴다.
-## 만드는 법은 tools/art/people(원본: Microsoft Rocketbox, MIT / Quaternius 동작, CC0).
+## 만드는 법은 tools/art/people(원본: Microsoft Rocketbox, MIT / Quaternius 동작, CC0). 일하는 동작 work_*은 make_work_anims.py가 덧붙인다.
 class_name People
 extends RefCounted
 
@@ -7,7 +7,8 @@ const DIR := "res://assets/models/people/%s"
 ## 이 거리(m) 밖에서는 그리지 않는다
 const SEEN := 110.0
 const HAIR_SEEN := 35.0
-const LOOPS := ["z_idle", "z_walk", "z_walk_b", "z_run", "rifle_idle", "rifle_walk", "rifle_run", "rifle_crouch", "pistol_idle", "pistol_walk", "pistol_run", "pistol_crouch", "stand"]
+const LOOPS := ["z_idle", "z_walk", "z_walk_b", "z_run", "rifle_idle", "rifle_walk", "rifle_run", "rifle_crouch", "pistol_idle", "pistol_walk", "pistol_run", "pistol_crouch", "stand",
+	"work_idle", "work_walk", "work_run", "work_carry", "work_chop", "work_low", "work_busy", "work_hammer", "work_lie"]
 
 static var _scenes: Dictionary = {}  # 이름 -> PackedScene(계속 들고 있어야 다시 읽지 않는다)
 static var _library: AnimationLibrary = null
@@ -76,7 +77,7 @@ static func make(id: String, height: float) -> Dictionary:
 	return out
 
 
-## 오른손에 든 물건(손에 드는 모델과 같은 것). hold = "rifle"이나 "pistol"(make_anims.py가 적은 쥔 자리).
+## 오른손에 든 물건(손에 드는 모델과 같은 것). hold = "rifle"이나 "pistol"(make_anims.py가 적은 쥔 자리), "tool"(도끼·망치).
 static func give(skel: Skeleton3D, item_id: String, hold: String) -> MeshInstance3D:
 	var parts := ModelLibrary.held_parts(item_id)
 	if parts.is_empty():
@@ -104,11 +105,15 @@ static func give(skel: Skeleton3D, item_id: String, hold: String) -> MeshInstanc
 
 
 static var _grips: Dictionary = {}
+## 자루가 있는 도구: 자루(모델의 -Z가 머리 쪽)가 주먹을 가로지른다. work_chop·work_hammer의 손과 맞춘 값.
+const TOOL_GRIP := Transform3D(Basis(Vector3(0, 0, -1), Vector3(0, 1, 0), Vector3(1, 0, 0)), Vector3(0.0, 0.085, 0.0))
 
 
 static func _grip(hold: String) -> Transform3D:
 	if _grips.is_empty():
 		_grips = JSON.parse_string(FileAccess.get_file_as_string(DIR % "grips.json"))
+	if hold == "tool":
+		return TOOL_GRIP
 	var g: Array = _grips[hold]
 	return Transform3D(Vector3(g[0], g[1], g[2]), Vector3(g[3], g[4], g[5]), Vector3(g[6], g[7], g[8]), Vector3(g[9], g[10], g[11]))
 

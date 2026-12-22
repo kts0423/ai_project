@@ -1,5 +1,5 @@
 {
-	"_comment": "기지를 키워 가는 목표. 순서대로 하나씩 보인다. chapter = 여기서 새 장이 시작됨. or_built = 이것이 지어져 있으면 이룬 것으로 침. hint의 {액션}은 지금 키 이름으로 바뀜. kind: have_item(item·count 가지고 있기), crafted(recipe 손 제작), equipped(item 들기), looted(가구 뒤지기), built(type 짓기), researched(아무 기술 연구), tier(tier 등급 이상인 건축 부품 count개)",
+	"_comment": "기지를 키워 가는 목표. 순서대로 하나씩 보인다. chapter = 여기서 새 장이 시작됨. or_built = 이것이 지어져 있으면 이룬 것으로 침. hint의 {액션}은 지금 키 이름으로 바뀜. kind: have_item(item·count 가지고 있기), crafted(recipe 손 제작), equipped(item 들기), looted(가구 뒤지기), built(type 짓기), researched(아무 기술 연구), tier(tier 등급 이상인 건축 부품 count개), settlers(기지에 함께 사는 생존자 count명)",
 	"objectives": [
 		{"chapter": "첫날", "id": "wood", "text": "나무 5개 모으기", "hint": "나무를 바라보고 {interact}", "kind": "have_item", "item": "wood", "count": 5},
 		{"id": "stone", "text": "돌 3개 모으기", "hint": "바위를 바라보고 {interact}", "kind": "have_item", "item": "stone", "count": 3},
@@ -19,6 +19,7 @@
 		{"id": "stone_base", "text": "기지를 돌로 강화하기", "hint": "'방어 시설' 연구 후 건축 망치를 들고 우클릭 → 돌 등급", "kind": "tier", "tier": "stone", "count": 6},
 		{"chapter": "스스로 돌아가는 기지", "id": "garden", "text": "텃밭 가꾸기", "hint": "'농사와 물' 연구 후 살림 목록에서 텃밭. 감자를 심고 물 주기", "kind": "built", "type": "garden"},
 		{"id": "places", "text": "볼거리 3곳 발견하기", "hint": "마을 사이의 주유소, 농장, 야영지처럼 작은 곳을 찾아가기. 산불 감시탑이나 등대의 쌍안경으로 둘러보면 지도에 드러남", "kind": "places", "count": 3},
+		{"id": "settler", "text": "생존자를 기지로 부르기", "hint": "마을 건물 앞에 선 생존자와 3번 교환하기 → 기지에 침대를 하나 더 놓고 가까운 보관함에 음식 넣기 → 다시 말을 걸어 부르기", "kind": "settlers", "count": 1},
 		{"id": "gears", "text": "톱니바퀴 4개 찾기", "hint": "마을의 공구함과 버려진 차량, 발전소의 부품 상자에 있음. 안전 거점의 자원 자판기에서도 팖", "kind": "have_item", "item": "gear", "count": 4, "or_built": "workbench_2"},
 		{"id": "bench2", "text": "작업대를 2단계로 키우기", "hint": "톱니바퀴 4, 철판 10, 나무 30을 들고 작업대에서 {interact} → 연구 목록 맨 위", "kind": "built", "type": "workbench_2"},
 		{"id": "power", "text": "전기 만들기", "hint": "'금속 가공' 연구로 발전기, '전기 설비' 연구로 태양광 패널", "kind": "built", "type": "generator", "or_built": "solar_panel"},

@@ -1,5 +1,5 @@
 ## 사람·좀비 모델 확인용 캡처(개발용): 모델이나 동작을 한 줄로 세워 찍는다.
-## 실행: godot --path . res://tools/capture_people.tscn -- --out=/경로 --shots="이름:모델[@동작[@비율[@각도]]],…;이름2:…" [--view=body|face|side]
+## 실행: godot --path . res://tools/capture_people.tscn -- --out=/경로 --shots="이름:모델[@동작[@비율[@각도[@든 도구]]]],…;이름2:…" [--view=body|face|side]
 extends Node3D
 
 
@@ -70,6 +70,8 @@ func _one(parent: Node3D, f: PackedStringArray, at: Vector3) -> void:
 	else:
 		m = People.make(f[0], 1.8)
 	h.add_child(m["root"])
+	if f.size() > 4:
+		People.give(m["skeleton"], f[4], "tool")
 	if f[0].begins_with("z/"):
 		ModelLibrary.attach_zombie_parts(f[0].substr(2), m["root"], m["mesh"], m["skeleton"])
 	(m["mesh"] as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON

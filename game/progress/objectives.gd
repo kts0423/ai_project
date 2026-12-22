@@ -5,7 +5,7 @@ class_name Objectives
 extends Node
 
 const DEFAULT_PATH := "res://data/objectives.json"
-const KINDS := ["have_item", "crafted", "equipped", "looted", "built", "researched", "tier", "comfort", "places"]
+const KINDS := ["have_item", "crafted", "equipped", "looted", "built", "researched", "tier", "comfort", "places", "settlers"]
 
 const V33_PLAN_STEP := 4
 const V59_COUNT := 10  # v0.59까지의 저장은 첫날 목표 10개가 전부였다
@@ -50,6 +50,7 @@ func _ready() -> void:
 	EventBus.tech_unlocked.connect(func(t: String) -> void: _on_event("researched", t))
 	EventBus.structure_upgraded.connect(_on_upgraded)
 	EventBus.place_found.connect(_on_place)
+	EventBus.settlers_changed.connect(_on_settlers)
 	EventBus.came_home.connect(func(_c: float) -> void: _on_comfort())
 	EventBus.structure_built.connect(func(_t: String) -> void: _on_comfort())
 
@@ -185,12 +186,21 @@ func _already_done(o: Dictionary) -> bool:
 			var ps := PlaceSystem.find(get_tree())
 			var gen := ps.current_gen() if ps != null else null
 			return gen == null or gen.places().is_empty() or _places_found() >= int(o["count"])
+		"settlers":
+			var home := SettlerSystem.find(get_tree())
+			return home == null or home.people.size() >= int(o["count"])
 	return false
 
 
 func _places_found() -> int:
 	var ps := PlaceSystem.find(get_tree()) if is_inside_tree() else null
 	return ps.found_count() if ps != null else 0
+
+
+func _on_settlers() -> void:
+	if str(current().get("kind", "")) == "settlers":
+		_check_state()
+		EventBus.objective_changed.emit()
 
 
 func _on_place(_id: String) -> void:

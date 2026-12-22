@@ -39,6 +39,7 @@
 		"build_place": {"files": ["build_place"], "volume_db": -6.0, "pitch_var": 0.08, "max_distance": 30.0},
 		"break": {"files": ["break"], "volume_db": -4.0, "pitch_var": 0.08, "max_distance": 45.0},
 		"door": {"files": ["door"], "volume_db": -8.0, "pitch_var": 0.06, "max_distance": 20.0},
+		"turbine": {"files": ["turbine_loop"], "volume_db": -16.0, "pitch_var": 0.0, "max_distance": 30.0, "loop": true},
 		"generator": {"files": ["generator_loop"], "volume_db": -14.0, "pitch_var": 0.0, "max_distance": 22.0, "loop": true},
 		"pickup": {"files": ["pickup"], "volume_db": -12.0, "pitch_var": 0.05, "ui": true},
 		"ui_click": {"files": ["ui_click"], "volume_db": -10.0, "pitch_var": 0.0, "ui": true},

@@ -37,6 +37,10 @@
 		"spikes": {"name": "가시 울타리", "desc": "닿은 좀비를 다치게 하는 말뚝. 조금씩 닳음", "class": "spikes", "base_hp": 150, "cost": {"wood": {"wood": 12}, "metal": {"scrap_metal": 8}}, "damage": 12.0, "damage_by_tier": {"metal": 20.0}, "interval": 0.5, "wear_per_hit": 8.0},
 		"generator": {"class": "machine", "base_hp": 400, "cost": {"machine": {"scrap_metal": 12, "stone": 10}}},
 		"solar_panel": {"class": "machine", "base_hp": 200, "cost": {"machine": {"metal_plate": 6, "stone": 4}}},
+		"wind_turbine": {"class": "machine", "base_hp": 300, "cost": {"machine": {"metal_plate": 8, "scrap_metal": 12, "wood": 10}}},
+		"battery": {"class": "machine", "base_hp": 200, "cost": {"machine": {"metal_plate": 5, "sulfur": 10, "scrap_metal": 4}}},
+		"light": {"class": "machine", "base_hp": 60, "cost": {"machine": {"scrap_metal": 3}}},
+		"door_opener": {"class": "machine", "base_hp": 120, "cost": {"machine": {"metal_plate": 3, "scrap_metal": 6}}},
 		"power_pole": {"class": "machine", "base_hp": 150, "cost": {"machine": {"wood": 6, "scrap_metal": 2}}},
 		"drill": {"class": "machine", "base_hp": 400, "cost": {"machine": {"scrap_metal": 15, "wood": 10}}},
 		"smelter": {"class": "machine", "base_hp": 450, "cost": {"machine": {"stone": 30, "scrap_metal": 6}}},
@@ -52,5 +56,5 @@
 		"bed": {"class": "machine", "base_hp": 100, "cost": {"machine": {"wood": 12, "cloth": 6}}}
 	},
 	"menu": ["foundation", "foundation_tri", "foundation_steps", "ramp", "wall", "doorway", "window", "wall_frame", "wall_half", "wall_low", "floor", "floor_tri", "floor_frame", "floor_tri_frame", "roof", "roof_tri", "stairs", "stairs_l", "stairs_u", "stairs_spiral", "door", "double_door", "spikes"],
-	"machine_menu": ["workbench", "campfire", "furnace", "storage", "generator", "solar_panel", "power_pole", "drill", "smelter", "assembler", "turret", "conveyor", "radio", "rain_collector", "garden", "bed"]
+	"machine_menu": ["workbench", "campfire", "furnace", "storage", "generator", "solar_panel", "wind_turbine", "battery", "power_pole", "light", "door_opener", "drill", "smelter", "assembler", "turret", "conveyor", "radio", "rain_collector", "garden", "bed"]
 }

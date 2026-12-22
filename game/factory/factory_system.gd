@@ -17,6 +17,18 @@ const SKY_MASK := 1 | 16
 const SKY_RAY := 40.0
 const SKY_CHECK_SEC := 2.0
 const FARM_LOOK_SEC := 0.5
+## 전력 기계 모습(바람개비 방향·배터리 눈금·전등)과 자동문을 살피는 주기
+const POWER_LOOK_SEC := 0.4
+const DOOR_SCAN_SEC := 0.15
+## 실제 빛을 켜는 전등 수(가까운 것부터). 나머지는 갓만 빛난다.
+const REAL_LIGHTS := 6
+const LIGHT_DARKNESS := 0.35
+## 풍력: 이 거리 안에서 옆이 막힌 만큼 바람을 덜 받고, 높은 곳일수록 더 받는다
+const WIND_CLEAR := 8.0
+const WIND_RAYS := 8
+const WIND_LOW := 0.8
+const WIND_HIGH := 1.4
+const WIND_HIGH_Y := 90.0
 
 ## SaveSystem: 건축물(0)보다 나중에 불러온다
 var persist_order := 10
@@ -34,6 +46,10 @@ var _last_pos: Dictionary = {}  # piece id -> 위치(부서진 뒤 내용물 떨
 var _sky_left := 0.0
 var _farm_look_left := 0.0
 var _farm_look: Dictionary = {}  # piece id -> 마지막 모습 키
+var _power_look_left := 0.0
+var _door_left := 0.0
+var _doors: Dictionary = {}  # 자동문 장치 piece id -> 가까운 문 piece id 목록
+var _door_near: Dictionary = {}  # 문 piece id -> 사람이 없어진 뒤 지난 초(0 = 지금 가까이 있음)
 
 
 func _ready() -> void:
@@ -80,6 +96,7 @@ func _on_piece_placed(piece: StructurePiece) -> void:
 		_wires_dirty = true
 		_sky_left = 0.0  # 새 빗물 받이·텃밭(또는 위를 막을 수 있는 것)이 생기면 바로 다시 확인
 		_farm_look_left = 0.0
+		_power_look_left = 0.0
 
 
 func _on_piece_removed(id: int, _collapsed: bool) -> void:
@@ -100,6 +117,7 @@ func detach_machine(id: int) -> Dictionary:
 	_fire_on.erase(id)
 	_last_pos.erase(id)
 	_farm_look.erase(id)
+	_doors.erase(id)
 	_wires_dirty = true
 	return r["contents"]
 
@@ -131,8 +149,11 @@ func _reset_from_pieces() -> void:
 	_fire_on.clear()
 	_last_pos.clear()
 	_farm_look.clear()
+	_doors.clear()
+	_door_near.clear()
 	_sky_left = 0.0
 	_farm_look_left = 0.0
+	_power_look_left = 0.0
 	if _bs != null:
 		var ids := _bs.pieces.keys()
 		ids.sort()
@@ -257,6 +278,21 @@ func rain_now() -> float:
 	return maxf(0.0, float(WorldTime.weather_cfg().get("rain", 0.0)))
 
 
+## 지금 바람 세기 0~1.
+func wind_now() -> float:
+	return WorldTime.wind_strength()
+
+
+## 지금 날씨와 시각으로 계산만 dt초 진행한다(매 프레임, 그리고 잠자는 동안).
+func advance(dt: float) -> void:
+	var dark := WorldTime.darkness() > LIGHT_DARKNESS
+	for id: int in sim.machines:
+		var m: FactorySim.Machine = sim.machines[id]
+		if m.def.has("light"):
+			m.wanted = dark
+	sim.tick(dt, solar_now(), rain_now(), wind_now())
+
+
 func _physics_process(delta: float) -> void:
 	if _wires_dirty:
 		_rebuild_wires()
@@ -266,13 +302,21 @@ func _physics_process(delta: float) -> void:
 	if _sky_left <= 0.0:
 		_sky_left = SKY_CHECK_SEC
 		update_cover()
-	sim.tick(delta, solar_now(), rain_now())
+	advance(delta)
 	_update_turrets(delta)
+	_door_left -= delta
+	if _door_left <= 0.0:
+		_update_doors(DOOR_SCAN_SEC)
+		_door_left = DOOR_SCAN_SEC
 	_update_lamps()
 	_farm_look_left -= delta
 	if _farm_look_left <= 0.0:
 		_farm_look_left = FARM_LOOK_SEC
 		_update_farm_looks()
+	_power_look_left -= delta
+	if _power_look_left <= 0.0:
+		_power_look_left = POWER_LOOK_SEC
+		_update_power_looks()
 	for lid: int in _views:
 		var l: FactorySim.Link = sim.links.get(lid)
 		if l != null:
@@ -289,7 +333,10 @@ func _update_lamps() -> void:
 		if p != null:
 			p.set_lamp(lamp_color(m.status))
 			if m.type == "generator":
-				_set_hum(p, m.status == "working")
+				_set_hum(p, m.status == "working", "generator", 0.8)
+			elif bool(m.def.get("wind", false)):
+				_set_hum(p, m.status == "working", "turbine", PowerLook.HUB_HEIGHT)
+			_power_look_left = 0.0
 	for id: int in sim.machines:
 		var m: FactorySim.Machine = sim.machines[id]
 		if sim.is_burner(m):
@@ -301,13 +348,20 @@ func _update_lamps() -> void:
 					p.set_fire(on)
 
 
-## 빗물 받이·텃밭마다 위로 광선을 쏴서 지붕(바닥·건물·바위 등)에 가렸는지 정한다.
+## 빗물 받이·텃밭마다 위로 광선을 쏴서 지붕(바닥·건물·바위 등)에 가렸는지 정한다. 풍력 발전기의 자리와 자동문 장치 곁의 문도 함께 살핀다.
 func update_cover() -> void:
 	if not is_inside_tree():
 		return
 	var space := get_world_3d().direct_space_state
 	for id: int in sim.machines:
 		var m: FactorySim.Machine = sim.machines[id]
+		if bool(m.def.get("wind", false)):
+			m.site = _wind_site(m, space)
+			continue
+		if m.def.has("door_opener"):
+			_doors[id] = _doors_near(m)
+			m.wanted = not (_doors[id] as Array).is_empty()
+			continue
 		if not (m.def.has("rain") or m.def.has("garden")):
 			continue
 		var p := machine_piece(id)
@@ -316,6 +370,107 @@ func update_cover() -> void:
 		var from := p.global_position + Vector3.UP * (MachineDB.size_of(m.type).y + 0.05)
 		var q := PhysicsRayQueryParameters3D.create(from, from + Vector3.UP * SKY_RAY, SKY_MASK, [p.get_rid()])
 		m.covered = not space.intersect_ray(q).is_empty()
+
+
+## 풍력 발전기가 놓인 자리의 바람: 높을수록 세고, 바람개비 높이에서 둘레가 막힌 만큼 약하다. 위가 막히면 거의 돌지 않는다.
+func _wind_site(m: FactorySim.Machine, space: PhysicsDirectSpaceState3D) -> float:
+	var p := machine_piece(m.id)
+	if p == null or not p.is_inside_tree():
+		return 1.0
+	var hub := p.global_position + Vector3.UP * PowerLook.HUB_HEIGHT
+	var open := 0
+	for i in WIND_RAYS:
+		var dir := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / WIND_RAYS)
+		if space.intersect_ray(PhysicsRayQueryParameters3D.create(hub, hub + dir * WIND_CLEAR, SKY_MASK, [p.get_rid()])).is_empty():
+			open += 1
+	var high := lerpf(WIND_LOW, WIND_HIGH, clampf(p.global_position.y / WIND_HIGH_Y, 0.0, 1.0))
+	if not space.intersect_ray(PhysicsRayQueryParameters3D.create(hub, hub + Vector3.UP * SKY_RAY, SKY_MASK, [p.get_rid()])).is_empty():
+		return 0.1
+	return high * lerpf(0.3, 1.0, float(open) / WIND_RAYS)
+
+
+# --- 자동문 ---
+
+func _doors_near(m: FactorySim.Machine) -> Array:
+	var out: Array = []
+	var reach := float(m.def["door_opener"]["reach"])
+	for id: int in _bs.pieces:
+		var p: StructurePiece = _bs.pieces[id]
+		if p.is_door() and p.global_position.distance_to(m.pos) <= reach:
+			out.append(id)
+	return out
+
+
+## 전기가 들어온 장치 곁의 문: 사람이 다가오면 열고, 멀어지고 close_after초 뒤 닫는다.
+## 다가온 순간과 떠난 순간에만 움직이므로, 곁에 선 채 손으로 닫으면 그대로 닫혀 있다.
+func _update_doors(dt: float) -> void:
+	var player := get_tree().get_first_node_in_group("player") as Player
+	for id: int in _doors:
+		var m: FactorySim.Machine = sim.machines.get(id)
+		if m == null or m.status != "watching":
+			continue
+		var spec: Dictionary = m.def["door_opener"]
+		for door_id: int in _doors[id]:
+			var door := machine_piece(door_id)
+			if door == null:
+				continue
+			var near := player != null and not player.stats.dead and _is_near_door(player.global_position, door.global_position, float(spec["sense"]))
+			if near:
+				if not _door_near.has(door_id):
+					_move_door(door, true)
+				_door_near[door_id] = 0.0
+			elif _door_near.has(door_id):
+				_door_near[door_id] += dt
+				if _door_near[door_id] >= float(spec["close_after"]):
+					_door_near.erase(door_id)
+					_move_door(door, false)
+
+
+static func _is_near_door(who: Vector3, door: Vector3, sense: float) -> bool:
+	return Vector2(who.x - door.x, who.z - door.z).length() <= sense and absf(who.y - door.y) < 2.2
+
+
+func _move_door(door: StructurePiece, open: bool) -> void:
+	if door.is_open == open:
+		return
+	door.set_open(open)
+	EventBus.noise_emitted.emit(door.global_position, 3.0)
+	Sfx.play("door", door.global_position + Vector3.UP)
+	_power_look_left = 0.0
+
+
+# --- 전력 기계 모습 ---
+
+func _update_power_looks() -> void:
+	var wind := wind_now()
+	var toward := WorldTime.wind_direction()
+	var lamps: Array = []  # [거리², 기계, 모습]
+	var cam := get_viewport().get_camera_3d()
+	var eye := cam.global_position if cam != null else Vector3.ZERO
+	for id: int in sim.machines:
+		var m: FactorySim.Machine = sim.machines[id]
+		var p := machine_piece(id)
+		if p == null or p.power_look == null:
+			continue
+		var look := p.power_look
+		match look.kind:
+			"wind_turbine":
+				look.set_wind(clampf(wind * m.site, 0.0, 1.0) if m.enabled else 0.0, toward)
+			"battery":
+				look.set_charge(sim.charge_ratio(m))
+			"door_opener":
+				var opened := (_doors.get(id, []) as Array).any(func(d: int) -> bool: return _door_near.has(d))
+				look.set_eye(m.status == "watching", opened)
+			"light":
+				lamps.append([p.global_position.distance_squared_to(eye), m, look])
+	lamps.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var real := 0
+	for e: Array in lamps:
+		var m: FactorySim.Machine = e[1]
+		var power := m.power if m.enabled and m.wanted else 0.0
+		(e[2] as PowerLook).set_light(power, real < REAL_LIGHTS, float(m.def["light"]["range"]), float(m.def["light"]["energy"]))
+		if power > 0.0:
+			real += 1
 
 
 ## 텃밭(심은 것·자람·물기·거둘 것)과 빗물 받이(찬 정도) 모습을 상태에 맞춘다(바뀐 것만).
@@ -344,15 +499,15 @@ func _update_farm_looks() -> void:
 			_farm_look[id] = key
 
 
-## 돌아가는 발전기 소음(반복 소리를 기계에 붙여 두고 켜고 끈다).
-func _set_hum(p: StructurePiece, on: bool) -> void:
+## 돌아가는 발전기·바람개비 소음(반복 소리를 기계에 붙여 두고 켜고 끈다).
+func _set_hum(p: StructurePiece, on: bool, sound: String, height: float) -> void:
 	var hum: AudioStreamPlayer3D = p.get_node_or_null("Hum")
 	if hum == null:
 		if not on:
 			return
-		hum = Sfx.loop_at("generator", p)
+		hum = Sfx.loop_at(sound, p)
 		hum.name = "Hum"
-		hum.position = Vector3(0, 0.8, 0)
+		hum.position = Vector3(0, height, 0)
 	if on and not hum.playing:
 		hum.play()
 	elif not on and hum.playing:
@@ -361,9 +516,9 @@ func _set_hum(p: StructurePiece, on: bool) -> void:
 
 static func lamp_color(status: String) -> Color:
 	match status:
-		"working", "ready", "listening", "growing", "collecting":
+		"working", "ready", "listening", "growing", "collecting", "watching", "charging", "full", "discharging":
 			return Color(0.2, 0.9, 0.3)
-		"no_power", "no_fuel", "no_ammo":
+		"no_power", "no_fuel", "no_ammo", "empty", "no_door":
 			return Color(0.95, 0.2, 0.15)
 		"off", "":
 			return Color(0.3, 0.3, 0.3)
@@ -393,7 +548,7 @@ func _rebuild_wires() -> void:
 
 func _wire_point(m: FactorySim.Machine) -> Vector3:
 	var h := MachineDB.size_of(m.type).y
-	return m.pos + Vector3.UP * (h - 0.15 if m.type == "power_pole" else h)
+	return m.pos + Vector3.UP * (h - 0.15 if m.type == "power_pole" else float(m.def.get("wire_y", h)))
 
 
 # --- 포탑 ---
@@ -486,6 +641,8 @@ func short_status(id: int) -> String:
 		return ""
 	if m.def.has("capacity"):
 		return L.t("물건 %d/%d") % [FactorySim._total(m.inputs), int(m.def["capacity"])]
+	if m.def.has("battery"):
+		return "%d%% · %s" % [roundi(sim.charge_ratio(m) * 100.0), FactorySim.status_text(m.status)]
 	return FactorySim.status_text(m.status)
 
 
@@ -508,8 +665,20 @@ func panel_info(id: int, inv: Inventory, tech: TechState = null) -> Dictionary:
 	var net := sim.network_of(m)
 	if net != null:
 		lines.append(L.t("전력망: 공급 %dW / 사용 %dW%s") % [roundi(net.supply), roundi(net.demand), "" if net.satisfaction >= 0.999 else L.t(" (부족 %d%%)") % roundi(net.satisfaction * 100.0)])
-	if m.def.has("power_out"):
+		if net.capacity > 0.0:
+			lines.append(_storage_text(net))
+	if bool(m.def.get("wind", false)):
+		lines.append(L.t("발전량: 지금 %dW (최대 %dW) · 바람 %d%%") % [roundi(sim.free_output(m, 0.0, wind_now())) if m.enabled else 0, int(m.def["power_out"]), roundi(wind_now() * 100.0)])
+		lines.append(L.t("이 자리: 바람 %d%% 받음 · 높고 둘레가 트일수록 좋음") % roundi(m.site * 100.0))
+	elif m.def.has("power_out"):
 		lines.append(L.t("발전량: %dW%s") % [int(m.def["power_out"]), L.t(" (햇빛에 따라)") if bool(m.def.get("solar", false)) else ""])
+	if m.def.has("battery"):
+		lines.append(L.t("이 배터리: %d%% 참 · 한꺼번에 최대 %dW") % [roundi(sim.charge_ratio(m) * 100.0), int(m.def["battery"]["rate"])])
+		lines.append(L.t("햇빛과 바람에서 쓰고 남은 전기만 모읍니다"))
+	if m.def.has("door_opener"):
+		lines.append(L.t("맡은 문: %d개(%.1fm 안) · 전기가 끊기면 손으로 여닫습니다") % [(_doors.get(id, []) as Array).size(), float(m.def["door_opener"]["reach"])])
+	if m.def.has("light"):
+		lines.append(L.t("어두워지면 저절로 켜집니다 · 밝히는 거리 %dm") % int(m.def["light"]["range"]))
 	if m.def.has("power_in"):
 		lines.append(L.t("필요 전력: %dW") % int(m.def["power_in"]))
 	if m.def.has("fuel"):
@@ -593,6 +762,16 @@ func panel_info(id: int, inv: Inventory, tech: TechState = null) -> Dictionary:
 	if m.type != "power_pole" and not m.def.has("capacity"):
 		actions.append({"label": L.t("끄기") if m.enabled else L.t("켜기"), "kind": "toggle"})
 	return {"title": title, "lines": lines, "actions": actions}
+
+
+## 전력망의 배터리: 모은 정도와, 지금대로면 얼마나 버티는지(또는 언제 가득 차는지).
+static func _storage_text(net: FactorySim.Network) -> String:
+	var text := L.t("모아 둔 전기: %d%%") % roundi(100.0 * net.stored / net.capacity)
+	if net.flow < -0.5:
+		text += L.t(" · 지금대로면 %s 버팀") % _clock(net.stored / -net.flow)
+	elif net.flow > 0.5:
+		text += L.t(" · %s 뒤 가득") % _clock((net.capacity - net.stored) / net.flow)
+	return text
 
 
 ## 초 → "m:ss"

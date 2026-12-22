@@ -32,6 +32,8 @@ var garden_soil: MeshInstance3D
 var garden_plants: Node3D
 var garden_harvest: Node3D
 var collector_gauge: Node3D
+## 풍력 발전기·배터리·전등·자동문 장치의 겉모습
+var power_look: PowerLook
 var _model_parts: Array[MeshInstance3D] = []
 var _shapes: Array[CollisionShape3D] = []
 var _meshes: Array[MeshInstance3D] = []
@@ -355,6 +357,16 @@ func _build_machine_visual() -> void:
 			_build_fire(Vector3(0, sz.y * 0.6, 0), Vector3(0, sz.y + 0.5, 0))
 		elif type == "rain_collector":
 			_build_collector(sz)
+		return
+	power_look = PowerLook.make(type, sz)
+	if power_look != null:
+		for mi in _meshes:
+			mi.visible = false
+		add_child(power_look)
+		if grounded:
+			var base := BoxMesh.new()
+			base.size = Vector3(maxf(sz.x, 0.24) + 0.04, 0.6, maxf(sz.z, 0.24) + 0.04)
+			_detail(base, Transform3D(Basis(), Vector3(0, -0.29, 0)), dark)
 		return
 	if grounded:
 		# 땅에 놓인 기계: 경사진 곳에서 바닥 틈이 보이지 않게 받침을 땅속까지

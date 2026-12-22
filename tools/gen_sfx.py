@@ -641,6 +641,20 @@ def cloth_hit():
 GEAR_SOUNDS = {"gear_cloth": gear_cloth, "gear_metal": gear_metal, "armor_hit": armor_hit, "cloth_hit": cloth_hit}
 
 
+# --- 전력 기계(v0.38) ---
+
+def turbine_loop():
+    """바람개비가 바람을 가르는 소리: 날개 셋이 1초에 두 번쯤 스치고, 낮은 기계음이 깔린다."""
+    d = 3.0
+    t = t_axis(d)
+    swish = fft_filter(noise(d), 180, 1100) * np.maximum(0.0, np.sin(2 * np.pi * 2.0 * t)) ** 2
+    hum = 0.12 * np.sin(2 * np.pi * 60 * t) + 0.06 * np.sin(2 * np.pi * 120 * t)
+    return make_loop(normalize(swish) + hum)
+
+
+POWER_LOOPS = {"turbine_loop": turbine_loop}
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     for name, fn in SOUNDS.items():
@@ -661,6 +675,8 @@ def main():
         write(name, fn(), peak=0.6, loop=True)
     for name, fn in GEAR_SOUNDS.items():
         write(name, fn())
+    for name, fn in POWER_LOOPS.items():
+        write(name, fn(), peak=0.6, loop=True)
     total = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT) if f.endswith(".wav"))
     print("wrote %d sounds, %.1f KB" % (len(SOUNDS) + len(LOOPS) + len(WEAPON_SOUNDS) + len(WEAPON2_SOUNDS) + len(SPECIAL_SOUNDS), total / 1024))
 

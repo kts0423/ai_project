@@ -64,6 +64,10 @@ func _validate(id: String, m: Dictionary) -> PackedStringArray:
 		for item: String in dd:
 			if not ItemDB.has_item(item) or float(dd[item]) <= 0.0:
 				e.append("%s: %s의 잘못된 아이템 %s" % [id, dict_key, item])
+	if m.has("battery"):
+		for k: String in ["capacity", "rate"]:
+			if float(m["battery"].get(k, 0.0)) <= 0.0:
+				e.append("%s: battery.%s는 0보다 커야 함" % [id, k])
 	if m.has("produce") and not m.has("cycle"):
 		e.append("%s: produce에는 cycle 필요" % id)
 	if m.has("ammo") and not ItemDB.has_item(str(m["ammo"])):

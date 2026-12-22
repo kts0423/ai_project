@@ -22,6 +22,7 @@
 				"wet": false,
 				"zombie_sight": 1.0,
 				"zombie_hearing": 1.0,
+				"wind": 0.35,
 				"min_sec": 180,
 				"max_sec": 480,
 				"next": {
@@ -39,6 +40,7 @@
 				"wet": false,
 				"zombie_sight": 1.0,
 				"zombie_hearing": 1.0,
+				"wind": 0.5,
 				"min_sec": 120,
 				"max_sec": 360,
 				"next": {
@@ -57,6 +59,7 @@
 				"wet": false,
 				"zombie_sight": 0.55,
 				"zombie_hearing": 1.1,
+				"wind": 0.12,
 				"min_sec": 90,
 				"max_sec": 240,
 				"next": {
@@ -74,6 +77,7 @@
 				"rain": 1.0,
 				"zombie_sight": 0.8,
 				"zombie_hearing": 0.7,
+				"wind": 0.65,
 				"min_sec": 120,
 				"max_sec": 300,
 				"next": {
@@ -92,6 +96,7 @@
 				"rain": 1.6,
 				"zombie_sight": 0.7,
 				"zombie_hearing": 0.5,
+				"wind": 1.0,
 				"min_sec": 60,
 				"max_sec": 180,
 				"next": {

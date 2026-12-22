@@ -297,6 +297,22 @@ func _selfcheck_farm() -> String:
 	return "OK(rain_water %d in %ds, potato x%d in %ds)" % [water, roundi(per), potatoes, roundi(grow)]
 
 
+## 전력 저장 점검(계산만): 바람이 남기면 배터리가 차고, 바람이 멎으면 배터리로 버티는가.
+func _selfcheck_power() -> String:
+	var sim := FactorySim.new()
+	sim.add_machine(1, "wind_turbine", Vector3.ZERO)
+	var b := sim.add_machine(2, "battery", Vector3(2, 0, 0))
+	var lamp := sim.add_machine(3, "light", Vector3(4, 0, 0))
+	for i in 100:
+		sim.tick(1.0, 0.0, 0.0, 1.0)
+	var stored := b.charge
+	for i in 20:
+		sim.tick(1.0, 0.0, 0.0, 0.0)
+	if stored <= 0.0 or b.charge >= stored or lamp.power < 0.999:
+		return "FAIL(charge %.0f -> %.0f, lamp %.2f)" % [stored, b.charge, lamp.power]
+	return "OK(stored %d in 100s, lamp on without wind)" % roundi(stored)
+
+
 ## 입력 배치 점검: 게임패드 기본 배치, 메뉴용 A/B, 바꾼 키 수.
 func _selfcheck_input() -> String:
 	var pad := 0
@@ -373,6 +389,7 @@ func _run_selfcheck() -> void:
 	var buildings_result := _selfcheck_buildings()
 	var endgame_result := _selfcheck_endgame()
 	var farm_result := _selfcheck_farm()
+	var power_result := _selfcheck_power()
 	var lines: PackedStringArray = [
 		"engine=%s" % Engine.get_version_info()["string"],
 		"scene=open_world",
@@ -403,6 +420,7 @@ func _run_selfcheck() -> void:
 		"buildings_look=%s" % buildings_result,
 		"endgame=%s" % endgame_result,
 		"farm=%s" % farm_result,
+		"power=%s" % power_result,
 		"audio=%s" % ("OK(%d sounds)" % Sfx.cfg.get("sounds", {}).size() if Sfx.validate().is_empty() else "FAIL(%s)" % ", ".join(Sfx.validate())),
 		"native=%s" % NativeStatus.describe(),
 		"dev=%s" % ("on" if DevMode.enabled() else "off"),  # 시험용 기능(F7 등). 출시 실행은 off, -- --dev면 on
@@ -411,7 +429,7 @@ func _run_selfcheck() -> void:
 	var ok: bool = player.is_on_floor() and ItemDB.get_all_ids().size() > 0 \
 		and ItemDB.load_errors.is_empty() and CraftingDB.load_errors.is_empty() and LootDB.load_errors.is_empty() \
 		and StructureDB.load_errors.is_empty() and build_result.begins_with("OK") \
-		and MachineDB.load_errors.is_empty() and factory_result.begins_with("OK") and raid_result.begins_with("OK") and Sfx.validate().is_empty() and art_result.begins_with("OK") and progress_result.begins_with("OK") and input_result.begins_with("OK") and lang_result.begins_with("OK") and world_result.begins_with("OK") and lamps_result.begins_with("OK") and grass_result.begins_with("OK") and music_result.begins_with("OK") and survivors_result.begins_with("OK") and buildings_result.begins_with("OK") and endgame_result.begins_with("OK") and farm_result.begins_with("OK") \
+		and MachineDB.load_errors.is_empty() and factory_result.begins_with("OK") and raid_result.begins_with("OK") and Sfx.validate().is_empty() and art_result.begins_with("OK") and progress_result.begins_with("OK") and input_result.begins_with("OK") and lang_result.begins_with("OK") and world_result.begins_with("OK") and lamps_result.begins_with("OK") and grass_result.begins_with("OK") and music_result.begins_with("OK") and survivors_result.begins_with("OK") and buildings_result.begins_with("OK") and endgame_result.begins_with("OK") and farm_result.begins_with("OK") and power_result.begins_with("OK") \
 		and chunks.chunks.size() >= 9 and nav_ok and spawner.active_count() > 0 and buildings > 0
 	lines.append("RESULT=%s" % ("PASS" if ok else "FAIL"))
 	var text := "\n".join(lines)

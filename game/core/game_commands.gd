@@ -794,7 +794,7 @@ func request_sleep(player: Node, piece: Node) -> Dictionary:
 			break
 		WorldTime.advance(SLEEP_STEP)
 		if fs != null and not fs.sim.machines.is_empty():
-			fs.sim.tick(SLEEP_STEP, fs.solar_now(), fs.rain_now())
+			fs.advance(SLEEP_STEP)
 		st.sleep_tick(SLEEP_STEP, player.gear.felt_temperature(WorldTime.ambient_temperature() + away, comfort))
 		slept += SLEEP_STEP
 		if st.dead:

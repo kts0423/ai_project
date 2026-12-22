@@ -1,0 +1,249 @@
+## 전력 기계의 겉모습(풍력 발전기·배터리·전등·자동문 장치). StructurePiece에 붙고, FactorySystem이 상태가 바뀔 때 show_state로 알린다.
+## 모양은 모두 단순 도형으로 만든다. 충돌은 data/machines.json의 size 상자.
+class_name PowerLook
+extends Node3D
+
+const KINDS := ["wind_turbine", "battery", "light", "door_opener"]
+const HUB_HEIGHT := 6.7
+const BLADE_LENGTH := 2.5
+const BLADES := 3
+## 바람이 가장 셀 때 1초에 도는 각(라디안)
+const FULL_SPIN := 5.2
+const SPIN_UP := 0.6  # 1초에 이만큼 빨라지거나 느려짐
+const GAUGE_CELLS := 5
+const STEEL := Color(0.62, 0.66, 0.69)
+const DARK := Color(0.17, 0.18, 0.19)
+const WARM := Color(1.0, 0.86, 0.62)
+
+var kind := ""
+## 풍력: 도는 부분과 바람을 보는 머리
+var rotor: Node3D
+var nacelle: Node3D
+var spin := 0.0
+var spin_goal := 0.0
+## 배터리: 충전된 만큼 켜지는 칸
+var gauge: Array[MeshInstance3D] = []
+var gauge_on := 0
+## 전등: 실제 빛(가까운 몇 개만 켠다)과 빛나는 갓
+var bulb: MeshInstance3D
+var glow: OmniLight3D
+var lit := false
+## 자동문 장치: 사람을 보는 눈
+var eye: MeshInstance3D
+
+static var _mats: Dictionary = {}
+
+
+static func make(type: String, size: Vector3) -> PowerLook:
+	if not KINDS.has(type):
+		return null
+	var look := PowerLook.new()
+	look.name = "PowerLook"
+	look.kind = type
+	match type:
+		"wind_turbine": look._build_turbine()
+		"battery": look._build_battery(size)
+		"light": look._build_light(size)
+		"door_opener": look._build_opener(size)
+	return look
+
+
+## 엔진은 _process가 있으면 트리에 들어올 때 저절로 켠다. 도는 날개가 있을 때만 필요하다.
+func _ready() -> void:
+	set_process(rotor != null)
+
+
+static func _mat(c: Color, glow_energy := 0.0) -> StandardMaterial3D:
+	var key := "%s|%.1f" % [c.to_html(), glow_energy]
+	if not _mats.has(key):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = c
+		m.roughness = 0.6
+		m.metallic = 0.3 if c == STEEL else 0.0
+		if glow_energy > 0.0:
+			m.emission_enabled = true
+			m.emission = c
+			m.emission_energy_multiplier = glow_energy
+		_mats[key] = m
+	return _mats[key]
+
+
+func _part(mesh: Mesh, at: Transform3D, color: Color, parent: Node3D = null) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.transform = at
+	mi.material_override = _mat(color)
+	(parent if parent != null else self).add_child(mi)
+	return mi
+
+
+static func _box(x: float, y: float, z: float) -> BoxMesh:
+	var b := BoxMesh.new()
+	b.size = Vector3(x, y, z)
+	return b
+
+
+static func _rod(top: float, bottom: float, height: float, sides := 12) -> CylinderMesh:
+	var c := CylinderMesh.new()
+	c.top_radius = top
+	c.bottom_radius = bottom
+	c.height = height
+	c.radial_segments = sides
+	c.rings = 1
+	return c
+
+
+static func _at(x: float, y: float, z: float, basis_ := Basis.IDENTITY) -> Transform3D:
+	return Transform3D(basis_, Vector3(x, y, z))
+
+
+# ---------------------------------------------------------------- 풍력 발전기
+
+func _build_turbine() -> void:
+	_part(_box(1.0, 0.24, 1.0), _at(0, 0.12, 0), DARK)
+	_part(_rod(0.1, 0.2, HUB_HEIGHT - 0.2), _at(0, HUB_HEIGHT * 0.5, 0), STEEL)
+	for a in 4:  # 밑동 버팀
+		var turn := Basis(Vector3.UP, a * PI * 0.5)
+		_part(_box(0.05, 0.9, 0.05), Transform3D(turn * Basis(Vector3.RIGHT, 0.5), turn * Vector3(0, 0.55, 0.36)), STEEL)
+	nacelle = Node3D.new()
+	nacelle.position.y = HUB_HEIGHT
+	add_child(nacelle)
+	_part(_box(0.32, 0.34, 0.86), _at(0, 0, 0.16), STEEL, nacelle)
+	_part(_box(0.03, 0.44, 0.5), _at(0, 0.1, 0.8), Color(0.72, 0.29, 0.2), nacelle)  # 꼬리 날개
+	rotor = Node3D.new()
+	rotor.position.z = -0.4
+	nacelle.add_child(rotor)
+	var cone := _rod(0.02, 0.17, 0.3)
+	_part(cone, Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3(0, 0, -0.1)), DARK, rotor)
+	var blade := _blade_mesh()
+	for i in BLADES:
+		_part(blade, Transform3D(Basis(Vector3.BACK, TAU * i / BLADES), Vector3.ZERO), Color(0.86, 0.87, 0.85), rotor)
+
+
+## 뿌리는 넓고 끝은 좁으며 살짝 비틀린 날개 하나(+Y로 뻗음). 모든 풍력 발전기가 함께 쓴다.
+static func _blade_mesh() -> ArrayMesh:
+	if _mats.has("blade"):
+		return _mats["blade"]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	var rings: Array = []
+	for i in 5:
+		var k := i / 4.0
+		var chord := lerpf(0.52, 0.16, k) if i > 0 else 0.16
+		var twist := Basis(Vector3.UP, lerpf(0.6, 0.12, k))
+		var y := lerpf(0.1, BLADE_LENGTH, k)
+		var ring: Array[Vector3] = []
+		for c: Vector2 in [Vector2(-0.35, 0.0), Vector2(0.0, -0.09), Vector2(0.65, 0.0), Vector2(0.0, 0.09)]:
+			ring.append(twist * Vector3(c.x * chord, 0, c.y * chord) + Vector3.UP * y)
+		rings.append(ring)
+	for i in 4:
+		for j in 4:
+			var a: Vector3 = rings[i][j]
+			var b: Vector3 = rings[i][(j + 1) % 4]
+			var c: Vector3 = rings[i + 1][(j + 1) % 4]
+			var d: Vector3 = rings[i + 1][j]
+			for v: Vector3 in [a, c, b, a, d, c]:
+				st.add_vertex(v)
+	for v: int in [0, 2, 1, 0, 3, 2]:
+		st.add_vertex(rings[4][v])
+	st.generate_normals()
+	_mats["blade"] = st.commit()
+	return _mats["blade"]
+
+
+## 바람이 부는 쪽(world)을 보고, strength(0~1)만큼 돈다.
+func set_wind(strength: float, toward: Vector3) -> void:
+	if rotor == null:
+		return
+	spin_goal = strength * FULL_SPIN
+	if toward.length_squared() > 0.001:
+		# 로터(-Z)가 바람이 불어오는 쪽을 본다
+		nacelle.global_basis = Basis.looking_at(-toward.normalized(), Vector3.UP)
+	if absf(spin - spin_goal) > 0.01 or spin > 0.01:
+		set_process(true)
+
+
+func _process(delta: float) -> void:
+	spin = move_toward(spin, spin_goal, SPIN_UP * FULL_SPIN * 0.3 * delta)
+	rotor.rotate_z(spin * delta)
+	if spin <= 0.01 and spin_goal <= 0.01:
+		set_process(false)
+
+
+# ---------------------------------------------------------------- 배터리
+
+func _build_battery(sz: Vector3) -> void:
+	for x: float in [-0.3, 0.0, 0.3]:  # 전지 세 개가 든 상자
+		_part(_box(0.27, sz.y * 0.72, sz.z * 0.8), _at(x * sz.x, sz.y * 0.5, 0), Color(0.24, 0.27, 0.31))
+		_part(_rod(0.035, 0.035, 0.08, 8), _at(x * sz.x, sz.y + 0.02, sz.z * 0.2), Color(0.72, 0.5, 0.25))
+	_part(_box(sz.x * 0.86, 0.04, 0.05), _at(0, sz.y + 0.05, sz.z * 0.2), Color(0.72, 0.5, 0.25))
+	_part(_box(sz.x * 0.5, 0.2, 0.03), _at(0, sz.y * 0.55, -sz.z * 0.5 - 0.015), DARK)
+	for i in GAUGE_CELLS:
+		var cell := _part(_box(sz.x * 0.075, 0.13, 0.02), _at((i - 2) * sz.x * 0.092, sz.y * 0.55, -sz.z * 0.5 - 0.035), DARK)
+		cell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		gauge.append(cell)
+	gauge_on = -1
+	set_charge(0.0)
+
+
+## 충전된 비율만큼 칸을 켠다. 조금이라도 있으면 첫 칸은 켜지고, 가득 차야 다섯 칸.
+func set_charge(ratio: float) -> void:
+	var on := 0 if ratio <= 0.001 else clampi(1 + floori(ratio * (GAUGE_CELLS - 1) + 0.02), 1, GAUGE_CELLS)
+	if on == gauge_on:
+		return
+	gauge_on = on
+	var c := Color(0.95, 0.3, 0.2) if on == 1 else (Color(0.95, 0.75, 0.25) if on == 2 else Color(0.35, 0.9, 0.45))
+	for i in gauge.size():
+		gauge[i].material_override = _mat(c, 1.4) if i < on else _mat(Color(0.1, 0.11, 0.12))
+
+
+# ---------------------------------------------------------------- 전등
+
+func _build_light(sz: Vector3) -> void:
+	_part(_rod(0.16, 0.2, 0.08), _at(0, 0.04, 0), DARK)
+	_part(_rod(0.04, 0.05, sz.y - 0.2), _at(0, sz.y * 0.5, 0), STEEL)
+	_part(_rod(0.08, 0.3, 0.18), _at(0, sz.y - 0.02, 0), DARK)
+	var b := SphereMesh.new()
+	b.radius = 0.13
+	b.height = 0.26
+	b.radial_segments = 12
+	b.rings = 6
+	bulb = _part(b, _at(0, sz.y - 0.14, 0), Color(0.75, 0.74, 0.7))
+	bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	glow = OmniLight3D.new()
+	glow.position.y = sz.y - 0.24
+	glow.light_color = WARM
+	glow.light_energy = 0.0
+	glow.shadow_enabled = false
+	glow.visible = false
+	add_child(glow)
+
+
+## power 0~1 = 받은 전기(모자라면 어둡다). real = 실제 빛까지 켤지(멀리 있는 것은 갓만 빛난다).
+func set_light(power: float, real: bool, reach: float, energy: float) -> void:
+	lit = power > 0.05
+	bulb.material_override = _mat(WARM, 3.0 if power > 0.6 else 1.2) if lit else _mat(Color(0.75, 0.74, 0.7))
+	glow.visible = lit and real
+	glow.omni_range = reach
+	glow.light_energy = energy * power
+
+
+# ---------------------------------------------------------------- 자동문 장치
+
+func _build_opener(sz: Vector3) -> void:
+	_part(_box(0.2, 0.05, 0.2), _at(0, 0.025, 0), DARK)
+	_part(_box(0.07, sz.y - 0.24, 0.07), _at(0, (sz.y - 0.2) * 0.5, 0), STEEL)
+	_part(_box(sz.x, 0.24, sz.z), _at(0, sz.y - 0.12, 0), Color(0.83, 0.62, 0.2))
+	var lens := SphereMesh.new()
+	lens.radius = 0.075
+	lens.height = 0.15
+	lens.radial_segments = 10
+	lens.rings = 5
+	eye = _part(lens, _at(0, sz.y - 0.12, -sz.z * 0.5), DARK)
+	eye.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## 눈 색: 꺼짐 검정, 살피는 중 파랑, 문을 연 동안 초록.
+func set_eye(working: bool, sees: bool) -> void:
+	eye.material_override = _mat(DARK) if not working else _mat(Color(0.3, 0.9, 0.4) if sees else Color(0.3, 0.6, 1.0), 2.0)

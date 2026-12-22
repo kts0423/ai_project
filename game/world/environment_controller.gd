@@ -75,6 +75,7 @@ func apply_now() -> void:
 		sky_mat.sky_top_color = DAY_SKY_TOP.lerp(NIGHT_SKY_TOP, dark) * lerpf(1.0, light_mul, 0.5)
 		sky_mat.sky_horizon_color = DAY_SKY_HORIZON.lerp(NIGHT_SKY_HORIZON, dark) * lerpf(1.0, light_mul, 0.5)
 		sky_mat.ground_horizon_color = sky_mat.sky_horizon_color
+	Grass.material().set_shader_parameter("wind", lerpf(0.08, 0.34, WorldTime.wind_strength()))
 	if rain != null:
 		var wet := WorldTime.is_wet()
 		rain.emitting = wet and rain_amount > 0

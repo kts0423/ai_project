@@ -1173,6 +1173,16 @@ func open_panel(type: String) -> bool:
 
 ## 열린 기계 창에서 kind·물건이 맞는 줄을 두 번 눌러 쓴다.
 func panel_do(kind: String, item: String) -> bool:
+	if hud.storage_panel.visible:  # 보관함 창은 목록 둘과 단추
+		if kind == "insert_all":
+			return await click_button("모두 넣기")
+		var list: ItemList = hud.storage_panel.store_list if kind == "take" else hud.storage_panel.bag_list
+		for i in list.item_count:
+			if list.get_item_metadata(i) == item:
+				await pick_row(list, item)
+				await wait(4)
+				return true
+		return false
 	for i in hud._mach_actions.size():
 		var a: Dictionary = hud._mach_actions[i]
 		if a.get("kind", "") == kind and (a.get("item", a.get("recipe", "")) == item):

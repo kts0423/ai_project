@@ -61,32 +61,60 @@ static func _rod(p: Batch, top: float, bottom: float, height: float, at: Transfo
 	p.put(m, at, _mat(c, coat))
 
 
-static func _show(piece: StructurePiece, key: String, fill: Callable) -> void:
-	if not _baked.has(key):
+static var _paint := Color.TRANSPARENT  # 지금 굽는 가구에 칠할 색(투명 = 원래 색)
+
+
+## 칠하면 바뀌는 자리의 색.
+static func _dye(c: Color) -> Color:
+	return _paint if _paint.a > 0.0 else c
+
+
+static func _mesh(key: String, fill: Callable, color_id := "") -> ArrayMesh:
+	var ck := key if color_id.is_empty() else "%s|%s" % [key, color_id]
+	if not _baked.has(ck):
+		_paint = Color.TRANSPARENT if color_id.is_empty() else DecorDB.color(color_id)
 		var b := Batch.new()
 		fill.call(b)
-		_baked[key] = b.bake()
+		_baked[ck] = b.bake()
+		_paint = Color.TRANSPARENT
+	return _baked[ck]
+
+
+static func _show(piece: StructurePiece, key: String, fill: Callable) -> void:
 	var mi := MeshInstance3D.new()
 	mi.name = "HomeLook"
-	mi.mesh = _baked[key]
+	mi.mesh = _mesh(key, fill)
 	piece.add_child(mi)
+
+
+## 가구의 칠한 색(piece.color)에 맞는 메시로 바꾼다. 여기서 만들지 않은 종류면 아무 일도 없다.
+static func repaint(piece: StructurePiece, sz: Vector3) -> void:
+	var fill := _fill_of(piece.type, sz)
+	var mi := piece.get_node_or_null("HomeLook") as MeshInstance3D
+	if fill.is_valid() and mi != null:
+		mi.mesh = _mesh(piece.type, fill, piece.color)
+
+
+static func _fill_of(type: String, sz: Vector3) -> Callable:
+	match type:
+		"ore_drill": return _ore_drill.bind(sz)
+		"stove": return _stove.bind(sz)
+		"storage_big": return _big_storage.bind(sz)
+		"chair": return _chair.bind(sz)
+		"table": return _table.bind(sz)
+		"rug": return _rug.bind(sz)
+		"shelf": return _shelf.bind(sz)
+		"planter": return _planter.bind(sz)
+		"sofa": return _sofa.bind(sz)
+		"fireplace": return _fireplace.bind(sz)
+	return Callable()
 
 
 ## 이 종류의 모습을 여기서 만들면 true(기본 상자는 숨긴다).
 static func build(piece: StructurePiece, type: String, sz: Vector3) -> bool:
-	var fill: Callable
-	match type:
-		"ore_drill": fill = _ore_drill.bind(sz)
-		"stove": fill = _stove.bind(sz)
-		"storage_big": fill = _big_storage.bind(sz)
-		"chair": fill = _chair.bind(sz)
-		"table": fill = _table.bind(sz)
-		"rug": fill = _rug.bind(sz)
-		"shelf": fill = _shelf.bind(sz)
-		"planter": fill = _planter.bind(sz)
-		"sofa": fill = _sofa.bind(sz)
-		"fireplace": fill = _fireplace.bind(sz)
-		_: return false
+	var fill := _fill_of(type, sz)
+	if not fill.is_valid():
+		return false
 	_show(piece, type, fill)
 	if piece.grounded:  # 경사진 땅에서 바닥 틈이 보이지 않게
 		_show(piece, type + "/foot", func(b: Batch) -> void: _box(b, Vector3(sz.x * 0.94, 0.7, sz.z * 0.94), _at(0, -0.34, 0), DARK))
@@ -177,7 +205,7 @@ static func _beam(p: Batch, a: Vector3, b: Vector3, w: float, c: Color) -> void:
 
 ## 전기 조리기: 오븐 문과 손잡이, 위에 화구 넷과 냄비.
 static func _stove(p: Batch, sz: Vector3) -> void:
-	var body := Color(0.72, 0.74, 0.71)
+	var body := _dye(Color(0.72, 0.74, 0.71))
 	var front := -sz.z * 0.5
 	_box(p, Vector3(sz.x, sz.y - 0.1, sz.z), _at(0, 0.05 + sz.y * 0.5, 0), body)
 	_box(p, Vector3(sz.x * 0.92, 0.1, sz.z * 0.9), _at(0, 0.05, 0), DARK)
@@ -201,7 +229,7 @@ static func _stove(p: Batch, sz: Vector3) -> void:
 
 ## 큰 보관함: 골진 철판 몸통, 앞에 문 두 짝과 빗장, 모서리 보강.
 static func _big_storage(p: Batch, sz: Vector3) -> void:
-	var body := Color(0.33, 0.4, 0.37)
+	var body := _dye(Color(0.33, 0.4, 0.37))
 	var front := -sz.z * 0.5
 	_box(p, Vector3(sz.x - 0.06, sz.y - 0.12, sz.z - 0.06), _at(0, sz.y * 0.5, 0), body)
 	for i in 9:  # 옆과 뒤의 골
@@ -234,7 +262,7 @@ static func _chair(p: Batch, sz: Vector3) -> void:
 		_box(p, Vector3(0.04, 0.52, 0.035), _at(s * x, 0.7, z + 0.035, Basis(Vector3.RIGHT, 0.14)), WOOD, "timber")
 		_box(p, Vector3(0.03, 0.03, sz.z - 0.12), _at(s * x, 0.17, 0), WOOD.darkened(0.15), "timber")
 	_box(p, Vector3(sz.x, 0.04, sz.z - 0.02), _at(0, 0.45, 0), WOOD.lightened(0.05), "timber")
-	_box(p, Vector3(sz.x - 0.08, 0.045, sz.z - 0.12), _at(0, 0.485, -0.01), Color(0.45, 0.2, 0.17), "cloth")
+	_box(p, Vector3(sz.x - 0.08, 0.045, sz.z - 0.12), _at(0, 0.485, -0.01), _dye(Color(0.45, 0.2, 0.17)), "cloth")
 	for y: float in [0.62, 0.75, 0.9]:
 		_box(p, Vector3(sz.x - 0.08, 0.075, 0.022), _at(0, y, z + 0.02 + (y - 0.45) * 0.14, Basis(Vector3.RIGHT, 0.14)), WOOD.lightened(0.05), "timber")
 
@@ -243,7 +271,7 @@ static func _chair(p: Batch, sz: Vector3) -> void:
 static func _table(p: Batch, sz: Vector3) -> void:
 	for i in 5:
 		var w := sz.z / 5.0
-		_box(p, Vector3(sz.x, 0.045, w - 0.008), _at(0, sz.y - 0.022, -sz.z * 0.5 + w * (i + 0.5)), WOOD.lightened(0.04 * (i % 3)), "timber")
+		_box(p, Vector3(sz.x, 0.045, w - 0.008), _at(0, sz.y - 0.022, -sz.z * 0.5 + w * (i + 0.5)), _dye(WOOD).lightened(0.04 * (i % 3)), "timber")
 	for sx: float in [-1.0, 1.0]:
 		_box(p, Vector3(0.03, 0.09, sz.z - 0.16), _at(sx * (sz.x * 0.5 - 0.09), sz.y - 0.09, 0), WOOD.darkened(0.2), "timber")
 		_box(p, Vector3(sz.x - 0.18, 0.09, 0.03), _at(0, sz.y - 0.09, sx * (sz.z * 0.5 - 0.09)), WOOD.darkened(0.2), "timber")
@@ -265,7 +293,7 @@ static func _table(p: Batch, sz: Vector3) -> void:
 
 ## 양탄자: 띠무늬 천과 양 끝 술.
 static func _rug(p: Batch, sz: Vector3) -> void:
-	var red := Color(0.42, 0.13, 0.11)
+	var red := _dye(Color(0.42, 0.13, 0.11))
 	var sand := Color(0.72, 0.6, 0.42)
 	var navy := Color(0.14, 0.17, 0.26)
 	_box(p, Vector3(sz.x - 0.1, 0.016, sz.z), _at(0, 0.008, 0), red, "cloth")
@@ -286,10 +314,10 @@ static func _rug(p: Batch, sz: Vector3) -> void:
 static func _shelf(p: Batch, sz: Vector3) -> void:
 	var back := sz.z * 0.5
 	for s: float in [-1.0, 1.0]:
-		_box(p, Vector3(0.05, sz.y, sz.z), _at(s * (sz.x * 0.5 - 0.025), sz.y * 0.5, 0), WOOD, "timber")
-	_box(p, Vector3(sz.x - 0.06, sz.y - 0.04, 0.02), _at(0, sz.y * 0.5, back - 0.012), WOOD.darkened(0.3), "timber")
+		_box(p, Vector3(0.05, sz.y, sz.z), _at(s * (sz.x * 0.5 - 0.025), sz.y * 0.5, 0), _dye(WOOD), "timber")
+	_box(p, Vector3(sz.x - 0.06, sz.y - 0.04, 0.02), _at(0, sz.y * 0.5, back - 0.012), _dye(WOOD).darkened(0.3), "timber")
 	for y: float in [0.1, 0.55, 1.0, 1.45, sz.y - 0.02]:
-		_box(p, Vector3(sz.x - 0.06, 0.035, sz.z - 0.02), _at(0, y, 0), WOOD.lightened(0.05), "timber")
+		_box(p, Vector3(sz.x - 0.06, 0.035, sz.z - 0.02), _at(0, y, 0), _dye(WOOD).lightened(0.05), "timber")
 	var books := [Color(0.45, 0.16, 0.14), Color(0.18, 0.28, 0.36), Color(0.33, 0.36, 0.2), Color(0.55, 0.45, 0.28), Color(0.25, 0.2, 0.24)]
 	for i in 11:
 		var h := 0.24 + 0.05 * ((i * 7) % 3)
@@ -309,7 +337,7 @@ static func _shelf(p: Batch, sz: Vector3) -> void:
 
 ## 화분: 질그릇과 흙, 휘어진 넓은 잎.
 static func _planter(p: Batch, _sz: Vector3) -> void:
-	var clay := Color(0.55, 0.3, 0.19)
+	var clay := _dye(Color(0.55, 0.3, 0.19))
 	_rod(p, 0.2, 0.14, 0.32, _at(0, 0.18, 0), clay, "", 18)
 	_rod(p, 0.225, 0.215, 0.06, _at(0, 0.35, 0), clay.darkened(0.12), "", 18)
 	_rod(p, 0.17, 0.16, 0.03, _at(0, 0.03, 0), clay.darkened(0.25), "", 18)
@@ -328,7 +356,7 @@ static func _planter(p: Batch, _sz: Vector3) -> void:
 
 ## 소파: 가죽 몸통, 방석 셋, 팔걸이, 걸쳐 놓은 담요와 쿠션.
 static func _sofa(p: Batch, sz: Vector3) -> void:
-	var hide := Color(0.36, 0.22, 0.13)
+	var hide := _dye(Color(0.36, 0.22, 0.13))
 	var z := sz.z * 0.5
 	for sx: float in [-1.0, 1.0]:
 		for k: float in [-1.0, 1.0]:

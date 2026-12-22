@@ -1031,6 +1031,20 @@ def discover():
 V62_SOUNDS = {"discover": discover}
 
 
+def brush():
+    """붓질: 젖은 털이 벽을 두 번 쓸고 지나가는 소리."""
+    d = 0.55
+    t = t_axis(d)
+    out = np.zeros_like(t)
+    for at, dur, a in ((0.0, 0.24, 1.0), (0.27, 0.24, 0.8)):
+        k = np.clip((t - at) / dur, 0, 1)
+        out += np.sin(np.pi * k) ** 1.4 * a * (1.0 + 0.35 * np.sin(2 * np.pi * 43 * t))
+    return fft_filter(noise(d), 900, 5200) * out + fft_filter(noise(d), 180, 700) * out * 0.5
+
+
+V67_SOUNDS = {"brush": brush}
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     for name, fn in SOUNDS.items():
@@ -1072,6 +1086,8 @@ def main():
     for name, fn in V58_SOUNDS.items():
         write(name, fn())
     for name, fn in V62_SOUNDS.items():
+        write(name, fn())
+    for name, fn in V67_SOUNDS.items():
         write(name, fn())
     total = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT) if f.endswith(".wav"))
     print("wrote %d sounds, %.1f KB" % (len(SOUNDS) + len(LOOPS) + len(WEAPON_SOUNDS) + len(WEAPON2_SOUNDS) + len(SPECIAL_SOUNDS), total / 1024))

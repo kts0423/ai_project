@@ -18,6 +18,9 @@ var is_open := false  # 문
 var supporters: Array[int] = []
 var stability := 1.0  # 안정도 0~1(BuildingSystem이 계산)
 var roof_sides := 0  # 지붕 옆 막이(1 왼쪽, 2 오른쪽)
+## 꾸미기(DecorDB): 겉면과 칠한 색. 빈 글이면 등급·가구 기본
+var finish := ""
+var color := ""
 var grounded := false  # 땅에 바로 놓인 기계(토대 없이 섬)
 var hit_from: Variant = null  # 마지막으로 때린 쪽(Vector3). 부서질 때 조각이 튀는 방향
 ## 기계: 상태등, 포탑 머리
@@ -34,6 +37,11 @@ var garden_harvest: Node3D
 var collector_gauge: Node3D
 ## 풍력 발전기·배터리·전등·자동문 장치의 겉모습
 var power_look: PowerLook
+## 색을 칠하면 바뀌는 조각(보관함 뚜껑, 침대 담요)과 그 원래 겉면
+var _paint_part: MeshInstance3D
+var _paint_coat := ""
+var _paint_base := Color.WHITE
+var _paint_dark := 0.0
 var _model_parts: Array[MeshInstance3D] = []
 var _shapes: Array[CollisionShape3D] = []
 var _meshes: Array[MeshInstance3D] = []
@@ -64,6 +72,8 @@ func _ready() -> void:
 		_build_spikes()
 	if is_machine():
 		_build_machine_visual()
+		if not color.is_empty():
+			_paint_machine()
 	_update_look()
 	_apply_door()
 
@@ -144,8 +154,28 @@ func is_machine() -> bool:
 func set_tier(new_tier: String) -> void:
 	var frac := hp / max_hp() if max_hp() > 0.0 else 1.0
 	tier = new_tier
+	if not DecorDB.has_finish(finish, tier):
+		finish = ""
 	hp = max_hp() * frac
 	_update_look()
+
+
+## 겉면과 칠한 색을 바꾼다(맞지 않는 값은 기본으로).
+func set_decor(p_finish: String, p_color: String) -> void:
+	finish = p_finish if DecorDB.has_finish(p_finish, tier) else ""
+	color = p_color if DecorDB.has_color(p_color) and DecorDB.can_paint(self) else ""
+	if not is_node_ready():
+		return
+	if is_machine():
+		_paint_machine()
+	_update_look()
+
+
+## 칠할 수 있는 가구: 구운 메시는 그 색으로 구운 것으로, 상자·침대는 조각 색을 바꾼다.
+func _paint_machine() -> void:
+	HomeLook.repaint(self, MachineDB.size_of(type))
+	if _paint_part != null:
+		_paint_part.material_override = SurfaceMaterials.coated(_paint_coat, _paint_base if color.is_empty() else DecorDB.color(color).darkened(_paint_dark))
 
 
 func repair_full() -> void:
@@ -176,7 +206,7 @@ func _update_look() -> void:
 	# 많이 부서질수록 어둡게
 	var dmg := 1.0 - (hp / max_hp() if max_hp() > 0.0 else 1.0)
 	if is_machine():
-		var c := MachineDB.color_of(type)
+		var c := DecorDB.color(color) if type == "storage" and not color.is_empty() else MachineDB.color_of(type)
 		var coat := str(MachineDB.get_def(type).get("coat", "paint"))
 		for mi in _meshes:
 			mi.material_override = SurfaceMaterials.coated(coat, c.darkened(int(dmg * 4.0) * 0.08))
@@ -186,7 +216,7 @@ func _update_look() -> void:
 			_meshes[i].mesh = PieceLook.leaf_mesh(_solids[i], tier, "%s%d" % [type, i])
 	else:
 		_meshes[0].mesh = PieceLook.mesh_for(type, StructureDB.piece_class(type), tier, depth, roof_sides)
-	var mats := PieceLook.materials(tier, dmg, 0.15 if is_door() else 0.0)
+	var mats := PieceLook.materials(tier, dmg, 0.15 if is_door() else 0.0, finish, color)
 	for mi in _meshes:
 		for i in mi.mesh.get_surface_count():
 			mi.set_surface_override_material(i, mats[i])
@@ -362,6 +392,13 @@ func _detail(mesh: Mesh, xf: Transform3D, c: Color, parent: Node3D = null, coat 
 	return mi
 
 
+func _paint_with(part: MeshInstance3D, coat: String, base: Color, dark := 0.0) -> void:
+	_paint_part = part
+	_paint_coat = coat
+	_paint_base = base
+	_paint_dark = dark
+
+
 func _build_machine_visual() -> void:
 	var sz := MachineDB.size_of(type)
 	var dark := Color(0.16, 0.16, 0.17)
@@ -503,7 +540,7 @@ func _build_machine_visual() -> void:
 		"storage":
 			var lid := BoxMesh.new()
 			lid.size = Vector3(sz.x + 0.04, 0.08, sz.z + 0.04)
-			_detail(lid, Transform3D(Basis(), Vector3(0, sz.y - 0.1, 0)), Color(0.35, 0.25, 0.15), null, "timber")
+			_paint_with(_detail(lid, Transform3D(Basis(), Vector3(0, sz.y - 0.1, 0)), Color(0.35, 0.25, 0.15), null, "timber"), "timber", Color(0.35, 0.25, 0.15), 0.4)
 		"caretaker":
 			_build_cabinet(sz)
 		"turret":
@@ -539,6 +576,38 @@ func _build_machine_visual() -> void:
 		if type == "furnace":
 			at = Vector3(0.0, 0.73, -0.71)  # 아궁이 위
 		add_lamp(at)
+
+
+## 보관함 앞면 글씨의 자리: [높이 비율, 앞으로 띄우는 거리(m)]
+const SIGN_AT := {"storage": [0.55, 0.012], "storage_big": [0.9, 0.012], "shelf": [0.97, 0.0]}
+const SIGN_VIEW := 14.0
+var _sign: Label3D
+
+
+## 앞면(-Z)에 글씨를 적는다. 빈 글이면 지운다.
+func set_sign(text: String) -> void:
+	if text.is_empty():
+		if _sign != null:
+			_sign.queue_free()
+			_sign = null
+		return
+	if _sign == null:
+		var sz := MachineDB.size_of(type)
+		var at: Array = SIGN_AT.get(type, [0.6, 0.03])
+		_sign = Label3D.new()
+		_sign.name = "Sign"
+		_sign.font_size = 48
+		_sign.pixel_size = 0.13 / 48.0
+		_sign.outline_size = 12
+		_sign.modulate = Color(0.96, 0.93, 0.84)
+		_sign.outline_modulate = Color(0.08, 0.07, 0.06, 0.85)
+		_sign.double_sided = false
+		_sign.shaded = true
+		_sign.position = Vector3(0, sz.y * float(at[0]), -sz.z * 0.5 - float(at[1]))
+		_sign.rotation.y = PI
+		_sign.visibility_range_end = SIGN_VIEW
+		add_child(_sign)
+	_sign.text = text
 
 
 ## 상태등을 단다.
@@ -621,7 +690,7 @@ func _build_bed(sz: Vector3) -> void:
 	_detail(mat, Transform3D(Basis(), Vector3(0, sz.y + 0.08, 0)), Color(0.86, 0.84, 0.78), null, "cloth")
 	var blanket := BoxMesh.new()
 	blanket.size = Vector3(sz.x * 0.94, 0.06, sz.z * 0.55)
-	_detail(blanket, Transform3D(Basis(), Vector3(0, sz.y + 0.18, -sz.z * 0.2)), Color(0.36, 0.42, 0.3), null, "cloth")
+	_paint_with(_detail(blanket, Transform3D(Basis(), Vector3(0, sz.y + 0.18, -sz.z * 0.2)), Color(0.36, 0.42, 0.3), null, "cloth"), "cloth", Color(0.36, 0.42, 0.3))
 	var pillow := BoxMesh.new()
 	pillow.size = Vector3(sz.x * 0.6, 0.1, 0.32)
 	_detail(pillow, Transform3D(Basis(), Vector3(0, sz.y + 0.21, sz.z * 0.36)), Color(0.93, 0.92, 0.88), null, "cloth")
@@ -834,11 +903,16 @@ func set_lamp(c: Color) -> void:
 
 func save_state() -> Dictionary:
 	var xf := global_transform
-	return {
+	var out := {
 		"id": piece_id, "type": type, "tier": tier, "hp": hp, "depth": depth, "open": is_open, "grounded": grounded,
 		"basis": [xf.basis.x.x, xf.basis.x.y, xf.basis.x.z, xf.basis.y.x, xf.basis.y.y, xf.basis.y.z, xf.basis.z.x, xf.basis.z.y, xf.basis.z.z],
 		"origin": [xf.origin.x, xf.origin.y, xf.origin.z],
 	}
+	if not finish.is_empty():
+		out["finish"] = finish
+	if not color.is_empty():
+		out["color"] = color
+	return out
 
 
 static func xform_from_state(d: Dictionary) -> Transform3D:

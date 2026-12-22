@@ -32,6 +32,10 @@ func _ready() -> void:
 		await _shot_from(Vector3(8.5, 4.5, 12), Vector3(0, 2.0, -1), "pieces_stone", 62.0)
 		await _shot_from(Vector3(20.5, 5.0, 12), Vector3(28, 2.0, -1), "pieces_steel", 62.0)
 		await _shot_from(Vector3(-14, 9.5, -12), Vector3(-14, 1.0, 0), "pieces_back", 62.0)
+	if only.has("decor"):
+		await _decor()
+	if only.has("storage"):
+		await _storage()
 	if only.is_empty() or only.has("menu"):
 		await _menus()
 	get_tree().quit()
@@ -195,3 +199,97 @@ func _save(name: String) -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(out.path_join(name + ".png"))
 	print("저장: ", name)
+
+
+## 등급·겉면·색을 늘어놓은 벽과, 칠한 가구, 색을 고르는 메뉴.
+func _decor() -> void:
+	var y := 0
+	var colors := DecorDB.color_ids()
+	for tier: String in ["wood", "stone", "metal", "steel"]:
+		var x := 0
+		for f: String in [""] + DecorDB.finishes_for(tier):
+			for c: String in ["", "white", colors[(x * 3 + y * 5) % colors.size()]]:
+				_at("wall", Vector3(-24.0 + x * 3.05, y * 3.05, -6), 0, tier).set_decor(f, c)
+				x += 1
+		y += 1
+	await _shot_from(Vector3(-3, 6, 9), Vector3(-3, 6, -6), "decor_walls", 72.0)
+	var i := 0
+	for type: String in ["storage", "storage_big", "shelf", "stove", "chair", "table", "rug", "sofa", "planter", "bed"]:
+		for k in 3:
+			var p := bs.place(type, Transform3D(Basis(Vector3.UP, PI), Vector3(-11 + i * 2.4, 0, 14 - k * 2.4)), 1.0, "", 0, true)
+			p.set_decor("", ["", "white", colors[(i + 5) % colors.size()]][k])
+		i += 1
+	await _shot_from(Vector3(0, 5.5, 23), Vector3(0, 0.2, 11), "decor_furniture", 62.0)
+	bs.clear_all()
+	for tier: String in ["wood", "stone"]:
+		var o := Vector3(-8 if tier == "wood" else 6, 0, 0)
+		_house(o, tier)
+	for p: StructurePiece in bs.pieces.values():
+		if DecorDB.can_paint(p):
+			var cls := StructureDB.piece_class(p.type)
+			p.set_decor("plaster" if cls == "wall" and p.tier == "stone" else "", {"wall": "white" if p.tier == "stone" else "green", "roof": "red" if p.tier == "stone" else "black", "door": "teal"}.get(cls, ""))
+	await _shot_from(Vector3(1, 5.5, 18), Vector3(0, 2.0, 0), "decor_houses", 62.0)
+	bs.clear_all()
+	_at("wall", Vector3(0, 0, 26.5), 0, "stone").set_decor("plaster", "teal")
+	player.global_position = Vector3(0, 0.1, 30)
+	player.camera.make_current()
+	var hud: Node = load("res://game/ui/hud.gd").new()
+	add_child(hud)
+	player.inventory.add_item("paint_brush", 1)
+	player.tech.start_new()
+	GameCommands.request_equip(player, "paint_brush")
+	await _wait(30)
+	await _save("decor_brush")
+	player.build.open_menu()
+	player.build.menu.point_at(7)
+	await _wait(3)
+	await _save("decor_menu_color")
+	player.build.menu.close()
+	player.build.brush_finishes = true
+	player.build.open_menu()
+	player.build.menu.point_at(3)
+	await _wait(3)
+	await _save("decor_menu_finish")
+	hud.queue_free()
+	bs.clear_all()
+
+
+## 갈래를 적은 보관함들과 보관함 창.
+func _storage() -> void:
+	var fs := get_tree().get_first_node_in_group("factory_system") as FactorySystem
+	var first: StructurePiece = null
+	var boxes := [["storage", "food", "red", {"canned_food": 23, "water_bottle": 12, "potato": 40, "cooked_meat": 9}], ["storage", "ammo", "olive", {"pistol_ammo": 88}],
+		["storage_big", "material", "", {"wood": 340, "stone": 210, "metal_plate": 45, "cloth": 31, "gear": 6, "wood_club": 1}], ["shelf", "medical", "white", {"bandage": 12, "antibiotics": 2}]]
+	for i in boxes.size():
+		var p := bs.place(boxes[i][0], Transform3D(Basis(Vector3.UP, PI), Vector3(-3 + i * 2.1, 0, 27)), 1.0, "", 0, true)
+		p.set_decor("", boxes[i][2])
+		var m := fs.sim.get_machine(p.piece_id)
+		for item: String in boxes[i][3]:
+			fs.sim.insert(m, item, boxes[i][3][item])
+		m.keeps[boxes[i][1]] = true
+		fs.refresh_sign(p.piece_id)
+		if i == 2:
+			first = p
+	player.global_position = Vector3(1.0, 0.1, 29.6)
+	player.camera.make_current()
+	for e: Array in [["knife", 1], ["hammer", 1], ["bandage", 6], ["canned_food", 7], ["wood", 160], ["rifle_ammo", 30], ["work_boots", 1], ["paint_can", 2], ["scrap_metal", 90]]:
+		player.inventory.add_item(e[0], e[1])
+	var hud: Node = load("res://game/ui/hud.gd").new()
+	add_child(hud)
+	await _wait(30)
+	await _save("storage_boxes")
+	hud.open_machine(first)
+	hud.storage_panel.store_list.select(0)
+	hud.storage_panel._show_detail()
+	await _wait(5)
+	await _save("storage_window")
+	hud.storage_panel._edit.button_pressed = true
+	await _wait(5)
+	await _save("storage_groups")
+	hud.storage_panel._edit.button_pressed = false
+	hud.storage_panel.buttons["around"].button_pressed = true
+	await _wait(5)
+	await _save("storage_around")
+	hud.close_machine()
+	hud.queue_free()
+	bs.clear_all()

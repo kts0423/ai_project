@@ -1,18 +1,18 @@
 ## 건축 도구(플레이어의 자식). 손에 든 물건에 따라 두 가지로 움직인다.
 ## 설계도(PLAN): 우클릭 원형 메뉴로 부품·기계를 고르고, 바라보는 곳의 미리보기에 좌클릭으로 놓는다.
 ## 망치(HAMMER): 바라보는 부품을 좌클릭으로 고치고, 우클릭 원형 메뉴로 강화·회전·철거한다.
+## 페인트 붓(BRUSH): 바라보는 부품을 좌클릭으로 칠하고, 우클릭 원형 메뉴로 색과 겉면을 고른다.
 ## 컨베이어는 설계도의 기계 목록에 있고, 출발 기계 → 도착 기계 순서로 좌클릭한다.
 class_name BuildMode
 extends Node
 
-enum Mode { OFF, PLAN, HAMMER }
+enum Mode { OFF, PLAN, HAMMER, BRUSH }
 
 const REACH := 6.5
 const AIM_MASK := 1 | 16
 ## 철거 대상 찾기(컨베이어는 2번 층)
 const TARGET_MASK := 1 | 2 | 16
 const CATEGORY_NAMES := ["건축", "살림", "기계"]
-const TOOL_OF_MODE := {Mode.PLAN: "plan", Mode.HAMMER: "hammer"}
 ## 숫자 키로 고를 수 있는 칸 수(1~9, 0 = 10번째)
 ## 메뉴 버튼을 이보다 오래 누르고 있다가 떼면 그때 가리킨 것을 고른다(짧게 누르면 열린 채로 두고 좌클릭으로 고른다).
 const HOLD_SEC := 0.2
@@ -36,6 +36,10 @@ var target_link := 0
 ## 컨베이어 출발 기계(고른 뒤 도착 기계를 기다리는 중)
 var link_from: StructurePiece
 var menu: RadialMenu
+## 붓: 칠할 색("" = 원래 색), 이어진 같은 종류를 한꺼번에 칠하는가, 메뉴가 겉면 목록인가
+var brush_color := "white"
+var brush_area := false
+var brush_finishes := false
 
 var _ghost: Node3D
 var _ghost_mesh: MeshInstance3D
@@ -103,6 +107,8 @@ func _on_equipped_changed(_id: String) -> void:
 			_set_mode(Mode.PLAN)
 		"hammer":
 			_set_mode(Mode.HAMMER)
+		"brush":
+			_set_mode(Mode.BRUSH)
 		_:
 			_last_weapon = p.equipped_id
 			_set_mode(Mode.OFF)
@@ -203,6 +209,12 @@ func open_menu() -> bool:
 		_open_plan_menu(selected_type())
 		_ghost.visible = false
 		return true
+	if mode == Mode.BRUSH:
+		_menu_piece = target_piece if target_piece != null and is_instance_valid(target_piece) else null
+		if brush_finishes and _finishes_of(_menu_piece).is_empty():
+			brush_finishes = false
+		_open_brush_menu()
+		return true
 	if mode == Mode.HAMMER:
 		if target_piece == null or not is_instance_valid(target_piece):
 			EventBus.notification.emit(L.t("강화할 건축물을 바라보세요"))
@@ -224,6 +236,107 @@ func _open_plan_menu(current: String) -> void:
 	var other: String = CATEGORY_NAMES[(category + 1) % CATEGORY_NAMES.size()]
 	menu.open(L.t("%s 고르기") % L.t(CATEGORY_NAMES[category]), list, current,
 		L.t("%s 또는 휠: %s 목록 · 버튼을 떼거나 좌클릭으로 선택") % [_k("build_category"), L.t(other)])
+
+
+## 이 부품에서 고를 수 있는 겉면(등급 기본 "" 포함). 바꿀 수 없으면 빈 목록.
+static func _finishes_of(piece: StructurePiece) -> Array:
+	if piece == null or piece.is_machine() or not DecorDB.can_paint(piece):
+		return []
+	return [""] + DecorDB.finishes_for(piece.tier)
+
+
+func _open_brush_menu() -> void:
+	var list: Array[Dictionary] = []
+	if brush_finishes:
+		for id: String in _finishes_of(_menu_piece):
+			var surface := DecorDB.surface_of(id, _menu_piece.tier)
+			list.append({"id": "finish:" + id, "icon": _surface_icon(surface), "tint": SurfaceMaterials.get_material(surface).albedo_color,
+				"name": DecorDB.finish_name(id, _menu_piece.tier), "desc": L.t("%s의 겉면을 바꿉니다") % _menu_piece.display_name()})
+		menu.open(L.t("겉면 고르기"), list, "finish:" + _menu_piece.finish, L.t("%s 또는 휠: 색 목록 · 버튼을 떼거나 좌클릭으로 선택") % _k("build_category"))
+		return
+	for id: String in [""] + DecorDB.color_ids():
+		var known: bool = id.is_empty() or player().tech.knows_paint(id)
+		list.append({"id": "color:" + id, "icon": swatch(id), "name": DecorDB.color_name(id),
+			"desc": L.t("칠을 벗겨 원래대로 돌립니다") if id.is_empty() else "", "enabled": known,
+			"note": "" if known else L.t("탐험에서 페인트 통을 찾아 열면 배웁니다")})
+	menu.open(L.t("색 고르기"), list, "color:" + brush_color,
+		L.t("%s 또는 휠: 겉면 목록 · 버튼을 떼거나 좌클릭으로 선택") % _k("build_category") if not _finishes_of(_menu_piece).is_empty() else L.t("버튼을 떼거나 좌클릭으로 선택 · 가운데에서 떼면 닫기"))
+
+
+static var _swatches: Dictionary = {}
+
+
+## 색 견본 그림(동그라미). "" = 원래 색(빗금).
+static func swatch(id: String) -> Texture2D:
+	if not _swatches.has(id):
+		var img := Image.create_empty(64, 64, false, Image.FORMAT_RGBA8)
+		var c := DecorDB.color(id) if not id.is_empty() else Color(0.35, 0.36, 0.38)
+		for y in 64:
+			for x in 64:
+				var d := Vector2(x - 31.5, y - 31.5).length()
+				var px := c if d < 26.0 else c.lightened(0.45)
+				if id.is_empty() and absf(x + y - 63) < 5 and d < 26.0:
+					px = Color(0.85, 0.35, 0.28)
+				px.a = clampf(30.0 - d, 0.0, 1.0)
+				img.set_pixel(x, y, px)
+		_swatches[id] = ImageTexture.create_from_image(img)
+	return _swatches[id]
+
+
+## 겉면 견본: 그림의 한 귀퉁이.
+static func _surface_icon(surface: String) -> Texture2D:
+	var at := AtlasTexture.new()
+	at.atlas = SurfaceMaterials.get_material(surface).albedo_texture
+	at.region = Rect2(Vector2.ZERO, at.atlas.get_size() * 0.4)
+	return at
+
+
+## 붓질: 바라보는 부품(또는 이어진 같은 종류)을 고른 색으로.
+func brush_hit() -> bool:
+	if _hammer_wait > 0.0:
+		return false
+	_hammer_wait = HAMMER_COOLDOWN
+	player().view_model.play_attack(HAMMER_COOLDOWN)
+	if target_piece == null or not is_instance_valid(target_piece):
+		return false
+	return GameCommands.request_paint(player(), target_piece, brush_color, null, brush_area) > 0
+
+
+func _brush_picked(id: String) -> void:
+	if id.begins_with("color:"):
+		brush_color = id.trim_prefix("color:")
+		changed.emit()
+	elif _menu_piece != null and is_instance_valid(_menu_piece):
+		GameCommands.request_paint(player(), _menu_piece, null, id.trim_prefix("finish:"), brush_area)
+
+
+func _brush_input(event: InputEvent) -> bool:
+	if event.is_action_pressed("attack") and Player.pointer_ok(event):
+		brush_hit()
+	elif event.is_action_pressed("rotate_piece"):
+		brush_area = not brush_area
+		changed.emit()
+	else:
+		return false
+	return true
+
+
+func _brush_lines() -> PackedStringArray:
+	var out: PackedStringArray = []
+	var scope := L.t("이어진 같은 종류 모두") if brush_area else L.t("하나씩")
+	out.append(L.t("칠할 색: %s · %s") % [DecorDB.color_name(brush_color), scope])
+	if target_piece == null or not is_instance_valid(target_piece):
+		out.append(L.t("칠할 건축물이나 가구를 바라보세요"))
+	else:
+		var why := GameCommands.paint_block(target_piece)
+		out.append("%s · %s" % [target_piece.display_name(), why if not why.is_empty() else L.t("지금: %s") % _decor_text(target_piece)])
+	out.append(L.t("좌클릭 칠하기 · 우클릭 색·겉면 고르기 · %s 하나씩/이어진 것 모두") % _k("rotate_piece"))
+	return out
+
+
+static func _decor_text(piece: StructurePiece) -> String:
+	var c := DecorDB.color_name(piece.color)
+	return c if piece.is_machine() else "%s, %s" % [DecorDB.finish_name(piece.finish, piece.tier), c]
 
 
 ## 망치 메뉴: 올릴 수 있는 등급들, 수리, 회전, 철거.
@@ -265,6 +378,9 @@ static func icon(name: String) -> Texture2D:
 func _on_picked(id: String) -> void:
 	if mode == Mode.PLAN:
 		select_type(id)
+		return
+	if mode == Mode.BRUSH:
+		_brush_picked(id)
 		return
 	if _menu_piece == null or not is_instance_valid(_menu_piece):
 		return
@@ -315,6 +431,10 @@ func _input(event: InputEvent) -> void:
 	elif mode == Mode.PLAN and (event.is_action_pressed("build_category") or event.is_action_pressed("build_next") or event.is_action_pressed("build_prev")):
 		set_category(category + 1)
 		_open_plan_menu("")
+	elif mode == Mode.BRUSH and (event.is_action_pressed("build_category") or event.is_action_pressed("build_next") or event.is_action_pressed("build_prev")):
+		if brush_finishes or not _finishes_of(_menu_piece).is_empty():
+			brush_finishes = not brush_finishes
+			_open_brush_menu()
 	else:
 		# 걷기·저장 같은 나머지 키는 그대로 둔다. 도구를 바꾸는 창 열기는 메뉴부터 닫는다
 		used = event is InputEventMouseButton
@@ -340,6 +460,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_menu_time = 0.0
 	elif mode == Mode.PLAN:
 		handled = _plan_input(event)
+	elif mode == Mode.BRUSH:
+		handled = _brush_input(event)
 	else:
 		handled = _hammer_input(event)
 	if handled:
@@ -488,7 +610,7 @@ func _physics_process(_delta: float) -> void:
 	var aim := aim_hit()
 	var col: Object = aim.get("collider")
 	target_piece = col as StructurePiece if col is StructurePiece and target_link == 0 else null
-	if mode == Mode.HAMMER:
+	if mode != Mode.PLAN:
 		_show_target()
 		return
 	var type := selected_type()
@@ -517,6 +639,13 @@ func _show_target() -> void:
 	if target_piece == null:
 		_ghost.visible = false
 		return
+	if mode == Mode.BRUSH and (not DecorDB.can_paint(target_piece) or (target_piece.color == brush_color and not brush_area)):
+		_ghost.visible = false  # 이미 칠했으면 결과가 그대로 보이게
+		return
+	var tint := Color(1.0, 0.85, 0.45, 0.16)
+	if mode == Mode.BRUSH:
+		tint = Color(DecorDB.color(brush_color), 0.4) if not brush_color.is_empty() else Color(1, 1, 1, 0.16)
+	_mat_target.albedo_color = tint
 	_update_ghost(target_piece.type, target_piece.depth, _mat_target, 1.015)
 	_ghost.global_transform = target_piece.global_transform
 	_ghost.visible = true
@@ -592,6 +721,8 @@ func _piece_line(piece: StructurePiece) -> String:
 func status_lines() -> PackedStringArray:
 	if mode == Mode.HAMMER:
 		return _hammer_lines()
+	if mode == Mode.BRUSH:
+		return _brush_lines()
 	var out: PackedStringArray = []
 	var p := player()
 	var type := selected_type()

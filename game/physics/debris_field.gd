@@ -98,7 +98,7 @@ func drop_piece(piece: StructurePiece, push := Vector3.ZERO) -> LooseChunk:
 	if piece.is_machine() or piece.is_door():
 		_add_mesh(b, PieceShapes.mesh_of(solids), [_look(piece.type, piece.tier)])
 	else:
-		_add_mesh(b, PieceLook.mesh_for(piece.type, StructureDB.piece_class(piece.type), piece.tier, piece.depth, piece.roof_sides), PieceLook.materials(piece.tier, 0.0))
+		_add_mesh(b, PieceLook.mesh_for(piece.type, StructureDB.piece_class(piece.type), piece.tier, piece.depth, piece.roof_sides), PieceLook.materials(piece.tier, 0.0, 0.0, piece.finish, piece.color))
 	_enter(b, piece.global_transform)
 	b.linear_velocity = push
 	b.angular_velocity = Vector3(_rng.randf_range(-0.7, 0.7), _rng.randf_range(-0.2, 0.2), _rng.randf_range(-0.7, 0.7))

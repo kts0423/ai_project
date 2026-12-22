@@ -19,7 +19,7 @@ const C_LOCK := Color(0.10, 0.10, 0.11, 0.86)
 const C_BAD := Color("ff7f6e")
 const C_GOOD := Color("cfe8c4")
 
-## 항목 {id, icon(Texture2D), name, desc, cost: [[문장, 충분한가], …], note(고를 수 없는 까닭), enabled}
+## 항목 {id, icon(Texture2D), tint(그림에 곱할 색), name, desc, cost: [[문장, 충분한가], …], note(고를 수 없는 까닭), enabled}
 var items: Array[Dictionary] = []
 var hovered := -1
 var pointer := Vector2.ZERO  # 가운데에서 가리키는 곳(720p 기준 px)
@@ -234,7 +234,7 @@ func _draw() -> void:
 		var tex: Texture2D = it.get("icon")
 		if tex != null:
 			var at := c + Vector2.from_angle(mid) * (R_IN + out) * 0.5 * k
-			draw_texture_rect(tex, Rect2(at - Vector2.ONE * icon * 0.5, Vector2.ONE * icon), false, Color.WHITE if enabled else Color(0.6, 0.6, 0.62, 0.45))
+			draw_texture_rect(tex, Rect2(at - Vector2.ONE * icon * 0.5, Vector2.ONE * icon), false, it.get("tint", Color.WHITE) if enabled else Color(0.6, 0.6, 0.62, 0.45))
 	if pointer.length() > 6.0:
 		var tip := c + pointer.limit_length(R_IN - 14.0) * k
 		draw_circle(tip, 4.0 * k, Color(1, 1, 1, 0.85), true, -1.0, true)

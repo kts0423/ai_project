@@ -205,6 +205,33 @@ func move_slot(from: int, to: int) -> bool:
 	return true
 
 
+## 빠른 칸(앞 from칸) 뒤를 정리한다: 나뉜 묶음을 합치고 갈래(ItemGroups)·이름 순서로 앞에서부터 채운다.
+## 같은 무기·도구끼리의 앞뒤는 그대로 두어 들고 있던 것이 바뀌지 않는다.
+func sort_bag(from := 0) -> void:
+	var bag: Array = []
+	for i in range(from, slot_count):
+		var s: Variant = slots[i]
+		slots[i] = null
+		if s == null:
+			continue
+		var max_stack: int = _db.get_max_stack(s["id"])
+		for e: Dictionary in bag:
+			if e["id"] == s["id"] and int(e["count"]) < max_stack and not s.has("dur"):
+				var moved := mini(int(s["count"]), max_stack - int(e["count"]))
+				e["count"] += moved
+				s["count"] -= moved
+		if int(s["count"]) > 0:
+			bag.append(s)
+	var idx := range(bag.size())
+	idx.sort_custom(func(a: int, b: int) -> bool:
+		var x: String = bag[a]["id"]
+		var y: String = bag[b]["id"]
+		return ItemGroups.before(x, y) if x != y else a < b)
+	for k in idx.size():
+		slots[from + k] = bag[idx[k]]
+	changed.emit()
+
+
 func clear() -> void:
 	slots.fill(null)
 	changed.emit()

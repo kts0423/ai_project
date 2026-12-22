@@ -585,6 +585,27 @@ func swap_machine(piece: StructurePiece, type: String) -> StructurePiece:
 	return out
 
 
+## 이어진 같은 종류(벽끼리, 바닥끼리 …)의 부품들. 한꺼번에 칠할 때 쓴다. 자기 자신이 첫째, 가까운 것부터 limit개까지.
+func connected_same(piece: StructurePiece, limit: int) -> Array[StructurePiece]:
+	var out: Array[StructurePiece] = [piece]
+	var cls := StructureDB.piece_class(piece.type)
+	if cls == "machine":
+		return out
+	var left: Array = pieces.values().filter(func(p: StructurePiece) -> bool:
+		return p != piece and StructureDB.piece_class(p.type) == cls and DecorDB.can_paint(p))
+	var i := 0
+	while i < out.size() and out.size() < limit:
+		var from := out[i].global_position
+		for p: StructurePiece in left.duplicate():
+			if p.global_position.distance_to(from) <= PieceShapes.G + 0.1:
+				left.erase(p)
+				out.append(p)
+				if out.size() >= limit:
+					break
+		i += 1
+	return out
+
+
 func get_piece(id: int) -> StructurePiece:
 	return pieces.get(id)
 
@@ -697,6 +718,7 @@ func load_state(d: Dictionary) -> void:
 		piece.hp = clampf(float(e.get("hp", piece.max_hp())), 1.0, piece.max_hp())
 		piece.is_open = bool(e.get("open", false))
 		piece.grounded = bool(e.get("grounded", false))
+		piece.set_decor(str(e.get("finish", "")), str(e.get("color", "")))
 		add_child(piece)
 		pieces[id] = piece
 		piece.destroyed.connect(_on_piece_destroyed)

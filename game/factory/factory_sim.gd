@@ -64,6 +64,8 @@ class Machine:
 	var last_out: Dictionary = {}
 	## 기지 관리함: 재료별로 아직 빼지 않은 소수 몫
 	var debt: Dictionary = {}
+	## 보관함: 정리할 때 여기에 모을 갈래(ItemGroups) -> true. 비었으면 정하지 않음
+	var keeps: Dictionary = {}
 	## 내구도 있는 물건(무기·도구)의 내구도: 아이템 -> [내구도, ...]. 기록이 없는 것은 새것.
 	var wear: Dictionary = {}
 
@@ -1001,6 +1003,8 @@ func machine_state(m: Machine) -> Dictionary:
 		d["seen"] = m.seen.keys()
 	if not m.debt.is_empty():
 		d["debt"] = m.debt.duplicate()
+	if not m.keeps.is_empty():
+		d["keeps"] = m.keeps.keys()
 	for item: String in m.wear.keys():
 		_trim_wear(m, item)
 	if not m.wear.is_empty():
@@ -1027,6 +1031,11 @@ func apply_machine_state(m: Machine, d: Dictionary) -> void:
 		for item: Variant in d["seen"]:
 			if ItemDB.has_item(str(item)):
 				m.seen[str(item)] = true
+	m.keeps = {}
+	if StorageNet.is_store(m) and d.get("keeps") is Array:
+		for g: Variant in d["keeps"]:
+			if ItemGroups.IDS.has(g):
+				m.keeps[str(g)] = true
 	m.debt = {}
 	var debt: Variant = d.get("debt")
 	if debt is Dictionary:

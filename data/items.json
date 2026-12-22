@@ -576,6 +576,23 @@
 			"build_tool": "hammer"
 		},
 		{
+			"id": "paint_brush",
+			"name": "페인트 붓",
+			"category": "tool",
+			"max_stack": 1,
+			"weight": 0.4,
+			"color": "#c8732f",
+			"build_tool": "brush"
+		},
+		{
+			"id": "paint_can",
+			"name": "페인트 통",
+			"category": "paint",
+			"max_stack": 5,
+			"weight": 1.0,
+			"color": "#3d7f80"
+		},
+		{
 			"id": "stone_pickaxe",
 			"name": "돌곡괭이",
 			"category": "tool",

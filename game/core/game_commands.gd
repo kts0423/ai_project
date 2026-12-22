@@ -221,6 +221,8 @@ func request_use_slot(player: Node, slot: int) -> String:
 		return "fed" if request_feed(player, body.animal, slot) else ""
 	if not BlueprintDB.recipe_of(id).is_empty():
 		return "learned" if _learn_blueprint(player, slot, id) else ""
+	if id == DecorDB.PAINT_CAN:
+		return "paint" if _open_paint(player, slot) else ""
 	if id == STASH_NOTE:
 		return "read" if _read_stash_note(player, slot) else ""
 	if effects.has("repair"):
@@ -243,6 +245,20 @@ func request_use_slot(player: Node, slot: int) -> String:
 	if id == Flashlight.ITEM:
 		return "light" if player.flashlight.toggle() else ""
 	return request_equip(player, id)
+
+
+## 페인트 통을 열어 아직 모르는 색 하나를 배운다. 모두 알면 쓰지 않는다.
+func _open_paint(player: Node, slot: int) -> bool:
+	var left: Array = player.tech.unknown_paints()
+	if left.is_empty():
+		EventBus.notification.emit(L.t("이미 모든 색을 압니다"))
+		return false
+	var id: String = left.pick_random()
+	player.inventory.take_from_slot(slot, 1)
+	player.tech.paints[id] = true
+	EventBus.notification.emit(L.t("새 색을 배웠습니다: %s (페인트 붓으로 칠하기)") % DecorDB.color_name(id))
+	Sfx.play_ui("craft_done")
+	return true
 
 
 ## 숨긴 물건 쪽지
@@ -1021,6 +1037,44 @@ func request_rotate(player: Node, piece: Node) -> bool:
 	return true
 
 
+## 칠할 수 없는 까닭. 칠할 수 있으면 "".
+func paint_block(piece: StructurePiece) -> String:
+	if DecorDB.can_paint(piece):
+		return ""
+	return L.t("칠할 수 없는 물건입니다") if piece.is_machine() else L.t("칠하려면 먼저 망치로 강화하세요")
+
+
+## 페인트 붓: 색("" = 원래 색)이나 겉면("" = 등급 기본)을 바꾼다. null이면 그대로 둔다. 재료는 들지 않는다.
+## area면 이어진 같은 종류를 모두. 바뀐 부품 수.
+func request_paint(player: Node, piece: Node, color: Variant, finish: Variant = null, area := false) -> int:
+	if not _piece_ok(player, piece):
+		return 0
+	var why := paint_block(piece)
+	if why.is_empty() and color is String and not color.is_empty() and not (DecorDB.has_color(color) and player.tech.knows_paint(color)):
+		why = L.t("모르는 색입니다. 페인트 통을 찾아 여세요")
+	if not why.is_empty():
+		EventBus.notification.emit(why)
+		return 0
+	var list: Array[StructurePiece] = [piece]
+	if area:
+		list = _building_system().connected_same(piece, DecorDB.area_max())
+	var n := 0
+	for p in list:
+		var c: String = p.color if color == null else color
+		var f: String = p.finish if finish == null else finish
+		if not f.is_empty() and not DecorDB.has_finish(f, p.tier):
+			continue  # 등급이 달라 이 겉면이 없는 부품
+		if c == p.color and f == p.finish:
+			continue
+		p.set_decor(f, c)
+		n += 1
+	if n > 0:
+		Sfx.play("brush", piece.global_position + Vector3.UP)
+		if n > 1:
+			EventBus.notification.emit(L.t("%d개를 꾸몄습니다") % n)
+	return n
+
+
 func request_repair(player: Node, piece: Node) -> bool:
 	if not _piece_ok(player, piece):
 		return false
@@ -1293,6 +1347,73 @@ func request_machine_insert_all(player: Node, piece: Node) -> int:
 			kinds += 1
 	EventBus.notification.emit(L.t("%d종 넣음") % kinds if kinds > 0 else L.t("넣을 수 없습니다(가득 참 또는 받지 않음)"))
 	return kinds
+
+
+## 둘레 보관함들(가까운 것부터). 손이 닿는 보관함에서만 쓸 수 있고, 아니면 빈 목록.
+func _stores_around(player: Node, piece: Node) -> Array[FactorySim.Machine]:
+	var none: Array[FactorySim.Machine] = []
+	var m := _machine_ok(player, piece)
+	return StorageNet.near(_factory().sim, m.pos) if StorageNet.is_store(m) else none
+
+
+## 가방의 물건을 둘레 보관함의 제자리로 나눠 넣는다(빠른 칸 물건은 남김). StorageNet.put_away의 결과.
+func request_put_away(player: Node, piece: Node) -> Dictionary:
+	var stores := _stores_around(player, piece)
+	var r := StorageNet.put_away(_factory().sim, stores, player.inventory) if not stores.is_empty() else {"kinds": 0, "stores": 0, "left": 0}
+	if stores.is_empty():
+		return r
+	if r["kinds"] > 0:
+		EventBus.notification.emit(L.t("보관함 %d곳에 %d종을 나눠 넣었습니다") % [r["stores"], r["kinds"]])
+	if r["left"] > 0:
+		EventBus.notification.emit(L.t("%d종은 넣을 곳이 없습니다. 보관함에 맡을 갈래를 정하거나 하나를 먼저 넣어 두세요") % r["left"])
+	elif r["kinds"] == 0:
+		EventBus.notification.emit(L.t("나눠 넣을 물건이 없습니다"))
+	return r
+
+
+## 둘레 보관함끼리 물건을 제자리로 옮긴다. 옮긴 개수.
+func request_tidy(player: Node, piece: Node) -> int:
+	var stores := _stores_around(player, piece)
+	if stores.is_empty():
+		return 0
+	var n := StorageNet.tidy(_factory().sim, stores)
+	EventBus.notification.emit(L.t("보관함 %d곳을 정리했습니다(옮긴 물건 %d개)") % [stores.size(), n] if n > 0 else L.t("이미 정리되어 있습니다"))
+	return n
+
+
+## 보관함이 맡을 갈래를 켜고 끈다(정리할 때만 쓰고, 손이나 컨베이어로 넣는 것은 막지 않는다).
+func request_store_group(player: Node, piece: Node, group: String) -> bool:
+	var m := _machine_ok(player, piece)
+	if not StorageNet.is_store(m) or not ItemGroups.IDS.has(group):
+		return false
+	if not m.keeps.erase(group):
+		m.keeps[group] = true
+	_factory().refresh_sign(piece.piece_id)
+	return true
+
+
+## 둘레 보관함 어디에 있든 꺼낸다(모아 보기). piece는 손이 닿는 보관함. 꺼낸 개수.
+func request_take_around(player: Node, piece: Node, item: String, qty := -1) -> int:
+	var sim := _factory().sim if _factory() != null else null
+	var got := 0
+	for m in _stores_around(player, piece):
+		var want: int = player.inventory.room_for(item)
+		if qty >= 0:
+			want = mini(want, qty - got)
+		if want <= 0:
+			break
+		var n := sim.take(m, item, want)
+		if n > 0:
+			player.inventory.add_item(item, n, sim.last_taken_wear)
+			got += n
+	EventBus.notification.emit(L.t("%s x%d 꺼냄") % [ItemDB.get_display_name(item), got] if got > 0 else L.t("인벤토리가 가득 찼습니다"))
+	return got
+
+
+## 가방 정리: 빠른 칸은 두고 나머지를 합쳐 갈래 순서로 늘어놓는다.
+func request_sort_bag(player: Node) -> void:
+	if _alive(player):
+		player.inventory.sort_bag(Inventory.HOTBAR_SLOTS)
 
 
 ## 기계 → 플레이어. 꺼낸 개수(인벤토리가 차면 나머지는 기계에 남음).

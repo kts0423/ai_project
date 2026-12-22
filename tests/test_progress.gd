@@ -227,7 +227,7 @@ func test_tech_save_load_and_old_save() -> void:
 	player.objectives.start_new()
 	player.objectives.step = 3
 	var d := player.save_state()
-	assert_eq(d["tech"], {"enabled": true, "unlocked": ["basics", "fire"], "blueprints": []})
+	assert_eq(d["tech"], {"enabled": true, "unlocked": ["basics", "fire"], "blueprints": [], "paints": []})
 	player.tech.unlock("fortify")
 	player.objectives.step = 0
 	player.load_state(d)

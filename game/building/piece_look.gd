@@ -224,7 +224,9 @@ static func _solid_part(s: Dictionary, _tier: String, main: Array, trim: Array) 
 # ---------------------------------------------------------------- 재질
 
 ## [본체 재질, 장식 재질]. 많이 부서질수록 어둡다(dmg 0~1).
-static func materials(tier: String, dmg: float, shade := 0.0) -> Array:
+## finish·color = 꾸민 겉면과 칠한 색(DecorDB). 테두리는 등급 그대로 두어 어느 등급인지 보이게 한다.
+static func materials(tier: String, dmg: float, shade := 0.0, finish := "", color := "") -> Array:
 	var dark := int(dmg * 4.0) * 0.08 + shade
-	var trim := StructureDB.tier_trim(tier)
-	return [SurfaceMaterials.get_material(StructureDB.tier_surface(tier), dark), SurfaceMaterials.get_material(trim, dark)]
+	var surface := DecorDB.surface_of(finish, tier)
+	var main := SurfaceMaterials.get_material(surface, dark) if color.is_empty() else SurfaceMaterials.painted(surface, dark, color)
+	return [main, SurfaceMaterials.get_material(StructureDB.tier_trim(tier), dark)]

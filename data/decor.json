@@ -1,0 +1,52 @@
+{
+	"_comment": "건축물 꾸미기(붓). colors = 칠 색(start = 처음부터 아는 색, 나머지는 페인트 통을 열어 배움), finishes = 등급마다 고를 수 있는 겉면(surface = materials.json의 표면, 빈 글이면 등급 기본), painted = 칠할 때 대신 쓰는 옅은 무늬(tools/art/make_paint_textures.py), means = 그림의 평균 색(칠한 색이 그림 색에 물들지 않게 나눔). machines.json의 paint = 칠할 수 있는 가구. area_max = 한 번에 칠하는 최대 수",
+	"area_max": 120,
+	"colors": [
+		{"id": "white", "name": "흰색", "hex": "#e4e0d6", "start": true},
+		{"id": "sand", "name": "모래색", "hex": "#c7ae82", "start": true},
+		{"id": "brown", "name": "밤색", "hex": "#6b4630", "start": true},
+		{"id": "olive", "name": "올리브색", "hex": "#6c7049", "start": true},
+		{"id": "grey", "name": "회색", "hex": "#7f8486", "start": true},
+		{"id": "red", "name": "벽돌색", "hex": "#9a3d2e"},
+		{"id": "orange", "name": "주황색", "hex": "#c8732f"},
+		{"id": "yellow", "name": "겨자색", "hex": "#cfa53a"},
+		{"id": "green", "name": "숲색", "hex": "#3f6b45"},
+		{"id": "teal", "name": "청록색", "hex": "#3d7f80"},
+		{"id": "blue", "name": "파란색", "hex": "#3b5f8f"},
+		{"id": "pink", "name": "분홍색", "hex": "#c58a8a"},
+		{"id": "black", "name": "먹색", "hex": "#2f3134"}
+	],
+	"finishes": [
+		{"id": "old_boards", "name": "바랜 널", "tiers": ["wood"], "surface": "deco_old_boards"},
+		{"id": "grey_boards", "name": "회색 마루널", "tiers": ["wood"], "surface": "deco_grey_boards"},
+		{"id": "fine_boards", "name": "고운 널", "tiers": ["wood"], "surface": "deco_fine_boards"},
+		{"id": "plaster", "name": "회벽", "tiers": ["wood", "stone", "steel"], "surface": "deco_plaster"},
+		{"id": "blocks", "name": "블록", "tiers": ["stone"], "surface": "deco_blocks"},
+		{"id": "concrete", "name": "콘크리트", "tiers": ["stone", "steel"], "surface": "deco_concrete"},
+		{"id": "tiles", "name": "타일", "tiers": ["stone", "metal", "steel"], "surface": "deco_tiles"},
+		{"id": "corrugated", "name": "골판", "tiers": ["metal", "steel"], "surface": "deco_corrugated"},
+		{"id": "panel", "name": "칠한 철판", "tiers": ["metal"], "surface": "deco_panel"}
+	],
+	"painted": {
+		"res://assets/textures/polyhaven/weathered_brown_planks_diff_1k.jpg": "res://assets/textures/paint/weathered_brown_planks.jpg",
+		"res://assets/textures/polyhaven/weathered_planks_diff_1k.jpg": "res://assets/textures/paint/weathered_planks.jpg",
+		"res://assets/textures/polyhaven/wood_planks_grey_diff_1k.jpg": "res://assets/textures/paint/wood_planks_grey.jpg",
+		"res://assets/textures/polyhaven/rustic_stone_wall_02_diff_1k.jpg": "res://assets/textures/paint/rustic_stone_wall_02.jpg",
+		"res://assets/textures/polyhaven/rusty_metal_sheet_diff_1k.jpg": "res://assets/textures/paint/rusty_metal_sheet.jpg",
+		"res://assets/textures/polyhaven/rusty_painted_metal_green.jpg": "res://assets/textures/paint/corrugated.jpg"
+	},
+	"means": {
+		"res://assets/textures/polyhaven/concrete_floor_worn_001_diff_1k.jpg": "#565754",
+		"res://assets/textures/polyhaven/concrete_pavement_diff_1k.jpg": "#807567",
+		"res://assets/textures/polyhaven/interior_tiles_diff_1k.jpg": "#ac9986",
+		"res://assets/textures/polyhaven/paint.jpg": "#c9c7c7",
+		"res://assets/textures/polyhaven/painted_plaster_wall_diff_1k.jpg": "#aba3a0",
+		"res://assets/textures/polyhaven/timber.jpg": "#cecece",
+		"res://assets/textures/paint/weathered_brown_planks.jpg": "#cccccb",
+		"res://assets/textures/paint/weathered_planks.jpg": "#cbcccb",
+		"res://assets/textures/paint/wood_planks_grey.jpg": "#cbcbcb",
+		"res://assets/textures/paint/rustic_stone_wall_02.jpg": "#cccccb",
+		"res://assets/textures/paint/rusty_metal_sheet.jpg": "#cccccb",
+		"res://assets/textures/paint/corrugated.jpg": "#cccbcb"
+	}
+}

@@ -51,6 +51,7 @@ func load_from_json_text(text: String) -> bool:
 			continue
 		_items[id] = {
 			"id": id,
+			"order": _items.size(),
 			"name": str(raw.get("name", id)),
 			"category": str(raw.get("category", "misc")),
 			"max_stack": max_stack,
@@ -113,6 +114,11 @@ func has_item(id: String) -> bool:
 
 func get_item(id: String) -> Dictionary:
 	return _items.get(id, {})
+
+
+## items.json에 적힌 차례(목록을 늘어놓을 때).
+func order_of(id: String) -> int:
+	return int(_items[id]["order"]) if _items.has(id) else _items.size()
 
 
 func get_max_stack(id: String) -> int:

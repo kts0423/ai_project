@@ -75,6 +75,7 @@ var _mach_list: ItemList
 var _mach_piece: StructurePiece
 ## 거래 창과 지금 거래하는 상대(Survivor 또는 VendingMachine)
 var shop_panel := ShopPanel.new()
+var storage_panel := StoragePanel.new()
 var _shop: Node3D
 var _zone_label: Label
 var _mach_actions: Array = []
@@ -205,7 +206,20 @@ func _build() -> void:
 	title.name = "InventoryTitle"
 	title.text = L.t("인벤토리")
 	title.add_theme_font_size_override("font_size", 20)
-	vb.add_child(title)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var head := HBoxContainer.new()
+	vb.add_child(head)
+	head.add_child(title)
+	var sort := Button.new()
+	sort.name = "SortBag"
+	L.set_text(sort, "가방 정리")
+	sort.focus_mode = Control.FOCUS_NONE
+	sort.pressed.connect(func() -> void:
+		if _player() != null:
+			Sfx.play_ui("ui_click")
+			_inv_list.deselect_all()
+			GameCommands.request_sort_bag(_player()))
+	head.add_child(sort)
 	# 칸 격자(6열): 칸마다 아이콘과 개수, 고른 칸의 이름은 아래 줄에
 	_inv_list = ItemList.new()
 	_inv_list.name = "Slots"
@@ -310,6 +324,10 @@ func _build() -> void:
 	_place(shop_panel, Vector2(0.5, 0.5), Rect2(-400, -270, 760, 540))
 	root.add_child(shop_panel)
 	shop_panel.trade_requested.connect(_on_trade)
+	storage_panel.add_theme_stylebox_override("panel", panel_box())
+	_place(storage_panel, Vector2(0.5, 0.5), Rect2(-460, -280, 880, 560))
+	root.add_child(storage_panel)
+	storage_panel.requested.connect(_on_storage)
 
 	# 오른쪽 아래: 위에서부터 얻은 물건, 몸 상태(있을 때만), 가는 줄(스태미나·휴식), 체력·물·음식
 	_stack = VBoxContainer.new()
@@ -663,9 +681,13 @@ func open_machine(piece: Node) -> void:
 	_place(_mach_panel, Vector2(0.5, 0.5), Rect2(-MACHINE_WIDTH * 0.5, -250, MACHINE_WIDTH, 500))
 	Sfx.play_ui("ui_click")
 	_mach_opened_frame = Engine.get_process_frames()
-	_mach_panel.visible = true
+	var is_store := _store_open()
+	_mach_panel.visible = not is_store
+	storage_panel.visible = false
+	if is_store:
+		storage_panel.open(slot_texture)
 	refresh_machine()
-	_mach_list.grab_focus()
+	(storage_panel.store_list if is_store else _mach_list).grab_focus()
 	_update_ui_blocking()
 
 
@@ -679,6 +701,7 @@ func open_shop(shop: Node) -> void:
 		set_crafting_open(false)
 	_mach_piece = null
 	_mach_panel.visible = false
+	storage_panel.visible = false
 	_shop = shop
 	machine_open = true
 	Sfx.play_ui("ui_click")
@@ -697,6 +720,7 @@ func close_machine() -> void:
 	machine_open = false
 	_mach_piece = null
 	_mach_panel.visible = false
+	storage_panel.visible = false
 	_close_shop()
 	_update_ui_blocking()
 
@@ -709,6 +733,10 @@ func refresh_machine() -> void:
 	var fs := get_tree().get_first_node_in_group("factory_system") as FactorySystem
 	if fs == null or _mach_piece == null or not is_instance_valid(_mach_piece) or fs.machine_piece(_mach_piece.piece_id) != _mach_piece:
 		close_machine()
+		return
+	if _store_open():
+		var m := fs.sim.get_machine(_mach_piece.piece_id)
+		storage_panel.show_store(L.t("%s  (내구도 %d/%d)") % [_mach_piece.display_name(), roundi(_mach_piece.hp), roundi(_mach_piece.max_hp())], m, StorageNet.near(fs.sim, m.pos), p.inventory)
 		return
 	var info := fs.panel_info(_mach_piece.piece_id, p.inventory if p != null else null, p.tech if p != null else null)
 	_mach_title.text = L.t("%s  (내구도 %d/%d)") % [info.get("title", ""), roundi(_mach_piece.hp), roundi(_mach_piece.max_hp())]
@@ -724,6 +752,43 @@ func refresh_machine() -> void:
 		_mach_list.add_item(str(a["label"]), ItemDB.get_icon(str(a.get("item", ""))) if a.has("item") else null)
 	if keep >= 0 and keep < _mach_list.item_count:
 		_mach_list.select(keep)
+
+
+## 연 기계가 보관함인가(보관함 창을 쓴다).
+func _store_open() -> bool:
+	var fs := get_tree().get_first_node_in_group("factory_system") as FactorySystem
+	return fs != null and _mach_piece != null and StorageNet.is_store(fs.sim.get_machine(_mach_piece.piece_id))
+
+
+func _on_storage(kind: String, item: String, half: bool) -> void:
+	var p := _player()
+	if p == null or _mach_piece == null or not is_instance_valid(_mach_piece):
+		return
+	Sfx.play_ui("ui_click")
+	var qty := -1
+	match kind:
+		"take":
+			if half:
+				qty = ceili(storage_panel.held_count(item) * 0.5)
+			if storage_panel.around:
+				GameCommands.request_take_around(p, _mach_piece, item, qty)
+			else:
+				GameCommands.request_machine_take(p, _mach_piece, item, qty)
+		"put":
+			if half:
+				qty = ceili(p.inventory.count_item(item) * 0.5)
+			GameCommands.request_machine_insert(p, _mach_piece, item, qty)
+		"put_all":
+			GameCommands.request_machine_insert_all(p, _mach_piece)
+		"put_away":
+			GameCommands.request_put_away(p, _mach_piece)
+		"tidy":
+			GameCommands.request_tidy(p, _mach_piece)
+		"group":
+			GameCommands.request_store_group(p, _mach_piece, item)
+		"sort_bag":
+			GameCommands.request_sort_bag(p)
+	refresh_machine()
 
 
 func _refresh_shop(p: Node) -> void:

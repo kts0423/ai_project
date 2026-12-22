@@ -769,7 +769,8 @@ func short_status(id: int) -> String:
 	if m.def.has("caretaker"):
 		return FactorySim.status_text(m.status)
 	if m.def.has("capacity"):
-		return L.t("물건 %d/%d") % [FactorySim._total(m.inputs), int(m.def["capacity"])]
+		var held := L.t("물건 %d/%d") % [FactorySim._total(m.inputs), int(m.def["capacity"])]
+		return held if m.keeps.is_empty() else "%s · %s" % [ItemGroups.names_text(m.keeps), held]
 	if m.def.has("battery"):
 		return "%d%% · %s" % [roundi(sim.charge_ratio(m) * 100.0), FactorySim.status_text(m.status)]
 	return FactorySim.status_text(m.status)
@@ -1002,6 +1003,21 @@ static func _items_text(d: Dictionary) -> String:
 	return ", ".join(parts) if not parts.is_empty() else "-"
 
 
+## 보관함 앞에 맡은 갈래를 적는다.
+func refresh_sign(id: int) -> void:
+	var m := sim.get_machine(id)
+	var piece := machine_piece(id)
+	if piece != null and StorageNet.is_store(m):
+		piece.set_sign("" if m.keeps.is_empty() else ItemGroups.names_text(m.keeps))
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready():
+		for id: int in sim.machines:
+			if not sim.machines[id].keeps.is_empty():
+				refresh_sign(id)
+
+
 # --- 저장 ---
 
 func get_persist_key() -> String:
@@ -1028,6 +1044,8 @@ func load_state(d: Dictionary) -> void:
 			var m: FactorySim.Machine = sim.machines.get(int(str(k)))
 			if m != null and typeof(ms[k]) == TYPE_DICTIONARY:
 				sim.apply_machine_state(m, ms[k])
+				if not m.keeps.is_empty():
+					refresh_sign(m.id)
 	var ls: Variant = d.get("links", [])
 	if typeof(ls) == TYPE_ARRAY:
 		for e: Variant in ls:

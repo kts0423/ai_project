@@ -79,6 +79,7 @@
 				"hammer": 1
 			}
 		},
+		{"id": "paint_brush", "inputs": {"wood": 3, "cloth": 2}, "outputs": {"paint_brush": 1}},
 		{
 			"id": "pipe_weapon",
 			"inputs": {

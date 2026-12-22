@@ -673,6 +673,13 @@
 			{"shape": "box", "size": [0.002, 0.026, 0.1], "pos": [-0.0139, -0.0080, -0.075], "rot_deg": [0, 0, 120], "color": "#c9cdd0", "roughness": 1.0},
 			{"shape": "box", "size": [0.002, 0.026, 0.1], "pos": [0.0139, -0.0080, -0.075], "rot_deg": [0, 0, 240], "color": "#c9cdd0", "roughness": 1.0}]},
 		"pipe_bomb": {"model": "pipe_bomb", "view": {"grip_at": [0.17, -0.17, -0.4], "rot_deg": [48, 24, 0]}},
+		"paint_brush": {"primitive": [
+			{"shape": "cylinder", "top_radius": 0.013, "bottom_radius": 0.017, "height": 0.2, "pos": [0, 0, 0.01], "rot_deg": [-90, 0, 0], "color": "#a9713c", "roughness": 0.6, "segments": 12},
+			{"shape": "box", "size": [0.075, 0.02, 0.06], "pos": [0, 0, -0.115], "color": "#8a5a2e", "roughness": 0.6},
+			{"shape": "box", "size": [0.105, 0.026, 0.035], "pos": [0, 0, -0.16], "color": "#b9bec2", "metallic": 0.7, "roughness": 0.35},
+			{"shape": "box", "size": [0.1, 0.022, 0.055], "pos": [0, 0, -0.2], "color": "#3a2f26", "roughness": 1.0},
+			{"shape": "box", "size": [0.098, 0.018, 0.04], "pos": [0, 0, -0.24], "color": "#e4e0d6", "roughness": 0.5}],
+			"view": {"grip_at": [0.19, -0.2, -0.42], "rot_deg": [48, 24, 60]}},
 		"hammer": {"model": "hammer"}
 	}
 }

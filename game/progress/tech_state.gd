@@ -6,12 +6,14 @@ extends RefCounted
 var enabled := false
 var unlocked: Dictionary = {}  # 기술 id -> true
 var blueprints: Dictionary = {}  # 설계도로 배운 제작법 -> true
+var paints: Dictionary = {}  # 페인트 통으로 배운 색 -> true(처음부터 아는 색은 뺌)
 
 
 func start_new() -> void:
 	enabled = true
 	unlocked.clear()
 	blueprints.clear()
+	paints.clear()
 	for id in TechDB.start_techs():
 		unlocked[id] = true
 
@@ -52,6 +54,15 @@ func can_learn(recipe: String) -> bool:
 	return enabled and BlueprintDB.has(recipe) and not blueprints.has(recipe)
 
 
+func knows_paint(color_id: String) -> bool:
+	return not enabled or paints.has(color_id) or DecorDB.start_colors().has(color_id)
+
+
+## 아직 모르는 색들.
+func unknown_paints() -> Array:
+	return DecorDB.color_ids().filter(func(id: String) -> bool: return not knows_paint(id))
+
+
 func learn(recipe: String) -> void:
 	blueprints[recipe] = true
 
@@ -80,13 +91,14 @@ func to_dict() -> Dictionary:
 	ids.sort()
 	var learned: Array = blueprints.keys()
 	learned.sort()
-	return {"enabled": enabled, "unlocked": ids, "blueprints": learned}
+	return {"enabled": enabled, "unlocked": ids, "blueprints": learned, "paints": paints.keys()}
 
 
 ## 세이브에서 복원. 정보가 없으면(예전 세이브) 모두 해금 상태.
 func from_dict(d: Variant) -> void:
 	unlocked.clear()
 	blueprints.clear()
+	paints.clear()
 	enabled = false
 	if typeof(d) != TYPE_DICTIONARY:
 		return
@@ -97,6 +109,9 @@ func from_dict(d: Variant) -> void:
 	for id: Variant in d.get("blueprints", []):
 		if BlueprintDB.has(str(id)):
 			blueprints[str(id)] = true
+	for id: Variant in d.get("paints", []):
+		if DecorDB.has_color(str(id)):
+			paints[str(id)] = true
 	if enabled:
 		for id in TechDB.start_techs():
 			unlocked[id] = true

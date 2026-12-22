@@ -34,6 +34,32 @@ static func has_surface(key: String) -> bool:
 	return cfg["surfaces"].has(key)
 
 
+## 표면이 쓰는 그림 파일.
+static func file_of(key: String) -> String:
+	_ensure()
+	return str(cfg["surfaces"].get(key, {}).get("file", ""))
+
+
+static var _painted: Dictionary = {}  # "표면|밝기|색" -> 재질
+
+
+## 색을 칠한 표면(DecorDB의 색). 무늬와 요철은 그대로 두고 색만 바꾼다. 같은 것은 하나를 공유한다.
+static func painted(key: String, darken: float, color_id: String) -> StandardMaterial3D:
+	var step := int(round(clampf(darken, 0.0, 1.0) * 20.0))
+	var ck := "%s|%d|%s" % [key, step, color_id]
+	if not _painted.has(ck):
+		var base := get_material(key)
+		var m: StandardMaterial3D = base.duplicate()
+		var file := DecorDB.paint_file(key)
+		m.albedo_texture = load(file)
+		m.albedo_color = DecorDB.paint_tint(color_id, file).darkened(step / 20.0)
+		m.roughness = 0.8
+		if m.normal_texture != null:
+			_relief_mats.append(m)
+		_painted[ck] = m
+	return _painted[ck]
+
+
 ## 문제 목록(비어 있으면 정상): 파일이 있고 텍스처로 읽히는지.
 static func validate() -> PackedStringArray:
 	_ensure()

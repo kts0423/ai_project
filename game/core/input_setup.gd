@@ -16,6 +16,7 @@ const DEFAULT_KEYS := {
 	"release_mouse": [KEY_ESCAPE],
 	"toggle_debug": [KEY_F3],
 	"toggle_crafting": [KEY_C],
+	"toggle_map": [KEY_M],
 	"respawn": [KEY_R],
 	"reload": [KEY_R],
 	"toggle_build": [KEY_B],
@@ -84,6 +85,7 @@ const REBINDABLE := [
 	["jump", "점프"], ["sprint", "달리기"], ["interact", "줍기·채집·뒤지기·열기"], ["reload", "재장전"],
 	["toggle_inventory", "인벤토리"], ["toggle_crafting", "제작·연구"], ["toggle_build", "건축 설계도 들기"],
 	["toggle_hammer", "건축 망치 들기"],
+	["toggle_map", "지도"],
 	["build_category", "설계도: 건축/기계 목록"], ["rotate_piece", "건축: 회전"], ["upgrade_piece", "망치: 강화"],
 	["repair_piece", "망치: 수리"], ["demolish_piece", "망치: 철거"], ["quick_save", "빠른 저장"], ["quick_load", "빠른 불러오기"],
 ]

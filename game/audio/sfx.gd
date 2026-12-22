@@ -26,6 +26,8 @@ var _next_ui := 0
 var _rng := RandomNumberGenerator.new()
 var _wind: AudioStreamPlayer
 var _rain: AudioStreamPlayer
+var _waves: AudioStreamPlayer
+var _river: AudioStreamPlayer
 var _hurt_left := 0.0
 var _sheltered := false
 
@@ -52,6 +54,8 @@ func _ready() -> void:
 		_ui_pool.append(u)
 	_wind = _make_ambient("wind")
 	_rain = _make_ambient("rain")
+	_waves = _make_ambient("waves")
+	_river = _make_ambient("river")
 	EventBus.zombie_killed.connect(func(_t: String, pos: Vector3) -> void: play("zombie_death", pos))
 	EventBus.zombie_screamed.connect(func(pos: Vector3, _c: int, source: Node) -> void:
 		play("boss_roar" if source is Zombie and (source as Zombie).is_boss() else "scream", pos))
@@ -194,6 +198,8 @@ func shutdown() -> void:
 		u.stop()
 	_wind.stop()
 	_rain.stop()
+	_waves.stop()
+	_river.stop()
 	Music.shutdown()
 
 
@@ -235,6 +241,15 @@ func update_ambient(instant := false) -> void:
 		rain_db += float(amb.get("sheltered_db", -8.0))
 	_set_ambient(_wind, wind_db if enabled else -80.0, instant)
 	_set_ambient(_rain, rain_db if enabled else -80.0, instant)
+	# 바닷가 파도·강물 소리: 가까울수록 크게(크기는 WaterSense가 0.4초마다 잼)
+	var water: WaterSense = (pl as Player).water if pl is Player and pl.is_inside_tree() else null
+	_set_ambient(_waves, _near_db(water.shore if water != null else 0.0, float(amb.get("waves_db", -16.0))), instant)
+	_set_ambient(_river, _near_db(water.stream if water != null else 0.0, float(amb.get("river_db", -18.0))), instant)
+
+
+## 가까운 정도(0~1)를 음량으로. 0이면 꺼짐.
+func _near_db(amount: float, full_db: float) -> float:
+	return full_db + linear_to_db(maxf(amount * amount, 0.001)) if enabled and amount > 0.03 else -80.0
 
 
 

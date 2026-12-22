@@ -161,6 +161,18 @@ func request_use_slot(player: Node, slot: int) -> String:
 	return request_equip(player, id)
 
 
+## 강물을 그 자리에서 마신다. 끓이지 않은 물이라 배탈이 날 수 있다(효과 = data/survival.json river_water).
+func request_drink_river(player: Node) -> bool:
+	if not _alive(player) or player.stats.thirst >= player.stats.max_of("thirst") - 1.0:
+		return false
+	if not player.stats.apply_effects(player.stats.cfg.get("river_water", {})):
+		return false
+	Sfx.play_ui("drink")
+	if player.stats.last_upset:
+		EventBus.notification.emit(L.t("배탈이 났습니다. 강물은 급할 때만 마시세요"))
+	return true
+
+
 ## 인벤토리 칸 옮기기(빠른 칸 정리). 같은 물건이면 합치고 다르면 맞바꾼다.
 func request_move_slot(player: Node, from: int, to: int) -> bool:
 	return _alive(player) and player.inventory.move_slot(from, to)

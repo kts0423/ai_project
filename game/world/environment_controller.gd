@@ -13,11 +13,15 @@ var sky_mat: ProceduralSkyMaterial
 var rain: GPUParticles3D
 var _left := 0.0
 
+## 카메라가 그리는 거리(m): 섬은 먼 산까지, 예전 월드는 안개 끝까지
+const FAR_ISLAND := 3600.0
+const FAR_NEAR := 400.0
 const DAY_SKY_TOP := Color(0.32, 0.40, 0.52)
 const DAY_SKY_HORIZON := Color(0.62, 0.62, 0.60)
 const NIGHT_SKY_TOP := Color(0.02, 0.03, 0.06)
 const NIGHT_SKY_HORIZON := Color(0.06, 0.07, 0.10)
 const DAY_FOG := Color(0.55, 0.56, 0.56)
+const DAY_FOG_ISLAND := Color(0.60, 0.65, 0.69)
 const NIGHT_FOG := Color(0.05, 0.06, 0.08)
 const SUN_COLOR := Color(1.0, 0.93, 0.83)
 const MOON_COLOR := Color(0.55, 0.62, 0.85)
@@ -61,8 +65,12 @@ func apply_now() -> void:
 	sun.light_energy = lerpf(1.0, 0.2, dark) * light_mul
 	sun.shadow_enabled = dark < 0.85
 	env.ambient_light_energy = lerpf(0.6, 0.25, dark) * lerpf(1.0, light_mul, 0.5)
-	env.fog_density = float(w.get("fog_density", 0.02)) * lerpf(1.0, 1.3, dark)
-	env.fog_light_color = DAY_FOG.lerp(NIGHT_FOG, dark) * lerpf(1.0, light_mul, 0.6)
+	env.fog_density = _fog_density(w) * lerpf(1.0, 1.3, dark)
+	var cam := get_viewport().get_camera_3d()
+	if cam != null:
+		cam.far = FAR_ISLAND if _on_island() else FAR_NEAR
+	env.fog_sky_affect = 0.12 if _on_island() else 0.6
+	env.fog_light_color = (DAY_FOG_ISLAND if _on_island() else DAY_FOG).lerp(NIGHT_FOG, dark) * lerpf(1.0, light_mul, 0.6)
 	if sky_mat != null:
 		sky_mat.sky_top_color = DAY_SKY_TOP.lerp(NIGHT_SKY_TOP, dark) * lerpf(1.0, light_mul, 0.5)
 		sky_mat.sky_horizon_color = DAY_SKY_HORIZON.lerp(NIGHT_SKY_HORIZON, dark) * lerpf(1.0, light_mul, 0.5)
@@ -72,6 +80,17 @@ func apply_now() -> void:
 		rain.emitting = wet and rain_amount > 0
 		if wet:
 			rain.amount_ratio = 1.0 if WorldTime.weather == "storm" else 0.6
+
+
+## 섬 월드는 먼 산이 보이도록 안개가 옅다(판 1·2는 청크가 끝나는 곳을 안개로 가려야 해서 짙음).
+func _fog_density(w: Dictionary) -> float:
+	var near := float(w.get("fog_density", 0.02))
+	return float(w.get("fog_density_island", near)) if _on_island() else near
+
+
+func _on_island() -> bool:
+	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
+	return cm != null and cm.gen != null and cm.gen.island != null
 
 
 func _build_rain() -> void:

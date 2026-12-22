@@ -37,8 +37,8 @@ func test_terrain_has_relief_and_biomes() -> void:
 			lo = minf(lo, h)
 			hi = maxf(hi, h)
 			biomes[g.biome(x, z)] = true
-	assert_gt(hi - lo, 15.0, "높낮이 차 %.1fm" % (hi - lo))
-	assert_eq(biomes.size(), 3, "바이옴 3종 모두 등장: %s" % [biomes.keys()])
+	assert_gt(hi - lo, 80.0, "높낮이 차 %.1fm" % (hi - lo))
+	assert_eq(biomes.size(), 5, "바이옴 5종 모두 등장: %s" % [biomes.keys()])
 
 
 func test_chunk_mesh_matches_height_and_faces_up() -> void:
@@ -115,7 +115,7 @@ func test_player_stands_on_streamed_terrain() -> void:
 	add_child(cm)
 	var g := cm.gen
 	# 경사가 있는 곳을 찾는다
-	var spot := Vector3(200, 0, 200)
+	var spot := Vector3(200, 0, -200)
 	cm.load_around_now(spot, 1)
 	var player: Player = load("res://game/player/player.tscn").instantiate()
 	player.use_device_input = false
@@ -219,7 +219,7 @@ func test_nav_bake_time() -> void:
 	var g := TerrainGen.new(cfg)
 	var cm := ChunkManager.new()
 	add_child(cm)
-	var d := g.build_chunk(5, 5)
+	var d := g.build_chunk(5, -5)
 	var t0 := Time.get_ticks_usec()
 	var nm := TerrainChunk.bake_nav(d, cm._nav_template, g.chunk_size)
 	var ms := (Time.get_ticks_usec() - t0) / 1000.0

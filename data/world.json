@@ -16,6 +16,7 @@
 			"clear": {
 				"name": "맑음",
 				"fog_density": 0.012,
+				"fog_density_island": 0.0026,
 				"light": 1.0,
 				"temp_offset_c": 0.0,
 				"wet": false,
@@ -32,6 +33,7 @@
 			"cloudy": {
 				"name": "흐림",
 				"fog_density": 0.02,
+				"fog_density_island": 0.0042,
 				"light": 0.7,
 				"temp_offset_c": -2.0,
 				"wet": false,
@@ -49,6 +51,7 @@
 			"fog": {
 				"name": "안개",
 				"fog_density": 0.07,
+				"fog_density_island": 0.045,
 				"light": 0.6,
 				"temp_offset_c": -3.0,
 				"wet": false,
@@ -64,6 +67,7 @@
 			"rain": {
 				"name": "비",
 				"fog_density": 0.035,
+				"fog_density_island": 0.012,
 				"light": 0.5,
 				"temp_offset_c": -5.0,
 				"wet": true,
@@ -81,6 +85,7 @@
 			"storm": {
 				"name": "폭풍",
 				"fog_density": 0.05,
+				"fog_density_island": 0.02,
 				"light": 0.35,
 				"temp_offset_c": -8.0,
 				"wet": true,
@@ -144,6 +149,44 @@
 				"kinds": {"car_sports": 2, "car_pickup": 3, "car_truck": 1}
 			}
 		},
+		"island": {
+			"_comment": "월드 판 3(v0.35~): 바다로 둘러싸인 큰 섬. 좌표는 월드 XZ(m), 시작점은 원점(섬 남쪽 해안 평지). radius = 중심에서 해안까지 평균 거리, coast_noise = 해안선 굴곡 비율, cell = 섬 전체 격자 칸(강·도로·지도·먼 풍경 계산용), mountain_* = 중앙 산맥, snow_line = 눈이 덮이는 높이",
+			"center": [0.0, -1180.0],
+			"radius": 1300.0,
+			"sea_level": -3.0,
+			"sea_floor": -22.0,
+			"coast_noise": 0.26,
+			"start_shore_z": 150.0,
+			"cell": 16.0,
+			"cells": 208,
+			"mountain_height": 118.0,
+			"hill_height": 13.0,
+			"beach_width": 34.0,
+			"hills_line": 26.0,
+			"snow_line": 68.0,
+			"rivers": {
+				"_comment": "강: count = 산에서 시작하는 물줄기 수, source_height = 샘 높이 범위, half_width·depth = [샘, 하구], bank = 물가 폭, valley = 골짜기가 원래 지형으로 이어지는 폭 [최소, 최대]",
+				"count": 4,
+				"source_height": [30.0, 62.0],
+				"source_gap": 420.0,
+				"half_width": [2.6, 7.0],
+				"depth": [0.6, 2.0],
+				"bank": 3.0,
+				"valley": [9.0, 30.0]
+			},
+			"roads": {
+				"_comment": "도로: ring_inland = 해안 일주 도로가 해안에서 떨어진 거리, ring_points = 거쳐 가는 점 수, crossings = 산을 넘는 도로 수, max_grade = 최대 기울기, bridge_clearance = 다리 밑 수면까지 높이, falloff = 비탈 폭 [최소, 최대]",
+				"ring_inland": 235.0,
+				"ring_points": 12,
+				"crossings": 3,
+				"max_grade": 0.13,
+				"bridge_clearance": 2.4,
+				"falloff": [9.0, 24.0],
+				"start_z": -62.0,
+				"start_x": [-150.0, 300.0],
+				"town_chance": 0.72
+			}
+		},
 		"biomes": {
 			"plains": {
 				"name": "평원",
@@ -179,6 +222,30 @@
 					"scrap": 1,
 					"iron": 4,
 					"sulfur": 3
+				}
+			},
+			"beach": {
+				"name": "해변",
+				"color": "#a8986c",
+				"density": {
+					"tree": 0,
+					"rock": 2,
+					"bush": 1,
+					"scrap": 2,
+					"iron": 0,
+					"sulfur": 0
+				}
+			},
+			"snow": {
+				"name": "설산",
+				"color": "#c9d2d8",
+				"density": {
+					"tree": 5,
+					"rock": 9,
+					"bush": 0,
+					"scrap": 0,
+					"iron": 5,
+					"sulfur": 5
 				}
 			}
 		}

@@ -3,8 +3,9 @@
 class_name TerrainGen
 extends RefCounted
 
-## 월드 생성 판. 1 = 도로·마을 없음(v0.14까지의 저장), 2 = 도로·마을·버려진 차량(v0.15~).
-const LATEST_WORLD := 2
+## 월드 생성 판. 1 = 도로·마을 없음(v0.14까지의 저장), 2 = 끝없는 땅과 격자 도로(v0.15~v0.34),
+## 3 = 바다로 둘러싸인 섬: 산맥·강·일주 도로(v0.35~, IslandMap). 예전 저장은 저장된 판 그대로 연다.
+const LATEST_WORLD := 3
 
 var cfg: Dictionary
 var seed_value: int
@@ -13,6 +14,11 @@ var resolution: int
 var world_version := LATEST_WORLD
 ## 도로망(월드 판 1이면 null)
 var roads: RoadNet = null
+## 섬 설계도(월드 판 3만, 아니면 null)
+var island: IslandMap = null
+var _towns: Array = []  # 판 3: 섬의 모든 마을(처음 쓸 때 한 번 계산)
+var _towns_ready := false
+var _town_mutex := Mutex.new()
 var _height_noise := FastNoiseLite.new()
 var _road_noise := FastNoiseLite.new()  # 자연 지형의 큰 굴곡(앞 두 옥타브)만: 도로 높이
 var _detail_noise := FastNoiseLite.new()
@@ -31,10 +37,11 @@ var _cache_mutex := Mutex.new()
 const ROAD_OCTAVE_SCALE := 0.8
 
 
-func _init(terrain_cfg: Dictionary, buildings_cfg: Dictionary = {}, world := LATEST_WORLD) -> void:
+## island_seed = 판 3 섬의 시드(-1이면 데이터의 기본 시드). 판 1·2는 언제나 기본 시드를 쓴다.
+func _init(terrain_cfg: Dictionary, buildings_cfg: Dictionary = {}, world := LATEST_WORLD, island_seed := -1) -> void:
 	cfg = terrain_cfg
 	bcfg = buildings_cfg if not buildings_cfg.is_empty() else DataFiles.load_dict("res://data/buildings.json")
-	seed_value = int(cfg["seed"])
+	seed_value = island_seed if island_seed >= 0 and world >= 3 else int(cfg["seed"])
 	chunk_size = float(cfg["chunk_size"])
 	resolution = int(cfg["resolution"])
 	world_version = world
@@ -54,7 +61,10 @@ func _init(terrain_cfg: Dictionary, buildings_cfg: Dictionary = {}, world := LAT
 	_ridge_noise.frequency = 0.002
 	for b: String in cfg["biomes"]:
 		_biome_colors[b] = Color.from_string(str(cfg["biomes"][b]["color"]), Color.GRAY)
-	if world_version >= 2 and cfg.has("roads"):
+	if world_version >= 3:
+		island = IslandMap.shared(cfg["island"], seed_value)
+		roads = IslandRoads.new(cfg["roads"], island)
+	elif world_version >= 2 and cfg.has("roads"):
 		roads = RoadNet.new(cfg["roads"], seed_value)
 
 
@@ -65,6 +75,8 @@ func height(x: float, z: float) -> float:
 
 func _height_ctx(x: float, z: float, ctx: Dictionary) -> float:
 	var near_roads: Array[Vector2i] = ctx["roads"]
+	if island != null:
+		return _island_height(x, z, island.rivers.near(x, z), island.roads.near(x, z) if not near_roads.is_empty() else [], ctx["sites"])
 	var d := INF
 	if not near_roads.is_empty():
 		d = roads.nearest(near_roads, x, z)["d"]
@@ -84,12 +96,46 @@ func _height_d(x: float, z: float, ctx: Dictionary, d: float) -> float:
 			h = lerpf(road_height(x, z), h, smooth01((d - inner) / roads.falloff))
 			if d < inner + roads.protect:
 				core = 1.0 - smooth01((d - inner) / roads.protect)
-	for s: Dictionary in ctx["sites"]:
+	return _apply_sites(ctx["sites"], x, z, h, core)
+
+
+func _apply_sites(sites: Array, x: float, z: float, h: float, core: float) -> float:
+	for s: Dictionary in sites:
 		var rr: Rect2 = s["reach_rect"]  # 영향 범위 밖은 빠르게 건너뜀
 		if x < rr.position.x or z < rr.position.y or x > rr.end.x or z > rr.end.y:
 			continue
 		h = _apply_site(s, x, z, h, core)
 	return h
+
+
+## 섬 지형 높이: 땅 모양 → 강 골짜기 → 도로(깎고 메움) → 강바닥은 다시 비움 → 건물 부지.
+## near_rivers·near_roads = PathIndex.near 형식([[길 번호, 거리, t], …]).
+func _island_height(x: float, z: float, near_rivers: Array, near_roads: Array, sites: Array) -> float:
+	var h := _island_ground(x, z)
+	if not near_rivers.is_empty():
+		h = island.carve_rivers(h, near_rivers)
+	var core := 0.0
+	if not near_roads.is_empty():
+		var d := INF
+		for e: Array in near_roads:
+			d = minf(d, e[1])
+		var inner := roads.half_width + roads.shoulder
+		if d < inner + roads.falloff:
+			var rb := island.road_blend(near_roads)  # (길 높이, 땅이 받치는 정도: 다리는 0)
+			var valley := h
+			var fall := clampf(float(island.cfg["roads"]["falloff"][0]) + absf(rb.x - h) * 1.2, float(island.cfg["roads"]["falloff"][0]), roads.falloff)
+			h = lerpf(h, rb.x, rb.y * (1.0 - smooth01((d - inner) / fall)))
+			core = rb.y * (1.0 - smooth01((d - inner) / roads.protect))
+			for e: Array in near_rivers:
+				h = lerpf(h, minf(h, valley), island.river_core(island.rivers.lines[e[0]], e[1], e[2]))
+	return _apply_sites(sites, x, z, h, core)
+
+
+## 강·도로 없는 섬의 땅(잔물결 포함, 시작점은 평평하게).
+func _island_ground(x: float, z: float) -> float:
+	var h := island.shape(x, z)
+	h += _detail_noise.get_noise_2d(x, z) * float(cfg["detail_amplitude"]) * clampf((h - island.sea) / 4.0, 0.25, 1.0)
+	return _start_flat(x, z, h)
 
 
 ## 부지 하나를 적용: 여유 폭(m) 안은 부지 높이, 그 밖 falloff 폭에서 원래 높이로 이어진다.
@@ -129,6 +175,8 @@ func _site_distance(s: Dictionary, x: float, z: float) -> float:
 
 ## 건물 부지를 고려하지 않은 원래 지형 높이.
 func natural_height(x: float, z: float) -> float:
+	if island != null:
+		return island.carve_rivers(_island_ground(x, z), island.rivers.near(x, z))
 	var hills := clampf(_ridge_noise.get_noise_2d(x, z) * 1.5 + 0.3, 0.0, 1.0)
 	var h := _height_noise.get_noise_2d(x, z) * float(cfg["height_amplitude"]) * (0.35 + hills)
 	h += _detail_noise.get_noise_2d(x, z) * float(cfg["detail_amplitude"])
@@ -137,6 +185,9 @@ func natural_height(x: float, z: float) -> float:
 
 ## 도로 높이: 자연 지형에서 작은 굴곡(뒤 두 옥타브·잔물결)을 뺀 매끈한 면. 위치만의 함수라 교차로에서도 같다.
 func road_height(x: float, z: float) -> float:
+	if island != null:
+		var near := island.roads.near(x, z)
+		return island.road_blend(near).x if not near.is_empty() else natural_height(x, z)
 	var hills := clampf(_ridge_noise.get_noise_2d(x, z) * 1.5 + 0.3, 0.0, 1.0)
 	var h := _road_noise.get_noise_2d(x, z) * ROAD_OCTAVE_SCALE * float(cfg["height_amplitude"]) * (0.35 + hills)
 	return _start_flat(x, z, h)
@@ -160,10 +211,39 @@ func _start_flat(x: float, z: float, h: float) -> float:
 
 
 func biome(x: float, z: float) -> String:
+	if island != null:
+		return _island_biome(x, z)
 	var hills := _ridge_noise.get_noise_2d(x, z) * 1.5 + 0.3
 	if hills > 0.75:
 		return "hills"
 	return "forest" if _biome_noise.get_noise_2d(x, z) > 0.05 else "plains"
+
+
+## 섬의 바이옴: 바닷가 → 평원·숲 → 산악 → 눈 덮인 봉우리(높이로 나누고 경계는 잡음으로 흔든다).
+func _island_biome(x: float, z: float) -> String:
+	var h := island.coarse(x, z)
+	if h < island.sea + 2.3:
+		return "beach"
+	var n := _biome_noise.get_noise_2d(x, z)
+	if h > float(island.cfg["hills_line"]) + _detail_noise.get_noise_2d(x, z) * 5.0:
+		return "snow" if h > float(island.cfg["snow_line"]) + n * 14.0 else "hills"
+	return "forest" if n > 0.0 else "plains"
+
+
+## 땅 색의 바탕. 섬은 바이옴 사이를 매끈하게 섞는다(바이옴 판정은 그대로 뚜렷하게 나뉨).
+func base_color(x: float, z: float) -> Color:
+	if island == null:
+		return _biome_colors[biome(x, z)]
+	var h := island.coarse(x, z)
+	var n := _biome_noise.get_noise_2d(x, z)
+	var j := _detail_noise.get_noise_2d(x, z)
+	var c: Color = _biome_colors["plains"].lerp(_biome_colors["forest"], smooth01((n + j * 0.05 + 0.09) / 0.18))
+	c = c.lerp(_biome_colors["beach"], 1.0 - smooth01((h - island.sea - 1.9 + j * 0.8) / 1.1))
+	var line := float(island.cfg["hills_line"]) + j * 5.0
+	if h > line - 7.0:
+		c = c.lerp(_biome_colors["hills"], smooth01((h - line + 7.0) / 12.0))
+		c = c.lerp(_biome_colors["snow"], smooth01((h - float(island.cfg["snow_line"]) - n * 14.0 + 4.0 + j * 6.0) / 8.0))
+	return c
 
 
 func biome_name(id: String) -> String:
@@ -181,6 +261,33 @@ func slope(x: float, z: float) -> float:
 	var dx := height(x + e, z) - height(x - e, z)
 	var dz := height(x, z + e) - height(x, z - e)
 	return Vector2(dx, dz).length() / (2.0 * e)
+
+
+# ---------------------------------------------------------------- 물(월드 판 3)
+
+const NO_WATER := -INF
+## 이보다 깊은 물속은 좀비가 걸어 들어가지 않는다(길찾기에서 뺌, m)
+const WADE_DEPTH := 0.9
+## 눈 덮인 꼭대기가 해안보다 추운 정도(°C)
+const MOUNTAIN_COLD_C := 15.0
+
+
+## 이 점의 수면 높이(강 또는 바다). 땅이 물 위로 나와 있어도 물가면 값이 있을 수 있으므로 깊이는 water_depth로 본다.
+func water_level(x: float, z: float) -> float:
+	if island == null:
+		return NO_WATER
+	return maxf(island.river_surface(x, z), island.sea if island.coarse(x, z) < island.sea + 8.0 else NO_WATER)
+
+
+## 높은 산일수록 추운 정도(°C 낮아지는 값, 섬만).
+func cold_at(x: float, z: float) -> float:
+	return smooth01((island.coarse(x, z) - 30.0) / 55.0) * MOUNTAIN_COLD_C if island != null else 0.0
+
+
+## 땅(강바닥·바닷속)에서 수면까지 깊이(m). 물이 없으면 0.
+func water_depth(x: float, z: float) -> float:
+	var w := water_level(x, z)
+	return maxf(w - height(x, z), 0.0) if w > NO_WATER else 0.0
 
 
 # ---------------------------------------------------------------- 캐시
@@ -228,6 +335,99 @@ func _grid_road_distances(near_roads: Array[Vector2i], origin: Vector3, cell: fl
 				var d := absf(z - c[i]) * inv[i] if road.x == 0 else absf(x - c[j]) * inv[j]
 				if d < out[j * gw + i]:
 					out[j * gw + i] = d
+	return out
+
+
+## 섬 지형의 격자 값 {grid: 높이, clear: 풀이 자랄 수 있는지 재는 거리(도로 가운데 또는 물가에서), wet: 수면 높이}.
+## 점마다 길 전체를 훑지 않고, 가까운 구간마다 둘레의 점만 갱신한다(값은 _height_ctx와 같다).
+func _island_grid(origin: Vector3, cell: float, m: int, gw: int) -> Dictionary:
+	var x0 := origin.x - m * cell
+	var z0 := origin.z - m * cell
+	var rect := Rect2(x0, z0, (gw - 1) * cell, (gw - 1) * cell)
+	var near_rivers := _near_grid(island.rivers, rect, cell, gw)
+	var near_roads := _near_grid(island.roads, rect, cell, gw, IslandMap.ROAD_BLEND_RANGE)
+	var grid := PackedFloat32Array()
+	var clear := PackedFloat64Array()
+	var wet := PackedFloat32Array()
+	grid.resize(gw * gw)
+	clear.resize(gw * gw)
+	wet.resize(gw * gw)
+	var sea_here := island.coarse(rect.get_center().x, rect.get_center().y) < island.sea + 25.0
+	var sites: Dictionary = {}  # 청크 -> 부지 목록(여유 칸은 이웃 청크의 부지를 쓴다)
+	var none: Array = []
+	for j in gw:
+		var z := z0 + j * cell
+		var cj := floori(z / chunk_size)
+		for i in gw:
+			var x := x0 + i * cell
+			var ck := Vector2i(floori(x / chunk_size), cj)
+			if not sites.has(ck):
+				sites[ck] = chunk_ctx(ck.x, ck.y)["sites"]
+			var k := j * gw + i
+			var rv: Array = near_rivers.get(k, none)
+			var rr: Array = near_roads.get(k, none)
+			var h := _island_height(x, z, rv, rr, sites[ck])
+			grid[k] = h
+			var d := 999.0
+			for e: Array in rr:
+				d = minf(d, e[1])
+			var w := NO_WATER
+			for e: Array in rv:
+				var l := island.rivers.lines[e[0]]
+				var hw := l.value_at(l.half_w, e[2])
+				if e[1] <= hw + 2.0:
+					w = maxf(w, l.value_at(l.h, e[2]))
+				d = minf(d, e[1] - hw - 1.2 + roads.half_width)
+			if sea_here and h < island.sea + 0.6:
+				w = maxf(w, island.sea)
+			clear[k] = d
+			wet[k] = w
+	return {"grid": grid, "clear": clear, "wet": wet}
+
+
+## 격자 점마다 가까운 길들 {점 번호: [[길 번호, 거리, t], …]}. PathIndex.near를 점마다 부른 것과 같은 값.
+func _near_grid(index: PathIndex, rect: Rect2, cell: float, gw: int, limit := INF) -> Dictionary:
+	var out: Dictionary = {}
+	var reach := minf(index.reach, limit)
+	var found := index.segments_in(rect.grow(reach))
+	var order := found.keys()
+	order.sort()
+	for li: int in order:
+		var pts := index.lines[li].pts
+		var best := PackedFloat32Array()
+		var best_t := PackedFloat32Array()
+		best.resize(gw * gw)
+		best.fill(reach * reach)
+		best_t.resize(gw * gw)
+		best_t.fill(-1.0)
+		for s: int in found[li]:
+			var a := pts[s]
+			var b := pts[s + 1]
+			var dx := b.x - a.x
+			var dz := b.y - a.y
+			var inv := 1.0 / (dx * dx + dz * dz)
+			var i0 := maxi(ceili((minf(a.x, b.x) - reach - rect.position.x) / cell), 0)
+			var i1 := mini(floori((maxf(a.x, b.x) + reach - rect.position.x) / cell), gw - 1)
+			var j0 := maxi(ceili((minf(a.y, b.y) - reach - rect.position.y) / cell), 0)
+			var j1 := mini(floori((maxf(a.y, b.y) + reach - rect.position.y) / cell), gw - 1)
+			for j in range(j0, j1 + 1):
+				var z := rect.position.y + j * cell
+				var ez0 := (z - a.y) * dz
+				for i in range(i0, i1 + 1):
+					var x := rect.position.x + i * cell
+					var u := clampf(((x - a.x) * dx + ez0) * inv, 0.0, 1.0)
+					var ex := a.x + dx * u - x
+					var ez := a.y + dz * u - z
+					var d2 := ex * ex + ez * ez
+					var k := j * gw + i
+					if d2 < best[k]:
+						best[k] = d2
+						best_t[k] = (s + u) * PathLine.STEP
+		for k in gw * gw:
+			if best_t[k] >= 0.0:
+				if not out.has(k):
+					out[k] = []
+				out[k].append([li, sqrt(best[k]), best_t[k]])
 	return out
 
 
@@ -334,6 +534,8 @@ func _compute_site(cx: int, cz: int) -> Dictionary:
 			hi = maxf(hi, hh)
 	if not forced and hi - lo > float(bcfg["max_pad_range"]):
 		return {}
+	if island != null and not forced and (lo < island.sea + 1.5 or _river_near(Rect2(center - half, half * 2.0).grow(reach))):
+		return {}
 	var yaw := quarter * PI * 0.5
 	var s := {
 		"type": type, "cx": cx, "cz": cz,
@@ -352,6 +554,11 @@ func _compute_site(cx: int, cz: int) -> Dictionary:
 			if (t["bbox"] as Rect2).intersects(area):
 				return {}
 	return s
+
+
+## 물길이 사각형 안을 지나는지(가운데 선 기준 여유 12m).
+func _river_near(rect: Rect2) -> bool:
+	return not island.rivers.segments_in(rect.grow(12.0)).is_empty()
 
 
 ## 부지 사각형(여유 폭 포함)이 모든 도로의 보호 폭 밖인지(모서리·변 가운데·중심 9곳).
@@ -403,6 +610,11 @@ func towns_near(rect: Rect2) -> Array:
 	var out: Array = []
 	if roads == null or not cfg["roads"].has("town"):
 		return out
+	if island != null:
+		for t: Dictionary in all_towns():
+			if (t["bbox"] as Rect2).intersects(rect):
+				out.append(t)
+		return out
 	var tc: Dictionary = cfg["roads"]["town"]
 	var cell := float(tc["cell"])
 	var reach := float(tc["half_length"]) + 80.0
@@ -414,6 +626,31 @@ func towns_near(rect: Rect2) -> Array:
 			if not t.is_empty() and (t["bbox"] as Rect2).intersects(rect):
 				out.append(t)
 	return out
+
+
+## 시작 집에서 가장 가까운 첫 마을(도로가 없는 판 1이면 {}).
+func first_town() -> Dictionary:
+	var f := roads.first_town() if roads != null else []
+	return town(f[0], roads.town_cell(f[0], f[1])) if not f.is_empty() else {}
+
+
+## 섬에서 마을과 마을 사이 최소 거리(m, 차지하는 사각형 사이)
+const TOWN_GAP := 120.0
+
+
+## 섬의 마을 전부(판 3). 처음 부를 때 한 번만 계산한다.
+func all_towns() -> Array:
+	_town_mutex.lock()
+	if not _towns_ready:
+		for li in island.roads.lines.size():
+			var road := Vector2i(IslandRoads.AXIS, li)
+			for c in (roads as IslandRoads).town_cell_count(road):
+				var t := town(road, c)
+				if not t.is_empty() and not _towns.any(func(o: Dictionary) -> bool: return (o["bbox"] as Rect2).grow(TOWN_GAP).intersects(t["bbox"])):
+					_towns.append(t)
+		_towns_ready = true
+	_town_mutex.unlock()
+	return _towns
 
 
 ## 도로 road의 cell번째 칸의 마을(없으면 {}).
@@ -431,7 +668,7 @@ func town(road: Vector2i, cell: int) -> Dictionary:
 func in_town(x: float, z: float) -> bool:
 	for t: Dictionary in towns_near(Rect2(x, z, 0.0, 0.0)):
 		var road: Vector2i = t["road"]
-		var tt := RoadNet.t_of(road, x, z)
+		var tt := roads.t_at(road, x, z)
 		if tt >= float(t["t0"]) and tt <= float(t["t1"]) and roads.distance(road, x, z) <= TownGen.TOWN_DEPTH:
 			return true
 	return false
@@ -460,8 +697,16 @@ func build_chunk(cx: int, cz: int) -> Dictionary:
 	var grid := PackedFloat32Array()
 	grid.resize(gw * gw)
 	var near_roads: Array[Vector2i] = ctx["roads"]
-	var rd := _grid_road_distances(near_roads, origin, cell, m, gw) if not near_roads.is_empty() else PackedFloat64Array()
-	for j in gw:
+	var rd := PackedFloat64Array()
+	var wet := PackedFloat32Array()  # 판 3: 격자 점의 수면 높이(물이 없으면 -INF)
+	if island != null:
+		var ig := _island_grid(origin, cell, m, gw)
+		grid = ig["grid"]
+		rd = ig["clear"]
+		wet = ig["wet"]
+	elif not near_roads.is_empty():
+		rd = _grid_road_distances(near_roads, origin, cell, m, gw)
+	for j in (gw if island == null else 0):
 		for i in gw:
 			var x := origin.x + (i - m) * cell
 			var z := origin.z + (j - m) * cell
@@ -494,6 +739,8 @@ func build_chunk(cx: int, cz: int) -> Dictionary:
 				var nrm := (c - a).cross(b - a).normalized()
 				var center := (a + b + c) / 3.0
 				var col := _ground_color(origin.x + center.x, origin.z + center.z, center.y, nrm)
+				if not wet.is_empty():
+					col = _shore_color(col, center.y, wet[(j + m) * gw + i + m])
 				for v: Vector3 in [a, b, c]:
 					verts[k] = v
 					normals[k] = nrm
@@ -507,7 +754,7 @@ func build_chunk(cx: int, cz: int) -> Dictionary:
 	return {
 		"cx": cx, "cz": cz,
 		"verts": verts, "normals": normals, "colors": colors,
-		"nav_faces": _nav_faces_from_grid(grid, gw, cell, m),
+		"nav_faces": _nav_faces_from_grid(grid, gw, cell, m, wet),
 		"objects": _place_objects(cx, cz, ctx),
 		"building": buildings[0] if not buildings.is_empty() else {},
 		"buildings": buildings,
@@ -515,6 +762,7 @@ func build_chunk(cx: int, cz: int) -> Dictionary:
 		"vehicles": extras["vehicles"],
 		"props": extras["props"],
 		"survivors": extras["survivors"],
+		"water": WaterMesh.build(self, cx, cz, hs) if island != null else {},
 		# 풀은 플레이어 가까운 청크만 나중에 따로 만든다(ChunkManager 풀 작업) → 그때 쓸 높이·도로 거리 격자
 		"grass_src": {"hs": hs, "rd": rd, "n": n, "cell": cell, "gw": gw, "m": m, "sites": ctx["sites"]},
 	}
@@ -524,12 +772,19 @@ const NAV_MARGIN_CELLS := 3
 
 
 ## 길찾기 굽기용 면: 청크보다 m칸 넓게 만들어 경계에서 길이 끊기지 않게 한다.
-func _nav_faces_from_grid(grid: PackedFloat32Array, gw: int, cell: float, m: int) -> PackedVector3Array:
+## wet(격자 점의 수면 높이)이 있으면 깊은 물속 면은 뺀다 → 좀비가 물속으로 걸어 들어가지 않는다.
+func _nav_faces_from_grid(grid: PackedFloat32Array, gw: int, cell: float, m: int, wet := PackedFloat32Array()) -> PackedVector3Array:
 	var faces := PackedVector3Array()
 	faces.resize((gw - 1) * (gw - 1) * 6)
 	var k := 0
 	for j in gw - 1:
 		for i in gw - 1:
+			if not wet.is_empty():
+				var deep := false
+				for q: int in [j * gw + i, j * gw + i + 1, (j + 1) * gw + i, (j + 1) * gw + i + 1]:
+					deep = deep or wet[q] - grid[q] > WADE_DEPTH
+				if deep:
+					continue
 			var x0 := (i - m) * cell
 			var z0 := (j - m) * cell
 			var p00 := Vector3(x0, grid[j * gw + i], z0)
@@ -543,11 +798,21 @@ func _nav_faces_from_grid(grid: PackedFloat32Array, gw: int, cell: float, m: int
 			faces[k + 4] = p11
 			faces[k + 5] = p01
 			k += 6
+	faces.resize(k)
 	return faces
 
 
+## 물가와 물 밑은 자갈·모래 색(강가는 회색 자갈, 바다는 바이옴 "beach"의 모래색이 이미 칠해져 있음).
+func _shore_color(c: Color, y: float, surface: float) -> Color:
+	if surface == NO_WATER or y > surface + 0.6:
+		return c
+	var under := clampf((surface - y) / 4.0, 0.0, 1.0)
+	var bed := Color("8a8069") if surface > island.sea + 0.05 else c
+	return bed.lerp(Color("4a5550"), under * 0.7)
+
+
 func _ground_color(x: float, z: float, y: float, nrm: Vector3) -> Color:
-	var c: Color = _biome_colors[biome(x, z)]
+	var c := base_color(x, z)
 	if nrm.y < 0.8:
 		c = c.lerp(Color("595048"), 0.6)
 	# 높이와 작은 잡음으로 약간의 명암
@@ -555,6 +820,8 @@ func _ground_color(x: float, z: float, y: float, nrm: Vector3) -> Color:
 	return Color(c.r * v, c.g * v, c.b * v)
 
 
+## 섬의 산은 가팔라서 바위·광맥은 이 기울기까지 놓는다
+const ROCK_MAX_SLOPE := 0.85
 ## 광맥이 다른 자원과 떨어지는 최소 거리(m)
 const ORE_SPACING := 2.6
 
@@ -596,8 +863,10 @@ func _place_objects(cx: int, cz: int, ctx: Dictionary) -> Array:
 			idx += 1
 			if Vector2(wx, wz).length() < float(cfg["flat_radius"]) * 0.6:
 				continue  # 시작 지점 근처는 비워 둔다
-			if slope(wx, wz) > max_slope:
+			if slope(wx, wz) > (max_slope if island == null or not kind in ["rock", "iron", "sulfur"] else ROCK_MAX_SLOPE):
 				continue
+			if island != null and _height_ctx(wx, wz, ctx) < water_level(wx, wz) + 0.25:
+				continue  # 물속·물가
 			var blocked := false
 			for s: Dictionary in ctx["sites"]:
 				if _site_distance(s, wx, wz) < float(bcfg["pad_margin"]) + 2.0:

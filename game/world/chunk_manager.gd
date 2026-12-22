@@ -10,6 +10,8 @@ const PERSIST_KEY := "chunks"
 @export var update_interval := 0.25
 
 var gen: TerrainGen
+## 먼 산과 바다(섬 월드만 그림)
+var horizon := Horizon.new()
 var cfg: Dictionary
 var chunks: Dictionary = {}  # Vector2i -> TerrainChunk
 var states: Dictionary = {}  # "cx,cz" -> {resource_id: state}
@@ -60,7 +62,9 @@ func _ready() -> void:
 	cfg = DataFiles.load_dict("res://data/world.json")["terrain"]
 	view_radius = int(Settings.get_value("view_radius"))
 	Settings.changed.connect(_on_settings_changed)
-	gen = TerrainGen.new(cfg)
+	gen = TerrainGen.new(cfg, {}, TerrainGen.LATEST_WORLD, SaveSystem.take_new_seed())
+	add_child(horizon)
+	horizon.setup(gen)
 	_nav_template = NavigationMesh.new()
 	_nav_template.agent_radius = 0.5
 	_nav_template.agent_max_slope = 40.0
@@ -324,6 +328,7 @@ func _instantiate(data: Dictionary, defer_collision := false) -> TerrainChunk:
 			r.set_remaining(0)
 			r.respawn_left = float(HarvestDB.cfg()["respawn_retry"])
 	loaded_count_total += 1
+	horizon.mark_dirty()
 	return chunk
 
 
@@ -369,6 +374,7 @@ func unload(c: Vector2i) -> void:
 		states[key(c)] = st
 		_left_at[key(c)] = clock
 	chunks.erase(c)
+	horizon.mark_dirty()
 	_nav_dirty.erase(c)
 	_grass_dirty.erase(c)
 	remove_child(chunk)
@@ -434,8 +440,9 @@ func load_state(d: Dictionary) -> void:
 	# 도로·마을이 생기기 전(v0.14까지) 저장은 "world"가 없다 → 그때 지형 그대로(판 1) 다시 만든다.
 	# 그래야 예전에 지은 기지 밑으로 도로가 지나가거나 땅 높이가 바뀌지 않는다.
 	var v := int(d.get("world", 1))
-	if v != gen.world_version:
-		rebuild_world(v)
+	var s_seed := int(d.get("seed", gen.seed_value)) if v >= 3 else -1
+	if v != gen.world_version or (v >= 3 and s_seed != gen.seed_value):
+		rebuild_world(v, s_seed)
 	var s: Variant = d.get("states", {})
 	states = s if typeof(s) == TYPE_DICTIONARY else {}
 	_left_at.clear()
@@ -454,15 +461,16 @@ func load_state(d: Dictionary) -> void:
 
 
 ## 월드 판을 바꿔 지형 생성기를 새로 만들고, 올라와 있던 청크를 모두 내린다(상태는 불러온 저장이 대신함).
-func rebuild_world(version: int) -> void:
+func rebuild_world(version: int, island_seed := -1) -> void:
 	_mutex.lock()
 	_queue.clear()
 	_results.clear()
 	_collision_queue.clear()
 	_grass_queue.clear()
 	_grass_results.clear()
-	gen = TerrainGen.new(cfg, {}, version)
+	gen = TerrainGen.new(cfg, {}, version, island_seed)
 	_mutex.unlock()
+	horizon.setup(gen)
 	_pending.clear()
 	_nav_dirty.clear()
 	_grass_dirty.clear()

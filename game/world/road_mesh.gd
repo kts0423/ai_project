@@ -7,13 +7,10 @@ extends RefCounted
 const STEP := 2.0
 const ACROSS: Array[float] = [-1.0, -0.5, 0.0, 0.5, 1.0]  # 반폭 비율(가로로 5점: 굽은 도로 높이를 따라가게)
 const SKIRT := 0.2
+const BRIDGE_THICK := 0.55  ## 다리 상판 두께
+const RAIL_HEIGHT := 0.95  ## 다리 난간 높이
 const DASH_HALF_WIDTH := 0.08
 const DASH_RAISE := 0.012
-
-
-## 도로를 띄우는 높이. 교차로에서 두 띠가 겹쳐도 깜박이지 않게 Z 도로를 조금 더 띄운다.
-static func lift(g: TerrainGen, road: Vector2i) -> float:
-	return float(g.cfg["roads"]["lift"]) + (0.025 if road.x == 1 else 0.0)
 
 
 ## {verts, normals, colors(아스팔트), collision(윗면 삼각형), marks, marks_normals(중앙선)}. 좌표는 청크 기준.
@@ -23,46 +20,39 @@ static func build(g: TerrainGen, cx: int, cz: int, near_roads: Array[Vector2i]) 
 	var out := Mesh3.new()
 	var me := Vector2i(cx, cz)
 	var dash: Array = g.cfg["roads"]["center_dash"]  # [길이, 간격]
+	var rect := Rect2(o.x, o.z, g.chunk_size, g.chunk_size)
 	for road in near_roads:
-		var t_lo := o.x if road.x == 0 else o.z
-		var n_seg := int(round(g.chunk_size / STEP))
-		var lf := lift(g, road)
-		var rows: Array = []
-		var owned := false
-		for i in n_seg:
-			var mid := rn.point(road, t_lo + (i + 0.5) * STEP)
-			if g.chunk_of(Vector3(mid.x, 0.0, mid.y)) == me:
-				owned = true
-				break
-		if not owned:
-			continue
-		# 앞뒤로 한 줄씩 더 만들어 법선을 이웃 점으로 계산한다(청크 경계에서도 같은 법선)
-		for i in range(-1, n_seg + 2):
-			rows.append(_row(g, road, t_lo + i * STEP, lf, o))
-		_fill_normals(rows)
-		rows = rows.slice(1, rows.size() - 1)
-		for i in n_seg:
-			var mid := rn.point(road, t_lo + (i + 0.5) * STEP)
-			if g.chunk_of(Vector3(mid.x, 0.0, mid.y)) != me:
-				continue
-			var ra: Array = rows[i]
-			var rb: Array = rows[i + 1]
-			for j in ACROSS.size() - 1:
-				_quad(out, ra[j], ra[j + 1], rb[j + 1], rb[j], Vector3.UP, true)
-			# 가장자리 늘어뜨림(바깥을 향함)
-			for e: int in [0, ACROSS.size() - 1]:
-				var a: Dictionary = ra[e]
-				var b: Dictionary = rb[e]
-				var outward: Vector3 = a["out"] * signf(ACROSS[e])
-				var a2 := {"p": a["p"] - Vector3(0, SKIRT, 0), "n": outward, "c": a["c"]}
-				var b2 := {"p": b["p"] - Vector3(0, SKIRT, 0), "n": outward, "c": b["c"]}
-				var a1 := {"p": a["p"], "n": outward, "c": a["c"]}
-				var b1 := {"p": b["p"], "n": outward, "c": b["c"]}
-				_quad(out, a1, b1, b2, a2, outward, false)
+		var lf := rn.lift(road)
+		for run: Vector2i in _owned_runs(g, road, rect, me):
+			# 앞뒤로 한 줄씩 더 만들어 법선을 이웃 점으로 계산한다(청크 경계에서도 같은 법선)
+			var rows: Array = []
+			for i in range(run.x - 1, run.y + 3):
+				rows.append(_row(g, road, i * STEP, lf, o))
+			_fill_normals(rows)
+			rows = rows.slice(1, rows.size() - 1)
+			for i in run.y - run.x + 1:
+				var ra: Array = rows[i]
+				var rb: Array = rows[i + 1]
+				for j in ACROSS.size() - 1:
+					_quad(out, ra[j], ra[j + 1], rb[j + 1], rb[j], Vector3.UP, true)
+				var on_bridge := rn.is_bridge(road, (run.x + i + 0.5) * STEP)
+				# 가장자리 늘어뜨림(바깥을 향함). 다리는 두꺼운 상판
+				for e: int in [0, ACROSS.size() - 1]:
+					var a: Dictionary = ra[e]
+					var b: Dictionary = rb[e]
+					var outward: Vector3 = a["out"] * signf(ACROSS[e])
+					var drop := Vector3(0, BRIDGE_THICK if on_bridge else SKIRT, 0)
+					var a2 := {"p": a["p"] - drop, "n": outward, "c": a["c"]}
+					var b2 := {"p": b["p"] - drop, "n": outward, "c": b["c"]}
+					var a1 := {"p": a["p"], "n": outward, "c": a["c"]}
+					var b1 := {"p": b["p"], "n": outward, "c": b["c"]}
+					_quad(out, a1, b1, b2, a2, outward, false)
+				if on_bridge:
+					_bridge_part(out, g, ra, rb, run.x + i, o)
 		# 중앙 점선(다른 도로와 겹치는 교차로 안은 그리지 않음)
 		var dl := float(dash[0])
 		var period := dl + float(dash[1])
-		for q in range(floori((t_lo - dl) / period), ceili((t_lo + g.chunk_size) / period) + 1):
+		for q in rn.steps_in(road, rect.grow(dl), period):
 			var ta := q * period
 			var mid := rn.point(road, ta + dl * 0.5)
 			if g.chunk_of(Vector3(mid.x, 0.0, mid.y)) != me:
@@ -82,6 +72,59 @@ static func build(g: TerrainGen, cx: int, cz: int, near_roads: Array[Vector2i]) 
 				var p1 := _mark_pts(g, road, s1, lf, o)
 				_mark_quad(out, p0[0], p0[1], p1[1], p1[0])
 	return out.to_dict()
+
+
+## 이 청크가 맡는 구간들을 이어진 묶음 (첫 번호, 끝 번호)로.
+static func _owned_runs(g: TerrainGen, road: Vector2i, rect: Rect2, me: Vector2i) -> Array[Vector2i]:
+	var runs: Array[Vector2i] = []
+	for i in g.roads.steps_in(road, rect.grow(STEP), STEP):
+		var mid := g.roads.point(road, (i + 0.5) * STEP)
+		if g.chunk_of(Vector3(mid.x, 0.0, mid.y)) != me:
+			continue
+		if not runs.is_empty() and runs[-1].y == i - 1:
+			runs[-1].y = i
+		else:
+			runs.append(Vector2i(i, i))
+	return runs
+
+
+## 다리 한 구간: 상판 밑면, 양쪽 난간(기둥·가로대), 8m마다 물속까지 내려가는 교각.
+static func _bridge_part(m: Mesh3, g: TerrainGen, ra: Array, rb: Array, i: int, o: Vector3) -> void:
+	var last := ACROSS.size() - 1
+	var gray := Color(0.42, 0.41, 0.39)
+	var down := Vector3(0, BRIDGE_THICK, 0)
+	var under: Array = []
+	for p: Vector3 in [ra[0]["p"], ra[last]["p"], rb[last]["p"], rb[0]["p"]]:
+		under.append({"p": p - down, "n": Vector3.DOWN, "c": gray})
+	_quad(m, under[0], under[1], under[2], under[3], Vector3.DOWN, false)
+	for e: int in [0, last]:
+		var inward: Vector3 = -(ra[e]["out"] as Vector3) * signf(ACROSS[e]) * 0.12
+		var a: Vector3 = ra[e]["p"] + inward
+		var b: Vector3 = rb[e]["p"] + inward
+		_beam(m, a + Vector3(0, RAIL_HEIGHT, 0), b + Vector3(0, RAIL_HEIGHT, 0), 0.07, gray)
+		_beam(m, a + Vector3(0, RAIL_HEIGHT * 0.5, 0), b + Vector3(0, RAIL_HEIGHT * 0.5, 0), 0.05, gray)
+		_beam(m, a - Vector3(0, 0.1, 0), a + Vector3(0, RAIL_HEIGHT + 0.05, 0), 0.07, gray)
+		m.rails.append({"a": a, "b": b})
+		if i % 4 == 0:
+			var foot: Vector3 = ra[e]["p"] + inward * 6.0
+			var bed := g.height(foot.x + o.x, foot.z + o.z) - 0.5
+			if foot.y - bed > 1.0:
+				_beam(m, Vector3(foot.x, bed, foot.z), foot - down, 0.3, gray)
+
+
+## 두 점을 잇는 네모 기둥(반폭 r). 양 끝은 막지 않는다.
+static func _beam(m: Mesh3, a: Vector3, b: Vector3, r: float, c: Color) -> void:
+	var dir := (b - a).normalized()
+	var side := dir.cross(Vector3.UP)
+	side = Vector3.RIGHT if side.length() < 0.1 else side.normalized()
+	var up := side.cross(dir).normalized()
+	for f: Array in [[side, up], [up, -side], [-side, -up], [-up, side]]:
+		var n: Vector3 = f[0]
+		var t: Vector3 = f[1]
+		var q: Array = []
+		for p: Vector3 in [a + (n - t) * r, a + (n + t) * r, b + (n + t) * r, b + (n - t) * r]:
+			q.append({"p": p, "n": n, "c": c})
+		_quad(m, q[0], q[1], q[2], q[3], n, false)
 
 
 ## t 위치의 가로 단면 점들 [{p(청크 기준), n(법선), c(색), out(+쪽 바깥 방향)}].
@@ -162,6 +205,7 @@ class Mesh3:
 	var collision := PackedVector3Array()
 	var marks := PackedVector3Array()
 	var marks_normals := PackedVector3Array()
+	var rails: Array = []  # 다리 난간 충돌 [{a, b}](바닥 높이의 두 끝)
 
 	func to_dict() -> Dictionary:
-		return {"verts": verts, "normals": normals, "colors": colors, "collision": collision, "marks": marks, "marks_normals": marks_normals}
+		return {"rails": rails, "verts": verts, "normals": normals, "colors": colors, "collision": collision, "marks": marks, "marks_normals": marks_normals}

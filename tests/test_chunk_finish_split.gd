@@ -163,7 +163,10 @@ func test_player_lands_on_streamed_ground() -> void:
 	var cm: ChunkManager = world.get_node("ChunkManager")
 	await physics_frames(20)
 	# 멀리 순간이동: 서 있는 칸은 바로, 나머지는 나눠서 → 몇 초 뒤 둘레 청크가 모두 충돌까지 완성
-	var far := Vector3(-330, 0, 250)
+	var far := Vector3(-330, 0, -350)
+	while absf(cm.gen.height(far.x + 2.0, far.z) - cm.gen.height(far.x - 2.0, far.z)) > 0.3 \
+			or absf(cm.gen.height(far.x, far.z + 2.0) - cm.gen.height(far.x, far.z - 2.0)) > 0.3:
+		far.x -= 1.0  # 비탈에서 미끄러지지 않을 평평한 곳
 	far.y = cm.gen.height(far.x, far.z) + 0.3
 	cm.load_around_now(far, 0)
 	player.global_position = far

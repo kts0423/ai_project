@@ -1,7 +1,7 @@
 extends TestCase
 ## 풀 장식(v0.18): 덤불 메시, 배치(땅 높이·도로·부지·비탈), 가까운 청크만 만들기, 설정, 건축물 밑 숨기기.
 
-const X0 := Vector2i(0, 0)
+const X0 := Vector2i(IslandRoads.AXIS, 0)
 const C := Vector3(10.0, 0.0, 10.0)  # 시작 근처 평지(청크 (0,0))
 
 

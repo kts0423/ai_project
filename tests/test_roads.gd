@@ -1,5 +1,5 @@
 extends TestCase
-## 도로망·마을·버려진 차량(v0.15).
+## 도로망·마을·버려진 차량(v0.15). 격자 도로(월드 판 2, 예전 저장)를 시험한다. 섬 도로는 test_island.gd.
 
 var cfg: Dictionary
 var bcfg: Dictionary
@@ -13,7 +13,7 @@ const Z0 := Vector2i(1, 0)  # 서쪽 Z 도로
 func before_each() -> void:
 	cfg = DataFiles.load_dict("res://data/world.json")["terrain"]
 	bcfg = DataFiles.load_dict("res://data/buildings.json")
-	g = TerrainGen.new(cfg)
+	g = TerrainGen.new(cfg, {}, 2)
 	rn = g.roads
 
 
@@ -38,7 +38,7 @@ func _first_town() -> Dictionary:
 
 
 func test_roads_deterministic_and_anchored() -> void:
-	var g2 := TerrainGen.new(cfg)
+	var g2 := TerrainGen.new(cfg, {}, 2)
 	for t in [-500.0, -37.5, 0.0, 123.0, 900.0]:
 		assert_eq(rn.center(X0, t), g2.roads.center(X0, t), "같은 시드 = 같은 도로")
 	var ax: Array = cfg["roads"]["anchor_x_road"]
@@ -283,7 +283,7 @@ func test_vehicles_on_roads_spaced_and_lootable_data() -> void:
 		assert_true(LootDB.has_container(kind), "차량 종류 %s는 파밍 상자" % kind)
 		var nr := rn.nearest(rn.roads_near(p.x, p.z, p.x, p.z, 10.0), p.x, p.z)
 		assert_lt(nr["d"], rn.half_width + 0.5, "차량이 도로 위 (%.1f, %.1f)" % [p.x, p.z])
-		assert_almost(p.y, g.height(p.x, p.z) + RoadMesh.lift(g, nr["road"]) * (1.0 if nr["d"] <= rn.half_width else 0.0), 0.02, "차량이 도로 면에 놓임")
+		assert_almost(p.y, g.height(p.x, p.z) + rn.lift(nr["road"]) * (1.0 if nr["d"] <= rn.half_width else 0.0), 0.02, "차량이 도로 면에 놓임")
 		var up: Vector3 = (all[i][2] as Transform3D).basis.y
 		assert_gt(up.normalized().y, 0.85, "차량이 도로 기울기만큼만 기울어짐")
 		for j in range(i + 1, all.size()):
@@ -350,6 +350,7 @@ func test_town_assets_recorded_and_loadable() -> void:
 func _load_first_town() -> Dictionary:
 	var cm := ChunkManager.new()
 	add_child(cm)
+	cm.rebuild_world(2)
 	var town := cm.gen.town(X0, 0)
 	var v: Dictionary = town["vehicles"][0]
 	var vp: Vector2 = v["pos"]
@@ -502,9 +503,9 @@ func test_vehicle_blocks_zombie_paths() -> void:
 func test_old_save_keeps_old_world_without_roads() -> void:
 	var cm := ChunkManager.new()
 	add_child(cm)
+	cm.rebuild_world(2)
 	cm.load_around_now(Vector3(170, 0, -62), 0)
-	assert_eq(cm.gen.world_version, TerrainGen.LATEST_WORLD)
-	assert_eq(int(cm.save_state()["world"]), TerrainGen.LATEST_WORLD, "새 저장에 월드 판 기록")
+	assert_eq(int(cm.save_state()["world"]), 2, "저장에 월드 판 기록")
 	var mid := cm.gen.roads.point(X0, 170.0)
 	var with_road := cm.gen.height(mid.x, mid.y)
 	# v0.14 저장: "world" 없음
@@ -518,14 +519,15 @@ func test_old_save_keeps_old_world_without_roads() -> void:
 	var ch: TerrainChunk = cm.chunks[cm.gen.chunk_of(Vector3(mid.x, 0, mid.y))]
 	assert_true(ch.road_mesh == null and ch.vehicles.is_empty(), "예전 판 청크에는 도로·차량 없음")
 	assert_eq(int(cm.save_state()["world"]), 1, "다시 저장해도 예전 판 유지")
-	cm.load_state({"seed": cm.gen.seed_value, "states": {}, "world": TerrainGen.LATEST_WORLD})
-	assert_eq(cm.gen.world_version, TerrainGen.LATEST_WORLD)
+	cm.load_state({"seed": cm.gen.seed_value, "states": {}, "world": 2})
+	assert_eq(cm.gen.world_version, 2)
 	assert_almost(cm.gen.height(mid.x, mid.y), with_road, 0.0001, "새 판으로 돌아오면 도로")
 
 
 func test_more_zombies_in_town() -> void:
 	var cm := ChunkManager.new()
 	add_child(cm)
+	cm.rebuild_world(2)
 	var p: Player = load(TestHelpers.PLAYER_SCENE).instantiate()
 	p.use_device_input = false
 	p.position = Vector3(0, 0.3, 0)

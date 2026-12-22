@@ -14,7 +14,7 @@ var made: Array = []
 
 func before_each() -> void:
 	cfg = DataFiles.load_dict("res://data/world.json")["terrain"]
-	g = TerrainGen.new(cfg)
+	g = TerrainGen.new(cfg, {}, 2)
 	WorldTime.day = 1
 	WorldTime.set_hour(12.0)
 
@@ -143,14 +143,14 @@ func test_first_town_always_has_survivor_on_front_yard() -> void:
 	assert_gt(rn.distance(X0, sp.x, sp.y), rn.half_width + rn.shoulder, "도로·길가 밖")
 	var face: Vector2 = s["face"]
 	assert_gt(face.normalized().dot((rn.point(X0, float(lot["t"])) - sp).normalized()), 0.95, "도로 쪽을 봄")
-	var again := TerrainGen.new(cfg).town(X0, 0)
+	var again := TerrainGen.new(cfg, {}, 2).town(X0, 0)
 	assert_eq(again["survivor"], s, "같은 월드 = 같은 자리")
 
 
 func test_survivor_chance_and_town_layout_unchanged() -> void:
 	var cfg_off := cfg.duplicate(true)
 	cfg_off["roads"]["town"].erase("survivor")
-	var g_off := TerrainGen.new(cfg_off)
+	var g_off := TerrainGen.new(cfg_off, {}, 2)
 	var towns := 0
 	var with := 0
 	for axis in 2:
@@ -177,7 +177,7 @@ func test_survivor_chance_and_town_layout_unchanged() -> void:
 	# 확률 0이어도 첫 마을에는 있다
 	var cfg_zero := cfg.duplicate(true)
 	cfg_zero["roads"]["town"]["survivor"]["chance"] = 0.0
-	var g_zero := TerrainGen.new(cfg_zero)
+	var g_zero := TerrainGen.new(cfg_zero, {}, 2)
 	assert_false(g_zero.town(X0, 0)["survivor"].is_empty(), "첫 마을은 언제나")
 	var others := 0
 	for k in range(-3, 4):
@@ -410,7 +410,7 @@ func test_open_world_survivor_state_survives_reload_and_save() -> void:
 	var cm: ChunkManager = world.get_node("ChunkManager")
 	var wp: Player = world.get_node("Player")
 	wp.use_device_input = false
-	var info: Dictionary = cm.gen.town(X0, 0)["survivor"]
+	var info: Dictionary = cm.gen.first_town()["survivor"]
 	var sp: Vector2 = info["pos"]
 	var at := Vector3(sp.x, cm.gen.height(sp.x, sp.y), sp.y)
 	cm.load_around_now(at, 1)
@@ -422,7 +422,9 @@ func test_open_world_survivor_state_survives_reload_and_save() -> void:
 		return
 	assert_lt(s.global_position.distance_to(at), 0.01)
 	assert_eq({"character": s.character, "role": s.role}, SurvivorDB.pick(int(info["seed"])), "마을 씨앗으로 정한 사람")
-	wp.inventory.add_item("scrap_metal", 20)
+	var need: Dictionary = s.offers()[0]["give"]
+	for item: String in need:
+		wp.inventory.add_item(item, int(need[item]))
 	assert_true(GameCommands.request_talk(wp, s))
 	var hud = world.get_node("HUD")
 	assert_true(hud.machine_open, "교환 창 열림")
@@ -439,7 +441,7 @@ func test_open_world_survivor_state_survives_reload_and_save() -> void:
 		if s.trade_block(wp.inventory, i) == "":
 			idx = i
 			break
-	assert_gt(idx, -1, "고철로 할 수 있는 교환이 있음(역할 %s)" % s.role)
+	assert_gt(idx, -1, "가진 재료로 할 수 있는 교환이 있음(역할 %s)" % s.role)
 	if idx < 0:
 		return
 	var before := s.stock_left(idx)

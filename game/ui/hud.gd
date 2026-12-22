@@ -13,6 +13,8 @@ var debug_visible := true
 var inventory_open := false
 var crafting_open := false
 var machine_open := false
+var map_open := false
+var map_screen := MapScreen.new()
 
 var _prompt: Label
 var _notify_box: VBoxContainer
@@ -114,6 +116,10 @@ func _build() -> void:
 	gains = GainFeed.new()
 	_place(gains, Vector2(1, 1), Rect2(-316, -290, 300, 210))
 	root.add_child(gains)
+
+	_place(map_screen, Vector2(0.5, 0.5), Rect2(-272, -312, 544, 584))
+	map_screen.z_index = 5
+	root.add_child(map_screen)
 
 	_help = _label(root, "Help", 15)
 	_place(_help, Vector2(0, 1), Rect2(16, -34, 1200, 24))
@@ -383,6 +389,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		if Engine.get_process_frames() != _mach_opened_frame:
 			close_machine()
 		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("toggle_map") or (map_open and (event.is_action_pressed("ui_cancel") or event.is_action_pressed("release_mouse"))):
+		set_map_open(not map_open)
+		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("toggle_inventory"):
 		set_inventory_open(not inventory_open)
 		get_viewport().set_input_as_handled()
@@ -411,13 +420,35 @@ func _unhandled_input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 			else:
 				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	elif event is InputEventMouseButton and event.pressed and not inventory_open and not crafting_open and not machine_open:
+	elif event is InputEventMouseButton and event.pressed and not inventory_open and not crafting_open and not machine_open and not map_open:
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 			get_viewport().set_input_as_handled()
 
 
+## 지도 창. 섬이 아닌 예전 월드에는 지도가 없다.
+func set_map_open(open: bool) -> void:
+	if open and not map_screen.available():
+		show_notification(L.t("이 월드에는 지도가 없습니다(새 게임의 섬에서 쓸 수 있음)"))
+		return
+	if open:
+		if machine_open:
+			close_machine()
+		set_inventory_open(false)
+		set_crafting_open(false)
+	if map_open != open:
+		Sfx.play_ui("ui_click")
+	map_open = open
+	if open:
+		map_screen.open()
+	else:
+		map_screen.visible = false
+	_update_ui_blocking()
+
+
 func set_inventory_open(open: bool) -> void:
+	if open and map_open:
+		set_map_open(false)
 	if open and machine_open:
 		close_machine()
 	if open and crafting_open:
@@ -433,6 +464,8 @@ func set_inventory_open(open: bool) -> void:
 
 
 func set_crafting_open(open: bool) -> void:
+	if open and map_open:
+		set_map_open(false)
 	if open and machine_open:
 		close_machine()
 	if open and inventory_open:
@@ -448,7 +481,7 @@ func set_crafting_open(open: bool) -> void:
 
 
 func _update_ui_blocking() -> void:
-	var blocking := inventory_open or crafting_open or machine_open
+	var blocking := inventory_open or crafting_open or machine_open or map_open
 	_prompt.visible = not blocking
 	_objective_label.visible = not blocking  # 창과 겹치지 않게
 	if DisplayServer.get_name() != "headless":
@@ -816,9 +849,9 @@ func _on_focus_changed(prompt: String) -> void:
 func refresh_help() -> void:
 	var k := InputSetup.first_key
 	var move := "%s%s%s%s" % [k.call("move_forward"), k.call("move_left"), k.call("move_back"), k.call("move_right")]
-	_help.text = L.t("%s 이동 · %s 달리기 · %s 점프 · 좌클릭 공격 · %s 재장전 · %s 줍기/채집/뒤지기 · %s 설계도 · %s 망치 · %s 인벤토리 · %s 제작 · %s 저장 · %s 불러오기 · F3 정보 · Esc 메뉴") % [
+	_help.text = L.t("%s 이동 · %s 달리기 · %s 점프 · 좌클릭 공격 · %s 재장전 · %s 줍기/채집/뒤지기 · %s 설계도 · %s 망치 · %s 인벤토리 · %s 제작 · %s 지도 · %s/%s 저장·불러오기 · F3 정보 · Esc 메뉴") % [
 		move, k.call("sprint"), k.call("jump"), k.call("reload"), k.call("interact"), k.call("toggle_build"), k.call("toggle_hammer"),
-		k.call("toggle_inventory"), k.call("toggle_crafting"), k.call("quick_save"), k.call("quick_load")]
+		k.call("toggle_inventory"), k.call("toggle_crafting"), k.call("toggle_map"), k.call("quick_save"), k.call("quick_load")]
 
 
 func get_help_text() -> String:
@@ -989,7 +1022,7 @@ func _process(delta: float) -> void:
 			refresh_objective()
 	var rd := get_tree().get_first_node_in_group("raid_director") as RaidDirector
 	var raid_txt := rd.hud_text() if rd != null else ""
-	_clock_label.text = L.t("%s · %s · 기온 %.0f°C%s%s") % [WorldTime.format_clock(), WorldTime.weather_name(), WorldTime.ambient_temperature(), L.t("  (밤)") if WorldTime.is_night() else "", raid_txt]
+	_clock_label.text = L.t("%s · %s · 기온 %.0f°C%s%s") % [WorldTime.format_clock(), WorldTime.weather_name(), (pl as Player).local_temperature() if pl is Player else WorldTime.ambient_temperature(), L.t("  (밤)") if WorldTime.is_night() else "", raid_txt]
 	if not debug_visible:
 		return
 	var p := pl as Node3D

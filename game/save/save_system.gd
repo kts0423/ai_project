@@ -11,6 +11,8 @@ const AUTOSAVE_SLOT := "autosave"
 var pending_load_slot := ""
 ## 시작 메뉴의 "새 게임"으로 들어왔음(월드가 기술 진행·첫 목표를 켠다).
 var pending_new_game := false
+## 새 게임의 섬 시드(-1이면 기본 섬). 시작 메뉴가 정하고 월드가 만들어질 때 한 번 쓰인다.
+var pending_seed := -1
 
 
 func get_save_path(slot: String) -> String:
@@ -166,3 +168,10 @@ func _write_atomic(path: String, text: String) -> Error:
 		if e != OK:
 			return e
 	return DirAccess.rename_absolute(tmp, path)
+
+
+## 새 게임 시드를 꺼낸다(다음 월드에는 남지 않음). 이어하기면 저장에 적힌 시드로 다시 만들므로 -1.
+func take_new_seed() -> int:
+	var v := pending_seed if pending_new_game else -1
+	pending_seed = -1
+	return v

@@ -82,7 +82,7 @@ static func place(gen: TerrainGen, cx: int, cz: int, src: Dictionary) -> Array:
 					if on_site:
 						continue
 					pts.append(Vector3(lx, hn.x - 0.02, lz))
-					var c: Color = gen._biome_colors.get(b, Color.DARK_OLIVE_GREEN)
+					var c := gen.base_color(wx, wz)
 					cols.append(Color(c.r * 1.12 * tint, c.g * 1.16 * tint, c.b * 1.05 * tint))
 			if pts.is_empty():
 				continue

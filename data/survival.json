@@ -32,6 +32,10 @@
 	"bleeding": {
 		"damage_per_sec": 1.0
 	},
+	"river_water": {
+		"thirst": 25,
+		"upset": {"chance": 0.35, "hunger": -10, "thirst": -20}
+	},
 	"temperature": {
 		"normal": 37.0,
 		"min": 30.0,

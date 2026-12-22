@@ -1,0 +1,152 @@
+## 먼 풍경(월드 판 3): 청크가 올라오는 거리 밖의 섬 전체와 바다를 성긴 메시로 보여 준다.
+## 그리기 전용이라 충돌·길찾기·저장이 없다. 올라온 청크 자리는 작은 마스크 그림(청크 하나 = 한 칸)으로 가린다.
+class_name Horizon
+extends Node3D
+
+const TERRAIN_SHADER := preload("res://game/world/far_terrain.gdshader")
+const OCEAN_SHADER := preload("res://game/world/far_ocean.gdshader")
+## 섬 둘레로 바다를 그리는 폭(m)
+const OCEAN_SIZE := 9000.0
+
+var _gen: TerrainGen
+var _mask := Image.new()
+var _mask_tex: ImageTexture
+var _first := Vector2i.ZERO  # 마스크 (0, 0)의 청크
+var _side := 0
+var _dirty := false
+var _land: MeshInstance3D
+var _ocean: MeshInstance3D
+
+
+func _init() -> void:
+	name = "Horizon"
+
+
+## 지형 생성기에 맞춰 다시 만든다. 섬이 아닌 월드(판 1·2)면 아무것도 그리지 않는다.
+func setup(gen: TerrainGen) -> void:
+	_gen = gen
+	for c in get_children():
+		c.queue_free()
+	_land = null
+	_ocean = null
+	if gen.island == null:
+		_side = 0
+		return
+	var isl := gen.island
+	var span := (isl.n - 1) * isl.cell
+	_first = Vector2i((isl.origin / gen.chunk_size).floor())
+	_side = ceili(span / gen.chunk_size) + 1
+	_mask = Image.create(_side, _side, false, Image.FORMAT_RG8)
+	_mask_tex = ImageTexture.create_from_image(_mask)
+	var rect := Vector4(_first.x * gen.chunk_size, _first.y * gen.chunk_size, _side * gen.chunk_size, _side * gen.chunk_size)
+	var tm := ShaderMaterial.new()
+	tm.shader = TERRAIN_SHADER
+	tm.set_shader_parameter("mask_rect", rect)
+	tm.set_shader_parameter("loaded_mask", _mask_tex)
+	tm.set_shader_parameter("loaded_soft", _mask_tex)
+	_land = MeshInstance3D.new()
+	_land.name = "FarLand"
+	_land.mesh = _land_mesh(gen)
+	_land.material_override = tm
+	_land.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_land)
+	var om := ShaderMaterial.new()
+	om.shader = OCEAN_SHADER
+	om.set_shader_parameter("mask_rect", rect)
+	om.set_shader_parameter("loaded_mask", _mask_tex)
+	om.set_shader_parameter("height_map", ImageTexture.create_from_image(Image.create_from_data(isl.n, isl.n, false, Image.FORMAT_RF, isl.land.to_byte_array())))
+	# 그림의 점은 칸 가운데에 있으므로 반 칸 넓혀 맞춘다
+	om.set_shader_parameter("height_rect", Vector4(isl.origin.x - isl.cell * 0.5, isl.origin.y - isl.cell * 0.5, isl.n * isl.cell, isl.n * isl.cell))
+	om.set_shader_parameter("sea_level", isl.sea)
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(OCEAN_SIZE, OCEAN_SIZE)
+	plane.subdivide_width = 24
+	plane.subdivide_depth = 24
+	_ocean = MeshInstance3D.new()
+	_ocean.name = "FarOcean"
+	_ocean.mesh = plane
+	_ocean.material_override = om
+	_ocean.position = Vector3(isl.center.x, isl.sea - 0.03, isl.center.y)
+	_ocean.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_ocean)
+	_dirty = true
+
+
+## 청크가 올라오거나 내려갔다(다음 프레임에 마스크를 한 번만 다시 만든다).
+func mark_dirty() -> void:
+	_dirty = true
+
+
+func _process(_delta: float) -> void:
+	if not _dirty or _side == 0:
+		return
+	_dirty = false
+	var cm := get_parent() as ChunkManager
+	if cm != null:
+		update_mask(cm.chunks)
+
+
+## r = 둘레까지 모두 올라온 청크(먼 땅을 버림), g = 올라온 청크(먼 바다를 버리고 먼 땅을 가라앉힘).
+func update_mask(loaded: Dictionary) -> void:
+	_mask.fill(Color.BLACK)
+	for c: Vector2i in loaded:
+		var p := c - _first
+		if p.x < 0 or p.y < 0 or p.x >= _side or p.y >= _side:
+			continue
+		var inner := loaded.has(c + Vector2i.LEFT) and loaded.has(c + Vector2i.RIGHT) and loaded.has(c + Vector2i.UP) and loaded.has(c + Vector2i.DOWN)
+		_mask.set_pixelv(p, Color(1.0 if inner else 0.0, 1.0, 0.0))
+	_mask_tex.update(_mask)
+
+
+func is_hidden_at(c: Vector2i) -> bool:
+	var p := c - _first
+	return p.x >= 0 and p.y >= 0 and p.x < _side and p.y < _side and _mask.get_pixelv(p).r > 0.5
+
+
+## 섬 땅 메시: 16m 격자(물에 깊이 잠긴 칸은 뺌), 점마다 바이옴 색.
+static func _land_mesh(gen: TerrainGen) -> ArrayMesh:
+	var isl := gen.island
+	var n := isl.n
+	var verts := PackedVector3Array()
+	var colors := PackedColorArray()
+	verts.resize(n * n)
+	colors.resize(n * n)
+	var low := isl.sea - 5.0
+	for j in n:
+		var z := isl.origin.y + j * isl.cell
+		for i in n:
+			var k := j * n + i
+			var h := isl.land[k]
+			var x := isl.origin.x + i * isl.cell
+			verts[k] = Vector3(x, h, z)
+			if h > low:
+				colors[k] = _far_color(gen, x, z, h).srgb_to_linear()
+	var index := PackedInt32Array()
+	for j in n - 1:
+		for i in n - 1:
+			var k := j * n + i
+			if maxf(maxf(isl.land[k], isl.land[k + 1]), maxf(isl.land[k + n], isl.land[k + n + 1])) < low:
+				continue
+			index.append_array([k, k + 1, k + n + 1, k, k + n + 1, k + n])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_INDEX] = index
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+## 멀리서 본 땅 색: 숲은 나무 때문에 더 어둡게, 가파른 산은 바위색으로.
+static func _far_color(gen: TerrainGen, x: float, z: float, h: float) -> Color:
+	var b := gen.biome(x, z)
+	var c := gen.base_color(x, z)
+	if b == "forest":
+		c = c.lerp(Color("26361f"), 0.45)
+	elif b == "hills" or b == "snow":
+		var c0 := gen.island.cell
+		var s := Vector2(gen.island.coarse(x + c0, z) - gen.island.coarse(x - c0, z), gen.island.coarse(x, z + c0) - gen.island.coarse(x, z - c0)).length() / (2.0 * c0)
+		c = c.lerp(Color("595048"), clampf((s - 0.45) * 1.6, 0.0, 0.6))
+	var v := 1.0 + clampf(h / 200.0, -0.05, 0.15)
+	return Color(c.r * v, c.g * v, c.b * v)

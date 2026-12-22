@@ -68,8 +68,8 @@ func _stills() -> void:
 	# 2) 마을 전투(산탄총)
 	var cm: ChunkManager = world.get_node("ChunkManager")
 	var g := cm.gen
-	var road := Vector2i(0, 0)
-	var town := g.town(road, 0)
+	var town := g.first_town()
+	var road: Vector2i = town["road"]
 	var t: float = float(town["t0"]) + 24.0
 	var a := g.roads.point(road, t)
 	var b := g.roads.point(road, t + 30.0)

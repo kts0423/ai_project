@@ -42,11 +42,19 @@
 		"raid_horn": {"files": ["raid_horn"], "volume_db": -4.0, "pitch_var": 0.0, "ui": true},
 		"player_hurt": {"files": ["player_hurt"], "volume_db": -6.0, "pitch_var": 0.1, "ui": true},
 		"player_death": {"files": ["player_death"], "volume_db": -4.0, "pitch_var": 0.0, "ui": true},
+		"splash": {"files": ["splash"], "volume_db": -8.0, "pitch_var": 0.08, "max_distance": 30.0},
+		"wade": {"files": ["wade_1", "wade_2", "wade_3"], "volume_db": -13.0, "pitch_var": 0.1, "max_distance": 20.0},
+		"swim": {"files": ["swim"], "volume_db": -11.0, "pitch_var": 0.12, "max_distance": 20.0},
+		"drink": {"files": ["drink"], "volume_db": -10.0, "pitch_var": 0.05, "ui": true},
+		"waves": {"files": ["waves_loop"], "volume_db": 0.0, "pitch_var": 0.0, "ui": true, "loop": true},
+		"river": {"files": ["river_loop"], "volume_db": 0.0, "pitch_var": 0.0, "ui": true, "loop": true},
 		"rain": {"files": ["rain_loop"], "volume_db": 0.0, "pitch_var": 0.0, "ui": true, "loop": true},
 		"wind": {"files": ["wind_loop"], "volume_db": 0.0, "pitch_var": 0.0, "ui": true, "loop": true}
 	},
 	"ambient": {
 		"wind_db": {"clear": -26.0, "cloudy": -22.0, "fog": -28.0, "rain": -20.0, "storm": -12.0},
+		"waves_db": -15.0,
+		"river_db": -19.0,
 		"rain_db": {"rain": -14.0, "storm": -8.0},
 		"sheltered_db": -8.0,
 		"night_wind_db": 3.0

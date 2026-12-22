@@ -61,6 +61,8 @@ var _muzzle_light: OmniLight3D
 var _muzzle_flash: MeshInstance3D  # 총구 불꽃(잠깐 보이는 빛나는 덩어리)
 var _muzzle_light_left := 0.0
 var is_sprinting := false
+var water := WaterSense.new()  ## 물에 잠긴 깊이·헤엄·마시기
+var _stroke_left := 0.0
 
 var _jump_requested := false
 var _ui_blocking := false
@@ -195,7 +197,12 @@ func _physics_process(delta: float) -> void:
 			_muzzle_light.visible = false
 			_muzzle_flash.visible = false
 
-	if not is_on_floor():
+	match water.update(self, delta):
+		"enter":
+			Sfx.play_ui("splash", clampf(-velocity.y - 4.0, -4.0, 5.0))
+	if water.swimming:
+		velocity.y = water.float_velocity(velocity.y, _gravity, _jump_requested or (use_device_input and not _ui_blocking and Input.is_action_pressed("jump")), delta)
+	elif not is_on_floor():
 		velocity.y -= _gravity * delta
 	if _jump_requested and is_on_floor() and stats.spend_stamina(stats.jump_cost()):
 		velocity.y = jump_velocity
@@ -213,6 +220,8 @@ func _physics_process(delta: float) -> void:
 	if dir.length() > 1.0:
 		dir = dir.normalized()
 	var speed := (sprint_speed if is_sprinting else walk_speed) * stats.speed_multiplier()
+	if water.depth > 0.3:
+		speed = walk_speed * stats.speed_multiplier() * water.speed_factor(is_sprinting) if water.swimming else speed * water.speed_factor(false)
 	var accel := ground_accel if is_on_floor() else air_accel
 	var t := clampf(accel * delta, 0.0, 1.0)
 	velocity.x = lerpf(velocity.x, dir.x * speed, t)
@@ -225,7 +234,7 @@ func _physics_process(delta: float) -> void:
 	_update_view_bob(delta)
 
 	var moving := Vector2(velocity.x, velocity.z).length() > 0.5
-	stats.tick(delta, is_sprinting and moving, WorldTime.ambient_temperature() + warmth(), WorldTime.is_wet() and not is_sheltered())
+	stats.tick(delta, is_sprinting and moving, local_temperature() + warmth(), water.wet_left > 0.0 or (WorldTime.is_wet() and not is_sheltered()))
 
 	if global_position.y < FALL_RESPAWN_Y:
 		respawn()
@@ -234,6 +243,14 @@ func _physics_process(delta: float) -> void:
 
 ## 발소리: 걸은 거리만큼(달리면 보폭이 넓고 소리가 크다), 높이서 떨어지면 착지 소리.
 func _update_footsteps(delta: float) -> void:
+	if water.swimming:
+		_air_time = 0.0
+		if Vector2(velocity.x, velocity.z).length() > 0.6:
+			_stroke_left -= delta
+			if _stroke_left <= 0.0:
+				_stroke_left = 0.7 if is_sprinting else 1.05
+				Sfx.play_ui("swim", 1.0 if is_sprinting else -2.0)
+		return
 	if not is_on_floor():
 		_air_time += delta
 		return
@@ -248,7 +265,7 @@ func _update_footsteps(delta: float) -> void:
 	var stride := STRIDE_SPRINT if is_sprinting else STRIDE_WALK
 	if _step_dist >= stride:
 		_step_dist -= stride
-		Sfx.play_ui("step", 3.0 if is_sprinting else 0.0)
+		Sfx.play_ui("wade" if water.depth > 0.12 else "step", 3.0 if is_sprinting else 0.0)
 		footsteps += 1
 
 
@@ -274,7 +291,7 @@ func _update_view_bob(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
-	view_model.visible = not stats.dead
+	view_model.visible = not stats.dead and not water.swimming
 	view_model.set_reload(1.0 - reload_left / _reload_time if is_reloading() else -1.0)
 	if use_device_input and not _ui_blocking and not stats.dead and not build.menu_open():
 		apply_stick_look(Input.get_vector("look_left", "look_right", "look_up", "look_down"), delta)
@@ -351,6 +368,8 @@ func try_interact() -> bool:
 
 ## 공격 버튼: 총이면 사격(결과는 request_shoot), 아니면 근접 공격(결과 Dictionary(attacked, hit, target, damage)).
 func try_attack() -> Dictionary:
+	if water.swimming:
+		return {"attacked": false, "hit": false}
 	if ItemDB.is_gun(equipped_id):
 		return try_shoot()
 	var result := GameCommands.request_melee(self)
@@ -369,6 +388,8 @@ func can_auto_fire() -> bool:
 
 
 func try_shoot() -> Dictionary:
+	if water.swimming:
+		return {"fired": false}
 	var result := GameCommands.request_shoot(self)
 	if result.get("fired", false):
 		view_model.play_recoil(float(ItemDB.get_gun(equipped_id).get("recoil", 0.06)))
@@ -488,6 +509,13 @@ func warmth() -> float:
 	return fs.warmth_at(global_position) if fs != null else 0.0
 
 
+## 서 있는 곳의 기온(°C): 하루 기온·날씨 + 높은 산의 추위 - 찬물.
+func local_temperature() -> float:
+	var g := water.gen_of(self)
+	var high := g.cold_at(global_position.x, global_position.z) if g != null else 0.0
+	return WorldTime.ambient_temperature() - high - water.chill()
+
+
 ## 머리 위에 막는 것이 있으면 비를 피한다(Phase 4 건축 지붕도 같은 방식으로 인정).
 func is_sheltered() -> bool:
 	var from := global_position + Vector3.UP * 1.0
@@ -526,6 +554,8 @@ func _update_focus() -> void:
 		if c != null and c.has_method("interact") and c.has_method("get_interaction_prompt"):
 			if not c.has_method("can_interact") or c.can_interact():
 				target = c
+	if target == null and not water.swimming and water.look(self, get_eye_position(), get_aim_direction()):
+		target = water
 	# 같은 대상이라도 문구가 바뀌면 다시 알린다(남은 양, 바꿔 든 도구)
 	var text: String = target.get_interaction_prompt() if target != null else ""
 	if target != get_focused() or text != _focus_text:

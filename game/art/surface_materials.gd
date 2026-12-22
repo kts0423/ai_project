@@ -106,6 +106,17 @@ static func terrain_material() -> StandardMaterial3D:
 	return m
 
 
+static var _water: ShaderMaterial
+
+
+## 바다·강 공용 물 재질.
+static func water_material() -> ShaderMaterial:
+	if _water == null:
+		_water = ShaderMaterial.new()
+		_water.shader = preload("res://game/world/water.gdshader")
+	return _water
+
+
 ## 도로 재질: 정점 색(아스팔트 명암)에 아스팔트 사진을 곱한다. 월드 기준 투영이라 청크 경계가 이어진다.
 static func road_material() -> StandardMaterial3D:
 	_ensure()

@@ -56,6 +56,43 @@ static func t_of(road: Vector2i, x: float, z: float) -> float:
 	return x if road.x == 0 else z
 
 
+## 월드 XZ 점에서 가장 가까운 도로 위 자리의 t(IslandRoads가 바꿔 씀).
+func t_at(road: Vector2i, x: float, z: float) -> float:
+	return t_of(road, x, z)
+
+
+## 도로를 step(m) 구간으로 나눴을 때 사각형(월드 XZ) 근처에 있을 수 있는 구간 번호들. i번째 구간 = [i * step, (i + 1) * step].
+func steps_in(road: Vector2i, rect: Rect2, step: float) -> PackedInt32Array:
+	var t0 := rect.position.x if road.x == 0 else rect.position.y
+	var t1 := rect.end.x if road.x == 0 else rect.end.y
+	return PackedInt32Array(range(floori(t0 / step + 0.0001), ceili(t1 / step - 0.0001)))
+
+
+## 도로를 땅 위로 띄우는 높이. 교차로에서 두 띠가 겹쳐도 깜박이지 않게 Z 도로를 조금 더 띄운다.
+func lift(road: Vector2i) -> float:
+	return float(cfg["lift"]) + (0.025 if road.x == 1 else 0.0)
+
+
+## 다리(땅이 받치지 않는 구간)인가. 격자 도로에는 다리가 없다.
+func is_bridge(_road: Vector2i, _t: float) -> bool:
+	return false
+
+
+## t가 든 마을 칸 번호.
+func town_cell(_road: Vector2i, t: float) -> int:
+	return floori(t / float(cfg["town"]["cell"]))
+
+
+func town_chance() -> float:
+	return float(cfg["town"]["chance"])
+
+
+## 첫 마을 자리 [도로, t](없으면 빈 배열).
+func first_town() -> Array:
+	var f: Dictionary = cfg["town"].get("first", {})
+	return [] if f.is_empty() else [Vector2i(int(f["axis"]), int(f["k"])), float(f["t"])]
+
+
 ## 중심선 위의 점(월드 XZ).
 func point(road: Vector2i, t: float) -> Vector2:
 	var c := center(road, t)

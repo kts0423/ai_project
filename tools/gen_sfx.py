@@ -532,6 +532,69 @@ def ore_break():
     return out + 0.7 * fft_filter(noise(d), 60, 700) * env_exp(d, 0.09)
 
 
+def splash():
+    # 물에 뛰어듦: 낮은 충격 + 물보라
+    d = 0.9
+    body = fft_filter(noise(d), 120, 900) * env_exp(d, 0.09)
+    spray = fft_filter(noise(d), 1400, 8000) * env_ar(d, 0.03, 0.75) * 0.5
+    drops = np.zeros(int(SR * d))
+    for k in rng.integers(int(SR * 0.12), int(SR * 0.75), 16):
+        f = rng.uniform(700, 1900)
+        t = t_axis(0.05)
+        seg = np.sin(2 * np.pi * (f * t + 9000 * t * t)) * env_exp(0.05, 0.012)
+        drops[k:k + len(seg)] += seg[: len(drops) - k] * rng.uniform(0.05, 0.2)
+    return body + spray + drops
+
+
+def wade(i):
+    # 얕은 물을 걷는 발소리
+    d = 0.34
+    w = fft_filter(noise(d), 300 + 90 * i, 3200 + 500 * i) * env_ar(d, 0.03, 0.27)
+    return w + 0.6 * fft_filter(noise(d), 90, 500) * env_exp(d, 0.05)
+
+
+def swim():
+    # 팔로 물을 젓는 소리
+    d = 0.75
+    return sweep_filter(noise(d), 250, 1300, 900) * env_ar(d, 0.28, 0.42)
+
+
+def drink():
+    # 물을 떠서 삼킴
+    d = 0.85
+    out = 0.25 * fft_filter(noise(d), 800, 5000) * env_ar(d, 0.02, 0.4)
+    for at, f in ((0.2, 260), (0.42, 235), (0.64, 250)):
+        t = t_axis(0.12)
+        seg = np.sin(2 * np.pi * (f * t + 700 * t * t)) * env_exp(0.12, 0.03, 0.01)
+        k = int(SR * at)
+        out[k:k + len(seg)] += 0.9 * seg[: len(out) - k]
+    return out
+
+
+def waves_loop():
+    # 해변 파도: 밀려왔다 빠지는 잡음 두 겹(8초 반복)
+    d = 8.25
+    t = t_axis(d)
+    a = (0.5 - 0.5 * np.cos(2 * np.pi * t / 4.0)) ** 2
+    b = (0.5 - 0.5 * np.cos(2 * np.pi * (t / 8.0 + 0.3))) ** 3
+    return fft_filter(noise(d), 200, 1800) * (0.15 + 0.7 * a) + fft_filter(noise(d), 1500, 7000) * 0.45 * b + fft_filter(noise(d), 40, 250) * 0.35 * a
+
+
+def river_loop():
+    # 흐르는 강물: 고른 물소리 + 잔잔한 보글거림
+    d = 4.25
+    out = fft_filter(noise(d), 350, 2600) * 0.6 + fft_filter(noise(d), 2500, 7000) * 0.18
+    for k in rng.integers(0, int(SR * (d - 0.1)), 60):
+        f = rng.uniform(350, 900)
+        t = t_axis(0.09)
+        seg = np.sin(2 * np.pi * (f * t + 2500 * t * t)) * env_exp(0.09, 0.02, 0.006)
+        out[k:k + len(seg)] += seg * rng.uniform(0.1, 0.35)
+    return out
+
+
+WATER_SOUNDS = {"splash": splash, "wade_1": lambda: wade(0), "wade_2": lambda: wade(1), "wade_3": lambda: wade(2), "swim": swim, "drink": drink}
+WATER_LOOPS = {"waves_loop": waves_loop, "river_loop": river_loop}
+
 HARVEST_SOUNDS = {"hit_weak": hit_weak, "tree_creak": tree_creak, "tree_thud": tree_thud, "ore_break": ore_break}
 
 
@@ -549,6 +612,10 @@ def main():
         write(name, fn())
     for name, fn in HARVEST_SOUNDS.items():
         write(name, fn())
+    for name, fn in WATER_SOUNDS.items():
+        write(name, fn())
+    for name, fn in WATER_LOOPS.items():
+        write(name, fn(), peak=0.6, loop=True)
     total = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT) if f.endswith(".wav"))
     print("wrote %d sounds, %.1f KB" % (len(SOUNDS) + len(LOOPS) + len(WEAPON_SOUNDS) + len(WEAPON2_SOUNDS) + len(SPECIAL_SOUNDS), total / 1024))
 

@@ -106,7 +106,7 @@ static func _stain(s: FacilityShapes, at: Vector3, r: float) -> void:
 static func _sign(s: FacilityShapes, text: String, at: Vector3, width: float, back: Color, size := 1.0) -> void:
 	s.deco(Vector3(width, size * 1.35, 0.14), at, back)
 	s.deco(Vector3(width + 0.12, 0.08, 0.2), at + Vector3.UP * size * 0.7, back.darkened(0.4))
-	s.nodes.append({"kind": "metro_sign", "pos": at + Vector3(0, 0, 0.09), "yaw": 0.0, "text": text, "size": size})
+	s.nodes.append({"kind": "metro_sign", "pos": at + Vector3(0, 0, 0.09), "yaw": 0.0, "text": text, "size": size, "fit": width * 0.92})
 
 
 static func _lamp(s: FacilityShapes, x: float, y: float, z: float, reach := 9.0) -> void:

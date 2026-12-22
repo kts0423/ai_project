@@ -182,6 +182,22 @@ func test_buildings_have_a_cheap_far_shape() -> void:
 		assert_true(absf(a.size.x - b.size.x) < 1.6, "%s 너비 %s %s" % [t, a.size, b.size])
 
 
+func test_long_english_signs_stay_on_the_board() -> void:
+	var was := TranslationServer.get_locale()
+	TranslationServer.set_locale("en")
+	for t: String in ["mall", "police", "hospital", "foundry", "recycle_shed"]:
+		for n: Dictionary in FacilityShapes.build(t, 11, "t_", Transform3D())["nodes"]:
+			if n["kind"] != "metro_sign":
+				continue
+			var sign := FacilityNodes.make(n) as MetroSign
+			add_child(sign)
+			await process_frames(2)
+			assert_lt(sign.get_aabb().size.x, float(n["fit"]) / 0.92 + 0.01, "%s 간판 글 '%s'" % [t, sign.text])
+			assert_gt(sign.get_aabb().size.x, 0.3)
+			sign.free()
+	TranslationServer.set_locale(was)
+
+
 func test_shared_build_equals_fresh_build() -> void:
 	var xf := Transform3D(Basis(Vector3.UP, 0.7), Vector3(3, 1, 2))
 	var a := FacilityShapes.build("bank", 5, "k_", xf)

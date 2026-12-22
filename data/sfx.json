@@ -54,6 +54,7 @@
 		"turbine_hall": {"files": ["turbine_loop"], "volume_db": -7.0, "pitch_var": 0.0, "max_distance": 60.0, "loop": true},
 		"turbine": {"files": ["turbine_loop"], "volume_db": -16.0, "pitch_var": 0.0, "max_distance": 30.0, "loop": true},
 		"generator": {"files": ["generator_loop"], "volume_db": -14.0, "pitch_var": 0.0, "max_distance": 22.0, "loop": true},
+		"recycler": {"files": ["recycler"], "volume_db": -4.0, "pitch_var": 0.05, "max_distance": 45.0},
 		"vend_drop": {"files": ["vend_drop"], "volume_db": -7.0, "pitch_var": 0.04, "max_distance": 25.0},
 		"pickup": {"files": ["pickup"], "volume_db": -12.0, "pitch_var": 0.05, "ui": true},
 		"ui_click": {"files": ["ui_click"], "volume_db": -10.0, "pitch_var": 0.0, "ui": true},

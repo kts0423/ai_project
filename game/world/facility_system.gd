@@ -2,6 +2,7 @@
 ## - 주둔 좀비: 시설마다 정해진 자리에 서 있다. 플레이어가 다가오면 세우고, 죽은 자리는 RESPAWN_DAYS 뒤에 다시 채운다.
 ## - 비상 발전기(군사시설): 수리 도구로 고쳐 시동을 걸면 정해진 시간 동안 사이렌이 울리며 좀비가 몰려온다. 버티면 무기고 셔터가 열린다(계속 열려 있음).
 ## - 발전소: 준비(연료·밸브)를 마치고 시동을 걸어 버티면 며칠 동안 돈다(run_days). 도는 동안 섬의 가로등이 모두 켜지고 전력 인입함이 전기를 낸다.
+## - 산업단지: 원료를 넣고 송풍 밸브를 열어 고로를 돌리면 철판이 쏟아진다(yield). 대도시: 은행 금고에 드릴을 달아 버티면 문이 열린다.
 ## - 연구시설: 카드로 문을 열고(준비 "keep" = 다시 멈춰도 남음) 비상 전원을 켠 뒤, 시료를 넣고 배양을 버티면 백신이 나온다(yield).
 class_name FacilitySystem
 extends Node
@@ -270,6 +271,12 @@ func yield_left(id: String) -> int:
 func yield_item(id: String) -> String:
 	var f := _facility(id)
 	return str(power_cfg(f).get("yield", {}).get("item", "")) if not f.is_empty() else ""
+
+
+## 결과물 통에 뜨는 글(%d = 남은 수).
+func yield_text(id: String) -> String:
+	var f := _facility(id)
+	return str(power_cfg(f).get("yield", {}).get("text", "[E] 백신 꺼내기 (%d개)")) if not f.is_empty() else ""
 
 
 func take_yield(id: String, n: int) -> void:

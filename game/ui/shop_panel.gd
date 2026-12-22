@@ -19,6 +19,8 @@ var _note := Label.new()
 var _wallet := Label.new()
 var _box := VBoxContainer.new()
 var _scroll := ScrollContainer.new()
+var _hint := Label.new()
+const HINT := "클릭/Enter: 한 번 바꾸기 · Shift와 함께: 5번 · 매일 아침 6시에 다시 채워집니다"
 
 
 func _init() -> void:
@@ -49,11 +51,10 @@ func _init() -> void:
 	_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_box.add_theme_constant_override("separation", 5)
 	_scroll.add_child(_box)
-	var hint := Label.new()
-	L.set_text(hint, "클릭/Enter: 한 번 바꾸기 · Shift와 함께: 5번 · 매일 아침 6시에 다시 채워집니다")
-	hint.add_theme_font_size_override("font_size", 14)
-	hint.modulate = Color(1, 1, 1, 0.7)
-	vb.add_child(hint)
+	L.set_text(_hint, HINT)
+	_hint.add_theme_font_size_override("font_size", 14)
+	_hint.modulate = Color(1, 1, 1, 0.7)
+	vb.add_child(_hint)
 
 
 ## 새 상점을 열 때: 첫 줄부터.
@@ -62,6 +63,7 @@ func open(info: Dictionary, inv: Inventory) -> void:
 		r.queue_free()
 	rows.clear()
 	visible = true
+	L.set_text(_hint, str(info.get("hint", HINT)))
 	refresh(info, inv)
 	_scroll.scroll_vertical = 0
 	if not rows.is_empty():
@@ -91,10 +93,13 @@ func _add_row(a: Dictionary) -> void:
 	hb.add_theme_constant_override("separation", 8)
 	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(hb)
+	var names: PackedStringArray = []
 	for item: String in a["get"]:
 		hb.add_child(_icon_rect(item, ICON))
 		var l := _text(hb, 18)
-		l.text = "%s  ×%d" % [ItemDB.get_display_name(item), int(a["get"][item])]
+		names.append("%s  ×%d" % [ItemDB.get_display_name(item), int(a["get"][item])])
+		l.text = names[-1] if a["get"].size() == 1 else "×%d" % int(a["get"][item])  # 여럿이면 줄이 넘치지 않게 이름은 도움말로
+	b.set_meta("names", ", ".join(names))
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -117,11 +122,14 @@ func _add_row(a: Dictionary) -> void:
 
 func _fill(b: Button, a: Dictionary, inv: Inventory) -> void:
 	(b.get_meta("row") as Control).modulate = OK if a["ok"] else OFF.lightened(0.25)
-	b.tooltip_text = str(a["why"])
+	b.tooltip_text = str(a["why"]) if not str(a["why"]).is_empty() or a["get"].size() == 1 else str(b.get_meta("names"))
 	for c: Array in b.get_meta("costs"):
 		var enough := inv != null and inv.count_item(c[1]) >= int(c[2])
 		(c[0] as Label).add_theme_color_override("font_color", OK if enough else SHORT)
 	var stock: Label = b.get_meta("stock")
+	if a.has("stock_text"):  # 재활용기: 가진 수
+		stock.text = str(a["stock_text"])
+		return
 	stock.text = L.t("%d번 남음") % int(a["left"]) if int(a["left"]) > 0 else L.t("다 팔림")
 
 

@@ -488,107 +488,111 @@ msgstr "Demolished %s%s"
 msgid " (받침 잃은 %d개 붕괴)"
 msgstr " (%d unsupported pieces collapsed)"
 
-#: game/core/game_commands.gd:1022
+#: game/core/game_commands.gd:1025
 msgid "교환할 수 없습니다: %s"
 msgstr "Can't trade: %s"
 
-#: game/core/game_commands.gd:1025
+#: game/core/game_commands.gd:1028
+msgid "재활용: %s → %s"
+msgstr "Recycled: %s → %s"
+
+#: game/core/game_commands.gd:1028
 msgid "교환: %s → %s"
 msgstr "Traded: %s → %s"
 
-#: game/core/game_commands.gd:1037
+#: game/core/game_commands.gd:1040
 msgid "적대 상태라 거래해 주지 않습니다"
 msgstr "No one will trade with you while you are hostile"
 
-#: game/core/game_commands.gd:1063
+#: game/core/game_commands.gd:1066
 msgid "아직 졸리지 않습니다 (피로 %d%%)"
 msgstr "You are not sleepy yet (fatigue %d%%)"
 
-#: game/core/game_commands.gd:1065
+#: game/core/game_commands.gd:1068
 msgid "습격 중에는 잘 수 없습니다"
 msgstr "You cannot sleep during a raid"
 
-#: game/core/game_commands.gd:1067
+#: game/core/game_commands.gd:1070
 msgid "구조를 기다리는 동안에는 잘 수 없습니다"
 msgstr "You cannot sleep while waiting for rescue"
 
-#: game/core/game_commands.gd:1069
+#: game/core/game_commands.gd:1072
 msgid "근처에 좀비가 있어 잘 수 없습니다"
 msgstr "You cannot sleep with zombies nearby"
 
-#: game/core/game_commands.gd:1071
+#: game/core/game_commands.gd:1074
 msgid "사나운 짐승이 가까이 있어 잘 수 없습니다"
 msgstr "You can't sleep with a predator hunting nearby"
 
-#: game/core/game_commands.gd:1073
+#: game/core/game_commands.gd:1076
 msgid "무장 과학자들이 찾고 있어 잘 수 없습니다"
 msgstr "You can't sleep while armed scientists are searching for you"
 
-#: game/core/game_commands.gd:1112
+#: game/core/game_commands.gd:1115
 msgid "%.1f시간 잤습니다. 개운합니다"
 msgstr "Slept %.1f hours. You feel rested"
 
-#: game/core/game_commands.gd:1114
+#: game/core/game_commands.gd:1117
 msgid "%.1f시간 잤습니다"
 msgstr "Slept %.1f hours"
 
-#: game/core/game_commands.gd:1116
+#: game/core/game_commands.gd:1119
 msgid "습격이 다가와 잠에서 깼습니다 (%.1f시간)"
 msgstr "A raid is coming. You woke up (%.1f hours)"
 
-#: game/core/game_commands.gd:1118
+#: game/core/game_commands.gd:1121
 msgid "몸이 좋지 않아 잠에서 깼습니다 (%.1f시간)"
 msgstr "You woke up feeling unwell (%.1f hours)"
 
-#: game/core/game_commands.gd:1169
+#: game/core/game_commands.gd:1172
 msgid "%s x%d 넣음"
 msgstr "Put in %s x%d"
 
-#: game/core/game_commands.gd:1171
+#: game/core/game_commands.gd:1174
 msgid "넣을 수 없습니다(가득 참 또는 받지 않음)"
 msgstr "Can't put that in (full or not accepted)"
 
-#: game/core/game_commands.gd:1190
+#: game/core/game_commands.gd:1193
 msgid "%s x%d 꺼냄"
 msgstr "Took out %s x%d"
 
-#: game/core/game_commands.gd:1204
+#: game/core/game_commands.gd:1207
 msgid "제작법: %s"
 msgstr "Recipe: %s"
 
-#: game/core/game_commands.gd:1222
+#: game/core/game_commands.gd:1225
 msgid "켬"
 msgstr "On"
 
-#: game/core/game_commands.gd:1222
+#: game/core/game_commands.gd:1225
 msgid "끔"
 msgstr "Off"
 
-#: game/core/game_commands.gd:1230
+#: game/core/game_commands.gd:1233
 msgid "무전기를 바라보세요"
 msgstr "Look at the radio"
 
-#: game/core/game_commands.gd:1233
+#: game/core/game_commands.gd:1236
 msgid "지금은 구조를 요청할 수 없습니다"
 msgstr "You can't call for rescue right now"
 
-#: game/core/game_commands.gd:1248
+#: game/core/game_commands.gd:1251
 msgid "기계를 바라보세요"
 msgstr "Look at a machine"
 
-#: game/core/game_commands.gd:1251
+#: game/core/game_commands.gd:1254
 msgid "기계에만 연결할 수 있습니다"
 msgstr "Can only connect to machines"
 
-#: game/core/game_commands.gd:1273
+#: game/core/game_commands.gd:1276
 msgid "컨베이어 연결: %s → %s (%.1fm)"
 msgstr "Conveyor linked: %s → %s (%.1fm)"
 
-#: game/core/game_commands.gd:1297
+#: game/core/game_commands.gd:1300
 msgid "컨베이어 철거"
 msgstr "Conveyor removed"
 
-#: game/core/game_commands.gd:1307
+#: game/core/game_commands.gd:1310
 msgid "해치에 누가 있어 닫을 수 없습니다"
 msgstr "Someone is in the hatch, so it can't close"
 
@@ -1372,6 +1376,38 @@ msgstr "Rain guard %d%%"
 msgid "걸음 −%d%%"
 msgstr "Pace −%d%%"
 
+#: game/trade/recycler.gd:39
+msgid "[E] 사용: %s"
+msgstr "[E] Use: %s"
+
+#: game/trade/recycler.gd:39
+msgid "재활용기"
+msgstr "Recycler"
+
+#: game/trade/recycler.gd:63
+msgid "없는 교환"
+msgstr "No such trade"
+
+#: game/trade/recycler.gd:72
+msgid "가방이 가득 참"
+msgstr "Inventory full"
+
+#: game/trade/recycler.gd:86
+msgid "%d개 있음"
+msgstr "Have %d"
+
+#: game/trade/recycler.gd:87
+msgid "물건을 뜯어 든 재료의 %d%%를 되찾습니다. 소리가 큽니다"
+msgstr "Breaks items down and returns %d%% of their materials. It is loud"
+
+#: game/trade/recycler.gd:89
+msgid "뜯을 만한 물건이 없습니다"
+msgstr "You have nothing to recycle"
+
+#: game/trade/recycler.gd:90
+msgid "클릭/Enter: 하나 뜯기 · Shift와 함께: 5개"
+msgstr "Click/Enter: recycle one · with Shift: 5"
+
 #: game/trade/safe_zone.gd:47
 msgid "적대 상태가 풀렸습니다. 거점에서 다시 거래할 수 있습니다"
 msgstr "You are no longer hostile. The outpost will trade with you again"
@@ -1392,17 +1428,9 @@ msgstr "Hostile %d:%02d"
 msgid "안전 구역"
 msgstr "Safe zone"
 
-#: game/trade/trade_counter.gd:46
-msgid "없는 교환"
-msgstr "No such trade"
-
 #: game/trade/trade_counter.gd:48
 msgid "오늘은 다 바꿈"
 msgstr "Sold out today"
-
-#: game/trade/trade_counter.gd:70
-msgid "가방이 가득 참"
-msgstr "Inventory full"
 
 #: game/trade/trade_counter.gd:97
 msgid "교환 없음: %s"
@@ -1415,10 +1443,6 @@ msgstr "%s %d: %s missing"
 #: game/trade/trade_counter.gd:106
 msgid "%s %d: 모르는 아이템·수량 %s"
 msgstr "%s %d: unknown item or amount %s"
-
-#: game/trade/vending_machine.gd:61
-msgid "[E] 사용: %s"
-msgstr "[E] Use: %s"
 
 #: game/ui/ending_screen.gd:44
 msgid "계속 살아남기"
@@ -1984,15 +2008,15 @@ msgstr "Press a new key…"
 msgid "같은 키를 쓰는 항목: "
 msgstr "Actions sharing a key: "
 
-#: game/ui/shop_panel.gd:53
+#: game/ui/shop_panel.gd:23
 msgid "클릭/Enter: 한 번 바꾸기 · Shift와 함께: 5번 · 매일 아침 6시에 다시 채워집니다"
 msgstr "Click/Enter: trade once · with Shift: 5 times · restocks every day at 6 AM"
 
-#: game/ui/shop_panel.gd:125
+#: game/ui/shop_panel.gd:130
 msgid "%d번 남음"
 msgstr "%d left"
 
-#: game/ui/shop_panel.gd:125
+#: game/ui/shop_panel.gd:130
 msgid "다 팔림"
 msgstr "Sold out"
 
@@ -2024,13 +2048,9 @@ msgstr "Heavy vault door: run the drill to open it"
 msgid "주차장"
 msgstr "PARKING"
 
-#: game/world/facility_device.gd:170
+#: game/world/facility_device.gd:175
 msgid "시동 준비가 덜 됨: %s"
 msgstr "Not ready to start: %s"
-
-#: game/world/facility_device.gd:173
-msgid "[E] 백신 꺼내기 (%d개)"
-msgstr "[E] Take vaccine (%d)"
 
 #: game/world/facility_generator.gd:82
 msgid "[E] 비상 발전기 다시 시동 걸기"
@@ -2044,9 +2064,29 @@ msgstr "[E] Repair the emergency generator (1 %s)"
 msgid "잠긴 셔터: 비상 발전기를 돌려야 열립니다"
 msgstr "Locked shutter: run the emergency generator to open it"
 
-#: game/world/facility_system.gd:391
+#: game/world/facility_system.gd:279
+msgid "[E] 백신 꺼내기 (%d개)"
+msgstr "[E] Take vaccine (%d)"
+
+#: game/world/facility_system.gd:398
 msgid "새로운 위협 — %s: %s"
 msgstr "New threat — %s: %s"
+
+#: game/world/industry_shapes.gd:88
+msgid "제철소"
+msgstr "Steelworks"
+
+#: game/world/industry_shapes.gd:213
+msgid "창고"
+msgstr "Warehouse"
+
+#: game/world/industry_shapes.gd:424
+msgid "관리동"
+msgstr "Office"
+
+#: game/world/industry_shapes.gd:446
+msgid "재활용장"
+msgstr "Recycling"
 
 #: game/world/loot_container.gd:81
 msgid "[E] %s 뒤지기"
@@ -2203,10 +2243,6 @@ msgstr "Horse"
 #: data/buildings.json
 msgid "주택"
 msgstr "House"
-
-#: data/buildings.json
-msgid "창고"
-msgstr "Warehouse"
 
 #: data/buildings.json
 msgid "폐허"
@@ -2375,6 +2411,54 @@ msgstr "The vault is open"
 #: data/facilities.json
 msgid "드릴이 멈췄습니다. 다시 돌려야 합니다"
 msgstr "The drill stopped. Start it again"
+
+#: data/facilities.json
+msgid "산업단지"
+msgstr "Industrial Park"
+
+#: data/facilities.json
+msgid "[E] 철판 꺼내기 (%d개)"
+msgstr "[E] Take metal plates (%d)"
+
+#: data/facilities.json
+msgid "관리동 차단기 올리기"
+msgstr "Turn on the office breaker"
+
+#: data/facilities.json
+msgid "산업단지에 전기가 들어왔습니다"
+msgstr "The industrial park has power"
+
+#: data/facilities.json
+msgid "투입구에 철광석과 숯 넣기"
+msgstr "Load iron ore and charcoal into the hopper"
+
+#: data/facilities.json
+msgid "고로 송풍 밸브 열기"
+msgstr "Open the blast valve"
+
+#: data/facilities.json
+msgid "고로 돌리기"
+msgstr "Fire up the blast furnace"
+
+#: data/facilities.json
+msgid "고로에 불이 붙었습니다! 쇳물이 나올 때까지 %d초 버티세요"
+msgstr "The furnace is lit! Hold out %d seconds until the metal pours"
+
+#: data/facilities.json
+msgid "쇳물이 나올 때까지 %d초"
+msgstr "Metal pours in %d s"
+
+#: data/facilities.json
+msgid "쇳물이 쏟아집니다. 완성품 통에서 철판을 꺼내세요"
+msgstr "The metal is pouring. Take the plates from the output bin"
+
+#: data/facilities.json
+msgid "고로의 불이 꺼졌습니다. 다시 돌려야 합니다"
+msgstr "The furnace went out. You have to start it again"
+
+#: data/facilities.json
+msgid "산업단지의 고로가 식었습니다. 원료를 넣으면 다시 돌릴 수 있습니다"
+msgstr "The industrial park's furnace has gone cold. Load ore to run it again"
 
 #: data/harvest.json
 msgid "나무"
@@ -2859,6 +2943,10 @@ msgstr "File Cabinet"
 #: data/loot.json
 msgid "지휘관 금고"
 msgstr "Commander's Safe"
+
+#: data/loot.json
+msgid "원료 통"
+msgstr "Ore bin"
 
 #: data/loot.json
 msgid "대여 금고"

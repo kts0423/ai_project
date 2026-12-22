@@ -1,0 +1,15 @@
+{
+	"_comment": "재활용기: 물건을 뜯어 재료로 되돌린다. rates = 기계가 있는 곳마다 되찾는 비율. 손이나 작업대로 만드는 장비는 제작법(recipes.json)의 재료를 그대로 쓰고, items에는 제작법이 없거나 따로 정할 물건의 재료 전체를 적는다. materials = 되찾을 수 있는 재료, skip = 뜯지 않는 것. 되찾은 것을 팔아 고철이 늘면 안 된다(tests/test_outpost.gd가 확인). noise = 돌릴 때 들리는 거리(m)",
+	"rates": {"plant": 0.6, "outpost": 0.4},
+	"noise": 30.0,
+	"materials": ["metal_plate", "scrap_metal", "copper_wire", "cloth", "leather", "wood", "stone", "gunpowder"],
+	"skip": ["bandage", "splint", "first_aid_kit", "gunpowder", "stone_arrow", "iron_arrow", "ammo", "wood_club", "building_plan", "hammer", "stone_axe", "stone_pickaxe", "bow"],
+	"items": {
+		"radio_parts": {"scrap_metal": 9, "copper_wire": 4, "metal_plate": 2},
+		"fire_axe": {"metal_plate": 6, "wood": 8},
+		"knife": {"metal_plate": 3},
+		"hard_hat": {"scrap_metal": 5, "cloth": 2},
+		"raincoat": {"cloth": 10},
+		"hazmat_suit": {"cloth": 24, "metal_plate": 4}
+	}
+}

@@ -1,5 +1,5 @@
 ## 시설 조작 장치. 발전소: 석탄 투입구(hopper, 숯을 넣음)·보일러 밸브(valve), 연구시설: 카드 단말기(card)·비상 차단기(breaker)·
-## 시료 투입기(sampler)·백신 배출기(tray), 대도시 은행: 금고 문에 거는 드릴(drill), 모두: 시동 조작대(lever).
+## 시료 투입기(sampler)·백신 배출기(tray), 대도시 은행: 금고 문에 거는 드릴(drill), 제철소: 투입구·밸브·차단기·완성품 통(tray), 모두: 시동 조작대(lever).
 ## 준비를 모두 마친 뒤 조작대를 쓰면 시동이 걸린다. 상태와 안내 글은 FacilitySystem(facilities.json power.steps)이 맡는다.
 class_name FacilityDevice
 extends StaticBody3D
@@ -11,6 +11,8 @@ const RED := Color(0.62, 0.14, 0.1)
 var facility := ""
 var kind := "valve"
 var step := ""
+## 완성품 통(tray)에 쌓이는 것이 백신이 아니라 철판 묶음인지
+var goods := false
 var _moving: Node3D  # 밸브 바퀴·레버 손잡이
 var _lamp: MeshInstance3D
 
@@ -19,6 +21,7 @@ func setup(spec: Dictionary) -> void:
 	facility = str(spec.get("facility", ""))
 	kind = str(spec["device"])
 	step = str(spec["step"])
+	goods = bool(spec.get("goods", false))
 
 
 func _ready() -> void:
@@ -104,7 +107,9 @@ func _build_look() -> void:
 			add_child(FacilityNodes.box_mesh(Vector3(0.9, 1.25, 0.5), Vector3(0, 0.625, 0), steel))
 			add_child(FacilityNodes.box_mesh(Vector3(0.6, 0.34, 0.04), Vector3(0, 0.92, 0.24), dark))
 			_moving.position = Vector3(0, 0.84, 0.25)
-			for i in 3:
+			for i in 5 if goods else 0:
+				_moving.add_child(FacilityNodes.box_mesh(Vector3(0.8, 0.05, 0.44), Vector3(0.01 * (i % 2), 0.45 + i * 0.06, -0.25), SurfaceMaterials.get_material("metal_sheet")))
+			for i in 0 if goods else 3:
 				_moving.add_child(FacilityNodes.box_mesh(Vector3(0.06, 0.16, 0.06), Vector3(-0.16 + i * 0.16, 0.02, 0.02), FacilityNodes.lamp_material(Color(0.4, 0.8, 1.0), 0.9)))
 			lamp_at = Vector3(0.36, 1.14, 0.25)
 		"drill":  # 삼각대에 얹은 큰 드릴(달기 전에는 받침만)
@@ -170,7 +175,7 @@ func get_interaction_prompt() -> String:
 			return L.t("시동 준비가 덜 됨: %s") % ", ".join(left.map(func(s: Dictionary) -> String: return L.t(str(s["name"]))))
 		return "[E] " + L.t(sys.lever_text(facility))
 	if kind == "tray":
-		return L.t("[E] 백신 꺼내기 (%d개)") % sys.yield_left(facility)
+		return L.t(sys.yield_text(facility)) % sys.yield_left(facility)
 	var text := "[E] " + L.t(sys.step_name(facility, step))
 	var needs := sys.step_needs(facility, step)
 	if needs.is_empty():

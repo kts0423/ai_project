@@ -1002,7 +1002,10 @@ func _machine_ok(player: Node, piece: Node, reach := MAX_INTERACT_DISTANCE + 1.0
 func request_talk(player: Node, shop: Node) -> bool:
 	if not _shop_ok(player, shop):
 		return false
-	shop.on_talk()
+	if shop is Recycler:
+		shop.open_for(player.inventory)
+	else:
+		shop.on_talk()
 	EventBus.survivor_opened.emit(shop)
 	return true
 
@@ -1022,13 +1025,13 @@ func request_trade(player: Node, shop: Node, index: int, times := 1) -> bool:
 		EventBus.notification.emit(L.t("교환할 수 없습니다: %s") % why)
 		return false
 	var o: Dictionary = shop.offers()[index]
-	EventBus.notification.emit(L.t("교환: %s → %s") % [TradeCounter.items_text(o["give"], done), TradeCounter.items_text(o["get"], done)])
+	EventBus.notification.emit((L.t("재활용: %s → %s") if shop is Recycler else L.t("교환: %s → %s")) % [TradeCounter.items_text(o["give"], done), TradeCounter.items_text(o["get"], done)])
 	Sfx.play_ui("pickup")
 	return true
 
 
 func _shop_ok(player: Node, shop: Node) -> bool:
-	if player == null or not is_instance_valid(shop) or not (shop is Survivor or shop is VendingMachine) or not shop.is_inside_tree():
+	if player == null or not is_instance_valid(shop) or not (shop is Survivor or shop is VendingMachine or shop is Recycler) or not shop.is_inside_tree():
 		return false
 	var center: Vector3 = (shop as Node3D).global_position + Vector3.UP * 1.0
 	if player.get_eye_position().distance_to(center) > float(SurvivorDB.value("talk_range", 3.5)) + 0.8:

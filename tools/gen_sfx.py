@@ -864,6 +864,29 @@ def vend_drop():
 V54_SOUNDS = {"vend_drop": vend_drop}
 
 
+# --- v0.58 재활용기: 모터가 돌고, 쇠가 씹혀 부서지고, 조각이 통에 떨어진다 ---
+
+def recycler():
+    d = 1.7
+    t = t_axis(d)
+    env = np.clip(t / 0.12, 0, 1) * np.clip((d - 0.25 - t) / 0.3, 0, 1)
+    out = fft_filter(saw(62 * (1 + 0.03 * np.sin(2 * np.pi * 7 * t)), d), 40, 900) * env * 0.7
+    for i in range(11):
+        at = 0.14 + i * 0.105
+        k = np.maximum(t - at, 0)
+        f = 380 + 170 * ((i * 5) % 7)
+        ring = sum(np.sin(2 * np.pi * f * m * k) / m for m in (1, 1.47, 2.09, 3.3))
+        out += (t >= at) * np.exp(-k / 0.045) * ring * 0.35
+        out += (t >= at) * np.exp(-k / 0.03) * fft_filter(noise(d), 500, 5000) * 0.6
+    for at, f in ((1.32, 900), (1.42, 1240), (1.5, 760)):
+        k = np.maximum(t - at, 0)
+        out += (t >= at) * np.exp(-k / 0.05) * np.sin(2 * np.pi * f * k) * 0.5
+    return out
+
+
+V58_SOUNDS = {"recycler": recycler}
+
+
 # --- 동물 (v0.56) ---
 
 def voice(points, d, bands, width, breath, rough=0.0, rough_hz=30):
@@ -1030,6 +1053,8 @@ def main():
     for name, fn in V54_SOUNDS.items():
         write(name, fn())
     for name, fn in V56_SOUNDS.items():
+        write(name, fn())
+    for name, fn in V58_SOUNDS.items():
         write(name, fn())
     total = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT) if f.endswith(".wav"))
     print("wrote %d sounds, %.1f KB" % (len(SOUNDS) + len(LOOPS) + len(WEAPON_SOUNDS) + len(WEAPON2_SOUNDS) + len(SPECIAL_SOUNDS), total / 1024))

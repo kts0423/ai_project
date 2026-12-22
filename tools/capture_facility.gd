@@ -1,5 +1,5 @@
 ## 큰 시설 화면 확인용 캡처(개발용, 게임에 포함 안 됨).
-## 실행: godot --path . --resolution 1280x720 res://tools/capture_facility.tscn -- --out=/경로 [--only=이름,…] [--seed=N] [--hour=10] [--lang=en] [--garrison] [--kind=power_plant|research_lab|metro|outpost|city] [--on(발전기·발전소·배양이 도는 모습)] [--breaker(연구시설 비상 전원만 켠 모습)] [--light(손전등)] [--horde(카메라로 몰려오는 좀비 무리)]
+## 실행: godot --path . --resolution 1280x720 res://tools/capture_facility.tscn -- --out=/경로 [--only=이름,…] [--seed=N] [--hour=10] [--lang=en] [--garrison] [--kind=power_plant|research_lab|metro|outpost|city|industrial] [--on(발전기·발전소·배양이 도는 모습)] [--breaker(연구시설 비상 전원만 켠 모습)] [--light(손전등)] [--horde(카메라로 몰려오는 좀비 무리)]
 extends Node
 
 ## 이름: [눈 x, 눈 z, 눈 높이, 볼 x, 볼 z, 볼 높이] (시설 기준)
@@ -85,6 +85,7 @@ const LAB_VIEWS := {
 
 ## 지하철역(역 기준 좌표). 열차는 이 역에 서 있다
 const OUTPOST_VIEWS := {
+	"recycler": [-9.0, 12.0, 1.7, -11.6, 19.0, 1.2],
 	"road": [-18.0, 54.0, 3.0, 0.0, 20.0, 2.6],
 	"gate": [1.5, 42.0, 1.7, 0.0, 10.0, 2.4],
 	"air": [-44.0, 62.0, 30.0, 0.0, -4.0, 0.0],
@@ -93,6 +94,27 @@ const OUTPOST_VIEWS := {
 	"vending": [-12.5, 6.0, 1.7, -22.0, 1.0, 1.4],
 	"machine": [-19.6, 2.6, 1.6, -23.0, 1.2, 1.2],
 	"shop": [-19.6, 2.0, 1.6, -23.0, 2.0, 1.2],
+}
+const INDUSTRY_VIEWS := {
+	"air": [-120.0, 110.0, 62.0, 0.0, -4.0, 0.0],
+	"air_back": [110.0, -110.0, 55.0, 0.0, 0.0, 4.0],
+	"far": [-60.0, 330.0, 40.0, 0.0, -20.0, 14.0],
+	"gate": [1.5, 78.0, 1.7, -2.0, 20.0, 7.0],
+	"foundry": [-14.0, 16.0, 1.7, 2.0, -12.0, 6.0],
+	"foundry_in": [11.0, -6.0, 1.9, -8.0, -14.0, 1.2],
+	"charge": [-6.0, -9.0, 1.7, -12.0, -18.0, 1.2],
+	"panel": [8.6, -9.0, 1.7, 12.4, -8.0, 1.0],
+	"furnace": [-21.0, -20.0, 1.7, -1.0, -34.0, 10.0],
+	"warehouse": [-44.0, 34.0, 1.7, -62.0, 46.0, 2.5],
+	"warehouse_in": [-54.6, 46.0, 1.7, -62.0, 32.0, 1.6],
+	"yard": [28.0, 22.0, 1.7, 50.0, 40.0, 5.0],
+	"rail": [68.0, 26.0, 1.7, 77.0, -6.0, 1.6],
+	"tanks": [32.0, -24.0, 1.7, 52.0, -40.0, 3.0],
+	"silos": [-28.0, -36.0, 1.7, -46.0, -50.0, 9.0],
+	"recycler": [22.6, 10.4, 1.7, 30.4, 8.0, 1.2],
+	"recycle": [28.2, 7.6, 1.7, 30.4, 7.6, 1.0],
+	"office": [-12.0, 50.0, 1.7, -24.0, 43.0, 3.6],
+	"office_in": [-20.0, 50.6, 1.7, -24.0, 44.0, 1.2],
 }
 const CITY_VIEWS := {
 	"road": [-22.0, 116.0, 3.0, 2.0, 60.0, 12.0],
@@ -238,7 +260,7 @@ func _ready() -> void:
 		st["ran"] = true
 		st["yield"] = 3
 		EventBus.facility_power_changed.emit(f["id"], FacilitySystem.POWER_ON)
-	var views: Dictionary = {"power_plant": PLANT_VIEWS, "research_lab": LAB_VIEWS, "metro": METRO_VIEWS, "outpost": OUTPOST_VIEWS, "city": CITY_VIEWS}.get(kind, VIEWS)
+	var views: Dictionary = {"power_plant": PLANT_VIEWS, "research_lab": LAB_VIEWS, "metro": METRO_VIEWS, "outpost": OUTPOST_VIEWS, "city": CITY_VIEWS, "industrial": INDUSTRY_VIEWS}.get(kind, VIEWS)
 	for n: String in views:
 		if only.is_empty() or only.has(n):
 			await _view(n, views[n])
@@ -330,6 +352,13 @@ func _view(n: String, v: Array) -> void:
 			sp.spawn(HORDE[i], p, 40 + i).face(cam.global_position)
 		for i in 45:
 			await get_tree().physics_frame
+	if n == "recycle":  # 재활용기 창이 열린 모습
+		(world.get_node("HUD") as CanvasLayer).visible = true
+		for id: String in ["knife", "radio_parts", "pistol", "hard_hat"]:
+			player.inventory.add_item(id, 2)
+		for r: Node in get_tree().get_nodes_in_group("no_build"):
+			if r is Recycler and r.global_position.distance_to(player.global_position) < 4.0:
+				GameCommands.request_talk(player, r)
 	if n == "shop":  # 거래 창이 열린 모습
 		(world.get_node("HUD") as CanvasLayer).visible = true
 		player.inventory.add_item("scrap_metal", 130)

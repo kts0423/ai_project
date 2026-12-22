@@ -18,6 +18,10 @@ static func build(type: String, s: FacilityShapes) -> bool:
 	match type:
 		"market": _market(s)
 		"vending_hall": _vending_hall(s)
+		"recycle_stand":
+			_shed(s, 5.4, 3.6, 3.1, 2.7, 2)
+			IndustryShapes.recycler(s, Vector3(0, 0.03, -0.7), "outpost")
+			_lamp(s, 0.0, 2.55, 0.6)
 		_: return false
 	return true
 

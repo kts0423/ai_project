@@ -78,6 +78,10 @@ func test_no_trade_or_craft_loop_makes_scrap() -> void:
 	for id: String in CraftingDB.get_recipe_ids():
 		var r := CraftingDB.get_recipe(id)
 		swaps.append([r["inputs"], r["outputs"]])
+	for id: String in ItemDB.get_all_ids():
+		var got := RecycleDB.yields(id, "plant")
+		if not got.is_empty():
+			swaps.append([{id: 1}, got])
 	var cost := {BlueprintDB.CURRENCY: 1.0}  # 하나를 얻는 데 드는 가장 적은 고철
 	for i in 12:
 		for s: Array in swaps:

@@ -211,6 +211,8 @@ const SIZES := {
 	"metro_entrance": Vector2(7.9, 2.6), "market": Vector2(10.6, 5.2), "vending_hall": Vector2(7.6, 2.8),
 	"apartment": Vector2(12.4, 8.0), "office": Vector2(12.4, 11.0), "hospital": Vector2(15.4, 11.0), "police": Vector2(9.4, 8.0), "mall": Vector2(18.4, 14.0),
 	"bank": Vector2(10.9, 11.4), "garage": Vector2(15.2, 12.2), "market_hall": Vector2(9.4, 7.9), "construction": Vector2(9.2, 7.7), "tower_crane": Vector2(2.3, 2.3),
+	"foundry": Vector2(14.4, 8.4), "blast_furnace": Vector2(11.6, 8.9), "warehouse": Vector2(13.4, 8.6), "silos": Vector2(14.2, 3.2), "tank_farm": Vector2(18.6, 7.8),
+	"container_yard": Vector2(15.6, 13.2), "rail_yard": Vector2(33.4, 3.6), "plant_office": Vector2(9.4, 6.6), "recycle_shed": Vector2(5.9, 4.4), "recycle_stand": Vector2(3.0, 2.2),
 	"tower_a": Vector2(9.4, 11.3), "tower_b": Vector2(7.9, 9.8), "tower_c": Vector2(12.4, 8.3), "fountain": Vector2(7.4, 7.4), "bus_stop": Vector2(2.2, 1.0),
 }
 

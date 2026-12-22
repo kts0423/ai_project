@@ -633,7 +633,7 @@ func open_machine(piece: Node) -> void:
 
 ## 거래 창(상인·마을 생존자·자판기).
 func open_shop(shop: Node) -> void:
-	if not (shop is Survivor or shop is VendingMachine):
+	if not (shop is Survivor or shop is VendingMachine or shop is Recycler):
 		return
 	if inventory_open:
 		set_inventory_open(false)

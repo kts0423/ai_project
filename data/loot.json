@@ -189,6 +189,12 @@
 			{"item": "bp_rifle", "weight": 0.8, "min": 1, "max": 1},
 			{"item": "bp_smg", "weight": 1, "min": 1, "max": 1}
 		]},
+		"ore_bin": {"rolls": [2, 3], "empty_chance": 0.05, "entries": [
+			{"item": "iron_ore", "weight": 5, "min": 8, "max": 22},
+			{"item": "charcoal", "weight": 3, "min": 5, "max": 14},
+			{"item": "sulfur_ore", "weight": 1.5, "min": 4, "max": 10},
+			{"item": "scrap_metal", "weight": 2, "min": 4, "max": 12}
+		]},
 		"bank_box": {"rolls": [2, 3], "empty_chance": 0.0, "entries": [
 			{"item": "scrap_metal", "weight": 5, "min": 25, "max": 60},
 			{"item": "copper_wire", "weight": 2, "min": 3, "max": 8},
@@ -245,6 +251,7 @@
 		"army_locker": {"name": "관물대", "table": "army_kit", "size": [0.9, 1.9, 0.5], "color": "#5b6146"},
 		"file_cabinet": {"name": "서류함", "table": "command_files", "size": [0.9, 1.0, 0.5], "color": "#6d6f66"},
 		"command_safe": {"name": "지휘관 금고", "table": "command_safe", "size": [0.75, 0.95, 0.65], "color": "#43484a"},
+		"ore_bin": {"name": "원료 통", "table": "ore_bin", "size": [1.5, 1.05, 1.1], "color": "#6b4a36"},
 		"deposit_box": {"name": "대여 금고", "table": "bank_box", "size": [1.5, 1.9, 0.5], "color": "#7c766a"},
 		"atm": {"name": "현금지급기", "table": "cash", "size": [0.8, 1.7, 0.6], "color": "#4a5a6a"},
 		"office_safe": {"name": "금고", "table": "office_safe", "size": [0.75, 0.95, 0.65], "color": "#43484a"},

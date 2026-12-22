@@ -1057,6 +1057,9 @@ func request_toggle_door(player: Node, piece: Node) -> bool:
 		return false
 	if not _in_reach(player, piece):
 		return false
+	if piece.is_open and piece.is_hole_blocked():
+		EventBus.notification.emit(L.t("해치에 누가 있어 닫을 수 없습니다"))
+		return false
 	piece.set_open(not piece.is_open)
 	EventBus.noise_emitted.emit(piece.global_position, 3.0)
 	Sfx.play("door", piece.global_position + Vector3.UP)

@@ -48,6 +48,8 @@ var _farm_look_left := 0.0
 var _farm_look: Dictionary = {}  # piece id -> 마지막 모습 키
 var _power_look_left := 0.0
 var _door_left := 0.0
+var _elapsed := 0.0  # 계산한 시간의 합(초)
+var _hit_at: Dictionary = {}  # 건축물 id -> 마지막으로 맞은 _elapsed
 var _doors: Dictionary = {}  # 자동문 장치 piece id -> 가까운 문 piece id 목록
 var _door_near: Dictionary = {}  # 문 piece id -> 사람이 없어진 뒤 지난 초(0 = 지금 가까이 있음)
 
@@ -55,6 +57,7 @@ var _door_near: Dictionary = {}  # 문 piece id -> 사람이 없어진 뒤 지�
 func _ready() -> void:
 	add_to_group("factory_system")
 	add_to_group("persist")
+	EventBus.structure_damaged.connect(_on_structure_damaged)
 	_wire_mesh = ImmediateMesh.new()
 	var wires := MeshInstance3D.new()
 	wires.name = "Wires"
@@ -118,6 +121,7 @@ func detach_machine(id: int) -> Dictionary:
 	_last_pos.erase(id)
 	_farm_look.erase(id)
 	_doors.erase(id)
+	_hit_at.erase(id)
 	_wires_dirty = true
 	return r["contents"]
 
@@ -150,6 +154,7 @@ func _reset_from_pieces() -> void:
 	_last_pos.clear()
 	_farm_look.clear()
 	_doors.clear()
+	_hit_at.clear()
 	_door_near.clear()
 	_sky_left = 0.0
 	_farm_look_left = 0.0
@@ -291,6 +296,19 @@ func advance(dt: float) -> void:
 		if m.def.has("light"):
 			m.wanted = dark
 	sim.tick(dt, solar_now(), rain_now(), wind_now())
+	_elapsed += dt
+	if _bs != null:
+		for id: int in sim.machines:
+			if (sim.machines[id] as FactorySim.Machine).def.has("caretaker"):
+				Caretaker.run(sim.machines[id], dt, _bs, _since_hit)
+
+
+func _on_structure_damaged(piece: Node, _amount: float) -> void:
+	_hit_at[(piece as StructurePiece).piece_id] = _elapsed
+
+
+func _since_hit(piece_id: int) -> float:
+	return _elapsed - float(_hit_at.get(piece_id, -INF))
 
 
 func _physics_process(delta: float) -> void:
@@ -396,7 +414,7 @@ func _doors_near(m: FactorySim.Machine) -> Array:
 	var reach := float(m.def["door_opener"]["reach"])
 	for id: int in _bs.pieces:
 		var p: StructurePiece = _bs.pieces[id]
-		if p.is_door() and p.global_position.distance_to(m.pos) <= reach:
+		if p.is_door() and not p.has_ladder() and p.global_position.distance_to(m.pos) <= reach:
 			out.append(id)
 	return out
 
@@ -516,9 +534,9 @@ func _set_hum(p: StructurePiece, on: bool, sound: String, height: float) -> void
 
 static func lamp_color(status: String) -> Color:
 	match status:
-		"working", "ready", "listening", "growing", "collecting", "watching", "charging", "full", "discharging":
+		"working", "ready", "listening", "growing", "collecting", "watching", "repairing", "charging", "full", "discharging":
 			return Color(0.2, 0.9, 0.3)
-		"no_power", "no_fuel", "no_ammo", "empty", "no_door":
+		"no_power", "no_fuel", "no_ammo", "empty", "no_door", "no_material":
 			return Color(0.95, 0.2, 0.15)
 		"off", "":
 			return Color(0.3, 0.3, 0.3)
@@ -639,6 +657,8 @@ func short_status(id: int) -> String:
 	var m: FactorySim.Machine = sim.machines.get(id)
 	if m == null:
 		return ""
+	if m.def.has("caretaker"):
+		return FactorySim.status_text(m.status)
 	if m.def.has("capacity"):
 		return L.t("물건 %d/%d") % [FactorySim._total(m.inputs), int(m.def["capacity"])]
 	if m.def.has("battery"):
@@ -733,6 +753,13 @@ func panel_info(id: int, inv: Inventory, tech: TechState = null) -> Dictionary:
 			outs += 1
 	if ins + outs > 0:
 		lines.append(L.t("컨베이어: 들어옴 %d · 나감 %d") % [ins, outs])
+	if m.def.has("caretaker") and _bs != null:
+		var hurt := Caretaker.damaged(m, _bs)
+		lines.append(L.t("상태: %s") % FactorySim.status_text(m.status))
+		lines.append(L.t("둘레 %dm 안에서 고칠 곳: %d") % [int(m.def["caretaker"]["radius"]), hurt.size()])
+		var lack := Caretaker.missing(m, _bs)
+		if not lack.is_empty():
+			lines.append(L.t("더 필요한 재료: %s") % _items_text(lack))
 	if m.def.has("capacity"):
 		lines.append(L.t("보관: %d/%d") % [FactorySim._total(m.inputs), int(m.def["capacity"])])
 	else:

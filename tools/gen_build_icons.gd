@@ -14,6 +14,7 @@ const VIEWS := {
 	"stairs": [20, -58, 0], "stairs_l": [34, -36, 0], "stairs_u": [36, 20, 0], "stairs_spiral": [30, -20, 0],
 	"spikes": [22, -34, 0], "power_pole": [14, -30, 0], "radio": [16, 150, 0], "furnace": [16, 152, 0], "workbench": [26, 150, 0], "turret": [18, 140, 0], "bed": [30, 130, 0],
 	"wind_turbine": [10, 146, 0], "battery": [24, 150, 0], "light": [-6, -30, 0], "door_opener": [16, 146, 0],
+	"ladder_hatch": [16, 24, 0], "caretaker": [14, 150, 0],
 }
 ## 도형으로 그리는 동작·연결 도구
 const ACTIONS := {
@@ -96,6 +97,8 @@ func _render_piece(type: String, tier: String) -> Image:
 	_pivot.add_child(piece)
 	if piece.power_look != null and type == "light":
 		piece.power_look.set_light(1.0, false, 0.0, 0.0)
+	elif type == "ladder_hatch":
+		piece.set_open(true)
 	elif piece.power_look != null and type == "battery":
 		piece.power_look.set_charge(1.0)
 	elif piece.power_look != null and type == "door_opener":

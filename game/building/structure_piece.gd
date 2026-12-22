@@ -56,6 +56,8 @@ func setup(p_id: int, p_type: String, p_tier: String, p_depth := 1.0) -> void:
 
 func _ready() -> void:
 	add_to_group("structures")
+	if has_ladder():
+		add_to_group("ladders")
 	collision_layer = LAYER_STRUCTURE | (LAYER_INTERACT if is_door() else 0)
 	collision_mask = 0
 	_build_shapes()
@@ -104,6 +106,23 @@ func is_door() -> bool:
 	return StructureDB.piece_class(type) == "door"
 
 
+func has_ladder() -> bool:
+	return type == "ladder_hatch"
+
+
+## 해치 구멍에 사람이나 좀비가 있어 닫을 수 없는가.
+func is_hole_blocked() -> bool:
+	if not has_ladder():
+		return false
+	var q := PhysicsShapeQueryParameters3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(PieceShapes.HATCH_HOLE - 0.1, 0.5, PieceShapes.HATCH_HOLE - 0.1)
+	q.shape = box
+	q.transform = global_transform
+	q.collision_mask = 4 | 8
+	return not get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
 func max_hp() -> float:
 	return StructureDB.max_hp(type, tier)
 
@@ -127,6 +146,11 @@ func set_tier(new_tier: String) -> void:
 
 func repair_full() -> void:
 	hp = max_hp()
+	_update_look()
+
+
+func repair_by(amount: float) -> void:
+	hp = minf(max_hp(), hp + amount)
 	_update_look()
 
 
@@ -186,7 +210,7 @@ func get_interaction_prompt() -> String:
 		return "[E] %s%s" % [display_name(), (" · " + st) if not st.is_empty() else ""]
 	if not is_door():
 		return ""
-	return L.t("[E] 문 %s") % (L.t("닫기") if is_open else L.t("열기"))
+	return (L.t("[E] 해치 %s") if has_ladder() else L.t("[E] 문 %s")) % (L.t("닫기") if is_open else L.t("열기"))
 
 
 func interact(player: Node) -> void:
@@ -244,8 +268,8 @@ func _door_turn(i: int) -> Transform3D:
 	if not is_open or not is_door():
 		return Transform3D.IDENTITY
 	var hinge: Dictionary = PieceShapes.hinges(type)[i]
-	var pivot := Vector3(hinge["x"], 0, 0)
-	var b := Basis(Vector3.UP, hinge["turn"])
+	var pivot: Vector3 = hinge["pivot"]
+	var b := Basis(hinge["axis"], hinge["turn"])
 	return Transform3D(b, pivot - b * pivot)
 
 
@@ -468,6 +492,8 @@ func _build_machine_visual() -> void:
 			var lid := BoxMesh.new()
 			lid.size = Vector3(sz.x + 0.04, 0.08, sz.z + 0.04)
 			_detail(lid, Transform3D(Basis(), Vector3(0, sz.y - 0.1, 0)), Color(0.35, 0.25, 0.15))
+		"caretaker":
+			_build_cabinet(sz)
 		"turret":
 			turret_head = Node3D.new()
 			turret_head.name = "Head"
@@ -507,6 +533,34 @@ func _build_machine_visual() -> void:
 		lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(lamp)
 		set_lamp(Color(0.3, 0.3, 0.3))
+
+
+## 기지 관리함: 문 두 짝 달린 장, 위에 얹은 선반과 앞에 걸린 망치.
+func _build_cabinet(sz: Vector3) -> void:
+	var wood := Color(0.52, 0.38, 0.23)
+	var steel := Color(0.55, 0.6, 0.63)
+	for x: float in [-1.0, 1.0]:
+		var leaf := BoxMesh.new()
+		leaf.size = Vector3(sz.x * 0.46, sz.y * 0.8, 0.04)
+		_detail(leaf, Transform3D(Basis(), Vector3(x * sz.x * 0.24, sz.y * 0.5, -sz.z * 0.5 - 0.02)), wood)
+		var knob := BoxMesh.new()
+		knob.size = Vector3(0.03, 0.16, 0.04)
+		_detail(knob, Transform3D(Basis(), Vector3(x * 0.05, sz.y * 0.5, -sz.z * 0.5 - 0.05)), steel)
+	var top := BoxMesh.new()
+	top.size = Vector3(sz.x + 0.1, 0.06, sz.z + 0.1)
+	_detail(top, Transform3D(Basis(), Vector3(0, sz.y + 0.03, 0)), wood.darkened(0.3))
+	var tilt := Basis(Vector3.BACK, 0.6)
+	var at := Vector3(-sz.x * 0.24, sz.y * 0.68, -sz.z * 0.5 - 0.06)
+	var handle := BoxMesh.new()
+	handle.size = Vector3(0.035, 0.34, 0.03)
+	_detail(handle, Transform3D(tilt, at), Color(0.72, 0.55, 0.33))
+	var head := BoxMesh.new()
+	head.size = Vector3(0.18, 0.07, 0.05)
+	_detail(head, Transform3D(tilt, at + tilt * Vector3(0, 0.17, 0)), steel)
+	for i in 3:  # 위에 쌓아 둔 판자
+		var plank := BoxMesh.new()
+		plank.size = Vector3(sz.x * 0.8, 0.05, 0.14)
+		_detail(plank, Transform3D(Basis(Vector3.UP, 0.05 * (i - 1)), Vector3(0, sz.y + 0.085 + i * 0.05, 0.02 * i)), Color(0.66, 0.5, 0.31))
 
 
 ## 침대: 나무 틀(기본 상자) 위에 매트리스·베개·담요, 머리 쪽(+Z) 머리판.

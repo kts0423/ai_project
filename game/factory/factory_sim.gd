@@ -14,6 +14,7 @@ const STATUS_TEXT := {
 	"collecting": "빗물 모으는 중", "waiting_rain": "비 기다림", "covered": "지붕에 가려 비를 못 받음",
 	"charging": "충전 중", "discharging": "전기 내보내는 중", "full": "가득 참", "empty": "방전됨",
 	"calm": "바람이 약함", "watching": "살피는 중", "no_door": "가까운 문 없음", "standby": "어두워지면 켜짐",
+	"repairing": "고치는 중", "no_material": "재료 부족", "waiting_calm": "공격이 멎기를 기다림",
 	"growing": "자라는 중", "thirsty": "물 부족", "no_seed": "씨감자 없음", "": "",
 }
 
@@ -49,6 +50,8 @@ class Machine:
 	var site := 1.0
 	## 전등: 지금 켜야 하는가(어두움). 자동문 장치: 가까운 문이 있는가. FactorySystem이 정함
 	var wanted := true
+	## 기지 관리함: 재료별로 아직 빼지 않은 소수 몫
+	var debt: Dictionary = {}
 	## 내구도 있는 물건(무기·도구)의 내구도: 아이템 -> [내구도, ...]. 기록이 없는 것은 새것.
 	var wear: Dictionary = {}
 
@@ -171,6 +174,8 @@ func can_receive(m: Machine) -> bool:
 
 ## 이 기계가 이 아이템을 받는가(공간과 무관).
 func accepts(m: Machine, item: String) -> bool:
+	if m.def.has("accept_items"):
+		return (m.def["accept_items"] as Array).has(item)
 	if m.def.has("capacity"):
 		return true
 	if m.def.has("fuel") and (m.def["fuel"] as Dictionary).has(item):
@@ -206,7 +211,7 @@ static func _total(d: Dictionary) -> int:
 func insert(m: Machine, item: String, n: int, wear: Array = []) -> int:
 	if n <= 0 or not ItemDB.has_item(item):
 		return 0
-	if not m.def.has("capacity") and not accepts(m, item):
+	if not accepts(m, item):
 		return 0
 	var k := mini(n, room_for(m, item))
 	if k > 0:
@@ -867,6 +872,8 @@ func machine_state(m: Machine) -> Dictionary:
 	}
 	if m.def.has("battery"):
 		d["charge"] = snappedf(m.charge, 0.1)
+	if not m.debt.is_empty():
+		d["debt"] = m.debt.duplicate()
 	for item: String in m.wear.keys():
 		_trim_wear(m, item)
 	if not m.wear.is_empty():
@@ -883,6 +890,11 @@ func apply_machine_state(m: Machine, d: Dictionary) -> void:
 	m.cycles = maxi(0, int(d.get("cycles", 0)))
 	if m.def.has("battery"):
 		m.charge = clampf(float(d.get("charge", 0.0)), 0.0, float(m.def["battery"]["capacity"]))
+	m.debt = {}
+	var debt: Variant = d.get("debt")
+	if debt is Dictionary:
+		for item: String in debt:
+			m.debt[item] = clampf(float(debt[item]), 0.0, 1.0)
 	var r := str(d.get("recipe", m.recipe))
 	if MachineDB.recipes_for(m.type).has(r):
 		m.recipe = r

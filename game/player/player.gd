@@ -77,6 +77,7 @@ var _muzzle_light_left := 0.0
 var is_sprinting := false
 var water := WaterSense.new()  ## 물에 잠긴 깊이·헤엄·마시기
 var _stroke_left := 0.0
+var ladder := LadderClimb.new()  ## 사다리 오르내리기
 
 var _jump_requested := false
 var _ui_blocking := false
@@ -228,7 +229,12 @@ func _physics_process(delta: float) -> void:
 	match water.update(self, delta):
 		"enter":
 			Sfx.play_ui("splash", clampf(-velocity.y - 4.0, -4.0, 5.0))
-	if water.swimming:
+	if ladder.update(self, input_dir, delta):
+		velocity.y = ladder.speed
+		if _jump_requested:
+			ladder.let_go(self)
+			_jump_requested = false
+	elif water.swimming:
 		velocity.y = water.float_velocity(velocity.y, _gravity, _jump_requested or (use_device_input and not _ui_blocking and Input.is_action_pressed("jump")), delta)
 	elif not is_on_floor():
 		velocity.y -= _gravity * delta
@@ -256,7 +262,12 @@ func _physics_process(delta: float) -> void:
 	velocity.x = lerpf(velocity.x, dir.x * speed, t)
 	velocity.z = lerpf(velocity.z, dir.z * speed, t)
 
-	if is_on_floor() and dir.length() > 0.1:
+	if ladder.on:
+		is_sprinting = false
+		var hold := ladder.steer(self, dir * walk_speed)
+		velocity.x = hold.x
+		velocity.z = hold.z
+	elif is_on_floor() and dir.length() > 0.1:
 		try_step_up(Vector3(velocity.x, 0.0, velocity.z) * delta)
 	var fall := -velocity.y
 	var was_in_air := not is_on_floor()
@@ -310,6 +321,9 @@ func _update_footsteps(delta: float) -> void:
 			if _stroke_left <= 0.0:
 				_stroke_left = 0.7 if is_sprinting else 1.05
 				Sfx.play_ui("swim", 1.0 if is_sprinting else -2.0)
+		return
+	if ladder.on:
+		_air_time = 0.0
 		return
 	if not is_on_floor():
 		_air_time += delta

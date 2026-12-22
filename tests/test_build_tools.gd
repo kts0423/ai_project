@@ -133,10 +133,10 @@ func test_hold_and_release_picks_a_block() -> void:
 	var yaw := player.rotation.y
 	await _pad("LT", true)
 	assert_true(bm.menu_open(), "누르면 열림")
-	assert_eq(bm.menu.items.size(), 23)
+	assert_eq(bm.menu.items.size(), 24)
 	# 마우스를 움직이면 시점 대신 메뉴를 가리킨다
 	var want := StructureDB.menu.find("stairs_u")
-	var a := want * TAU / 23.0 - PI * 0.5
+	var a := want * TAU / bm.menu.items.size() - PI * 0.5
 	await _mouse_move(Vector2.from_angle(a) * 160.0)
 	assert_eq(bm.menu.hovered, want, "움직인 방향의 항목")
 	assert_almost(player.rotation.y, yaw, 0.0001, "시점은 그대로")

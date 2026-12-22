@@ -30,7 +30,7 @@ const STABILITY_SHARE := {
 	"roof": {"wall": 0.5, "roof": 0.35, "foundation": 0.95, "floor": 0.9},
 	"stairs": {"foundation": 0.95, "floor": 0.9},
 	"ramp": {"foundation": 1.0},
-	"door": {"wall": 1.0},
+	"door": {"wall": 1.0, "floor": 1.0},
 	"machine": {"foundation": 1.0, "floor": 1.0},
 }
 const STABILITY_CAP := 0.97  # 여럿이 받쳐도 가장 튼튼한 받침보다 튼튼할 수는 없다
@@ -573,6 +573,10 @@ func rotate_piece(piece: StructurePiece) -> bool:
 			step = PI
 		"stairs", "roof":
 			step = TAU / 3.0 if PieceShapes.is_tri(piece.type) else PI * 0.5
+		"door":
+			if not piece.has_ladder():
+				return false
+			step = PI * 0.5
 		_:
 			return false
 	var xf := piece.global_transform

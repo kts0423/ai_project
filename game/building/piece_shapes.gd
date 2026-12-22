@@ -15,6 +15,7 @@ const FRAME_BEAM := 0.2  # 벽 틀 기둥 폭
 const HALF_H := 1.5
 const LOW_H := 1.0
 const HATCH_RIM := 0.3  # 바닥 틀 테두리 폭
+const HATCH_HOLE := 1.1  # 사다리 해치의 구멍 한 변
 const STAIR_STEPS := 10
 const STAIR_W := 2.2
 const FLIGHT_W := 1.3  # 꺾이는 계단 한 줄 폭
@@ -256,15 +257,40 @@ static func solids(type: String, depth := 1.0, sides := 0) -> Array:
 			]
 		"spikes":
 			return [box(Vector3(2.4, 0.9, 0.5), Vector3(0, 0.45, 0))]
+		"ladder_hatch":
+			return _hatch()
 	return []
 
 
-## 문짝마다 경첩 {x: 경첩 위치, turn: 열릴 때 도는 각도(라디안)}. solids와 같은 순서.
+## 바닥 틀에 끼우는 사다리 해치: 뚜껑, 구멍 둘레 판 넷, 아래층까지 내려가는 사다리. 원점 = 윗면 가운데, 사다리는 -Z 쪽.
+static func _hatch() -> Array:
+	var lie := Basis(Vector3.RIGHT, -PI * 0.5)
+	var inner := G - HATCH_RIM * 2.0
+	var side := (inner - HATCH_HOLE) * 0.5
+	var off := (inner - side) * 0.5
+	var out: Array = [box(Vector3(HATCH_HOLE - 0.03, HATCH_HOLE - 0.03, 0.07), Vector3(0, -0.055, 0), lie)]
+	for x: float in [-off, off]:
+		out.append(box(Vector3(side, inner - 0.01, 0.13), Vector3(x, -0.085, 0), lie))
+	for z: float in [-off, off]:
+		out.append(box(Vector3(HATCH_HOLE, side, 0.13), Vector3(0, -0.085, z), lie))
+	var h := H - 0.2
+	var rail := box(Vector3(0.52, h, 0.08), Vector3(0, -0.16 - h * 0.5, -HATCH_HOLE * 0.5 + 0.06))
+	rail["ladder"] = true
+	out.append(rail)
+	return out
+
+
+## 덩어리마다 경첩 {pivot: 도는 축이 지나는 점, axis: 축, turn: 열릴 때 도는 각도(라디안, 0 = 안 움직임)}. solids와 같은 순서.
 static func hinges(type: String) -> Array:
+	if type == "ladder_hatch":
+		var out: Array = [{"pivot": Vector3(0, -0.02, HATCH_HOLE * 0.5), "axis": Vector3.RIGHT, "turn": deg_to_rad(100.0)}]
+		for i in 5:
+			out.append({"pivot": Vector3.ZERO, "axis": Vector3.UP, "turn": 0.0})
+		return out
 	if type == "double_door":
 		var w := (G - FRAME_BEAM * 2.0) * 0.5
-		return [{"x": -w, "turn": -PI * 0.5}, {"x": w, "turn": PI * 0.5}]
-	return [{"x": 0.0, "turn": -PI * 0.5}]
+		return [{"pivot": Vector3(-w, 0, 0), "axis": Vector3.UP, "turn": -PI * 0.5}, {"pivot": Vector3(w, 0, 0), "axis": Vector3.UP, "turn": PI * 0.5}]
+	return [{"pivot": Vector3.ZERO, "axis": Vector3.UP, "turn": -PI * 0.5}]
 
 
 ## ㄱ자(한 번 꺾임)·ㄷ자(되돌아 나옴) 계단. +Z 쪽 왼편에서 올라가기 시작한다.
@@ -356,6 +382,9 @@ static func sockets(parent: String, pc: String, child: String, cc: String) -> Ar
 				var n := 3 if tri else 4
 				for q in n:
 					out.append(_sock(Transform3D(Basis(Vector3.UP, q * TAU / n), Vector3.ZERO), false, true))
+			elif child == "ladder_hatch" and parent == "floor_frame":
+				for q in 4:
+					out.append(_sock(Transform3D(Basis(Vector3.UP, q * PI * 0.5), Vector3.ZERO), false, true))
 			elif cc == "ramp" and pc == "foundation":
 				for e in deck_edges(tri):
 					out.append(_sock(e))
@@ -417,6 +446,8 @@ static func anchor(type: String, cls: String) -> Vector3:
 		"ramp":
 			return Vector3(0, -DROP * 0.5, G * 0.4)
 		"door":
+			if type == "ladder_hatch":
+				return Vector3.ZERO
 			return Vector3(0.0 if type == "double_door" else DOOR_W * 0.5, 1.1, 0)
 	return Vector3.ZERO
 
@@ -453,4 +484,6 @@ static func query_solids(type: String, cls: String) -> Array:
 			return [box(Vector3(G - FRAME_BEAM * 2.0 - 0.1, H - FRAME_BEAM - 0.1, 0.08), Vector3(0, (H - FRAME_BEAM) * 0.5, 0))]
 		"spikes":
 			return [box(Vector3(2.3, 0.6, 0.45), Vector3(0, 0.6, 0))]
+		"ladder_hatch":
+			return [box(Vector3(2.0, 0.08, 2.0), Vector3(0, -0.1, 0)), box(Vector3(0.6, H - 0.7, 0.2), Vector3(0, -H * 0.5, -HATCH_HOLE * 0.5 + 0.1))]
 	return []

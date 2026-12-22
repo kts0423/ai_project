@@ -36,7 +36,7 @@ func _foundation(pos := Vector3.ZERO) -> StructurePiece:
 
 func test_data_valid() -> void:
 	assert_eq(StructureDB.load_errors.size(), 0, "structures.json 오류: %s" % [StructureDB.load_errors])
-	assert_eq(StructureDB.menu.size(), 23)
+	assert_eq(StructureDB.menu.size(), 24)
 	for t: String in StructureDB.menu + StructureDB.machine_menu:
 		assert_false(StructureDB.piece_desc(t).is_empty(), "%s 설명" % t)
 		if t == StructureDB.CONVEYOR:

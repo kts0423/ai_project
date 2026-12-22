@@ -23,12 +23,26 @@ static func leaf_mesh(solid: Dictionary, tier: String, key: String) -> ArrayMesh
 	if not _cache.has(ck):
 		var main: Array = []
 		var trim: Array = []
-		_wall_panel(solid["panel"], tier, main, trim)
+		if solid.has("ladder"):
+			_ladder(solid["box"], trim)
+		else:
+			_wall_panel(solid["panel"], tier, main, trim)
 		if tier == "twig":
 			main.append_array(trim)
 			trim = []
 		_cache[ck] = _commit(main, trim)
 	return _cache[ck]
+
+
+## 세로 기둥 둘과 발판들.
+static func _ladder(b: Dictionary, out: Array) -> void:
+	var size: Vector3 = b["size"]
+	var mid: Vector3 = (b["xform"] as Transform3D).origin
+	for x: float in [-1.0, 1.0]:
+		out.append(PieceShapes.box(Vector3(0.06, size.y, 0.08), mid + Vector3(x * (size.x - 0.06) * 0.5, 0, 0)))
+	var rungs := roundi(size.y / 0.3)
+	for i in rungs:
+		out.append(PieceShapes.box(Vector3(size.x - 0.12, 0.045, 0.045), mid + Vector3(0, -size.y * 0.5 + (i + 0.5) * size.y / rungs, 0)))
 
 
 static func _build(type: String, cls: String, tier: String, depth: float, sides: int) -> ArrayMesh:

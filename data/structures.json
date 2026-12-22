@@ -34,6 +34,7 @@
 		"stairs_spiral": {"name": "나선 계단", "desc": "가운데 기둥을 돌아 오르는 계단", "class": "stairs", "base_hp": 200, "cost": {"twig": {"wood": 4}, "wood": {"wood": 15}, "stone": {"stone": 24}, "metal": {"scrap_metal": 12}, "steel": {"metal_plate": 6}}},
 		"door": {"name": "문", "desc": "문틀에 다는 문", "class": "door", "base_hp": 200, "cost": {"wood": {"wood": 20}, "metal": {"scrap_metal": 20}}},
 		"double_door": {"name": "양문", "desc": "벽 틀에 다는 두 짝 문", "class": "door", "base_hp": 260, "cost": {"wood": {"wood": 30}, "metal": {"scrap_metal": 28}, "steel": {"metal_plate": 8}}},
+		"ladder_hatch": {"name": "사다리 해치", "desc": "바닥 틀에 끼우는 뚜껑과 아래층으로 가는 사다리. 좀비는 오르지 못함", "class": "door", "base_hp": 220, "cost": {"wood": {"wood": 25}, "metal": {"scrap_metal": 22}, "steel": {"metal_plate": 7}}},
 		"spikes": {"name": "가시 울타리", "desc": "닿은 좀비를 다치게 하는 말뚝. 조금씩 닳음", "class": "spikes", "base_hp": 150, "cost": {"wood": {"wood": 12}, "metal": {"scrap_metal": 8}}, "damage": 12.0, "damage_by_tier": {"metal": 20.0}, "interval": 0.5, "wear_per_hit": 8.0},
 		"generator": {"class": "machine", "base_hp": 400, "cost": {"machine": {"scrap_metal": 12, "stone": 10}}},
 		"solar_panel": {"class": "machine", "base_hp": 200, "cost": {"machine": {"metal_plate": 6, "stone": 4}}},
@@ -45,6 +46,7 @@
 		"drill": {"class": "machine", "base_hp": 400, "cost": {"machine": {"scrap_metal": 15, "wood": 10}}},
 		"smelter": {"class": "machine", "base_hp": 450, "cost": {"machine": {"stone": 30, "scrap_metal": 6}}},
 		"assembler": {"class": "machine", "base_hp": 400, "cost": {"machine": {"metal_plate": 8, "wood": 15}}},
+		"caretaker": {"class": "machine", "base_hp": 300, "cost": {"machine": {"wood": 30, "scrap_metal": 6}}},
 		"storage": {"class": "machine", "base_hp": 250, "cost": {"machine": {"wood": 20}}},
 		"turret": {"class": "machine", "base_hp": 350, "cost": {"machine": {"metal_plate": 12, "scrap_metal": 10}}},
 		"workbench": {"class": "machine", "base_hp": 250, "cost": {"machine": {"wood": 20, "stone": 10}}},
@@ -55,6 +57,6 @@
 		"garden": {"class": "machine", "base_hp": 120, "cost": {"machine": {"wood": 16, "stone": 6}}},
 		"bed": {"class": "machine", "base_hp": 100, "cost": {"machine": {"wood": 12, "cloth": 6}}}
 	},
-	"menu": ["foundation", "foundation_tri", "foundation_steps", "ramp", "wall", "doorway", "window", "wall_frame", "wall_half", "wall_low", "floor", "floor_tri", "floor_frame", "floor_tri_frame", "roof", "roof_tri", "stairs", "stairs_l", "stairs_u", "stairs_spiral", "door", "double_door", "spikes"],
-	"machine_menu": ["workbench", "campfire", "furnace", "storage", "generator", "solar_panel", "wind_turbine", "battery", "power_pole", "light", "door_opener", "drill", "smelter", "assembler", "turret", "conveyor", "radio", "rain_collector", "garden", "bed"]
+	"menu": ["foundation", "foundation_tri", "foundation_steps", "ramp", "wall", "doorway", "window", "wall_frame", "wall_half", "wall_low", "floor", "floor_tri", "floor_frame", "floor_tri_frame", "roof", "roof_tri", "stairs", "stairs_l", "stairs_u", "stairs_spiral", "door", "double_door", "ladder_hatch", "spikes"],
+	"machine_menu": ["workbench", "campfire", "furnace", "storage", "caretaker", "generator", "solar_panel", "wind_turbine", "battery", "power_pole", "light", "door_opener", "drill", "smelter", "assembler", "turret", "conveyor", "radio", "rain_collector", "garden", "bed"]
 }

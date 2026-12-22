@@ -7,7 +7,7 @@ config_version=5
 
 config/name="ZSGame"
 config/description="오픈월드 좀비 생존 샌드박스"
-config/version="0.48.0"
+config/version="0.49.0"
 config/icon="res://assets/icon/icon.png"
 run/main_scene="res://game/ui/main_menu.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
@@ -35,11 +35,13 @@ PathJobs="*res://game/zombies/path_jobs.gd"
 
 window/size/viewport_width=1280
 window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
 window/vsync/vsync_mode=1
 
 [gui]
 
-theme/custom_font="res://assets/thirdparty/fonts/noto_sans_kr/NotoSansKR-Variable.ttf"
+theme/custom_font="res://assets/ui_font.tres"
 
 [internationalization]
 

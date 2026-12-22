@@ -351,7 +351,7 @@ func test_stalker_is_silent_keen_and_lunges() -> void:
 	for i in 120:
 		await get_tree().physics_frame
 		fastest = maxf(fastest, Vector2(z.velocity.x, z.velocity.z).length())
-	assert_almost(fastest, 4.5 * 1.25 * 1.7, 0.4, "달려듦: %.2f" % fastest)
+	assert_almost(fastest, float(z.cfg["chase_speed"]) * 1.25 * 1.7, 0.4, "달려듦: %.2f" % fastest)
 	assert_gt(z.skills.lunge_left, 0.0, "다시 달려들 때까지 쉼")
 	assert_lt(player.stats.health, 100.0, "할큄")
 

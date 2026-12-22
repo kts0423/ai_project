@@ -4,12 +4,12 @@ class_name WaterSense
 extends RefCounted
 
 ## 이만큼(m) 잠기면 헤엄치기 시작하고, 이보다 얕아지면 걷는다
-const SWIM_START := 1.3
+const SWIM_START := 1.25
 const SWIM_STOP := 1.1
 ## 떠 있을 때 발이 수면 아래에 있는 깊이(눈은 물 밖)
-const FLOAT_DEPTH := 1.32
-const SWIM_SPEED := 0.55  ## 걷기 속도의 배율
-const SWIM_SPRINT := 0.85
+const FLOAT_DEPTH := 1.24
+const SWIM_SPEED := 0.6  ## 걷기 속도의 배율
+const SWIM_SPRINT := 1.0
 ## 물에서 나온 뒤 이 시간(초) 동안 젖어 있다
 const WET_SEC := 25.0
 const DRINK_REACH := 2.6

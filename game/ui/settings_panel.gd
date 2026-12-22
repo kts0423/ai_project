@@ -6,6 +6,7 @@ extends PanelContainer
 signal closed
 
 var _controls: Dictionary = {}
+var _shown: Dictionary = {}  # 설정 키 -> [Label, 형식]: 막대 옆 숫자
 var _main_page: VBoxContainer
 var _keys_page: VBoxContainer
 var _key_buttons: Dictionary = {}  # 액션 -> Button
@@ -18,7 +19,7 @@ var waiting_action := ""
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	custom_minimum_size = Vector2(520, 0)
+	custom_minimum_size = Vector2(1040, 0)
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.08, 0.09, 0.1, 0.95)
 	sb.set_content_margin_all(18)
@@ -30,13 +31,19 @@ func _ready() -> void:
 	var pages := VBoxContainer.new()
 	add_child(pages)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 6)  # 줄이 늘어 720p 화면에도 들어가게
+	box.add_theme_constant_override("separation", 10)
 	pages.add_child(box)
 	_main_page = box
 	var title := Label.new()
 	L.set_text(title, "설정")
 	title.add_theme_font_size_override("font_size", 26)
 	box.add_child(title)
+	# 두 단: 왼쪽 = 언어·소리·조작, 오른쪽 = 화면(한 단이면 720p 화면에 다 안 들어감)
+	var cols := HBoxContainer.new()
+	cols.add_theme_constant_override("separation", 28)
+	box.add_child(cols)
+	var page := box
+	box = _column(cols)
 	# 언어 이름은 그 언어로 쓴다(한국어/English). 줄 이름은 어느 언어에서도 찾을 수 있게 두 언어를 같이 쓴다.
 	_option(box, "language", "언어 (Language)", [["auto", "자동 (시스템 언어)"], ["ko", "한국어"], ["en", "English"]])
 	_slider(box, "master_volume", "전체 음량", 0.0, 1.0, 0.05)
@@ -47,7 +54,10 @@ func _ready() -> void:
 	_slider(box, "mouse_sensitivity", "마우스 감도", Settings.SENSITIVITY_RANGE.x, Settings.SENSITIVITY_RANGE.y, 0.05)
 	_slider(box, "stick_sensitivity", "게임패드 시점 감도", Settings.SENSITIVITY_RANGE.x, Settings.SENSITIVITY_RANGE.y, 0.05)
 	_check(box, "view_bob", "걸을 때 시점 흔들림")
+	box = _column(cols)
+	_slider(box, "fov", "시야각 (FOV)", Settings.FOV_RANGE.x, Settings.FOV_RANGE.y, 1.0, "%d°")
 	_check(box, "fullscreen", "전체 화면")
+	_check(box, "vignette", "화면 가장자리 어둡게(비네트)")
 	_option(box, "quality", "그래픽 품질", [["low", "낮음 (빠름)"], ["medium", "보통"], ["high", "높음"], ["custom", "사용자 지정"]])
 	_option(box, "render_scale", "3D 해상도", [[1.0, "100% (선명)"], [0.85, "85%"], [0.75, "75% (빠름)"], [0.6, "60% (가장 빠름)"]])
 	_check(box, "fsr", "FSR로 선명하게 (Forward+에서만)")
@@ -55,6 +65,7 @@ func _ready() -> void:
 	_option(box, "view_radius", "시야 거리", [[2, "가까이 (빠름)"], [3, "보통"], [4, "멀리 (느림)"]])
 	_option(box, "grass", "풀", [[0, "끄기 (가장 빠름)"], [1, "적게"], [2, "보통"]])
 	_option(box, "max_fps", "FPS 제한", [[0, "제한 없음"], [30, "30"], [60, "60"]])
+	box = page
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	box.add_child(row)
@@ -74,6 +85,14 @@ func _ready() -> void:
 	row.add_child(close)
 	_build_keys_page(pages)
 	refresh()
+
+
+func _column(parent: Control) -> VBoxContainer:
+	var c := VBoxContainer.new()
+	c.add_theme_constant_override("separation", 6)
+	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(c)
+	return c
 
 
 func _build_keys_page(parent: Control) -> void:
@@ -202,7 +221,8 @@ func _row(parent: Control, label: String) -> HBoxContainer:
 	return row
 
 
-func _slider(parent: Control, key: String, label: String, lo: float, hi: float, step: float) -> void:
+## shown = 막대 옆에 지금 값을 보이는 형식(예: "%d°"). 비우면 막대만.
+func _slider(parent: Control, key: String, label: String, lo: float, hi: float, step: float, shown := "") -> void:
 	var row := _row(parent, label)
 	var s := HSlider.new()
 	s.min_value = lo
@@ -213,6 +233,12 @@ func _slider(parent: Control, key: String, label: String, lo: float, hi: float, 
 	s.value_changed.connect(func(v: float) -> void: Settings.set_value(key, v))
 	row.add_child(s)
 	_controls[key] = s
+	if not shown.is_empty():
+		var l := Label.new()
+		l.custom_minimum_size = Vector2(44, 0)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		row.add_child(l)
+		_shown[key] = [l, shown]
 
 
 func _check(parent: Control, key: String, label: String) -> void:
@@ -249,6 +275,8 @@ func refresh() -> void:
 		var v: Variant = Settings.get_value(key)
 		if c is HSlider:
 			(c as HSlider).set_value_no_signal(float(v))
+			if _shown.has(key):
+				(_shown[key][0] as Label).text = str(_shown[key][1]) % float(v)
 		elif c is CheckBox:
 			(c as CheckBox).set_pressed_no_signal(bool(v))
 		elif c is OptionButton:

@@ -86,7 +86,7 @@ func _walk(points: Array, tag: String) -> bool:
 	for q: Array in points:
 		var goal := _at(q[0], q[1])
 		var reached := false
-		for i in 700:
+		for i in 1400:
 			var to := goal - player.global_position
 			to.y = 0.0
 			if to.length() < 0.35:

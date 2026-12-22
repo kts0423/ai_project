@@ -25,7 +25,7 @@
 		"max": 100,
 		"regen_per_sec": 15,
 		"regen_delay_sec": 1.0,
-		"sprint_cost_per_sec": 20,
+		"sprint_cost_per_sec": 8,
 		"jump_cost": 10,
 		"sprint_min_to_start": 10
 	},

@@ -2,9 +2,9 @@
 class_name Hotbar
 extends HBoxContainer
 
-const CELL := 52
-const COLOR_BG := Color(0.08, 0.09, 0.1, 0.62)
-const COLOR_EDGE := Color(0.42, 0.44, 0.47, 0.55)
+const CELL := 62
+const COLOR_BG := Color(0.2, 0.19, 0.18, 0.5)
+const COLOR_EDGE := Color(0.5, 0.49, 0.46, 0.18)
 const COLOR_ACTIVE := Color("e8b04a")
 
 var _cells: Array[Dictionary] = []
@@ -12,7 +12,7 @@ var _cells: Array[Dictionary] = []
 
 func _init() -> void:
 	name = "Hotbar"
-	add_theme_constant_override("separation", 6)
+	add_theme_constant_override("separation", 5)
 	alignment = BoxContainer.ALIGNMENT_CENTER
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for i in Inventory.HOTBAR_SLOTS:
@@ -27,7 +27,7 @@ func _make_cell(i: int) -> Dictionary:
 	box.bg_color = COLOR_BG
 	box.border_color = COLOR_EDGE
 	box.set_border_width_all(2)
-	box.set_corner_radius_all(4)
+	box.set_corner_radius_all(2)
 	panel.add_theme_stylebox_override("panel", box)
 	add_child(panel)
 	var icon := TextureRect.new()

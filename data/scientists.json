@@ -20,7 +20,7 @@
 	},
 	"senses": {"see_sec": [0.35, 1.7], "close_m": 2.5, "dark_sight": 0.45, "torch_sight": 1.15, "wary": 1.8, "forget_sec": 4.0, "zombie_sight": 20.0, "zombie_near": 7.0},
 	"squad": {"call_sec": 0.9, "call_range": 45.0, "max_shooters": 2, "lose_sec": 7.0, "search_sec": 24.0, "wary_sec": 60.0, "flank_after": 4.0, "flank_deg": 60.0},
-	"aim": {"settle_sec": 1.7, "unsettled": 2.8, "per_speed": 0.13, "moving": 1.7, "dark": 1.35},
+	"aim": {"settle_sec": 1.7, "unsettled": 2.8, "per_speed": 0.18, "moving": 1.7, "dark": 1.35},
 	"types": {
 		"guard": {
 			"name": "무장 과학자", "health": 95, "walk_speed": 1.5, "run_speed": 4.1, "sight_range": 46, "fov_deg": 130, "hearing": 1.0,

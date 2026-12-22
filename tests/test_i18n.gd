@@ -398,7 +398,7 @@ func test_menus_switch_language_live() -> void:
 	_texts(hud, texts)
 	var bad := _hangul_lines(texts)
 	assert_true(bad.is_empty(), "바꾼 뒤 남은 한글 %d줄:\n%s" % [bad.size(), "\n".join(bad.slice(0, 15))])
-	assert_true(texts.has("Resume") and texts.has("Key bindings") and texts.has("New game") and texts.has("Health"), "영어로 바뀜")
+	assert_true(texts.has("Resume") and texts.has("Key bindings") and texts.has("New game") and hud._bleed_label.text == "Bleeding (needs a bandage)", "영어로 바뀜")
 	assert_eq(lang.get_item_text(lang.selected), "English")
 	pause.close()
 	settings.visible = false
@@ -407,7 +407,7 @@ func test_menus_switch_language_live() -> void:
 	texts.clear()
 	_texts(menu, texts)
 	_texts(hud, texts)
-	assert_true(texts.has("새 게임") and texts.has("체력"), "한국어로 되돌아옴")
+	assert_true(texts.has("새 게임") and hud._bleed_label.text == "출혈 중 (붕대 필요)", "한국어로 되돌아옴")
 	assert_true(hud.get_help_text().begins_with("WASD 이동"), hud.get_help_text())
 	pause.queue_free()
 	menu.queue_free()

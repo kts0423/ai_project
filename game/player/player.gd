@@ -14,10 +14,17 @@ const SAFE_FALL_SPEED := 9.5
 const DEADLY_FALL_SPEED := 18.5
 const LAND_DIP_MAX := 0.28
 const BLOCK_SOUND_MIN := 1.0  # 이만큼은 막아야 막는 소리가 난다(산성 웅덩이처럼 잦은 작은 피해는 조용히)
+## 키와 눈높이(m): 선 자세, 웅크린 자세. 웅크리면 낮은 벽 뒤에 숨고 좁은 틈으로 들어간다.
+const STAND_HEIGHT := 1.8
+const CROUCH_HEIGHT := 1.1
+const EYE_STAND := 1.5
+const EYE_CROUCH := 0.9
+const CROUCH_RATE := 9.0  # 자세가 바뀌는 빠르기
 const FISTS := {"damage": 8.0, "range": 1.7, "cooldown": 0.5, "stamina": 5.0, "noise": 3.0}
 
-@export var walk_speed := 4.5
-@export var sprint_speed := 7.5
+@export var walk_speed := 2.8
+@export var sprint_speed := 5.5
+@export var crouch_speed := 1.7
 @export var jump_velocity := 4.8
 @export var ground_accel := 14.0
 @export var air_accel := 3.0
@@ -32,14 +39,15 @@ var stick_speed := BASE_STICK_SPEED
 @export var use_device_input := true
 ## x = 오른쪽(+)/왼쪽(-), y = 앞(+)/뒤(-)
 ## 발소리 보폭(m)·착지 소리 기준 체공 시간
-const STRIDE_WALK := 2.0
-const STRIDE_SPRINT := 2.8
+const STRIDE_WALK := 1.45
+const STRIDE_SPRINT := 2.2
 const LAND_SOUND_AIR_SEC := 0.35
 var footsteps := 0
 var _step_dist := 0.0
 var _air_time := 0.0
 var move_input := Vector2.ZERO
 var sprint_input := false
+var crouch_input := false
 
 var inventory: Inventory
 var stats: SurvivalStats
@@ -77,6 +85,9 @@ var _muzzle_light: OmniLight3D
 var _muzzle_flash: MeshInstance3D  # 총구 불꽃(잠깐 보이는 빛나는 덩어리)
 var _muzzle_light_left := 0.0
 var is_sprinting := false
+var is_crouching := false
+var _crouch_latched := false  # 게임패드는 한 번 누르면 웅크리고 다시 누르면 일어선다
+var _body: CapsuleShape3D
 var water := WaterSense.new()  ## 물에 잠긴 깊이·헤엄·마시기
 var _stroke_left := 0.0
 var ladder := LadderClimb.new()  ## 사다리 오르내리기
@@ -125,8 +136,10 @@ func _ready() -> void:
 	objectives = Objectives.new()
 	objectives.name = "Objectives"
 	add_child(objectives)
+	_body = ($CollisionShape3D.shape as CapsuleShape3D).duplicate()  # 웅크리면 높이가 바뀐다
+	$CollisionShape3D.shape = _body
+	head.position.y = EYE_STAND
 	_camera_base = camera.position
-	_base_fov = camera.fov
 	Settings.changed.connect(apply_settings)
 	apply_settings()
 	_muzzle_light = OmniLight3D.new()
@@ -184,6 +197,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			GameCommands.request_switch_arrow(self)
 	elif event.is_action_pressed("drop_item"):
 		drop_held()
+	elif event.is_action_pressed("crouch_toggle") and not build.active:
+		_crouch_latched = not _crouch_latched
+	elif event.is_action_pressed("sprint"):
+		_crouch_latched = false
 	elif event.is_action_pressed("toggle_light"):
 		flashlight.toggle()
 	elif event.is_action_pressed("build_next"):  # 설계도를 들었으면 BuildMode가 먼저 받는다
@@ -207,6 +224,7 @@ func _physics_process(delta: float) -> void:
 		else:
 			input_dir = Input.get_vector("move_left", "move_right", "move_back", "move_forward")
 			sprint_wanted = Input.is_action_pressed("sprint")
+			crouch_input = Input.is_action_pressed("crouch") or _crouch_latched
 			if Input.is_action_just_pressed("jump"):
 				_jump_requested = true
 	if stats.dead:
@@ -214,6 +232,7 @@ func _physics_process(delta: float) -> void:
 		sprint_wanted = false
 		_jump_requested = false
 
+	_update_crouch(delta)
 	attack_cooldown_left = maxf(0.0, attack_cooldown_left - delta)
 	if use_device_input:
 		if not Input.is_action_pressed("attack"):
@@ -263,7 +282,7 @@ func _physics_process(delta: float) -> void:
 
 	# 달리기: 앞으로 갈 때만, 시작에는 최소 스태미나 필요, 0이 되면 멈춤
 	var forward := input_dir.y > 0.0
-	if sprint_wanted and forward and not drawing and aiming.amount <= 0.0:
+	if sprint_wanted and forward and not is_crouching and not drawing and aiming.amount <= 0.0:
 		is_sprinting = stats.can_keep_sprinting() if is_sprinting else stats.can_start_sprint()
 	else:
 		is_sprinting = false
@@ -273,7 +292,7 @@ func _physics_process(delta: float) -> void:
 	if dir.length() > 1.0:
 		dir = dir.normalized()
 	var pace := stats.speed_multiplier() * gear.speed_multiplier()
-	var speed := (sprint_speed if is_sprinting else walk_speed) * pace * (BOW_WALK if drawing else lerpf(1.0, GunAim.WALK, aiming.amount))
+	var speed := (sprint_speed if is_sprinting else (crouch_speed if is_crouching else walk_speed)) * pace * (BOW_WALK if drawing else lerpf(1.0, GunAim.WALK, aiming.amount))
 	if water.depth > 0.3:
 		speed = walk_speed * pace * water.speed_factor(is_sprinting) if water.swimming else speed * water.speed_factor(false)
 	var accel := ground_accel if is_on_floor() else air_accel
@@ -287,7 +306,10 @@ func _physics_process(delta: float) -> void:
 		velocity.x = hold.x
 		velocity.z = hold.z
 	elif is_on_floor() and dir.length() > 0.1:
-		try_step_up(Vector3(velocity.x, 0.0, velocity.z) * delta)
+		var stepped := try_step_up(Vector3(velocity.x, 0.0, velocity.z) * delta)
+		if not stepped and is_on_wall() and get_wall_normal().dot(dir) < -0.35:
+			# 턱 옆면을 타고 미끄러지는 중이면 속도는 옆을 향한다 → 가려는 쪽으로 다시 본다
+			StepUp.try(self, dir * speed * delta, STEP_HEIGHT, STEP_FORWARD, true)
 	var fall := -velocity.y
 	var was_in_air := not is_on_floor()
 	var stood := global_position
@@ -373,7 +395,7 @@ func _update_footsteps(delta: float) -> void:
 	var stride := STRIDE_SPRINT if is_sprinting else STRIDE_WALK
 	if _step_dist >= stride:
 		_step_dist -= stride
-		Sfx.play_ui("wade" if water.depth > 0.12 else "step", 3.0 if is_sprinting else 0.0)
+		Sfx.play_ui("wade" if water.depth > 0.12 else "step", 3.0 if is_sprinting else (-9.0 if is_crouching else 0.0))
 		footsteps += 1
 
 
@@ -382,6 +404,9 @@ func apply_settings() -> void:
 	mouse_sensitivity = BASE_MOUSE_SENSITIVITY * float(Settings.get_value("mouse_sensitivity"))
 	stick_speed = BASE_STICK_SPEED * float(Settings.get_value("stick_sensitivity"))
 	view_bob = bool(Settings.get_value("view_bob"))
+	_base_fov = float(Settings.get_value("fov"))
+	if aiming.amount <= 0.0 and bow_draw <= 0.0:
+		camera.fov = _base_fov
 
 
 ## 시점 흔들림: 걸음마다 한 번 내려갔다 올라온다. 멈추면 제자리로 부드럽게.
@@ -446,6 +471,25 @@ func rotate_look(yaw_delta: float, pitch_delta: float) -> void:
 
 func get_eye_position() -> Vector3:
 	return camera.global_position
+
+
+## 가슴(적이 겨누는 곳). 웅크리면 함께 낮아진다.
+func get_chest_position() -> Vector3:
+	return global_position + Vector3.UP * head.position.y * 0.7
+
+
+## 웅크리기: 몸(충돌 캡슐)과 눈높이를 함께 낮춘다. 머리 위가 막혀 있으면 키를 놓아도 일어서지 못한다.
+func _update_crouch(delta: float) -> void:
+	var want := crouch_input and not stats.dead and not water.swimming and not ladder.on and riding == null
+	if want != is_crouching and (want or can_stand_up()):
+		is_crouching = want
+		_body.height = CROUCH_HEIGHT if want else STAND_HEIGHT
+		$CollisionShape3D.position.y = _body.height * 0.5
+	head.position.y = lerpf(head.position.y, EYE_CROUCH if is_crouching else EYE_STAND, 1.0 - exp(-CROUCH_RATE * delta))
+
+
+func can_stand_up() -> bool:
+	return not test_move(global_transform, Vector3.UP * (STAND_HEIGHT - CROUCH_HEIGHT))
 
 
 func get_aim_direction() -> Vector3:

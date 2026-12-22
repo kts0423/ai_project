@@ -9,6 +9,7 @@ const DEFAULT_KEYS := {
 	"move_right": [KEY_D],
 	"jump": [KEY_SPACE],
 	"sprint": [KEY_SHIFT],
+	"crouch": [KEY_CTRL],
 	"interact": [KEY_E],
 	"toggle_inventory": [KEY_TAB, KEY_I],
 	"quick_save": [KEY_F5],
@@ -66,6 +67,7 @@ const DEFAULT_PAD := {
 	"repair_piece": [["button", JOY_BUTTON_B]],
 	"toggle_light": [["button", JOY_BUTTON_B]],  # 망치를 들었을 때는 수리가 먼저
 	"demolish_piece": [["button", JOY_BUTTON_RIGHT_STICK]],
+	"crouch_toggle": [["button", JOY_BUTTON_RIGHT_STICK]],  # 망치를 들었을 때는 철거가 먼저
 	"toggle_inventory": [["button", JOY_BUTTON_BACK]],
 	"release_mouse": [["button", JOY_BUTTON_START]],
 	"toggle_crafting": [["button", JOY_BUTTON_DPAD_UP]],
@@ -85,7 +87,7 @@ const UI_PAD := {
 ## 설정 화면에서 바꿀 수 있는 키보드 키(순서대로 표시). 바꾸면 그 액션의 기본 키(여러 개면 모두)를 대신한다.
 const REBINDABLE := [
 	["move_forward", "앞으로"], ["move_back", "뒤로"], ["move_left", "왼쪽"], ["move_right", "오른쪽"],
-	["jump", "점프"], ["sprint", "달리기"], ["interact", "줍기·채집·뒤지기·열기"], ["reload", "재장전·화살 바꾸기"],
+	["jump", "점프"], ["sprint", "달리기"], ["crouch", "웅크리기"], ["interact", "줍기·채집·뒤지기·열기"], ["reload", "재장전·화살 바꾸기"],
 	["drop_item", "버리기"],
 	["toggle_inventory", "인벤토리"], ["toggle_crafting", "제작·연구"], ["toggle_build", "건축 설계도 들기"],
 	["toggle_hammer", "건축 망치 들기"],

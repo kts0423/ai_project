@@ -28,7 +28,7 @@ func test_sprint_drains_faster_and_uses_stamina() -> void:
 		a.tick(1.0 / 60.0, false)
 		b.tick(1.0 / 60.0, true)
 	assert_lt(b.thirst, a.thirst, "달리면 갈증이 빨리 참")
-	assert_almost(b.stamina, 80.0, 0.01, "1초 달리기 = 20 소모")
+	assert_almost(b.stamina, 100.0 - float(b.cfg["stamina"]["sprint_cost_per_sec"]), 0.01, "1초 달리기 소모")
 
 
 func test_stamina_regen_after_delay() -> void:

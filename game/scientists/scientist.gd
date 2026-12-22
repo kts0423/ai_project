@@ -465,7 +465,7 @@ func can_see(p: Player) -> bool:
 	if dist > float(ScientistDB.senses("close_m")) and _off_axis(p.global_position) > float(200.0 if state in [State.COMBAT, State.SEARCH] else cfg["fov_deg"]) * 0.5:
 		return false
 	var space := get_world_3d().direct_space_state
-	var chest := p.global_position + Vector3.UP * CHEST
+	var chest := p.get_chest_position()
 	for at: Vector3 in [chest, head + Vector3.DOWN * 0.1]:
 		if not AreaHit.is_covered(space, eye, at):
 			_aim_at = at

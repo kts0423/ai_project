@@ -24,8 +24,14 @@ static func try(body: CharacterBody3D, motion: Vector3, height: float, forward: 
 	# 캡슐 밑면이 둥글어서 턱 모서리에 걸치지 않도록 최소 forward만큼 앞으로 옮겨 디딘다.
 	# 계단(칸 깊이 0.3m)은 forward만큼 가면 다음 칸 앞면에 닿을 수 있다 → 그때는 조금 짧게(0.6배) 다시 본다.
 	var dir := motion.normalized()
-	for f: float in [maxf(motion.length(), forward), forward * 0.6]:
-		var fwd := dir * f
+	var tries: Array[Vector3] = [dir * maxf(motion.length(), forward), dir * forward * 0.6]
+	# 비스듬히 다가가면 앞으로 가도 턱 위로는 조금밖에 못 올라가 옆으로 미끄러진다 → 턱을 곧장 바라보는 쪽으로도 본다.
+	var face := Vector3(-block.get_normal().x, 0.0, -block.get_normal().z).normalized()
+	var facing := face.dot(dir)
+	if facing > 0.2 and facing < 0.97:
+		tries.append(face * forward)
+		tries.append(face * forward * 0.6)
+	for fwd in tries:
 		if body.test_move(raised, fwd):
 			continue
 		var ahead := raised.translated(fwd)

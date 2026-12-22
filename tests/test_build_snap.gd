@@ -213,6 +213,29 @@ func test_stairs_reach_next_floor() -> void:
 		assert_gt(best, 2.85, "%s로 오른 높이 %.2f" % [t, best])
 
 
+## 비스듬히 다가가도(웅크림·걷기·달리기) 계단 첫 칸 옆면을 타고 미끄러지지 않고 올라선다.
+func test_oblique_first_step_never_slides_off() -> void:
+	var o := Vector3(0, 0.1, -4)
+	bs.place("foundation", Transform3D(Basis(), o), 0.6)
+	bs.place("stairs_spiral", Transform3D(Basis(), o))
+	await physics_frames(2)
+	for speed: float in [1.7, 2.8, 5.5]:
+		for k in 8:
+			player.walk_speed = speed
+			player.velocity = Vector3.ZERO
+			player.global_position = o + Vector3(-0.2 + k * 0.09, 0.05, 2.0)
+			await physics_frames(4)
+			for f in 110:
+				var d := o + Vector3(0.75, 0, 0.6) - player.global_position
+				if Vector2(d.x, d.z).length() < 0.15:
+					break
+				player.rotation.y = atan2(-d.x, -d.z)
+				player.move_input = Vector2(0, 1)
+				await get_tree().physics_frame
+			assert_gt(player.global_position.y - o.y, 0.5, "속도 %.1f, 시작 %d" % [speed, k])
+	player.move_input = Vector2.ZERO
+
+
 func test_double_door_opens_both_leaves() -> void:
 	var f := bs.place("foundation", Transform3D(Basis(), Vector3(0, 0.1, 0)), 0.6)
 	bs.place("wall_frame", Transform3D(Basis(), Vector3(0, 0.1, 1.5)))

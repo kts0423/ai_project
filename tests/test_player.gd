@@ -25,7 +25,7 @@ func test_walk_forward() -> void:
 	player.move_input = Vector2(0, 1)
 	await physics_frames(60)
 	var d := player.global_position - start
-	assert_lt(d.z, -3.5, "1초 동안 앞(-Z)으로 3.5m 이상")
+	assert_lt(d.z, -player.walk_speed * 0.85, "1초 동안 앞(-Z)으로 걸음")
 	assert_almost(d.x, 0.0, 0.05, "옆으로 새지 않음")
 	assert_almost(_hspeed(), player.walk_speed, 0.1, "걷기 속도 도달")
 
@@ -64,7 +64,7 @@ func test_turn_changes_direction() -> void:
 	player.move_input = Vector2(0, 1)
 	await physics_frames(60)
 	var d := player.global_position - start
-	assert_lt(d.x, -3.5, "왼쪽으로 90도 돈 뒤 앞 = -X")
+	assert_lt(d.x, -player.walk_speed * 0.85, "왼쪽으로 90도 돈 뒤 앞 = -X")
 	assert_almost(d.z, 0.0, 0.05)
 
 

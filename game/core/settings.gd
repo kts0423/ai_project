@@ -1,4 +1,4 @@
-## 사용자 설정(autoload "Settings"): 언어·음량(음악 포함)·마우스/패드 감도·시점 흔들림·전체 화면·그림자·시야 거리·풀·FPS 제한·
+## 사용자 설정(autoload "Settings"): 언어·음량(음악 포함)·마우스/패드 감도·시점 흔들림·시야각·비네트·전체 화면·그림자·시야 거리·풀·FPS 제한·
 ## 3D 해상도 배율(FSR)·그래픽 품질 단계·키 배치.
 ## user://settings.cfg에 저장한다. 값을 바꾸면 apply()가 엔진·오디오에 반영하고 changed 신호로 게임 노드에 알린다.
 extends Node
@@ -18,6 +18,8 @@ const DEFAULTS := {
 	"mouse_sensitivity": 1.0,
 	"stick_sensitivity": 1.0,
 	"view_bob": true,
+	"fov": 75.0,
+	"vignette": true,
 	"fullscreen": false,
 	"shadows": true,
 	"view_radius": 3,
@@ -38,6 +40,8 @@ const QUALITY_PRESETS := {
 const QUALITY_CHOICES := ["low", "medium", "high", "custom"]
 const VIEW_RADIUS_RANGE := Vector2i(2, 4)
 const SENSITIVITY_RANGE := Vector2(0.25, 3.0)
+## 세로 시야각(도)
+const FOV_RANGE := Vector2(70.0, 90.0)
 const FPS_CHOICES := [0, 30, 60]
 ## "auto" = 시스템 언어가 한국어면 한국어, 아니면 영어
 const LANGUAGES := ["auto", "ko", "en"]
@@ -171,6 +175,8 @@ func _sanitize(key: String, v: Variant) -> Variant:
 				return best
 			if key == "mouse_sensitivity" or key == "stick_sensitivity":
 				return clampf(float(v), SENSITIVITY_RANGE.x, SENSITIVITY_RANGE.y)
+			if key == "fov":
+				return clampf(roundf(float(v)), FOV_RANGE.x, FOV_RANGE.y)
 			return clampf(float(v), 0.0, 1.0)
 	return v
 

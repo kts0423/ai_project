@@ -246,7 +246,7 @@ func test_ramp_not_skipped_by_step_up() -> void:
 	player.move_input = Vector2(0, 1)
 	var prev := player.global_position
 	var max_step := 0.0
-	for i in 90:
+	for i in roundi(400.0 / player.walk_speed):
 		await get_tree().physics_frame
 		max_step = maxf(max_step, Vector2(player.global_position.x - prev.x, player.global_position.z - prev.z).length())
 		prev = player.global_position

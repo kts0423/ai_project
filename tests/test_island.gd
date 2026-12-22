@@ -237,7 +237,7 @@ func test_player_floats_swims_and_walks_out() -> void:
 	await physics_frames(60)
 	var v := (start - pl.global_position.z)
 	assert_true(v > 0.8 and v < pl.walk_speed * 0.8, "걷기보다 느리게 헤엄 %.2fm/s" % v)
-	for i in 40:
+	for i in 70:
 		await physics_frames(30)
 		if pl.water.depth <= 0.0:
 			break

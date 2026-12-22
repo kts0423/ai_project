@@ -7,6 +7,10 @@ const NOTIFY_SECONDS := 3.0
 const NOTIFY_SHORT_CHARS := 40
 const NOTIFY_SECONDS_PER_CHAR := 0.05
 const NOTIFY_WIDTH := 360.0
+## 오른쪽 아래 묶음(얻은 물건 → 몸 상태 → 생존 수치)의 폭. 가운데 창들의 오른쪽 끝(x 1040)과 겹치지 않는다.
+const STACK_WIDTH := 204.0
+## 조작 안내 줄은 시작하고 이만큼(초)만 보인다. 그 뒤에는 설정의 키 설정에서 본다.
+const HELP_SECONDS := 60.0
 
 ## F3 정보 표시. 개발 실행에서는 켜고 시작, 출시 빌드에서는 끄고 시작(F3으로 켬).
 var debug_visible := true
@@ -40,6 +44,10 @@ var _fatigue_label: Label
 var _fracture_label: Label
 var _scope := ScopeView.new()
 var _cross: ColorRect
+var _vignette := ColorRect.new()
+var compass := CompassBar.new()
+var _stack: VBoxContainer
+var _help_left := HELP_SECONDS
 var _sleep_fade: ColorRect
 var _equip_label: Label
 var hotbar: Hotbar
@@ -99,6 +107,15 @@ func _build() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 
+	_vignette.name = "Vignette"
+	_vignette.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var vm := ShaderMaterial.new()
+	vm.shader = preload("res://game/ui/vignette.gdshader")
+	_vignette.material = vm
+	root.add_child(_vignette)
+	_apply_vignette()
+	Settings.changed.connect(_apply_vignette)
 	root.add_child(_scope)
 
 	var cross := ColorRect.new()
@@ -118,28 +135,31 @@ func _build() -> void:
 	# 너비 360: 1280 화면에서 가운데 위 시계·목표 줄(습격 중 x≈390부터)과 겹치지 않게. 긴 알림은 줄바꿈.
 	_place(_notify_box, Vector2(0, 0), Rect2(16, 16, NOTIFY_WIDTH, 200))
 	_notify_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_notify_box.z_index = 6  # 창(왼쪽 입은 것 칸)이 열려도 알림은 읽히게
 	root.add_child(_notify_box)
 
 	hotbar = Hotbar.new()
-	_place(hotbar, Vector2(0.5, 1), Rect2(-200, -94, 400, Hotbar.CELL))
+	_place(hotbar, Vector2(0.5, 1), Rect2(-220, -14 - Hotbar.CELL, 440, Hotbar.CELL))
 	root.add_child(hotbar)
-	gains = GainFeed.new()
-	_place(gains, Vector2(1, 1), Rect2(-316, -290, 300, 210))
-	root.add_child(gains)
+	_place(compass, Vector2(0.5, 0), Rect2(-230, 14, 460, 30))
+	root.add_child(compass)
 
 	_place(map_screen, Vector2(0.5, 0.5), Rect2(-272, -312, 544, 584))
 	map_screen.z_index = 5
 	root.add_child(map_screen)
 
 	_help = _label(root, "Help", 13)
-	_place(_help, Vector2(0, 1), Rect2(16, -34, 1200, 24))
+	_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_help.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	_place(_help, Vector2(0.5, 1), Rect2(-400, -158, 800, 48))
 	refresh_help()
 	Settings.changed.connect(refresh_help)
 	Settings.changed.connect(_refresh_panel_hints)
 
 	_build_label = _label(root, "Build", 16)
 	_build_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_place(_build_label, Vector2(0.5, 1), Rect2(-350, -262, 700, 160))  # 왼쪽 아래 상태 막대와 겹치지 않게 폭 제한·줄바꿈
+	_place(_build_label, Vector2(0.5, 1), Rect2(-350, -268, 700, 160))  # 오른쪽 아래 생존 수치와 겹치지 않게 폭 제한·줄바꿈
 	_build_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_build_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	_build_label.visible = false
@@ -196,7 +216,7 @@ func _build() -> void:
 	inv_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vb.add_child(inv_hint)
 
-	_place(gear_panel, Vector2(0.5, 0.5), Rect2(248, -258, 290, 516))
+	_place(gear_panel, Vector2(0.5, 0.5), Rect2(-602, -258, 352, 516))
 	gear_panel.add_theme_stylebox_override("panel", panel_box())
 	gear_panel.visible = false
 	root.add_child(gear_panel)
@@ -204,13 +224,13 @@ func _build() -> void:
 	gear_panel.slot_selected.connect(func() -> void:  # 두 목록 가운데 한쪽만 골라진 상태로
 		_inv_list.deselect_all()
 		_refresh_inv_detail())
-	_inv_list.focus_neighbor_right = _inv_list.get_path_to(gear_panel.list)
-	gear_panel.list.focus_neighbor_left = gear_panel.list.get_path_to(_inv_list)
+	_inv_list.focus_neighbor_left = _inv_list.get_path_to(gear_panel.list)
+	gear_panel.list.focus_neighbor_right = gear_panel.list.get_path_to(_inv_list)
 
 	_craft_panel = PanelContainer.new()
 	_craft_panel.add_theme_stylebox_override("panel", panel_box())
 	_craft_panel.name = "CraftingPanel"
-	_place(_craft_panel, Vector2(0.5, 0.5), Rect2(-350, -290, 860, 580))  # 연구 줄이 길어(특히 영어) 오른쪽으로 넓힘. 왼쪽 끝은 상태 막대(왼쪽 아래)와 겹치지 않게 그대로
+	_place(_craft_panel, Vector2(0.5, 0.5), Rect2(-460, -268, 860, 536))  # 연구 줄이 길어(특히 영어) 넓다. 오른쪽 끝은 생존 수치(오른쪽 아래)와 겹치지 않게
 	_craft_panel.visible = false
 	root.add_child(_craft_panel)
 	var cvb := VBoxContainer.new()
@@ -265,67 +285,43 @@ func _build() -> void:
 	mhint.text = L.t("더블클릭/Enter: 실행")
 	mvb.add_child(mhint)
 
-	var bars := VBoxContainer.new()
-	bars.name = "Bars"
-	_place(bars, Vector2(0, 1), Rect2(16, -202, 260, 160))
-	bars.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(bars)
-	for spec: Array in [["health", "체력", Color("c0392b")], ["hunger", "허기", Color("d68910")], ["thirst", "갈증", Color("2e86c1")], ["stamina", "스태미나", Color("d4ac0d")], ["rest", "휴식", Color("8e7cc3")]]:
-		var row := HBoxContainer.new()
-		bars.add_child(row)
-		var l := Label.new()
-		L.set_text(l, spec[1])
-		l.custom_minimum_size = Vector2(70, 0)
-		l.add_theme_font_size_override("font_size", 14)
-		l.add_theme_color_override("font_outline_color", Color.BLACK)
-		l.add_theme_constant_override("outline_size", 3)
-		row.add_child(l)
-		var bar := ProgressBar.new()
-		bar.custom_minimum_size = Vector2(180, 18)
-		bar.show_percentage = false
-		bar.max_value = 100
-		var fill := StyleBoxFlat.new()
-		fill.bg_color = spec[2]
-		bar.add_theme_stylebox_override("fill", fill)
-		var bg := StyleBoxFlat.new()
-		bg.bg_color = Color(0, 0, 0, 0.55)
-		bar.add_theme_stylebox_override("background", bg)
-		row.add_child(bar)
+	# 오른쪽 아래: 위에서부터 얻은 물건, 몸 상태(있을 때만), 가는 줄(스태미나·휴식), 체력·물·음식
+	_stack = VBoxContainer.new()
+	_stack.name = "Bars"
+	_stack.alignment = BoxContainer.ALIGNMENT_END
+	_stack.add_theme_constant_override("separation", 3)
+	_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_place(_stack, Vector2(1, 1), Rect2(-STACK_WIDTH - 14, -434, STACK_WIDTH, 420))
+	root.add_child(_stack)
+	gains = GainFeed.new()
+	_stack.add_child(gains)
+	_temp_label = _status("BodyTemp")
+	_fracture_label = _status("Fracture")
+	_bleed_label = _status("Bleeding")
+	L.set_text(_bleed_label, "출혈 중 (붕대 필요)")
+	_tint(_bleed_label, Color("ff4d4d"))
+	_infection_label = _status("Infection")
+	_fatigue_label = _status("Fatigue")
+	for spec: Array in [["rest", Color("8e7cc3"), true], ["stamina", Color("e3c65b"), true], ["health", Color("7fa03c"), false], ["thirst", Color("3f86b5"), false], ["hunger", Color("bf6a35"), false]]:
+		var bar := VitalBar.new(spec[0], spec[1], spec[2])
+		_stack.add_child(bar)
 		_bars[spec[0]] = bar
 
-	_bleed_label = _label(root, "Bleeding", 18)
-	_place(_bleed_label, Vector2(0, 1), Rect2(290, -170, 200, 26))
-	L.set_text(_bleed_label, "출혈 중 (붕대 필요)")
-	_bleed_label.add_theme_color_override("font_color", Color("ff4d4d"))
-	_bleed_label.visible = false
-	_infection_label = _label(root, "Infection", 18)
-	_place(_infection_label, Vector2(0, 1), Rect2(290, -144, 360, 26))
-	_infection_label.visible = false
-	_fatigue_label = _label(root, "Fatigue", 18)
-	_place(_fatigue_label, Vector2(0, 1), Rect2(290, -118, 360, 26))
-	_fatigue_label.visible = false
-
-	_fracture_label = _label(root, "Fracture", 18)
-	_place(_fracture_label, Vector2(0, 1), Rect2(290, -196, 420, 26))
-	_fracture_label.visible = false
-
 	_objective_label = _label(root, "Objective", 17)
-	_place(_objective_label, Vector2(0.5, 0), Rect2(-320, 42, 640, 56))  # 시계 아래(왼쪽 위는 알림)
+	_place(_objective_label, Vector2(0.5, 0), Rect2(-320, 72, 640, 56))  # 나침반·시계 아래(왼쪽 위는 알림)
 	_objective_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_objective_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.6))
 	_build_boss_bar(root)
 	_equip_label = _label(root, "Equipped", 16)
-	_place(_equip_label, Vector2(1, 1), Rect2(-316, -64, 300, 26))
-	_equip_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_equip_label.grow_horizontal = Control.GROW_DIRECTION_BEGIN  # 글자가 길면(총 + 예비 탄 + 내구도) 화면 밖이 아니라 왼쪽으로
+	_place(_equip_label, Vector2(0.5, 1), Rect2(-240, -Hotbar.CELL - 42, 480, 24))  # 빠른 칸 바로 위
+	_equip_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_equip_label.grow_horizontal = Control.GROW_DIRECTION_BOTH  # 글자가 길면(총 + 예비 탄 + 내구도) 양쪽으로
 	_equip_label.text = L.t("장착: 맨손")
 
-	_clock_label = _label(root, "Clock", 18)
+	_clock_label = _label(root, "Clock", 14)
+	_clock_label.modulate.a = 0.85
 	_clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_place(_clock_label, Vector2(0.5, 0), Rect2(-250, 12, 500, 28))
-
-	_temp_label = _label(root, "BodyTemp", 15)
-	_place(_temp_label, Vector2(0, 1), Rect2(16, -228, 400, 24))
+	_place(_clock_label, Vector2(0.5, 0), Rect2(-250, 47, 500, 22))
 
 	_damage_flash = ColorRect.new()
 	_damage_flash.name = "DamageFlash"
@@ -365,7 +361,7 @@ func _build_boss_bar(root: Control) -> void:
 	_boss_box.add_theme_constant_override("separation", 2)
 	_boss_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_boss_box.visible = false
-	_place(_boss_box, Vector2(0.5, 0), Rect2(-210, 104, 420, 44))
+	_place(_boss_box, Vector2(0.5, 0), Rect2(-210, 128, 420, 44))
 	root.add_child(_boss_box)
 	_boss_label = _label(_boss_box, "BossName", 18)
 	_boss_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -432,6 +428,36 @@ static func panel_box() -> StyleBoxFlat:
 	box.set_corner_radius_all(6)
 	box.set_content_margin_all(10)
 	return box
+
+
+## 몸 상태 한 줄(오른쪽 아래, 있을 때만 보임): 색 바탕에 글자. 색은 _tint로 정한다.
+func _status(n: String) -> Label:
+	var l := _label(_stack, n, 14)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(STACK_WIDTH, 0)
+	l.add_theme_constant_override("outline_size", 0)
+	var box := StyleBoxFlat.new()
+	box.set_content_margin_all(4)
+	box.content_margin_left = 9
+	box.border_width_left = 4
+	l.add_theme_stylebox_override("normal", box)
+	_tint(l, Color.WHITE)
+	l.visible = false
+	return l
+
+
+## 상태 줄의 색: 어두운 바탕 + 왼쪽 색 띠.
+func _tint(l: Label, c: Color) -> void:
+	var box := l.get_theme_stylebox("normal") as StyleBoxFlat
+	if box.border_color == c:
+		return  # 매 프레임 불려도 다시 그리지 않게
+	box.border_color = c
+	box.bg_color = Color(c.r * 0.34, c.g * 0.34, c.b * 0.34, 0.78)
+	l.add_theme_color_override("font_color", c.lerp(Color.WHITE, 0.6))
+
+
+func _apply_vignette() -> void:
+	_vignette.visible = bool(Settings.get_value("vignette"))
 
 
 func _label(parent: Node, n: String, font_size: int) -> Label:
@@ -594,8 +620,8 @@ func open_survivor(survivor: Node) -> void:
 	_mach_piece = null
 	_mach_survivor = survivor
 	machine_open = true
-	# 교환 줄이 길어 넓힌다(왼쪽 끝은 왼쪽 아래 상태 막대와 겹치지 않게 그대로, 오른쪽으로만)
-	_place(_mach_panel, Vector2(0.5, 0.5), Rect2(-350, -250, 800, 500))
+	# 교환 줄이 길어 넓힌다(오른쪽 끝은 생존 수치와 겹치지 않게)
+	_place(_mach_panel, Vector2(0.5, 0.5), Rect2(-400, -250, 800, 500))
 	Sfx.play_ui("ui_click")
 	_mach_opened_frame = Engine.get_process_frames()
 	_mach_panel.visible = true
@@ -936,8 +962,8 @@ func _on_focus_changed(prompt: String) -> void:
 func refresh_help() -> void:
 	var k := InputSetup.first_key
 	var move := "%s%s%s%s" % [k.call("move_forward"), k.call("move_left"), k.call("move_back"), k.call("move_right")]
-	_help.text = L.t("%s 이동 · %s 달리기 · %s 점프 · 좌클릭 공격 · 우클릭 겨누기 · %s 재장전 · %s 줍기/채집/뒤지기 · %s 설계도 · %s 망치 · %s 인벤토리 · %s 제작 · %s 지도 · %s 손전등 · %s/%s 저장·불러오기 · F3 정보 · Esc 메뉴") % [
-		move, k.call("sprint"), k.call("jump"), k.call("reload"), k.call("interact"), k.call("toggle_build"), k.call("toggle_hammer"),
+	_help.text = L.t("%s 이동 · %s 달리기 · %s 웅크리기 · %s 점프 · 좌클릭 공격 · 우클릭 겨누기 · %s 재장전 · %s 줍기/채집/뒤지기 · %s 설계도 · %s 망치 · %s 인벤토리 · %s 제작 · %s 지도 · %s 손전등 · %s/%s 저장·불러오기 · F3 정보 · Esc 메뉴") % [
+		move, k.call("sprint"), k.call("crouch"), k.call("jump"), k.call("reload"), k.call("interact"), k.call("toggle_build"), k.call("toggle_hammer"),
 		k.call("toggle_inventory"), k.call("toggle_crafting"), k.call("toggle_map"), k.call("toggle_light"), k.call("quick_save"), k.call("quick_load")]
 
 
@@ -1073,7 +1099,7 @@ func _refresh_fractures(st: SurvivalStats) -> void:
 		bare = bare or not f["splint"]
 		lines.append("%s (%s)" % [where, L.t("아무는 중 %d%%") % floori((1.0 - float(f["left"])) * 100.0) if f["splint"] else L.t("부목 필요")])
 	_fracture_label.text = " · ".join(lines)
-	_fracture_label.add_theme_color_override("font_color", Color("ff7f7f") if bare else Color("e8d44d"))
+	_tint(_fracture_label, Color("ff7f7f") if bare else Color("e8d44d"))
 
 
 ## 감염·피로 상태 줄(없으면 숨김).
@@ -1081,7 +1107,7 @@ func _refresh_conditions(st: SurvivalStats) -> void:
 	_infection_label.visible = st.is_infected() or st.is_immune()
 	if st.is_immune():
 		_infection_label.text = L.t("백신 효과 %.1f일 남음") % maxf(0.1, st.immune_left / float(WorldTime.cfg["time"]["day_length_sec"]))
-		_infection_label.add_theme_color_override("font_color", Color("7fd8e6"))
+		_tint(_infection_label, Color("7fd8e6"))
 	elif _infection_label.visible:
 		var stage := L.t("항생제 필요")
 		var col := Color("e8d44d")
@@ -1092,11 +1118,11 @@ func _refresh_conditions(st: SurvivalStats) -> void:
 			stage = L.t("발열, 항생제 필요")
 			col = Color("ff9f43")
 		_infection_label.text = L.t("감염 %d%% (%s)") % [maxi(1, roundi(st.infection)), stage]
-		_infection_label.add_theme_color_override("font_color", col)
+		_tint(_infection_label, col)
 	_fatigue_label.visible = st.is_tired()
 	if _fatigue_label.visible:
 		_fatigue_label.text = L.t("기진맥진! 침대에서 자세요") if st.is_exhausted() else L.t("피곤함 (침대에서 자세요)")
-		_fatigue_label.add_theme_color_override("font_color", Color("ff7f7f") if st.is_exhausted() else Color("c9b8ff"))
+		_tint(_fatigue_label, Color("ff7f7f") if st.is_exhausted() else Color("c9b8ff"))
 
 
 func get_condition_text() -> String:
@@ -1130,6 +1156,8 @@ func _process(delta: float) -> void:
 		_bars["thirst"].value = st.thirst
 		_bars["stamina"].value = st.stamina
 		_bars["rest"].value = st.max_of("fatigue") - st.fatigue
+		_bars["stamina"].visible = st.stamina < st.max_of("stamina") - 0.5
+		_bars["rest"].visible = st.is_tired() or inventory_open
 		_bleed_label.visible = st.bleeding
 		_refresh_conditions(st)
 		_refresh_fractures(st)
@@ -1142,11 +1170,17 @@ func _process(delta: float) -> void:
 			state = L.t("  발열")
 		elif st.is_hot():
 			state = L.t("  더움")
+		_temp_label.visible = not state.is_empty() or inventory_open
 		_temp_label.text = L.t("체온 %.1f°C%s") % [st.body_temp, state]
-		_temp_label.add_theme_color_override("font_color", Color("7fb3ff") if st.is_cold() else (Color("ff9f43") if st.is_hot() else Color.WHITE))
+		_tint(_temp_label, Color("7fb3ff") if st.is_cold() else (Color("ff9f43") if st.is_hot() else Color.WHITE))
 	_scope.show_for(pl as Player)
 	_refresh_ride(pl as Player)
 	_cross.visible = not _scope.visible
+	if pl is Player:
+		compass.look((pl as Player).get_aim_direction())
+	if _help_left > 0.0:
+		_help_left -= delta
+	_help.visible = _help_left > 0.0 and not (_build_label.visible or _ride_label.visible or inventory_open or crafting_open or machine_open or map_open)
 	_refresh_boss_bar(pl as Node3D)
 	_objective_refresh -= delta
 	if _objective_refresh <= 0.0:

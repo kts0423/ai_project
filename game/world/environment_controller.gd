@@ -26,6 +26,11 @@ const UNDER_AMBIENT := 0.09
 const UNDER_AMBIENT_COLOR := Color(0.62, 0.72, 0.8)
 const DAY_SKY_TOP := Color(0.32, 0.40, 0.52)
 const DAY_SKY_HORIZON := Color(0.62, 0.62, 0.60)
+## 맑은 날(날씨 light 1.0)은 파란 하늘. 흐릴수록 위의 회색으로 간다.
+const CLEAR_SKY_TOP := Color(0.13, 0.31, 0.62)
+const CLEAR_SKY_HORIZON := Color(0.62, 0.74, 0.84)
+const CLEAR_FOG := Color(0.60, 0.70, 0.79)
+const CLEAR_SUN := 1.3
 const NIGHT_SKY_TOP := Color(0.02, 0.03, 0.06)
 const NIGHT_SKY_HORIZON := Color(0.06, 0.07, 0.10)
 const DAY_FOG := Color(0.55, 0.56, 0.56)
@@ -73,7 +78,8 @@ func apply_now() -> void:
 		elev = deg_to_rad(40.0)
 	sun.rotation = Vector3(-elev, deg_to_rad(-30.0) + t * PI * 0.6, 0.0)
 	sun.light_color = SUN_COLOR.lerp(MOON_COLOR, dark)
-	sun.light_energy = lerpf(1.0, 0.2, dark) * light_mul * (1.0 - under)
+	var clear := clampf((light_mul - 0.7) / 0.3, 0.0, 1.0)
+	sun.light_energy = lerpf(lerpf(1.0, CLEAR_SUN, clear), 0.2, dark) * light_mul * (1.0 - under)
 	sun.shadow_enabled = dark < 0.85 and under < 1.0 and bool(Settings.get_value("shadows"))
 	sun.visible = under < 1.0
 	env.ambient_light_energy = lerpf(lerpf(0.6, 0.25, dark) * lerpf(1.0, light_mul, 0.5), UNDER_AMBIENT, under)
@@ -84,11 +90,11 @@ func apply_now() -> void:
 	if cam != null:
 		cam.far = FAR_UNDER if under >= 1.0 else (FAR_ISLAND if _on_island() else FAR_NEAR)
 	env.fog_sky_affect = 0.12 if _on_island() else 0.6
-	env.fog_light_color = (DAY_FOG_ISLAND if _on_island() else DAY_FOG).lerp(NIGHT_FOG, dark) * lerpf(1.0, light_mul, 0.6)
+	env.fog_light_color = (DAY_FOG_ISLAND.lerp(CLEAR_FOG, clear) if _on_island() else DAY_FOG).lerp(NIGHT_FOG, dark) * lerpf(1.0, light_mul, 0.6)
 	env.fog_light_color = env.fog_light_color.lerp(UNDER_FOG, under)
 	if sky_mat != null:
-		sky_mat.sky_top_color = DAY_SKY_TOP.lerp(NIGHT_SKY_TOP, dark) * lerpf(1.0, light_mul, 0.5)
-		sky_mat.sky_horizon_color = DAY_SKY_HORIZON.lerp(NIGHT_SKY_HORIZON, dark) * lerpf(1.0, light_mul, 0.5)
+		sky_mat.sky_top_color = DAY_SKY_TOP.lerp(CLEAR_SKY_TOP, clear).lerp(NIGHT_SKY_TOP, dark) * lerpf(1.0, light_mul, 0.5)
+		sky_mat.sky_horizon_color = DAY_SKY_HORIZON.lerp(CLEAR_SKY_HORIZON, clear).lerp(NIGHT_SKY_HORIZON, dark) * lerpf(1.0, light_mul, 0.5)
 		sky_mat.ground_horizon_color = sky_mat.sky_horizon_color
 	Grass.material().set_shader_parameter("wind", lerpf(0.08, 0.34, WorldTime.wind_strength()))
 	if rain != null:

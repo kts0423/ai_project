@@ -1,9 +1,11 @@
-## 발전소 조작 장치: 석탄 투입구(hopper, 숯을 넣음), 보일러 밸브(valve), 시동 조작대(lever).
-## 준비(투입구·밸브)를 모두 마친 뒤 조작대를 쓰면 시동이 걸린다. 상태는 FacilitySystem이 맡는다.
+## 시설 조작 장치. 발전소: 석탄 투입구(hopper, 숯을 넣음)·보일러 밸브(valve), 연구시설: 카드 단말기(card)·비상 차단기(breaker)·
+## 시료 투입기(sampler)·백신 배출기(tray), 둘 다: 시동 조작대(lever).
+## 준비를 모두 마친 뒤 조작대를 쓰면 시동이 걸린다. 상태와 안내 글은 FacilitySystem(facilities.json power.steps)이 맡는다.
 class_name FacilityDevice
 extends StaticBody3D
 
-const SIZES := {"hopper": Vector3(1.0, 1.3, 0.6), "valve": Vector3(1.0, 1.4, 0.5), "lever": Vector3(0.8, 0.5, 0.5)}
+const SIZES := {"hopper": Vector3(1.0, 1.3, 0.6), "valve": Vector3(1.0, 1.4, 0.5), "lever": Vector3(0.8, 0.5, 0.5),
+	"card": Vector3(0.5, 1.6, 0.4), "breaker": Vector3(1.0, 1.9, 0.5), "sampler": Vector3(0.6, 0.6, 0.6), "tray": Vector3(0.9, 1.3, 0.6)}
 const RED := Color(0.62, 0.14, 0.1)
 
 var facility := ""
@@ -77,6 +79,34 @@ func _build_look() -> void:
 			_moving.add_child(FacilityNodes.box_mesh(Vector3(0.05, 0.36, 0.05), Vector3(0, 0.18, 0), steel))
 			_moving.add_child(FacilityNodes.box_mesh(Vector3(0.24, 0.08, 0.08), Vector3(0, 0.38, 0), red))
 			lamp_at = Vector3(0.18, 0.16, 0.12)
+		"card":  # 벽에 붙은 단말기
+			add_child(FacilityNodes.box_mesh(Vector3(0.26, 0.4, 0.1), Vector3(0, 1.3, -0.12), dark))
+			add_child(FacilityNodes.box_mesh(Vector3(0.18, 0.1, 0.02), Vector3(0, 1.4, -0.065), FacilityNodes.lamp_material(Color(0.25, 0.7, 0.85), 1.2)))
+			add_child(FacilityNodes.box_mesh(Vector3(0.2, 0.03, 0.05), Vector3(0, 1.22, -0.06), steel))
+			_moving.position = Vector3(0, 1.22, -0.03)
+			lamp_at = Vector3(0.08, 1.31, -0.06)
+		"breaker":  # 배전반과 큰 손잡이
+			add_child(FacilityNodes.box_mesh(Vector3(1.0, 1.9, 0.3), Vector3(0, 0.95, -0.08), steel))
+			add_child(FacilityNodes.box_mesh(Vector3(0.8, 0.7, 0.04), Vector3(0, 1.35, 0.08), dark))
+			add_child(FacilityNodes.box_mesh(Vector3(0.8, 0.12, 0.02), Vector3(0, 1.82, 0.08), yellow))
+			_moving.position = Vector3(-0.12, 1.3, 0.12)
+			_moving.add_child(FacilityNodes.box_mesh(Vector3(0.06, 0.34, 0.06), Vector3(0, 0.15, 0.03), red))
+			_moving.add_child(FacilityNodes.box_mesh(Vector3(0.2, 0.06, 0.08), Vector3(0, 0.33, 0.03), red))
+			lamp_at = Vector3(0.24, 1.5, 0.11)
+		"sampler":  # 시험관을 꽂는 투입기
+			add_child(FacilityNodes.box_mesh(Vector3(0.6, 0.3, 0.5), Vector3(0, 0.15, 0), steel))
+			add_child(FacilityNodes.box_mesh(Vector3(0.5, 0.03, 0.4), Vector3(0, 0.315, 0), dark))
+			_moving.position = Vector3(0, 0.33, 0)
+			for i in 4:
+				_moving.add_child(FacilityNodes.box_mesh(Vector3(0.045, 0.2, 0.045), Vector3(-0.18 + i * 0.12, 0.1, 0), red))
+			lamp_at = Vector3(0.2, 0.2, 0.25)
+		"tray":  # 완성된 백신이 나오는 통
+			add_child(FacilityNodes.box_mesh(Vector3(0.9, 1.25, 0.5), Vector3(0, 0.625, 0), steel))
+			add_child(FacilityNodes.box_mesh(Vector3(0.6, 0.34, 0.04), Vector3(0, 0.92, 0.24), dark))
+			_moving.position = Vector3(0, 0.84, 0.25)
+			for i in 3:
+				_moving.add_child(FacilityNodes.box_mesh(Vector3(0.06, 0.16, 0.06), Vector3(-0.16 + i * 0.16, 0.02, 0.02), FacilityNodes.lamp_material(Color(0.4, 0.8, 1.0), 0.9)))
+			lamp_at = Vector3(0.36, 1.14, 0.25)
 	_lamp = FacilityNodes.box_mesh(Vector3(0.09, 0.09, 0.05), lamp_at, null)
 	add_child(_lamp)
 
@@ -90,7 +120,10 @@ func is_done() -> bool:
 	var sys := _sys()
 	if sys == null:
 		return false
-	return sys.power(facility) != FacilitySystem.POWER_OFF or (kind != "lever" and sys.has_step(facility, step))
+	match kind:
+		"lever": return sys.power(facility) != FacilitySystem.POWER_OFF
+		"tray": return sys.yield_left(facility) <= 0
+	return sys.has_step(facility, step)
 
 
 func refresh() -> void:
@@ -103,6 +136,13 @@ func refresh() -> void:
 			_moving.rotation.z = 2.1 if done else 0.0
 		"lever":
 			_moving.rotation.x = -0.6 if done else 0.6
+		"breaker":
+			_moving.rotation.x = 0.0 if done else 1.9
+		"sampler":
+			_moving.visible = done
+		"tray":
+			_moving.visible = not done
+			_lamp.material_override = FacilityNodes.lamp_material(Color(0.3, 0.32, 0.34) if done else Color(0.2, 1.0, 0.3), 0.0 if done else 2.5)
 
 
 func can_interact() -> bool:
@@ -117,11 +157,14 @@ func get_interaction_prompt() -> String:
 		var left := sys.missing_steps(facility)
 		if not left.is_empty():
 			return L.t("시동 준비가 덜 됨: %s") % ", ".join(left.map(func(s: Dictionary) -> String: return L.t(str(s["name"]))))
-		return L.t("[E] 발전소 시동 걸기")
-	if kind == "hopper":
-		var needs := sys.step_needs(facility, step)
-		return L.t("[E] 석탄 투입구에 연료 넣기 (%s)") % ", ".join(needs.keys().map(func(id: String) -> String: return "%s %d" % [ItemDB.get_display_name(id), int(needs[id])]))
-	return L.t("[E] 보일러 증기 밸브 열기")
+		return "[E] " + L.t(sys.lever_text(facility))
+	if kind == "tray":
+		return L.t("[E] 백신 꺼내기 (%d개)") % sys.yield_left(facility)
+	var text := "[E] " + L.t(sys.step_name(facility, step))
+	var needs := sys.step_needs(facility, step)
+	if needs.is_empty():
+		return text
+	return "%s (%s)" % [text, ", ".join(needs.keys().map(func(id: String) -> String: return "%s %d" % [ItemDB.get_display_name(id), int(needs[id])]))]
 
 
 func interact(player: Node) -> void:

@@ -150,6 +150,41 @@
 			"color": "#c07a3e"
 		},
 		{
+			"id": "lab_keycard",
+			"name": "연구동 출입 카드",
+			"category": "resource",
+			"max_stack": 5,
+			"weight": 0.05,
+			"color": "#3fa7bd"
+		},
+		{
+			"id": "tissue_sample",
+			"name": "감염 조직 시료",
+			"category": "resource",
+			"max_stack": 10,
+			"weight": 0.2,
+			"color": "#8a3f52"
+		},
+		{
+			"id": "flashlight",
+			"name": "손전등",
+			"category": "tool",
+			"max_stack": 1,
+			"weight": 0.4,
+			"color": "#d8b53a"
+		},
+		{
+			"id": "vaccine",
+			"name": "백신",
+			"category": "medical",
+			"max_stack": 5,
+			"weight": 0.1,
+			"color": "#59c2d6",
+			"use": {
+				"vaccine": 4320
+			}
+		},
+		{
 			"id": "radio_parts",
 			"name": "무전기 부품",
 			"category": "resource",
@@ -778,6 +813,25 @@
 				"cold": 2,
 				"rain": 0.8,
 				"look": {"sleeve": "#d9a928"}
+			}
+		},
+		{
+			"id": "hazmat_suit",
+			"name": "방호복",
+			"category": "wear",
+			"max_stack": 1,
+			"durability": 170,
+			"weight": 3.2,
+			"color": "#d8c23a",
+			"wear": {
+				"slot": "body",
+				"covers": {"legs": 0.8, "hands": 0.8, "head": 0.5},
+				"protect": {"claw": 0.2, "blunt": 0.1, "blast": 0.1, "acid": 0.8},
+				"guard": 0.5,
+				"cold": 5,
+				"rain": 0.95,
+				"speed": 0.97,
+				"look": {"sleeve": "#d8c23a"}
 			}
 		},
 		{

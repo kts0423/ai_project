@@ -17,6 +17,7 @@ const DEFAULT_KEYS := {
 	"toggle_debug": [KEY_F3],
 	"toggle_crafting": [KEY_C],
 	"toggle_map": [KEY_M],
+	"toggle_light": [KEY_F],
 	"respawn": [KEY_R],
 	"reload": [KEY_R],
 	"drop_item": [KEY_Q],
@@ -63,6 +64,7 @@ const DEFAULT_PAD := {
 	"reload": [["button", JOY_BUTTON_Y]],
 	"upgrade_piece": [["button", JOY_BUTTON_Y]],
 	"repair_piece": [["button", JOY_BUTTON_B]],
+	"toggle_light": [["button", JOY_BUTTON_B]],  # 망치를 들었을 때는 수리가 먼저
 	"demolish_piece": [["button", JOY_BUTTON_RIGHT_STICK]],
 	"toggle_inventory": [["button", JOY_BUTTON_BACK]],
 	"release_mouse": [["button", JOY_BUTTON_START]],
@@ -87,7 +89,7 @@ const REBINDABLE := [
 	["drop_item", "버리기"],
 	["toggle_inventory", "인벤토리"], ["toggle_crafting", "제작·연구"], ["toggle_build", "건축 설계도 들기"],
 	["toggle_hammer", "건축 망치 들기"],
-	["toggle_map", "지도"],
+	["toggle_map", "지도"], ["toggle_light", "손전등 켜기·끄기"],
 	["build_category", "설계도: 건축/기계 목록"], ["rotate_piece", "건축: 회전"], ["upgrade_piece", "망치: 강화"],
 	["repair_piece", "망치: 수리"], ["demolish_piece", "망치: 철거"], ["quick_save", "빠른 저장"], ["quick_load", "빠른 불러오기"],
 ]

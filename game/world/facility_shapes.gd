@@ -1,6 +1,6 @@
 ## 큰 시설의 건물 모양(순수 계산, 작업 스레드에서 호출 가능). 결과 형식은 BuildingGen.build와 같고
 ## 노드로 만들 것(고정 사다리·발전기·셔터 문)을 "nodes"에 더한다. 건물 기준 좌표: 앞면(문)이 +Z, 바닥 높이 0.
-## 벽·가구는 충돌과 길찾기 면이 있고, 장식(색 = 정점 색, 재질 "detail")은 보이기만 한다.
+## 발전소는 PlantShapes, 연구시설은 LabShapes가 모양을 맡는다. 벽·가구는 충돌과 길찾기 면이 있고, 장식(색 = 정점 색, 재질 "detail")은 보이기만 한다.
 class_name FacilityShapes
 extends RefCounted
 
@@ -12,6 +12,9 @@ const FRAME := "steel_frame"
 const PLASTER := "army_plaster"
 const DETAIL := "detail"
 const PAVING := "yard_slab"
+const LAB_WALL := "lab_wall"
+const LAB_FLOOR := "lab_floor"
+const LAB_CEILING := "lab_ceiling"
 
 const OLIVE := Color(0.33, 0.36, 0.24)
 const OLIVE_DARK := Color(0.23, 0.26, 0.17)
@@ -52,7 +55,7 @@ static func build(type: String, seed_v: int, prefix: String, xform: Transform3D)
 		"generator": s._generator()
 		"radio_mast": s._radio_mast()
 		_:
-			if not PlantShapes.build(type, s):
+			if not PlantShapes.build(type, s) and not LabShapes.build(type, s):
 				push_error("FacilityShapes: 모르는 건물 %s" % type)
 	return s.finish(type, xform)
 

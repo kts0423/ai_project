@@ -8,8 +8,9 @@ var player: Player
 var sp: ZombieSpawner
 var cm: ChunkManager
 var specials_only := false
+var pick: PackedStringArray = []
 const TYPES := ["walker", "runner", "screamer", "brute", "bloater"]
-const SPECIALS := ["spitter", "armored", "tyrant", "soldier", "worker"]
+const SPECIALS := ["spitter", "armored", "tyrant", "soldier", "worker", "researcher", "subject"]
 
 
 func _ready() -> void:
@@ -18,6 +19,9 @@ func _ready() -> void:
 			out_dir = arg.substr(6)
 		elif arg == "--specials":  # 특수 좀비 3종과 병사 좀비만
 			specials_only = true
+		elif arg.begins_with("--pick="):  # 고른 종류만 앞·옆모습
+			specials_only = true
+			pick = arg.substr(7).split(",")
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	WorldTime.time_scale = 0.0
 	WorldTime.set_hour(15.0)
@@ -98,9 +102,10 @@ func _ready() -> void:
 ## 산성꾼·철갑꾼·폭군·병사 좀비: 앞모습, 옆모습, 산성 침과 웅덩이, 폭군의 준비 동작과 체력 막대.
 func _capture_specials(base: Vector3) -> void:
 	var zs: Array[Zombie] = []
-	for i in SPECIALS.size():
+	var kinds: Array = SPECIALS if pick.is_empty() else Array(pick)
+	for i in kinds.size():
 		var x := (i - 1) * 1.8
-		var z := sp.spawn(SPECIALS[i], Vector3(x, _h(x, -4) + 0.1, -4), 200 + i)
+		var z := sp.spawn(kinds[i], Vector3(x, _h(x, -4) + 0.1, -4), 200 + i)
 		_freeze_idle(z)
 		z.face(base)
 		zs.append(z)
@@ -113,6 +118,8 @@ func _capture_specials(base: Vector3) -> void:
 	await _physics(10)
 	await _shot("sp_02_side")
 	_look(base, Vector3(0, base.y + 1.0, -4), -0.12)
+	if not pick.is_empty():
+		return
 	zs[0].skills._begin("ranged", base + Vector3(-1.5, 0.2, -2.0), 0.75, false)
 	zs[2].skills._begin("slam", base + Vector3(1.5, 0, -2.0), 0.8, false)
 	await _physics(28)

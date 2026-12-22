@@ -80,6 +80,7 @@ var is_sprinting := false
 var water := WaterSense.new()  ## 물에 잠긴 깊이·헤엄·마시기
 var _stroke_left := 0.0
 var ladder := LadderClimb.new()  ## 사다리 오르내리기
+var flashlight: Flashlight
 
 var _jump_requested := false
 var _ui_blocking := false
@@ -135,6 +136,8 @@ func _ready() -> void:
 	_muzzle_light.visible = false
 	_muzzle_light.shadow_enabled = false
 	camera.add_child(_muzzle_light)
+	flashlight = Flashlight.new(self)
+	camera.add_child(flashlight)
 	_muzzle_flash = MeshInstance3D.new()
 	_muzzle_flash.name = "MuzzleFlash"
 	var fm := SphereMesh.new()
@@ -180,6 +183,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			GameCommands.request_switch_arrow(self)
 	elif event.is_action_pressed("drop_item"):
 		drop_held()
+	elif event.is_action_pressed("toggle_light"):
+		flashlight.toggle()
 	elif event.is_action_pressed("build_next"):  # 설계도를 들었으면 BuildMode가 먼저 받는다
 		cycle_hotbar(1)
 	elif event.is_action_pressed("build_prev"):
@@ -281,7 +286,11 @@ func _physics_process(delta: float) -> void:
 		try_step_up(Vector3(velocity.x, 0.0, velocity.z) * delta)
 	var fall := -velocity.y
 	var was_in_air := not is_on_floor()
+	var stood := global_position
 	move_and_slide()
+	if not was_in_air and not ladder.on and dir.length() > 0.1 and Vector2(global_position.x - stood.x, global_position.z - stood.z).length() < speed * delta * 0.2:
+		# 계단 칸 모서리에 걸쳐 앞 칸에 끼었을 때(닿은 면이 바닥처럼 보여 위의 오르기가 듣지 않는다)
+		StepUp.try(self, dir * speed * delta, STEP_HEIGHT, STEP_FORWARD, true)
 	if was_in_air and is_on_floor():
 		_land(fall)
 	_update_footsteps(delta)
@@ -735,8 +744,16 @@ func warmth() -> float:
 ## 서 있는 곳의 기온(°C): 하루 기온·날씨 + 높은 산의 추위 - 찬물.
 func local_temperature() -> float:
 	var g := water.gen_of(self)
+	var cellar: Dictionary = g.basement_at(global_position) if g != null else {}
+	if not cellar.is_empty():  # 지하는 낮밤·날씨와 상관없이 늘 같다
+		return float(cellar["temp_c"])
 	var high := g.cold_at(global_position.x, global_position.z) if g != null else 0.0
 	return WorldTime.ambient_temperature() - high - water.chill()
+
+
+func is_underground() -> bool:
+	var g := water.gen_of(self)
+	return g != null and not g.basement_at(global_position).is_empty()
 
 
 ## 젖은 정도 0~1: 물에 빠지면 흠뻑, 비는 옷이 막는 만큼 덜 젖는다.
@@ -821,6 +838,7 @@ func save_state() -> Dictionary:
 		"equipped": equipped_id,
 		"gun_mag": gun_mag.duplicate(),
 		"arrow": arrow_id,
+		"light": flashlight.on,
 		"tech": tech.to_dict(),
 		"objectives": objectives.to_dict(),
 		"build_tools": true,
@@ -853,6 +871,7 @@ func load_state(data: Dictionary) -> void:
 			if not g.is_empty():
 				gun_mag[id] = clampi(int(mags[id]), 0, int(g["magazine"]))
 	arrow_id = str(data.get("arrow", ""))
+	flashlight.switch(bool(data.get("light", false)) and flashlight.owned())
 	if not data.has("build_tools"):
 		# v0.32까지는 건축에 도구가 필요 없었다: 예전 저장에는 설계도와 망치를 넣어 준다
 		for tool: String in ["plan", "hammer"]:

@@ -5,13 +5,14 @@ extends RefCounted
 const PATH := "res://data/zombies.json"
 const REQUIRED := ["health", "wander_speed", "chase_speed", "damage", "attack_range", "attack_cooldown", "sight_range", "fov_deg", "hearing_multiplier", "bleed_chance"]
 
-const SPECIAL_KINDS := ["scream", "explode", "spit", "armor", "boss", "night"]
+const SPECIAL_KINDS := ["scream", "explode", "spit", "armor", "boss", "night", "regen"]
 ## special 안의 기술 묶음과 꼭 있어야 하는 값(ZombieSkills)
 const SKILL_KEYS := {
 	"ranged": ["kind", "range", "cooldown", "speed", "damage", "radius"],
 	"slam": ["radius", "structure_damage"],
 	"armor": ["health", "block", "front_deg"],
 	"enrage": ["at", "speed"],
+	"regen": ["delay", "per_sec"],
 	"lunge": ["range", "speed", "time", "cooldown"],
 	"light": ["speed", "damage", "burn_per_sec"],
 }

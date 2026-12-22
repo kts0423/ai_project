@@ -6,7 +6,7 @@ extends RefCounted
 ## 월드 생성 판. 1 = 도로·마을 없음(v0.14까지의 저장), 2 = 끝없는 땅과 격자 도로(v0.15~v0.34),
 ## 3 = 바다로 둘러싸인 섬: 산맥·강·일주 도로(v0.35~, IslandMap), 4 = 섬에 군사시설(v0.44~, FacilityGen), 5 = 발전소도(v0.45~).
 ## 예전 저장은 저장된 판 그대로 연다(이미 지은 기지 밑의 땅이 바뀌지 않게).
-const LATEST_WORLD := 5
+const LATEST_WORLD := 6
 
 var cfg: Dictionary
 var seed_value: int
@@ -692,6 +692,11 @@ func facility_at(x: float, z: float, grow := 0.0) -> Dictionary:
 	return {}
 
 
+## 이 점이 든 지하 공간(없으면 {}, 형식은 Underground.at). 지하에서는 땅 높이·수면이 뜻이 없다.
+func basement_at(p: Vector3) -> Dictionary:
+	return Underground.at(self, p)
+
+
 ## 도로 road의 cell번째 칸의 마을(없으면 {}).
 func town(road: Vector2i, cell: int) -> Dictionary:
 	var key := Vector3i(road.x, road.y, cell)
@@ -790,6 +795,14 @@ func build_chunk(cx: int, cz: int) -> Dictionary:
 					colors[k] = col
 					k += 1
 	_paint_facility_ground(ctx["sites"], origin, verts, colors)
+	var nav_faces := _nav_faces_from_grid(grid, gw, cell, m, wet)
+	for f: Dictionary in facilities_near(Rect2(origin.x - 6.0, origin.z - 6.0, chunk_size + 12.0, chunk_size + 12.0)):
+		if not (f["under"] as Dictionary).is_empty():  # 지하로 내려가는 구멍
+			var opened := Underground.cut(f, origin, verts, normals, colors)
+			verts = opened["verts"]
+			normals = opened["normals"]
+			colors = opened["colors"]
+			nav_faces = Underground.cut(f, origin, nav_faces)["verts"]
 	var buildings: Array = []
 	for s: Dictionary in sites_for_chunk(cx, cz):
 		buildings.append(BuildingGen.build(s, bcfg["types"][s["type"]], str(s["id_prefix"])))
@@ -802,7 +815,7 @@ func build_chunk(cx: int, cz: int) -> Dictionary:
 	return {
 		"cx": cx, "cz": cz,
 		"verts": verts, "normals": normals, "colors": colors,
-		"nav_faces": _nav_faces_from_grid(grid, gw, cell, m, wet),
+		"nav_faces": nav_faces,
 		"nav_edge": _town_nav_edge(cx, cz) + facility["nav"],
 		"objects": _place_objects(cx, cz, ctx),
 		"building": buildings[0] if not buildings.is_empty() else {},

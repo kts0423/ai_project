@@ -1,4 +1,5 @@
-## 무기고 셔터: 시설의 비상 발전기가 돌면 위로 말려 올라가고 그 뒤로는 계속 열려 있다.
+## 시설 셔터: 시설이 돌면(step이 있으면 그 준비를 마치면) 위로 말려 올라가고 그 뒤로는 계속 열려 있다.
+## stay = 시설이 다시 멈춰도 닫히지 않음(한 번 연 금고).
 class_name FacilityShutter
 extends StaticBody3D
 
@@ -6,6 +7,10 @@ const OPEN_SEC := 5.0
 
 var facility := ""
 var size := Vector3(2.8, 2.6, 0.1)
+## 이 준비를 마치면 열린다(비면 시설이 도는 동안)
+var step := ""
+var stay := false
+var hint := "잠긴 셔터: 비상 발전기를 돌려야 열립니다"
 var open := 0.0  # 0 닫힘 ~ 1 다 열림
 var _slats := Node3D.new()
 var _shape := CollisionShape3D.new()
@@ -14,6 +19,9 @@ var _shape := CollisionShape3D.new()
 func setup(spec: Dictionary) -> void:
 	facility = str(spec.get("facility", ""))
 	size = spec["size"]
+	step = str(spec.get("step", ""))
+	stay = bool(spec.get("stay", false))
+	hint = str(spec.get("hint", hint))
 
 
 func _ready() -> void:
@@ -34,17 +42,25 @@ func _ready() -> void:
 		var h := size.y / n
 		_slats.add_child(FacilityNodes.box_mesh(Vector3(size.x, h - 0.02, size.z * (1.0 if i % 2 == 0 else 0.7)), Vector3(0, h * (i + 0.5), 0), steel if i > 0 else dark))
 	EventBus.facility_power_changed.connect(_on_power)
-	var sys := FacilitySystem.find(get_tree())
-	if sys != null and sys.power(facility) == FacilitySystem.POWER_ON:
+	if _unlocked():
 		open = 1.0
 	set_physics_process(false)
 	_apply()
 
 
-func _on_power(id: String, state: String) -> void:
+func _unlocked() -> bool:
+	var sys := FacilitySystem.find(get_tree()) if is_inside_tree() else null
+	if sys == null:
+		return false
+	if not step.is_empty():
+		return sys.has_step(facility, step)
+	return sys.power(facility) == FacilitySystem.POWER_ON or (stay and sys.has_run(facility))
+
+
+func _on_power(id: String, _state: String) -> void:
 	if id != facility and not id.is_empty():
 		return
-	if state == FacilitySystem.POWER_ON:
+	if _unlocked():
 		if open <= 0.0 and is_inside_tree():
 			Sfx.play("door", global_position + Vector3.UP * 2.0)
 		set_physics_process(true)
@@ -82,7 +98,7 @@ func can_interact() -> bool:
 
 
 func get_interaction_prompt() -> String:
-	return L.t("잠긴 셔터: 비상 발전기를 돌려야 열립니다")
+	return L.t(hint)
 
 
 func interact(_player: Node) -> void:

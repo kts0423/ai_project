@@ -309,7 +309,7 @@ func _build_building(b: Dictionary, states: Dictionary) -> void:
 			lc.preset_state(states[lc.node_id])
 		bnode.add_child(lc)
 		containers.append(lc)
-	for n: Dictionary in b.get("nodes", []):  # 큰 시설: 고정 사다리·발전기·셔터·경고등
+	for n: Dictionary in b.get("nodes", []):  # 큰 시설: 고정 사다리·발전기·셔터·경고등·지하 조명
 		bnode.add_child(FacilityNodes.make(n))
 
 

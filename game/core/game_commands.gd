@@ -162,6 +162,8 @@ func request_use_slot(player: Node, slot: int) -> String:
 		return "used"
 	if not ItemDB.get_wear(id).is_empty():
 		return "worn" if request_wear(player, slot) else ""
+	if id == Flashlight.ITEM:
+		return "light" if player.flashlight.toggle() else ""
 	return request_equip(player, id)
 
 
@@ -228,7 +230,11 @@ func request_use_device(player: Node, dev: Node) -> bool:
 	if not _alive(player) or not is_instance_valid(dev) or not dev is FacilityDevice or not _in_reach(player, dev):
 		return false
 	var sys := FacilitySystem.find(get_tree())
-	if sys == null or sys.power(dev.facility) != FacilitySystem.POWER_OFF or dev.is_done():
+	if sys == null or dev.is_done():
+		return false
+	if dev.kind == "tray":
+		return _take_yield(player, sys, dev)
+	if sys.power(dev.facility) != FacilitySystem.POWER_OFF:
 		return false
 	if dev.kind == "lever":
 		if not sys.missing_steps(dev.facility).is_empty():
@@ -245,6 +251,19 @@ func request_use_device(player: Node, dev: Node) -> bool:
 	sys.do_step(dev.facility, dev.step)
 	Sfx.play("build_place", dev.global_position + Vector3.UP)
 	EventBus.noise_emitted.emit(dev.global_position, BUILD_NOISE)
+	return true
+
+
+## 시설이 만들어 낸 것(백신)을 가방에 들어가는 만큼 꺼낸다.
+func _take_yield(player: Node, sys: FacilitySystem, dev: Node) -> bool:
+	var id := sys.yield_item(dev.facility)
+	var want := sys.yield_left(dev.facility)
+	var got: int = want - player.inventory.add_item(id, want)
+	if got <= 0:
+		EventBus.notification.emit(L.t("인벤토리가 가득 찼습니다"))
+		return false
+	sys.take_yield(dev.facility, got)
+	EventBus.item_picked_up.emit(id, got)
 	return true
 
 

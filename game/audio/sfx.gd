@@ -239,6 +239,9 @@ func update_ambient(instant := false) -> void:
 		_sheltered = pl.is_sheltered()
 	if _sheltered and rain_db > -80.0:
 		rain_db += float(amb.get("sheltered_db", -8.0))
+	if pl is Player and pl.is_inside_tree() and (pl as Player).is_underground():  # 바깥 바람·비 소리는 지하까지 안 들린다
+		rain_db = -80.0
+		wind_db = -80.0
 	_set_ambient(_wind, wind_db if enabled else -80.0, instant)
 	_set_ambient(_rain, rain_db if enabled else -80.0, instant)
 	# 바닷가 파도·강물 소리: 가까울수록 크게(크기는 WaterSense가 0.4초마다 잼)

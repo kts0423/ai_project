@@ -272,6 +272,58 @@
 				"light": {"speed": 0.5, "damage": 0.5, "burn_per_sec": 9.0}
 			}
 		},
+		"researcher": {
+			"name": "연구원 좀비",
+			"health": 65,
+			"wander_speed": 0.9,
+			"chase_speed": 3.0,
+			"damage": 11,
+			"attack_range": 1.6,
+			"attack_cooldown": 1.1,
+			"sight_range": 17,
+			"fov_deg": 120,
+			"hearing_multiplier": 1.1,
+			"bleed_chance": 0.2,
+			"infect_chance": 0.1,
+			"color": "#d9dcd6",
+			"scale": 1.0,
+			"spawn_weight": 0,
+			"loot": [
+				{"item": "cloth", "chance": 0.35, "min": 1, "max": 2},
+				{"item": "painkillers", "chance": 0.15, "min": 1, "max": 1},
+				{"item": "tissue_sample", "chance": 0.12, "min": 1, "max": 1},
+				{"item": "lab_keycard", "chance": 0.05, "min": 1, "max": 1}
+			],
+			"night_speed_multiplier": 1.15
+		},
+		"subject": {
+			"name": "실험체",
+			"hint": "잠시라도 때리지 않으면 상처가 빠르게 아뭅니다. 쉬지 않고 몰아쳐 쓰러뜨리세요",
+			"health": 420,
+			"wander_speed": 0.9,
+			"chase_speed": 3.3,
+			"damage": 24,
+			"attack_range": 1.8,
+			"attack_cooldown": 1.4,
+			"sight_range": 24,
+			"fov_deg": 160,
+			"hearing_multiplier": 1.3,
+			"bleed_chance": 0.4,
+			"infect_chance": 0.25,
+			"color": "#7a4a5a",
+			"scale": 1.18,
+			"spawn_weight": 0,
+			"loot": [
+				{"item": "tissue_sample", "chance": 1.0, "min": 2, "max": 3},
+				{"item": "antibiotics", "chance": 0.5, "min": 1, "max": 1}
+			],
+			"night_speed_multiplier": 1.1,
+			"structure_damage_multiplier": 1.5,
+			"special": {
+				"kind": "regen",
+				"regen": {"delay": 3.0, "per_sec": 22.0}
+			}
+		},
 		"worker": {
 			"name": "작업자 좀비",
 			"health": 75,

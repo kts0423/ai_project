@@ -95,7 +95,7 @@ func _start_running() -> void:
 # ---------------------------------------------------------------- 자리와 데이터
 
 func test_every_seed_gets_a_plant_and_keeps_the_base() -> void:
-	assert_eq(TerrainGen.LATEST_WORLD, 5)
+	assert_gt(TerrainGen.LATEST_WORLD, 4)
 	for s: int in [20261217, 2, 9, 77, 5555]:
 		var tag := "시드 %d: " % s
 		var g5 := TerrainGen.new(cfg, {}, 5, s)

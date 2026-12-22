@@ -744,7 +744,8 @@ func can_see(p: Node3D) -> bool:
 	var target: Vector3 = p.get_eye_position() if p.has_method("get_eye_position") else p.global_position
 	var to := target - eye
 	var dist := to.length()
-	if dist > sight_range():
+	var exposed: float = p.flashlight.exposure() if p is Player else 1.0  # 켠 손전등은 멀리서도 보인다
+	if dist > sight_range() * exposed:
 		return false
 	if dist > NEAR_FEEL_RADIUS:
 		var fwd := -global_transform.basis.z

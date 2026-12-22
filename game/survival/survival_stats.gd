@@ -4,6 +4,7 @@
 ## 추위(체온 낮음) → 스태미나 회복 감소·허기 증가, 저체온 → 체력 감소, 더위 → 갈증 증가.
 ## 감염(좀비에 물림) → 점점 심해져 발열(체온↑ → 갈증↑)·체력 회복 멈춤·체력 감소, 항생제로 낮춘다.
 ## 피로(깨어 있으면 쌓임, 침대에서 자면 풀림) → 스태미나 회복 감소, 심하면 이동 속도·체력 회복 감소.
+## 백신(감염을 없애고 한동안 걸리지 않게 함).
 ## 골절(높은 곳에서 떨어짐·내려치기·돌·깔림) → 다리: 느려지고 달리지 못함, 팔: 조준이 흔들리고 손이 느려짐.
 ## 부목을 대면 덜 불편하고 빨리 붙는다. 진통제는 잠시 덜 아프게 한다.
 class_name SurvivalStats
@@ -29,6 +30,8 @@ var dead := false
 var infection := 0.0
 ## 피로 0~100(0 = 푹 잠).
 var fatigue := 0.0
+## 백신이 듣는 남은 시간(초). 있는 동안에는 물려도 감염되지 않는다.
+var immune_left := 0.0
 ## 마지막 apply_effects에서 배탈이 났는가(끓이지 않은 빗물 등, 효과 "upset")
 var last_upset := false
 ## 부러진 곳 {"leg"/"arm": {"left": 나을 때까지 남은 정도 1~0, "splint": 부목을 댔는가}}
@@ -56,6 +59,7 @@ func reset() -> void:
 	bleeding = false
 	dead = false
 	infection = 0.0
+	immune_left = 0.0
 	fatigue = 0.0
 	fractures = {}
 	numb_left = 0.0
@@ -138,6 +142,7 @@ func can_regen_health() -> bool:
 
 
 func _grow_infection(delta: float) -> void:
+	immune_left = maxf(0.0, immune_left - delta)
 	if infection > 0.0:
 		infection = minf(max_of("infection"), infection + _c("infection", "growth_per_sec") * delta)
 
@@ -206,6 +211,10 @@ func is_hot() -> bool:
 
 func is_thirsty() -> bool:
 	return thirst < _c("thirst", "low_threshold")
+
+
+func is_immune() -> bool:
+	return immune_left > 0.0
 
 
 func is_infected() -> bool:
@@ -354,7 +363,7 @@ func take_damage(amount: float, cause_bleeding := false, cause_infection := fals
 
 ## 물려서 감염: 처음이면 시작 값, 이미 감염됐으면 더 심해진다. 처음 감염이면 true.
 func infect() -> bool:
-	if dead:
+	if dead or is_immune():
 		return false
 	var first := infection <= 0.0
 	infection = minf(max_of("infection"), _c("infection", "start") if first else infection + _c("infection", "rebite_add"))
@@ -392,6 +401,10 @@ func apply_effects(effects: Dictionary) -> bool:
 				if infection > 0.0:
 					infection = maxf(0.0, infection - float(v))
 					applied = true
+			"vaccine":
+				infection = 0.0
+				immune_left = maxf(immune_left, float(v))
+				applied = true
 			"splint":
 				# 부러진 곳이 없으면 쓰지 않는다
 				applied = splint() or applied
@@ -437,7 +450,8 @@ func _die() -> void:
 
 func to_dict() -> Dictionary:
 	return {"health": health, "hunger": hunger, "thirst": thirst, "stamina": stamina, "body_temp": body_temp, "bleeding": bleeding, "dead": dead,
-		"infection": infection, "fatigue": fatigue, "fractures": fractures.duplicate(true), "numb": numb_left}
+		"infection": infection, "fatigue": fatigue, "fractures": fractures.duplicate(true), "numb": numb_left,
+		"immune": immune_left}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -448,6 +462,7 @@ func from_dict(d: Dictionary) -> void:
 	body_temp = clampf(float(d.get("body_temp", _c("temperature", "normal"))), _c("temperature", "min"), _c("temperature", "max"))
 	bleeding = bool(d.get("bleeding", false))
 	infection = clampf(float(d.get("infection", 0.0)), 0.0, max_of("infection"))  # 예전 저장은 0
+	immune_left = maxf(0.0, float(d.get("immune", 0.0)))
 	fatigue = clampf(float(d.get("fatigue", 0.0)), 0.0, max_of("fatigue"))
 	numb_left = maxf(0.0, float(d.get("numb", 0.0)))
 	fractures = {}

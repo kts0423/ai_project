@@ -1,10 +1,11 @@
-## 특수 좀비의 기술(data/zombies.json "special"의 ranged·slam·armor·enrage·lunge·light). 좀비 한 마리분.
+## 특수 좀비의 기술(data/zombies.json "special"의 ranged·slam·armor·enrage·lunge·light·regen). 좀비 한 마리분.
 ## - ranged: 멈춰서 준비한 뒤 산성 침·돌을 던진다. 플레이어가 벽 뒤에 있으면 가린 건축물을 노린다(습격 좀비만).
 ## - slam: 앞을 내려쳐 둘레의 플레이어와 건축물에 피해를 준다.
 ## - armor: 앞에서 맞은 피해를 판이 대신 받는다. 머리·뒤·가시·폭발은 막지 못한다.
 ## - enrage: 체력이 줄면 빨라지고 주변 좀비를 부른다.
 ## - lunge: 가까워지면 잠깐 매우 빠르게 달려든다.
 ## - light: 밝은 곳(햇빛·전등·모닥불·가로등)에서는 느리고 약해지고, 햇빛을 바로 받으면 탄다.
+## - regen: 잠시(delay) 맞지 않으면 체력이 다시 찬다.
 ## 기술이 없는 좀비는 enabled가 꺼져 있어 매 프레임 드는 비용이 없다.
 class_name ZombieSkills
 extends RefCounted
@@ -32,6 +33,8 @@ var enrage: Dictionary = {}
 var armor_cfg: Dictionary = {}
 var lunge: Dictionary = {}
 var light: Dictionary = {}
+var regen: Dictionary = {}
+var _regen_wait := 0.0  # 다시 아물기까지 남은 시간
 ## 달려드는 중인 남은 시간, 다시 달려들 때까지 남은 시간
 var lunge_time := 0.0
 var lunge_left := 0.0
@@ -67,7 +70,9 @@ func setup(special: Dictionary, rng: RandomNumberGenerator) -> void:
 	armor_cfg = special.get("armor", {})
 	lunge = special.get("lunge", {})
 	light = special.get("light", {})
-	enabled = not (ranged.is_empty() and slam.is_empty() and lunge.is_empty() and light.is_empty())
+	regen = special.get("regen", {})
+	_regen_wait = 0.0
+	enabled = not (ranged.is_empty() and slam.is_empty() and lunge.is_empty() and light.is_empty() and regen.is_empty())
 	lunge_time = 0.0
 	lunge_left = 0.0
 	lit = false
@@ -170,6 +175,10 @@ func tick(delta: float, p: Node3D) -> bool:
 	lunge_left = maxf(0.0, lunge_left - delta)
 	if not light.is_empty():
 		_feel_light(delta)
+	if not regen.is_empty():
+		_regen_wait = maxf(0.0, _regen_wait - delta)
+		if _regen_wait <= 0.0:
+			zombie.health = minf(zombie.max_health, zombie.health + float(regen["per_sec"]) * delta)
 	if cast == "":
 		return false
 	cast_left -= delta
@@ -268,6 +277,8 @@ func _is_in_front(pos: Vector3) -> bool:
 
 ## 살아남은 채 피해를 입은 뒤: 체력이 기준 아래면 한 번 격분한다.
 func on_hurt() -> void:
+	if not regen.is_empty():
+		_regen_wait = float(regen["delay"])
 	if enraged or enrage.is_empty() or zombie.health > zombie.max_health * float(enrage.get("at", 0.5)):
 		return
 	enraged = true

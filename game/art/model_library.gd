@@ -199,6 +199,10 @@ static func primitive_parts(p: Variant) -> Array:
 		mat.albedo_color = Color.from_string(str(d.get("color", "#808080")), Color.GRAY)
 		mat.metallic = float(d.get("metallic", 0.0))
 		mat.roughness = float(d.get("roughness", 0.8))
+		if d.has("glow"):
+			mat.emission_enabled = true
+			mat.emission = mat.albedo_color
+			mat.emission_energy_multiplier = float(d["glow"])
 		var rot := _vec(d["rot_deg"]) * (PI / 180.0) if p is Array and d.has("rot_deg") else (Vector3.ZERO if p is Array else Vector3(-PI / 2, 0, 0))
 		out.append({"mesh": mesh, "xform": Transform3D(Basis.from_euler(rot), _vec(d.get("pos"))), "material": mat})
 	return out

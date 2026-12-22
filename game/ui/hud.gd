@@ -129,7 +129,7 @@ func _build() -> void:
 	map_screen.z_index = 5
 	root.add_child(map_screen)
 
-	_help = _label(root, "Help", 15)
+	_help = _label(root, "Help", 13)
 	_place(_help, Vector2(0, 1), Rect2(16, -34, 1200, 24))
 	refresh_help()
 	Settings.changed.connect(refresh_help)
@@ -913,9 +913,9 @@ func _on_focus_changed(prompt: String) -> void:
 func refresh_help() -> void:
 	var k := InputSetup.first_key
 	var move := "%s%s%s%s" % [k.call("move_forward"), k.call("move_left"), k.call("move_back"), k.call("move_right")]
-	_help.text = L.t("%s 이동 · %s 달리기 · %s 점프 · 좌클릭 공격 · 우클릭 겨누기 · %s 재장전 · %s 줍기/채집/뒤지기 · %s 설계도 · %s 망치 · %s 인벤토리 · %s 제작 · %s 지도 · %s/%s 저장·불러오기 · F3 정보 · Esc 메뉴") % [
+	_help.text = L.t("%s 이동 · %s 달리기 · %s 점프 · 좌클릭 공격 · 우클릭 겨누기 · %s 재장전 · %s 줍기/채집/뒤지기 · %s 설계도 · %s 망치 · %s 인벤토리 · %s 제작 · %s 지도 · %s 손전등 · %s/%s 저장·불러오기 · F3 정보 · Esc 메뉴") % [
 		move, k.call("sprint"), k.call("jump"), k.call("reload"), k.call("interact"), k.call("toggle_build"), k.call("toggle_hammer"),
-		k.call("toggle_inventory"), k.call("toggle_crafting"), k.call("toggle_map"), k.call("quick_save"), k.call("quick_load")]
+		k.call("toggle_inventory"), k.call("toggle_crafting"), k.call("toggle_map"), k.call("toggle_light"), k.call("quick_save"), k.call("quick_load")]
 
 
 func get_help_text() -> String:
@@ -1055,8 +1055,11 @@ func _refresh_fractures(st: SurvivalStats) -> void:
 
 ## 감염·피로 상태 줄(없으면 숨김).
 func _refresh_conditions(st: SurvivalStats) -> void:
-	_infection_label.visible = st.is_infected()
-	if _infection_label.visible:
+	_infection_label.visible = st.is_infected() or st.is_immune()
+	if st.is_immune():
+		_infection_label.text = L.t("백신 효과 %.1f일 남음") % maxf(0.1, st.immune_left / float(WorldTime.cfg["time"]["day_length_sec"]))
+		_infection_label.add_theme_color_override("font_color", Color("7fd8e6"))
+	elif _infection_label.visible:
 		var stage := L.t("항생제 필요")
 		var col := Color("e8d44d")
 		if st.is_severely_infected():

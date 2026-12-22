@@ -66,7 +66,7 @@ func _physics_process(_delta: float) -> void:
 		# 서 있는 칸이 아직 없으면(순간이동·아주 빠른 이동) 그 자리만 바로 만든다
 		chunks.load_around_now(pos, 0)
 	var ground := chunks.gen.height(pos.x, pos.z)
-	if pos.y < ground - 3.0:
+	if pos.y < ground - 3.0 and chunks.gen.basement_at(pos).is_empty():
 		player.global_position = Vector3(pos.x, ground + 0.5, pos.z)
 		player.velocity = Vector3.ZERO
 		rescued_count += 1

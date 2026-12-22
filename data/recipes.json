@@ -281,6 +281,17 @@
 			}
 		},
 		{
+			"id": "flashlight",
+			"inputs": {
+				"scrap_metal": 6,
+				"cloth": 1,
+				"metal_plate": 1
+			},
+			"outputs": {
+				"flashlight": 1
+			}
+		},
+		{
 			"id": "iron_axe",
 			"inputs": {
 				"wood": 10,

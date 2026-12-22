@@ -166,6 +166,7 @@ static func _facility(g: TerrainGen, kind: String, def: Dictionary, spot: Dictio
 	f["reach_rect"] = (f["sites"][0]["reach_rect"] as Rect2).merge(f["sites"][1]["reach_rect"])
 	f["sites"][0]["ground"] = Color.from_string(str(def["ground"]), Color.GRAY)
 	f["sites"][0]["clear"] = _clear_rects(f)
+	f["under"] = Underground.summary(def)
 	return f
 
 
@@ -189,6 +190,7 @@ const SIZES := {
 	"motor_pool": Vector2(9.4, 5.8), "med_tent": Vector2(3.8, 3.8), "generator": Vector2(2.8, 2.2), "radio_mast": Vector2(1.3, 1.3), "tower": Vector2(2.2, 2.2),
 	"turbine_hall": Vector2(13.4, 6.9), "boiler_house": Vector2(6.7, 6.7), "chimney": Vector2(3.0, 3.0), "cooling_tower": Vector2(10.4, 10.4), "coal_yard": Vector2(9.0, 12.0),
 	"control_room": Vector2(6.1, 4.6), "substation": Vector2(9.0, 5.8), "fuel_tanks": Vector2(3.6, 6.9), "workshop": Vector2(5.9, 4.1), "pylon": Vector2(2.1, 2.1),
+	"lab_main": Vector2(13.8, 8.6), "greenhouse": Vector2(6.2, 3.7), "kennel": Vector2(6.3, 4.3), "dish": Vector2(4.4, 4.4), "vent_stack": Vector2(1.6, 1.6), "lab_store": Vector2(5.4, 3.9),
 }
 
 
@@ -235,6 +237,7 @@ static func chunk_parts(g: TerrainGen, cx: int, cz: int) -> Dictionary:
 				out["buildings"].append(data)
 			else:
 				out["nav"].append_array(xf * (data["nav_faces"] as PackedVector3Array))
+		_underground_parts(g, f, me, rect, to_chunk, out)
 		_loose_parts(g, f, me, to_chunk, out)
 		i = 0
 		for v: Array in f["def"]["vehicles"]:
@@ -247,6 +250,30 @@ static func chunk_parts(g: TerrainGen, cx: int, cz: int) -> Dictionary:
 			if g.chunk_of_xz(w) == me:
 				out["props"].append({"model": p[0], "xform": _stand(g, f, w, float(p[3]), o)})
 	return out
+
+
+## 지하층: 층마다 가운데가 든 청크 하나가 만들고, 걸친 이웃 청크에는 그 둘레의 길찾기 면만 넘긴다.
+static func _underground_parts(g: TerrainGen, f: Dictionary, me: Vector2i, rect: Rect2, to_chunk: Transform3D, out: Dictionary) -> void:
+	if (f["under"] as Dictionary).is_empty():
+		return
+	var levels: Array = f["under"]["levels"]
+	for i in levels.size():
+		var r: Rect2 = levels[i]["rect"]
+		var mine := g.chunk_of_xz(to_world(f, r.get_center())) == me
+		if not mine and not bounds(f, r.size * 0.5, r.get_center()).intersects(rect.grow(NAV_EDGE)):
+			continue
+		var data := Underground.build_level(f["def"], i, hash([f["seed"], "under", i]), "%s_u%d_" % [f["id"], i], to_chunk)
+		for n: Dictionary in data["nodes"]:
+			n["facility"] = f["id"]
+			n["key"] = "%s_u%d" % [f["id"], i]
+		if mine:
+			out["buildings"].append(data)
+			continue
+		var near := AABB(Vector3(-NAV_EDGE, -400.0, -NAV_EDGE), Vector3(g.chunk_size + NAV_EDGE * 2.0, 800.0, g.chunk_size + NAV_EDGE * 2.0))
+		var faces: PackedVector3Array = to_chunk * (data["nav_faces"] as PackedVector3Array)
+		for k in range(0, faces.size(), 3):
+			if AABB(faces[k], Vector3.ZERO).expand(faces[k + 1]).expand(faces[k + 2]).intersects(near):
+				out["nav"].append_array(faces.slice(k, k + 3))
 
 
 ## 멀리서도 보이는 높은 건물("far": true)들 [{chunk, data, xform(월드)}]. 청크가 내려가 있을 때 먼 풍경이 대신 그린다.

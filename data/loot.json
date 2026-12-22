@@ -85,6 +85,52 @@
 			{"item": "sulfur", "weight": 1, "min": 2, "max": 5},
 			{"item": "work_boots", "weight": 1, "min": 1, "max": 1}
 		]},
+		"security": {"rolls": [1, 3], "empty_chance": 0.1, "entries": [
+			{"item": "flashlight", "weight": 3, "min": 1, "max": 1},
+			{"item": "pistol_ammo", "weight": 4, "min": 5, "max": 14},
+			{"item": "lab_keycard", "weight": 1.5, "min": 1, "max": 1},
+			{"item": "bandage", "weight": 2, "min": 1, "max": 2},
+			{"item": "energy_bar", "weight": 2, "min": 1, "max": 2},
+			{"item": "pistol", "weight": 0.8, "min": 1, "max": 1},
+			{"item": "combat_boots", "weight": 0.6, "min": 1, "max": 1}
+		]},
+		"security_desk": {"always": [{"item": "lab_keycard", "min": 1, "max": 1}], "rolls": [1, 2], "empty_chance": 0.0, "entries": [
+			{"item": "flashlight", "weight": 4, "min": 1, "max": 1},
+			{"item": "energy_bar", "weight": 2, "min": 1, "max": 2},
+			{"item": "water_bottle", "weight": 2, "min": 1, "max": 1},
+			{"item": "pistol_ammo", "weight": 2, "min": 4, "max": 10}
+		]},
+		"lab_supplies": {"rolls": [1, 3], "empty_chance": 0.2, "entries": [
+			{"item": "antibiotics", "weight": 2, "min": 1, "max": 1},
+			{"item": "painkillers", "weight": 3, "min": 1, "max": 2},
+			{"item": "bandage", "weight": 3, "min": 1, "max": 3},
+			{"item": "splint", "weight": 1.5, "min": 1, "max": 1},
+			{"item": "sulfur", "weight": 2, "min": 2, "max": 5},
+			{"item": "water_bottle", "weight": 2, "min": 1, "max": 1},
+			{"item": "tissue_sample", "weight": 1, "min": 1, "max": 1},
+			{"item": "work_gloves", "weight": 1, "min": 1, "max": 1}
+		]},
+		"specimens": {"always": [{"item": "tissue_sample", "min": 1, "max": 2}], "rolls": [1, 1], "empty_chance": 0.7, "entries": [
+			{"item": "antibiotics", "weight": 2, "min": 1, "max": 1},
+			{"item": "tissue_sample", "weight": 1, "min": 1, "max": 1}
+		]},
+		"lab_crate": {"rolls": [2, 3], "empty_chance": 0.1, "entries": [
+			{"item": "copper_wire", "weight": 2, "min": 1, "max": 3},
+			{"item": "metal_plate", "weight": 3, "min": 1, "max": 3},
+			{"item": "cloth", "weight": 3, "min": 2, "max": 5},
+			{"item": "scrap_metal", "weight": 3, "min": 2, "max": 6},
+			{"item": "radio_parts", "weight": 1, "min": 1, "max": 1},
+			{"item": "canned_food", "weight": 2, "min": 1, "max": 2},
+			{"item": "first_aid_kit", "weight": 0.8, "min": 1, "max": 1}
+		]},
+		"lab_vault": {"always": [{"item": "hazmat_suit", "min": 1, "max": 1}], "rolls": [2, 3], "empty_chance": 0.0, "entries": [
+			{"item": "radio_parts", "weight": 4, "min": 2, "max": 3},
+			{"item": "vaccine", "weight": 2, "min": 1, "max": 1},
+			{"item": "first_aid_kit", "weight": 3, "min": 1, "max": 2},
+			{"item": "antibiotics", "weight": 2, "min": 1, "max": 3},
+			{"item": "copper_wire", "weight": 2, "min": 2, "max": 5},
+			{"item": "gunpowder", "weight": 2, "min": 6, "max": 14}
+		]},
 		"army_ammo": {"rolls": [2, 3], "empty_chance": 0.1, "entries": [
 			{"item": "rifle_ammo", "weight": 5, "min": 6, "max": 14},
 			{"item": "pistol_ammo", "weight": 4, "min": 10, "max": 24},
@@ -149,6 +195,12 @@
 		"car_truck": {"name": "화물 트럭", "table": "car", "size": [2.7, 2.88, 5.25], "color": "#7a7a4f", "view_distance": 170},
 		"electric_cabinet": {"name": "배전함", "table": "electrical", "size": [0.94, 1.88, 0.48], "color": "#77806f"},
 		"parts_crate": {"name": "부품 상자", "table": "plant_parts", "size": [1.16, 0.78, 0.76], "color": "#8a6a43"},
+		"security_locker": {"name": "경비 사물함", "table": "security", "size": [0.9, 1.9, 0.5], "color": "#3f5566"},
+		"security_desk": {"name": "경비실 책상", "table": "security_desk", "size": [1.4, 1.1, 0.72], "color": "#6a7076"},
+		"lab_cabinet": {"name": "약품장", "table": "lab_supplies", "size": [1.0, 1.85, 0.46], "color": "#d5dad8"},
+		"specimen_freezer": {"name": "시료 냉동고", "table": "specimens", "size": [1.5, 0.96, 0.76], "color": "#dfe6e8"},
+		"lab_crate": {"name": "연구 물자 상자", "table": "lab_crate", "size": [1.1, 0.72, 0.72], "color": "#c9d0cf"},
+		"lab_vault": {"name": "보관 금고", "table": "lab_vault", "size": [1.3, 1.7, 0.7], "color": "#5a6468"},
 		"ammo_crate": {"name": "탄약 상자", "table": "army_ammo", "size": [0.98, 0.47, 0.55], "color": "#4d5436", "view_distance": 60},
 		"weapon_rack": {"name": "무기 거치대", "table": "armory", "size": [1.7, 1.9, 0.5], "color": "#4d5436"},
 		"army_locker": {"name": "관물대", "table": "army_kit", "size": [0.9, 1.9, 0.5], "color": "#5b6146"},

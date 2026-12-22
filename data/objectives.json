@@ -14,6 +14,7 @@
 		{"chapter": "내 집", "id": "door", "text": "문 달기", "hint": "문틀을 세우고 설계도에서 문을 골라 달기. 닫아 두면 좀비가 바로 들어오지 못함", "kind": "built", "type": "door"},
 		{"id": "storage", "text": "보관함 놓기", "hint": "{build_category} 살림 목록 → 보관함(나무 20). 무거운 물건을 두고 가볍게 탐험하기", "kind": "built", "type": "storage"},
 		{"id": "bed", "text": "침대 놓기", "hint": "{build_category} 살림 목록 → 침대. 자면 피로가 풀리고, 쓰러지면 여기서 일어남", "kind": "built", "type": "bed"},
+		{"id": "comfort", "text": "아늑함 30 만들기", "hint": "'가구 만들기' 연구 후 지붕 아래에 침대, 의자, 탁자, 양탄자처럼 서로 다른 가구를 모아 놓기. 푹 쉬면 탐험할 때 덜 지침", "kind": "comfort", "count": 30},
 		{"id": "furnace", "text": "돌 화로 짓기", "hint": "'채광과 제련' 연구 후 살림 목록에서 돌 화로. 철광석을 철판으로 녹임", "kind": "built", "type": "furnace"},
 		{"id": "stone_base", "text": "기지를 돌로 강화하기", "hint": "'방어 시설' 연구 후 건축 망치를 들고 우클릭 → 돌 등급", "kind": "tier", "tier": "stone", "count": 8},
 		{"chapter": "스스로 돌아가는 기지", "id": "garden", "text": "텃밭 가꾸기", "hint": "'농사와 물' 연구 후 살림 목록에서 텃밭. 감자를 심고 물 주기", "kind": "built", "type": "garden"},

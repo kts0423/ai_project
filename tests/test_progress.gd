@@ -421,7 +421,7 @@ func test_objectives_flow_and_hud() -> void:
 	assert_eq(obj.step, 10)
 	assert_false(obj.is_finished(), "첫날 다음 장이 이어짐")
 	assert_true(notes.has("기지 발전: '첫날' 완료"), "%s" % [notes])
-	assert_true(hud.get_objective_text().begins_with("내 집 1/5: 문 달기"), hud.get_objective_text())
+	assert_true(hud.get_objective_text().begins_with("내 집 1/6: 문 달기"), hud.get_objective_text())
 	obj.from_dict({"active": true, "step": 10, "id": ""})
 	assert_eq(obj.current()["id"], "door", "v0.59에서 다 끝낸 저장은 새 목표로 이어짐")
 	obj.step = Objectives.list().size()

@@ -720,6 +720,8 @@ func _run_machine(m: Machine, dt: float, _solar: float, rain := 0.0) -> void:
 	elif m.def.has("alarm"):
 		m.status = _guard_status(m, "ringing") if m.wanted or not m.enabled else ("armed" if m.linked else "no_sensor")
 	elif m.def.has("light"):
+		if not m.def.has("power_in"):  # 촛불
+			m.power = 1.0
 		m.status = "off" if not m.enabled else ("standby" if not m.wanted else _power_status(m))
 	elif m.def.has("door_opener"):
 		if not m.enabled:

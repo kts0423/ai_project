@@ -3,7 +3,7 @@
 class_name PowerLook
 extends Node3D
 
-const KINDS := ["wind_turbine", "battery", "light", "door_opener", "electric_fence", "sensor", "alarm", "sorter", "logger", "pump", "purifier", "grid_box"]
+const KINDS := ["lantern", "wind_turbine", "battery", "light", "door_opener", "electric_fence", "sensor", "alarm", "sorter", "logger", "pump", "purifier", "grid_box"]
 const HUB_HEIGHT := 6.7
 const BLADE_LENGTH := 2.5
 const BLADES := 3
@@ -51,6 +51,7 @@ static func make(type: String, size: Vector3) -> PowerLook:
 		"battery": look._build_battery(size)
 		"grid_box": look._build_grid_box(size)
 		"light": look._build_light(size)
+		"lantern": look._build_lantern(size)
 		"door_opener": look._build_opener(size)
 		"electric_fence": look._build_fence(size)
 		"sensor": look._build_sensor(size)
@@ -245,6 +246,38 @@ func _build_light(sz: Vector3) -> void:
 	glow = OmniLight3D.new()
 	glow.position.y = sz.y - 0.24
 	glow.light_color = WARM
+	glow.light_energy = 0.0
+	glow.shadow_enabled = false
+	glow.visible = false
+	add_child(glow)
+
+
+## 촛대: 세 발 받침과 가지 셋, 굵은 초. 가운데 불꽃이 bulb다.
+func _build_lantern(sz: Vector3) -> void:
+	var iron := Color(0.13, 0.12, 0.11)
+	for a in 3:
+		var turn := Basis(Vector3.UP, a * TAU / 3.0)
+		_part(_box(0.035, 0.035, 0.24), Transform3D(turn * Basis(Vector3.RIGHT, 0.35), turn * Vector3(0, 0.05, 0.11)), iron)
+	_part(_rod(0.018, 0.022, sz.y - 0.35), _at(0, 0.08 + (sz.y - 0.35) * 0.5, 0), iron)
+	_part(_box(0.34, 0.025, 0.025), _at(0, sz.y - 0.34, 0), iron)
+	for x: float in [-0.16, 0.0, 0.16]:
+		var y := sz.y - (0.3 if x != 0.0 else 0.25)
+		_part(_rod(0.05, 0.03, 0.03), _at(x, y - 0.01, 0), iron)
+		_part(_rod(0.026, 0.028, 0.16), _at(x, y + 0.08, 0), Color(0.88, 0.83, 0.7))
+	var flames := SurfaceTool.new()
+	flames.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for x: float in [-0.16, 0.0, 0.16]:
+		var f := SphereMesh.new()
+		f.radius = 0.016
+		f.height = 0.06
+		f.radial_segments = 8
+		f.rings = 4
+		flames.append_from(f, 0, _at(x, (0.03 if x == 0.0 else -0.02), 0))
+	bulb = _part(flames.commit(), _at(0, sz.y - 0.06, 0), Color(0.3, 0.27, 0.22))
+	bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	glow = OmniLight3D.new()
+	glow.position.y = sz.y + 0.05
+	glow.light_color = Color(1.0, 0.72, 0.4)
 	glow.light_energy = 0.0
 	glow.shadow_enabled = false
 	glow.visible = false

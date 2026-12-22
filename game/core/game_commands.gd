@@ -1098,6 +1098,7 @@ func request_sleep(player: Node, piece: Node) -> Dictionary:
 	if _machine_ok(player, piece) == null or not bool(MachineDB.get_def(piece.type).get("bed", false)):
 		return res
 	set_home_bed(player, piece)
+	player.stats.comfort = _factory().comfort_at(piece.global_position, player.is_sheltered())
 	var why := sleep_blocker(player)
 	if not why.is_empty():
 		res["reason"] = why

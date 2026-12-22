@@ -195,7 +195,7 @@ func _update_look() -> void:
 # --- 문 ---
 
 func can_interact() -> bool:
-	return is_door() or (is_machine() and type != "power_pole")
+	return is_door() or (is_machine() and type != "power_pole" and not bool(MachineDB.get_def(type).get("decor", false)))
 
 
 func get_interaction_prompt() -> String:
@@ -241,6 +241,8 @@ func is_nav_walkable() -> bool:
 ## 길찾기 굽기용 충돌 덩어리들 [{verts(월드), n}](PieceShapes 형식). 문은 열린 모양 그대로.
 func nav_solids() -> Array:
 	var out: Array = []
+	if bool(MachineDB.get_def(type).get("flat", false)):  # 밟고 지나가는 양탄자
+		return out
 	var base := global_transform if is_inside_tree() else transform
 	for i in _solids.size():
 		var verts: PackedVector3Array = _solids[i]["verts"]
@@ -386,6 +388,9 @@ func _build_machine_visual() -> void:
 	if HomeLook.build(self, type, sz):
 		for mi in _meshes:
 			mi.visible = false
+		if type == "fireplace":
+			_build_fire(Vector3(0, 0.3, -0.16), Vector3(0, 0.6, -0.75))
+			fire_particles.emission_sphere_radius = 0.2
 		return
 	power_look = PowerLook.make(type, sz)
 	if power_look != null:

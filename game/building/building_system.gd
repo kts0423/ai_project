@@ -135,6 +135,15 @@ func _place_machine(type: String, aim: Dictionary, viewer_yaw: float, rot_steps:
 	var hit: Vector3 = aim["position"]
 	var normal: Vector3 = aim.get("normal", Vector3.UP)
 	var face_yaw := viewer_yaw + PI + rot_steps * PI * 0.5
+	var flat := bool(MachineDB.get_def(type).get("flat", false))
+	if col is StructurePiece and not flat and bool(MachineDB.get_def(col.type).get("flat", false)) and normal.y > 0.9:
+		# 깔아 둔 양탄자 위: 그 밑의 바닥에 놓는 셈으로 친다
+		var yaw := _yaw_of(col.global_transform.basis)
+		var turns := roundi(wrapf(face_yaw - yaw, -PI, PI) / (PI * 0.5))
+		res["xform"] = Transform3D(Basis(Vector3.UP, yaw + turns * PI * 0.5), Vector3(hit.x, col.global_position.y, hit.z))
+		return L.t("땅에만 설치할 수 있습니다") if bool(MachineDB.get_def(type).get("ground_only", false)) else ""
+	if flat and not col is StructurePiece:
+		return L.t("토대나 바닥 위에 깔아야 합니다")
 	if col is StructurePiece:
 		if not StructureDB.piece_class(col.type) in ["foundation", "floor"] or normal.y < 0.9:
 			return L.t("토대·바닥 위나 평평한 땅에 놓아야 합니다")

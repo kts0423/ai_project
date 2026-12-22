@@ -101,7 +101,8 @@ func piece_desc(type: String) -> String:
 	if type == CONVEYOR:
 		return L.t(str(MachineDB.conveyor.get("desc", "")))
 	var d: Dictionary = MachineDB.get_def(type) if piece_class(type) == "machine" else pieces.get(type, {})
-	return L.t(str(d["desc"])) if d.has("desc") else ""
+	var text := L.t(str(d["desc"])) if d.has("desc") else ""
+	return text + (L.t(" · 아늑함 +%d") % int(d["comfort"]) if d.has("comfort") else "")
 
 
 func piece_class(type: String) -> String:
@@ -199,6 +200,8 @@ func query_solids(type: String) -> Array:
 	if piece_class(type) == "machine":
 		# 아래 0.45m는 비움(바닥·완만한 경사와 닿지 않게)
 		var sz := MachineDB.size_of(type)
+		if bool(MachineDB.get_def(type).get("flat", false)):  # 까는 것: 바닥에 바로 붙은 얇은 판
+			return [PieceShapes.box(Vector3(sz.x - 0.1, 0.02, sz.z - 0.1), Vector3(0, 0.02, 0))]
 		var h := maxf(sz.y - 0.5, 0.2)
 		return [PieceShapes.box(Vector3(maxf(sz.x - 0.1, 0.2), h, maxf(sz.z - 0.1, 0.2)), Vector3(0, 0.45 + h * 0.5, 0))]
 	return PieceShapes.query_solids(type, piece_class(type))

@@ -38,6 +38,9 @@ var last_upset := false
 var fractures: Dictionary = {}
 ## 진통제가 듣는 남은 시간(초)
 var numb_left := 0.0
+## 지금 있는 곳의 아늑함 0~100(Player가 적는다)과, 푹 쉰 효과가 남은 시간(초)
+var comfort := 0.0
+var rested := 0.0
 ## 배탈·골절 확률 굴림(시험은 seed를 정해 결과를 고정)
 var rng := RandomNumberGenerator.new()
 
@@ -102,7 +105,11 @@ func tick(delta: float, sprinting: bool, ambient_c: float = 20.0, wet: float = 0
 		thirst_rate *= _c("temperature", "heat_thirst_multiplier")
 	hunger = maxf(0.0, hunger - hunger_rate * delta)
 	thirst = maxf(0.0, thirst - thirst_rate * delta)
-	fatigue = minf(max_of("fatigue"), fatigue + _c("fatigue", "per_sec") * (_c("fatigue", "sprint_multiplier") if sprinting else 1.0) * delta)
+	var tiring := _c("fatigue", "per_sec") * (_c("fatigue", "sprint_multiplier") if sprinting else 1.0)
+	if rested > 0.0:
+		tiring *= _c("comfort", "rested_fatigue")
+	fatigue = clampf(fatigue + (tiring * (1.0 - coziness()) - _c("comfort", "rest") * coziness()) * delta, 0.0, max_of("fatigue"))
+	_update_rested(delta)
 	_grow_infection(delta)
 	numb_left = maxf(0.0, numb_left - delta)
 	if not sprinting:  # 다친 다리로 뛰는 동안에는 낫지 않는다
@@ -115,6 +122,8 @@ func tick(delta: float, sprinting: bool, ambient_c: float = 20.0, wet: float = 0
 		_stamina_regen_wait = maxf(0.0, _stamina_regen_wait - delta)
 	else:
 		var regen := _c("stamina", "regen_per_sec")
+		if rested > 0.0:
+			regen *= _c("comfort", "rested_stamina")
 		if is_thirsty():
 			regen *= _c("thirst", "low_stamina_regen_multiplier")
 		if is_cold():
@@ -128,6 +137,26 @@ func tick(delta: float, sprinting: bool, ambient_c: float = 20.0, wet: float = 0
 		stamina = minf(max_of("stamina"), stamina + regen * delta)
 	_health_step(delta)
 	changed.emit()
+
+
+## 아늑함이 몸에 주는 힘 0~1. 침대 하나만 놓인 곳처럼 home보다 낮으면 0.
+func coziness() -> float:
+	return clampf(comfort / _c("comfort", "max"), 0.0, 1.0) if is_home() else 0.0
+
+
+## 아늑한 집에 있는가(푹 쉼이 줄지 않고 쌓인다).
+func is_home() -> bool:
+	return comfort >= _c("comfort", "home")
+
+
+## 푹 쉼: 아늑한 집에서 쌓이고, 나가 있는 동안 줄어든다.
+func _update_rested(delta: float) -> void:
+	if is_home():
+		var cap := _c("comfort", "rested_max") * coziness()
+		if rested < cap:
+			rested = minf(cap, rested + _c("comfort", "fill") * delta)
+	else:
+		rested = maxf(0.0, rested - delta)
 
 
 ## 체력 감소(굶주림·탈수·출혈·저체온·감염) 또는 자연 회복.
@@ -145,7 +174,7 @@ func _health_step(delta: float) -> void:
 	if dmg > 0.0:
 		_apply_damage(dmg * delta)
 	elif can_regen_health():
-		health = minf(max_of("health"), health + _c("health", "regen_per_sec") * delta)
+		health = minf(max_of("health"), health + _c("health", "regen_per_sec") * (1.0 + _c("comfort", "health_regen") * coziness()) * delta)
 
 
 ## 자연 회복 조건: 배·목이 충분하고, 열이 없고, 기진맥진하지 않음.
@@ -179,7 +208,8 @@ func sleep_tick(delta: float, ambient_c: float = 20.0) -> void:
 	_update_body_temp(delta, false, ambient_c, 0.0)
 	hunger = maxf(0.0, hunger - _c("hunger", "decay_per_sec") * _c("fatigue", "sleep_hunger_multiplier") * delta)
 	thirst = maxf(0.0, thirst - _c("thirst", "decay_per_sec") * _c("fatigue", "sleep_thirst_multiplier") * delta)
-	fatigue = maxf(0.0, fatigue - _c("fatigue", "sleep_recover_per_sec") * delta)
+	fatigue = maxf(0.0, fatigue - _c("fatigue", "sleep_recover_per_sec") * (1.0 + _c("comfort", "sleep") * coziness()) * delta)
+	_update_rested(delta)
 	_grow_infection(delta)
 	numb_left = maxf(0.0, numb_left - delta)
 	_knit(delta * _c("injury", "sleep_heal_multiplier"))
@@ -464,7 +494,7 @@ func _die() -> void:
 func to_dict() -> Dictionary:
 	return {"health": health, "hunger": hunger, "thirst": thirst, "stamina": stamina, "body_temp": body_temp, "bleeding": bleeding, "dead": dead,
 		"infection": infection, "fatigue": fatigue, "fractures": fractures.duplicate(true), "numb": numb_left,
-		"immune": immune_left}
+		"immune": immune_left, "rested": rested}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -476,6 +506,7 @@ func from_dict(d: Dictionary) -> void:
 	bleeding = bool(d.get("bleeding", false))
 	infection = clampf(float(d.get("infection", 0.0)), 0.0, max_of("infection"))  # 예전 저장은 0
 	immune_left = maxf(0.0, float(d.get("immune", 0.0)))
+	rested = clampf(float(d.get("rested", 0.0)), 0.0, _c("comfort", "rested_max"))
 	fatigue = clampf(float(d.get("fatigue", 0.0)), 0.0, max_of("fatigue"))
 	numb_left = maxf(0.0, float(d.get("numb", 0.0)))
 	fractures = {}

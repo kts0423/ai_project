@@ -37,7 +37,7 @@
 		},
 		"light": {
 			"name": "전등", "desc": "어두워지면 저절로 켜지는 등", "size": [0.3, 2.3, 0.3], "color": "#8a9298",
-			"power_in": 5, "light": {"range": 11.0, "energy": 2.2}, "wire_y": 2.0
+			"power_in": 5, "light": {"range": 11.0, "energy": 2.2}, "comfort": 4, "wire_y": 2.0
 		},
 		"door_opener": {
 			"name": "자동문 장치", "desc": "가까운 문을 사람이 오면 열고 지나가면 닫음", "size": [0.3, 1.25, 0.24], "color": "#d29e33",
@@ -130,7 +130,7 @@
 		"campfire": {
 			"name": "모닥불", "desc": "나무를 태워 몸을 녹이고 음식을 익힘", "size": [1.2, 0.45, 1.2], "color": "#4a3c30",
 			"station": "campfire", "fuel": {"wood": 40.0}, "buffer": 20,
-			"warmth_radius": 5.0, "warmth_c": 18.0
+			"warmth_radius": 5.0, "warmth_c": 18.0, "comfort": 6
 		},
 		"furnace": {
 			"name": "돌 화로", "desc": "나무나 숯을 태워 광석을 녹임. 전기 없이 되지만 제련기보다 느림", "size": [1.4, 1.7, 1.4], "color": "#77736b",
@@ -151,8 +151,33 @@
 				"water": {"rain_water": 360.0, "river_water": 360.0, "boiled_water": 360.0, "water_bottle": 360.0}, "water_max": 720.0},
 			"buffer": 20
 		},
+		"chair": {
+			"coat": "timber", "name": "의자", "desc": "앉아 쉬는 자리", "size": [0.55, 0.95, 0.55], "color": "#7a5a35", "decor": true, "comfort": 10
+		},
+		"table": {
+			"coat": "timber", "name": "탁자", "desc": "밥 먹고 지도를 펴는 자리", "size": [1.5, 0.78, 0.9], "color": "#7a5a35", "decor": true, "comfort": 10
+		},
+		"rug": {
+			"coat": "cloth", "name": "양탄자", "desc": "바닥에 까는 천. 위에 가구를 놓을 수 있음", "size": [2.2, 0.03, 1.5], "color": "#7d3b34", "decor": true, "flat": true, "comfort": 10
+		},
+		"shelf": {
+			"coat": "timber", "name": "선반장", "desc": "물건 150개를 올려 두는 선반", "size": [1.4, 1.9, 0.42], "color": "#7a5a35", "capacity": 150, "comfort": 8
+		},
+		"planter": {
+			"name": "화분", "desc": "푸른 잎이 있는 화분", "size": [0.5, 0.9, 0.5], "color": "#8a5a3c", "decor": true, "comfort": 6
+		},
+		"lantern": {
+			"name": "촛대", "desc": "전기 없이 어두워지면 켜지는 촛불", "size": [0.4, 1.35, 0.4], "color": "#3a3632", "decor": true, "light": {"range": 6.5, "energy": 1.3}, "comfort": 8
+		},
+		"sofa": {
+			"coat": "cloth", "name": "소파", "desc": "가죽과 천을 씌운 긴 의자", "size": [1.95, 0.85, 0.85], "color": "#6b5038", "decor": true, "comfort": 14
+		},
+		"fireplace": {
+			"name": "벽난로", "desc": "집 안을 데우고 음식도 익히는 돌 난로", "size": [1.5, 1.35, 0.7], "color": "#77736b",
+			"station": "campfire", "fuel": {"wood": 60.0, "charcoal": 90.0}, "buffer": 30, "warmth_radius": 7.0, "warmth_c": 20.0, "comfort": 20
+		},
 		"bed": {
-			"coat": "timber", "name": "침대", "desc": "자면서 피로를 풂",
+			"coat": "timber", "comfort": 10, "name": "침대", "desc": "자면서 피로를 풂",
 			"size": [1.1, 0.5, 2.1],
 			"color": "#6b4f33",
 			"bed": true

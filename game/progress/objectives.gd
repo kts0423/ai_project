@@ -5,7 +5,7 @@ class_name Objectives
 extends Node
 
 const DEFAULT_PATH := "res://data/objectives.json"
-const KINDS := ["have_item", "crafted", "equipped", "looted", "built", "researched", "tier"]
+const KINDS := ["have_item", "crafted", "equipped", "looted", "built", "researched", "tier", "comfort"]
 
 const V33_PLAN_STEP := 4
 const V59_COUNT := 10  # v0.59까지의 저장은 첫날 목표 10개가 전부였다
@@ -49,6 +49,8 @@ func _ready() -> void:
 	EventBus.structure_built.connect(func(t: String) -> void: _on_event("built", t))
 	EventBus.tech_unlocked.connect(func(t: String) -> void: _on_event("researched", t))
 	EventBus.structure_upgraded.connect(_on_upgraded)
+	EventBus.came_home.connect(func(_c: float) -> void: _on_comfort())
+	EventBus.structure_built.connect(func(_t: String) -> void: _on_comfort())
 
 
 func start_new() -> void:
@@ -78,6 +80,8 @@ func display_text() -> String:
 	match str(o["kind"]):
 		"have_item":
 			text += " (%d/%d)" % [mini(_count(str(o["item"])), int(o["count"])), int(o["count"])]
+		"comfort":
+			text += " (%d/%d)" % [mini(_comfort(), int(o["count"])), int(o["count"])]
 		"tier":
 			text += " (%d/%d)" % [mini(_tier_count(str(o["tier"])), int(o["count"])), int(o["count"])]
 	return text + "\n" + InputSetup.fill_keys(L.t(str(o.get("hint", ""))))
@@ -170,9 +174,25 @@ func _already_done(o: Dictionary) -> bool:
 			return p.tech.enabled and p.tech.unlocked.size() > TechDB.start_techs().size()
 		"built":
 			return _is_built(str(o["type"]))
+		"comfort":
+			return _comfort() >= int(o["count"])
 		"tier":
 			return _tier_count(str(o["tier"])) >= int(o["count"])
 	return false
+
+
+func _comfort() -> int:
+	var p := _player()
+	return roundi(p.stats.comfort) if p != null else 0
+
+
+## 가구를 놓았거나 집에 들어왔을 때 아늑함을 다시 보여 준다.
+func _on_comfort() -> void:
+	if str(current().get("kind", "")) != "comfort":
+		return
+	_player().refresh_comfort()
+	_check_state()
+	EventBus.objective_changed.emit()
 
 
 ## 등급을 올릴 때마다: 다 채웠으면 넘어가고, 아니면 개수를 다시 보여 준다.

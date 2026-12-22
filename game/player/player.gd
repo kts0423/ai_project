@@ -58,6 +58,8 @@ var tech := TechState.new()
 ## 새 게임 첫 목표 안내
 var objectives: Objectives
 var spawn_position := Vector3.ZERO
+const COMFORT_SCAN_SEC := 0.5
+var _comfort_wait := 0.0
 var home_bed := 0  # 쓰러지면 일어날 침대의 건축물 번호(0 = 정하지 않음)
 var build: BuildMode
 ## 장착한 무기·도구 아이템 id. 빈 문자열이면 맨손.
@@ -330,6 +332,7 @@ func _physics_process(delta: float) -> void:
 
 	var moving := Vector2(velocity.x, velocity.z).length() > 0.5
 	var wet := wetness()
+	_update_comfort(delta)
 	stats.tick(delta, is_sprinting and moving, felt_temperature(wet), wet)
 
 	if global_position.y < FALL_RESPAWN_Y:
@@ -344,6 +347,7 @@ func _ride(input_dir: Vector2, delta: float) -> void:
 	_jump_requested = false
 	_air_time = 0.0
 	_update_view_bob(delta)
+	_update_comfort(delta)
 	stats.tick(delta, false, felt_temperature(0.0), 0.0)
 	_update_focus()
 
@@ -367,6 +371,7 @@ func _ride_horse(input_dir: Vector2, gallop: bool, delta: float) -> void:
 	camera.position = _camera_base + Vector3(0, bob_offset, 0)
 	view_model.set_bob(Vector3(0, bob_offset * 0.4, 0))
 	var wet := wetness()
+	_update_comfort(delta)
 	stats.tick(delta, false, felt_temperature(wet), wet)
 	_update_focus()
 
@@ -875,6 +880,22 @@ func equipped_durability() -> Array:
 func warmth() -> float:
 	var fs := get_tree().get_first_node_in_group("factory_system") as FactorySystem
 	return fs.warmth_at(global_position) if fs != null else 0.0
+
+
+## 둘레 가구의 아늑함(0.5초마다 다시 셈).
+func _update_comfort(delta: float) -> void:
+	_comfort_wait -= delta
+	if _comfort_wait <= 0.0:
+		_comfort_wait = COMFORT_SCAN_SEC
+		refresh_comfort()
+
+
+func refresh_comfort() -> void:
+	var fs := get_tree().get_first_node_in_group("factory_system") as FactorySystem
+	var before := stats.is_home()
+	stats.comfort = fs.comfort_at(global_position, is_sheltered()) if fs != null and mount == null and riding == null else 0.0
+	if stats.is_home() and not before:
+		EventBus.came_home.emit(stats.comfort)
 
 
 ## 서 있는 곳의 기온(°C): 하루 기온·날씨 + 높은 산의 추위 - 찬물.

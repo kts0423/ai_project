@@ -49,6 +49,7 @@ var _farm_look: Dictionary = {}  # piece id -> 마지막 모습 키
 var _power_look_left := 0.0
 var _door_left := 0.0
 var guards := GuardSystem.new()
+var _comfort_cfg: Dictionary = {}
 var _elapsed := 0.0  # 계산한 시간의 합(초)
 var _hit_at: Dictionary = {}  # 건축물 id -> 마지막으로 맞은 _elapsed
 var _doors: Dictionary = {}  # 자동문 장치 piece id -> 가까운 문 piece id 목록
@@ -586,7 +587,7 @@ func _update_power_looks() -> void:
 			"door_opener":
 				var opened := (_doors.get(id, []) as Array).any(func(d: int) -> bool: return _door_near.has(d))
 				look.set_eye(m.status == "watching", opened)
-			"light":
+			"light", "lantern":
 				lamps.append([p.global_position.distance_squared_to(eye), m, look])
 	lamps.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	var real := 0
@@ -1049,6 +1050,25 @@ func warmth_at(pos: Vector3) -> float:
 		var k := clampf((r - d) / (r * 0.6), 0.0, 1.0)  # 반경의 40% 안쪽은 최대
 		best = maxf(best, float(m.def.get("warmth_c", 0.0)) * k)
 	return best
+
+
+## 이 자리의 아늑함 0~100: 둘레의 서로 다른 가구 값을 더한다(같은 것을 여러 개 놓아도 한 번). 불과 등은 켜져 있을 때만.
+func comfort_at(pos: Vector3, sheltered := true) -> float:
+	var c: Dictionary = DataFiles.load_dict(SurvivalStats.CONFIG_PATH)["comfort"] if _comfort_cfg.is_empty() else _comfort_cfg
+	_comfort_cfg = c
+	var seen := {}
+	var sum := 0.0
+	for m: FactorySim.Machine in sim.machines.values():
+		var v := float(m.def.get("comfort", 0.0))
+		if v <= 0.0 or seen.has(m.type) or absf(pos.y - m.pos.y) > float(c["height"]) or Vector2(pos.x - m.pos.x, pos.z - m.pos.z).length() > float(c["radius"]):
+			continue
+		if sim.is_burner(m) and not sim.is_burning(m):
+			continue
+		if m.def.has("light") and m.def.has("power_in") and not (m.enabled and m.power > 0.0):
+			continue
+		seen[m.type] = true
+		sum += v
+	return minf(float(c["max"]), sum * (1.0 if sheltered else float(c["outdoors"])))
 
 
 ## pos에서 range_m 안에 있는 가장 좋은 작업대. 없으면 null.

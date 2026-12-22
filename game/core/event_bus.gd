@@ -34,6 +34,8 @@ signal item_crafted(recipe_id: String)
 signal structure_built(type: String)
 ## 건축물 등급을 올림
 signal structure_upgraded(piece: Node)
+## 아늑한 집에 들어섬(아늑함 0~100)
+signal came_home(comfort: float)
 signal container_looted
 ## 첫 목표 안내가 바뀜(HUD).
 signal objective_changed

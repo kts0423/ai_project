@@ -153,7 +153,7 @@ func test_growth_objectives_track_real_base() -> void:
 	player.tech.start_new()
 	player.objectives.start_new()
 	var obj := player.objectives
-	obj.from_dict({"active": true, "step": 14, "id": "stone_base"})
+	obj.from_dict({"active": true, "step": 15, "id": "stone_base"})
 	var walls: Array = []
 	for i in 9:
 		walls.append(bs.place("foundation", Transform3D(Basis(), Vector3(i * 3.0 - 30, 0.3, -20)), 1.0, "wood"))

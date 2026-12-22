@@ -1,4 +1,4 @@
-## 단계가 오른 작업대와 새 기계의 겉모습. 단순한 조각을 StructurePiece에 붙인다(앞 = -Z, 지을 때 플레이어 쪽).
+## 가구, 단계가 오른 작업대, 새 기계의 겉모습. 단순한 조각을 StructurePiece에 붙인다(앞 = -Z, 지을 때 플레이어 쪽).
 class_name HomeLook
 extends RefCounted
 
@@ -79,6 +79,13 @@ static func build(piece: StructurePiece, type: String, sz: Vector3) -> bool:
 		"ore_drill": fill = _ore_drill.bind(sz)
 		"stove": fill = _stove.bind(sz)
 		"storage_big": fill = _big_storage.bind(sz)
+		"chair": fill = _chair.bind(sz)
+		"table": fill = _table.bind(sz)
+		"rug": fill = _rug.bind(sz)
+		"shelf": fill = _shelf.bind(sz)
+		"planter": fill = _planter.bind(sz)
+		"sofa": fill = _sofa.bind(sz)
+		"fireplace": fill = _fireplace.bind(sz)
 		_: return false
 	_show(piece, type, fill)
 	if piece.grounded:  # 경사진 땅에서 바닥 틈이 보이지 않게
@@ -213,3 +220,155 @@ static func _big_storage(p: Batch, sz: Vector3) -> void:
 			_box(p, Vector3(sz.x, 0.09, 0.09), _at(0, y, z * (sz.z * 0.5 - 0.045)), DARK)
 	_box(p, Vector3(sz.x - 0.02, 0.05, sz.z - 0.02), _at(0, sz.y - 0.01, 0), DARK)
 	_box(p, Vector3(0.34, 0.2, 0.012), _at(-sz.x * 0.28, sz.y * 0.74, front - 0.018), Color(0.8, 0.76, 0.62))
+
+
+# ---------------------------------------------------------------- 가구
+
+## 의자: 앞다리 둘과 등받이까지 이어진 뒷다리 둘, 살 셋, 방석.
+static func _chair(p: Batch, sz: Vector3) -> void:
+	var x := sz.x * 0.5 - 0.05
+	var z := sz.z * 0.5 - 0.05
+	for s: float in [-1.0, 1.0]:
+		_box(p, Vector3(0.045, 0.44, 0.045), _at(s * x, 0.22, -z), WOOD, "timber")
+		_box(p, Vector3(0.045, 0.46, 0.045), _at(s * x, 0.23, z), WOOD, "timber")
+		_box(p, Vector3(0.04, 0.52, 0.035), _at(s * x, 0.7, z + 0.035, Basis(Vector3.RIGHT, 0.14)), WOOD, "timber")
+		_box(p, Vector3(0.03, 0.03, sz.z - 0.12), _at(s * x, 0.17, 0), WOOD.darkened(0.15), "timber")
+	_box(p, Vector3(sz.x, 0.04, sz.z - 0.02), _at(0, 0.45, 0), WOOD.lightened(0.05), "timber")
+	_box(p, Vector3(sz.x - 0.08, 0.045, sz.z - 0.12), _at(0, 0.485, -0.01), Color(0.45, 0.2, 0.17), "cloth")
+	for y: float in [0.62, 0.75, 0.9]:
+		_box(p, Vector3(sz.x - 0.08, 0.075, 0.022), _at(0, y, z + 0.02 + (y - 0.45) * 0.14, Basis(Vector3.RIGHT, 0.14)), WOOD.lightened(0.05), "timber")
+
+
+## 탁자: 널 다섯 장 상판, 치마 널, 다리 넷. 위에 접시와 잔.
+static func _table(p: Batch, sz: Vector3) -> void:
+	for i in 5:
+		var w := sz.z / 5.0
+		_box(p, Vector3(sz.x, 0.045, w - 0.008), _at(0, sz.y - 0.022, -sz.z * 0.5 + w * (i + 0.5)), WOOD.lightened(0.04 * (i % 3)), "timber")
+	for sx: float in [-1.0, 1.0]:
+		_box(p, Vector3(0.03, 0.09, sz.z - 0.16), _at(sx * (sz.x * 0.5 - 0.09), sz.y - 0.09, 0), WOOD.darkened(0.2), "timber")
+		_box(p, Vector3(sz.x - 0.18, 0.09, 0.03), _at(0, sz.y - 0.09, sx * (sz.z * 0.5 - 0.09)), WOOD.darkened(0.2), "timber")
+		for sz2: float in [-1.0, 1.0]:
+			_box(p, Vector3(0.07, sz.y - 0.05, 0.07), _at(sx * (sz.x * 0.5 - 0.09), (sz.y - 0.05) * 0.5, sz2 * (sz.z * 0.5 - 0.09)), WOOD.darkened(0.1), "timber")
+	var tin := Color(0.62, 0.64, 0.63)
+	for e: Array in [[-0.38, -0.18], [0.36, 0.14]]:
+		_rod(p, 0.12, 0.08, 0.018, _at(e[0], sz.y + 0.01, e[1]), tin, "paint", 18)
+		_rod(p, 0.035, 0.03, 0.09, _at(float(e[0]) + 0.19, sz.y + 0.045, float(e[1]) - 0.05), Color(0.33, 0.42, 0.45), "paint", 12)
+	_rod(p, 0.09, 0.06, 0.07, _at(0.02, sz.y + 0.035, 0.05), WOOD.darkened(0.1), "timber", 16)
+	for a in 4:
+		var apple := SphereMesh.new()
+		apple.radius = 0.034
+		apple.height = 0.062
+		apple.radial_segments = 10
+		apple.rings = 5
+		p.put(apple, _at(0.02 + cos(a * 1.57) * 0.036, sz.y + 0.085 + 0.012 * (a % 2), 0.05 + sin(a * 1.57) * 0.036), _mat(Color(0.5, 0.42, 0.24), ""))
+
+
+## 양탄자: 띠무늬 천과 양 끝 술.
+static func _rug(p: Batch, sz: Vector3) -> void:
+	var red := Color(0.42, 0.13, 0.11)
+	var sand := Color(0.72, 0.6, 0.42)
+	var navy := Color(0.14, 0.17, 0.26)
+	_box(p, Vector3(sz.x - 0.1, 0.016, sz.z), _at(0, 0.008, 0), red, "cloth")
+	for s: float in [-1.0, 1.0]:
+		_box(p, Vector3(0.08, 0.004, sz.z - 0.12), _at(s * (sz.x * 0.5 - 0.16), 0.017, 0), sand, "cloth")
+		_box(p, Vector3(sz.x - 0.32, 0.004, 0.06), _at(0, 0.017, s * (sz.z * 0.5 - 0.09)), sand, "cloth")
+		_box(p, Vector3(0.16, 0.004, sz.z - 0.36), _at(s * (sz.x * 0.5 - 0.36), 0.017, 0), navy, "cloth")
+		for i in 24:
+			_box(p, Vector3(0.05, 0.006, 0.02), _at(s * (sz.x * 0.5 - 0.025), 0.004, -sz.z * 0.5 + 0.04 + i * (sz.z - 0.08) / 23.0), sand, "")
+	var turn := Basis(Vector3.UP, PI * 0.25)
+	for i in 3:  # 가운데 마름모
+		var x := (i - 1) * 0.42
+		_box(p, Vector3(0.28, 0.004, 0.28), _at(x, 0.0175, 0, turn), navy if i != 1 else sand, "cloth")
+		_box(p, Vector3(0.16, 0.004, 0.16), _at(x, 0.0195, 0, turn), sand if i != 1 else red, "cloth")
+
+
+## 선반장: 칸 넷에 병과 통조림, 책, 상자가 얹혀 있다.
+static func _shelf(p: Batch, sz: Vector3) -> void:
+	var back := sz.z * 0.5
+	for s: float in [-1.0, 1.0]:
+		_box(p, Vector3(0.05, sz.y, sz.z), _at(s * (sz.x * 0.5 - 0.025), sz.y * 0.5, 0), WOOD, "timber")
+	_box(p, Vector3(sz.x - 0.06, sz.y - 0.04, 0.02), _at(0, sz.y * 0.5, back - 0.012), WOOD.darkened(0.3), "timber")
+	for y: float in [0.1, 0.55, 1.0, 1.45, sz.y - 0.02]:
+		_box(p, Vector3(sz.x - 0.06, 0.035, sz.z - 0.02), _at(0, y, 0), WOOD.lightened(0.05), "timber")
+	var books := [Color(0.45, 0.16, 0.14), Color(0.18, 0.28, 0.36), Color(0.33, 0.36, 0.2), Color(0.55, 0.45, 0.28), Color(0.25, 0.2, 0.24)]
+	for i in 11:
+		var h := 0.24 + 0.05 * ((i * 7) % 3)
+		_box(p, Vector3(0.042, h, 0.2), _at(-0.58 + i * 0.05, 1.018 + h * 0.5, 0.0), books[(i * 3) % 5], "")
+	for i in 5:
+		_rod(p, 0.045, 0.045, 0.13, _at(0.12 + i * 0.12, 1.083, -0.04 + 0.05 * (i % 2)), [Color(0.6, 0.2, 0.15), Color(0.62, 0.62, 0.58), Color(0.7, 0.55, 0.2)][i % 3], "paint", 14)
+	for i in 6:
+		_rod(p, 0.04, 0.045, 0.19, _at(-0.52 + i * 0.14, 1.565, 0.02 * (i % 2)), [Color(0.24, 0.36, 0.25), Color(0.42, 0.27, 0.13), Color(0.55, 0.62, 0.6)][i % 3], "", 12)
+		_rod(p, 0.014, 0.03, 0.08, _at(-0.52 + i * 0.14, 1.69, 0.02 * (i % 2)), [Color(0.24, 0.36, 0.25), Color(0.42, 0.27, 0.13), Color(0.55, 0.62, 0.6)][i % 3], "", 10)
+	_box(p, Vector3(0.42, 0.28, 0.3), _at(-0.38, 0.71, 0), Color(0.55, 0.42, 0.27), "timber")
+	_box(p, Vector3(0.44, 0.03, 0.32), _at(-0.38, 0.85, 0), Color(0.42, 0.31, 0.2), "timber")
+	for i in 3:  # 개어 놓은 천
+		_box(p, Vector3(0.42, 0.075, 0.28), _at(0.3, 0.61 + i * 0.077, 0, Basis(Vector3.UP, 0.04 * (i - 1))), [Color(0.4, 0.44, 0.36), Color(0.6, 0.54, 0.44), Color(0.35, 0.26, 0.24)][i], "cloth")
+	_rod(p, 0.15, 0.13, 0.3, _at(0.34, 0.27, 0), Color(0.4, 0.42, 0.42), "paint", 16)
+	_box(p, Vector3(0.5, 0.26, 0.3), _at(-0.3, 0.25, 0), Color(0.33, 0.37, 0.3))
+
+
+## 화분: 질그릇과 흙, 휘어진 넓은 잎.
+static func _planter(p: Batch, _sz: Vector3) -> void:
+	var clay := Color(0.55, 0.3, 0.19)
+	_rod(p, 0.2, 0.14, 0.32, _at(0, 0.18, 0), clay, "", 18)
+	_rod(p, 0.225, 0.215, 0.06, _at(0, 0.35, 0), clay.darkened(0.12), "", 18)
+	_rod(p, 0.17, 0.16, 0.03, _at(0, 0.03, 0), clay.darkened(0.25), "", 18)
+	_rod(p, 0.19, 0.19, 0.01, _at(0, 0.376, 0), Color(0.16, 0.11, 0.08), "", 16)
+	for i in 14:  # 잎: 세 마디로 휘어 내린다
+		var turn := Basis(Vector3.UP, i * 2.4)
+		var lean := 0.18 + 0.055 * (i % 7)
+		var green := Color(0.16, 0.3 + 0.035 * (i % 4), 0.12)
+		var at := Vector3(0, 0.37, 0)
+		for k in 4:
+			var tilt := turn * Basis(Vector3.RIGHT, lean + k * 0.3)
+			var length := 0.19 - k * 0.022
+			_box(p, Vector3([0.03, 0.06, 0.055, 0.025][k], length, 0.006), Transform3D(tilt, at + tilt.y * length * 0.5), green.lightened(0.04 * k), "")
+			at += tilt.y * length * 0.95
+
+
+## 소파: 가죽 몸통, 방석 셋, 팔걸이, 걸쳐 놓은 담요와 쿠션.
+static func _sofa(p: Batch, sz: Vector3) -> void:
+	var hide := Color(0.36, 0.22, 0.13)
+	var z := sz.z * 0.5
+	for sx: float in [-1.0, 1.0]:
+		for k: float in [-1.0, 1.0]:
+			_box(p, Vector3(0.06, 0.12, 0.06), _at(sx * (sz.x * 0.5 - 0.09), 0.06, k * (z - 0.09)), WOOD.darkened(0.4), "timber")
+		_box(p, Vector3(0.2, 0.44, sz.z), _at(sx * (sz.x * 0.5 - 0.1), 0.34, 0), hide, "cloth")
+		_rod(p, 0.115, 0.115, sz.z, _at(sx * (sz.x * 0.5 - 0.1), 0.56, 0, Basis(Vector3.RIGHT, PI * 0.5)), hide.lightened(0.04), "cloth", 16)
+	_box(p, Vector3(sz.x - 0.38, 0.22, sz.z - 0.04), _at(0, 0.23, 0), hide.darkened(0.15), "cloth")
+	_box(p, Vector3(sz.x - 0.36, 0.52, 0.2), _at(0, 0.6, z - 0.12, Basis(Vector3.RIGHT, 0.1)), hide.darkened(0.08), "cloth")
+	var w := (sz.x - 0.42) / 3.0
+	for i in 3:
+		_box(p, Vector3(w - 0.015, 0.13, sz.z - 0.27), _at((i - 1) * w, 0.405, -0.09), hide.lightened(0.05), "cloth")
+		_box(p, Vector3(w - 0.02, 0.38, 0.11), _at((i - 1) * w, 0.65, z - 0.25, Basis(Vector3.RIGHT, 0.16)), hide.lightened(0.03), "cloth")
+	_box(p, Vector3(0.34, 0.32, 0.12), _at(-0.52, 0.62, -0.02, Basis(Vector3.UP, 0.4) * Basis(Vector3.RIGHT, 0.4)), Color(0.62, 0.42, 0.17), "cloth")
+	_box(p, Vector3(0.42, 0.02, 0.62), _at(0.5, 0.48, -0.1), Color(0.3, 0.38, 0.34), "cloth")
+	_box(p, Vector3(0.42, 0.26, 0.02), _at(0.5, 0.36, -z + 0.005), Color(0.3, 0.38, 0.34), "cloth")
+
+
+## 벽난로: 돌 몸통과 아궁이, 나무 선반, 위로 좁아지는 굴뚝(높이 2.7m).
+static func _fireplace(p: Batch, sz: Vector3) -> void:
+	var stone := SurfaceMaterials.get_material("stone_wall", 0.12)
+	var trim := SurfaceMaterials.get_material("stone_trim", 0.2)
+	var put := func(size: Vector3, at: Transform3D, mat: Material) -> void:
+		var b := BoxMesh.new()
+		b.size = size
+		p.put(b, at, mat)
+	var z := sz.z * 0.5
+	for s: float in [-1.0, 1.0]:
+		put.call(Vector3(0.36, sz.y - 0.1, sz.z), _at(s * (sz.x * 0.5 - 0.18), (sz.y - 0.1) * 0.5, 0), stone)
+	put.call(Vector3(sz.x - 0.7, 0.4, sz.z), _at(0, sz.y - 0.3, 0), stone)
+	put.call(Vector3(sz.x - 0.7, sz.y - 0.3, 0.12), _at(0, (sz.y - 0.3) * 0.5, z - 0.06), stone)
+	put.call(Vector3(sz.x + 0.1, 0.1, sz.z + 0.24), _at(0, 0.05, -0.1), trim)
+	put.call(Vector3(0.26, 0.2, 0.06), _at(0, sz.y - 0.42, -z - 0.02), trim)
+	_box(p, Vector3(sz.x - 0.72, sz.y - 0.55, 0.02), _at(0, 0.45, z - 0.13), Color(0.05, 0.045, 0.04), "")
+	_box(p, Vector3(sz.x + 0.16, 0.08, sz.z + 0.12), _at(0, sz.y - 0.05, -0.04), WOOD.darkened(0.2), "timber")
+	put.call(Vector3(0.95, 0.5, 0.52), _at(0, sz.y + 0.24, 0.08), stone)
+	put.call(Vector3(0.72, 0.9, 0.42), _at(0, sz.y + 0.9, 0.13), stone)
+	for i in 3:  # 장작
+		var turn := Basis(Vector3.UP, 0.5 * (i - 1)) * Basis(Vector3.BACK, PI * 0.5)
+		_rod(p, 0.055, 0.06, 0.52, _at(0, 0.16 + (0.09 if i == 1 else 0.0), -0.12 + 0.08 * (i - 1), turn), Color(0.2, 0.14, 0.1), "timber", 10)
+	# 선반 위 물건
+	_rod(p, 0.03, 0.03, 0.16, _at(-0.55, sz.y + 0.07, -0.12), Color(0.88, 0.83, 0.7), "", 10)
+	_box(p, Vector3(0.22, 0.17, 0.02), _at(0.5, sz.y + 0.07, -0.05, Basis(Vector3.RIGHT, 0.18)), WOOD, "timber")
+	_box(p, Vector3(0.17, 0.12, 0.022), _at(0.5, sz.y + 0.07, -0.053, Basis(Vector3.RIGHT, 0.18)), Color(0.48, 0.55, 0.5), "")

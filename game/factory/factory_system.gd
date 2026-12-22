@@ -48,6 +48,7 @@ var _farm_look_left := 0.0
 var _farm_look: Dictionary = {}  # piece id -> 마지막 모습 키
 var _power_look_left := 0.0
 var _door_left := 0.0
+var guards := GuardSystem.new()
 var _elapsed := 0.0  # 계산한 시간의 합(초)
 var _hit_at: Dictionary = {}  # 건축물 id -> 마지막으로 맞은 _elapsed
 var _doors: Dictionary = {}  # 자동문 장치 piece id -> 가까운 문 piece id 목록
@@ -122,6 +123,7 @@ func detach_machine(id: int) -> Dictionary:
 	_farm_look.erase(id)
 	_doors.erase(id)
 	_hit_at.erase(id)
+	guards.forget(id)
 	_wires_dirty = true
 	return r["contents"]
 
@@ -155,6 +157,7 @@ func _reset_from_pieces() -> void:
 	_farm_look.clear()
 	_doors.clear()
 	_hit_at.clear()
+	guards.clear()
 	_door_near.clear()
 	_sky_left = 0.0
 	_farm_look_left = 0.0
@@ -295,6 +298,8 @@ func advance(dt: float) -> void:
 		var m: FactorySim.Machine = sim.machines[id]
 		if m.def.has("light"):
 			m.wanted = dark
+	if dt >= 1.0:
+		guards.set_quiet(sim)
 	sim.tick(dt, solar_now(), rain_now(), wind_now())
 	_elapsed += dt
 	if _bs != null:
@@ -322,6 +327,7 @@ func _physics_process(delta: float) -> void:
 		update_cover()
 	advance(delta)
 	_update_turrets(delta)
+	guards.update(self, delta)
 	_door_left -= delta
 	if _door_left <= 0.0:
 		_update_doors(DOOR_SCAN_SEC)
@@ -476,6 +482,12 @@ func _update_power_looks() -> void:
 				look.set_wind(clampf(wind * m.site, 0.0, 1.0) if m.enabled else 0.0, toward)
 			"battery":
 				look.set_charge(sim.charge_ratio(m))
+			"electric_fence":
+				look.set_live(m.status == "live")
+			"sensor":
+				look.set_eye(m.status in ["watching", "detected"], m.status == "detected")
+			"alarm":
+				look.set_beacon(m.status == "ringing", guards.is_sounding(id))
 			"door_opener":
 				var opened := (_doors.get(id, []) as Array).any(func(d: int) -> bool: return _door_near.has(d))
 				look.set_eye(m.status == "watching", opened)
@@ -534,9 +546,9 @@ func _set_hum(p: StructurePiece, on: bool, sound: String, height: float) -> void
 
 static func lamp_color(status: String) -> Color:
 	match status:
-		"working", "ready", "listening", "growing", "collecting", "watching", "repairing", "charging", "full", "discharging":
+		"working", "ready", "listening", "growing", "collecting", "watching", "repairing", "live", "armed", "charging", "full", "discharging":
 			return Color(0.2, 0.9, 0.3)
-		"no_power", "no_fuel", "no_ammo", "empty", "no_door", "no_material":
+		"no_power", "no_fuel", "no_ammo", "empty", "no_door", "no_material", "detected", "ringing":
 			return Color(0.95, 0.2, 0.15)
 		"off", "":
 			return Color(0.3, 0.3, 0.3)
@@ -684,7 +696,7 @@ func panel_info(id: int, inv: Inventory, tech: TechState = null) -> Dictionary:
 		lines.append(L.t("상태: %s") % st)
 	var net := sim.network_of(m)
 	if net != null:
-		lines.append(L.t("전력망: 공급 %dW / 사용 %dW%s") % [roundi(net.supply), roundi(net.demand), "" if net.satisfaction >= 0.999 else L.t(" (부족 %d%%)") % roundi(net.satisfaction * 100.0)])
+		lines.append(L.t("전력망: 공급 %dW / 사용 %dW%s") % [roundi(net.supply), roundi(net.demand), "" if net.satisfaction >= 0.999 else L.t(" (부족 %d%%)") % roundi((1.0 - net.satisfaction) * 100.0)])
 		if net.capacity > 0.0:
 			lines.append(_storage_text(net))
 	if bool(m.def.get("wind", false)):
@@ -697,6 +709,13 @@ func panel_info(id: int, inv: Inventory, tech: TechState = null) -> Dictionary:
 		lines.append(L.t("햇빛과 바람에서 쓰고 남은 전기만 모읍니다"))
 	if m.def.has("door_opener"):
 		lines.append(L.t("맡은 문: %d개(%.1fm 안) · 전기가 끊기면 손으로 여닫습니다") % [(_doors.get(id, []) as Array).size(), float(m.def["door_opener"]["reach"])])
+	if m.def.has("sensor"):
+		lines.append(L.t("둘레 %dm 안의 좀비를 벽 너머로도 느낍니다. 같은 전력망의 경보기와 전기 울타리에 알립니다") % int(m.def["sensor"]["range"]))
+	if m.def.has("fence"):
+		lines.append(L.t("닿은 좀비에게 %.1f초마다 피해 %d, 잠깐 멈춤 · 사람은 다치지 않습니다") % [float(m.def["fence"]["every"]), int(m.def["fence"]["damage"])])
+		lines.append(L.t("같은 전력망에 센서가 있으면 좀비가 가까울 때만 켜져 전기를 아낍니다"))
+	if m.def.has("alarm"):
+		lines.append(L.t("센서가 좀비를 느끼면 방향과 수를 알리고 울립니다 · 소리는 %dm까지 좀비도 듣습니다") % int(m.def["alarm"]["noise"]))
 	if m.def.has("light"):
 		lines.append(L.t("어두워지면 저절로 켜집니다 · 밝히는 거리 %dm") % int(m.def["light"]["range"]))
 	if m.def.has("power_in"):
@@ -760,6 +779,8 @@ func panel_info(id: int, inv: Inventory, tech: TechState = null) -> Dictionary:
 		var lack := Caretaker.missing(m, _bs)
 		if not lack.is_empty():
 			lines.append(L.t("더 필요한 재료: %s") % _items_text(lack))
+	if m.def.has("sorter"):
+		_sorter_info(m, lines, actions)
 	if m.def.has("capacity"):
 		lines.append(L.t("보관: %d/%d") % [FactorySim._total(m.inputs), int(m.def["capacity"])])
 	else:
@@ -786,9 +807,40 @@ func panel_info(id: int, inv: Inventory, tech: TechState = null) -> Dictionary:
 			seen[item] = true
 			if sim.accepts(m, item) and sim.room_for(m, item) > 0:
 				actions.append({"label": L.t("넣기 ▶ %s (가진 것 %d)") % [ItemDB.get_display_name(item), inv.count_item(item)], "kind": "insert", "item": item})
-	if m.type != "power_pole" and not m.def.has("capacity"):
+	if m.type != "power_pole" and (not m.def.has("capacity") or m.def.has("caretaker")):
 		actions.append({"label": L.t("끄기") if m.enabled else L.t("켜기"), "kind": "toggle"})
 	return {"title": title, "lines": lines, "actions": actions}
+
+
+## 자원 분류기: 나가는 컨베이어마다 어디로 무엇을 보내는지와, 맡을 아이템 바꾸기.
+func _sorter_info(m: FactorySim.Machine, lines: PackedStringArray, actions: Array) -> void:
+	var ids := sim.links.keys()
+	ids.sort()
+	var choices := sim.filter_choices(m)
+	choices.insert(0, "")
+	var any := false
+	for lid: int in ids:
+		var l: FactorySim.Link = sim.links[lid]
+		if l.from_id != m.id:
+			continue
+		any = true
+		var to: FactorySim.Machine = sim.machines[l.to_id]
+		var where := L.t("%s쪽 %dm %s") % [GuardSystem.compass(to.pos - m.pos), roundi(l.length), MachineDB.machine_name(to.type)]
+		lines.append("%s ← %s" % [where, _filter_text(l.filter)])
+		var nxt := choices[(choices.find(l.filter) + 1) % choices.size()]
+		if nxt != l.filter:
+			var act := {"label": L.t("%s: %s 보내기") % [where, _filter_text(nxt)], "kind": "filter", "link": lid, "filter": nxt}
+			if not nxt.is_empty():
+				act["item"] = nxt
+			actions.append(act)
+	if not any:
+		lines.append(L.t("컨베이어로 들어온 것을 나가는 컨베이어마다 정한 아이템만 보냅니다. 나가는 컨베이어를 이어 주세요"))
+	elif choices.size() == 1:
+		lines.append(L.t("물건이 한 번 지나가면 컨베이어마다 맡길 아이템을 고를 수 있습니다"))
+
+
+static func _filter_text(item: String) -> String:
+	return L.t("나머지 모두") if item.is_empty() else ItemDB.get_display_name(item)
 
 
 ## 전력망의 배터리: 모은 정도와, 지금대로면 얼마나 버티는지(또는 언제 가득 차는지).
@@ -853,6 +905,7 @@ func load_state(d: Dictionary) -> void:
 				continue
 			var lid := create_link(a, b, int(e.get("id", 0)))
 			sim.apply_link_items(sim.links[lid], e.get("items", []))
+			sim.set_filter(sim.links[lid], str(e.get("filter", "")))
 	sim.next_link_id = maxi(sim.next_link_id, int(d.get("next_link_id", 1)))
 	_wires_dirty = true
 

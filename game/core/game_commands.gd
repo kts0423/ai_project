@@ -968,6 +968,15 @@ func request_machine_recipe(player: Node, piece: Node, recipe_id: String) -> boo
 	return true
 
 
+## 자원 분류기에서 나가는 컨베이어가 맡을 아이템("" = 나머지 모두).
+func request_sorter_filter(player: Node, piece: Node, link_id: int, item: String) -> bool:
+	var m := _machine_ok(player, piece)
+	if m == null:
+		return false
+	var l: FactorySim.Link = _factory().sim.links.get(link_id)
+	return l != null and l.from_id == m.id and _factory().sim.set_filter(l, item)
+
+
 func request_machine_toggle(player: Node, piece: Node) -> bool:
 	var m := _machine_ok(player, piece)
 	if m == null:

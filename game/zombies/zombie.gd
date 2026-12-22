@@ -50,6 +50,8 @@ var bash_target: StructurePiece
 var bash_hits := 0
 var _blocked_time := 0.0
 var _stall_time := 0.0
+## 감전: 남은 시간 동안 그 자리에 굳는다
+var stun_left := 0.0
 var _push_left := -1.0  # 길이 끊긴 목표로 곧장 밀고 가는 남은 시간(-1 = 아직 시작 안 함)
 ## 습격 좀비: 플레이어 위치를 계속 알고 찾아온다
 var hunting := false
@@ -178,6 +180,7 @@ func activate(p_type: String, pos: Vector3, seed_value: int = 0) -> void:
 	exploded = false
 	bash_target = null
 	bash_hits = 0
+	stun_left = 0.0
 	_stall_time = 0.0
 	_hit_impulse = Vector3.ZERO
 	_drop_ragdoll()
@@ -238,6 +241,10 @@ func _set_enabled(on: bool) -> void:
 
 
 ## 종류에 맞는 충돌 캡슐과 머리 판정. 풀에서 다른 종류로 다시 쓰일 수 있으므로 매번 맞춘다.
+func body_radius() -> float:
+	return (_shape.shape as CapsuleShape3D).radius
+
+
 func _apply_body() -> void:
 	var b: Dictionary = cfg.get("body", {})
 	var shape := _default_shape
@@ -272,6 +279,15 @@ func _set_state(s: State) -> void:
 func note_hit(pos: Vector3, impulse: Vector3) -> void:
 	_hit_pos = pos
 	_hit_impulse = impulse
+
+
+## 전기 울타리에 닿음: 앞 철판을 지나는 피해와 잠깐의 멈춤(보스는 멈추지 않는다).
+func shock(damage: float, stun: float) -> void:
+	if state == State.DEAD or state == State.INACTIVE:
+		return
+	if not is_boss():
+		stun_left = maxf(stun_left, stun)
+	take_damage(damage)
 
 
 ## 피해를 준다. source = 때린 쪽(없으면 가시·폭발), pierce = amount 가운데 방어판이 못 막는 몫. 실제로 들어간 피해.
@@ -791,6 +807,17 @@ func _physics_process(delta: float) -> void:
 		dist = global_position.distance_to(p.global_position)
 	if skills.enabled and skills.tick(delta, p):
 		# 기술을 준비하는 동안에는 그 자리에 선다
+		velocity.x = 0.0
+		velocity.z = 0.0
+		if dist < ANIM_DISTANCE:
+			_anim_dist = dist
+			_animate(delta, 0.0)
+		if not is_on_floor():
+			velocity.y -= _gravity * delta
+			move_and_slide()
+		return
+	if stun_left > 0.0:
+		stun_left -= delta
 		velocity.x = 0.0
 		velocity.z = 0.0
 		if dist < ANIM_DISTANCE:

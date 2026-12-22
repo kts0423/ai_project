@@ -695,6 +695,39 @@ def arrow_hit():
 BOW_SOUNDS = {"bow_draw": bow_draw, "bow_shot": bow_shot, "arrow_hit": arrow_hit}
 
 
+# --- 전기 방어(v0.41) ---
+
+def zap(seed):
+    """전기가 튀는 소리: 불규칙한 짧은 불꽃들과 60Hz 웅웅거림."""
+    d = 0.34
+    rng = np.random.default_rng(4100 + seed)
+    t = t_axis(d)
+    out = np.zeros(int(SR * d))
+    at = 0.0
+    while at < d - 0.04:
+        n = int(SR * rng.uniform(0.004, 0.014))
+        k = int(SR * at)
+        seg = rng.standard_normal(n) * np.exp(-np.linspace(0, 5, n)) * rng.uniform(0.4, 1.0)
+        out[k:k + n] += seg[:len(out) - k]
+        at += rng.uniform(0.008, 0.035)
+    crackle = fft_filter(out, 1200, 9000)
+    buzz = np.sign(np.sin(2 * np.pi * 120 * t)) * 0.5 + np.sin(2 * np.pi * 60 * t) * 0.5
+    return (normalize(crackle) + 0.35 * normalize(fft_filter(buzz, 80, 2600))) * env_ar(d, 0.002, 0.12)
+
+
+def siren():
+    """경보기: 높낮이가 두 번 오르내리는 나팔 소리."""
+    d = 2.6
+    t = t_axis(d)
+    f = 520.0 + 260.0 * 0.5 * (1.0 - np.cos(2 * np.pi * t / 1.3))
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    tone = sum(np.sin(ph * k) / k ** 1.25 for k in (1, 2, 3, 4, 5, 6))
+    return fft_filter(tone, 380, 4200) * env_ar(d, 0.05, 0.25)
+
+
+GUARD_SOUNDS = {"zap_1": lambda: zap(1), "zap_2": lambda: zap(2), "siren": siren}
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     for name, fn in SOUNDS.items():
@@ -718,6 +751,8 @@ def main():
     for name, fn in POWER_LOOPS.items():
         write(name, fn(), peak=0.6, loop=True)
     for name, fn in BOW_SOUNDS.items():
+        write(name, fn())
+    for name, fn in GUARD_SOUNDS.items():
         write(name, fn())
     total = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT) if f.endswith(".wav"))
     print("wrote %d sounds, %.1f KB" % (len(SOUNDS) + len(LOOPS) + len(WEAPON_SOUNDS) + len(WEAPON2_SOUNDS) + len(SPECIAL_SOUNDS), total / 1024))

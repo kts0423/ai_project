@@ -642,6 +642,8 @@ func _on_machine_action(index: int) -> void:
 			GameCommands.request_machine_take(p, _mach_piece, str(a["item"]))
 		"recipe":
 			GameCommands.request_machine_recipe(p, _mach_piece, str(a["recipe"]))
+		"filter":
+			GameCommands.request_sorter_filter(p, _mach_piece, int(a["link"]), str(a["filter"]))
 		"toggle":
 			GameCommands.request_machine_toggle(p, _mach_piece)
 		"call_rescue":

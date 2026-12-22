@@ -1,9 +1,9 @@
-## 전력 기계의 겉모습(풍력 발전기·배터리·전등·자동문 장치). StructurePiece에 붙고, FactorySystem이 상태가 바뀔 때 show_state로 알린다.
+## 전력 기계의 겉모습(풍력 발전기·배터리·전등·자동문 장치·전기 울타리·센서·경보기·분류기). StructurePiece에 붙고, FactorySystem이 상태가 바뀔 때 show_state로 알린다.
 ## 모양은 모두 단순 도형으로 만든다. 충돌은 data/machines.json의 size 상자.
 class_name PowerLook
 extends Node3D
 
-const KINDS := ["wind_turbine", "battery", "light", "door_opener"]
+const KINDS := ["wind_turbine", "battery", "light", "door_opener", "electric_fence", "sensor", "alarm", "sorter"]
 const HUB_HEIGHT := 6.7
 const BLADE_LENGTH := 2.5
 const BLADES := 3
@@ -30,6 +30,11 @@ var glow: OmniLight3D
 var lit := false
 ## 자동문 장치: 사람을 보는 눈
 var eye: MeshInstance3D
+## 전기 울타리: 전기가 흐를 때 빛나는 애자. 경보기: 번쩍이는 붉은 등
+var insulators: Array[MeshInstance3D] = []
+var beacon: MeshInstance3D
+var beacon_light: OmniLight3D
+var live := false
 
 static var _mats: Dictionary = {}
 
@@ -45,6 +50,10 @@ static func make(type: String, size: Vector3) -> PowerLook:
 		"battery": look._build_battery(size)
 		"light": look._build_light(size)
 		"door_opener": look._build_opener(size)
+		"electric_fence": look._build_fence(size)
+		"sensor": look._build_sensor(size)
+		"alarm": look._build_alarm(size)
+		"sorter": look._build_sorter(size)
 	return look
 
 
@@ -247,3 +256,99 @@ func _build_opener(sz: Vector3) -> void:
 ## 눈 색: 꺼짐 검정, 살피는 중 파랑, 문을 연 동안 초록.
 func set_eye(working: bool, sees: bool) -> void:
 	eye.material_override = _mat(DARK) if not working else _mat(Color(0.3, 0.9, 0.4) if sees else Color(0.3, 0.6, 1.0), 2.0)
+
+
+# ---------------------------------------------------------------- 전기 울타리
+
+func _build_fence(sz: Vector3) -> void:
+	var post := Color(0.42, 0.31, 0.2)
+	var tip := SphereMesh.new()
+	tip.radius = 0.045
+	tip.height = 0.09
+	tip.radial_segments = 8
+	tip.rings = 4
+	for x: float in [-1.0, 0.0, 1.0]:
+		var at := x * (sz.x * 0.5 - 0.06)
+		_part(_box(0.1, sz.y, 0.1), _at(at, sz.y * 0.5, 0), post)
+		for i in 4:
+			var knob := _part(tip, _at(at, 0.3 + i * (sz.y - 0.45) / 3.0, -0.07), Color(0.86, 0.84, 0.78))
+			knob.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			insulators.append(knob)
+	var along := Basis(Vector3.BACK, PI * 0.5)
+	for i in 4:
+		_part(_rod(0.009, 0.009, sz.x, 5), _at(0, 0.3 + i * (sz.y - 0.45) / 3.0, -0.1, along), STEEL)
+	var sign_at := Vector3(sz.x * 0.25, sz.y * 0.62, -0.115)
+	_part(_box(0.3, 0.24, 0.012), Transform3D(Basis(), sign_at), Color(0.93, 0.76, 0.13))
+	for e: Array in [[Vector3(0.02, 0.045, -0.01), 0.45], [Vector3(-0.02, -0.045, -0.01), 0.45], [Vector3(0, 0, -0.01), -0.9]]:  # 번개 표시
+		_part(_box(0.022, 0.1, 0.006), Transform3D(Basis(Vector3.BACK, -float(e[1])), sign_at + (e[0] as Vector3)), DARK)
+
+
+func set_live(on: bool) -> void:
+	if on == live:
+		return
+	live = on
+	for k in insulators:
+		k.material_override = _mat(Color(0.45, 0.75, 1.0), 2.2) if on else _mat(Color(0.86, 0.84, 0.78))
+
+
+# ---------------------------------------------------------------- 감지 센서
+
+func _build_sensor(sz: Vector3) -> void:
+	for a in 3:  # 세 다리
+		var turn := Basis(Vector3.UP, a * TAU / 3.0)
+		_part(_box(0.04, 0.62, 0.04), Transform3D(turn * Basis(Vector3.RIGHT, 0.45), turn * Vector3(0, 0.28, 0.13)), DARK)
+	_part(_rod(0.035, 0.035, sz.y - 0.65), _at(0, 0.5 + (sz.y - 0.65) * 0.5, 0), STEEL)
+	_part(_rod(0.13, 0.15, 0.2), _at(0, sz.y - 0.16, 0), Color(0.36, 0.42, 0.36))
+	var dome := SphereMesh.new()
+	dome.radius = 0.12
+	dome.height = 0.12
+	dome.is_hemisphere = true
+	dome.radial_segments = 14
+	dome.rings = 5
+	eye = _part(dome, _at(0, sz.y - 0.06, 0), DARK)
+	eye.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_part(_rod(0.006, 0.01, 0.4, 5), _at(0.1, sz.y + 0.05, 0.05), STEEL)
+
+
+# ---------------------------------------------------------------- 경보기
+
+func _build_alarm(sz: Vector3) -> void:
+	_part(_box(0.34, 0.06, 0.34), _at(0, 0.03, 0), DARK)
+	_part(_rod(0.045, 0.06, sz.y - 0.3), _at(0, (sz.y - 0.3) * 0.5, 0), STEEL)
+	for side: float in [-1.0, 1.0]:  # 나팔 둘
+		var horn := _rod(0.17, 0.045, 0.3, 14)
+		_part(horn, _at(side * 0.2, sz.y - 0.48, 0, Basis(Vector3.BACK, -side * PI * 0.5)), Color(0.78, 0.76, 0.7))
+	_part(_box(0.2, 0.2, 0.2), _at(0, sz.y - 0.42, 0), Color(0.5, 0.16, 0.13))
+	beacon = _part(_rod(0.075, 0.09, 0.17), _at(0, sz.y - 0.16, 0), Color(0.45, 0.1, 0.08))
+	beacon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_part(_rod(0.06, 0.1, 0.04), _at(0, sz.y - 0.05, 0), DARK)
+	beacon_light = OmniLight3D.new()
+	beacon_light.position.y = sz.y - 0.1
+	beacon_light.light_color = Color(1.0, 0.2, 0.12)
+	beacon_light.omni_range = 9.0
+	beacon_light.light_energy = 2.5
+	beacon_light.visible = false
+	add_child(beacon_light)
+
+
+## 울리는 동안 부를 때마다 켜짐과 꺼짐을 바꾼다(번쩍임). 소리가 멎은 사이에는 켜 둔다.
+func set_beacon(ringing: bool, sounding: bool) -> void:
+	var on := ringing and (not sounding or not beacon_light.visible)
+	beacon_light.visible = on
+	beacon.material_override = _mat(Color(1.0, 0.18, 0.1), 3.0) if on else _mat(Color(0.45, 0.1, 0.08))
+
+
+# ---------------------------------------------------------------- 자원 분류기
+
+func _build_sorter(sz: Vector3) -> void:
+	var body := Color(0.33, 0.45, 0.52)
+	_part(_box(sz.x, 0.16, sz.z), _at(0, 0.08, 0), DARK)
+	_part(_box(sz.x * 0.72, sz.y - 0.3, sz.z * 0.72), _at(0, 0.16 + (sz.y - 0.3) * 0.5, 0), body)
+	_part(_box(sz.x * 0.8, 0.1, sz.z * 0.8), _at(0, sz.y - 0.12, 0), body.darkened(0.35))
+	_part(_rod(0.3, 0.16, 0.16, 4), _at(0, sz.y - 0.01, 0, Basis(Vector3.UP, PI * 0.25)), STEEL)  # 위 깔때기
+	var marks := [Color(0.86, 0.55, 0.2), Color(0.35, 0.7, 0.4), Color(0.3, 0.55, 0.9), Color(0.8, 0.78, 0.35)]
+	for i in 4:  # 네 방향 출구: 색 띠와 어두운 입구
+		var turn := Basis(Vector3.UP, i * PI * 0.5)
+		_part(_box(0.5, 0.34, 0.06), Transform3D(turn, turn * Vector3(0, 0.55, -sz.z * 0.36 - 0.02)), STEEL)
+		_part(_box(0.4, 0.24, 0.06), Transform3D(turn, turn * Vector3(0, 0.55, -sz.z * 0.36 - 0.035)), DARK)
+		_part(_box(0.5, 0.06, 0.07), Transform3D(turn, turn * Vector3(0, 0.77, -sz.z * 0.36 - 0.02)), marks[i])

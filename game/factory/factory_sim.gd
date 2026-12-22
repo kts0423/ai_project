@@ -14,6 +14,7 @@ const STATUS_TEXT := {
 	"collecting": "빗물 모으는 중", "waiting_rain": "비 기다림", "covered": "지붕에 가려 비를 못 받음",
 	"charging": "충전 중", "discharging": "전기 내보내는 중", "full": "가득 참", "empty": "방전됨",
 	"calm": "바람이 약함", "watching": "살피는 중", "no_door": "가까운 문 없음", "standby": "어두워지면 켜짐",
+	"detected": "좀비 감지", "live": "전기 흐름", "armed": "센서 대기", "ringing": "경보 울림", "no_sensor": "센서 없음",
 	"repairing": "고치는 중", "no_material": "재료 부족", "waiting_calm": "공격이 멎기를 기다림",
 	"growing": "자라는 중", "thirsty": "물 부족", "no_seed": "씨감자 없음", "": "",
 }
@@ -50,6 +51,13 @@ class Machine:
 	var site := 1.0
 	## 전등: 지금 켜야 하는가(어두움). 자동문 장치: 가까운 문이 있는가. FactorySystem이 정함
 	var wanted := true
+	## 경보기: 같은 전력망에 센서가 있는가(GuardSystem이 정함)
+	var linked := false
+	## 자원 분류기: 지나간 적 있는 아이템(고를 목록), 나가는 컨베이어가 맡은 아이템
+	var seen: Dictionary = {}
+	var filters: Dictionary = {}
+	## 자원 분류기: 아이템 -> 마지막으로 가져간 컨베이어(같은 것을 맡은 곳끼리 번갈아 보냄)
+	var last_out: Dictionary = {}
 	## 기지 관리함: 재료별로 아직 빼지 않은 소수 몫
 	var debt: Dictionary = {}
 	## 내구도 있는 물건(무기·도구)의 내구도: 아이템 -> [내구도, ...]. 기록이 없는 것은 새것.
@@ -61,6 +69,8 @@ class Link:
 	var from_id := 0
 	var to_id := 0
 	var length := 1.0
+	## 자원 분류기에서 나갈 때 맡은 아이템("" = 다른 컨베이어가 맡지 않은 나머지 모두)
+	var filter := ""
 	## [[아이템, 출발점부터 거리], ...] 0번이 도착에 가장 가깝다
 	var items: Array = []
 
@@ -164,19 +174,19 @@ func is_power_node(m: Machine) -> bool:
 
 ## 컨베이어로 꺼내 갈 수 있는 기계(채굴기·제작기·보관함).
 func can_offer(m: Machine) -> bool:
-	return m.def.has("produce") or m.def.has("station") or m.def.has("capacity") or m.def.has("rain") or m.def.has("garden")
+	return m.def.has("produce") or m.def.has("station") or m.def.has("capacity") or m.def.has("rain") or m.def.has("garden") or m.def.has("sorter")
 
 
 ## 컨베이어로 넣을 수 있는 기계(보관함·발전기·포탑·제작기·텃밭).
 func can_receive(m: Machine) -> bool:
-	return m.def.has("capacity") or m.def.has("fuel") or m.def.has("ammo") or m.def.has("station") or m.def.has("garden")
+	return m.def.has("sorter") or m.def.has("capacity") or m.def.has("fuel") or m.def.has("ammo") or m.def.has("station") or m.def.has("garden")
 
 
 ## 이 기계가 이 아이템을 받는가(공간과 무관).
 func accepts(m: Machine, item: String) -> bool:
 	if m.def.has("accept_items"):
 		return (m.def["accept_items"] as Array).has(item)
-	if m.def.has("capacity"):
+	if m.def.has("capacity") or m.def.has("sorter"):
 		return true
 	if m.def.has("fuel") and (m.def["fuel"] as Dictionary).has(item):
 		return true
@@ -217,6 +227,8 @@ func insert(m: Machine, item: String, n: int, wear: Array = []) -> int:
 	if k > 0:
 		_trim_wear(m, item)
 		m.inputs[item] = int(m.inputs.get(item, 0)) + k
+		if m.def.has("sorter"):
+			m.seen[item] = true
 		if ItemDB.has_durability(item):
 			for i in mini(k, wear.size()):
 				if int(wear[i]) > 0:
@@ -228,7 +240,7 @@ func insert(m: Machine, item: String, n: int, wear: Array = []) -> int:
 
 ## 꺼낼 수 있는 것(보관함은 내용물, 나머지는 출력).
 func offer_of(m: Machine) -> Dictionary:
-	return m.inputs if m.def.has("capacity") else m.outputs
+	return m.inputs if m.def.has("capacity") or m.def.has("sorter") else m.outputs
 
 
 ## 마지막 take로 꺼낸 물건들의 내구도(기록이 있는 것만). 플레이어 인벤토리에 그대로 넣는다.
@@ -344,7 +356,38 @@ func remove_link(id: int) -> Dictionary:
 		if e.size() > 2:
 			_merge_wear(last_removed_wear, {e[0]: [int(e[2])]})
 	links.erase(id)
+	_update_filters(l.from_id)
 	return out
+
+
+## 자원 분류기에서 나가는 컨베이어가 맡을 아이템을 정한다("" = 나머지 모두).
+func set_filter(l: Link, item: String) -> bool:
+	var src: Machine = machines.get(l.from_id)
+	if src == null or not src.def.has("sorter") or not (item.is_empty() or ItemDB.has_item(item)):
+		return false
+	l.filter = item
+	_update_filters(l.from_id)
+	return true
+
+
+func _update_filters(from_id: int) -> void:
+	var src: Machine = machines.get(from_id)
+	if src == null or not src.def.has("sorter"):
+		return
+	src.filters = {}
+	for l: Link in links.values():
+		if l.from_id == from_id and not l.filter.is_empty():
+			src.filters[l.filter] = true
+
+
+## 분류기에서 이 컨베이어로 고를 수 있는 것: 지나간 적 있거나 들어 있거나 이미 맡긴 아이템.
+func filter_choices(m: Machine) -> PackedStringArray:
+	var all := m.seen.duplicate()
+	all.merge(m.inputs)
+	all.merge(m.filters)
+	var keys := PackedStringArray(all.keys())
+	keys.sort()
+	return keys
 
 
 # --- 전력망 ---
@@ -454,7 +497,7 @@ func _has_fuel(m: Machine) -> bool:
 func _wants_power(m: Machine) -> bool:
 	if not m.enabled or float(m.def.get("power_in", 0.0)) <= 0.0:
 		return false
-	if m.def.has("light"):
+	if m.def.has("light") or m.def.has("fence") or m.def.has("alarm"):
 		return m.wanted
 	if m.def.has("ammo"):
 		return true
@@ -641,6 +684,14 @@ func _run_machine(m: Machine, dt: float, _solar: float, rain := 0.0) -> void:
 			m.status = "no_power"
 		else:
 			m.status = "ready"
+	elif m.def.has("sorter"):
+		m.status = "off" if not m.enabled else _power_status(m)
+	elif m.def.has("sensor"):
+		m.status = _guard_status(m, "detected" if m.wanted else "watching")
+	elif m.def.has("fence"):
+		m.status = _guard_status(m, "live") if m.wanted or not m.enabled else "armed"
+	elif m.def.has("alarm"):
+		m.status = _guard_status(m, "ringing") if m.wanted or not m.enabled else ("armed" if m.linked else "no_sensor")
 	elif m.def.has("light"):
 		m.status = "off" if not m.enabled else ("standby" if not m.wanted else _power_status(m))
 	elif m.def.has("door_opener"):
@@ -751,6 +802,12 @@ func _power_status(m: Machine) -> String:
 	return "working" if m.power >= 0.999 else "low_power"
 
 
+func _guard_status(m: Machine, on: String) -> String:
+	if not m.enabled:
+		return "off"
+	return on if m.power >= float(m.def.get("min_power", 0.5)) else "no_power"
+
+
 func _run_drill(m: Machine, dt: float) -> void:
 	if not m.enabled:
 		m.status = "off"
@@ -823,7 +880,12 @@ func _run_link(l: Link, dt: float) -> void:
 		else:
 			break
 	if l.items.is_empty() or float(l.items[-1][1]) >= spacing:
-		var item := _pick_offer(src, dst)
+		var item := _pick_offer(src, dst, l.filter)
+		if not item.is_empty() and src.def.has("sorter"):
+			if _other_turn(src, l, item):
+				item = ""
+			else:
+				src.last_out[item] = l.id
 		if not item.is_empty():
 			_sub(offer_of(src), item, 1)
 			var w := _pop_wear(src, item)
@@ -831,14 +893,31 @@ func _run_link(l: Link, dt: float) -> void:
 			l.items.append([item, 0.0, w] if w > 0 else [item, 0.0])
 
 
+## 지난번에 이 컨베이어가 가져갔고, 같은 것을 맡은 다른 컨베이어가 지금 받을 수 있으면 양보한다.
+func _other_turn(src: Machine, l: Link, item: String) -> bool:
+	if int(src.last_out.get(item, 0)) != l.id:
+		return false
+	for o: Link in links.values():
+		if o.from_id != l.from_id or o.id == l.id or o.filter != l.filter:
+			continue
+		if (o.items.is_empty() or float(o.items[-1][1]) >= spacing) and accepts(machines[o.to_id], item):
+			return true
+	return false
+
+
 ## 출발 기계에서 도착 기계가 받는 것 하나를 고른다(이름순, 결정적).
-func _pick_offer(src: Machine, dst: Machine) -> String:
+func _pick_offer(src: Machine, dst: Machine, filter := "") -> String:
+	var sorts := src.def.has("sorter")
+	if sorts and (not src.enabled or src.power <= 0.0):
+		return ""  # 전기가 없으면 분류기는 멈춘다
 	var offer := offer_of(src)
 	if offer.is_empty():
 		return ""
 	var keys := offer.keys()
 	keys.sort()
 	for k: String in keys:
+		if sorts and (k != filter if not filter.is_empty() else src.filters.has(k)):
+			continue
 		if int(offer[k]) > 0 and accepts(dst, k):
 			return k
 	return ""
@@ -872,6 +951,8 @@ func machine_state(m: Machine) -> Dictionary:
 	}
 	if m.def.has("battery"):
 		d["charge"] = snappedf(m.charge, 0.1)
+	if not m.seen.is_empty():
+		d["seen"] = m.seen.keys()
 	if not m.debt.is_empty():
 		d["debt"] = m.debt.duplicate()
 	for item: String in m.wear.keys():
@@ -890,6 +971,11 @@ func apply_machine_state(m: Machine, d: Dictionary) -> void:
 	m.cycles = maxi(0, int(d.get("cycles", 0)))
 	if m.def.has("battery"):
 		m.charge = clampf(float(d.get("charge", 0.0)), 0.0, float(m.def["battery"]["capacity"]))
+	m.seen = {}
+	if m.def.has("sorter") and d.get("seen") is Array:
+		for item: Variant in d["seen"]:
+			if ItemDB.has_item(str(item)):
+				m.seen[str(item)] = true
 	m.debt = {}
 	var debt: Variant = d.get("debt")
 	if debt is Dictionary:
@@ -930,7 +1016,10 @@ func link_state(l: Link) -> Dictionary:
 	var items: Array = []
 	for e: Array in l.items:
 		items.append([e[0], snappedf(float(e[1]), 0.001)] + ([int(e[2])] if e.size() > 2 else []))
-	return {"id": l.id, "from": l.from_id, "to": l.to_id, "items": items}
+	var d := {"id": l.id, "from": l.from_id, "to": l.to_id, "items": items}
+	if not l.filter.is_empty():
+		d["filter"] = l.filter
+	return d
 
 
 ## 저장된 컨베이어 위 물건을 되살린다(없는 아이템·잘못된 위치는 버림).

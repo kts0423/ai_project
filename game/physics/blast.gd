@@ -9,15 +9,15 @@ const MAX_PUSHED := 96
 
 ## spec: radius, player_damage, zombie_damage, structure_damage, push(가운데에서 미는 속도 m/s), noise.
 ## 맞은 좀비 수를 돌려준다. skip = 피해를 주지 않을 좀비(스스로 터진 것).
-static func explode(at_node: Node3D, center: Vector3, spec: Dictionary, skip: Zombie = null) -> int:
+static func explode(at_node: Node3D, center: Vector3, spec: Dictionary, skip: Creature = null) -> int:
 	var tree := at_node.get_tree()
 	var space := at_node.get_world_3d().direct_space_state
 	var r := float(spec.get("radius", 4.0))
 	var push := float(spec.get("push", 7.0))
 	# 가려졌는지는 건축물이 부서지기 전에 본다
-	var victims: Array[Zombie] = []
-	for n in tree.get_nodes_in_group("zombies"):
-		var z := n as Zombie
+	var victims: Array[Creature] = []
+	for n in tree.get_nodes_in_group(Creature.GROUP):
+		var z := n as Creature
 		if z == null or z == skip or not z.is_active() or z.is_dead():
 			continue
 		var mid := z.global_position + Vector3.UP * 0.9

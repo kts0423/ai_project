@@ -143,13 +143,13 @@ func _on_body_entered(_body: Node) -> void:
 	landed.emit()
 
 
-## 줄기 밑에 깔린 좀비와 플레이어에게 피해.
+## 줄기 밑에 깔린 몸(좀비·과학자)과 플레이어에게 피해.
 func _crush() -> void:
 	if not is_inside_tree():
 		return
 	var a := global_position
 	var b := a + global_transform.basis.y.normalized() * height * 0.9
-	for g: String in ["zombies", "player"]:
+	for g: String in [Creature.GROUP, "player"]:
 		for n in get_tree().get_nodes_in_group(g):
 			var body := n as Node3D
 			if body == null or not body.is_inside_tree():
@@ -160,5 +160,5 @@ func _crush() -> void:
 				continue
 			if g == "player" and body.has_method("apply_damage"):
 				body.apply_damage(CRUSH_PLAYER, false, false, "crush")
-			elif g == "zombies" and body.has_method("take_damage"):
+			elif g == Creature.GROUP and body.has_method("take_damage"):
 				body.take_damage(CRUSH_ZOMBIE, null)

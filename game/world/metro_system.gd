@@ -269,17 +269,16 @@ func _hit_things(player: Player, delta: float) -> void:
 	if absf(v) < float(c["ram_min_speed"]):
 		return
 	var dir := train.global_transform.basis * Vector3(0, 0, -signf(v))
-	var sp := get_tree().get_first_node_in_group("zombie_spawner") as ZombieSpawner
-	if sp != null:
-		for z: Zombie in sp.get_active():
-			if z.is_dead() or _hits.has(z.get_instance_id()) or not _in_front(z.global_position):
-				continue
-			_hits[z.get_instance_id()] = HIT_WAIT
-			var push := (dir + Vector3.UP * 0.35 + train.global_transform.basis.x * signf(_side(z.global_position)) * 0.5).normalized()
-			z.note_hit(z.global_position + Vector3.UP, push * absf(v) * 18.0)
-			z.take_damage(float(c["ram"]) * absf(v), driver, 1.0)
-			Sfx.play("boss_slam", z.global_position, -6.0)
-			v *= 0.93 if z.is_dead() else 0.45
+	for n in get_tree().get_nodes_in_group(Creature.GROUP):
+		var z := n as Creature
+		if z == null or not z.is_active() or z.is_dead() or _hits.has(z.get_instance_id()) or not _in_front(z.global_position):
+			continue
+		_hits[z.get_instance_id()] = HIT_WAIT
+		var push := (dir + Vector3.UP * 0.35 + train.global_transform.basis.x * signf(_side(z.global_position)) * 0.5).normalized()
+		z.note_hit(z.global_position + Vector3.UP, push * absf(v) * 18.0)
+		z.take_damage(float(c["ram"]) * absf(v), driver, 1.0)
+		Sfx.play("boss_slam", z.global_position, -6.0)
+		v *= 0.93 if z.is_dead() else 0.45
 	if player == null or player == driver or player.stats.dead or _hits.has("player") or not _in_front(player.global_position):
 		return
 	_hits["player"] = HIT_WAIT

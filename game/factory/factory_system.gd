@@ -671,7 +671,7 @@ func _update_turrets(delta: float) -> void:
 		if float(st["scan"]) <= 0.0:
 			st["scan"] = TURRET_SCAN_SEC
 			st["target"] = _find_target(piece, range_m)
-		var z: Zombie = st["target"] as Zombie if is_instance_valid(st["target"]) else null
+		var z: Creature = st["target"] as Creature if is_instance_valid(st["target"]) else null
 		if z == null or z.is_dead() or not z.is_active():
 			st["target"] = null
 			continue
@@ -694,13 +694,13 @@ func _update_turrets(delta: float) -> void:
 			EventBus.noise_emitted.emit(piece.global_position, float(m.def.get("noise", 12.0)))
 
 
-func _find_target(piece: StructurePiece, range_m: float) -> Zombie:
-	var best: Zombie = null
+func _find_target(piece: StructurePiece, range_m: float) -> Creature:
+	var best: Creature = null
 	var max_d := range_m * range_m
 	var best_score := INF
 	var eye := piece.turret_head.global_position
-	for n in get_tree().get_nodes_in_group("zombies"):
-		var z := n as Zombie
+	for n in get_tree().get_nodes_in_group(Creature.GROUP):
+		var z := n as Creature
 		if z == null or z.is_dead() or not z.is_active():
 			continue
 		var aim := z.global_position + Vector3.UP * 1.1
@@ -708,7 +708,7 @@ func _find_target(piece: StructurePiece, range_m: float) -> Zombie:
 		if d > max_d:
 			continue
 		# 자폭꾼을 먼저 쏜다(멀리서 터뜨리면 곁의 좀비까지 다친다)
-		var score := d * (TURRET_BLOATER_PRIORITY if z.special_kind() == "explode" else 1.0)
+		var score := d * (TURRET_BLOATER_PRIORITY if z is Zombie and (z as Zombie).special_kind() == "explode" else 1.0)
 		if score >= best_score:
 			continue
 		if _clear_shot(piece, aim):

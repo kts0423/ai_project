@@ -22,6 +22,7 @@ func _ready() -> void:
 	chunks.load_around_now(start, 1)
 	ModelLibrary.preload_zombie_models()  # 첫 좀비가 나올 때 모델 읽기로 멈칫하지 않게
 	ModelLibrary.preload_survivor_models()
+	ModelLibrary.preload_scientist_models()
 	start_load_ms = (Time.get_ticks_usec() - t0) / 1000.0
 	EventBus.game_loaded.connect(_on_game_loaded)
 	Music.enter_world()
@@ -177,6 +178,22 @@ func _selfcheck_metro() -> String:
 
 
 ## 가로등 점검: 관리 노드·발광 셰이더가 내보낸 파일에 들어 있고, 올라온 마을 청크의 가로등이 등록됐는지.
+func _selfcheck_scientists() -> String:
+	var errors := ScientistDB.validate()
+	for id: String in ScientistDB.types():
+		var m := ModelLibrary.make_scientist_model(id)
+		if m.is_empty() or m["weapon"] == null:
+			errors.append("모델 %s" % id)
+		if not m.is_empty():
+			(m["root"] as Node).free()
+	var posts := 0
+	for f: Dictionary in chunks.gen.facilities() + chunks.gen.metro_stations():
+		posts += (f["def"].get("guards", []) as Array).size()
+	if ScientistSystem.find(get_tree()) == null or posts == 0:
+		errors.append("자리 없음")
+	return "OK(%d types, %d posts)" % [ScientistDB.types().size(), posts] if errors.is_empty() else "FAIL(%s)" % ", ".join(errors)
+
+
 func _selfcheck_lamps() -> String:
 	var sl := get_node_or_null("StreetLights") as StreetLights
 	var shader_ok := StreetLights.GLOW_SHADER != null and StreetLights.GLOW_SHADER.code.contains("INSTANCE_CUSTOM")
@@ -422,6 +439,7 @@ func _run_selfcheck() -> void:
 	var lang_result := _selfcheck_lang()
 	var world_result := _selfcheck_world()
 	var facility_result := _selfcheck_facility()
+	var scientists_result := _selfcheck_scientists()
 	var metro_result := _selfcheck_metro()
 	var lamps_result := _selfcheck_lamps()
 	var grass_result := _selfcheck_grass()
@@ -455,6 +473,7 @@ func _run_selfcheck() -> void:
 		"lang=%s" % lang_result,
 		"world=%s" % world_result,
 		"facility=%s" % facility_result,
+		"scientists=%s" % scientists_result,
 		"metro=%s" % metro_result,
 		"lamps=%s" % lamps_result,
 		"grass=%s" % grass_result,
@@ -472,7 +491,7 @@ func _run_selfcheck() -> void:
 	var ok: bool = player.is_on_floor() and ItemDB.get_all_ids().size() > 0 \
 		and ItemDB.load_errors.is_empty() and CraftingDB.load_errors.is_empty() and LootDB.load_errors.is_empty() \
 		and StructureDB.load_errors.is_empty() and build_result.begins_with("OK") \
-		and MachineDB.load_errors.is_empty() and factory_result.begins_with("OK") and raid_result.begins_with("OK") and Sfx.validate().is_empty() and art_result.begins_with("OK") and progress_result.begins_with("OK") and input_result.begins_with("OK") and lang_result.begins_with("OK") and world_result.begins_with("OK") and facility_result.begins_with("OK") and metro_result.begins_with("OK") and lamps_result.begins_with("OK") and grass_result.begins_with("OK") and music_result.begins_with("OK") and survivors_result.begins_with("OK") and buildings_result.begins_with("OK") and endgame_result.begins_with("OK") and farm_result.begins_with("OK") and power_result.begins_with("OK") \
+		and MachineDB.load_errors.is_empty() and factory_result.begins_with("OK") and raid_result.begins_with("OK") and Sfx.validate().is_empty() and art_result.begins_with("OK") and progress_result.begins_with("OK") and input_result.begins_with("OK") and lang_result.begins_with("OK") and world_result.begins_with("OK") and facility_result.begins_with("OK") and scientists_result.begins_with("OK") and metro_result.begins_with("OK") and lamps_result.begins_with("OK") and grass_result.begins_with("OK") and music_result.begins_with("OK") and survivors_result.begins_with("OK") and buildings_result.begins_with("OK") and endgame_result.begins_with("OK") and farm_result.begins_with("OK") and power_result.begins_with("OK") \
 		and chunks.chunks.size() >= 9 and nav_ok and spawner.active_count() > 0 and buildings > 0
 	lines.append("RESULT=%s" % ("PASS" if ok else "FAIL"))
 	var text := "\n".join(lines)

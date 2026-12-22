@@ -799,6 +799,52 @@ TRAIN_SOUNDS = {"train_bell": train_bell}
 TRAIN_LOOPS = {"train_loop": train_loop}
 
 
+# --- v0.48 무장 과학자. 위 소리들 뒤에 만든다(기존 파일이 바뀌지 않게). ---
+
+def radio(d, syllables, f_lo=450, f_hi=2600):
+    """무전기 너머 말소리 흉내(알아들을 수 없음): 딸깍 + 좁은 대역의 웅얼거림 + 잡음 + 딸깍."""
+    t = t_axis(d)
+    voice = np.zeros_like(t)
+    for start, dur, f0, c1, c2 in syllables:
+        env = np.clip((t - start) / 0.02, 0, 1) * np.clip((start + dur - t) / 0.04, 0, 1)
+        buzz = saw(f0 * (1 + 0.05 * np.sin(2 * np.pi * 5 * t)), d)
+        voice += formant(buzz, [(c1, 1.0), (c2, 0.6)]) * env
+    voice = np.tanh(normalize(fft_filter(voice, f_lo, f_hi), 2.5))
+    hiss = fft_filter(noise(d), 900, 5000) * 0.12
+    out = 0.7 * voice + hiss * np.clip(t / 0.02, 0, 1)
+    k = click(0.05, 1500, 7000, 0.006)
+    out[: len(k)] += k
+    out[-len(k):] += k * 0.8
+    return out
+
+
+def radio_alert():
+    return radio(0.95, [(0.08, 0.12, 165, 700, 1700), (0.22, 0.16, 190, 500, 2100), (0.44, 0.1, 185, 750, 1500), (0.56, 0.24, 150, 600, 1900)])
+
+
+def radio_calm():
+    return radio(1.1, [(0.1, 0.2, 120, 500, 1200), (0.36, 0.16, 112, 650, 1500), (0.62, 0.3, 100, 450, 1100)])
+
+
+def guard_down():
+    """방독면 속 짧은 신음과 끊기는 무전."""
+    d = 0.8
+    t = t_axis(d)
+    grunt = formant(saw(170 * np.exp(-t * 1.6), d), [(520, 1.0), (1100, 0.5)]) * env_ar(d, 0.02, 0.35) * (t < 0.42)
+    cut = fft_filter(noise(d), 800, 5000) * (t > 0.4) * np.exp(-np.maximum(t - 0.4, 0) / 0.12)
+    return fft_filter(normalize(grunt), 150, 1800) + 0.5 * cut
+
+
+def bullet_whiz():
+    """총알이 귓가를 스치는 소리."""
+    d = 0.22
+    t = t_axis(d)
+    return sweep_filter(noise(d), 5200, 1500, 1300) * np.exp(-((t - 0.05) / 0.045) ** 2)
+
+
+V48_SOUNDS = {"radio_alert": radio_alert, "radio_calm": radio_calm, "guard_down": guard_down, "bullet_whiz": bullet_whiz}
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     for name, fn in SOUNDS.items():
@@ -831,6 +877,8 @@ def main():
         write(name, fn())
     for name, fn in TRAIN_LOOPS.items():
         write(name, fn(), peak=0.6, loop=True)
+    for name, fn in V48_SOUNDS.items():
+        write(name, fn())
     total = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT) if f.endswith(".wav"))
     print("wrote %d sounds, %.1f KB" % (len(SOUNDS) + len(LOOPS) + len(WEAPON_SOUNDS) + len(WEAPON2_SOUNDS) + len(SPECIAL_SOUNDS), total / 1024))
 

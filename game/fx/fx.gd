@@ -79,7 +79,7 @@ func _make(k: Dictionary) -> CPUParticles3D:
 		(mesh as QuadMesh).size = Vector2(s, s)
 		mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 		mat.billboard_keep_scale = true
-		mat.albedo_texture = _soft_dot()
+		mat.albedo_texture = soft_dot()
 		p.damping_min = float(k.get("damping", 0.0)) * 0.7
 		p.damping_max = float(k.get("damping", 0.0))
 		p.angle_max = 360.0
@@ -111,7 +111,7 @@ static func puff_mesh(size: float) -> QuadMesh:
 	var mat := StandardMaterial3D.new()
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	mat.billboard_keep_scale = true
-	mat.albedo_texture = _soft_dot()
+	mat.albedo_texture = soft_dot()
 	mat.vertex_color_use_as_albedo = true
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mesh.material = mat
@@ -120,7 +120,7 @@ static func puff_mesh(size: float) -> QuadMesh:
 
 static var _dot: GradientTexture2D
 
-static func _soft_dot() -> GradientTexture2D:
+static func soft_dot() -> GradientTexture2D:
 	if _dot == null:
 		var g := Gradient.new()
 		g.set_color(0, Color(1, 1, 1, 1))
@@ -169,6 +169,42 @@ func burst(kind: String, pos: Vector3, normal := Vector3.UP) -> CPUParticles3D:
 	p.emitting = true
 	burst_count[kind] = int(burst_count.get(kind, 0)) + 1
 	return p
+
+
+const TRACERS := 10
+const TRACER_SEC := 0.06
+const TRACER_LEN := 9.0
+var tracer_count := 0
+var _tracers: Array[MeshInstance3D] = []
+
+
+## 총알이 지나간 짧은 빛줄기. 길을 따라 아무 곳에나 한 토막만 보인다.
+func tracer(from: Vector3, to: Vector3) -> void:
+	var len := from.distance_to(to)
+	if not enabled or len < 2.0:
+		return
+	var i := tracer_count % TRACERS
+	tracer_count += 1
+	if _tracers.size() <= i:
+		var made := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(0.018, 0.018, 1.0)
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.albedo_color = Color(1.0, 0.86, 0.5, 0.75)
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		box.material = m
+		made.mesh = box
+		made.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(made)
+		_tracers.append(made)
+	var t := _tracers[i]
+	var dir := (to - from) / len
+	var part := minf(TRACER_LEN, len)
+	var mid := from + dir * (part * 0.5 + randf() * (len - part))
+	t.global_transform = Transform3D(Basis.looking_at(dir, Vector3.UP if absf(dir.y) < 0.99 else Vector3.RIGHT).scaled_local(Vector3(1, 1, part)), mid)
+	t.visible = true
+	get_tree().create_timer(TRACER_SEC).timeout.connect(t.hide)
 
 
 func pool_size(kind: String) -> int:

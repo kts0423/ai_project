@@ -325,7 +325,7 @@ func _physics_process(delta: float) -> void:
 	for b in _area.get_overlapping_bodies():
 		if hp <= 0.0:
 			return
-		if b is Zombie and not b.is_dead() and b.is_active():
+		if b is Creature and not b.is_dead() and b.is_active():
 			b.take_damage(spike_damage())
 			apply_damage(float(def.get("wear_per_hit", 5.0)))
 

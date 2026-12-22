@@ -20,6 +20,8 @@ signal ui_blocking_changed(blocking: bool)
 ## 플레이어 상태.
 signal player_damaged(amount: float)
 signal player_died
+## 총에 맞음: 쏜 쪽의 위치(화면에 방향을 보여 준다)
+signal player_shot_from(position: Vector3)
 signal player_respawned
 signal equipped_changed(item_id: String)
 ## 입은 것이 바뀌거나 닳음
@@ -35,6 +37,8 @@ signal container_looted
 signal objective_changed
 ## 좀비.
 signal zombie_killed(type_id: String, position: Vector3)
+## 무장 과학자가 쓰러짐.
+signal scientist_killed(type_id: String, position: Vector3)
 ## 소리 발생(좀비 AI가 Phase 2부터 구독한다).
 signal noise_emitted(position: Vector3, radius: float)
 ## 좀비가 건축물을 부수는 소리. 들은 좀비는 소리 난 곳이 아니라 그 좀비가 노리던 곳(target)으로 간다.

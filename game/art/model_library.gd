@@ -592,8 +592,11 @@ static func make_zombie_model(type_id: String) -> Dictionary:
 ## 좀비 종류의 장식(data/models.json zombie.types.*.attach: 방어판·산 주머니 등)을 뼈에 붙인다. 붙인 노드들.
 ## 위치·크기는 메시 원본 자세에서 잰 값이다(발이 원점, 앞 = -Z, 키 = 모델 height, m). 뼈 하나·재질 하나마다 메시 하나로 합친다.
 static func attach_zombie_parts(type_id: String, model_root: Node3D, mesh: MeshInstance3D, skel: Skeleton3D) -> Array[Node3D]:
+	return _attach_parts(type_id, zombie_spec().get("types", {}).get(type_id, {}).get("attach", []), model_root, mesh, skel)
+
+
+static func _attach_parts(type_id: String, specs: Array, model_root: Node3D, mesh: MeshInstance3D, skel: Skeleton3D) -> Array[Node3D]:
 	var out: Array[Node3D] = []
-	var specs: Array = zombie_spec().get("types", {}).get(type_id, {}).get("attach", [])
 	if specs.is_empty():
 		return out
 	var body_to_mesh := _transform_between(model_root, mesh).affine_inverse()
@@ -694,14 +697,11 @@ static func _transform_between(root: Node3D, node: Node3D) -> Transform3D:
 	return t
 
 
-static var _survivor_scenes: Dictionary = {}  # 생존자 모델 id -> PackedScene
-
-
 static func preload_survivor_models() -> void:
 	for id: String in SurvivorDB.characters():
 		var f := MODEL_DIR + str(SurvivorDB.character(id).get("scene", ""))
-		if not _survivor_scenes.has(id) and ResourceLoader.exists(f):
-			_survivor_scenes[id] = load(f)
+		if not _person_scenes.has("survivor/" + id) and ResourceLoader.exists(f):
+			_person_scenes["survivor/" + id] = load(f)
 
 
 ## 생존자 모델 하나: {root, mesh, skeleton, player, anims, weapon}. 손 무기는 data의 weapon 하나만 남긴다. 없으면 {}.
@@ -710,17 +710,59 @@ static func make_survivor_model(character: String) -> Dictionary:
 	var ch := SurvivorDB.character(character)
 	if ch.is_empty():
 		return {}
-	if not _survivor_scenes.has(character):
-		var f := MODEL_DIR + str(ch.get("scene", ""))
+	return _make_person("survivor/" + character, {
+		"scene": ch.get("scene", ""), "height": ch.get("height", 1.75), "yaw_deg": SurvivorDB.value("yaw_deg", 180.0),
+		"anims": SurvivorDB.value("anims", {}), "loop": SurvivorDB.value("loop", []),
+	}, str(SurvivorDB.value("weapon", "Pistol")))
+
+
+## 무장 과학자 모델 하나(형식은 생존자와 같다). 옷 텍스처와 장비를 입힌다.
+static func make_scientist_model(type_id: String) -> Dictionary:
+	var t := ScientistDB.get_type(type_id)
+	var m := _make_person("scientist", ScientistDB.cfg()["model"], str(t["gun"]["model"]))
+	if m.is_empty():
+		return {}
+	var mesh: MeshInstance3D = m["mesh"]
+	mesh.material_override = _outfit_material(ScientistDB.outfit_path(type_id), mesh.mesh.surface_get_material(0))
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # 가까울 때만 켠다(Scientist)
+	_attach_parts("scientist/" + type_id, t.get("attach", []), m["root"], mesh, m["skeleton"])
+	return m
+
+
+static func preload_scientist_models() -> void:
+	for id: String in ScientistDB.types():
+		var m := make_scientist_model(id)
+		if not m.is_empty():
+			(m["root"] as Node).free()
+
+
+static var _outfit_mats: Dictionary = {}
+
+
+static func _outfit_material(texture: String, source: Material) -> StandardMaterial3D:
+	if not _outfit_mats.has(texture):
+		var m: StandardMaterial3D = (source as StandardMaterial3D).duplicate() if source is StandardMaterial3D else StandardMaterial3D.new()
+		m.albedo_texture = load(texture)
+		m.roughness = 0.85
+		m.metallic = 0.0
+		_outfit_mats[texture] = m
+	return _outfit_mats[texture]
+
+
+static var _person_scenes: Dictionary = {}  # 구분 이름 -> PackedScene(계속 들고 있어야 반복 설정이 유지된다)
+
+
+static func _make_person(key: String, spec: Dictionary, keep: String) -> Dictionary:
+	if not _person_scenes.has(key):
+		var f := MODEL_DIR + str(spec.get("scene", ""))
 		if not ResourceLoader.exists(f):
 			return {}
-		_survivor_scenes[character] = load(f)
-	var inst: Node3D = (_survivor_scenes[character] as PackedScene).instantiate()
+		_person_scenes[key] = load(f)
+	var inst: Node3D = (_person_scenes[key] as PackedScene).instantiate()
 	var skel := inst.find_child("Skeleton3D", true, false) as Skeleton3D
 	var ap := inst.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	var body: MeshInstance3D = null
 	var weapon: MeshInstance3D = null
-	var keep := str(SurvivorDB.value("weapon", "Pistol"))
 	for n in inst.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
 		if mi.skin != null or mi.get_parent() is Skeleton3D:
@@ -733,8 +775,8 @@ static func make_survivor_model(character: String) -> Dictionary:
 	if skel == null or body == null or ap == null:
 		inst.free()
 		return {}
-	var loops: Array = SurvivorDB.value("loop", [])
-	var candidates: Dictionary = SurvivorDB.value("anims", {})
+	var loops: Array = spec.get("loop", [])
+	var candidates: Dictionary = spec.get("anims", {})
 	var names := {}
 	for action: String in candidates:
 		for an in candidates[action]:
@@ -744,8 +786,8 @@ static func make_survivor_model(character: String) -> Dictionary:
 				break
 	var wrapper := Node3D.new()
 	wrapper.name = "Model"
-	var s := float(ch.get("height", 1.75)) / maxf(body.get_aabb().size.y, 0.01)
-	wrapper.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(float(SurvivorDB.value("yaw_deg", 180.0)))).scaled(Vector3.ONE * s), Vector3.ZERO)
+	var s := float(spec.get("height", 1.75)) / maxf(body.get_aabb().size.y, 0.01)
+	wrapper.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(float(spec.get("yaw_deg", 180.0)))).scaled(Vector3.ONE * s), Vector3.ZERO)
 	wrapper.add_child(inst)
 	ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	return {"root": wrapper, "mesh": body, "skeleton": skel, "player": ap, "anims": names, "weapon": weapon}

@@ -107,12 +107,13 @@
 		"wake_health_below": 25
 	},
 	"armor": {
-		"_comment": "입은 것(WornGear). hits: 맞은 방식 → type(막는 갈래: claw 좀비 공격, blunt 충격, blast 폭발, acid 산성), parts(맞는 부위와 비중), spread(모든 부위가 나눠 받음. 없으면 한 부위). max_protect·max_guard: 겹쳐 입어도 넘지 못하는 상한. warn_at: 이 내구도 비율 아래로 내려가면 알림. wet_loss: 흠뻑 젖었을 때 잃는 보온 비율",
+		"_comment": "입은 것(WornGear). hits: 맞은 방식 → type(막는 갈래: claw 좀비 공격, blunt 충격, blast 총알과 폭발, acid 산성), parts(맞는 부위와 비중), spread(모든 부위가 나눠 받음. 없으면 한 부위). max_protect·max_guard: 겹쳐 입어도 넘지 못하는 상한. warn_at: 이 내구도 비율 아래로 내려가면 알림. wet_loss: 흠뻑 젖었을 때 잃는 보온 비율",
 		"max_protect": 0.75,
 		"max_guard": 0.9,
 		"warn_at": 0.2,
 		"wet_loss": 0.6,
 		"hits": {
+			"bullet": {"type": "blast", "parts": {"body": 60, "head": 15, "legs": 15, "hands": 10}},
 			"bite": {"type": "claw", "parts": {"body": 40, "hands": 25, "head": 17, "legs": 13, "feet": 5}},
 			"rock": {"type": "blunt", "parts": {"body": 55, "head": 15, "hands": 15, "legs": 15}},
 			"crush": {"type": "blunt", "parts": {"head": 60, "body": 40}, "spread": true},

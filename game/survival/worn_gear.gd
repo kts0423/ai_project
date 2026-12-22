@@ -9,7 +9,7 @@ signal changed
 const SLOTS: Array[String] = ["head", "body", "hands", "legs", "feet"]
 const SLOT_NAMES := {"head": "머리", "body": "몸통", "hands": "팔·손", "legs": "다리", "feet": "발"}
 ## 피해 갈래와 설명에 쓰는 이름
-const DAMAGE_TYPES := {"claw": "좀비 공격", "blunt": "충격", "blast": "폭발", "acid": "산성"}
+const DAMAGE_TYPES := {"claw": "좀비 공격", "blunt": "충격", "blast": "총알·폭발", "acid": "산성"}
 
 var cfg: Dictionary
 ## 맞은 부위와 출혈·감염 막기를 굴린다. 다른 난수 순서에 끼어들지 않게 따로 둔다.

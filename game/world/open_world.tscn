@@ -17,6 +17,7 @@
 [ext_resource type="Script" path="res://game/ui/ending_screen.gd" id="15_ending"]
 [ext_resource type="Script" path="res://game/world/facility_system.gd" id="16_facilities"]
 [ext_resource type="Script" path="res://game/world/metro_system.gd" id="17_metro"]
+[ext_resource type="Script" path="res://game/scientists/scientist_system.gd" id="18_scientists"]
 
 [sub_resource type="ProceduralSkyMaterial" id="Sky_mat"]
 sky_top_color = Color(0.16, 0.19, 0.24, 1)
@@ -78,6 +79,9 @@ script = ExtResource("6_dyn")
 [node name="ZombieSpawner" type="Node3D" parent="."]
 script = ExtResource("5_spawner")
 max_alive = 10
+
+[node name="Scientists" type="Node3D" parent="."]
+script = ExtResource("18_scientists")
 
 [node name="BuildingSystem" type="Node3D" parent="."]
 script = ExtResource("8_bsys")

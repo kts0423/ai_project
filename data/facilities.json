@@ -13,13 +13,25 @@
 		"ground": "#77705f",
 		"wander_multiplier": 0.4,
 		"power": {"_comment": "비상 발전기: seconds 동안 버티면 무기고가 열린다. noise = 사이렌이 들리는 거리, waves = [시동 뒤 초, {종류: 수}], leave_distance보다 멀어지면 꺼짐", "texts": {"start": "발전기 시동! 무기고가 열릴 때까지 %d초 버티세요", "tick": "무기고 개방까지 %d초", "done": "무기고가 열렸습니다", "stop": "발전기가 멈췄습니다. 다시 시동을 걸어야 합니다"}, "seconds": 60.0, "noise": 130.0, "leave_distance": 95.0, "waves": [[1.0, {"walker": 3, "soldier": 2}], [16.0, {"runner": 3, "soldier": 2}], [32.0, {"walker": 3, "soldier": 3, "screamer": 1}], [46.0, {"runner": 3, "armored": 1}]]},
-		"residents": [
-			["soldier", -2.5, 31.0], ["soldier", 4.5, 27.0], ["walker", 11.0, 30.0], ["soldier", -9.0, 3.5], ["soldier", 7.0, -4.0], ["armored", 0.0, -14.5],
-			["soldier", -37.5, 27.0], ["walker", -37.5, 18.5], ["soldier", -37.5, 5.0], ["walker", -37.5, -2.5], ["runner", -28.5, 9.0],
-			["soldier", -30.0, -13.0], ["armored", -36.5, -17.0], ["soldier", -44.0, -20.0], ["soldier", 1.5, -22.5], ["soldier", -4.0, -21.0],
-			["soldier", 27.5, 5.0], ["walker", 34.0, 6.0], ["walker", 20.5, 26.5], ["runner", 27.0, 22.0], ["soldier", 29.0, -20.0], ["soldier", 34.5, -25.0], ["brute", 14.0, -25.0], ["soldier", -20.0, 26.0]
+		"guards": [
+			{"type": "guard", "at": [-5.0, -8.0], "patrol": [[-5.0, -8.0], [10.0, -8.0], [11.0, 4.0], [-10.0, 4.0]]},
+			{"type": "sidearm", "at": [5.0, -13.0]},
+			{"type": "heavy", "at": [0.0, -14.0]},
+			{"type": "sidearm", "at": [1.5, -22.5]},
+			{"type": "guard", "at": [-4.0, -21.0]},
+			{"type": "guard", "at": [25.0, -17.0], "patrol": [[25.0, -17.0], [37.0, -16.0], [37.0, -27.0], [25.0, -27.0]]},
+			{"type": "heavy", "at": [30.0, -13.0]},
+			{"type": "sidearm", "at": [14.0, -24.0], "yaw": 90},
+			{"type": "marksman", "at": [45.0, 34.4, 5.45], "fixed": true},
+			{"type": "marksman", "at": [45.0, -34.2, 5.45], "fixed": true}
 		],
-		"_layout": "buildings = 건물(FacilityShapes 종류, 가운데 pos, 앞면이 볼 방향 yaw_deg: 0 = 정문 쪽). paving = 바닥판 [x0, z0, x1, z1]. fence = 담장(gate_half 정문 반폭, breaches = 무너진 곳 [변, 위치, 반폭]). sandbags = [x, z, 방향(도), 길이, 줄]. props = 소품 [모델, x, z, 방향(도)]. vehicles = [종류, x, z, 방향(도)]. residents = 주둔 좀비 자리 [종류, x, z]",
+		"residents": [
+			["soldier", -2.5, 31.0], ["soldier", 4.5, 27.0], ["walker", 11.0, 30.0],
+			["soldier", -37.5, 27.0], ["walker", -37.5, 18.5], ["soldier", -37.5, 5.0], ["walker", -37.5, -2.5], ["runner", -28.5, 9.0],
+			["soldier", -30.0, -13.0], ["armored", -36.5, -17.0], ["soldier", -44.0, -20.0],
+			["soldier", 27.5, 5.0], ["walker", 34.0, 6.0], ["walker", 20.5, 26.5], ["runner", 27.0, 22.0], ["soldier", -20.0, 26.0]
+		],
+		"_layout": "buildings = 건물(FacilityShapes 종류, 가운데 pos, 앞면이 볼 방향 yaw_deg: 0 = 정문 쪽). paving = 바닥판 [x0, z0, x1, z1]. fence = 담장(gate_half 정문 반폭, breaches = 무너진 곳 [변, 위치, 반폭]). sandbags = [x, z, 방향(도), 길이, 줄]. props = 소품 [모델, x, z, 방향(도)]. vehicles = [종류, x, z, 방향(도)]. residents = 주둔 좀비 자리 [종류, x, z]. guards = 무장 과학자 자리(data/scientists.json 종류): at [x, z(, 바닥 높이)], yaw 볼 방향(도, 0 = 정문 쪽), patrol 순찰하는 점들, fixed 자리를 떠나지 않음(망루)",
 		"buildings": [
 			{"type": "guardhouse", "pos": [7.2, 33.6], "yaw_deg": 180},
 			{"type": "barracks", "pos": [-37.5, 23.0], "yaw_deg": 90},
@@ -85,11 +97,20 @@
 			"steps": [{"id": "fuel", "name": "석탄 투입구에 연료 넣기", "needs": {"charcoal": 15}}, {"id": "valve", "name": "보일러 증기 밸브 열기"}],
 			"texts": {"lever": "발전소 시동 걸기", "start": "보일러 점화! 터빈이 돌 때까지 %d초 버티세요", "tick": "터빈 가동까지 %d초", "done": "발전소가 돌기 시작했습니다. 섬 전체에 전기가 들어옵니다", "stop": "보일러가 꺼졌습니다. 다시 시동을 걸어야 합니다", "end": "발전소의 연료가 떨어져 멈췄습니다"},
 			"seconds": 75.0, "noise": 150.0, "leave_distance": 110.0, "waves": [[1.0, {"walker": 3, "worker": 3}], [18.0, {"runner": 3, "worker": 2}], [36.0, {"worker": 4, "screamer": 1}], [54.0, {"runner": 3, "bloater": 2, "worker": 2}]]},
+		"guards": [
+			{"type": "sidearm", "at": [16.0, 13.0]},
+			{"type": "guard", "at": [12.5, 18.5]},
+			{"type": "guard", "at": [22.0, -1.0], "patrol": [[22.0, -1.0], [12.0, -1.0], [12.0, 4.0], [24.0, 20.0]]},
+			{"type": "heavy", "at": [28.0, 9.0]},
+			{"type": "sidearm", "at": [36.0, 9.5]},
+			{"type": "guard", "at": [22.0, 28.5], "patrol": [[22.0, 28.5], [9.0, 25.5], [29.0, 28.5]]},
+			{"type": "marksman", "at": [30.0, 34.0], "yaw": -60}
+		],
 		"residents": [
-			["worker", 2.5, 34.0], ["walker", -6.0, 28.0], ["worker", 11.0, 31.0], ["worker", -22.0, 27.0], ["runner", -15.0, 20.0], ["worker", 3.0, 6.0],
+			["worker", 2.5, 34.0], ["walker", -6.0, 28.0], ["worker", 11.0, 31.0], ["worker", -22.0, 27.0], ["runner", -15.0, 20.0],
 			["worker", -4.0, -13.0], ["worker", 5.5, -9.0], ["walker", -14.0, -10.0], ["brute", -4.0, -3.0], ["worker", -24.0, -10.0], ["worker", -21.5, -18.0],
-			["worker", -40.5, 24.0], ["walker", -36.5, 1.0], ["bloater", -41.0, 9.0], ["worker", 16.0, 13.0], ["worker", 12.5, 9.5], ["walker", 24.0, 20.0],
-			["worker", 36.0, 9.5], ["worker", 30.0, 9.0], ["worker", 34.0, 33.0], ["runner", 27.0, 36.0], ["walker", -38.0, -22.0], ["worker", 27.5, -10.0]
+			["worker", -40.5, 24.0], ["walker", -36.5, 1.0], ["bloater", -41.0, 9.0],
+			["walker", -38.0, -22.0]
 		],
 		"buildings": [
 			{"type": "guardhouse", "pos": [7.2, 39.6], "yaw_deg": 180},
@@ -197,10 +218,17 @@
 				}
 			]
 		},
+		"guards": [
+			{"type": "guard", "at": [-15.5, -14.5, -5.2], "yaw": 90},
+			{"type": "heavy", "at": [-14.5, -8.2, -5.2], "yaw": 90},
+			{"type": "guard", "at": [-6.0, -8.2, -5.2], "patrol": [[-4.0, -8.2], [-16.5, -8.2]]},
+			{"type": "sidearm", "at": [-14.0, -3.0, -5.2], "yaw": 180},
+			{"type": "sidearm", "at": [-3.0, -3.6, -5.2], "yaw": 180}
+		],
 		"residents": [
 			["researcher", -2.0, 26.0], ["walker", 6.0, 30.0], ["researcher", -10.0, 14.0], ["researcher", 8.0, 10.0], ["walker", -28.0, 14.0], ["researcher", -31.0, 5.0], ["bloater", 31.0, -10.0], ["runner", 27.0, -14.0], ["researcher", 33.0, 24.0],
 			["researcher", 2.0, -4.0], ["researcher", 9.0, -4.5], ["researcher", -9.0, -4.5], ["walker", -7.5, 27.0],
-			["researcher", -15.5, -14.5, -5.2], ["researcher", -16.5, -8.2, -5.2], ["stalker", 1.0, -8.2, -5.2], ["researcher", 12.5, -8.2, -5.2], ["researcher", -14.0, -3.8, -5.2], ["spitter", -14.5, 1.6, -5.2], ["researcher", -4.8, -3.6, -5.2], ["stalker", 0.6, 1.8, -5.2], ["researcher", 8.0, -4.5, -5.2], ["runner", 15.0, -4.6, -5.2], ["worker", 15.0, -13.0, -5.2], ["researcher", 5.0, -11.2, -5.2],
+			["researcher", 8.0, -4.5, -5.2], ["runner", 15.0, -4.6, -5.2], ["worker", 15.0, -13.0, -5.2], ["researcher", 5.0, -11.2, -5.2],
 			["researcher", 12.0, 5.0, -10.8], ["stalker", 0.5, 4.6, -10.8], ["researcher", -9.0, -9.5, -10.8], ["stalker", -15.0, -9.0, -10.8], ["brute", -15.0, 4.0, -10.8], ["researcher", -7.5, -14.2, -10.8], ["researcher", 8.4, -8.0, -10.8], ["walker", 9.4, -1.0, -10.8]
 		],
 		"buildings": [

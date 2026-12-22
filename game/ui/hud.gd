@@ -51,6 +51,7 @@ var _build_label: Label
 var _ride_label: Label
 var _temp_label: Label
 var _damage_flash: ColorRect
+var hit_direction: HitDirection
 var _mach_panel: PanelContainer
 var _mach_title: Label
 var _mach_info: Label
@@ -332,6 +333,9 @@ func _build() -> void:
 	_damage_flash.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_damage_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_damage_flash)
+
+	hit_direction = HitDirection.new()
+	root.add_child(hit_direction)
 
 	_sleep_fade = ColorRect.new()
 	_sleep_fade.name = "SleepFade"

@@ -73,8 +73,8 @@ func _physics_process(delta: float) -> void:
 		return
 	global_transform = Transform3D(facing(velocity), hit["position"])
 	var target := ZombieHitbox.owner_of(hit["collider"])
-	if target is Zombie:
-		_hit_zombie(target, hit)
+	if target is Creature:
+		_hit_body(target, hit)
 	else:
 		_hit_solid(hit)
 
@@ -87,7 +87,7 @@ func _check_water(at: Vector3) -> void:
 	Sfx.play("splash", at, -8.0)
 
 
-func _hit_zombie(z: Zombie, hit: Dictionary) -> void:
+func _hit_body(z: Creature, hit: Dictionary) -> void:
 	var pos: Vector3 = hit["position"]
 	var dir := velocity.normalized()
 	var dmg := float(spec["damage"]) * power * (WATER_SLOW if in_water else 1.0)
@@ -99,7 +99,7 @@ func _hit_zombie(z: Zombie, hit: Dictionary) -> void:
 	var broke := _roll_break(1.0)
 	if not broke:
 		z.lodge_arrow(item_id, Transform3D(global_basis, pos + dir * STICK_DEPTH))
-	z.note_hit(pos, dir * dmg * Zombie.HIT_PUSH)
+	z.note_hit(pos, dir * dmg * Creature.HIT_PUSH)
 	z.take_damage(dmg, shooter if is_instance_valid(shooter) else null, minf(pierce, dmg))
 	z.hit_fx(pos, hit["normal"])
 	Sfx.play("arrow_hit", pos, -4.0)

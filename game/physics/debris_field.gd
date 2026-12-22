@@ -225,8 +225,8 @@ func _crush(b: LooseChunk) -> void:
 			if body is Player:
 				(body as Player).apply_damage(give, false, false, "crush")
 			elif body.has_method("take_damage"):
-				if body is Zombie:
-					(body as Zombie).note_hit(n.global_position + Vector3.UP, b.linear_velocity * b.mass * 0.05)
+				if body is Creature:
+					(body as Creature).note_hit(n.global_position + Vector3.UP, b.linear_velocity * b.mass * 0.05)
 				body.take_damage(give, null)
 				Fx.burst("blood", n.global_position + Vector3.UP * 1.2)
 

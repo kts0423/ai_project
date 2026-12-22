@@ -464,13 +464,13 @@ func request_melee(player: Node) -> Dictionary:
 	player.attack_cooldown_left = float(w["cooldown"])
 	result["attacked"] = true
 	EventBus.noise_emitted.emit(player.global_position, float(w["noise"]))
-	_push_loose(player, from, to if hit.is_empty() else hit["position"], float(w["damage"]) * Zombie.HIT_PUSH)
+	_push_loose(player, from, to if hit.is_empty() else hit["position"], float(w["damage"]) * Creature.HIT_PUSH)
 	if hit.is_empty():
 		return result
 	var target := ZombieHitbox.owner_of(hit["collider"])
 	if target != null and target.has_method("take_damage"):
-		if target is Zombie:
-			(target as Zombie).note_hit(hit["position"], player.get_aim_direction() * float(w["damage"]) * Zombie.HIT_PUSH)
+		if target is Creature:
+			(target as Creature).note_hit(hit["position"], player.get_aim_direction() * float(w["damage"]) * Creature.HIT_PUSH)
 		var dmg: float = target.take_damage(float(w["damage"]) * player.stats.arm_strength(), player)
 		target.hit_fx(hit["position"], hit["normal"])
 		result["hit"] = true
@@ -566,12 +566,12 @@ func request_shoot(player: Node) -> Dictionary:
 	var aim: Vector3 = player.get_aim_direction()
 	var space: PhysicsDirectSpaceState3D = player.get_world_3d().direct_space_state
 	var spread := deg_to_rad(float(g.get("spread_deg", 0.0))) * float(player.aiming.spread_multiplier(g, player.stats.arm_penalty()))
-	var per_target := {}  # 좀비 -> [피해 합, 처음 맞은 곳, 법선, 그중 머리에 맞은 피해]
+	var per_target := {}  # 맞은 몸 -> [피해 합, 처음 맞은 곳, 법선, 그중 머리에 맞은 피해]
 	for i in int(g.get("pellets", 1)):
 		var dir := _spread_dir(aim, spread)
 		var q := PhysicsRayQueryParameters3D.create(from, from + dir * float(g["range"]), LAYER_WORLD | LAYER_ZOMBIE | LAYER_STRUCTURE | ZombieHitbox.LAYER, [player.get_rid()])
 		var hit := space.intersect_ray(q)
-		_push_loose(player, from, q.to if hit.is_empty() else hit["position"], float(g["damage"]) * Zombie.HIT_PUSH)
+		_push_loose(player, from, q.to if hit.is_empty() else hit["position"], float(g["damage"]) * Creature.HIT_PUSH)
 		if hit.is_empty():
 			continue
 		var target := ZombieHitbox.owner_of(hit["collider"])
@@ -589,8 +589,8 @@ func request_shoot(player: Node) -> Dictionary:
 	for target: Object in per_target:
 		var e: Array = per_target[target]
 		result["hits"] += 1
-		if target is Zombie:
-			(target as Zombie).note_hit(e[1], aim * minf(e[0], GUN_PUSH_MAX) * Zombie.HIT_PUSH)
+		if target is Creature:
+			(target as Creature).note_hit(e[1], aim * minf(e[0], GUN_PUSH_MAX) * Creature.HIT_PUSH)
 		result["damage"] += target.take_damage(e[0], player, e[3])
 		target.hit_fx(e[1], e[2])
 	Sfx.play(str(g.get("sound", "turret_shot")), from)
@@ -943,6 +943,8 @@ func request_sleep(player: Node, piece: Node) -> Dictionary:
 				EventBus.notification.emit(L.t("구조를 기다리는 동안에는 잘 수 없습니다"))
 			"zombies":
 				EventBus.notification.emit(L.t("근처에 좀비가 있어 잘 수 없습니다"))
+			"scientists":
+				EventBus.notification.emit(L.t("무장 과학자들이 찾고 있어 잘 수 없습니다"))
 		return res
 	var st: SurvivalStats = player.stats
 	var fcfg: Dictionary = st.cfg["fatigue"]
@@ -992,7 +994,7 @@ func request_sleep(player: Node, piece: Node) -> Dictionary:
 	return res
 
 
-## 지금 잘 수 없는 이유(없으면 ""): not_tired, raid, rescue, zombies.
+## 지금 잘 수 없는 이유(없으면 ""): not_tired, raid, rescue, zombies, scientists.
 func sleep_blocker(player: Node) -> String:
 	var st: SurvivalStats = player.stats
 	if st.fatigue < float(st.cfg["fatigue"]["sleep_need_min"]):
@@ -1012,6 +1014,9 @@ func sleep_blocker(player: Node) -> String:
 			var d := z.global_position.distance_to(pos)
 			if d < SLEEP_ZOMBIE_NEAR or (d < SLEEP_ZOMBIE_CHASE and z.state in [Zombie.State.CHASE, Zombie.State.ATTACK]):
 				return "zombies"
+	for s in Scientist.everyone:
+		if s.state in [Scientist.State.COMBAT, Scientist.State.SEARCH] and s.global_position.distance_to(player.global_position) < SLEEP_ZOMBIE_CHASE:
+			return "scientists"
 	return ""
 
 

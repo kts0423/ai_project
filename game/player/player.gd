@@ -9,6 +9,10 @@ const PITCH_LIMIT := deg_to_rad(89.0)
 ## 이 높이까지의 턱(토대 가장자리, 계단 한 칸)은 걸어서 오른다.
 const STEP_HEIGHT := 0.45
 const STEP_FORWARD := 0.3
+## 떨어질 때 다치기 시작하는 속도(m/s, 약 4.6m 높이)와 죽는 속도(약 17m)
+const SAFE_FALL_SPEED := 9.5
+const DEADLY_FALL_SPEED := 18.5
+const LAND_DIP_MAX := 0.28
 const FISTS := {"damage": 8.0, "range": 1.7, "cooldown": 0.5, "stamina": 5.0, "noise": 3.0}
 
 @export var walk_speed := 4.5
@@ -82,6 +86,8 @@ const BOB_AMOUNT := 0.035
 var bob_offset := 0.0
 var _bob_phase := 0.0
 var _camera_base: Vector3
+var _land_dip := 0.0  # 착지 때 시점이 내려앉은 정도(m)
+var _shake := 0.0  # 폭발 등의 흔들림 1 → 0
 
 
 func _ready() -> void:
@@ -149,6 +155,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		try_attack()
 	elif event.is_action_pressed("reload") and not build.active:
 		GameCommands.request_reload(self)
+	elif event.is_action_pressed("drop_item"):
+		drop_held()
 	elif event.is_action_pressed("build_next"):  # 설계도를 들었으면 BuildMode가 먼저 받는다
 		cycle_hotbar(1)
 	elif event.is_action_pressed("build_prev"):
@@ -229,7 +237,11 @@ func _physics_process(delta: float) -> void:
 
 	if is_on_floor() and dir.length() > 0.1:
 		try_step_up(Vector3(velocity.x, 0.0, velocity.z) * delta)
+	var fall := -velocity.y
+	var was_in_air := not is_on_floor()
 	move_and_slide()
+	if was_in_air and is_on_floor():
+		_land(fall)
 	_update_footsteps(delta)
 	_update_view_bob(delta)
 
@@ -239,6 +251,32 @@ func _physics_process(delta: float) -> void:
 	if global_position.y < FALL_RESPAWN_Y:
 		respawn()
 	_update_focus()
+
+
+## 착지: 빠를수록 시점이 크게 내려앉고, 너무 높으면 다친다(물이 받아 주면 덜하다).
+func _land(speed: float) -> void:
+	if speed < 2.0:
+		return
+	_land_dip = minf(LAND_DIP_MAX, speed * 0.018)
+	var dmg := fall_damage(speed - minf(water.depth, 1.5) * 6.0)
+	if dmg <= 0.0:
+		return
+	apply_damage(dmg)
+	Sfx.play_ui("break", -4.0)
+	_shake = maxf(_shake, 0.4)
+	velocity.x *= 0.3
+	velocity.z *= 0.3
+
+
+static func fall_damage(speed: float) -> float:
+	if speed <= SAFE_FALL_SPEED:
+		return 0.0
+	return pow((speed - SAFE_FALL_SPEED) / (DEADLY_FALL_SPEED - SAFE_FALL_SPEED), 1.3) * 100.0
+
+
+## 가까운 폭발에 시점이 흔들린다.
+func feel_blast(center: Vector3, r: float) -> void:
+	_shake = maxf(_shake, clampf(1.3 - global_position.distance_to(center) / (r * 4.0), 0.0, 1.0))
 
 
 ## 발소리: 걸은 거리만큼(달리면 보폭이 넓고 소리가 크다), 높이서 떨어지면 착지 소리.
@@ -286,7 +324,13 @@ func _update_view_bob(delta: float) -> void:
 	else:
 		_bob_phase = 0.0
 	bob_offset = target if target != 0.0 else move_toward(bob_offset, 0.0, delta * 0.3)
-	camera.position = _camera_base + Vector3(0, bob_offset, 0)
+	_land_dip = move_toward(_land_dip, 0.0, delta * (0.5 + _land_dip * 5.0))
+	_shake = move_toward(_shake, 0.0, delta * 1.6)
+	var dip := _land_dip if view_bob else 0.0
+	camera.position = _camera_base + Vector3(0, bob_offset - dip, 0)
+	var k := _shake * _shake * 0.09 if view_bob else 0.0
+	camera.h_offset = randf_range(-k, k)
+	camera.v_offset = randf_range(-k, k)
 	view_model.set_bob(Vector3(sin(_bob_phase) * 0.012 * float(view_bob), bob_offset * 0.5, 0))
 
 
@@ -372,6 +416,8 @@ func try_attack() -> Dictionary:
 		return {"attacked": false, "hit": false}
 	if ItemDB.is_gun(equipped_id):
 		return try_shoot()
+	if not ItemDB.get_throwable(equipped_id).is_empty():
+		return {"attacked": try_throw() != null, "hit": false}
 	var result := GameCommands.request_melee(self)
 	if result.get("attacked", false):
 		view_model.play_attack(float(get_weapon_stats()["cooldown"]))
@@ -385,6 +431,23 @@ func can_auto_fire() -> bool:
 	if g.is_empty() or not bool(g.get("automatic", false)) or is_reloading():
 		return false
 	return get_mag(equipped_id) > 0 or inventory.count_item(str(g["ammo"])) > 0
+
+
+## 든 것을 던진다(사제 폭탄).
+func try_throw() -> ThrownBomb:
+	var id := equipped_id
+	var bomb := GameCommands.request_throw(self)
+	if bomb != null:
+		if equipped_id == id:  # 마지막 하나였으면 이미 맨손
+			view_model.play_throw(float(ItemDB.get_throwable(id).get("cooldown", 1.1)))
+		Sfx.play_ui("swing")
+	return bomb
+
+
+## 든 물건 하나를 버린다. 맨손이면 아무 일도 없다.
+func drop_held() -> Pickup:
+	var slot := inventory.first_slot_of(equipped_id) if not equipped_id.is_empty() else -1
+	return GameCommands.request_drop(self, slot, 1) if slot >= 0 else null
 
 
 func try_shoot() -> Dictionary:

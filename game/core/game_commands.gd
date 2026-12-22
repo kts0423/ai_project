@@ -225,7 +225,7 @@ func wear_equipped(player: Node, amount := 1) -> bool:
 
 ## 손에 들 수 있는 물건인가(무기·총·도구·건축 도구).
 func can_equip(item_id: String) -> bool:
-	return not (ItemDB.get_weapon(item_id).is_empty() and ItemDB.get_tool(item_id).is_empty() and not ItemDB.is_gun(item_id) and ItemDB.get_build_tool(item_id).is_empty())
+	return not (ItemDB.get_weapon(item_id).is_empty() and ItemDB.get_tool(item_id).is_empty() and not ItemDB.is_gun(item_id) and ItemDB.get_throwable(item_id).is_empty() and ItemDB.get_build_tool(item_id).is_empty())
 
 
 func request_equip(player: Node, item_id: String) -> String:
@@ -324,10 +324,13 @@ func request_melee(player: Node) -> Dictionary:
 	player.attack_cooldown_left = float(w["cooldown"])
 	result["attacked"] = true
 	EventBus.noise_emitted.emit(player.global_position, float(w["noise"]))
+	_push_loose(player, from, to if hit.is_empty() else hit["position"], float(w["damage"]) * Zombie.HIT_PUSH)
 	if hit.is_empty():
 		return result
 	var target := ZombieHitbox.owner_of(hit["collider"])
 	if target != null and target.has_method("take_damage"):
+		if target is Zombie:
+			(target as Zombie).note_hit(hit["position"], player.get_aim_direction() * float(w["damage"]) * Zombie.HIT_PUSH)
 		var dmg: float = target.take_damage(float(w["damage"]), player)
 		target.hit_fx(hit["position"], hit["normal"])
 		result["hit"] = true
@@ -337,7 +340,60 @@ func request_melee(player: Node) -> Dictionary:
 	return result
 
 
+# --- 던지기·버리기 ---
+
+const THROW_UP := 0.12  # 겨눈 곳보다 조금 위로 던진다
+const DROP_SPEED := 3.2
+
+
+## 든 물건(사제 폭탄)을 던진다. 몸이 움직이던 속도가 더해진다. 던졌으면 그 몸체.
+func request_throw(player: Node) -> ThrownBomb:
+	if not _alive(player) or player.attack_cooldown_left > 0.0:
+		return null
+	var id: String = player.equipped_id
+	var t := ItemDB.get_throwable(id)
+	if t.is_empty() or player.inventory.count_item(id) <= 0:
+		return null
+	if not player.stats.spend_stamina(float(t.get("stamina", 8.0))):
+		return null
+	player.attack_cooldown_left = float(t.get("cooldown", 1.1))
+	var eye: Vector3 = player.get_eye_position()
+	var dir: Vector3 = (player.get_aim_direction() + Vector3.UP * THROW_UP).normalized()
+	var from := eye + dir * 0.45
+	if AreaHit.is_covered(player.get_world_3d().direct_space_state, eye, from):  # 벽에 붙어 서면 손앞에서 떨어뜨린다
+		from = eye
+	var bomb := ThrownBomb.throw(player.get_parent(), id, from, dir * float(t.get("speed", 14.0)) + player.velocity * 0.7, player)
+	player.inventory.remove_item(id, 1)
+	return bomb
+
+
+## slot 칸의 물건을 qty개(-1 = 전부) 앞으로 던져 버린다. 버린 물건.
+func request_drop(player: Node, slot: int, qty := -1) -> Pickup:
+	if not _alive(player):
+		return null
+	var inv: Inventory = player.inventory
+	var s: Variant = inv.get_slot(slot)
+	var root := get_tree().get_first_node_in_group("dynamic_pickups_root")
+	if s == null or root == null:
+		return null
+	var id: String = s["id"]
+	var n: int = int(s["count"]) if qty < 0 else mini(qty, int(s["count"]))
+	if n <= 0:
+		return null
+	var dur := inv.get_durability(slot)
+	inv.take_from_slot(slot, n)
+	var aim: Vector3 = player.get_aim_direction()
+	var eye: Vector3 = player.get_eye_position()
+	var from: Vector3 = eye + Vector3.DOWN * 0.3
+	if not AreaHit.is_covered(player.get_world_3d().direct_space_state, from, from + aim * 0.6):
+		from += aim * 0.4
+	Sfx.play_ui("swing", -6.0)
+	return root.toss(id, n, from, (aim + Vector3.UP * 0.35).normalized() * DROP_SPEED + player.velocity * 0.7, dur)
+
+
 # --- 총 ---
+
+const GUN_PUSH_MAX := 130.0  # 산탄 한 발이 몸을 미는 힘의 위 한계(피해로 셈)
 
 ## 산탄 퍼짐용 난수(시험에서 시드 고정 가능)
 var shoot_rng := RandomNumberGenerator.new()
@@ -375,6 +431,7 @@ func request_shoot(player: Node) -> Dictionary:
 		var dir := _spread_dir(aim, spread)
 		var q := PhysicsRayQueryParameters3D.create(from, from + dir * float(g["range"]), LAYER_WORLD | LAYER_ZOMBIE | LAYER_STRUCTURE | ZombieHitbox.LAYER, [player.get_rid()])
 		var hit := space.intersect_ray(q)
+		_push_loose(player, from, q.to if hit.is_empty() else hit["position"], float(g["damage"]) * Zombie.HIT_PUSH)
 		if hit.is_empty():
 			continue
 		var target := ZombieHitbox.owner_of(hit["collider"])
@@ -392,12 +449,23 @@ func request_shoot(player: Node) -> Dictionary:
 	for target: Object in per_target:
 		var e: Array = per_target[target]
 		result["hits"] += 1
+		if target is Zombie:
+			(target as Zombie).note_hit(e[1], aim * minf(e[0], GUN_PUSH_MAX) * Zombie.HIT_PUSH)
 		result["damage"] += target.take_damage(e[0], player, e[3])
 		target.hit_fx(e[1], e[2])
 	Sfx.play(str(g.get("sound", "turret_shot")), from)
 	EventBus.noise_emitted.emit(player.global_position, float(g["noise"]))
 	wear_equipped(player)
 	return result
+
+
+## 총알·휘두르기가 지나간 길에 있는 조각·시체·바닥 물건을 민다(막지는 않는다).
+func _push_loose(player: Node, from: Vector3, to: Vector3, impulse: float) -> void:
+	var hit: Dictionary = player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, Blast.PUSH_MASK))
+	var b := hit.get("collider") as RigidBody3D
+	if b != null and not b.freeze:
+		b.sleeping = false
+		b.apply_impulse((to - from).normalized() * minf(impulse, b.mass * 6.0), hit["position"] - b.global_position)
 
 
 ## 조준 방향에서 최대 spread(라디안)만큼 무작위로 벗어난 방향.
@@ -594,9 +662,13 @@ func _give_or_drop(player: Node, items: Dictionary, pos: Vector3, wear: Dictiona
 			if ItemDB.has_durability(k):
 				var rest := worn.slice(int(items[k]) - left)  # 인벤토리에 들어간 만큼 앞에서 썼음
 				for j in left:
-					root.spawn(k, 1, pos, "", int(rest[j]) if j < rest.size() else -1)
+					root.toss(k, 1, pos, _scatter(), int(rest[j]) if j < rest.size() else -1)
 			else:
-				root.spawn(k, left, pos)
+				root.toss(k, left, pos, _scatter())
+
+
+func _scatter() -> Vector3:
+	return Vector3(randf_range(-1.2, 1.2), 2.0, randf_range(-1.2, 1.2))
 
 
 # --- 자동화 ---
@@ -900,7 +972,7 @@ func drop_loot(pos: Vector3, loot: Array, rng: RandomNumberGenerator) -> Array:
 			continue
 		var n := rng.randi_range(int(entry.get("min", 1)), int(entry.get("max", 1)))
 		var offset := Vector3(rng.randf_range(-0.4, 0.4), 0.25, rng.randf_range(-0.4, 0.4))
-		var p: Node = root.spawn(str(entry["item"]), n, pos + offset)
+		var p: Node = root.toss(str(entry["item"]), n, pos + offset + Vector3.UP * 0.5, Vector3(offset.x * 3.0, 2.2, offset.z * 3.0))
 		if p != null:
 			out.append(p)
 	return out

@@ -19,6 +19,7 @@ const DEFAULT_KEYS := {
 	"toggle_map": [KEY_M],
 	"respawn": [KEY_R],
 	"reload": [KEY_R],
+	"drop_item": [KEY_Q],
 	"toggle_build": [KEY_B],
 	"toggle_hammer": [KEY_H],
 	"rotate_piece": [KEY_R],
@@ -83,6 +84,7 @@ const UI_PAD := {
 const REBINDABLE := [
 	["move_forward", "앞으로"], ["move_back", "뒤로"], ["move_left", "왼쪽"], ["move_right", "오른쪽"],
 	["jump", "점프"], ["sprint", "달리기"], ["interact", "줍기·채집·뒤지기·열기"], ["reload", "재장전"],
+	["drop_item", "버리기"],
 	["toggle_inventory", "인벤토리"], ["toggle_crafting", "제작·연구"], ["toggle_build", "건축 설계도 들기"],
 	["toggle_hammer", "건축 망치 들기"],
 	["toggle_map", "지도"],

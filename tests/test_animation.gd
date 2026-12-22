@@ -61,6 +61,7 @@ func test_attack_lunges_arms_and_hit_leans_back() -> void:
 
 
 func test_dead_zombie_falls_and_pose_resets_on_reuse() -> void:
+	Ragdoll.enabled = false  # 멀리서 죽을 때의 애니메이션(가까이의 물리 몸은 test_physics)
 	var z := spawner.spawn("walker", Vector3(0, 0, -5), 4)
 	z.take_damage(9999.0)
 	await physics_frames(40)
@@ -75,6 +76,7 @@ func test_dead_zombie_falls_and_pose_resets_on_reuse() -> void:
 	assert_true(again._arm_r.transform.is_equal_approx(again._arm_r_base))
 	if again.has_model():
 		assert_eq(again.current_action(), "idle", "다시 쓰면 서기 동작")
+	Ragdoll.enabled = true
 
 
 func test_far_zombie_not_animated() -> void:

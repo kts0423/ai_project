@@ -23,6 +23,13 @@ const SWINGS := {
 		[0.52, -54.0, 34.0, 22.0, Vector3(-0.07, 0.33, -0.12), 1.0],
 		[1.0, 0.0, 0.0, 0.0, Vector3.ZERO, 0.0],
 	],
+	"throw": [
+		[0.0, 0.0, 0.0, 0.0, Vector3.ZERO, 0.0],
+		[0.12, 26.0, -8.0, 0.0, Vector3(0.02, 0.05, 0.1), 0.0],
+		[0.34, -48.0, 14.0, 0.0, Vector3(-0.04, 0.22, -0.26), 1.0],
+		[0.6, -70.0, 18.0, 0.0, Vector3(-0.05, 0.05, -0.2), 1.0],
+		[1.0, -80.0, 0.0, 0.0, Vector3(0, -0.4, 0.05), 1.0],
+	],
 	"thrust": [
 		[0.0, 0.0, 0.0, 0.0, Vector3.ZERO, 0.0],
 		[0.18, 3.0, -4.0, 0.0, Vector3(0.02, -0.01, 0.08), 0.0],
@@ -55,6 +62,7 @@ var _punch_hand := "left"
 var _kick := 0.0  # 반동 1 → 0
 var _kick_amount := 0.0
 var _reload := -1.0  # 진행도 0~1, 음수 = 재장전 아님
+var _thrown := false  # 던진 직후: 손이 비었다가 다음 것을 꺼낸다
 
 
 func _ready() -> void:
@@ -80,6 +88,8 @@ func _process(delta: float) -> void:
 		_swing += delta / _swing_time
 		if _swing >= 1.0:
 			_swing = -1.0
+			if _thrown:
+				show_item(item_id)
 	apply_pose()
 
 
@@ -94,6 +104,7 @@ func show_item(id: String, draw := true) -> void:
 	_swing = -1.0
 	_kick = 0.0
 	_reload = -1.0
+	_thrown = false
 	_draw_left = DRAW_TIME if draw else 0.0
 	_rest = ModelLibrary.held_view(id)
 	_hands = ModelLibrary.held_hands(id)
@@ -143,6 +154,18 @@ func play_attack(cooldown: float) -> void:
 	_swing_keys = SWINGS.get(ModelLibrary.held_swing(item_id), SWINGS["chop"])
 	if item_id.is_empty():
 		_punch_hand = "left" if _punch_hand == "right" else "right"
+	apply_pose()
+
+
+## 던지기: 팔을 앞으로 뻗으며 물건이 손을 떠나고, 동작이 끝나면 다음 것을 꺼낸다.
+func play_throw(cooldown: float) -> void:
+	_draw_left = 0.0
+	_kick = 0.0
+	_swing = 0.12  # 물건은 이미 떠났으므로 뒤로 젖히는 앞부분은 건너뛴다
+	_swing_time = maxf(cooldown * 0.6, 0.3)
+	_swing_keys = SWINGS["throw"]
+	_thrown = true
+	weapon.visible = false
 	apply_pose()
 
 

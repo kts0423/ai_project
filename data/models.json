@@ -188,6 +188,14 @@
 			{"shape": "cylinder", "top_radius": 0.017, "height": 0.3, "pos": [0.185, 0, 0], "rot_deg": [0, 0, 0], "color": "#d9c9a3", "roughness": 0.95}],
 			"hands": {"right": {"at": [0.185, -0.07, 0], "thumb": [0, 1, 0]}, "left": {"at": [-0.185, -0.07, 0], "thumb": [0, 1, 0]}},
 			"view": {"pos": [0.03, -0.37, -0.56], "rot_deg": [-44, 0, 0]}},
+		"pipe_bomb": {"primitive": [
+			{"shape": "cylinder", "top_radius": 0.026, "bottom_radius": 0.026, "height": 0.17, "rot_deg": [-90, 0, 0], "color": "#6f777c", "metallic": 0.75, "roughness": 0.42},
+			{"shape": "cylinder", "top_radius": 0.032, "bottom_radius": 0.032, "height": 0.034, "pos": [0, 0, -0.082], "rot_deg": [-90, 0, 0], "color": "#4d5458", "metallic": 0.8, "roughness": 0.45},
+			{"shape": "cylinder", "top_radius": 0.032, "bottom_radius": 0.032, "height": 0.034, "pos": [0, 0, 0.082], "rot_deg": [-90, 0, 0], "color": "#4d5458", "metallic": 0.8, "roughness": 0.45},
+			{"shape": "cylinder", "top_radius": 0.0285, "bottom_radius": 0.0285, "height": 0.05, "pos": [0, 0, 0.012], "rot_deg": [-90, 0, 0], "color": "#8b2f24", "roughness": 0.95},
+			{"shape": "cylinder", "top_radius": 0.004, "bottom_radius": 0.004, "height": 0.05, "pos": [0, 0.006, -0.12], "rot_deg": [-68, 0, 0], "color": "#cdbb8f", "roughness": 1.0},
+			{"shape": "cylinder", "top_radius": 0.0035, "bottom_radius": 0.004, "height": 0.04, "pos": [0.004, 0.028, -0.152], "rot_deg": [-40, 0, -14], "color": "#d6c59a", "roughness": 1.0}],
+			"grip": [0, 0, 0.012], "view": {"grip_at": [0.17, -0.17, -0.4], "rot_deg": [48, 24, 0]}},
 		"hammer": {"primitive": [
 			{"shape": "cylinder", "top_radius": 0.013, "bottom_radius": 0.015, "height": 0.36, "rot_deg": [-90, 0, 0], "color": "#8a5f34"},
 			{"shape": "cylinder", "top_radius": 0.0145, "bottom_radius": 0.0165, "height": 0.13, "pos": [0, 0, 0.115], "rot_deg": [-90, 0, 0], "color": "#4b3a2a"},

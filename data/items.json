@@ -584,6 +584,27 @@
 			"max_stack": 100,
 			"weight": 0.1,
 			"color": "#4b4f52"
+		},
+		{
+			"id": "pipe_bomb",
+			"name": "사제 폭탄",
+			"category": "weapon",
+			"max_stack": 5,
+			"weight": 0.9,
+			"color": "#6b5a4a",
+			"throw": {
+				"speed": 14.0,
+				"fuse": 3.0,
+				"cooldown": 1.1,
+				"stamina": 8,
+				"radius": 5.0,
+				"cover": true,
+				"zombie_damage": 170,
+				"player_damage": 75,
+				"structure_damage": 260,
+				"push": 8.5,
+				"noise": 60
+			}
 		}
 	]
 }

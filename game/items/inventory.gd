@@ -100,6 +100,19 @@ func remove_item(id: String, quantity: int) -> bool:
 	return true
 
 
+## 그 칸에서만 quantity개를 뺀다. 실제로 뺀 수.
+func take_from_slot(index: int, quantity: int) -> int:
+	var s: Variant = get_slot(index)
+	if s == null or quantity <= 0:
+		return 0
+	var taken := mini(quantity, int(s["count"]))
+	s["count"] -= taken
+	if s["count"] == 0:
+		slots[index] = null
+	changed.emit()
+	return taken
+
+
 func count_item(id: String) -> int:
 	var total := 0
 	for s: Variant in slots:

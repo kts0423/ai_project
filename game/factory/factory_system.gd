@@ -116,7 +116,7 @@ func _drop(contents: Dictionary, pos: Vector3, wear: Dictionary = {}) -> void:
 		while left > 0:
 			var n := mini(left, ItemDB.get_max_stack(item))
 			var dur := int(worn.pop_front()) if n == 1 and not worn.is_empty() else -1
-			root.spawn(item, n, pos + Vector3(0.3 * (i % 3) - 0.3, 0, 0.3 * (i / 3 % 3) - 0.3), "", dur)
+			root.toss(item, n, pos + Vector3(0.3 * (i % 3) - 0.3, 0.2, 0.3 * (i / 3 % 3) - 0.3), Vector3((i % 3) - 1.0, 2.0, (i / 3 % 3) - 1.0), dur)
 			left -= n
 			i += 1
 

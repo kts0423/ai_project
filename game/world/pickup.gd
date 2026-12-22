@@ -12,17 +12,20 @@ const INTERACT_LAYER := 2
 ## 닳은 무기·도구의 남은 내구도(-1 = 새것 또는 내구도 없는 물건)
 var durability := -1
 
+const PARCEL := Vector3(0.34, 0.26, 0.34)
+
+var toss: ItemToss = null  # 날아가거나 구르는 동안의 물리 몸
+var _size := PARCEL
+
 @onready var _mesh: MeshInstance3D = $Mesh
+@onready var _shape: CollisionShape3D = $CollisionShape3D
+static var _parcel_meshes: Dictionary = {}
 
 
 func _ready() -> void:
 	add_to_group("pickups")
 	if ItemDB.has_item(item_id):
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = ItemDB.get_color(item_id)
-		mat.emission_enabled = true
-		mat.emission = ItemDB.get_color(item_id) * 0.25
-		_mesh.material_override = mat
+		_build_look()
 	else:
 		push_error("Pickup '%s': 알 수 없는 아이템 '%s'" % [pickup_id, item_id])
 	set_remaining(quantity)
@@ -46,3 +49,94 @@ func set_remaining(q: int) -> void:
 	var active := quantity > 0
 	visible = active
 	collision_layer = INTERACT_LAYER if active else 0
+
+
+# ---------------------------------------------------------------- 겉모습
+
+## 무기·도구는 손에 드는 모델 그대로 눕혀 놓고, 나머지는 물건 그림이 붙은 꾸러미로 보인다.
+func _build_look() -> void:
+	var parts := ModelLibrary.held_parts(item_id)
+	if parts.is_empty():
+		_mesh.mesh = parcel_mesh(item_id)
+		_mesh.position = Vector3.ZERO
+	else:
+		_mesh.mesh = null
+		var box := ModelLibrary.parts_aabb(parts)
+		var lay := Transform3D(Basis(Vector3.BACK, PI / 2), Vector3.ZERO) if box.size.y > box.size.x else Transform3D()
+		var laid := lay * box
+		_size = laid.size.clamp(Vector3(0.12, 0.08, 0.12), Vector3(1.2, 0.5, 1.2))
+		for part: Dictionary in parts:
+			var mi := MeshInstance3D.new()
+			mi.mesh = part["mesh"]
+			mi.material_override = part.get("material")
+			mi.transform = Transform3D(Basis(), -laid.get_center()) * lay * (part["xform"] as Transform3D)
+			_mesh.add_child(mi)
+	var shape := BoxShape3D.new()
+	shape.size = _size.max(Vector3(0.45, 0.4, 0.45))  # 작은 물건도 겨누기 쉽게
+	_shape.shape = shape
+
+
+## 바닥에 놓였을 때 차지하는 크기(m).
+func solid_size() -> Vector3:
+	return _size
+
+
+## 꾸러미 메시: 면 0 = 상자, 면 1 = 윗면과 옆면에 붙은 물건 그림.
+static func parcel_mesh(id: String) -> ArrayMesh:
+	if _parcel_meshes.has(id):
+		return _parcel_meshes[id]
+	var mesh := ArrayMesh.new()
+	var box := BoxMesh.new()
+	box.size = PARCEL
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, box.get_mesh_arrays())
+	var wrap := StandardMaterial3D.new()
+	wrap.albedo_color = Color(0.62, 0.5, 0.35).lerp(ItemDB.get_color(id), 0.25)
+	wrap.roughness = 0.95
+	mesh.surface_set_material(0, wrap)
+	var icon := ItemDB.get_icon(id)
+	if icon != null:
+		var pos := PackedVector3Array()
+		var nor := PackedVector3Array()
+		var uv := PackedVector2Array()
+		var h := PARCEL * 0.5
+		for face: Array in [[Vector3.UP, Vector3.RIGHT, h.y], [Vector3.BACK, Vector3.RIGHT, h.z], [Vector3.FORWARD, Vector3.LEFT, h.z], [Vector3.RIGHT, Vector3.FORWARD, h.x], [Vector3.LEFT, Vector3.BACK, h.x]]:
+			var n: Vector3 = face[0]
+			var r: Vector3 = face[1]
+			var u := n.cross(r)
+			var c := n * (float(face[2]) + 0.002)
+			var q := 0.115 if n != Vector3.UP else 0.15
+			for v: Vector2 in [Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+				pos.append(c + r * v.x * q + u * v.y * q)
+				nor.append(n)
+				uv.append(Vector2(v.x * 0.5 + 0.5, 0.5 - v.y * 0.5))
+		var arr := []
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = pos
+		arr[Mesh.ARRAY_NORMAL] = nor
+		arr[Mesh.ARRAY_TEX_UV] = uv
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		var m := StandardMaterial3D.new()
+		m.albedo_texture = icon
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		m.alpha_scissor_threshold = 0.4
+		m.roughness = 0.9
+		mesh.surface_set_material(1, m)
+	_parcel_meshes[id] = mesh
+	return mesh
+
+
+# ---------------------------------------------------------------- 물리
+
+## velocity로 던진다. 멈출 때까지 튀고 구른다.
+func throw_with(velocity: Vector3, spin := Vector3.ZERO) -> void:
+	toss = ItemToss.start(self, velocity, spin)
+
+
+func stop_toss() -> void:
+	if toss != null and is_instance_valid(toss):
+		toss.queue_free()
+	toss = null
+
+
+func is_moving() -> bool:
+	return toss != null

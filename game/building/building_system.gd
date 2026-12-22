@@ -43,9 +43,13 @@ signal pieces_reloaded
 
 var pieces: Dictionary = {}  # id -> StructurePiece
 var next_id := 1
+var debris := DebrisField.new()  ## 부서지고 무너지는 조각의 물리
+var _quiet := false  # 불러오는 중에는 무너져도 조각을 만들지 않는다
 
 
 func _ready() -> void:
+	debris.name = "Debris"
+	add_child(debris)
 	add_to_group("persist")
 	add_to_group("building_system")
 
@@ -484,6 +488,8 @@ func recompute_stability(collapse := true, floor_limit := COLLAPSE_STABILITY) ->
 			loose.append(pieces[id])
 	if collapse and not loose.is_empty():
 		for p in loose:
+			if not _quiet:
+				debris.drop_piece(p)
 			_remove(p, true)
 		# 무너진 부품이 받치던 것도 이어서
 		loose.append_array(recompute_stability(true, floor_limit))
@@ -517,16 +523,18 @@ func _roof_sides(p: StructurePiece) -> int:
 
 
 func _on_piece_destroyed(piece: StructurePiece) -> void:
-	destroy(piece)
+	destroy(piece, piece.hit_from, 4.5 if piece.hit_from != null else 2.2)
 
 
 ## 부품을 부순다(내구도 0, 철거). 받침이 끊긴 부품도 무너진다. 무너진 부품 수를 돌려준다.
-func destroy(piece: StructurePiece) -> int:
+## from = 때린 쪽(조각이 반대쪽으로 튄다), power = 조각이 튀는 속도(m/s).
+func destroy(piece: StructurePiece, from: Variant = null, power := 1.6) -> int:
 	if piece == null or not pieces.has(piece.piece_id):
 		return 0
 	Sfx.play("break", piece.global_position + Vector3.UP * 0.5)
 	Fx.burst("debris", piece.global_position + Vector3.UP * 0.8)
 	Fx.burst("dust", piece.global_position + Vector3.UP * 0.3)
+	debris.shatter_piece(piece, from, power)
 	_remove(piece, false)
 	return recompute_stability(true).size()
 
@@ -615,6 +623,7 @@ func clear_all() -> void:
 			p.get_parent().remove_child(p)
 		p.queue_free()
 	pieces.clear()
+	debris.clear()
 	pieces_cleared.emit()
 	EventBus.structure_nav_changed.emit(Rect2())
 
@@ -660,7 +669,9 @@ func load_state(d: Dictionary) -> void:
 		next_id = maxi(next_id, id + 1)
 	for id: int in pieces:
 		pieces[id].supporters = find_supporters(pieces[id].type, pieces[id].global_transform)
+	_quiet = true
 	recompute_stability(true, 0.001)
+	_quiet = false
 	for id: int in pieces:
 		if StructureDB.piece_class(pieces[id].type) == "roof":
 			pieces[id].set_roof_sides(_roof_sides(pieces[id]))

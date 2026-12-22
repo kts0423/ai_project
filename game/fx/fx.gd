@@ -14,13 +14,14 @@ const KINDS := {
 	"chips_sulfur": {"amount": 11, "lifetime": 0.5, "color": Color(0.88, 0.76, 0.28), "speed": [2.0, 4.5], "spread": 60.0, "gravity": -9.8, "size": 0.05},
 	"chips_metal": {"amount": 8, "lifetime": 0.4, "color": Color(1.0, 0.8, 0.4), "speed": [3.0, 6.0], "spread": 70.0, "gravity": -9.8, "size": 0.03, "unshaded": true},
 	"leaves": {"amount": 10, "lifetime": 0.9, "color": Color(0.24, 0.38, 0.2), "speed": [0.8, 2.0], "spread": 80.0, "gravity": -2.0, "size": 0.06},
-	"dust": {"amount": 18, "lifetime": 0.8, "color": Color(0.6, 0.55, 0.48, 0.7), "speed": [0.8, 2.0], "spread": 85.0, "gravity": -0.5, "size": 0.18},
+	"dust": {"amount": 16, "lifetime": 1.3, "color": Color(0.62, 0.57, 0.5, 0.34), "speed": [0.6, 2.2], "spread": 85.0, "gravity": 0.15, "size": 0.9, "soft": true, "damping": 1.6},
 	"debris": {"amount": 24, "lifetime": 1.0, "color": Color(0.45, 0.4, 0.35), "speed": [2.0, 5.0], "spread": 70.0, "gravity": -9.8, "size": 0.12},
-	"explosion": {"amount": 40, "lifetime": 0.9, "color": Color(1.0, 0.55, 0.15), "speed": [3.0, 9.0], "spread": 180.0, "gravity": -2.0, "size": 0.22, "unshaded": true},
+	"explosion": {"amount": 34, "lifetime": 0.55, "color": Color(1.0, 0.62, 0.2, 0.95), "speed": [2.0, 9.0], "spread": 180.0, "gravity": 3.0, "size": 1.7, "unshaded": true, "soft": true, "damping": 9.0, "fire": true},
+	"embers": {"amount": 36, "lifetime": 1.1, "color": Color(1.0, 0.66, 0.25), "speed": [5.0, 15.0], "spread": 80.0, "gravity": -9.8, "size": 0.05, "unshaded": true},
 	"muzzle": {"amount": 8, "lifetime": 0.07, "color": Color(1.0, 0.8, 0.4), "speed": [2.0, 5.0], "spread": 18.0, "gravity": 0.0, "size": 0.05, "unshaded": true},
 	"impact": {"amount": 6, "lifetime": 0.35, "color": Color(0.55, 0.5, 0.45, 0.8), "speed": [0.8, 2.2], "spread": 40.0, "gravity": -3.0, "size": 0.06},
 	"acid": {"amount": 16, "lifetime": 0.55, "color": Color(0.5, 0.9, 0.12, 0.9), "speed": [1.5, 4.0], "spread": 65.0, "gravity": -9.8, "size": 0.07, "unshaded": true},
-	"smoke": {"amount": 20, "lifetime": 1.6, "color": Color(0.2, 0.2, 0.2, 0.6), "speed": [0.5, 2.0], "spread": 60.0, "gravity": 1.2, "size": 0.5},
+	"smoke": {"amount": 22, "lifetime": 2.6, "color": Color(0.17, 0.16, 0.15, 0.55), "speed": [0.8, 3.4], "spread": 75.0, "gravity": 0.9, "size": 2.1, "soft": true, "damping": 1.8},
 }
 
 ## 시험용: 종류별 실제로 만든 횟수, 거리 때문에 건너뛴 횟수
@@ -61,11 +62,34 @@ func _make(k: Dictionary) -> CPUParticles3D:
 	var fade := Gradient.new()
 	fade.set_color(0, Color(1, 1, 1, 1))
 	fade.set_color(1, Color(1, 1, 1, 0))
+	if bool(k.get("fire", false)):  # 흰 노랑 → 주황 → 어두운 붉은 연기
+		fade.set_color(0, Color(1.0, 1.0, 0.8, 1))
+		fade.add_point(0.35, Color(1.0, 0.75, 0.5, 0.9))
+		fade.add_point(0.7, Color(0.45, 0.22, 0.14, 0.5))
+		fade.set_color(fade.get_point_count() - 1, Color(0.2, 0.12, 0.1, 0))
 	p.color_ramp = fade
-	var mesh := BoxMesh.new()
 	var s := float(k["size"])
-	mesh.size = Vector3(s, s, s)
+	var soft := bool(k.get("soft", false))
 	var mat := StandardMaterial3D.new()
+	var mesh: PrimitiveMesh
+	if soft:  # 연기·먼지·불길: 늘 카메라를 보는 부드러운 점
+		mesh = QuadMesh.new()
+		(mesh as QuadMesh).size = Vector2(s, s)
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		mat.billboard_keep_scale = true
+		mat.albedo_texture = _soft_dot()
+		p.damping_min = float(k.get("damping", 0.0)) * 0.7
+		p.damping_max = float(k.get("damping", 0.0))
+		p.angle_max = 360.0
+		var grow := Curve.new()
+		grow.max_value = 1.5
+		grow.add_point(Vector2(0, 0.35))
+		grow.add_point(Vector2(0.35, 1.0))
+		grow.add_point(Vector2(1, 1.4))
+		p.scale_amount_curve = grow
+	else:
+		mesh = BoxMesh.new()
+		(mesh as BoxMesh).size = Vector3(s, s, s)
 	mat.vertex_color_use_as_albedo = true
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	if bool(k.get("unshaded", false)):
@@ -76,6 +100,24 @@ func _make(k: Dictionary) -> CPUParticles3D:
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.local_coords = false
 	return p
+
+
+static var _dot: GradientTexture2D
+
+static func _soft_dot() -> GradientTexture2D:
+	if _dot == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(1, 1, 1, 1))
+		g.add_point(0.45, Color(1, 1, 1, 0.55))
+		g.set_color(g.get_point_count() - 1, Color(1, 1, 1, 0))
+		_dot = GradientTexture2D.new()
+		_dot.gradient = g
+		_dot.fill = GradientTexture2D.FILL_RADIAL
+		_dot.fill_from = Vector2(0.5, 0.5)
+		_dot.fill_to = Vector2(1.0, 0.5)
+		_dot.width = 64
+		_dot.height = 64
+	return _dot
 
 
 func _camera_pos() -> Variant:

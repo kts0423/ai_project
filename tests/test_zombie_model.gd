@@ -143,6 +143,7 @@ func test_scream_tilts_head_and_returns() -> void:
 
 
 func test_death_falls_and_reuse_resets() -> void:
+	Ragdoll.enabled = false  # 멀리서 죽을 때의 애니메이션(가까이의 물리 몸은 test_physics)
 	var z := spawner.spawn("bloater", Vector3(0, 0, -12), 11)
 	z._light_fuse()
 	var m := z.current_material()
@@ -169,6 +170,7 @@ func test_death_falls_and_reuse_resets() -> void:
 	assert_eq(again.current_action(), "idle", "자세 초기화")
 	await physics_frames(3)
 	assert_gt(_head_height(again), 0.85, "다시 서 있음(%.2fm)" % _head_height(again))
+	Ragdoll.enabled = true
 
 
 func test_far_zombies_update_skeleton_less_often() -> void:

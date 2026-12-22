@@ -313,6 +313,17 @@
 			"outputs": {
 				"rifle_ammo": 8
 			}
+		},
+		{
+			"id": "pipe_bomb",
+			"inputs": {
+				"scrap_metal": 2,
+				"gunpowder": 6,
+				"cloth": 1
+			},
+			"outputs": {
+				"pipe_bomb": 1
+			}
 		}
 	]
 }

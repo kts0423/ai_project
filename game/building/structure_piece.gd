@@ -19,6 +19,7 @@ var supporters: Array[int] = []
 var stability := 1.0  # 안정도 0~1(BuildingSystem이 계산)
 var roof_sides := 0  # 지붕 옆 막이(1 왼쪽, 2 오른쪽)
 var grounded := false  # 땅에 바로 놓인 기계(토대 없이 섬)
+var hit_from: Variant = null  # 마지막으로 때린 쪽(Vector3). 부서질 때 조각이 튀는 방향
 ## 기계: 상태등, 포탑 머리
 var lamp: MeshInstance3D
 var turret_head: Node3D
@@ -128,9 +129,10 @@ func repair_full() -> void:
 
 
 ## 피해를 받는다. 0이 되면 BuildingSystem이 부순다(destroyed 신호).
-func apply_damage(amount: float) -> void:
+func apply_damage(amount: float, from: Variant = null) -> void:
 	if hp <= 0.0 or amount <= 0.0:
 		return
+	hit_from = from
 	hp = maxf(0.0, hp - amount)
 	_update_look()
 	EventBus.structure_damaged.emit(self, amount)

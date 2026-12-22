@@ -395,6 +395,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("toggle_inventory"):
 		set_inventory_open(not inventory_open)
 		get_viewport().set_input_as_handled()
+	elif inventory_open and event.is_action_pressed("drop_item"):
+		_drop_selected(event is InputEventWithModifiers and (event as InputEventWithModifiers).shift_pressed)
+		get_viewport().set_input_as_handled()
 	elif inventory_open and _move_to_hotbar(event):
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("toggle_crafting"):
@@ -636,6 +639,14 @@ func _move_to_hotbar(event: InputEvent) -> bool:
 	return false
 
 
+## 인벤토리 창에서 버리기 키: 고른 칸을 통째로(one = 하나만) 앞에 던져 버린다.
+func _drop_selected(one := false) -> void:
+	var sel := _inv_list.get_selected_items()
+	if not sel.is_empty() and _player() != null:
+		GameCommands.request_drop(_player(), sel[0], 1 if one else -1)
+		_refresh_inv_detail()
+
+
 func _on_recipe_activated(index: int) -> void:
 	var p := _player()
 	if p != null:
@@ -807,6 +818,8 @@ func refresh_equip_label() -> void:
 		text += L.t("  %d/%d (예비 %d)") % [p.get_mag(id), int(g["magazine"]), p.inventory.count_item(str(g["ammo"]))]
 		if p.is_reloading():
 			text += L.t("  재장전 중")
+	if p != null and not ItemDB.get_throwable(id).is_empty():
+		text += "  x%d" % p.inventory.count_item(id)
 	if p != null:
 		var dur: Array = p.equipped_durability()
 		if int(dur[0]) >= 0:
@@ -919,6 +932,8 @@ func _refresh_inv_detail() -> void:
 	var sel := _inv_list.get_selected_items()
 	var s: Variant = _last_inventory.get_slot(sel[0]) if not sel.is_empty() and _last_inventory != null else null
 	_inv_detail.text = "%s  x%d" % [ItemDB.get_display_name(s["id"]), s["count"]] if s != null else ""
+	if s != null:
+		_inv_detail.text += "   " + L.t("[%s] 버리기") % InputSetup.key_text("drop_item")
 	if s != null and s.has("dur"):
 		_inv_detail.text += L.t("  내구도 %d/%d") % [int(s["dur"]), ItemDB.get_max_durability(s["id"])]
 

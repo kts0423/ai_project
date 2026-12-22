@@ -21,6 +21,11 @@ const STEP_FORWARD := 0.3
 ## 길찾기로는 목표에 못 가는데(건축물로 막힘) 소리를 들었으면 이만큼(초) 곧장 밀고 간다 → 막히면 부숨
 const UNREACHABLE_PUSH_SEC := 3.0
 const BASH_NOISE := 6.0
+## 피해 1마다 몸을 미는 충격(N·s)
+const HIT_PUSH := 2.6
+## 이보다 빠르게 떨어지면 다친다(m/s, 약 5m 높이). 넘는 1m/s마다 FALL_DAMAGE
+const SAFE_FALL_SPEED := 10.0
+const FALL_DAMAGE := 14.0
 
 var type_id := "walker"
 var cfg: Dictionary = {}
@@ -118,6 +123,10 @@ var _anim_dist := 0.0  # 플레이어까지 거리(애니메이션 갱신 빈도
 var _anim_accum := 0.0
 var _anim_tick := 0
 var _anim_stagger := 0
+## 마지막으로 맞은 곳과 충격(N·s). 쓰러질 때 몸이 그쪽으로 넘어간다.
+var _hit_pos := Vector3.ZERO
+var _hit_impulse := Vector3.ZERO
+var ragdoll: Ragdoll = null
 
 
 func _ready() -> void:
@@ -167,6 +176,8 @@ func activate(p_type: String, pos: Vector3, seed_value: int = 0) -> void:
 	bash_target = null
 	bash_hits = 0
 	_stall_time = 0.0
+	_hit_impulse = Vector3.ZERO
+	_drop_ragdoll()
 	nav.reset()
 	skills.setup(cfg.get("special", {}), _rng)
 	show_armor(skills.armor > 0.0)
@@ -181,6 +192,7 @@ func activate(p_type: String, pos: Vector3, seed_value: int = 0) -> void:
 
 
 func deactivate() -> void:
+	_drop_ragdoll()
 	_leave_boss_group()
 	_set_state(State.INACTIVE)
 	_set_enabled(false)
@@ -251,10 +263,20 @@ func _set_state(s: State) -> void:
 		_blocked_time = 0.0
 
 
+## 이번 피해가 어디에 얼마나 세게 들어왔는지(take_damage 바로 앞에 부른다).
+func note_hit(pos: Vector3, impulse: Vector3) -> void:
+	_hit_pos = pos
+	_hit_impulse = impulse
+
+
 ## 피해를 준다. source = 때린 쪽(없으면 가시·폭발), pierce = amount 가운데 방어판이 못 막는 몫. 실제로 들어간 피해.
 func take_damage(amount: float, source: Node3D = null, pierce := 0.0) -> float:
 	if state == State.DEAD or state == State.INACTIVE:
 		return 0.0
+	if _hit_impulse == Vector3.ZERO and source != null:
+		var push := global_position - source.global_position
+		push.y = 0.0
+		note_hit(global_position + Vector3.UP * 1.1, push.normalized() * amount * HIT_PUSH)
 	amount = skills.absorb(amount, source, pierce)
 	health -= amount
 	_flash()
@@ -263,6 +285,7 @@ func take_damage(amount: float, source: Node3D = null, pierce := 0.0) -> float:
 	if health <= 0.0:
 		_die()
 		return amount
+	_hit_impulse = Vector3.ZERO
 	skills.on_hurt()
 	# 맞으면 공격자를 알아챈다
 	if source != null:
@@ -363,56 +386,10 @@ func explode() -> void:
 		return
 	exploded = true
 	fuse_left = -1.0
-	var r := float(_special("radius", 4.0))
-	var center := global_position + Vector3.UP * 0.8
-	var p := _get_player()
-	if p != null and p.has_method("apply_damage"):
-		var d := center.distance_to(p.global_position + Vector3.UP * 0.9)
-		if d <= r:
-			p.apply_damage(float(_special("player_damage", 30.0)) * AreaHit.falloff(d, r))
-	var victims: Array = []
-	for n in get_tree().get_nodes_in_group("zombies"):
-		var z := n as Zombie
-		if z != null and z != self and z.is_active() and not z.is_dead() and z.global_position.distance_to(global_position) <= r:
-			victims.append(z)
-	AreaHit.damage_structures(get_world_3d().direct_space_state, center, r, float(_special("structure_damage", 100.0)))
-	for z: Zombie in victims:
-		z.take_damage(float(_special("zombie_damage", 40.0)) * AreaHit.falloff(z.global_position.distance_to(global_position), r))
-	EventBus.noise_emitted.emit(global_position, 22.0)
-	Sfx.play("explosion", center)
-	Fx.burst("explosion", center)
-	Fx.burst("smoke", center)
-	_spawn_blast(center, r)
+	Blast.explode(self, global_position + Vector3.UP * 0.8, cfg.get("special", {}), self)
 	if state != State.DEAD:
 		health = 0.0
 		_die()
-
-
-func _spawn_blast(center: Vector3, r: float) -> void:
-	var root := get_parent()
-	if root == null:
-		return
-	var mi := MeshInstance3D.new()
-	var mesh := SphereMesh.new()
-	mesh.radius = 1.0
-	mesh.height = 2.0
-	mesh.radial_segments = 12
-	mesh.rings = 6
-	mi.mesh = mesh
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(1.0, 0.55, 0.1, 0.8)
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mi.material_override = m
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(mi)
-	mi.global_position = center
-	mi.scale = Vector3.ONE * 0.3
-	var tw := mi.create_tween()
-	tw.set_parallel(true)
-	tw.tween_property(mi, "scale", Vector3.ONE * r, 0.25)
-	tw.tween_property(m, "albedo_color:a", 0.0, 0.45)
-	tw.chain().tween_callback(mi.queue_free)
 
 
 func _flash_color(c: Color, sec: float) -> void:
@@ -636,20 +613,42 @@ func _die() -> void:
 	if _head_hitbox != null:
 		_head_hitbox.collision_layer = 0
 	_set_state(State.DEAD)
-	_reset_pose()
+	var falling := _start_ragdoll()
+	if not falling:
+		_reset_pose()
 	velocity = Vector3.ZERO
 	collision_layer = 0
 	corpse_left = CORPSE_SEC
 	# 자폭꾼은 쓰러질 때도 터진다(멀리서 쏘아 맞히면 안전)
 	if special_kind() == "explode" and not exploded:
 		explode()
-	if _anim != null and _anim_names.has("death"):
+	if falling:
+		pass  # 몸은 물리가 쓰러뜨린다
+	elif _anim != null and _anim_names.has("death"):
 		_start_oneshot("death")  # 쓰러지는 애니메이션(끝 자세로 멈춤)
 	else:
 		var tw := create_tween()
 		tw.tween_property(visual, "rotation:x", -PI / 2, 0.35)
 	EventBus.zombie_killed.emit(type_id, global_position)
 	GameCommands.drop_loot(global_position, cfg.get("loot", []), _rng)
+
+
+## 가까이서 죽으면 물리 몸으로 쓰러진다(멀거나 자리가 없으면 애니메이션).
+func _start_ragdoll() -> bool:
+	var p := _get_player()
+	if _anim == null or p == null or not visible or p.global_position.distance_to(global_position) > Ragdoll.RANGE:
+		return false
+	_anim.pause()
+	visual.position = Vector3.ZERO
+	ragdoll = Ragdoll.start(self, _skel, float(_model_spec.get("height", 1.8)) * visual.scale.y, velocity, _hit_pos, _hit_impulse)
+	return ragdoll != null
+
+
+func _drop_ragdoll() -> void:
+	if ragdoll != null and is_instance_valid(ragdoll):
+		ragdoll.settle()
+		ragdoll.queue_free()
+	ragdoll = null
 
 
 func _flash() -> void:
@@ -708,7 +707,7 @@ func _think_interval(dist: float) -> float:
 func _physics_process(delta: float) -> void:
 	if state == State.DEAD:
 		corpse_left -= delta
-		if _anim != null and _anim.is_playing():
+		if ragdoll == null and _anim != null and _anim.is_playing():
 			_anim.advance(delta)  # 쓰러지는 동작은 끝날 때까지 매 프레임
 		if not is_on_floor():
 			velocity.y -= _gravity * delta
@@ -829,7 +828,12 @@ func _physics_process(delta: float) -> void:
 		# 지난 이동에서 고정된 물체(토대·계단·바위)에 막혔을 때만 낮은 턱을 오른다
 		# (좀비끼리 부딪힐 때마다 확인하면 몰려올 때 물리 시간이 30% 늘었음)
 		StepUp.try(self, Vector3(velocity.x, 0.0, velocity.z) * delta, STEP_HEIGHT, STEP_FORWARD)
+	var fall := -velocity.y
 	move_and_slide()
+	if not on_floor and fall > SAFE_FALL_SPEED and is_on_floor():
+		take_damage((fall - SAFE_FALL_SPEED) * FALL_DAMAGE)
+		if state == State.DEAD:
+			return
 	_update_stall(speed, delta)
 	if speed > 0.0 and state in [State.CHASE, State.INVESTIGATE]:
 		_check_blocked(speed, delta)
@@ -960,7 +964,7 @@ func _update_bash() -> bool:
 		Sfx.play(Sfx.hit_sound_for_tier(bash_target.tier), bash_target.global_position + Vector3.UP)
 		Fx.burst(BASH_FX.get(bash_target.tier, "chips_wood"), global_position.lerp(bash_target.global_position, 0.6) + Vector3.UP)
 		attack_anim = 1.0
-		bash_target.apply_damage(dmg)
+		bash_target.apply_damage(dmg, global_position + Vector3.UP)
 	return true
 
 

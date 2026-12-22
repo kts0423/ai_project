@@ -59,6 +59,7 @@ func load_from_json_text(text: String) -> bool:
 			"weapon": _dict_or_empty(raw.get("weapon")),
 			"tool": _dict_or_empty(raw.get("tool")),
 			"gun": _dict_or_empty(raw.get("gun")),
+			"throw": _dict_or_empty(raw.get("throw")),
 			"durability": maxi(0, int(raw.get("durability", 0))),
 			"build_tool": str(raw.get("build_tool", "")),
 		}
@@ -152,7 +153,7 @@ func is_handy(id: String) -> bool:
 	if not _items.has(id):
 		return false
 	var it: Dictionary = _items[id]
-	return not (it["use"].is_empty() and it["weapon"].is_empty() and it["tool"].is_empty() and it["gun"].is_empty() and str(it["build_tool"]).is_empty())
+	return not (it["use"].is_empty() and it["weapon"].is_empty() and it["tool"].is_empty() and it["gun"].is_empty() and it["throw"].is_empty() and str(it["build_tool"]).is_empty())
 
 
 ## 건축 도구 종류: "plan"(설계도), "hammer"(망치). 아니면 "".
@@ -175,6 +176,11 @@ func get_gun(id: String) -> Dictionary:
 
 func is_gun(id: String) -> bool:
 	return not get_gun(id).is_empty()
+
+
+## 던지는 물건의 수치(speed, fuse, radius, 피해, push, noise, cooldown, stamina). 아니면 빈 Dictionary.
+func get_throwable(id: String) -> Dictionary:
+	return _items[id]["throw"] if _items.has(id) else {}
 
 
 ## 최대 내구도(쓸 때마다 1씩 닳고 0이면 부서짐). 내구도가 없는 물건은 0.

@@ -160,6 +160,7 @@ const ICONS := {
 		{"shape": "cyl", "radius": 0.305, "height": 0.2, "pos": [0, -0.04, 0], "color": "#f0e6d0"},
 		{"shape": "cyl", "radius": 0.32, "height": 0.1, "pos": [0, 0.3, 0], "color": "#c9a227", "metallic": 0.7, "roughness": 0.35}], "view": [22, 0, 0]},
 	"pipe": {"held": "pipe", "view": LONG_VIEW},
+	"pipe_bomb": {"held": "pipe_bomb", "view": [0, 90, 220]},
 	"wood_club": {"held": "wood_club", "view": LONG_VIEW},
 	"stone_axe": {"held": "stone_axe", "view": [0, 90, 220]},
 	"knife": {"held": "knife", "view": [0, 90, 220]},

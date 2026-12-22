@@ -9,6 +9,7 @@ var _next_id := 1
 
 func _ready() -> void:
 	add_to_group("dynamic_pickups_root")
+	EventBus.structure_nav_changed.connect(_on_structures_changed)
 	add_to_group("persist")
 
 
@@ -25,6 +26,24 @@ func spawn(item_id: String, qty: int, pos: Vector3, id := "", dur := -1) -> Pick
 	add_child(p)
 	p.global_position = pos
 	return p
+
+
+## 물건을 만들어 velocity로 던진다(버리기·전리품). 손을 떠난 물건은 튀고 굴러서 멈춘다.
+func toss(item_id: String, qty: int, pos: Vector3, velocity: Vector3, dur := -1) -> Pickup:
+	var p := spawn(item_id, qty, pos, "", dur)
+	if p != null:
+		p.throw_with(velocity, Vector3(randf_range(-4, 4), randf_range(-3, 3), randf_range(-4, 4)))
+	return p
+
+
+## 건축물이 바뀐 곳에 놓여 있던 물건은 다시 떨어진다(바닥이 무너지면 같이 내려간다).
+func _on_structures_changed(area: Rect2) -> void:
+	if area.size == Vector2.ZERO:
+		return
+	var zone := area.grow(0.5)
+	for p: Pickup in get_children():
+		if p.quantity > 0 and not p.is_moving() and zone.has_point(Vector2(p.global_position.x, p.global_position.z)):
+			p.throw_with(Vector3.ZERO)
 
 
 func get_persist_key() -> String:

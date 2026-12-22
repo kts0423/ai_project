@@ -1,11 +1,11 @@
 ## 시설 조작 장치. 발전소: 석탄 투입구(hopper, 숯을 넣음)·보일러 밸브(valve), 연구시설: 카드 단말기(card)·비상 차단기(breaker)·
-## 시료 투입기(sampler)·백신 배출기(tray), 둘 다: 시동 조작대(lever).
+## 시료 투입기(sampler)·백신 배출기(tray), 대도시 은행: 금고 문에 거는 드릴(drill), 모두: 시동 조작대(lever).
 ## 준비를 모두 마친 뒤 조작대를 쓰면 시동이 걸린다. 상태와 안내 글은 FacilitySystem(facilities.json power.steps)이 맡는다.
 class_name FacilityDevice
 extends StaticBody3D
 
 const SIZES := {"hopper": Vector3(1.0, 1.3, 0.6), "valve": Vector3(1.0, 1.4, 0.5), "lever": Vector3(0.8, 0.5, 0.5),
-	"card": Vector3(0.5, 1.6, 0.4), "breaker": Vector3(1.0, 1.9, 0.5), "sampler": Vector3(0.6, 0.6, 0.6), "tray": Vector3(0.9, 1.3, 0.6)}
+	"card": Vector3(0.5, 1.6, 0.4), "breaker": Vector3(1.0, 1.9, 0.5), "sampler": Vector3(0.6, 0.6, 0.6), "tray": Vector3(0.9, 1.3, 0.6), "drill": Vector3(0.9, 1.5, 0.7)}
 const RED := Color(0.62, 0.14, 0.1)
 
 var facility := ""
@@ -107,6 +107,17 @@ func _build_look() -> void:
 			for i in 3:
 				_moving.add_child(FacilityNodes.box_mesh(Vector3(0.06, 0.16, 0.06), Vector3(-0.16 + i * 0.16, 0.02, 0.02), FacilityNodes.lamp_material(Color(0.4, 0.8, 1.0), 0.9)))
 			lamp_at = Vector3(0.36, 1.14, 0.25)
+		"drill":  # 삼각대에 얹은 큰 드릴(달기 전에는 받침만)
+			for e: float in [-1.0, 1.0]:
+				add_child(FacilityNodes.box_mesh(Vector3(0.06, 1.15, 0.06), Vector3(e * 0.28, 0.55, 0.1), dark, Basis(Vector3.BACK, e * 0.22)))
+			add_child(FacilityNodes.box_mesh(Vector3(0.06, 1.15, 0.06), Vector3(0, 0.55, 0.26), dark, Basis(Vector3.RIGHT, -0.3)))
+			add_child(FacilityNodes.box_mesh(Vector3(0.34, 0.1, 0.3), Vector3(0, 1.12, 0.05), steel))
+			_moving.position = Vector3(0, 1.3, 0)
+			_moving.add_child(FacilityNodes.box_mesh(Vector3(0.28, 0.28, 0.5), Vector3(0, 0, 0.08), yellow))
+			_moving.add_child(FacilityNodes.box_mesh(Vector3(0.16, 0.16, 0.2), Vector3(0, 0, -0.25), steel))
+			_moving.add_child(FacilityNodes.box_mesh(Vector3(0.05, 0.05, 0.45), Vector3(0, 0, -0.52), dark, Basis(Vector3.BACK, 0.5)))
+			_moving.add_child(FacilityNodes.box_mesh(Vector3(0.5, 0.05, 0.05), Vector3(0, 0.05, 0.36), dark))
+			lamp_at = Vector3(0.1, 1.14, 0.22)
 	_lamp = FacilityNodes.box_mesh(Vector3(0.09, 0.09, 0.05), lamp_at, null)
 	add_child(_lamp)
 
@@ -138,7 +149,7 @@ func refresh() -> void:
 			_moving.rotation.x = -0.6 if done else 0.6
 		"breaker":
 			_moving.rotation.x = 0.0 if done else 1.9
-		"sampler":
+		"sampler", "drill":
 			_moving.visible = done
 		"tray":
 			_moving.visible = not done

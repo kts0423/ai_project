@@ -13,6 +13,7 @@ func setup(spec: Dictionary) -> void:
 	what = str(spec.get("text", "name"))
 	lit = bool(spec.get("lit", false))
 	pixel_size = float(spec.get("size", 0.3)) / 64.0
+	visibility_range_end = 45.0 * maxf(float(spec.get("size", 0.3)) / 0.45, 1.0)  # 큰 간판은 더 멀리까지
 
 
 func _ready() -> void:
@@ -22,7 +23,6 @@ func _ready() -> void:
 	modulate = Color(0.93, 0.9, 0.8)
 	shaded = not lit
 	double_sided = false
-	visibility_range_end = 45.0
 	Settings.language_changed.connect(refresh)
 	refresh()
 

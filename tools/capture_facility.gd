@@ -1,5 +1,5 @@
 ## 큰 시설 화면 확인용 캡처(개발용, 게임에 포함 안 됨).
-## 실행: godot --path . --resolution 1280x720 res://tools/capture_facility.tscn -- --out=/경로 [--only=이름,…] [--seed=N] [--hour=10] [--lang=en] [--garrison] [--kind=power_plant|research_lab|metro|outpost] [--on(발전기·발전소·배양이 도는 모습)] [--breaker(연구시설 비상 전원만 켠 모습)] [--light(손전등)] [--horde(카메라로 몰려오는 좀비 무리)]
+## 실행: godot --path . --resolution 1280x720 res://tools/capture_facility.tscn -- --out=/경로 [--only=이름,…] [--seed=N] [--hour=10] [--lang=en] [--garrison] [--kind=power_plant|research_lab|metro|outpost|city] [--on(발전기·발전소·배양이 도는 모습)] [--breaker(연구시설 비상 전원만 켠 모습)] [--light(손전등)] [--horde(카메라로 몰려오는 좀비 무리)]
 extends Node
 
 ## 이름: [눈 x, 눈 z, 눈 높이, 볼 x, 볼 z, 볼 높이] (시설 기준)
@@ -93,6 +93,42 @@ const OUTPOST_VIEWS := {
 	"vending": [-12.5, 6.0, 1.7, -22.0, 1.0, 1.4],
 	"machine": [-19.6, 2.6, 1.6, -23.0, 1.2, 1.2],
 	"shop": [-19.6, 2.0, 1.6, -23.0, 2.0, 1.2],
+}
+const CITY_VIEWS := {
+	"road": [-22.0, 116.0, 3.0, 2.0, 60.0, 12.0],
+	"gate": [1.5, 92.0, 1.7, -2.0, 30.0, 9.0],
+	"air": [-150.0, 150.0, 90.0, 0.0, 0.0, 0.0],
+	"air_back": [140.0, -140.0, 80.0, 0.0, 0.0, 6.0],
+	"far": [260.0, 420.0, 20.0, 0.0, 0.0, 20.0],
+	"cross": [3.0, 52.0, 1.7, -14.0, 20.0, 6.0],
+	"avenue": [1.0, 6.0, 1.7, 0.0, -60.0, 9.0],
+	"bank": [-3.0, 34.0, 1.7, 9.0, 23.0, 3.4],
+	"bank_in": [9.6, 21.0, 1.7, 22.0, 26.0, 1.2],
+	"vault": [18.4, 25.6, 1.7, 23.0, 25.8, 1.0],
+	"vault_in": [22.8, 27.4, 1.7, 26.6, 24.4, 0.9],
+	"mall": [-24.0, 50.0, 1.7, -30.0, 34.0, 4.0],
+	"mall_in": [-23.0, 33.8, 1.7, -31.0, 20.0, 1.9],
+	"mall_up": [-38.6, 31.0, 5.0, -24.0, 21.0, 2.6],
+	"police": [2.0, 60.0, 1.7, -9.0, 70.0, 3.0],
+	"police_in": [-9.4, 67.0, 1.7, -17.0, 73.0, 1.1],
+	"police_up": [-12.0, 71.0, 5.0, -19.0, 74.0, 4.2],
+	"hospital": [-55.0, -2.0, 1.7, -67.0, 10.0, 7.0],
+	"hospital_in": [-68.0, 4.0, 1.7, -76.0, 14.0, 1.2],
+	"ward": [-78.6, 1.4, 1.7, -82.4, 5.0, 0.9],
+	"home": [-85.0, 60.5, 1.7, -78.0, 54.5, 0.9],
+	"bedroom": [-80.0, 60.4, 1.7, -78.0, 63.0, 0.6],
+	"stairs": [-88.0, 54.0, 1.7, -88.0, 64.0, 2.0],
+	"office": [10.6, -6.0, 1.7, 22.0, -1.0, 1.2],
+	"office_up": [12.0, -14.0, 5.0, 18.0, 4.0, 4.0],
+	"market": [4.0, 74.0, 1.7, 10.0, 66.0, 2.6],
+	"market_in": [9.6, 68.0, 1.7, 21.0, 63.0, 1.2],
+	"garage": [57.0, 24.0, 1.7, 70.0, 10.0, 3.4],
+	"garage_in": [70.0, 20.0, 1.7, 84.0, 4.0, 1.6],
+	"breaker": [86.0, 19.0, 1.7, 89.6, 22.4, 1.2],
+	"site": [16.0, -40.0, 1.7, 30.0, -62.0, 8.0],
+	"park": [-10.0, -44.0, 1.7, -36.0, -60.0, 1.0],
+	"plaza": [52.0, 0.0, 1.7, 36.0, -10.0, 3.0],
+	"roof": [-94.0, 53.6, 18.2, 0.0, 10.0, 10.0],
 }
 const METRO_VIEWS := {
 	"road": [-14.0, 12.0, 2.2, -1.0, 0.0, 1.4],
@@ -202,7 +238,7 @@ func _ready() -> void:
 		st["ran"] = true
 		st["yield"] = 3
 		EventBus.facility_power_changed.emit(f["id"], FacilitySystem.POWER_ON)
-	var views: Dictionary = {"power_plant": PLANT_VIEWS, "research_lab": LAB_VIEWS, "metro": METRO_VIEWS, "outpost": OUTPOST_VIEWS}.get(kind, VIEWS)
+	var views: Dictionary = {"power_plant": PLANT_VIEWS, "research_lab": LAB_VIEWS, "metro": METRO_VIEWS, "outpost": OUTPOST_VIEWS, "city": CITY_VIEWS}.get(kind, VIEWS)
 	for n: String in views:
 		if only.is_empty() or only.has(n):
 			await _view(n, views[n])
@@ -305,4 +341,4 @@ func _view(n: String, v: Array) -> void:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("%s/%s_%s.png" % [out, {"military": "fac", "power_plant": "pp", "metro_station": "metro"}.get(f["kind"], "lab"), n])
-	print("shot ", n)
+	print("shot %s 그리기 %d번 삼각형 %.2f백만" % [n, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1e6])

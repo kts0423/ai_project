@@ -181,6 +181,15 @@ static func _facility(g: TerrainGen, kind: String, def: Dictionary, spot: Dictio
 ## 풀이 자라지 않는 곳(건물·바닥판, 시설 기준 사각형).
 static func _clear_rects(f: Dictionary) -> Array[Rect2]:
 	var out: Array[Rect2] = []
+	if f["def"].has("streets"):  # 도시: 풀밭으로 비워 둔 곳만 빼고 모두 포장
+		var h: Vector2 = f["lhalf"]
+		var parts: Array = [Rect2(-h, h * 2.0)]
+		for l in FacilityYard.lawn_rects(f):
+			var next: Array = []
+			for r: Rect2 in parts:
+				next.append_array(CityShapes.minus(r, l))
+			parts = next
+		out.append_array(parts)
 	for p: Dictionary in f["def"]["paving"]:
 		var r: Array = p["rect"]
 		out.append(Rect2(r[0], r[1], r[2] - r[0], r[3] - r[1]).grow(0.3))
@@ -200,6 +209,9 @@ const SIZES := {
 	"control_room": Vector2(6.1, 4.6), "substation": Vector2(9.0, 5.8), "fuel_tanks": Vector2(3.6, 6.9), "workshop": Vector2(5.9, 4.1), "pylon": Vector2(2.1, 2.1),
 	"lab_main": Vector2(13.8, 8.6), "greenhouse": Vector2(6.2, 3.7), "kennel": Vector2(6.3, 4.3), "dish": Vector2(4.4, 4.4), "vent_stack": Vector2(1.6, 1.6), "lab_store": Vector2(5.4, 3.9),
 	"metro_entrance": Vector2(7.9, 2.6), "market": Vector2(10.6, 5.2), "vending_hall": Vector2(7.6, 2.8),
+	"apartment": Vector2(12.4, 8.0), "office": Vector2(12.4, 11.0), "hospital": Vector2(15.4, 11.0), "police": Vector2(9.4, 8.0), "mall": Vector2(18.4, 14.0),
+	"bank": Vector2(10.9, 11.4), "garage": Vector2(15.2, 12.2), "market_hall": Vector2(9.4, 7.9), "construction": Vector2(9.2, 7.7), "tower_crane": Vector2(2.3, 2.3),
+	"tower_a": Vector2(9.4, 11.3), "tower_b": Vector2(7.9, 9.8), "tower_c": Vector2(12.4, 8.3), "fountain": Vector2(7.4, 7.4), "bus_stop": Vector2(2.2, 1.0),
 }
 
 
@@ -237,7 +249,7 @@ static func chunk_parts(g: TerrainGen, cx: int, cz: int) -> Dictionary:
 			if not mine and not bounds(f, Vector2.ONE * size.length(), at).intersects(rect.grow(NAV_EDGE)):
 				continue
 			var xf := to_chunk * Transform3D(Basis(Vector3.UP, deg_to_rad(float(b["yaw_deg"]))), Vector3(at.x, 0, at.y))
-			var data := FacilityShapes.build(b["type"], hash([f["seed"], i]), "%s_b%d_" % [f["id"], i], xf)
+			var data := FacilityShapes.build_shared(b["type"], hash([f["seed"], i]), "%s_b%d_" % [f["id"], i], xf)
 			data["far"] = b.get("far", false)
 			if f["def"].get("safe", false):  # 거점 물건은 뒤지지 않는다
 				data["containers"] = []
@@ -247,7 +259,7 @@ static func chunk_parts(g: TerrainGen, cx: int, cz: int) -> Dictionary:
 			if mine:
 				out["buildings"].append(data)
 			else:
-				out["nav"].append_array(xf * (data["nav_faces"] as PackedVector3Array))
+				_add_near(out["nav"], xf * (data["nav_faces"] as PackedVector3Array), g.chunk_size)
 		_underground_parts(g, f, me, rect, to_chunk, out)
 		if not f.has("metro"):
 			_loose_parts(g, f, me, to_chunk, out)
@@ -287,11 +299,22 @@ static func _underground_parts(g: TerrainGen, f: Dictionary, me: Vector2i, rect:
 		if mine:
 			out["buildings"].append(data)
 			continue
-		var near := AABB(Vector3(-NAV_EDGE, -400.0, -NAV_EDGE), Vector3(g.chunk_size + NAV_EDGE * 2.0, 800.0, g.chunk_size + NAV_EDGE * 2.0))
-		var faces: PackedVector3Array = to_chunk * (data["nav_faces"] as PackedVector3Array)
-		for k in range(0, faces.size(), 3):
-			if AABB(faces[k], Vector3.ZERO).expand(faces[k + 1]).expand(faces[k + 2]).intersects(near):
-				out["nav"].append_array(faces.slice(k, k + 3))
+		_add_near(out["nav"], to_chunk * (data["nav_faces"] as PackedVector3Array), g.chunk_size)
+
+
+## 이 청크 둘레에 걸치는 삼각형만 더한다(좌표는 청크 기준).
+static func _add_near(to: PackedVector3Array, faces: PackedVector3Array, side: float) -> void:
+	var lo := -NAV_EDGE
+	var hi := side + NAV_EDGE
+	for k in range(0, faces.size(), 3):
+		var a := faces[k]
+		var b := faces[k + 1]
+		var c := faces[k + 2]
+		if (a.x < lo and b.x < lo and c.x < lo) or (a.x > hi and b.x > hi and c.x > hi) or (a.z < lo and b.z < lo and c.z < lo) or (a.z > hi and b.z > hi and c.z > hi):
+			continue
+		to.append(a)
+		to.append(b)
+		to.append(c)
 
 
 ## 멀리서도 보이는 높은 건물("far": true)들 [{chunk, data, xform(월드)}]. 청크가 내려가 있을 때 먼 풍경이 대신 그린다.
@@ -305,7 +328,7 @@ static func landmarks(g: TerrainGen) -> Array:
 				continue
 			var at := Vector2(b["pos"][0], b["pos"][1])
 			var xf := (f["xform"] as Transform3D) * Transform3D(Basis(Vector3.UP, deg_to_rad(float(b["yaw_deg"]))), Vector3(at.x, 0, at.y))
-			var data := FacilityShapes.build(b["type"], hash([f["seed"], i]), "%s_far%d_" % [f["id"], i], xf)
+			var data := FacilityShapes.build_shared(b["type"], hash([f["seed"], i]), "%s_b%d_" % [f["id"], i], xf)
 			for n: Dictionary in data["nodes"]:
 				n["facility"] = f["id"]
 				n["key"] = "%s_n%d" % [f["id"], i]
@@ -334,6 +357,7 @@ static func _loose_parts(g: TerrainGen, f: Dictionary, me: Vector2i, to_chunk: T
 		return edge if near.has_point(w) else null
 	FacilityYard.fence(f, pick)
 	FacilityYard.paving(f, pick)
+	FacilityYard.streets(f, pick)
 	FacilityYard.apron(g, f, pick)
 	FacilityYard.yard_items(f, pick)
 	if not s.boxes.is_empty() or not s.tris.is_empty():

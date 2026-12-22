@@ -10,7 +10,9 @@ const SLAB := 4.0
 
 ## 콘크리트 판 담장, 기둥, 위로 기운 철조망. 정문과 무너진 곳은 비우고 부서진 조각을 둔다.
 static func fence(f: Dictionary, pick: Callable) -> void:
-	var fc: Dictionary = f["def"]["fence"]
+	var fc: Dictionary = f["def"].get("fence", {})
+	if fc.is_empty():
+		return
 	var h: Vector2 = (f["lhalf"] as Vector2) - Vector2.ONE * float(fc["inset"])
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([f["seed"], "fence"])
@@ -177,12 +179,117 @@ static func paving(f: Dictionary, pick: Callable) -> void:
 			for e: float in [-1.0, 1.0]:
 				s.deco(Vector3(0.7, 0.02, 4.6), c + Vector3(e * 1.5, 0, 0), FacilityShapes.WHITE)
 			s.deco(Vector3(2.4, 0.02, 0.7), c, FacilityShapes.WHITE)
+	if f["def"].has("streets"):
+		return
 	# 정문 앞 정지선과 중앙 점선
 	for k in 7:
 		var c := Vector3(0, 0.075, 10.0 + k * 4.4)
 		var s: FacilityShapes = pick.call(c.x, c.z)
 		if s != null and absf(c.z - 34.0) > 2.5:
 			s.deco(Vector3(0.14, 0.012, 2.2), c, FacilityShapes.YELLOW.darkened(0.15))
+
+
+## 도시 바닥(def streets): 차도와 보도·풀밭, 연석, 차선, 횡단보도, 맨홀과 땜질 자국. 땅은 평평하고 그림만 얹는다.
+## x = 세로 거리들의 가운데 x, z = 가로 거리들의 가운데 z, half = 차도 반폭, walk = 보도 폭, lawns = 풀밭 [x0, z0, x1, z1].
+const CELL := 8.0
+
+
+static func streets(f: Dictionary, pick: Callable) -> void:
+	var st: Dictionary = f["def"].get("streets", {})
+	if st.is_empty():
+		return
+	var h: Vector2 = f["lhalf"]
+	var rh := float(st["half"])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([f["seed"], "streets"])
+	var lawns := lawn_rects(f)
+	var xs := _cuts(h.x, st["x"], rh, lawns.map(func(r: Rect2) -> Vector2: return Vector2(r.position.x, r.end.x)))
+	var zs := _cuts(h.y, st["z"], rh, lawns.map(func(r: Rect2) -> Vector2: return Vector2(r.position.y, r.end.y)))
+	var in_road := func(v: float, list: Array) -> bool: return list.any(func(c: float) -> bool: return absf(v - c) < rh)
+	for j in zs.size() - 1:
+		for i in xs.size() - 1:
+			var r := Rect2(xs[i], zs[j], xs[i + 1] - xs[i], zs[j + 1] - zs[j])
+			var c := r.get_center()
+			var road: bool = in_road.call(c.x, st["x"]) or in_road.call(c.y, st["z"])
+			var tone := rng.randf_range(-0.04, 0.04)
+			var worn := rng.randf()
+			if not road and lawns.any(func(l: Rect2) -> bool: return l.has_point(c)):
+				continue
+			var s: FacilityShapes = pick.call(c.x, c.y)
+			if s == null:
+				continue
+			var v := (0.34 if road else 0.62) + tone
+			_flat(s, FacilityShapes.STREET if road else FacilityShapes.WALK, r, 0.045, Color(v, v * 0.99, v * 0.96))
+			if road and worn < 0.3:  # 땜질한 자리
+				var q := Vector2(rng.randf_range(1.0, 3.0), rng.randf_range(0.8, 2.4))
+				_flat(s, FacilityShapes.STREET, Rect2(c - q * 0.5, q), 0.052, Color(0.2, 0.2, 0.195))
+			for k in rng.randi() % 3 if rng.randf() < 0.45 else 0:  # 날린 종이와 부서진 조각
+				var at := Vector3(rng.randf_range(r.position.x, r.end.x), 0.056, rng.randf_range(r.position.y, r.end.y))
+				var turn := Basis(Vector3.UP, rng.randf() * TAU)
+				if rng.randf() < 0.6:
+					s.deco(Vector3(0.24, 0.006, 0.32), at, FacilityShapes.WHITE.darkened(rng.randf() * 0.35), turn)
+				else:
+					s.deco(Vector3(rng.randf_range(0.15, 0.4), 0.14, 0.2), at, Color(0.45, 0.44, 0.4).darkened(rng.randf() * 0.3), turn)
+			if road and worn > 0.93:  # 맨홀
+				PlantShapes.lathe(s, Transform3D(Basis(), Vector3(c.x + 1.0, 0, c.y)), [Vector2(0.38, 0.0), Vector2(0.38, 0.062), Vector2(0.0, 0.062)], 14, Color(0.2, 0.19, 0.18))
+	for along_z: bool in [true, false]:
+		var mine: Array = st["x"] if along_z else st["z"]
+		var cross: Array = st["z"] if along_z else st["x"]
+		var far: float = h.y if along_z else h.x
+		var put := func(across: float, u: float, size: Vector3, y: float, color: Color) -> void:
+			var p := Vector3(across, y, u) if along_z else Vector3(u, y, across)
+			var s: FacilityShapes = pick.call(p.x, p.z)
+			if s != null:
+				s.deco(size if along_z else Vector3(size.z, size.y, size.x), p, color)
+		for m: float in mine:
+			var u := -far + CELL * 0.5
+			while u < far:  # 연석
+				if not cross.any(func(k: float) -> bool: return absf(u - k) < rh + 0.1):
+					for e: float in [-1.0, 1.0]:
+						put.call(m + e * (rh + 0.08), u, Vector3(0.18, 0.2, CELL * 0.25), 0.04, Color(0.56, 0.55, 0.51).darkened(rng.randf() * 0.15))
+				u += CELL * 0.25
+			u = -far + 2.0
+			while u < far:  # 가운데 점선
+				if not cross.any(func(k: float) -> bool: return absf(u - k) < rh + 5.0) and rng.randf() < 0.85:
+					put.call(m, u, Vector3(0.14, 0.012, 2.2), 0.05, FacilityShapes.YELLOW.darkened(0.2))
+				u += 4.6
+			for k: float in cross:  # 횡단보도
+				for e: float in [-1.0, 1.0]:
+					var at := k + e * (rh + 1.9)
+					for i in 7:
+						if absf(at) < far and rng.randf() < 0.88:
+							put.call(m + (i - 3) * rh * 0.27, at, Vector3(0.5, 0.012, 2.4), 0.05, FacilityShapes.WHITE.darkened(0.12 + rng.randf() * 0.15))
+
+
+static func _cuts(half: float, roads: Array, rh: float, extra: Array) -> Array:
+	var marks: Array = [-half, half]
+	for c: float in roads:
+		marks.append_array([c - rh, c + rh])
+	for e: Vector2 in extra:
+		marks.append_array([e.x, e.y])
+	marks.sort()
+	var out: Array = [marks[0]]
+	for i in range(1, marks.size()):
+		var a: float = marks[i - 1]
+		var n := int(ceilf((marks[i] - a) / CELL - 0.01))
+		for k in n:
+			out.append(lerpf(a, marks[i], (k + 1.0) / n))
+	return out
+
+
+static func lawn_rects(f: Dictionary) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for r: Array in f["def"].get("streets", {}).get("lawns", []):
+		out.append(Rect2(r[0], r[1], r[2] - r[0], r[3] - r[1]))
+	return out
+
+
+static func _flat(s: FacilityShapes, mat: String, r: Rect2, y: float, color: Color) -> void:
+	var t := PackedVector3Array()
+	var a := Vector3(r.position.x, y, r.position.y)
+	var e := Vector3(r.end.x, y, r.end.y)
+	BuildingGen._add_quad(t, a, Vector3(e.x, y, a.z), e, Vector3(a.x, y, e.z), (a + e) * 0.5 + Vector3.DOWN)
+	s.tris.append([mat, t, color])
 
 
 ## 진입로 끝에서 도로 가장자리까지: 땅 모양을 따라 벌어지는 포장면(도로 기울기와 맞게 높이를 읽는다).

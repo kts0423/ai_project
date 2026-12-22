@@ -132,8 +132,12 @@ func setup(data: Dictionary, gen: TerrainGen, states: Dictionary, nav_cfg: Navig
 	var blist: Array = data.get("buildings", [])
 	if blist.is_empty() and not data.get("building", {}).is_empty():
 		blist = [data["building"]]
+	_late_states = states
 	for bdata: Dictionary in blist:
-		_build_building(bdata, states)
+		if defer_collision and (bdata["boxes"] as Array).size() > LATE_BOXES:
+			_late.append(bdata)
+		else:
+			_build_building(bdata, states)
 	_pt("buildings")
 	var road: Dictionary = data.get("road", {})
 	if not road.is_empty() and (road["verts"] as PackedVector3Array).size() > 0:
@@ -166,6 +170,22 @@ func setup(data: Dictionary, gen: TerrainGen, states: Dictionary, nav_cfg: Navig
 	if not defer_collision:
 		start_nav_bake()
 	_pt("nav_bake_call")
+
+
+## 이보다 조각이 많은 건물(대도시 등)은 다음 프레임들에 하나씩 세운다.
+const LATE_BOXES := 90
+var _late: Array = []
+var _late_states: Dictionary = {}
+
+
+func has_pending_buildings() -> bool:
+	return not _late.is_empty()
+
+
+## 미뤄 둔 건물 하나를 세운다.
+func build_late() -> void:
+	if not _late.is_empty():
+		_build_building(_late.pop_front(), _late_states)
 
 
 ## 미뤄 둔 첫 길찾기 굽기를 시작한다(비동기, 다 구우면 _on_nav_baked).
@@ -302,10 +322,9 @@ func _build_building(b: Dictionary, states: Dictionary) -> void:
 			continue
 		var shape := BoxShape3D.new()
 		shape.size = bx["size"]
-		var cs := CollisionShape3D.new()
-		cs.shape = shape
-		cs.transform = bx["xform"]
-		body.add_child(cs)
+		var so := body.create_shape_owner(body)  # 상자마다 노드를 만들지 않는다(큰 건물은 상자 수백 개)
+		body.shape_owner_set_transform(so, bx["xform"])
+		body.shape_owner_add_shape(so, shape)
 	if b.has("faces"):  # 상자로 만들 수 없는 굽은 면(지하철 터널)
 		var bent := ConcavePolygonShape3D.new()
 		bent.set_faces(b["faces"])
@@ -318,6 +337,16 @@ func _build_building(b: Dictionary, states: Dictionary) -> void:
 	mi.mesh = building_mesh(b)
 	mi.visibility_range_end = 0.0 if b.get("far", false) else 260.0
 	bnode.add_child(mi)
+	if b.has("mesh_far"):  # 대도시 건물: 가까우면 실내까지, 멀면 창을 재질로 그린 상자(CityShapes)
+		mi.visibility_range_end = float(b["near_range"])
+		mi.visibility_range_end_margin = 2.0
+		var fm := MeshInstance3D.new()
+		fm.name = "FarMesh"
+		fm.mesh = building_mesh(b, "mesh_far")
+		fm.custom_aabb = mi.mesh.get_aabb()  # 두 모양이 같은 거리에서 바뀌게
+		fm.visibility_range_begin = float(b["near_range"])
+		fm.visibility_range_begin_margin = 2.0
+		bnode.add_child(fm)
 	for c: Dictionary in b["containers"]:
 		if not LootDB.has_container(c["kind"]):
 			continue
@@ -336,18 +365,21 @@ func _build_building(b: Dictionary, states: Dictionary) -> void:
 
 
 ## 건물 데이터의 재질별 면을 메시 하나로(먼 풍경의 이정표도 같이 씀).
-static func building_mesh(b: Dictionary) -> ArrayMesh:
+static func building_mesh(b: Dictionary, part := "mesh") -> ArrayMesh:
 	var mesh := ArrayMesh.new()
-	for mat_name: String in b["mesh"]:
-		var e: Dictionary = b["mesh"][mat_name]
+	for mat_name: String in b[part]:
+		var e: Dictionary = b[part][mat_name]
 		var arrays := []
 		arrays.resize(Mesh.ARRAY_MAX)
 		arrays[Mesh.ARRAY_VERTEX] = e["verts"]
 		arrays[Mesh.ARRAY_NORMAL] = e["normals"]
 		if e.has("colors"):
 			arrays[Mesh.ARRAY_COLOR] = e["colors"]  # 장식 색(SurfaceMaterials "detail"이 텍스처에 곱함)
+		if e.has("uvs"):
+			arrays[Mesh.ARRAY_TEX_UV] = e["uvs"]
+			arrays[Mesh.ARRAY_TEX_UV2] = e["uvs2"]
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		var tex_mat := SurfaceMaterials.get_material(str(e.get("texture", "")), 0.0, e.get("tint", Color.WHITE))
+		var tex_mat: Material = SurfaceMaterials.facade(mat_name == CityShapes.FACADE_CUT) if e.has("uvs") else SurfaceMaterials.get_material(str(e.get("texture", "")), 0.0, e.get("tint", Color.WHITE))
 		mesh.surface_set_material(mesh.get_surface_count() - 1, tex_mat if tex_mat != null else _flat_material(e["color"]))
 	return mesh
 
@@ -868,4 +900,8 @@ func collect_states() -> Dictionary:
 	for c in containers:
 		if c.is_changed():
 			out[c.node_id] = c.save_state()
+	for b: Dictionary in _late:  # 아직 세우지 않은 건물의 상자는 받은 상태 그대로
+		for c: Dictionary in b["containers"]:
+			if _late_states.has(c["id"]):
+				out[c["id"]] = _late_states[c["id"]]
 	return out

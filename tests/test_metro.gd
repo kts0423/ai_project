@@ -225,7 +225,7 @@ func test_zombies_can_path_from_street_to_tunnel() -> void:
 func test_tunnel_is_closed_all_around() -> void:
 	_start(1)
 	var ray := world.get_world_3d().direct_space_state
-	var t := float(s["t"]) - 40.0
+	var t := float(s["t"]) - 39.7  # 역 벽과 터널이 만나는 선(역 가운데 ±22m, 폭 1mm 안쪽)을 정확히 겨누지 않게
 	var bad: PackedStringArray = []
 	var room_seen := false
 	for block in 8:

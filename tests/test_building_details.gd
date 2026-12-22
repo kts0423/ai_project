@@ -342,7 +342,7 @@ func test_chunk_mesh_and_boarded_window_blocks() -> void:
 	for bx: Dictionary in b["boxes"]:
 		if bx["collide"]:
 			collide += 1
-	assert_eq(chunk.building.get_node("Body").get_child_count(), collide, "충돌 모양 수 = 충돌 상자 수")
+	assert_eq((chunk.building.get_node("Body") as StaticBody3D).get_shape_owners().size(), collide, "충돌 모양 수 = 충돌 상자 수")
 	var space := get_viewport().world_3d.direct_space_state
 	# 창 가운데 높이(1.5m, 가운데 판자 높이)에서 바깥 → 안쪽 광선(층 1)
 	var y := Vector3.ZERO

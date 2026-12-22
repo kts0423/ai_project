@@ -278,6 +278,11 @@ func _finish_one() -> bool:
 			_collision_queue.pop_front()
 			continue
 		var t1 := Time.get_ticks_usec() if TerrainChunk.profile else 0
+		if ch.has_pending_buildings():
+			ch.build_late()
+			if TerrainChunk.profile:
+				TerrainChunk.prof_add("TOTAL_late_building", Time.get_ticks_usec() - t1)
+			return true
 		if ch.has_pending_collision():
 			ch.build_ground_collision()
 			if TerrainChunk.profile:
@@ -418,7 +423,7 @@ func free_pending_now() -> void:
 ## 서 있는 칸이 있고 지면 충돌까지 만들어졌는가.
 func is_ready_around(pos: Vector3) -> bool:
 	var ch: TerrainChunk = chunks.get(gen.chunk_of(pos))
-	return ch != null and not ch.has_pending_collision()
+	return ch != null and not ch.has_pending_collision() and not ch.has_pending_buildings()
 
 
 func get_persist_key() -> String:
@@ -453,6 +458,7 @@ func load_state(d: Dictionary) -> void:
 	# 불러온 상태를 지금 올라와 있는 청크에도 적용
 	for c: Vector2i in chunks:
 		var st: Dictionary = states.get(key(c), {})
+		chunks[c]._late_states = st
 		for r: ResourceNode in chunks[c].resources:
 			if st.has(r.node_id):
 				r.load_state(st[r.node_id])

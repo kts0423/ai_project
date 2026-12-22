@@ -316,5 +316,81 @@
 			["barrier", 6.6, 34.4, 0], ["barrier_low", -7.0, 34.6, 8]
 		],
 		"vehicles": []
+	},
+	"city": {
+		"name": "대도시",
+		"since_world": 10,
+		"color": "#b9a7e0",
+		"half": [112.0, 88.0],
+		"margin": 2.5,
+		"falloff": 20.0,
+		"gap": 14.0,
+		"driveway": 4.0,
+		"place": {"start_dist": [600.0, 2600.0], "max_grade": 0.05, "max_cut": 7.0, "town_gap": 40.0, "near_weight": 0.003},
+		"ground": "#77736a",
+		"wander_multiplier": 2.0,
+		"_streets": "대도시는 담장이 없다. streets = 바둑판 거리(FacilityYard.streets): x·z = 거리 가운데, half = 차도 반폭, lawns = 포장하지 않은 풀밭 [x0, z0, x1, z1]. 정문 자리의 진입로가 x = 0 거리로 이어진다",
+		"streets": {"x": [-58.0, 0.0, 58.0], "z": [44.0, -28.0], "half": 4.0, "lawns": [[-50, -86, -8, -68], [-112, 60, -102, 88], [-48, 70, -26, 88], [102, 66, 112, 88], [-112, -22, -88, 8], [92, -22, 112, -2], [-112, -88, -90, -54], [64, -88, 86, -54]]},
+		"power": {"_comment": "은행 금고: 주차 건물의 차단기를 올리고(keep) 금고 문에 드릴을 단 뒤 조작대로 돌린다. 버티면 금고 문이 열리고 그대로 열려 있다", "at": "bank", "steps": [{"id": "breaker", "name": "주차 건물 차단기 올리기", "keep": true, "done": "도시 중심가에 전기가 들어왔습니다. 은행 드릴을 돌릴 수 있습니다"}, {"id": "drill", "name": "금고 문에 드릴 달기", "needs": {"metal_plate": 4, "copper_wire": 3}}], "texts": {"lever": "드릴 돌리기", "start": "드릴이 돌기 시작했습니다! 금고가 열릴 때까지 %d초 버티세요", "tick": "금고 개방까지 %d초", "done": "금고 문이 열렸습니다", "stop": "드릴이 멈췄습니다. 다시 돌려야 합니다"}, "seconds": 90.0, "noise": 160.0, "leave_distance": 60.0, "waves": [[1.0, {"walker": 5}], [15.0, {"runner": 4, "walker": 2}], [34.0, {"walker": 5, "screamer": 1}], [52.0, {"runner": 4, "spitter": 1, "bloater": 1}], [70.0, {"brute": 1, "walker": 4, "runner": 2}]]},
+		"guards": [
+			{"type": "guard", "at": [14.5, 25.5], "patrol": [[14.5, 25.5], [14.1, 17.0], [3.0, 24.0], [3.0, 8.0]]},
+			{"type": "heavy", "at": [19.1, 24.2]},
+			{"type": "sidearm", "at": [14.9, 30.0]},
+			{"type": "marksman", "at": [68.4, 13.0, 6.6], "yaw": -90, "fixed": true},
+			{"type": "marksman", "at": [19.4, -54.6, 13.2], "yaw": 0, "fixed": true},
+			{"type": "guard", "at": [-30.0, -52.0], "patrol": [[-30.0, -52.0], [-46.0, -50.0], [-30.0, -40.0], [-14.0, -50.0]]},
+			{"type": "sidearm", "at": [-28.0, -58.0]}
+		],
+		"residents": [
+			["walker", -10, 46], ["runner", 12, 42], ["walker", 30, 46], ["walker", -30, 42], ["brute", 4, -24], ["walker", -4, 10], ["walker", 3, -8], ["screamer", -56, 40],
+			["walker", -60, 18], ["walker", 56, -10], ["runner", 60, 30], ["walker", 40, -30], ["walker", -40, -26], ["bloater", -8, -72], ["walker", -42, -76], ["walker", -22, -78],
+			["walker", 38, -14], ["runner", 34, 2], ["spitter", 95, -28], ["walker", -100, 46], ["walker", 84, 44], ["walker", -74.8, 5.0], ["walker", -78.6, 13.4], ["researcher", -71.6, 2.6, 3.3],
+			["walker", -74.8, 17.0, 3.3], ["bloater", -74.8, 0.0, 6.6], ["armored", -10.4, 66.0, 3.3], ["walker", -10.4, 67.0], ["walker", -35.0, 31.0], ["walker", -21.0, 23.0], ["runner", -37.0, 18.0], ["walker", -21.0, 32.0, 3.3],
+			["walker", -37.6, 28.0, 3.3], ["spitter", -29.0, 18.0, 3.3], ["walker", 15.1, -4.0], ["walker", 16.5, -8.6, 3.3], ["runner", 20.5, -3.4, 6.6], ["walker", -81.0, 56.0, 3.3], ["walker", -95.0, 56.0], ["walker", 45.0, 58.0, 6.6],
+			["runner", 31.0, 58.0, 3.3], ["walker", 95.0, 56.0, 3.3], ["walker", 81.0, 56.0], ["walker", -95.0, -40.0, 9.899999999999999], ["runner", -81.0, -40.0, 6.6], ["worker", 76.0, 13.0], ["walker", 79.0, 7.0, 3.3]
+		],
+		"buildings": [
+			{"type": "apartment", "pos": [-88.0, 58.0], "yaw_deg": 180}, {"type": "tower_b", "pos": [-76.0, 78.0], "yaw_deg": 0, "far": true}, {"type": "police", "pos": [-14.0, 68.0], "yaw_deg": 90},
+			{"type": "tower_c", "pos": [-38.0, 60.0], "yaw_deg": 180, "far": true}, {"type": "market_hall", "pos": [15.5, 68.0], "yaw_deg": -90}, {"type": "apartment", "pos": [38.0, 60.0], "yaw_deg": 180},
+			{"type": "apartment", "pos": [88.0, 58.0], "yaw_deg": 180}, {"type": "hospital", "pos": [-75.0, 8.0], "yaw_deg": 90}, {"type": "tower_a", "pos": [-99.0, 24.0], "yaw_deg": 90, "far": true},
+			{"type": "mall", "pos": [-29.0, 24.0], "yaw_deg": 0}, {"type": "tower_a", "pos": [-20.0, -8.0], "yaw_deg": 180, "far": true}, {"type": "tower_b", "pos": [-42.0, -8.0], "yaw_deg": 180, "far": true},
+			{"type": "bank", "pos": [18.5, 24.0], "yaw_deg": -90, "far": true}, {"type": "office", "pos": [18.5, -6.0], "yaw_deg": -90, "far": true}, {"type": "tower_a", "pos": [41.0, 22.0], "yaw_deg": 90, "far": true},
+			{"type": "fountain", "pos": [40.0, -7.0], "yaw_deg": 0}, {"type": "garage", "pos": [78.0, 10.0], "yaw_deg": -90}, {"type": "substation", "pos": [102.0, 10.0], "yaw_deg": 90},
+			{"type": "apartment", "pos": [-88.0, -42.0], "yaw_deg": 0}, {"type": "tower_a", "pos": [-76.0, -74.0], "yaw_deg": 90, "far": true}, {"type": "med_tent", "pos": [-36.0, -56.0], "yaw_deg": 0},
+			{"type": "med_tent", "pos": [-24.0, -56.0], "yaw_deg": 0}, {"type": "generator", "pos": [-42.0, -66.0], "yaw_deg": 90}, {"type": "construction", "pos": [26.0, -60.0], "yaw_deg": 0},
+			{"type": "tower_crane", "pos": [43.0, -64.0], "yaw_deg": 0, "far": true}, {"type": "tower_c", "pos": [84.0, -42.0], "yaw_deg": 0, "far": true}, {"type": "tower_b", "pos": [98.0, -72.0], "yaw_deg": 0, "far": true},
+			{"type": "bus_stop", "pos": [-5.2, 56.0], "yaw_deg": 90}, {"type": "bus_stop", "pos": [30.0, -22.8], "yaw_deg": 180}, {"type": "bus_stop", "pos": [-63.2, -10.0], "yaw_deg": 90}
+		],
+		"paving": [],
+		"sandbags": [
+			[-40.0, -49.0, 0, 4.2, 4], [-33.0, -48.4, 8, 4.2, 4], [-20.0, -49.0, -6, 4.2, 4], [-47.4, -56.0, 90, 4.0, 4],
+			[-12.4, -57.0, 88, 4.0, 4], [7.0, 19.0, 90, 3.0, 4], [7.2, 30.6, 80, 3.0, 4]
+		],
+		"props": [
+			["street_light", -63.4, 70, 90], ["street_light", -52.6, 61, -90], ["street_light", -5.4, 70, 90], ["street_light", 5.4, 61, -90], ["street_light", 52.6, 70, 90], ["street_light", 63.4, 61, -90],
+			["street_light", -63.4, 26, 90], ["street_light", -52.6, 17, -90], ["street_light", -5.4, 26, 90], ["street_light", 5.4, 17, -90], ["street_light", 52.6, 26, 90], ["street_light", 63.4, 17, -90],
+			["street_light", -63.4, 2, 90], ["street_light", -52.6, -7, -90], ["street_light", -5.4, 2, 90], ["street_light", 5.4, -7, -90], ["street_light", 52.6, 2, 90], ["street_light", 63.4, -7, -90],
+			["street_light", -63.4, -14, 90], ["street_light", -52.6, -23, -90], ["street_light", -5.4, -14, 90], ["street_light", 5.4, -23, -90], ["street_light", 52.6, -14, 90], ["street_light", 63.4, -23, -90],
+			["street_light", -63.4, -46, 90], ["street_light", -52.6, -55, -90], ["street_light", -5.4, -46, 90], ["street_light", 5.4, -55, -90], ["street_light", 52.6, -46, 90], ["street_light", 63.4, -55, -90],
+			["street_light", -63.4, -70, 90], ["street_light", -52.6, -79, -90], ["street_light", -5.4, -70, 90], ["street_light", 5.4, -79, -90], ["street_light", 52.6, -70, 90], ["street_light", 63.4, -79, -90],
+			["street_light", -98, 49.4, 180], ["street_light", -89, 38.6, 0], ["street_light", -98, -22.6, 180], ["street_light", -89, -33.4, 0], ["street_light", -78, 49.4, 180], ["street_light", -69, 38.6, 0],
+			["street_light", -78, -22.6, 180], ["street_light", -69, -33.4, 0], ["street_light", -36, 49.4, 180], ["street_light", -27, 38.6, 0], ["street_light", -36, -22.6, 180], ["street_light", -27, -33.4, 0],
+			["street_light", -16, 49.4, 180], ["street_light", -7, 38.6, 0], ["street_light", -16, -22.6, 180], ["street_light", -7, -33.4, 0], ["street_light", 18, 49.4, 180], ["street_light", 27, 38.6, 0],
+			["street_light", 18, -22.6, 180], ["street_light", 27, -33.4, 0], ["street_light", 38, 49.4, 180], ["street_light", 47, 38.6, 0], ["street_light", 38, -22.6, 180], ["street_light", 47, -33.4, 0],
+			["street_light", 80, 49.4, 180], ["street_light", 89, 38.6, 0], ["street_light", 80, -22.6, 180], ["street_light", 89, -33.4, 0], ["street_light", 100, 49.4, 180], ["street_light", 109, 38.6, 0],
+			["street_light", 100, -22.6, 180], ["street_light", 109, -33.4, 0], ["hydrant", 6.0, 50.6, 0], ["hydrant", -52.0, 37.4, 0], ["hydrant", 52.0, -21.6, 0], ["trash_bags", -9.0, 57.6, 20],
+			["trash_bags", 27.4, 8.0, 0], ["trash_bag", -49.0, 37.6, 40], ["trash_bags", 63.6, 28.0, 90], ["plastic_barrier", -2.4, 34.0, 8], ["plastic_barrier", 0.6, 33.8, -6], ["plastic_barrier", 3.0, 34.4, 12],
+			["barrier", -54, -40, 90], ["barrier_low", -61, -40, 80], ["cone_striped", 16.0, -49.0, 0], ["cone_striped", 20.0, -48.6, 0], ["cone_striped", 34.0, -49.2, 0], ["pallet", 14.0, -52.0, 15],
+			["pallet", 13.6, -54.4, 70], ["pallet_broken", 38.0, -53.0, 40], ["pipes", 38.0, -76.0, 90], ["cinder_block", 15.0, -58.0, 0], ["cinder_block", 15.4, -59.0, 40], ["barrel", 36.6, -58.0, 0],
+			["barrel", 37.4, -57.4, 30], ["container_green", 14.0, -70.0, 90], ["container_red", 30.0, -80.0, 4], ["container_red", -48.0, -78.0, 88], ["barrel", -20.0, -66.0, 0], ["wheels_stack", 92.0, -6.0, 0],
+			["container_green", 104.0, 60.0, 90], ["trash_bags", 100.0, -34.8, 0], ["barrier", 61, 60, 90], ["barrier", 55, 60.5, 85]
+		],
+		"vehicles": [
+			["car_sports", -1.8, 52, 4], ["car_pickup", 2.0, 30, 176], ["car_sports", -2.6, 16, 28], ["car_truck", 1.6, -2, 170], ["car_sports", -1.9, -40, -6], ["car_pickup", 2.2, -62, 184],
+			["car_sports", -56, 60, 2], ["car_truck", -59.6, 28, 8], ["car_sports", -55.8, -4, 190], ["car_pickup", -60.0, -52, -4], ["car_sports", 56, 62, 0], ["car_pickup", 60.4, 14, 180],
+			["car_sports", 55.6, -8, 10], ["car_truck", 60, -56, 176], ["car_sports", -80, 42.2, 92], ["car_pickup", -30, 46, -88], ["car_sports", -22, 41.6, 70], ["car_sports", 24, 46, -92],
+			["car_truck", 44, 42, 88], ["car_sports", 84, 46, -86], ["car_pickup", -94, -30, 90], ["car_sports", -34, -26, -90], ["car_sports", 16, -30, 96], ["car_pickup", 76, -26, -92],
+			["car_sports", 69.0, 4.6, 88], ["car_pickup", 69.0, 12.6, -90], ["car_sports", 87.0, 15.4, 92], ["army_truck", -46.0, -45.0, 70], ["army_pickup", -14.0, -46.0, -30]
+		]
 	}
 }

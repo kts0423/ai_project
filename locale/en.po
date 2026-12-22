@@ -1996,11 +1996,39 @@ msgstr "%d left"
 msgid "다 팔림"
 msgstr "Sold out"
 
-#: game/world/facility_device.gd:159
+#: game/world/city_buildings.gd:241
+msgid "병원"
+msgstr "HOSPITAL"
+
+#: game/world/city_buildings.gd:302
+msgid "경찰서"
+msgstr "POLICE"
+
+#: game/world/city_buildings.gd:389
+msgid "백화점"
+msgstr "DEPARTMENT STORE"
+
+#: game/world/city_buildings.gd:447
+msgid "슈퍼마켓"
+msgstr "SUPERMARKET"
+
+#: game/world/city_buildings.gd:470
+msgid "은행"
+msgstr "BANK"
+
+#: game/world/city_buildings.gd:488
+msgid "두꺼운 금고 문: 드릴을 돌려야 열립니다"
+msgstr "Heavy vault door: run the drill to open it"
+
+#: game/world/city_buildings.gd:566
+msgid "주차장"
+msgstr "PARKING"
+
+#: game/world/facility_device.gd:170
 msgid "시동 준비가 덜 됨: %s"
 msgstr "Not ready to start: %s"
 
-#: game/world/facility_device.gd:162
+#: game/world/facility_device.gd:173
 msgid "[E] 백신 꺼내기 (%d개)"
 msgstr "[E] Take vaccine (%d)"
 
@@ -2311,6 +2339,42 @@ msgstr "Locked vault: finish the vaccine culture to open it"
 #: data/facilities.json
 msgid "안전 거점"
 msgstr "Outpost"
+
+#: data/facilities.json
+msgid "대도시"
+msgstr "City"
+
+#: data/facilities.json
+msgid "주차 건물 차단기 올리기"
+msgstr "Turn on the parking garage breaker"
+
+#: data/facilities.json
+msgid "도시 중심가에 전기가 들어왔습니다. 은행 드릴을 돌릴 수 있습니다"
+msgstr "Power is back in the city center. The bank drill can run now"
+
+#: data/facilities.json
+msgid "금고 문에 드릴 달기"
+msgstr "Mount the drill on the vault door"
+
+#: data/facilities.json
+msgid "드릴 돌리기"
+msgstr "Start the drill"
+
+#: data/facilities.json
+msgid "드릴이 돌기 시작했습니다! 금고가 열릴 때까지 %d초 버티세요"
+msgstr "The drill is running! Hold out for %d seconds until the vault opens"
+
+#: data/facilities.json
+msgid "금고 개방까지 %d초"
+msgstr "%d seconds until the vault opens"
+
+#: data/facilities.json
+msgid "금고 문이 열렸습니다"
+msgstr "The vault is open"
+
+#: data/facilities.json
+msgid "드릴이 멈췄습니다. 다시 돌려야 합니다"
+msgstr "The drill stopped. Start it again"
 
 #: data/harvest.json
 msgid "나무"
@@ -2795,6 +2859,18 @@ msgstr "File Cabinet"
 #: data/loot.json
 msgid "지휘관 금고"
 msgstr "Commander's Safe"
+
+#: data/loot.json
+msgid "대여 금고"
+msgstr "Deposit boxes"
+
+#: data/loot.json
+msgid "현금지급기"
+msgstr "ATM"
+
+#: data/loot.json
+msgid "금고"
+msgstr "Safe"
 
 #: data/loot.json
 msgid "의무 상자"

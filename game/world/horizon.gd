@@ -92,7 +92,7 @@ func _add_landmark(e: Dictionary) -> void:
 	holder.name = "Landmark_%s" % e["data"]["type"]
 	holder.transform = e["xform"]
 	var mi := MeshInstance3D.new()
-	mi.mesh = TerrainChunk.building_mesh(e["data"])
+	mi.mesh = TerrainChunk.building_mesh(e["data"], "mesh_far" if e["data"].has("mesh_far") else "mesh")
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	holder.add_child(mi)
 	for n: Dictionary in e["data"]["nodes"]:

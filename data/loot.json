@@ -189,6 +189,30 @@
 			{"item": "bp_rifle", "weight": 0.8, "min": 1, "max": 1},
 			{"item": "bp_smg", "weight": 1, "min": 1, "max": 1}
 		]},
+		"bank_box": {"rolls": [2, 3], "empty_chance": 0.0, "entries": [
+			{"item": "scrap_metal", "weight": 5, "min": 25, "max": 60},
+			{"item": "copper_wire", "weight": 2, "min": 3, "max": 8},
+			{"item": "radio_parts", "weight": 3, "min": 1, "max": 3},
+			{"item": "pistol", "weight": 1.5, "min": 1, "max": 1},
+			{"item": "pistol_ammo", "weight": 2, "min": 10, "max": 24},
+			{"item": "sniper_rifle", "weight": 0.7, "min": 1, "max": 1},
+			{"item": "bp_rifle", "weight": 1.2, "min": 1, "max": 1},
+			{"item": "bp_smg", "weight": 1.2, "min": 1, "max": 1},
+			{"item": "bp_ballistic_vest", "weight": 1.2, "min": 1, "max": 1},
+			{"item": "bp_combat_helmet", "weight": 1, "min": 1, "max": 1}
+		]},
+		"cash": {"rolls": [1, 1], "empty_chance": 0.35, "entries": [
+			{"item": "scrap_metal", "weight": 1, "min": 8, "max": 22}
+		]},
+		"office_safe": {"rolls": [1, 2], "empty_chance": 0.0, "entries": [
+			{"item": "scrap_metal", "weight": 4, "min": 12, "max": 28},
+			{"item": "pistol", "weight": 1.5, "min": 1, "max": 1},
+			{"item": "pistol_ammo", "weight": 3, "min": 6, "max": 16},
+			{"item": "radio_parts", "weight": 2, "min": 1, "max": 2},
+			{"item": "painkillers", "weight": 1, "min": 1, "max": 2},
+			{"item": "bp_pistol", "weight": 0.8, "min": 1, "max": 1},
+			{"item": "bp_shotgun", "weight": 0.6, "min": 1, "max": 1}
+		]},
 		"army_medicine": {"rolls": [2, 3], "empty_chance": 0.1, "entries": [
 			{"item": "bandage", "weight": 4, "min": 2, "max": 4},
 			{"item": "first_aid_kit", "weight": 3, "min": 1, "max": 1},
@@ -221,6 +245,9 @@
 		"army_locker": {"name": "관물대", "table": "army_kit", "size": [0.9, 1.9, 0.5], "color": "#5b6146"},
 		"file_cabinet": {"name": "서류함", "table": "command_files", "size": [0.9, 1.0, 0.5], "color": "#6d6f66"},
 		"command_safe": {"name": "지휘관 금고", "table": "command_safe", "size": [0.75, 0.95, 0.65], "color": "#43484a"},
+		"deposit_box": {"name": "대여 금고", "table": "bank_box", "size": [1.5, 1.9, 0.5], "color": "#7c766a"},
+		"atm": {"name": "현금지급기", "table": "cash", "size": [0.8, 1.7, 0.6], "color": "#4a5a6a"},
+		"office_safe": {"name": "금고", "table": "office_safe", "size": [0.75, 0.95, 0.65], "color": "#43484a"},
 		"med_crate": {"name": "의무 상자", "table": "army_medicine", "size": [0.9, 0.65, 0.7], "color": "#8d8f7c"},
 		"army_truck": {"name": "군용 트럭", "table": "army_ammo", "size": [2.98, 2.9, 5.59], "color": "#4d5436", "view_distance": 190},
 		"army_pickup": {"name": "군용 정찰차", "table": "army_kit", "size": [2.65, 2.0, 5.51], "color": "#4d5436", "view_distance": 190}

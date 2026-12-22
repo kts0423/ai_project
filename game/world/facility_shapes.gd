@@ -12,6 +12,10 @@ const FRAME := "steel_frame"
 const PLASTER := "army_plaster"
 const DETAIL := "detail"
 const PAVING := "yard_slab"
+const STREET := "street"
+const WALK := "sidewalk"
+## 정점 색을 쓰는 재질
+const COLORED := [DETAIL, PAVING, STREET, WALK]
 const LAB_WALL := "lab_wall"
 const LAB_FLOOR := "lab_floor"
 const LAB_CEILING := "lab_ceiling"
@@ -36,7 +40,35 @@ var containers: Array = []
 var nodes: Array = []
 var rng := RandomNumberGenerator.new()
 var id := ""
+## 대도시 건물(CityShapes)만 씀: 외벽 면들 {재질: 정점들}, 멀 때 그릴 메시, 가까운 모양을 그리는 거리
+var facade := {}
+var far := {}
+var near_range := 0.0
 var _n := 0
+
+
+static var _shared := {}  # 최근에 만든 건물 [종류, 시드, 앞부분] -> 결과
+static var _shared_lock := Mutex.new()
+const SHARED_MAX := 48
+
+
+## build와 같지만 최근 것을 다시 쓴다: 큰 건물은 걸친 청크마다·먼 풍경에서도 필요해서 여러 번 만들지 않게(작업 스레드에서 함께 씀).
+static func build_shared(type: String, seed_v: int, prefix: String, xform: Transform3D) -> Dictionary:
+	var key := [type, seed_v, prefix]
+	_shared_lock.lock()
+	var hit: Variant = _shared.get(key)
+	_shared_lock.unlock()
+	if hit == null:
+		hit = build(type, seed_v, prefix, Transform3D())
+		_shared_lock.lock()
+		if _shared.size() >= SHARED_MAX:
+			_shared.erase(_shared.keys()[0])
+		_shared[key] = hit
+		_shared_lock.unlock()
+	var out: Dictionary = (hit as Dictionary).duplicate()
+	out["xform"] = xform
+	out["nodes"] = (hit["nodes"] as Array).map(func(n: Dictionary) -> Dictionary: return n.duplicate())
+	return out
 
 
 ## 종류별 건물. seed_v = 이 건물의 시드, prefix = 상자 저장 키 앞부분.
@@ -55,7 +87,7 @@ static func build(type: String, seed_v: int, prefix: String, xform: Transform3D)
 		"generator": s._generator()
 		"radio_mast": s._radio_mast()
 		_:
-			if not PlantShapes.build(type, s) and not LabShapes.build(type, s) and not MetroShapes.build(type, s) and not OutpostShapes.build(type, s):
+			if not PlantShapes.build(type, s) and not LabShapes.build(type, s) and not MetroShapes.build(type, s) and not OutpostShapes.build(type, s) and not CityBuildings.build(type, s):
 				push_error("FacilityShapes: 모르는 건물 %s" % type)
 	return s.finish(type, xform)
 
@@ -74,15 +106,23 @@ func finish(type: String, xform: Transform3D) -> Dictionary:
 		_add(mesh, p["mat"], BuildingGen.prism_tris(p["tri"], p["x0"], p["x1"]), Color.WHITE)
 	for e: Array in tris:
 		_add(mesh, e[0], e[1], e[2])
-	for m: String in mesh:
-		mesh[m]["color"] = Color.GRAY
-		mesh[m]["texture"] = m
-	return {"type": type, "xform": xform, "boxes": boxes, "mesh": mesh, "nav_faces": nav_faces, "containers": containers, "nodes": nodes}
+	for m: String in facade:
+		if not (facade[m]["verts"] as PackedVector3Array).is_empty():
+			mesh[m] = facade[m]
+	for list: Dictionary in [mesh, far]:
+		for m: String in list:
+			list[m]["color"] = Color.GRAY
+			list[m]["texture"] = m
+	var out := {"type": type, "xform": xform, "boxes": boxes, "mesh": mesh, "nav_faces": nav_faces, "containers": containers, "nodes": nodes}
+	if not far.is_empty():
+		out["mesh_far"] = far
+		out["near_range"] = near_range
+	return out
 
 
 ## 재질 mat 면에 더한다. 정점 색을 쓰는 재질(장식·바닥판)만 색을 적는다.
 static func _add(mesh: Dictionary, mat: String, t: PackedVector3Array, color: Color) -> void:
-	if (mat == DETAIL or mat == PAVING) and not mesh.has(mat):
+	if mat in COLORED and not mesh.has(mat):
 		mesh[mat] = {"verts": PackedVector3Array(), "normals": PackedVector3Array(), "colors": PackedColorArray()}
 	BuildingGen._add_tris(mesh, mat, t, color)
 

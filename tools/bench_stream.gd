@@ -1,6 +1,6 @@
 ## 이동 중 끊김 측정(개발용, 게임에 포함 안 됨): 플레이어를 정해진 길로 일정 속도로 옮기며
 ## 청크 완성·내리기·풀·길찾기 마무리의 메인 스레드 시간(TerrainChunk.prof)과 물리 프레임 시간을 잰다.
-## 실행: godot --headless --path . res://tools/bench_stream.tscn [-- --speed=8 --frames=6000 --split=0 --spread=0(예전 방식 비교) --facility|--metro(열차를 몰고 순환선을 달림)]
+## 실행: godot --headless --path . res://tools/bench_stream.tscn [-- --speed=8 --frames=6000 --split=0 --spread=0(예전 방식 비교) --facility|--kind=시설|--metro(열차를 몰고 순환선을 달림)]
 ## (헤드리스는 그리기 비용 없이 CPU 쪽만. 화면 있는 실행은 xvfb.)
 ## --fixed-fps 60을 붙이면 쉬지 않고 돌아 작업 스레드와 메인 스레드가 CPU를 다투는 최악 경우가 되고,
 ## 빼면 실제처럼 1초 60프레임으로 쉬어 가며 돈다. 어느 쪽이든 busy(메인 스레드 처리 시간)를 함께 본다.
@@ -39,7 +39,7 @@ func _ready() -> void:
 			split = arg.substr(8) != "0"
 		elif arg.begins_with("--spread="):
 			spread = arg.substr(9) != "0"
-		elif arg == "--facility":
+		elif arg == "--facility" or arg.begins_with("--kind="):
 			through_facility = true
 	WorldTime.time_scale = 0.0
 	WorldTime.set_hour(12.0)
@@ -56,6 +56,9 @@ func _ready() -> void:
 	get_tree().physics_frame.connect(func() -> void: player.stats.health = 100.0)
 	if through_facility:
 		var f: Dictionary = cm.gen.facilities()[2 if OS.get_cmdline_user_args().has("--lab") else (1 if OS.get_cmdline_user_args().has("--plant") else 0)]
+		for e: Dictionary in cm.gen.facilities():
+			if OS.get_cmdline_user_args().has("--kind=" + str(e["kind"])):
+				f = e
 		path = [Vector2(0, 210), Vector2(0, 60), Vector2(0, -60), Vector2(0, -210)].map(func(p: Vector2) -> Vector2: return FacilityGen.to_world(f, p))
 		player.global_position = Vector3(path[0].x, cm.gen.height(path[0].x, path[0].y) + 1.0, path[0].y)
 		cm.load_around_now(player.global_position, 1)

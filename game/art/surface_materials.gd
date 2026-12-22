@@ -178,6 +178,20 @@ static func set_ground_layers(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("ground_shape", load(str(g.get("shape", ""))))
 
 
+static var _facades: Array[ShaderMaterial] = [null, null]
+
+
+## 대도시 외벽 재질(온 도시가 함께 씀). cut = 뚫린 창 자리에 붙이는 창틀 그림(유리 자리는 비워 그림).
+static func facade(cut := false) -> ShaderMaterial:
+	if _facades[int(cut)] == null:
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://game/world/facade_cut.gdshader") if cut else preload("res://game/world/facade.gdshader")
+		m.set_shader_parameter("wall_color", load("res://assets/textures/city/facade_color.jpg"))
+		m.set_shader_parameter("wall_nor", load("res://assets/textures/city/facade_nor.jpg"))
+		_facades[int(cut)] = m
+	return _facades[int(cut)]
+
+
 static var _water: ShaderMaterial
 
 

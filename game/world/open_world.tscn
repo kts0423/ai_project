@@ -87,6 +87,7 @@ script = ExtResource("6_dyn")
 [node name="ZombieSpawner" type="Node3D" parent="."]
 script = ExtResource("5_spawner")
 max_alive = 10
+grows_by_day = true
 
 [node name="Scientists" type="Node3D" parent="."]
 script = ExtResource("18_scientists")

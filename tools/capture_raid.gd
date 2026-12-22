@@ -19,7 +19,7 @@ func _ready() -> void:
 			out_dir = arg.substr(6)
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	WorldTime.time_scale = 0.0
-	WorldTime.day = 3
+	WorldTime.day = 5
 	WorldTime.set_hour(16.5)
 	WorldTime.force_weather("clear")
 	world = load("res://game/world/open_world.tscn").instantiate()

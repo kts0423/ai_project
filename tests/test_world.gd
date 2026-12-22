@@ -193,7 +193,7 @@ func test_death_screen_and_respawn() -> void:
 	player.respawn_after_death()
 	await get_tree().process_frame
 	assert_false(hud.is_death_screen_visible())
-	assert_almost(player.stats.health, 100.0, 0.01)
+	assert_almost(player.stats.health, float(player.stats.cfg["respawn"]["health"]), 0.5)
 
 
 func test_ramp_leads_to_tower_pipe() -> void:

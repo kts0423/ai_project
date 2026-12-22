@@ -67,6 +67,19 @@ func reset() -> void:
 	changed.emit()
 
 
+## 쓰러졌다 깨어난다(data/survival.json respawn). 배고픔·목마름·피로·감염은 이어지고, 골절·출혈만 낫는다.
+func revive() -> void:
+	var kept := [hunger, thirst, fatigue, infection, immune_left]
+	reset()
+	health = _c("respawn", "health")
+	hunger = maxf(kept[0], _c("respawn", "hunger"))
+	thirst = maxf(kept[1], _c("respawn", "thirst"))
+	fatigue = kept[2]
+	infection = kept[3] * _c("respawn", "infection")
+	immune_left = kept[4]
+	changed.emit()
+
+
 func max_of(stat: String) -> float:
 	return float(cfg[stat]["max"])
 

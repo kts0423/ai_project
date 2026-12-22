@@ -1,14 +1,14 @@
 {
 	"version": 1,
 	"raid": {
-		"every_days": 3,
+		"every_days": 5,
 		"warning_hour": 17.0,
 		"start_hour": 21.0,
 		"waves_base": 2,
 		"waves_per_raid": 1,
 		"waves_max": 6,
 		"wave_size_base": 6,
-		"wave_size_per_raid": 3,
+		"wave_size_per_raid": 2,
 		"wave_size_max": 30,
 		"wave_interval_sec": 40.0,
 		"spawn_min": 38.0,
@@ -32,11 +32,15 @@
 		},
 		"boss": {
 			"type": "tyrant",
-			"from_raid": 2,
+			"from_raid": 3,
 			"health_per_raid": 0.25,
 			"health_max": 2.5
 		},
 		"max_duration_sec": 600.0
+	},
+	"wandering": {
+		"_comment": "떠도는 좀비 수의 배율 [날, 배율]. 사이 날은 고르게 이어진다",
+		"by_day": [[1, 0.6], [4, 1.0]]
 	},
 	"roaming": {
 		"chance_per_night": 0.4,

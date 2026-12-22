@@ -77,28 +77,28 @@ func test_raid_schedule_and_data() -> void:
 	assert_true(RaidDirector.validate(director.cfg).is_empty(), ", ".join(RaidDirector.validate(director.cfg)))
 	assert_false(director.is_raid_day(1))
 	assert_false(director.is_raid_day(2))
-	assert_true(director.is_raid_day(3))
-	assert_true(director.is_raid_day(6))
-	assert_eq(director.raid_index(3), 1)
-	assert_eq(director.raid_index(9), 3)
-	assert_eq(director.next_raid_day(4), 6)
+	assert_true(director.is_raid_day(5))
+	assert_true(director.is_raid_day(10))
+	assert_eq(director.raid_index(5), 1)
+	assert_eq(director.raid_index(15), 3)
+	assert_eq(director.next_raid_day(6), 10)
 	var bad := director.cfg.duplicate(true)
 	bad["raid"]["mix"]["dragon"] = 5
 	assert_eq(RaidDirector.validate(bad).size(), 1, "없는 좀비 종류는 오류")
 
 
 func test_raid_scaling_by_index() -> void:
-	WorldTime.day = 3
+	WorldTime.day = 5
 	director.start_raid()
 	assert_eq(director.waves_total, 2, "1번째: 웨이브 2")
 	assert_eq(director.wave_size, 6, "1번째: 6마리")
 	director.end_raid("dawn")
-	WorldTime.day = 9
+	WorldTime.day = 15
 	director.start_raid()
 	assert_eq(director.waves_total, 4, "3번째: 웨이브 4")
-	assert_eq(director.wave_size, 12, "3번째: 12마리")
+	assert_eq(director.wave_size, 10, "3번째: 10마리")
 	director.end_raid("dawn")
-	WorldTime.day = 60
+	WorldTime.day = 100
 	director.start_raid()
 	assert_eq(director.waves_total, 6, "상한 6")
 	assert_eq(director.wave_size, 30, "상한 30")
@@ -111,7 +111,7 @@ func test_warning_then_raid_starts_at_night() -> void:
 	WorldTime.set_hour(22.0)
 	await physics_frames(5)
 	assert_false(director.active, "습격 날이 아니면 시작 안 함")
-	WorldTime.day = 3
+	WorldTime.day = 5
 	WorldTime.set_hour(16.0)
 	await physics_frames(3)
 	assert_eq(_notes_with("습격이 옵니다"), 0, "예고 전")
@@ -175,7 +175,7 @@ func test_hunters_track_hidden_player() -> void:
 func test_raid_ends_when_all_killed() -> void:
 	director.enabled = true
 	_walkers_only()
-	WorldTime.day = 3
+	WorldTime.day = 5
 	WorldTime.set_hour(21.1)
 	await physics_frames(3)
 	assert_true(director.active)
@@ -202,7 +202,7 @@ func test_raid_ends_when_all_killed() -> void:
 func test_raid_ends_at_dawn() -> void:
 	director.enabled = true
 	_walkers_only()
-	WorldTime.day = 3
+	WorldTime.day = 5
 	WorldTime.set_hour(21.1)
 	await physics_frames(3)
 	assert_gt(_hunters().size(), 0)
@@ -250,7 +250,7 @@ func test_wave_gives_up_when_there_is_no_room() -> void:
 
 func test_raid_save_and_load() -> void:
 	_walkers_only()
-	WorldTime.day = 6
+	WorldTime.day = 10
 	director.start_raid()
 	director.spawn_wave()
 	var n := _hunters().size()
@@ -262,7 +262,7 @@ func test_raid_save_and_load() -> void:
 	arena.add_child(d2)
 	d2.load_state(JSON.parse_string(JSON.stringify(ds)))
 	assert_true(d2.active)
-	assert_eq(d2.raid_day, 6)
+	assert_eq(d2.raid_day, 10)
 	assert_eq(d2.waves_total, director.waves_total)
 	assert_eq(d2.waves_spawned, 1)
 	assert_eq(d2.wave_size, director.wave_size)
@@ -394,12 +394,12 @@ func test_roaming_horde_once_per_night_not_on_raid_night() -> void:
 		assert_lt(Vector2(z.last_known_pos.x, z.last_known_pos.z).distance_to(Vector2(player.global_position.x, player.global_position.z)), 12.0 * 1.5, "플레이어 근처를 지나감")
 	# 습격의 밤에는 떠도는 무리 없음(습격 날 밤 = 다음 날 새벽 포함)
 	director.roam_day = 0
-	WorldTime.day = 4
+	WorldTime.day = 6
 	WorldTime.set_hour(2.0)
-	director._update_roaming(0.0, 4)
-	assert_eq(director.roam_day, 3)
+	director._update_roaming(0.0, 6)
+	assert_eq(director.roam_day, 5)
 	director.roam_left = 0.05
-	director._update_roaming(0.1, 4)
+	director._update_roaming(0.1, 6)
 	assert_eq(director.roams_spawned, 1, "습격의 밤에는 생성 안 함")
 
 

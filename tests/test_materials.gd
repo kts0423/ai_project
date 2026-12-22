@@ -79,7 +79,7 @@ func test_structure_texture_follows_tier_and_damage() -> void:
 	var w := _place("wall", {"collider": f, "position": Vector3(0, 0.1, 1.3), "normal": Vector3.UP})
 	assert_true(_tex_path(f).contains("weathered_brown_planks"), "나무 = 판자 텍스처")
 	player.inventory.add_item("stone", 30)
-	player.inventory.add_item("scrap_metal", 20)
+	player.inventory.add_item("metal_plate", 4)
 	assert_true(GameCommands.request_upgrade(player, w))
 	assert_true(_tex_path(w).contains("rustic_stone_wall"), "돌 = 돌벽 텍스처")
 	assert_true(GameCommands.request_upgrade(player, w))

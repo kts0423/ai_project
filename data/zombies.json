@@ -484,7 +484,7 @@
 				"slam": {
 					"windup": 0.8,
 					"radius": 3.3,
-					"structure_damage": 220.0,
+					"structure_damage": 130.0,
 					"knockback": 7.0,
 					"sound": "boss_slam",
 					"windup_sound": "boss_windup"

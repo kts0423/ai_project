@@ -344,17 +344,17 @@ func test_new_types_arrive_in_their_raid() -> void:
 	director._announce_new_types(1)
 	assert_eq(notes.size(), 0)
 	director._announce_new_types(2)
-	assert_eq(notes.size(), 3, "처음 나오는 회차에 알려 줌(산성꾼·야행꾼·폭군): %s" % ", ".join(notes))
+	assert_eq(notes.size(), 2, "처음 나오는 회차에 알려 줌(산성꾼·야행꾼): %s" % ", ".join(notes))
 
 
-func test_boss_in_last_wave_from_second_raid() -> void:
-	WorldTime.day = 3
+func test_boss_in_last_wave_from_third_raid() -> void:
+	WorldTime.day = 10
 	director.start_raid()
-	assert_true(director.boss_waves.is_empty(), "첫 습격에는 보스 없음")
+	assert_true(director.boss_waves.is_empty(), "두 번째 습격까지는 보스 없음")
 	director.end_raid("dawn")
-	WorldTime.day = 6
+	WorldTime.day = 15
 	director.start_raid()
-	assert_eq(director.boss_waves, [director.waves_total] as Array[int], "두 번째 습격의 마지막 웨이브")
+	assert_eq(director.boss_waves, [director.waves_total] as Array[int], "세 번째 습격의 마지막 웨이브")
 	for w in director.waves_total:
 		assert_eq(get_tree().get_nodes_in_group(Zombie.BOSS_GROUP).size(), 0, "마지막 웨이브 전")
 		director.spawn_wave()
@@ -363,14 +363,14 @@ func test_boss_in_last_wave_from_second_raid() -> void:
 	assert_true((bosses[0] as Zombie).hunting, "습격 좀비")
 	assert_almost((bosses[0] as Zombie).max_health, 1600.0, 0.1)
 	assert_eq(director.boss_pending, 0)
-	assert_almost(director.boss_health_multiplier(4), 1.5, 0.001, "회차마다 25%")
+	assert_almost(director.boss_health_multiplier(5), 1.5, 0.001, "회차마다 25%")
 	assert_almost(director.boss_health_multiplier(50), 2.5, 0.001, "상한")
 
 
 func test_boss_comes_even_when_field_is_full() -> void:
 	director.cfg = director.cfg.duplicate(true)
 	director.cfg["raid"]["max_alive"] = 1
-	WorldTime.day = 6
+	WorldTime.day = 15
 	director.start_raid()
 	director.waves_total = 1
 	director.boss_waves.assign([1])
@@ -400,7 +400,7 @@ func test_final_raid_has_bosses_and_survives_save() -> void:
 	assert_true(director.final_raid)
 	# 습격 중에 구조를 요청하면 남은 웨이브 뒤에 더해진다
 	director.end_raid("rescued")
-	WorldTime.day = 6
+	WorldTime.day = 15
 	director.start_raid()
 	var normal := director.waves_total
 	director.start_final_raid(6, 10, with_boss)

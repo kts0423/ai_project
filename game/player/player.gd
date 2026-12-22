@@ -919,9 +919,9 @@ func respawn() -> void:
 	velocity = Vector3.ZERO
 
 
-## 사망 후 부활: 시작 위치에서 수치 초기화. 인벤토리는 유지(Phase 2 기준, 이후 규칙 결정).
+## 사망 후 부활: 시작 위치에서 지친 채로 깨어난다(SurvivalStats.revive). 인벤토리는 유지(Phase 2 기준, 이후 규칙 결정).
 func respawn_after_death() -> void:
-	stats.reset()
+	stats.revive()
 	respawn()
 	EventBus.player_respawned.emit()
 

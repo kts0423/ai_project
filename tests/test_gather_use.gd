@@ -157,4 +157,4 @@ func test_dead_player_cannot_act() -> void:
 	assert_false(player.try_attack()["attacked"])
 	player.respawn_after_death()
 	assert_false(player.stats.dead)
-	assert_eq(player.stats.health, 100.0)
+	assert_almost(player.stats.health, float(player.stats.cfg["respawn"]["health"]), 0.01)

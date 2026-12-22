@@ -17,7 +17,7 @@ func test_config_loaded_and_full_at_start() -> void:
 func test_hunger_thirst_decay() -> void:
 	var s := _stats()
 	s.tick(100.0, false)
-	assert_almost(s.hunger, 100.0 - 0.05 * 100.0, 0.001)
+	assert_almost(s.hunger, 100.0 - 0.06 * 100.0, 0.001)
 	assert_almost(s.thirst, 100.0 - 0.08 * 100.0, 0.001)
 
 

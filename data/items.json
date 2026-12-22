@@ -129,8 +129,8 @@
 			"weight": 0.05,
 			"color": "#8e2a52",
 			"use": {
-				"hunger": 6,
-				"thirst": 3
+				"hunger": 4,
+				"thirst": 2
 			}
 		},
 		{
@@ -350,7 +350,7 @@
 			"name": "권총",
 			"category": "weapon",
 			"max_stack": 1,
-			"durability": 300,
+			"durability": 400,
 			"weight": 1.1,
 			"color": "#3b3b3b",
 			"gun": {
@@ -373,7 +373,7 @@
 			"name": "산탄총",
 			"category": "weapon",
 			"max_stack": 1,
-			"durability": 200,
+			"durability": 260,
 			"weight": 3.2,
 			"color": "#4a3a2a",
 			"gun": {
@@ -412,7 +412,7 @@
 			"name": "소총",
 			"category": "weapon",
 			"max_stack": 1,
-			"durability": 160,
+			"durability": 300,
 			"weight": 3.8,
 			"color": "#5a4630",
 			"gun": {"damage": 75, "pellets": 1, "spread_deg": 0.3, "range": 120, "cooldown": 1.2, "magazine": 5, "reload": 2.8, "ammo": "rifle_ammo", "noise": 75, "headshot": 2.5, "sound": "rifle_shot", "recoil": 0.18, "aim": {"zoom": 1.6, "time": 0.25, "spread": 0.2}}
@@ -422,7 +422,7 @@
 			"name": "저격총",
 			"category": "weapon",
 			"max_stack": 1,
-			"durability": 110,
+			"durability": 160,
 			"weight": 5.2,
 			"color": "#3f4a3a",
 			"gun": {"damage": 170, "pellets": 1, "spread_deg": 4.5, "range": 220, "cooldown": 1.9, "magazine": 4, "reload": 3.4, "ammo": "rifle_ammo", "noise": 85, "headshot": 3.0, "sound": "sniper_shot", "recoil": 0.3, "aim": {"zoom": 6.0, "time": 0.35, "spread": 0.0, "scope": true, "sway_deg": 0.28}}
@@ -432,7 +432,7 @@
 			"name": "기관단총",
 			"category": "weapon",
 			"max_stack": 1,
-			"durability": 700,
+			"durability": 900,
 			"weight": 2.6,
 			"color": "#3a3f44",
 			"gun": {"damage": 17, "pellets": 1, "spread_deg": 3.5, "range": 45, "cooldown": 0.1, "magazine": 30, "reload": 2.2, "ammo": "pistol_ammo", "noise": 50, "headshot": 1.6, "sound": "smg_shot", "recoil": 0.035, "automatic": true, "aim": {"zoom": 1.25, "time": 0.18, "spread": 0.5}}

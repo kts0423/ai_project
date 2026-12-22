@@ -9,6 +9,6 @@
 		"iron": {"name": "철 광맥", "verb": "캐기", "item": "iron_ore", "per_hit": 2, "capacity": 24, "respawn": 1500, "skill": "ore", "hand": 0.0, "min_power": 1.5, "strike": true, "finish": {"iron_ore": 2, "stone": 4}, "stages": 4, "sound": "hit_stone", "fx": "chips_iron", "new_in": true},
 		"sulfur": {"name": "유황 광맥", "verb": "캐기", "item": "sulfur_ore", "per_hit": 2, "capacity": 20, "respawn": 1500, "skill": "ore", "hand": 0.0, "min_power": 1.5, "strike": true, "finish": {"sulfur_ore": 2, "stone": 3}, "stages": 4, "sound": "hit_stone", "fx": "chips_sulfur", "new_in": true},
 		"scrap": {"name": "고철 더미", "verb": "뒤지기", "item": "scrap_metal", "per_hit": 1, "capacity": 6, "respawn": 600, "skill": "scrap", "hand": 1.0, "sound": "hit_metal", "fx": "chips_metal"},
-		"bush": {"name": "덤불", "verb": "따기", "item": "berries", "per_hit": 2, "capacity": 6, "respawn": 240, "skill": "none", "hand": 1.0, "sound": "step", "fx": "leaves"}
+		"bush": {"name": "덤불", "verb": "따기", "item": "berries", "per_hit": 2, "capacity": 4, "respawn": 1200, "skill": "none", "hand": 1.0, "sound": "step", "fx": "leaves"}
 	}
 }

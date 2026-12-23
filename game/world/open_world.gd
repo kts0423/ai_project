@@ -375,7 +375,7 @@ func _selfcheck_farm() -> String:
 		return "FAIL(기계 정의 없음)"
 	sim.insert(g, "potato", 1)
 	sim.insert(g, "rain_water", 1)
-	var grow := float(g.def["garden"].get("grow_sec", 0.0))
+	var grow := float(CropDB.get_crop("potato").get("grow_sec", 0.0))
 	var per := float(c.def["rain"].get("sec_per_item", 0.0))
 	for i in ceili(per):
 		sim.tick(1.0, 1.0, 1.0)
@@ -385,10 +385,13 @@ func _selfcheck_farm() -> String:
 	var errors: PackedStringArray = []
 	if water != 1:
 		errors.append("빗물 %d" % water)
-	if potatoes != int(g.def["garden"].get("yield", 0)):
+	if potatoes != int(CropDB.get_crop("potato").get("yield", 0)):
 		errors.append("감자 %d" % potatoes)
 	if not MachineDB.recipes_for("campfire").has("boiled_water"):
 		errors.append("끓이기 없음")
+	errors.append_array(CropDB.validate())
+	if not MachineDB.recipes_for("pot_tripod").has("meat_stew"):
+		errors.append("섞는 요리 없음")
 	if not errors.is_empty():
 		return "FAIL(%s)" % ", ".join(errors)
 	return "OK(rain_water %d in %ds, potato x%d in %ds)" % [water, roundi(per), potatoes, roundi(grow)]

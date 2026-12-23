@@ -60,6 +60,7 @@ var _bleed_label: Label
 var _infection_label: Label
 var _fatigue_label: Label
 var _comfort_label: Label
+var _meal_label: Label
 var _fracture_label: Label
 var _scope := ScopeView.new()
 var _cross: ColorRect
@@ -382,6 +383,8 @@ func _build() -> void:
 	_tint(_bleed_label, Color("ff4d4d"))
 	_infection_label = _status("Infection")
 	_fatigue_label = _status("Fatigue")
+	_meal_label = _status("Meal")
+	_tint(_meal_label, Color("b6dc8a"))
 	_comfort_label = _status("Comfort")
 	_tint(_comfort_label, Color("ffc98a"))
 	for spec: Array in [["rest", Color("8e7cc3"), true], ["stamina", Color("e3c65b"), true], ["health", Color("7fa03c"), false], ["thirst", Color("3f86b5"), false], ["hunger", Color("bf6a35"), false]]:
@@ -1695,6 +1698,12 @@ func _refresh_conditions(st: SurvivalStats) -> void:
 		_comfort_label.text = L.t("아늑함 %d · 쉬는 중") % roundi(st.comfort)
 	elif st.rested > 0.0:
 		_comfort_label.text = L.t("푹 쉼 %d:%02d") % [int(st.rested) / 60, int(st.rested) % 60]
+	_meal_label.visible = not st.meals.is_empty()
+	if _meal_label.visible:
+		var fed: PackedStringArray = []
+		for kind: String in st.meals:
+			fed.append("%s %d:%02d" % [L.t(str(st.cfg["meal"][kind]["name"])), int(st.meals[kind]) / 60, int(st.meals[kind]) % 60])
+		_meal_label.text = " · ".join(fed)
 	_fatigue_label.visible = st.is_tired()
 	if _fatigue_label.visible:
 		_fatigue_label.text = L.t("기진맥진! 침대에서 자세요") if st.is_exhausted() else L.t("피곤함 (침대에서 자세요)")

@@ -19,7 +19,8 @@ const STATUS_TEXT := {
 	"no_road": "가까운 도로 없음", "no_grid": "전기 안 들어옴",
 	"repairing": "고치는 중", "no_material": "재료 부족", "waiting_calm": "공격이 멎기를 기다림",
 	"cut": "장치가 꺼 둠", "feeding": "켜 둠", "holding": "꺼 둠", "no_targets": "맡긴 기계 없음", "no_battery": "배터리 없음",
-	"sharing": "순서대로 나눔", "short": "모자라서 뒤 순위를 줄임", "growing": "자라는 중", "thirsty": "물 부족", "no_seed": "씨감자 없음", "": "",
+	"sharing": "순서대로 나눔", "short": "모자라서 뒤 순위를 줄임", "growing": "자라는 중", "thirsty": "물 부족", "no_seed": "씨앗 없음",
+	"dim": "빛이 모자라 더디게 자람", "chilly": "추워서 더디게 자람", "spraying": "물 뿌리는 중", "no_water": "물 없음", "no_garden": "닿는 텃밭 없음", "rotting": "삭히는 중", "": "",
 }
 
 
@@ -88,6 +89,14 @@ class Machine:
 	var last_out: Dictionary = {}
 	## 기지 관리함: 재료별로 아직 빼지 않은 소수 몫
 	var debt: Dictionary = {}
+	## 텃밭: 심은 작물, 심은 자리 수, 거름을 주었는가, 추운 산인가(FactorySystem이 정함), 식물 전등 빛(자라는 빠르기). 다음에 심을 작물은 recipe
+	var crop := ""
+	var sown := 0
+	var fed := false
+	var chilly := false
+	var lit := 0.0
+	## 식물 전등·물뿌리개: 닿는 텃밭(Garden.link)
+	var serves: Array[Machine] = []
 	## 보관함: 정리할 때 여기에 모을 갈래(ItemGroups) -> true. 비었으면 정하지 않음
 	var keeps: Dictionary = {}
 	## 내구도 있는 물건(무기·도구)의 내구도: 아이템 -> [내구도, ...]. 기록이 없는 것은 새것.
@@ -131,6 +140,8 @@ var links: Dictionary = {}  # id -> Link
 var networks: Array = []  # Network
 ## 조절 장치나 분배기가 있는 전력망만(대부분은 없다)
 var ruled: Array[Network] = []
+## 식물 전등과 물뿌리개
+var farm_tools: Array[Machine] = []
 ## 전선으로 그릴 연결 [a_id, b_id]
 var power_edges: Array = []
 var next_link_id := 1
@@ -236,12 +247,12 @@ func is_power_node(m: Machine) -> bool:
 
 ## 컨베이어로 꺼내 갈 수 있는 기계(채굴기·제작기·보관함).
 func can_offer(m: Machine) -> bool:
-	return m.def.has("produce") or m.def.has("station") or m.def.has("capacity") or m.def.has("rain") or m.def.has("garden") or m.def.has("sorter")
+	return m.def.has("produce") or m.def.has("station") or m.def.has("capacity") or m.def.has("rain") or m.def.has("garden") or m.def.has("compost") or m.def.has("sorter")
 
 
 ## 컨베이어로 넣을 수 있는 기계(보관함·발전기·포탑·제작기·텃밭).
 func can_receive(m: Machine) -> bool:
-	return m.def.has("sorter") or m.def.has("capacity") or m.def.has("fuel") or m.def.has("ammo") or m.def.has("station") or m.def.has("garden")
+	return m.def.has("sorter") or m.def.has("capacity") or m.def.has("fuel") or m.def.has("ammo") or m.def.has("station") or m.def.has("garden") or m.def.has("compost") or m.def.has("sprinkler")
 
 
 ## 이 기계가 이 아이템을 받는가(공간과 무관).
@@ -261,8 +272,9 @@ func accepts(m: Machine, item: String) -> bool:
 	if m.def.has("station"):
 		return CraftingDB.get_recipe(m.recipe).get("inputs", {}).has(item)
 	if m.def.has("garden"):
-		var g: Dictionary = m.def["garden"]
-		return item == str(g.get("seed", "")) or (g.get("water", {}) as Dictionary).has(item)
+		return Garden.accepts(m, item)
+	if m.def.has("compost"):
+		return (m.def["compost"]["points"] as Dictionary).has(item)
 	return false
 
 
@@ -373,6 +385,10 @@ static func _sub(d: Dictionary, item: String, n: int) -> void:
 
 
 func set_recipe(m: Machine, recipe_id: String) -> bool:
+	if m.def.has("garden"):  # 다음에 심을 작물
+		if CropDB.has(recipe_id):
+			m.recipe = recipe_id
+		return CropDB.has(recipe_id)
 	if not MachineDB.recipes_for(m.type).has(recipe_id):
 		return false
 	if m.job:
@@ -565,6 +581,7 @@ func rebuild_networks() -> void:
 			net.splitters.append(member)
 			if not ruled.has(net):
 				ruled.append(net)
+	Garden.link(self)
 	_topology_dirty = false
 
 
@@ -591,7 +608,9 @@ func tick(dt: float, solar := 1.0, rain := 0.0, wind := 0.0) -> void:
 		rebuild_networks()
 	if not ruled.is_empty() or not cut_ids.is_empty():
 		PowerControl.update(self)
+	Garden.before_power(self)
 	_update_power(dt, solar, wind)
+	Garden.after_power(self, dt)
 	for m: Machine in machines.values():
 		_run_machine(m, dt, solar, rain)
 	for id in cut_ids:
@@ -611,7 +630,7 @@ func _has_fuel(m: Machine) -> bool:
 func _wants_power(m: Machine) -> bool:
 	if not m.on or float(m.def.get("power_in", 0.0)) <= 0.0:
 		return false
-	if m.def.has("light") or m.def.has("fence") or m.def.has("alarm"):
+	if m.def.has("light") or m.def.has("fence") or m.def.has("alarm") or m.def.has("grow_light") or m.def.has("sprinkler"):
 		return m.wanted
 	if m.def.has("ammo"):
 		return true
@@ -817,7 +836,9 @@ func _run_machine(m: Machine, dt: float, _solar: float, rain := 0.0) -> void:
 	elif m.def.has("rain"):
 		_run_collector(m, dt, rain)
 	elif m.def.has("garden"):
-		_run_garden(m, dt, rain)
+		Garden.run(m, dt, rain)
+	elif m.def.has("compost"):
+		Garden.run_compost(m, dt)
 	elif m.def.has("produce"):
 		_run_drill(m, dt)
 	elif m.def.has("station"):
@@ -832,7 +853,7 @@ func _run_machine(m: Machine, dt: float, _solar: float, rain := 0.0) -> void:
 		else:
 			m.status = "ready"
 	elif m.def.has("sorter"):
-		m.status = "off" if not m.on else _power_status(m)
+		m.status = "off" if not m.on else power_status(m)
 	elif m.def.has("sensor"):
 		m.status = _guard_status(m, "detected" if m.wanted else "watching")
 	elif m.def.has("fence"):
@@ -842,7 +863,7 @@ func _run_machine(m: Machine, dt: float, _solar: float, rain := 0.0) -> void:
 	elif m.def.has("light"):
 		if not m.def.has("power_in"):  # 촛불
 			m.power = 1.0
-		m.status = "off" if not m.on else ("standby" if not m.wanted else _power_status(m))
+		m.status = "off" if not m.on else ("standby" if not m.wanted else power_status(m))
 	elif m.def.has("door_opener"):
 		if not m.on:
 			m.status = "off"
@@ -869,7 +890,9 @@ func cycle_total(m: Machine) -> float:
 	if m.def.has("rain"):
 		return float(m.def["rain"].get("sec_per_item", 0.0))
 	if m.def.has("garden"):
-		return float(m.def["garden"].get("grow_sec", 0.0))
+		return Garden.grow_sec(m)
+	if m.def.has("compost"):
+		return float(m.def["compost"]["sec"])
 	return CraftingDB.recipe_time(m.recipe)
 
 
@@ -897,55 +920,7 @@ func _run_collector(m: Machine, dt: float, rain: float) -> void:
 			m.progress = 0.0
 
 
-## 텃밭에 남은 물기(초). 물기 있는 동안만 자란다.
-func garden_water_left(m: Machine) -> float:
-	return m.fuel_left if m.def.has("garden") else 0.0
-
-
-## 텃밭: 씨(감자) seed_count개를 심어 grow_sec초 자라면 yield개를 거둔다(출력 칸).
-## 물기(fuel_left 칸에 초로 저장)가 있는 동안만 자라고, 다 마르면 넣어 둔 물을 하나 붓는다.
-## 지붕 없이 비를 맞으면 물기가 가득 찬다. 자라는 중이 아니면 물을 쓰지 않는다.
-func _run_garden(m: Machine, dt: float, rain: float) -> void:
-	var g: Dictionary = m.def["garden"]
-	var seed_item := str(g.get("seed", ""))
-	var yield_n := int(g.get("yield", 1))
-	var water_max := float(g.get("water_max", 0.0))
-	if rain > 0.0 and not m.covered:
-		m.fuel_left = water_max
-	if not m.on:
-		m.status = "off"
-		return
-	if not m.job:
-		if int(m.outputs.get(seed_item, 0)) + yield_n > int(m.def.get("buffer", DEFAULT_BUFFER)):
-			m.status = "output_full"
-			return
-		var need := int(g.get("seed_count", 1))
-		if int(m.inputs.get(seed_item, 0)) < need:
-			m.status = "no_seed"
-			return
-		_sub(m.inputs, seed_item, need)
-		m.job = true
-		m.progress = 0.0
-	if m.fuel_left <= 0.0:
-		for w: String in g.get("water", {}):
-			if int(m.inputs.get(w, 0)) > 0:
-				_sub(m.inputs, w, 1)
-				m.fuel_left = minf(water_max, float(g["water"][w]))
-				break
-	if m.fuel_left <= 0.0:
-		m.status = "thirsty"
-		return
-	m.status = "growing"
-	var step := minf(dt, m.fuel_left)
-	m.fuel_left -= step
-	m.progress += step
-	if m.progress >= float(g.get("grow_sec", 1.0)):
-		m.outputs[seed_item] = int(m.outputs.get(seed_item, 0)) + yield_n
-		m.job = false
-		m.progress = 0.0
-
-
-func _power_status(m: Machine) -> String:
+static func power_status(m: Machine) -> String:
 	if m.power <= 0.0:
 		return "no_power"
 	return "working" if m.power >= 0.999 else "low_power"
@@ -967,7 +942,7 @@ func _run_drill(m: Machine, dt: float) -> void:
 	if needs_site(m) and m.site <= 0.0:
 		m.status = "no_tree" if m.def.has("trees") else ("no_ore" if m.def.has("vein") else "no_river")
 		return
-	m.status = _power_status(m)
+	m.status = power_status(m)
 	if m.power <= 0.0:
 		return
 	var cycle := float(m.def["cycle"])
@@ -1004,7 +979,7 @@ func _run_crafter(m: Machine, dt: float) -> void:
 			_sub(m.inputs, item, int(r["inputs"][item]))
 		m.job = true
 		m.progress = 0.0
-	m.status = _power_status(m)
+	m.status = power_status(m)
 	if m.power <= 0.0:
 		return
 	m.progress += dt * m.power * float(m.def.get("craft_speed", 1.0))
@@ -1142,6 +1117,7 @@ func machine_state(m: Machine) -> Dictionary:
 		"fuel_left": m.fuel_left, "progress": m.progress, "recipe": m.recipe, "job": m.job, "cycles": m.cycles,
 	}
 	PowerControl.save_to(m, d)
+	Garden.save_to(m, d)
 	if m.def.has("battery"):
 		d["charge"] = snappedf(m.charge, 0.1)
 	if needs_site(m):
@@ -1194,7 +1170,8 @@ func apply_machine_state(m: Machine, d: Dictionary) -> void:
 	var r := str(d.get("recipe", m.recipe))
 	if MachineDB.recipes_for(m.type).has(r):
 		m.recipe = r
-	m.job = bool(d.get("job", false)) and (not m.recipe.is_empty() or m.def.has("garden"))
+	m.job = bool(d.get("job", false)) and (not m.recipe.is_empty() or m.def.has("compost"))
+	Garden.load_from(m, d)
 	m.wear = {}
 	var wv: Variant = d.get("wear", {})
 	if typeof(wv) == TYPE_DICTIONARY:

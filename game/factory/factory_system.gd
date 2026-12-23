@@ -50,6 +50,7 @@ var _farm_look: Dictionary = {}  # piece id -> 마지막 모습 키
 var _power_look_left := 0.0
 var _door_left := 0.0
 var guards := GuardSystem.new()
+var crops := CropField.new()
 var _comfort_cfg: Dictionary = {}
 var _elapsed := 0.0  # 계산한 시간의 합(초)
 var _hit_at: Dictionary = {}  # 건축물 id -> 마지막으로 맞은 _elapsed
@@ -71,6 +72,9 @@ func _ready() -> void:
 	wires.material_override = wm
 	wires.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(wires)
+	crops.name = "Crops"
+	crops.top_level = true
+	add_child(crops)
 	_attach_building()
 	if _bs == null:
 		_attach_building.call_deferred()
@@ -123,6 +127,7 @@ func detach_machine(id: int) -> Dictionary:
 	_fire_on.erase(id)
 	_last_pos.erase(id)
 	_farm_look.erase(id)
+	crops.forget(id)
 	_doors.erase(id)
 	_hit_at.erase(id)
 	guards.forget(id)
@@ -157,6 +162,7 @@ func _reset_from_pieces() -> void:
 	_fire_on.clear()
 	_last_pos.clear()
 	_farm_look.clear()
+	crops.clear()
 	_doors.clear()
 	_hit_at.clear()
 	guards.clear()
@@ -368,6 +374,10 @@ func _update_lamps() -> void:
 				_set_hum(p, m.status == "working", "generator", 0.8)
 			elif bool(m.def.get("wind", false)):
 				_set_hum(p, m.status == "working", "turbine", PowerLook.HUB_HEIGHT)
+			elif m.def.has("sprinkler"):
+				_set_hum(p, m.status == "spraying", "sprinkler_loop", 1.3)
+			elif str(m.def.get("station", "")) == "kitchen":
+				_set_hum(p, m.job and m.power > 0.0, "pot_boil_loop", 0.9)
 			_power_look_left = 0.0
 	for id: int in sim.machines:
 		var m: FactorySim.Machine = sim.machines[id]
@@ -414,6 +424,14 @@ func update_cover() -> void:
 		var from := p.global_position + Vector3.UP * (MachineDB.size_of(m.type).y + 0.05)
 		var q := PhysicsRayQueryParameters3D.create(from, from + Vector3.UP * SKY_RAY, SKY_MASK, [p.get_rid()])
 		m.covered = not space.intersect_ray(q).is_empty()
+		if m.def.has("garden"):
+			m.chilly = _is_snowy(m.pos)
+
+
+## 눈 덮인 높은 산인가(바깥 텃밭이 더디게 자란다).
+func _is_snowy(pos: Vector3) -> bool:
+	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
+	return cm != null and cm.gen != null and cm.gen.biome(pos.x, pos.z) == "snow"
 
 
 ## 풍력 발전기가 놓인 자리의 바람: 높을수록 세고, 바람개비 높이에서 둘레가 막힌 만큼 약하다. 위가 막히면 거의 돌지 않는다.
@@ -605,14 +623,19 @@ func _update_power_looks() -> void:
 			"door_opener":
 				var opened := (_doors.get(id, []) as Array).any(func(d: int) -> bool: return _door_near.has(d))
 				look.set_eye(m.status == "watching", opened)
-			"light", "lantern":
+			"light", "lantern", "grow_lamp":
 				lamps.append([p.global_position.distance_squared_to(eye), m, look])
+			"sprinkler":
+				(look as FarmLook).set_spray(m.status == "spraying")
+			"kitchen_counter", "pot_tripod":
+				(look as FarmLook).set_cooking(m.job)
 	lamps.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	var real := 0
 	for e: Array in lamps:
 		var m: FactorySim.Machine = e[1]
 		var power := m.power if m.on and m.wanted else 0.0
-		(e[2] as PowerLook).set_light(power, real < REAL_LIGHTS, float(m.def["light"]["range"]), float(m.def["light"]["energy"]))
+		var spec: Dictionary = m.def.get("light", m.def.get("grow_light"))
+		(e[2] as PowerLook).set_light(power, real < REAL_LIGHTS, float(spec.get("glow", spec["range"])), float(spec["energy"]))
 		if power > 0.0:
 			real += 1
 
@@ -623,14 +646,13 @@ func _update_farm_looks() -> void:
 		var m: FactorySim.Machine = sim.machines[id]
 		var key: Variant = null
 		if m.def.has("garden"):
-			var g: Dictionary = m.def["garden"]
-			var frac := clampf(m.progress / maxf(1.0, float(g.get("grow_sec", 1.0))), 0.0, 1.0) if m.job else 0.0
-			var ready := int(m.outputs.get(str(g.get("seed", "")), 0))
-			key = [m.job, roundi(frac * 20.0), m.fuel_left > 0.0, mini(ready, 4)]
+			var p := machine_piece(id)
+			if p == null:
+				continue
+			crops.show_bed(m, p.global_transform)
+			key = m.fuel_left > 0.0
 			if _farm_look.get(id) != key:
-				var p := machine_piece(id)
-				if p != null:
-					p.set_garden_look(frac, m.job, m.fuel_left > 0.0, ready)
+				p.set_soil(key)
 		elif m.def.has("rain"):
 			var cap := maxi(1, int(m.def.get("buffer", FactorySim.DEFAULT_BUFFER)))
 			var fill := float(m.outputs.get(str(m.def["rain"].get("item", "")), 0)) / float(cap)
@@ -641,6 +663,7 @@ func _update_farm_looks() -> void:
 					p.set_collector_fill(fill)
 		if key != null:
 			_farm_look[id] = key
+	crops.rebuild()
 
 
 ## 돌아가는 발전기·바람개비 소음(반복 소리를 기계에 붙여 두고 켜고 끈다).
@@ -894,16 +917,7 @@ func panel_info(id: int, inv: Inventory, tech: TechState = null) -> Dictionary:
 		var r: Dictionary = m.def["rain"]
 		lines.append(L.t("비가 오는 동안 %d초마다 %s 1개(폭풍 때 더 빨리) · 최대 %d개") % [int(r.get("sec_per_item", 0)), ItemDB.get_display_name(str(r.get("item", ""))), int(m.def.get("buffer", 0))])
 		lines.append(L.t("지붕·바닥 아래에서는 비를 받지 못합니다. 빗물은 모닥불에 끓여 마시세요"))
-	if m.def.has("garden"):
-		var g: Dictionary = m.def["garden"]
-		var seed_name := ItemDB.get_display_name(str(g.get("seed", "")))
-		lines.append(L.t("%s %d개를 심으면 %s 뒤 %s %d개") % [seed_name, int(g.get("seed_count", 1)), _clock(float(g.get("grow_sec", 0))), seed_name, int(g.get("yield", 1))])
-		var waters: PackedStringArray = []
-		for w: String in g.get("water", {}):
-			waters.append(ItemDB.get_display_name(w))
-		lines.append(L.t("물기 %s 남음 · 물이 있어야 자람 (%s 중 1개 = %s, 비를 맞으면 가득)") % [_clock(m.fuel_left), ", ".join(waters), _clock(float(g.get("water", {}).values()[0]) if not (g.get("water", {}) as Dictionary).is_empty() else 0.0)])
-		if m.covered:
-			lines.append(L.t("지붕 아래라 비를 맞지 않습니다"))
+	Garden.panel(sim, m, lines, actions)
 	if bool(m.def.get("radio", false)):
 		var eg := get_tree().get_first_node_in_group(Endgame.GROUP) as Endgame
 		if eg != null:

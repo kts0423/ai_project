@@ -98,6 +98,12 @@
 		"severe_speed_multiplier": 0.9,
 		"terminal_drain_per_sec": 1.5
 	},
+	"meal": {
+		"_comment": "섞는 요리를 먹은 뒤 한동안 이어지는 힘(items.json use.meal의 kind·sec, 종류마다 따로 잼). drain: 허기·갈증이 줄어드는 배율, ambient: 추울 때 더 따뜻하게 느끼는 °C, stamina: 스태미나 회복 배율",
+		"hearty": {"name": "든든함", "drain": 0.5},
+		"warm": {"name": "속이 따뜻함", "ambient": 10.0},
+		"fresh": {"name": "개운함", "stamina": 1.25}
+	},
 	"comfort": {
 		"_comment": "아늑함 0~100: 둘레 radius(m)의 서로 다른 가구 값의 합(machines.json comfort, 불과 등은 켜져 있을 때만). 지붕이 없으면 outdoors배. 100일 때 health_regen·sleep은 1에 더해지는 배율, rest는 초당 풀리는 피로. 푹 쉼(rested)은 쉬는 동안 초당 fill초씩, 아늑함에 비례해 최대 rested_max초까지 쌓이고 home 아래로 나오면 줄어든다",
 		"max": 100,

@@ -1789,6 +1789,9 @@ func request_machine_insert(player: Node, piece: Node, item: String, qty := -1) 
 	var n := _factory().sim.insert(m, item, want, player.inventory.peek_wear(item, want))
 	if n > 0:
 		player.inventory.remove_item(item, n)
+		var sound := Garden.insert_sound(m, item)
+		if not sound.is_empty():
+			Sfx.play(sound, m.pos + Vector3.UP * 0.5)
 		EventBus.notification.emit(L.t("%s x%d 넣음") % [ItemDB.get_display_name(item), n])
 	elif want > 0:
 		EventBus.notification.emit(L.t("넣을 수 없습니다(가득 참 또는 받지 않음)"))
@@ -1892,6 +1895,8 @@ func request_machine_take(player: Node, piece: Node, item: String, qty := -1) ->
 	var n: int = fs.sim.take(m, item, mini(want, player.inventory.room_for(item)))
 	if n > 0:
 		player.inventory.add_item(item, n, fs.sim.last_taken_wear)
+		if m.def.has("garden") and not CropDB.of_item(item).is_empty():
+			Sfx.play("harvest_crop", m.pos + Vector3.UP * 0.5)
 	if n > 0:
 		EventBus.notification.emit(L.t("%s x%d 꺼냄") % [ItemDB.get_display_name(item), n])
 	else:
@@ -1903,6 +1908,11 @@ func request_machine_recipe(player: Node, piece: Node, recipe_id: String) -> boo
 	var m := _machine_ok(player, piece)
 	if m == null:
 		return false
+	if m.def.has("garden"):
+		if not _factory().sim.set_recipe(m, recipe_id):
+			return false
+		EventBus.notification.emit(L.t("다음에 심기: %s") % CropDB.crop_name(recipe_id))
+		return true
 	if not _tech_ok(player, "recipes", recipe_id):
 		return false
 	if not _factory().sim.set_recipe(m, recipe_id):

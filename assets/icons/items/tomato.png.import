@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://cl4gl4gjdjj1b"
+path="res://.godot/imported/tomato.png-6d402afff1b7d43a494487677d4e1642.image"
+
+[deps]
+
+source_file="res://assets/icons/items/tomato.png"
+dest_files=["res://.godot/imported/tomato.png-6d402afff1b7d43a494487677d4e1642.image"]
+
+[params]
+

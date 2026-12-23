@@ -179,6 +179,11 @@ func _place_machine(type: String, aim: Dictionary, viewer_yaw: float, rot_steps:
 		var turns := roundi(wrapf(face_yaw - yaw, -PI, PI) / (PI * 0.5))
 		res["xform"] = Transform3D(Basis(Vector3.UP, yaw + turns * PI * 0.5), Vector3(hit.x, col.global_position.y, hit.z))
 		return L.t("땅에만 설치할 수 있습니다") if bool(MachineDB.get_def(type).get("ground_only", false)) else ""
+	if bool(MachineDB.get_def(type).get("over_garden", false)) and col is StructurePiece and MachineDB.get_def(col.type).has("garden"):
+		# 식물 전등: 바라본 텃밭 위에 걸친다
+		res["xform"] = Transform3D(Basis(Vector3.UP, _yaw_of(col.global_transform.basis) + (rot_steps % 2) * PI * 0.5), col.global_position)
+		res["grounded"] = col.grounded
+		return ""
 	if flat and not col is StructurePiece:
 		return L.t("토대나 바닥 위에 깔아야 합니다")
 	if col is StructurePiece:

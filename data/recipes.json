@@ -577,6 +577,15 @@
 		{"id": "grill_small_fish", "name": "작은 물고기 굽기", "station": "campfire", "time": 7.0, "inputs": {"small_fish": 2}, "outputs": {"cooked_fish": 1}},
 		{"id": "grill_trout", "name": "송어 굽기", "station": "campfire", "time": 8.0, "inputs": {"trout": 1}, "outputs": {"cooked_fish": 1}},
 		{"id": "grill_mackerel", "name": "고등어 굽기", "station": "campfire", "time": 8.0, "inputs": {"mackerel": 1}, "outputs": {"cooked_fish": 1}},
-		{"id": "grill_amberjack", "name": "방어 굽기", "station": "campfire", "time": 14.0, "inputs": {"amberjack": 1}, "outputs": {"cooked_fish": 4}}
+		{"id": "grill_amberjack", "name": "방어 굽기", "station": "campfire", "time": 14.0, "inputs": {"amberjack": 1}, "outputs": {"cooked_fish": 4}},
+		{"id": "carrot_seeds", "inputs": {"carrot": 1}, "outputs": {"carrot_seeds": 2}},
+		{"id": "tomato_seeds", "inputs": {"tomato": 1}, "outputs": {"tomato_seeds": 2}},
+		{"id": "corn_seeds", "inputs": {"corn": 1}, "outputs": {"corn_seeds": 2}},
+		{"id": "cabbage_seeds", "inputs": {"cabbage": 1}, "outputs": {"cabbage_seeds": 2}},
+		{"id": "roast_corn", "station": "campfire", "time": 8.0, "inputs": {"corn": 1}, "outputs": {"roast_corn": 1}},
+		{"id": "meat_stew", "station": "kitchen", "time": 20.0, "inputs": {"raw_meat": 1, "potato": 1, "carrot": 1}, "outputs": {"meat_stew": 1}},
+		{"id": "tomato_soup", "station": "kitchen", "time": 16.0, "inputs": {"tomato": 3, "potato": 1}, "outputs": {"tomato_soup": 1}},
+		{"id": "salad", "station": "kitchen", "time": 8.0, "inputs": {"tomato": 1, "carrot": 1, "cabbage": 1}, "outputs": {"salad": 2}},
+		{"id": "kimchi", "station": "kitchen", "time": 40.0, "inputs": {"cabbage": 2, "carrot": 1}, "outputs": {"kimchi": 4}}
 	]
 }

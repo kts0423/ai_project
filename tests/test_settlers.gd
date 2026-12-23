@@ -191,6 +191,27 @@ func test_farmer_keeps_a_garden_going() -> void:
 	assert_eq(_all("potato"), 5 + made - int(made / 4.0) - planted, "감자는 심은 만큼만 줄어듦")
 
 
+func test_farmer_sows_seeds_feeds_and_fills_the_tank() -> void:
+	await _base({"carrot_seeds": 2, "tomato_seeds": 2, "carrot": 40, "fertilizer": 2, "rain_water": 20})
+	var g := _machine("planter_long", Vector3(0, 0, 6))
+	var w := _machine("sprinkler", Vector3(3, 0, 6))
+	var c := _machine("compost_bin", Vector3(-3, 0, 6))
+	var s := _settler("farm")
+	WorldTime.set_hour(8.0)
+	_pass(200.0)
+	assert_eq([g.crop, g.sown, g.fed], ["tomato", 2, true], "모자란 작물부터, 거름도 줌: " + sys.status_text(s))
+	assert_gt(int(w.inputs.get("rain_water", 0)), 3, "물뿌리개 물통을 채움")
+	assert_true(c.job or not c.outputs.is_empty() or _have("fertilizer") > 0, "남는 당근으로 거름을 만듦")
+
+
+func test_cook_mixes_ingredients() -> void:
+	await _base({"raw_meat": 3, "potato": 9, "carrot": 8, "wood": 30})
+	var p := _machine("pot_tripod", Vector3(0, 0, 6))
+	var s := _settler("cook")
+	_pass(200.0)
+	assert_eq([p.recipe, _have("meat_stew"), _have("potato"), _have("carrot")], ["meat_stew", 3, 6, 5], sys.status_text(s))
+
+
 func test_farmer_empties_the_rain_collector() -> void:
 	await _base()
 	var r := _machine("rain_collector", Vector3(0, 0, 6))

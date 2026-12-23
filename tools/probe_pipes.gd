@@ -142,6 +142,47 @@ func _do_control() -> PackedStringArray:
 	return ["control"]
 
 
+func _do_farm() -> PackedStringArray:
+	var bs := get_tree().get_first_node_in_group("building_system") as BuildingSystem
+	var fs := get_tree().get_first_node_in_group("factory_system") as FactorySystem
+	var put := func(type_id: String, i: int) -> FactorySim.Machine:
+		return fs.sim.get_machine(bs.place(type_id, Transform3D(Basis(), _front(i)), 1.0, "", 0, true).piece_id)
+	var beds: Array[FactorySim.Machine] = []
+	for crop: String in CropDB.ids():
+		var m: FactorySim.Machine = put.call("planter_long", beds.size() * 2)
+		m.crop = crop
+		m.sown = Garden.beds(m)
+		m.job = true
+		m.fuel_left = 300.0
+		beds.append(m)
+	for frac: float in [0.0, 0.5, 0.9]:
+		for m in beds:
+			m.progress = float(CropDB.get_crop(m.crop)["grow_sec"]) * frac
+			m.outputs = {CropDB.get_crop(m.crop)["item"]: 3}
+		for i in 40:
+			await get_tree().physics_frame
+		await _frame("작물 %.1f" % frac)
+	var gen: FactorySim.Machine = put.call("generator", 8)
+	fs.sim.insert(gen, "wood", 40)
+	WorldTime.set_hour(23.0)  # 식물 전등은 어두울 때 켜진다
+	for type_id: String in FarmLook.TYPES.slice(1):
+		var m: FactorySim.Machine = put.call(type_id, 3)
+		await _frame(type_id)
+		if type_id == "sprinkler":
+			beds[1].fuel_left = 0.0
+			fs.sim.insert(m, "river_water", 10)
+		elif m.recipe != "":
+			fs.sim.set_recipe(m, "salad")
+			for item: String in ["tomato", "carrot", "cabbage", "wood"]:
+				fs.sim.insert(m, item, 4)
+		for i in 40:
+			await get_tree().physics_frame
+		for g in bs.get_piece(m.id).find_children("*", "GeometryInstance3D", true, false):
+			_seen.erase(g.get_instance_id())
+		await _frame("%s %s" % [type_id, m.status])
+	return ["farm"]
+
+
 func _do_flash() -> PackedStringArray:
 	world.get_node("Player").flashlight.switch(true)
 	return ["flashlight"]

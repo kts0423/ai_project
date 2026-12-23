@@ -59,9 +59,24 @@ static func _use(u: Dictionary) -> PackedStringArray:
 		out.append(L.t("한동안 골절의 불편을 덜 느낌"))
 	if u.has("repair"):
 		out.append(L.t("든 것이나 입은 것의 내구도 +%d%%") % roundi(float(u["repair"]) * 100.0))
+	if u.has("meal"):
+		out.append(meal_text(str(u["meal"]["kind"]), float(u["meal"]["sec"])))
 	if u.has("upset"):
 		out.append(L.t("배탈 위험 %d%%") % roundi(float(u["upset"]["chance"]) * 100.0))
 	return out
+
+
+## 요리의 힘 한 줄: "10분 동안 든든함: 허기·갈증이 절반만 줄어듦"
+static func meal_text(kind: String, sec: float) -> String:
+	var m: Dictionary = DataFiles.load_dict(SurvivalStats.CONFIG_PATH)["meal"][kind]
+	var what := ""
+	if m.has("drain"):
+		what = L.t("허기와 갈증이 %d%% 덜 줄어듦") % roundi((1.0 - float(m["drain"])) * 100.0)
+	elif m.has("ambient"):
+		what = L.t("추위를 %d°C 덜 느낌") % int(m["ambient"])
+	else:
+		what = L.t("스태미나 회복 +%d%%") % roundi((float(m["stamina"]) - 1.0) * 100.0)
+	return L.t("%d분 동안 %s: %s") % [roundi(sec / 60.0), L.t(str(m["name"])), what]
 
 
 static func _num(v: Variant) -> String:

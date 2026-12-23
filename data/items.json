@@ -268,6 +268,20 @@
 				"body_temp": 0.3
 			}
 		},
+		{"id": "carrot", "name": "당근", "category": "food", "max_stack": 20, "weight": 0.15, "color": "#dd7825", "use": {"hunger": 9, "thirst": 2}},
+		{"id": "tomato", "name": "토마토", "category": "food", "max_stack": 20, "weight": 0.15, "color": "#c2301f", "use": {"hunger": 7, "thirst": 8}},
+		{"id": "corn", "name": "옥수수", "category": "food", "max_stack": 20, "weight": 0.25, "color": "#d9ad35", "use": {"hunger": 9}},
+		{"id": "cabbage", "name": "배추", "category": "food", "max_stack": 10, "weight": 0.6, "color": "#7ba244", "use": {"hunger": 12, "thirst": 6}},
+		{"id": "carrot_seeds", "name": "당근 씨앗", "category": "resource", "max_stack": 50, "weight": 0.01, "color": "#dd7825"},
+		{"id": "tomato_seeds", "name": "토마토 씨앗", "category": "resource", "max_stack": 50, "weight": 0.01, "color": "#c2301f"},
+		{"id": "corn_seeds", "name": "옥수수 씨앗", "category": "resource", "max_stack": 50, "weight": 0.01, "color": "#d9ad35"},
+		{"id": "cabbage_seeds", "name": "배추 씨앗", "category": "resource", "max_stack": 50, "weight": 0.01, "color": "#5f8d34"},
+		{"id": "fertilizer", "name": "거름", "category": "resource", "max_stack": 50, "weight": 0.3, "color": "#5b4630"},
+		{"id": "roast_corn", "name": "구운 옥수수", "category": "food", "max_stack": 10, "weight": 0.25, "color": "#c98f2c", "use": {"hunger": 26, "body_temp": 0.3}},
+		{"id": "meat_stew", "name": "고기 스튜", "category": "food", "max_stack": 10, "weight": 0.5, "color": "#8a4a26", "use": {"hunger": 75, "thirst": 10, "body_temp": 0.5, "meal": {"kind": "hearty", "sec": 600}}},
+		{"id": "tomato_soup", "name": "토마토 수프", "category": "food", "max_stack": 10, "weight": 0.5, "color": "#c0452a", "use": {"hunger": 42, "thirst": 30, "body_temp": 0.6, "meal": {"kind": "warm", "sec": 600}}},
+		{"id": "salad", "name": "샐러드", "category": "food", "max_stack": 10, "weight": 0.3, "color": "#7fa84a", "use": {"hunger": 20, "thirst": 12, "meal": {"kind": "fresh", "sec": 420}}},
+		{"id": "kimchi", "name": "김치", "category": "food", "max_stack": 20, "weight": 0.2, "color": "#b83a22", "use": {"hunger": 16, "health": 3, "meal": {"kind": "fresh", "sec": 180}}},
 		{
 			"id": "ammo",
 			"name": "포탑 탄약",

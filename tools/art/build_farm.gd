@@ -17,6 +17,7 @@ func _init() -> void:
 		"planter_long": _planter, "planter_soil": _planter_soil, "sprinkler": _sprinkler, "sprinkler_head": _sprinkler_head, "grow_lamp": _grow_lamp, "grow_tubes": _grow_tubes, "compost_bin": _compost,
 		"kitchen_counter": _counter, "cook_pot": _pot, "pot_soup": _soup, "pot_tripod": _tripod,
 		"meat_stew": _stew, "tomato_soup": _tomato_soup, "salad": _salad, "roast_corn": _corn.bind(true), "kimchi": _kimchi,
+		"potato_grown": _potato_plant.bind(false), "potato_ripe": _potato_plant.bind(true), "potato_tuber": _tuber,
 	}
 	var k := 200
 	for id: String in jobs:
@@ -159,6 +160,38 @@ func _frond(from: Vector3, yaw: float, length: float, rise: float, c: Color) -> 
 		var p := path[int(t)].lerp(path[int(t) + 1], t - int(t))
 		for s: float in [-1.0, 1.0]:
 			_leaf(p, yaw + s * 0.95, length * lerpf(0.33, 0.18, j / 3.0), 0.045, rise * 0.6 - 0.12 * j, 0.8, c.lightened(0.04 * j), [0.3, 1.0, 0.0], 0.15)
+
+
+## 감자: 여러 줄기가 벌어진 낮은 덤불, 익으면 꽃이 피고 흙 위로 알이 조금 보인다.
+func _potato_plant(ripe: bool) -> void:
+	var tall := 0.46 if ripe else 0.3
+	var stems := 6 if ripe else 4
+	for i in stems:
+		var yaw := TAU * i / stems + _rng.randf_range(-0.3, 0.3)
+		var d := _dir(yaw)
+		var top := d * tall * 0.42 + Vector3.UP * tall * _rng.randf_range(0.8, 1.0)
+		rod("leaf", d * 0.02, top, 0.009, 0.006, 5, col("#6a8440"), false)
+		for k in 5:
+			var t := 0.3 + 0.175 * k
+			var from := (d * 0.02).lerp(top, t)
+			var side := yaw + (1.25 if k % 2 else -1.25) * (1.0 - 0.18 * k)
+			var c := vary(col("#46702c") if ripe else col("#517f33"), 0.12)
+			var l := lerpf(0.21, 0.15, t) * (1.0 if ripe else 0.85)
+			_leaf(from, side, l, 0.105, 0.6, 1.15, c, [0.2, 0.9, 1.0, 0.0])
+			_leaf(from + _dir(side) * l * 0.3 + Vector3.UP * l * 0.15, side + 1.2, l * 0.5, 0.06, 0.4, 0.9, c.darkened(0.06), [0.3, 1.0, 0.0])
+		if ripe and i % 2 == 0:  # 흰 꽃
+			for k in 5:
+				_leaf(top + Vector3.UP * 0.03, k * TAU / 5.0, 0.035, 0.03, 0.5, 0.3, col("#ece6ee"), [0.5, 1.0, 0.0], 0.05)
+			_ball("gloss", top + Vector3.UP * 0.036, 0.007, 1.2, 5, col("#d9b22f"))
+	if ripe:
+		for e: Array in [[0.11, 0.6, 0.032], [0.14, 3.3, 0.027]]:
+			_ball("gloss", _dir(e[1]) * float(e[0]) + Vector3(0, 0.004, 0), e[2], 0.7, 7, col("#a98650"))
+
+
+## 거둔 감자 한 알.
+func _tuber() -> void:
+	var long := Basis(Vector3.UP, 0.4) * Basis.from_scale(Vector3(1.35, 1.0, 0.95))
+	_ball("gloss", Vector3(0, 0.032, 0), 0.05, 0.68, 9, col("#b08d57"), long)
 
 
 ## 배추: 자라는 동안은 벌어진 잎, 익으면 속이 찬다.

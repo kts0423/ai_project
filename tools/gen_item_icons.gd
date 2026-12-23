@@ -253,6 +253,20 @@ const ICONS := {
 	"keycard_guard": {"mesh": "held/keycard_guard", "view": [72, 0, 24]},
 	"keycard_admin": {"mesh": "held/keycard_admin", "view": [72, 0, 24]},
 	"keycard_control": {"mesh": "held/keycard_control", "view": [72, 0, 24]},
+	"corn": {"mesh": "farm/corn", "view": [50, 0, 28]},
+	"tomato": {"mesh": "farm/tomato", "view": [24, -20, 0]},
+	"carrot": {"mesh": "farm/carrot", "view": [55, 0, -38]},
+	"cabbage": {"mesh": "farm/cabbage", "view": [35, -20, 32]},
+	"corn_seeds": {"packet": ["farm/corn", [0.005, 0.02, -0.012], 90, 0.36], "band": "#d9ad35", "view": [62, -14, 0]},
+	"tomato_seeds": {"packet": ["farm/tomato", [0, 0.018, -0.012], 0, 0.62], "band": "#c2301f", "view": [62, -14, 0]},
+	"carrot_seeds": {"packet": ["farm/carrot", [0.002, 0.018, -0.014], 38, 0.36], "band": "#dd7825", "view": [62, -14, 0]},
+	"cabbage_seeds": {"packet": ["farm/cabbage", [0, 0.008, -0.014], 90, 0.24], "band": "#5f8d34", "view": [62, -14, 0]},
+	"fertilizer": {"mesh": "farm/fertilizer", "view": [14, 166, 0]},
+	"meat_stew": {"mesh": "farm/meat_stew", "view": [38, -20, 0]},
+	"tomato_soup": {"mesh": "farm/tomato_soup", "view": [38, -20, 0]},
+	"salad": {"mesh": "farm/salad", "view": [34, -20, 0]},
+	"roast_corn": {"mesh": "farm/roast_corn", "view": [45, 0, 38]},
+	"kimchi": {"mesh": "farm/kimchi", "view": [38, 25, 0]},
 	"pack_small": {"mesh": "drop/pack_small", "view": [14, -28, 0]},
 	"pack_hiker": {"mesh": "drop/pack_hiker", "view": [14, -28, 0]},
 	"pack_army": {"mesh": "drop/pack_army", "view": [14, -28, 0]},
@@ -679,6 +693,17 @@ func _setup() -> void:
 func _parts_for(spec: Dictionary) -> Array:
 	if spec.has("mesh"):
 		return [{"mesh": load(ModelLibrary.MESH_PATH % str(spec["mesh"])), "xform": Transform3D(), "material": null}]
+	if spec.has("packet"):  # 씨앗 봉투: 띠에 색을 입히고 작물 그림을 얹는다
+		var packet: ArrayMesh = (load(ModelLibrary.MESH_PATH % "farm/seed_packet") as ArrayMesh).duplicate()
+		for i in packet.get_surface_count():
+			var m := packet.surface_get_material(i) as StandardMaterial3D
+			if m.resource_path.ends_with("/tier.tres"):
+				m = m.duplicate()
+				m.albedo_color = Color(str(spec["band"]))
+				packet.surface_set_material(i, m)
+		var on: Array = spec["packet"]
+		return [{"mesh": packet, "xform": Transform3D(), "material": null},
+			{"mesh": load(ModelLibrary.MESH_PATH % str(on[0])), "xform": Transform3D(Basis(Vector3.UP, deg_to_rad(on[2])).scaled(Vector3.ONE * float(on[3])), Vector3(on[1][0], on[1][1], on[1][2])), "material": null}]
 	if spec.has("held"):
 		return ModelLibrary.held_parts(str(spec["held"]))
 	if spec.has("ore"):

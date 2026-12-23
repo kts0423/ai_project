@@ -18,6 +18,8 @@
 				{"give": {"cloth": 5}, "get": {"energy_bar": 1}, "stock": 4},
 				{"give": {"canned_food": 2}, "get": {"pistol_ammo": 6}, "stock": 3},
 				{"give": {"berries": 4}, "get": {"potato": 2}, "stock": 3},
+				{"give": {"berries": 6}, "get": {"carrot_seeds": 2}, "stock": 2},
+				{"give": {"canned_food": 1}, "get": {"tomato_seeds": 2}, "stock": 2},
 				{"give": {"canned_food": 3}, "get": {"raincoat": 1}, "stock": 1}
 			]
 		},
@@ -90,7 +92,10 @@
 				{"give": {"scrap_metal": 6}, "get": {"energy_bar": 1}, "stock": 6},
 				{"give": {"scrap_metal": 10}, "get": {"hot_canned_food": 2}, "stock": 4},
 				{"give": {"scrap_metal": 7}, "get": {"berry_jam": 1}, "stock": 4},
-				{"give": {"scrap_metal": 6}, "get": {"potato": 4}, "stock": 4}
+				{"give": {"scrap_metal": 6}, "get": {"potato": 4}, "stock": 4},
+				{"give": {"scrap_metal": 12}, "get": {"corn_seeds": 2}, "stock": 3},
+				{"give": {"scrap_metal": 12}, "get": {"cabbage_seeds": 2}, "stock": 3},
+				{"give": {"scrap_metal": 16}, "get": {"meat_stew": 1}, "stock": 3}
 			]
 		}
 	},

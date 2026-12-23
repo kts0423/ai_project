@@ -42,6 +42,8 @@ var numb_left := 0.0
 ## 지금 있는 곳의 아늑함 0~100(Player가 적는다)과, 푹 쉰 효과가 남은 시간(초)
 var comfort := 0.0
 var rested := 0.0
+## 섞는 요리의 힘이 남은 시간(초): 종류(data/survival.json meal) -> 초
+var meals: Dictionary = {}
 ## 배탈·골절 확률 굴림(시험은 seed를 정해 결과를 고정)
 var rng := RandomNumberGenerator.new()
 
@@ -67,6 +69,7 @@ func reset() -> void:
 	fatigue = 0.0
 	fractures = {}
 	numb_left = 0.0
+	meals = {}
 	_stamina_regen_wait = 0.0
 	changed.emit()
 
@@ -97,6 +100,7 @@ func _c(section: String, key: String) -> float:
 func tick(delta: float, sprinting: bool, ambient_c: float = 20.0, wet: float = 0.0) -> void:
 	if dead:
 		return
+	_digest(delta)
 	_update_body_temp(delta, sprinting, ambient_c, wet)
 	var hunger_rate := _c("hunger", "decay_per_sec") * (_c("hunger", "sprint_multiplier") if sprinting else 1.0)
 	var thirst_rate := _c("thirst", "decay_per_sec") * (_c("thirst", "sprint_multiplier") if sprinting else 1.0)
@@ -104,6 +108,8 @@ func tick(delta: float, sprinting: bool, ambient_c: float = 20.0, wet: float = 0
 		hunger_rate *= _c("temperature", "cold_hunger_multiplier")
 	if is_hot():
 		thirst_rate *= _c("temperature", "heat_thirst_multiplier")
+	hunger_rate *= meal_power("drain")
+	thirst_rate *= meal_power("drain")
 	hunger = maxf(0.0, hunger - hunger_rate * delta)
 	thirst = maxf(0.0, thirst - thirst_rate * delta)
 	var tiring := _c("fatigue", "per_sec") * (_c("fatigue", "sprint_multiplier") if sprinting else 1.0)
@@ -122,7 +128,7 @@ func tick(delta: float, sprinting: bool, ambient_c: float = 20.0, wet: float = 0
 	elif _stamina_regen_wait > 0.0:
 		_stamina_regen_wait = maxf(0.0, _stamina_regen_wait - delta)
 	else:
-		var regen := _c("stamina", "regen_per_sec")
+		var regen := _c("stamina", "regen_per_sec") * meal_power("stamina")
 		if rested > 0.0:
 			regen *= _c("comfort", "rested_stamina")
 		if is_thirsty():
@@ -138,6 +144,21 @@ func tick(delta: float, sprinting: bool, ambient_c: float = 20.0, wet: float = 0
 		stamina = minf(max_of("stamina"), stamina + regen * delta)
 	_health_step(delta)
 	changed.emit()
+
+
+func _digest(delta: float) -> void:
+	for kind: String in meals.keys():
+		meals[kind] -= delta
+		if meals[kind] <= 0.0:
+			meals.erase(kind)
+
+
+## 먹은 요리가 주는 힘(배율). 그런 요리를 먹지 않았으면 none.
+func meal_power(what: String, none := 1.0) -> float:
+	for kind: String in meals:
+		if cfg["meal"][kind].has(what):
+			return float(cfg["meal"][kind][what])
+	return none
 
 
 ## 아늑함이 몸에 주는 힘 0~1. 침대 하나만 놓인 곳처럼 home보다 낮으면 0.
@@ -210,9 +231,10 @@ func infection_drain() -> float:
 func sleep_tick(delta: float, ambient_c: float = 20.0) -> void:
 	if dead:
 		return
+	_digest(delta)
 	_update_body_temp(delta, false, ambient_c, 0.0)
-	hunger = maxf(0.0, hunger - _c("hunger", "decay_per_sec") * _c("fatigue", "sleep_hunger_multiplier") * delta)
-	thirst = maxf(0.0, thirst - _c("thirst", "decay_per_sec") * _c("fatigue", "sleep_thirst_multiplier") * delta)
+	hunger = maxf(0.0, hunger - _c("hunger", "decay_per_sec") * _c("fatigue", "sleep_hunger_multiplier") * meal_power("drain") * delta)
+	thirst = maxf(0.0, thirst - _c("thirst", "decay_per_sec") * _c("fatigue", "sleep_thirst_multiplier") * meal_power("drain") * delta)
 	fatigue = maxf(0.0, fatigue - _c("fatigue", "sleep_recover_per_sec") * (1.0 + _c("comfort", "sleep") * coziness()) * delta)
 	_update_rested(delta)
 	_grow_infection(delta)
@@ -232,6 +254,7 @@ func target_body_temp(ambient_c: float, wet: float, sprinting: bool) -> float:
 	var lo := _c("temperature", "comfort_low_c")
 	var hi := _c("temperature", "comfort_high_c")
 	if ambient_c < lo:
+		ambient_c = minf(lo, ambient_c + meal_power("ambient", 0.0))
 		t -= (lo - ambient_c) * _c("temperature", "cold_per_degree")
 	elif ambient_c > hi:
 		t += (ambient_c - hi) * _c("temperature", "heat_per_degree")
@@ -467,6 +490,10 @@ func apply_effects(effects: Dictionary) -> bool:
 				var t: Dictionary = cfg.get("temperature", {})
 				body_temp = clampf(body_temp + float(v), float(t.get("min", 30.0)), float(t.get("normal", 37.0)) + 0.5)
 				applied = true
+			"meal":
+				var kind := str(v["kind"])
+				meals[kind] = maxf(float(meals.get(kind, 0.0)), float(v["sec"]))
+				applied = true
 			"upset":
 				pass  # 다른 효과를 다 적용한 뒤 굴린다(아래)
 			_:
@@ -500,7 +527,7 @@ func _die() -> void:
 func to_dict() -> Dictionary:
 	return {"health": health, "hunger": hunger, "thirst": thirst, "stamina": stamina, "body_temp": body_temp, "bleeding": bleeding, "bleed_left": bleed_left, "dead": dead,
 		"infection": infection, "fatigue": fatigue, "fractures": fractures.duplicate(true), "numb": numb_left,
-		"immune": immune_left, "rested": rested}
+		"immune": immune_left, "rested": rested, "meals": meals.duplicate()}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -516,6 +543,12 @@ func from_dict(d: Dictionary) -> void:
 	rested = clampf(float(d.get("rested", 0.0)), 0.0, _c("comfort", "rested_max"))
 	fatigue = clampf(float(d.get("fatigue", 0.0)), 0.0, max_of("fatigue"))
 	numb_left = maxf(0.0, float(d.get("numb", 0.0)))
+	meals = {}
+	var eaten: Variant = d.get("meals")
+	if eaten is Dictionary:
+		for kind: Variant in eaten:
+			if cfg.get("meal", {}).has(kind) and str(kind) != "_comment" and float(eaten[kind]) > 0.0:
+				meals[str(kind)] = float(eaten[kind])
 	fractures = {}
 	var broken: Variant = d.get("fractures")
 	if broken is Dictionary:

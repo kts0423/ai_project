@@ -82,7 +82,9 @@
 			{"item": "berries", "weight": 1, "min": 2, "max": 5},
 			{"item": "knife", "weight": 1, "min": 1, "max": 1},
 			{"item": "energy_bar", "weight": 2, "min": 1, "max": 2},
-			{"item": "potato", "weight": 2, "min": 1, "max": 3}
+			{"item": "potato", "weight": 2, "min": 1, "max": 3},
+			{"item": "carrot_seeds", "weight": 0.5, "min": 2, "max": 4}, {"item": "tomato_seeds", "weight": 0.5, "min": 2, "max": 4},
+			{"item": "corn_seeds", "weight": 0.4, "min": 2, "max": 4}, {"item": "cabbage_seeds", "weight": 0.4, "min": 2, "max": 4}
 		]},
 		"wardrobe": {"rolls": [1, 3], "empty_chance": 0.08, "entries": [
 			{"item": "stash_note", "weight": 0.8, "min": 1, "max": 1},
@@ -132,7 +134,10 @@
 			{"item": "bandage", "weight": 2, "min": 1, "max": 2}, {"item": "antibiotics", "weight": 1, "min": 1, "max": 1},
 			{"item": "painkillers", "weight": 1, "min": 1, "max": 1},
 			{"item": "cloth", "weight": 1, "min": 1, "max": 3},
-			{"item": "potato", "weight": 1, "min": 2, "max": 4}
+			{"item": "potato", "weight": 1, "min": 2, "max": 4},
+			{"item": "carrot_seeds", "weight": 0.5, "min": 2, "max": 5}, {"item": "tomato_seeds", "weight": 0.5, "min": 2, "max": 5},
+			{"item": "corn_seeds", "weight": 0.5, "min": 2, "max": 5}, {"item": "cabbage_seeds", "weight": 0.5, "min": 2, "max": 5},
+			{"item": "fertilizer", "weight": 0.5, "min": 2, "max": 4}
 		]},
 		"car": {"rolls": [1, 3], "empty_chance": 0.15, "entries": [
 			{"item": "car_tire", "weight": 3.5, "min": 1, "max": 1}, {"item": "fuel", "weight": 2.5, "min": 1, "max": 3}, {"item": "car_battery", "weight": 0.8, "min": 1, "max": 1}, {"item": "engine_parts", "weight": 1.2, "min": 1, "max": 1},

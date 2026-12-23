@@ -43,6 +43,8 @@ static var _mats: Dictionary = {}
 static func make(type: String, size: Vector3) -> PowerLook:
 	if ControlLook.BODY.has(type):
 		return ControlLook.create(type)
+	if FarmLook.TYPES.has(type):
+		return FarmLook.create(type)
 	if not KINDS.has(type):
 		return null
 	var look := PowerLook.new()

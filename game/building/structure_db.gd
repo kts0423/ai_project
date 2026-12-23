@@ -195,6 +195,9 @@ func machine_solids(type: String) -> Array:
 	if type == "solar_panel":
 		return [PieceShapes.box(Vector3(0.25, sz.y - 0.15, 0.25), Vector3(0, (sz.y - 0.15) * 0.5, 0)),
 			PieceShapes.box(Vector3(sz.x, 0.12, sz.z), Vector3(0, sz.y - 0.06, 0))]
+	if type == "grow_lamp":  # 텃밭 위에 걸치는 두 기둥과 갓
+		return [PieceShapes.box(Vector3(0.08, sz.y, 0.12), Vector3(-1.6, sz.y * 0.5, 0)), PieceShapes.box(Vector3(0.08, sz.y, 0.12), Vector3(1.6, sz.y * 0.5, 0)),
+			PieceShapes.box(Vector3(3.2, 0.26, 0.42), Vector3(0, sz.y - 0.13, 0))]
 	return [PieceShapes.box(sz, Vector3(0, sz.y * 0.5, 0))]
 
 
@@ -205,6 +208,8 @@ func query_solids(type: String) -> Array:
 		var sz := MachineDB.size_of(type)
 		if bool(MachineDB.get_def(type).get("flat", false)):  # 까는 것: 바닥에 바로 붙은 얇은 판
 			return [PieceShapes.box(Vector3(sz.x - 0.1, 0.02, sz.z - 0.1), Vector3(0, 0.02, 0))]
+		if type == "grow_lamp":  # 기둥은 벽에 바짝 붙여도 된다
+			return [PieceShapes.box(Vector3(2.8, 0.2, 0.36), Vector3(0, sz.y - 0.13, 0))]
 		var h := maxf(sz.y - 0.5, 0.2)
 		return [PieceShapes.box(Vector3(maxf(sz.x - 0.1, 0.2), h, maxf(sz.z - 0.1, 0.2)), Vector3(0, 0.45 + h * 0.5, 0))]
 	return PieceShapes.query_solids(type, piece_class(type))

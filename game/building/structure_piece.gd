@@ -34,8 +34,6 @@ var fire_light: OmniLight3D
 var fire_particles: CPUParticles3D
 ## 텃밭: 흙(젖으면 어둡게), 작물(자라면 커짐), 거둘 감자. 빗물 받이: 앞쪽 눈금(찬 만큼).
 var garden_soil: MeshInstance3D
-var garden_plants: Node3D
-var garden_harvest: Node3D
 var collector_gauge: Node3D
 ## 풍력 발전기·배터리·전등·자동문 장치의 겉모습
 var power_look: PowerLook
@@ -618,7 +616,11 @@ func _build_machine_visual() -> void:
 		for mi in _meshes:
 			mi.visible = false
 		add_child(power_look)
-		if grounded:
+		if type == "pot_tripod":
+			for p: Dictionary in ModelLibrary.machine_parts("campfire"):
+				_detail(p["mesh"], p["xform"], Color.WHITE).material_override = p.get("material")
+			_build_fire(Vector3(0, 0.27, 0), Vector3(0, 0.95, 0))
+		if grounded and not type in ["grow_lamp", "pot_tripod"]:
 			var base := BoxMesh.new()
 			base.size = Vector3(maxf(sz.x, 0.24) + 0.04, 0.6, maxf(sz.z, 0.24) + 0.04)
 			_detail(base, Transform3D(Basis(), Vector3(0, -0.29, 0)), dark)
@@ -885,10 +887,9 @@ func _build_bed(sz: Vector3) -> void:
 
 const SOIL_DRY := Color(0.47, 0.35, 0.23)
 const SOIL_WET := Color(0.22, 0.15, 0.1)
-const GARDEN_PLANT_SPOTS := [Vector2(-0.55, -0.45), Vector2(0.0, -0.45), Vector2(0.55, -0.45), Vector2(-0.55, 0.45), Vector2(0.0, 0.45), Vector2(0.55, 0.45)]
 
 
-## 텃밭: 나무 테두리 + 흙 + 작물 6포기(잎 3장씩) + 거둘 감자 4개.
+## 텃밭: 나무 테두리 + 흙. 작물은 CropField가 그린다.
 func _build_garden(sz: Vector3) -> void:
 	var rim := BoxMesh.new()
 	rim.size = Vector3(sz.x, 0.1, 0.1)
@@ -900,49 +901,15 @@ func _build_garden(sz: Vector3) -> void:
 	soil.size = Vector3(sz.x - 0.2, 0.04, sz.z - 0.2)
 	garden_soil = _detail(soil, Transform3D(Basis(), Vector3(0, sz.y + 0.005, 0)), SOIL_DRY, null, "")
 	garden_soil.name = "Soil"
-	garden_plants = Node3D.new()
-	garden_plants.name = "Plants"
-	garden_plants.visible = false
-	add_child(garden_plants)
-	# 잎: 얇고 넓은 판 5장이 바깥으로 벌어진 포기(감자 잎처럼)
-	var leaf := BoxMesh.new()
-	leaf.size = Vector3(0.16, 0.3, 0.025)
-	var stem := BoxMesh.new()
-	stem.size = Vector3(0.04, 0.2, 0.04)
-	for i in GARDEN_PLANT_SPOTS.size():
-		var spot: Vector2 = GARDEN_PLANT_SPOTS[i]
-		var plant := Node3D.new()
-		plant.name = "Plant%d" % i
-		plant.position = Vector3(spot.x, sz.y + 0.02, spot.y)
-		garden_plants.add_child(plant)
-		_detail(stem, Transform3D(Basis(), Vector3(0, 0.1, 0)), Color(0.27, 0.45, 0.18), plant, "")
-		for k in 5:
-			var b := Basis(Vector3.UP, k * TAU / 5.0 + i * 0.9) * Basis(Vector3.RIGHT, 0.75)
-			_detail(leaf, Transform3D(b, Vector3(0, 0.06, 0) + b * Vector3(0, 0.15, 0)), Color(0.33, 0.6, 0.22) if k % 2 == 0 else Color(0.28, 0.53, 0.19), plant, "")
-	garden_harvest = Node3D.new()
-	garden_harvest.name = "Harvest"
-	garden_harvest.visible = false
-	add_child(garden_harvest)
-	var tuber := SphereMesh.new()
-	tuber.radial_segments = 8
-	tuber.rings = 4
-	tuber.radius = 0.07
-	tuber.height = 0.11
-	for j in 4:
-		_detail(tuber, Transform3D(Basis(), Vector3(-0.75 + 0.13 * j, sz.y + 0.07, -0.78 + 0.05 * (j % 2))), Color(0.69, 0.55, 0.34), garden_harvest, "")
-	set_garden_look(0.0, false, false, 0)
+	set_soil(false)
 
 
-## 텃밭 모습: frac = 자란 정도 0~1, planted = 심겨 있음, wet = 물기 있음, ready = 거둘 수 있는 개수.
-func set_garden_look(frac: float, planted: bool, wet: bool, ready: int) -> void:
-	if garden_plants == null:
-		return
-	garden_plants.visible = planted
-	var s := lerpf(0.25, 1.0, clampf(frac, 0.0, 1.0))
-	for plant: Node3D in garden_plants.get_children():
-		plant.scale = Vector3(s, s, s)
-	garden_soil.material_override = _flat_mat(SOIL_WET if wet else SOIL_DRY)
-	garden_harvest.visible = ready > 0
+## 텃밭·재배 상자의 흙이 젖었는가.
+func set_soil(wet: bool) -> void:
+	if garden_soil != null:
+		garden_soil.material_override = _flat_mat(SOIL_WET if wet else SOIL_DRY)
+	elif power_look is FarmLook and (power_look as FarmLook).soil != null:
+		(power_look as FarmLook).set_soil(wet)
 
 
 ## 빗물 받이: 통 위 깔때기와 수면, 앞쪽(-Z) 눈금.

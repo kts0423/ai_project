@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://c22xyamosewcn"
+path="res://.godot/imported/fertilizer.png-92a42cc072688787f6864489eef09d6d.image"
+
+[deps]
+
+source_file="res://assets/icons/items/fertilizer.png"
+dest_files=["res://.godot/imported/fertilizer.png-92a42cc072688787f6864489eef09d6d.image"]
+
+[params]
+

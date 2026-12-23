@@ -251,20 +251,19 @@ func test_looks_follow_state() -> void:
 	var col := _machine("rain_collector", Vector3(-3, 0, 4))
 	var gar := _machine("garden", Vector3(3, 0, 4))
 	await physics_frames(3)
-	assert_true(gar.garden_plants != null, "텃밭 작물 노드")
 	assert_true(col.collector_gauge != null, "빗물 받이 눈금")
-	assert_false(gar.garden_plants.visible, "심기 전에는 작물 없음")
+	assert_eq(fs.crops.shown(gar.piece_id), {}, "심기 전에는 작물 없음")
 	assert_false(col.collector_gauge.visible, "빈 통은 눈금 없음")
 	var mg := fs.sim.get_machine(gar.piece_id)
 	var mc := fs.sim.get_machine(col.piece_id)
 	mg.job = true
+	mg.crop = "potato"
+	mg.sown = 1
 	mg.progress = 360.0
 	mg.fuel_left = 100.0
 	mc.outputs["rain_water"] = 5
 	await physics_frames(int(FactorySystem.FARM_LOOK_SEC * 60.0) + 3)
-	assert_true(gar.garden_plants.visible, "심으면 작물이 보임")
-	var plant: Node3D = gar.garden_plants.get_child(0)
-	assert_almost(plant.scale.x, lerpf(0.25, 1.0, 0.5), 0.03, "반쯤 자람")
+	assert_eq(fs.crops.shown(gar.piece_id), {"potato_grown": 6}, "반쯤 자란 감자 여섯 포기")
 	assert_eq((gar.garden_soil.material_override as StandardMaterial3D).albedo_color, StructurePiece.SOIL_WET, "젖은 흙")
 	assert_almost(col.collector_gauge.scale.y, 0.5, 0.01, "통 절반")
 	assert_true(col.collector_gauge.visible)
@@ -272,9 +271,8 @@ func test_looks_follow_state() -> void:
 	mg.fuel_left = 0.0
 	mg.outputs["potato"] = 4
 	await physics_frames(int(FactorySystem.FARM_LOOK_SEC * 60.0) + 3)
-	assert_gt(plant.scale.x, 0.95, "다 자람")
+	assert_eq(fs.crops.shown(gar.piece_id), {"potato_ripe": 6, "potato_tuber": 4}, "다 자란 포기와 거둔 감자")
 	assert_eq((gar.garden_soil.material_override as StandardMaterial3D).albedo_color, StructurePiece.SOIL_DRY, "마른 흙")
-	assert_true(gar.garden_harvest.visible, "거둘 감자가 보임")
 	assert_eq(FactorySystem.lamp_color("growing"), FactorySystem.lamp_color("working"), "자라는 중 = 초록 등")
 	assert_eq(FactorySystem.lamp_color("collecting"), FactorySystem.lamp_color("working"), "모으는 중 = 초록 등")
 	assert_true(FactorySystem.lamp_color("thirsty") != FactorySystem.lamp_color("working"), "물 부족은 초록 아님")
@@ -343,14 +341,17 @@ func test_panels_and_tech_lock() -> void:
 	player.inventory.add_item("rain_water", 1)
 	var info := fs.panel_info(gar.piece_id, player.inventory)
 	var text := "\n".join(info["lines"])
-	assert_true(text.contains("상태: 씨감자 없음"), text)
-	assert_true(text.contains("감자 1개를 심으면 12:00 뒤 감자 4개"), text)
+	assert_true(text.contains("상태: 씨앗 없음"), text)
+	assert_true(text.contains("심을 수 있는 것: 감자, 당근 씨앗"), text)
 	assert_true(text.contains("물기 0:00 남음"), text)
 	var labels: Array = []
 	for a: Dictionary in info["actions"]:
 		labels.append(str(a["label"]))
 	assert_true(labels.has("넣기 ▶ 감자 (가진 것 2)"), str(labels))
 	assert_true(labels.has("넣기 ▶ 빗물 (가진 것 1)"), str(labels))
+	fs.sim.insert(fs.sim.get_machine(gar.piece_id), "potato", 1)
+	text = "\n".join(fs.panel_info(gar.piece_id, player.inventory)["lines"])
+	assert_true(text.contains("감자 1개를 심으면 12:00 뒤 감자 4개"), text)
 	var cinfo := fs.panel_info(col.piece_id, player.inventory)
 	var ctext := "\n".join(cinfo["lines"])
 	assert_true(ctext.contains("상태: 비 기다림"), ctext)

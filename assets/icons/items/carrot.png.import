@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://d06xofh0eichr"
+path="res://.godot/imported/carrot.png-7f23d3cf2e7df9a9799d8f682f269c71.image"
+
+[deps]
+
+source_file="res://assets/icons/items/carrot.png"
+dest_files=["res://.godot/imported/carrot.png-7f23d3cf2e7df9a9799d8f682f269c71.image"]
+
+[params]
+

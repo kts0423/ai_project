@@ -19,13 +19,13 @@ env:
 
 jobs:
   tests:
-    name: tests (${{ matrix.shard }}/3)
+    name: tests (${{ matrix.shard }}/6)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -49,4 +49,4 @@ jobs:
       - name: Run tests
         run: |
           GODOT="$HOME/godot/Godot_v${GODOT_VERSION}_linux.x86_64" \
-          SHARD="${{ matrix.shard }}/3" zsgame/tools/run_tests.sh
+          SHARD="${{ matrix.shard }}/6" zsgame/tools/run_tests.sh

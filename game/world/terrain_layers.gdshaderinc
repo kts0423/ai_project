@@ -8,6 +8,8 @@ uniform sampler2DArray ground_shape : filter_linear_mipmap_anisotropic, repeat_e
 uniform float layer_stretch = 1.0;
 // 0이면 울퉁불퉁한 빛을 계산하지 않는다(낮은 품질)
 uniform float relief = 1.0;
+// 층이 갈리지 않는 곳은 보통 읽기로(실험: 노트북에서 빨라지는지 잰 뒤에 켤지 정한다. 클라우드에서는 이득이 없었다)
+uniform bool fast_layers = false;
 uniform vec3 rock_color : source_color = vec3(0.47, 0.435, 0.39);
 
 const float LAYER_GAIN = 0.42;
@@ -19,8 +21,14 @@ vec3 vertex_color_linear(vec3 c, bool srgb_out) {
 	return srgb_out ? c : mix(pow((c + vec3(0.055)) * (1.0 / 1.055), vec3(2.4)), c * (1.0 / 12.92), lessThan(c, vec3(0.04045)));
 }
 
+// 기울기를 직접 넘겨 읽기(textureGrad)는 보통 읽기보다 느릴 수 있다. 이웃한 네 화소가 같은 층을 같은 방향에서 읽으면(even)
+// GPU가 스스로 구한 기울기와 같으므로 보통 읽기를 쓰고, 층이 갈리는 경계의 화소만 기울기를 넘긴다.
+vec4 read_layer(sampler2DArray tex, vec3 at, vec2 gx, vec2 gy, bool even) {
+	return even ? texture(tex, at) : textureGrad(tex, at, gx, gy);
+}
+
 // 층 하나의 색 무늬와 월드 법선 기울기. 바위만 가파른 면을 옆에서 투영한다.
-void layer_at(int layer, vec3 p, vec3 n, vec3 dpx, vec3 dpy, float bump, out vec3 tone, out vec3 tilt, out float height) {
+void layer_at(int layer, vec3 p, vec3 n, vec3 dpx, vec3 dpy, float bump, bool even, out vec3 tone, out vec3 tilt, out float height) {
 	float s = 1.0 / (LAYER_SIZE[layer] * layer_stretch);
 	vec2 uv = p.xz;
 	vec2 gx = dpx.xz;
@@ -41,11 +49,11 @@ void layer_at(int layer, vec3 p, vec3 n, vec3 dpx, vec3 dpy, float bump, out vec
 		}
 	}
 	vec3 at = vec3(uv * s, float(layer));
-	tone = textureGrad(ground_color, at, gx * s, gy * s).rgb;
+	tone = read_layer(ground_color, at, gx * s, gy * s, even).rgb;
 	height = dot(tone, vec3(0.6));
 	tilt = vec3(0.0);
 	if (bump > 0.0) {
-		vec3 t = textureGrad(ground_shape, at, gx * s, gy * s).rgb;
+		vec3 t = read_layer(ground_shape, at, gx * s, gy * s, even).rgb;
 		vec2 d = (t.xy * 2.0 - 1.0) * bump;
 		tilt = u_axis * d.x + v_axis * d.y;
 		height = mix(height, t.z, min(bump / relief, 1.0));
@@ -73,16 +81,20 @@ void blend_ground(vec3 p, vec3 n, vec4 w, vec3 base, bool srgb_out, float bump, 
 	}
 	vec3 dpx = dFdx(p);
 	vec3 dpy = dFdy(p);
+	// 네 화소가 고른 층, 바위를 비추는 방향(위 / 옆 둘), 읽는 그림 수까지 모두 같은가(Coarse = 넷이 같은 답을 얻는다)
+	float side = n.y < 0.72 ? (abs(n.x) > abs(n.z) ? 2.0 : 1.0) : 0.0;
+	float pick = float(a * 18 + b * 3) + side + (bump > 0.0 ? 108.0 : 0.0) + (weight[b] > 0.04 ? 216.0 : 0.0);
+	bool even = fast_layers && dFdxCoarse(pick) == 0.0 && dFdyCoarse(pick) == 0.0;
 	vec3 tone;
 	vec3 tilt;
 	float ha;
-	layer_at(a, p, n, dpx, dpy, bump, tone, tilt, ha);
+	layer_at(a, p, n, dpx, dpy, bump, even, tone, tilt, ha);
 	float rock = a == LAYER_ROCK ? 1.0 : 0.0;
 	if (weight[b] > 0.04) {
 		vec3 tone_b;
 		vec3 tilt_b;
 		float hb;
-		layer_at(b, p, n, dpx, dpy, bump, tone_b, tilt_b, hb);
+		layer_at(b, p, n, dpx, dpy, bump, even, tone_b, tilt_b, hb);
 		// 높은 돌·잎이 먼저 드러나게 높이로 경계를 가른다
 		float sum = weight[a] + weight[b];
 		float k = smoothstep(-0.18, 0.18, (weight[b] / sum - 0.5) * 1.3 + (hb - ha) * 0.35);

@@ -1,5 +1,5 @@
 ## 시작 메뉴: 이어하기(가장 최근 저장)·새 게임·불러오기·설정·제작 정보·종료. 실행 파일의 첫 장면.
-## "-- --selfcheck"로 실행하면 바로 월드로 넘어가 자체 점검을 한다.
+## "-- --selfcheck"로 실행하면 바로 월드로 넘어가 자체 점검을, "-- --perf=full"이면 성능 측정(PerfRun)을 한다.
 extends Control
 
 const WORLD_SCENE := "res://game/world/open_world.tscn"
@@ -21,6 +21,9 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	if OS.get_cmdline_user_args().has("--selfcheck"):
 		get_tree().change_scene_to_file.call_deferred(WORLD_SCENE)
+		return
+	if PerfRun.requested():
+		add_child(PerfRun.new())
 		return
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().paused = false

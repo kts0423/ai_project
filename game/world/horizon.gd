@@ -57,6 +57,7 @@ func setup(gen: TerrainGen) -> void:
 	tm.set_shader_parameter("loaded_soft", _mask_tex)
 	SurfaceMaterials.set_ground_layers(tm)
 	tm.set_shader_parameter("layer_stretch", 9.0)
+	tm.set_shader_parameter("grid", isl.cell)
 	_land_mat = tm
 	set_relief(int(Settings.get_value("effects")) >= 1)
 	var trees := {}  # 구역 -> MultiMesh 버퍼

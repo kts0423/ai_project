@@ -82,9 +82,15 @@ func _ready() -> void:
 		path = "user://settings_test_run.cfg"
 	else:
 		load_file()
-		if OS.has_feature("template") and not OS.get_cmdline_user_args().has("--selfcheck"):
+		if OS.has_feature("template") and not OS.get_cmdline_user_args().has("--selfcheck") and not PerfRun.requested():
 			_auto_quality(RenderingServer.get_video_adapter_type(), RenderingServer.get_video_adapter_name())
 	apply()
+
+
+## 기본값으로 되돌리고, 앞으로 바꾸는 값이 사용자의 설정 파일에 쓰이지 않게 한다(성능 측정용).
+func use_scratch_file() -> void:
+	path = "user://settings_perf.cfg"
+	values = DEFAULTS.duplicate()
 
 
 static func _running_tests() -> bool:

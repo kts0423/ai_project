@@ -1,7 +1,12 @@
-﻿ZSGame 프로토타입 v0.29.1 (감염·수면·무기 내구도, Windows 64비트)
+﻿ZSGame v0.80.0 (Windows 64비트)
 
 English: Settings → "Language (언어)" → English. "Auto" follows the Windows language
 (Korean if Windows is Korean, otherwise English).
+
+[성능 측정]
+- run_perf_test.bat을 두 번 누르면 게임이 스스로 여러 곳을 돌며 프레임을 잽니다(약 8분, 네 번 켜졌다 꺼짐).
+  충전기를 꽂고, 끝날 때까지 마우스와 키보드를 만지지 마세요. 그만두려면 Esc.
+- 결과는 같은 폴더의 ZSGame_perf.txt에 쌓입니다. 게임의 저장과 설정은 바뀌지 않습니다.
 
 [v0.29.1에서 바뀐 것]
 - 총을 들었을 때 화면 오른쪽 아래 장착 줄이 길면 화면 밖으로 잘리던 문제를 고쳤습니다.

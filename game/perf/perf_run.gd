@@ -17,9 +17,10 @@ const COMPARE := ["forest", "city", "base"]
 const HORDE := 40
 const BASE := "res://data/perf_base.json"
 ## 앞쪽은 아직 정하지 않은 값(바꾸면 얼마나 빨라지는지), 뒤쪽은 요소를 통째로 뺀 것
-const CUTS := ["ssao_medium", "glow_bicubic", "splits2", "atlas2048", "soft1", "shadow_lean", "fxaa", "aniso2", "fast_layers", "old_far_land",
-	"ssao", "glow", "sun_shadow", "tree_shadow", "screen_aa", "grass", "ground", "far_land", "buildings", "props", "half_scale", "hud"]
+const CUTS := ["engine_ssao", "shade", "atlas2048", "fxaa", "glow", "sky", "fog", "adjust", "sun_shadow", "tree_shadow", "screen_aa",
+	"grass", "ground", "far_land", "buildings", "props", "half_scale", "hud"]
 const TURN_SEC := 6.0
+const WARM_SEC := 20.0  # 켠 직후에는 드라이버가 셰이더를 다듬는 동안 느리게 그린다(들판이 50으로 나오던 이유). 그동안은 재지 않는다
 const CUT_SEC := 0.8
 const CUT_ROUNDS := 2
 const RUN_SEC := 14.0
@@ -141,6 +142,9 @@ func _run() -> void:
 	var spots: Array = SPOTS if mode == "full" else QUICK_SPOTS
 	if not only.is_empty():
 		spots = spots.filter(func(e: Array) -> bool: return only.has(e[0]))
+	_say("셰이더를 준비하는 중")
+	Settings.set_value("quality", "high")
+	await get_tree().create_timer(WARM_SEC).timeout
 	for i in spots.size():
 		await _go(spots[i][0], spots[i][1])
 		for q: String in spots[i][2]:

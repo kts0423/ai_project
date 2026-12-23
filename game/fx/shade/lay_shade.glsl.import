@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://caw4cnnwn8g07"
+path="res://.godot/imported/lay_shade.glsl-d6b2df5769b0926c4f0aa45bbbeb15f5.res"
+
+[deps]
+
+source_file="res://game/fx/shade/lay_shade.glsl"
+dest_files=["res://.godot/imported/lay_shade.glsl-d6b2df5769b0926c4f0aa45bbbeb15f5.res"]
+
+[params]
+

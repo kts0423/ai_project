@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://cae5lfb3n6ptv"
+path="res://.godot/imported/corner_shade.glsl-bff346995f8f37b42458596a3a1cc1ea.res"
+
+[deps]
+
+source_file="res://game/fx/shade/corner_shade.glsl"
+dest_files=["res://.godot/imported/corner_shade.glsl-bff346995f8f37b42458596a3a1cc1ea.res"]
+
+[params]
+

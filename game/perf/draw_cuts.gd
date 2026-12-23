@@ -21,8 +21,11 @@ static func apply(world: Node3D, what: String) -> Callable:
 			return func() -> void:
 				Settings.values["shadows"] = s
 				control.apply_now()
-		"ssao":
-			return _swap(env, "ssao_enabled", false)
+		"shade":
+			return _swap(control.shade, "enabled", false)
+		"engine_ssao":  # v0.85까지: 엔진의 SSAO
+			var parts: Array[Callable] = [_swap(control.shade, "enabled", false), _swap(env, "ssao_enabled", true)]
+			return func() -> void: parts.map(func(u: Callable) -> void: u.call())
 		"glow":
 			return _swap(env, "glow_enabled", false)
 		"fog":
@@ -85,7 +88,7 @@ static func apply(world: Node3D, what: String) -> Callable:
 		"plus_clock":  # 빼는 것이 아니라 더하는 것: 실제 게임처럼 해가 움직인다
 			return _swap(WorldTime, "time_scale", 1.0)
 		"effects":
-			var undo: Array[Callable] = [_swap(env, "glow_enabled", false), _swap(env, "ssao_enabled", false),
+			var undo: Array[Callable] = [_swap(env, "glow_enabled", false), _swap(control.shade, "enabled", false),
 				_swap(vp, "screen_space_aa", Viewport.SCREEN_SPACE_AA_DISABLED)]
 			return func() -> void:
 				for u in undo:

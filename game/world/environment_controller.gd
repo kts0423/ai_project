@@ -9,6 +9,7 @@ extends Node
 
 var sun: DirectionalLight3D
 var env: Environment
+var shade: CornerShade  # 구석 그늘(품질 높음)
 var sky_mat: ShaderMaterial
 var rain: GPUParticles3D
 var _left := 0.0
@@ -37,6 +38,8 @@ const NIGHT_AMBIENT := 1.8
 const MOON_LIGHT := 0.5
 const UNDER_AMBIENT := 0.09
 const UNDER_AMBIENT_COLOR := Color(0.62, 0.72, 0.8)
+## 구석 그늘에서 물건이 빛을 되비추는 정도로 어림한 값
+const SHADE_ALBEDO := 0.32
 const SKY_SHADER := preload("res://game/world/sky.gdshader")
 const CLOUDS := preload("res://assets/textures/sky/clouds.png")
 const DAY_SKY_TOP := Color(0.40, 0.47, 0.56)
@@ -68,6 +71,9 @@ func _ready() -> void:
 	sun = get_node(sun_path)
 	var we: WorldEnvironment = get_node(environment_path)
 	env = we.environment
+	shade = CornerShade.new()
+	we.compositor = Compositor.new()
+	we.compositor.compositor_effects = [shade]
 	sky_mat = ShaderMaterial.new()
 	sky_mat.shader = SKY_SHADER
 	sky_mat.set_shader_parameter("clouds", CLOUDS)
@@ -122,6 +128,8 @@ func apply_now() -> void:
 	env.ambient_light_energy = lerpf(lerpf(0.6, NIGHT_AMBIENT, dark) * lerpf(1.0, light_mul, 0.5), UNDER_AMBIENT, under)
 	env.ambient_light_color = DAY_AMBIENT_COLOR.lerp(NIGHT_AMBIENT_COLOR, dark).lerp(UNDER_AMBIENT_COLOR, under)
 	env.ambient_light_sky_contribution = SKY_AMBIENT * (1.0 - under)
+	# 해나 달이 비출 때만 밝은 점의 그늘을 옅게(지하·실내 등은 늘 진하게)
+	shade.ambient = env.ambient_light_color.srgb_to_linear().get_luminance() * env.ambient_light_energy * SHADE_ALBEDO if sun.visible else 1000.0
 	env.background_energy_multiplier = 1.0 - under  # 하늘이 벽에 비치지 않게
 	env.fog_density = lerpf(_fog_density(w) * lerpf(1.0, 1.3, dark), UNDER_FOG_DENSITY, under)
 	if cam != null:
@@ -183,12 +191,12 @@ func _set_sky(key: String, value: Variant) -> void:
 	sky_mat.set_shader_parameter(key, value)
 
 
-## 설정 "effects"(0 끔 / 1 기본 / 2 높음): 빛 번짐, 구석 그늘(SSAO), 그림자 거리, 땅과 벽의 울퉁불퉁한 빛.
+## 설정 "effects"(0 끔 / 1 기본 / 2 높음): 빛 번짐, 구석 그늘, 그림자 거리, 땅과 벽의 울퉁불퉁한 빛.
 func _apply_effects() -> void:
 	var level := int(Settings.get_value("effects"))
 	env.adjustment_brightness = float(Settings.get_value("brightness"))
 	env.glow_enabled = level >= 1
-	env.ssao_enabled = level >= 2
+	shade.enabled = level >= 2
 	sun.directional_shadow_max_distance = 90.0 if level >= 2 else 60.0
 	# 그림자 지도를 네 겹 대신 두 겹만: 같은 물체를 겹마다 다시 그리는 일이 절반 가까이 준다(가까운 15m는 촘촘하게)
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if level >= 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS

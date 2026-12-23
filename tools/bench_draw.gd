@@ -77,6 +77,7 @@ func _ready() -> void:
 
 
 func _stop_wind() -> void:
+	player.process_mode = Node.PROCESS_MODE_DISABLED  # 서 있는 자리와 손 흔들림도 그대로
 	world.get_node("EnvironmentController").set_process(false)
 	Grass.material().set_shader_parameter("wind", 0.0)
 	for n: Node in cm.find_children("MM_*", "MultiMeshInstance3D", true, false):
@@ -116,6 +117,7 @@ func _go(spot: String) -> float:
 
 func _settle(yaw: float) -> void:
 	get_viewport().disable_3d = true
+	player.process_mode = Node.PROCESS_MODE_INHERIT
 	player.velocity = Vector3.ZERO
 	player.rotation.y = yaw
 	player.head.rotation.x = -0.04

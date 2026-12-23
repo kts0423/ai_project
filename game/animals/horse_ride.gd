@@ -70,7 +70,7 @@ func rest(delta: float, grazing: bool) -> void:
 # ---------------------------------------------------------------- 타고 내리기
 
 func mount(p: Player) -> bool:
-	if rider != null or not saddled or p.mount != null or p.riding != null or horse.is_dead() or p.stats.dead:
+	if rider != null or not saddled or p.is_mounted() or horse.is_dead() or p.stats.dead:
 		return false
 	rider = p
 	owned = true
@@ -222,6 +222,8 @@ func _too_deep(dir: Vector3) -> bool:
 
 static func depth_at(g: TerrainGen, p: Vector3) -> float:
 	var level := g.water_level(p.x, p.z)
+	if level > -INF and g.on_bridge(p):
+		return 0.0
 	return maxf(level - minf(p.y, g.height(p.x, p.z)), 0.0) if level > -INF else 0.0
 
 

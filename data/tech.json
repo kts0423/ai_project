@@ -30,6 +30,8 @@
 			"unlocks": {"pieces": ["spikes", "double_door", "ladder_hatch"], "machines": ["caretaker"], "tiers": ["stone"]}},
 		{"id": "metalwork", "name": "금속 가공", "requires": ["weapon_craft"], "cost": {"scrap_metal": 15, "stone": 20}, "desc": "발전기·전선주·제련기, 철판, 큰 보관함, 톱날 방망이, 철·강철 등급 강화",
 			"unlocks": {"machines": ["generator", "power_pole", "smelter", "storage_big"], "recipes": ["metal_plate", "saw_bat"], "tiers": ["metal", "steel"]}},
+		{"id": "car_repair", "bench": 2, "name": "자동차 정비", "requires": ["metalwork"], "cost": {"metal_plate": 6, "scrap_metal": 12, "gear": 1}, "desc": "타이어·엔진 부품·자동차 배터리 만들기, 모닥불에서 감자로 연료 만들기. 버려진 차를 고쳐 타려면 부품을 모두 달고 연료를 넣음",
+			"unlocks": {"recipes": ["car_tire", "engine_parts", "car_battery", "biofuel"]}},
 		{"id": "plate_armor", "bench": 2, "name": "철판 방어구", "requires": ["tailoring", "metalwork"], "cost": {"metal_plate": 6, "cloth": 6}, "desc": "철판 투구·조끼·팔 보호대·다리 보호대",
 			"unlocks": {"recipes": ["metal_helmet", "metal_vest", "metal_bracers", "metal_leg_guards"]}},
 		{"id": "electric", "bench": 2, "name": "전기 설비", "requires": ["metalwork"], "cost": {"metal_plate": 6, "scrap_metal": 10}, "desc": "태양광 패널·전등·전기 조리기·채굴기·컨베이어",

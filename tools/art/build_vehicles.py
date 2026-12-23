@@ -1,6 +1,7 @@
 """버려진 차량 4종을 Blender(bpy)로 만들고, 칠·녹·때·그늘을 그림 한 장으로 굽는다. 남의 모델은 쓰지 않는다.
 
-사용: python -I build_vehicles.py 결과폴더 [car_pickup car_truck army_truck army_pickup] [--size=1024] [--samples=12]
+사용: python -I build_vehicles.py 결과폴더 [car_pickup car_truck army_truck army_pickup] [--size=1024] [--samples=12] [--drive]
+--drive = 고쳐서 모는 차(이름_drive): 운전석을 파내고 의자·계기판을 넣으며, 유리·등·핸들·바퀴를 따로 움직일 조각으로 나눈다.
 좌표: X 폭, -Y 앞, Z 위(m). glTF로 나가면 +Z가 앞. 크기는 data/loot.json의 size와 같다.
 """
 import math
@@ -13,12 +14,31 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 ARGS = [a for a in sys.argv[2:] if not a.startswith("--")]
-OPT = dict(a[2:].split("=") for a in sys.argv if a.startswith("--"))
+OPT = dict(a[2:].split("=") for a in sys.argv if a.startswith("--") and "=" in a)
 OUT = sys.argv[1]
 SIZE = int(OPT.get("size", 1024))
 SAMPLES = int(OPT.get("samples", 12))
+DRIVE = "--drive" in sys.argv
 MATS = {}
 PARTS = []
+TAG = ["body"]  # 지금 만드는 도형이 들어갈 조각(--drive에서만 나눈다)
+FAR = 20.0  # 바퀴·핸들은 이만큼 떨어뜨려 구워 차체 그늘이 묻지 않게 한다
+PIVOT = {}  # 조각 -> 만든 자리(저장할 때 원점으로 되돌림)
+
+# 운전석(--drive): tub = 파낼 상자, wheel = 핸들 가운데, dash·seat = 계기판·의자 상자들, tyres = (바퀴 가운데 폭, 반지름, 타이어 폭, 두 겹)
+CABS = {
+    "car_pickup": {"tub": ((-0.84, 0.84), (-0.8, 0.62), (0.52, 1.25)), "wheel": (0.4, -0.4, 1.12), "dash": ((-0.84, 0.84), (-0.82, -0.56), (0.86, 1.1)),
+                   "seats": [((-0.72, 0.72), (0.02, 0.5), (0.52, 0.84)), ((-0.72, 0.72), (0.44, 0.6), (0.8, 1.36))], "tyres": [("wheel", 0.375, 0.24, False)], "rim": "rim"},
+    "car_truck": {"tub": ((-0.95, 0.95), (-2.4, -1.04), (1.06, 1.55)), "wheel": (0.45, -1.98, 1.52), "dash": ((-0.95, 0.95), (-2.42, -2.16), (1.2, 1.46)),
+                  "seats": [((0.16, 0.76), (-1.58, -1.14), (1.06, 1.36)), ((0.16, 0.76), (-1.2, -1.06), (1.32, 1.95)), ((-0.76, -0.16), (-1.58, -1.14), (1.06, 1.36)), ((-0.76, -0.16), (-1.2, -1.06), (1.32, 1.95))],
+                  "tyres": [("wheel", 0.45, 0.26, False), ("wheel2", 0.45, 0.24, True)], "rim": "rim"},
+    "army_truck": {"tub": ((-0.95, 0.95), (-1.4, -0.4), (0.98, 1.75)), "wheel": (0.45, -1.04, 1.6), "dash": ((-0.95, 0.95), (-1.42, -1.22), (1.3, 1.62)),
+                   "seats": [((0.16, 0.76), (-0.86, -0.46), (0.98, 1.34)), ((0.16, 0.76), (-0.5, -0.4), (1.3, 1.85)), ((-0.76, -0.16), (-0.86, -0.46), (0.98, 1.34)), ((-0.76, -0.16), (-0.5, -0.4), (1.3, 1.85))],
+                   "tyres": [("wheel", 0.52, 0.3, False)], "rim": "olive"},
+    "army_pickup": {"tub": ((-0.93, 0.93), (-0.86, 0.86), (0.7, 1.4)), "wheel": (0.45, -0.46, 1.3), "dash": ((-0.93, 0.93), (-0.88, -0.64), (1.0, 1.24)),
+                    "seats": [((0.16, 0.76), (-0.12, 0.34), (0.7, 0.98)), ((0.16, 0.76), (0.28, 0.42), (0.94, 1.5)), ((-0.76, -0.16), (-0.12, 0.34), (0.7, 0.98)), ((-0.76, -0.16), (0.28, 0.42), (0.94, 1.5))],
+                    "tyres": [("wheel", 0.47, 0.31, False)], "rim": "olive"},
+}
 
 
 # ---------------------------------------------------------------- 재질
@@ -181,6 +201,7 @@ def obj(bm, mat, bevel=0.0, seg=2, smooth=35):
         b.width, b.segments, b.limit_method, b.angle_limit = bevel, seg, "ANGLE", math.radians(38)
         b.harden_normals = False
     o["smooth"] = smooth
+    o["part"] = TAG[0]
     PARTS.append(o)
     return o
 
@@ -264,6 +285,8 @@ def pipe(mat, pts, r, segs=8):
 
 def wheel(s, x, y, r, w, rim="steel", flat=0.0, dual=False, mud=True):
     """타이어 + 휠. s = 바깥쪽(±1), x = 타이어 가운데. flat = 바람 빠져 내려앉은 정도(m)."""
+    if DRIVE and TAG[0] == "body":  # 바퀴는 fit_out이 하나씩 따로 만든다
+        return
     z = r - flat
     for k in ((0, 1) if dual else (0,)):
         cx = s * (x - k * (w + 0.05))
@@ -289,7 +312,8 @@ def cabin(mat, y0, y1, z0, x0, ry0, ry1, z1, x1, windows=("front", "back", "side
     bm = bmesh.new()
     vl, vh = [bm.verts.new(v) for v in lo], [bm.verts.new(v) for v in hi]
     bm.faces.new(vh)
-    bm.faces.new(vl[::-1])
+    if not DRIVE:
+        bm.faces.new(vl[::-1])
     names = ["front", "side", "back", "side"]
     glass = []
 
@@ -324,12 +348,17 @@ def cabin(mat, y0, y1, z0, x0, ry0, ry1, z1, x1, windows=("front", "back", "side
         else:
             pane(a, b, c, d, kind in windows)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0005)
-    obj(bm, mat, 0.018, 2)
+    shell = obj(bm, mat, 0.018, 2)
+    if DRIVE:  # 안에서도 보이게 두께를 준다
+        thick = shell.modifiers.new("t", "SOLIDIFY")
+        thick.thickness, thick.offset = 0.03, -1.0
     mid = sum(lo + hi, Vector()) / 8
     for q in glass:  # 유리는 바깥만 보이면 된다(속은 안 보이게 때가 낌)
         gm = bmesh.new()
         gm.faces.new([gm.verts.new(v) for v in q])
+        TAG[0] = "glass"
         pane_ = obj(gm, "glass").data
+        TAG[0] = "body"
         if pane_.polygons[0].normal.dot(sum(q, Vector()) / 4 - mid) < 0:
             pane_.flip_normals()
     return glass
@@ -408,6 +437,8 @@ def car_pickup():
     for x in (-0.3, 0.28):
         box("dark", (x - 0.22, x + 0.22), (-0.9, -0.885), (1.135, 1.15), 0.004, ("Y", 5))
     cyl("dark", (0.84, -0.98, 1.09), (0.86, -0.85, 1.7), 0.006, 6)
+    if DRIVE:
+        return
     # 짐칸에 남은 것
     box("wood", (-0.5, 0.35), (1.1, 1.95), (0.735, 0.77), 0.006, ("Z", 9))
     lathe("rubber", [(-0.1, 0.2), (-0.12, 0.27), (-0.07, 0.35), (0.07, 0.35), (0.12, 0.27), (0.1, 0.2)], (0.0, 0, 0), 24)
@@ -637,6 +668,8 @@ def army_pickup():
     both(side)
     box(O, (-0.96, 0.96), (2.55, 2.61), (1.24, 1.46), 0.014)
     box("dark", (-0.93, 0.93), (0.98, 2.54), (1.262, 1.275), 0.0)
+    if DRIVE:
+        return
     # 실린 것: 상자, 기름통, 말아 둔 천막
     box(O, (-0.8, -0.1), (1.7, 2.35), (1.27, 1.62), 0.02)
     box("steel", (-0.82, -0.08), (1.98, 2.06), (1.26, 1.635), 0.006)
@@ -651,6 +684,64 @@ def army_pickup():
 VEHICLES = {"car_pickup": car_pickup, "car_truck": car_truck, "army_truck": army_truck, "army_pickup": army_pickup}
 
 
+def fit_out(name):
+    """몰 수 있게 꾸민다: 운전석을 파내고 의자·계기판·핸들을 넣고, 바퀴를 따로 만들고, 등을 나눈다."""
+    cab = CABS[name]
+    for o in PARTS:  # 앞등과 뒷등은 켜고 끌 조각
+        mat, y = o.data.materials[0].name, sum(v.co.y for v in o.data.vertices) / len(o.data.vertices)
+        if mat == "lamp" and y < 0:
+            o["part"] = "lamp"
+        elif mat == "red":
+            o["part"] = "tail"
+    lo, hi = [[a[i] for a in cab["tub"]] for i in (0, 1)]
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1)
+    bm.transform(Matrix.Translation([(a + b) / 2 for a, b in zip(lo, hi)]) @ Matrix.Diagonal((*[b - a for a, b in zip(lo, hi)], 1)))
+    me = bpy.data.meshes.new("tub")
+    bm.to_mesh(me)
+    bm.free()
+    tub = bpy.data.objects.new("tub", me)
+    bpy.context.collection.objects.link(tub)
+    bpy.context.view_layer.update()
+    for o in PARTS:
+        if o["part"] != "body" or o.modifiers.get("t"):
+            continue
+        ps = [o.matrix_world @ v.co for v in o.data.vertices]
+        if all(max(p[i] for p in ps) > lo[i] and min(p[i] for p in ps) < hi[i] for i in range(3)):
+            cut = o.modifiers.new("cut", "BOOLEAN")
+            cut.object, cut.operation, cut.solver = tub, "DIFFERENCE", "EXACT"
+    x, y, z = cab["dash"]
+    box("dark", x, y, z, 0.03)
+    wx, wy, wz = cab["wheel"]
+    box("gap", (wx - 0.17, wx + 0.17), (y[1] - 0.05, y[1] - 0.02), (z[1] - 0.02, z[1] + 0.075), 0.01)
+    for i, (dx, r) in enumerate(((-0.09, 0.036), (0.0, 0.028), (0.09, 0.036))):  # 계기
+        cyl("chrome", (wx + dx, y[1] - 0.022, z[1] + 0.022), (wx + dx, y[1] - 0.014, z[1] + 0.022), r + 0.004, 16)
+        cyl("dark", (wx + dx, y[1] - 0.02, z[1] + 0.022), (wx + dx, y[1] - 0.011, z[1] + 0.022), r, 16)
+        box("lamp", (wx + dx - 0.002, wx + dx + 0.002), (y[1] - 0.012, y[1] - 0.008), (z[1] + 0.022, z[1] + 0.02 + r * 0.8), 0, ("Y", 40 - i * 45))
+    box("gap", (-0.14, 0.14), (y[1] - 0.012, y[1] + 0.004), (z[0] + 0.1, z[0] + 0.17), 0.006)  # 라디오 자리
+    box("steel", (-0.62, -0.26), (y[1] - 0.012, y[1] + 0.003), (z[0] + 0.05, z[0] + 0.17), 0.008)  # 물건 넣는 칸
+    for a, b, c in cab["seats"]:
+        box("seat", a, b, c, 0.045)
+    floor = cab["tub"][2][0]
+    cyl("dark", (0.02, wy + 0.18, floor), (0.02, wy + 0.1, z[1] - 0.02), 0.012, 8)  # 변속기 막대
+    lathe("dark", [(-0.03, 0.012), (-0.015, 0.028), (0.015, 0.028), (0.03, 0.012)], (0.02, wy + 0.1, z[1]), 12)
+    cyl("dark", (wx, y[1] - 0.03, wz - 0.1), (wx, wy - 0.015, wz - 0.01), 0.03, 10)
+    # 핸들: 원점에 세워 만들고(축 = Y) 게임에서 기울인다
+    TAG[0] = "steer"
+    PIVOT["steer"] = (0.0, FAR, 0.0)
+    at = lambda a, r: (math.cos(a) * r, FAR, math.sin(a) * r)
+    ring = [at(2 * math.pi * k / 28, 0.185) for k in range(29)]
+    pipe("dark", ring, 0.0145, 8)
+    for a in (math.pi * 0.5 * 3, math.radians(18), math.radians(162)):
+        cyl("dark", (0, FAR - 0.02, 0), at(a, 0.18), 0.012, 8)
+    cyl("dark", (0, FAR - 0.035, 0), (0, FAR + 0.012, 0), 0.045, 16, 0.008)
+    for i, (tag, r, w, dual) in enumerate(cab["tyres"]):
+        TAG[0] = tag
+        PIVOT[tag] = (FAR * (i + 1), 0.0, 0.0)
+        wheel(1, PIVOT[tag][0] + (0 if not dual else (w + 0.05) / 2), 0.0, r, w, cab["rim"], r, dual)
+    TAG[0] = "body"
+
+
 # ---------------------------------------------------------------- 굽기와 저장
 
 def join():
@@ -658,7 +749,8 @@ def join():
     bpy.context.view_layer.update()
     bm = bmesh.new()
     mats = []
-    smooth = []
+    tags = []
+    layer = bm.faces.layers.int.new("part")
     for o in PARTS:
         me = bpy.data.meshes.new_from_object(o.evaluated_get(dg))
         me.transform(o.matrix_world)
@@ -668,11 +760,18 @@ def join():
         me.polygons.foreach_set("material_index", [mats.index(name)] * len(me.polygons))
         me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
         me.set_sharp_from_angle(angle=math.radians(o["smooth"]))
+        first = len(bm.faces)
         bm.from_mesh(me)
+        if o["part"] not in tags:
+            tags.append(o["part"])
+        bm.faces.ensure_lookup_table()
+        for k in range(first, len(bm.faces)):
+            bm.faces[k][layer] = tags.index(o["part"])
     me = bpy.data.meshes.new("car")
     bm.to_mesh(me)
     for m in mats:
         me.materials.append(m)
+    me["tags"] = tags
     car = bpy.data.objects.new("car", me)
     for o in PARTS:
         bpy.data.objects.remove(o)
@@ -722,6 +821,8 @@ def save(car, name):
     pos, no = turn(co)[vi], turn(no)
     uv = uv.reshape(-1, 2) * [1, -1] + [0, 1]
     tri = np.array([t.loops[:] for t in me.loop_triangles]).reshape(-1)
+    if DRIVE:
+        return save_parts(me, name, write_glb, pos, no, uv, tri, turn)
     key = np.round(np.concatenate([pos * 1e4, no * 100, uv * 8192], 1)).astype(np.int64)
     _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
     inv = inv.reshape(-1)
@@ -732,10 +833,37 @@ def save(car, name):
     print(f"{name}: 삼각형 {len(tri) // 3}, 꼭짓점 {len(first)}, 크기 {np.ptp(pos, 0).round(2)}, 바닥 {pos[:, 1].min():.2f}")
 
 
+def save_parts(me, name, write_glb, pos, no, uv, tri, turn):
+    """조각마다 메시 하나(이름 = 조각). 핸들과 바퀴는 제 원점으로 옮긴다."""
+    part = np.empty(len(me.polygons), np.int32)
+    me.attributes["part"].data.foreach_get("value", part)
+    of_tri = np.empty(len(me.loop_triangles), np.int32)
+    me.loop_triangles.foreach_get("polygon_index", of_tri)
+    of_tri = part[of_tri]
+    blobs, nodes, meshes = [], [], []
+    for k, tag in enumerate(me["tags"]):
+        t = tri.reshape(-1, 3)[of_tri == k].reshape(-1)
+        p = pos[t] - (turn(np.array(PIVOT[tag])) if tag in PIVOT else 0)
+        key = np.round(np.concatenate([p * 1e4, no[t] * 100, uv[t] * 8192], 1)).astype(np.int64)
+        _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
+        n = len(blobs)
+        blobs += [(p[first].astype(np.float32), "VEC3", 34962), (no[t][first].astype(np.float32), "VEC3", 34962), (uv[t][first].astype(np.float32), "VEC2", 34962),
+                  (inv.reshape(-1).astype(np.uint32), "SCALAR", 34963)]
+        nodes.append({"name": tag, "mesh": k})
+        meshes.append({"name": tag, "primitives": [{"attributes": {"POSITION": n, "NORMAL": n + 1, "TEXCOORD_0": n + 2}, "indices": n + 3}]})
+        print(f"{name} {tag}: 삼각형 {len(t) // 3}, 크기 {np.ptp(p, 0).round(2)}, 가운데 {((p.max(0) + p.min(0)) / 2).round(2)}")
+    write_glb(f"{OUT}/{name}.glb", {"scenes": [{"nodes": list(range(len(nodes)))}], "nodes": nodes, "meshes": meshes}, blobs)
+
+
 def build(name):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     MATS.clear(); PINS.clear(); PARTS.clear()
+    PIVOT.clear()
+    TAG[0] = "body"
     VEHICLES[name]()
+    if DRIVE:
+        fit_out(name)
+        name += "_drive"
     car = join()
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")

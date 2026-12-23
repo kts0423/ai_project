@@ -221,6 +221,13 @@ func _selfcheck_animals() -> String:
 	return "OK(%d types)" % AnimalDB.types().size() if errors.is_empty() else "FAIL(%s)" % ", ".join(errors)
 
 
+func _selfcheck_vehicles() -> String:
+	var errors := VehicleDB.validate()
+	if VehicleSystem.find(get_tree()) == null:
+		errors.append("no VehicleSystem")
+	return "OK(%d kinds)" % VehicleDB.kinds().size() if errors.is_empty() else "FAIL(%s)" % ", ".join(errors)
+
+
 func _selfcheck_lamps() -> String:
 	var sl := get_node_or_null("StreetLights") as StreetLights
 	var shader_ok := StreetLights.GLOW_SHADER != null and StreetLights.GLOW_SHADER.code.contains("INSTANCE_CUSTOM")
@@ -469,6 +476,7 @@ func _run_selfcheck() -> void:
 	var places_result := _selfcheck_places()
 	var scientists_result := _selfcheck_scientists()
 	var animals_result := _selfcheck_animals()
+	var vehicles_result := _selfcheck_vehicles()
 	var metro_result := _selfcheck_metro()
 	var lamps_result := _selfcheck_lamps()
 	var grass_result := _selfcheck_grass()
@@ -505,6 +513,7 @@ func _run_selfcheck() -> void:
 		"places=%s" % places_result,
 		"scientists=%s" % scientists_result,
 		"animals=%s" % animals_result,
+		"vehicles=%s" % vehicles_result,
 		"metro=%s" % metro_result,
 		"lamps=%s" % lamps_result,
 		"grass=%s" % grass_result,
@@ -522,7 +531,7 @@ func _run_selfcheck() -> void:
 	var ok: bool = player.is_on_floor() and ItemDB.get_all_ids().size() > 0 \
 		and ItemDB.load_errors.is_empty() and CraftingDB.load_errors.is_empty() and LootDB.load_errors.is_empty() \
 		and StructureDB.load_errors.is_empty() and build_result.begins_with("OK") \
-		and MachineDB.load_errors.is_empty() and factory_result.begins_with("OK") and raid_result.begins_with("OK") and Sfx.validate().is_empty() and art_result.begins_with("OK") and progress_result.begins_with("OK") and input_result.begins_with("OK") and lang_result.begins_with("OK") and world_result.begins_with("OK") and facility_result.begins_with("OK") and places_result.begins_with("OK") and scientists_result.begins_with("OK") and animals_result.begins_with("OK") and metro_result.begins_with("OK") and lamps_result.begins_with("OK") and grass_result.begins_with("OK") and music_result.begins_with("OK") and survivors_result.begins_with("OK") and buildings_result.begins_with("OK") and endgame_result.begins_with("OK") and farm_result.begins_with("OK") and power_result.begins_with("OK") \
+		and MachineDB.load_errors.is_empty() and factory_result.begins_with("OK") and raid_result.begins_with("OK") and Sfx.validate().is_empty() and art_result.begins_with("OK") and progress_result.begins_with("OK") and input_result.begins_with("OK") and lang_result.begins_with("OK") and world_result.begins_with("OK") and facility_result.begins_with("OK") and places_result.begins_with("OK") and scientists_result.begins_with("OK") and animals_result.begins_with("OK") and vehicles_result.begins_with("OK") and metro_result.begins_with("OK") and lamps_result.begins_with("OK") and grass_result.begins_with("OK") and music_result.begins_with("OK") and survivors_result.begins_with("OK") and buildings_result.begins_with("OK") and endgame_result.begins_with("OK") and farm_result.begins_with("OK") and power_result.begins_with("OK") \
 		and chunks.chunks.size() >= 9 and nav_ok and spawner.active_count() > 0 and buildings > 0
 	lines.append("RESULT=%s" % ("PASS" if ok else "FAIL"))
 	var text := "\n".join(lines)

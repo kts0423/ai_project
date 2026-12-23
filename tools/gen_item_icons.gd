@@ -379,6 +379,31 @@ const ICONS := {
 		{"shape": "sphere", "radius": 0.1, "scale": [0.8, 1.1, 0.2], "pos": [-0.04, -0.36, 0.0], "color": "#ffffff", "roughness": 0.95},
 		{"shape": "sphere", "radius": 0.26, "scale": [0.36, 1.6, 0.08], "pos": [0.32, -0.02, -0.1], "rot_deg": [0, 0, -34], "color": "#8a5a36", "roughness": 0.9},
 		{"shape": "cyl", "radius": 0.013, "height": 0.95, "pos": [0.29, -0.06, -0.07], "rot_deg": [0, 0, -34], "color": "#d9c49c"}], "view": [0, 0, -22]},
+	"fuel": {"prims": [
+		{"shape": "box", "size": [0.62, 0.78, 0.3], "pos": [0, -0.08, 0], "color": "#b5342a", "roughness": 0.45},
+		{"shape": "box", "size": [0.5, 0.06, 0.32], "pos": [0, 0.02, 0], "rot_deg": [0, 0, 52], "color": "#8e251d", "roughness": 0.5},
+		{"shape": "box", "size": [0.5, 0.06, 0.32], "pos": [0, 0.02, 0], "rot_deg": [0, 0, -52], "color": "#8e251d", "roughness": 0.5},
+		{"shape": "box", "size": [0.4, 0.05, 0.08], "pos": [-0.06, 0.47, 0], "color": "#8e251d", "roughness": 0.5},
+		{"shape": "box", "size": [0.05, 0.14, 0.08], "pos": [-0.24, 0.38, 0], "color": "#8e251d", "roughness": 0.5},
+		{"shape": "box", "size": [0.05, 0.14, 0.08], "pos": [0.12, 0.38, 0], "color": "#8e251d", "roughness": 0.5},
+		{"shape": "cyl", "radius": 0.075, "height": 0.24, "pos": [0.27, 0.4, 0], "rot_deg": [0, 0, -28], "color": "#2a2c2e", "roughness": 0.4}], "view": [16, -30, 0]},
+	"car_tire": {"prims": [
+		{"shape": "torus", "inner": 0.24, "radius": 0.52, "scale": [1.0, 1.35, 1.0], "color": "#3a3c3f", "roughness": 0.9},
+		{"shape": "torus", "inner": 0.22, "radius": 0.3, "scale": [1.0, 1.5, 1.0], "pos": [0, 0.05, 0], "color": "#55595d", "roughness": 0.7}], "view": [58, -20, 0]},
+	"engine_parts": {"prims": [
+		{"shape": "box", "size": [0.62, 0.42, 0.44], "pos": [0, -0.14, 0], "color": "#7f868a", "metallic": 0.6, "roughness": 0.5},
+		{"shape": "box", "size": [0.68, 0.08, 0.5], "pos": [0, 0.1, 0], "color": "#9aa1a5", "metallic": 0.7, "roughness": 0.4},
+		{"shape": "cyl", "radius": 0.1, "height": 0.26, "pos": [-0.21, 0.25, 0], "color": "#b9bfc2", "metallic": 0.8, "roughness": 0.3},
+		{"shape": "cyl", "radius": 0.1, "height": 0.26, "pos": [0.0, 0.2, 0], "color": "#b9bfc2", "metallic": 0.8, "roughness": 0.3},
+		{"shape": "cyl", "radius": 0.1, "height": 0.26, "pos": [0.21, 0.25, 0], "color": "#b9bfc2", "metallic": 0.8, "roughness": 0.3},
+		{"shape": "cyl", "radius": 0.2, "height": 0.08, "pos": [-0.1, -0.12, 0.27], "rot_deg": [90, 0, 0], "color": "#4a4f52", "metallic": 0.6, "roughness": 0.5},
+		{"shape": "cyl", "radius": 0.11, "height": 0.1, "pos": [0.2, -0.02, 0.27], "rot_deg": [90, 0, 0], "color": "#c08a3e", "metallic": 0.6, "roughness": 0.4}], "view": [24, -34, 0]},
+	"car_battery": {"prims": [
+		{"shape": "box", "size": [0.82, 0.5, 0.48], "pos": [0, -0.12, 0], "color": "#2c3238", "roughness": 0.55},
+		{"shape": "box", "size": [0.84, 0.1, 0.5], "pos": [0, 0.17, 0], "color": "#48545e", "roughness": 0.5},
+		{"shape": "box", "size": [0.6, 0.2, 0.02], "pos": [0, -0.12, 0.25], "color": "#d9a93a", "roughness": 0.6},
+		{"shape": "cyl", "radius": 0.07, "height": 0.14, "pos": [-0.28, 0.27, 0.08], "color": "#c0392b", "roughness": 0.4},
+		{"shape": "cyl", "radius": 0.07, "height": 0.14, "pos": [0.28, 0.27, 0.08], "color": "#aab0b4", "metallic": 0.8, "roughness": 0.3}], "view": [26, -32, 0]},
 	"saddle": {"prims": [
 		{"shape": "cyl", "radius": 0.36, "height": 0.66, "scale": [1.0, 1.0, 0.5], "pos": [0, -0.02, 0], "rot_deg": [90, 0, 0], "color": "#6e4224", "roughness": 0.55},
 		{"shape": "cyl", "radius": 0.3, "height": 0.5, "scale": [1.0, 1.0, 0.45], "pos": [0, 0.06, 0], "rot_deg": [90, 0, 0], "color": "#8a5630", "roughness": 0.5},

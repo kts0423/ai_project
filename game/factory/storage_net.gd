@@ -84,11 +84,11 @@ static func tidy(sim: FactorySim, stores: Array[FactorySim.Machine]) -> int:
 			for to in goals:
 				if to == from:
 					break  # 여기까지 왔으면 더 알맞은 곳은 가득 찼다
-				moved += _move(sim, from, to, item)
+				moved += move(sim, from, to, item)
 	return moved
 
 
-static func _move(sim: FactorySim, from: FactorySim.Machine, to: FactorySim.Machine, item: String) -> int:
+static func move(sim: FactorySim, from: FactorySim.Machine, to: FactorySim.Machine, item: String) -> int:
 	var n := mini(int(from.inputs.get(item, 0)), sim.room_for(to, item))
 	if n <= 0:
 		return 0

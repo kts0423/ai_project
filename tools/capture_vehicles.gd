@@ -1,6 +1,6 @@
 extends Node3D
 ## 버려진 차량 가까이 찍기.
-## 실행: godot --path . res://tools/capture_vehicles.tscn -- --out=/경로 [--ids=a,b] [--back] [--empty]
+## 실행: godot --path . res://tools/capture_vehicles.tscn -- --out=/경로 [--ids=a,b] [--back] [--empty] [--drive]  (--drive = 고친 차의 밖과 운전석에서 본 모습)
 
 const KINDS := ["car_pickup", "car_truck", "army_truck", "army_pickup"]
 
@@ -10,6 +10,7 @@ func _ready() -> void:
 	var ids := PackedStringArray(KINDS)
 	var back := false
 	var empty := false
+	var drive := false
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.substr(6)
@@ -19,6 +20,8 @@ func _ready() -> void:
 			back = true
 		elif a == "--empty":
 			empty = true
+		elif a == "--drive":
+			drive = true
 	var we := WorldEnvironment.new()
 	we.environment = Environment.new()
 	we.environment.background_mode = Environment.BG_SKY
@@ -41,6 +44,10 @@ func _ready() -> void:
 	cam.fov = 34
 	add_child(cam)
 	cam.make_current()
+	if drive:
+		await _drivable(out, ids, cam)
+		get_tree().quit()
+		return
 	for id in ids:
 		var def: Dictionary = LootDB.container_def(id)
 		var size: Vector3 = def["size"]
@@ -60,3 +67,24 @@ func _ready() -> void:
 		get_viewport().get_texture().get_image().save_jpg("%s/veh_%s%s.jpg" % [out, id, "_b" if back else ""], 0.92)
 		holder.free()
 	get_tree().quit()
+
+
+func _drivable(out: String, ids: PackedStringArray, cam: Camera3D) -> void:
+	for id in ids:
+		var v := Vehicle.new()
+		v.setup(id)
+		add_child(v)
+		v.parts = (v.def["parts"] as Dictionary).duplicate()
+		v.trunk().inputs = {"wood": int(v.def["capacity"]) / 2}
+		v.refresh_look()
+		var eye: Array = v.def["eye"]
+		for shot: Array in [["front", Vector3(4.6, 2.1, 6.2), Vector3(0, 0.95, 0), 36.0], ["rear", Vector3(-4.6, 2.6, -6.2), Vector3(0, 0.95, 0), 36.0], ["seat", Vector3(eye[0], eye[1], eye[2]), Vector3(eye[0], eye[1] - 0.25, eye[2] + 3.0), 70.0]]:
+			cam.position = shot[1]
+			cam.fov = shot[3]
+			cam.near = 0.05
+			cam.look_at(shot[2])
+			for i in 5:
+				await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_jpg("%s/drv_%s_%s.jpg" % [out, id, shot[0]], 0.92)
+		v.free()

@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://cvmfcp5sj2i3"
+path="res://.godot/imported/fuel.png-4c7608bd0bfb7f3469d7c67c71fe0f33.image"
+
+[deps]
+
+source_file="res://assets/icons/items/fuel.png"
+dest_files=["res://.godot/imported/fuel.png-4c7608bd0bfb7f3469d7c67c71fe0f33.image"]
+
+[params]
+

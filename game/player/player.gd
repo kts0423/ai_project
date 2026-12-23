@@ -101,6 +101,7 @@ var _stroke_left := 0.0
 var ladder := LadderClimb.new()  ## 사다리 오르내리기
 var flashlight: Flashlight
 var mount: Animal  ## 타고 있는 말
+var driving: Vehicle  ## 몰고 있는 차
 var riding: MetroSystem  ## 몰고 있는 열차(조작대를 잡은 동안 제자리에 서 있다)
 
 var _jump_requested := false
@@ -200,6 +201,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		try_attack()
 	elif event.is_action_pressed("build_menu") and drawing:
 		cancel_draw()
+	elif event.is_action_pressed("reload") and driving != null:
+		if driving.wedged:
+			GameCommands.request_recover_vehicle(self, driving)
 	elif event.is_action_pressed("reload") and not build.active:
 		if ItemDB.get_bow(equipped_id).is_empty():
 			GameCommands.request_reload(self)
@@ -212,7 +216,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("sprint"):
 		_crouch_latched = false
 	elif event.is_action_pressed("toggle_light"):
-		flashlight.toggle()
+		if driving != null:
+			driving.toggle_lights()
+		else:
+			flashlight.toggle()
 	elif event.is_action_pressed("build_next"):  # 설계도를 들었으면 BuildMode가 먼저 받는다
 		cycle_hotbar(1)
 	elif event.is_action_pressed("build_prev"):
@@ -248,7 +255,7 @@ func _physics_process(delta: float) -> void:
 		if not Input.is_action_pressed("attack"):
 			_attack_latched = false
 		attack_held = _attack_latched and not (_ui_blocking or stats.dead or build.active)
-		var free := not (_ui_blocking or stats.dead or build.active)
+		var free := not (_ui_blocking or stats.dead or build.active or driving != null)
 		aiming.held = free and Input.is_action_pressed("build_menu")
 		aiming.hold_breath = free and Input.is_action_pressed("sprint")
 		if _ui_blocking:
@@ -276,6 +283,9 @@ func _physics_process(delta: float) -> void:
 		return
 	if mount != null:
 		_ride_horse(input_dir, sprint_wanted, delta)
+		return
+	if driving != null:
+		_drive(input_dir, delta)
 		return
 	match water.update(self, delta):
 		"enter":
@@ -381,13 +391,82 @@ func _ride_horse(input_dir: Vector2, gallop: bool, delta: float) -> void:
 	_update_focus()
 
 
-func on_mounted(horse: Animal) -> void:
-	mount = horse
+## 차를 모는 동안: 앞뒤 입력은 가속과 제동, 좌우는 핸들, 점프는 손 브레이크. 눈은 운전석을 따라가고 시선은 차와 함께 돈다.
+func _drive(input_dir: Vector2, delta: float) -> void:
+	var car := driving
+	car.drive.throttle = input_dir.y
+	car.drive.steer = input_dir.x
+	car.drive.handbrake = _jump_requested or (use_device_input and not _ui_blocking and Input.is_action_pressed("jump"))
+	_jump_requested = false
+	is_sprinting = false
+	_air_time = 0.0
+	rotate_y(car.take_turn())
+	head.position.y = EYE_STAND
+	global_position = car.eye_point() - Vector3.UP * (EYE_STAND + _camera_base.y)
+	velocity = car.linear_velocity
+	bob_offset = 0.0
+	_land_dip = 0.0
+	_shake = move_toward(_shake, 0.0, delta * 1.6)
+	camera.position = _camera_base
+	var k := _shake * _shake * 0.05 if view_bob else 0.0
+	camera.h_offset = randf_range(-k, k)
+	camera.v_offset = randf_range(-k, k)
+	_update_comfort(delta)
+	stats.tick(delta, false, felt_temperature(0.0), 0.0)
+	_update_focus()
+
+
+func on_boarded(car: Vehicle) -> void:
+	driving = car
+	cancel_draw()
+	cancel_reload()
+	water.depth = 0.0
+	water.swimming = false
+	_sit()
+	rotation.y = car.yaw()
+	head.rotation.x = 0.0
+	build.refresh_mode()
+	_update_focus()
+
+
+func on_left_vehicle(at: Vector3, speed: Vector3) -> void:
+	driving = null
+	camera.h_offset = 0.0
+	camera.v_offset = 0.0
+	collision_mask = BODY_MASK
+	global_position = at
+	velocity = speed
+	build.refresh_mode()
+	_update_focus()
+
+
+## 말·차·열차 가운데 무엇이든 타고 있는가.
+func is_mounted() -> bool:
+	return mount != null or riding != null or driving != null
+
+
+## 타고 있으면 내린다.
+func get_off() -> void:
+	if riding != null:
+		riding.leave()
+	if mount != null:
+		mount.ride.dismount()
+	if driving != null:
+		driving.leave()
+
+
+## 앉은 자세: 웅크림을 풀고, 몸은 탄 것이 옮긴다.
+func _sit() -> void:
 	_crouch_latched = false
 	is_crouching = false
 	_body.height = STAND_HEIGHT
 	$CollisionShape3D.position.y = STAND_HEIGHT * 0.5
-	collision_mask = 0  # 몸은 말이 옮긴다
+	collision_mask = 0
+
+
+func on_mounted(horse: Animal) -> void:
+	mount = horse
+	_sit()
 	rotation.y = horse.rotation.y
 	build.refresh_mode()
 	_update_focus()
@@ -406,6 +485,8 @@ func own_rids() -> Array[RID]:
 	var out: Array[RID] = [get_rid()]
 	if mount != null:
 		out.append_array(mount.body_rids())
+	if driving != null:
+		out.append(driving.get_rid())
 	return out
 
 
@@ -510,7 +591,7 @@ func _update_view_bob(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
-	view_model.visible = not stats.dead and not water.swimming and not is_scoped() and (mount == null or not equipped_id.is_empty())  # 맨손으로 말을 타면 주먹을 들지 않는다
+	view_model.visible = not stats.dead and not water.swimming and not is_scoped() and driving == null and (mount == null or not equipped_id.is_empty())  # 맨손으로 말을 타면 주먹을 들지 않는다
 	view_model.set_aim(aiming.amount)
 	view_model.set_reload(1.0 - reload_left / _reload_time if is_reloading() else -1.0)
 	if view_model.bow != null:
@@ -560,7 +641,7 @@ func get_chest_position() -> Vector3:
 
 ## 웅크리기: 몸(충돌 캡슐)과 눈높이를 함께 낮춘다. 머리 위가 막혀 있으면 키를 놓아도 일어서지 못한다.
 func _update_crouch(delta: float) -> void:
-	var want := crouch_input and not stats.dead and not water.swimming and not ladder.on and riding == null and mount == null
+	var want := crouch_input and not stats.dead and not water.swimming and not ladder.on and not is_mounted()
 	if want != is_crouching and (want or can_stand_up()):
 		is_crouching = want
 		_body.height = CROUCH_HEIGHT if want else STAND_HEIGHT
@@ -605,6 +686,9 @@ func try_interact() -> bool:
 	if mount != null:
 		mount.ride.dismount()
 		return true
+	if driving != null:
+		driving.leave()
+		return true
 	var target := get_focused()
 	if target == null:
 		return false
@@ -616,6 +700,9 @@ func try_interact() -> bool:
 
 ## 공격 버튼: 총이면 사격(결과는 request_shoot), 아니면 근접 공격(결과 Dictionary(attacked, hit, target, damage)).
 func try_attack() -> Dictionary:
+	if driving != null:
+		driving.honk()
+		return {"attacked": false, "hit": false}
 	if water.swimming:
 		return {"attacked": false, "hit": false}
 	var body := get_focused() as AnimalBody
@@ -660,7 +747,7 @@ func drop_held() -> Pickup:
 
 
 func try_shoot() -> Dictionary:
-	if water.swimming:
+	if water.swimming or driving != null:
 		return {"fired": false}
 	var result := GameCommands.request_shoot(self)
 	if result.get("fired", false):
@@ -676,7 +763,7 @@ func try_shoot() -> Dictionary:
 ## 공격 버튼을 누르고 있으면 당기고, 떼면 쏜다. 덜 당겼으면 그냥 내린다. 힘이 다하면 놓치지 않고 내린다.
 func _update_bow(delta: float) -> void:
 	var b := ItemDB.get_bow(equipped_id)
-	if b.is_empty() or stats.dead or build.active or water.swimming:
+	if b.is_empty() or stats.dead or build.active or water.swimming or driving != null:
 		cancel_draw()
 		_draw_blocked = attack_held
 	elif not attack_held:
@@ -701,6 +788,9 @@ func _update_zoom(delta: float) -> void:
 	camera.fov = goal if scoped or _was_scoped else lerpf(camera.fov, goal, 1.0 - exp(-12.0 * delta))
 	_was_scoped = scoped
 	camera.rotation = Vector3(aiming.sway.y, aiming.sway.x, 0.0)
+	if driving != null:  # 비탈에서는 차와 함께 시야도 기운다
+		var seat := head.global_transform.basis.orthonormalized()
+		camera.basis = seat.inverse() * driving.tilt() * seat
 
 
 ## 조준경을 들여다보고 있는가.
@@ -843,6 +933,11 @@ func _on_hour_changed(hour: int) -> void:
 func apply_damage(amount: float, bleed := false, infect := false, hit := "") -> void:
 	if stats.dead:
 		return
+	if driving != null and hit in ["bite", "bullet", "blast"]:  # 차가 먼저 맞는다. 문이 닫혀 있어 물리거나 피가 나지 않는다
+		amount = driving.shield(amount)
+		if driving.hp > 0.0:
+			bleed = false
+			infect = false
 	var was_infected := stats.is_infected()
 	var was_bleeding := stats.bleeding
 	if not hit.is_empty() and not gear.is_empty():
@@ -909,7 +1004,7 @@ func _update_comfort(delta: float) -> void:
 func refresh_comfort() -> void:
 	var fs := get_tree().get_first_node_in_group("factory_system") as FactorySystem
 	var before := stats.is_home()
-	stats.comfort = fs.comfort_at(global_position, is_sheltered()) if fs != null and mount == null and riding == null else 0.0
+	stats.comfort = fs.comfort_at(global_position, is_sheltered()) if fs != null and not is_mounted() else 0.0
 	if stats.is_home() and not before:
 		EventBus.came_home.emit(stats.comfort)
 
@@ -943,16 +1038,15 @@ func felt_temperature(wet := 0.0) -> float:
 
 ## 머리 위에 막는 것이 있으면 비를 피한다(Phase 4 건축 지붕도 같은 방식으로 인정).
 func is_sheltered() -> bool:
+	if driving != null:
+		return true
 	var from := global_position + Vector3.UP * 1.0
 	var q := PhysicsRayQueryParameters3D.create(from, from + Vector3.UP * 30.0, 1 | 16, [get_rid()])
 	return not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
 func respawn() -> void:
-	if riding != null:
-		riding.leave()
-	if mount != null:
-		mount.ride.dismount()
+	get_off()
 	global_position = spawn_position
 	velocity = Vector3.ZERO
 
@@ -1002,8 +1096,8 @@ func _clear_waking_place() -> void:
 
 
 func _on_died() -> void:
-	if mount != null:
-		mount.ride.dismount()
+	if mount != null or driving != null:
+		get_off()
 	is_sprinting = false
 	cancel_reload()
 	EventBus.player_died.emit()
@@ -1022,12 +1116,13 @@ func _on_gear_changed() -> void:
 
 func _update_focus() -> void:
 	var target: Object = null
-	if mount == null and interact_ray.is_colliding():
+	var free := mount == null and driving == null
+	if free and interact_ray.is_colliding():
 		var c := interact_ray.get_collider()
 		if c != null and c.has_method("interact") and c.has_method("get_interaction_prompt"):
 			if not c.has_method("can_interact") or c.can_interact():
 				target = c
-	if target == null and mount == null and not water.swimming and water.look(self, get_eye_position(), get_aim_direction()):
+	if target == null and free and not water.swimming and water.look(self, get_eye_position(), get_aim_direction()):
 		target = water
 	# 같은 대상이라도 문구가 바뀌면 다시 알린다(남은 양, 바꿔 든 도구)
 	var text: String = target.get_interaction_prompt() if target != null else ""
@@ -1063,10 +1158,7 @@ func save_state() -> Dictionary:
 
 
 func load_state(data: Dictionary) -> void:
-	if riding != null:
-		riding.leave()
-	if mount != null:
-		mount.ride.dismount()
+	get_off()
 	var pos: Variant = data.get("position")
 	if typeof(pos) == TYPE_ARRAY and pos.size() == 3:
 		global_position = Vector3(float(pos[0]), float(pos[1]), float(pos[2]))

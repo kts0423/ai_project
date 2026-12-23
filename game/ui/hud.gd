@@ -77,6 +77,7 @@ var _mach_piece: StructurePiece
 var shop_panel := ShopPanel.new()
 var storage_panel := StoragePanel.new()
 var settler_panel := SettlerPanel.new()
+var _trunk: Vehicle  ## 짐칸을 연 차
 var _settler: SettlerBody  ## 창을 연 기지 식구
 var _shop: Node3D
 var _zone_label: Label
@@ -117,6 +118,7 @@ func _ready() -> void:
 	EventBus.machine_opened.connect(open_machine)
 	EventBus.survivor_opened.connect(open_shop)
 	EventBus.settler_opened.connect(open_settler)
+	EventBus.trunk_opened.connect(open_trunk)
 	EventBus.player_slept.connect(_on_player_slept)
 	Settings.language_changed.connect(_on_language_changed)
 	if not DisplayServer.get_name() == "headless":
@@ -440,11 +442,14 @@ func _build_boss_bar(root: Control) -> void:
 
 ## 열차를 모는 동안: 속도·다음 역·연료와 조작 안내.
 func _refresh_ride(p: Player) -> void:
-	_ride_label.visible = p != null and (p.riding != null or p.mount != null) and not p.stats.dead
+	_ride_label.visible = p != null and p.is_mounted() and not p.stats.dead
 	if not _ride_label.visible:
 		return
 	if p.mount != null:
 		_ride_label.text = _horse_text(p.mount)
+		return
+	if p.driving != null:
+		_ride_label.text = _vehicle_text(p.driving)
 		return
 	var sys := p.riding
 	var info := sys.ride_info()
@@ -468,6 +473,16 @@ func _horse_text(horse: Animal) -> String:
 	if r.tired:
 		top += " · " + L.t("지침")
 	return top + "\n" + L.t("[%s] 앞으로 · [%s] 전속력 · [%s] 멈춤·뒤로 · [%s] 뛰어넘기 · [%s] 내리기") % [InputSetup.first_key("move_forward"), InputSetup.first_key("sprint"), InputSetup.first_key("move_back"), InputSetup.first_key("jump"), InputSetup.first_key("interact")]
+
+
+## 차를 모는 동안: 속도·연료·차체·짐과 조작 안내. 못 가는 까닭이 있으면 그것부터.
+func _vehicle_text(car: Vehicle) -> String:
+	var top := L.t("%d km/h · 연료 %d/%d · 차체 %d%% · 짐 %d/%d") % [roundi(absf(car.drive.v) * 3.6), ceili(car.fuel), int(car.def["tank"]), car.hp_percent(), car.cargo_count(), int(car.def["capacity"])]
+	if not car.why_not().is_empty():
+		top = car.why_not()
+	if car.wedged:
+		top += "\n" + L.t("[%s] 끼인 차 끌어내기") % InputSetup.first_key("reload")
+	return top + "\n" + L.t("[%s] 가속 · [%s] 제동·후진 · [%s] 손 브레이크 · [%s] 전조등 · [좌클릭] 경적 · [%s] 내리기") % [InputSetup.first_key("move_forward"), InputSetup.first_key("move_back"), InputSetup.first_key("jump"), InputSetup.first_key("toggle_light"), InputSetup.first_key("interact")]
 
 
 ## 가까운 보스가 있으면 막대를 보인다(여럿이면 가장 가까운 것).
@@ -686,6 +701,7 @@ func open_machine(piece: Node) -> void:
 		set_inventory_open(false)
 	if crafting_open:
 		set_crafting_open(false)
+	_trunk = null
 	_close_shop()
 	_close_settler()
 	_mach_piece = piece
@@ -704,10 +720,57 @@ func open_machine(piece: Node) -> void:
 	_update_ui_blocking()
 
 
+## 차 짐칸(보관함과 같은 창).
+func open_trunk(car: Node) -> void:
+	if not car is Vehicle:
+		return
+	close_machine()
+	if inventory_open:
+		set_inventory_open(false)
+	if crafting_open:
+		set_crafting_open(false)
+	_trunk = car
+	machine_open = true
+	Sfx.play_ui("ui_click")
+	_mach_opened_frame = Engine.get_process_frames()
+	storage_panel.open(slot_texture, true)
+	refresh_machine()
+	storage_panel.store_list.grab_focus()
+	_update_ui_blocking()
+
+
+func _refresh_trunk(p: Player) -> void:
+	if not is_instance_valid(_trunk) or p == null or _trunk.driver != null or p.get_eye_position().distance_to(_trunk.closest_point(p.get_eye_position())) > 4.5:
+		close_machine()
+		return
+	var fs := get_tree().get_first_node_in_group("factory_system") as FactorySystem
+	var stores: Array[FactorySim.Machine] = [_trunk.trunk()]
+	if fs != null:
+		stores.append_array(StorageNet.near(fs.sim, _trunk.global_position))
+	storage_panel.show_store(L.t("%s 짐칸") % _trunk.display_name(), _trunk.trunk(), stores, p.inventory)
+
+
+func _on_trunk(p: Player, kind: String, item: String, half: bool) -> void:
+	Sfx.play_ui("ui_click")
+	match kind:
+		"take":
+			GameCommands.request_trunk_take(p, _trunk, item, ceili(storage_panel.held_count(item) * 0.5) if half else -1)
+		"put":
+			GameCommands.request_trunk_put(p, _trunk, item, ceili(p.inventory.count_item(item) * 0.5) if half else -1)
+		"put_all":
+			GameCommands.request_trunk_put_all(p, _trunk)
+		"unload":
+			GameCommands.request_unload(p, _trunk)
+		"sort_bag":
+			GameCommands.request_sort_bag(p)
+	refresh_machine()
+
+
 ## 거래 창(상인·마을 생존자·자판기).
 func open_shop(shop: Node) -> void:
 	if not (shop is Survivor or shop is SettlerBody or shop is VendingMachine or shop is Recycler):
 		return
+	_trunk = null
 	_close_settler()
 	if inventory_open:
 		set_inventory_open(false)
@@ -733,6 +796,7 @@ func open_settler(body: Node) -> void:
 		set_inventory_open(false)
 	if crafting_open:
 		set_crafting_open(false)
+	_trunk = null
 	_close_shop()
 	_mach_piece = null
 	_mach_panel.visible = false
@@ -775,6 +839,7 @@ func _close_shop() -> void:
 func close_machine() -> void:
 	machine_open = false
 	_mach_piece = null
+	_trunk = null
 	_mach_panel.visible = false
 	storage_panel.visible = false
 	_close_shop()
@@ -792,6 +857,9 @@ func refresh_machine() -> void:
 		return
 	if _shop != null:
 		_refresh_shop(p)
+		return
+	if _trunk != null:
+		_refresh_trunk(p)
 		return
 	var fs := get_tree().get_first_node_in_group("factory_system") as FactorySystem
 	if fs == null or _mach_piece == null or not is_instance_valid(_mach_piece) or fs.machine_piece(_mach_piece.piece_id) != _mach_piece:
@@ -825,6 +893,9 @@ func _store_open() -> bool:
 
 func _on_storage(kind: String, item: String, half: bool) -> void:
 	var p := _player()
+	if p != null and is_instance_valid(_trunk):
+		_on_trunk(p, kind, item, half)
+		return
 	if p == null or _mach_piece == null or not is_instance_valid(_mach_piece):
 		return
 	Sfx.play_ui("ui_click")

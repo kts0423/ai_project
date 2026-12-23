@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://njkgrr2eg5si"
+path="res://.godot/imported/car_tire.png-1718cfad160c2bf9101eb764f7a88b1a.image"
+
+[deps]
+
+source_file="res://assets/icons/items/car_tire.png"
+dest_files=["res://.godot/imported/car_tire.png-1718cfad160c2bf9101eb764f7a88b1a.image"]
+
+[params]
+

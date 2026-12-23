@@ -99,7 +99,7 @@ func _on_equipped_changed(_id: String) -> void:
 	var p := player()
 	if p == null:
 		return
-	if p.mount != null or p.riding != null:  # 말이나 열차를 모는 동안에는 짓지 않는다
+	if p.is_mounted():  # 말·차·열차를 모는 동안에는 짓지 않는다
 		_set_mode(Mode.OFF)
 		return
 	match ItemDB.get_build_tool(p.equipped_id):

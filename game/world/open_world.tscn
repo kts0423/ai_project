@@ -22,6 +22,7 @@
 [ext_resource type="Script" path="res://game/animals/animal_system.gd" id="20_animals"]
 [ext_resource type="Script" path="res://game/world/place_system.gd" id="21_places"]
 [ext_resource type="Script" path="res://game/settlers/settler_system.gd" id="22_settlers"]
+[ext_resource type="Script" path="res://game/vehicles/vehicle_system.gd" id="23_vehicles"]
 
 [sub_resource type="Sky" id="Sky_1"]
 radiance_size = 2
@@ -108,6 +109,9 @@ script = ExtResource("9_fsys")
 
 [node name="Settlers" type="Node3D" parent="."]
 script = ExtResource("22_settlers")
+
+[node name="Vehicles" type="Node3D" parent="."]
+script = ExtResource("23_vehicles")
 
 [node name="RaidDirector" type="Node" parent="."]
 script = ExtResource("10_raids")

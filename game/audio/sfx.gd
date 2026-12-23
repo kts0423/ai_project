@@ -107,6 +107,11 @@ func _pick(id: String) -> AudioStream:
 	return list[_rng.randi() % list.size()]
 
 
+## 스스로 재생할 곳(차 엔진)에 줄 소리.
+func stream_of(id: String) -> AudioStream:
+	return _pick(id)
+
+
 func _count(id: String, dict: Dictionary) -> void:
 	dict[id] = int(dict.get(id, 0)) + 1
 

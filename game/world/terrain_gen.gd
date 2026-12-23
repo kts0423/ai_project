@@ -789,6 +789,18 @@ func facilities_near(rect: Rect2) -> Array:
 	return facilities().filter(func(f: Dictionary) -> bool: return (f["reach_rect"] as Rect2).intersects(rect))
 
 
+## 다리 상판 위(또는 바로 위 허공)인가. 아래로 물이 흘러도 여기서는 물에 잠기지 않는다.
+func on_bridge(p: Vector3) -> bool:
+	var rn := roads as IslandRoads
+	if rn == null:
+		return false
+	for r: Vector2i in rn.roads_near(p.x, p.z, p.x, p.z, rn.half_width + 0.5):
+		var t := rn.t_at(r, p.x, p.z)
+		if rn.is_bridge(r, t) and p.y > rn.line(r).height_at(t) - 1.0:
+			return true
+	return false
+
+
 ## 이 점이 들어 있는 시설(담장 안 땅). grow만큼 넓혀 볼 수 있다. 없으면 {}.
 func facility_at(x: float, z: float, grow := 0.0) -> Dictionary:
 	for f: Dictionary in facilities():

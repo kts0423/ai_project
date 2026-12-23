@@ -10,6 +10,8 @@ var resources: Array[ResourceNode] = []
 var containers: Array[LootContainer] = []
 var building: Node3D  ## 첫 건물(예전 코드·시험 호환)
 var buildings: Array[Node3D] = []
+## 플레이어가 고쳐서 가져간 차들 {id: true}(VehicleSystem이 통째로 바꿔 넣음, 작업 스레드에서도 읽음)
+static var taken_vehicles: Dictionary = {}
 var vehicles: Array[LootContainer] = []  ## 버려진 차량(파밍 상자이기도 함)
 var survivors: Array[Survivor] = []  ## 마을 생존자(물물교환)
 var road_mesh: MeshInstance3D  ## 도로(없으면 null)
@@ -690,6 +692,7 @@ func _build_vehicles(list: Array, states: Dictionary) -> void:
 		lc.kind = v["kind"]
 		lc.loot_seed = v["seed"]
 		lc.name = "Vehicle_%s" % v["id"]
+		lc.gone = taken_vehicles.has(v["id"])
 		lc.transform = v["xform"]
 		lc.add_to_group("vehicles")
 		lc.add_to_group("no_build")
@@ -868,9 +871,10 @@ static func nav_source_base(data: Dictionary) -> NavigationMeshSourceGeometryDat
 			var cxf := bxf * Transform3D(Basis(Vector3.UP, c["yaw"]), c["pos"] + Vector3(0, sz.y * 0.5, 0))
 			src.add_faces(BuildingGen.box_tris(sz, Transform3D.IDENTITY), cxf)
 	# 차량·충돌 있는 소품은 좀비가 돌아가도록 장애물로(바닥 사각형을 위로 세운 기둥)
+	var taken := taken_vehicles
 	for v: Dictionary in data.get("vehicles", []):
 		var def := LootDB.container_def(v["kind"])
-		if not def.is_empty():
+		if not def.is_empty() and not taken.has(v["id"]):
 			_add_box_obstruction(src, v["xform"], def["size"], Vector3(0, (def["size"] as Vector3).y * 0.5, 0))
 	for p: Dictionary in data.get("props", []):
 		var col := ModelLibrary.prop_collider(p["model"])

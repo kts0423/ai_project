@@ -1159,6 +1159,10 @@
 			"weight": 5.0,
 			"color": "#6e4224"
 		},
-		{"id": "fur_coat", "name": "털가죽 외투", "category": "wear", "max_stack": 1, "durability": 220, "weight": 3.0, "color": "#6b4a30", "wear": {"slot": "body", "covers": {"hands": 0.6, "legs": 0.3}, "protect": {"claw": 0.32, "blunt": 0.25, "blast": 0.12, "acid": 0.15}, "guard": 0.5, "cold": 11, "rain": 0.35, "speed": -0.02, "look": {"sleeve": "#6b4a30"}}}
+		{"id": "fur_coat", "name": "털가죽 외투", "category": "wear", "max_stack": 1, "durability": 220, "weight": 3.0, "color": "#6b4a30", "wear": {"slot": "body", "covers": {"hands": 0.6, "legs": 0.3}, "protect": {"claw": 0.32, "blunt": 0.25, "blast": 0.12, "acid": 0.15}, "guard": 0.5, "cold": 11, "rain": 0.35, "speed": -0.02, "look": {"sleeve": "#6b4a30"}}},
+		{"id": "fuel", "name": "연료", "category": "resource", "max_stack": 50, "weight": 0.7, "color": "#b5342a"},
+		{"id": "car_tire", "name": "타이어", "category": "resource", "max_stack": 4, "weight": 9.0, "color": "#2b2c2e"},
+		{"id": "engine_parts", "name": "엔진 부품", "category": "resource", "max_stack": 4, "weight": 8.0, "color": "#7f868a"},
+		{"id": "car_battery", "name": "자동차 배터리", "category": "resource", "max_stack": 2, "weight": 12.0, "color": "#33424f"}
 	]
 }

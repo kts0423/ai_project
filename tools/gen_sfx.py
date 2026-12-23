@@ -1045,6 +1045,73 @@ def brush():
 V67_SOUNDS = {"brush": brush}
 
 
+def car_engine():
+    """자동차 엔진(반복): 초당 폭발 수를 기본음으로 한 배음들에 거친 숨과 흡기 소리. 음높이는 게임에서 속도에 맞춘다."""
+    d = 2.25
+    t = t_axis(d)
+    out = np.zeros_like(t)
+    for k, a in ((1, 0.55), (2, 1.0), (3, 0.42), (4, 0.6), (5, 0.2), (6, 0.32), (8, 0.18), (11, 0.08)):
+        out += a * np.sin(2 * np.pi * 34 * k * t + k * 1.7) * (1.0 + 0.12 * np.sin(2 * np.pi * 8.5 * t + k))
+    pulse = 0.5 + 0.5 * np.sin(2 * np.pi * 68 * t)
+    breath = normalize(fft_filter(noise(d), 120, 900)) * pulse ** 2
+    hiss = normalize(fft_filter(noise(d), 1500, 4200))
+    return make_loop(np.tanh(normalize(out) * 1.6) * 0.8 + breath * 0.4 + hiss * 0.05)
+
+
+def car_start():
+    """시동: 시동 모터가 세 번 힘겹게 돌다가 엔진이 붙는다."""
+    d = 1.5
+    t = t_axis(d)
+    crank = (0.6 + 0.4 * np.sin(2 * np.pi * 6.5 * t)) * (t < 0.72)
+    motor = (saw(118 + 26 * np.sin(2 * np.pi * 6.5 * t), d) * 0.5 + fft_filter(noise(d), 500, 2500) * 0.6) * crank
+    k = np.clip(t - 0.7, 0, None)
+    f = 34 + 52 * np.exp(-k * 3.2)
+    catch = np.tanh(sum(sine(f * h, d) / h ** 0.6 for h in (1, 2, 3, 4, 6)) * 0.9) * (1 - np.exp(-k * 30)) * np.exp(-k * 1.6)
+    return fft_filter(motor, 90, 3200) * 0.7 + catch + fft_filter(noise(d), 100, 700) * catch ** 2
+
+
+def car_stop():
+    """연료가 떨어져 엔진이 푸드덕거리며 꺼짐."""
+    d = 1.1
+    t = t_axis(d)
+    f = 60 * np.exp(-t * 1.9) + 8
+    beat = 0.5 + 0.5 * np.sign(np.sin(2 * np.pi * np.cumsum(f * 0.28) / SR))
+    return np.tanh(sum(sine(f * h, d) / h for h in (1, 2, 3, 4)) * 1.2) * beat * np.exp(-t * 1.8) + fft_filter(noise(d), 80, 500) * beat * np.exp(-t * 2.5) * 0.5
+
+
+def car_horn():
+    """경적: 두 음을 함께 울리는 나팔."""
+    d = 0.75
+    tone = np.tanh(saw(392.0, d) * 1.4) + np.tanh(saw(494.0, d) * 1.4)
+    return fft_filter(tone, 300, 3000) * env_ar(d, 0.015, 0.1)
+
+
+def car_crash():
+    """차가 부딪힘: 둔한 충격, 찌그러지는 철판, 흩어지는 유리."""
+    d = 1.2
+    t = t_axis(d)
+    thud = sine(70 * np.exp(-t * 9) + 32, d) * env_exp(d, 0.12)
+    sheet = fft_filter(noise(d), 250, 2600) * env_exp(d, 0.16)
+    ring = decaying_partials([310, 523, 887, 1340, 2110], [0.2, 0.16, 0.12, 0.09, 0.07], d, [1, 0.8, 0.7, 0.5, 0.4]) * 0.25
+    glass = np.zeros_like(t)
+    for i in range(16):
+        at = 0.06 + rng.uniform(0, 0.55)
+        k = np.clip(t - at, 0, None)
+        glass += np.sin(2 * np.pi * rng.uniform(3200, 7200) * k) * np.exp(-k * 55) * (t >= at) * rng.uniform(0.2, 1.0)
+    return thud * 1.3 + sheet + ring + glass * 0.22
+
+
+def car_hit():
+    """차 앞이 몸을 받음."""
+    d = 0.45
+    t = t_axis(d)
+    return sine(95 * np.exp(-t * 14) + 40, d) * env_exp(d, 0.09) * 1.4 + fft_filter(noise(d), 200, 1400) * env_exp(d, 0.05) + decaying_partials([260, 430], [0.08, 0.06], d) * 0.2
+
+
+V71_LOOPS = {"car_engine": car_engine}
+V71_SOUNDS = {"car_start": car_start, "car_stop": car_stop, "car_horn": car_horn, "car_crash": car_crash, "car_hit": car_hit}
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     for name, fn in SOUNDS.items():
@@ -1088,6 +1155,10 @@ def main():
     for name, fn in V62_SOUNDS.items():
         write(name, fn())
     for name, fn in V67_SOUNDS.items():
+        write(name, fn())
+    for name, fn in V71_LOOPS.items():
+        write(name, fn(), peak=0.6, loop=True)
+    for name, fn in V71_SOUNDS.items():
         write(name, fn())
     total = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT) if f.endswith(".wav"))
     print("wrote %d sounds, %.1f KB" % (len(SOUNDS) + len(LOOPS) + len(WEAPON_SOUNDS) + len(WEAPON2_SOUNDS) + len(SPECIAL_SOUNDS), total / 1024))

@@ -3,7 +3,7 @@
 	"rates": {"plant": 0.6, "outpost": 0.4},
 	"noise": 30.0,
 	"materials": ["metal_plate", "scrap_metal", "copper_wire", "cloth", "leather", "wood", "stone", "gunpowder"],
-	"skip": ["bandage", "splint", "first_aid_kit", "gunpowder", "stone_arrow", "iron_arrow", "ammo", "wood_club", "building_plan", "hammer", "paint_brush", "stone_axe", "stone_pickaxe", "bow"],
+	"skip": ["bandage", "splint", "first_aid_kit", "gunpowder", "stone_arrow", "iron_arrow", "fuel", "ammo", "wood_club", "building_plan", "hammer", "paint_brush", "stone_axe", "stone_pickaxe", "bow"],
 	"items": {
 		"gear": {"scrap_metal": 4},
 		"paint_can": {"scrap_metal": 3},

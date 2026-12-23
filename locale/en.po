@@ -2829,6 +2829,9 @@ msgid "차가 망가졌습니다. 보닛에서 철판으로 고치세요"
 msgstr "The vehicle is wrecked. Patch it with metal plates at the hood"
 
 #: game/vehicles/vehicle.gd:299
+msgid "달리는 중입니다. 뛰어내리려면 한 번 더 누르세요"
+msgstr "Still moving. Press again to jump out"
+
 msgid "엔진이 물에 잠겼습니다"
 msgstr "The engine is flooded"
 

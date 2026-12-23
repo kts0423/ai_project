@@ -249,9 +249,9 @@ func test_sleep_on_bed_skips_time() -> void:
 	var p0 := gm.progress
 	assert_true(bed.get_interaction_prompt().contains("잠자기"))
 	WorldTime.day = 2
-	WorldTime.set_hour(22.0)
+	WorldTime.set_hour(23.5)
 	var st := player.stats
-	st.fatigue = 80.0
+	st.fatigue = 90.0
 	st.infection = 10.0
 	var h0 := st.hunger
 	var t0 := st.thirst
@@ -259,12 +259,12 @@ func test_sleep_on_bed_skips_time() -> void:
 	var r := GameCommands.request_sleep(player, bed)
 	assert_true(r["slept"])
 	assert_eq(r["reason"], "rested")
-	var sec := 80.0 / float(fc["sleep_recover_per_sec"])
+	var sec := 90.0 / float(fc["sleep_recover_per_sec"])
 	var hours := sec * 24.0 / float(WorldTime.cfg["time"]["day_length_sec"])
-	assert_almost(float(r["hours"]), hours, 0.05, "피로 80이 풀릴 때까지")
+	assert_almost(float(r["hours"]), hours, 0.05, "피로 90이 풀릴 때까지")
 	assert_eq(st.fatigue, 0.0)
 	assert_eq(WorldTime.day, 3, "자정을 넘김")
-	assert_almost(WorldTime.hour, fmod(22.0 + hours, 24.0), 0.05)
+	assert_almost(WorldTime.hour, fmod(23.5 + hours, 24.0), 0.05)
 	assert_almost(st.hunger, h0 - sec * float(st.cfg["hunger"]["decay_per_sec"]) * float(fc["sleep_hunger_multiplier"]), 0.1, "자는 동안 허기는 천천히")
 	assert_almost(st.thirst, t0 - sec * float(st.cfg["thirst"]["decay_per_sec"]) * float(fc["sleep_thirst_multiplier"]), 0.1)
 	assert_almost(st.infection, 10.0 + sec * float(st.cfg["infection"]["growth_per_sec"]), 0.1, "감염은 자는 동안에도 진행")
@@ -272,9 +272,27 @@ func test_sleep_on_bed_skips_time() -> void:
 	assert_true(_noted("잤습니다"))
 
 
+func test_sleep_lasts_until_morning() -> void:
+	var bed := _place("bed", Vector3(0, 0, -2))
+	await physics_frames(2)
+	WorldTime.day = 1
+	WorldTime.set_hour(21.0)
+	player.stats.fatigue = 50.0  # 네 시간이면 다 풀린다
+	var r := GameCommands.request_sleep(player, bed)
+	assert_eq(r["reason"], "rested")
+	assert_false(WorldTime.is_night(), "한밤중에 깨우지 않음")
+	assert_almost(WorldTime.hour, float(WorldTime.cfg["time"]["night_end_hour"]), 0.1, "날이 밝자마자 깸")
+	assert_eq(WorldTime.day, 2)
+	WorldTime.set_hour(2.0)
+	player.stats.fatigue = 5.0
+	assert_true(GameCommands.request_sleep(player, bed)["slept"], "졸리지 않아도 밤은 넘길 수 있음")
+	assert_false(WorldTime.is_night())
+
+
 func test_sleep_refused() -> void:
 	var bed := _place("bed", Vector3(0, 0, -2))
 	await physics_frames(2)
+	WorldTime.set_hour(12.0)
 	var h0 := WorldTime.hour
 	player.stats.fatigue = 10.0
 	var r := GameCommands.request_sleep(player, bed)

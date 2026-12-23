@@ -14,6 +14,8 @@ const ZOMBIE_NEAR := 9.0
 const GIVE_UP_SEC := 14.0
 const ANGRY_SEC := 20.0
 const SATED_SEC := 240.0
+const PACK_BROKEN_SEC := 60.0
+const CIRCLE := 4.2  # 차례를 기다리는 늑대가 도는 거리
 
 var state := State.INACTIVE
 var model_id := ""
@@ -51,6 +53,7 @@ var _stuck := 0.0
 var _howled := false
 var _laid := false
 var _was_after_player := false
+var _company := 0  # 함께 덤빈 무리의 수
 var _attack_left := 0.0
 var _bite_left := -1.0
 var _dodge_left := 0.0
@@ -117,6 +120,7 @@ func activate(p_type: String, pos: Vector3, p_herd := 0, seed_value := 0, p_mode
 	_shy = 0.0
 	_sated = _rng.randf_range(20.0, SATED_SEC)
 	_howled = false
+	_company = 0
 	_attack_left = 0.0
 	_bite_left = -1.0
 	_dodge_left = 0.0
@@ -299,6 +303,8 @@ func _on_wounded(_amount: float, source: Node3D) -> void:
 	var from := source.global_position if source != null else global_position - _hit_dir() * 3.0
 	if not is_predator() or not source is Node3D or source is StructurePiece or health < max_health * float(cfg.get("flee_health", 0.0)):
 		flee(from, 9.0)
+		if is_predator():
+			_shake_pack()
 		return
 	_angry = ANGRY_SEC
 	_shy = 0.0
@@ -321,6 +327,7 @@ func _die() -> void:
 	collision_mask = LAYER_WORLD | LAYER_STRUCTURE
 	_hitbox.set_layers(false, true)
 	everyone.erase(self)
+	_shake_pack()
 	corpse_left = float(AnimalDB.cfg()["butcher"]["corpse_sec"])
 	_hitbox.position = Vector3(0, float(cfg["hit"]["radius"]) * 1.2, 0)
 	_laid = false
@@ -329,6 +336,21 @@ func _die() -> void:
 	_oneshot = ""
 	_start_oneshot("death")
 	_drop_arrows()
+
+
+## 무리의 절반이 쓰러지거나 크게 다쳐 달아나면 남은 늑대도 겁을 먹고 한동안 덤비지 않는다. 함께 덤빈 수(_company) 기준.
+func _shake_pack() -> void:
+	if not (cfg.get("attack", {}) as Dictionary).has("together"):
+		return
+	var most := _company
+	var left: Array[Animal] = []
+	for a in pack():
+		most = maxi(most, a._company)
+		if a != self and a.state == State.HUNT and a._was_after_player:
+			left.append(a)
+	if left.size() * 2 <= most:
+		for a in left:
+			a.back_off(global_position, PACK_BROKEN_SEC)
 
 
 ## 다 쓰러지면 판정을 실제로 누운 몸통에 맞춘다(옆으로 넘어가 발 자리에서 비껴 있다).
@@ -595,6 +617,7 @@ func _hunt(target: Node3D) -> void:
 	prey = target
 	if state != State.HUNT:
 		_set_state(State.HUNT)
+		_company = maxi(_company, pack().size())
 		_goal = target.global_position
 		nav.set_target(_goal)
 		_voice("angry")
@@ -895,6 +918,9 @@ func _attack(delta: float) -> void:
 	if _dodge_left > 0.0:
 		_dodge_left -= delta
 		return
+	if reach < CIRCLE + 1.0 and _waits_turn():
+		_circle()
+		return
 	if reach > float(a["range"]):
 		if reach < float(a["range"]) + 0.5 and _attack_left > 0.0:
 			_speed *= 0.4
@@ -907,6 +933,28 @@ func _attack(delta: float) -> void:
 		_oneshot = ""
 		_start_oneshot("attack")
 		Sfx.play(str(a["sound"]), global_position + Vector3.UP * float(cfg["eye"]))
+
+
+## 무리가 한 사람을 한꺼번에 물지 않는다: attack.together마리까지만 붙고, 나머지는 둘레를 돌며 차례를 기다린다.
+func _waits_turn() -> bool:
+	var most := int(cfg["attack"].get("together", 0))
+	if most <= 0 or not (prey is Player or (prey is Animal and (prey as Animal).is_ridden())):
+		return false
+	var mine := prey.global_position.distance_squared_to(global_position)
+	var ahead := 0
+	for a in pack():
+		if a != self and a.state == State.HUNT and a.prey == prey and a._dodge_left <= 0.0 and (a._bite_left >= 0.0 or a.global_position.distance_squared_to(prey.global_position) < mine):
+			ahead += 1
+	return ahead >= most
+
+
+func _circle() -> void:
+	_dodge_left = _rng.randf_range(0.6, 1.1)
+	var out := global_position - prey.global_position
+	out.y = 0.0
+	out = out.normalized() if out.length() > 0.1 else Vector3.FORWARD
+	_goal = _ground(prey.global_position + out.rotated(Vector3.UP, _rng.randf_range(0.5, 1.0) * (1.0 if get_instance_id() % 2 == 0 else -1.0)) * CIRCLE)
+	nav.set_target(_goal)
 
 
 func _bite(target: Node3D) -> void:

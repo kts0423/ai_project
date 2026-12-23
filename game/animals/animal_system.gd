@@ -200,6 +200,8 @@ func spawn_group(type: String, at: Vector3) -> int:
 	var n := mini(_rng.randi_range(int(s["group"][0]), int(s["group"][1])), int(s["max"]) - _wild_count(type))
 	if type == "wolf" and WorldTime.is_night():
 		n = mini(maxi(n, 3), int(s["max"]) - _wild_count(type))
+	if s.has("early") and WorldTime.day <= int(s["early"][0]):  # 창 하나로 다니는 첫 며칠에는 작은 무리만
+		n = mini(n, int(s["early"][1]))
 	_wait[type] = float(s["every"]) * _rng.randf_range(0.7, 1.3)
 	_next_herd += 1
 	for i in n:

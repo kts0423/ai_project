@@ -309,6 +309,41 @@ func test_harbor_launch_ride_and_reload() -> void:
 	assert_true(player.driving is Boat, "탄 채로 이어짐")
 
 
+func test_repaired_harbor_boat_floats_where_you_can_step_aboard() -> void:
+	_open()
+	for f: Dictionary in cm.gen.places():
+		if f["kind"] != "harbor":
+			continue
+		var x: Transform3D = f["xform"]
+		await _go(x * Vector3(6.0, 1.0, -4.0))
+		var at := x * Vector3(7.6, 0.0, -7.4)
+		at.y = cm.gen.height(at.x, at.z) + 0.1
+		var b := sys.add_vehicle("boat_motor", Transform3D(x.basis, at)) as Boat
+		b.parts = (b.def["parts"] as Dictionary).duplicate()
+		var t := Time.get_ticks_usec()
+		assert_true(b.recover(), "띄울 물")
+		print("%s: %.1fm 옮김, %.1fms" % [f["name"], Vector2(b.global_position.x - at.x, b.global_position.z - at.z).length(), (Time.get_ticks_usec() - t) / 1000.0])
+		assert_true(b._footing() != Vector3.INF, "헤엄치지 않고 타는 자리 %s" % str(x.affine_inverse() * b.global_position))
+		var ahead := b.global_position + b.global_transform.basis.z * 6.0
+		assert_gt(cm.gen.water_depth(ahead.x, ahead.z), 0.7, "뱃머리가 트인 물 쪽")
+		b.queue_free()
+		await process_frames(2)
+
+
+func test_wandering_zombies_stay_off_islets() -> void:
+	_open()
+	var f := _place("castaway")
+	var at := Vector3(f["center"].x, 0, f["center"].y)
+	at.y = cm.gen.height(at.x, at.z) + 1.0
+	await _go(at)
+	await physics_frames(30)
+	var spawner: ZombieSpawner = world.get_node("ZombieSpawner")
+	spawner.hard_cap = 10
+	for k in 20:
+		assert_true(spawner.try_spawn_near(at) == null, "떠도는 좀비는 작은 섬에 생기지 않음")
+	assert_true(spawner.try_spawn_ring(at, 6.0, 20.0, "walker") != null, "정한 종류(섬에 자리 잡은 좀비·불러온 좀비)는 생김")
+
+
 func test_flotsam_drifts_in_deep_water_and_stays_looted() -> void:
 	_open()
 	var g := cm.gen

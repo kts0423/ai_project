@@ -173,8 +173,14 @@ func try_spawn_ring(center: Vector3, r_min: float, r_max: float, type := "") -> 
 			continue
 		if cm != null and SafeZone.covers(cm.gen, p):  # 거점 안에서는 생기지 않는다
 			continue
+		if type.is_empty() and cm != null and _on_islet(cm.gen, p):  # 떠도는 좀비는 앞바다의 작은 섬까지 오지 못한다(섬에 자리 잡은 좀비만 있다)
+			continue
 		return spawn(type if not type.is_empty() else ZombieDB.pick_weighted(_rng, WorldTime.is_night()), p + Vector3.UP * 0.05)
 	return null
+
+
+static func _on_islet(gen: TerrainGen, p: Vector3) -> bool:
+	return gen.island != null and not gen.island.islet_at(p.x, p.z).is_empty()
 
 
 ## cand에서 가장 가까운 걸을 수 있는 점. 지도 전체를 훑으면 한 번에 0.5ms라서, 그 점이 든 청크만 본다.

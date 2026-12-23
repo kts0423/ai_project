@@ -5,9 +5,11 @@ extends Vehicle
 
 const AFLOAT := 0.5  # 떠 있을 때 깊이의 이 비율만큼도 잠기지 않으면 뭍에 있는 것(물결 때문에 여유를 둠)
 const LAUNCH_REACH := 60.0
+const LAUNCH_BESIDE := 30.0  # 띄울 물을 찾은 뒤에도 이만큼 더 멀리까지 걸어서 탈 수 있는 자리를 찾는다
 const STEP_UP := 2.4  # 배에서 한 번에 올라설 수 있는 높이(선착장)
 const WADE_IN := 0.9  # 내릴 때 발이 닿는 것으로 보는 물 깊이
 
+var _swim_at := Vector3.INF
 var _splash_left := 0.0
 var _edge_told := false
 var _paddle := 0.0
@@ -119,16 +121,24 @@ func _board_sound() -> void:
 
 ## 내려설 곳: 둘레의 선착장·바닷가 가운데 가까운 곳, 없으면 배 옆의 물.
 func _landing(p: Player) -> Vector3:
+	var stand := _footing(p.get_rid())
+	if stand != Vector3.INF:
+		return stand
+	return _swim_at if _swim_at != Vector3.INF else global_position + Vector3.UP * 1.0
+
+
+## 배 옆에서 발이 닿는 자리(선착장·바닷가·얕은 물). 없으면 INF이고, 헤엄칠 자리를 _swim_at에 적는다.
+func _footing(who := RID()) -> Vector3:
+	_swim_at = Vector3.INF
 	var space := get_world_3d().direct_space_state
 	var shape := CapsuleShape3D.new()
 	shape.radius = 0.32
 	shape.height = 1.7
-	var skip: Array[RID] = [get_rid(), p.get_rid()]
+	var skip: Array[RID] = [get_rid(), who]
 	var top := eye_point() + Vector3.UP * (STEP_UP - 0.6)
 	var hx := float(def["hull"][0][3]) * 0.5
 	var nose := float(def["float"][1])
 	var tail := float(def["float"][2])
-	var swim := Vector3.INF
 	for out: float in [0.7, 1.3, 2.0]:
 		for off: Vector3 in [Vector3(hx + out, 0, 0.0), Vector3(-hx - out, 0, 0.0), Vector3(hx + out, 0, nose), Vector3(-hx - out, 0, nose), Vector3(0, 0, nose + 0.9 + out), Vector3(hx + out, 0, tail), Vector3(-hx - out, 0, tail), Vector3(0, 0, tail - 0.8 - out)]:
 			var at := global_transform * off
@@ -141,8 +151,8 @@ func _landing(p: Player) -> Vector3:
 			var down := space.intersect_ray(PhysicsRayQueryParameters3D.create(over, over + Vector3.DOWN * 9.0, VehicleDrive.MASK, skip))
 			var floor_y: float = (down["position"] as Vector3).y if not down.is_empty() else -INF
 			if floor_y < level - WADE_IN or down.is_empty():
-				if swim == Vector3.INF and level > -INF:
-					swim = Vector3(at.x, level - WaterSense.FLOAT_DEPTH, at.z)
+				if _swim_at == Vector3.INF and level > -INF:
+					_swim_at = Vector3(at.x, level - WaterSense.FLOAT_DEPTH, at.z)
 				continue
 			if (down["normal"] as Vector3).y < 0.7:
 				continue
@@ -151,10 +161,10 @@ func _landing(p: Player) -> Vector3:
 			q.shape = shape
 			q.transform = Transform3D(Basis.IDENTITY, stand + Vector3.UP * 0.95)
 			q.collision_mask = VehicleDrive.MASK
-			q.exclude = [p.get_rid()]
+			q.exclude = [who]
 			if space.intersect_shape(q, 1).is_empty():
 				return stand
-	return swim if swim != Vector3.INF else global_position + Vector3.UP * 1.0
+	return Vector3.INF
 
 
 # ---------------------------------------------------------------- 물 위에서
@@ -213,16 +223,40 @@ func recover() -> bool:
 		place_at(Vector3(global_position.x, d.surface(global_position.x, global_position.z) - float(def["draft"]), global_position.z), y)
 		return true
 	var here := global_position
-	for ring in int(LAUNCH_REACH / 2.0):
-		var r := ring * 2.0
-		for k in (1 if ring == 0 else 16):
+	var first := Transform3D()
+	var limit := LAUNCH_REACH
+	var r := 0.0
+	while r < limit:
+		for k in (1 if r == 0.0 else 16):
 			var a := TAU * k / 16.0
-			var at := Vector3(here.x + cos(a) * r, 0, here.z + sin(a) * r)
-			if VehicleSystem.boat_fits(self, kind, at, y, [get_rid()]):
+			for turn: float in [0.0, PI * 0.5]:
+				var at := Vector3(here.x + cos(a) * r, 0, here.z + sin(a) * r)
+				if not VehicleSystem.boat_fits(self, kind, at, y + turn, [get_rid()]):
+					continue
 				at.y = d.surface(at.x, at.z) - float(def["draft"])
-				place_at(at, y)
-				return true
-	return false
+				place_at(at, _seaward(at, y + turn))
+				if _footing() != Vector3.INF:
+					return true
+				if limit == LAUNCH_REACH and first == Transform3D():
+					first = Transform3D(Basis(Vector3.UP, y + turn), at)
+					limit = minf(r + LAUNCH_BESIDE, LAUNCH_REACH)
+		r += 2.0
+	if first == Transform3D():
+		return false
+	place_at(first.origin, _seaward(first.origin, first.basis.get_euler().y))
+	return true
+
+
+## 뱃머리를 앞뒤 가운데 트인 물 쪽으로 돌린 방향. 타자마자 뭍이나 선착장을 들이받지 않게 한다.
+func _seaward(at: Vector3, y: float) -> float:
+	var open: Array[int] = [0, 0]
+	for side in 2:
+		var ahead := Basis(Vector3.UP, y + PI * side + PI).z
+		for step in 5:
+			if not VehicleSystem.boat_fits(self, kind, at + ahead * (step + 1) * 4.0, y, [get_rid()]):
+				break
+			open[side] += 1
+	return y + PI if open[1] > open[0] else y
 
 
 # ---------------------------------------------------------------- 소리와 물보라

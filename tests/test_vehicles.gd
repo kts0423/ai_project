@@ -169,6 +169,27 @@ func test_every_vehicle_reaches_speed_stops_and_turns() -> void:
 		v.free()
 
 
+func test_leaving_a_fast_car_asks_first() -> void:
+	await _arena()
+	var v := _car("car_pickup", Vector3(0, 0.05, -60))
+	await _get_in(v)
+	await _hold(Vector2(0, 1), 4.0)
+	assert_gt(v.linear_velocity.length(), Vehicle.EXIT_SAFE_SPEED)
+	var hp := player.stats.health
+	assert_true(player.try_interact())
+	assert_eq(player.driving, v, "빠를 때 한 번은 알리기만")
+	assert_true(player.try_interact())
+	assert_eq(player.driving, null, "곧 한 번 더 누르면 뛰어내림")
+	assert_lt(player.stats.health, hp, "그 대신 다침")
+	player.stats.health = hp
+	player.stats.fractures.clear()
+	await physics_frames(200)
+	await _get_in(v)
+	player.try_interact()
+	assert_eq(player.driving, null, "서 있으면 바로 내림")
+	assert_almost(player.stats.health, hp, 0.5)
+
+
 func test_hard_turn_at_top_speed_does_not_roll_over() -> void:
 	await _arena([], 700.0)
 	for kind: String in VehicleDB.kinds():

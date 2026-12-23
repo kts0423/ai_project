@@ -1526,7 +1526,7 @@ func set_home_bed(player: Node, piece: StructurePiece) -> void:
 		EventBus.notification.emit(L.t("이제 쓰러지면 이 침대에서 일어납니다"))
 
 
-## 침대에서 잔다: 피로가 다 풀릴 때까지(최대 sleep_max_sec) 시간을 건너뛴다. 그동안 기계도 돌아가고,
+## 침대에서 잔다: 피로가 다 풀리고 밤이 지날 때까지(최대 sleep_max_sec) 시간을 건너뛴다. 그동안 기계도 돌아가고,
 ## 허기·갈증은 천천히 줄고 감염은 그대로 진행한다. 습격 시각이 되거나 몸이 나빠지면 깬다.
 ## 결과: slept(잤는지), hours(잔 게임 시간), reason(rested·max·raid·hurt·died 또는 못 잔 이유).
 func request_sleep(player: Node, piece: Node) -> Dictionary:
@@ -1578,7 +1578,7 @@ func request_sleep(player: Node, piece: Node) -> Dictionary:
 		if st.dead:
 			reason = "died"
 			break
-		if st.fatigue <= 0.0:
+		if st.fatigue <= 0.0 and not WorldTime.is_night():  # 다 쉬었어도 한밤중에 깨우지 않는다
 			reason = "rested"
 			break
 		if st.health < wake_hp and st.health < start_hp:
@@ -1608,7 +1608,7 @@ func request_sleep(player: Node, piece: Node) -> Dictionary:
 ## 지금 잘 수 없는 이유(없으면 ""): not_tired, raid, rescue, zombies, scientists, animals.
 func sleep_blocker(player: Node) -> String:
 	var st: SurvivalStats = player.stats
-	if st.fatigue < float(st.cfg["fatigue"]["sleep_need_min"]):
+	if st.fatigue < float(st.cfg["fatigue"]["sleep_need_min"]) and not WorldTime.is_night():
 		return "not_tired"
 	var rd := get_tree().get_first_node_in_group("raid_director") as RaidDirector
 	if rd != null and rd.active:

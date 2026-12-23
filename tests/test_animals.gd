@@ -179,6 +179,60 @@ func test_wolf_pack_hunts_and_bites_together() -> void:
 	assert_gt(hurt[0], 1, "물려서 다침")
 
 
+## 네 마리가 덤벼도 한 번에 붙는 것은 둘까지: 나머지는 둘레를 돌고, 다가온 차례에는 저마다 문다.
+func test_big_wolf_pack_takes_turns() -> void:
+	await _arena([], Vector3(0, 0.1, 18))
+	get_tree().physics_frame.connect(_heal)
+	var wolves: Array[Animal] = []
+	for i in 4:
+		wolves.append(_animal("wolf", Vector3(-3 + i * 2, 0.1, 0), 7))
+		_face_player(wolves[i])
+	var most := int(AnimalDB.get_type("wolf")["attack"]["together"])
+	assert_gt(await _until(func() -> bool: return wolves.any(func(w: Animal) -> bool: return w.bites > 0), 14.0), -0.5, "덤빔")
+	var crowd := 0
+	for i in 900:
+		await get_tree().physics_frame
+		crowd = maxi(crowd, wolves.filter(func(w: Animal) -> bool: return w._bite_left >= 0.0).size())
+	assert_true(crowd >= 1 and crowd <= most, "한꺼번에 무는 수 %d" % crowd)
+	var bites := wolves.reduce(func(n: int, w: Animal) -> int: return n + w.bites, 0) as int
+	assert_gt(bites, 8, "여전히 위험함: 15초에 %d번" % bites)
+	assert_lt(bites, 26, "넷이 쉬지 않고 물 때보다 덜함: %d번" % bites)
+
+
+func test_half_a_wolf_pack_down_scares_the_rest() -> void:
+	await _arena([], Vector3(0, 0.1, 18))
+	get_tree().physics_frame.connect(_heal)
+	var wolves: Array[Animal] = []
+	for i in 4:
+		wolves.append(_animal("wolf", Vector3(-3 + i * 2, 0.1, 0), 7))
+	for w in wolves:
+		w._hunt(player)
+	await physics_frames(5)
+	wolves[0].take_damage(1000.0, player)
+	assert_eq(wolves[3].state, Animal.State.HUNT, "하나 쓰러진 것으로는 물러서지 않음")
+	wolves[1].take_damage(wolves[1].max_health * 0.85, player)
+	assert_eq(wolves[1].state, Animal.State.FLEE)
+	for w: Animal in [wolves[2], wolves[3]]:
+		assert_eq(w.state, Animal.State.FLEE, "절반을 잃으면 함께 달아남")
+	player.global_position = Vector3(0, 0.1, 10)
+	await physics_frames(600)
+	assert_true(wolves[2].state != Animal.State.HUNT and wolves[3].state != Animal.State.HUNT, "한동안 다시 덤비지 않음")
+
+
+func test_early_wolf_packs_are_small() -> void:
+	await _arena([], Vector3(0, 0.1, 18))
+	var early: Array = AnimalDB.get_type("wolf")["spawn"]["early"]
+	var most := {}
+	for day: int in [int(early[0]), int(early[0]) + 1]:
+		WorldTime.day = day
+		for i in 30:
+			most[day] = maxi(int(most.get(day, 0)), sys.spawn_group("wolf", Vector3(0, 0.1, 0)))
+			for a in sys.active("wolf"):
+				a.deactivate()
+	assert_eq(most[int(early[0])], int(early[1]), "첫 며칠은 작은 무리")
+	assert_eq(most[int(early[0]) + 1], 4, "그 뒤에는 제 크기")
+
+
 func test_lone_wolf_keeps_away_by_day_but_not_at_night() -> void:
 	await _arena([], Vector3(0, 0.1, 18))
 	var w := _animal("wolf", Vector3(0, 0.1, 0))

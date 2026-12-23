@@ -102,6 +102,8 @@ var ladder := LadderClimb.new()  ## 사다리 오르내리기
 var flashlight: Flashlight
 var mount: Animal  ## 타고 있는 말
 var driving: Vehicle  ## 몰고 있는 차나 배
+const JUMP_CONFIRM_MS := 2000
+var _jump_asked := -JUMP_CONFIRM_MS
 var fishing := Fishing.new()
 var riding: MetroSystem  ## 몰고 있는 열차(조작대를 잡은 동안 제자리에 서 있다)
 
@@ -708,11 +710,11 @@ func try_interact() -> bool:
 		mount.ride.dismount()
 		return true
 	if in_cab():
-		driving.leave()
+		_step_out()
 		return true
 	var target := get_focused()
 	if target == null and driving != null:
-		driving.leave()
+		_step_out()
 		return true
 	if target == null:
 		return false
@@ -720,6 +722,17 @@ func try_interact() -> bool:
 	interact_ray.force_raycast_update()
 	_update_focus()
 	return true
+
+
+## 차나 배에서 내린다. 다칠 만큼 빠르게 달리는 중이면 먼저 알리고, 곧 한 번 더 눌러야 뛰어내린다.
+func _step_out() -> void:
+	var now := Time.get_ticks_msec()
+	if driving.linear_velocity.length() > Vehicle.EXIT_SAFE_SPEED and now - _jump_asked > JUMP_CONFIRM_MS:
+		_jump_asked = now
+		EventBus.notification.emit(L.t("달리는 중입니다. 뛰어내리려면 한 번 더 누르세요"))
+		return
+	_jump_asked = -JUMP_CONFIRM_MS
+	driving.leave()
 
 
 ## 공격 버튼: 총이면 사격(결과는 request_shoot), 아니면 근접 공격(결과 Dictionary(attacked, hit, target, damage)).

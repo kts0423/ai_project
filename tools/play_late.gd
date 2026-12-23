@@ -475,7 +475,14 @@ func fish(water: Vector3, casts: int) -> void:
 	var f := p.fishing
 	var got := 0
 	var sec := 0.0
+	var from := p.global_position
 	for c in casts:
+		if _threat(9.0) != null:  # 적이 오면 낚싯대를 놓고 싸운 뒤 다시 던진다
+			await fight()
+			await _care()
+			if p.stats.dead or not await go(from, 1.2, 40.0):
+				return
+			await equip("fishing_rod")
 		look(water)
 		await wait(6)
 		await click()
@@ -490,7 +497,7 @@ func fish(water: Vector3, casts: int) -> void:
 		for i in 3600:
 			await wait(2)
 			sec += 1.0 / 30.0
-			if not f.active():
+			if not f.active() or _threat(7.0) != null:
 				break
 			if f.state == Fishing.BITE and not down:
 				await wait(18)  # 사람이 알아채는 0.3초
@@ -588,7 +595,7 @@ func do_car() -> void:
 		w = await _wreck()
 	await interact_with(w, w.global_transform * Vector3(0, w.size.y * 0.5, 0))
 	await wait(10)
-	var cars := VehicleSystem.find(get_tree()).all()
+	var cars := VehicleSystem.find(get_tree()).all().filter(func(v: Vehicle) -> bool: return not v is Boat and v.is_complete())
 	if cars.is_empty():
 		say("!! 차가 되지 않음, 안내 '%s'" % hud.get_prompt_text())
 		return
@@ -617,6 +624,13 @@ func drive(car: Vehicle) -> void:
 		await wait(240)
 		release_all()
 	say("몰아 봄: %.0fm, 연료 %.1f" % [car.global_position.distance_to(from), car.fuel])
+	for i in 60:  # 세우고 내린다
+		if car.linear_velocity.length() < 1.0:
+			break
+		hold("move_back", car.drive.v > 0.0)
+		hold("move_forward", car.drive.v < 0.0)
+		await wait(5)
+	release_all()
 	await act("interact")
 	await wait(20)
 

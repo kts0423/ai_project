@@ -1,0 +1,18 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/textures/held/steel_diff.jpg" id="1_k7ngo"]
+[ext_resource type="Texture2D" path="res://assets/textures/held/steel_nor.jpg" id="2_cfrta"]
+
+[resource]
+vertex_color_use_as_albedo = true
+vertex_color_is_srgb = true
+albedo_color = Color(2.4, 2.4, 2.4, 1)
+albedo_texture = ExtResource("1_k7ngo")
+metallic = 0.45
+roughness = 0.5
+normal_enabled = true
+normal_texture = ExtResource("2_cfrta")
+uv1_scale = Vector3(4, 4, 4)
+uv1_triplanar = true
+uv1_triplanar_sharpness = 4.0
+texture_filter = 5

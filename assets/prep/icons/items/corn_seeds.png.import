@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://cog0vxcmrte"
+path="res://.godot/imported/corn_seeds.png-b08cf75a07b48d097c02781f27e5624c.image"
+
+[deps]
+
+source_file="res://assets/prep/icons/items/corn_seeds.png"
+dest_files=["res://.godot/imported/corn_seeds.png-b08cf75a07b48d097c02781f27e5624c.image"]
+
+[params]
+

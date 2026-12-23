@@ -45,7 +45,7 @@ def main():
         open(LEDGER, "w", encoding="utf-8", newline="").write(t)
         print("장부 효과음 %d개" % n)
     if any(new.startswith("assets/models/held") for _o, new in jobs):
-        print("장부에 docs/licenses/prep_v81.csv의 held 줄을 옮겨 적을 것(파일 이름이 장부에 있어야 시험 통과)")
+        print("장부에 docs/licenses/prep_v81.csv·prep_v83.csv의 held 줄을 옮겨 적을 것(파일 이름이 장부에 있어야 시험 통과)")
 
 
 if __name__ == "__main__":

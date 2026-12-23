@@ -1,8 +1,8 @@
-## 미리 만든 에셋(assets/models/drop·outer, assets/prep, assets/textures/signs)이 게임 방식으로 읽히는지 확인한다(개발용).
+## 미리 만든 에셋(assets/models/drop·outer·power·farm·gunparts, assets/prep, assets/textures/signs)이 게임 방식으로 읽히는지 확인한다(개발용).
 ## 실행: godot --headless --path . res://tools/check_prep.tscn
 extends Node
 
-const DIRS := {"res://assets/models/drop/": 2000, "res://assets/models/outer/": 1700, "res://assets/prep/held/": 1000}
+const DIRS := {"res://assets/models/drop/": 2000, "res://assets/models/outer/": 1700, "res://assets/models/power/": 1700, "res://assets/models/farm/": 2100, "res://assets/models/gunparts/": 1500, "res://assets/prep/held/": 2200}
 var bad := 0
 
 
@@ -37,6 +37,11 @@ func _ready() -> void:
 		var l := (load("res://assets/models/outer/gate_%s_left.res" % g[0]) as Mesh).get_aabb()
 		var r := (load("res://assets/models/outer/gate_%s_right.res" % g[0]) as Mesh).get_aabb()
 		_ok(absf(-g[1] + minf(l.end.x, 2.36) - (g[1] + r.position.x)) < 0.08, "대문 %s 가운데 틈" % g[0])
+	# 단계가 있는 작물은 자랄수록 커지고, 석궁은 놓은 활과 당긴 활의 시위 자리가 다르다
+	for c: String in ["corn", "tomato", "carrot", "cabbage"]:
+		var young := (load("res://assets/models/farm/%s_grown.res" % c) as Mesh).get_aabb().size
+		_ok((load("res://assets/models/farm/%s_ripe.res" % c) as Mesh).get_aabb().size.y > young.y, c + " 자란 크기")
+	_ok((load("res://assets/models/gunparts/crossbow_bow_2.res") as Mesh).get_aabb().end.z > (load("res://assets/models/gunparts/crossbow_bow_0.res") as Mesh).get_aabb().end.z + 0.2, "석궁 시위 당김")
 	var snd := 0
 	for f in DirAccess.get_files_at("res://assets/prep/sfx/"):
 		if f.ends_with(".wav"):

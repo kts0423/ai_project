@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://brl4nu6o81g10"
+path="res://.godot/imported/bolt_wood.png-ed1f94d01ae9f8cc3a66527d38cb39f8.image"
+
+[deps]
+
+source_file="res://assets/prep/icons/items/bolt_wood.png"
+dest_files=["res://.godot/imported/bolt_wood.png-ed1f94d01ae9f8cc3a66527d38cb39f8.image"]
+
+[params]
+

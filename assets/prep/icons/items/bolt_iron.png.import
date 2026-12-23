@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://cayic68cltf55"
+path="res://.godot/imported/bolt_iron.png-d6ecec74d9547b5ad5caf0bb5938cf1b.image"
+
+[deps]
+
+source_file="res://assets/prep/icons/items/bolt_iron.png"
+dest_files=["res://.godot/imported/bolt_iron.png-d6ecec74d9547b5ad5caf0bb5938cf1b.image"]
+
+[params]
+

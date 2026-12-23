@@ -14,6 +14,10 @@ const LOOKS := {
 	"board": ["held/raw_wood_diff.jpg", "held/raw_wood_nor.jpg", 0.0, 1.55, 0.0, 0.9, false],  # 판자 한 장: 긴 쪽을 따라 결이 흐름(UV)
 	"bark": ["nature/pine_bark_diff_1k.jpg", "nature/pine_bark_nor_gl_1k.jpg", 1.3, 1.9, 0.0, 0.95, false],
 	"stone": ["polyhaven/rustic_stone_wall_02_diff_1k.jpg", "polyhaven/rustic_stone_wall_02_nor.jpg", 1.8, 1.35, 0.0, 0.95, false],
+	"leaf": ["polyhaven/paint_soft.jpg", "polyhaven/paint_nor.jpg", 0.9, 1.12, 0.0, 0.8, true],
+	"gloss": ["polyhaven/paint_soft.jpg", "polyhaven/paint_nor.jpg", 0.9, 1.12, 0.0, 0.38, false],  # 열매·법랑·유리알
+	"soil": ["polyhaven/asphalt_01_diff_1k.jpg", "polyhaven/asphalt_01_nor.jpg", 0.8, 1.9, 0.0, 1.0, false],
+	"gunmetal": ["held/steel_diff.jpg", "held/steel_nor.jpg", 0.25, 2.4, 0.45, 0.5, false],
 }
 
 var _tools := {}  # 재질 이름 -> SurfaceTool

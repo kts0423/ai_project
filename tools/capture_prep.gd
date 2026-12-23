@@ -1,8 +1,8 @@
-## 미리 만든 모델(assets/models/drop·outer, assets/prep/held)을 칸칸이 찍는다(개발용, 게임에 포함 안 됨).
+## 미리 만든 모델(assets/models/drop·outer·power·farm·gunparts, assets/prep/held)을 칸칸이 찍는다(개발용, 게임에 포함 안 됨).
 ## 실행: godot --path . res://tools/capture_prep.tscn -- --out=그림.png [--ids=a,b] [--yaw=-30,150] [--pitch=18] [--tile=300] [--cols=6]
 extends Node
 
-const DIRS := ["res://assets/models/drop/", "res://assets/models/outer/", "res://assets/prep/held/"]
+const DIRS := ["res://assets/models/drop/", "res://assets/models/outer/", "res://assets/models/power/", "res://assets/models/farm/", "res://assets/models/gunparts/", "res://assets/prep/held/"]
 
 var opt := {"out": "/tmp/prep.png", "ids": "", "yaw": "-30,150", "pitch": "18", "tile": "300", "cols": "6"}
 

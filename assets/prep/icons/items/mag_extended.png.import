@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://2ys25tgjnrep"
+path="res://.godot/imported/mag_extended.png-15eb1c4c51ef428db0fe2cad26592e7a.image"
+
+[deps]
+
+source_file="res://assets/prep/icons/items/mag_extended.png"
+dest_files=["res://.godot/imported/mag_extended.png-15eb1c4c51ef428db0fe2cad26592e7a.image"]
+
+[params]
+

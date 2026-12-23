@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://c7ipk2f81rop6"
+path="res://.godot/imported/tomato_soup.png-d1138a99f4f5126014b17027b44cc38e.image"
+
+[deps]
+
+source_file="res://assets/prep/icons/items/tomato_soup.png"
+dest_files=["res://.godot/imported/tomato_soup.png-d1138a99f4f5126014b17027b44cc38e.image"]
+
+[params]
+

@@ -186,6 +186,7 @@ func _set_sky(key: String, value: Variant) -> void:
 ## 설정 "effects"(0 끔 / 1 기본 / 2 높음): 빛 번짐, 구석 그늘(SSAO), 그림자 거리, 땅과 벽의 울퉁불퉁한 빛.
 func _apply_effects() -> void:
 	var level := int(Settings.get_value("effects"))
+	env.adjustment_brightness = float(Settings.get_value("brightness"))
 	env.glow_enabled = level >= 1
 	env.ssao_enabled = level >= 2
 	sun.directional_shadow_max_distance = 90.0 if level >= 2 else 60.0

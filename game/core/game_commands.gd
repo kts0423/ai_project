@@ -886,7 +886,8 @@ func request_equip(player: Node, item_id: String) -> String:
 	return "equipped"
 
 
-func request_craft(player: Node, recipe_id: String) -> bool:
+## times번까지 이어서 만든다(재료나 칸이 떨어지면 거기까지). 하나도 못 만들면 까닭을 알리고 false.
+func request_craft(player: Node, recipe_id: String, times := 1) -> bool:
 	if not _alive(player):
 		return false
 	if not CraftingDB.is_hand_recipe(recipe_id):
@@ -897,13 +898,16 @@ func request_craft(player: Node, recipe_id: String) -> bool:
 	if not CraftingDB.has_inputs(player.inventory, recipe_id):
 		EventBus.notification.emit(L.t("재료가 부족합니다"))
 		return false
-	if not CraftingDB.craft(player.inventory, recipe_id):
+	var made := 0
+	while made < times and CraftingDB.craft(player.inventory, recipe_id):
+		made += 1
+		EventBus.item_crafted.emit(recipe_id)
+	if made == 0:
 		EventBus.notification.emit(L.t("인벤토리 공간이 부족합니다"))
 		return false
-	EventBus.notification.emit(L.t("%s 제작 완료") % CraftingDB.get_display_name(recipe_id))
+	EventBus.notification.emit(L.t("%s 제작 완료") % CraftingDB.get_display_name(recipe_id) + (" ×%d" % made if made > 1 else ""))
 	Sfx.play_ui("craft_done")
 	EventBus.noise_emitted.emit(player.global_position, 3.0)
-	EventBus.item_crafted.emit(recipe_id)
 	return true
 
 

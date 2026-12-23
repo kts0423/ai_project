@@ -83,14 +83,15 @@ func test_craftable_recipes_come_first_and_rows_stay_put() -> void:
 
 
 func test_radial_menu_clears_the_middle() -> void:
+	player.objectives.start_new()
 	player.build.set_active(true)
 	player.build.open_menu()
 	await process_frames(2)
-	for c: Control in [hud._prompt, hud._objective_label, hud._equip_label, hud.hotbar, hud._help]:
+	for c: Control in [hud._prompt, hud._objective_box, hud._equip_label, hud.hotbar, hud._help]:
 		assert_false(c.visible, "메뉴와 겹치지 않게 숨김: " + c.name)
 	player.build.menu.close()
 	await process_frames(2)
-	assert_true(hud.hotbar.visible and hud._prompt.visible and hud._objective_label.visible)
+	assert_true(hud.hotbar.visible and hud._prompt.visible and hud._objective_box.visible)
 
 
 func test_help_breaks_between_items() -> void:

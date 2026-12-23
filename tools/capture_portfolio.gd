@@ -96,7 +96,7 @@ func _want(n: String) -> bool:
 # --- 화면 ---
 
 func _stills() -> void:
-	if _want("base") or _want("yard") or _want("home") or _want("settlers"):
+	if _want("base") or _want("menu") or _want("yard") or _want("home") or _want("settlers"):
 		await _find_site()
 		for step in _plan():
 			_do(step)
@@ -105,6 +105,9 @@ func _stills() -> void:
 	if _want("base"):
 		await _hour(16.4)
 		await _view(Vector3(-4.5, 3.2, 20.0), Vector3(7.6, 2.7, 2.0), "base")
+	if _want("menu"):  # 시작 메뉴 배경(assets/ui/menu_base.jpg): 메뉴가 놓이는 왼쪽을 비우고 집은 오른쪽에
+		await _hour(18.45)
+		await _view(Vector3(-4.5, 2.6, 19.0), Vector3(1.2, 3.6, -1.0), "menu")
 	if _want("yard"):
 		await _hour(10.5)
 		await _view(Vector3(26.6, 4.4, 9.4), Vector3(17.6, 0.7, 1.6), "factory")

@@ -7,12 +7,20 @@ const GAME_ID := "zsgame"
 const SAVE_DIR := "user://saves"
 const QUICK_SLOT := "quicksave"
 const AUTOSAVE_SLOT := "autosave"
+## 플레이어가 이름 붙은 칸에 따로 남긴 저장("save_1" …)과, 다른 판이 덮어쓰기 전에 옮겨 둔 저장("kept_1" …)
+const MANUAL := "save_"
+const KEPT := "kept_"
 ## 시작 메뉴 "이어하기": 다음에 열리는 월드가 이 슬롯을 불러온다
 var pending_load_slot := ""
 ## 시작 메뉴의 "새 게임"으로 들어왔음(월드가 기술 진행·첫 목표를 켠다).
 var pending_new_game := false
 ## 새 게임의 섬 시드(-1이면 기본 섬). 시작 메뉴가 정하고 월드가 만들어질 때 한 번 쓰인다.
 var pending_seed := -1
+## 지금 하는 판의 이름표. 새 게임마다 새로 정해지고 저장에 적혀, 다른 판의 자동 저장을 덮어쓰지 않게 가린다.
+var run_id := ""
+## 이 판에서 지금까지 논 시간(초). 월드가 돌아가는 동안 늘어난다.
+var play_sec := 0.0
+var _info_cache: Dictionary = {}  # 슬롯 -> [파일 시각, 크기, 요약]
 
 
 func get_save_path(slot: String) -> String:
@@ -37,11 +45,14 @@ func build_save_data() -> Dictionary:
 		"version": SAVE_VERSION,
 		"engine": Engine.get_version_info()["string"],
 		"saved_at_unix": int(Time.get_unix_time_from_system()),
+		"run": run_id,
+		"play_sec": roundi(play_sec),
 		"nodes": nodes,
 	}
 
 
 func save_game(slot: String = "quicksave", auto := false) -> Error:
+	_keep_other_run(slot)
 	var err := _write_atomic(get_save_path(slot), JSON.stringify(build_save_data(), "\t"))
 	EventBus.game_saved.emit(slot, err == OK)
 	if err == OK:
@@ -51,24 +62,120 @@ func save_game(slot: String = "quicksave", auto := false) -> Error:
 	return err
 
 
+## 새 게임: 새 이름표와 0부터 세는 시간.
+func begin_run() -> void:
+	run_id = "%d-%d" % [int(Time.get_unix_time_from_system()), randi() % 100000]
+	play_sec = 0.0
+
+
+## 자동·빠른 저장이 다른 판의 저장을 덮어쓰려 하면 그 저장을 "보관" 칸으로 옮겨 둔다.
+## 같은 판의 더 새로운 저장이 다른 칸에 남아 있으면 옮기지 않는다.
+func _keep_other_run(slot: String) -> void:
+	if slot != QUICK_SLOT and slot != AUTOSAVE_SLOT:
+		return
+	var old := info(slot)
+	if not old.get("ok", false) or str(old["run"]).is_empty() or old["run"] == _run_of(run_id, _world_seed()):
+		return
+	for other in slots():
+		if other != slot and info(other).get("run", "") == old["run"] and int(info(other)["at"]) >= int(old["at"]):
+			return
+	DirAccess.copy_absolute(get_save_path(slot), get_save_path(free_slot(KEPT)))
+
+
+func _world_seed() -> int:
+	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
+	return cm.gen.seed_value if cm != null and cm.gen != null else -1
+
+
+## 이름표가 없던 때의 저장은 섬 시드로 판을 가린다.
+static func _run_of(run: String, island_seed: int) -> String:
+	return run if not run.is_empty() or island_seed < 0 else "seed:%d" % island_seed
+
+
+## 아직 안 쓴 칸 이름(prefix = MANUAL 또는 KEPT).
+func free_slot(prefix: String) -> String:
+	var n := 1
+	while has_save("%s%d" % [prefix, n]):
+		n += 1
+	return "%s%d" % [prefix, n]
+
+
+## 플레이어에게 보일 저장 칸들(시험·도구가 만든 다른 이름은 뺀다). 최근 것부터.
+func slots() -> PackedStringArray:
+	var out: Array = []
+	if not DirAccess.dir_exists_absolute(SAVE_DIR):  # 처음 켠 때
+		return PackedStringArray()
+	for f in DirAccess.get_files_at(SAVE_DIR):
+		var s := f.trim_suffix(".json")
+		if f.ends_with(".json") and (s == QUICK_SLOT or s == AUTOSAVE_SLOT or s.begins_with(MANUAL) or s.begins_with(KEPT)):
+			out.append(s)
+	out.sort_custom(func(a: String, b: String) -> bool:
+		var ta := int(info(a).get("at", 0))
+		var tb := int(info(b).get("at", 0))
+		return ta > tb or (ta == tb and a > b))
+	return PackedStringArray(out)
+
+
+## 저장 칸의 이름.
+static func slot_name(slot: String) -> String:
+	if slot == QUICK_SLOT:
+		return L.t("빠른 저장")
+	if slot == AUTOSAVE_SLOT:
+		return L.t("자동 저장")
+	if slot.begins_with(KEPT):
+		return L.t("이전 게임 %s") % slot.trim_prefix(KEPT)
+	return L.t("저장 %s") % slot.trim_prefix(MANUAL)
+
+
+## 저장 하나의 요약 {ok, at, day, hour, seed, play_sec, run}. 파일이 없으면 빈 Dictionary, 못 읽으면 ok = false.
+func info(slot: String) -> Dictionary:
+	var path := get_save_path(slot)
+	if not FileAccess.file_exists(path):
+		_info_cache.erase(slot)
+		return {}
+	var f := FileAccess.open(path, FileAccess.READ)
+	var stamp := FileAccess.get_modified_time(path)
+	var bytes := f.get_length() if f != null else 0
+	var known: Array = _info_cache.get(slot, [])
+	if not known.is_empty() and known[0] == stamp and known[1] == bytes:
+		return known[2]
+	var out := {"ok": false, "at": 0, "run": ""}
+	var reader := JSON.new()  # 망가진 파일도 조용히 넘긴다(parse_string은 오류를 찍는다)
+	if f != null and reader.parse(f.get_as_text()) == OK and typeof(reader.data) == TYPE_DICTIONARY and (reader.data as Dictionary).get("game") == GAME_ID:
+		var d: Dictionary = reader.data
+		var nodes: Dictionary = d["nodes"] if typeof(d.get("nodes")) == TYPE_DICTIONARY else {}
+		var clock: Dictionary = nodes.get(WorldTime.PERSIST_KEY, {})
+		var island_seed := int((nodes.get(ChunkManager.PERSIST_KEY, {}) as Dictionary).get("seed", -1))
+		out = {"ok": true, "at": int(d.get("saved_at_unix", 0)), "day": int(clock.get("day", 1)), "hour": float(clock.get("hour", 0.0)), "seed": island_seed,
+			"play_sec": float(d.get("play_sec", 0.0)), "run": _run_of(str(d.get("run", "")), island_seed)}
+	_info_cache[slot] = [stamp, bytes, out]
+	return out
+
+
+## "4일째 10:20 · 플레이 3시간 12분 · 섬 20261217"
+func describe(slot: String) -> String:
+	var i := info(slot)
+	if not i.get("ok", false):
+		return L.t("읽을 수 없는 저장 파일")
+	var parts: PackedStringArray = [L.t("%d일째 %02d:%02d") % [i["day"], int(i["hour"]), int(fmod(i["hour"], 1.0) * 60.0)]]
+	if i["play_sec"] >= 60.0:
+		parts.append(L.t("플레이 %s") % UiTheme.span(i["play_sec"]))
+	if i["seed"] >= 0:
+		parts.append(L.t("섬 %d") % i["seed"])
+	return " · ".join(parts)
+
+
 ## 저장 시각(유닉스 초). 없거나 읽을 수 없으면 0.
 func saved_at(slot: String) -> int:
-	if not has_save(slot):
-		return 0
-	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(get_save_path(slot)))
-	return int(data.get("saved_at_unix", 0)) if typeof(data) == TYPE_DICTIONARY else 0
+	return int(info(slot).get("at", 0))
 
 
-## 가장 최근 저장 슬롯(빠른 저장·자동 저장 중). 없으면 "".
+## 가장 최근 저장 칸(읽을 수 있는 것만). 없으면 "".
 func latest_slot() -> String:
-	var best := ""
-	var best_t := -1
-	for s: String in [QUICK_SLOT, AUTOSAVE_SLOT]:
-		var t := saved_at(s)
-		if has_save(s) and t > best_t:
-			best = s
-			best_t = t
-	return best
+	for s in slots():
+		if info(s)["ok"]:
+			return s
+	return ""
 
 
 func load_game(slot: String = "quicksave") -> Error:
@@ -110,6 +217,8 @@ func apply_save_data(data: Dictionary) -> Error:
 				n.load_state(nodes[key])
 			elif n.has_method("reset_state"):
 				n.reset_state()  # 이 항목이 생기기 전 저장: 지금 세션의 기록을 남기지 않는다
+	run_id = str(migrated.get("run", ""))
+	play_sec = float(migrated.get("play_sec", 0.0))
 	return OK
 
 
@@ -142,6 +251,7 @@ func migrate(data: Dictionary) -> Dictionary:
 
 func delete_save(slot: String) -> void:
 	var path := get_save_path(slot)
+	_info_cache.erase(slot)
 	for p in [path, path + ".bak", path + ".tmp"]:
 		if FileAccess.file_exists(p):
 			DirAccess.remove_absolute(p)
@@ -152,6 +262,7 @@ func _write_atomic(path: String, text: String) -> Error:
 	var dir_err := DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 	if dir_err != OK:
 		return dir_err
+	_info_cache.erase(path.get_file().get_basename())
 	var tmp := path + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:

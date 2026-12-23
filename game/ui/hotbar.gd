@@ -78,6 +78,15 @@ func refresh(inv: Inventory, equipped_id: String) -> void:
 		(c["box"] as StyleBoxFlat).border_color = COLOR_ACTIVE if i == active else COLOR_EDGE
 
 
+## 이 자리(빠른 칸 안의 좌표)에 있는 칸 번호. 없으면 -1.
+func slot_at(at: Vector2) -> int:
+	for i in _cells.size():
+		var c: Panel = _cells[i]["panel"]
+		if Rect2(c.position, c.size).has_point(at):
+			return i
+	return -1
+
+
 ## 칸마다 "아이템 id x개수"(빈칸 "-"), 들고 있는 칸은 앞에 *(시험용).
 func lines() -> PackedStringArray:
 	var out: PackedStringArray = []

@@ -24,15 +24,19 @@ func _ready() -> void:
 	dim.color = Color(0.02, 0.03, 0.05, 0.78)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(dim)
+	var frame := PanelContainer.new()
+	frame.add_theme_stylebox_override("panel", UiTheme.box(Color(UiTheme.PANEL, 0.72), 4, Vector2(48, 32), UiTheme.EDGE, 1))
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(center)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 14)
 	box.custom_minimum_size = Vector2(560, 0)
-	center.add_child(box)
+	center.add_child(frame)
+	frame.add_child(box)
 	_title = Label.new()
 	_title.add_theme_font_size_override("font_size", 40)
+	_title.add_theme_color_override("font_color", UiTheme.ACCENT)
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_title)
 	_body = Label.new()
@@ -42,6 +46,7 @@ func _ready() -> void:
 	_body.custom_minimum_size = Vector2(560, 0)
 	box.add_child(_body)
 	_continue = _button(box, "계속 살아남기", close)
+	_continue.theme_type_variation = "PrimaryButton"
 	_button(box, "시작 메뉴로", to_main_menu)
 	EventBus.rescue_arrived.connect(open)
 	Settings.language_changed.connect(func() -> void:
@@ -70,6 +75,7 @@ func _fill(stats: Dictionary) -> void:
 		L.t("쓰러진 좀비: %d") % int(stats.get("kills", 0)),
 		L.t("막아낸 습격: %d") % int(stats.get("raids", 0)),
 		L.t("지은 건축물: %d") % int(stats.get("built", 0)),
+		L.t("플레이 시간: %s") % UiTheme.span(SaveSystem.play_sec),
 		"",
 		L.t("계속하면 같은 세계에서 자유롭게 살아남을 수 있습니다."),
 	])

@@ -9,10 +9,10 @@ const NOTIFY_SECONDS_PER_CHAR := 0.05
 const BRAKE_NOTICE_SEC := 3.0  # 열차가 역에 서려면 제동해야 할 때를 이만큼 먼저 알린다
 const MACHINE_WIDTH := 600.0
 const NOTIFY_WIDTH := 360.0
-const OBJECTIVE_WIDTH := 520.0  # 넓으면 왼쪽 알림과 겹친다
+const OBJECTIVE_WIDTH := 310.0
 ## 오른쪽 아래 묶음(얻은 물건 → 몸 상태 → 생존 수치)의 폭. 가운데 창들의 오른쪽 끝(x 1040)과 겹치지 않는다.
 const STACK_WIDTH := 204.0
-## 조작 안내 줄은 시작하고 이만큼(초)만 보인다. 그 뒤에는 설정의 키 설정에서 본다.
+## 조작 안내 줄은 새 게임을 시작하고 이만큼(초)만 보인다. 그 뒤에는 설정의 키 설정에서 본다.
 const HELP_SECONDS := 60.0
 
 ## F3 정보 표시. 개발 실행에서는 켜고 시작, 출시 빌드에서는 끄고 시작(F3으로 켬).
@@ -28,6 +28,9 @@ var _notify_box: VBoxContainer
 var _inv_panel: PanelContainer
 var _inv_list: ItemList
 var _inv_detail: Label
+var _use_button: Button
+var _drop_button: Button
+var _outside := Control.new()  # 가방 창 밖: 여기로 끌어다 놓으면 버린다
 var gear_panel := GearPanel.new()
 ## 인벤토리 칸 그림(테두리 + 아이콘) 캐시: 아이템 id("" = 빈 칸) -> ImageTexture
 var _slot_tex: Dictionary = {}
@@ -36,13 +39,9 @@ const SLOT_PX := 56
 var _debug: Label
 var _help: Label
 var _last_inventory: Inventory
-var _craft_panel: PanelContainer
-var _craft_list: ItemList
-## 제작·연구 목록의 순서: 창을 열 때와 연구를 마쳤을 때만 정한다(열어 둔 동안 줄이 움직이면 잘못 누르기 쉽다)
-var _craft_order: PackedStringArray = []
-var _research_order: PackedStringArray = []
-var _research_title: Label
-var _research_list: ItemList
+var _craft_panel := CraftPanel.new()
+var _craft_list: ItemList = _craft_panel.recipes
+var _research_list: ItemList = _craft_panel.research
 var _bars: Dictionary = {}
 var _bleed_label: Label
 var _infection_label: Label
@@ -59,9 +58,11 @@ var _sleep_fade: ColorRect
 var _equip_label: Label
 var hotbar: Hotbar
 var gains: GainFeed
-var _objective_label: Label
+var _objective_box: PanelContainer
+var _objective_lines: Array[Label] = []  # 장 이름, 할 일, 하는 법
 var _objective_text := ""  # 줄을 나누기 전 목표 글
 var _death_overlay: ColorRect
+var _death_info := Label.new()  ## 쓰러진 까닭과 지금까지의 기록
 var _wake_box := VBoxContainer.new()  ## 일어날 곳 고르기(잠자리가 여러 곳일 때)
 var _clock_label: Label
 var _build_label: Label
@@ -89,9 +90,6 @@ var _picking := false  # 기계 창에서 제작법 목록을 연 상태
 var _objective_refresh := 0.0
 var _mach_opened_frame := -1
 const BOSS_BAR_DISTANCE := 60.0
-## 연구 목록에서 뜯어보기 줄의 값 앞에 붙는 표시
-const ANALYZE := "analyze:"
-const GROW_BENCH := "bench"
 var _boss_box: VBoxContainer
 var _boss_label: Label
 var _boss_bar: ProgressBar
@@ -99,6 +97,7 @@ var _boss_bar: ProgressBar
 
 func _ready() -> void:
 	layer = 10
+	add_to_group("hud")
 	_build()
 	_refresh_panel_hints()
 	EventBus.interaction_focus_changed.connect(_on_focus_changed)
@@ -120,6 +119,9 @@ func _ready() -> void:
 	EventBus.machine_opened.connect(open_machine)
 	EventBus.survivor_opened.connect(open_shop)
 	EventBus.settler_opened.connect(open_settler)
+	EventBus.game_loaded.connect(func(_slot: String, ok: bool) -> void:
+		if ok:
+			_help_left = 0.0)  # 이어서 하는 사람에게는 조작 안내를 되풀이하지 않는다
 	EventBus.trunk_opened.connect(open_trunk)
 	EventBus.player_slept.connect(_on_player_slept)
 	Settings.language_changed.connect(_on_language_changed)
@@ -134,6 +136,10 @@ func _build() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 
+	_outside.name = "OutsideDrop"
+	_outside.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_outside.visible = false
+	root.add_child(_outside)
 	_vignette.name = "Vignette"
 	_vignette.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -155,7 +161,8 @@ func _build() -> void:
 
 	_prompt = _label(root, "Prompt", 20)
 	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_place(_prompt, Vector2(0.5, 0.5), Rect2(-300, 36, 600, 32))
+	_place(_prompt, Vector2(0.5, 0.5), Rect2(0, 36, 0, 32))
+	_prompt.grow_horizontal = Control.GROW_DIRECTION_BOTH
 
 	_notify_box = VBoxContainer.new()
 	_notify_box.name = "Notifications"
@@ -213,7 +220,7 @@ func _build() -> void:
 	_inv_panel.add_child(vb)
 	var title := Label.new()
 	title.name = "InventoryTitle"
-	title.text = L.t("인벤토리")
+	L.set_text(title, "인벤토리")
 	title.add_theme_font_size_override("font_size", 20)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var head := HBoxContainer.new()
@@ -250,12 +257,27 @@ func _build() -> void:
 	_inv_detail.name = "SlotDetail"
 	_inv_detail.add_theme_font_size_override("font_size", 17)
 	_inv_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_inv_detail.custom_minimum_size.y = 72  # 줄 수가 바뀌어도 칸이 움직이지 않게
 	vb.add_child(_inv_detail)
+	var acts := HBoxContainer.new()
+	acts.add_theme_constant_override("separation", 8)
+	vb.add_child(acts)
+	_use_button = UiTheme.button("사용", func() -> void: _use_selected(), "PrimaryButton", Vector2(110, 34))
+	_drop_button = UiTheme.button("버리기", func() -> void: _drop_selected(), "", Vector2(110, 34))
+	for b: Button in [_use_button, _drop_button]:
+		b.focus_mode = Control.FOCUS_NONE
+		acts.add_child(b)
 	var inv_hint := Label.new()
-	L.set_text(inv_hint, "더블클릭/Enter: 먹기·입기·장착 · 숫자 1~6: 고른 물건을 빠른 칸(첫 줄)으로")
+	L.set_text(inv_hint, "더블클릭/Enter: 먹기·입기·장착·벗기 · 끌어서 옮기기, 창 밖으로 끌면 버리기 · 숫자 1~6: 빠른 칸(첫 줄)으로")
 	inv_hint.add_theme_font_size_override("font_size", 14)
 	inv_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vb.add_child(inv_hint)
+
+	_inv_list.set_drag_forwarding(_drag_from_bag, _can_drop, func(at: Vector2, d: Variant) -> void: _drop_on_slot(d, _inv_list.get_item_at_position(at, true)))
+	hotbar.set_drag_forwarding(Callable(), _can_drop, func(at: Vector2, d: Variant) -> void: _drop_on_slot(d, hotbar.slot_at(at)))
+	_outside.set_drag_forwarding(Callable(), _can_drop, func(_at: Vector2, d: Variant) -> void: _throw_out(int(d["slot"])))
+	gear_panel.set_drag_forwarding(Callable(), _can_drop, _wear_dropped)
+	gear_panel.list.set_drag_forwarding(Callable(), _can_drop, _wear_dropped)
 
 	_place(gear_panel, Vector2(0.5, 0.5), Rect2(-602, -258, 352, 516))
 	gear_panel.add_theme_stylebox_override("panel", panel_box())
@@ -268,38 +290,10 @@ func _build() -> void:
 	_inv_list.focus_neighbor_left = _inv_list.get_path_to(gear_panel.list)
 	gear_panel.list.focus_neighbor_right = gear_panel.list.get_path_to(_inv_list)
 
-	_craft_panel = PanelContainer.new()
-	_craft_panel.add_theme_stylebox_override("panel", panel_box())
-	_craft_panel.name = "CraftingPanel"
-	_place(_craft_panel, Vector2(0.5, 0.5), Rect2(-460, -268, 860, 536))  # 연구 줄이 길어(특히 영어) 넓다. 오른쪽 끝은 생존 수치(오른쪽 아래)와 겹치지 않게
-	_craft_panel.visible = false
+	_place(_craft_panel, Vector2(0.5, 0.5), Rect2(-460, -280, 880, 560))  # 오른쪽 끝은 생존 수치(오른쪽 아래)와 겹치지 않게
 	root.add_child(_craft_panel)
-	var cvb := VBoxContainer.new()
-	_craft_panel.add_child(cvb)
-	var ctitle := Label.new()
-	ctitle.name = "CraftingTitle"
-	ctitle.text = L.t("제작")
-	ctitle.add_theme_font_size_override("font_size", 20)
-	cvb.add_child(ctitle)
-	_craft_list = ItemList.new()
-	_craft_list.name = "Recipes"
-	_craft_list.allow_search = false  # 글자 키는 창 여닫기에 쓴다
-	_craft_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_craft_list.add_theme_font_size_override("font_size", 17)
-	_craft_list.fixed_icon_size = Vector2i(28, 28)
-	_craft_list.item_activated.connect(_on_recipe_activated)
-	cvb.add_child(_craft_list)
-	_research_title = Label.new()
-	L.set_text(_research_title, "연구  (작업대 근처 · 더블클릭/Enter로 연구)")
-	_research_title.add_theme_font_size_override("font_size", 20)
-	cvb.add_child(_research_title)
-	_research_list = ItemList.new()
-	_research_list.name = "Research"
-	_research_list.allow_search = false
-	_research_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_research_list.add_theme_font_size_override("font_size", 16)
-	_research_list.item_activated.connect(_on_research_activated)
-	cvb.add_child(_research_list)
+	_craft_panel.craft_requested.connect(_on_craft)
+	_craft_panel.research_requested.connect(_on_research)
 
 	_mach_panel = PanelContainer.new()
 	_mach_panel.add_theme_stylebox_override("panel", panel_box())
@@ -372,11 +366,25 @@ func _build() -> void:
 		_stack.add_child(bar)
 		_bars[spec[0]] = bar
 
-	_objective_label = _label(root, "Objective", 17)
-	_place(_objective_label, Vector2(0.5, 0), Rect2(-OBJECTIVE_WIDTH * 0.5, 72, OBJECTIVE_WIDTH, 56))  # 나침반·시계 아래(왼쪽 위는 알림)
-	_objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_objective_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_objective_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.6))
+	# 목표 칸(오른쪽 위): 장 이름, 할 일, 하는 법. 풍경 한가운데를 가리지 않고 밝은 하늘에서도 읽힌다
+	_objective_box = PanelContainer.new()
+	_objective_box.name = "Objective"
+	_objective_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_objective_box.add_theme_stylebox_override("panel", UiTheme.strip(Color(0.04, 0.045, 0.05, 0.6), UiTheme.ACCENT, Vector2(14, 9)))
+	_place(_objective_box, Vector2(1, 0), Rect2(-OBJECTIVE_WIDTH - 16, 16, OBJECTIVE_WIDTH, 0))
+	_objective_box.custom_minimum_size.x = OBJECTIVE_WIDTH  # 글이 짧아도 오른쪽 끝에 붙어 있게
+	root.add_child(_objective_box)
+	var ovb := VBoxContainer.new()
+	ovb.add_theme_constant_override("separation", 2)
+	ovb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_objective_box.add_child(ovb)
+	for spec: Array in [[14, UiTheme.ACCENT], [17, UiTheme.INK], [14, UiTheme.SOFT.lightened(0.15)]]:
+		var line := Label.new()
+		line.add_theme_font_size_override("font_size", spec[0])
+		line.add_theme_color_override("font_color", spec[1])
+		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ovb.add_child(line)
+		_objective_lines.append(line)
 	_build_boss_bar(root)
 	_equip_label = _label(root, "Equipped", 16)
 	_place(_equip_label, Vector2(0.5, 1), Rect2(-240, -Hotbar.CELL - 42, 480, 24))  # 빠른 칸 바로 위
@@ -408,19 +416,21 @@ func _build() -> void:
 
 	_death_overlay = ColorRect.new()
 	_death_overlay.name = "DeathOverlay"
-	_death_overlay.color = Color(0.15, 0, 0, 0.75)
+	_death_overlay.color = Color(0.07, 0.01, 0.01, 0.82)
 	_death_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_death_overlay.visible = false
 	root.add_child(_death_overlay)
-	var dl := Label.new()
-	L.set_text(dl, "사망했습니다\nR 키(게임패드 A)를 눌러 다시 일어나기")
-	dl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	dl.add_theme_font_size_override("font_size", 30)
-	_place(dl, Vector2(0.5, 0.5), Rect2(-300, -150, 600, 100))
+	var dl := UiTheme.title("쓰러졌습니다", 44)
+	_place(dl, Vector2(0.5, 0.5), Rect2(-300, -190, 600, 60))
 	_death_overlay.add_child(dl)
+	_death_info.add_theme_font_size_override("font_size", 18)
+	_place(_death_info, Vector2(0.5, 0.5), Rect2(-300, -122, 600, 80))
+	_death_overlay.add_child(_death_info)
+	for l: Label in [dl, _death_info]:
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_wake_box.name = "WakePlaces"
 	_wake_box.add_theme_constant_override("separation", 8)
-	_place(_wake_box, Vector2(0.5, 0.5), Rect2(-230, -30, 460, 240))
+	_place(_wake_box, Vector2(0.5, 0.5), Rect2(-230, -20, 460, 240))
 	_death_overlay.add_child(_wake_box)
 
 
@@ -431,7 +441,7 @@ func _build_boss_bar(root: Control) -> void:
 	_boss_box.add_theme_constant_override("separation", 2)
 	_boss_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_boss_box.visible = false
-	_place(_boss_box, Vector2(0.5, 0), Rect2(-210, 128, 420, 44))
+	_place(_boss_box, Vector2(0.5, 0), Rect2(-210, 84, 420, 44))
 	root.add_child(_boss_box)
 	_boss_label = _label(_boss_box, "BossName", 18)
 	_boss_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -526,7 +536,6 @@ func _refresh_boss_bar(pl: Node3D) -> void:
 				best = d
 				boss = n
 	_boss_box.visible = boss != null
-	_boss_box.offset_top = maxf(128.0, _objective_label.offset_top + _objective_label.get_minimum_size().y + 6.0)  # 목표가 여러 줄이면 그 아래로
 	if boss != null:
 		_boss_label.text = ZombieDB.display_name(boss.type_id) + (L.t(" (격분)") if boss.skills.enraged else "")
 		_boss_bar.value = boss.health / boss.max_health
@@ -546,13 +555,7 @@ func _place(c: Control, anchor: Vector2, rect: Rect2) -> void:
 
 ## 창 바탕: 뒤의 풍경에 글이 묻히지 않는 짙은 색과 안쪽 여백.
 static func panel_box() -> StyleBoxFlat:
-	var box := StyleBoxFlat.new()
-	box.bg_color = Color(0.1, 0.11, 0.12, 0.88)
-	box.border_color = Color(0.42, 0.44, 0.47, 0.6)
-	box.set_border_width_all(1)
-	box.set_corner_radius_all(6)
-	box.set_content_margin_all(10)
-	return box
+	return UiTheme.box(UiTheme.PANEL, 4, Vector2(14, 12), UiTheme.EDGE, 1)
 
 
 ## 몸 상태 한 줄(오른쪽 아래, 있을 때만 보임): 색 바탕에 글자. 색은 _tint로 정한다.
@@ -683,6 +686,8 @@ func set_inventory_open(open: bool) -> void:
 	inventory_open = open
 	_inv_panel.visible = open
 	gear_panel.visible = open
+	_outside.visible = open
+	hotbar.mouse_filter = Control.MOUSE_FILTER_STOP if open else Control.MOUSE_FILTER_IGNORE
 	if open:
 		_refresh_inventory()
 		_refresh_gear()
@@ -690,7 +695,7 @@ func set_inventory_open(open: bool) -> void:
 	_update_ui_blocking()
 
 
-func set_crafting_open(open: bool) -> void:
+func set_crafting_open(open: bool, at_research := false) -> void:
 	if open and map_open:
 		set_map_open(false)
 	if open and machine_open:
@@ -700,20 +705,16 @@ func set_crafting_open(open: bool) -> void:
 	if crafting_open != open:
 		Sfx.play_ui("ui_click")
 	crafting_open = open
-	_craft_panel.visible = open
+	_craft_panel.visible = false
 	if open:
-		_sort_crafting()
-		_refresh_crafting()
-		_craft_list.get_v_scroll_bar().value = 0.0
-		_research_list.get_v_scroll_bar().value = 0.0
-		_craft_list.grab_focus()
+		_craft_panel.open(_player() as Player, _bench(), at_research)
 	_update_ui_blocking()
 
 
 func _update_ui_blocking() -> void:
 	var blocking := inventory_open or crafting_open or machine_open or map_open
 	_prompt.visible = not blocking
-	_objective_label.visible = not blocking  # 창과 겹치지 않게
+	_objective_box.visible = not blocking and not _objective_text.is_empty()  # 창과 겹치지 않게
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if blocking else Input.MOUSE_MODE_CAPTURED
 	EventBus.ui_blocking_changed.emit(blocking)
@@ -725,7 +726,7 @@ func open_machine(piece: Node) -> void:
 	if not piece is StructurePiece:
 		return
 	if bool(MachineDB.get_def(piece.type).get("workbench", false)):
-		set_crafting_open(true)  # 작업대는 제작·연구 창
+		set_crafting_open(true, true)  # 작업대는 제작·연구 창(연구 쪽부터)
 		return
 	if inventory_open:
 		set_inventory_open(false)
@@ -1042,6 +1043,57 @@ func _move_to_hotbar(event: InputEvent) -> bool:
 	return false
 
 
+func _use_selected() -> void:
+	var worn := gear_panel.selected_slot()
+	var sel := _inv_list.get_selected_items()
+	if not worn.is_empty():
+		_on_take_off(worn)
+	elif not sel.is_empty():
+		_on_inventory_activated(sel[0])
+
+
+## 가방 칸 끌기 시작: 물건 그림이 따라다닌다.
+func _drag_from_bag(at: Vector2) -> Variant:
+	var slot := _inv_list.get_item_at_position(at, true)
+	var s: Variant = _last_inventory.get_slot(slot) if slot >= 0 and _last_inventory != null else null
+	if s == null:
+		return null
+	var pic := TextureRect.new()
+	pic.texture = ItemDB.get_icon(s["id"])
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.size = Vector2(48, 48)
+	pic.modulate.a = 0.85
+	_inv_list.set_drag_preview(pic)
+	return {"slot": slot, "id": s["id"]}
+
+
+func _can_drop(_at: Vector2, d: Variant) -> bool:
+	return typeof(d) == TYPE_DICTIONARY and d.has("slot")
+
+
+## 끄는 사이에 그 칸의 물건이 바뀌었으면(다 써 버림 등) 아무것도 안 한다.
+func _still_there(d: Dictionary) -> bool:
+	var s: Variant = _last_inventory.get_slot(int(d["slot"])) if _last_inventory != null else null
+	return s != null and s["id"] == d["id"]
+
+
+func _drop_on_slot(d: Dictionary, to: int) -> void:
+	if to >= 0 and _still_there(d) and GameCommands.request_move_slot(_player(), int(d["slot"]), to):
+		Sfx.play_ui("ui_click", -6.0)
+		_inv_list.select(to)
+		_refresh_inv_detail()
+
+
+func _wear_dropped(_at: Vector2, d: Dictionary) -> void:
+	if _still_there(d) and not ItemDB.get_wear(d["id"]).is_empty():
+		_on_inventory_activated(int(d["slot"]))
+
+
+func _throw_out(slot: int) -> void:
+	if _player() != null:
+		GameCommands.request_drop(_player(), slot)
+
+
 ## 인벤토리 창에서 버리기 키: 고른 칸을 통째로(one = 하나만) 앞에 던져 버린다.
 func _drop_selected(one := false) -> void:
 	var sel := _inv_list.get_selected_items()
@@ -1051,158 +1103,45 @@ func _drop_selected(one := false) -> void:
 
 
 func _on_recipe_activated(index: int) -> void:
-	var p := _player()
-	if p != null:
-		GameCommands.request_craft(p, _craft_list.get_item_metadata(index))
+	_on_craft(str(_craft_list.get_item_metadata(index)), 1)
+
+
+func _on_craft(recipe: String, times: int) -> void:
+	if _player() != null and not recipe.is_empty():
+		GameCommands.request_craft(_player(), recipe, times)
 		_refresh_crafting()
 
 
-## 지금 만들 수 있는 것 → 재료가 모자란 것 → 연구가 필요한 것. 연구는 할 수 있는 것부터, 끝난 것은 맨 뒤.
-func _sort_crafting() -> void:
-	var p := _player()
-	if p == null:
-		return
-	var ranked: Array = []
-	for id in CraftingDB.get_recipe_ids():
-		var locked: bool = not str(p.tech.lock_reason("recipes", id)).is_empty()
-		ranked.append([2 if locked else (0 if CraftingDB.has_inputs(p.inventory, id) else 1), ranked.size(), id])
-	_craft_order = _ids_by_rank(ranked)
-	var level := _bench_level(p)
-	ranked = []
-	for id in TechDB.order:
-		if not TechDB.get_tech(id)["start"]:
-			ranked.append([_research_state(p, id, level)[0], ranked.size(), id])
-	_research_order = _ids_by_rank(ranked)
-
-
-static func _ids_by_rank(ranked: Array) -> PackedStringArray:
-	ranked.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
-	var out: PackedStringArray = []
-	for r: Array in ranked:
-		out.append(r[2])
-	return out
-
-
-func _bench_level(p: Node) -> int:
+func _bench() -> StructurePiece:
+	var p := _player() as Player
 	var fs := get_tree().get_first_node_in_group("factory_system") as FactorySystem
-	var bench := fs.bench_near(p.global_position) if fs != null else null
-	return MachineDB.bench_level(bench.type) if bench != null else 0
-
-
-## 연구 하나의 [순서(0 = 바로 할 수 있음 ~ 4 = 끝남), 꼬리표].
-func _research_state(p: Node, id: String, level: int) -> Array:
-	if p.tech.unlocked.has(id):
-		return [4, L.t("[완료]")]
-	var block: String = p.tech.research_block(id)
-	if not block.is_empty():
-		return [3, "[%s]" % block]
-	if level > 0 and level < TechDB.bench_of(id) or level == 0 and TechDB.bench_of(id) > 1:
-		return [2, L.t("[%d단계 작업대 필요]") % TechDB.bench_of(id)]
-	var has_all := true
-	var cost: Dictionary = TechDB.get_tech(id)["cost"]
-	for item: String in cost:
-		has_all = has_all and p.inventory.count_item(item) >= int(cost[item])
-	if level == 0:
-		return [0 if has_all else 1, L.t("[작업대 근처에서]")]
-	return [0, L.t("[연구 가능]")] if has_all else [1, L.t("[재료 부족]")]
-
-
-## 다시 채워도 고른 줄과 보던 곳을 지킨다(같은 것을 이어서 만들 때).
-func _refill(list: ItemList, fill: Callable) -> void:
-	var sel := list.get_selected_items()
-	var keep: Variant = list.get_item_metadata(sel[0]) if not sel.is_empty() else null
-	var scroll := list.get_v_scroll_bar().value
-	list.clear()
-	fill.call()
-	for i in list.item_count:
-		if keep != null and list.get_item_metadata(i) == keep:
-			list.select(i)
-	list.get_v_scroll_bar().set_deferred("value", scroll)
+	return fs.bench_near(p.global_position) if fs != null and p != null else null
 
 
 func _refresh_crafting() -> void:
-	if _craft_order.is_empty():
-		_sort_crafting()
-	_refill(_craft_list, _fill_recipes)
-	_refill(_research_list, _fill_research)
-
-
-func _fill_recipes() -> void:
-	var p := _player()
-	for id in _craft_order:
-		var need: String = p.tech.lock_reason("recipes", id) if p != null else ""
-		var ok: bool = p != null and need.is_empty() and CraftingDB.has_inputs(p.inventory, id)
-		var tag := "[%s]" % p.tech.lock_text("recipes", id) if not need.is_empty() else (L.t("[가능]") if ok else L.t("[재료 부족]"))
-		var inputs: Dictionary = CraftingDB.get_recipe(id)["inputs"]
-		var i := _craft_list.add_item("%s  ←  %s   %s" % [CraftingDB.get_display_name(id), BuildMode.have_text(p, inputs) if p != null else CraftingDB.describe_inputs(id), tag], _recipe_icon(id))
-		_craft_list.set_item_metadata(i, id)
-		_craft_list.set_item_custom_fg_color(i, Color(0.95, 0.95, 0.9) if ok else (Color(0.5, 0.5, 0.5) if need.is_empty() else Color(0.55, 0.45, 0.35)))
-
-
-## 연구 목록: 새 게임(진행 요소 켜짐)에서만 보인다.
-func _fill_research() -> void:
-	var p := _player()
-	var on: bool = p != null and p.tech.enabled
-	_research_title.visible = on
-	_research_list.visible = on
-	if not on:
-		return
-	var fs := get_tree().get_first_node_in_group("factory_system") as FactorySystem
-	var bench := fs.bench_near(p.global_position) if fs != null else null
-	var level := MachineDB.bench_level(bench.type) if bench != null else 0
-	var near := level > 0
-	_add_bench_row(p, bench)
-	for id in _research_order:
-		var t := TechDB.get_tech(id)
-		var st := _research_state(p, id, level)
-		var done: bool = st[0] == 4
-		# 줄이 길면 끝이 잘리므로 꼬리표와 재료를 설명보다 앞에 적는다
-		var i := _research_list.add_item("%s %s  ←  %s — %s" % [st[1], L.t(t["name"]), StructureDB.cost_text(t["cost"]) if done else BuildMode.have_text(p, t["cost"]), L.t(t["desc"])])
-		_research_list.set_item_metadata(i, id)
-		_research_list.set_item_custom_fg_color(i, Color(0.6, 0.85, 0.6) if done else (Color(0.95, 0.95, 0.9) if st[0] == 0 and near else Color(0.5, 0.5, 0.5)))
-	# 설계도로 배우는 것: 같은 물건이 있으면 뜯어보고 배울 수 있다
-	for recipe: String in BlueprintDB.all():
-		var c := BlueprintDB.analyze_cost(recipe)
-		var done: bool = not p.tech.can_learn(recipe)
-		var has_all: bool = p.inventory.count_item(BlueprintDB.sample_of(recipe)) >= 1 and p.inventory.count_item(BlueprintDB.CURRENCY) >= int(c[BlueprintDB.CURRENCY])
-		var tag := L.t("[완료]") if done else (L.t("[작업대 근처에서]") if not near else (L.t("[뜯어보기 가능]") if has_all else L.t("[재료 부족]")))
-		var i := _research_list.add_item(L.t("뜯어보기 — %s 제작법  ←  %s   %s") % [CraftingDB.get_display_name(recipe), StructureDB.cost_text(c), tag])
-		_research_list.set_item_metadata(i, ANALYZE + recipe)
-		_research_list.set_item_custom_fg_color(i, Color(0.6, 0.85, 0.6) if done else (Color(0.95, 0.95, 0.9) if has_all and near else Color(0.5, 0.5, 0.5)))
-
-
-## 연구 목록 첫 줄: 곁의 작업대를 다음 단계로 키우기.
-func _add_bench_row(p: Node, bench: StructurePiece) -> void:
-	var nxt := MachineDB.next_stage(bench.type) if bench != null else {}
-	if nxt.is_empty():
-		return
-	var ok := true
-	for item: String in nxt["cost"]:
-		ok = ok and p.inventory.count_item(item) >= int(nxt["cost"][item])
-	var i := _research_list.add_item(L.t("▲ 작업대 키우기: %s → %s  ←  %s   %s") % [bench.display_name(), MachineDB.machine_name(nxt["type"]), BuildMode.have_text(p, nxt["cost"]), L.t("[가능]") if ok else L.t("[재료 부족]")])
-	_research_list.set_item_metadata(i, GROW_BENCH)
-	_research_list.set_item_custom_fg_color(i, Color(1.0, 0.85, 0.45) if ok else Color(0.7, 0.62, 0.42))
+	_craft_panel.refresh(_bench())
 
 
 func _on_research_activated(index: int) -> void:
+	_on_research(str(_research_list.get_item_metadata(index)))
+
+
+func _on_research(id: String) -> void:
 	var p := _player()
-	if p != null:
-		var id: String = _research_list.get_item_metadata(index)
-		if id == GROW_BENCH:
-			GameCommands.request_upgrade_bench(p)
-		elif id.begins_with(ANALYZE):
-			GameCommands.request_analyze(p, id.trim_prefix(ANALYZE))
-		else:
-			GameCommands.request_research(p, id)
-		_sort_crafting()
-		_refresh_crafting()
+	if p == null or id.is_empty():
+		return
+	if id == CraftPanel.GROW_BENCH:
+		GameCommands.request_upgrade_bench(p)
+	elif id.begins_with(CraftPanel.ANALYZE):
+		GameCommands.request_analyze(p, id.trim_prefix(CraftPanel.ANALYZE))
+	else:
+		GameCommands.request_research(p, id)
+	_craft_panel.sort_rows(_bench())
+	_refresh_crafting()
 
 
 func get_research_lines() -> PackedStringArray:
-	var out: PackedStringArray = []
-	for i in _research_list.item_count:
-		out.append(_research_list.get_item_text(i))
-	return out
+	return _craft_panel.research_lines
 
 
 func get_clock_text() -> String:
@@ -1210,10 +1149,7 @@ func get_clock_text() -> String:
 
 
 func get_crafting_lines() -> PackedStringArray:
-	var out: PackedStringArray = []
-	for i in _craft_list.item_count:
-		out.append(_craft_list.get_item_text(i))
-	return out
+	return _craft_panel.recipe_lines
 
 
 func is_death_screen_visible() -> bool:
@@ -1223,7 +1159,16 @@ func is_death_screen_visible() -> bool:
 func _set_dead(dead: bool) -> void:
 	_death_overlay.visible = dead
 	_fill_wake_places(dead)
+	_stack.visible = not dead
 	if dead:
+		var p := _player() as Player
+		var eg := get_tree().get_first_node_in_group(Endgame.GROUP) as Endgame
+		_death_info.text = (p.death_cause() if p != null else "") + "\n" + L.t("%d일째") % WorldTime.day \
+			+ (" · " + L.t("플레이 %s") % UiTheme.span(SaveSystem.play_sec) if SaveSystem.play_sec >= 60.0 else "") \
+			+ (" · " + L.t("쓰러뜨린 좀비 %d") % eg.kills if eg != null else "")
+		set_map_open(false)
+		if machine_open:
+			close_machine()
 		set_inventory_open(false)
 		set_crafting_open(false)
 		if DisplayServer.get_name() != "headless":
@@ -1240,26 +1185,29 @@ func _fill_wake_places(dead: bool) -> void:
 	var camps := OutpostSystem.find(get_tree()) if is_inside_tree() else null
 	var p := _player() as Player
 	var list: Array = camps.wake_places(p) if dead and camps != null and p != null else []
-	if list.size() < 2:
+	if not dead or p == null:
 		return
 	var head := Label.new()
-	L.set_text(head, "또는 일어날 곳 고르기")
+	head.text = L.t("%s 키·게임패드 A: 다시 일어나기") % InputSetup.first_key("respawn") if list.size() < 2 else L.t("일어날 곳 고르기 (%s 키는 첫 번째)") % InputSetup.first_key("respawn")
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	head.add_theme_color_override("font_color", UiTheme.SOFT)
 	_wake_box.add_child(head)
+	if list.size() < 2:
+		list = [{"id": 0}]
 	for i in list.size():
 		var w: Dictionary = list[i]
 		var b := Button.new()
 		b.custom_minimum_size.y = 40
-		b.text = L.t("%s · 쓰러진 곳에서 %dm") % [w["name"], roundi(w["distance"])] + (L.t(" · 마지막으로 잔 곳") if i == 0 else "")
+		b.text = L.t("%s · 쓰러진 곳에서 %dm") % [w["name"], roundi(w["distance"])] + (L.t(" · 마지막으로 잔 곳") if i == 0 else "") if w.has("name") else L.t("다시 일어나기")
 		b.disabled = true
 		b.pressed.connect(func() -> void:
 			if p.stats.dead:
 				p.respawn_after_death(int(w["id"])))
 		_wake_box.add_child(b)
 	var first := _wake_box.get_child(1) as Button
-	get_tree().create_timer(Player.WAKE_GUARD).timeout.connect(func() -> void:
-		if not is_instance_valid(first) or first.get_parent() != _wake_box:
-			return
+	var tw := first.create_tween()  # 단추에 묶어, 그 전에 창이 새로 그려지면 함께 사라진다
+	tw.tween_interval(Player.WAKE_GUARD)
+	tw.tween_callback(func() -> void:
 		for n in _wake_box.get_children():
 			if n is Button:
 				(n as Button).disabled = false
@@ -1310,7 +1258,15 @@ func refresh_objective() -> void:
 			elif obj.is_finished():
 				text = L.t("구조 완료! 이제 자유롭게 살아남으세요") if eg.rescued else eg.hud_text()
 	_objective_text = text
-	_objective_label.text = L.wrap_words(_objective_label, text, OBJECTIVE_WIDTH)
+	# "장 1/10: 할 일\n하는 법" → 세 칸으로
+	var head := text.get_slice("\n", 0)
+	var cut := head.find(": ")
+	var parts := [head.left(maxi(cut, 0)), head.substr(cut + 2) if cut >= 0 else head, text.substr(head.length() + 1)]
+	for i in 3:
+		_objective_lines[i].text = L.wrap_words(_objective_lines[i], parts[i], OBJECTIVE_WIDTH - 30.0)
+		_objective_lines[i].visible = not str(parts[i]).is_empty()
+	_objective_box.reset_size()
+	_objective_box.visible = _objective_box.visible and not text.is_empty()
 
 
 ## 언어를 바꾸면 한 번만 정한 글자(L.set_text)와 목록·안내를 다시 쓴다. 알림·바라보는 대상 안내는 다음에 바뀔 때 새 언어로 나온다.
@@ -1357,9 +1313,16 @@ func refresh_equip_label() -> void:
 
 
 func show_notification(text: String) -> void:
-	var l := _label(_notify_box, "Note", 17)
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.text = L.wrap_words(l, text, NOTIFY_WIDTH)
+	for n: Label in _notify_box.get_children():
+		if n.get_meta("note", "") == text:  # 같은 알림이 쌓이지 않게 새것만 남긴다
+			_notify_box.remove_child(n)
+			n.queue_free()
+	var l := _label(_notify_box, "Note", 16)
+	l.set_meta("note", text)
+	l.add_theme_stylebox_override("normal", UiTheme.strip(Color(0.04, 0.045, 0.05, 0.78), UiTheme.ACCENT, Vector2(12, 6)))
+	l.add_theme_constant_override("outline_size", 0)
+	l.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN  # 짧은 알림은 글자만큼만 가린다
+	l.text = L.wrap_words(l, text, NOTIFY_WIDTH - 26.0)
 	var tw := create_tween()
 	tw.tween_interval(NOTIFY_SECONDS + maxi(0, text.length() - NOTIFY_SHORT_CHARS) * NOTIFY_SECONDS_PER_CHAR)
 	tw.tween_property(l, "modulate:a", 0.0, 0.5)
@@ -1385,6 +1348,8 @@ func get_inventory_lines() -> PackedStringArray:
 
 func _on_focus_changed(prompt: String) -> void:
 	_prompt.text = prompt.replace("[E]", "[%s]" % InputSetup.first_key("interact"))
+	_prompt.add_theme_stylebox_override("normal", StyleBoxEmpty.new() if prompt.is_empty() else UiTheme.box(Color(0.04, 0.045, 0.05, 0.55), 3, Vector2(12, 3)))
+	_prompt.reset_size()
 
 
 ## 화면 아래 조작 안내(바꾼 키 반영).
@@ -1412,12 +1377,7 @@ func get_help_text() -> String:
 ## 창 제목의 닫기 안내(바꾼 키 반영, 게임패드는 B).
 func _refresh_panel_hints() -> void:
 	var k := InputSetup.first_key
-	var inv_t := _inv_panel.find_child("InventoryTitle", true, false) as Label
-	if inv_t != null:
-		inv_t.text = L.t("인벤토리  (%s·Esc 닫기 · 더블클릭/Enter 사용)") % k.call("toggle_inventory")
-	var craft_t := _craft_panel.find_child("CraftingTitle", true, false) as Label
-	if craft_t != null:
-		craft_t.text = L.t("제작  (%s·Esc 닫기 · 더블클릭/Enter로 제작)") % k.call("toggle_crafting")
+	_craft_panel.set_hint(L.t("%s·Esc 닫기 · 더블클릭/Enter로 만들기") % k.call("toggle_crafting"))
 	var mh := _mach_panel.find_child("MachineHint", true, false) as Label
 	if mh != null:
 		mh.text = L.t("더블클릭/Enter: 실행 · %s/Esc: 닫기") % k.call("interact")
@@ -1479,25 +1439,42 @@ func _on_take_off(slot: String) -> void:
 		_refresh_gear()
 
 
-## 고른 칸의 이름·개수(아래 줄). 입는 것이면 막는 정도도 적는다.
+## 고른 칸의 이름·개수와 하는 일(아래 줄), 쓰기·버리기 단추.
 func _refresh_inv_detail() -> void:
 	var worn := gear_panel.selected_slot()
-	if not worn.is_empty():
-		var g: WornGear = (_player() as Player).gear if _player() is Player else null
-		var id := g.worn_id(worn) if g != null else ""
-		_inv_detail.text = "" if id.is_empty() else "%s\n%s" % [ItemDB.get_display_name(id) + L.t("  내구도 %d/%d") % [int(g.get_worn(worn)["dur"]), ItemDB.get_max_durability(id)], WornGear.describe(id)]
-		return
+	var worn_id := ""
+	if not worn.is_empty() and _player() is Player:
+		worn_id = (_player() as Player).gear.worn_id(worn)
 	var sel := _inv_list.get_selected_items()
-	var s: Variant = _last_inventory.get_slot(sel[0]) if not sel.is_empty() and _last_inventory != null else null
-	_inv_detail.text = "%s  x%d" % [ItemDB.get_display_name(s["id"]), s["count"]] if s != null else ""
-	if s != null:
-		_inv_detail.text += "   " + L.t("[%s] 버리기") % InputSetup.key_text("drop_item")
-		if s["id"] == GameCommands.STASH_NOTE:
-			_inv_detail.text += "\n" + L.t("읽으면(더블클릭) 숨긴 물건의 자리가 지도에 표시됩니다")
-	if s != null and s.has("dur"):
-		_inv_detail.text += L.t("  내구도 %d/%d") % [int(s["dur"]), ItemDB.get_max_durability(s["id"])]
-	if s != null and not ItemDB.get_wear(s["id"]).is_empty():
-		_inv_detail.text += "\n" + WornGear.describe(s["id"])
+	var s: Variant = _last_inventory.get_slot(sel[0]) if worn.is_empty() and not sel.is_empty() and _last_inventory != null else null
+	_drop_button.disabled = s == null
+	_drop_button.text = "%s (%s)" % [L.t("버리기"), InputSetup.first_key("drop_item")]
+	_use_button.disabled = worn_id.is_empty() and (s == null or not _usable(s["id"]))
+	_use_button.text = L.t("벗기") if not worn_id.is_empty() else _use_word(s["id"] if s != null else "")
+	if not worn_id.is_empty():
+		_inv_detail.text = "%s\n%s" % [ItemDB.get_display_name(worn_id) + L.t("  내구도 %d/%d") % [int((_player() as Player).gear.get_worn(worn)["dur"]), ItemDB.get_max_durability(worn_id)], WornGear.describe(worn_id)]
+		return
+	if s == null:
+		_inv_detail.text = ""
+		return
+	var id: String = s["id"]
+	_inv_detail.text = "%s  x%d" % [ItemDB.get_display_name(id), s["count"]]
+	if s.has("dur"):
+		_inv_detail.text += L.t("  내구도 %d/%d") % [int(s["dur"]), ItemDB.get_max_durability(id)]
+	var facts := L.t("읽으면(더블클릭) 숨긴 물건의 자리가 지도에 표시됩니다") if id == GameCommands.STASH_NOTE else ItemFacts.describe(id)
+	if not facts.is_empty():
+		_inv_detail.text += "\n" + facts
+
+
+static func _usable(id: String) -> bool:
+	return ItemDB.is_handy(id) or not ItemDB.get_wear(id).is_empty() or not BlueprintDB.recipe_of(id).is_empty() or not VehicleDB.boat_of_item(id).is_empty() \
+		or id in [GameCommands.STASH_NOTE, GameCommands.BOTTLE_LETTER, DecorDB.PAINT_CAN, Flashlight.ITEM]
+
+
+static func _use_word(id: String) -> String:
+	if not ItemDB.get_wear(id).is_empty():
+		return L.t("입기")
+	return L.t("손에 들기") if not id.is_empty() and GameCommands.can_equip(id) else L.t("사용")
 
 
 ## 인벤토리 칸 그림: 어두운 칸 테두리 위에 아이템 아이콘(없는 아이템은 아이템 색 네모).
@@ -1518,12 +1495,6 @@ func slot_texture(item_id: String) -> Texture2D:
 	var tex := ImageTexture.create_from_image(img)
 	_slot_tex[item_id] = tex
 	return tex
-
-
-## 제작 목록 아이콘 = 만들어지는 첫 아이템.
-func _recipe_icon(recipe_id: String) -> Texture2D:
-	var outs: Dictionary = CraftingDB.get_recipe(recipe_id).get("outputs", {})
-	return ItemDB.get_icon(str(outs.keys()[0])) if not outs.is_empty() else null
 
 
 ## 골절 상태 줄: "다리 골절 (부목 필요)", 부목을 댔으면 나은 정도. 둘 다 다쳤으면 이어서.
@@ -1595,10 +1566,11 @@ func _process(delta: float) -> void:
 	_build_label.visible = bm != null and bm.active and not menu_open
 	# 원형 메뉴는 화면 가운데를 다 쓴다: 겹치는 안내와 빠른 칸은 비켜 준다
 	var blocked := inventory_open or crafting_open or machine_open or map_open
-	_prompt.visible = not blocked and not menu_open
-	_objective_label.visible = not blocked and not menu_open
-	_equip_label.visible = not blocked and not menu_open
-	hotbar.visible = not menu_open
+	_prompt.visible = not blocked and not menu_open and not _death_overlay.visible
+	_objective_box.visible = not blocked and not menu_open and not _death_overlay.visible and not _objective_text.is_empty()
+	_objective_box.offset_top = 210.0 if debug_visible else 16.0
+	_equip_label.visible = not blocked and not menu_open and not _death_overlay.visible
+	hotbar.visible = not menu_open and not _death_overlay.visible
 	if _build_label.visible:
 		_build_label.text = "\n".join(bm.status_lines())
 	if pl != null and pl.get("stats") != null:
@@ -1627,12 +1599,12 @@ func _process(delta: float) -> void:
 		_tint(_temp_label, Color("7fb3ff") if st.is_cold() else (Color("ff9f43") if st.is_hot() else Color.WHITE))
 	_scope.show_for(pl as Player)
 	_refresh_ride(pl as Player)
-	_cross.visible = not _scope.visible
+	_cross.visible = not _scope.visible and not blocked and not _death_overlay.visible
 	if pl is Player:
 		compass.look((pl as Player).get_aim_direction())
 	if _help_left > 0.0:
 		_help_left -= delta
-	_help.visible = _help_left > 0.0 and not (_build_label.visible or _ride_label.visible or inventory_open or crafting_open or machine_open or map_open or menu_open)
+	_help.visible = _help_left > 0.0 and not (_death_overlay.visible or _build_label.visible or _ride_label.visible or inventory_open or crafting_open or machine_open or map_open or menu_open)
 	_refresh_boss_bar(pl as Node3D)
 	_objective_refresh -= delta
 	if _objective_refresh <= 0.0:
@@ -1645,7 +1617,7 @@ func _process(delta: float) -> void:
 			var here := (pl as Player).global_position
 			var camps := OutpostSystem.find(get_tree())
 			var at := Vector2(here.x, here.z)
-			compass.set_marks(places.compass_marks(places.current_gen(), at) + (camps.compass_marks(at) if camps != null else []))
+			compass.set_marks(places.compass_marks(places.current_gen(), at) + (camps.compass_marks(at) if camps != null else []) + ([PlaceSystem._mark(at, (pl as Player).map_pin, MapScreen.PIN_GLYPH, MapScreen.PIN_COLOR)] if (pl as Player).has_map_pin() else []))
 		_tint(_zone_label, Color("ff7a5c") if zone != null and zone.hostile_left > 0.0 else Color("9fe08a"))
 		# 최종 목표 남은 시간·부품 수
 		var eg := get_tree().get_first_node_in_group(Endgame.GROUP) as Endgame

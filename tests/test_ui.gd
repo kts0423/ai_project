@@ -142,7 +142,7 @@ func test_main_menu_continue_only_with_save() -> void:
 	var menu2: Control = load("res://game/ui/main_menu.tscn").instantiate()
 	add_child(menu2)
 	assert_false(menu2.continue_button.disabled, "저장 있으면 이어하기")
-	assert_true(menu2.continue_button.text.begins_with("이어하기 ("), menu2.continue_button.text)
+	assert_true(menu2._continue_info.text.contains("일째"), menu2._continue_info.text)
 	menu2._on_settings()
 	assert_true(menu2.settings.visible)
 	menu2.queue_free()

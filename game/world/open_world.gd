@@ -32,6 +32,7 @@ func _ready() -> void:
 	# 시작 메뉴의 "새 게임"이면 기술 진행·첫 목표를 켜고, "이어하기"면 저장을 불러온다
 	if SaveSystem.pending_new_game:
 		SaveSystem.pending_new_game = false
+		SaveSystem.begin_run()
 		start_new_game()
 	if not SaveSystem.pending_load_slot.is_empty():
 		var slot := SaveSystem.pending_load_slot
@@ -49,6 +50,7 @@ func _apply_settings() -> void:
 
 ## 자동 저장: 실제 시간 AUTOSAVE_SEC마다, 살아 있고 창이 열려 있지 않을 때.
 func _process(delta: float) -> void:
+	SaveSystem.play_sec += delta
 	if autosave_sec <= 0.0 or player.stats.dead:
 		return
 	_autosave_left -= delta

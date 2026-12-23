@@ -96,6 +96,14 @@ const REBINDABLE := [
 	["repair_piece", "망치: 수리"], ["demolish_piece", "망치: 철거"], ["quick_save", "빠른 저장"], ["quick_load", "빠른 불러오기"],
 ]
 
+## 키 대신 고를 수 있는 마우스 단추: 저장하는 수(음수) -> 이름. 왼쪽·오른쪽 클릭은 공격·겨누기로 고정.
+const MOUSE_CODES := {-MOUSE_BUTTON_MIDDLE: "휠 클릭", -MOUSE_BUTTON_XBUTTON1: "마우스 뒤로", -MOUSE_BUTTON_XBUTTON2: "마우스 앞으로"}
+## 게임패드 단추 이름(Xbox 배치)
+const PAD_BUTTONS := {JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y", JOY_BUTTON_LEFT_SHOULDER: "LB", JOY_BUTTON_RIGHT_SHOULDER: "RB",
+	JOY_BUTTON_LEFT_STICK: "L3", JOY_BUTTON_RIGHT_STICK: "R3", JOY_BUTTON_BACK: "View", JOY_BUTTON_START: "Menu",
+	JOY_BUTTON_DPAD_UP: "십자 위", JOY_BUTTON_DPAD_DOWN: "십자 아래", JOY_BUTTON_DPAD_LEFT: "십자 왼쪽", JOY_BUTTON_DPAD_RIGHT: "십자 오른쪽"}
+const PAD_AXES := {JOY_AXIS_LEFT_X: "왼쪽 스틱", JOY_AXIS_LEFT_Y: "왼쪽 스틱", JOY_AXIS_RIGHT_X: "오른쪽 스틱", JOY_AXIS_RIGHT_Y: "오른쪽 스틱", JOY_AXIS_TRIGGER_LEFT: "LT", JOY_AXIS_TRIGGER_RIGHT: "RT"}
+
 ## 스틱이 이만큼 기울어야 입력으로 본다
 const DEADZONE := 0.25
 
@@ -137,6 +145,11 @@ static func apply_bindings(overrides: Dictionary) -> void:
 		if overrides.has(action) and is_rebindable(action):
 			keys = [int(overrides[action])]
 		for key: int in keys:
+			if key < 0:
+				var side := InputEventMouseButton.new()
+				side.button_index = -key as MouseButton
+				InputMap.action_add_event(action, side)
+				continue
 			var ev := InputEventKey.new()
 			ev.physical_keycode = key
 			InputMap.action_add_event(action, ev)
@@ -167,14 +180,45 @@ static func apply_bindings(overrides: Dictionary) -> void:
 				InputMap.action_add_event(action, ub)
 
 
-## 지금 이 액션의 키보드 키 이름(여러 개면 " / "로). 없으면 "".
-static func key_text(action: String) -> String:
-	var names: PackedStringArray = []
+## 키 설정에 쓸 수 있는 수인가(Esc는 메뉴 전용).
+static func is_code(code: int) -> bool:
+	return MOUSE_CODES.has(code) or (code > KEY_NONE and code != KEY_ESCAPE)
+
+
+## 입력 사건의 키 코드(마우스 단추는 음수). 쓸 수 없는 것이면 0.
+static func code_of(ev: InputEvent) -> int:
+	if ev is InputEventKey:
+		return (ev as InputEventKey).physical_keycode
+	if ev is InputEventMouseButton and MOUSE_CODES.has(-(ev as InputEventMouseButton).button_index):
+		return -(ev as InputEventMouseButton).button_index
+	return 0
+
+
+static func code_name(code: int) -> String:
+	return L.t(MOUSE_CODES[code]) if code < 0 else OS.get_keycode_string(code)
+
+
+## 이 액션에 걸린 키 코드들.
+static func codes(action: String) -> Array[int]:
+	var out: Array[int] = []
 	if InputMap.has_action(action):
 		for ev in InputMap.action_get_events(action):
-			if ev is InputEventKey:
-				names.append(OS.get_keycode_string((ev as InputEventKey).physical_keycode))
-	return " / ".join(names)
+			var c := code_of(ev)
+			if c != 0:
+				out.append(c)
+	return out
+
+
+## 지금 이 액션의 키 이름(여러 개면 " / "로). 없으면 "".
+static func key_text(action: String) -> String:
+	return " / ".join(codes(action).map(code_name))
+
+
+## 이 액션의 게임패드 단추 이름. 없으면 "–".
+static func pad_text(action: String) -> String:
+	for p: Array in DEFAULT_PAD.get("crouch_toggle" if action == "crouch" else action, []):
+		return L.t(PAD_AXES[p[1]] if p[0] == "axis" else PAD_BUTTONS[p[1]])
+	return "–"
 
 
 ## 같은 키를 쓰는 다른 바꿀 수 있는 액션(겹침 경고용). 기본 배치에서 원래 겹치는 R(재장전·회전)은 제외.
@@ -184,9 +228,8 @@ static func conflicts(action: String, key: int) -> PackedStringArray:
 		var other: String = r[0]
 		if other == action or _shared_by_design(action, other):
 			continue
-		for ev in InputMap.action_get_events(other):
-			if ev is InputEventKey and (ev as InputEventKey).physical_keycode == key:
-				out.append(L.t(str(r[1])))
+		if codes(other).has(key):
+			out.append(L.t(str(r[1])))
 	return out
 
 
@@ -199,11 +242,8 @@ static func _shared_by_design(a: String, b: String) -> bool:
 
 ## 첫 번째 키보드 키 이름(안내 문구용). 없으면 "?".
 static func first_key(action: String) -> String:
-	if InputMap.has_action(action):
-		for ev in InputMap.action_get_events(action):
-			if ev is InputEventKey:
-				return OS.get_keycode_string((ev as InputEventKey).physical_keycode)
-	return "?"
+	var c := codes(action)
+	return code_name(c[0]) if not c.is_empty() else "?"
 
 
 ## 안내 문구의 {액션} 자리에 지금 키 이름을 넣는다(예: "{interact}" → "E").

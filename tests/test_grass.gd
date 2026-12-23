@@ -384,3 +384,44 @@ func test_grass_place_time_per_chunk() -> void:
 	var ms := (Time.get_ticks_usec() - t0) / 3000.0
 	print("    [성능] 풀 배치 청크 1개(GDScript, 작업 스레드에서 실행): %.1fms, 덤불 %d개" % [ms, n / 3])
 	assert_lt(ms, 80.0, "청크당 풀 배치 시간")
+
+
+## 바뀐 자리 둘레의 칸만 다시 봐도 전부 다시 본 것과 같다(v0.75). 짓기·문 여닫기·부수기를 섞어 매번 견준다.
+func test_partial_grass_cover_matches_full() -> void:
+	var cm := _cm()
+	var bs := BuildingSystem.new()
+	add_child(bs)
+	cm.load_around_now(C, 1)
+	var c := cm.gen.chunk_of(C)
+	cm.build_grass_now(c)
+	var ch: TerrainChunk = cm.chunks[c]
+	var o := cm.gen.chunk_origin(c.x, c.y)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 75
+	await physics_frames(2)
+	cm._process_grass_dirty()
+	var pieces: Array[StructurePiece] = []
+	var seen_hidden := 0
+	for step in 36:
+		pieces.assign(bs.pieces.values())  # 받침을 잃고 무너진 것은 빼고
+		if step % 6 == 5 and pieces.size() > 3:
+			bs.destroy(pieces[rng.randi() % pieces.size()])
+		elif step % 3 == 2:
+			for p in pieces:
+				if p.is_door():
+					p.set_open(not p.is_open)
+		else:
+			var at := Vector3(o.x + rng.randf_range(-1.0, 65.0), 0.0, o.z + rng.randf_range(-1.0, 65.0))
+			at.y = cm.gen.height(at.x, at.z) + 0.1
+			bs.place(["foundation", "door", "wall", "door"][step % 4], Transform3D(Basis(Vector3.UP, rng.randf() * TAU), at), 1.0)
+		await physics_frames(1)
+		cm._process_grass_dirty()
+		var part: Array = ch.grass_tiles.map(func(t: Dictionary) -> PackedByteArray: return t["hidden"])
+		ch.update_grass_cover(cm.structure_solids_for(c))
+		var wrong := 0
+		for i in part.size():
+			var whole: PackedByteArray = ch.grass_tiles[i]["hidden"]
+			wrong += int(part[i] != whole)
+			seen_hidden += whole.count(1)
+		assert_eq(wrong, 0, "%d번째 변화 뒤 다른 칸" % step)
+	assert_gt(seen_hidden, 100, "가려진 풀이 있었음(시험 의미)")

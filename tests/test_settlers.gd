@@ -751,3 +751,22 @@ func test_an_open_door_leaf_does_not_trap_people() -> void:
 	door.set_open(false)
 	b._mind_doors()
 	assert_true(b._slipped.is_empty() and not b.get_collision_exceptions().has(door), "닫히면 다시 막힘")
+
+
+## 침대 곁에 설 곳이 없으면 매 프레임 다시 찾지 않고 1초 뒤에, 둘레가 바뀌면 바로 다시 찾는다(v0.75).
+func test_blocked_bed_side_is_not_searched_every_frame() -> void:
+	await _base()
+	var s := _settler("farm")
+	var b := sys.piece(s.bed_id)
+	for w: Array in [[Vector3(4, 2, 0.2), Vector3(0, 1, 0.9)], [Vector3(4, 2, 0.2), Vector3(0, 1, -0.9)], [Vector3(0.2, 2, 4), Vector3(0.7, 1, 0)], [Vector3(0.2, 2, 4), Vector3(-0.7, 1, 0)]]:
+		var box := TestHelpers.make_box_body(w[0], b.global_position + (w[1] as Vector3))
+		box.collision_layer = SettlerBody.LAYER_STRUCTURE
+		arena.add_child(box)
+	await physics_frames(2)
+	sys._stand.clear()
+	var at: Vector3 = sys.bed_step(s)["at"]
+	assert_true(sys._stand.has(s.bed_id), "못 찾은 것도 기억함")
+	assert_almost(float(sys._stand[s.bed_id]["until"]) - sys._clock, SettlerSystem.STAND_RETRY, 0.001, "짧게만 기억함")
+	assert_eq(sys.bed_step(s)["at"], at)
+	EventBus.structure_nav_changed.emit(Rect2(0, 0, 1, 1))
+	assert_true(sys._stand.is_empty(), "둘레가 바뀌면 바로 다시 찾음")

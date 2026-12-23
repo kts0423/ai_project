@@ -608,15 +608,19 @@ func apply_grass_level(level: int) -> void:
 
 
 ## 건축물(토대·바닥·벽 등) 밑의 풀을 숨긴다. boxes = ChunkManager.structure_solids_for(청크 기준). 바뀐 칸만 버퍼를 다시 넣는다.
-func update_grass_cover(boxes: Array) -> void:
+## area(청크 기준 XZ)를 주면 그 범위에 닿는 칸만 다시 본다. 이때 boxes는 그 칸들에 닿는 것이 모두 있어야 한다.
+func update_grass_cover(boxes: Array, area := Rect2()) -> void:
 	if grass_tiles.is_empty():
 		return
 	var feet: Array = []
 	for b: Dictionary in boxes:
 		feet.append(_footprint(b))
+	var touched := area.grow(GRASS_COVER_MARGIN * 2.0)
 	for t: Dictionary in grass_tiles:
 		var c: Vector3 = t["center"]
 		var rect := Rect2(c.x - Grass.TILE * 0.5, c.z - Grass.TILE * 0.5, Grass.TILE, Grass.TILE).grow(0.5)
+		if area.size != Vector2.ZERO and not touched.intersects(rect):
+			continue
 		var near: Array = []
 		for f: Dictionary in feet:
 			if (f["rect"] as Rect2).intersects(rect):

@@ -47,6 +47,7 @@ var _shapes: Array[CollisionShape3D] = []
 var _meshes: Array[MeshInstance3D] = []
 var _closed_xforms: Array[Transform3D] = []
 var _solids: Array = []
+var _nav_kept: Dictionary = {}  # 지난번 nav_solids 결과 {at, open, solids, rect}
 var _area: Area3D
 var _tick_left := 0.0
 
@@ -84,6 +85,7 @@ func _build_shapes() -> void:
 	_shapes.clear()
 	_closed_xforms.clear()
 	_solids = StructureDB.solids(type, depth, roof_sides)
+	_nav_kept.clear()
 	for s: Dictionary in _solids:
 		var cs := PieceShapes.collision_shape(s)
 		add_child(cs)
@@ -257,10 +259,11 @@ func is_bed() -> bool:
 
 
 func set_open(open: bool) -> void:
+	var before := nav_rect()
 	is_open = open
 	_apply_door()
 	if is_inside_tree():
-		EventBus.structure_nav_changed.emit(nav_rect())
+		EventBus.structure_nav_changed.emit(before.merge(nav_rect()))  # 문짝이 떠난 자리까지
 
 
 ## 길찾기에서 걸을 수 있는 면(토대·바닥·계단·경사로 윗면)인지. 아니면 좀비가 돌아가는 장애물.
@@ -269,11 +272,20 @@ func is_nav_walkable() -> bool:
 
 
 ## 길찾기 굽기용 충돌 덩어리들 [{verts(월드), n}](PieceShapes 형식). 문은 열린 모양 그대로.
+## 자리와 문 상태가 그대로면 지난번 것을 돌려준다(문 하나만 여닫아도 둘레 기지 전체를 다시 묻기 때문). 받은 쪽에서 고치지 말 것.
 func nav_solids() -> Array:
+	var base := global_transform if is_inside_tree() else transform
+	if not _nav_kept.is_empty() and _nav_kept["at"] == base and _nav_kept["open"] == is_open:
+		return _nav_kept["solids"]
+	var out := _make_nav_solids(base)
+	_nav_kept = {"at": base, "open": is_open, "solids": out, "rect": _rect_of(out)}
+	return out
+
+
+func _make_nav_solids(base: Transform3D) -> Array:
 	var out: Array = []
 	if bool(MachineDB.get_def(type).get("flat", false)):  # 밟고 지나가는 양탄자
 		return out
-	var base := global_transform if is_inside_tree() else transform
 	for i in _solids.size():
 		var verts: PackedVector3Array = _solids[i]["verts"]
 		out.append({"verts": base * (_door_turn(i) * verts), "n": _solids[i]["n"]})
@@ -282,9 +294,14 @@ func nav_solids() -> Array:
 
 ## 충돌 덩어리들이 차지하는 월드 XZ 범위.
 func nav_rect() -> Rect2:
+	nav_solids()
+	return _nav_kept["rect"]
+
+
+static func _rect_of(solids: Array) -> Rect2:
 	var r := Rect2()
 	var first := true
-	for s: Dictionary in nav_solids():
+	for s: Dictionary in solids:
 		for p: Vector3 in s["verts"]:
 			if first:
 				r = Rect2(Vector2(p.x, p.z), Vector2.ZERO)

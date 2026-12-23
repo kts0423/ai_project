@@ -4,6 +4,8 @@
 ## 화면: --shot=/경로 를 주면 1초마다가 아니라 끝에서 운전석 모습을 찍는다.
 extends Node
 
+const FrameCost := preload("res://tools/frame_cost.gd")
+
 var world: Node
 var player: Player
 var cm: ChunkManager
@@ -12,6 +14,7 @@ var opt := {"kind": "car_pickup", "sec": "60", "mode": "road", "road": "0", "t":
 var seen := {"slow": 0, "worst": 0.0, "wait": 0, "low": 0, "tilt": 1.0, "top": 0.0, "went": 0.0, "air": 0, "off": 0.0, "crash": 0}
 var _last := Vector3.ZERO
 var _tick := 0
+var cost := FrameCost.new()
 
 
 func _ready() -> void:
@@ -96,6 +99,7 @@ func _frame() -> void:
 	if _tick > 0 and used > 16667:
 		seen["slow"] += 1
 	if _tick > 0:
+		cost.add(used)
 		seen["worst"] = maxf(seen["worst"], used / 1000.0)
 	_tick = Time.get_ticks_usec()
 	await get_tree().physics_frame
@@ -177,12 +181,14 @@ func _follow(i: int, t: float, dir: float, sec: float, goal := INF) -> bool:
 
 
 func _report(name: String) -> void:
+	cost.report(name)
 	print("drive %s %s seed=%d %.0fm 최고 %.1fm/s 땅 기다림 %d프레임 느린 프레임 %d(최대 %.0fms) 부딪힘 %d 뜸 %d 땅밑 %d 가장 기움 %.2f 길에서 %.1fm 차체 %d%% 연료 %.1f" % [name, car.kind, cm.gen.seed_value, seen["went"], seen["top"], seen["wait"], seen["slow"], seen["worst"], seen["crash"], seen["air"], seen["low"], seen["tilt"], seen["off"], car.hp_percent(), car.fuel])
 
 
 func _road(i: int, t: float, sec: float) -> void:
 	await _start(i, t, -1.0 if opt.has("back") else 1.0)
 	_tick = 0
+	cost.start()
 	var ok := await _follow(i, t, -1.0 if opt.has("back") else 1.0, sec)
 	_report("road%d %s" % [i, "OK" if ok else "FAIL"])
 

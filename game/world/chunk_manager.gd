@@ -44,6 +44,7 @@ var unloaded_count_total := 0
 ## 건축물이 바뀐 청크: Vector2i -> 남은 시간(초). 잠깐 모았다가 한 번에 다시 굽는다(연달아 지을 때 굽기 횟수 절약).
 var _nav_dirty: Dictionary = {}
 ## 건축물이 바뀌어 풀 가림을 다시 계산할 청크(다음 물리 프레임에 한 번에)
+## 건축물이 바뀌어 풀 가림을 다시 볼 청크 → 바뀐 범위(월드 XZ, 넓이 0 = 전부)
 var _grass_dirty: Dictionary = {}
 var _grass_level := -1
 var _grass_queue: Array = []  # [Vector2i, grass_src] (작업 스레드)
@@ -492,12 +493,15 @@ func rebuild_world(version: int, island_seed := -1) -> void:
 # ---------------------------------------------------------------- 건축물 → 길찾기
 
 ## 청크 c의 굽기 범위(경계 여유 포함)에 걸친 건축물 덩어리들 [{verts(청크 기준), n, walkable}](PieceShapes 형식).
-func structure_solids_for(c: Vector2i) -> Array:
+## within(월드 XZ)을 주면 그 안에 걸친 것만.
+func structure_solids_for(c: Vector2i, within := Rect2()) -> Array:
 	var out: Array = []
 	if not is_inside_tree():
 		return out
 	var o := gen.chunk_origin(c.x, c.y)
 	var rect := _nav_rect(c)
+	if within.size != Vector2.ZERO:
+		rect = rect.intersection(within)
 	var to_local := Transform3D(Basis(), -o)
 	for n in get_tree().get_nodes_in_group("structures"):
 		var piece := n as StructurePiece
@@ -520,7 +524,8 @@ func _on_structure_nav_changed(area: Rect2) -> void:
 	for c: Vector2i in chunks:
 		if all or _nav_rect(c).intersects(area):
 			_nav_dirty[c] = NAV_REBAKE_DELAY
-			_grass_dirty[c] = true
+			var was: Rect2 = _grass_dirty.get(c, area)
+			_grass_dirty[c] = Rect2() if all or was.size == Vector2.ZERO else was.merge(area)
 			if all:  # 불러온 건물 자리에 새로 생긴 광맥이 겹치면 숨긴다
 				for r: ResourceNode in chunks[c].resources:
 					r.hide_if_built_over()
@@ -533,22 +538,29 @@ func _process_grass_dirty() -> void:
 	for c: Vector2i in _grass_dirty:
 		var chunk: TerrainChunk = chunks.get(c)
 		if chunk != null:
-			chunk.update_grass_cover(structure_solids_for(c))
+			var area: Rect2 = _grass_dirty[c]
+			if area.size == Vector2.ZERO:
+				chunk.update_grass_cover(structure_solids_for(c))
+			else:
+				var o := gen.chunk_origin(c.x, c.y)
+				chunk.update_grass_cover(structure_solids_for(c, area.grow(Grass.TILE + 2.0)), Rect2(area.position - Vector2(o.x, o.z), area.size))
 	_grass_dirty.clear()
 
 
-## 기다린 시간이 지난 청크를 다시 굽는다. 첫 메시가 아직 서버에 안 들어갔거나 굽는 중이면 다음으로 미룬다.
+## 기다린 시간이 지난 청크를 다시 굽는다. 원본을 모으는 데 몇 ms씩 들어 한 프레임에 한 청크만 시작한다. 첫 메시가 아직 서버에 안 들어갔거나 굽는 중이면 다음으로 미룬다.
 func _process_nav_dirty(delta: float) -> void:
+	var started := false
 	for c: Vector2i in _nav_dirty.keys():
 		var left: float = _nav_dirty[c] - delta
 		var chunk: TerrainChunk = chunks.get(c)
 		if chunk == null:
 			_nav_dirty.erase(c)
 			continue
-		if left > 0.0 or not chunk.is_nav_current() or chunk.nav_rebaking:
+		if left > 0.0 or started or not chunk.is_nav_current() or chunk.nav_rebaking:
 			_nav_dirty[c] = left
 			continue
 		_nav_dirty.erase(c)
+		started = true
 		chunk.rebake_nav(structure_solids_for(c))
 
 

@@ -471,7 +471,7 @@
 		"falloff": 18.0,
 		"gap": 14.0,
 		"driveway": 4.0,
-		"place": {"start_dist": [900.0, 3200.0], "max_grade": 0.055, "max_cut": 9.0, "town_gap": 30.0, "near_weight": 0.0008, "zone": "dry", "min_level": 10.0},
+		"place": {"start_dist": [900.0, 3200.0], "max_grade": 0.055, "max_cut": 9.0, "town_gap": 15.0, "near_weight": 0.0008, "zone": "dry", "min_level": 8.5, "apart": 300.0, "apart_min": 120.0},
 		"_pits": "땅을 파낸 곳: rect = 바닥이 평평한 부분(시설 기준), depth = 깊이, falloff = 벽이 이어지는 폭",
 		"pits": [
 			{"rect": [-65.0, -42.0, 37.0, 10.0], "depth": 3.5, "falloff": 8.0, "ground": "#7d5638"},

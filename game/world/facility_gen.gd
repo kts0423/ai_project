@@ -42,7 +42,7 @@ static func _find_spot(g: TerrainGen, def: Dictionary, others: Array, relax: flo
 	var max_grade := float(pc["max_grade"]) * relax
 	var near := float(pc["start_dist"][0]) / relax
 	var far := float(pc["start_dist"][1]) * relax * float(g.island.cfg["facility"][0])  # 큰 섬에서는 더 멀리까지
-	var apart := maxf(float(pc.get("apart", g.island.cfg["facility"][1])) / relax, 200.0)
+	var apart := maxf(float(pc.get("apart", g.island.cfg["facility"][1])) / relax, float(pc.get("apart_min", 200.0)))
 	var front := road_edge(rn) + float(def["gap"]) + m + lhalf.y
 	var best := {}
 	var best_score := INF
@@ -64,6 +64,8 @@ static func _find_spot(g: TerrainGen, def: Dictionary, others: Array, relax: flo
 					if d < near or d > far:
 						continue
 					if h < g.island.sea + float(pc.get("min_level", 0.0)) or (dry and g.climate(center.x, center.y).y < DRY_MIN):
+						continue
+					if not dry and pc.get("zone", "") == "dry" and g.climate(center.x, center.y).x > 0.5:  # 마른 땅에 못 놓더라도 눈 지대는 피한다
 						continue
 					var spot := {"road": road, "t": t, "center": center, "yaw": atan2(-nrm.x, -nrm.y), "pad_h": h, "side": side}
 					var cut := _ground_range(g, spot, lhalf + Vector2(m, m), h, max_cut)

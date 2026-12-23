@@ -1,0 +1,13 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/textures/signs/marks.png" id="1_gnuth"]
+
+[resource]
+transparency = 2
+alpha_scissor_threshold = 0.45
+alpha_antialiasing_mode = 0
+albedo_color = Color(0.16470589, 0.14117648, 0.11372549, 1)
+albedo_texture = ExtResource("1_gnuth")
+roughness = 0.9
+uv1_scale = Vector3(0.16666667, 0.25, 1)
+texture_filter = 5

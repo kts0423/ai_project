@@ -271,7 +271,8 @@
 			"structure_damage_multiplier": 0.8,
 			"special": {
 				"kind": "night",
-				"hint": "밤에만 소리 없이 다가와 달려듭니다. 전등과 모닥불 곁에서는 약해지고 햇빛에 탑니다",
+				"hint": "밤에만 소리 없이 다가와 달려듭니다. 높은 담도 기어오르지만 철조망에는 걸립니다. 전등과 모닥불 곁에서는 약해지고 햇빛에 탑니다",
+				"climb": {"_comment": "높은 담 오르기: 빠르기(m/s), 철조망에 걸렸을 때 받는 피해·멈춤(초)·철조망이 닳는 양, 이만큼 떨어지면 담을 부수기로 바꿈", "speed": 1.5, "wire_damage": 28.0, "stun": 1.6, "wire_wear": 6.0, "tries": 2},
 				"lunge": {"range": 7.0, "min_range": 2.2, "speed": 1.7, "time": 0.7, "cooldown": 5.0, "sound": "stalker_lunge"},
 				"light": {"speed": 0.5, "damage": 0.5, "burn_per_sec": 9.0}
 			}

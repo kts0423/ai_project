@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://gkl5kda4iuoc"
-path="res://.godot/imported/gate_metal_close.wav-78e653f00f1d2d7748a0b10afe325d5b.sample"
+path="res://.godot/imported/gate_metal_close.wav-0ce6f55c1d07df940c341b80918d9ffc.sample"
 
 [deps]
 
-source_file="res://assets/prep/sfx/gate_metal_close.wav"
-dest_files=["res://.godot/imported/gate_metal_close.wav-78e653f00f1d2d7748a0b10afe325d5b.sample"]
+source_file="res://assets/sfx/gate_metal_close.wav"
+dest_files=["res://.godot/imported/gate_metal_close.wav-0ce6f55c1d07df940c341b80918d9ffc.sample"]
 
 [params]
 

@@ -173,6 +173,8 @@ func test_quick_tap_keeps_menu_and_click_picks() -> void:
 	await _pad("RT", false)
 	assert_true(bm.menu_open(), "잠긴 항목은 고를 수 없음")
 	await _key(KEY_T)
+	assert_eq(bm.menu.items.size(), StructureDB.outer_menu.size(), "외곽 목록")
+	await _key(KEY_T)
 	await _key(KEY_T)
 	bm.menu.point_at(StructureDB.home_menu.find("workbench"))
 	assert_true(bm.menu.choose())
@@ -257,7 +259,7 @@ func test_hammer_menu_for_walls_doors_machines() -> void:
 func test_icons_exist_for_every_entry() -> void:
 	var tool: GDScript = load("res://tools/gen_build_icons.gd")
 	var names: PackedStringArray = tool.names()
-	assert_eq(names.size(), StructureDB.menu.size() + StructureDB.machine_menu.size() + 4 + 3)
+	assert_eq(names.size(), StructureDB.menu.size() + StructureDB.machine_menu.size() + StructureDB.outer_menu.size() + 2 + 4 + 3)
 	for n in names:
 		assert_true(BuildMode.icon(n) != null, "아이콘 없음: " + n)
 	for f in DirAccess.get_files_at("res://assets/icons/pieces"):

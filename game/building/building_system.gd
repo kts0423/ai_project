@@ -36,7 +36,16 @@ const STABILITY_SHARE := {
 	"ramp": {"foundation": 1.0},
 	"door": {"wall": 1.0, "floor": 1.0},
 	"machine": {"foundation": 1.0, "floor": 1.0},
+	"wire": {"outer": 1.0},
+	"sign": {"foundation": 1.0, "floor": 1.0, "wall": 1.0, "outer": 1.0},
 }
+## 외곽 담: 한 칸 안의 땅 높이 차이가 이보다 크면 못 세운다. 담은 가장 낮은 땅까지 묻히고, 가장 높은 땅 위로도 3.6m 넘게 솟는다(m)
+const OUTER_SLOPE := 2.3
+const OUTER_LIFT := 1.3  # 담의 기준 높이가 가장 낮은 땅보다 높을 수 있는 만큼
+const OUTER_SINK := 1.1  # 가장 높은 땅보다 낮을 수 있는 만큼
+const GATE_SLOPE := 0.7  # 대문은 문짝이 도는 자리까지 이만큼은 평평해야 한다
+const OUTER_REACH := 5.0  # 겨눈 곳에서 이 안에 있는 담 끝에 이어 붙인다
+const HANG_GAP := 0.4  # 벽에 걸 때 이만큼 앞에서 벽을 더듬는다
 const STABILITY_CAP := 0.97  # 여럿이 받쳐도 가장 튼튼한 받침보다 튼튼할 수는 없다
 
 signal piece_placed(piece: StructurePiece)
@@ -71,8 +80,14 @@ func evaluate(type: String, aim: Dictionary, viewer_pos: Vector3, viewer_yaw: fl
 	var cls := StructureDB.piece_class(type)
 	var snapped := false
 	var reason := ""
-	if cls == "machine":
+	if cls == "machine" or (cls == "sign" and not OuterShapes.is_hung(type)):
 		reason = _place_machine(type, aim, viewer_yaw, rot_steps, res)
+	elif cls == "sign":
+		reason = _place_hung(type, aim, res)
+	elif cls == "wire":
+		reason = _place_wire(aim, res)
+	elif cls == "outer":
+		reason = _place_outer(type, aim, viewer_yaw, rot_steps, res)
 	else:
 		var sock := _find_snap(type, cls, aim, viewer_pos, viewer_yaw, rot_steps)
 		if not sock.is_empty():
@@ -94,10 +109,13 @@ func evaluate(type: String, aim: Dictionary, viewer_pos: Vector3, viewer_yaw: fl
 	if type != "pier" and (StructureDB.is_grounded(type) or res["grounded"] or cls == "machine") and _too_deep(xf.origin):
 		res["reason"] = L.t("물이 너무 깊습니다")
 		return res
-	if _in_facility(xf.origin):
+	if cls == "outer" and OuterShapes.ends(xf).any(func(e: Vector3) -> bool: return _too_deep(e)):
+		res["reason"] = L.t("물이 너무 깊습니다")
+		return res
+	if _in_facility(xf.origin) or (cls == "outer" and OuterShapes.ends(xf).any(_in_facility)):
 		res["reason"] = L.t("시설 안에는 지을 수 없습니다")
 		return res
-	if (cls == "foundation" and _is_taken(type, cls, xf, _near(xf.origin))) or _overlaps(type, cls, xf):
+	if (cls == "foundation" and _is_taken(type, cls, xf, _near(xf.origin))) or (_outer_blocked(type, xf) if cls == "outer" else _overlaps(type, cls, xf)):
 		res["reason"] = L.t("다른 물체와 겹칩니다")
 		return res
 	var sup := find_supporters(type, xf)
@@ -180,6 +198,192 @@ func _place_machine(type: String, aim: Dictionary, viewer_yaw: float, rot_steps:
 	res["xform"] = Transform3D(Basis(Vector3.UP, face_yaw), hit)
 	res["grounded"] = true
 	return ""
+
+
+## 외곽 담과 대문: 가까운 담 끝에 이어 붙이고(겨눈 쪽으로 15도씩 꺾임), 없으면 겨눈 땅에 바로 세운다. 높이는 땅에 맞춘다.
+func _place_outer(type: String, aim: Dictionary, viewer_yaw: float, rot_steps: int, res: Dictionary) -> String:
+	var col: Object = aim.get("collider")
+	if col == null:
+		return L.t("놓을 곳을 바라보세요")
+	if col is StructurePiece and StructureDB.piece_class(col.type) != "outer":
+		return L.t("땅에만 설치할 수 있습니다")
+	var hit: Vector3 = aim["position"]
+	var near: Array[StructurePiece] = []
+	for id: int in pieces:
+		if StructureDB.piece_class(pieces[id].type) == "outer" and pieces[id].global_position.distance_to(hit) < OUTER_REACH + OuterShapes.W * 2.5:
+			near.append(pieces[id])
+	var tips: Array = []  # [끝 자리, 그 담]
+	for p in near:
+		for e in OuterShapes.ends(p.global_transform):
+			tips.append([e, p])
+	var best: Array = []
+	var best_d := OUTER_REACH
+	for t: Array in tips:
+		var d := _flat_gap(t[0], hit)
+		if d < best_d and not _is_free_tip(t, tips):
+			d += 1.5  # 빈 끝 먼저
+		if d < best_d:
+			best = t
+			best_d = d
+	var xf := Transform3D(Basis(Vector3.UP, viewer_yaw + PI + rot_steps * PI / 6.0), hit)
+	var level: Variant = null
+	if not best.is_empty():
+		var other := tips.filter(func(t: Array) -> bool:
+			return t[1] != best[1] and absf(_flat_gap(t[0], best[0]) - OuterShapes.W) < OuterShapes.CLOSE_GAP and _is_free_tip(t, tips)).map(func(t: Array) -> Vector3: return t[0])
+		xf = OuterShapes.follow(best[1].global_transform, best[0], hit, other)
+		if rot_steps % 2 == 1:
+			xf.basis = xf.basis * Basis(Vector3.UP, PI)
+		level = best[1].global_position.y
+	res["xform"] = xf
+	res["depth"] = OuterShapes.DEEP
+	for p in near:
+		if Vector2(p.global_position.x - xf.origin.x, p.global_position.z - xf.origin.z).length() < 1.5:
+			return L.t("다른 물체와 겹칩니다")
+	return _fit_outer(type, level, res)
+
+
+static func _flat_gap(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
+## 다른 담이 이어지지 않은 끝인가.
+static func _is_free_tip(t: Array, tips: Array) -> bool:
+	for o: Array in tips:
+		if o[1] != t[1] and _flat_gap(o[0], t[0]) < 0.6:
+			return false
+	return true
+
+
+## 담의 기준 높이: 이웃한 담과 윗면이 나란하게, 땅이 많이 오르내리면 한 단씩 높낮이를 둔다.
+func _fit_outer(type: String, level: Variant, res: Dictionary) -> String:
+	var xf: Transform3D = res["xform"]
+	var gate := type == "outer_gate"
+	var lo := INF
+	var hi := -INF
+	for z: float in [-2.2, 0.0, 2.2] if gate else [0.0]:
+		for x: float in [-2.9, -1.5, 0.0, 1.5, 2.9]:
+			var g: Variant = _ground_at(xf * Vector3(x, 0, z), xf.origin.y)
+			if g == null:
+				return L.t("아래에 땅이 없습니다")
+			if g == INF:
+				return L.t("기존 건물 위에는 지을 수 없습니다")
+			lo = minf(lo, g)
+			hi = maxf(hi, g)
+	if hi - lo > (GATE_SLOPE if gate else OUTER_SLOPE):
+		return L.t("대문은 평평한 땅에 세워야 합니다") if gate else L.t("경사가 너무 심합니다")
+	xf.origin.y = hi if gate else clampf((lo + hi) * 0.5 if level == null else float(level), hi - OUTER_SINK, lo + OUTER_LIFT)
+	res["xform"] = xf
+	return ""
+
+
+## 담·대문 자리에 땅과 다른 담을 뺀 무언가가 있는가. 담끼리는 겹쳐도 된다(모서리와 둘레 닫기).
+func _outer_blocked(type: String, xf: Transform3D) -> bool:
+	for s: Dictionary in StructureDB.query_solids(type):
+		var cs := PieceShapes.collision_shape(s)
+		var q := PhysicsShapeQueryParameters3D.new()
+		q.shape = cs.shape
+		q.transform = xf * cs.transform
+		q.collision_mask = QUERY_MASK
+		cs.free()
+		for r: Dictionary in get_world_3d().direct_space_state.intersect_shape(q, 32):
+			var c := r["collider"] as Node
+			if c is StructurePiece and StructureDB.piece_class((c as StructurePiece).type) in ["outer", "wire"]:
+				continue
+			if c is StaticBody3D and not c is StructurePiece and not c is ResourceNode and not c is LootContainer and (c as StaticBody3D).collision_layer & GROUND_MASK and not c.is_in_group("no_build"):
+				continue  # 땅
+			return true
+	return false
+
+
+## 담 위의 철조망: 담이나 대문의 아무 곳이나 바라보면 된다.
+func _place_wire(aim: Dictionary, res: Dictionary) -> String:
+	var host := aim.get("collider") as StructurePiece
+	if host != null and host.type == "wire_top":
+		return L.t("이미 철조망이 있습니다")
+	if host == null or StructureDB.piece_class(host.type) != "outer":
+		return L.t("높은 담이나 대문을 바라보세요")
+	res["xform"] = host.global_transform * Transform3D(Basis(), Vector3(0, OuterShapes.WIRE_AT, 0))
+	return L.t("이미 철조망이 있습니다") if wire_on(host) != null else ""
+
+
+## 이 담(대문) 위의 철조망. 없으면 null.
+func wire_on(host: StructurePiece) -> StructurePiece:
+	for id: int in pieces:
+		var p: StructurePiece = pieces[id]
+		if p.type == "wire_top" and p.supporters.has(host.piece_id):
+			return p
+	return null
+
+
+## 벽에 거는 간판과 액자: 네 귀퉁이가 모두 벽에 닿아야 한다.
+func _place_hung(type: String, aim: Dictionary, res: Dictionary) -> String:
+	var host := aim.get("collider") as StructurePiece
+	var normal: Vector3 = aim.get("normal", Vector3.UP)
+	if host == null or not _holds_sign(host) or absf(normal.y) > 0.3:
+		return L.t("벽이나 담을 바라보세요")
+	var z := Vector3(normal.x, 0, normal.z).normalized()
+	var xf := Transform3D(Basis(Vector3.UP.cross(z), Vector3.UP, z), aim["position"])
+	res["xform"] = xf
+	var size: Array = OuterShapes.HUNG[type]
+	var near := _near(xf.origin)
+	for x: float in [-0.45, 0.45]:
+		for y: float in [-0.45, 0.45]:
+			var at := xf * Vector3(x * float(size[0]), y * float(size[1]), 0)
+			if not near.any(func(p: StructurePiece) -> bool: return _holds_sign(p) and _touches(p, at, z)):
+				return L.t("벽에 다 붙지 않습니다")
+	return ""
+
+
+static func _holds_sign(p: StructurePiece) -> bool:
+	return StructureDB.piece_class(p.type) in ["wall", "outer"] and not p.is_door()
+
+
+## 점 at이 벽 p의 겉면(바깥 방향 z)에 붙어 있는가.
+static func _touches(p: StructurePiece, at: Vector3, z: Vector3) -> bool:
+	return absf(_face_gap(p, at, z, HANG_GAP)) < 0.09
+
+
+## at에서 벽 겉면까지의 거리(+ 벽이 앞에 있음). 닿는 면이 없으면 INF.
+static func _face_gap(p: StructurePiece, at: Vector3, z: Vector3, from: float) -> float:
+	var inv := p.global_transform.affine_inverse()
+	var best := INF
+	for s: Dictionary in StructureDB.solids(p.type, p.depth, 0, p.tier):
+		best = minf(best, OuterShapes.ray_hit(s, inv * (at + z * from), inv.basis * -z))
+	return from - best if best != INF else INF
+
+
+## 등급이 오르거나 새로 이어진 뒤: 철조망을 밑의 담에 맞추고, 걸린 간판을 바뀐 겉면으로 옮긴다.
+func settle_on(host: StructurePiece) -> void:
+	if StructureDB.piece_class(host.type) != "outer":
+		return
+	for p: StructurePiece in pieces.values():
+		if not p.supporters.has(host.piece_id):
+			continue
+		if p.type == "wire_top":
+			p.set_roof_sides((2 if host.is_outer_gate() else 0) + (1 if host.tier == "stone" else 0))
+		elif OuterShapes.is_hung(p.type):
+			var z := p.global_basis.z
+			var gap := _face_gap(host, p.global_position, z, 1.2)
+			if gap != INF and absf(gap) > 0.01:
+				p.global_position += z * gap
+
+
+## at이 외곽 담으로 둘러싸였는가(24방향 가운데 적어도 23방향이 80m 안에서 담에 막힘).
+func walled_in(at: Vector3) -> bool:
+	var ring: Array[Transform3D] = []
+	for p: StructurePiece in pieces.values():
+		if StructureDB.piece_class(p.type) == "outer" and p.global_position.distance_squared_to(at) < 6400.0:
+			ring.append(p.global_transform)
+	if ring.size() < 4:
+		return false
+	var open := 0
+	for i in 24:
+		var far := at + Vector3.FORWARD.rotated(Vector3.UP, (i + 0.37) * TAU / 24.0) * 80.0
+		if not ring.any(func(xf: Transform3D) -> bool: return OuterShapes.crosses(at, far, xf)):
+			open += 1
+			if open > 1:
+				return false
+	return true
 
 
 ## 다른 부품에 붙지 않고 땅에 바로 놓는 자리(토대·가시 울타리).
@@ -422,8 +626,11 @@ func find_supporters(type: String, xf: Transform3D) -> Array[int]:
 		var p: StructurePiece = pieces[id]
 		if p.global_position.distance_to(xf.origin) > NEIGHBOR_RADIUS:
 			continue
-		if cls == "machine":
+		if cls == "machine" or (cls == "sign" and not OuterShapes.is_hung(type)):
 			if _carries_machine(p, xf.origin):
+				out.append(id)
+		elif cls == "sign":
+			if _holds_sign(p) and _touches(p, xf.origin, xf.basis.z):
 				out.append(id)
 		elif _offers(p, type, xf):
 			out.append(id)
@@ -494,8 +701,11 @@ func place(type: String, xf: Transform3D, depth := 1.0, tier := "", p_id := 0, g
 	_link(piece)
 	recompute_stability(false)
 	_refresh_roof_sides(piece)
+	for host_id in piece.supporters:
+		settle_on(pieces[host_id])
 	piece_placed.emit(piece)
-	EventBus.structure_nav_changed.emit(piece.nav_rect())
+	if not piece.nav_solids().is_empty():  # 벽에 걸린 것은 길과 상관없다
+		EventBus.structure_nav_changed.emit(piece.nav_rect())
 	return piece
 
 
@@ -596,12 +806,14 @@ func _remove(piece: StructurePiece, collapsed: bool) -> void:
 	for other_id: int in pieces:
 		pieces[other_id].supporters.erase(id)
 	var area := piece.nav_rect()
+	var in_way := not piece.nav_solids().is_empty()
 	_refresh_roof_sides(piece)
 	if piece.is_inside_tree():
 		piece.get_parent().remove_child(piece)
 	piece.queue_free()
 	piece_removed.emit(id, collapsed)
-	EventBus.structure_nav_changed.emit(area)
+	if in_way:
+		EventBus.structure_nav_changed.emit(area)
 
 
 ## 놓인 기계를 같은 자리에서 다른 종류로 바꾼다(작업대 키우기). 번호와 남은 내구도 비율은 그대로.
@@ -651,6 +863,10 @@ func upgrade_cost(piece: StructurePiece, tier := "") -> Dictionary:
 func rotate_piece(piece: StructurePiece) -> bool:
 	var step := 0.0
 	match StructureDB.piece_class(piece.type):
+		"outer":
+			piece.global_transform = piece.global_transform * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
+			EventBus.structure_nav_changed.emit(piece.nav_rect())
+			return true
 		"wall":
 			step = PI
 		"stairs", "roof":
@@ -750,12 +966,16 @@ func load_state(d: Dictionary) -> void:
 		piece.is_open = bool(e.get("open", false))
 		piece.grounded = bool(e.get("grounded", false))
 		piece.set_decor(str(e.get("finish", "")), str(e.get("color", "")))
+		piece.set_mark(int(e.get("mark", 0)))
+		piece.swing = -1 if int(e.get("swing", 1)) < 0 else 1
 		add_child(piece)
 		pieces[id] = piece
 		piece.destroyed.connect(_on_piece_destroyed)
 		next_id = maxi(next_id, id + 1)
 	for id: int in pieces:
 		pieces[id].supporters = find_supporters(pieces[id].type, pieces[id].global_transform)
+	for p: StructurePiece in pieces.values():
+		settle_on(p)
 	_quiet = true
 	recompute_stability(true, 0.001)
 	_quiet = false

@@ -161,6 +161,7 @@ func try_spawn_ring(center: Vector3, r_min: float, r_max: float, type := "") -> 
 		return null
 	var map := get_world_3d().navigation_map
 	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
+	var bs := get_tree().get_first_node_in_group("building_system") as BuildingSystem
 	for attempt in 8:
 		var a := _rng.randf() * TAU
 		var r := _rng.randf_range(r_min, r_max)
@@ -172,6 +173,8 @@ func try_spawn_ring(center: Vector3, r_min: float, r_max: float, type := "") -> 
 		if d < r_min * 0.8 or d > r_max * 1.2:
 			continue
 		if cm != null and SafeZone.covers(cm.gen, p):  # 거점 안에서는 생기지 않는다
+			continue
+		if bs != null and bs.walled_in(p):  # 높은 담으로 둘러싼 마당 안에서는 생기지 않는다
 			continue
 		if type.is_empty() and cm != null and _on_islet(cm.gen, p):  # 떠도는 좀비는 앞바다의 작은 섬까지 오지 못한다(섬에 자리 잡은 좀비만 있다)
 			continue

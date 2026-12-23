@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://bqaarbon2wsp2"
-path="res://.godot/imported/gate_wood_close.wav-e6cb54cec91bcf777fc944e224341344.sample"
+path="res://.godot/imported/gate_wood_close.wav-b6d8ef9f25f990529de14d59ebd4e285.sample"
 
 [deps]
 
-source_file="res://assets/prep/sfx/gate_wood_close.wav"
-dest_files=["res://.godot/imported/gate_wood_close.wav-e6cb54cec91bcf777fc944e224341344.sample"]
+source_file="res://assets/sfx/gate_wood_close.wav"
+dest_files=["res://.godot/imported/gate_wood_close.wav-b6d8ef9f25f990529de14d59ebd4e285.sample"]
 
 [params]
 

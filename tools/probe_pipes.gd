@@ -111,6 +111,19 @@ func _do_cave() -> PackedStringArray:
 	return []
 
 
+func _do_outer() -> PackedStringArray:
+	var bs := get_tree().get_first_node_in_group("building_system") as BuildingSystem
+	for type_id: String in StructureDB.outer_menu:
+		for tier: String in (["wood", "stone"] if StructureDB.piece_class(type_id) == "outer" else [""]):
+			var piece := bs.place(type_id, Transform3D(Basis(), _front(4)), 1.0, tier, 0, true)
+			await _frame("%s %s" % [type_id, tier])
+			piece.apply_damage(piece.hp * 0.6)
+			await _frame("%s %s 부서짐" % [type_id, tier])
+			if is_instance_valid(piece):
+				bs.destroy(piece)
+	return []
+
+
 func _do_flash() -> PackedStringArray:
 	world.get_node("Player").flashlight.switch(true)
 	return ["flashlight"]

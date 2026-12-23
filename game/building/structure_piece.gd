@@ -17,9 +17,11 @@ var depth := 1.0  # 토대 깊이
 var is_open := false  # 문
 var supporters: Array[int] = []
 var stability := 1.0  # 안정도 0~1(BuildingSystem이 계산)
-var roof_sides := 0  # 지붕 옆 막이(1 왼쪽, 2 오른쪽)
+var roof_sides := 0  # 지붕 옆 막이(1 왼쪽, 2 오른쪽). 철조망은 얹힌 담의 종류(OuterShapes.WIRE_FIT)
 ## 꾸미기(DecorDB): 겉면과 칠한 색. 빈 글이면 등급·가구 기본
 var finish := ""
+var mark := 0  # 간판·액자에 고른 그림(칸 번호)
+var swing := 1  # 대문이 열린 쪽: 1 안(-Z), -1 밖
 var color := ""
 var grounded := false  # 땅에 바로 놓인 기계(토대 없이 섬)
 var hit_from: Variant = null  # 마지막으로 때린 쪽(Vector3). 부서질 때 조각이 튀는 방향
@@ -47,6 +49,8 @@ var _shapes: Array[CollisionShape3D] = []
 var _meshes: Array[MeshInstance3D] = []
 var _closed_xforms: Array[Transform3D] = []
 var _solids: Array = []
+var _leaves: Array[int] = []  # 외곽 모델 조각마다 문짝 번호(-1 = 안 움직임)
+var _part_xforms: Array[Transform3D] = []
 var _nav_kept: Dictionary = {}  # 지난번 nav_solids 결과 {at, open, solids, rect}
 var _area: Area3D
 var _tick_left := 0.0
@@ -66,7 +70,7 @@ func _ready() -> void:
 	add_to_group("structures")
 	if has_ladder():
 		add_to_group("ladders")
-	collision_layer = LAYER_STRUCTURE | (LAYER_INTERACT if is_door() else 0)
+	collision_layer = LAYER_STRUCTURE | (LAYER_INTERACT if is_door() or OuterShapes.is_sign(type) else 0)
 	collision_mask = 0
 	_build_shapes()
 	if StructureDB.piece_class(type) == "spikes":
@@ -84,13 +88,16 @@ func _build_shapes() -> void:
 		cs.queue_free()
 	_shapes.clear()
 	_closed_xforms.clear()
-	_solids = StructureDB.solids(type, depth, roof_sides)
+	_solids = StructureDB.solids(type, depth, roof_sides, tier)
 	_nav_kept.clear()
 	for s: Dictionary in _solids:
 		var cs := PieceShapes.collision_shape(s)
 		add_child(cs)
 		_shapes.append(cs)
 		_closed_xforms.append(cs.transform)
+	if is_outer():
+		_build_outer()
+		return
 	if not _meshes.is_empty():
 		return
 	# 겉모습: 문짝·기계는 덩어리마다, 나머지는 부품 하나로 합친 메시
@@ -101,6 +108,30 @@ func _build_shapes() -> void:
 			mi.mesh = PieceShapes.mesh_of([_solids[i]])
 		add_child(mi)
 		_meshes.append(mi)
+
+
+## 외곽 담·대문·철조망·간판인가(만들어 둔 모델을 쓴다).
+func is_outer() -> bool:
+	return StructureDB.piece_class(type) in ["outer", "wire", "sign"]
+
+
+func _build_outer() -> void:
+	for mi in _meshes:
+		mi.queue_free()
+	_meshes.clear()
+	_leaves.clear()
+	_part_xforms.clear()
+	for p: Dictionary in OuterShapes.parts(type, tier, roof_sides):
+		var mi := MeshInstance3D.new()
+		mi.mesh = p["mesh"]
+		mi.transform = p["xform"]
+		mi.visibility_range_end = float(OuterShapes.VIEW_RANGE.get(StructureDB.piece_class(type), 0.0))
+		if type == "wire_top":  # 철사 그림자는 그림자 그림의 점보다 가늘어 보이지 않는데 삼각형만 많이 쓴다
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+		_meshes.append(mi)
+		_leaves.append(p["leaf"])
+		_part_xforms.append(p["xform"])
 
 
 ## 이어진 지붕 쪽 옆 막이를 없애거나 다시 세운다.
@@ -114,7 +145,7 @@ func set_roof_sides(sides: int) -> void:
 
 
 func is_door() -> bool:
-	return StructureDB.piece_class(type) == "door"
+	return StructureDB.piece_class(type) == "door" or type == "outer_gate"
 
 
 func has_ladder() -> bool:
@@ -130,20 +161,52 @@ func is_garage() -> bool:
 	return type == "garage_door"
 
 
-## 차고 문은 넓어서 가장 가까운 자리까지의 거리로 손이 닿는지 본다.
+func is_outer_gate() -> bool:
+	return type == "outer_gate"
+
+
+## 차를 탄 채 여닫을 수 있는 넓은 문(차고 문, 대문)인가.
+func is_drive_door() -> bool:
+	return is_garage() or is_outer_gate()
+
+
+## 여닫는 소리 이름.
+func door_sound() -> String:
+	if not is_outer_gate():
+		return "door"
+	return "gate_%s_%s" % ["metal" if tier == "stone" else "wood", "open" if is_open else "close"]
+
+
+## 차고 문과 외곽 담·대문은 넓어서 가장 가까운 자리까지의 거리로 손이 닿는지 본다.
 func closest_point(p: Vector3) -> Vector3:
+	if StructureDB.piece_class(type) in ["outer", "wire"]:
+		var l := to_local(p)
+		return to_global(Vector3(clampf(l.x, -OuterShapes.W * 0.5, OuterShapes.W * 0.5), clampf(l.y, 0.0, 4.6) if type != "wire_top" else 0.0, 0.0))
 	if not is_garage():
 		return global_position
 	var q := to_local(p)
 	return to_global(Vector3(clampf(q.x, -2.7, 2.7), clampf(q.y, 0.0, 4.2), 0.0))
 
 
-## 해치 구멍에 사람이나 좀비가, 차고 문 밑에 차나 누가 있어 닫을 수 없는가.
+## 대문의 두 문짝이 쓸고 지나갈 자리(to_swing 쪽 문 앞)에 차가 있는가.
+func is_sweep_blocked(to_swing: int) -> bool:
+	var q := PhysicsShapeQueryParameters3D.new()
+	var slab := BoxShape3D.new()
+	slab.size = Vector3(OuterShapes.GATE_OPEN, 1.6, 2.2)
+	q.shape = slab
+	q.transform = global_transform * Transform3D(Basis(), Vector3(0, 1.2, -to_swing * 1.1))
+	q.collision_mask = 1 | 2 | 4 | 8
+	return get_world_3d().direct_space_state.intersect_shape(q, 16).any(func(r: Dictionary) -> bool: return r["collider"] is Vehicle)
+
+
+## 해치 구멍에 사람이나 좀비가, 차고 문 밑이나 대문 자리에 차나 누가 있어 닫을 수 없는가.
 func is_hole_blocked() -> bool:
-	if is_garage():
+	if is_outer_gate() and is_sweep_blocked(swing):
+		return true
+	if is_drive_door():
 		var gate := PhysicsShapeQueryParameters3D.new()
 		var slab := BoxShape3D.new()
-		slab.size = Vector3(PieceShapes.GARAGE_W - 0.7, 3.8, 0.3)
+		slab.size = Vector3(PieceShapes.GARAGE_W - 0.7 if is_garage() else OuterShapes.GATE_OPEN - 0.2, 3.8, 0.3)
 		gate.shape = slab
 		gate.transform = global_transform * Transform3D(Basis(), Vector3(0, 2.1, 0))
 		gate.collision_mask = 1 | 2 | 4 | 8
@@ -166,6 +229,8 @@ func max_hp() -> float:
 func display_name() -> String:
 	if is_machine():
 		return StructureDB.piece_name(type)
+	if StructureDB.tiers_for(type).size() == 1:
+		return StructureDB.piece_name(type)
 	return "%s %s" % [StructureDB.tier_name(tier), StructureDB.piece_name(type)]
 
 
@@ -179,6 +244,11 @@ func set_tier(new_tier: String) -> void:
 	if not DecorDB.has_finish(finish, tier):
 		finish = ""
 	hp = max_hp() * frac
+	if is_outer() and is_node_ready():  # 담·대문은 등급마다 모양이 다르다
+		_build_shapes()
+		_apply_door()
+		if is_inside_tree():
+			EventBus.structure_nav_changed.emit(nav_rect())
 	_update_look()
 
 
@@ -217,6 +287,8 @@ func apply_damage(amount: float, from: Variant = null) -> void:
 	hit_from = from
 	hp = maxf(0.0, hp - amount)
 	_update_look()
+	if type == "wire_top":
+		Sfx.play("wire_rattle", global_position)
 	EventBus.structure_damaged.emit(self, amount)
 	if hp <= 0.0:
 		destroyed.emit(self)
@@ -233,6 +305,11 @@ func _update_look() -> void:
 		for mi in _meshes:
 			mi.material_override = SurfaceMaterials.coated(coat, c.darkened(int(dmg * 4.0) * 0.08))
 		return
+	if is_outer():
+		for mi in _meshes:
+			for i in mi.mesh.get_surface_count():
+				mi.set_surface_override_material(i, OuterShapes.material(mi.mesh.surface_get_material(i), dmg, mark, color))
+		return
 	if is_door():
 		for i in _meshes.size():
 			_meshes[i].mesh = PieceLook.leaf_mesh(_solids[i], tier, "%s%d" % [type, i])
@@ -244,10 +321,17 @@ func _update_look() -> void:
 			mi.set_surface_override_material(i, mats[i])
 
 
+## 간판·액자의 그림을 바꾼다.
+func set_mark(m: int) -> void:
+	mark = clampi(m, 0, maxi(OuterShapes.marks_for(type).size() - 1, 0))
+	if is_node_ready():
+		_update_look()
+
+
 # --- 문 ---
 
 func can_interact() -> bool:
-	return is_door() or (type == "garage_frame" and gate() != null) or (is_machine() and type != "power_pole" and not bool(MachineDB.get_def(type).get("decor", false)))
+	return is_door() or OuterShapes.is_sign(type) or (type == "garage_frame" and gate() != null) or (is_machine() and type != "power_pole" and not bool(MachineDB.get_def(type).get("decor", false)))
 
 
 func get_interaction_prompt() -> String:
@@ -262,8 +346,12 @@ func get_interaction_prompt() -> String:
 	if type == "garage_frame":
 		var g := gate()
 		return g.get_interaction_prompt() if g != null else ""
+	if OuterShapes.is_sign(type):
+		return L.t("[E] %s · 그림 고르기") % display_name()
 	if not is_door():
 		return ""
+	if is_outer_gate():
+		return L.t("[E] 대문 %s") % (L.t("닫기") if is_open else L.t("열기"))
 	if is_garage():
 		return L.t("[E] 차고 문 %s") % (L.t("닫기") if is_open else L.t("열기"))
 	return (L.t("[E] 해치 %s") if has_ladder() else L.t("[E] 문 %s")) % (L.t("닫기") if is_open else L.t("열기"))
@@ -275,6 +363,10 @@ func interact(player: Node) -> void:
 		return
 	if is_machine():
 		GameCommands.request_open_machine(player, self)
+		return
+	if OuterShapes.is_sign(type):
+		if player is Player:
+			(player as Player).build.open_sign_menu(self)
 		return
 	GameCommands.request_toggle_door(player, gate() if type == "garage_frame" else self)
 
@@ -306,12 +398,19 @@ func is_bed() -> bool:
 	return is_machine() and bool(MachineDB.get_def(type).get("bed", false))
 
 
-func set_open(open: bool) -> void:
+## from = 여는 사람의 자리. 대문은 그 사람에게서 먼 쪽으로 열린다(차 앞을 치지 않게).
+func set_open(open: bool, from: Variant = null) -> void:
 	var before := nav_rect()
+	if open and not is_open and from is Vector3:
+		swing = swing_from(from)
 	is_open = open
 	_apply_door()
 	if is_inside_tree():
 		EventBus.structure_nav_changed.emit(before.merge(nav_rect()))  # 문짝이 떠난 자리까지
+
+
+func swing_from(who: Vector3) -> int:
+	return 1 if to_local(who).z > 0.0 else -1
 
 
 ## 길찾기에서 걸을 수 있는 면(토대·바닥·계단·경사로 윗면)인지. 아니면 좀비가 돌아가는 장애물.
@@ -333,6 +432,8 @@ func nav_solids() -> Array:
 func _make_nav_solids(base: Transform3D) -> Array:
 	var out: Array = []
 	if bool(MachineDB.get_def(type).get("flat", false)):  # 밟고 지나가는 양탄자
+		return out
+	if type == "wire_top" or OuterShapes.is_hung(type):  # 담 위와 벽에 걸린 것은 길을 막지 않는다
 		return out
 	for i in _solids.size():
 		var verts: PackedVector3Array = _solids[i]["verts"]
@@ -363,7 +464,7 @@ static func _rect_of(solids: Array) -> Rect2:
 func _door_turn(i: int) -> Transform3D:
 	if not is_open or not is_door():
 		return Transform3D.IDENTITY
-	var hinge: Dictionary = PieceShapes.hinges(type)[i]
+	var hinge: Dictionary = PieceShapes.hinges(type, tier, swing)[i]
 	var pivot: Vector3 = hinge["pivot"]
 	var b := Basis(hinge["axis"], hinge["turn"])
 	return Transform3D(b, pivot - b * pivot)
@@ -374,7 +475,11 @@ func _apply_door() -> void:
 		return
 	for i in _shapes.size():
 		_shapes[i].transform = _door_turn(i) * _closed_xforms[i]
-		_meshes[i].transform = _door_turn(i)
+		if not is_outer():
+			_meshes[i].transform = _door_turn(i)
+	for i in _leaves.size():
+		if _leaves[i] >= 0:
+			_meshes[i].transform = _door_turn(_leaves[i]) * _part_xforms[i]
 
 
 # --- 가시 울타리: 닿은 좀비에게 주기적으로 피해, 그만큼 닳는다 ---
@@ -977,6 +1082,10 @@ func save_state() -> Dictionary:
 		out["finish"] = finish
 	if not color.is_empty():
 		out["color"] = color
+	if mark > 0:
+		out["mark"] = mark
+	if swing < 0:
+		out["swing"] = swing
 	return out
 
 

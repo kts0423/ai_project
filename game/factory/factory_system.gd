@@ -508,7 +508,7 @@ func _river_near(pos: Vector3, reach: float) -> bool:
 
 # --- 자동문 ---
 
-const GARAGE_SENSE := 9.0  # 차를 타고 이만큼 다가오면 차고 문을 연다(m)
+const GARAGE_SENSE := 9.0  # 차를 타고 이만큼 다가오면 차고 문과 대문을 연다(m)
 
 func _doors_near(m: FactorySim.Machine) -> Array:
 	var out: Array = []
@@ -533,14 +533,14 @@ func _update_doors(dt: float) -> void:
 			var door := machine_piece(door_id)
 			if door == null:
 				continue
-			var near := player != null and not player.stats.dead and _is_near_door(player.global_position, door.closest_point(player.global_position), GARAGE_SENSE if door.is_garage() and player.driving != null else float(spec["sense"]))
+			var near := player != null and not player.stats.dead and _is_near_door(player.global_position, door.closest_point(player.global_position), GARAGE_SENSE if door.is_drive_door() and player.driving != null else float(spec["sense"]))
 			if near:
 				if not _door_near.has(door_id):
 					_move_door(door, true)
 				_door_near[door_id] = 0.0
 			elif _door_near.has(door_id):
 				_door_near[door_id] += dt
-				if _door_near[door_id] >= float(spec["close_after"]) and not (door.is_garage() and door.is_hole_blocked()):
+				if _door_near[door_id] >= float(spec["close_after"]) and not (door.is_drive_door() and door.is_hole_blocked()):
 					_door_near.erase(door_id)
 					_move_door(door, false)
 
@@ -552,9 +552,13 @@ static func _is_near_door(who: Vector3, door: Vector3, sense: float) -> bool:
 func _move_door(door: StructurePiece, open: bool) -> void:
 	if door.is_open == open:
 		return
-	door.set_open(open)
+	var player := get_tree().get_first_node_in_group("player") as Node3D
+	var who: Variant = player.global_position if player != null else null
+	if open and door.is_outer_gate() and who != null and door.is_sweep_blocked(door.swing_from(who)):
+		return
+	door.set_open(open, who)
 	EventBus.noise_emitted.emit(door.global_position, 3.0)
-	Sfx.play("door", door.global_position + Vector3.UP)
+	Sfx.play(door.door_sound(), door.global_position + Vector3.UP)
 	_power_look_left = 0.0
 
 

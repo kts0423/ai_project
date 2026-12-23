@@ -114,7 +114,7 @@ func validate() -> PackedStringArray:
 			if CraftingDB.get_recipe(r).is_empty():
 				out.append("%s: 없는 제작법 %s" % [id, r])
 		for p: String in u["pieces"]:
-			if not StructureDB.menu.has(p):
+			if not StructureDB.menu.has(p) and not StructureDB.outer_menu.has(p):
 				out.append("%s: 건축 메뉴에 없는 부품 %s" % [id, p])
 		for m: String in u["machines"]:
 			if not StructureDB.machine_menu.has(m):
@@ -128,7 +128,7 @@ func validate() -> PackedStringArray:
 	for r: String in CraftingDB._all_order:
 		if unlocked_by("recipes", r).is_empty() and not BlueprintDB.has(r):
 			out.append("어느 기술에도 없는 제작법 %s" % r)
-	for p: String in StructureDB.menu:
+	for p: String in StructureDB.menu + StructureDB.outer_menu:
 		if unlocked_by("pieces", p).is_empty():
 			out.append("어느 기술에도 없는 부품 %s" % p)
 	for m: String in StructureDB.machine_menu:

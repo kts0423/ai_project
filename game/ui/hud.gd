@@ -535,7 +535,7 @@ func _vehicle_text(car: Vehicle) -> String:
 	var gate := GameCommands.garage_ahead(_player())
 	var keys := [InputSetup.first_key("move_forward"), InputSetup.first_key("move_back"), InputSetup.first_key("jump"), InputSetup.first_key("toggle_light"), InputSetup.first_key("interact")]
 	if gate != null:  # 이때 좌클릭은 경적이 아니라 문이다
-		top += "\n" + L.t("[좌클릭] 차고 문 %s") % (L.t("닫기") if gate.is_open else L.t("열기"))
+		top += "\n" + (L.t("[좌클릭] 대문 %s") if gate.is_outer_gate() else L.t("[좌클릭] 차고 문 %s")) % (L.t("닫기") if gate.is_open else L.t("열기"))
 		return top + "\n" + L.t("[%s] 가속 · [%s] 제동·후진 · [%s] 손 브레이크 · [%s] 전조등 · [%s] 내리기") % keys
 	return top + "\n" + L.t("[%s] 가속 · [%s] 제동·후진 · [%s] 손 브레이크 · [%s] 전조등 · [좌클릭] 경적 · [%s] 내리기") % keys
 

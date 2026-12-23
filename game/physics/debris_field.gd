@@ -85,7 +85,7 @@ func drop_piece(piece: StructurePiece, push := Vector3.ZERO) -> LooseChunk:
 	b.depth = piece.depth
 	b.sides = piece.roof_sides
 	b.life = LIFE_WHOLE
-	var solids := StructureDB.solids(piece.type, piece.depth, piece.roof_sides)
+	var solids := StructureDB.solids(piece.type, piece.depth, piece.roof_sides, piece.tier)
 	b.mass = Breakup.mass_of(solids, piece.tier)
 	var mid := Vector3.ZERO
 	for s: Dictionary in solids:
@@ -95,7 +95,12 @@ func drop_piece(piece: StructurePiece, push := Vector3.ZERO) -> LooseChunk:
 		mid += Breakup.center_of(s) / solids.size()
 	b.center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	b.center_of_mass = mid
-	if piece.is_machine() or piece.is_door():
+	if piece.is_outer():
+		for p: Dictionary in OuterShapes.parts(piece.type, piece.tier, piece.roof_sides):
+			var mesh: Mesh = p["mesh"]
+			var mats: Array = range(mesh.get_surface_count()).map(func(i: int) -> Material: return OuterShapes.material(mesh.surface_get_material(i), 0.0, piece.mark, piece.color))
+			_add_mesh(b, mesh, mats, p["xform"])
+	elif piece.is_machine() or piece.is_door():
 		_add_mesh(b, PieceShapes.mesh_of(solids), [_look(piece.type, piece.tier)])
 	else:
 		_add_mesh(b, PieceLook.mesh_for(piece.type, StructureDB.piece_class(piece.type), piece.tier, piece.depth, piece.roof_sides), PieceLook.materials(piece.tier, 0.0, 0.0, piece.finish, piece.color))
@@ -114,10 +119,11 @@ func _look(type: String, tier: String) -> Material:
 	return PieceLook.materials(tier, 0.25)[0]
 
 
-func _add_mesh(b: LooseChunk, mesh: Mesh, mats: Array) -> void:
+func _add_mesh(b: LooseChunk, mesh: Mesh, mats: Array, xf := Transform3D.IDENTITY) -> void:
 	var mi := MeshInstance3D.new()
 	mi.name = "Mesh"
 	mi.mesh = mesh
+	mi.transform = xf
 	for i in mini(mesh.get_surface_count(), mats.size()):
 		mi.set_surface_override_material(i, mats[i])
 	mi.visibility_range_end = VIEW_RANGE * 1.4

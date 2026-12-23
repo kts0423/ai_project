@@ -33,10 +33,10 @@ static func mass_of(solids: Array, tier: String) -> float:
 
 ## 조각 견본들 [{mesh, shape, center(부품 기준), share(전체 부피 가운데 몫)}].
 static func chunks(type: String, tier: String, depth := 1.0, sides := 0) -> Array:
-	var d := ceilf(depth * 2.0) / 2.0 if StructureDB.piece_class(type) == "foundation" else 1.0
+	var d := ceilf(depth * 2.0) / 2.0 if StructureDB.piece_class(type) == "foundation" else (0.0 if StructureDB.piece_class(type) == "outer" else 1.0)  # 담은 땅 위의 몫만
 	var key := "%s|%s|%.1f|%d" % [type, tier, d, sides]
 	if not _cache.has(key):
-		_cache[key] = _make(StructureDB.solids(type, d, sides), tier, hash(key))
+		_cache[key] = _make(StructureDB.solids(type, d, sides, tier), tier, hash(key))
 	return _cache[key]
 
 

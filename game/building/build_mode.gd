@@ -12,7 +12,7 @@ const REACH := 6.5
 const AIM_MASK := 1 | 16
 ## 철거 대상 찾기(컨베이어는 2번 층)
 const TARGET_MASK := 1 | 2 | 16
-const CATEGORY_NAMES := ["건축", "살림", "기계"]
+const CATEGORY_NAMES := ["건축", "살림", "기계", "외곽"]
 ## 숫자 키로 고를 수 있는 칸 수(1~9, 0 = 10번째)
 ## 메뉴 버튼을 이보다 오래 누르고 있다가 떼면 그때 가리킨 것을 고른다(짧게 누르면 열린 채로 두고 좌클릭으로 고른다).
 const HOLD_SEC := 0.2
@@ -48,6 +48,7 @@ var _mat_ok: StandardMaterial3D
 var _mat_bad: StandardMaterial3D
 var _mat_target: StandardMaterial3D
 var _menu_piece: StructurePiece  # 망치 메뉴를 연 대상
+var _sign: StructurePiece  # 그림을 고르는 중인 간판·액자
 var _menu_time := 0.0
 var _menu_held := false
 var _hammer_wait := 0.0
@@ -347,19 +348,30 @@ func _hammer_items(piece: StructurePiece) -> Array[Dictionary]:
 	for t: String in StructureDB.higher_tiers(piece.type, piece.tier):
 		var lock := p.tech.lock_reason("tiers", t)
 		var hp := StructureDB.max_hp(piece.type, t)
-		list.append({"id": "tier:" + t, "icon": icon("tier_" + t), "name": L.t("%s 등급으로 강화") % StructureDB.tier_name(t),
+		list.append({"id": "tier:" + t, "icon": tier_icon(piece.type, t), "name": L.t("%s 등급으로 강화") % StructureDB.tier_name(t),
 			"desc": L.t("내구도 %d") % roundi(hp), "cost": _cost_list(p, StructureDB.cost(piece.type, t)),
 			"note": L.t("연구 필요: ") + lock if not lock.is_empty() else "", "enabled": lock.is_empty()})
 	var rep := bs.repair_cost(piece)
 	list.append({"id": "repair", "icon": icon("repair"), "name": L.t("수리"),
 		"desc": L.t("내구도 %d/%d") % [roundi(piece.hp), roundi(piece.max_hp())], "cost": _cost_list(p, rep),
 		"note": L.t("수리할 필요가 없습니다") if rep.is_empty() else "", "enabled": not rep.is_empty()})
-	if StructureDB.piece_class(piece.type) in ["wall", "stairs", "roof"]:
+	if StructureDB.piece_class(piece.type) in ["wall", "stairs", "roof", "outer"]:
 		list.append({"id": "rotate", "icon": icon("rotate"), "name": L.t("회전"), "desc": L.t("놓인 방향을 바꿉니다")})
 	var back := bs.refund(piece)
 	list.append({"id": "demolish", "icon": icon("demolish"), "name": L.t("철거"),
 		"desc": L.t("돌려받음: %s") % StructureDB.cost_text(back) if not back.is_empty() else L.t("돌려받는 재료 없음")})
 	return list
+
+
+## 간판·액자의 그림 고르기(손에 든 것과 상관없이 E로 연다).
+func open_sign_menu(piece: StructurePiece) -> void:
+	var list: Array[Dictionary] = []
+	var marks := OuterShapes.marks_for(piece.type)
+	for i in marks.size():
+		list.append({"id": "mark:%d" % i, "icon": OuterShapes.mark_icon(piece.type, i), "name": L.t(marks[i]), "desc": "" if OuterShapes.is_frame(piece.type) else L.t("색은 페인트 붓으로 칠합니다")})
+	_sign = piece
+	_menu_held = false
+	menu.open(L.t("그림 고르기"), list, "mark:%d" % piece.mark, L.t("좌클릭으로 선택 · 우클릭으로 닫기"))
 
 
 static func _cost_list(p: Player, c: Dictionary) -> Array:
@@ -370,12 +382,22 @@ static func _cost_list(p: Player, c: Dictionary) -> Array:
 	return out
 
 
+## 부품을 그 등급으로 올릴 때 보여 줄 그림: 등급마다 모양이 다른 외곽 부품은 그 모양, 나머지는 등급 견본.
+static func tier_icon(type: String, tier: String) -> Texture2D:
+	var own := icon("%s_%s" % [type, tier])
+	return own if own != null else icon("tier_" + tier)
+
+
 static func icon(name: String) -> Texture2D:
 	var path := ICON_DIR + name + ".png"
 	return load(path) as Texture2D if ResourceLoader.exists(path) else null
 
 
 func _on_picked(id: String) -> void:
+	if id.begins_with("mark:"):
+		if is_instance_valid(_sign):
+			GameCommands.request_set_mark(player(), _sign, int(id.trim_prefix("mark:")))
+		return
 	if mode == Mode.PLAN:
 		select_type(id)
 		return
@@ -646,7 +668,7 @@ func _show_target() -> void:
 	if mode == Mode.BRUSH:
 		tint = Color(DecorDB.color(brush_color), 0.4) if not brush_color.is_empty() else Color(1, 1, 1, 0.16)
 	_mat_target.albedo_color = tint
-	_update_ghost(target_piece.type, target_piece.depth, _mat_target, 1.015)
+	_update_ghost(target_piece.type, target_piece.depth, _mat_target, 1.015, target_piece.tier, target_piece.roof_sides if target_piece.is_outer() else 3)
 	_ghost.global_transform = target_piece.global_transform
 	_ghost.visible = true
 
@@ -685,14 +707,24 @@ func _update_conveyor_ghost(aim: Dictionary) -> void:
 	_ghost.visible = true
 
 
-func _update_ghost(type: String, depth: float, mat: Material, grow := 1.004) -> void:
-	var d := snappedf(depth, 0.05) if StructureDB.piece_class(type) == "foundation" else 1.0
-	var key := "%s|%.2f" % [type, d]
+func _update_ghost(type: String, depth: float, mat: Material, grow := 1.004, tier := "wood", sides := 3) -> void:
+	var cls := StructureDB.piece_class(type)
+	var d := snappedf(depth, 0.05) if cls == "foundation" else 1.0
+	if cls == "wire" and sides == 3:  # 미리보기: 겨눈 담의 종류에 맞는 폭과 높이
+		sides = _wire_host()
+	var key := "%s|%.2f|%s|%d" % [type, d, tier, sides if cls == "wire" else 0]
 	if key != _ghost_key:
-		_ghost_mesh.mesh = PieceShapes.mesh_of(StructureDB.solids(type, d, 3 if StructureDB.piece_class(type) == "roof" else 0))
+		_ghost_mesh.mesh = PieceShapes.mesh_of(StructureDB.solids(type, d, sides if cls in ["roof", "wire"] else 0, tier))
 		_ghost_key = key
 	_ghost_mesh.scale = Vector3.ONE * grow
 	_ghost_mesh.material_override = mat
+
+
+func _wire_host() -> int:
+	var host := target_piece
+	if host == null or StructureDB.piece_class(host.type) != "outer":
+		return 0
+	return (2 if host.is_outer_gate() else 0) + (1 if host.tier == "stone" else 0)
 
 
 # ---------------------------------------------------------------- 안내
@@ -743,7 +775,7 @@ func status_lines() -> PackedStringArray:
 		out.append("%s · %s" % [head, have_text(p, c)])
 		if last_eval.get("ok", false):
 			var st := L.t("놓을 수 있음")
-			if not StructureDB.machine_menu.has(type):
+			if not StructureDB.machine_menu.has(type) and not StructureDB.outer_menu.has(type):
 				st += L.t(" · 안정도 %d%%") % roundi(float(last_eval.get("stability", 1.0)) * 100.0)
 			out.append(st)
 		else:

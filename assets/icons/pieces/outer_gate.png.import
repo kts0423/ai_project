@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b2cfcai7gme81"
-path="res://.godot/imported/frame_large.png-95dd270abf1db663d011289d200bd5a6.ctex"
+uid="uid://bjxw0u7qbnn0"
+path="res://.godot/imported/outer_gate.png-aa0d50eed1bbdcdabb0a97da27ffd618.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/prep/icons/pieces/frame_large.png"
-dest_files=["res://.godot/imported/frame_large.png-95dd270abf1db663d011289d200bd5a6.ctex"]
+source_file="res://assets/icons/pieces/outer_gate.png"
+dest_files=["res://.godot/imported/outer_gate.png-aa0d50eed1bbdcdabb0a97da27ffd618.ctex"]
 
 [params]
 

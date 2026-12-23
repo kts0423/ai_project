@@ -139,6 +139,14 @@ static func _add_relief(m: StandardMaterial3D, file: String) -> void:
 	_relief_mats.append(m)
 
 
+## 따로 만든 재질(모델 파일의 재질과 그 복사본)도 요철 설정을 따르게 한다. 여러 번 불러도 한 번만 넣는다.
+static func follow_relief(m: StandardMaterial3D) -> void:
+	if m == null or m.normal_texture == null or _relief_mats.has(m):
+		return
+	m.normal_enabled = _relief_on
+	_relief_mats.append(m)
+
+
 ## 설정 "effects"가 0이면 벽·기계의 요철을 끈다(그림을 덜 읽어 빠름).
 static func set_relief(on: bool) -> void:
 	if on == _relief_on:

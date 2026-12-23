@@ -18,6 +18,8 @@ var menu: Array = []
 var machine_menu: Array = []
 ## 기계 가운데 살림살이(작업대·보관함·침대·조리·물·텃밭·가구). 설계도에서 따로 보여 준다.
 var home_menu: Array = []
+## 외곽 담·대문·철조망과 간판·액자.
+var outer_menu: Array = []
 var refund_ratio := 0.5
 var repair_cost_ratio := 0.5
 var load_errors: PackedStringArray = []
@@ -64,6 +66,7 @@ func load_from_dict(d: Dictionary) -> bool:
 	for id: Variant in d.get("menu", []):
 		if pieces.has(id):
 			menu.append(id)
+	outer_menu = d.get("outer_menu", []).filter(func(id: Variant) -> bool: return pieces.has(id))
 	machine_menu = []
 	for id: Variant in d.get("machine_menu", []):
 		if pieces.has(id) or (id == CONVEYOR and not MachineDB.conveyor.is_empty()):
@@ -79,9 +82,9 @@ func load_from_dict(d: Dictionary) -> bool:
 	return load_errors.is_empty()
 
 
-## 설계도의 세 목록: 건축 부품, 살림, 나머지 기계.
+## 설계도의 네 목록: 건축 부품, 살림, 나머지 기계, 외곽과 간판.
 func menus() -> Array:
-	return [menu, home_menu, machine_menu.filter(func(id: String) -> bool: return not home_menu.has(id))]
+	return [menu, home_menu, machine_menu.filter(func(id: String) -> bool: return not home_menu.has(id)), outer_menu]
 
 
 func has_piece(type: String) -> bool:
@@ -182,8 +185,8 @@ static func cost_text(c: Dictionary) -> String:
 
 
 ## 부품의 충돌 덩어리들(PieceShapes.solids 형식).
-func solids(type: String, depth := 1.0, sides := 0) -> Array:
-	return machine_solids(type) if piece_class(type) == "machine" else PieceShapes.solids(type, depth, sides)
+func solids(type: String, depth := 1.0, sides := 0, tier := "wood") -> Array:
+	return machine_solids(type) if piece_class(type) == "machine" else PieceShapes.solids(type, depth, sides, tier)
 
 
 ## 기계 충돌 상자(기준점 = 바닥 가운데).
@@ -214,9 +217,9 @@ func sockets(type: String, child: String) -> Array:
 
 ## 지형(또는 건물이 아닌 바닥) 위에 자유롭게 놓을 수 있는 부품.
 func is_free_placeable(type: String) -> bool:
-	return piece_class(type) in ["foundation", "spikes", "machine"]
+	return piece_class(type) in ["foundation", "spikes", "machine", "outer"]
 
 
 ## 다른 부품의 지지 없이 서는 부품(땅에 박힘).
 func is_grounded(type: String) -> bool:
-	return piece_class(type) in ["foundation", "spikes"]
+	return piece_class(type) in ["foundation", "spikes", "outer"]

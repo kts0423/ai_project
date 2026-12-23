@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b2krhee84mgd1"
-path="res://.godot/imported/outer_wall_wood.png-99cbb13e24b0e6250b609842c045cbd8.ctex"
+uid="uid://dwfm07hmqfaxl"
+path="res://.godot/imported/outer_gate_stone.png-e7f7f70bc4478459a650d004fc35ea03.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/prep/icons/pieces/outer_wall_wood.png"
-dest_files=["res://.godot/imported/outer_wall_wood.png-99cbb13e24b0e6250b609842c045cbd8.ctex"]
+source_file="res://assets/icons/pieces/outer_gate_stone.png"
+dest_files=["res://.godot/imported/outer_gate_stone.png-e7f7f70bc4478459a650d004fc35ea03.ctex"]
 
 [params]
 

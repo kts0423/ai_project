@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://77c5j0i0ail8"
-path="res://.godot/imported/frame_small.png-096b3543c90eece0da024ae33dbdc17c.ctex"
+uid="uid://djmw056e22eh7"
+path="res://.godot/imported/sign_hanging.png-2a9cfcd7d3c8dfddf0cc4e31f3c49720.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/prep/icons/pieces/frame_small.png"
-dest_files=["res://.godot/imported/frame_small.png-096b3543c90eece0da024ae33dbdc17c.ctex"]
+source_file="res://assets/icons/pieces/sign_hanging.png"
+dest_files=["res://.godot/imported/sign_hanging.png-2a9cfcd7d3c8dfddf0cc4e31f3c49720.ctex"]
 
 [params]
 

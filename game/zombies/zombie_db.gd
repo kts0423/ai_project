@@ -15,6 +15,7 @@ const SKILL_KEYS := {
 	"regen": ["delay", "per_sec"],
 	"lunge": ["range", "speed", "time", "cooldown"],
 	"light": ["speed", "damage", "burn_per_sec"],
+	"climb": ["speed", "wire_damage", "stun", "wire_wear", "tries"],
 }
 
 static var _types: Dictionary = {}

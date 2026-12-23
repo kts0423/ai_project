@@ -15,6 +15,8 @@ const BLOCKED_BEFORE_BASH := 0.4
 ## 길찾기로는 목표에 못 가는데(건축물로 막힘) 소리를 들었으면 이만큼(초) 곧장 밀고 간다 → 막히면 부숨
 const UNREACHABLE_PUSH_SEC := 3.0
 const BASH_NOISE := 6.0
+const CLIMB_GAP := 0.75  # 담을 오를 때 담 가운데에서 떨어진 거리(m)
+const CLIMB_DOWN := 2.2  # 넘은 뒤 이만큼은 붙어 내려오다가 뛰어내린다(m)
 
 var state := State.INACTIVE
 var last_known_pos := Vector3.ZERO
@@ -34,6 +36,9 @@ var prey: Node3D
 ## 길을 막은 건축물(부수는 중)
 var bash_target: StructurePiece
 var bash_hits := 0
+## 높은 담을 기어오르는 중(야행꾼): 남은 길의 점들. 비어 있으면 안 오름
+var climb_path := PackedVector3Array()
+var climb_falls := 0  # 철조망에 걸려 떨어진 횟수
 var _blocked_time := 0.0
 var _push_left := -1.0  # 길이 끊긴 목표로 곧장 밀고 가는 남은 시간(-1 = 아직 시작 안 함)
 ## 습격 좀비: 플레이어 위치를 계속 알고 찾아온다
@@ -162,6 +167,8 @@ func activate(p_type: String, pos: Vector3, seed_value: int = 0) -> void:
 	bash_target = null
 	prey = null
 	bash_hits = 0
+	climb_path = PackedVector3Array()
+	climb_falls = 0
 	stun_left = 0.0
 	_stall_time = 0.0
 	_hit_impulse = Vector3.ZERO
@@ -739,6 +746,9 @@ func _physics_process(delta: float) -> void:
 		reach = dist if p == player else global_position.distance_to(p.global_position)
 		_think(p, reach)
 	attack_left = maxf(0.0, attack_left - delta)
+	if not climb_path.is_empty():
+		_climb_step(delta, dist)
+		return
 
 	var speed := 0.0
 	var goal := global_position
@@ -892,10 +902,71 @@ func _check_blocked(speed: float, delta: float) -> void:
 	if piece != null and Vector2(rv.x, rv.z).length() < speed * 0.35:
 		_blocked_time += delta
 		if _blocked_time >= BLOCKED_BEFORE_BASH:
-			bash_target = piece
 			_blocked_time = 0.0
+			if not _start_climb(piece):
+				bash_target = piece
 	else:
 		_blocked_time = 0.0
+
+
+## 막은 것이 높은 담이나 대문이면 기어오르기 시작한다(special.climb이 있는 종류만). 철조망에 여러 번 떨어졌으면 부수기로 바꾼다.
+func _start_climb(piece: StructurePiece) -> bool:
+	var spec: Dictionary = _special("climb", {})
+	if spec.is_empty() or StructureDB.piece_class(piece.type) != "outer" or climb_falls >= int(spec["tries"]):
+		return false
+	var at := piece.to_local(global_position)
+	var side := signf(at.z) if at.z != 0.0 else 1.0
+	var x := clampf(at.x, -OuterShapes.W * 0.5 + 0.4, OuterShapes.W * 0.5 - 0.4)
+	var top := OuterShapes.WIRE_AT + 0.15
+	climb_path = PackedVector3Array([
+		piece.to_global(Vector3(x, top, side * CLIMB_GAP)),
+		piece.to_global(Vector3(x, top + 0.1, -side * CLIMB_GAP)),
+		piece.to_global(Vector3(x, top - CLIMB_DOWN, -side * CLIMB_GAP * 1.3)),
+	])
+	velocity = Vector3.ZERO
+	face(climb_path[1])
+	return true
+
+
+## 담을 오르는 한 걸음. 꼭대기의 철조망에 닿으면 다치고 떨어진다.
+func _climb_step(delta: float, dist: float) -> void:
+	var spec: Dictionary = _special("climb", {})
+	var before := global_position
+	global_position = global_position.move_toward(climb_path[0], float(spec["speed"]) * delta)
+	velocity = Vector3.ZERO
+	if dist < ANIM_DISTANCE:
+		_anim_dist = dist
+		_animate(delta, float(spec["speed"]))
+	if global_position.distance_to(climb_path[0]) > 0.02:
+		return
+	climb_path.remove_at(0)
+	if climb_path.is_empty():
+		nav.set_target(last_known_pos)  # 담 안에서 길을 새로 찾는다
+		return
+	if climb_path.size() != 2:
+		return
+	var wire := _wire_at(before)
+	if wire == null:
+		return
+	climb_path = PackedVector3Array()
+	climb_falls += 1
+	stun_left = float(spec["stun"])
+	Sfx.play("wire_snag", wire.global_position)
+	Fx.burst("blood", global_position + Vector3.UP)
+	wire.apply_damage(float(spec["wire_wear"]), global_position)
+	take_damage(float(spec["wire_damage"]))
+
+
+func _wire_at(at: Vector3) -> StructurePiece:
+	var bs := get_tree().get_first_node_in_group("building_system") as BuildingSystem
+	if bs == null:
+		return null
+	for p: StructurePiece in bs.pieces.values():
+		if p.type == "wire_top" and p.global_position.distance_to(at) < OuterShapes.W:
+			var l := p.to_local(at)
+			if absf(l.x) <= OuterShapes.W * 0.5 and absf(l.z) < CLIMB_GAP * 1.5:
+				return p
+	return null
 
 
 ## 막은 건축물을 공격한다. 부수는 중이면 true(그 자리에 멈춤).
@@ -908,17 +979,19 @@ func _update_bash() -> bool:
 	if special_kind() == "explode":
 		_light_fuse()
 		return true
+	var at := bash_target.closest_point(global_position) if bash_target.is_outer() else bash_target.global_position  # 폭 6m 담은 때린 자리
+	at.y = bash_target.global_position.y
 	if attack_left <= 0.0 and not skills.slam.is_empty():
 		bash_hits += 1
-		skills.start_slam(bash_target.global_position)
+		skills.start_slam(at)
 	elif attack_left <= 0.0:
 		attack_left = float(cfg["attack_cooldown"])
 		bash_hits += 1
 		var dmg := float(cfg["damage"]) * float(cfg.get("structure_damage_multiplier", 1.0))
 		EventBus.zombie_bash_noise.emit(global_position, BASH_NOISE, last_known_pos, self)
-		Sfx.play(Sfx.hit_sound_for_tier(bash_target.tier), bash_target.global_position + Vector3.UP)
-		Sfx.say("bash", bash_target.global_position + Vector3.UP)
-		Fx.burst(BASH_FX.get(bash_target.tier, "chips_wood"), global_position.lerp(bash_target.global_position, 0.6) + Vector3.UP)
+		Sfx.play(Sfx.hit_sound_for_tier(bash_target.tier), at + Vector3.UP)
+		Sfx.say("bash", at + Vector3.UP)
+		Fx.burst(BASH_FX.get(bash_target.tier, "chips_wood"), global_position.lerp(at, 0.6) + Vector3.UP)
 		attack_anim = 1.0
 		bash_target.apply_damage(dmg, global_position + Vector3.UP)
 	return true

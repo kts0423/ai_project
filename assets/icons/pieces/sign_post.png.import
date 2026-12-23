@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bmh5luqh7f5rv"
-path="res://.godot/imported/outer_wall_stone.png-6a5a0d7075bd6609463a98c631d12aef.ctex"
+uid="uid://cv7ctltud7mmo"
+path="res://.godot/imported/sign_post.png-12996aa3f188f6be70d51009363e634a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/prep/icons/pieces/outer_wall_stone.png"
-dest_files=["res://.godot/imported/outer_wall_stone.png-6a5a0d7075bd6609463a98c631d12aef.ctex"]
+source_file="res://assets/icons/pieces/sign_post.png"
+dest_files=["res://.godot/imported/sign_post.png-12996aa3f188f6be70d51009363e634a.ctex"]
 
 [params]
 

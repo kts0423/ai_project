@@ -3,15 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ccc5pyskspk7o"
-path="res://.godot/imported/wire_top.png-9f24d6d4228c204def2178922d36d1a1.ctex"
+path="res://.godot/imported/wire_top.png-5cf5470753dd864848f537ea2036de13.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/prep/icons/pieces/wire_top.png"
-dest_files=["res://.godot/imported/wire_top.png-9f24d6d4228c204def2178922d36d1a1.ctex"]
+source_file="res://assets/icons/pieces/wire_top.png"
+dest_files=["res://.godot/imported/wire_top.png-5cf5470753dd864848f537ea2036de13.ctex"]
 
 [params]
 

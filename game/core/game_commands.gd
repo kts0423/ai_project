@@ -1406,7 +1406,8 @@ func _piece_ok(player: Node, piece: Node) -> bool:
 	var bs := _building_system()
 	if bs == null or bs.get_piece(piece.piece_id) != piece:
 		return false
-	return player.get_eye_position().distance_to(piece.global_position) <= MAX_BUILD_DISTANCE
+	var eye: Vector3 = player.get_eye_position()
+	return eye.distance_to(piece.closest_point(eye)) <= MAX_BUILD_DISTANCE
 
 
 ## 등급 올리기(잔가지→나무→돌→철→강철). tier를 비우면 바로 다음 등급, 정하면 중간을 건너뛰고 그 등급으로.
@@ -1425,6 +1426,7 @@ func request_upgrade(player: Node, piece: Node, tier := "") -> bool:
 		return false
 	_take_all(player, c)
 	piece.set_tier(nt)
+	_building_system().settle_on(piece)
 	Sfx.play(Sfx.hit_sound_for_tier(nt), piece.global_position + Vector3.UP)
 	EventBus.notification.emit(L.josa(L.t("%s(으)로 강화") % piece.display_name()))
 	EventBus.structure_upgraded.emit(piece)
@@ -1448,7 +1450,7 @@ func request_rotate(player: Node, piece: Node) -> bool:
 func paint_block(piece: StructurePiece) -> String:
 	if DecorDB.can_paint(piece):
 		return ""
-	return L.t("칠할 수 없는 물건입니다") if piece.is_machine() else L.t("칠하려면 먼저 망치로 강화하세요")
+	return L.t("칠할 수 없는 물건입니다") if piece.is_machine() or piece.is_outer() or StructureDB.piece_class(piece.type) == "spikes" else L.t("칠하려면 먼저 망치로 강화하세요")
 
 
 ## 페인트 붓: 색("" = 원래 색)이나 겉면("" = 등급 기본)을 바꾼다. null이면 그대로 둔다. 재료는 들지 않는다.
@@ -1480,6 +1482,15 @@ func request_paint(player: Node, piece: Node, color: Variant, finish: Variant = 
 		if n > 1:
 			EventBus.notification.emit(L.t("%d개를 꾸몄습니다") % n)
 	return n
+
+
+## 간판·액자의 그림 고르기. 재료는 들지 않는다.
+func request_set_mark(player: Node, piece: Node, mark: int) -> bool:
+	if not _piece_ok(player, piece) or mark < 0 or mark >= OuterShapes.marks_for(piece.type).size() or piece.mark == mark:
+		return false
+	piece.set_mark(mark)
+	Sfx.play("brush", piece.global_position)
+	return true
 
 
 func request_repair(player: Node, piece: Node) -> bool:
@@ -1997,21 +2008,25 @@ func request_unlink(player: Node, link_id: int) -> bool:
 func request_toggle_door(player: Node, piece: Node) -> bool:
 	if not _alive(player) or not is_instance_valid(piece) or not piece is StructurePiece or not piece.is_door():
 		return false
-	if player.driving != null:  # 차 안에서는 가까운 차고 문만(request_garage)
-		if not piece.is_garage() or garage_ahead(player) != piece:
+	if player.driving != null:  # 차 안에서는 가까운 차고 문·대문만(request_garage)
+		if not piece.is_drive_door() or garage_ahead(player) != piece:
 			return false
 	elif not _in_reach(player, piece):
 		return false
 	if piece.is_open and piece.is_hole_blocked():
-		EventBus.notification.emit(L.t("문 밑에 무언가 있어 닫을 수 없습니다") if piece.is_garage() else L.t("해치에 누가 있어 닫을 수 없습니다"))
+		EventBus.notification.emit(L.t("문 밑에 무언가 있어 닫을 수 없습니다") if piece.is_drive_door() else L.t("해치에 누가 있어 닫을 수 없습니다"))
 		return false
-	piece.set_open(not piece.is_open)
+	var who: Vector3 = player.driving.global_position if player.driving != null else player.global_position
+	if not piece.is_open and piece.is_outer_gate() and piece.is_sweep_blocked(piece.swing_from(who)):
+		EventBus.notification.emit(L.t("문이 열릴 자리에 차가 있습니다"))
+		return false
+	piece.set_open(not piece.is_open, who)
 	EventBus.noise_emitted.emit(piece.global_position, 3.0)
-	Sfx.play("door", piece.global_position + Vector3.UP)
+	Sfx.play(piece.door_sound(), piece.global_position + Vector3.UP)
 	return true
 
 
-## 차를 탄 채 여닫을 수 있는 차고 문: GARAGE_REACH 안에서 가장 가까운 것. 없으면 null.
+## 차를 탄 채 여닫을 수 있는 차고 문이나 대문: GARAGE_REACH 안에서 가장 가까운 것. 없으면 null.
 func garage_ahead(player: Node) -> StructurePiece:
 	var bs := _building_system()
 	if bs == null or player.driving == null:
@@ -2020,7 +2035,7 @@ func garage_ahead(player: Node) -> StructurePiece:
 	var best: StructurePiece = null
 	var best_d := GARAGE_REACH
 	for p: StructurePiece in bs.pieces.values():
-		if p.is_garage():
+		if p.is_drive_door():
 			var d := p.closest_point(at).distance_to(at)
 			if d < best_d:
 				best = p

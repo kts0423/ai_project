@@ -76,6 +76,8 @@ static func surface_of(finish: String, tier: String) -> String:
 static func can_paint(piece: StructurePiece) -> bool:
 	if piece.is_machine():
 		return bool(MachineDB.get_def(piece.type).get("paint", false))
+	if piece.is_outer():
+		return OuterShapes.is_sign(piece.type) and not OuterShapes.is_frame(piece.type)
 	return piece.tier != StructureDB.tier_order[0] and StructureDB.piece_class(piece.type) != "spikes"
 
 

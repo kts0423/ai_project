@@ -31,6 +31,7 @@
 		{"chapter": "공장이 된 기지", "id": "assembler", "text": "자동 제작기 놓기", "hint": "'자동 제작' 연구 후 기계 목록에서 자동 제작기", "kind": "built", "type": "assembler"},
 		{"id": "metal_base", "text": "기지를 철로 강화하기", "hint": "'금속 가공' 연구 후 건축 망치 → 철 등급. 모자라면 기지를 더 넓히기", "kind": "tier", "tier": "metal", "count": 12},
 		{"id": "garage", "side": true, "text": "차고 짓기", "hint": "'자동차 정비' 연구 후 토대 두 칸을 나란히 놓고 차고 문틀과 차고 문 달기. 안에 탈것 정비대와 보관함을 두면, 타고 돌아올 때마다 연료와 차체를 채우고 짐을 내려 줌", "kind": "built", "type": "garage_door"},
+		{"id": "outer_gate", "side": true, "text": "기지 둘레에 담과 대문 세우기", "hint": "'방어 시설' 연구 후 설계도의 외곽 목록({build_category})에서 높은 담과 대문. 담 끝 가까이의 땅을 겨누면 이어 세워지고, 다른 담의 끝에 닿으면 둘레가 닫힘. 담을 오르는 야행꾼은 철조망으로 막음", "kind": "built", "type": "outer_gate"},
 		{"id": "sea", "side": true, "text": "배로 앞바다 볼거리 찾아가기", "hint": "'낚시와 뗏목' 연구 → 뗏목을 만들어 물가에서 쓰기. 물가에 선착장을 이어 두면 배를 대고 타기 쉬움. 작은 섬은 지도({toggle_map})에 보이고, 포구에는 고칠 모터보트가 있음", "kind": "sea_places", "count": 1},
 		{"id": "cave", "side": true, "text": "동굴에서 구리 광석 캐기", "hint": "지도({toggle_map})나 쌍안경으로 동굴을 찾아 손전등과 곡괭이를 들고 들어가기. 화로에 녹이면 구리 전선이 되고, 전선은 작업대 3단계에 쓰거나 안전 거점에서 고철로 바꿈", "kind": "cave_ore", "item": "copper_ore", "count": 8},
 		{"id": "circuits", "text": "회로 기판 4개 찾기", "hint": "발전소의 배전함, 군사시설 서류함, 연구시설, 은행 금고처럼 큰 시설에 있음(지도에 표시)", "kind": "have_item", "item": "circuit", "count": 4, "or_built": "workbench_3"},

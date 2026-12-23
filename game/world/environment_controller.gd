@@ -196,7 +196,7 @@ func _apply_effects() -> void:
 	var level := int(Settings.get_value("effects"))
 	env.adjustment_brightness = float(Settings.get_value("brightness"))
 	env.glow_enabled = level >= 1
-	shade.enabled = level >= 2
+	shade.enabled = level >= 2 and RenderingServer.get_current_rendering_method() == "forward_plus"
 	sun.directional_shadow_max_distance = 90.0 if level >= 2 else 60.0
 	# 그림자 지도를 네 겹 대신 두 겹만: 같은 물체를 겹마다 다시 그리는 일이 절반 가까이 준다(가까운 15m는 촘촘하게)
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if level >= 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS

@@ -17,9 +17,12 @@ var fade_to := 110.0
 var ambient := 1000.0
 
 var _rd: RenderingDevice
-var _shaders: Array[RID] = []
-var _pipelines := {}  # "단계|출력 형식" -> RID
-var _sampler: RID
+
+## 셰이더와 파이프라인은 처음 한 번만 만들어 게임이 끝날 때까지 함께 쓴다(메뉴로 나갔다 다시 들어와도 그대로).
+## 효과가 사라질 때 직접 지우면 게임을 끌 때 엔진이 멈추므로 지우지 않는다.
+static var _shaders: Array[RID] = []
+static var _pipelines := {}  # "단계|출력 형식" -> RID
+static var _sampler: RID
 
 
 func _init() -> void:
@@ -29,18 +32,11 @@ func _init() -> void:
 
 func _setup() -> void:
 	_rd = RenderingServer.get_rendering_device()
-	if _rd == null:
+	if _rd == null or not _shaders.is_empty():
 		return
 	for s: String in STEPS:
 		_shaders.append(_rd.shader_create_from_spirv((load(FOLDER + s + ".glsl") as RDShaderFile).get_spirv()))
 	_sampler = _rd.sampler_create(RDSamplerState.new())  # 가장 가까운 점, 가장자리 고정
-
-
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_PREDELETE and _rd != null:
-		for s in _shaders:
-			_rd.free_rid(s)  # 이 셰이더로 만든 파이프라인도 함께 사라진다
-		_rd.free_rid(_sampler)
 
 
 func _pipeline(step: int, fb: RID) -> RID:

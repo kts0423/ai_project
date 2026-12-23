@@ -78,6 +78,15 @@ func test_data_is_valid() -> void:
 		assert_false(CraftingDB.get_recipe(id).is_empty(), id)
 
 
+func test_unfixable_car_always_gives_a_tire() -> void:
+	assert_false(VehicleDB.has("car_sports"))
+	for s in 60:
+		var tires := 0
+		for e: Dictionary in LootDB.roll_for_container("car_sports", s):
+			tires += int(e["qty"]) if e["item"] == "car_tire" else 0
+		assert_gt(tires, 0, "승용차에서는 언제나 타이어")
+
+
 # ---------------------------------------------------------------- 고치기
 
 func test_wreck_becomes_a_vehicle_with_the_first_part() -> void:

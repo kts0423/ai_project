@@ -157,7 +157,7 @@ func request_fix_wreck(player: Node, wreck: Node) -> Vehicle:
 	var need: Dictionary = VehicleDB.get_def(wreck.kind)["parts"]
 	var usable := need.keys().any(func(item: String) -> bool: return int(parts[item]) < int(need[item]) and player.inventory.count_item(item) > 0)
 	if not usable:
-		EventBus.notification.emit(L.t("고치려면: %s. 차·공구함을 뒤지거나 작업대에서 만드세요") % VehicleDB.missing_text(wreck.kind, parts))
+		EventBus.notification.emit(L.t("고치려면: %s. 다른 차와 공구함을 뒤지거나 '자동차 정비'를 연구해 만드세요") % VehicleDB.missing_text(wreck.kind, parts))
 		return null
 	var car := sys.take_wreck(wreck)
 	_service(player, car)
@@ -361,7 +361,8 @@ func request_loot(player: Node, container: Node) -> int:
 	elif left.is_empty():
 		EventBus.notification.emit(L.t("%s: 비어 있음") % cname)
 	if not left.is_empty():
-		EventBus.notification.emit(L.t("인벤토리가 가득 차 %d종을 남겼습니다. 보관함에 옮기거나 버려서 비우세요") % left.size())
+		var names := left.map(func(e: Dictionary) -> String: return "%s x%d" % [ItemDB.get_display_name(e["item"]), int(e["qty"])])
+		EventBus.notification.emit(L.t("인벤토리가 가득 차 남긴 것: %s") % ", ".join(names))
 	EventBus.noise_emitted.emit(container.global_position, LOOT_NOISE)
 	return total
 

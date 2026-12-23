@@ -372,7 +372,7 @@ func pick_row(list: ItemList, want: Variant) -> bool:
 			var r := list.get_item_rect(i)
 			var y := r.get_center().y - list.get_v_scroll_bar().value
 			if y > 8.0 and y < list.size.y - 8.0:
-				await click_at(list.global_position + Vector2(minf(r.get_center().x, list.size.x * 0.5), y), true)
+				await click_at(list.global_position + Vector2(r.get_center().x if list.max_columns > 1 else minf(r.get_center().x, list.size.x * 0.5), y), true)
 				return true
 			var wheel := MOUSE_BUTTON_WHEEL_DOWN if y > 0.0 else MOUSE_BUTTON_WHEEL_UP
 			mouse(wheel, true, list.get_global_rect().get_center())

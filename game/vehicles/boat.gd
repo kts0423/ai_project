@@ -3,7 +3,7 @@
 class_name Boat
 extends Vehicle
 
-const AFLOAT := 0.2  # 이만큼도 잠기지 않으면 뭍에 있는 것
+const AFLOAT := 0.5  # 떠 있을 때 깊이의 이 비율만큼도 잠기지 않으면 뭍에 있는 것(물결 때문에 여유를 둠)
 const LAUNCH_REACH := 60.0
 const STEP_UP := 2.4  # 배에서 한 번에 올라설 수 있는 높이(선착장)
 const WADE_IN := 0.9  # 내릴 때 발이 닿는 것으로 보는 물 깊이
@@ -42,6 +42,12 @@ func fix_each() -> float:
 	return float(def["fix"][1])
 
 
+## 노 젓는 배는 연료가 없다.
+func _burn(delta: float) -> void:
+	if not is_row():
+		super(delta)
+
+
 func why_not() -> String:
 	if hp <= 0.0:
 		return L.t("배가 망가졌습니다. 밖에서 고치세요(%s)") % ItemDB.get_display_name(fix_item())
@@ -62,7 +68,7 @@ func wet_depth() -> float:
 
 
 func is_stranded() -> bool:
-	return driver == null and freeze and is_complete() and (_tipped() or wet_depth() < AFLOAT)
+	return driver == null and freeze and is_complete() and (_tipped() or wet_depth() < float(def["draft"]) * AFLOAT)
 
 
 func _tipped() -> bool:

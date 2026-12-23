@@ -571,3 +571,46 @@ func test_workbench_interaction_opens_crafting() -> void:
 	assert_true(hud.crafting_open, "작업대 E = 제작·연구 창")
 	assert_false(hud.machine_open, "기계 창은 열지 않음")
 	hud.set_crafting_open(false)
+
+
+# ---------------------------------------------------------------- 곁가지 목표(v0.73): 낚시·차·앞바다
+
+func _at_goal(id: String) -> Objectives:
+	player.objectives.from_dict({"active": true, "step": 0, "id": id})
+	player.objectives._check_state()
+	return player.objectives
+
+
+func test_side_goals_can_be_passed_by() -> void:
+	var hud: Node = load("res://game/ui/hud.gd").new()
+	arena.add_child(hud)
+	await process_frames(1)
+	var obj := _at_goal("fish")
+	assert_eq(obj.current()["id"], "fish")
+	assert_eq(obj.way_on, "gears", "이 시험장에는 볼거리·생존자가 없어 그다음 목표")
+	assert_true(hud.get_objective_text().contains("건너뛰어도 됨. 다음: 톱니바퀴 4개 찾기"), hud.get_objective_text())
+	player.inventory.add_item("gear", 4)
+	assert_eq(obj.current()["id"], "bench2", "낚시를 안 하고 다음 목표를 이루면 지나감")
+	assert_false(notes.has("목표 완료: 물고기 한 마리 낚기"), "안 한 것을 했다고 하지 않음")
+
+
+func test_side_goal_done_and_saved() -> void:
+	player.inventory.add_item("gear", 4)
+	var obj := _at_goal("fish")
+	assert_eq(obj.current()["id"], "fish", "다음 목표를 미리 이루었어도 새 기능은 한 번 알려 줌")
+	assert_eq(obj.way_on, "bench2")
+	var d := obj.to_dict()
+	player.objectives.from_dict(d)
+	assert_eq(obj.way_on, "bench2", "불러와도 그대로")
+	player.inventory.add_item("trout", 1)
+	assert_true(notes.has("목표 완료: 물고기 한 마리 낚기"), str(notes))
+	assert_eq(obj.current()["id"], "bench2")
+
+
+func test_side_goal_passed_by_building() -> void:
+	var obj := _at_goal("sea")
+	assert_eq(obj.current()["id"], "circuits", "앞바다가 없는 월드에서는 안 나옴")
+	obj = _at_goal("fish")
+	obj.way_on = "power"
+	EventBus.structure_built.emit("solar_panel")
+	assert_eq(obj.current()["id"], "drill", "짓기 목표도 먼저 이루면 지나감")

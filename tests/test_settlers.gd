@@ -211,6 +211,14 @@ func test_cook_uses_fire_and_brings_food() -> void:
 	assert_eq(f.inputs.has("raw_meat"), false)
 
 
+func test_cook_grills_small_fish_but_leaves_bait() -> void:
+	await _base({"small_fish": 12, "wood": 20})
+	_machine("campfire", Vector3(0, 0, 6))
+	var s := _settler("cook")
+	_pass(240.0)
+	assert_eq([_have("cooked_fish"), _all("small_fish")], [4, 4], sys.status_text(s))
+
+
 func test_cook_relights_a_fire_that_went_out() -> void:
 	await _base({"wood": 20})
 	var f := _machine("campfire", Vector3(0, 0, 6))

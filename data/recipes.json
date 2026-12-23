@@ -535,7 +535,7 @@
 		{"id": "feather_iron_arrow", "name": "깃털 철촉 화살", "inputs": {"wood": 2, "metal_plate": 1, "feather": 3}, "outputs": {"iron_arrow": 8}},
 		{"id": "saddle", "inputs": {"leather": 12, "cloth": 6, "scrap_metal": 4}, "outputs": {"saddle": 1}},
 		{"id": "fur_coat", "inputs": {"leather": 14, "cloth": 6}, "outputs": {"fur_coat": 1}},
-		{"id": "car_tire", "inputs": {"leather": 8, "cloth": 6, "metal_plate": 2}, "outputs": {"car_tire": 1}},
+		{"id": "car_tire", "inputs": {"leather": 5, "cloth": 6, "metal_plate": 2}, "outputs": {"car_tire": 1}},
 		{"id": "engine_parts", "inputs": {"gear": 2, "metal_plate": 6}, "outputs": {"engine_parts": 1}},
 		{"id": "car_battery", "inputs": {"copper_wire": 3, "metal_plate": 3, "sulfur": 6}, "outputs": {"car_battery": 1}},
 		{"id": "biofuel", "name": "감자 연료", "station": "campfire", "time": 12.0, "inputs": {"potato": 6}, "outputs": {"fuel": 3}},

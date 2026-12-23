@@ -1,5 +1,5 @@
 ## 전리품 표와 파밍 상자 종류(data/loot.json).
-## 표의 always = 굴림과 따로 언제나 들어 있는 것(열쇠처럼 없으면 막히는 물건).
+## 표의 always = 굴림과 따로 언제나 들어 있는 것(열쇠처럼 없으면 막히는 물건). 상자 종류에도 적을 수 있다(같은 표를 쓰는 상자 가운데 하나만 다를 때).
 ## 같은 시드면 같은 결과가 나온다(상자마다 시드를 고정해 저장·불러오기 후에도 같은 내용).
 extends Node
 
@@ -54,6 +54,7 @@ func load_from_dict(data: Dictionary) -> bool:
 		_containers[kind] = {
 			"name": str(c.get("name", kind)),
 			"table": str(c["table"]),
+			"always": _read_entries(kind, c.get("always", []), 1.0),
 			"size": Vector3(float(s[0]), float(s[1]), float(s[2])),
 			"color": Color.from_string(str(c.get("color", "#777777")), Color.GRAY),
 			"view_distance": float(c.get("view_distance", 45.0)),
@@ -99,13 +100,13 @@ func table_entries(table_id: String) -> Array:
 
 
 ## 표에서 굴린 결과. [{"item": id, "qty": n}] (같은 아이템은 합침, 순서 고정)
-func roll(table_id: String, rng: RandomNumberGenerator) -> Array:
+func roll(table_id: String, rng: RandomNumberGenerator, also: Array = []) -> Array:
 	var t: Dictionary = _tables.get(table_id, {})
 	if t.is_empty():
 		return []
 	var counts := {}
 	var order: Array = []
-	for e: Dictionary in t["always"]:
+	for e: Dictionary in t["always"] + also:
 		_add(counts, order, e, rng)
 	if rng.randf() < float(t["empty_chance"]):
 		return _listed(counts, order)
@@ -145,4 +146,4 @@ func roll_for_container(kind: String, seed_value: int) -> Array:
 		return []
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
-	return roll(str(def["table"]), rng)
+	return roll(str(def["table"]), rng, def["always"])

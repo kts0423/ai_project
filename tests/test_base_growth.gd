@@ -170,9 +170,10 @@ func test_growth_objectives_track_real_base() -> void:
 	# 이미 작업대를 키웠으면 톱니바퀴 찾기는 건너뜀
 	_put("workbench_3", Vector3(6, 0, 0))
 	EventBus.structure_built.emit("garden")
-	assert_eq(obj.current()["id"], "power")
+	assert_eq(obj.current()["id"], "fish", "낚시는 한 번 알려 줌")
+	assert_eq(obj.way_on, "power")
 	EventBus.structure_built.emit("solar_panel")
-	assert_eq(obj.current()["id"], "drill", "태양광도 전기")
+	assert_eq(obj.current()["id"], "drill", "태양광도 전기. 낚시와 차는 지나감")
 	var drill := _put("drill", Vector3(12, 0, 0))
 	var box := _put("storage", Vector3(16, 0, 0))
 	EventBus.structure_built.emit("drill")

@@ -4,12 +4,14 @@ extends "res://tools/play_through.gd"
 
 var tries: PackedStringArray = []
 var shown := {}
+var boxes := 0  # 뒤진 상자 수
 
 
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--try="):  # 목표와 상관없이 먼저 해 볼 것: trade,horse,metro,plant,map
 			tries = a.substr(6).split(",", false)
+	EventBus.container_looted.connect(func() -> void: boxes += 1)
 	super()
 
 
@@ -422,6 +424,298 @@ func _stock_food(q: StructurePiece) -> void:
 			if p.inventory.count_item(item) > 0:
 				await panel_do("insert", item)
 		await close()
+
+
+# ---------------------------------------------------------------- 낚시·차·배(v0.73)
+
+## 가까운 물가: 서 있을 마른 자리와 그 앞의 던질 만한 물. {stand, water} 없으면 {}.
+func _shore(from: Vector3, deep: float, kinds: Array, reach := 1500.0) -> Dictionary:
+	var g := cm.gen
+	var r := 10.0
+	while r < reach:
+		var n := maxi(12, int(TAU * r / 14.0))
+		for k in n:
+			var d := Vector2.from_angle(TAU * k / n)
+			var at := Vector2(from.x, from.z) + d * r
+			if g.water_depth(at.x, at.y) < deep or not FishingDB.water_at(g, Vector3(at.x, 0, at.y)) in kinds:
+				continue
+			for back in range(2, 16):
+				var s := at - d * back
+				var h := g.height(s.x, s.y)
+				if g.water_depth(s.x, s.y) <= 0.05 and h - g.water_level(at.x, at.y) < 2.5 and at.distance_to(s) < 7.0 + deep:
+					return {"stand": Vector3(s.x, h, s.y), "water": Vector3(at.x, g.water_level(at.x, at.y), at.y)}
+		r += 10.0
+	return {}
+
+
+func do_fish() -> void:
+	var t := WorldTime.hour + WorldTime.day * 24.0
+	if p.inventory.count_item("fishing_rod") == 0:
+		if not await research("seafaring"):
+			return
+		await need(CraftingDB.get_recipe("fishing_rod")["inputs"])
+		if not await craft("fishing_rod"):
+			return
+	say("낚싯대까지 게임 %.1f시간" % (WorldTime.hour + WorldTime.day * 24.0 - t))
+	var spot := _shore(p.global_position, 1.0, ["river", "coast"])
+	if spot.is_empty():
+		say("!! 가까운 물이 없음")
+		return
+	say("물가까지 %.0fm" % flat(spot["stand"]))
+	if not await go_far(spot["stand"], 1.2):
+		say("!! 물가에 못 감")
+		await shot("no_shore")
+		return
+	await equip("fishing_rod")
+	await fish(spot["water"], 6)
+
+
+## 찌를 던지고, 잠기면 누르고, 줄이 붉어지면 놓는다(화면의 안내 글대로).
+func fish(water: Vector3, casts: int) -> void:
+	var f := p.fishing
+	var got := 0
+	var sec := 0.0
+	for c in casts:
+		look(water)
+		await wait(6)
+		await click()
+		await wait(6)
+		if not f.active():
+			say("!! 던져지지 않음, 안내 '%s'" % f.hint(p))
+			await shot("no_cast")
+			return
+		var had := p.inventory.slots.duplicate(true)
+		var down := false
+		var easing := false
+		for i in 3600:
+			await wait(2)
+			sec += 1.0 / 30.0
+			if not f.active():
+				break
+			if f.state == Fishing.BITE and not down:
+				await wait(18)  # 사람이 알아채는 0.3초
+				if not shown.has("bite"):
+					shown["bite"] = true
+					await shot("fish_bite")
+				await click()
+			elif f.state == Fishing.REEL:
+				easing = f.tension > 0.72 or easing and f.tension > 0.35
+				if down == easing:
+					down = not easing
+					mouse(MOUSE_BUTTON_LEFT, down)
+		if down:
+			mouse(MOUSE_BUTTON_LEFT, false)
+		await wait(20)
+		if str(had) != str(p.inventory.slots):
+			got += 1
+	say("낚시 %d번 던져 %d번 얻음, 한 번에 %.0f초. 낚싯대 %s" % [casts, got, sec / casts, p.inventory.peek_wear("fishing_rod", 1)])
+	await shot("fished")
+
+
+## 길가의 고칠 수 있는 차 가운데 가까운 것(잔해 노드). 불러온 땅에 없으면 도로를 따라 걷는다.
+func _wreck() -> LootContainer:
+	for k in 14:
+		var best: LootContainer = null
+		for n in get_tree().get_nodes_in_group("vehicles"):
+			var c := n as LootContainer
+			if c != null and not c.gone and VehicleDB.has(c.kind) and not VehicleDB.is_boat(c.kind) and not skip.has(c.node_id + "x") and (best == null or flat(c.global_position) < flat(best.global_position)):
+				best = c
+		if best != null:
+			return best
+		var near := Vector3.INF
+		for t: Dictionary in cm.gen.all_towns():
+			var mid := (t["bbox"] as Rect2).get_center()
+			var at := Vector3(mid.x, 0, mid.y)
+			if not skip.has("town%s" % mid) and (near == Vector3.INF or flat(at) < flat(near)):
+				near = at
+		if near == Vector3.INF:
+			return null
+		skip["town%s" % Vector2(near.x, near.z)] = true
+		say("차를 찾아 마을로 %.0fm" % flat(near))
+		near.y = cm.gen.height(near.x, near.z)
+		await go_far(near, 20.0)
+	return null
+
+
+func _open_wreck(w: LootContainer) -> bool:
+	if not await go_far(w.global_position, 1.6 + maxf(w.size.x, w.size.z) * 0.4):
+		skip[w.node_id + "x"] = true
+		return false
+	for k in 3:
+		if w.is_fixable():
+			break
+		if not await interact_with(w, w.global_transform * Vector3(0, w.size.y * 0.5, 0)):
+			skip[w.node_id + "x"] = true
+			return false
+		await wait(20)
+	return true
+
+
+## 버려진 차 하나를 정해 부품을 모아 고치고 잠깐 몰아 본다.
+func do_car() -> void:
+	if not shown.has("light_bag") and not machines("storage").is_empty() and await open_panel("storage"):  # 무거운 부품을 찾으러 가기 전에 가방을 비운다
+		shown["light_bag"] = true
+		await panel_do("insert_all", "")
+		await press(KEY_ESCAPE)
+	var t := WorldTime.hour + WorldTime.day * 24.0
+	var w := await _wreck()
+	if w == null or not await _open_wreck(w):
+		say("!! 차에 못 닿음: %s" % str(null if w == null else [w.kind, w.global_position.round(), flat(w.global_position)]))
+		await shot("no_wreck")
+		return
+	look(w.global_position + Vector3.UP)
+	await wait(6)
+	say("차 안내: '%s'" % hud.get_prompt_text())
+	await shot("wreck_prompt")
+	await interact_with(w, w.global_transform * Vector3(0, w.size.y * 0.5, 0))
+	var lack: Dictionary = VehicleDB.get_def(w.kind)["parts"].duplicate()
+	for item: String in lack:
+		lack[item] = int(lack[item]) - int(VehicleDB.found_parts(w.kind, w.loot_seed)[item])
+	lack["fuel"] = 4
+	say("모자란 것: %s" % lack)
+	var home := w.global_position
+	var before := boxes
+	for item: String in lack:
+		if p.inventory.count_item(item) < int(lack[item]):
+			await loot_until(func() -> bool: return p.inventory.count_item(item) >= int(lack[item]), 30, item)
+		say("%s %d/%d (상자 %d개째, 게임 %.1f시간)" % [item, p.inventory.count_item(item), lack[item], boxes - before, WorldTime.hour + WorldTime.day * 24.0 - t])
+	for item: String in ["car_tire", "engine_parts", "car_battery"]:
+		if p.inventory.count_item(item) < int(lack[item]):
+			say("!! 탐험으로 모자람: %s" % item)
+			return
+	await go_far(home, 4.0)
+	if not is_instance_valid(w):
+		w = await _wreck()
+	await interact_with(w, w.global_transform * Vector3(0, w.size.y * 0.5, 0))
+	await wait(10)
+	var cars := VehicleSystem.find(get_tree()).all()
+	if cars.is_empty():
+		say("!! 차가 되지 않음, 안내 '%s'" % hud.get_prompt_text())
+		return
+	await drive(cars[0])
+
+
+## 문에서 타고 앞으로 몰아 본 뒤 내린다.
+func drive(car: Vehicle) -> void:
+	say("고친 차: %s, 안내 '%s'" % [car.display_name(), hud.get_prompt_text()])
+	var door := car.global_transform * Vector3(float(car.def["door"][0]) + 0.4, 0, float(car.def["door"][1]))
+	await go(door, 0.7, 20.0)
+	await interact_with(car, car.global_transform * Vector3(0, 0.9, float(car.def["door"][1])))
+	await wait(20)
+	if p.driving == null:
+		say("!! 못 탐, 안내 '%s'" % hud.get_prompt_text())
+		await shot("no_board")
+		return
+	await shot("driving")
+	var from := car.global_position
+	hold("move_forward", true)
+	await wait(300)
+	release_all()
+	await wait(60)
+	if car.global_position.distance_to(from) < 5.0:
+		hold("move_back", true)
+		await wait(240)
+		release_all()
+	say("몰아 봄: %.0fm, 연료 %.1f" % [car.global_position.distance_to(from), car.fuel])
+	await act("interact")
+	await wait(20)
+
+
+## 뗏목을 만들어 물가에서 띄우고 가장 가까운 작은 섬까지 간다.
+func do_sea() -> void:
+	var t := WorldTime.hour + WorldTime.day * 24.0
+	if not await research("seafaring"):
+		return
+	if p.inventory.count_item("raft") == 0:
+		await need(CraftingDB.get_recipe("raft")["inputs"])
+		if not await craft("raft"):
+			return
+	say("뗏목까지 게임 %.1f시간" % (WorldTime.hour + WorldTime.day * 24.0 - t))
+	var isle := {}
+	for f: Dictionary in cm.gen.places():
+		if f["def"]["where"] == "islet" and (isle.is_empty() or flat(Vector3(f["center"].x, 0, f["center"].y)) < flat(Vector3(isle["center"].x, 0, isle["center"].y))):
+			isle = f
+	var goal := Vector3(isle["center"].x, 0, isle["center"].y)
+	await act("toggle_map")
+	await wait(20)
+	await shot("map_sea")
+	await act("toggle_map")
+	# 섬에서 본섬 쪽으로 훑어 가장 가까운 물가
+	var best := {}
+	for k in 24:
+		var d := Vector2.from_angle(TAU * k / 24.0)
+		for r in range(100, 900, 10):
+			var a := isle["center"] as Vector2 + d * r
+			var b := a + d * 9.0
+			if cm.gen.water_depth(a.x, a.y) > 1.0 and cm.gen.water_depth(b.x, b.y) <= 0.05 and cm.gen.height(b.x, b.y) < cm.gen.water_level(a.x, a.y) + 2.5:
+				var far := Vector2(p.global_position.x, p.global_position.z).distance_to(b) + r * 1.5
+				if best.is_empty() or far < best["far"]:
+					best = {"far": far, "stand": Vector3(b.x, cm.gen.height(b.x, b.y), b.y), "water": Vector3(a.x, 0, a.y), "r": r}
+				break
+	if best.is_empty():
+		say("!! 띄울 물가를 못 찾음")
+		return
+	say("%s: 물가까지 %.0fm, 바다 %dm" % [isle["name"], flat(best["stand"]), best["r"]])
+	if not await go_far(best["stand"], 1.5):
+		say("!! 물가에 못 감")
+		await shot("no_shore")
+		return
+	for k in 8:
+		look(Vector3(best["water"].x, p.global_position.y, best["water"].z))
+		await wait(4)
+		await use_item("raft")
+		await wait(20)
+		if p.inventory.count_item("raft") == 0:
+			break
+		hold("move_forward", true)
+		await wait(40)
+		release_all()
+	var boats := VehicleSystem.find(get_tree()).all().filter(func(v: Vehicle) -> bool: return v is Boat)
+	if boats.is_empty():
+		say("!! 뗏목이 안 뜸")
+		await shot("no_launch")
+		return
+	var raft: Boat = boats.back()
+	await wait(60)
+	for k in 6:
+		look(raft.global_position + Vector3.UP * 0.3)
+		await wait(6)
+		if p.get_focused() == raft and not hud.get_prompt_text().is_empty():
+			say("뗏목 안내: '%s'" % hud.get_prompt_text())
+			await act("interact")
+			await wait(20)
+		if p.driving != null:
+			break
+		hold("move_forward", true)
+		await wait(20)
+		release_all()
+	if p.driving == null:
+		say("!! 뗏목에 못 탐, 안내 '%s'" % hud.get_prompt_text())
+		await shot("no_board")
+		return
+	await shot("rafting")
+	var sec := 0.0
+	for i in 2600:
+		if p.objectives.current().get("id", "") != "sea" or p.driving == null:
+			break
+		var f := raft.global_transform.basis.z
+		var err := wrapf(atan2(goal.x - raft.global_position.x, goal.z - raft.global_position.z) - atan2(f.x, f.z), -PI, PI)
+		hold("move_left", err > 0.12)
+		hold("move_right", err < -0.12)
+		hold("move_forward", absf(err) < 1.4)
+		await wait(10)
+		sec += 1.0 / 6.0
+		if raft.drive.v < 0.3 and i > 60 and flat(goal) < 110.0:  # 물가에 닿았으면 내려서 걷는다
+			break
+	release_all()
+	say("노 저어 %.0f초, 섬까지 %.0fm 남음" % [sec, flat(goal)])
+	if p.driving != null:
+		await act("interact")
+		await wait(30)
+	if p.objectives.current().get("id", "") == "sea":
+		await go(Vector3(goal.x, cm.gen.height(goal.x, goal.z), goal.z), 12.0, 90.0)
+	await shot("islet")
+	say("발견 %d곳, 게임 %.1f시간" % [PlaceSystem.find(get_tree()).sea_found(cm.gen), WorldTime.hour + WorldTime.day * 24.0 - t])
 
 
 func do_power() -> void:

@@ -1,11 +1,12 @@
 ## 기지를 키워 가는 목표 안내(data/objectives.json). 첫날의 생존부터 강철 요새까지 장(chapter)으로 나뉜다. 플레이어의 자식 노드로, 이루면 다음 목표로 넘어간다.
 ## or_built = 이것이 이미 지어져 있어도 이룬 것으로 친다.
+## side = 해도 되고 안 해도 되는 목표. 보일 때 아직 이루지 못한 다음 목표(way_on)를 먼저 이루면 그냥 지나간다.
 ## active = false면 아무것도 표시하지 않는다(예전 세이브·시험 기본값).
 class_name Objectives
 extends Node
 
 const DEFAULT_PATH := "res://data/objectives.json"
-const KINDS := ["have_item", "crafted", "equipped", "looted", "built", "researched", "tier", "comfort", "places", "settlers"]
+const KINDS := ["have_item", "crafted", "equipped", "looted", "built", "researched", "tier", "comfort", "places", "settlers", "have_any", "car", "sea_places"]
 
 const V33_PLAN_STEP := 4
 const V59_COUNT := 10  # v0.59까지의 저장은 첫날 목표 10개가 전부였다
@@ -14,6 +15,14 @@ static var _list: Array = []
 
 var active := false
 var step := 0
+var way_on := ""  # 곁가지 목표를 지나가게 해 주는 목표 id
+
+
+static func index_of(id: String) -> int:
+	for i in list().size():
+		if str(list()[i]["id"]) == id:
+			return i
+	return -1
 
 
 static func list() -> Array:
@@ -31,6 +40,9 @@ static func validate() -> PackedStringArray:
 			out.append("%s: 모르는 종류 %s" % [o.get("id", "?"), kind])
 		if kind in ["have_item", "equipped"] and not ItemDB.has_item(str(o.get("item", ""))):
 			out.append("%s: 없는 아이템 %s" % [o.get("id", "?"), o.get("item", "")])
+		for item: String in o.get("items", []):
+			if not ItemDB.has_item(item):
+				out.append("%s: 없는 아이템 %s" % [o.get("id", "?"), item])
 		if kind == "crafted" and CraftingDB.get_recipe(str(o.get("recipe", ""))).is_empty():
 			out.append("%s: 없는 제작법 %s" % [o.get("id", "?"), o.get("recipe", "")])
 		for t: String in [str(o.get("type", "")) if kind == "built" else "", str(o.get("or_built", ""))]:
@@ -58,6 +70,7 @@ func _ready() -> void:
 func start_new() -> void:
 	active = true
 	step = 0
+	way_on = ""
 	_check_state()
 	EventBus.objective_changed.emit()
 
@@ -88,7 +101,10 @@ func display_text() -> String:
 			text += " (%d/%d)" % [mini(_places_found(), int(o["count"])), int(o["count"])]
 		"tier":
 			text += " (%d/%d)" % [mini(_tier_count(str(o["tier"])), int(o["count"])), int(o["count"])]
-	return text + "\n" + InputSetup.fill_keys(L.t(str(o.get("hint", ""))))
+	text += "\n" + InputSetup.fill_keys(L.t(str(o.get("hint", ""))))
+	if not way_on.is_empty():
+		text += "\n" + L.t("(건너뛰어도 됨. 다음: %s)") % L.t(list()[index_of(way_on)]["text"])
+	return text
 
 
 ## 이 목표가 든 장 {name, from(첫 목표 번호), count}.
@@ -154,9 +170,30 @@ func _check_state() -> void:
 		var o := current()
 		if o.is_empty():
 			return
-		if not _already_done(o):
+		if o.get("side", false) and way_on.is_empty():
+			way_on = _next_undone()
+			EventBus.objective_changed.emit()
+		if _already_done(o):
+			_advance()
+		elif o.get("side", false) and (way_on.is_empty() or _already_done(list()[index_of(way_on)])):
+			_pass_by()
+		else:
 			return
-		_advance()
+
+
+## 이 뒤에서 아직 이루지 못한 첫 번째 (곁가지가 아닌) 목표.
+func _next_undone() -> String:
+	for i in range(step + 1, list().size()):
+		if not list()[i].get("side", false) and not _already_done(list()[i]):
+			return str(list()[i]["id"])
+	return ""
+
+
+## 곁가지 목표를 하지 않고 지나간다.
+func _pass_by() -> void:
+	step += 1
+	way_on = ""
+	EventBus.objective_changed.emit()
 
 
 func _already_done(o: Dictionary) -> bool:
@@ -189,6 +226,15 @@ func _already_done(o: Dictionary) -> bool:
 		"settlers":
 			var home := SettlerSystem.find(get_tree())
 			return home == null or home.people.size() >= int(o["count"])
+		"have_any":
+			return (o["items"] as Array).any(func(item: String) -> bool: return _count(item) > 0)
+		"car":
+			var cars := VehicleSystem.find(get_tree())
+			return cars == null or cars.all().any(func(v: Vehicle) -> bool: return not v is Boat and v.is_complete() and v.fuel > 0.0)
+		"sea_places":  # 앞바다 볼거리가 없는 예전 월드에서는 건너뛴다
+			var ps := PlaceSystem.find(get_tree())
+			var gen := ps.current_gen() if ps != null else null
+			return gen == null or not gen.places().any(PlaceSystem.is_at_sea) or ps.sea_found(gen) >= int(o["count"])
 	return false
 
 
@@ -198,13 +244,13 @@ func _places_found() -> int:
 
 
 func _on_settlers() -> void:
-	if str(current().get("kind", "")) == "settlers":
+	if str(current().get("kind", "")) == "settlers" or not way_on.is_empty():
 		_check_state()
 		EventBus.objective_changed.emit()
 
 
 func _on_place(_id: String) -> void:
-	if str(current().get("kind", "")) == "places":
+	if str(current().get("kind", "")) in ["places", "sea_places"] or not way_on.is_empty():
 		_check_state()
 		EventBus.objective_changed.emit()
 
@@ -225,22 +271,41 @@ func _on_comfort() -> void:
 
 ## 등급을 올릴 때마다: 다 채웠으면 넘어가고, 아니면 개수를 다시 보여 준다.
 func _on_upgraded(_piece: Node) -> void:
-	if str(current().get("kind", "")) == "tier":
+	if str(current().get("kind", "")) == "tier" or not way_on.is_empty():
 		_check_state()
 		EventBus.objective_changed.emit()
 
 
 func _on_event(kind: String, value: String) -> void:
 	var o := current()
-	if o.is_empty() or str(o["kind"]) != kind:
+	if o.is_empty():
 		return
+	if o.get("side", false):  # 곁가지를 두고 다음 목표를 먼저 이룬 것인가
+		if way_on.is_empty():
+			_check_state()
+		elif _event_does(list()[index_of(way_on)], kind, value):
+			step = index_of(way_on)
+			way_on = ""
+			_finish_step()
+		return
+	if _event_does(o, kind, value):
+		_finish_step()
+
+
+func _event_does(o: Dictionary, kind: String, value: String) -> bool:
+	if str(o["kind"]) != kind:
+		return false
 	match kind:
 		"crafted":
 			if value != str(o["recipe"]):
-				return
+				return false
 		"built":
 			if not _same_built(value, str(o["type"])) and value != str(o.get("or_built", "")):
-				return
+				return false
+	return true
+
+
+func _finish_step() -> void:
 	_advance()
 	_check_state()
 
@@ -249,6 +314,7 @@ func _advance() -> void:
 	EventBus.notification.emit(L.t("목표 완료: %s") % L.t(current()["text"]))
 	var before := chapter_at(step)
 	step += 1
+	way_on = ""
 	if step == int(before["from"]) + int(before["count"]):
 		EventBus.notification.emit(L.t("기지 발전: '%s' 완료") % L.t(before["name"]))
 	Sfx.play_ui("craft_done")
@@ -256,12 +322,16 @@ func _advance() -> void:
 
 
 func to_dict() -> Dictionary:
-	return {"active": active, "step": step, "id": str(current().get("id", ""))}
+	var d := {"active": active, "step": step, "id": str(current().get("id", ""))}
+	if not way_on.is_empty():
+		d["way_on"] = way_on
+	return d
 
 
 func from_dict(d: Variant) -> void:
 	active = false
 	step = 0
+	way_on = ""
 	if typeof(d) == TYPE_DICTIONARY:
 		active = bool(d.get("active", false))
 		step = clampi(int(d.get("step", 0)), 0, list().size())
@@ -273,4 +343,6 @@ func from_dict(d: Variant) -> void:
 					step = i
 		elif not d.has("id") and step >= V33_PLAN_STEP:
 			step = mini(step + 1, list().size())  # v0.32까지의 저장: '건축 설계도 만들기'가 없던 순서
+	if typeof(d) == TYPE_DICTIONARY and current().get("side", false) and index_of(str(d.get("way_on", ""))) > step:
+		way_on = str(d["way_on"])
 	EventBus.objective_changed.emit()

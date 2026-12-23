@@ -135,6 +135,18 @@ func test_rowing_and_motoring_move_turn_and_glide_to_a_stop() -> void:
 		b.free()
 
 
+func test_rowing_makes_no_notices() -> void:
+	await _arena()
+	var b := _boat("raft")
+	var notes: Array = []
+	var cb := func(t: String) -> void: notes.append(t)
+	await _get_in(b)
+	EventBus.notification.connect(cb)
+	await _hold(Vector2(0, 1), 1.0)
+	EventBus.notification.disconnect(cb)
+	assert_eq(notes, [], "뗏목은 연료가 없으니 연료 알림도 없음")
+
+
 func test_raft_turns_on_the_spot_and_needs_no_fuel() -> void:
 	await _arena()
 	var b := _boat("raft")
@@ -225,6 +237,25 @@ func test_repair_cargo_and_packing_the_raft() -> void:
 	await process_frames(2)
 	assert_eq(player.inventory.count_item("raft"), 1, "가방으로")
 	assert_true(sys.all().is_empty())
+
+
+func test_boat_left_afloat_can_be_boarded_whatever_the_waves() -> void:
+	await _arena()
+	for kind: String in VehicleDB.boat_kinds():
+		var b := _boat(kind)
+		for i in 600:
+			await get_tree().physics_frame
+			if b.freeze and i > 60:
+				break
+		assert_true(b.freeze, kind + " 저절로 닻을 내림")
+		var stranded := 0
+		for i in 120:  # 서 있는 배는 그대로이고 물결만 오르내린다
+			(b.drive as BoatDrive)._time = i * 0.1
+			stranded += int(b.is_stranded())
+		assert_eq(stranded, 0, kind + " 떠 있는데 '물에 띄우기'가 나오면 탈 수 없음")
+		b.global_position.y = LEVEL + 0.1
+		assert_true(b.is_stranded(), kind + " 뭍에 올라간 배는 띄워야 함")
+		b.free()
 
 
 func test_save_state_round_trip_keeps_boat_cargo_and_damage() -> void:

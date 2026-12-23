@@ -36,6 +36,7 @@
 			{"id": "grill_amberjack", "keep": 0, "enough": 30},
 			{"id": "grill_trout", "keep": 0, "enough": 30},
 			{"id": "grill_mackerel", "keep": 0, "enough": 30},
+			{"id": "grill_small_fish", "keep": 4, "enough": 30},
 			{"id": "baked_potato", "keep": 6, "enough": 30},
 			{"id": "boiled_water", "keep": 4, "enough": 20},
 			{"id": "boil_river", "keep": 0, "enough": 20}

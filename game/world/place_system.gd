@@ -86,6 +86,15 @@ func found_count() -> int:
 	return known.values().count(FOUND)
 
 
+## 배로 가는 앞바다의 볼거리인가.
+static func is_at_sea(f: Dictionary) -> bool:
+	return str(f["def"]["where"]) in ["islet", "sea"]
+
+
+func sea_found(gen: TerrainGen) -> int:
+	return gen.places().filter(func(f: Dictionary) -> bool: return is_at_sea(f) and known.get(f["id"], 0) == FOUND).size()
+
+
 ## 종류별 발견 수 [{kind, name, note, color, found, spotted, total}] (자료에 적힌 순서).
 func tally(gen: TerrainGen) -> Array:
 	var out: Array = []
@@ -115,7 +124,7 @@ func look_around(gen: TerrainGen, from: Vector3, reach: float) -> int:
 func reveal_sea(gen: TerrainGen, from: Vector2) -> Dictionary:
 	var best := {}
 	for f: Dictionary in gen.places():
-		if known.has(f["id"]) or not str(f["def"]["where"]) in ["islet", "sea"]:
+		if known.has(f["id"]) or not is_at_sea(f):
 			continue
 		if best.is_empty() or from.distance_to(f["center"]) < from.distance_to(best["center"]):
 			best = f

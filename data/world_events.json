@@ -1,0 +1,68 @@
+{
+	"_comment": "다시 찾아갈 까닭을 만드는 것들. restock = 처음 뒤진 때부터 days(일)가 지나고 플레이어가 away(m)보다 멀면 상자가 다시 찬다(share = 상자마다 다시 찰 확률, 늘 들어 있는 물건이 있는 상자는 언제나). f 시설, m 지하철역·터널 옆방, p 볼거리. secure = 카드로 여는 보안 창고(카드 등급별 띠 색). events = 큰 시설 한 곳에서 생기는 사건. drops = 보급품 투하.",
+	"restock": {
+		"away": 90.0,
+		"sites": {
+			"f": {"days": 5.0, "share": 0.7},
+			"m": {"days": 5.0, "share": 0.6},
+			"p": {"days": 4.0, "share": 0.6}
+		}
+	},
+	"secure": {
+		"guard": {"item": "keycard_guard", "color": "#d9822b", "name": "경비 창고"},
+		"admin": {"item": "keycard_admin", "color": "#8a5fc7", "name": "관리 창고"},
+		"control": {"item": "keycard_control", "color": "#23262b", "name": "통제 창고"}
+	},
+	"events": {
+		"first_day": 2.0,
+		"every_days": 2.0,
+		"last_days": 1.0,
+		"away": 170.0,
+		"_spots": "시설마다 사건 상자를 둘 자리(시설 기준 x, z)",
+		"spots": {
+			"military": [0.7, -4.3],
+			"power_plant": [36.7, 16.7],
+			"research_lab": [-4.3, 8.7],
+			"city": [-3.3, -23.3],
+			"industrial": [9.7, 4.7]
+		},
+		"kinds": {
+			"cargo": {
+				"name": "물자 반출", "glyph": "!", "color": "#ffb347",
+				"text": "무전: 무장 과학자들이 %s에서 물자를 빼내려 합니다. 잠긴 상자를 열면 경보가 울립니다",
+				"box": "event_cargo", "unlock_sec": 70, "alarm_noise": 85.0,
+				"guards": ["guard", "sidearm", "guard", "heavy"], "residents": [],
+				"waves": [[1, {"walker": 4}], [22, {"runner": 3, "walker": 2}], [46, {"runner": 4, "walker": 3}]]
+			},
+			"swarm": {
+				"name": "감염체 무리", "glyph": "!", "color": "#ff6b57",
+				"text": "무전: 감염체 무리가 %s에 자리를 잡았습니다. 버리고 간 군용 상자가 그대로 남아 있습니다",
+				"box": "event_swarm", "guards": [],
+				"residents": ["walker", "walker", "walker", "walker", "walker", "walker", "runner", "runner", "runner", "runner", "spitter", "brute"]
+			},
+			"blackout": {
+				"name": "보안 장애", "glyph": "!", "color": "#7fd0ff",
+				"text": "무전: %s의 보안 장치가 멈췄습니다. 하루 동안 보안 창고가 카드 없이 열립니다",
+				"guards": ["sidearm", "guard"], "residents": [], "at_vault": true
+			}
+		}
+	},
+	"drops": {
+		"first_day": 3.0,
+		"every_days": 3.0,
+		"hours": [8.0, 16.0],
+		"distance": [250.0, 700.0],
+		"last_days": 1.0,
+		"base_clear": 90.0,
+		"height": 140.0,
+		"plane_speed": 55.0,
+		"approach_sec": 15.0,
+		"fall_speed": 6.0,
+		"box": "supply_drop",
+		"noise": 110.0,
+		"guards": ["guard", "sidearm", "guard"],
+		"_wave": "떨어진 상자에 플레이어가 wave_near(m) 안으로 오면 둘레에서 한 번 몰려오는 좀비",
+		"wave_near": 45.0,
+		"wave": {"walker": 5, "runner": 3}
+	}
+}

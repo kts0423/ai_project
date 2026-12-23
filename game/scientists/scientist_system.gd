@@ -102,9 +102,10 @@ func _clean_up(here: Vector3) -> void:
 
 ## 가까운 빈자리에 한 번에 한 명씩 세운다(끊김 방지).
 func _fill_posts(gen: TerrainGen, here: Vector3) -> void:
-	for f: Dictionary in gen.facilities() + gen.metro_stations() + gen.places():
+	var events := SiteEvents.find(get_tree())
+	for f: Dictionary in gen.facilities() + gen.metro_stations() + gen.places() + ExtraSites.all(get_tree()):
 		var guards: Array = f["def"].get("guards", [])
-		if guards.is_empty() or Vector2(here.x, here.z).distance_to(f["center"]) > SPAWN_RANGE + (f["lhalf"] as Vector2).length():
+		if guards.is_empty() or (events != null and events.is_overrun(f["id"])) or Vector2(here.x, here.z).distance_to(f["center"]) > SPAWN_RANGE + (f["lhalf"] as Vector2).length():
 			continue
 		for i in guards.size():
 			var key := "%s#%d" % [f["id"], i]
@@ -191,6 +192,24 @@ func _on_noise(pos: Vector3, radius: float) -> void:
 		s.hear(pos, radius)
 
 
+## 사라진 장소(ExtraSites)의 기록을 지운다. 아직 서 있는 이들은 멀어지면 저절로 물러난다.
+func forget(id: String) -> void:
+	for key: String in killed.keys():
+		if key.get_slice("#", 0) == id:
+			killed.erase(key)
+
+
+## 그 장소의 분대에 플레이어의 자리를 알린다(경보).
+func alarm(id: String, at: Vector3) -> void:
+	if not squads.has(id):
+		return
+	var q := squad_of(id)
+	q.last_seen = at
+	for m in q.alive():
+		m.engage()
+	q.begin_search()
+
+
 # ---------------------------------------------------------------- 저장
 
 func get_persist_key() -> String:
@@ -256,7 +275,7 @@ func _post_named(key: String) -> Dictionary:
 	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
 	if cm == null:
 		return {}
-	for f: Dictionary in cm.gen.facilities() + cm.gen.metro_stations() + cm.gen.places():
+	for f: Dictionary in cm.gen.facilities() + cm.gen.metro_stations() + cm.gen.places() + ExtraSites.all(get_tree()):
 		if key.get_slice("#", 0) == f["id"] and int(key.get_slice("#", 1)) < (f["def"].get("guards", []) as Array).size():
 			return make_post(f, int(key.get_slice("#", 1)))
 	return {}

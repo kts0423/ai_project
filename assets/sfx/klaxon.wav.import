@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://ctrpq27ei7uco"
-path="res://.godot/imported/smoke_pop.wav-032c9d56b7a508bf68f57cb01c76cb50.sample"
+uid="uid://dhmkxugm1n5m5"
+path="res://.godot/imported/klaxon.wav-bb480bd39029a1c9574421f481c77e06.sample"
 
 [deps]
 
-source_file="res://assets/prep/sfx/smoke_pop.wav"
-dest_files=["res://.godot/imported/smoke_pop.wav-032c9d56b7a508bf68f57cb01c76cb50.sample"]
+source_file="res://assets/sfx/klaxon.wav"
+dest_files=["res://.godot/imported/klaxon.wav-bb480bd39029a1c9574421f481c77e06.sample"]
 
 [params]
 

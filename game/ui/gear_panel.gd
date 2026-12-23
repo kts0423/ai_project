@@ -57,7 +57,7 @@ func refresh(gear: WornGear, slot_icon: Callable) -> void:
 			list.set_item_tooltip_enabled(i, false)
 			continue
 		var c := gear.condition(slot)
-		list.add_item("%s: %s  %d%%" % [part, ItemDB.get_display_name(id), maxi(1, roundi(c * 100.0))], slot_icon.call(id))
+		list.add_item("%s: %s" % [part, ItemDB.get_display_name(id)] + ("" if WornGear.is_pack(id) else "  %d%%" % maxi(1, roundi(c * 100.0))), slot_icon.call(id))
 		list.set_item_tooltip(i, "%s\n%s" % [ItemDB.get_display_name(id), WornGear.describe(id)])
 		if c <= float(gear.cfg["warn_at"]):
 			list.set_item_custom_fg_color(i, LOW)

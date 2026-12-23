@@ -1306,6 +1306,9 @@ func _set_dead(dead: bool) -> void:
 		_death_info.text = (p.death_cause() if p != null else "") + "\n" + L.t("%d일째") % WorldTime.day \
 			+ (" · " + L.t("플레이 %s") % UiTheme.span(SaveSystem.play_sec) if SaveSystem.play_sec >= 60.0 else "") \
 			+ (" · " + L.t("쓰러뜨린 좀비 %d") % eg.kills if eg != null else "")
+		var bags := DeathBags.find(get_tree())
+		if bags != null and bags.drop_on_death:
+			_death_info.text += "\n" + L.t("가방의 물건은 쓰러진 자리에 남았습니다. 지도에서 ◆를 찾으세요")
 		set_map_open(false)
 		if machine_open:
 			close_machine()
@@ -1556,7 +1559,7 @@ func _refresh_inventory() -> void:
 		else:
 			var n: int = s["count"]
 			var dur := _last_inventory.get_durability(i)
-			if dur >= 0:  # 무기·도구: 칸에 남은 내구도(%)
+			if dur >= 0 and not WornGear.is_pack(s["id"]):  # 무기·도구: 칸에 남은 내구도(%)
 				var pct := roundi(100.0 * dur / maxi(1, ItemDB.get_max_durability(s["id"])))
 				_inv_list.add_item("%d%%" % pct, slot_texture(s["id"]))
 				_inv_list.set_item_tooltip(i, L.t("%s  x%d  내구도 %d/%d") % [ItemDB.get_display_name(s["id"]), n, dur, ItemDB.get_max_durability(s["id"])])
@@ -1764,7 +1767,7 @@ func _process(delta: float) -> void:
 			var here := (pl as Player).global_position
 			var camps := OutpostSystem.find(get_tree())
 			var at := Vector2(here.x, here.z)
-			compass.set_marks(places.compass_marks(places.current_gen(), at) + (camps.compass_marks(at) if camps != null else []) + ([PlaceSystem._mark(at, (pl as Player).map_pin, MapScreen.PIN_GLYPH, MapScreen.PIN_COLOR)] if (pl as Player).has_map_pin() else []))
+			compass.set_marks(places.compass_marks(places.current_gen(), at) + MapScreen.event_marks(get_tree(), at) + (camps.compass_marks(at) if camps != null else []) + ([PlaceSystem._mark(at, (pl as Player).map_pin, MapScreen.PIN_GLYPH, MapScreen.PIN_COLOR)] if (pl as Player).has_map_pin() else []))
 		_tint(_zone_label, Color("ff7a5c") if zone != null and zone.hostile_left > 0.0 else Color("9fe08a"))
 		# 최종 목표 남은 시간·부품 수
 		var eg := get_tree().get_first_node_in_group(Endgame.GROUP) as Endgame

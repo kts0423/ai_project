@@ -15,6 +15,9 @@ static func make(spec: Dictionary) -> Node3D:
 		"generator":
 			n = FacilityGenerator.new()
 			(n as FacilityGenerator).setup(spec)
+		"secure_door":
+			n = SecureDoor.new()
+			(n as SecureDoor).setup(spec)
 		"beacon":
 			n = _beacon()
 		"device":

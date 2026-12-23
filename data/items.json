@@ -1180,6 +1180,88 @@
 		{"id": "cooked_fish", "name": "구운 생선", "category": "food", "max_stack": 20, "weight": 0.3, "color": "#b27a3e", "use": {"hunger": 32, "body_temp": 0.2}},
 		{"id": "bottle_letter", "name": "유리병 편지", "category": "note", "max_stack": 10, "weight": 0.3, "color": "#8fbf9f"},
 		{"id": "raft", "name": "뗏목", "category": "tool", "max_stack": 1, "weight": 16.0, "color": "#7a5a34"},
-		{"id": "motorboat_kit", "name": "모터보트 조립품", "category": "tool", "max_stack": 1, "weight": 30.0, "color": "#9aa6a2"}
+		{"id": "motorboat_kit", "name": "모터보트 조립품", "category": "tool", "max_stack": 1, "weight": 30.0, "color": "#9aa6a2"},
+		{
+			"id": "keycard_guard",
+			"name": "경비 출입 카드",
+			"category": "resource",
+			"max_stack": 5,
+			"weight": 0.05,
+			"color": "#d9822b"
+		},
+		{
+			"id": "keycard_admin",
+			"name": "관리 출입 카드",
+			"category": "resource",
+			"max_stack": 5,
+			"weight": 0.05,
+			"color": "#8a5fc7"
+		},
+		{
+			"id": "keycard_control",
+			"name": "통제 출입 카드",
+			"category": "resource",
+			"max_stack": 5,
+			"weight": 0.05,
+			"color": "#3a3f47"
+		},
+		{
+			"id": "signal_smoke",
+			"name": "신호 연막탄",
+			"category": "weapon",
+			"max_stack": 3,
+			"weight": 0.5,
+			"color": "#e07a24",
+			"throw": {
+				"signal": true,
+				"speed": 13.0,
+				"fuse": 4.0,
+				"cooldown": 1.1,
+				"stamina": 6,
+				"noise": 25
+			}
+		},
+		{
+			"id": "pack_small",
+			"name": "작은 배낭",
+			"category": "wear",
+			"max_stack": 1,
+			"weight": 0.8,
+			"color": "#6f7a5a",
+			"durability": 100,
+			"wear": {
+				"slot": "back",
+				"protect": {},
+				"slots": 6
+			}
+		},
+		{
+			"id": "pack_hiker",
+			"name": "등산 배낭",
+			"category": "wear",
+			"max_stack": 1,
+			"weight": 1.4,
+			"color": "#b5562f",
+			"durability": 100,
+			"wear": {
+				"slot": "back",
+				"protect": {},
+				"slots": 12
+			}
+		},
+		{
+			"id": "pack_army",
+			"name": "군용 배낭",
+			"category": "wear",
+			"max_stack": 1,
+			"weight": 1.8,
+			"color": "#5a6040",
+			"durability": 100,
+			"wear": {
+				"slot": "back",
+				"protect": {},
+				"slots": 18
+			}
+		}
 	]
 }

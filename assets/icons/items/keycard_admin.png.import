@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://nk3wmucllyvv"
+path="res://.godot/imported/keycard_admin.png-227dd1c52e9f0de3dbb413efc30004fa.image"
+
+[deps]
+
+source_file="res://assets/icons/items/keycard_admin.png"
+dest_files=["res://.godot/imported/keycard_admin.png-227dd1c52e9f0de3dbb413efc30004fa.image"]
+
+[params]
+

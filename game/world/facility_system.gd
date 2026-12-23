@@ -128,6 +128,8 @@ func _physics_process(delta: float) -> void:
 		_keep_garrison(s, player, STATION_RANGE)
 	for p: Dictionary in gen.places():
 		_keep_garrison(p, player, PLACE_RANGE)
+	for x: Dictionary in ExtraSites.all(get_tree()):
+		_keep_garrison(x, player)
 	_keep_tunnel(gen, player)
 
 
@@ -338,9 +340,7 @@ func _check_run_out(f: Dictionary) -> void:
 	if st["power"] != POWER_ON or not power_cfg(f).has("run_days") or now_days() < float(st["until"]):
 		return
 	st["power"] = POWER_OFF
-	for s: Dictionary in power_cfg(f).get("steps", []):
-		if not bool(s.get("keep", false)):
-			(st["steps"] as Dictionary).erase(s["id"])
+	_drop_steps(f)
 	EventBus.facility_power_changed.emit(f["id"], POWER_OFF)
 	EventBus.notification.emit(L.t(str(power_cfg(f)["texts"]["end"])))
 
@@ -451,6 +451,37 @@ func wave_gates(f: Dictionary, player_pos: Vector3) -> Array[Vector3]:
 	all.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(player_pos) > b.distance_squared_to(player_pos))
 	var far := all.filter(func(p: Vector3) -> bool: return p.distance_to(player_pos) >= GATE_MIN)
 	return far if not far.is_empty() else all.slice(0, 1)
+
+
+# ---------------------------------------------------------------- 다시 채움·사건
+
+## 상자가 다시 찰 때(Restock): 버티기로 열어 둔 문을 도로 잠근다. 며칠씩 도는 장치가 지금 돌고 있으면 그대로 둔다.
+func lock_again(id: String) -> void:
+	var f := _facility(id)
+	var st := state_of(id)
+	if f.is_empty() or st["power"] == POWER_STARTING or (st["power"] == POWER_ON and power_cfg(f).has("run_days")):
+		return
+	st["power"] = POWER_OFF
+	st["ran"] = false
+	_drop_steps(f)
+	EventBus.facility_power_changed.emit(id, POWER_OFF)
+
+
+func _drop_steps(f: Dictionary) -> void:
+	for s: Dictionary in power_cfg(f).get("steps", []):
+		if not bool(s.get("keep", false)):
+			(state_of(f["id"])["steps"] as Dictionary).erase(s["id"])
+
+
+func name_of(id: String) -> String:
+	return str(_facility(id).get("name", ""))
+
+
+## 사라진 장소(ExtraSites)의 기록을 지운다.
+func forget(id: String) -> void:
+	_note_losses(id)
+	states.erase(id)
+	_posts.erase(id)
 
 
 # ---------------------------------------------------------------- 저장

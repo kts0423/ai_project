@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://xp25sccu5loh"
-path="res://.godot/imported/bag_drop.wav-eaf74fedbcf9a3a4573a3fa09fbef228.sample"
+uid="uid://ctrpq27ei7uco"
+path="res://.godot/imported/smoke_pop.wav-1f2ce0461218d6c7d311ac261b31bf4a.sample"
 
 [deps]
 
-source_file="res://assets/prep/sfx/bag_drop.wav"
-dest_files=["res://.godot/imported/bag_drop.wav-eaf74fedbcf9a3a4573a3fa09fbef228.sample"]
+source_file="res://assets/sfx/smoke_pop.wav"
+dest_files=["res://.godot/imported/smoke_pop.wav-1f2ce0461218d6c7d311ac261b31bf4a.sample"]
 
 [params]
 

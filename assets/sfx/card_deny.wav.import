@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://ck7s0xdvmb53c"
-path="res://.godot/imported/card_deny.wav-fafcde8513c050648840c4aae983d96d.sample"
+path="res://.godot/imported/card_deny.wav-a731443a38115c85ca71e40f510f200f.sample"
 
 [deps]
 
-source_file="res://assets/prep/sfx/card_deny.wav"
-dest_files=["res://.godot/imported/card_deny.wav-fafcde8513c050648840c4aae983d96d.sample"]
+source_file="res://assets/sfx/card_deny.wav"
+dest_files=["res://.godot/imported/card_deny.wav-a731443a38115c85ca71e40f510f200f.sample"]
 
 [params]
 

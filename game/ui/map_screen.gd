@@ -135,6 +135,10 @@ func refresh() -> void:
 	if _found.visible:
 		list.append_array(places.map_markers(view.gen))
 		_found.text = L.wrap_words(_found, places_text(places.tally(view.gen)), VIEW_PX)
+	var stock := Restock.find(get_tree())
+	if stock != null and view.gen != null:
+		list.append_array(stock.map_markers(view.gen, places.known if places != null else {}))
+	list.append_array(event_markers(get_tree()))
 	var herd := AnimalSystem.find(get_tree())
 	for at: Vector3 in herd.owned_horses() if herd != null else []:
 		list.append({"pos": Vector2(at.x, at.z), "color": Color(0.95, 0.75, 0.4), "size": 4.0, "label": L.t("내 말")})
@@ -158,6 +162,24 @@ func refresh() -> void:
 		_info.text = L.t("현재 칸 %s · 지역 %s · 높이 %dm · 섬 시드 %d") % [view.cell_name(p), view.gen.area_name(p.x, p.y), roundi(pl.global_position.y - view.gen.island.sea), view.gen.seed_value]
 	view.markers = list
 	view.queue_redraw()
+
+
+## 잠깐 있다 사라지는 것들의 지도 표시: 시설 사건, 보급품, 쓰러진 자리의 가방.
+static func event_markers(tree: SceneTree) -> Array:
+	var out: Array = []
+	for n: Node in [SiteEvents.find(tree), AirDrops.find(tree), DeathBags.find(tree)]:
+		if n != null:
+			out.append_array(n.map_markers())
+	return out
+
+
+## 같은 것들의 나침반 표시.
+static func event_marks(tree: SceneTree, from: Vector2) -> Array:
+	var out: Array = []
+	for n: Node in [SiteEvents.find(tree), AirDrops.find(tree), DeathBags.find(tree)]:
+		if n != null:
+			out.append_array(n.compass_marks(from))
+	return out
 
 
 ## 볼거리 기록 한 줄: 찾은 종류만 이름을 적고, 못 찾은 종류는 수만 알린다.

@@ -405,6 +405,54 @@
 				{"shape": "box", "size": [0.05, 0.16, 0.014], "pos": [0, 0.34, 0.3345], "color": "#eef2f3"}
 			]}
 		]},
+		"secure_case_1": {"parts": [
+			{"primitive": [
+				{"shape": "box", "size": [1.3, 1.66, 0.62], "pos": [0, 0.83, -0.04], "color": "#4d565a", "metallic": 0.35, "roughness": 0.5},
+				{"shape": "box", "size": [1.14, 1.46, 0.05], "pos": [0, 0.84, 0.285], "color": "#69757a", "metallic": 0.35, "roughness": 0.5},
+				{"shape": "box", "size": [1.02, 0.05, 0.03], "pos": [0, 1.5, 0.305], "color": "#4d565a", "metallic": 0.35, "roughness": 0.5},
+				{"shape": "box", "size": [1.02, 0.05, 0.03], "pos": [0, 0.18, 0.305], "color": "#4d565a", "metallic": 0.35, "roughness": 0.5},
+				{"shape": "box", "size": [0.34, 0.05, 0.05], "pos": [0.1, 0.86, 0.335], "color": "#c4ccd0", "metallic": 0.85, "roughness": 0.3},
+				{"shape": "box", "size": [0.05, 0.34, 0.05], "pos": [0.1, 0.86, 0.336], "color": "#c4ccd0", "metallic": 0.85, "roughness": 0.3},
+				{"shape": "box", "size": [0.2, 0.26, 0.03], "pos": [-0.34, 0.98, 0.32], "color": "#1f2527"},
+				{"shape": "box", "size": [0.14, 0.06, 0.012], "pos": [-0.34, 1.05, 0.338], "color": "#58d08a", "glow": 1.6},
+				{"shape": "box", "size": [0.08, 0.24, 0.06], "pos": [0.6, 1.3, 0.29], "color": "#3a4246", "metallic": 0.35, "roughness": 0.5},
+				{"shape": "box", "size": [0.08, 0.24, 0.06], "pos": [0.6, 0.4, 0.29], "color": "#3a4246", "metallic": 0.35, "roughness": 0.5}
+			]}
+		]},
+		"secure_case_2": {"parts": [
+			{"primitive": [
+				{"shape": "box", "size": [1.3, 1.66, 0.62], "pos": [0, 0.83, -0.04], "color": "#4d565a", "metallic": 0.35, "roughness": 0.5},
+				{"shape": "box", "size": [1.14, 1.46, 0.05], "pos": [0, 0.84, 0.285], "color": "#69757a", "metallic": 0.35, "roughness": 0.5},
+				{"shape": "box", "size": [1.02, 0.05, 0.03], "pos": [0, 1.5, 0.305], "color": "#4d565a", "metallic": 0.35, "roughness": 0.5},
+				{"shape": "box", "size": [1.02, 0.05, 0.03], "pos": [0, 0.18, 0.305], "color": "#4d565a", "metallic": 0.35, "roughness": 0.5},
+				{"shape": "box", "size": [0.34, 0.05, 0.05], "pos": [0.1, 0.86, 0.335], "color": "#c4ccd0", "metallic": 0.85, "roughness": 0.3},
+				{"shape": "box", "size": [0.05, 0.34, 0.05], "pos": [0.1, 0.86, 0.336], "color": "#c4ccd0", "metallic": 0.85, "roughness": 0.3},
+				{"shape": "box", "size": [0.2, 0.26, 0.03], "pos": [-0.34, 0.98, 0.32], "color": "#1f2527"},
+				{"shape": "box", "size": [0.14, 0.06, 0.012], "pos": [-0.34, 1.05, 0.338], "color": "#58d08a", "glow": 1.6},
+				{"shape": "box", "size": [0.08, 0.24, 0.06], "pos": [0.6, 1.3, 0.29], "color": "#3a4246", "metallic": 0.35, "roughness": 0.5},
+				{"shape": "box", "size": [0.08, 0.24, 0.06], "pos": [0.6, 0.4, 0.29], "color": "#3a4246", "metallic": 0.35, "roughness": 0.5}
+			]}
+		]},
+		"secure_case_3": {"parts": [
+			{"primitive": [
+				{"shape": "box", "size": [1.3, 1.66, 0.62], "pos": [0, 0.83, -0.04], "color": "#4d565a", "metallic": 0.35, "roughness": 0.5},
+				{"shape": "box", "size": [1.14, 1.46, 0.05], "pos": [0, 0.84, 0.285], "color": "#69757a", "metallic": 0.35, "roughness": 0.5},
+				{"shape": "box", "size": [1.02, 0.05, 0.03], "pos": [0, 1.5, 0.305], "color": "#4d565a", "metallic": 0.35, "roughness": 0.5},
+				{"shape": "box", "size": [1.02, 0.05, 0.03], "pos": [0, 0.18, 0.305], "color": "#4d565a", "metallic": 0.35, "roughness": 0.5},
+				{"shape": "box", "size": [0.34, 0.05, 0.05], "pos": [0.1, 0.86, 0.335], "color": "#c4ccd0", "metallic": 0.85, "roughness": 0.3},
+				{"shape": "box", "size": [0.05, 0.34, 0.05], "pos": [0.1, 0.86, 0.336], "color": "#c4ccd0", "metallic": 0.85, "roughness": 0.3},
+				{"shape": "box", "size": [0.2, 0.26, 0.03], "pos": [-0.34, 0.98, 0.32], "color": "#1f2527"},
+				{"shape": "box", "size": [0.14, 0.06, 0.012], "pos": [-0.34, 1.05, 0.338], "color": "#58d08a", "glow": 1.6},
+				{"shape": "box", "size": [0.08, 0.24, 0.06], "pos": [0.6, 1.3, 0.29], "color": "#3a4246", "metallic": 0.35, "roughness": 0.5},
+				{"shape": "box", "size": [0.08, 0.24, 0.06], "pos": [0.6, 0.4, 0.29], "color": "#3a4246", "metallic": 0.35, "roughness": 0.5}
+			]}
+		]},
+		"event_swarm": {"parts": [
+			{"mesh": "props/army_crate", "pos": [0, 0, 0]},
+			{"mesh": "props/army_crate", "pos": [0.02, 0.26, 0.01], "rot_deg": [0, 2.5, 0]}
+		]},
+		"event_cargo": {"parts": [{"mesh": "drop/supply_crate"}]},
+		"supply_drop": {"parts": [{"mesh": "drop/supply_crate"}]},
 		"lab_vault": {"parts": [
 			{"primitive": [
 				{"shape": "box", "size": [1.3, 1.66, 0.62], "pos": [0, 0.83, -0.04], "color": "#4d565a", "metallic": 0.35, "roughness": 0.5},
@@ -701,6 +749,7 @@
 			{"shape": "box", "size": [0.002, 0.026, 0.1], "pos": [-0.0000, 0.0160, -0.075], "rot_deg": [0, 0, 0], "color": "#2f5f94", "roughness": 1.0},
 			{"shape": "box", "size": [0.002, 0.026, 0.1], "pos": [-0.0139, -0.0080, -0.075], "rot_deg": [0, 0, 120], "color": "#c9cdd0", "roughness": 1.0},
 			{"shape": "box", "size": [0.002, 0.026, 0.1], "pos": [0.0139, -0.0080, -0.075], "rot_deg": [0, 0, 240], "color": "#c9cdd0", "roughness": 1.0}]},
+		"signal_smoke": {"model": "signal_smoke", "view": {"grip_at": [0.17, -0.17, -0.4], "rot_deg": [48, 24, 0]}},
 		"pipe_bomb": {"model": "pipe_bomb", "view": {"grip_at": [0.17, -0.17, -0.4], "rot_deg": [48, 24, 0]}},
 		"paint_brush": {"primitive": [
 			{"shape": "cylinder", "top_radius": 0.013, "bottom_radius": 0.017, "height": 0.2, "pos": [0, 0, 0.01], "rot_deg": [-90, 0, 0], "color": "#a9713c", "roughness": 0.6, "segments": 12},

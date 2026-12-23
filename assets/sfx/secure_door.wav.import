@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://dqmdhsy6cbnaa"
-path="res://.godot/imported/secure_door.wav-83e7fe6c5c01273add931a840764540d.sample"
+path="res://.godot/imported/secure_door.wav-a65c55667ec19e4319640cc46bf726d7.sample"
 
 [deps]
 
-source_file="res://assets/prep/sfx/secure_door.wav"
-dest_files=["res://.godot/imported/secure_door.wav-83e7fe6c5c01273add931a840764540d.sample"]
+source_file="res://assets/sfx/secure_door.wav"
+dest_files=["res://.godot/imported/secure_door.wav-a65c55667ec19e4319640cc46bf726d7.sample"]
 
 [params]
 

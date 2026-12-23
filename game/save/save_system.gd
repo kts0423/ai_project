@@ -15,6 +15,8 @@ var pending_load_slot := ""
 ## 시작 메뉴의 "새 게임"으로 들어왔음(월드가 기술 진행·첫 목표를 켠다).
 var pending_new_game := false
 ## 새 게임의 섬 시드(-1이면 기본 섬). 시작 메뉴가 정하고 월드가 만들어질 때 한 번 쓰인다.
+## 새 게임의 규칙: 쓰러지면 가방의 물건을 그 자리에 떨어뜨린다(DeathBags)
+var pending_drop_on_death := false
 var pending_seed := -1
 ## 지금 하는 판의 이름표. 새 게임마다 새로 정해지고 저장에 적혀, 다른 판의 자동 저장을 덮어쓰지 않게 가린다.
 var run_id := ""

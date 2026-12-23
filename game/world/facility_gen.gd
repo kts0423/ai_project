@@ -206,7 +206,7 @@ const SIZES := {
 	"gas_shop": Vector2(5.9, 3.9), "gas_canopy": Vector2(9.8, 4.8), "farm_barn": Vector2(9.4, 4.7), "farm_field": Vector2(7.2, 6.2), "fire_tower": Vector2(4.6, 3.2), "lighthouse": Vector2(3.2, 3.2), "keeper_hut": Vector2(3.4, 3.0),
 	"quarry_works": Vector2(8.4, 4.2), "quarry_face": Vector2(7.6, 3.4), "crash_front": Vector2(8.2, 8.0), "crash_tail": Vector2(6.8, 4.8), "camp_site": Vector2(5.8, 5.0), "shipwreck": Vector2(9.8, 5.6), "relay_hut": Vector2(3.5, 2.9),
 	"boat_house": Vector2(4.3, 3.6), "fish_pier": Vector2(1.6, 10.1), "smuggler_hut": Vector2(3.8, 3.2), "smuggler_cargo": Vector2(3.4, 2.4), "castaway_camp": Vector2(5.4, 5.2), "sea_rig": Vector2(14.3, 11.8),
-	"guardhouse": Vector2(2.0, 1.9), "barracks": Vector2(9.4, 4.5), "armory": Vector2(5.8, 4.3), "command": Vector2(6.8, 5.8),
+	"secure_guard": Vector2(3.6, 3.2), "secure_admin": Vector2(3.6, 3.2), "secure_control": Vector2(3.6, 3.2), "guardhouse": Vector2(2.0, 1.9), "barracks": Vector2(9.4, 4.5), "armory": Vector2(5.8, 4.3), "command": Vector2(6.8, 5.8),
 	"motor_pool": Vector2(9.4, 5.8), "med_tent": Vector2(3.8, 3.8), "generator": Vector2(2.8, 2.2), "radio_mast": Vector2(1.3, 1.3), "tower": Vector2(2.2, 2.2),
 	"turbine_hall": Vector2(13.4, 6.9), "boiler_house": Vector2(6.7, 6.7), "chimney": Vector2(3.0, 3.0), "cooling_tower": Vector2(10.4, 10.4), "coal_yard": Vector2(9.0, 12.0),
 	"control_room": Vector2(6.1, 4.6), "substation": Vector2(9.0, 5.8), "fuel_tanks": Vector2(3.6, 6.9), "workshop": Vector2(5.9, 4.1), "pylon": Vector2(2.1, 2.1),

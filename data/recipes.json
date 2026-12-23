@@ -456,6 +456,27 @@
 			}
 		},
 		{
+			"id": "pack_small",
+			"inputs": {
+				"cloth": 14,
+				"leather": 2
+			},
+			"outputs": {
+				"pack_small": 1
+			}
+		},
+		{
+			"id": "pack_hiker",
+			"inputs": {
+				"cloth": 24,
+				"leather": 8,
+				"metal_plate": 2
+			},
+			"outputs": {
+				"pack_hiker": 1
+			}
+		},
+		{
 			"id": "padded_pants",
 			"inputs": {
 				"cloth": 12

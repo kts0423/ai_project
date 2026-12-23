@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://bguibapqqpnx5"
-path="res://.godot/imported/crate_land.wav-80c1f4894564819663695a701d283f02.sample"
+path="res://.godot/imported/crate_land.wav-ac5f9d7421faf4d61bf9ca2438cc3c64.sample"
 
 [deps]
 
-source_file="res://assets/prep/sfx/crate_land.wav"
-dest_files=["res://.godot/imported/crate_land.wav-80c1f4894564819663695a701d283f02.sample"]
+source_file="res://assets/sfx/crate_land.wav"
+dest_files=["res://.godot/imported/crate_land.wav-ac5f9d7421faf4d61bf9ca2438cc3c64.sample"]
 
 [params]
 

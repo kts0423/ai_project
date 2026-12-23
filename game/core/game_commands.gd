@@ -382,7 +382,7 @@ func _harvest_point(player: Node, res: ResourceNode) -> Vector3:
 func request_loot(player: Node, container: Node) -> int:
 	if not _alive(player) or not is_instance_valid(container):
 		return 0
-	if not container.can_interact() or not _in_reach(player, container):
+	if not container.can_interact() or (container is LootContainer and container.is_locked()) or not _in_reach(player, container):
 		return 0
 	container.ensure_rolled()
 	var left: Array = []
@@ -674,9 +674,20 @@ func request_wear(player: Node, slot: int) -> bool:
 	var s: Variant = player.inventory.get_slot(slot) if _alive(player) else null
 	if s == null or WornGear.slot_of(s["id"]).is_empty():
 		return false
+	var inv: Inventory = player.inventory
+	if WornGear.slot_of(s["id"]) == "back":
+		var keep := inv.used_slots() - (1 if player.gear.worn_id("back").is_empty() else 0)
+		if keep > player.inventory_slots + int(ItemDB.get_wear(s["id"]).get("slots", 0)):
+			EventBus.notification.emit(L.t("가방에 든 것이 많아 이 배낭으로 바꿀 수 없습니다"))
+			return false
+	inv.slots[slot] = null
 	var before: Dictionary = player.gear.put_on(s)
-	player.inventory.slots[slot] = {"id": before["id"], "count": 1, "dur": before["dur"]} if not before.is_empty() else null
-	player.inventory.changed.emit()
+	if not before.is_empty():
+		if inv.is_slot_empty(slot) and slot < inv.slot_count:
+			inv.slots[slot] = {"id": before["id"], "count": 1, "dur": before["dur"]}
+		else:
+			inv.add_item(before["id"], 1, [before["dur"]])
+	inv.changed.emit()
 	Sfx.play_ui("gear_metal" if bool(ItemDB.get_wear(s["id"]).get("hard", false)) else "gear_cloth")
 	EventBus.notification.emit(L.t("%s 입음") % ItemDB.get_display_name(s["id"]))
 	return true
@@ -689,6 +700,9 @@ func request_take_off(player: Node, gear_slot: String) -> bool:
 	var id: String = player.gear.worn_id(gear_slot)
 	if player.inventory.room_for(id) <= 0:
 		EventBus.notification.emit(L.t("인벤토리에 자리가 없어 벗을 수 없습니다"))
+		return false
+	if player.inventory.used_slots() + 1 > player.inventory.slot_count - int(ItemDB.get_wear(id).get("slots", 0)):
+		EventBus.notification.emit(L.t("가방에 든 것이 많아 배낭을 벗을 수 없습니다"))
 		return false
 	var item: Dictionary = player.gear.take_off(gear_slot)
 	player.inventory.add_item(id, 1, [item["dur"]])
@@ -754,6 +768,55 @@ func request_use_device(player: Node, dev: Node) -> bool:
 	Sfx.play("build_place", dev.global_position + Vector3.UP)
 	EventBus.noise_emitted.emit(dev.global_position, BUILD_NOISE)
 	return true
+
+
+## 보안 창고 문: 등급에 맞는 카드 한 장을 쓰고 연다. 안쪽에서는 카드 없이 열린다.
+func request_open_vault(player: Node, door: Node) -> bool:
+	if not _alive(player) or not is_instance_valid(door) or not door is SecureDoor or not door.can_interact() or not _in_reach(player, door):
+		return false
+	var at: Vector3 = door.global_position + Vector3.UP * 1.4
+	if door.is_inside(player.get_eye_position()):
+		door.let_out()
+		return true
+	var rs := Restock.find(get_tree())
+	if rs == null or not player.inventory.remove_item(door.card(), 1):
+		Sfx.play("card_deny", at)
+		EventBus.notification.emit(L.t("%s가 필요합니다") % ItemDB.get_display_name(door.card()))
+		return false
+	Sfx.play("card_ok", at)
+	rs.open_vault(door.facility, door.tier)
+	EventBus.noise_emitted.emit(at, BUILD_NOISE)
+	return true
+
+
+## 쓰러진 자리에 남은 가방: 들어가는 만큼 돌려받는다. 돌려받은 칸 수.
+func request_take_bag(player: Node, bag: Node) -> int:
+	if not _alive(player) or not is_instance_valid(bag) or not bag is DropBag or not bag.can_interact() or not _in_reach(player, bag):
+		return 0
+	var left: Array = []
+	for s: Dictionary in bag.items:
+		var n: int = player.inventory.add_item(s["id"], int(s["count"]), [int(s["dur"])] if s.has("dur") else [])
+		if n > 0:
+			var rest := s.duplicate()
+			rest["count"] = n
+			left.append(rest)
+	var got: int = bag.items.size() - left.size()
+	bag.items = left
+	Sfx.play("bag_open", bag.global_position)
+	if left.is_empty():
+		EventBus.notification.emit(L.t("떨어뜨린 물건을 모두 되찾았습니다"))
+		DeathBags.find(get_tree()).remove(bag)
+	else:
+		EventBus.notification.emit(L.t("가방이 가득 차 %d칸을 남겼습니다") % left.size())
+	return got
+
+
+## 시설 사건의 잠긴 상자: 잠금을 풀기 시작한다. 경보가 울린다.
+func request_unlock_crate(player: Node, crate: Node) -> bool:
+	if not _alive(player) or not is_instance_valid(crate) or not crate is LockedCrate or not crate.is_locked() or not _in_reach(player, crate):
+		return false
+	var ev := SiteEvents.find(get_tree())
+	return ev != null and ev.start_unlock()
 
 
 ## 승강장 호출기: 열차를 부른다. 열차에 실린 숯이 모자라면 그만큼 넣는다.

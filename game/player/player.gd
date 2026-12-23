@@ -1218,6 +1218,10 @@ func _on_inventory_changed() -> void:
 
 func _on_gear_changed() -> void:
 	view_model.set_look(gear.look())
+	for s: Dictionary in inventory.resize(inventory_slots + gear.extra_slots()):  # 벗기 전에 자리를 보므로 보통은 넘치지 않는다
+		var root := get_tree().get_first_node_in_group("dynamic_pickups_root")
+		if root != null:
+			root.toss(s["id"], int(s["count"]), get_eye_position(), Vector3.UP, int(s.get("dur", -1)))
 	EventBus.gear_changed.emit(gear)
 
 
@@ -1288,6 +1292,8 @@ func load_state(data: Dictionary) -> void:
 	velocity = Vector3.ZERO
 	objectives.active = false  # 아래에서 물건을 되돌리는 동안 하던 판의 목표가 이루어진 것으로 치지 않게
 	home_bed = int(data.get("home_bed", 0))
+	inventory.slots.fill(null)
+	gear.from_dict(data.get("gear"))  # 없으면(예전 세이브) 아무것도 안 입음. 멘 배낭이 가방 칸 수를 정하므로 가방보다 먼저
 	if typeof(data.get("inventory")) == TYPE_DICTIONARY:
 		var dropped := inventory.from_dict(data["inventory"])
 		if dropped > 0:
@@ -1296,7 +1302,6 @@ func load_state(data: Dictionary) -> void:
 		stats.from_dict(data["stats"])
 	else:
 		stats.reset()
-	gear.from_dict(data.get("gear"))  # 없으면(예전 세이브) 아무것도 안 입음
 	tech.from_dict(data.get("tech"))  # 없으면(예전 세이브) 모두 해금
 	objectives.from_dict(data.get("objectives"))  # 없으면 안내 없음
 	gun_mag = {}

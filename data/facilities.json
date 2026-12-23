@@ -45,7 +45,8 @@
 			{"type": "radio_mast", "pos": [-14.0, -31.5], "yaw_deg": 0, "far": true},
 			{"type": "tower", "pos": [-45.0, 34.2], "yaw_deg": 180},
 			{"type": "tower", "pos": [45.0, 34.2], "yaw_deg": 180},
-			{"type": "tower", "pos": [45.0, -34.0], "yaw_deg": 0}
+			{"type": "tower", "pos": [45.0, -34.0], "yaw_deg": 0},
+			{"type": "secure_admin", "pos": [-17.9, -13.3], "yaw_deg": 0}
 		],
 		"paving": [
 			{"rect": [-4.0, 7.0, 4.0, 40.0], "tone": "asphalt"},
@@ -124,7 +125,8 @@
 			{"type": "substation", "pos": [36.0, 3.0], "yaw_deg": 0},
 			{"type": "fuel_tanks", "pos": [-48.0, -26.0], "yaw_deg": 0},
 			{"type": "workshop", "pos": [36.0, 33.0], "yaw_deg": -90},
-			{"type": "pylon", "pos": [51.5, 5.0], "yaw_deg": 0, "far": true}
+			{"type": "pylon", "pos": [51.5, 5.0], "yaw_deg": 0, "far": true},
+			{"type": "secure_guard", "pos": [20.1, -15.3], "yaw_deg": 0}
 		],
 		"paving": [
 			{"rect": [-4.0, 4.0, 4.0, 46.0], "tone": "asphalt"},
@@ -241,7 +243,8 @@
 			{"type": "vent_stack", "pos": [17.0, -26.0], "yaw_deg": 0},
 			{"type": "vent_stack", "pos": [-15.0, -28.0], "yaw_deg": 0},
 			{"type": "lab_store", "pos": [35.0, 26.0], "yaw_deg": -90},
-			{"type": "med_tent", "pos": [18.0, 26.0], "yaw_deg": 0}
+			{"type": "med_tent", "pos": [18.0, 26.0], "yaw_deg": 0},
+			{"type": "secure_admin", "pos": [-41.9, -10.3], "yaw_deg": 90}
 		],
 		"paving": [
 			{"rect": [-4.0, 6.0, 4.0, 42.0], "tone": "asphalt"},
@@ -359,7 +362,8 @@
 			{"type": "apartment", "pos": [-88.0, -42.0], "yaw_deg": 0}, {"type": "tower_a", "pos": [-76.0, -74.0], "yaw_deg": 90, "far": true}, {"type": "med_tent", "pos": [-36.0, -56.0], "yaw_deg": 0},
 			{"type": "med_tent", "pos": [-24.0, -56.0], "yaw_deg": 0}, {"type": "generator", "pos": [-42.0, -66.0], "yaw_deg": 90}, {"type": "construction", "pos": [26.0, -60.0], "yaw_deg": 0},
 			{"type": "tower_crane", "pos": [43.0, -64.0], "yaw_deg": 0, "far": true}, {"type": "tower_c", "pos": [84.0, -42.0], "yaw_deg": 0, "far": true}, {"type": "tower_b", "pos": [98.0, -72.0], "yaw_deg": 0, "far": true},
-			{"type": "bus_stop", "pos": [-5.2, 56.0], "yaw_deg": 90}, {"type": "bus_stop", "pos": [30.0, -22.8], "yaw_deg": 180}, {"type": "bus_stop", "pos": [-63.2, -10.0], "yaw_deg": 90}
+			{"type": "bus_stop", "pos": [-5.2, 56.0], "yaw_deg": 90}, {"type": "bus_stop", "pos": [30.0, -22.8], "yaw_deg": 180}, {"type": "bus_stop", "pos": [-63.2, -10.0], "yaw_deg": 90},
+			{"type": "secure_control", "pos": [-13.9, -81.3], "yaw_deg": 0}
 		],
 		"paving": [],
 		"sandbags": [
@@ -427,7 +431,8 @@
 			{"type": "blast_furnace", "pos": [0.0, -34.0], "yaw_deg": 0, "far": true}, {"type": "chimney", "pos": [22.0, -40.0], "yaw_deg": 0, "far": true}, {"type": "silos", "pos": [-44.0, -50.0], "yaw_deg": 0, "far": true},
 			{"type": "tank_farm", "pos": [50.0, -38.0], "yaw_deg": 0, "far": true}, {"type": "rail_yard", "pos": [76.0, 0.0], "yaw_deg": 90}, {"type": "recycle_shed", "pos": [28.0, 8.0], "yaw_deg": -90},
 			{"type": "workshop", "pos": [-32.0, 8.0], "yaw_deg": 90}, {"type": "fuel_tanks", "pos": [56.0, 6.0], "yaw_deg": 0}, {"type": "tower", "pos": [-78.0, 58.0], "yaw_deg": 180},
-			{"type": "tower", "pos": [78.0, 58.0], "yaw_deg": 180}, {"type": "tower", "pos": [78.0, -58.0], "yaw_deg": 0}
+			{"type": "tower", "pos": [78.0, 58.0], "yaw_deg": 180}, {"type": "tower", "pos": [78.0, -58.0], "yaw_deg": 0},
+			{"type": "secure_guard", "pos": [-15.9, 5.7], "yaw_deg": 0}
 		],
 		"paving": [
 			{"rect": [-4.0, -3.0, 4.0, 64.0], "tone": "asphalt"}, {"rect": [-46.0, 20.0, -4.0, 26.0], "tone": "asphalt"}, {"rect": [-51.0, -10.0, -42.0, 54.0], "tone": "asphalt"},

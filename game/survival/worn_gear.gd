@@ -5,9 +5,9 @@ extends RefCounted
 
 signal changed
 
-## 입는 칸 = 몸의 부위(위에서 아래로)
-const SLOTS: Array[String] = ["head", "body", "hands", "legs", "feet"]
-const SLOT_NAMES := {"head": "머리", "body": "몸통", "hands": "팔·손", "legs": "다리", "feet": "발"}
+## 입는 칸 = 몸의 부위(위에서 아래로)와 배낭을 메는 등
+const SLOTS: Array[String] = ["head", "body", "hands", "legs", "feet", "back"]
+const SLOT_NAMES := {"head": "머리", "body": "몸통", "hands": "팔·손", "legs": "다리", "feet": "발", "back": "등"}
 ## 피해 갈래와 설명에 쓰는 이름
 const DAMAGE_TYPES := {"claw": "좀비 공격", "blunt": "충격", "blast": "총알·폭발", "acid": "산성"}
 
@@ -28,6 +28,11 @@ func _init(armor_cfg: Dictionary = {}) -> void:
 ## 이 물건을 입는 칸. 입는 것이 아니면 "".
 static func slot_of(item_id: String) -> String:
 	return str(ItemDB.get_wear(item_id).get("slot", ""))
+
+
+## 배낭인가(닳지 않는다).
+static func is_pack(item_id: String) -> bool:
+	return ItemDB.get_wear(item_id).has("slots")
 
 
 func get_worn(slot: String) -> Dictionary:
@@ -200,6 +205,11 @@ func cold_guard() -> float:
 	return _sum("cold")
 
 
+## 멘 배낭이 늘려 주는 가방 칸 수.
+func extra_slots() -> int:
+	return int(_sum("slots"))
+
+
 ## 비를 막는 정도 0~1.
 func rain_guard() -> float:
 	return clampf(_sum("rain"), 0.0, 1.0)
@@ -239,6 +249,8 @@ static func describe(item_id: String) -> String:
 		if p > 0.0:
 			guards.append("%s −%d%%" % [L.t(DAMAGE_TYPES[type]), roundi(p * 100.0)])
 	var rest: PackedStringArray = [L.t(SLOT_NAMES[w["slot"]])]
+	if w.has("slots"):
+		guards.append(L.t("가방 +%d칸") % int(w["slots"]))
 	rest.append_array(comfort_text(float(w.get("cold", 0.0)), float(w.get("rain", 0.0)), 1.0 + float(w.get("speed", 0.0))))
 	return "%s\n%s" % [" · ".join(guards), " · ".join(rest)]
 

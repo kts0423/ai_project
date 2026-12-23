@@ -13,7 +13,12 @@ var _tip := Vector3.ZERO
 
 
 static func throw(parent: Node, item_id: String, from: Vector3, velocity: Vector3, thrower: PhysicsBody3D = null) -> ThrownBomb:
-	var b := ThrownBomb.new()
+	var b: ThrownBomb
+	if bool(ItemDB.get_throwable(item_id).get("signal", false)):
+		b = SmokeSignal.new()
+		(b as SmokeSignal).item_id = item_id
+	else:
+		b = ThrownBomb.new()
 	b.spec = ItemDB.get_throwable(item_id)
 	b.fuse_left = float(b.spec.get("fuse", 3.0))
 	b.mass = maxf(float(ItemDB.get_item(item_id).get("weight", 0.8)), 0.2)
@@ -68,6 +73,11 @@ func _physics_process(delta: float) -> void:
 		Fx.burst("muzzle", global_transform * _tip)
 	if fuse_left <= 0.0:
 		set_physics_process(false)
-		collision_layer = 0  # 자기 폭발에 밀리지 않게
-		Blast.explode(self, global_position + Vector3.UP * 0.15, spec)
-		queue_free()
+		_burn_out()
+
+
+## 심지가 다 탔을 때.
+func _burn_out() -> void:
+	collision_layer = 0  # 자기 폭발에 밀리지 않게
+	Blast.explode(self, global_position + Vector3.UP * 0.15, spec)
+	queue_free()

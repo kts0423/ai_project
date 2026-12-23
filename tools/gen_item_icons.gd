@@ -12,7 +12,7 @@ const PROP_VIEW := [24, -32, 0]
 ## 긴 물건(무기·막대)은 왼쪽 아래 → 오른쪽 위 대각선
 const LONG_VIEW := [0, 90, 42]
 
-## 아이템 -> 모양. print = 그 아이템의 아이콘을 흰 선으로 옮긴 파란 설계도, held = 손 모델(data/models.json), ore = 광맥 모양(OreMesh), resource = 자원 모양(바위), prims = 단순 도형 목록. view = 물체 회전(도)
+## 아이템 -> 모양. print = 그 아이템의 아이콘을 흰 선으로 옮긴 파란 설계도, held = 손 모델(data/models.json), mesh = 모델 파일(assets/models), ore = 광맥 모양(OreMesh), resource = 자원 모양(바위), prims = 단순 도형 목록. view = 물체 회전(도)
 const ICONS := {
 	"wood": {"prims": [
 		{"shape": "cyl", "radius": 0.16, "height": 0.95, "pos": [0, 0, -0.17], "rot_deg": [0, 0, 90], "color": "#5e3a1a"},
@@ -249,6 +249,13 @@ const ICONS := {
 		{"shape": "cyl", "radius": 0.32, "height": 0.1, "pos": [0, 0.3, 0], "color": "#c9a227", "metallic": 0.7, "roughness": 0.35}], "view": [22, 0, 0]},
 	"pipe": {"held": "pipe", "view": [0, 90, 220]},
 	"pipe_bomb": {"held": "pipe_bomb", "view": [0, 90, 220]},
+	"signal_smoke": {"held": "signal_smoke", "view": [30, 60, 38]},
+	"keycard_guard": {"mesh": "held/keycard_guard", "view": [72, 0, 24]},
+	"keycard_admin": {"mesh": "held/keycard_admin", "view": [72, 0, 24]},
+	"keycard_control": {"mesh": "held/keycard_control", "view": [72, 0, 24]},
+	"pack_small": {"mesh": "drop/pack_small", "view": [14, -28, 0]},
+	"pack_hiker": {"mesh": "drop/pack_hiker", "view": [14, -28, 0]},
+	"pack_army": {"mesh": "drop/pack_army", "view": [14, -28, 0]},
 	"bow": {"held": "bow", "view": [0, 90, -45], "thick": 2.4},
 	"stone_arrow": {"held": "stone_arrow", "view": [20, 90, 225], "thick": 3.2},
 	"iron_arrow": {"held": "iron_arrow", "view": [20, 90, 225], "thick": 3.2},
@@ -670,6 +677,8 @@ func _setup() -> void:
 
 
 func _parts_for(spec: Dictionary) -> Array:
+	if spec.has("mesh"):
+		return [{"mesh": load(ModelLibrary.MESH_PATH % str(spec["mesh"])), "xform": Transform3D(), "material": null}]
 	if spec.has("held"):
 		return ModelLibrary.held_parts(str(spec["held"]))
 	if spec.has("ore"):

@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://bv74m1ggn4usv"
+path="res://.godot/imported/keycard_guard.png-ed37abf82dfa0f622b25327258069d3e.image"
+
+[deps]
+
+source_file="res://assets/icons/items/keycard_guard.png"
+dest_files=["res://.godot/imported/keycard_guard.png-ed37abf82dfa0f622b25327258069d3e.image"]
+
+[params]
+

@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://cdpjnmvatd282"
-path="res://.godot/imported/smoke_hiss_loop.wav-8dbdc19b8ee4f4e1ef6cee4b2aec8425.sample"
+path="res://.godot/imported/smoke_hiss_loop.wav-6f30ba6297c3a1c51974c73be070e4e4.sample"
 
 [deps]
 
-source_file="res://assets/prep/sfx/smoke_hiss_loop.wav"
-dest_files=["res://.godot/imported/smoke_hiss_loop.wav-8dbdc19b8ee4f4e1ef6cee4b2aec8425.sample"]
+source_file="res://assets/sfx/smoke_hiss_loop.wav"
+dest_files=["res://.godot/imported/smoke_hiss_loop.wav-6f30ba6297c3a1c51974c73be070e4e4.sample"]
 
 [params]
 

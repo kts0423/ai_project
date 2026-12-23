@@ -85,6 +85,12 @@ func has_container(kind: String) -> bool:
 	return _containers.has(kind)
 
 
+## 굴림과 상관없이 늘 들어 있는 물건이 있는 상자인가.
+func has_always(kind: String) -> bool:
+	var c := container_def(kind)
+	return not c.is_empty() and not ((c["always"] as Array) + (_tables[c["table"]]["always"] as Array)).is_empty()
+
+
 func container_def(kind: String) -> Dictionary:
 	return _containers.get(kind, {})
 

@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://cb6nfqctginj0"
-path="res://.godot/imported/plane_loop.wav-df99c4c9e38913af4c3242af39a32b8d.sample"
+path="res://.godot/imported/plane_loop.wav-32323d67a21adb9ddba238241b3a1bbe.sample"
 
 [deps]
 
-source_file="res://assets/prep/sfx/plane_loop.wav"
-dest_files=["res://.godot/imported/plane_loop.wav-df99c4c9e38913af4c3242af39a32b8d.sample"]
+source_file="res://assets/sfx/plane_loop.wav"
+dest_files=["res://.godot/imported/plane_loop.wav-32323d67a21adb9ddba238241b3a1bbe.sample"]
 
 [params]
 

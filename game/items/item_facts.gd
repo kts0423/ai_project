@@ -23,7 +23,9 @@ static func describe(id: String) -> String:
 		out.append(L.t("조용한 무기 · 화살의 피해를 따름"))
 	if not it["arrow"].is_empty():
 		out.append(L.t("피해 %d · 다시 주울 수 있음") % int(it["arrow"]["damage"]))
-	if not it["throw"].is_empty():
+	if bool(it["throw"].get("signal", false)):
+		out.append(L.t("하늘이 트인 곳에 던지면 보급 비행기를 부름"))
+	elif not it["throw"].is_empty():
 		out.append(L.t("%s초 뒤 터짐 · 좀비 피해 %d · 반경 %sm") % [_num(it["throw"]["fuse"]), int(it["throw"]["zombie_damage"]), _num(it["throw"]["radius"])])
 	if not it["tool"].is_empty():
 		for k: String in TOOL_NAMES:

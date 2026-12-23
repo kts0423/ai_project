@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://cmio20vsj3sxn"
-path="res://.godot/imported/parachute_open.wav-df63f9ab801c5822401acb5d4479c11a.sample"
+path="res://.godot/imported/parachute_open.wav-f5cdee676e5336568156d9cbe9910c2b.sample"
 
 [deps]
 
-source_file="res://assets/prep/sfx/parachute_open.wav"
-dest_files=["res://.godot/imported/parachute_open.wav-df63f9ab801c5822401acb5d4479c11a.sample"]
+source_file="res://assets/sfx/parachute_open.wav"
+dest_files=["res://.godot/imported/parachute_open.wav-f5cdee676e5336568156d9cbe9910c2b.sample"]
 
 [params]
 

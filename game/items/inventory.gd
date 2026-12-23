@@ -261,6 +261,31 @@ func sort_bag(from := 0) -> void:
 	changed.emit()
 
 
+func used_slots() -> int:
+	return slots.filter(func(s: Variant) -> bool: return s != null).size()
+
+
+## 칸 수를 바꾼다(배낭을 메고 벗을 때). 줄어들면 잘려 나갈 칸의 물건을 앞의 빈칸으로 옮기고, 그래도 넘치는 것을 돌려준다.
+func resize(n: int) -> Array:
+	n = maxi(1, n)
+	if n == slot_count:
+		return []
+	var rest: Array = slots.slice(n).filter(func(s: Variant) -> bool: return s != null)
+	var had := slot_count
+	slot_count = n
+	slots.resize(n)
+	for i in range(had, n):
+		slots[i] = null
+	for k in n:
+		var i := (k + reserved) % n
+		if rest.is_empty():
+			break
+		if slots[i] == null:
+			slots[i] = rest.pop_front()
+	changed.emit()
+	return rest
+
+
 func clear() -> void:
 	slots.fill(null)
 	changed.emit()

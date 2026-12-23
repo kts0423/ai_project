@@ -163,6 +163,7 @@ func start_new_game(island_seed: int) -> void:
 	SaveSystem.pending_load_slot = ""
 	SaveSystem.pending_new_game = true
 	SaveSystem.pending_seed = island_seed
+	SaveSystem.pending_drop_on_death = new_game.drop_on_death()
 	LoadingScreen.enter_world(get_tree())
 
 

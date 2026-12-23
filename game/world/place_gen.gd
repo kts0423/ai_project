@@ -339,9 +339,13 @@ static func _barrels(g: TerrainGen, me: Vector2i, o: Vector3, busy: PackedVector
 
 ## 쪽지가 가리킬 자리(월드 XZ). 물가·길·마을·시설·가파른 곳을 피한다. 못 찾으면 INF.
 static func stash_spot(g: TerrainGen, from: Vector2, seed_v: int) -> Vector2:
+	return field_spot(g, from, seed_v, cfg()["stash"]["distance"])
+
+
+## from에서 range_m[0]~[1](m) 떨어진 빈 들판 한 곳(보급품도 여기에 떨어진다).
+static func field_spot(g: TerrainGen, from: Vector2, seed_v: int, range_m: Array) -> Vector2:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_v
-	var range_m: Array = cfg()["stash"]["distance"]
 	for k in 300:
 		var p := from + Vector2.RIGHT.rotated(rng.randf() * TAU) * rng.randf_range(float(range_m[0]), float(range_m[1]))
 		if g.height(p.x, p.y) < g.island.sea + 1.2 or not g.island.islet_at(p.x, p.y).is_empty() or g.water_depth(p.x, p.y) > 0.0 or g.slope(p.x, p.y) > 0.3:

@@ -82,6 +82,10 @@ func start_new_game() -> void:
 	WorldTime.reset()  # 하던 게임에서 시작 메뉴로 나왔다가 새로 시작해도 첫날 아침부터
 	var player := get_node_or_null("Player") as Player
 	if player != null:
+		var bags := DeathBags.find(get_tree())
+		if bags != null:
+			bags.drop_on_death = SaveSystem.pending_drop_on_death
+		SaveSystem.pending_drop_on_death = false
 		player.tech.start_new()
 		player.objectives.start_new()
 

@@ -91,7 +91,7 @@ func test_conveyor_build_mode_flow_and_delivery() -> void:
 	player.global_position = Vector3(0, 0.05, 4)
 	player.build.set_active(true)
 	assert_true(player.build.select_type("conveyor"))
-	assert_eq(player.build.category, 1, "기계 메뉴로 전환")
+	assert_eq(player.build.category, 2, "기계 메뉴로 전환")
 	# 발전기에서 시작하면 거부
 	_look_at(gen.global_position + Vector3(0, 0.6, 0))
 	await physics_frames(2)
@@ -242,7 +242,7 @@ func test_machine_commands_insert_take_recipe_toggle() -> void:
 	for a: Dictionary in info["actions"]:
 		labels.append(str(a["label"]))
 	assert_true(", ".join(labels).contains("넣기 ▶ 돌"), "창에 넣기 동작")
-	assert_true(", ".join(labels).contains("제작법 바꾸기"), "창에 제작법 바꾸기")
+	assert_true(", ".join(labels).contains("제작법 고르기"), "창에 제작법 고르기")
 	assert_true(await _wait_until(func() -> bool: return int(am.outputs.get("ammo", 0)) >= 20, 20000), "탄약 20개 제작")
 	var made := int(am.outputs.get("ammo", 0))
 	assert_eq(GameCommands.request_machine_take(player, asm, "ammo"), made)

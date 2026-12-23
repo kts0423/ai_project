@@ -1,0 +1,460 @@
+{
+	"_comment": "큰 시설(월드 판 4~, FacilityGen). 섬마다 시드로 자리를 정해 하나씩 둔다. 좌표는 시설 기준(m): 가운데가 원점, +Z = 도로와 정문 쪽. half = 담장 안쪽을 포함한 땅의 반크기, margin = 그 밖으로 더 평평한 폭, falloff = 원래 땅으로 이어지는 비탈 폭, gap = 도로 길가와 시설 땅 사이, place = 자리 조건(start_dist 시작점에서 거리, max_grade 앞 도로 기울기, max_cut 땅을 깎거나 메우는 최대 높이, near_weight 멀수록 덜 고르는 정도).",
+	"military": {
+		"name": "군사시설",
+		"since_world": 4,
+		"color": "#e2694a",
+		"half": [52.0, 40.0],
+		"margin": 2.5,
+		"falloff": 15.0,
+		"gap": 14.0,
+		"driveway": 4.0,
+		"place": {"start_dist": [650.0, 2600.0], "max_grade": 0.05, "max_cut": 6.5, "town_gap": 40.0},
+		"ground": "#77705f",
+		"wander_multiplier": 0.4,
+		"power": {"_comment": "비상 발전기: seconds 동안 버티면 무기고가 열린다. noise = 사이렌이 들리는 거리, waves = [시동 뒤 초, {종류: 수}], leave_distance보다 멀어지면 꺼짐", "texts": {"start": "발전기 시동! 무기고가 열릴 때까지 %d초 버티세요", "tick": "무기고 개방까지 %d초", "done": "무기고가 열렸습니다", "stop": "발전기가 멈췄습니다. 다시 시동을 걸어야 합니다"}, "seconds": 60.0, "noise": 130.0, "leave_distance": 95.0, "waves": [[1.0, {"walker": 3, "soldier": 2}], [16.0, {"runner": 3, "soldier": 2}], [32.0, {"walker": 3, "soldier": 3, "screamer": 1}], [46.0, {"runner": 3, "armored": 1}]]},
+		"guards": [
+			{"type": "guard", "at": [-5.0, -8.0], "patrol": [[-5.0, -8.0], [10.0, -8.0], [11.0, 4.0], [-10.0, 4.0]]},
+			{"type": "sidearm", "at": [5.0, -13.0]},
+			{"type": "heavy", "at": [0.0, -14.0]},
+			{"type": "sidearm", "at": [1.5, -22.5]},
+			{"type": "guard", "at": [-4.0, -21.0]},
+			{"type": "guard", "at": [25.0, -17.0], "patrol": [[25.0, -17.0], [37.0, -16.0], [37.0, -27.0], [25.0, -27.0]]},
+			{"type": "heavy", "at": [30.0, -13.0]},
+			{"type": "sidearm", "at": [14.0, -24.0], "yaw": 90},
+			{"type": "marksman", "at": [45.0, 34.4, 5.45], "fixed": true},
+			{"type": "marksman", "at": [45.0, -34.2, 5.45], "fixed": true}
+		],
+		"residents": [
+			["soldier", -2.5, 31.0], ["soldier", 4.5, 27.0], ["walker", 11.0, 30.0],
+			["soldier", -37.5, 27.0], ["walker", -37.5, 18.5], ["soldier", -37.5, 5.0], ["walker", -37.5, -2.5], ["runner", -28.5, 9.0],
+			["soldier", -30.0, -13.0], ["armored", -36.5, -17.0], ["soldier", -44.0, -20.0],
+			["soldier", 27.5, 5.0], ["walker", 34.0, 6.0], ["walker", 20.5, 26.5], ["runner", 27.0, 22.0], ["soldier", -20.0, 26.0]
+		],
+		"_layout": "buildings = 건물(FacilityShapes 종류, 가운데 pos, 앞면이 볼 방향 yaw_deg: 0 = 정문 쪽). paving = 바닥판 [x0, z0, x1, z1]. fence = 담장(gate_half 정문 반폭, breaches = 무너진 곳 [변, 위치, 반폭]). sandbags = [x, z, 방향(도), 길이, 줄]. props = 소품 [모델, x, z, 방향(도)]. vehicles = [종류, x, z, 방향(도)]. residents = 주둔 좀비 자리 [종류, x, z]. guards = 무장 과학자 자리(data/scientists.json 종류): at [x, z(, 바닥 높이)], yaw 볼 방향(도, 0 = 정문 쪽), patrol 순찰하는 점들, fixed 자리를 떠나지 않음(망루)",
+		"buildings": [
+			{"type": "guardhouse", "pos": [7.2, 33.6], "yaw_deg": 180},
+			{"type": "barracks", "pos": [-37.5, 23.0], "yaw_deg": 90},
+			{"type": "barracks", "pos": [-37.5, 1.5], "yaw_deg": 90},
+			{"type": "armory", "pos": [-36.0, -26.0], "yaw_deg": 0},
+			{"type": "command", "pos": [0.0, -23.0], "yaw_deg": 0},
+			{"type": "motor_pool", "pos": [36.5, 6.0], "yaw_deg": -90},
+			{"type": "med_tent", "pos": [20.5, 26.5], "yaw_deg": 0},
+			{"type": "med_tent", "pos": [32.0, 28.0], "yaw_deg": 180},
+			{"type": "generator", "pos": [17.0, -30.5], "yaw_deg": 0},
+			{"type": "radio_mast", "pos": [-14.0, -31.5], "yaw_deg": 0, "far": true},
+			{"type": "tower", "pos": [-45.0, 34.2], "yaw_deg": 180},
+			{"type": "tower", "pos": [45.0, 34.2], "yaw_deg": 180},
+			{"type": "tower", "pos": [45.0, -34.0], "yaw_deg": 0}
+		],
+		"paving": [
+			{"rect": [-4.0, 7.0, 4.0, 40.0], "tone": "asphalt"},
+			{"rect": [-16.0, -13.0, 16.0, 7.0], "tone": "slab"},
+			{"rect": [-32.5, -7.0, -16.0, -1.0], "tone": "asphalt"},
+			{"rect": [-33.0, -19.0, -27.0, -7.0], "tone": "asphalt"},
+			{"rect": [-41.0, -21.5, -27.0, -18.0], "tone": "asphalt"},
+			{"rect": [16.0, -6.0, 31.0, 0.0], "tone": "asphalt"},
+			{"rect": [24.0, 0.0, 31.5, 15.0], "tone": "asphalt"},
+			{"rect": [23.0, -30.0, 39.0, -14.0], "tone": "slab"}
+		],
+		"helipad": [31.0, -22.0, 7.0],
+		"fence": {"inset": 1.6, "gate_half": 4.2, "breaches": [["left", -13.0, 2.4], ["back", 27.0, 3.0], ["right", 20.5, 1.8]]},
+		"flagpole": [0.0, 4.2],
+		"sandbags": [
+			[-7.5, 37.0, 20, 3.4, 5], [11.6, 36.8, -15, 2.6, 5],
+			[-3.4, 45.5, 0, 3.0, 4], [3.6, 50.0, 0, 3.0, 4],
+			[-4.2, -16.4, 0, 3.6, 5], [4.2, -16.4, 0, 3.6, 5],
+			[-31.5, -17.2, 25, 3.0, 4], [22.0, -11.5, 60, 3.4, 4], [-12.5, 10.5, 90, 4.0, 4], [13.0, 12.5, -20, 3.4, 4]
+		],
+		"props": [
+			["street_light", -5.6, 24.0, 90], ["street_light", 5.6, 13.0, -90], ["street_light", -17.0, -3.0, 90], ["street_light", 17.0, -9.0, -90], ["street_light", -25.0, -20.0, 0], ["street_light", 23.0, 16.5, 180],
+			["container_green", -20.0, 33.5, 4], ["container_green", -20.6, 30.0, -3], ["container_red", 40.5, -11.0, 90], ["container_green", 43.4, -11.4, 88],
+			["plastic_barrier", -2.4, 41.6, 8], ["plastic_barrier", 0.4, 41.4, -5], ["barrier", 6.4, 41.2, 0], ["barrier_low", -6.8, 41.6, 12],
+			["pallet", -16.0, 31.6, 20], ["pallet", -15.4, 33.4, 75], ["pallet_broken", -24.5, 28.2, 40], ["pallet", 38.0, -8.0, 10],
+			["barrel", 28.2, 17.0, 0], ["barrel", 29.1, 17.4, 40], ["barrel", 28.7, 18.1, 80], ["barrel", 24.0, -33.0, 0], ["barrel", 25.0, -33.4, 30],
+			["wheels_stack", 28.5, -4.2, 0], ["wheels_stack", 29.4, -3.9, 40], ["pipes", 40.0, -17.0, 0],
+			["trash_bags", -31.5, 12.5, 0], ["trash_bag", -31.8, 11.4, 70], ["cinder_block", 12.0, 32.0, 10], ["cinder_block", 11.4, 31.2, 60],
+			["cone_striped", 24.4, -15.0, 0], ["cone_striped", 37.6, -15.2, 0], ["cone_striped", 24.4, -28.8, 0], ["cone_striped", 37.8, -29.0, 30],
+			["water_tower", -24.0, -33.0, 0]
+		],
+		"vehicles": [
+			["army_truck", 34.5, 12.0, 92], ["army_pickup", 35.5, 0.0, 86], ["army_truck", -7.5, 17.5, 158], ["army_pickup", 19.5, 5.5, 35], ["army_truck", -2.2, 47.8, 62]
+		]
+	},
+	"power_plant": {
+		"name": "발전소",
+		"since_world": 5,
+		"color": "#e0b43c",
+		"half": [58.0, 46.0],
+		"margin": 2.5,
+		"falloff": 16.0,
+		"gap": 14.0,
+		"driveway": 4.0,
+		"place": {"start_dist": [500.0, 2600.0], "max_grade": 0.05, "max_cut": 7.0, "town_gap": 40.0, "near_weight": 0.0015},
+		"ground": "#6c675b",
+		"wander_multiplier": 0.4,
+		"power": {"_comment": "발전소 시동: steps(준비)를 마치고 조작대를 쓰면 seconds 동안 버틴 뒤 run_days일 동안 돈다. at = 사이렌이 울리는 건물, grid = 섬 전력망에 전기를 보냄. 준비의 name = 장치 앞에 뜨는 글", "at": "turbine_hall", "grid": true, "run_days": 4.0,
+			"steps": [{"id": "fuel", "name": "석탄 투입구에 연료 넣기", "needs": {"charcoal": 15}}, {"id": "valve", "name": "보일러 증기 밸브 열기"}],
+			"texts": {"lever": "발전소 시동 걸기", "start": "보일러 점화! 터빈이 돌 때까지 %d초 버티세요", "tick": "터빈 가동까지 %d초", "done": "발전소가 돌기 시작했습니다. 섬 전체에 전기가 들어옵니다", "stop": "보일러가 꺼졌습니다. 다시 시동을 걸어야 합니다", "end": "발전소의 연료가 떨어져 멈췄습니다"},
+			"seconds": 75.0, "noise": 150.0, "leave_distance": 110.0, "waves": [[1.0, {"walker": 3, "worker": 3}], [18.0, {"runner": 3, "worker": 2}], [36.0, {"worker": 4, "screamer": 1}], [54.0, {"runner": 3, "bloater": 2, "worker": 2}]]},
+		"guards": [
+			{"type": "sidearm", "at": [16.0, 13.0]},
+			{"type": "guard", "at": [12.5, 18.5]},
+			{"type": "guard", "at": [22.0, -1.0], "patrol": [[22.0, -1.0], [12.0, -1.0], [12.0, 4.0], [24.0, 20.0]]},
+			{"type": "heavy", "at": [28.0, 9.0]},
+			{"type": "sidearm", "at": [36.0, 9.5]},
+			{"type": "guard", "at": [22.0, 28.5], "patrol": [[22.0, 28.5], [9.0, 25.5], [29.0, 28.5]]},
+			{"type": "marksman", "at": [30.0, 34.0], "yaw": -60}
+		],
+		"residents": [
+			["worker", 2.5, 34.0], ["walker", -6.0, 28.0], ["worker", 11.0, 31.0], ["worker", -22.0, 27.0], ["runner", -15.0, 20.0],
+			["worker", -4.0, -13.0], ["worker", 5.5, -9.0], ["walker", -14.0, -10.0], ["brute", -4.0, -3.0], ["worker", -24.0, -10.0], ["worker", -21.5, -18.0],
+			["worker", -40.5, 24.0], ["walker", -36.5, 1.0], ["bloater", -41.0, 9.0],
+			["walker", -38.0, -22.0]
+		],
+		"buildings": [
+			{"type": "guardhouse", "pos": [7.2, 39.6], "yaw_deg": 180},
+			{"type": "turbine_hall", "pos": [-4.0, -14.0], "yaw_deg": 0, "far": true},
+			{"type": "boiler_house", "pos": [-26.0, -14.0], "yaw_deg": 0, "far": true},
+			{"type": "chimney", "pos": [-26.0, -32.0], "yaw_deg": 0, "far": true},
+			{"type": "cooling_tower", "pos": [40.0, -26.0], "yaw_deg": 0, "far": true},
+			{"type": "cooling_tower", "pos": [17.0, -33.0], "yaw_deg": 20, "far": true},
+			{"type": "coal_yard", "pos": [-44.0, 8.0], "yaw_deg": 0},
+			{"type": "control_room", "pos": [16.0, 13.0], "yaw_deg": 0},
+			{"type": "substation", "pos": [36.0, 3.0], "yaw_deg": 0},
+			{"type": "fuel_tanks", "pos": [-48.0, -26.0], "yaw_deg": 0},
+			{"type": "workshop", "pos": [36.0, 33.0], "yaw_deg": -90},
+			{"type": "pylon", "pos": [51.5, 5.0], "yaw_deg": 0, "far": true}
+		],
+		"paving": [
+			{"rect": [-4.0, 4.0, 4.0, 46.0], "tone": "asphalt"},
+			{"rect": [-17.0, -7.0, 10.0, 4.0], "tone": "slab"},
+			{"rect": [-34.0, -7.0, -17.0, 0.0], "tone": "asphalt"},
+			{"rect": [10.0, -3.0, 26.0, 3.0], "tone": "asphalt"},
+			{"rect": [-32.0, 20.0, -4.0, 36.0], "tone": "asphalt"},
+			{"rect": [4.0, 22.0, 31.0, 29.0], "tone": "asphalt"}
+		],
+		"fence": {"style": "metal", "inset": 1.6, "gate_half": 4.2, "breaches": [["left", 30.0, 2.4], ["back", -8.0, 3.0], ["right", 20.0, 1.8]]},
+		"sandbags": [],
+		"props": [
+			["street_light", -5.6, 30.0, 90], ["street_light", 5.6, 16.0, -90], ["street_light", -18.0, 3.0, 180], ["street_light", 10.5, 4.4, 180], ["street_light", -33.5, 19.0, 0], ["street_light", 26.0, 30.5, 180], ["street_light", -35.0, -8.5, 90],
+			["container_red", -27.0, 33.6, 3], ["container_green", -20.0, 34.0, -4], ["container_green", 47.0, 20.0, 90], ["container_red", 47.4, 26.2, 88],
+			["barrier", -6.2, 47.6, 10], ["barrier_low", 3.0, 48.4, -14], ["cone_striped", 0.4, 47.4, 0], ["cone_striped", -1.8, 48.0, 0],
+			["pallet", 8.0, 22.8, 15], ["pallet", 8.8, 21.2, 60], ["pallet_broken", -13.0, 9.0, 40], ["pallet", 28.0, 40.0, 5], ["pallet", 29.6, 40.4, 80],
+			["barrel", -43.0, -20.0, 0], ["barrel", -42.2, -20.6, 40], ["barrel", -42.8, -21.4, 80], ["barrel", 12.4, -4.6, 0], ["barrel", 13.3, -4.9, 30], ["barrel", 29.0, 25.6, 0],
+			["pipes", -12.5, 12.0, 10], ["pipes", -14.0, 13.6, 14], ["pipes", 28.0, -13.0, 80], ["wheels_stack", 29.4, 38.0, 0], ["wheels_stack", -9.0, 34.0, 0],
+			["cinder_block", -10.0, 10.0, 10], ["cinder_block", -9.2, 10.8, 60], ["trash_bags", 10.0, 36.4, 0], ["trash_bag", 22.6, 9.0, 70], ["hydrant", -5.4, 7.0, 0], ["water_tower", -39.0, 36.0, 0]
+		],
+		"vehicles": [
+			["car_truck", -12.0, 25.0, 88], ["car_pickup", -26.0, 26.0, 4], ["car_pickup", 25.0, 25.0, 80], ["car_truck", -30.0, 3.6, 95], ["car_sports", -19.5, 30.5, -88]
+		]
+	},
+	"research_lab": {
+		"name": "연구시설",
+		"since_world": 6,
+		"color": "#4fb3c4",
+		"half": [50.0, 42.0],
+		"margin": 2.5,
+		"falloff": 16.0,
+		"gap": 14.0,
+		"driveway": 4.0,
+		"place": {"start_dist": [500.0, 2600.0], "max_grade": 0.05, "max_cut": 7.0, "town_gap": 40.0, "near_weight": 0.0012},
+		"ground": "#74756a",
+		"wander_multiplier": 0.4,
+		"power": {"_comment": "백신 배양: 카드로 문을 열고(card) 비상 전원을 켠 뒤(breaker = 지하 등이 켜짐) 시료를 넣고(samples) 조작대를 쓰면 seconds 동안 버틴다. 끝나면 yield만큼 백신이 나오고 금고가 열린다. keep = 배양이 식어도 남는 준비, pos = 사이렌 자리, gates = 좀비가 나오는 격리실 [x, 높이, z], announce = 나올 때 대처법을 알려 줄 종류", "pos": [-3.0, -10.8, 1.6], "run_days": 3.0, "yield": {"item": "vaccine", "count": 3},
+			"steps": [{"id": "card", "name": "출입 카드로 지하 연구동 문 열기", "keep": true, "needs": {"lab_keycard": 1}, "done": "지하 연구동 문이 열립니다"}, {"id": "breaker", "name": "비상 전원 차단기 올리기", "keep": true, "done": "비상 전원이 들어왔습니다. 지하 2층 문이 열립니다"}, {"id": "samples", "name": "배양조에 감염 조직 시료 넣기", "needs": {"tissue_sample": 4}}],
+			"texts": {"lever": "백신 배양 시작", "start": "배양 시작! 격리실이 열렸습니다. %d초 버티세요", "tick": "배양 완료까지 %d초", "done": "백신이 완성됐습니다. 배출기에서 꺼내세요. 보관 금고도 열렸습니다", "stop": "배양이 중단됐습니다. 다시 시작해야 합니다", "end": "연구시설의 배양조가 식었습니다. 시료를 넣으면 다시 배양할 수 있습니다"},
+			"announce": ["subject"], "seconds": 80.0, "noise": 90.0, "leave_distance": 45.0,
+			"gates": [[-15.0, -10.8, -9.0], [-15.0, -10.8, -2.5], [-15.0, -10.8, 4.0], [17.0, -10.8, 5.0], [-7.5, -10.8, -15.0]],
+			"waves": [[1.0, {"researcher": 3, "walker": 2}], [16.0, {"stalker": 2, "researcher": 2}], [32.0, {"runner": 3, "spitter": 1}], [48.0, {"subject": 1, "researcher": 2}], [64.0, {"runner": 2, "stalker": 2}]]},
+		"_underground": "지하(Underground): 좌표는 시설 기준, y = 바닥 높이. 방 rect·문 [x, z, 너비, (높이)]·계단 top/dir/to(위층 바닥 높이). lamps = [x, z, 종류(main 전원이 들어오면·red 비상등·always), 닿는 거리]. nodes at = [x, 바닥에서 높이, z]",
+		"underground": {
+			"temp_c": 14.0,
+			"holes": [[-6.9, -14.9, 0.92, -12.1]],
+			"levels": [
+				{"y": -5.2,
+					"rooms": [
+						{"id": "stair", "kit": "stair", "rect": [-12.0, -15.0, 1.0, -12.0], "h": 4.85, "wall_h": 5.18, "open_top": [[-6.9, -14.9, 0.92, -12.1]], "lamps": [[-9.4, -13.5, "red", 9.0]], "lamp_y": 3.4},
+						{"id": "check", "kit": "check", "rect": [-20.0, -18.0, -12.0, -10.0], "h": 3.2, "stripe": "#a8722c", "lamps": [[-16.0, -14.0, "main", 9.0], [-13.0, -16.4, "red", 8.0]]},
+						{"id": "hall", "kit": "corridor", "rect": [-20.0, -10.0, 20.0, -6.5], "h": 3.2, "lamps": [[-15.0, -8.25, "main", 8.5], [-5.0, -8.25, "main", 8.5], [5.0, -8.25, "main", 8.5], [15.0, -8.25, "main", 8.5], [-18.5, -8.25, "red", 7.5], [0.0, -8.25, "red", 7.5], [18.5, -8.25, "red", 7.5]]},
+						{"id": "chem", "kit": "chem", "rect": [-20.0, -6.5, -8.0, 4.0], "h": 3.2, "lamps": [[-17.0, -1.2, "main", 8.0], [-11.0, -1.2, "main", 8.0]]},
+						{"id": "bio", "kit": "bio", "rect": [-8.0, -6.5, 5.0, 4.0], "h": 3.2, "stripe": "#4d7a4f", "lamps": [[-3.6, -1.0, "main", 8.5], [2.4, -2.0, "main", 7.5]]},
+						{"id": "records", "kit": "records", "rect": [5.0, -6.5, 12.0, 4.0], "h": 3.2, "lamps": [[8.5, -1.2, "main", 8.0]]},
+						{"id": "rest", "kit": "rest", "rect": [12.0, -6.5, 20.0, 4.0], "h": 3.2, "lamps": [[16.0, -1.2, "main", 8.0]]},
+						{"id": "server", "kit": "server", "rect": [1.0, -20.0, 10.0, -10.0], "h": 3.2, "lamps": [[5.5, -13.0, "main", 7.5], [5.5, -17.6, "main", 7.0]]},
+						{"id": "power", "kit": "power", "rect": [10.0, -20.0, 20.0, -10.0], "h": 3.2, "stripe": "#a8722c", "lamps": [[15.0, -14.0, "main", 9.0], [15.0, -18.6, "red", 8.0]]},
+						{"id": "down", "kit": "stair", "rect": [20.0, -10.0, 23.0, 2.15], "h": 3.2, "open_floor": [[20.1, -6.35, 22.9, 2.0]], "lamps": [[21.5, -8.3, "main", 8.0]]}
+					],
+					"doors": [[-12.0, -13.5, 2.2], [-16.0, -10.0, 2.6, 2.5], [-14.0, -6.5, 2.2], [-1.5, -6.5, 2.2], [-8.0, 0.0, 2.0], [8.5, -6.5, 2.0], [16.0, -6.5, 2.0], [5.5, -10.0, 2.0], [15.0, -10.0, 2.4], [20.0, -8.25, 2.4, 2.5]],
+					"stairs": [{"top": [0.85, -13.5], "dir": [-1, 0], "width": 2.7, "to": 0.0}],
+					"nodes": [
+						{"kind": "shutter", "at": [-16.0, 0.0, -10.0], "size": [2.6, 2.5, 0.12], "step": "card", "hint": "잠긴 문: 단말기에 출입 카드를 대야 합니다"},
+						{"kind": "device", "device": "card", "step": "card", "at": [-14.1, 0.0, -10.17], "yaw_deg": 180},
+						{"kind": "device", "device": "breaker", "step": "breaker", "at": [15.0, 0.0, -19.6]},
+						{"kind": "shutter", "at": [20.0, 0.0, -8.25], "yaw_deg": 90, "size": [2.4, 2.5, 0.12], "step": "breaker", "hint": "전기가 끊긴 문: 비상 전원을 켜야 열립니다"}
+					]
+				},
+				{"y": -10.8,
+					"rooms": [
+						{"id": "down", "kit": "stair", "rect": [20.0, -6.5, 23.0, 7.0], "h": 4.9, "wall_h": 5.36, "open_top": [[20.1, -6.4, 22.9, 2.0]], "lamps": [[21.5, 4.6, "always", 8.0]], "lamp_y": 3.6},
+						{"id": "tunnel", "kit": "corridor", "rect": [6.0, 3.0, 20.0, 7.0], "h": 3.2, "lamps": [[10.0, 5.0, "main", 8.0], [16.5, 5.0, "main", 8.0]]},
+						{"id": "culture", "kit": "culture", "rect": [-12.0, -12.0, 6.0, 7.0], "h": 4.6, "stripe": "#4d7a4f", "lamps": [[-9.0, -9.0, "main", 9.5], [3.0, -9.0, "main", 9.5], [-9.0, 4.0, "main", 9.5], [3.0, 4.0, "main", 9.5]]},
+						{"id": "cell1", "kit": "cell", "rect": [-18.0, -12.0, -12.0, -6.0], "h": 3.2, "stripe": "#7a2a22", "lamps": [[-15.0, -9.0, "always", 6.0]]},
+						{"id": "cell2", "kit": "cell", "rect": [-18.0, -6.0, -12.0, 1.0], "h": 3.2, "stripe": "#7a2a22"},
+						{"id": "cell3", "kit": "cell", "rect": [-18.0, 1.0, -12.0, 7.0], "h": 3.2, "stripe": "#7a2a22", "lamps": [[-15.0, 4.0, "main", 6.0]]},
+						{"id": "freezer", "kit": "freezer", "rect": [-12.0, -18.0, -3.0, -12.0], "h": 3.2, "lamps": [[-7.5, -15.0, "always", 8.0]]},
+						{"id": "vault", "kit": "vault", "rect": [-3.0, -18.0, 6.0, -12.0], "h": 3.2, "stripe": "#a8722c", "lamps": [[1.5, -15.0, "power", 8.0]]},
+						{"id": "control", "kit": "control", "rect": [6.0, -12.0, 14.0, -3.0], "h": 3.2, "lamps": [[9.6, -7.5, "main", 8.5]]},
+						{"id": "pump", "kit": "pump", "rect": [6.0, -3.0, 14.0, 3.0], "h": 3.2, "lamps": [[10.0, 0.0, "main", 7.5]]}
+					],
+					"doors": [[20.0, 5.0, 2.4], [6.0, 5.0, 2.6], [-12.0, -9.0, 2.2], [-12.0, -2.5, 2.2], [-12.0, 4.0, 2.2], [-7.5, -12.0, 2.2], [1.5, -12.0, 2.6, 2.5], [6.0, -7.5, 2.2], [10.0, -3.0, 2.0]],
+					"stairs": [{"top": [21.5, -6.35], "dir": [0, 1], "width": 2.7, "to": -5.2}],
+					"nodes": [
+						{"kind": "device", "device": "sampler", "step": "samples", "at": [-2.7, 0.92, 1.62]},
+						{"kind": "device", "device": "lever", "step": "start", "at": [-1.8, 0.92, 1.6]},
+						{"kind": "device", "device": "tray", "step": "tray", "at": [-0.4, 0.0, 1.55]},
+						{"kind": "shutter", "at": [1.5, 0.0, -12.0], "size": [2.6, 2.5, 0.12], "stay": true, "hint": "잠긴 금고: 백신 배양을 마쳐야 열립니다"}
+					]
+				}
+			]
+		},
+		"guards": [
+			{"type": "guard", "at": [-15.5, -14.5, -5.2], "yaw": 90},
+			{"type": "heavy", "at": [-14.5, -8.2, -5.2], "yaw": 90},
+			{"type": "guard", "at": [-6.0, -8.2, -5.2], "patrol": [[-4.0, -8.2], [-16.5, -8.2]]},
+			{"type": "sidearm", "at": [-14.0, -3.0, -5.2], "yaw": 180},
+			{"type": "sidearm", "at": [-3.0, -3.6, -5.2], "yaw": 180}
+		],
+		"residents": [
+			["researcher", -2.0, 26.0], ["walker", 6.0, 30.0], ["researcher", -10.0, 14.0], ["researcher", 8.0, 10.0], ["walker", -28.0, 14.0], ["researcher", -31.0, 5.0], ["bloater", 31.0, -10.0], ["runner", 27.0, -14.0], ["researcher", 33.0, 24.0],
+			["researcher", 2.0, -4.0], ["researcher", 9.0, -4.5], ["researcher", -9.0, -4.5], ["walker", -7.5, 27.0],
+			["researcher", 8.0, -4.5, -5.2], ["runner", 15.0, -4.6, -5.2], ["worker", 15.0, -13.0, -5.2], ["researcher", 5.0, -11.2, -5.2],
+			["researcher", 12.0, 5.0, -10.8], ["stalker", 0.5, 4.6, -10.8], ["researcher", -9.0, -9.5, -10.8], ["stalker", -15.0, -9.0, -10.8], ["brute", -15.0, 4.0, -10.8], ["researcher", -7.5, -14.2, -10.8], ["researcher", 8.4, -8.0, -10.8], ["walker", 9.4, -1.0, -10.8]
+		],
+		"buildings": [
+			{"type": "guardhouse", "pos": [7.2, 35.6], "yaw_deg": 180},
+			{"type": "lab_main", "pos": [0.0, -8.0], "yaw_deg": 0, "far": true},
+			{"type": "greenhouse", "pos": [-32.0, 6.0], "yaw_deg": 0},
+			{"type": "greenhouse", "pos": [-32.0, 16.0], "yaw_deg": 0},
+			{"type": "kennel", "pos": [31.0, -14.0], "yaw_deg": 0},
+			{"type": "dish", "pos": [-36.0, -26.0], "yaw_deg": 20, "far": true},
+			{"type": "vent_stack", "pos": [17.0, -26.0], "yaw_deg": 0},
+			{"type": "vent_stack", "pos": [-15.0, -28.0], "yaw_deg": 0},
+			{"type": "lab_store", "pos": [35.0, 26.0], "yaw_deg": -90},
+			{"type": "med_tent", "pos": [18.0, 26.0], "yaw_deg": 0}
+		],
+		"paving": [
+			{"rect": [-4.0, 6.0, 4.0, 42.0], "tone": "asphalt"},
+			{"rect": [-14.0, 0.0, 14.0, 6.0], "tone": "slab"},
+			{"rect": [14.0, 0.0, 24.0, 5.0], "tone": "slab"},
+			{"rect": [20.0, -9.0, 41.0, -3.0], "tone": "slab"},
+			{"rect": [-25.0, 1.0, -14.0, 5.0], "tone": "slab"},
+			{"rect": [4.0, 22.0, 30.0, 30.0], "tone": "asphalt"}
+		],
+		"fence": {"style": "metal", "inset": 1.6, "gate_half": 4.2, "breaches": [["left", -9.0, 2.6], ["back", 5.0, 2.4], ["right", 8.0, 2.2]]},
+		"sandbags": [[-6.8, 38.6, 10, 3.0, 4], [-3.4, 47.5, 0, 3.0, 4]],
+		"props": [
+			["street_light", -5.6, 28.0, 90], ["street_light", 5.6, 16.0, -90], ["street_light", -20.0, 7.0, 0], ["street_light", 24.0, 7.0, 180], ["street_light", 24.0, 20.5, 0],
+			["plastic_barrier", -2.4, 43.6, 6], ["plastic_barrier", 0.6, 43.4, -8], ["barrier", 6.4, 43.2, 0],
+			["container_green", -22.0, 30.0, 6], ["container_red", 40.0, 5.0, 88], ["pallet", 29.0, 32.0, 20], ["pallet_broken", 27.0, 20.4, 50],
+			["barrel", 40.6, -8.0, 0], ["barrel", 41.4, -8.4, 40], ["barrel", 25.0, -24.0, 80], ["barrel", 25.9, -24.4, 20],
+			["trash_bags", -13.0, 8.6, 0], ["trash_bag", 13.4, 7.4, 60], ["cinder_block", -22.0, -14.0, 20], ["water_tower", 40.0, -30.0, 0],
+			["cone_striped", -5.0, 21.0, 0], ["cone_striped", 4.8, 21.4, 30], ["cone_striped", 5.0, 9.0, 0]
+		],
+		"vehicles": [
+			["car_truck", 24.0, 26.0, 92], ["army_truck", -8.0, 21.0, 200], ["car_sports", -13.0, 27.0, 12], ["car_pickup", 12.5, 13.0, 74], ["army_pickup", 1.8, 49.0, 66]
+		]
+	},
+	"outpost": {
+		"name": "안전 거점",
+		"since_world": 9,
+		"safe": true,
+		"color": "#6fbf73",
+		"half": [34.0, 28.0],
+		"margin": 2.5,
+		"falloff": 14.0,
+		"gap": 14.0,
+		"driveway": 4.0,
+		"place": {"start_dist": [300.0, 1500.0], "max_grade": 0.05, "max_cut": 6.0, "town_gap": 40.0, "near_weight": 0.004, "apart": 420.0},
+		"ground": "#7c745f",
+		"wander_multiplier": 0.0,
+		"_safe": "safe = 안전 구역(SafeZone): 좀비가 생기지 않고 상자가 없으며, 상인·자판기·경비가 있다. vendors = 상인 [역할(survivors.json outpost_roles), 모델, x, z, 볼 방향(도, 0 = 정문 쪽)]. 자판기는 vending_hall 건물 안에 종류(shops.json)대로 선다",
+		"power": {},
+		"vendors": [["scrap_buyer", "matt", -6.0, -13.6, 0], ["arms_dealer", "shaun", 0.0, -13.6, 0], ["cook", "lis", 6.0, -13.6, 0]],
+		"guards": [
+			{"type": "warden", "at": [-3.2, 22.6]},
+			{"type": "warden", "at": [3.0, 30.4], "patrol": [[3.0, 30.4], [-3.4, 30.0]]},
+			{"type": "warden", "at": [-10.0, -5.0], "patrol": [[-10.0, -5.0], [11.0, -5.0], [11.0, 13.0], [-11.0, 13.0]]},
+			{"type": "warden", "at": [12.0, -10.0], "yaw": -30},
+			{"type": "warden", "at": [-28.0, 21.9, 5.45], "fixed": true},
+			{"type": "warden", "at": [28.0, -21.9, 5.45], "yaw": 180, "fixed": true}
+		],
+		"residents": [],
+		"buildings": [
+			{"type": "guardhouse", "pos": [7.2, 21.6], "yaw_deg": 180},
+			{"type": "market", "pos": [0.0, -13.0], "yaw_deg": 0},
+			{"type": "vending_hall", "pos": [-21.0, 2.0], "yaw_deg": 90},
+			{"type": "barracks", "pos": [23.5, 2.0], "yaw_deg": -90},
+			{"type": "med_tent", "pos": [-20.0, -17.0], "yaw_deg": 0},
+			{"type": "radio_mast", "pos": [17.0, -22.0], "yaw_deg": 0, "far": true},
+			{"type": "recycle_stand", "pos": [-11.6, 18.6], "yaw_deg": 180}, {"type": "tower", "pos": [-28.0, 21.7], "yaw_deg": 180},
+			{"type": "tower", "pos": [28.0, -21.7], "yaw_deg": 0}
+		],
+		"paving": [
+			{"rect": [-4.0, 8.0, 4.0, 28.0], "tone": "asphalt"},
+			{"rect": [-16.0, -8.0, 16.0, 8.0], "tone": "slab"},
+			{"rect": [-19.0, -6.0, -16.0, 10.0], "tone": "slab"}
+		],
+		"fence": {"inset": 1.6, "gate_half": 4.2, "breaches": []},
+		"flagpole": [0.0, 1.0],
+		"sandbags": [[-7.0, 24.0, 15, 3.0, 5], [-5.6, 31.0, 0, 3.0, 4], [6.2, 31.4, 0, 3.0, 4]],
+		"props": [
+			["street_light", -5.6, 16.0, 90], ["street_light", 5.6, 11.0, -90], ["street_light", -14.5, -7.2, 0], ["street_light", 14.5, -7.2, 0], ["street_light", -14.5, 11.0, 180], ["street_light", 16.0, 13.0, 180],
+			["container_green", 25.5, 21.5, 90], ["container_red", 20.0, 22.4, 4], ["pallet", 13.6, 21.0, 20], ["pallet", 12.6, 22.6, 70],
+			["barrel", -12.0, 12.6, 0], ["barrel", -12.9, 13.0, 40], ["barrel", 12.6, -15.0, 0], ["barrel", 13.4, -15.6, 30],
+			["wheels_stack", 13.0, 17.8, 0], ["pipes", -10.0, -22.0, 80], ["trash_bags", 12.0, -18.2, 0], ["cinder_block", -24.0, 13.0, 10], ["water_tower", -27.0, -22.0, 0],
+			["barrier", 6.6, 34.4, 0], ["barrier_low", -7.0, 34.6, 8]
+		],
+		"vehicles": []
+	},
+	"city": {
+		"name": "대도시",
+		"since_world": 10,
+		"color": "#b9a7e0",
+		"half": [112.0, 88.0],
+		"margin": 2.5,
+		"falloff": 20.0,
+		"gap": 14.0,
+		"driveway": 4.0,
+		"place": {"start_dist": [600.0, 2600.0], "max_grade": 0.05, "max_cut": 7.0, "town_gap": 40.0, "near_weight": 0.003},
+		"ground": "#77736a",
+		"wander_multiplier": 1.6,
+		"_streets": "대도시는 담장이 없다. streets = 바둑판 거리(FacilityYard.streets): x·z = 거리 가운데, half = 차도 반폭, lawns = 포장하지 않은 풀밭 [x0, z0, x1, z1]. 정문 자리의 진입로가 x = 0 거리로 이어진다",
+		"streets": {"x": [-58.0, 0.0, 58.0], "z": [44.0, -28.0], "half": 4.0, "lawns": [[-50, -86, -8, -68], [-112, 60, -102, 88], [-48, 70, -26, 88], [102, 66, 112, 88], [-112, -22, -88, 8], [92, -22, 112, -2], [-112, -88, -90, -54], [64, -88, 86, -54]]},
+		"power": {"_comment": "은행 금고: 주차 건물의 차단기를 올리고(keep) 금고 문에 드릴을 단 뒤 조작대로 돌린다. 버티면 금고 문이 열리고 그대로 열려 있다", "at": "bank", "steps": [{"id": "breaker", "name": "주차 건물 차단기 올리기", "keep": true, "done": "도시 중심가에 전기가 들어왔습니다. 은행 드릴을 돌릴 수 있습니다"}, {"id": "drill", "name": "금고 문에 드릴 달기", "needs": {"metal_plate": 4, "copper_wire": 3}}], "texts": {"lever": "드릴 돌리기", "start": "드릴이 돌기 시작했습니다! 금고가 열릴 때까지 %d초 버티세요", "tick": "금고 개방까지 %d초", "done": "금고 문이 열렸습니다", "stop": "드릴이 멈췄습니다. 다시 돌려야 합니다"}, "seconds": 90.0, "noise": 160.0, "leave_distance": 60.0, "waves": [[1.0, {"walker": 5}], [15.0, {"runner": 4, "walker": 2}], [34.0, {"walker": 5, "screamer": 1}], [52.0, {"runner": 4, "spitter": 1, "bloater": 1}], [70.0, {"brute": 1, "walker": 4, "runner": 2}]]},
+		"guards": [
+			{"type": "guard", "at": [14.5, 25.5], "patrol": [[14.5, 25.5], [14.1, 17.0], [3.0, 24.0], [3.0, 8.0]]},
+			{"type": "heavy", "at": [19.1, 24.2]},
+			{"type": "sidearm", "at": [14.9, 30.0]},
+			{"type": "marksman", "at": [68.4, 13.0, 6.6], "yaw": -90, "fixed": true},
+			{"type": "marksman", "at": [19.4, -54.6, 13.2], "yaw": 0, "fixed": true},
+			{"type": "guard", "at": [-30.0, -52.0], "patrol": [[-30.0, -52.0], [-46.0, -50.0], [-30.0, -40.0], [-14.0, -50.0]]},
+			{"type": "sidearm", "at": [-28.0, -58.0]}
+		],
+		"residents": [
+			["walker", -10, 46], ["runner", 12, 42], ["walker", 30, 46], ["walker", -30, 42], ["brute", 4, -24], ["walker", -4, 10], ["walker", 3, -8], ["screamer", -56, 40],
+			["walker", -60, 18], ["walker", 56, -10], ["runner", 60, 30], ["walker", 40, -30], ["walker", -40, -26], ["bloater", -8, -72], ["walker", -42, -76], ["walker", -22, -78],
+			["walker", 38, -14], ["runner", 34, 2], ["spitter", 95, -28], ["walker", -100, 46], ["walker", 84, 44], ["walker", -74.8, 5.0], ["walker", -78.6, 13.4], ["researcher", -71.6, 2.6, 3.3],
+			["walker", -74.8, 17.0, 3.3], ["bloater", -74.8, 0.0, 6.6], ["armored", -10.4, 66.0, 3.3], ["walker", -10.4, 67.0], ["walker", -35.0, 31.0], ["walker", -21.0, 23.0], ["runner", -37.0, 18.0], ["walker", -21.0, 32.0, 3.3],
+			["walker", -37.6, 28.0, 3.3], ["spitter", -29.0, 18.0, 3.3], ["walker", 15.1, -4.0], ["walker", 16.5, -8.6, 3.3], ["runner", 20.5, -3.4, 6.6], ["walker", -81.0, 56.0, 3.3], ["walker", -95.0, 56.0], ["walker", 45.0, 58.0, 6.6],
+			["runner", 31.0, 58.0, 3.3], ["walker", 95.0, 56.0, 3.3], ["walker", 81.0, 56.0], ["walker", -95.0, -40.0, 9.899999999999999], ["runner", -81.0, -40.0, 6.6], ["worker", 76.0, 13.0], ["walker", 79.0, 7.0, 3.3]
+		],
+		"buildings": [
+			{"type": "apartment", "pos": [-88.0, 58.0], "yaw_deg": 180}, {"type": "tower_b", "pos": [-76.0, 78.0], "yaw_deg": 0, "far": true}, {"type": "police", "pos": [-14.0, 68.0], "yaw_deg": 90},
+			{"type": "tower_c", "pos": [-38.0, 60.0], "yaw_deg": 180, "far": true}, {"type": "market_hall", "pos": [15.5, 68.0], "yaw_deg": -90}, {"type": "apartment", "pos": [38.0, 60.0], "yaw_deg": 180},
+			{"type": "apartment", "pos": [88.0, 58.0], "yaw_deg": 180}, {"type": "hospital", "pos": [-75.0, 8.0], "yaw_deg": 90}, {"type": "tower_a", "pos": [-99.0, 24.0], "yaw_deg": 90, "far": true},
+			{"type": "mall", "pos": [-29.0, 24.0], "yaw_deg": 0}, {"type": "tower_a", "pos": [-20.0, -8.0], "yaw_deg": 180, "far": true}, {"type": "tower_b", "pos": [-42.0, -8.0], "yaw_deg": 180, "far": true},
+			{"type": "bank", "pos": [18.5, 24.0], "yaw_deg": -90, "far": true}, {"type": "office", "pos": [18.5, -6.0], "yaw_deg": -90, "far": true}, {"type": "tower_a", "pos": [41.0, 22.0], "yaw_deg": 90, "far": true},
+			{"type": "fountain", "pos": [40.0, -7.0], "yaw_deg": 0}, {"type": "garage", "pos": [78.0, 10.0], "yaw_deg": -90}, {"type": "substation", "pos": [102.0, 10.0], "yaw_deg": 90},
+			{"type": "apartment", "pos": [-88.0, -42.0], "yaw_deg": 0}, {"type": "tower_a", "pos": [-76.0, -74.0], "yaw_deg": 90, "far": true}, {"type": "med_tent", "pos": [-36.0, -56.0], "yaw_deg": 0},
+			{"type": "med_tent", "pos": [-24.0, -56.0], "yaw_deg": 0}, {"type": "generator", "pos": [-42.0, -66.0], "yaw_deg": 90}, {"type": "construction", "pos": [26.0, -60.0], "yaw_deg": 0},
+			{"type": "tower_crane", "pos": [43.0, -64.0], "yaw_deg": 0, "far": true}, {"type": "tower_c", "pos": [84.0, -42.0], "yaw_deg": 0, "far": true}, {"type": "tower_b", "pos": [98.0, -72.0], "yaw_deg": 0, "far": true},
+			{"type": "bus_stop", "pos": [-5.2, 56.0], "yaw_deg": 90}, {"type": "bus_stop", "pos": [30.0, -22.8], "yaw_deg": 180}, {"type": "bus_stop", "pos": [-63.2, -10.0], "yaw_deg": 90}
+		],
+		"paving": [],
+		"sandbags": [
+			[-40.0, -49.0, 0, 4.2, 4], [-33.0, -48.4, 8, 4.2, 4], [-20.0, -49.0, -6, 4.2, 4], [-47.4, -56.0, 90, 4.0, 4],
+			[-12.4, -57.0, 88, 4.0, 4], [7.0, 19.0, 90, 3.0, 4], [7.2, 30.6, 80, 3.0, 4]
+		],
+		"props": [
+			["street_light", -63.4, 70, 90], ["street_light", -52.6, 61, -90], ["street_light", -5.4, 70, 90], ["street_light", 5.4, 61, -90], ["street_light", 52.6, 70, 90], ["street_light", 63.4, 61, -90],
+			["street_light", -63.4, 26, 90], ["street_light", -52.6, 17, -90], ["street_light", -5.4, 26, 90], ["street_light", 5.4, 17, -90], ["street_light", 52.6, 26, 90], ["street_light", 63.4, 17, -90],
+			["street_light", -63.4, 2, 90], ["street_light", -52.6, -7, -90], ["street_light", -5.4, 2, 90], ["street_light", 5.4, -7, -90], ["street_light", 52.6, 2, 90], ["street_light", 63.4, -7, -90],
+			["street_light", -63.4, -14, 90], ["street_light", -52.6, -23, -90], ["street_light", -5.4, -14, 90], ["street_light", 5.4, -23, -90], ["street_light", 52.6, -14, 90], ["street_light", 63.4, -23, -90],
+			["street_light", -63.4, -46, 90], ["street_light", -52.6, -55, -90], ["street_light", -5.4, -46, 90], ["street_light", 5.4, -55, -90], ["street_light", 52.6, -46, 90], ["street_light", 63.4, -55, -90],
+			["street_light", -63.4, -70, 90], ["street_light", -52.6, -79, -90], ["street_light", -5.4, -70, 90], ["street_light", 5.4, -79, -90], ["street_light", 52.6, -70, 90], ["street_light", 63.4, -79, -90],
+			["street_light", -98, 49.4, 180], ["street_light", -89, 38.6, 0], ["street_light", -98, -22.6, 180], ["street_light", -89, -33.4, 0], ["street_light", -78, 49.4, 180], ["street_light", -69, 38.6, 0],
+			["street_light", -78, -22.6, 180], ["street_light", -69, -33.4, 0], ["street_light", -36, 49.4, 180], ["street_light", -27, 38.6, 0], ["street_light", -36, -22.6, 180], ["street_light", -27, -33.4, 0],
+			["street_light", -16, 49.4, 180], ["street_light", -7, 38.6, 0], ["street_light", -16, -22.6, 180], ["street_light", -7, -33.4, 0], ["street_light", 18, 49.4, 180], ["street_light", 27, 38.6, 0],
+			["street_light", 18, -22.6, 180], ["street_light", 27, -33.4, 0], ["street_light", 38, 49.4, 180], ["street_light", 47, 38.6, 0], ["street_light", 38, -22.6, 180], ["street_light", 47, -33.4, 0],
+			["street_light", 80, 49.4, 180], ["street_light", 89, 38.6, 0], ["street_light", 80, -22.6, 180], ["street_light", 89, -33.4, 0], ["street_light", 100, 49.4, 180], ["street_light", 109, 38.6, 0],
+			["street_light", 100, -22.6, 180], ["street_light", 109, -33.4, 0], ["hydrant", 6.0, 50.6, 0], ["hydrant", -52.0, 37.4, 0], ["hydrant", 52.0, -21.6, 0], ["trash_bags", -9.0, 57.6, 20],
+			["trash_bags", 27.4, 8.0, 0], ["trash_bag", -49.0, 37.6, 40], ["trash_bags", 63.6, 28.0, 90], ["plastic_barrier", -2.4, 34.0, 8], ["plastic_barrier", 0.6, 33.8, -6], ["plastic_barrier", 3.0, 34.4, 12],
+			["barrier", -54, -40, 90], ["barrier_low", -61, -40, 80], ["cone_striped", 16.0, -49.0, 0], ["cone_striped", 20.0, -48.6, 0], ["cone_striped", 34.0, -49.2, 0], ["pallet", 14.0, -52.0, 15],
+			["pallet", 13.6, -54.4, 70], ["pallet_broken", 38.0, -53.0, 40], ["pipes", 38.0, -76.0, 90], ["cinder_block", 15.0, -58.0, 0], ["cinder_block", 15.4, -59.0, 40], ["barrel", 36.6, -58.0, 0],
+			["barrel", 37.4, -57.4, 30], ["container_green", 14.0, -70.0, 90], ["container_red", 30.0, -80.0, 4], ["container_red", -48.0, -78.0, 88], ["barrel", -20.0, -66.0, 0], ["wheels_stack", 92.0, -6.0, 0],
+			["container_green", 104.0, 60.0, 90], ["trash_bags", 100.0, -34.8, 0], ["barrier", 61, 60, 90], ["barrier", 55, 60.5, 85]
+		],
+		"vehicles": [
+			["car_sports", -1.8, 52, 4], ["car_pickup", 2.0, 30, 176], ["car_sports", -2.6, 16, 28], ["car_truck", 1.6, -2, 170], ["car_sports", -1.9, -40, -6], ["car_pickup", 2.2, -62, 184],
+			["car_sports", -56, 60, 2], ["car_truck", -59.6, 28, 8], ["car_sports", -55.8, -4, 190], ["car_pickup", -60.0, -52, -4], ["car_sports", 56, 62, 0], ["car_pickup", 60.4, 14, 180],
+			["car_sports", 55.6, -8, 10], ["car_truck", 60, -56, 176], ["car_sports", -80, 42.2, 92], ["car_pickup", -30, 46, -88], ["car_sports", -22, 41.6, 70], ["car_sports", 24, 46, -92],
+			["car_truck", 44, 42, 88], ["car_sports", 84, 46, -86], ["car_pickup", -94, -30, 90], ["car_sports", -34, -26, -90], ["car_sports", 16, -30, 96], ["car_pickup", 76, -26, -92],
+			["car_sports", 69.0, 4.6, 88], ["car_pickup", 69.0, 12.6, -90], ["car_sports", 87.0, 15.4, 92], ["army_truck", -46.0, -45.0, 70], ["army_pickup", -14.0, -46.0, -30]
+		]
+	},
+	"industrial": {
+		"name": "산업단지",
+		"since_world": 11,
+		"color": "#d9824a",
+		"half": [84.0, 64.0],
+		"margin": 2.5,
+		"falloff": 18.0,
+		"gap": 14.0,
+		"driveway": 4.0,
+		"place": {"start_dist": [600.0, 2600.0], "max_grade": 0.05, "max_cut": 7.0, "town_gap": 40.0, "near_weight": 0.0015},
+		"ground": "#68625a",
+		"wander_multiplier": 0.6,
+		"power": {"_comment": "고로: 관리동 차단기를 올리고(keep) 주조장 투입구에 원료를 넣은 뒤 고로 밑 송풍 밸브를 열고 조작대를 쓴다. 버티면 철판이 나온다(광석을 화로에 녹이는 것보다 세 배). 식으면 원료부터 다시", "at": "foundry", "run_days": 2.0, "yield": {"item": "metal_plate", "count": 60, "text": "[E] 철판 꺼내기 (%d개)"}, "steps": [{"id": "breaker", "name": "관리동 차단기 올리기", "keep": true, "done": "산업단지에 전기가 들어왔습니다"}, {"id": "charge", "name": "투입구에 철광석과 숯 넣기", "needs": {"iron_ore": 40, "charcoal": 20}}, {"id": "blast", "name": "고로 송풍 밸브 열기"}], "texts": {"lever": "고로 돌리기", "start": "고로에 불이 붙었습니다! 쇳물이 나올 때까지 %d초 버티세요", "tick": "쇳물이 나올 때까지 %d초", "done": "쇳물이 쏟아집니다. 완성품 통에서 철판을 꺼내세요", "stop": "고로의 불이 꺼졌습니다. 다시 돌려야 합니다", "end": "산업단지의 고로가 식었습니다. 원료를 넣으면 다시 돌릴 수 있습니다"}, "seconds": 80.0, "noise": 160.0, "leave_distance": 80.0, "waves": [[1.0, {"worker": 4}], [16.0, {"runner": 3, "worker": 2}], [34.0, {"worker": 3, "walker": 2, "screamer": 1}], [50.0, {"brute": 1, "worker": 2}], [64.0, {"runner": 3, "bloater": 1, "worker": 2}]]},
+		"guards": [
+			{"type": "guard", "at": [46.0, 24.0], "patrol": [[46.0, 24.0], [30.0, 24.0], [30.0, 50.0], [46.0, 53.6]]},
+			{"type": "heavy", "at": [49.0, 35.0]},
+			{"type": "sidearm", "at": [40.4, 38.2]},
+			{"type": "sidearm", "at": [57.6, 41.2]},
+			{"type": "guard", "at": [64.0, 30.0], "patrol": [[64.0, 30.0], [66.0, 48.0], [66.0, 14.0]]},
+			{"type": "marksman", "at": [-21.4, 37.4, 6.6], "yaw": -90, "fixed": true}
+		],
+		"residents": [
+			["worker", -6.0, 30.0], ["walker", 9.0, 28.0], ["worker", 18.0, 24.0], ["worker", -14.0, 16.0], ["runner", 12.0, 8.0], ["worker", -22.0, -4.0], ["worker", -24.0, -30.0], ["walker", -40.0, -38.0],
+			["bloater", -60.0, -30.0], ["worker", -66.0, -46.0], ["worker", 30.0, -24.0], ["walker", 48.0, -24.0], ["runner", 60.0, -52.0], ["worker", 18.0, -54.0], ["worker", -8.0, -52.0], ["walker", 40.0, 12.0],
+			["worker", -44.0, 26.0], ["walker", -74.0, -14.0], ["worker", -10.0, -9.5], ["worker", -2.0, -8.5], ["brute", 2.6, -13.0], ["worker", 9.5, -16.5], ["runner", 9.6, -7.4], ["walker", -22.8, 49.0],
+			["worker", -21.2, 45.0, 3.3], ["walker", -26.8, 50.0, 3.3], ["worker", -57.4, 40.0], ["runner", -57.0, 48.0], ["worker", -57.0, 1.8], ["walker", -58.2, 10.0], ["spitter", -57.6, -3.0], ["worker", 79.4, 4.6],
+			["walker", 80.0, -14.0]
+		],
+		"buildings": [
+			{"type": "guardhouse", "pos": [7.2, 57.6], "yaw_deg": 180}, {"type": "plant_office", "pos": [-24.0, 44.0], "yaw_deg": 90}, {"type": "warehouse", "pos": [-60.0, 40.0], "yaw_deg": 90},
+			{"type": "warehouse", "pos": [-60.0, 6.0], "yaw_deg": 90}, {"type": "container_yard", "pos": [48.0, 38.0], "yaw_deg": 0, "far": true}, {"type": "foundry", "pos": [0.0, -12.0], "yaw_deg": 0, "far": true},
+			{"type": "blast_furnace", "pos": [0.0, -34.0], "yaw_deg": 0, "far": true}, {"type": "chimney", "pos": [22.0, -40.0], "yaw_deg": 0, "far": true}, {"type": "silos", "pos": [-44.0, -50.0], "yaw_deg": 0, "far": true},
+			{"type": "tank_farm", "pos": [50.0, -38.0], "yaw_deg": 0, "far": true}, {"type": "rail_yard", "pos": [76.0, 0.0], "yaw_deg": 90}, {"type": "recycle_shed", "pos": [28.0, 8.0], "yaw_deg": -90},
+			{"type": "workshop", "pos": [-32.0, 8.0], "yaw_deg": 90}, {"type": "fuel_tanks", "pos": [56.0, 6.0], "yaw_deg": 0}, {"type": "tower", "pos": [-78.0, 58.0], "yaw_deg": 180},
+			{"type": "tower", "pos": [78.0, 58.0], "yaw_deg": 180}, {"type": "tower", "pos": [78.0, -58.0], "yaw_deg": 0}
+		],
+		"paving": [
+			{"rect": [-4.0, -3.0, 4.0, 64.0], "tone": "asphalt"}, {"rect": [-46.0, 20.0, -4.0, 26.0], "tone": "asphalt"}, {"rect": [-51.0, -10.0, -42.0, 54.0], "tone": "asphalt"},
+			{"rect": [4.0, 18.0, 68.0, 24.0], "tone": "asphalt"}, {"rect": [-17.0, -3.6, 24.0, 4.0], "tone": "slab"}, {"rect": [-17.0, -24.0, -14.2, -3.6], "tone": "slab"},
+			{"rect": [14.2, -24.0, 17.0, -3.6], "tone": "slab"}, {"rect": [-14.0, -44.0, 14.0, -20.4], "tone": "slab"}, {"rect": [17.0, -28.0, 72.0, -20.0], "tone": "asphalt"},
+			{"rect": [28.0, 24.0, 68.0, 54.0], "tone": "slab"}, {"rect": [64.0, -28.0, 71.0, 24.0], "tone": "asphalt"}, {"rect": [-42.0, -20.0, -17.0, -14.0], "tone": "asphalt"},
+			{"rect": [-60.0, -46.0, -28.0, -40.0], "tone": "slab"}
+		],
+		"fence": {"style": "metal", "inset": 1.6, "gate_half": 4.2, "breaches": [["left", 24.0, 2.6], ["back", -18.0, 3.0], ["back", 28.0, 2.4], ["right", -44.0, 2.4]]},
+		"sandbags": [
+			[27.0, 34.0, 90, 3.6, 4], [27.4, 46.0, 84, 3.6, 4], [40.0, 22.0, 4, 3.6, 4], [56.0, 22.4, -6, 3.6, 4]
+		],
+		"props": [
+			["street_light", -5.6, 46.0, 90.0], ["street_light", -5.6, 26.0, 90.0], ["street_light", -5.6, 6.0, 90.0], ["street_light", 5.6, 36.0, -90.0], ["street_light", 5.6, 14.0, -90.0], ["street_light", -48.0, 23.0, 0.0],
+			["street_light", -30.0, 23.0, 0.0], ["street_light", 20.0, -2.0, 180.0], ["street_light", 36.0, -2.0, 180.0], ["street_light", 56.0, -2.0, 180.0], ["street_light", -18.0, -24.0, 90.0], ["street_light", 18.0, -24.0, -90.0],
+			["street_light", -32.0, -44.0, 180.0], ["street_light", -4.0, -46.0, 0.0], ["street_light", 40.0, -26.0, 180.0], ["street_light", 66.0, -26.0, 180.0], ["street_light", 67.6, 24.0, -90.0], ["street_light", 67.6, -14.0, -90.0],
+			["street_light", -46.0, -14.0, 90.0], ["barrier", -6.2, 65.6, 10.0], ["barrier_low", 3.0, 66.6, -14.0], ["cone_striped", 0.4, 65.4, 0.0], ["cone_striped", -1.8, 66.0, 0.0], ["container_red", -20.0, -36.0, 88.0],
+			["container_green", -24.0, -42.0, 4.0], ["container_green", 20.0, 56.4, 2.0], ["container_red", -70.0, -20.0, 30.0], ["container_red", 36.0, -57.0, 3.0], ["container_green", 44.0, -57.4, -2.0], ["pallet", -45.4, 33.0, 15.0],
+			["pallet", -44.8, 46.6, 70.0], ["pallet", -45.0, 12.6, 5.0], ["pallet_broken", -46.0, 0.0, 40.0], ["pallet", 18.4, -8.0, 20.0], ["pallet", 18.8, -10.4, 75.0], ["pallet", 22.6, 16.4, 0.0],
+			["barrel", 16.6, -14.4, 0.0], ["barrel", 17.4, -15.0, 40.0], ["barrel", -17.0, -8.0, 0.0], ["barrel", -17.6, -9.0, 30.0], ["barrel", 50.6, 0.0, 0.0], ["barrel", 51.4, -0.8, 60.0],
+			["barrel", -26.0, -52.0, 0.0], ["barrel", -26.9, -52.6, 20.0], ["pipes", -20.0, -14.0, 88.0], ["pipes", -22.0, -15.0, 86.0], ["pipes", 24.0, -26.0, 10.0], ["pipes", -60.0, -18.0, 60.0],
+			["wheels_stack", -26.4, 15.4, 0.0], ["wheels_stack", 24.6, 17.4, 0.0], ["wheels_stack", 20.4, 2.0, 0.0], ["cinder_block", -15.6, -30.0, 10.0], ["cinder_block", -16.4, -31.0, 60.0], ["cinder_block", 14.0, -52.0, 0.0],
+			["trash_bags", -14.6, 51.0, 0.0], ["trash_bags", 22.0, 20.0, 0.0], ["trash_bag", -46.0, 20.6, 70.0], ["hydrant", -5.4, 16.0, 0.0], ["hydrant", 16.4, -4.4, 0.0], ["water_tower", -72.0, -52.0, 0.0]
+		],
+		"vehicles": [
+			["car_truck", -46.0, 46.0, 2.0], ["car_truck", -43.5, 2.0, 186.0], ["car_pickup", -15.0, 56.0, -90.0], ["car_sports", -14.6, 40.6, 88.0], ["car_pickup", 24.6, -8.0, 20.0], ["car_truck", 12.6, 18.0, 92.0],
+			["car_truck", 62.6, -14.0, 4.0], ["car_pickup", -26.0, -24.0, 40.0], ["army_truck", 24.0, 40.0, 2.0], ["army_pickup", 25.0, 29.0, -24.0]
+		]
+	}
+}

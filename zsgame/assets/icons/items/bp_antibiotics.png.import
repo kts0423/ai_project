@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://ci3t56yo3vynm"
+path="res://.godot/imported/bp_antibiotics.png-277d92d57f562a086c208795df452f80.image"
+
+[deps]
+
+source_file="res://assets/icons/items/bp_antibiotics.png"
+dest_files=["res://.godot/imported/bp_antibiotics.png-277d92d57f562a086c208795df452f80.image"]
+
+[params]
+

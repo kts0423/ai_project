@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://bvcj0qi1qpn0k"
+path="res://.godot/imported/cooked_fish.png-881d371e314c4b86de3f94c6f3ee3a00.image"
+
+[deps]
+
+source_file="res://assets/icons/items/cooked_fish.png"
+dest_files=["res://.godot/imported/cooked_fish.png-881d371e314c4b86de3f94c6f3ee3a00.image"]
+
+[params]
+

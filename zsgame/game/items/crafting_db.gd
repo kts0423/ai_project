@@ -44,6 +44,8 @@ func load_from_dict(data: Dictionary) -> bool:
 			load_errors.append("제작법 %s: 시간이 음수" % id)
 			continue
 		_recipes[id] = {"id": id, "inputs": inputs, "outputs": outputs, "station": station, "time": time}
+		if r.has("name"):
+			_recipes[id]["name"] = str(r["name"])
 		_all_order.append(id)
 		if station.is_empty():
 			_order.append(id)
@@ -97,6 +99,8 @@ func get_display_name(id: String) -> String:
 	var r := get_recipe(id)
 	if r.is_empty():
 		return id
+	if r.has("name"):  # 같은 것을 만드는 제작법이 여럿일 때 구분하는 이름
+		return L.t(str(r["name"]))
 	var names: PackedStringArray = []
 	for item: String in r["outputs"]:
 		var n: int = r["outputs"][item]

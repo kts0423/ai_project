@@ -15,7 +15,7 @@ func before_each() -> void:
 
 func _zombie_at(dist: float) -> Zombie:
 	var z := spawner.spawn("walker", Vector3(0, 0, -dist), 99)
-	z._face(z.global_position + Vector3(0, 0, -1))
+	z.face(z.global_position + Vector3(0, 0, -1))
 	return z
 
 
@@ -106,7 +106,7 @@ func test_zombie_damage_can_cause_bleeding() -> void:
 	var z := spawner.spawn("brute", Vector3(0, 0, -1.5), 5)
 	z.cfg = z.cfg.duplicate()
 	z.cfg["bleed_chance"] = 1.0
-	z._face(player.global_position)
+	z.face(player.global_position)
 	for i in 200:
 		await get_tree().physics_frame
 		if player.stats.bleeding:

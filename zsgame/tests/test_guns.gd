@@ -45,7 +45,7 @@ func _arm(id: String, mag := -1, spare := 0) -> void:
 
 func _zombie(type_id: String, dist: float, facing_away := true) -> Zombie:
 	var z := spawner.spawn(type_id, Vector3(0, 0, -dist), 31)
-	z._face(z.global_position + (Vector3(0, 0, -1) if facing_away else Vector3(0, 0, 1)))
+	z.face(z.global_position + (Vector3(0, 0, -1) if facing_away else Vector3(0, 0, 1)))
 	return z
 
 
@@ -67,14 +67,14 @@ func test_gun_data_models_recipes_and_loot() -> void:
 	db.load_from_json_text('{"items": [{"id": "g", "gun": {"damage": 1, "range": 1, "cooldown": 1, "magazine": 0, "reload": 1, "ammo": "nope", "noise": 1}}]}')
 	assert_gt(db.load_errors.size(), 1, "없는 탄약·탄창 0 오류")
 	db.free()
-	# 손 모델: 키트 모델 5종 + 원기둥 2종
+	# 손 모델(사진 재질)
 	assert_eq(ModelLibrary.validate().size(), 0, "모델 설정 오류 없음: %s" % [ModelLibrary.validate()])
 	for id in ["knife", "fire_axe", "barbed_bat", "pistol", "shotgun", "pipe", "wood_club", "stone_axe"]:
 		assert_gt(ModelLibrary.held_parts(id).size(), 0, "%s 손 모델" % id)
 	for id in ["knife", "fire_axe", "barbed_bat", "pistol", "shotgun"]:
 		var box := ModelLibrary.parts_aabb(ModelLibrary.held_parts(id))
 		assert_gt(box.size.z, box.size.y, "%s 앞으로 뻗음" % id)
-		assert_lt(box.size.z, 1.0, "%s 길이 %.2f" % [id, box.size.z])
+		assert_lt(box.size.z, 1.3, "%s 길이 %.2f" % [id, box.size.z])
 	# 제작법: 손으로 못 박힌 몽둥이, 자동 제작기로 탄약
 	assert_true(CraftingDB.is_hand_recipe("barbed_bat"))
 	var asm := MachineDB.recipes_for("assembler")
@@ -91,7 +91,7 @@ func test_gun_data_models_recipes_and_loot() -> void:
 		assert_true(found.has(id), "%s 파밍 가능" % id)
 	# 쓰는 모델 파일은 라이선스 장부에 적혀 있어야 한다
 	var ledger := FileAccess.get_file_as_string("res://docs/licenses/asset_ledger.csv")
-	for f in ["Pistol.gltf", "Shotgun.gltf", "Axe.gltf", "Knife.gltf", "WoodenBat_Barbed.gltf"]:
+	for f in ["pistol.res", "shotgun.res", "iron_axe.res", "knife.res", "barbed_bat.res"]:
 		assert_true(ledger.contains(f), "장부에 %s" % f)
 	var wavs := 0
 	for n in DirAccess.get_files_at("res://assets/sfx/"):
@@ -237,7 +237,7 @@ func test_switching_weapon_cancels_reload() -> void:
 func test_gunshot_attracts_distant_zombie() -> void:
 	_arm("pistol")
 	var far := spawner.spawn("walker", Vector3(0, 0, 32), 5)  # 등 뒤 32m: 보이지 않음
-	far._face(far.global_position + Vector3(0, 0, 1))
+	far.face(far.global_position + Vector3(0, 0, 1))
 	await physics_frames(5)
 	assert_true(far.state in [Zombie.State.IDLE, Zombie.State.WANDER], "처음엔 모름")
 	_aim_at_height(8.0, 0.6)
@@ -249,7 +249,7 @@ func test_melee_swing_noise_does_not_reach_far_zombie() -> void:
 	player.inventory.add_item("fire_axe", 1)
 	GameCommands.request_equip(player, "fire_axe")
 	var far := spawner.spawn("walker", Vector3(0, 0, 32), 5)
-	far._face(far.global_position + Vector3(0, 0, 1))
+	far.face(far.global_position + Vector3(0, 0, 1))
 	await physics_frames(5)
 	player.try_attack()
 	assert_true(far.state in [Zombie.State.IDLE, Zombie.State.WANDER], "근접 무기는 조용함")
@@ -269,7 +269,7 @@ func test_new_melee_weapons() -> void:
 		assert_true(r["hit"], "%s 명중" % id)
 		assert_almost(z.health, 200.0 - float(w["damage"]), 0.01, "%s 피해" % id)
 		z.deactivate()
-	assert_eq(player.get_harvest_multiplier(), 3, "도끼 채집 3배")
+	assert_eq(HarvestDB.power("tree", player.equipped_id), 3.0, "도끼 채집 3배")
 
 
 func test_save_and_load_keep_magazine() -> void:
@@ -293,7 +293,9 @@ func test_save_and_load_keep_magazine() -> void:
 
 func test_held_gun_pose_and_recoil_return() -> void:
 	_arm("pistol")
-	var rest: Transform3D = ModelLibrary.held_view("pistol")
+	var rest := ModelLibrary.held_view("pistol")
+	assert_lt(player.weapon_view.position.y, rest.origin.y - 0.1, "아래에서 꺼내 든다")
+	await process_frames(30)
 	assert_true(player.weapon_view.transform.is_equal_approx(rest), "총은 설정의 화면 자세")
 	assert_gt(player.weapon_view.get_children().filter(func(c: Node) -> bool: return c.name.begins_with("Held")).size(), 0)
 	_aim_at_height(8.0, 0.6)
@@ -304,7 +306,8 @@ func test_held_gun_pose_and_recoil_return() -> void:
 	assert_true(player.weapon_view.transform.is_equal_approx(rest), "제자리로 %s vs %s" % [player.weapon_view.transform, rest])
 	player.inventory.add_item("knife", 1)
 	GameCommands.request_equip(player, "knife")
-	assert_true(player.weapon_view.transform.is_equal_approx(player._weapon_base), "근접 무기는 기본 자세")
+	await process_frames(30)
+	assert_true(player.weapon_view.transform.is_equal_approx(ModelLibrary.held_view("knife")), "바꿔 든 무기의 자세")
 
 
 func test_hud_shows_magazine_and_reload() -> void:

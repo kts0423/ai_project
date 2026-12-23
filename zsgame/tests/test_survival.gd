@@ -17,7 +17,7 @@ func test_config_loaded_and_full_at_start() -> void:
 func test_hunger_thirst_decay() -> void:
 	var s := _stats()
 	s.tick(100.0, false)
-	assert_almost(s.hunger, 100.0 - 0.05 * 100.0, 0.001)
+	assert_almost(s.hunger, 100.0 - 0.06 * 100.0, 0.001)
 	assert_almost(s.thirst, 100.0 - 0.08 * 100.0, 0.001)
 
 
@@ -28,7 +28,7 @@ func test_sprint_drains_faster_and_uses_stamina() -> void:
 		a.tick(1.0 / 60.0, false)
 		b.tick(1.0 / 60.0, true)
 	assert_lt(b.thirst, a.thirst, "달리면 갈증이 빨리 참")
-	assert_almost(b.stamina, 80.0, 0.01, "1초 달리기 = 20 소모")
+	assert_almost(b.stamina, 100.0 - float(b.cfg["stamina"]["sprint_cost_per_sec"]), 0.01, "1초 달리기 소모")
 
 
 func test_stamina_regen_after_delay() -> void:

@@ -1,0 +1,110 @@
+{
+	"_comment": "작은 볼거리(v0.62, 월드 판 12): 큰 시설과 마을 사이의 빈 땅에 흩어 놓은 곳. 가까이 가면 발견되어 지도에 남는다(game/world/place_system.gd). where = road(길가)·high(높은 곳)·coast(바닷가)·wild(들과 숲)·islet(앞바다 작은 섬)·sea(먼바다), since = 이 월드 판부터(적지 않으면 since_world), pad = 땅을 고르는 부분만 따로(pos·half, level = 수면에서 잰 높이), count = 큰 섬에 놓을 수, half = 땅을 고르는 반크기(m), far = 멀리서도 보이는 건물, lookout = 올라가 둘러보면 드러나는 거리(m), nodes = [자원 종류, x, z, 크기]. 좌표는 볼거리 기준(+Z = 길·바다 쪽)",
+	"since_world": 12,
+	"_gap": "떨어질 거리(m): place = 볼거리끼리, facility = 큰 시설, town = 마을, start = 시작 지점",
+	"gap": {"place": 210.0, "facility": 130.0, "town": 90.0, "start": 170.0},
+	"tries": 70,
+	"discover": 26.0,
+	"stash": {"_comment": "숨긴 물건 쪽지: 읽은 자리에서 distance(m) 안의 들판 한 곳을 지도에 표시. max = 한꺼번에 쫓을 수 있는 수", "distance": [180.0, 620.0], "max": 3, "spawn": 90.0},
+	"barrels": {"_comment": "길가 드럼통: 도로 청크마다 chance 확률로 number개", "chance": 0.5, "number": [1, 3], "clear": 4.0},
+	"kinds": {
+		"gas_station": {
+			"name": "주유소", "note": "음식과 공구, 현금지급기", "mark": "#e0733c", "where": "road", "count": 3, "biomes": ["plains", "forest", "beach"],
+			"half": [15.0, 10.5], "margin": 2.0, "falloff": 9.0, "max_cut": 3.2, "ground": "#6b675e",
+			"buildings": [{"type": "gas_shop", "pos": [-3.0, -5.6], "yaw_deg": 0}, {"type": "gas_canopy", "pos": [-1.0, 4.2], "yaw_deg": 0}],
+			"props": [["barrier_low", 12.0, 7.6, 20], ["trash_bags", 5.6, -7.4, 40], ["wheels_stack", 9.4, -6.6, 0], ["pallet", 11.6, -7.0, 15], ["cone", 6.4, 7.8, 0], ["cone", -8.4, 8.4, 0]],
+			"vehicles": [["car_sports", 9.8, 0.4, 72]],
+			"residents": [["walker", 1.0, 0.6], ["worker", -8.6, 1.0], ["walker", 7.0, -3.4]], "guards": [], "nodes": [["barrel", 8.0, -7.6, 1.0], ["barrel", 8.7, -7.0, 1.0]]
+		},
+		"farmstead": {
+			"name": "버려진 농장", "note": "감자밭과 농기구, 톱니바퀴", "mark": "#d8b04a", "where": "wild", "count": 4, "biomes": ["plains"],
+			"half": [19.0, 15.0], "margin": 2.0, "falloff": 10.0, "max_cut": 3.4, "ground": "#74664c",
+			"buildings": [{"type": "farm_barn", "pos": [-9.0, -6.6], "yaw_deg": 0, "far": true}, {"type": "farm_field", "pos": [8.4, 1.0], "yaw_deg": 0}],
+			"props": [["pallet_broken", -1.6, -10.2, 30], ["water_tower", 14.8, -11.0, 0]],
+			"vehicles": [["car_pickup", -9.6, 6.4, 100]],
+			"residents": [["walker", -3.0, 5.0], ["walker", 5.0, -9.0], ["bloater", 9.0, 5.4]], "guards": [],
+			"nodes": [["potato_plant", 4.4, -3.2, 1.0], ["potato_plant", 7.2, -3.2, 1.0], ["potato_plant", 10.0, -3.2, 1.0], ["potato_plant", 4.4, 1.0, 1.0], ["potato_plant", 8.6, 1.0, 1.0], ["potato_plant", 12.4, 1.0, 1.0], ["potato_plant", 5.8, 5.2, 1.0], ["potato_plant", 10.0, 5.2, 1.0]]
+		},
+		"fire_tower": {
+			"name": "산불 감시탑", "note": "올라가 둘러보면 둘레의 볼거리가 지도에 드러남", "mark": "#ef5b4a", "where": "high", "count": 5, "biomes": ["hills", "forest", "plains"],
+			"half": [5.5, 5.5], "margin": 1.5, "falloff": 8.0, "max_cut": 4.0, "ground": "#675d4c", "lookout": 1000.0,
+			"buildings": [{"type": "fire_tower", "pos": [0.0, 0.0], "yaw_deg": 0, "far": true}],
+			"props": [], "vehicles": [],
+			"residents": [["walker", 3.4, 3.8]], "guards": [], "nodes": []
+		},
+		"lighthouse": {
+			"name": "등대", "note": "밤바다를 비추는 불빛. 올라가면 해안이 한눈에 보임", "mark": "#f4f0e2", "where": "coast", "count": 3, "biomes": [],
+			"half": [8.5, 7.5], "margin": 1.5, "falloff": 9.0, "max_cut": 3.4, "ground": "#7c735d", "lookout": 1300.0,
+			"buildings": [{"type": "lighthouse", "pos": [-2.6, 1.6], "yaw_deg": 0, "far": true}, {"type": "keeper_hut", "pos": [4.6, -2.6], "yaw_deg": 0}],
+			"props": [], "vehicles": [],
+			"residents": [["walker", 6.4, 4.6], ["walker", -6.8, -4.6]], "guards": [], "nodes": [["scrap", 7.4, 6.0, 1.0]]
+		},
+		"quarry": {
+			"name": "채석장", "note": "철과 유황 광맥이 모여 있음. 곡괭이를 챙길 것", "mark": "#a9b4bd", "where": "wild", "count": 4, "biomes": ["hills"],
+			"half": [17.0, 14.0], "margin": 2.0, "falloff": 13.0, "max_cut": 7.0, "ground": "#6f6a62",
+			"buildings": [{"type": "quarry_works", "pos": [-7.4, -4.4], "yaw_deg": 0, "far": true}, {"type": "quarry_face", "pos": [8.8, -9.4], "yaw_deg": 0}],
+			"props": [["barrier", -3.6, 12.4, 8], ["wheels_stack", -14.2, 6.4, 0], ["pipes", -13.6, 9.6, 80]],
+			"vehicles": [["car_truck", -9.4, 9.2, 96]],
+			"residents": [["worker", -1.0, 1.6], ["worker", 9.4, 4.0], ["brute", 4.0, -2.6]], "guards": [],
+			"nodes": [["iron", 2.0, -4.8, 1.2], ["iron", 6.4, -5.4, 1.25], ["iron", 14.4, -1.4, 1.2], ["iron", 12.6, 6.6, 1.1], ["iron", 4.6, 9.8, 1.15], ["sulfur", 10.6, -4.6, 1.2], ["sulfur", 14.6, 3.2, 1.1], ["sulfur", 8.6, 10.6, 1.15], ["rock", 13.8, -5.6, 1.25], ["rock", 0.8, 11.2, 1.2]]
+		},
+		"crash_site": {
+			"name": "수송기 추락 현장", "note": "군용 탄약과 보급품. 병사 좀비가 지킴", "mark": "#7f9a58", "where": "wild", "count": 3, "biomes": ["plains", "forest", "hills"],
+			"half": [17.0, 9.0], "margin": 2.0, "falloff": 9.0, "max_cut": 4.0, "ground": "#4b4238",
+			"buildings": [{"type": "crash_front", "pos": [-7.2, 0.6], "yaw_deg": 0}, {"type": "crash_tail", "pos": [9.4, -1.6], "yaw_deg": 0}],
+			"props": [], "vehicles": [],
+			"residents": [["soldier", -8.0, 5.4], ["soldier", 3.2, 4.6], ["soldier", 1.4, -5.6], ["soldier", 12.0, 5.0]], "guards": [], "nodes": [["scrap", 2.6, 1.2, 1.0], ["scrap", -1.0, -6.4, 1.0], ["scrap", 12.6, -6.4, 1.0]]
+		},
+		"camp": {
+			"name": "야영지", "note": "남겨진 배낭. 숨긴 물건 쪽지가 나오기도 함", "mark": "#7fc27a", "where": "wild", "count": 7, "biomes": ["forest", "plains"],
+			"half": [7.0, 6.0], "margin": 1.0, "falloff": 6.0, "max_cut": 2.0, "ground": "#5d5341",
+			"buildings": [{"type": "camp_site", "pos": [0.0, 0.0], "yaw_deg": 0}],
+			"props": [], "vehicles": [],
+			"residents": [["walker", 4.6, 4.2], ["runner", -5.6, -4.0]], "guards": [], "nodes": []
+		},
+		"shipwreck": {
+			"name": "난파선", "note": "떠밀려 온 화물과 부품 상자", "mark": "#66b3c9", "where": "coast", "count": 4, "biomes": [],
+			"half": [12.0, 6.5], "margin": 1.0, "falloff": 7.0, "max_cut": 2.4, "ground": "#8f8369",
+			"buildings": [{"type": "shipwreck", "pos": [0.0, 0.0], "yaw_deg": 0}],
+			"props": [["pallet_broken", 8.6, 5.2, 60]], "vehicles": [],
+			"residents": [["walker", -9.0, 5.0], ["walker", 7.4, 5.6], ["spitter", 1.0, 5.8]], "guards": [], "nodes": [["scrap", -10.6, 3.6, 1.0], ["barrel", 9.6, 3.8, 1.0], ["barrel", 10.4, 4.3, 1.0]]
+		},
+		"relay": {
+			"name": "통신 중계소", "note": "회로 기판이 든 배전함. 무장 과학자가 지킴", "mark": "#5f9fe0", "where": "high", "count": 3, "biomes": ["hills", "plains", "forest"],
+			"half": [9.5, 8.0], "margin": 1.5, "falloff": 10.0, "max_cut": 5.0, "ground": "#6a665c",
+			"buildings": [{"type": "relay_hut", "pos": [-3.6, -2.4], "yaw_deg": 0}, {"type": "radio_mast", "pos": [5.2, -3.0], "yaw_deg": 0, "far": true}],
+			"props": [["pallet", 7.6, 3.6, 20]], "vehicles": [],
+			"residents": [], "guards": [{"type": "sidearm", "at": [0.6, 4.2], "patrol": [[0.6, 4.2], [7.6, 1.6], [2.2, -5.6]]}, {"type": "guard", "at": [-7.8, 3.0]}], "nodes": []
+		},
+		"harbor": {
+			"name": "고기잡이 포구", "note": "고칠 수 있는 모터보트와 연료, 낚시 도구", "mark": "#3fa7c4", "where": "coast", "since": 13, "count": 4, "biomes": [],
+			"half": [11.0, 17.0], "pad": {"pos": [0.0, -9.0], "half": [11.0, 8.0], "level": 1.3}, "margin": 1.0, "falloff": 6.0, "max_cut": 2.6, "ground": "#8b8069",
+			"buildings": [{"type": "boat_house", "pos": [-5.4, -11.6], "yaw_deg": 0}, {"type": "fish_pier", "pos": [3.2, 6.6], "yaw_deg": 0}],
+			"props": [["pallet", 8.8, -14.6, 12]],
+			"vehicles": [["boat_motor", 7.6, -7.4, 158]],
+			"residents": [["walker", 1.6, -12.4], ["worker", 3.0, -7.0], ["walker", -7.6, -4.6]], "guards": [], "nodes": [["barrel", -9.6, -6.6, 1.0], ["barrel", -9.0, -5.8, 1.0], ["scrap", 9.6, -2.4, 1.0]]
+		},
+		"smuggler": {
+			"name": "밀수꾼의 섬", "note": "숨겨 둔 무기와 금고. 배로 가는 편이 안전함", "mark": "#c07ad8", "where": "islet", "since": 13, "count": 4, "biomes": [],
+			"half": [10.0, 8.0], "margin": 1.5, "falloff": 10.0, "max_cut": 4.5, "ground": "#7b6f56",
+			"buildings": [{"type": "smuggler_hut", "pos": [-4.4, -2.6], "yaw_deg": 0}, {"type": "smuggler_cargo", "pos": [5.6, -2.6], "yaw_deg": 0}],
+			"props": [["pallet_broken", 1.6, 5.6, 40]], "vehicles": [],
+			"residents": [["walker", -1.0, 4.0], ["runner", 5.6, 4.0], ["worker", -8.0, 5.0], ["brute", 1.0, 0.8]], "guards": [], "nodes": [["barrel", 8.8, 3.6, 1.0], ["barrel", 9.2, 4.6, 1.0]]
+		},
+		"castaway": {
+			"name": "조난자의 섬", "note": "먼저 떠밀려 온 사람의 살림. 조용해서 쉬어 가기 좋음", "mark": "#e8c987", "where": "islet", "since": 13, "count": 3, "biomes": [],
+			"half": [8.0, 7.0], "margin": 1.5, "falloff": 10.0, "max_cut": 4.5, "ground": "#8a7d60",
+			"buildings": [{"type": "castaway_camp", "pos": [0.0, -1.0], "yaw_deg": 0}],
+			"props": [], "vehicles": [],
+			"residents": [], "guards": [], "nodes": [["potato_plant", -6.6, 4.8, 1.0], ["potato_plant", -5.0, 5.6, 1.0], ["potato_plant", 5.4, 5.4, 1.0], ["scrap", 6.8, 3.6, 1.0]]
+		},
+		"sea_rig": {
+			"name": "해상 시추대", "note": "먼바다 위의 철골 시설. 무장 과학자가 지키고 회로 기판과 부품이 많음", "mark": "#f08a3c", "where": "sea", "since": 13, "count": 2, "biomes": [],
+			"half": [15.5, 12.5], "pad": {"pos": [0.0, 0.0], "half": [15.5, 12.5], "level": -13.0}, "margin": 2.0, "falloff": 16.0, "max_cut": 6.5, "ground": "#6f6a5c",
+			"buildings": [{"type": "sea_rig", "pos": [0.0, 0.0], "yaw_deg": 0, "far": true}],
+			"props": [], "vehicles": [], "residents": [],
+			"guards": [{"type": "guard", "at": [0.0, 5.2, 19.0], "patrol": [[0.0, 5.2], [-9.6, 5.4], [-1.0, 1.0]]}, {"type": "guard", "at": [9.8, 3.0, 19.0], "patrol": [[9.8, 3.0], [2.6, 0.6]]}, {"type": "sidearm", "at": [-3.0, -2.0, 19.0]}, {"type": "heavy", "at": [2.2, -7.8, 19.0]}, {"type": "marksman", "at": [11.6, -9.4, 19.0]}],
+			"nodes": []
+		}
+	}
+}

@@ -1,4 +1,4 @@
-## 생존자 상태 보관(청크가 내려가도 남는다): 남은 교환 횟수, 마지막으로 채운 날, 만났는지.
+## 생존자와 자판기의 상태 보관(청크가 내려가도 남는다): 남은 교환 횟수, 마지막으로 채운 날, 만났는지.
 ## 열린 월드의 "Survivors" 노드. 저장·불러오기("persist" 그룹)에 들어간다.
 class_name SurvivorRegistry
 extends Node
@@ -43,6 +43,8 @@ func load_state(d: Dictionary) -> void:
 		for k: String in s:
 			if typeof(s[k]) == TYPE_DICTIONARY:
 				states[k] = (s[k] as Dictionary).duplicate(true)
-	# 이미 서 있는 생존자는 불러온 상태로 바꾼다
+	# 이미 서 있는 생존자·자판기는 불러온 상태로 바꾼다
 	for n in get_tree().get_nodes_in_group(Survivor.GROUP):
 		(n as Survivor).reload_state()
+	for n in get_tree().get_nodes_in_group(VendingMachine.GROUP):
+		(n as VendingMachine).reload_state()

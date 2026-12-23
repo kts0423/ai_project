@@ -5,14 +5,31 @@ extends CharacterBody3D
 
 const PERSIST_KEY := "player"
 const FALL_RESPAWN_Y := -50.0
+const DUSK_HOUR := 18
+const WAKE_CLEAR_ZOMBIES := 30.0
+const WAKE_CLEAR_ANIMALS := 50.0
+const WAKE_SHY_SEC := 45.0
 const PITCH_LIMIT := deg_to_rad(89.0)
 ## 이 높이까지의 턱(토대 가장자리, 계단 한 칸)은 걸어서 오른다.
 const STEP_HEIGHT := 0.45
 const STEP_FORWARD := 0.3
+const BODY_MASK := 25  # 지형, 좀비·동물, 건축물(player.tscn과 같은 값)
+## 떨어질 때 다치기 시작하는 속도(m/s, 약 4.6m 높이)와 죽는 속도(약 17m)
+const SAFE_FALL_SPEED := 9.5
+const DEADLY_FALL_SPEED := 18.5
+const LAND_DIP_MAX := 0.28
+const BLOCK_SOUND_MIN := 1.0  # 이만큼은 막아야 막는 소리가 난다(산성 웅덩이처럼 잦은 작은 피해는 조용히)
+## 키와 눈높이(m): 선 자세, 웅크린 자세. 웅크리면 낮은 벽 뒤에 숨고 좁은 틈으로 들어간다.
+const STAND_HEIGHT := 1.8
+const CROUCH_HEIGHT := 1.1
+const EYE_STAND := 1.5
+const EYE_CROUCH := 0.9
+const CROUCH_RATE := 9.0  # 자세가 바뀌는 빠르기
 const FISTS := {"damage": 8.0, "range": 1.7, "cooldown": 0.5, "stamina": 5.0, "noise": 3.0}
 
-@export var walk_speed := 4.5
-@export var sprint_speed := 7.5
+@export var walk_speed := 2.8
+@export var sprint_speed := 5.5
+@export var crouch_speed := 1.7
 @export var jump_velocity := 4.8
 @export var ground_accel := 14.0
 @export var air_accel := 3.0
@@ -27,22 +44,27 @@ var stick_speed := BASE_STICK_SPEED
 @export var use_device_input := true
 ## x = 오른쪽(+)/왼쪽(-), y = 앞(+)/뒤(-)
 ## 발소리 보폭(m)·착지 소리 기준 체공 시간
-const STRIDE_WALK := 2.0
-const STRIDE_SPRINT := 2.8
+const STRIDE_WALK := 1.45
+const STRIDE_SPRINT := 2.2
 const LAND_SOUND_AIR_SEC := 0.35
 var footsteps := 0
 var _step_dist := 0.0
 var _air_time := 0.0
 var move_input := Vector2.ZERO
 var sprint_input := false
+var crouch_input := false
 
 var inventory: Inventory
 var stats: SurvivalStats
+var gear := WornGear.new()  ## 입은 옷과 방어구
 ## 기술 해금 상태(새 게임만 진행 요소가 켜짐)
 var tech := TechState.new()
 ## 새 게임 첫 목표 안내
 var objectives: Objectives
 var spawn_position := Vector3.ZERO
+const COMFORT_SCAN_SEC := 0.5
+var _comfort_wait := 0.0
+var home_bed := 0  # 쓰러지면 일어날 침대의 건축물 번호(0 = 정하지 않음)
 var build: BuildMode
 ## 장착한 무기·도구 아이템 id. 빈 문자열이면 맨손.
 var equipped_id := ""
@@ -56,21 +78,46 @@ var gun_mag: Dictionary = {}
 ## 재장전 남은 시간(0 = 재장전 중 아님)과 재장전 중인 총
 var reload_left := 0.0
 var reloading_id := ""
+var _reload_time := 1.0  # 이번 재장전에 걸리는 전체 시간
+## 활: 당기는 중인지, 당긴 정도(0~1), 고른 화살(없으면 가진 것 가운데 처음)
+var drawing := false
+var bow_draw := 0.0
+var arrow_id := ""
+var _draw_blocked := false  # 그만둔 뒤에는 버튼을 뗐다가 다시 눌러야 당긴다
+var _base_fov := 75.0
+const BOW_ZOOM := 0.8  # 다 당겼을 때 시야각 비율
+const BOW_WALK := 0.6
+var aiming := GunAim.new()  ## 총 겨누기·조준경
+var _was_scoped := false
 var _muzzle_light: OmniLight3D
 var _muzzle_flash: MeshInstance3D  # 총구 불꽃(잠깐 보이는 빛나는 덩어리)
 var _muzzle_light_left := 0.0
 var is_sprinting := false
+var is_crouching := false
+var _crouch_latched := false  # 게임패드는 한 번 누르면 웅크리고 다시 누르면 일어선다
+var _body: CapsuleShape3D
+var water := WaterSense.new()  ## 물에 잠긴 깊이·헤엄·마시기
+var _stroke_left := 0.0
+var ladder := LadderClimb.new()  ## 사다리 오르내리기
+var flashlight: Flashlight
+var mount: Animal  ## 타고 있는 말
+var driving: Vehicle  ## 몰고 있는 차나 배
+const JUMP_CONFIRM_MS := 2000
+var _jump_asked := -JUMP_CONFIRM_MS
+var fishing := Fishing.new()
+var riding: MetroSystem  ## 몰고 있는 열차(조작대를 잡은 동안 제자리에 서 있다)
 
 var _jump_requested := false
 var _ui_blocking := false
 var _focused: Variant = null
+var _focus_text := ""
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 
 @onready var head: Node3D = $Head
 @onready var camera: Camera3D = $Head/Camera3D
 @onready var interact_ray: RayCast3D = $Head/Camera3D/InteractRay
-@onready var weapon_view: MeshInstance3D = $Head/Camera3D/WeaponView
-var _weapon_box_mesh: Mesh = null  # 모델이 없는 무기용 기본 막대
+@onready var view_model: ViewModel = $Head/Camera3D/ViewModel  # 1인칭 손·팔과 든 물건
+@onready var weapon_view: MeshInstance3D = $Head/Camera3D/ViewModel/WeaponView
 
 ## 걸을 때 시점이 살짝 오르내림(설정에서 끌 수 있음). 무기도 함께 흔들린다.
 var view_bob := true
@@ -78,13 +125,8 @@ const BOB_AMOUNT := 0.035
 var bob_offset := 0.0
 var _bob_phase := 0.0
 var _camera_base: Vector3
-var _weapon_base: Transform3D  # 기본 손 자세(장면에 놓인 WeaponView 변환)
-var _weapon_rest: Transform3D  # 지금 든 물건의 손 자세(휘두르기·반동 후 돌아올 곳)
-var _weapon_tween: Tween
-var _weapon_bob := Vector3.ZERO  # 걸을 때 흔들림
-var _weapon_swing := 0.0  # 휘두르기 각도(라디안, 트윈이 바꿈)
-var _weapon_kick := 0.0  # 반동(0~1, 트윈이 바꿈)
-var _weapon_kick_amount := 0.0
+var _land_dip := 0.0  # 착지 때 시점이 내려앉은 정도(m)
+var _shake := 0.0  # 폭발 등의 흔들림 1 → 0
 
 
 func _ready() -> void:
@@ -92,9 +134,13 @@ func _ready() -> void:
 	add_to_group("persist")
 	spawn_position = global_position
 	inventory = Inventory.new(inventory_slots, ItemDB)
+	inventory.reserved = Inventory.HOTBAR_SLOTS
 	inventory.changed.connect(_on_inventory_changed)
 	stats = SurvivalStats.new()
 	stats.died.connect(_on_died)
+	stats.injured.connect(_on_injured)
+	stats.healed.connect(func(part: String) -> void: EventBus.notification.emit(L.t("부러진 다리가 다 나았습니다") if part == "leg" else L.t("부러진 팔이 다 나았습니다")))
+	gear.changed.connect(_on_gear_changed)
 	interact_ray.add_exception(self)
 	EventBus.ui_blocking_changed.connect(func(b: bool) -> void: _ui_blocking = b)
 	build = BuildMode.new()
@@ -103,11 +149,12 @@ func _ready() -> void:
 	objectives = Objectives.new()
 	objectives.name = "Objectives"
 	add_child(objectives)
+	_body = ($CollisionShape3D.shape as CapsuleShape3D).duplicate()  # 웅크리면 높이가 바뀐다
+	$CollisionShape3D.shape = _body
+	head.position.y = EYE_STAND
 	_camera_base = camera.position
 	Settings.changed.connect(apply_settings)
 	apply_settings()
-	_weapon_base = weapon_view.transform if weapon_view != null else Transform3D()
-	_weapon_rest = _weapon_base
 	_muzzle_light = OmniLight3D.new()
 	_muzzle_light.name = "MuzzleLight"
 	_muzzle_light.light_color = Color(1.0, 0.8, 0.45)
@@ -116,6 +163,9 @@ func _ready() -> void:
 	_muzzle_light.visible = false
 	_muzzle_light.shadow_enabled = false
 	camera.add_child(_muzzle_light)
+	flashlight = Flashlight.new(self)
+	WorldTime.hour_changed.connect(_on_hour_changed)
+	camera.add_child(flashlight)
 	_muzzle_flash = MeshInstance3D.new()
 	_muzzle_flash.name = "MuzzleFlash"
 	var fm := SphereMesh.new()
@@ -131,9 +181,8 @@ func _ready() -> void:
 	_muzzle_flash.mesh = fm
 	_muzzle_flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_muzzle_flash.visible = false
-	if weapon_view != null:
-		weapon_view.add_child(_muzzle_flash)
-	_update_weapon_view()
+	weapon_view.add_child(_muzzle_flash)
+	view_model.show_item(equipped_id, false)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -146,14 +195,46 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var rel: Vector2 = event.screen_relative
-		rotate_look(-rel.x * mouse_sensitivity, -rel.y * mouse_sensitivity)
+		var slow := look_scale()
+		rotate_look(-rel.x * mouse_sensitivity * slow, -rel.y * mouse_sensitivity * slow)
 	elif event.is_action_pressed("interact"):
 		try_interact()
 	elif event.is_action_pressed("attack") and pointer_ok(event) and not build.active:
 		_attack_latched = true
 		try_attack()
+	elif event.is_action_pressed("build_menu") and drawing:
+		cancel_draw()
+	elif event.is_action_pressed("reload") and driving != null and (driving.wedged or in_cab()):
+		if driving.wedged:
+			GameCommands.request_recover_vehicle(self, driving)
+	elif event.is_action_pressed("reload") and FishingDB.is_rod(equipped_id):
+		fishing.next_bait(inventory)
+		Sfx.play_ui("ui_click", -4.0)
 	elif event.is_action_pressed("reload") and not build.active:
-		GameCommands.request_reload(self)
+		if ItemDB.get_bow(equipped_id).is_empty():
+			GameCommands.request_reload(self)
+		else:
+			GameCommands.request_switch_arrow(self)
+	elif event.is_action_pressed("drop_item"):
+		drop_held()
+	elif event.is_action_pressed("crouch_toggle") and not build.active:
+		_crouch_latched = not _crouch_latched
+	elif event.is_action_pressed("sprint"):
+		_crouch_latched = false
+	elif event.is_action_pressed("toggle_light"):
+		if driving != null and driving.def["parts"].has("car_battery"):
+			driving.toggle_lights()
+		else:
+			flashlight.toggle()
+	elif event.is_action_pressed("build_next"):  # 설계도를 들었으면 BuildMode가 먼저 받는다
+		cycle_hotbar(1)
+	elif event.is_action_pressed("build_prev"):
+		cycle_hotbar(-1)
+	else:
+		for i in Inventory.HOTBAR_SLOTS:
+			if event.is_action_pressed("hotbar_%d" % (i + 1)):
+				GameCommands.request_use_slot(self, i)
+				return
 
 
 func _physics_process(delta: float) -> void:
@@ -166,6 +247,7 @@ func _physics_process(delta: float) -> void:
 		else:
 			input_dir = Input.get_vector("move_left", "move_right", "move_back", "move_forward")
 			sprint_wanted = Input.is_action_pressed("sprint")
+			crouch_input = Input.is_action_pressed("crouch") or _crouch_latched
 			if Input.is_action_just_pressed("jump"):
 				_jump_requested = true
 	if stats.dead:
@@ -173,11 +255,21 @@ func _physics_process(delta: float) -> void:
 		sprint_wanted = false
 		_jump_requested = false
 
+	_update_crouch(delta)
 	attack_cooldown_left = maxf(0.0, attack_cooldown_left - delta)
 	if use_device_input:
 		if not Input.is_action_pressed("attack"):
 			_attack_latched = false
 		attack_held = _attack_latched and not (_ui_blocking or stats.dead or build.active)
+		var free := not (_ui_blocking or stats.dead or build.active or in_cab())
+		aiming.held = free and Input.is_action_pressed("build_menu")
+		aiming.hold_breath = free and Input.is_action_pressed("sprint")
+		if _ui_blocking:
+			cancel_draw()  # 창을 열면 쏘지 않고 내린다
+	_update_bow(delta)
+	aiming.update(self, delta)
+	fishing.update(self, delta)
+	_update_zoom(delta)
 	if attack_held and not stats.dead and not build.active and attack_cooldown_left <= 0.0 and can_auto_fire():
 		try_shoot()
 	if reload_left > 0.0:
@@ -193,15 +285,34 @@ func _physics_process(delta: float) -> void:
 			_muzzle_light.visible = false
 			_muzzle_flash.visible = false
 
-	if not is_on_floor():
+	if riding != null:
+		_ride(input_dir, delta)
+		return
+	if mount != null:
+		_ride_horse(input_dir, sprint_wanted, delta)
+		return
+	if driving != null:
+		_drive(input_dir, delta)
+		return
+	match water.update(self, delta):
+		"enter":
+			Sfx.play_ui("splash", clampf(-velocity.y - 4.0, -4.0, 5.0))
+	if ladder.update(self, input_dir, delta):
+		velocity.y = ladder.speed
+		if _jump_requested:
+			ladder.let_go(self)
+			_jump_requested = false
+	elif water.swimming:
+		velocity.y = water.float_velocity(velocity.y, _gravity, _jump_requested or (use_device_input and not _ui_blocking and Input.is_action_pressed("jump")), delta)
+	elif not is_on_floor():
 		velocity.y -= _gravity * delta
 	if _jump_requested and is_on_floor() and stats.spend_stamina(stats.jump_cost()):
-		velocity.y = jump_velocity
+		velocity.y = jump_velocity * stats.jump_multiplier()
 	_jump_requested = false
 
 	# 달리기: 앞으로 갈 때만, 시작에는 최소 스태미나 필요, 0이 되면 멈춤
 	var forward := input_dir.y > 0.0
-	if sprint_wanted and forward:
+	if sprint_wanted and forward and not is_crouching and not drawing and aiming.amount <= 0.0:
 		is_sprinting = stats.can_keep_sprinting() if is_sprinting else stats.can_start_sprint()
 	else:
 		is_sprinting = false
@@ -210,28 +321,250 @@ func _physics_process(delta: float) -> void:
 	dir.y = 0.0
 	if dir.length() > 1.0:
 		dir = dir.normalized()
-	var speed := (sprint_speed if is_sprinting else walk_speed) * stats.speed_multiplier()
+	var pace := stats.speed_multiplier() * gear.speed_multiplier()
+	var speed := (sprint_speed if is_sprinting else (crouch_speed if is_crouching else walk_speed)) * pace * (BOW_WALK if drawing else lerpf(1.0, GunAim.WALK, aiming.amount))
+	if water.depth > 0.3:
+		speed = walk_speed * pace * water.speed_factor(is_sprinting) if water.swimming else speed * water.speed_factor(false)
 	var accel := ground_accel if is_on_floor() else air_accel
 	var t := clampf(accel * delta, 0.0, 1.0)
 	velocity.x = lerpf(velocity.x, dir.x * speed, t)
 	velocity.z = lerpf(velocity.z, dir.z * speed, t)
 
-	if is_on_floor() and dir.length() > 0.1:
-		try_step_up(Vector3(velocity.x, 0.0, velocity.z) * delta)
+	if ladder.on:
+		is_sprinting = false
+		var hold := ladder.steer(self, dir * walk_speed)
+		velocity.x = hold.x
+		velocity.z = hold.z
+	elif is_on_floor() and dir.length() > 0.1:
+		var stepped := try_step_up(Vector3(velocity.x, 0.0, velocity.z) * delta)
+		if not stepped and is_on_wall() and get_wall_normal().dot(dir) < -0.35:
+			# 턱 옆면을 타고 미끄러지는 중이면 속도는 옆을 향한다 → 가려는 쪽으로 다시 본다
+			StepUp.try(self, dir * speed * delta, STEP_HEIGHT, STEP_FORWARD, true)
+	var fall := -velocity.y
+	var was_in_air := not is_on_floor()
+	var stood := global_position
 	move_and_slide()
+	if not was_in_air and not ladder.on and dir.length() > 0.1 and Vector2(global_position.x - stood.x, global_position.z - stood.z).length() < speed * delta * 0.2:
+		# 계단 칸 모서리에 걸쳐 앞 칸에 끼었을 때(닿은 면이 바닥처럼 보여 위의 오르기가 듣지 않는다)
+		StepUp.try(self, dir * speed * delta, STEP_HEIGHT, STEP_FORWARD, true)
+	if was_in_air and is_on_floor():
+		_land(fall)
 	_update_footsteps(delta)
 	_update_view_bob(delta)
 
 	var moving := Vector2(velocity.x, velocity.z).length() > 0.5
-	stats.tick(delta, is_sprinting and moving, WorldTime.ambient_temperature() + warmth(), WorldTime.is_wet() and not is_sheltered())
+	var wet := wetness()
+	_update_comfort(delta)
+	stats.tick(delta, is_sprinting and moving, felt_temperature(wet), wet)
 
 	if global_position.y < FALL_RESPAWN_Y:
 		respawn()
 	_update_focus()
 
 
+## 열차를 모는 동안: 앞뒤 입력은 가속과 제동이 되고, 몸은 열차가 옮긴다(MetroSystem).
+func _ride(input_dir: Vector2, delta: float) -> void:
+	riding.throttle = input_dir.y
+	is_sprinting = false
+	_jump_requested = false
+	_air_time = 0.0
+	_update_view_bob(delta)
+	_update_comfort(delta)
+	stats.tick(delta, false, felt_temperature(0.0), 0.0)
+	_update_focus()
+
+
+## 말을 탄 동안: 앞뒤 입력은 속도, 좌우는 방향, 달리기 키는 습보, 점프는 말이 뛴다. 몸은 안장을 따라가고 시선은 자유롭다.
+func _ride_horse(input_dir: Vector2, gallop: bool, delta: float) -> void:
+	var r := mount.ride
+	r.throttle = input_dir.y
+	r.steer = input_dir.x
+	r.gallop = gallop
+	r.jump = _jump_requested
+	_jump_requested = false
+	is_sprinting = false
+	_air_time = 0.0
+	global_position = r.seat()
+	velocity = mount.velocity
+	water.update(self, delta)
+	bob_offset = r.bob if view_bob else 0.0
+	_land_dip = 0.0
+	_shake = move_toward(_shake, 0.0, delta * 1.6)
+	camera.position = _camera_base + Vector3(0, bob_offset, 0)
+	view_model.set_bob(Vector3(0, bob_offset * 0.4, 0))
+	var wet := wetness()
+	_update_comfort(delta)
+	stats.tick(delta, false, felt_temperature(wet), wet)
+	_update_focus()
+
+
+## 차를 모는 동안: 앞뒤 입력은 가속과 제동, 좌우는 핸들, 점프는 손 브레이크. 눈은 운전석을 따라가고 시선은 차와 함께 돈다.
+func _drive(input_dir: Vector2, delta: float) -> void:
+	var car := driving
+	car.drive.throttle = input_dir.y
+	car.drive.steer = input_dir.x
+	car.drive.handbrake = _jump_requested or (use_device_input and not _ui_blocking and Input.is_action_pressed("jump"))
+	_jump_requested = false
+	is_sprinting = false
+	_air_time = 0.0
+	rotate_y(car.take_turn())
+	head.position.y = EYE_STAND
+	global_position = car.eye_point() - Vector3.UP * (EYE_STAND + _camera_base.y)
+	velocity = car.linear_velocity
+	var wet := 0.0
+	if not car.is_closed():
+		water.update(self, delta)
+		water.depth = 0.0
+		water.swimming = false
+		wet = wetness()
+	bob_offset = 0.0
+	_land_dip = 0.0
+	_shake = move_toward(_shake, 0.0, delta * 1.6)
+	camera.position = _camera_base
+	var k := _shake * _shake * 0.05 if view_bob else 0.0
+	camera.h_offset = randf_range(-k, k)
+	camera.v_offset = randf_range(-k, k)
+	_update_comfort(delta)
+	stats.tick(delta, false, felt_temperature(wet), wet)
+	_update_focus()
+
+
+func on_boarded(car: Vehicle) -> void:
+	driving = car
+	interact_ray.add_exception(car)
+	fishing.stop(self)
+	cancel_draw()
+	cancel_reload()
+	water.depth = 0.0
+	water.swimming = false
+	_sit()
+	rotation.y = car.yaw()
+	head.rotation.x = 0.0
+	build.refresh_mode()
+	_update_focus()
+
+
+func on_left_vehicle(at: Vector3, speed: Vector3) -> void:
+	if driving != null and is_instance_valid(driving):
+		interact_ray.remove_exception(driving)
+	driving = null
+	fishing.stop(self)
+	camera.h_offset = 0.0
+	camera.v_offset = 0.0
+	collision_mask = BODY_MASK
+	global_position = at
+	velocity = speed
+	build.refresh_mode()
+	_update_focus()
+
+
+## 문이 닫힌 차 안인가(손에 든 것을 쓸 수 없고 비를 맞지 않음). 배는 아니다.
+func in_cab() -> bool:
+	return driving != null and driving.is_closed()
+
+
+## 말·차·열차 가운데 무엇이든 타고 있는가.
+func is_mounted() -> bool:
+	return mount != null or riding != null or driving != null
+
+
+## 타고 있으면 내린다.
+func get_off() -> void:
+	if riding != null:
+		riding.leave()
+	if mount != null:
+		mount.ride.dismount()
+	if driving != null:
+		driving.leave()
+
+
+## 앉은 자세: 웅크림을 풀고, 몸은 탄 것이 옮긴다.
+func _sit() -> void:
+	_crouch_latched = false
+	is_crouching = false
+	_body.height = STAND_HEIGHT
+	$CollisionShape3D.position.y = STAND_HEIGHT * 0.5
+	collision_mask = 0
+
+
+func on_mounted(horse: Animal) -> void:
+	mount = horse
+	_sit()
+	rotation.y = horse.rotation.y
+	build.refresh_mode()
+	_update_focus()
+
+
+func on_dismounted(at: Vector3, speed: Vector3) -> void:
+	mount = null
+	collision_mask = BODY_MASK
+	global_position = at
+	velocity = speed
+	build.refresh_mode()
+
+
+## 광선 판정에서 뺄 것: 내 몸과 타고 있는 말.
+func own_rids() -> Array[RID]:
+	var out: Array[RID] = [get_rid()]
+	if mount != null:
+		out.append_array(mount.body_rids())
+	if driving != null:
+		out.append(driving.get_rid())
+	return out
+
+
+## 시체를 한 번 자른다(든 도구의 간격을 따른다). 잘랐으면 true.
+func butcher(animal: Animal) -> bool:
+	if stats.dead or attack_cooldown_left > 0.0:
+		return false
+	var cooldown := maxf(float(get_weapon_stats()["cooldown"]), float(AnimalDB.cfg()["butcher"]["cooldown"]))
+	attack_cooldown_left = cooldown
+	if not ItemDB.is_gun(equipped_id):
+		view_model.play_attack(cooldown)
+	var before := animal.cuts_left
+	GameCommands.request_butcher(self, animal)
+	return animal.cuts_left < before
+
+
+## 착지: 빠를수록 시점이 크게 내려앉고, 너무 높으면 다친다(물이 받아 주면 덜하다).
+func _land(speed: float) -> void:
+	if speed < 2.0:
+		return
+	_land_dip = minf(LAND_DIP_MAX, speed * 0.018)
+	var dmg := fall_damage(speed - minf(water.depth, 1.5) * 6.0)
+	if dmg <= 0.0:
+		return
+	apply_damage(dmg, false, false, "fall")
+	Sfx.play_ui("break", -4.0)
+	_shake = maxf(_shake, 0.4)
+	velocity.x *= 0.3
+	velocity.z *= 0.3
+
+
+static func fall_damage(speed: float) -> float:
+	if speed <= SAFE_FALL_SPEED:
+		return 0.0
+	return pow((speed - SAFE_FALL_SPEED) / (DEADLY_FALL_SPEED - SAFE_FALL_SPEED), 1.3) * 100.0
+
+
+## 가까운 폭발에 시점이 흔들린다.
+func feel_blast(center: Vector3, r: float) -> void:
+	_shake = maxf(_shake, clampf(1.3 - global_position.distance_to(center) / (r * 4.0), 0.0, 1.0))
+
+
 ## 발소리: 걸은 거리만큼(달리면 보폭이 넓고 소리가 크다), 높이서 떨어지면 착지 소리.
 func _update_footsteps(delta: float) -> void:
+	if water.swimming:
+		_air_time = 0.0
+		if Vector2(velocity.x, velocity.z).length() > 0.6:
+			_stroke_left -= delta
+			if _stroke_left <= 0.0:
+				_stroke_left = 0.7 if is_sprinting else 1.05
+				Sfx.play_ui("swim", 1.0 if is_sprinting else -2.0)
+		return
+	if ladder.on:
+		_air_time = 0.0
+		return
 	if not is_on_floor():
 		_air_time += delta
 		return
@@ -246,7 +579,7 @@ func _update_footsteps(delta: float) -> void:
 	var stride := STRIDE_SPRINT if is_sprinting else STRIDE_WALK
 	if _step_dist >= stride:
 		_step_dist -= stride
-		Sfx.play_ui("step", 3.0 if is_sprinting else 0.0)
+		Sfx.play_ui("wade" if water.depth > 0.12 else "step", 3.0 if is_sprinting else (-9.0 if is_crouching else 0.0))
 		footsteps += 1
 
 
@@ -255,6 +588,9 @@ func apply_settings() -> void:
 	mouse_sensitivity = BASE_MOUSE_SENSITIVITY * float(Settings.get_value("mouse_sensitivity"))
 	stick_speed = BASE_STICK_SPEED * float(Settings.get_value("stick_sensitivity"))
 	view_bob = bool(Settings.get_value("view_bob"))
+	_base_fov = float(Settings.get_value("fov"))
+	if aiming.amount <= 0.0 and bow_draw <= 0.0:
+		camera.fov = _base_fov
 
 
 ## 시점 흔들림: 걸음마다 한 번 내려갔다 올라온다. 멈추면 제자리로 부드럽게.
@@ -267,15 +603,23 @@ func _update_view_bob(delta: float) -> void:
 	else:
 		_bob_phase = 0.0
 	bob_offset = target if target != 0.0 else move_toward(bob_offset, 0.0, delta * 0.3)
-	camera.position = _camera_base + Vector3(0, bob_offset, 0)
-	_weapon_bob = Vector3(sin(_bob_phase) * 0.012 * float(view_bob), bob_offset * 0.5, 0)
-	_apply_weapon_pose()
+	_land_dip = move_toward(_land_dip, 0.0, delta * (0.5 + _land_dip * 5.0))
+	_shake = move_toward(_shake, 0.0, delta * 1.6)
+	var dip := _land_dip if view_bob else 0.0
+	camera.position = _camera_base + Vector3(0, bob_offset - dip, 0)
+	var k := _shake * _shake * 0.09 if view_bob else 0.0
+	camera.h_offset = randf_range(-k, k)
+	camera.v_offset = randf_range(-k, k)
+	view_model.set_bob(Vector3(sin(_bob_phase) * 0.012 * float(view_bob), bob_offset * 0.5, 0))
 
 
 func _process(delta: float) -> void:
-	if _weapon_tween != null and _weapon_tween.is_running():
-		_apply_weapon_pose()
-	if use_device_input and not _ui_blocking and not stats.dead:
+	view_model.visible = not stats.dead and not water.swimming and not is_scoped() and not in_cab() and ((mount == null and driving == null) or not equipped_id.is_empty())  # 맨손으로 말이나 배를 타면 주먹을 들지 않는다
+	view_model.set_aim(aiming.amount)
+	view_model.set_reload(1.0 - reload_left / _reload_time if is_reloading() else -1.0)
+	if view_model.bow != null:
+		view_model.set_bow(bow_draw, current_arrow())
+	if use_device_input and not _ui_blocking and not stats.dead and not build.menu_open():
 		apply_stick_look(Input.get_vector("look_left", "look_right", "look_up", "look_down"), delta)
 
 
@@ -284,27 +628,13 @@ func apply_stick_look(stick: Vector2, delta: float) -> void:
 	if stick == Vector2.ZERO:
 		return
 	var curved := stick * stick.length()
-	rotate_look(-curved.x * stick_speed * delta, -curved.y * stick_speed * delta)
+	var slow := look_scale()
+	rotate_look(-curved.x * stick_speed * delta * slow, -curved.y * stick_speed * delta * slow)
 
 
 ## 클릭이 게임 조작인가: 마우스가 잡혀 있거나(창 밖 클릭 아님) 게임패드 입력.
 static func pointer_ok(event: InputEvent) -> bool:
 	return event is InputEventJoypadButton or event is InputEventJoypadMotion or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
-
-
-## 손 자세 = 든 물건의 자세 + 걸음 흔들림 + 휘두르기·반동(한곳에서 합친다).
-func _apply_weapon_pose() -> void:
-	if weapon_view == null:
-		return
-	var t := _weapon_rest
-	t.origin += _weapon_bob
-	var kick := _weapon_kick * _weapon_kick_amount
-	if kick != 0.0:
-		t = t.translated_local(Vector3(0, 0, kick))
-	var pitch := _weapon_swing + kick * 2.5
-	if pitch != 0.0:
-		t.basis = t.basis * Basis(Vector3.RIGHT, pitch)
-	weapon_view.transform = t
 
 
 ## 앞이 낮은 턱으로 막혀 있으면 그 위로 올라선다. 올라섰으면 true(StepUp.try).
@@ -327,6 +657,25 @@ func get_eye_position() -> Vector3:
 	return camera.global_position
 
 
+## 가슴(적이 겨누는 곳). 웅크리면 함께 낮아진다.
+func get_chest_position() -> Vector3:
+	return global_position + Vector3.UP * head.position.y * 0.7
+
+
+## 웅크리기: 몸(충돌 캡슐)과 눈높이를 함께 낮춘다. 머리 위가 막혀 있으면 키를 놓아도 일어서지 못한다.
+func _update_crouch(delta: float) -> void:
+	var want := crouch_input and not stats.dead and not water.swimming and not ladder.on and not is_mounted()
+	if want != is_crouching and (want or can_stand_up()):
+		is_crouching = want
+		_body.height = CROUCH_HEIGHT if want else STAND_HEIGHT
+		$CollisionShape3D.position.y = _body.height * 0.5
+	head.position.y = lerpf(head.position.y, EYE_CROUCH if is_crouching else EYE_STAND, 1.0 - exp(-CROUCH_RATE * delta))
+
+
+func can_stand_up() -> bool:
+	return not test_move(global_transform, Vector3.UP * (STAND_HEIGHT - CROUCH_HEIGHT))
+
+
 func get_aim_direction() -> Vector3:
 	return -camera.global_transform.basis.z
 
@@ -337,11 +686,36 @@ func get_focused() -> Object:
 	return null
 
 
+## 빠른 칸에서 손에 들 수 있는 다음(dir 1)·이전(-1) 물건을 든다. 없으면 그대로.
+func cycle_hotbar(dir: int) -> void:
+	var cur := inventory.first_slot_of(equipped_id) if not equipped_id.is_empty() else -1
+	if cur < 0 or cur >= Inventory.HOTBAR_SLOTS:
+		cur = -1 if dir > 0 else Inventory.HOTBAR_SLOTS
+	for k in Inventory.HOTBAR_SLOTS:
+		cur = posmod(cur + dir, Inventory.HOTBAR_SLOTS)
+		var s: Variant = inventory.get_slot(cur)
+		if s != null and s["id"] != equipped_id and GameCommands.can_equip(s["id"]):
+			GameCommands.request_equip(self, s["id"])
+			return
+
+
 ## 바라보는 대상과 상호작용. 대상이 있었으면 true.
 func try_interact() -> bool:
 	if stats.dead:
 		return false
+	if riding != null:
+		riding.leave()
+		return true
+	if mount != null:
+		mount.ride.dismount()
+		return true
+	if in_cab():
+		_step_out()
+		return true
 	var target := get_focused()
+	if target == null and driving != null:
+		_step_out()
+		return true
 	if target == null:
 		return false
 	target.interact(self)
@@ -350,13 +724,39 @@ func try_interact() -> bool:
 	return true
 
 
+## 차나 배에서 내린다. 다칠 만큼 빠르게 달리는 중이면 먼저 알리고, 곧 한 번 더 눌러야 뛰어내린다.
+func _step_out() -> void:
+	var now := Time.get_ticks_msec()
+	if driving.linear_velocity.length() > Vehicle.EXIT_SAFE_SPEED and now - _jump_asked > JUMP_CONFIRM_MS:
+		_jump_asked = now
+		EventBus.notification.emit(L.t("달리는 중입니다. 뛰어내리려면 한 번 더 누르세요"))
+		return
+	_jump_asked = -JUMP_CONFIRM_MS
+	driving.leave()
+
+
 ## 공격 버튼: 총이면 사격(결과는 request_shoot), 아니면 근접 공격(결과 Dictionary(attacked, hit, target, damage)).
 func try_attack() -> Dictionary:
+	if in_cab():
+		driving.honk()
+		return {"attacked": false, "hit": false}
+	if water.swimming:
+		return {"attacked": false, "hit": false}
+	if FishingDB.is_rod(equipped_id):
+		fishing.click(self)
+		return {"attacked": fishing.active(), "hit": false}
+	var body := get_focused() as AnimalBody
+	if body != null and body.animal.is_dead() and not ItemDB.is_gun(equipped_id) and ItemDB.get_bow(equipped_id).is_empty() and ItemDB.get_throwable(equipped_id).is_empty():
+		return {"attacked": butcher(body.animal), "hit": false}
 	if ItemDB.is_gun(equipped_id):
 		return try_shoot()
+	if not ItemDB.get_bow(equipped_id).is_empty():  # 활은 누르고 있는 동안 당기고 떼면 쏜다(_update_bow)
+		return {"attacked": false, "hit": false}
+	if not ItemDB.get_throwable(equipped_id).is_empty():
+		return {"attacked": try_throw() != null, "hit": false}
 	var result := GameCommands.request_melee(self)
 	if result.get("attacked", false):
-		_play_swing()
+		view_model.play_attack(float(get_weapon_stats()["cooldown"]))
 		Sfx.play_ui("swing")
 	return result
 
@@ -369,12 +769,114 @@ func can_auto_fire() -> bool:
 	return get_mag(equipped_id) > 0 or inventory.count_item(str(g["ammo"])) > 0
 
 
+## 든 것을 던진다(사제 폭탄).
+func try_throw() -> ThrownBomb:
+	var id := equipped_id
+	var bomb := GameCommands.request_throw(self)
+	if bomb != null:
+		if equipped_id == id:  # 마지막 하나였으면 이미 맨손
+			view_model.play_throw(float(ItemDB.get_throwable(id).get("cooldown", 1.1)))
+		Sfx.play_ui("swing")
+	return bomb
+
+
+## 든 물건 하나를 버린다. 맨손이면 아무 일도 없다.
+func drop_held() -> Pickup:
+	var slot := inventory.first_slot_of(equipped_id) if not equipped_id.is_empty() else -1
+	return GameCommands.request_drop(self, slot, 1) if slot >= 0 else null
+
+
 func try_shoot() -> Dictionary:
+	if water.swimming or in_cab():
+		return {"fired": false}
 	var result := GameCommands.request_shoot(self)
 	if result.get("fired", false):
-		_play_recoil(float(ItemDB.get_gun(equipped_id).get("recoil", 0.06)))
+		var recoil := float(ItemDB.get_gun(equipped_id).get("recoil", 0.06))
+		view_model.play_recoil(recoil)
+		aiming.kick(recoil)
 		_flash_muzzle()
 	return result
+
+
+# --- 활 ---
+
+## 공격 버튼을 누르고 있으면 당기고, 떼면 쏜다. 덜 당겼으면 그냥 내린다. 힘이 다하면 놓치지 않고 내린다.
+func _update_bow(delta: float) -> void:
+	var b := ItemDB.get_bow(equipped_id)
+	if b.is_empty() or stats.dead or build.active or water.swimming or in_cab():
+		cancel_draw()
+		_draw_blocked = attack_held
+	elif not attack_held:
+		_draw_blocked = false
+		if drawing:
+			loose_arrow()
+	elif drawing:
+		bow_draw = minf(1.0, bow_draw + delta / (float(b["draw"]) * stats.arm_slowdown()))
+		if bow_draw >= 1.0 and not stats.spend_stamina(float(b.get("hold_stamina", 0.0)) * delta):
+			cancel_draw()
+	elif not _draw_blocked and attack_cooldown_left <= 0.0:
+		drawing = not GameCommands.request_draw(self).is_empty()
+		_draw_blocked = not drawing
+
+
+## 활을 당기거나 총을 겨눈 만큼 시야각을 좁히고, 손떨림만큼 시점을 흔든다. 조준경은 눈을 대고 뗄 때 바로 바뀐다.
+func _update_zoom(delta: float) -> void:
+	var goal := lerpf(1.0, BOW_ZOOM, smoothstep(0.3, 1.0, bow_draw)) * _base_fov
+	if aiming.amount > 0.0:
+		goal = aiming.fov(_base_fov, GunAim.spec(ItemDB.get_gun(equipped_id)))
+	var scoped := is_scoped()
+	camera.fov = goal if scoped or _was_scoped else lerpf(camera.fov, goal, 1.0 - exp(-12.0 * delta))
+	_was_scoped = scoped
+	camera.rotation = Vector3(aiming.sway.y, aiming.sway.x, 0.0)
+	if driving != null:  # 비탈에서는 차와 함께 시야도 기운다
+		var seat := head.global_transform.basis.orthonormalized()
+		camera.basis = seat.inverse() * driving.tilt() * seat
+
+
+## 조준경을 들여다보고 있는가.
+func is_scoped() -> bool:
+	return aiming.is_scoped(GunAim.spec(ItemDB.get_gun(equipped_id)))
+
+
+## 확대해 볼 때는 같은 손놀림에 화면이 같은 만큼 움직이게 시점을 천천히 돌린다.
+func look_scale() -> float:
+	return tan(deg_to_rad(camera.fov) * 0.5) / tan(deg_to_rad(_base_fov) * 0.5) if aiming.amount > 0.0 else 1.0
+
+
+## 당긴 만큼의 힘으로 쏜다. 날아가는 화살(덜 당겼으면 null).
+func loose_arrow() -> Arrow:
+	var shot := GameCommands.request_loose(self, bow_draw)
+	drawing = false
+	bow_draw = 0.0
+	if shot != null and not ItemDB.get_bow(equipped_id).is_empty():  # 마지막 내구도로 쏘면 활이 부서진다
+		view_model.play_loose(float(ItemDB.get_bow(equipped_id)["cooldown"]))
+	return shot
+
+
+func cancel_draw() -> void:
+	if not drawing:
+		return
+	drawing = false
+	bow_draw = 0.0
+	_draw_blocked = true
+
+
+## 든 활에 쓸 수 있고 가지고 있는 화살들.
+func usable_arrows() -> Array:
+	return (ItemDB.get_bow(equipped_id).get("arrows", []) as Array).filter(func(id: String) -> bool: return inventory.count_item(id) > 0)
+
+
+## 지금 쏠 화살. 고른 것이 떨어지면 다른 것. 없으면 "".
+func current_arrow() -> String:
+	var have := usable_arrows()
+	if have.has(arrow_id):
+		return arrow_id
+	return have[0] if not have.is_empty() else ""
+
+
+func set_arrow(id: String) -> void:
+	arrow_id = id
+	EventBus.ammo_changed.emit(id)
 
 
 # --- 총 ---
@@ -394,6 +896,7 @@ func is_reloading() -> bool:
 func start_reload(id: String, seconds: float) -> void:
 	reloading_id = id
 	reload_left = maxf(seconds, 0.01)
+	_reload_time = reload_left
 	EventBus.ammo_changed.emit(id)
 
 
@@ -407,7 +910,7 @@ func cancel_reload() -> void:
 
 ## 총구 위치(월드). 총을 안 들었으면 눈 앞.
 func get_muzzle_position() -> Vector3:
-	if weapon_view == null or not weapon_view.visible:
+	if not weapon_view.visible:
 		return get_eye_position() + get_aim_direction() * 0.5
 	return weapon_view.global_transform * ModelLibrary.held_muzzle(equipped_id)
 
@@ -436,10 +939,15 @@ func get_weapon_stats() -> Dictionary:
 	return w if not w.is_empty() else FISTS
 
 
-func get_harvest_multiplier() -> int:
-	if equipped_id.is_empty():
-		return 1
-	return int(ItemDB.get_tool(equipped_id).get("harvest_multiplier", 1))
+## 나무·바위·광맥을 휘둘러 캔다(E). 왼쪽 클릭으로 맞힌 것과 같고, 든 도구의 간격을 따른다.
+func swing_at(node: ResourceNode) -> int:
+	if stats.dead or attack_cooldown_left > 0.0:
+		return 0
+	var cooldown := float(get_weapon_stats()["cooldown"])
+	attack_cooldown_left = cooldown
+	if not ItemDB.is_gun(equipped_id):
+		view_model.play_attack(cooldown)
+	return GameCommands.request_harvest(self, node)
 
 
 ## 장착 상태 직접 설정(검증은 GameCommands.request_equip에서).
@@ -447,20 +955,68 @@ func set_equipped(item_id: String) -> void:
 	if equipped_id == item_id:
 		return
 	cancel_reload()  # 무기를 바꾸면 재장전 취소(탄은 옮겨지지 않는다)
+	cancel_draw()
+	aiming.drop()
 	equipped_id = item_id
-	_update_weapon_view()
+	view_model.show_item(item_id)
 	EventBus.equipped_changed.emit(equipped_id)
 
 
+## 첫날 해 질 녘에 한 번, 손전등이 없으면 밤을 넘기는 법을 알린다.
+func _on_hour_changed(hour: int) -> void:
+	if hour == DUSK_HOUR and WorldTime.day == 1 and not stats.dead and not flashlight.owned():
+		EventBus.notification.emit(L.t("곧 어두워집니다. 침대에서 자면 아침이 됩니다. 손전등은 '무기 제작' 연구 뒤 만들 수 있습니다"))
+
+
 ## 받은 피해 처리. bleed = 출혈, infect = 감염(물림) 유발 여부(확률 판정은 공격자 쪽).
-func apply_damage(amount: float, bleed := false, infect := false) -> void:
+## hit = 맞은 방식(survival.json armor.hits). 비어 있으면 입은 것이 막지 못한다.
+func apply_damage(amount: float, bleed := false, infect := false, hit := "") -> void:
 	if stats.dead:
 		return
+	if in_cab() and hit in ["bite", "bullet", "blast"]:  # 차가 먼저 맞는다. 문이 닫혀 있어 물리거나 피가 나지 않는다
+		amount = driving.shield(amount)
+		if driving.hp > 0.0:
+			bleed = false
+			infect = false
 	var was_infected := stats.is_infected()
+	var was_bleeding := stats.bleeding
+	if not hit.is_empty() and not gear.is_empty():
+		var res := gear.absorb(amount, hit)
+		amount = res["damage"]
+		var kept_out := gear.guard(res["part"])
+		bleed = bleed and gear.rng.randf() >= kept_out
+		infect = infect and gear.rng.randf() >= kept_out
+		_feel_block(res)
 	stats.take_damage(amount, bleed, infect)
+	stats.try_injure(hit, amount)
 	EventBus.player_damaged.emit(amount)
+	if stats.bleeding and not was_bleeding and not stats.dead and inventory.count_item("bandage") == 0:
+		EventBus.notification.emit(L.t("피가 납니다. 붕대를 감으면 바로 멎습니다 (제작 창에서 천 조각 2개로 만듦)"))
 	if infect and not was_infected and stats.is_infected() and not stats.dead:
 		EventBus.notification.emit(L.t("물렸습니다! 감염됐습니다. 항생제를 구하세요"))
+
+
+func _on_injured(part: String) -> void:
+	Sfx.play_ui("bone_crack")
+	_shake = maxf(_shake, 0.5)
+	EventBus.notification.emit(L.t("다리가 부러졌습니다! 부목을 대세요 (느려지고 달릴 수 없음)") if part == "leg" else L.t("팔이 부러졌습니다! 부목을 대세요 (조준이 흔들리고 손이 느려짐)"))
+
+
+## 막은 소리와 닳음 알림.
+func _feel_block(res: Dictionary) -> void:
+	if res["blocked"] >= BLOCK_SOUND_MIN:
+		Sfx.play_ui("armor_hit" if res["hard"] else "cloth_hit")
+	for id: String in res["worn_out"]:
+		EventBus.notification.emit(L.t("%s: 거의 망가졌습니다. 수리 도구로 고치세요") % ItemDB.get_display_name(id))
+	for id: String in res["broken"]:
+		Sfx.play_ui("armor_break", -4.0)
+		EventBus.notification.emit(L.t("%s: 부서졌습니다") % ItemDB.get_display_name(id))
+
+
+## 강한 공격에 밀려난다(속도를 더한다. 땅에서는 금방 멈춘다).
+func push(impulse: Vector3) -> void:
+	if not stats.dead:
+		velocity += impulse
 
 
 ## 장착한 무기·도구의 [남은 내구도, 최대 내구도](내구도 없는 물건·맨손이면 [-1, 0]).
@@ -477,26 +1033,111 @@ func warmth() -> float:
 	return fs.warmth_at(global_position) if fs != null else 0.0
 
 
+## 둘레 가구의 아늑함(0.5초마다 다시 셈).
+func _update_comfort(delta: float) -> void:
+	_comfort_wait -= delta
+	if _comfort_wait <= 0.0:
+		_comfort_wait = COMFORT_SCAN_SEC
+		refresh_comfort()
+
+
+func refresh_comfort() -> void:
+	var fs := get_tree().get_first_node_in_group("factory_system") as FactorySystem
+	var before := stats.is_home()
+	stats.comfort = fs.comfort_at(global_position, is_sheltered()) if fs != null and not is_mounted() else 0.0
+	if stats.is_home() and not before:
+		EventBus.came_home.emit(stats.comfort)
+
+
+## 서 있는 곳의 기온(°C): 하루 기온·날씨 + 높은 산의 추위 - 찬물.
+func local_temperature() -> float:
+	var g := water.gen_of(self)
+	var cellar: Dictionary = g.basement_at(global_position) if g != null else {}
+	if not cellar.is_empty():  # 지하는 낮밤·날씨와 상관없이 늘 같다
+		return float(cellar["temp_c"])
+	var high := g.cold_at(global_position.x, global_position.z) if g != null else 0.0
+	return WorldTime.ambient_temperature() - high - water.chill()
+
+
+func is_underground() -> bool:
+	var g := water.gen_of(self)
+	return g != null and not g.basement_at(global_position).is_empty()
+
+
+## 젖은 정도 0~1: 물에 빠지면 흠뻑, 비는 옷이 막는 만큼 덜 젖는다.
+func wetness() -> float:
+	if water.wet_left > 0.0:
+		return 1.0
+	return 1.0 - gear.rain_guard() if WorldTime.is_wet() and not is_sheltered() else 0.0
+
+
+## 몸이 느끼는 기온(°C): 서 있는 곳 + 모닥불 + 입은 옷.
+func felt_temperature(wet := 0.0) -> float:
+	return gear.felt_temperature(local_temperature() + warmth(), float(stats.cfg["temperature"]["comfort_low_c"]), wet)
+
+
 ## 머리 위에 막는 것이 있으면 비를 피한다(Phase 4 건축 지붕도 같은 방식으로 인정).
 func is_sheltered() -> bool:
+	if in_cab():
+		return true
 	var from := global_position + Vector3.UP * 1.0
 	var q := PhysicsRayQueryParameters3D.create(from, from + Vector3.UP * 30.0, 1 | 16, [get_rid()])
 	return not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
 func respawn() -> void:
+	get_off()
 	global_position = spawn_position
 	velocity = Vector3.ZERO
 
 
-## 사망 후 부활: 시작 위치에서 수치 초기화. 인벤토리는 유지(Phase 2 기준, 이후 규칙 결정).
+## 쓰러지면 일어날 침대: 마지막으로 놓거나 잔 침대, 그것이 없어졌으면 가장 나중에 놓은 침대. 없으면 null.
+func home_bed_piece() -> StructurePiece:
+	var bs := get_tree().get_first_node_in_group("building_system") as BuildingSystem if is_inside_tree() else null
+	if bs == null:
+		return null
+	var best := bs.get_piece(home_bed)
+	if best != null and best.is_bed():
+		return best
+	best = null
+	for p: StructurePiece in bs.pieces.values():
+		if p.is_bed() and (best == null or p.piece_id > best.piece_id):
+			best = p
+	return best
+
+
+## 쓰러진 뒤 일어나는 자리(침대 위, 침대가 없으면 처음 시작한 곳).
+func wake_point() -> Vector3:
+	var bed := home_bed_piece()
+	return bed.global_position + Vector3.UP * (MachineDB.size_of(bed.type).y + 0.3) if bed != null else spawn_position
+
+
+## 사망 후 부활: 침대(없으면 시작 위치)에서 지친 채로 깨어난다(SurvivalStats.revive). 인벤토리는 유지(Phase 2 기준, 이후 규칙 결정).
 func respawn_after_death() -> void:
-	stats.reset()
+	stats.revive()
 	respawn()
+	global_position = wake_point()
+	_clear_waking_place()
 	EventBus.player_respawned.emit()
 
 
+## 깨어나는 자리에 있던 떠도는 좀비와 짐승이 일어나자마자 다시 쓰러뜨리는 일이 되풀이되지 않게 물린다.
+## 습격으로 온 좀비는 기지를 노리는 것이므로 그대로 둔다.
+func _clear_waking_place() -> void:
+	var raid := get_tree().get_first_node_in_group("raid_director") as RaidDirector
+	var spawner := get_tree().get_first_node_in_group("zombie_spawner") as ZombieSpawner
+	if spawner != null and (raid == null or not raid.active):
+		for z in spawner.get_active():
+			if not z.is_dead() and z.global_position.distance_to(global_position) < WAKE_CLEAR_ZOMBIES:
+				z.deactivate()
+	for a: Animal in Animal.everyone.duplicate():
+		if a.global_position.distance_to(global_position) < WAKE_CLEAR_ANIMALS:
+			a.back_off(global_position, WAKE_SHY_SEC)
+
+
 func _on_died() -> void:
+	if mount != null or driving != null:
+		get_off()
 	is_sprinting = false
 	cancel_reload()
 	EventBus.player_died.emit()
@@ -508,83 +1149,27 @@ func _on_inventory_changed() -> void:
 	EventBus.inventory_changed.emit(inventory)
 
 
-func _update_weapon_view() -> void:
-	if weapon_view == null:
-		return
-	if _weapon_tween != null:
-		_weapon_tween.kill()
-	_weapon_swing = 0.0
-	_weapon_kick = 0.0
-	var view: Variant = ModelLibrary.held_view(equipped_id) if not equipped_id.is_empty() else null
-	_weapon_rest = view if view is Transform3D else _weapon_base
-	_apply_weapon_pose()
-	weapon_view.visible = not equipped_id.is_empty()
-	if _weapon_box_mesh == null:
-		_weapon_box_mesh = weapon_view.mesh
-	for c in weapon_view.get_children():
-		if c.name.begins_with("Held"):
-			c.free()
-	if not weapon_view.visible:
-		return
-	var parts := ModelLibrary.held_parts(equipped_id)
-	if parts.is_empty():
-		# 모델이 없는 물건은 색칠한 막대로 표시
-		weapon_view.mesh = _weapon_box_mesh
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = ItemDB.get_color(equipped_id)
-		weapon_view.material_override = mat
-		return
-	weapon_view.mesh = null
-	weapon_view.material_override = null
-	for i in parts.size():
-		var mi := MeshInstance3D.new()
-		mi.name = "Held%d" % i
-		mi.mesh = parts[i]["mesh"]
-		mi.material_override = parts[i].get("material")
-		mi.transform = parts[i]["xform"]
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		weapon_view.add_child(mi)
-
-
-func _play_swing() -> void:
-	if weapon_view == null or not weapon_view.visible:
-		return
-	if _weapon_tween != null:
-		_weapon_tween.kill()
-	_weapon_kick = 0.0
-	_weapon_swing = 0.0
-	_weapon_tween = create_tween()
-	_weapon_tween.tween_property(self, "_weapon_swing", -1.1, 0.08)
-	_weapon_tween.tween_property(self, "_weapon_swing", 0.0, 0.18)
-	_weapon_tween.finished.connect(_apply_weapon_pose)
-
-
-## 사격 반동: 뒤로 밀리고 총구가 들렸다가 돌아온다.
-func _play_recoil(amount: float) -> void:
-	if weapon_view == null or not weapon_view.visible:
-		return
-	if _weapon_tween != null:
-		_weapon_tween.kill()
-	_weapon_swing = 0.0
-	_weapon_kick = 1.0
-	_weapon_kick_amount = amount
-	_apply_weapon_pose()
-	_weapon_tween = create_tween()
-	_weapon_tween.tween_property(self, "_weapon_kick", 0.0, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	_weapon_tween.finished.connect(_apply_weapon_pose)
+func _on_gear_changed() -> void:
+	view_model.set_look(gear.look())
+	EventBus.gear_changed.emit(gear)
 
 
 func _update_focus() -> void:
 	var target: Object = null
-	if interact_ray.is_colliding():
+	var free := mount == null and not in_cab()
+	if free and interact_ray.is_colliding():
 		var c := interact_ray.get_collider()
 		if c != null and c.has_method("interact") and c.has_method("get_interaction_prompt"):
 			if not c.has_method("can_interact") or c.can_interact():
 				target = c
-	var prev := get_focused()
-	if target != prev or (_focused != null and prev == null):
+	if target == null and free and driving == null and not water.swimming and water.look(self, get_eye_position(), get_aim_direction()):
+		target = water
+	# 같은 대상이라도 문구가 바뀌면 다시 알린다(남은 양, 바꿔 든 도구)
+	var text: String = target.get_interaction_prompt() if target != null else ""
+	if target != get_focused() or text != _focus_text:
 		_focused = target
-		EventBus.interaction_focus_changed.emit(target.get_interaction_prompt() if target != null else "")
+		_focus_text = text
+		EventBus.interaction_focus_changed.emit(text)
 
 
 # --- 저장 ---
@@ -600,20 +1185,28 @@ func save_state() -> Dictionary:
 		"pitch": head.rotation.x,
 		"inventory": inventory.to_dict(),
 		"stats": stats.to_dict(),
+		"gear": gear.to_dict(),
 		"equipped": equipped_id,
 		"gun_mag": gun_mag.duplicate(),
+		"arrow": arrow_id,
+		"light": flashlight.on,
 		"tech": tech.to_dict(),
 		"objectives": objectives.to_dict(),
+		"build_tools": true,
+		"home_bed": home_bed,
 	}
 
 
 func load_state(data: Dictionary) -> void:
+	get_off()
 	var pos: Variant = data.get("position")
 	if typeof(pos) == TYPE_ARRAY and pos.size() == 3:
 		global_position = Vector3(float(pos[0]), float(pos[1]), float(pos[2]))
 	rotation.y = float(data.get("yaw", rotation.y))
 	head.rotation.x = clampf(float(data.get("pitch", 0.0)), -PITCH_LIMIT, PITCH_LIMIT)
 	velocity = Vector3.ZERO
+	objectives.active = false  # 아래에서 물건을 되돌리는 동안 하던 판의 목표가 이루어진 것으로 치지 않게
+	home_bed = int(data.get("home_bed", 0))
 	if typeof(data.get("inventory")) == TYPE_DICTIONARY:
 		var dropped := inventory.from_dict(data["inventory"])
 		if dropped > 0:
@@ -622,6 +1215,7 @@ func load_state(data: Dictionary) -> void:
 		stats.from_dict(data["stats"])
 	else:
 		stats.reset()
+	gear.from_dict(data.get("gear"))  # 없으면(예전 세이브) 아무것도 안 입음
 	tech.from_dict(data.get("tech"))  # 없으면(예전 세이브) 모두 해금
 	objectives.from_dict(data.get("objectives"))  # 없으면 안내 없음
 	gun_mag = {}
@@ -631,6 +1225,14 @@ func load_state(data: Dictionary) -> void:
 			var g := ItemDB.get_gun(id)
 			if not g.is_empty():
 				gun_mag[id] = clampi(int(mags[id]), 0, int(g["magazine"]))
+	arrow_id = str(data.get("arrow", ""))
+	flashlight.switch(bool(data.get("light", false)) and flashlight.owned())
+	if not data.has("build_tools"):
+		# v0.32까지는 건축에 도구가 필요 없었다: 예전 저장에는 설계도와 망치를 넣어 준다
+		for tool: String in ["plan", "hammer"]:
+			var tool_id := ItemDB.find_build_tool(tool)
+			if inventory.count_item(tool_id) == 0:
+				inventory.add_item(tool_id, 1)
 	cancel_reload()
 	var eq := str(data.get("equipped", ""))
 	set_equipped(eq if inventory.count_item(eq) > 0 else "")

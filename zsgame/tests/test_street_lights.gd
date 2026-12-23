@@ -1,7 +1,7 @@
 extends TestCase
 ## 가로등 밤 불빛(v0.17): 상태(고장·켜짐·깜빡임), 전구 갓 발광, 가까운 가로등만 실제 빛.
 
-const X0 := Vector2i(0, 0)  # 첫 마을이 있는 X 도로
+const X0 := Vector2i(IslandRoads.AXIS, 0)  # 첫 마을이 있는 X 도로
 
 
 ## MultiMesh 사용자 값(갓 밝기)은 렌더링 서버에 저장된다. --headless(가짜 렌더링 서버)에선 읽으면 늘 0이라

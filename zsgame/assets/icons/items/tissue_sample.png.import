@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://wix63m07l7kg"
+path="res://.godot/imported/tissue_sample.png-c29cc1ad4fe913c0a6464dc8671ba837.image"
+
+[deps]
+
+source_file="res://assets/icons/items/tissue_sample.png"
+dest_files=["res://.godot/imported/tissue_sample.png-c29cc1ad4fe913c0a6464dc8671ba837.image"]
+
+[params]
+

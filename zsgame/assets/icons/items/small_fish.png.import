@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://d0q5m0ymp6ekn"
+path="res://.godot/imported/small_fish.png-59329459112a12ab6a0f2edae3ea26f9.image"
+
+[deps]
+
+source_file="res://assets/icons/items/small_fish.png"
+dest_files=["res://.godot/imported/small_fish.png-59329459112a12ab6a0f2edae3ea26f9.image"]
+
+[params]
+

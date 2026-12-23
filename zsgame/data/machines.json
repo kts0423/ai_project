@@ -2,6 +2,7 @@
 	"version": 1,
 	"conveyor": {
 		"name": "컨베이어",
+		"desc": "출발 기계에서 도착 기계로 물건을 나름 (3m에 고철 2)",
 		"max_length": 24.0,
 		"speed": 1.5,
 		"spacing": 0.5,
@@ -11,64 +12,172 @@
 	},
 	"machines": {
 		"generator": {
-			"name": "발전기", "size": [1.8, 1.3, 1.2], "color": "#6e5a3c",
+			"name": "발전기", "desc": "나무를 태워 전기를 만듦", "size": [1.8, 1.3, 1.2], "color": "#6e5a3c",
 			"power_out": 100, "fuel": {"wood": 30.0}, "buffer": 50
 		},
 		"solar_panel": {
-			"name": "태양광 패널", "size": [1.8, 1.3, 1.8], "color": "#2f4a6b",
+			"name": "태양광 패널", "desc": "낮에 햇빛으로 전기를 만듦", "size": [1.8, 1.3, 1.8], "color": "#2f4a6b",
 			"power_out": 20, "solar": true
 		},
+		"wind_turbine": {
+			"name": "풍력 발전기", "desc": "바람으로 전기를 만듦. 밤에도 돌고 폭풍과 높은 곳에서 셈", "size": [0.5, 6.9, 0.5], "color": "#9aa3a8",
+			"power_out": 50, "wind": true, "wire_y": 1.3
+		},
+		"grid_box": {
+			"name": "전력 인입함",
+			"desc": "발전소가 도는 동안 도로 밑 전선에서 전기를 끌어옴. 도로에서 25m 안에 설치",
+			"size": [0.9, 1.7, 0.5],
+			"color": "#77806f",
+			"power_out": 120,
+			"grid": {"range": 25.0}
+		},
+		"battery": {
+			"name": "배터리", "desc": "햇빛과 바람에서 남은 전기를 모았다가 모자랄 때 씀", "size": [1.0, 0.85, 0.6], "color": "#3b4148",
+			"battery": {"capacity": 6000, "rate": 60}
+		},
+		"light": {
+			"name": "전등", "desc": "어두워지면 저절로 켜지는 등", "size": [0.3, 2.3, 0.3], "color": "#8a9298",
+			"power_in": 5, "light": {"range": 11.0, "energy": 2.2}, "comfort": 4, "wire_y": 2.0
+		},
+		"door_opener": {
+			"name": "자동문 장치", "desc": "가까운 문을 사람이 오면 열고 지나가면 닫음", "size": [0.3, 1.25, 0.24], "color": "#d29e33",
+			"power_in": 5, "door_opener": {"reach": 2.8, "sense": 2.6, "close_after": 1.0}, "min_power": 0.5
+		},
 		"power_pole": {
-			"name": "전선주", "size": [0.3, 4.0, 0.3], "color": "#6b5136",
+			"coat": "timber", "name": "전선주", "desc": "떨어진 기계까지 전기를 이음", "size": [0.3, 4.0, 0.3], "color": "#6b5136",
 			"link_range": 12.0
 		},
 		"drill": {
-			"name": "채굴기", "size": [1.6, 2.2, 1.6], "color": "#8a6d1f",
+			"name": "채굴기", "desc": "전기로 땅에서 돌과 고철을 캐냄", "size": [1.6, 2.2, 1.6], "color": "#7f6c3c",
 			"power_in": 20, "cycle": 6.0, "produce": {"stone": 1}, "bonus_every": 4, "bonus": {"scrap_metal": 1},
 			"buffer": 50, "ground_only": true
 		},
+		"ore_drill": {
+			"name": "광맥 채굴기", "desc": "전기로 가까운 철이나 유황 광맥의 깊은 곳에서 광석을 캠", "size": [1.7, 2.6, 1.7], "color": "#7f6c3c",
+			"power_in": 45, "cycle": 10.0, "produce": {"iron_ore": 1}, "vein": {"range": 7.0, "kinds": {"iron": "iron_ore", "sulfur": "sulfur_ore"}},
+			"buffer": 60, "ground_only": true
+		},
+		"stove": {
+			"paint": true, "name": "전기 조리기", "desc": "연료 없이 전기로 물을 끓이고 음식을 익힘", "size": [0.9, 1.0, 0.7], "color": "#9aa09c",
+			"power_in": 20, "station": "campfire", "craft_speed": 1.5, "buffer": 20
+		},
+		"storage_big": {
+			"paint": true, "name": "큰 보관함", "desc": "물건 900개를 넣는 철제 보관함", "size": [2.2, 1.5, 1.0], "color": "#56615c",
+			"capacity": 900
+		},
+		"logger": {
+			"name": "자동 벌목기", "desc": "전기로 둘레 나무의 가지를 베어 모음. 나무가 많은 곳일수록 빠름", "size": [1.4, 2.3, 1.4], "color": "#8a5a2b",
+			"power_in": 22, "cycle": 6.0, "produce": {"wood": 1}, "trees": {"range": 12.0, "full": 8}, "buffer": 50, "ground_only": true
+		},
+		"pump": {
+			"name": "양수기", "desc": "전기로 가까운 강에서 물을 길어 올림", "size": [1.1, 1.2, 1.1], "color": "#3f6f8a",
+			"power_in": 12, "cycle": 10.0, "produce": {"river_water": 1}, "river": {"range": 5.0}, "buffer": 20
+		},
+		"purifier": {
+			"name": "정수기", "desc": "전기와 숯으로 빗물이나 강물을 깨끗한 물로 만듦", "size": [1.2, 1.7, 0.9], "color": "#6f8f9f",
+			"power_in": 15, "station": "purifier", "buffer": 20
+		},
 		"smelter": {
-			"name": "제련기", "size": [1.6, 1.8, 1.6], "color": "#7d6a5e",
+			"name": "제련기", "desc": "전기로 고철과 광석을 녹임", "size": [1.6, 1.8, 1.6], "color": "#6e655c",
 			"power_in": 25, "station": "smelter", "buffer": 50
 		},
 		"assembler": {
-			"name": "자동 제작기", "size": [2.0, 1.6, 2.0], "color": "#4f6b5a",
+			"name": "자동 제작기", "desc": "전기로 정한 물건을 스스로 만듦", "size": [2.0, 1.6, 2.0], "color": "#59675d",
 			"power_in": 30, "station": "assembler", "hand_recipes": true, "buffer": 50
 		},
 		"storage": {
-			"name": "보관함", "size": [1.4, 1.0, 0.9], "color": "#7a5a35",
+			"paint": true, "coat": "timber", "name": "보관함", "desc": "물건을 넣어 두는 상자", "size": [1.4, 1.0, 0.9], "color": "#7a5a35",
 			"capacity": 300
 		},
+		"caretaker": {
+			"coat": "timber", "name": "기지 관리함", "desc": "넣어 둔 재료로 둘레의 부서진 건축물을 저절로 고침", "size": [1.1, 1.5, 0.55], "color": "#6d5233",
+			"capacity": 400, "accept_items": ["wood", "stone", "scrap_metal", "metal_plate", "cloth", "gear", "circuit", "copper_wire", "sulfur"],
+			"caretaker": {"radius": 18.0, "rate": 0.04, "quiet": 20.0}
+		},
 		"turret": {
-			"name": "자동 포탑", "size": [1.0, 1.5, 1.0], "color": "#59626b",
+			"name": "자동 포탑", "desc": "가까운 좀비를 쏨. 탄약과 전기 필요", "size": [1.0, 1.5, 1.0], "color": "#5d6262",
 			"power_in": 15, "ammo": "ammo", "buffer": 100,
 			"range": 20.0, "damage": 22.0, "interval": 0.5, "noise": 14.0, "min_power": 0.5
 		},
+		"electric_fence": {
+			"coat": "timber", "name": "전기 울타리", "desc": "닿은 좀비를 감전시키고 잠깐 멈추게 함", "size": [2.4, 1.5, 0.2], "color": "#6b4f33",
+			"power_in": 8, "fence": {"damage": 14.0, "every": 0.8, "stun": 0.45}, "min_power": 0.5
+		},
+		"sensor": {
+			"name": "감지 센서", "desc": "다가온 좀비를 느껴 경보기와 전기 울타리를 켬", "size": [0.3, 1.3, 0.3], "color": "#5c6b5c",
+			"power_in": 3, "sensor": {"range": 16.0}, "min_power": 0.5
+		},
+		"alarm": {
+			"name": "경보기", "desc": "센서가 좀비를 느끼면 방향을 알리고 울림", "size": [0.4, 2.4, 0.4], "color": "#80291f",
+			"power_in": 6, "alarm": {"noise": 24.0}, "min_power": 0.5, "wire_y": 1.6
+		},
+		"sorter": {
+			"name": "자원 분류기", "desc": "들어온 물건을 컨베이어마다 정한 종류로 나눠 보냄", "size": [1.2, 1.2, 1.2], "color": "#54737f",
+			"power_in": 5, "sorter": true, "buffer": 10
+		},
 		"workbench": {
-			"name": "작업대", "size": [1.1, 0.95, 1.0], "color": "#7a5a35",
-			"workbench": true
+			"name": "작업대", "desc": "가까이에서 새 기술을 연구하는 곳", "size": [1.1, 0.95, 1.0], "color": "#7a5a35",
+			"workbench": 1, "next": {"type": "workbench_2", "cost": {"gear": 4, "metal_plate": 10, "wood": 30}}
+		},
+		"workbench_2": {
+			"name": "정비 작업대", "desc": "2단계 작업대. 전기와 화약, 자동화를 연구하는 곳", "size": [1.1, 0.95, 1.0], "color": "#7a5a35",
+			"workbench": 2, "next": {"type": "workbench_3", "cost": {"circuit": 4, "gear": 4, "copper_wire": 4, "metal_plate": 20}}
+		},
+		"workbench_3": {
+			"name": "정밀 작업대", "desc": "3단계 작업대. 가장 앞선 기술을 연구하는 곳", "size": [1.1, 0.95, 1.0], "color": "#7a5a35",
+			"workbench": 3
 		},
 		"campfire": {
-			"name": "모닥불", "size": [1.2, 0.45, 1.2], "color": "#4a3c30",
+			"name": "모닥불", "desc": "나무를 태워 몸을 녹이고 음식을 익힘", "size": [1.2, 0.45, 1.2], "color": "#4a3c30",
 			"station": "campfire", "fuel": {"wood": 40.0}, "buffer": 20,
-			"warmth_radius": 5.0, "warmth_c": 18.0
+			"warmth_radius": 5.0, "warmth_c": 18.0, "comfort": 6
+		},
+		"furnace": {
+			"name": "돌 화로", "desc": "나무나 숯을 태워 광석을 녹임. 전기 없이 되지만 제련기보다 느림", "size": [1.4, 1.7, 1.4], "color": "#77736b",
+			"station": "smelter", "fuel": {"wood": 20.0, "charcoal": 45.0}, "craft_speed": 0.6, "buffer": 50,
+			"warmth_radius": 3.5, "warmth_c": 12.0
 		},
 		"radio": {
-			"name": "무전기", "size": [1.2, 1.1, 0.8], "color": "#4a5a4e",
+			"name": "무전기", "desc": "구조를 요청해 탈출함", "size": [1.2, 1.1, 0.8], "color": "#4a5a4e",
 			"power_in": 40, "radio": true, "min_power": 0.9
 		},
 		"rain_collector": {
-			"name": "빗물 받이", "size": [0.75, 1.05, 0.75], "color": "#6b5a45",
+			"name": "빗물 받이", "desc": "비가 올 때 물을 모음", "size": [0.75, 1.05, 0.75], "color": "#6b5a45",
 			"rain": {"item": "rain_water", "sec_per_item": 40.0}, "buffer": 10
 		},
 		"garden": {
-			"name": "텃밭", "size": [2.0, 0.35, 2.0], "color": "#6b4f33", "ground_only": true,
+			"coat": "timber", "name": "텃밭", "desc": "물을 주면 감자가 자람", "size": [2.0, 0.35, 2.0], "color": "#6b4f33", "ground_only": true,
 			"garden": {"seed": "potato", "seed_count": 1, "yield": 4, "grow_sec": 720.0,
-				"water": {"rain_water": 360.0, "boiled_water": 360.0, "water_bottle": 360.0}, "water_max": 720.0},
+				"water": {"rain_water": 360.0, "river_water": 360.0, "boiled_water": 360.0, "water_bottle": 360.0}, "water_max": 720.0},
 			"buffer": 20
 		},
+		"chair": {
+			"paint": true, "coat": "timber", "name": "의자", "desc": "앉아 쉬는 자리", "size": [0.55, 0.95, 0.55], "color": "#7a5a35", "decor": true, "comfort": 10
+		},
+		"table": {
+			"paint": true, "coat": "timber", "name": "탁자", "desc": "밥 먹고 지도를 펴는 자리", "size": [1.5, 0.78, 0.9], "color": "#7a5a35", "decor": true, "comfort": 10
+		},
+		"rug": {
+			"paint": true, "coat": "cloth", "name": "양탄자", "desc": "바닥에 까는 천. 위에 가구를 놓을 수 있음", "size": [2.2, 0.03, 1.5], "color": "#7d3b34", "decor": true, "flat": true, "comfort": 10
+		},
+		"shelf": {
+			"paint": true, "coat": "timber", "name": "선반장", "desc": "물건 150개를 올려 두는 선반", "size": [1.4, 1.9, 0.42], "color": "#7a5a35", "capacity": 150, "comfort": 8
+		},
+		"planter": {
+			"paint": true, "name": "화분", "desc": "푸른 잎이 있는 화분", "size": [0.5, 0.9, 0.5], "color": "#8a5a3c", "decor": true, "comfort": 6
+		},
+		"lantern": {
+			"name": "촛대", "desc": "전기 없이 어두워지면 켜지는 촛불", "size": [0.4, 1.35, 0.4], "color": "#3a3632", "decor": true, "light": {"range": 6.5, "energy": 1.3}, "comfort": 8
+		},
+		"sofa": {
+			"paint": true, "coat": "cloth", "name": "소파", "desc": "가죽과 천을 씌운 긴 의자", "size": [1.95, 0.85, 0.85], "color": "#6b5038", "decor": true, "comfort": 14
+		},
+		"fireplace": {
+			"name": "벽난로", "desc": "집 안을 데우고 음식도 익히는 돌 난로", "size": [1.5, 1.35, 0.7], "color": "#77736b",
+			"station": "campfire", "fuel": {"wood": 60.0, "charcoal": 90.0}, "buffer": 30, "warmth_radius": 7.0, "warmth_c": 20.0, "comfort": 20
+		},
 		"bed": {
-			"name": "침대",
+			"paint": true, "coat": "timber", "comfort": 10, "name": "침대", "desc": "자면서 피로를 풂",
 			"size": [1.1, 0.5, 2.1],
 			"color": "#6b4f33",
 			"bed": true

@@ -10,9 +10,14 @@ const PERSIST_KEY := "chunks"
 @export var update_interval := 0.25
 
 var gen: TerrainGen
+## 먼 산과 바다(섬 월드만 그림)
+var horizon := Horizon.new()
 var cfg: Dictionary
 var chunks: Dictionary = {}  # Vector2i -> TerrainChunk
 var states: Dictionary = {}  # "cx,cz" -> {resource_id: state}
+## 월드가 흘러간 시간(초). 내려간 청크의 자원도 그동안 다시 자란 것으로 친다.
+var clock := 0.0
+var _left_at: Dictionary = {}  # "cx,cz" -> 내릴 때의 clock
 var _pending: Dictionary = {}  # Vector2i -> true (생성 대기·진행 중)
 var _results: Dictionary = {}  # Vector2i -> data
 ## 청크 완성을 여러 프레임으로 나눈다(길찾기 원본은 작업 스레드, 지면 충돌·굽기 시작은 다음 프레임들). false = v0.25까지 방식(비교 측정용).
@@ -44,7 +49,7 @@ var _grass_level := -1
 var _grass_queue: Array = []  # [Vector2i, grass_src] (작업 스레드)
 var _grass_results: Dictionary = {}  # Vector2i -> 칸 배열
 ## 청크 사각형이 플레이어에서 이 거리(m) 안이면 풀을 만들고, GRASS_FAR보다 멀어지면 내린다(먼 청크는 풀이 안 보임).
-const GRASS_NEAR := Grass.TILE_RANGE + 10.0
+const GRASS_NEAR := Grass.MAX_RANGE + Grass.TILE * 0.75 + 4.0
 const GRASS_FAR := GRASS_NEAR + 40.0
 
 ## 건축물이 바뀐 뒤 길찾기 메시를 다시 굽기까지 기다리는 시간(초)
@@ -57,7 +62,10 @@ func _ready() -> void:
 	cfg = DataFiles.load_dict("res://data/world.json")["terrain"]
 	view_radius = int(Settings.get_value("view_radius"))
 	Settings.changed.connect(_on_settings_changed)
-	gen = TerrainGen.new(cfg)
+	var start := SaveSystem.take_start_world()
+	gen = TerrainGen.new(cfg, {}, start[0] if start[0] > 0 else TerrainGen.LATEST_WORLD, start[1])
+	add_child(horizon)
+	horizon.setup(gen)
 	_nav_template = NavigationMesh.new()
 	_nav_template.agent_radius = 0.5
 	_nav_template.agent_max_slope = 40.0
@@ -66,7 +74,10 @@ func _ready() -> void:
 	_nav_template.edge_max_error = 1.0
 	EventBus.structure_nav_changed.connect(_on_structure_nav_changed)
 	_grass_level = int(Settings.get_value("grass"))
+	Grass.set_level(_grass_level)
 	Grass.warm_up(self)
+	for kind: String in OreMesh.LOOK:  # 광맥 모양(약 20ms씩)을 걷는 중이 아니라 시작할 때 만들어 둔다
+		ResourceNode.visual_variants(kind)
 	# 지형 계산 전용 스레드 하나(작업 순서가 예측 가능하고 엔진 작업 풀과 섞이지 않음)
 	_thread = Thread.new()
 	_thread.start(_worker_loop)
@@ -138,6 +149,11 @@ func load_around_now(pos: Vector3, radius: int = 1) -> void:
 				(chunks[c] as TerrainChunk).start_nav_bake()
 
 
+## pos가 든 청크. 아직 없으면 null.
+func chunk_at(pos: Vector3) -> TerrainChunk:
+	return chunks.get(gen.chunk_of(pos)) as TerrainChunk
+
+
 func wanted_chunks(pos: Vector3) -> Array[Vector2i]:
 	var center := gen.chunk_of(pos)
 	var out: Array[Vector2i] = []
@@ -150,6 +166,7 @@ func wanted_chunks(pos: Vector3) -> Array[Vector2i]:
 
 
 func _physics_process(delta: float) -> void:
+	clock += delta
 	_process_nav_dirty(delta)
 	_process_grass_dirty()
 	_left -= delta
@@ -199,7 +216,7 @@ func _finish_grass() -> void:
 	var chunk: TerrainChunk = chunks.get(done)
 	if chunk != null and chunk.grass_state == TerrainChunk.GRASS_REQUESTED:
 		var t0 := Time.get_ticks_usec() if TerrainChunk.profile else 0
-		chunk.build_grass(tiles, structure_boxes_for(done))
+		chunk.build_grass(tiles, structure_solids_for(done))
 		if TerrainChunk.profile:
 			TerrainChunk.prof_add("TOTAL_grass", Time.get_ticks_usec() - t0)
 
@@ -208,7 +225,7 @@ func _finish_grass() -> void:
 func build_grass_now(c: Vector2i) -> void:
 	var chunk: TerrainChunk = chunks.get(c)
 	if chunk != null and chunk.grass_state != TerrainChunk.GRASS_BUILT and not chunk.grass_src.is_empty():
-		chunk.build_grass(Grass.place(gen, c.x, c.y, chunk.grass_src), structure_boxes_for(c))
+		chunk.build_grass(Grass.place(gen, c.x, c.y, chunk.grass_src), structure_solids_for(c))
 
 
 ## 플레이어(XZ)에서 청크 사각형까지 수평 거리(안이면 0).
@@ -261,6 +278,11 @@ func _finish_one() -> bool:
 			_collision_queue.pop_front()
 			continue
 		var t1 := Time.get_ticks_usec() if TerrainChunk.profile else 0
+		if ch.has_pending_buildings():
+			ch.build_late()
+			if TerrainChunk.profile:
+				TerrainChunk.prof_add("TOTAL_late_building", Time.get_ticks_usec() - t1)
+			return true
 		if ch.has_pending_collision():
 			ch.build_ground_collision()
 			if TerrainChunk.profile:
@@ -301,13 +323,51 @@ func _instantiate(data: Dictionary, defer_collision := false) -> TerrainChunk:
 	var chunk := TerrainChunk.new()
 	chunk.defer_collision = defer_collision
 	chunk.set_meta("chunk_size", gen.chunk_size)
-	chunk.setup(data, gen, states.get(key(c), {}), _nav_template, structure_boxes_for(c))
+	var regrown := _catch_up(key(c))
+	chunk.setup(data, gen, states.get(key(c), {}), _nav_template, structure_solids_for(c))
 	chunk._pt("")
 	add_child(chunk)
 	chunk._pt("enter_tree")
 	chunks[c] = chunk
+	for r in chunk.resources:
+		r.hide_if_built_over()
+		if regrown.has(r.node_id) and r.is_built_over():
+			r.set_remaining(0)
+			r.respawn_left = float(HarvestDB.cfg()["respawn_retry"])
 	loaded_count_total += 1
+	horizon.mark_dirty()
 	return chunk
+
+
+## 내려가 있던 시간만큼 그 청크 자원의 다시 생기는 시간을 보낸다. 다 지난 것은 저장 상태에서 지우고(= 새것) 그 id들을 돌려준다.
+func _catch_up(k: String) -> PackedStringArray:
+	var regrown: PackedStringArray = []
+	if not states.has(k):
+		_left_at.erase(k)
+		return regrown
+	var passed := clock - float(_left_at.get(k, clock))
+	_left_at[k] = clock
+	if passed <= 0.0:
+		return regrown
+	var st: Dictionary = states[k]
+	for id: String in st.keys():
+		var e: Dictionary = st[id]
+		if e.has("respawn_left") and int(e.get("remaining", 0)) <= 0:
+			e["respawn_left"] = float(e["respawn_left"]) - passed
+			if float(e["respawn_left"]) <= 0.0:
+				st.erase(id)
+				regrown.append(id)
+	if st.is_empty():
+		states.erase(k)
+	return regrown
+
+
+## 잠처럼 시간을 건너뛸 때: 올라와 있는 자원과 내려간 청크 모두 seconds만큼 보낸다.
+func skip_time(seconds: float) -> void:
+	clock += seconds
+	for c: Vector2i in chunks:
+		for r: ResourceNode in chunks[c].resources:
+			r.skip_time(seconds)
 
 
 func unload(c: Vector2i) -> void:
@@ -319,7 +379,9 @@ func unload(c: Vector2i) -> void:
 		states.erase(key(c))
 	else:
 		states[key(c)] = st
+		_left_at[key(c)] = clock
 	chunks.erase(c)
+	horizon.mark_dirty()
 	_nav_dirty.erase(c)
 	_grass_dirty.erase(c)
 	remove_child(chunk)
@@ -361,7 +423,7 @@ func free_pending_now() -> void:
 ## 서 있는 칸이 있고 지면 충돌까지 만들어졌는가.
 func is_ready_around(pos: Vector3) -> bool:
 	var ch: TerrainChunk = chunks.get(gen.chunk_of(pos))
-	return ch != null and not ch.has_pending_collision()
+	return ch != null and not ch.has_pending_collision() and not ch.has_pending_buildings()
 
 
 func get_persist_key() -> String:
@@ -369,6 +431,8 @@ func get_persist_key() -> String:
 
 
 func save_state() -> Dictionary:
+	for k: String in states.keys():
+		_catch_up(k)
 	var all := states.duplicate(true)
 	for c: Vector2i in chunks:
 		var st: Dictionary = chunks[c].collect_states()
@@ -383,13 +447,18 @@ func load_state(d: Dictionary) -> void:
 	# 도로·마을이 생기기 전(v0.14까지) 저장은 "world"가 없다 → 그때 지형 그대로(판 1) 다시 만든다.
 	# 그래야 예전에 지은 기지 밑으로 도로가 지나가거나 땅 높이가 바뀌지 않는다.
 	var v := int(d.get("world", 1))
-	if v != gen.world_version:
-		rebuild_world(v)
+	var s_seed := int(d.get("seed", gen.seed_value)) if v >= 3 else -1
+	if v != gen.world_version or (v >= 3 and s_seed != gen.seed_value):
+		rebuild_world(v, s_seed)
 	var s: Variant = d.get("states", {})
 	states = s if typeof(s) == TYPE_DICTIONARY else {}
+	_left_at.clear()
+	for k: String in states:
+		_left_at[k] = clock
 	# 불러온 상태를 지금 올라와 있는 청크에도 적용
 	for c: Vector2i in chunks:
 		var st: Dictionary = states.get(key(c), {})
+		chunks[c]._late_states = st
 		for r: ResourceNode in chunks[c].resources:
 			if st.has(r.node_id):
 				r.load_state(st[r.node_id])
@@ -400,15 +469,16 @@ func load_state(d: Dictionary) -> void:
 
 
 ## 월드 판을 바꿔 지형 생성기를 새로 만들고, 올라와 있던 청크를 모두 내린다(상태는 불러온 저장이 대신함).
-func rebuild_world(version: int) -> void:
+func rebuild_world(version: int, island_seed := -1) -> void:
 	_mutex.lock()
 	_queue.clear()
 	_results.clear()
 	_collision_queue.clear()
 	_grass_queue.clear()
 	_grass_results.clear()
-	gen = TerrainGen.new(cfg, {}, version)
+	gen = TerrainGen.new(cfg, {}, version, island_seed)
 	_mutex.unlock()
+	horizon.setup(gen)
 	_pending.clear()
 	_nav_dirty.clear()
 	_grass_dirty.clear()
@@ -421,8 +491,8 @@ func rebuild_world(version: int) -> void:
 
 # ---------------------------------------------------------------- 건축물 → 길찾기
 
-## 청크 c의 굽기 범위(경계 여유 포함)에 걸친 건축물 상자들 [{size, xform(청크 기준), walkable}].
-func structure_boxes_for(c: Vector2i) -> Array:
+## 청크 c의 굽기 범위(경계 여유 포함)에 걸친 건축물 덩어리들 [{verts(청크 기준), n, walkable}](PieceShapes 형식).
+func structure_solids_for(c: Vector2i) -> Array:
 	var out: Array = []
 	if not is_inside_tree():
 		return out
@@ -434,8 +504,8 @@ func structure_boxes_for(c: Vector2i) -> Array:
 		if piece == null or piece.is_queued_for_deletion() or not piece.nav_rect().intersects(rect):
 			continue
 		var walkable := piece.is_nav_walkable()
-		for b: Dictionary in piece.nav_boxes():
-			out.append({"size": b["size"], "xform": to_local * (b["xform"] as Transform3D), "walkable": walkable})
+		for b: Dictionary in piece.nav_solids():
+			out.append({"verts": to_local * (b["verts"] as PackedVector3Array), "n": b["n"], "walkable": walkable})
 	return out
 
 
@@ -451,6 +521,9 @@ func _on_structure_nav_changed(area: Rect2) -> void:
 		if all or _nav_rect(c).intersects(area):
 			_nav_dirty[c] = NAV_REBAKE_DELAY
 			_grass_dirty[c] = true
+			if all:  # 불러온 건물 자리에 새로 생긴 광맥이 겹치면 숨긴다
+				for r: ResourceNode in chunks[c].resources:
+					r.hide_if_built_over()
 
 
 ## 건축물이 바뀐 청크의 풀 가림을 다시 계산한다(한 프레임에 여러 번 바뀌어도 한 번만).
@@ -460,7 +533,7 @@ func _process_grass_dirty() -> void:
 	for c: Vector2i in _grass_dirty:
 		var chunk: TerrainChunk = chunks.get(c)
 		if chunk != null:
-			chunk.update_grass_cover(structure_boxes_for(c))
+			chunk.update_grass_cover(structure_solids_for(c))
 	_grass_dirty.clear()
 
 
@@ -476,7 +549,7 @@ func _process_nav_dirty(delta: float) -> void:
 			_nav_dirty[c] = left
 			continue
 		_nav_dirty.erase(c)
-		chunk.rebake_nav(structure_boxes_for(c))
+		chunk.rebake_nav(structure_solids_for(c))
 
 
 ## 다시 굽기를 기다리거나, 구운 메시가 아직 길찾기 서버 지역에 들어가지 않은 청크가 있는지(시험용).
@@ -495,5 +568,6 @@ func _on_settings_changed() -> void:
 	var level := int(Settings.get_value("grass"))
 	if level != _grass_level:
 		_grass_level = level
+		Grass.set_level(level)
 		for c: Vector2i in chunks:
 			(chunks[c] as TerrainChunk).apply_grass_level(level)

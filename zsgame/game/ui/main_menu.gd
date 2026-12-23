@@ -6,6 +6,7 @@ const WORLD_SCENE := "res://game/world/open_world.tscn"
 
 var continue_button: Button
 var settings: SettingsPanel
+var new_game: NewGamePanel
 var _menu: VBoxContainer
 
 
@@ -62,6 +63,13 @@ func _ready() -> void:
 	settings.visible = false
 	settings.closed.connect(func() -> void: _menu.visible = true)
 	center.add_child(settings)
+	new_game = NewGamePanel.new()
+	new_game.visible = false
+	new_game.closed.connect(func() -> void:
+		new_game.visible = false
+		_menu.visible = true)
+	new_game.started.connect(start_new_game)
+	center.add_child(new_game)
 	Settings.language_changed.connect(_on_language_changed)
 	(continue_button if not continue_button.disabled else _menu.get_child(4) as Button).grab_focus()
 
@@ -78,6 +86,7 @@ func _refresh_continue_text() -> void:
 ## 설정에서 언어를 바꾸면 메뉴 글자를 다시 쓴다(설정 화면은 스스로 다시 씀).
 func _on_language_changed() -> void:
 	L.retranslate(_menu)
+	L.retranslate(new_game)
 	_refresh_continue_text()
 
 
@@ -104,8 +113,14 @@ func _on_continue() -> void:
 
 
 func _on_new_game() -> void:
+	_menu.visible = false
+	new_game.open()
+
+
+func start_new_game(island_seed: int) -> void:
 	SaveSystem.pending_load_slot = ""
 	SaveSystem.pending_new_game = true
+	SaveSystem.pending_seed = island_seed
 	get_tree().change_scene_to_file(WORLD_SCENE)
 
 

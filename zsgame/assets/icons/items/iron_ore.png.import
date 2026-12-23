@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://c1r2cav8w3a0k"
+path="res://.godot/imported/iron_ore.png-99e4ee983cf5ff2b4fe12ae650b61899.image"
+
+[deps]
+
+source_file="res://assets/icons/items/iron_ore.png"
+dest_files=["res://.godot/imported/iron_ore.png-99e4ee983cf5ff2b4fe12ae650b61899.image"]
+
+[params]
+

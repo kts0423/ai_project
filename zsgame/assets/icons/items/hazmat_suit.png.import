@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://cq2btcu6jicna"
+path="res://.godot/imported/hazmat_suit.png-7d42ca076a25fd50e5372f1b47faebf5.image"
+
+[deps]
+
+source_file="res://assets/icons/items/hazmat_suit.png"
+dest_files=["res://.godot/imported/hazmat_suit.png-7d42ca076a25fd50e5372f1b47faebf5.image"]
+
+[params]
+

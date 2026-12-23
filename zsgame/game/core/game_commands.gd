@@ -2,9 +2,6 @@
 ## 지금은 로컬에서 바로 실행하지만, 멀티플레이 때는 서버가 같은 검증을 거쳐 실행한다(서버 권한 구조).
 extends Node
 
-## 채집 대상별 타격음
-const HARVEST_SOUNDS := {"tree": "hit_wood", "rock": "hit_stone", "scrap": "hit_metal", "bush": "step"}
-const HARVEST_FX := {"tree": "chips_wood", "rock": "chips_stone", "scrap": "chips_metal", "bush": "leaves"}
 const MAX_INTERACT_DISTANCE := 3.5
 const LAYER_WORLD := 1
 const LAYER_ZOMBIE := 8
@@ -42,30 +39,297 @@ func request_pickup(player: Node, pickup: Node) -> int:
 	return picked
 
 
-## 채집 요청. 얻은 개수를 돌려준다.
+## 채집 요청. 얻은 주된 자원 개수를 돌려준다. 도구 힘·약점은 HarvestDB·ResourceNode 규칙.
+## 휘둘러 캐는 대상(나무·바위·광맥)은 바라보는 곳이 약점 표시면 더 얻고, 다 베면 플레이어 반대쪽으로 쓰러진다.
 func request_harvest(player: Node, node: Node) -> int:
-	if not _alive(player) or not is_instance_valid(node):
+	if not _alive(player) or not is_instance_valid(node) or not node is ResourceNode:
 		return 0
-	if not node.can_interact() or not _in_reach(player, node):
+	var res := node as ResourceNode
+	if not res.can_interact() or not _in_reach(player, res):
+		return 0
+	var tool: String = player.equipped_id
+	if not HarvestDB.can_harvest(res.kind, tool):
+		EventBus.notification.emit(L.t("%s: 곡괭이가 있어야 캘 수 있습니다") % res.display_name())
+		return 0
+	if player.inventory.room_for(res.item_id) <= 0:
+		EventBus.notification.emit(L.t("인벤토리가 가득 찼습니다"))
 		return 0
 	if not player.stats.spend_stamina(HARVEST_STAMINA):
 		EventBus.notification.emit(L.t("스태미나가 부족합니다"))
 		return 0
-	var want: int = mini(node.yield_per_harvest * player.get_harvest_multiplier(), node.remaining)
-	var leftover: int = player.inventory.add_item(node.item_id, want)
-	var got := want - leftover
-	if got <= 0:
-		EventBus.notification.emit(L.t("인벤토리가 가득 찼습니다"))
-		return 0
-	node.take_yield(got)
-	if player.get_harvest_multiplier() > 1:
-		wear_equipped(player)  # 도끼 등 도구로 캐면 도구가 닳는다
-	Sfx.play(HARVEST_SOUNDS.get(str(node.get("kind")), "hit_wood"), node.global_position + Vector3.UP)
-	Fx.burst(HARVEST_FX.get(str(node.get("kind")), "chips_wood"), node.global_position + Vector3.UP)
-	EventBus.item_picked_up.emit(node.item_id, got)
-	EventBus.notification.emit(L.t("%s x%d 획득") % [ItemDB.get_display_name(node.item_id), got])
-	EventBus.noise_emitted.emit(node.global_position, HARVEST_NOISE)
+	var def := HarvestDB.def(res.kind)
+	var eye: Vector3 = player.get_eye_position()
+	var on_weak := res.aims_at_weak(eye, player.get_aim_direction())
+	var want := mini(HarvestDB.amount(res.kind, tool, res.weak_bonus(on_weak)), res.remaining)
+	var got: int = want - player.inventory.add_item(res.item_id, want)
+	var at := res.to_global(res.weak_pos) if on_weak else _harvest_point(player, res)
+	var away: Vector3 = res.global_position - player.global_position
+	away.y = 0.0
+	if ItemDB.get_tool(tool).has(str(def.get("skill", ""))):
+		wear_equipped(player)  # 도구로 캐면 도구가 닳는다
+	Sfx.play("hit_weak" if on_weak else str(def.get("sound", "hit_wood")), at)
+	Fx.burst(str(def.get("fx", "chips_wood")), at, (eye - at).normalized())
+	res.take_yield(got, away.normalized() if away.length() > 0.05 else player.get_aim_direction())
+	EventBus.item_picked_up.emit(res.item_id, got)
+	EventBus.harvested.emit(res.item_id, got, on_weak)
+	if res.remaining > 0:
+		res.refresh_weak(eye, on_weak)
+	else:
+		_finish_harvest(player, res, def, at)
+	EventBus.noise_emitted.emit(res.global_position, HARVEST_NOISE)
 	return got
+
+
+# --- 동물 ---
+
+## 시체를 한 번 자른다. 얻은 것 {아이템: 개수}. 인벤토리에 다 안 들어가면 곁에 떨어뜨린다.
+func request_butcher(player: Node, animal: Animal) -> Dictionary:
+	if not _alive(player) or not is_instance_valid(animal) or not animal.is_dead() or not animal.is_active() or not _in_reach(player, animal.hitbox()):
+		return {}
+	if not player.stats.spend_stamina(float(AnimalDB.cfg()["butcher"]["stamina"])):
+		EventBus.notification.emit(L.t("스태미나가 부족합니다"))
+		return {}
+	var tool: String = player.equipped_id
+	var at := animal.global_position + Vector3.UP * 0.35
+	var got := animal.cut(AnimalDB.butcher_share(tool))
+	var root := get_tree().get_first_node_in_group("dynamic_pickups_root")
+	for id: String in got:
+		var left: int = player.inventory.add_item(id, got[id])
+		if left > 0 and root != null:
+			root.toss(id, left, at + Vector3.UP * 0.4, Vector3(randf_range(-1, 1), 2.0, randf_range(-1, 1)))
+		if got[id] > left:
+			EventBus.item_picked_up.emit(id, got[id] - left)
+			EventBus.harvested.emit(id, got[id] - left, false)
+	if (AnimalDB.cfg()["butcher"]["tools"] as Dictionary).has(tool) and tool != "":
+		wear_equipped(player)
+	Sfx.play("butcher", at)
+	Fx.burst("blood", at, Vector3.UP)
+	EventBus.noise_emitted.emit(at, LOOT_NOISE)
+	return got
+
+
+## 말: 안장이 있으면 타고, 없으면 가진 안장을 얹는다.
+func request_horse(player: Node, horse: Animal) -> bool:
+	if not _alive(player) or horse.ride == null or horse.is_dead() or not _in_reach(player, horse.hitbox()):
+		return false
+	if horse.ride.saddled:
+		return horse.ride.mount(player)
+	if player.inventory.count_item("saddle") <= 0:
+		EventBus.notification.emit(L.t("안장이 있어야 탈 수 있습니다 (가죽으로 제작)"))
+		return false
+	player.inventory.remove_item("saddle", 1)
+	horse.ride.saddled = true
+	horse.ride.owned = true
+	horse.home = horse.global_position
+	horse.refresh_model()
+	Sfx.play_ui("gear_cloth")
+	EventBus.notification.emit(L.t("안장을 얹었습니다. 이제 탈 수 있습니다"))
+	return true
+
+
+## slot 칸의 먹이를 말에게 하나 준다.
+func request_feed(player: Node, horse: Animal, slot: int) -> bool:
+	var s: Variant = player.inventory.get_slot(slot) if _alive(player) else null
+	if s == null or horse.ride == null or horse.is_dead() or not _in_reach(player, horse.hitbox()):
+		return false
+	var food := AnimalDB.feed(s["id"])
+	if food.is_empty():
+		return false
+	if not horse.ride.eat(food):
+		EventBus.notification.emit(L.t("말이 배가 부릅니다"))
+		return false
+	player.inventory.take_from_slot(slot, 1)
+	horse.nibble()
+	EventBus.notification.emit(L.t("말에게 %s 먹임 (배부름 %d%%)") % [ItemDB.get_display_name(s["id"]), roundi(horse.ride.fed)])
+	return true
+
+
+# --- 고쳐 타는 차 ---
+
+## 버려진 차에 가진 부품을 달기 시작한다. 달 것이 하나도 없으면 무엇이 필요한지 알려 준다.
+func request_fix_wreck(player: Node, wreck: Node) -> Vehicle:
+	if not _alive(player) or not is_instance_valid(wreck) or not wreck.can_interact() or not wreck.is_fixable() or not _in_reach(player, wreck):
+		return null
+	var sys := VehicleSystem.find(get_tree())
+	if sys == null:
+		return null
+	var parts := VehicleDB.found_parts(wreck.kind, wreck.loot_seed)
+	var need: Dictionary = VehicleDB.get_def(wreck.kind)["parts"]
+	var usable := need.keys().any(func(item: String) -> bool: return int(parts[item]) < int(need[item]) and player.inventory.count_item(item) > 0)
+	if not usable:
+		EventBus.notification.emit(L.t("고치려면: %s. 다른 차와 공구함을 뒤지거나 '자동차 정비'를 연구해 만드세요") % VehicleDB.missing_text(wreck.kind, parts))
+		return null
+	var car := sys.take_wreck(wreck)
+	_service(player, car)
+	return car
+
+
+## 보닛을 열어 가진 부품·연료·철판을 넣는다. 쓴 것이 있으면 true.
+func request_service_vehicle(player: Node, car: Vehicle) -> bool:
+	if not _alive(player) or car.driver != null or not _in_reach(player, car):
+		return false
+	return _service(player, car)
+
+
+func _service(player: Node, car: Vehicle) -> bool:
+	var ready := car.is_complete()
+	var used := car.service(func(item: String) -> int: return player.inventory.count_item(item))
+	var names: PackedStringArray = []
+	for item: String in used:
+		player.inventory.remove_item(item, int(used[item]))
+		names.append("%s x%d" % [ItemDB.get_display_name(item), int(used[item])])
+	if used.is_empty():
+		if not ready:
+			EventBus.notification.emit(L.t("필요한 부품: %s") % VehicleDB.missing_text(car.kind, car.parts))
+		elif car is Boat and (car as Boat).is_row():
+			EventBus.notification.emit(L.t("%s이(가) 필요합니다") % ItemDB.get_display_name(car.fix_item()))
+		elif car.fuel < float(car.def["tank"]) - 1.0 or car.hp < car.max_hp():
+			EventBus.notification.emit(L.t("연료나 철판이 없습니다"))
+		else:
+			EventBus.notification.emit(L.t("손볼 곳이 없습니다"))
+		return false
+	Sfx.play("build", car.global_position + Vector3.UP)
+	EventBus.noise_emitted.emit(car.global_position, BUILD_NOISE)
+	EventBus.notification.emit(L.t("%s: %s 넣음") % [car.display_name(), ", ".join(names)])
+	if car.is_complete() and not ready:
+		EventBus.notification.emit(L.t("다 고쳤습니다. 연료를 넣고 문에서 타세요") if car.fuel <= 0.0 else L.t("다 고쳤습니다. 문에서 타세요"))
+	return true
+
+
+func request_drive(player: Node, car: Vehicle) -> bool:
+	return _alive(player) and _in_reach(player, car) and car.board(player)
+
+
+## 끼이거나 뒤집히거나 물에 빠진 차를 가까운 평평한 땅으로 옮긴다.
+func request_recover_vehicle(player: Node, car: Vehicle) -> bool:
+	if not _alive(player) or not (car.is_stranded() or (car.driver == player and car.wedged)):
+		return false
+	if car.driver == null and not _in_reach(player, car):
+		return false
+	var ok := car.recover()
+	if car is Boat:
+		EventBus.notification.emit(L.t("배를 물에 띄웠습니다") if ok else L.t("가까이에 배를 띄울 물이 없습니다"))
+		return ok
+	EventBus.notification.emit(L.t("차를 끌어냈습니다") if ok else L.t("둘레에 차를 세울 자리가 없습니다"))
+	return ok
+
+
+func request_open_trunk(player: Node, car: Vehicle) -> bool:
+	if not _trunk_ok(player, car):
+		return false
+	EventBus.trunk_opened.emit(car)
+	return true
+
+
+func _trunk_ok(player: Node, car: Vehicle) -> bool:
+	return _alive(player) and is_instance_valid(car) and car.driver == null and _in_reach(player, car)
+
+
+## 가방 → 짐칸. 넣은 개수.
+func request_trunk_put(player: Node, car: Vehicle, item: String, qty := -1) -> int:
+	if not _trunk_ok(player, car):
+		return 0
+	var have: int = player.inventory.count_item(item)
+	var want := have if qty < 0 else mini(qty, have)
+	var n := Vehicle.sim().insert(car.trunk(), item, want, player.inventory.peek_wear(item, want))
+	if n > 0:
+		player.inventory.remove_item(item, n)
+		car.refresh_look()
+	elif want > 0:
+		EventBus.notification.emit(L.t("짐칸이 가득 찼습니다"))
+	return n
+
+
+## 빠른 칸을 뺀 가방의 물건을 모두 짐칸에. 넣은 종류 수.
+func request_trunk_put_all(player: Node, car: Vehicle) -> int:
+	if not _trunk_ok(player, car):
+		return 0
+	var kinds := 0
+	for item in Vehicle.sim().bag_items_for(car.trunk(), player.inventory):
+		var have: int = player.inventory.count_item(item)
+		var n := Vehicle.sim().insert(car.hold, item, have, player.inventory.peek_wear(item, have))
+		if n > 0:
+			player.inventory.remove_item(item, n)
+			kinds += 1
+	car.refresh_look()
+	EventBus.notification.emit(L.t("%d종 넣음") % kinds if kinds > 0 else L.t("넣을 수 없습니다(가득 참 또는 받지 않음)"))
+	return kinds
+
+
+## 짐칸 → 가방. 꺼낸 개수.
+func request_trunk_take(player: Node, car: Vehicle, item: String, qty := -1) -> int:
+	if not _trunk_ok(player, car):
+		return 0
+	var want: int = player.inventory.room_for(item)
+	if qty >= 0:
+		want = mini(want, qty)
+	var n := Vehicle.sim().take(car.trunk(), item, want) if want > 0 else 0
+	if n > 0:
+		player.inventory.add_item(item, n, Vehicle.sim().last_taken_wear)
+		car.refresh_look()
+	else:
+		EventBus.notification.emit(L.t("인벤토리가 가득 찼습니다"))
+	return n
+
+
+## 짐칸의 짐을 차 둘레 보관함으로 한 번에 내린다: 제자리부터, 없으면 갈래를 정하지 않은 보관함. {moved, stores, left}
+func request_unload(player: Node, car: Vehicle) -> Dictionary:
+	var r := {"moved": 0, "stores": 0, "left": 0}
+	if not _trunk_ok(player, car):
+		return r
+	var stores: Array[FactorySim.Machine] = []
+	if _factory() != null:
+		stores = StorageNet.near(_factory().sim, car.global_position)
+	if stores.is_empty():
+		EventBus.notification.emit(L.t("차 둘레 %dm 안에 보관함이 없습니다") % int(StorageNet.RADIUS))
+		return r
+	var used := {}
+	for item: String in ItemGroups.sorted(car.trunk().inputs.keys()):
+		var goals := StorageNet.places_for(stores, item)
+		for m in stores:
+			if m.keeps.is_empty() and not goals.has(m):
+				goals.append(m)
+		for m in goals:
+			var n := StorageNet.move(_factory().sim, car.hold, m, item)
+			if n > 0:
+				r["moved"] += n
+				used[m.id] = true
+	r["stores"] = used.size()
+	r["left"] = car.cargo_count()
+	car.refresh_look()
+	if r["moved"] > 0:
+		EventBus.notification.emit(L.t("보관함 %d곳에 짐 %d개를 내렸습니다") % [r["stores"], r["moved"]])
+	if r["left"] > 0:
+		EventBus.notification.emit(L.t("짐 %d개는 넣을 자리가 없습니다") % r["left"])
+	return r
+
+
+var _harvest_rng := RandomNumberGenerator.new()
+
+
+## 다 캤을 때 덤(들어가는 만큼만)과 효과.
+func _finish_harvest(player: Node, res: ResourceNode, def: Dictionary, at: Vector3) -> void:
+	for id: String in def.get("finish", {}):
+		var n := int(def["finish"][id])
+		var got: int = n - player.inventory.add_item(id, n)
+		if got > 0:
+			EventBus.item_picked_up.emit(id, got)
+			EventBus.harvested.emit(id, got, false)
+	for id: String in def.get("chance", {}):  # 운이 좋으면 더 나오는 것(드럼통)
+		if _harvest_rng.randf() < float(def["chance"][id]) and player.inventory.add_item(id, 1) == 0:
+			EventBus.item_picked_up.emit(id, 1)
+			EventBus.harvested.emit(id, 1, false)
+	if int(def.get("stages", 0)) > 0:
+		Sfx.play("ore_break", at)
+		Fx.burst("debris", res.global_position + Vector3.UP * 0.4)
+
+
+## 바라보는 곳의 겉면(효과를 낼 자리). 조준선이 비껴가면 자원의 가슴 높이.
+func _harvest_point(player: Node, res: ResourceNode) -> Vector3:
+	var from: Vector3 = player.get_eye_position()
+	var q := PhysicsRayQueryParameters3D.create(from, from + player.get_aim_direction() * MAX_INTERACT_DISTANCE, LAYER_WORLD, [player.get_rid()])
+	var hit: Dictionary = player.get_world_3d().direct_space_state.intersect_ray(q)
+	return hit["position"] if not hit.is_empty() and hit["collider"] == res else res.global_position + Vector3.UP
 
 
 ## 파밍 상자 뒤지기: 처음이면 내용물을 정하고, 들어가는 만큼 가져온다. 가져온 총 개수를 돌려준다.
@@ -97,13 +361,14 @@ func request_loot(player: Node, container: Node) -> int:
 	elif left.is_empty():
 		EventBus.notification.emit(L.t("%s: 비어 있음") % cname)
 	if not left.is_empty():
-		EventBus.notification.emit(L.t("인벤토리가 가득 차 %d종을 남겼습니다") % left.size())
+		var names := left.map(func(e: Dictionary) -> String: return "%s x%d" % [ItemDB.get_display_name(e["item"]), int(e["qty"])])
+		EventBus.notification.emit(L.t("인벤토리가 가득 차 남긴 것: %s") % ", ".join(names))
 	EventBus.noise_emitted.emit(container.global_position, LOOT_NOISE)
 	return total
 
 
-## 인벤토리 칸의 아이템 사용: 소비 아이템이면 먹고, 무기·도구면 장착/해제.
-## 결과: "used", "equipped", "unequipped", "" (실패)
+## 인벤토리 칸의 아이템 사용: 소비 아이템이면 먹고, 입는 것이면 입고, 무기·도구면 장착/해제.
+## 결과: "used", "worn", "equipped", "unequipped", "" (실패)
 func request_use_slot(player: Node, slot: int) -> String:
 	if not _alive(player):
 		return ""
@@ -112,10 +377,25 @@ func request_use_slot(player: Node, slot: int) -> String:
 		return ""
 	var id: String = s["id"]
 	var effects := ItemDB.get_use_effects(id)
+	var body := player.get_focused() as AnimalBody
+	if body != null and body.animal.ride != null and not body.animal.is_dead() and not AnimalDB.feed(id).is_empty():  # 말을 바라보고 먹이를 쓰면 말이 먹는다
+		return "fed" if request_feed(player, body.animal, slot) else ""
+	if not BlueprintDB.recipe_of(id).is_empty():
+		return "learned" if _learn_blueprint(player, slot, id) else ""
+	if id == DecorDB.PAINT_CAN:
+		return "paint" if _open_paint(player, slot) else ""
+	if id == STASH_NOTE:
+		return "read" if _read_stash_note(player, slot) else ""
+	if id == BOTTLE_LETTER:
+		return "read" if _read_letter(player, slot) else ""
+	if not VehicleDB.boat_of_item(id).is_empty():
+		return "launched" if _launch_boat(player, slot, id) != null else ""
 	if effects.has("repair"):
 		return _use_repair_kit(player, slot, float(effects["repair"]))
 	if not effects.is_empty():
 		if not player.stats.apply_effects(effects):
+			if effects.has("splint"):
+				EventBus.notification.emit(L.t("부러진 곳이 없습니다"))
 			return ""
 		player.inventory.slots[slot]["count"] -= 1
 		if player.inventory.slots[slot]["count"] <= 0:
@@ -123,22 +403,388 @@ func request_use_slot(player: Node, slot: int) -> String:
 		player.inventory.changed.emit()
 		EventBus.notification.emit(L.t("%s 사용") % ItemDB.get_display_name(id))
 		if player.stats.last_upset:
-			EventBus.notification.emit(L.t("배탈이 났습니다. 빗물은 모닥불에 끓여 마시세요"))
+			EventBus.notification.emit(L.t("배탈이 났습니다. 날고기와 날생선은 모닥불에 구워 드세요") if id in ["raw_meat", "small_fish", "trout", "mackerel", "amberjack"] else L.t("배탈이 났습니다. 빗물은 모닥불에 끓여 마시세요"))
 		return "used"
+	if not ItemDB.get_wear(id).is_empty():
+		return "worn" if request_wear(player, slot) else ""
+	if id == Flashlight.ITEM:
+		return "light" if player.flashlight.toggle() else ""
 	return request_equip(player, id)
 
 
-## 수리 도구: 손에 든 무기·도구의 내구도를 최대치의 ratio만큼 되살린다.
+## 페인트 통을 열어 아직 모르는 색 하나를 배운다. 모두 알면 쓰지 않는다.
+func _open_paint(player: Node, slot: int) -> bool:
+	var left: Array = player.tech.unknown_paints()
+	if left.is_empty():
+		EventBus.notification.emit(L.t("이미 모든 색을 압니다"))
+		return false
+	var id: String = left.pick_random()
+	player.inventory.take_from_slot(slot, 1)
+	player.tech.paints[id] = true
+	EventBus.notification.emit(L.t("새 색을 배웠습니다: %s (페인트 붓으로 칠하기)") % DecorDB.color_name(id))
+	Sfx.play_ui("craft_done")
+	return true
+
+
+## 숨긴 물건 쪽지
+const STASH_NOTE := "stash_note"
+const BOTTLE_LETTER := "bottle_letter"
+
+
+## 쪽지를 읽어 숨긴 물건의 자리를 지도에 표시한다.
+func _read_stash_note(player: Node, slot: int) -> bool:
+	var places := PlaceSystem.find(get_tree())
+	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
+	if places == null or cm == null or cm.gen.island == null:
+		EventBus.notification.emit(L.t("이 월드에는 지도가 없습니다(새 게임의 섬에서 쓸 수 있음)"))
+		return false
+	if not places.can_read():
+		EventBus.notification.emit(L.t("이미 찾고 있는 숨긴 물건이 %d곳입니다. 지도의 ×부터 찾아보세요") % places.stashes.size())
+		return false
+	var from := Vector2(player.global_position.x, player.global_position.z)
+	var at := places.read_note(cm.gen, from)
+	if at == Vector2.INF:
+		EventBus.notification.emit(L.t("쪽지의 그림이 이 근처와 맞지 않습니다. 다른 곳에서 다시 보세요"))
+		return false
+	player.inventory.take_from_slot(slot, 1)
+	var to := at - from
+	EventBus.notification.emit(L.t("숨긴 물건: %s쪽 약 %dm, 지도에 × 표시") % [GuardSystem.compass(Vector3(to.x, 0, to.y)), roundi(to.length() / 10.0) * 10])
+	Sfx.play_ui("discover")
+	return true
+
+
+## 유리병 편지: 아직 모르는 앞바다 볼거리 하나를 지도에 드러낸다. 남은 곳이 없으면 숨긴 물건 쪽지와 같다.
+func _read_letter(player: Node, slot: int) -> bool:
+	var places := PlaceSystem.find(get_tree())
+	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
+	if places == null or cm == null or cm.gen.island == null:
+		EventBus.notification.emit(L.t("이 월드에는 지도가 없습니다(새 게임의 섬에서 쓸 수 있음)"))
+		return false
+	var from := Vector2(player.global_position.x, player.global_position.z)
+	var f := places.reveal_sea(cm.gen, from)
+	if f.is_empty():
+		return _read_stash_note(player, slot)
+	player.inventory.take_from_slot(slot, 1)
+	var to: Vector2 = f["center"] - from
+	EventBus.notification.emit(L.t("편지에 적힌 바다 위의 자리: %s쪽 약 %dm, 지도에 ? 표시") % [GuardSystem.compass(Vector3(to.x, 0, to.y)), roundi(to.length() / 10.0) * 10])
+	Sfx.play_ui("discover")
+	return true
+
+
+# ---------------------------------------------------------------- 배
+
+## 가진 배를 앞의 물에 띄운다. 띄울 물이 없으면 null.
+func _launch_boat(player: Node, slot: int, id: String) -> Boat:
+	var sys := VehicleSystem.find(get_tree())
+	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
+	if sys == null or cm == null or player.is_mounted():
+		return null
+	var boat := sys.launch(VehicleDB.boat_of_item(id), player.global_position, player.rotation.y) if cm.gen.island != null else null
+	if boat == null:
+		EventBus.notification.emit(L.t("물가에서 물을 바라보고 쓰세요. 배를 띄울 만큼 깊은 물이 앞에 없습니다"))
+		return null
+	player.inventory.take_from_slot(slot, 1)
+	Sfx.play("splash", boat.global_position)
+	EventBus.notification.emit(L.t("%s을 띄웠습니다") % boat.display_name() if boat.is_row() else L.t("%s를 띄웠습니다. 뒤쪽 엔진에 연료를 넣으세요") % boat.display_name())
+	return boat
+
+
+## 빈 뗏목을 거두어 가방에 넣는다.
+func request_pack_boat(player: Node, boat: Boat) -> bool:
+	if not _alive(player) or not is_instance_valid(boat) or boat.driver != null or not boat.is_row() or boat.cargo_count() > 0 or boat.hp < boat.max_hp() or not _in_reach(player, boat):
+		return false
+	if player.inventory.add_item(boat.def["kit"], 1) > 0:
+		EventBus.notification.emit(L.t("가방이 가득 찼습니다"))
+		return false
+	boat.queue_free()
+	Sfx.play_ui("pickup")
+	return true
+
+
+# ---------------------------------------------------------------- 낚시
+
+## 바라보는 물에 찌를 던진다. 던졌으면 true.
+func request_cast(player: Player) -> bool:
+	if not _alive(player) or not FishingDB.is_rod(player.equipped_id) or player.fishing.active() or player.water.swimming or player.attack_cooldown_left > 0.0:
+		return false
+	var spot := cast_spot(player)
+	if spot.is_empty():
+		EventBus.notification.emit(L.t("물에 던지세요. 너무 얕거나 막힌 곳에는 던질 수 없습니다"))
+		return false
+	player.attack_cooldown_left = 0.4
+	player.fishing.cast(player, spot["at"], spot["water"], player.fishing.current_bait(player.inventory))
+	return true
+
+
+## 던지면 찌가 떨어질 물 {at, water}. 낚을 수 없으면 {}.
+func cast_spot(player: Player) -> Dictionary:
+	var g := player.water.gen_of(player)
+	if g == null:
+		return {}
+	var span: Array = FishingDB.cfg()["cast"]["range"]
+	var eye := player.get_eye_position()
+	var dir := player.get_aim_direction()
+	var flat := Vector3(dir.x, 0, dir.z).normalized()
+	var far := float(span[1])
+	if dir.y < -0.05:  # 바라보는 곳의 수면까지. 멀거나 수평이면 가장 멀리
+		far = clampf((eye.y - g.water_level(eye.x + flat.x * 6.0, eye.z + flat.z * 6.0)) / -dir.y * Vector2(dir.x, dir.z).length(), float(span[0]), far)
+	while far >= float(span[0]) - 0.01:
+		var at := eye + flat * far
+		var water := FishingDB.water_at(g, at)
+		if not water.is_empty():
+			at.y = g.water_level(at.x, at.z)
+			var q := PhysicsRayQueryParameters3D.create(eye, at + Vector3.UP * 0.1, 1 | 16, player.own_rids())
+			if player.get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+				return {"at": at, "water": water}
+		far -= 1.0
+	return {}
+
+
+func lose_bait(player: Player, bait: String) -> void:
+	if not bait.is_empty():
+		player.inventory.remove_item(bait, 1)
+
+
+## 줄이 끊어짐: 미끼를 잃고 낚싯대가 더 닳는다.
+func break_line(player: Player, bait: String) -> void:
+	lose_bait(player, bait)
+	Sfx.play_ui("line_snap")
+	EventBus.notification.emit(L.t("줄이 끊어졌습니다. 줄이 붉어지면 잠깐 놓으세요"))
+	wear_equipped(player, 4)
+
+
+## 끌어온 것을 챙긴다. 가방이 가득 차면 발밑에 놓인다.
+func request_land_fish(player: Player, got: Dictionary, bait: String) -> bool:
+	if not _alive(player) or got.is_empty() or not ItemDB.has_item(str(got.get("item", ""))):
+		return false
+	lose_bait(player, bait)
+	var id: String = got["item"]
+	EventBus.notification.emit((L.t("낚았습니다: %s") if float(got["power"]) > 0.0 else L.t("건져 올렸습니다: %s")) % "%s x%d" % [ItemDB.get_display_name(id), int(got["n"])])
+	_give_or_drop(player, {id: int(got["n"])}, player.global_position + Vector3.UP * 0.6)
+	Sfx.play_ui("fish_land")
+	EventBus.noise_emitted.emit(player.global_position, 6.0)
+	wear_equipped(player)
+	return true
+
+
+## 감시탑·등대의 쌍안경으로 둘러본다. 새로 드러난 볼거리 수(-1 = 못 함).
+func request_lookout(player: Node, node: Node) -> int:
+	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
+	var places := PlaceSystem.find(get_tree())
+	if not _alive(player) or not is_instance_valid(node) or not node is Lookout or not _in_reach(player, node) or cm == null or places == null:
+		return -1
+	var f := cm.gen.built_site(node.place)
+	if f.is_empty():
+		return -1
+	var n := places.look_around(cm.gen, node.global_position, float(f["def"].get("lookout", 0.0)))
+	if n > 0:
+		EventBus.notification.emit(L.t("멀리 볼거리 %d곳이 보입니다. 지도에 ?로 표시했습니다") % n)
+		Sfx.play_ui("discover")
+	else:
+		EventBus.notification.emit(L.t("둘러보아도 새로 보이는 곳이 없습니다"))
+	return n
+
+
+## 설계도를 읽어 제작법을 배운다. 이미 알면 쓰지 않는다.
+func _learn_blueprint(player: Node, slot: int, id: String) -> bool:
+	var recipe := BlueprintDB.recipe_of(id)
+	if not player.tech.can_learn(recipe):
+		EventBus.notification.emit(L.t("이미 아는 제작법입니다: %s") % CraftingDB.get_display_name(recipe))
+		return false
+	player.inventory.take_from_slot(slot, 1)
+	_finish_learning(player, recipe)
+	return true
+
+
+func _finish_learning(player: Node, recipe: String) -> void:
+	player.tech.learn(recipe)
+	EventBus.notification.emit(L.t("제작법을 배웠습니다: %s") % CraftingDB.get_display_name(recipe))
+	Sfx.play_ui("craft_done")
+	EventBus.blueprint_learned.emit(recipe)
+
+
+## 작업대에서 물건 하나를 뜯어보고 제작법을 배운다(물건과 고철이 든다).
+func request_analyze(player: Node, recipe: String) -> bool:
+	if not _alive(player):
+		return false
+	if not player.tech.can_learn(recipe):
+		EventBus.notification.emit(L.t("이미 아는 제작법입니다: %s") % CraftingDB.get_display_name(recipe))
+		return false
+	var fs := _factory()
+	if fs == null or fs.bench_level(player.global_position) < 1:
+		EventBus.notification.emit(L.t("작업대 근처에서 뜯어볼 수 있습니다"))
+		return false
+	var c := BlueprintDB.analyze_cost(recipe)
+	if not _has_all(player, c):
+		EventBus.notification.emit(L.t("재료 부족: %s") % _lack_text(player, c))
+		return false
+	_take_all(player, c)
+	_finish_learning(player, recipe)
+	return true
+
+
+## 인벤토리 칸의 옷·방어구를 입는다. 그 부위에 입고 있던 것은 그 칸으로 돌아온다.
+func request_wear(player: Node, slot: int) -> bool:
+	var s: Variant = player.inventory.get_slot(slot) if _alive(player) else null
+	if s == null or WornGear.slot_of(s["id"]).is_empty():
+		return false
+	var before: Dictionary = player.gear.put_on(s)
+	player.inventory.slots[slot] = {"id": before["id"], "count": 1, "dur": before["dur"]} if not before.is_empty() else null
+	player.inventory.changed.emit()
+	Sfx.play_ui("gear_metal" if bool(ItemDB.get_wear(s["id"]).get("hard", false)) else "gear_cloth")
+	EventBus.notification.emit(L.t("%s 입음") % ItemDB.get_display_name(s["id"]))
+	return true
+
+
+## 입은 것을 벗어 인벤토리에 넣는다. 자리가 없으면 벗지 못한다.
+func request_take_off(player: Node, gear_slot: String) -> bool:
+	if not _alive(player) or player.gear.worn_id(gear_slot).is_empty():
+		return false
+	var id: String = player.gear.worn_id(gear_slot)
+	if player.inventory.room_for(id) <= 0:
+		EventBus.notification.emit(L.t("인벤토리에 자리가 없어 벗을 수 없습니다"))
+		return false
+	var item: Dictionary = player.gear.take_off(gear_slot)
+	player.inventory.add_item(id, 1, [item["dur"]])
+	Sfx.play_ui("gear_metal" if bool(ItemDB.get_wear(id).get("hard", false)) else "gear_cloth")
+	EventBus.notification.emit(L.t("%s 벗음") % ItemDB.get_display_name(id))
+	return true
+
+
+## 강물을 그 자리에서 마신다. 끓이지 않은 물이라 배탈이 날 수 있다(효과 = data/survival.json river_water).
+func request_drink_river(player: Node) -> bool:
+	if not _alive(player) or player.stats.thirst >= player.stats.max_of("thirst") - 1.0:
+		return false
+	if not player.stats.apply_effects(player.stats.cfg.get("river_water", {})):
+		return false
+	Sfx.play_ui("drink")
+	if player.stats.last_upset:
+		EventBus.notification.emit(L.t("배탈이 났습니다. 강물은 급할 때만 마시세요"))
+	return true
+
+
+## 큰 시설의 비상 발전기: 처음엔 수리 도구 하나로 고치고 시동을 건다. 고쳐 둔 것은 바로 다시 건다.
+func request_start_generator(player: Node, gen: Node) -> bool:
+	if not _alive(player) or not is_instance_valid(gen) or not gen is FacilityGenerator or not _in_reach(player, gen):
+		return false
+	var sys := FacilitySystem.find(get_tree())
+	if sys == null or not sys.runs_on_generator(gen.facility) or sys.power(gen.facility) != FacilitySystem.POWER_OFF:
+		return false
+	var need := not bool(sys.state_of(gen.facility)["repaired"])
+	if need and player.inventory.count_item(FacilityGenerator.REPAIR_ITEM) < 1:
+		EventBus.notification.emit(L.t("%s가 필요합니다") % ItemDB.get_display_name(FacilityGenerator.REPAIR_ITEM))
+		return false
+	if not sys.start_generator(gen.facility):
+		return false
+	if need:
+		player.inventory.remove_item(FacilityGenerator.REPAIR_ITEM, 1)
+	return true
+
+
+## 발전소 조작 장치: 투입구는 필요한 물건을 넣고, 밸브는 열고, 조작대는 준비가 끝났으면 시동을 건다.
+func request_use_device(player: Node, dev: Node) -> bool:
+	if not _alive(player) or not is_instance_valid(dev) or not dev is FacilityDevice or not _in_reach(player, dev):
+		return false
+	var sys := FacilitySystem.find(get_tree())
+	if sys == null or dev.is_done():
+		return false
+	if dev.kind == "tray":
+		return _take_yield(player, sys, dev)
+	if sys.power(dev.facility) != FacilitySystem.POWER_OFF:
+		return false
+	if dev.kind == "lever":
+		if not sys.missing_steps(dev.facility).is_empty():
+			EventBus.notification.emit(dev.get_interaction_prompt())
+			return false
+		return sys.start_generator(dev.facility)
+	var needs := sys.step_needs(dev.facility, dev.step)
+	for id: String in needs:
+		if player.inventory.count_item(id) < int(needs[id]):
+			EventBus.notification.emit(L.t("%s가 필요합니다") % ("%s %d" % [ItemDB.get_display_name(id), int(needs[id])]))
+			return false
+	for id: String in needs:
+		player.inventory.remove_item(id, int(needs[id]))
+	sys.do_step(dev.facility, dev.step)
+	Sfx.play("build_place", dev.global_position + Vector3.UP)
+	EventBus.noise_emitted.emit(dev.global_position, BUILD_NOISE)
+	return true
+
+
+## 승강장 호출기: 열차를 부른다. 열차에 실린 숯이 모자라면 그만큼 넣는다.
+func request_call_train(player: Node, box: Node) -> bool:
+	if not _alive(player) or not is_instance_valid(box) or not box is MetroCall or not _in_reach(player, box):
+		return false
+	var sys := MetroSystem.find(get_tree())
+	if sys == null or not sys.call_state(box.station).is_empty():
+		return false
+	var need := sys.call_cost(box.station)
+	if need > 0:
+		if player.inventory.count_item(sys.fuel_item()) < need:
+			EventBus.notification.emit(L.t("%s가 필요합니다") % ("%s %d" % [ItemDB.get_display_name(sys.fuel_item()), need]))
+			return false
+		player.inventory.remove_item(sys.fuel_item(), need)
+		sys.fuel += need
+	return sys.call_to(box.station)
+
+
+## 열차: 조작대를 잡거나, 화구에 숯을 넣거나, 선로에서 올라탄다.
+func request_use_train(player: Node, part: Node) -> bool:
+	if not _alive(player) or not is_instance_valid(part) or not part is MetroTrainPart or not part.can_interact() or not _in_reach(player, part):
+		return false
+	var sys := MetroSystem.find(get_tree())
+	match part.kind:
+		"controls":
+			return sys.board(player, part.way)
+		"step":
+			player.global_position = sys.train.global_transform * Vector3(part.way * 0.5, MetroTrain.FLOOR_Y + 0.05, 0)
+			player.velocity = Vector3.ZERO
+			return true
+	var n: int = mini(sys.room_for_fuel(), player.inventory.count_item(sys.fuel_item()))
+	if n <= 0:
+		EventBus.notification.emit(L.t("%s가 필요합니다") % ItemDB.get_display_name(sys.fuel_item()))
+		return false
+	player.inventory.remove_item(sys.fuel_item(), n)
+	sys.fuel += n
+	Sfx.play("build_place", part.global_position + Vector3.UP)
+	return true
+
+
+## 시설이 만들어 낸 것(백신)을 가방에 들어가는 만큼 꺼낸다.
+func _take_yield(player: Node, sys: FacilitySystem, dev: Node) -> bool:
+	var id := sys.yield_item(dev.facility)
+	var want := sys.yield_left(dev.facility)
+	var got: int = want - player.inventory.add_item(id, want)
+	if got <= 0:
+		EventBus.notification.emit(L.t("인벤토리가 가득 찼습니다"))
+		return false
+	sys.take_yield(dev.facility, got)
+	EventBus.item_picked_up.emit(id, got)
+	return true
+
+
+## 인벤토리 칸 옮기기(빠른 칸 정리). 같은 물건이면 합치고 다르면 맞바꾼다.
+func request_move_slot(player: Node, from: int, to: int) -> bool:
+	return _alive(player) and player.inventory.move_slot(from, to)
+
+
+## 수리 도구: 손에 든 무기·도구의 내구도를 최대치의 ratio만큼 되살린다. 든 것이 멀쩡하면 입은 것 가운데 가장 닳은 것을 고친다.
 func _use_repair_kit(player: Node, slot: int, ratio: float) -> String:
 	var eq: String = player.equipped_id
-	var ws: int = player.inventory.first_slot_of(eq) if not eq.is_empty() else -1
-	if ws < 0 or not ItemDB.has_durability(eq):
-		EventBus.notification.emit(L.t("고칠 무기나 도구를 손에 드세요"))
-		return ""
+	var ws: int = player.inventory.first_slot_of(eq) if ItemDB.has_durability(eq) else -1
 	var mx := ItemDB.get_max_durability(eq)
-	var cur: int = player.inventory.get_durability(ws)
-	if cur >= mx:
-		EventBus.notification.emit(L.t("이미 멀쩡합니다: %s") % ItemDB.get_display_name(eq))
+	var cur: int = player.inventory.get_durability(ws) if ws >= 0 else 0
+	if ws < 0 or cur >= mx:
+		var worn: String = player.gear.most_worn_slot()
+		if not worn.is_empty():
+			player.inventory.take_from_slot(slot, 1)
+			var ratio_now: float = player.gear.repair(worn, ratio)
+			Sfx.play_ui("craft_done")
+			EventBus.notification.emit(L.t("%s 수리 (내구도 %d%%)") % [ItemDB.get_display_name(player.gear.worn_id(worn)), roundi(100.0 * ratio_now)])
+			return "used"
+		if ws < 0:
+			EventBus.notification.emit(L.t("고칠 무기나 도구를 손에 드세요"))
+		else:
+			EventBus.notification.emit(L.t("이미 멀쩡합니다: %s") % ItemDB.get_display_name(eq))
 		return ""
 	player.inventory.slots[slot]["count"] -= 1
 	if player.inventory.slots[slot]["count"] <= 0:
@@ -165,12 +811,17 @@ func wear_equipped(player: Node, amount := 1) -> bool:
 		player.inventory.slots[slot] = null
 		player.inventory.changed.emit()  # 마지막 하나였으면 Player가 맨손으로 바꾼다
 		Sfx.play_ui("break", -4.0)
-		EventBus.notification.emit(L.t("%s이(가) 부서졌습니다") % ItemDB.get_display_name(id))
+		EventBus.notification.emit(L.josa(L.t("%s이(가) 부서졌습니다") % ItemDB.get_display_name(id)))
 		return true
 	player.inventory.set_durability(slot, after)
 	if before * 5 > mx and after * 5 <= mx:
 		EventBus.notification.emit(L.t("%s 내구도가 얼마 남지 않았습니다 (%d%%). 수리 도구로 고치세요") % [ItemDB.get_display_name(id), roundi(100.0 * after / mx)])
 	return false
+
+
+## 손에 들 수 있는 물건인가(무기·총·도구·건축 도구).
+func can_equip(item_id: String) -> bool:
+	return not (ItemDB.get_weapon(item_id).is_empty() and ItemDB.get_tool(item_id).is_empty() and not ItemDB.is_gun(item_id) and ItemDB.get_throwable(item_id).is_empty() and ItemDB.get_bow(item_id).is_empty() and ItemDB.get_build_tool(item_id).is_empty() and not FishingDB.is_rod(item_id))
 
 
 func request_equip(player: Node, item_id: String) -> String:
@@ -182,7 +833,7 @@ func request_equip(player: Node, item_id: String) -> String:
 		return "unequipped"
 	if player.inventory.count_item(item_id) <= 0:
 		return ""
-	if ItemDB.get_weapon(item_id).is_empty() and ItemDB.get_tool(item_id).is_empty() and not ItemDB.is_gun(item_id):
+	if not can_equip(item_id):
 		return ""
 	player.set_equipped(item_id)
 	EventBus.notification.emit(L.t("%s 장착") % ItemDB.get_display_name(item_id))
@@ -212,10 +863,10 @@ func request_craft(player: Node, recipe_id: String) -> bool:
 
 ## 기술로 잠겨 있으면 알림을 띄우고 false.
 func _tech_ok(player: Node, kind: String, id: String) -> bool:
-	var need: String = player.tech.lock_reason(kind, id)
+	var need: String = player.tech.lock_text(kind, id)
 	if need.is_empty():
 		return true
-	EventBus.notification.emit(L.t("연구 필요: %s") % need)
+	EventBus.notification.emit(need)
 	return false
 
 
@@ -233,12 +884,16 @@ func request_research(player: Node, tech_id: String) -> bool:
 		EventBus.notification.emit(block)
 		return false
 	var fs := _factory()
-	if fs == null or not fs.has_machine_near("workbench", player.global_position, TechDB.workbench_range):
+	var bench := fs.bench_level(player.global_position) if fs != null else 0
+	if bench < 1:
 		EventBus.notification.emit(L.t("작업대 근처에서 연구할 수 있습니다"))
+		return false
+	if bench < TechDB.bench_of(tech_id):
+		EventBus.notification.emit(L.t("%d단계 작업대가 필요합니다. 연구 목록 맨 위에서 작업대를 키우세요") % TechDB.bench_of(tech_id))
 		return false
 	var c: Dictionary = TechDB.get_tech(tech_id)["cost"]
 	if not _has_all(player, c):
-		EventBus.notification.emit(L.t("재료 부족: %s") % StructureDB.cost_text(c))
+		EventBus.notification.emit(L.t("재료 부족: %s") % _lack_text(player, c))
 		return false
 	_take_all(player, c)
 	player.tech.unlock(tech_id)
@@ -248,29 +903,62 @@ func request_research(player: Node, tech_id: String) -> bool:
 	return true
 
 
-## 근접 공격. 쿨다운·스태미나 검사 후 조준 방향으로 광선 판정.
+## 가까운 작업대를 그 자리에서 다음 단계로 키운다(탐험에서 찾은 부품이 든다).
+func request_upgrade_bench(player: Node) -> bool:
+	var fs := _factory()
+	if not _alive(player) or fs == null:
+		return false
+	var bench := fs.bench_near(player.global_position)
+	if bench == null:
+		EventBus.notification.emit(L.t("작업대가 가까이 없습니다"))
+		return false
+	var nxt := MachineDB.next_stage(bench.type)
+	if nxt.is_empty():
+		EventBus.notification.emit(L.t("더 키울 수 없습니다"))
+		return false
+	if not _has_all(player, nxt["cost"]):
+		EventBus.notification.emit(L.t("재료 부족: %s") % _lack_text(player, nxt["cost"]))
+		return false
+	_take_all(player, nxt["cost"])
+	var made := fs.building().swap_machine(bench, str(nxt["type"]))
+	Sfx.play("build_place", made.global_position)
+	EventBus.notification.emit(L.t("작업대를 키웠습니다: %s") % made.display_name())
+	EventBus.noise_emitted.emit(player.global_position, BUILD_NOISE)
+	EventBus.structure_built.emit(made.type)
+	return true
+
+
+## 근접 공격. 쿨다운·스태미나 검사 후 조준 방향으로 광선 판정. 나무·바위·광맥을 맞히면 캔다(harvested = 얻은 개수).
 func request_melee(player: Node) -> Dictionary:
-	var result := {"attacked": false, "hit": false, "target": null, "damage": 0.0}
+	var result := {"attacked": false, "hit": false, "target": null, "damage": 0.0, "harvested": 0}
 	if not _alive(player) or player.attack_cooldown_left > 0.0:
 		return result
 	var w: Dictionary = player.get_weapon_stats()
+	var from: Vector3 = player.get_eye_position()
+	var to: Vector3 = from + player.get_aim_direction() * float(w["range"])
+	var q := PhysicsRayQueryParameters3D.create(from, to, LAYER_WORLD | LAYER_ZOMBIE | LAYER_STRUCTURE | ZombieHitbox.LAYER, player.own_rids())
+	var hit: Dictionary = player.get_world_3d().direct_space_state.intersect_ray(q)
+	var node := hit.get("collider") as ResourceNode
+	if node != null and node.is_strike():  # 스태미나는 채집 쪽 값으로 쓴다
+		player.attack_cooldown_left = float(w["cooldown"])
+		result["attacked"] = true
+		result["harvested"] = request_harvest(player, node)
+		return result
 	if not player.stats.spend_stamina(float(w["stamina"])):
 		return result
 	player.attack_cooldown_left = float(w["cooldown"])
 	result["attacked"] = true
-	var from: Vector3 = player.get_eye_position()
-	var to: Vector3 = from + player.get_aim_direction() * float(w["range"])
-	var q := PhysicsRayQueryParameters3D.create(from, to, LAYER_WORLD | LAYER_ZOMBIE | LAYER_STRUCTURE, [player.get_rid()])
-	var hit: Dictionary = player.get_world_3d().direct_space_state.intersect_ray(q)
 	EventBus.noise_emitted.emit(player.global_position, float(w["noise"]))
+	_push_loose(player, from, to if hit.is_empty() else hit["position"], float(w["damage"]) * Creature.HIT_PUSH)
 	if hit.is_empty():
 		return result
-	var target: Object = hit["collider"]
+	provoke(hit["collider"])
+	var target := ZombieHitbox.owner_of(hit["collider"])
 	if target != null and target.has_method("take_damage"):
-		var dmg := float(w["damage"])
-		target.take_damage(dmg, player)
-		Sfx.play("hit_flesh", hit["position"])
-		Fx.burst("blood", hit["position"], hit["normal"])
+		if target is Creature:
+			(target as Creature).note_hit(hit["position"], player.get_aim_direction() * float(w["damage"]) * Creature.HIT_PUSH)
+		var dmg: float = target.take_damage(float(w["damage"]) * player.stats.arm_strength(), player)
+		target.hit_fx(hit["position"], hit["normal"])
 		result["hit"] = true
 		result["target"] = target
 		result["damage"] = dmg
@@ -278,7 +966,60 @@ func request_melee(player: Node) -> Dictionary:
 	return result
 
 
+# --- 던지기·버리기 ---
+
+const THROW_UP := 0.12  # 겨눈 곳보다 조금 위로 던진다
+const DROP_SPEED := 3.2
+
+
+## 든 물건(사제 폭탄)을 던진다. 몸이 움직이던 속도가 더해진다. 던졌으면 그 몸체.
+func request_throw(player: Node) -> ThrownBomb:
+	if not _alive(player) or player.attack_cooldown_left > 0.0:
+		return null
+	var id: String = player.equipped_id
+	var t := ItemDB.get_throwable(id)
+	if t.is_empty() or player.inventory.count_item(id) <= 0:
+		return null
+	if not player.stats.spend_stamina(float(t.get("stamina", 8.0))):
+		return null
+	player.attack_cooldown_left = float(t.get("cooldown", 1.1))
+	var eye: Vector3 = player.get_eye_position()
+	var dir: Vector3 = (player.get_aim_direction() + Vector3.UP * THROW_UP).normalized()
+	var from := eye + dir * 0.45
+	if AreaHit.is_covered(player.get_world_3d().direct_space_state, eye, from):  # 벽에 붙어 서면 손앞에서 떨어뜨린다
+		from = eye
+	var bomb := ThrownBomb.throw(player.get_parent(), id, from, dir * float(t.get("speed", 14.0)) + player.velocity * 0.7, player)
+	player.inventory.remove_item(id, 1)
+	return bomb
+
+
+## slot 칸의 물건을 qty개(-1 = 전부) 앞으로 던져 버린다. 버린 물건.
+func request_drop(player: Node, slot: int, qty := -1) -> Pickup:
+	if not _alive(player):
+		return null
+	var inv: Inventory = player.inventory
+	var s: Variant = inv.get_slot(slot)
+	var root := get_tree().get_first_node_in_group("dynamic_pickups_root")
+	if s == null or root == null:
+		return null
+	var id: String = s["id"]
+	var n: int = int(s["count"]) if qty < 0 else mini(qty, int(s["count"]))
+	if n <= 0:
+		return null
+	var dur := inv.get_durability(slot)
+	inv.take_from_slot(slot, n)
+	var aim: Vector3 = player.get_aim_direction()
+	var eye: Vector3 = player.get_eye_position()
+	var from: Vector3 = eye + Vector3.DOWN * 0.3
+	if not AreaHit.is_covered(player.get_world_3d().direct_space_state, from, from + aim * 0.6):
+		from += aim * 0.4
+	Sfx.play_ui("swing", -6.0)
+	return root.toss(id, n, from, (aim + Vector3.UP * 0.35).normalized() * DROP_SPEED + player.velocity * 0.7, dur)
+
+
 # --- 총 ---
+
+const GUN_PUSH_MAX := 130.0  # 산탄 한 발이 몸을 미는 힘의 위 한계(피해로 셈)
 
 ## 산탄 퍼짐용 난수(시험에서 시드 고정 가능)
 var shoot_rng := RandomNumberGenerator.new()
@@ -310,36 +1051,112 @@ func request_shoot(player: Node) -> Dictionary:
 	var from: Vector3 = player.get_eye_position()
 	var aim: Vector3 = player.get_aim_direction()
 	var space: PhysicsDirectSpaceState3D = player.get_world_3d().direct_space_state
-	var spread := deg_to_rad(float(g.get("spread_deg", 0.0)))
-	var per_target := {}  # 좀비 -> [피해 합, 처음 맞은 곳, 법선]
+	var spread := deg_to_rad(float(g.get("spread_deg", 0.0))) * float(player.aiming.spread_multiplier(g, player.stats.arm_penalty()))
+	var per_target := {}  # 맞은 몸 -> [피해 합, 처음 맞은 곳, 법선, 그중 머리에 맞은 피해]
 	for i in int(g.get("pellets", 1)):
 		var dir := _spread_dir(aim, spread)
-		var q := PhysicsRayQueryParameters3D.create(from, from + dir * float(g["range"]), LAYER_WORLD | LAYER_ZOMBIE | LAYER_STRUCTURE, [player.get_rid()])
+		var q := PhysicsRayQueryParameters3D.create(from, from + dir * float(g["range"]), LAYER_WORLD | LAYER_ZOMBIE | LAYER_STRUCTURE | ZombieHitbox.LAYER, player.own_rids())
 		var hit := space.intersect_ray(q)
+		_push_loose(player, from, q.to if hit.is_empty() else hit["position"], float(g["damage"]) * Creature.HIT_PUSH)
 		if hit.is_empty():
 			continue
-		var target: Object = hit["collider"]
+		var target := ZombieHitbox.owner_of(hit["collider"])
 		if target != null and target.has_method("take_damage") and target.has_method("is_head_hit"):
 			var dmg := float(g["damage"])
+			if not per_target.has(target):
+				per_target[target] = [0.0, hit["position"], hit["normal"], 0.0]
 			if target.is_head_hit(hit["position"]):
 				dmg *= float(g.get("headshot", 1.0))
 				result["headshots"] += 1
-			if not per_target.has(target):
-				per_target[target] = [0.0, hit["position"], hit["normal"]]
+				per_target[target][3] += dmg
 			per_target[target][0] += dmg
 		else:
+			provoke(hit["collider"])
 			Fx.burst("impact", hit["position"], hit["normal"])
 	for target: Object in per_target:
 		var e: Array = per_target[target]
-		target.take_damage(e[0], player)
-		Sfx.play("hit_flesh", e[1])
-		Fx.burst("blood", e[1], e[2])
 		result["hits"] += 1
-		result["damage"] += e[0]
+		if target is Creature:
+			(target as Creature).note_hit(e[1], aim * minf(e[0], GUN_PUSH_MAX) * Creature.HIT_PUSH)
+		result["damage"] += target.take_damage(e[0], player, e[3])
+		target.hit_fx(e[1], e[2])
 	Sfx.play(str(g.get("sound", "turret_shot")), from)
 	EventBus.noise_emitted.emit(player.global_position, float(g["noise"]))
 	wear_equipped(player)
 	return result
+
+
+# --- 활 ---
+
+const ARROW_FROM := 0.35  # 눈앞 이만큼에서 화살이 나간다(벽에 붙어 서면 눈에서)
+const DRAW_NOISE := 2.0
+
+
+## 활을 당기기 시작해도 되는가: 화살과 스태미나가 있어야 한다. 쓸 화살 id, 안 되면 "".
+func request_draw(player: Node) -> String:
+	if not _alive(player) or player.attack_cooldown_left > 0.0:
+		return ""
+	var b := ItemDB.get_bow(player.equipped_id)
+	if b.is_empty():
+		return ""
+	var id: String = player.current_arrow()
+	if id.is_empty():
+		Sfx.play_ui("dry_fire", -4.0)
+		EventBus.notification.emit(L.t("화살 없음: 제작 창에서 만들 수 있습니다"))
+		return ""
+	if not player.stats.spend_stamina(float(b["stamina"])):
+		return ""
+	Sfx.play_ui("bow_draw")
+	EventBus.noise_emitted.emit(player.global_position, DRAW_NOISE)
+	return id
+
+
+## 당긴 활을 놓는다. draw = 당긴 정도(0~1): 약하게 당기면 느리고 약하고 덜 정확하다. 날아가는 화살, 못 쏘면 null.
+func request_loose(player: Node, draw: float) -> Arrow:
+	if not _alive(player):
+		return null
+	var b := ItemDB.get_bow(player.equipped_id)
+	var id: String = player.current_arrow()
+	if b.is_empty() or id.is_empty() or draw < float(b["min_draw"]):
+		return null
+	player.attack_cooldown_left = float(b["cooldown"])
+	player.inventory.remove_item(id, 1)
+	var k := clampf(draw, 0.0, 1.0)
+	var aim: Vector3 = player.get_aim_direction()
+	var eye: Vector3 = player.get_eye_position()
+	var from := eye + aim * ARROW_FROM
+	if AreaHit.is_covered(player.get_world_3d().direct_space_state, eye, from):
+		from = eye
+	var dir := _spread_dir(aim, deg_to_rad(float(b.get("spread_deg", 0.0))) * (1.0 - k))
+	var arrow := Arrow.shoot(player.get_parent(), id, from, dir * float(b["speed"]) * lerpf(0.4, 1.0, k), player, shoot_rng, lerpf(0.3, 1.0, k), float(b.get("headshot", 1.0)))
+	Sfx.play_ui("bow_shot")
+	EventBus.noise_emitted.emit(player.global_position, float(b["noise"]))
+	wear_equipped(player)
+	return arrow
+
+
+## 가진 화살 가운데 다음 종류를 쓴다. 바뀐 화살 id(하나뿐이면 그대로).
+func request_switch_arrow(player: Node) -> String:
+	if not _alive(player):
+		return ""
+	var have: Array = player.usable_arrows()
+	if have.is_empty():
+		return ""
+	var next: String = have[(have.find(player.current_arrow()) + 1) % have.size()]
+	if next != player.current_arrow():
+		player.set_arrow(next)
+		Sfx.play_ui("pickup", -6.0)
+		EventBus.notification.emit(L.t("쓸 화살: %s") % ItemDB.get_display_name(next))
+	return next
+
+
+## 총알·휘두르기가 지나간 길에 있는 조각·시체·바닥 물건을 민다(막지는 않는다).
+func _push_loose(player: Node, from: Vector3, to: Vector3, impulse: float) -> void:
+	var hit: Dictionary = player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, Blast.PUSH_MASK))
+	var b := hit.get("collider") as RigidBody3D
+	if b != null and not b.freeze:
+		b.sleeping = false
+		b.apply_impulse((to - from).normalized() * minf(impulse, b.mass * 6.0), hit["position"] - b.global_position)
 
 
 ## 조준 방향에서 최대 spread(라디안)만큼 무작위로 벗어난 방향.
@@ -367,7 +1184,7 @@ func request_reload(player: Node) -> bool:
 	if player.inventory.count_item(str(g["ammo"])) <= 0:
 		EventBus.notification.emit(L.t("탄약 없음: %s") % ItemDB.get_display_name(str(g["ammo"])))
 		return false
-	player.start_reload(id, float(g["reload"]))
+	player.start_reload(id, float(g["reload"]) * player.stats.arm_slowdown())
 	Sfx.play_ui("reload")
 	EventBus.noise_emitted.emit(player.global_position, 3.0)
 	return true
@@ -404,19 +1221,29 @@ func _has_all(player: Node, c: Dictionary) -> bool:
 	return true
 
 
+## 모자란 재료만 "가진 수/필요한 수"로.
+func _lack_text(player: Node, c: Dictionary) -> String:
+	var out: PackedStringArray = []
+	for item: String in c:
+		var have: int = player.inventory.count_item(item)
+		if have < int(c[item]):
+			out.append("%s %d/%d" % [ItemDB.get_display_name(item), have, int(c[item])])
+	return ", ".join(out)
+
+
 func _take_all(player: Node, c: Dictionary) -> void:
 	for k: String in c:
 		player.inventory.remove_item(k, int(c[k]))
 
 
-## 부품 배치. aim = 플레이어 시선 레이캐스트 결과. 결과 {ok, reason, piece}
+## 부품 배치(항상 첫 등급으로). aim = 플레이어 시선 레이캐스트 결과 + 시선(from, dir). 결과 {ok, reason, piece}
 func request_place(player: Node, type: String, aim: Dictionary, rot_steps := 0) -> Dictionary:
 	var out := {"ok": false, "reason": "", "piece": null}
 	var bs := _building_system()
 	if not _alive(player) or bs == null:
 		out["reason"] = L.t("지금은 지을 수 없습니다")
 		return out
-	if aim.is_empty() or player.get_eye_position().distance_to(aim["position"]) > MAX_BUILD_DISTANCE:
+	if aim.is_empty() or (aim.has("position") and player.get_eye_position().distance_to(aim["position"]) > MAX_BUILD_DISTANCE):
 		out["reason"] = L.t("너무 멉니다")
 		return out
 	if not _place_tech_ok(player, type):
@@ -427,16 +1254,19 @@ func request_place(player: Node, type: String, aim: Dictionary, rot_steps := 0) 
 		out["reason"] = ev["reason"]
 		EventBus.notification.emit(ev["reason"])
 		return out
-	var c := StructureDB.cost(type, StructureDB.first_tier(type))
+	var tier := StructureDB.first_tier(type)
+	var c := StructureDB.cost(type, tier)
 	if not _has_all(player, c):
-		out["reason"] = L.t("재료 부족: %s") % StructureDB.cost_text(c)
+		out["reason"] = L.t("재료 부족: %s") % _lack_text(player, c)
 		EventBus.notification.emit(out["reason"])
 		return out
 	_take_all(player, c)
-	out["piece"] = bs.place(type, ev["xform"], ev["depth"], "", 0, bool(ev.get("grounded", false)))
+	out["piece"] = bs.place(type, ev["xform"], ev["depth"], tier, 0, bool(ev.get("grounded", false)))
 	if out["piece"] != null:
 		Sfx.play("build_place", out["piece"].global_position)
 		Fx.burst("dust", out["piece"].global_position + Vector3.UP * 0.2)
+		if out["piece"].is_bed():
+			set_home_bed(player, out["piece"])
 		EventBus.structure_built.emit(type)
 	out["ok"] = true
 	EventBus.noise_emitted.emit(player.global_position, BUILD_NOISE)
@@ -452,26 +1282,77 @@ func _piece_ok(player: Node, piece: Node) -> bool:
 	return player.get_eye_position().distance_to(piece.global_position) <= MAX_BUILD_DISTANCE
 
 
-## 다음 등급으로 강화(나무→돌→철).
-func request_upgrade(player: Node, piece: Node) -> bool:
+## 등급 올리기(잔가지→나무→돌→철→강철). tier를 비우면 바로 다음 등급, 정하면 중간을 건너뛰고 그 등급으로.
+func request_upgrade(player: Node, piece: Node, tier := "") -> bool:
 	if not _piece_ok(player, piece):
 		return false
-	var nt := StructureDB.next_tier(piece.type, piece.tier)
-	if nt.is_empty():
+	var nt := tier if not tier.is_empty() else StructureDB.next_tier(piece.type, piece.tier)
+	if not StructureDB.higher_tiers(piece.type, piece.tier).has(nt):
 		EventBus.notification.emit(L.t("더 강화할 수 없습니다"))
 		return false
 	if not _tech_ok(player, "tiers", nt):
 		return false
 	var c := StructureDB.cost(piece.type, nt)
 	if not _has_all(player, c):
-		EventBus.notification.emit(L.t("재료 부족: %s") % StructureDB.cost_text(c))
+		EventBus.notification.emit(L.t("재료 부족: %s") % _lack_text(player, c))
 		return false
 	_take_all(player, c)
 	piece.set_tier(nt)
 	Sfx.play(Sfx.hit_sound_for_tier(nt), piece.global_position + Vector3.UP)
-	EventBus.notification.emit(L.t("%s(으)로 강화") % piece.display_name())
+	EventBus.notification.emit(L.josa(L.t("%s(으)로 강화") % piece.display_name()))
+	EventBus.structure_upgraded.emit(piece)
 	EventBus.noise_emitted.emit(player.global_position, BUILD_NOISE)
 	return true
+
+
+## 놓인 부품 돌리기(벽 앞뒤, 계단·지붕 방향). 재료는 들지 않는다.
+func request_rotate(player: Node, piece: Node) -> bool:
+	if not _piece_ok(player, piece):
+		return false
+	if not _building_system().rotate_piece(piece):
+		EventBus.notification.emit(L.t("이 부품은 돌릴 수 없습니다"))
+		return false
+	Sfx.play("build_place", piece.global_position)
+	EventBus.noise_emitted.emit(player.global_position, BUILD_NOISE)
+	return true
+
+
+## 칠할 수 없는 까닭. 칠할 수 있으면 "".
+func paint_block(piece: StructurePiece) -> String:
+	if DecorDB.can_paint(piece):
+		return ""
+	return L.t("칠할 수 없는 물건입니다") if piece.is_machine() else L.t("칠하려면 먼저 망치로 강화하세요")
+
+
+## 페인트 붓: 색("" = 원래 색)이나 겉면("" = 등급 기본)을 바꾼다. null이면 그대로 둔다. 재료는 들지 않는다.
+## area면 이어진 같은 종류를 모두. 바뀐 부품 수.
+func request_paint(player: Node, piece: Node, color: Variant, finish: Variant = null, area := false) -> int:
+	if not _piece_ok(player, piece):
+		return 0
+	var why := paint_block(piece)
+	if why.is_empty() and color is String and not color.is_empty() and not (DecorDB.has_color(color) and player.tech.knows_paint(color)):
+		why = L.t("모르는 색입니다. 페인트 통을 찾아 여세요")
+	if not why.is_empty():
+		EventBus.notification.emit(why)
+		return 0
+	var list: Array[StructurePiece] = [piece]
+	if area:
+		list = _building_system().connected_same(piece, DecorDB.area_max())
+	var n := 0
+	for p in list:
+		var c: String = p.color if color == null else color
+		var f: String = p.finish if finish == null else finish
+		if not f.is_empty() and not DecorDB.has_finish(f, p.tier):
+			continue  # 등급이 달라 이 겉면이 없는 부품
+		if c == p.color and f == p.finish:
+			continue
+		p.set_decor(f, c)
+		n += 1
+	if n > 0:
+		Sfx.play("brush", piece.global_position + Vector3.UP)
+		if n > 1:
+			EventBus.notification.emit(L.t("%d개를 꾸몄습니다") % n)
+	return n
 
 
 func request_repair(player: Node, piece: Node) -> bool:
@@ -482,7 +1363,7 @@ func request_repair(player: Node, piece: Node) -> bool:
 		EventBus.notification.emit(L.t("수리할 필요가 없습니다"))
 		return false
 	if not _has_all(player, c):
-		EventBus.notification.emit(L.t("재료 부족: %s") % StructureDB.cost_text(c))
+		EventBus.notification.emit(L.t("재료 부족: %s") % _lack_text(player, c))
 		return false
 	_take_all(player, c)
 	piece.repair_full()
@@ -523,9 +1404,13 @@ func _give_or_drop(player: Node, items: Dictionary, pos: Vector3, wear: Dictiona
 			if ItemDB.has_durability(k):
 				var rest := worn.slice(int(items[k]) - left)  # 인벤토리에 들어간 만큼 앞에서 썼음
 				for j in left:
-					root.spawn(k, 1, pos, "", int(rest[j]) if j < rest.size() else -1)
+					root.toss(k, 1, pos, _scatter(), int(rest[j]) if j < rest.size() else -1)
 			else:
-				root.spawn(k, left, pos)
+				root.toss(k, left, pos, _scatter())
+
+
+func _scatter() -> Vector3:
+	return Vector3(randf_range(-1.2, 1.2), 2.0, randf_range(-1.2, 1.2))
 
 
 # --- 자동화 ---
@@ -542,48 +1427,114 @@ func _machine_ok(player: Node, piece: Node, reach := MAX_INTERACT_DISTANCE + 1.0
 	return fs.sim.get_machine(piece.piece_id)
 
 
-## 생존자에게 말 걸기(손이 닿는 거리에서만): 교환 창을 연다.
-func request_talk(player: Node, survivor: Node) -> bool:
-	if not _survivor_ok(player, survivor):
+## 상인·생존자·자판기와 거래 시작(손이 닿는 거리에서만): 거래 창을 연다.
+func request_talk(player: Node, shop: Node) -> bool:
+	if not _shop_ok(player, shop):
 		return false
-	(survivor as Survivor).on_talk()
-	EventBus.survivor_opened.emit(survivor)
+	if shop is Recycler:
+		shop.open_for(player.inventory)
+	else:
+		shop.on_talk()
+	EventBus.survivor_opened.emit(shop)
 	return true
 
 
-## 생존자와 교환 index. 성공하면 true.
-func request_trade(player: Node, survivor: Node, index: int) -> bool:
-	if not _survivor_ok(player, survivor):
+## 교환 index를 times번까지. 한 번이라도 바꿨으면 true.
+func request_trade(player: Node, shop: Node, index: int, times := 1) -> bool:
+	if not _shop_ok(player, shop):
 		return false
-	var s := survivor as Survivor
-	var why := s.trade(player.inventory, index)
-	if why != "":
+	var done := 0
+	var why := ""
+	while done < times:
+		why = shop.trade(player.inventory, index)
+		if why != "":
+			break
+		done += 1
+	if done == 0:
 		EventBus.notification.emit(L.t("교환할 수 없습니다: %s") % why)
 		return false
-	var o: Dictionary = s.offers()[index]
-	EventBus.notification.emit(L.t("교환: %s → %s") % [Survivor.items_text(o["give"]), Survivor.items_text(o["get"])])
+	var o: Dictionary = shop.offers()[index]
+	EventBus.notification.emit((L.t("재활용: %s → %s") if shop is Recycler else L.t("교환: %s → %s")) % [TradeCounter.items_text(o["give"], done), TradeCounter.items_text(o["get"], done)])
 	Sfx.play_ui("pickup")
 	return true
 
 
-func _survivor_ok(player: Node, survivor: Node) -> bool:
-	if player == null or not (survivor is Survivor) or not is_instance_valid(survivor) or not survivor.is_inside_tree():
+## 마을 생존자를 기지로 부른다.
+func request_invite(player: Node, who: Node) -> bool:
+	var home := SettlerSystem.find(get_tree())
+	if home == null or not who is Survivor or who.outpost or not who.visible or not _shop_ok(player, who):
 		return false
-	var reach := float(SurvivorDB.value("talk_range", 3.5))
-	var center: Vector3 = (survivor as Node3D).global_position + Vector3.UP * 1.0
-	return player.get_eye_position().distance_to(center) <= reach + 0.8
+	var why := home.invite_block(who)
+	if why != "":
+		EventBus.notification.emit(why)
+		return false
+	home.invite(who)
+	Sfx.play_ui("craft_done")
+	EventBus.settlers_changed.emit()
+	return true
+
+
+## 기지에 사는 생존자에게 말을 건다: 일 맡기는 창을 연다.
+func request_settler(player: Node, body: Node) -> bool:
+	if not body is SettlerBody or not _shop_ok(player, body):
+		return false
+	body.on_talk()
+	EventBus.settler_opened.emit(body)
+	return true
+
+
+func request_settler_job(player: Node, body: Node, job: String) -> bool:
+	if not body is SettlerBody or not _shop_ok(player, body) or not body.sys.set_job(body.who, job):
+		return false
+	EventBus.notification.emit(L.t("%s: 알았어. %s 맡을게") % [body.who.display_name(), SettlerDB.job_name(job)])
+	return true
+
+
+func request_settler_leave(player: Node, body: Node) -> bool:
+	if not body is SettlerBody or not _shop_ok(player, body):
+		return false
+	body.sys.dismiss(body.who)
+	EventBus.settlers_changed.emit()
+	return true
+
+
+func _shop_ok(player: Node, shop: Node) -> bool:
+	if player == null or not is_instance_valid(shop) or not (shop is Survivor or shop is SettlerBody or shop is VendingMachine or shop is Recycler) or not shop.is_inside_tree():
+		return false
+	var center: Vector3 = (shop as Node3D).global_position + Vector3.UP * 1.0
+	if player.get_eye_position().distance_to(center) > float(SurvivorDB.value("talk_range", 3.5)) + 0.8:
+		return false
+	if shop.outpost and SafeZone.is_hostile(get_tree()):
+		EventBus.notification.emit(L.t("적대 상태라 거래해 주지 않습니다"))
+		return false
+	return true
+
+
+## 플레이어가 상인·자판기를 때리거나 쐈다(경비를 맞힌 것은 Scientist가 스스로 안다).
+func provoke(collider: Object) -> void:
+	if collider is Survivor or collider is VendingMachine:
+		collider.on_attacked_by_player()
 
 
 ## 기계 창 열기(상태는 바꾸지 않음).
 # --- 잠 ---
 
-## 침대에서 잔다: 피로가 다 풀릴 때까지(최대 sleep_max_sec) 시간을 건너뛴다. 그동안 기계도 돌아가고,
+## 이 침대를 쓰러진 뒤 일어날 자리로 정한다(놓거나 누울 때).
+func set_home_bed(player: Node, piece: StructurePiece) -> void:
+	if player.home_bed != piece.piece_id:
+		player.home_bed = piece.piece_id
+		EventBus.notification.emit(L.t("이제 쓰러지면 이 침대에서 일어납니다"))
+
+
+## 침대에서 잔다: 피로가 다 풀리고 밤이 지날 때까지(최대 sleep_max_sec) 시간을 건너뛴다. 그동안 기계도 돌아가고,
 ## 허기·갈증은 천천히 줄고 감염은 그대로 진행한다. 습격 시각이 되거나 몸이 나빠지면 깬다.
 ## 결과: slept(잤는지), hours(잔 게임 시간), reason(rested·max·raid·hurt·died 또는 못 잔 이유).
 func request_sleep(player: Node, piece: Node) -> Dictionary:
 	var res := {"slept": false, "hours": 0.0, "reason": ""}
 	if _machine_ok(player, piece) == null or not bool(MachineDB.get_def(piece.type).get("bed", false)):
 		return res
+	set_home_bed(player, piece)
+	player.stats.comfort = _factory().comfort_at(piece.global_position, player.is_sheltered())
 	var why := sleep_blocker(player)
 	if not why.is_empty():
 		res["reason"] = why
@@ -596,35 +1547,48 @@ func request_sleep(player: Node, piece: Node) -> Dictionary:
 				EventBus.notification.emit(L.t("구조를 기다리는 동안에는 잘 수 없습니다"))
 			"zombies":
 				EventBus.notification.emit(L.t("근처에 좀비가 있어 잘 수 없습니다"))
+			"animals":
+				EventBus.notification.emit(L.t("사나운 짐승이 가까이 있어 잘 수 없습니다"))
+			"scientists":
+				EventBus.notification.emit(L.t("무장 과학자들이 찾고 있어 잘 수 없습니다"))
 		return res
 	var st: SurvivalStats = player.stats
 	var fcfg: Dictionary = st.cfg["fatigue"]
 	var fs := _factory()
 	var rd := get_tree().get_first_node_in_group("raid_director") as RaidDirector
-	var extra_warmth: float = player.warmth()
+	var away: float = player.local_temperature() - WorldTime.ambient_temperature() + player.warmth()  # 높은 산의 추위와 모닥불은 자는 동안 그대로
+	var comfort := float(st.cfg["temperature"]["comfort_low_c"])
 	var max_sec := float(fcfg["sleep_max_sec"])
 	var wake_hp := float(fcfg["wake_health_below"])
 	var start_hp := st.health
 	var slept := 0.0
 	var reason := "max"
+	var settlers := SettlerSystem.find(get_tree())
 	while slept < max_sec:
 		if rd != null and rd.raid_due():
 			reason = "raid"
 			break
 		WorldTime.advance(SLEEP_STEP)
 		if fs != null and not fs.sim.machines.is_empty():
-			fs.sim.tick(SLEEP_STEP, fs.solar_now(), fs.rain_now())
-		st.sleep_tick(SLEEP_STEP, WorldTime.ambient_temperature() + extra_warmth)
+			fs.advance(SLEEP_STEP)
+		if settlers != null:
+			settlers.skip(SLEEP_STEP)
+		st.sleep_tick(SLEEP_STEP, player.gear.felt_temperature(WorldTime.ambient_temperature() + away, comfort))
 		slept += SLEEP_STEP
 		if st.dead:
 			reason = "died"
 			break
-		if st.fatigue <= 0.0:
+		if st.fatigue <= 0.0 and not WorldTime.is_night():  # 다 쉬었어도 한밤중에 깨우지 않는다
 			reason = "rested"
 			break
 		if st.health < wake_hp and st.health < start_hp:
 			reason = "hurt"
 			break
+	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
+	if cm != null:
+		cm.skip_time(slept)
+	if settlers != null:
+		settlers.end_skip()
 	var hours := slept * 24.0 / float(WorldTime.cfg["time"]["day_length_sec"])
 	player.velocity = Vector3.ZERO
 	res = {"slept": true, "hours": hours, "reason": reason}
@@ -641,10 +1605,10 @@ func request_sleep(player: Node, piece: Node) -> Dictionary:
 	return res
 
 
-## 지금 잘 수 없는 이유(없으면 ""): not_tired, raid, rescue, zombies.
+## 지금 잘 수 없는 이유(없으면 ""): not_tired, raid, rescue, zombies, scientists, animals.
 func sleep_blocker(player: Node) -> String:
 	var st: SurvivalStats = player.stats
-	if st.fatigue < float(st.cfg["fatigue"]["sleep_need_min"]):
+	if st.fatigue < float(st.cfg["fatigue"]["sleep_need_min"]) and not WorldTime.is_night():
 		return "not_tired"
 	var rd := get_tree().get_first_node_in_group("raid_director") as RaidDirector
 	if rd != null and rd.active:
@@ -661,6 +1625,12 @@ func sleep_blocker(player: Node) -> String:
 			var d := z.global_position.distance_to(pos)
 			if d < SLEEP_ZOMBIE_NEAR or (d < SLEEP_ZOMBIE_CHASE and z.state in [Zombie.State.CHASE, Zombie.State.ATTACK]):
 				return "zombies"
+	for s in Scientist.everyone:
+		if s.state in [Scientist.State.COMBAT, Scientist.State.SEARCH] and s.global_position.distance_to(player.global_position) < SLEEP_ZOMBIE_CHASE:
+			return "scientists"
+	for a in Animal.everyone:
+		if a.state == Animal.State.HUNT and a.global_position.distance_to(player.global_position) < SLEEP_ZOMBIE_CHASE:
+			return "animals"
 	return ""
 
 
@@ -685,6 +1655,89 @@ func request_machine_insert(player: Node, piece: Node, item: String, qty := -1) 
 	elif want > 0:
 		EventBus.notification.emit(L.t("넣을 수 없습니다(가득 참 또는 받지 않음)"))
 	return n
+
+
+## 빠른 칸을 뺀 가방의 물건을 보관함에 모두 넣는다(빠른 칸에도 있는 종류는 남김). 넣은 종류 수.
+func request_machine_insert_all(player: Node, piece: Node) -> int:
+	var m := _machine_ok(player, piece)
+	if m == null:
+		return 0
+	var kinds := 0
+	for item in _factory().sim.bag_items_for(m, player.inventory):
+		var have: int = player.inventory.count_item(item)
+		var n := _factory().sim.insert(m, item, have, player.inventory.peek_wear(item, have))
+		if n > 0:
+			player.inventory.remove_item(item, n)
+			kinds += 1
+	EventBus.notification.emit(L.t("%d종 넣음") % kinds if kinds > 0 else L.t("넣을 수 없습니다(가득 참 또는 받지 않음)"))
+	return kinds
+
+
+## 둘레 보관함들(가까운 것부터). 손이 닿는 보관함에서만 쓸 수 있고, 아니면 빈 목록.
+func _stores_around(player: Node, piece: Node) -> Array[FactorySim.Machine]:
+	var none: Array[FactorySim.Machine] = []
+	var m := _machine_ok(player, piece)
+	return StorageNet.near(_factory().sim, m.pos) if StorageNet.is_store(m) else none
+
+
+## 가방의 물건을 둘레 보관함의 제자리로 나눠 넣는다(빠른 칸 물건은 남김). StorageNet.put_away의 결과.
+func request_put_away(player: Node, piece: Node) -> Dictionary:
+	var stores := _stores_around(player, piece)
+	var r := StorageNet.put_away(_factory().sim, stores, player.inventory) if not stores.is_empty() else {"kinds": 0, "stores": 0, "left": 0}
+	if stores.is_empty():
+		return r
+	if r["kinds"] > 0:
+		EventBus.notification.emit(L.t("보관함 %d곳에 %d종을 나눠 넣었습니다") % [r["stores"], r["kinds"]])
+	if r["left"] > 0:
+		EventBus.notification.emit(L.t("%d종은 넣을 곳이 없습니다. 보관함에 맡을 갈래를 정하거나 하나를 먼저 넣어 두세요") % r["left"])
+	elif r["kinds"] == 0:
+		EventBus.notification.emit(L.t("나눠 넣을 물건이 없습니다"))
+	return r
+
+
+## 둘레 보관함끼리 물건을 제자리로 옮긴다. 옮긴 개수.
+func request_tidy(player: Node, piece: Node) -> int:
+	var stores := _stores_around(player, piece)
+	if stores.is_empty():
+		return 0
+	var n := StorageNet.tidy(_factory().sim, stores)
+	EventBus.notification.emit(L.t("보관함 %d곳을 정리했습니다(옮긴 물건 %d개)") % [stores.size(), n] if n > 0 else L.t("이미 정리되어 있습니다"))
+	return n
+
+
+## 보관함이 맡을 갈래를 켜고 끈다(정리할 때만 쓰고, 손이나 컨베이어로 넣는 것은 막지 않는다).
+func request_store_group(player: Node, piece: Node, group: String) -> bool:
+	var m := _machine_ok(player, piece)
+	if not StorageNet.is_store(m) or not ItemGroups.IDS.has(group):
+		return false
+	if not m.keeps.erase(group):
+		m.keeps[group] = true
+	_factory().refresh_sign(piece.piece_id)
+	return true
+
+
+## 둘레 보관함 어디에 있든 꺼낸다(모아 보기). piece는 손이 닿는 보관함. 꺼낸 개수.
+func request_take_around(player: Node, piece: Node, item: String, qty := -1) -> int:
+	var sim := _factory().sim if _factory() != null else null
+	var got := 0
+	for m in _stores_around(player, piece):
+		var want: int = player.inventory.room_for(item)
+		if qty >= 0:
+			want = mini(want, qty - got)
+		if want <= 0:
+			break
+		var n := sim.take(m, item, want)
+		if n > 0:
+			player.inventory.add_item(item, n, sim.last_taken_wear)
+			got += n
+	EventBus.notification.emit(L.t("%s x%d 꺼냄") % [ItemDB.get_display_name(item), got] if got > 0 else L.t("인벤토리가 가득 찼습니다"))
+	return got
+
+
+## 가방 정리: 빠른 칸은 두고 나머지를 합쳐 갈래 순서로 늘어놓는다.
+func request_sort_bag(player: Node) -> void:
+	if _alive(player):
+		player.inventory.sort_bag(Inventory.HOTBAR_SLOTS)
 
 
 ## 기계 → 플레이어. 꺼낸 개수(인벤토리가 차면 나머지는 기계에 남음).
@@ -718,6 +1771,15 @@ func request_machine_recipe(player: Node, piece: Node, recipe_id: String) -> boo
 		return false
 	EventBus.notification.emit(L.t("제작법: %s") % CraftingDB.get_display_name(recipe_id))
 	return true
+
+
+## 자원 분류기에서 나가는 컨베이어가 맡을 아이템("" = 나머지 모두).
+func request_sorter_filter(player: Node, piece: Node, link_id: int, item: String) -> bool:
+	var m := _machine_ok(player, piece)
+	if m == null:
+		return false
+	var l: FactorySim.Link = _factory().sim.links.get(link_id)
+	return l != null and l.from_id == m.id and _factory().sim.set_filter(l, item)
 
 
 func request_machine_toggle(player: Node, piece: Node) -> bool:
@@ -769,13 +1831,14 @@ func request_link(player: Node, from: Node, to: Node) -> Dictionary:
 		return out
 	var c: Dictionary = ev["cost"]
 	if not _has_all(player, c):
-		out["reason"] = L.t("재료 부족: %s") % StructureDB.cost_text(c)
+		out["reason"] = L.t("재료 부족: %s") % _lack_text(player, c)
 		EventBus.notification.emit(out["reason"])
 		return out
 	_take_all(player, c)
 	out["link_id"] = fs.create_link(from, to)
 	out["ok"] = true
 	Sfx.play("build_place", to.global_position)
+	EventBus.structure_built.emit(StructureDB.CONVEYOR)
 	EventBus.notification.emit(L.t("컨베이어 연결: %s → %s (%.1fm)") % [from.display_name(), to.display_name(), ev["length"]])
 	EventBus.noise_emitted.emit(player.global_position, BUILD_NOISE)
 	return out
@@ -805,9 +1868,12 @@ func request_unlink(player: Node, link_id: int) -> bool:
 
 
 func request_toggle_door(player: Node, piece: Node) -> bool:
-	if not _alive(player) or not is_instance_valid(piece) or not piece is StructurePiece or piece.type != "door":
+	if not _alive(player) or not is_instance_valid(piece) or not piece is StructurePiece or not piece.is_door():
 		return false
 	if not _in_reach(player, piece):
+		return false
+	if piece.is_open and piece.is_hole_blocked():
+		EventBus.notification.emit(L.t("해치에 누가 있어 닫을 수 없습니다"))
 		return false
 	piece.set_open(not piece.is_open)
 	EventBus.noise_emitted.emit(piece.global_position, 3.0)
@@ -826,8 +1892,9 @@ func drop_loot(pos: Vector3, loot: Array, rng: RandomNumberGenerator) -> Array:
 			continue
 		var n := rng.randi_range(int(entry.get("min", 1)), int(entry.get("max", 1)))
 		var offset := Vector3(rng.randf_range(-0.4, 0.4), 0.25, rng.randf_range(-0.4, 0.4))
-		var p: Node = root.spawn(str(entry["item"]), n, pos + offset)
+		var p: Pickup = root.toss(str(entry["item"]), n, pos + offset + Vector3.UP * 0.5, Vector3(offset.x * 3.0, 2.2, offset.z * 3.0))
 		if p != null:
+			p.left_sec = root.LOOT_SEC
 			out.append(p)
 	return out
 

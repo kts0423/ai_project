@@ -14,7 +14,7 @@ func test_every_item_valid() -> void:
 
 
 func test_lookup_values() -> void:
-	assert_eq(ItemDB.get_max_stack("wood"), 50)
+	assert_eq(ItemDB.get_max_stack("wood"), 100)
 	assert_eq(ItemDB.get_display_name("wood"), "나무")
 	assert_eq(ItemDB.get_max_stack("pipe"), 1)
 

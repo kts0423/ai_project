@@ -10,14 +10,21 @@ const KINDS := {
 	"blood": {"amount": 14, "lifetime": 0.45, "color": Color(0.35, 0.02, 0.02), "speed": [1.5, 3.5], "spread": 55.0, "gravity": -9.8, "size": 0.05},
 	"chips_wood": {"amount": 10, "lifetime": 0.6, "color": Color(0.55, 0.38, 0.2), "speed": [2.0, 4.0], "spread": 60.0, "gravity": -9.8, "size": 0.06},
 	"chips_stone": {"amount": 10, "lifetime": 0.5, "color": Color(0.55, 0.55, 0.52), "speed": [2.0, 4.5], "spread": 60.0, "gravity": -9.8, "size": 0.05},
+	"chips_iron": {"amount": 11, "lifetime": 0.5, "color": Color(0.6, 0.38, 0.26), "speed": [2.0, 4.5], "spread": 60.0, "gravity": -9.8, "size": 0.05},
+	"chips_sulfur": {"amount": 11, "lifetime": 0.5, "color": Color(0.88, 0.76, 0.28), "speed": [2.0, 4.5], "spread": 60.0, "gravity": -9.8, "size": 0.05},
 	"chips_metal": {"amount": 8, "lifetime": 0.4, "color": Color(1.0, 0.8, 0.4), "speed": [3.0, 6.0], "spread": 70.0, "gravity": -9.8, "size": 0.03, "unshaded": true},
+	"spark": {"amount": 14, "lifetime": 0.28, "color": Color(0.62, 0.82, 1.0), "speed": [2.0, 6.0], "spread": 180.0, "gravity": -6.0, "size": 0.035, "unshaded": true},
 	"leaves": {"amount": 10, "lifetime": 0.9, "color": Color(0.24, 0.38, 0.2), "speed": [0.8, 2.0], "spread": 80.0, "gravity": -2.0, "size": 0.06},
-	"dust": {"amount": 18, "lifetime": 0.8, "color": Color(0.6, 0.55, 0.48, 0.7), "speed": [0.8, 2.0], "spread": 85.0, "gravity": -0.5, "size": 0.18},
+	"dust": {"amount": 16, "lifetime": 1.3, "color": Color(0.62, 0.57, 0.5, 0.34), "speed": [0.6, 2.2], "spread": 85.0, "gravity": 0.15, "size": 0.9, "soft": true, "damping": 1.6},
 	"debris": {"amount": 24, "lifetime": 1.0, "color": Color(0.45, 0.4, 0.35), "speed": [2.0, 5.0], "spread": 70.0, "gravity": -9.8, "size": 0.12},
-	"explosion": {"amount": 40, "lifetime": 0.9, "color": Color(1.0, 0.55, 0.15), "speed": [3.0, 9.0], "spread": 180.0, "gravity": -2.0, "size": 0.22, "unshaded": true},
+	"explosion": {"amount": 34, "lifetime": 0.55, "color": Color(1.0, 0.62, 0.2, 0.95), "speed": [2.0, 9.0], "spread": 180.0, "gravity": 3.0, "size": 1.7, "unshaded": true, "soft": true, "damping": 9.0, "fire": true},
+	"embers": {"amount": 36, "lifetime": 1.1, "color": Color(1.0, 0.66, 0.25), "speed": [5.0, 15.0], "spread": 80.0, "gravity": -9.8, "size": 0.05, "unshaded": true},
 	"muzzle": {"amount": 8, "lifetime": 0.07, "color": Color(1.0, 0.8, 0.4), "speed": [2.0, 5.0], "spread": 18.0, "gravity": 0.0, "size": 0.05, "unshaded": true},
 	"impact": {"amount": 6, "lifetime": 0.35, "color": Color(0.55, 0.5, 0.45, 0.8), "speed": [0.8, 2.2], "spread": 40.0, "gravity": -3.0, "size": 0.06},
-	"smoke": {"amount": 20, "lifetime": 1.6, "color": Color(0.2, 0.2, 0.2, 0.6), "speed": [0.5, 2.0], "spread": 60.0, "gravity": 1.2, "size": 0.5},
+	"acid": {"amount": 16, "lifetime": 0.55, "color": Color(0.5, 0.9, 0.12, 0.9), "speed": [1.5, 4.0], "spread": 65.0, "gravity": -9.8, "size": 0.07, "unshaded": true},
+	"splash": {"amount": 12, "lifetime": 0.55, "color": Color(0.86, 0.93, 0.96, 0.6), "speed": [1.0, 3.0], "spread": 35.0, "gravity": -9.8, "size": 0.06},
+	"smoulder": {"amount": 7, "lifetime": 1.0, "color": Color(0.3, 0.28, 0.27, 0.4), "speed": [0.4, 1.2], "spread": 40.0, "gravity": 0.8, "size": 0.5, "soft": true, "damping": 1.0},
+	"smoke": {"amount": 22, "lifetime": 2.6, "color": Color(0.17, 0.16, 0.15, 0.55), "speed": [0.8, 3.4], "spread": 75.0, "gravity": 0.9, "size": 2.1, "soft": true, "damping": 1.8},
 }
 
 ## 시험용: 종류별 실제로 만든 횟수, 거리 때문에 건너뛴 횟수
@@ -58,11 +65,34 @@ func _make(k: Dictionary) -> CPUParticles3D:
 	var fade := Gradient.new()
 	fade.set_color(0, Color(1, 1, 1, 1))
 	fade.set_color(1, Color(1, 1, 1, 0))
+	if bool(k.get("fire", false)):  # 흰 노랑 → 주황 → 어두운 붉은 연기
+		fade.set_color(0, Color(1.0, 1.0, 0.8, 1))
+		fade.add_point(0.35, Color(1.0, 0.75, 0.5, 0.9))
+		fade.add_point(0.7, Color(0.45, 0.22, 0.14, 0.5))
+		fade.set_color(fade.get_point_count() - 1, Color(0.2, 0.12, 0.1, 0))
 	p.color_ramp = fade
-	var mesh := BoxMesh.new()
 	var s := float(k["size"])
-	mesh.size = Vector3(s, s, s)
+	var soft := bool(k.get("soft", false))
 	var mat := StandardMaterial3D.new()
+	var mesh: PrimitiveMesh
+	if soft:  # 연기·먼지·불길: 늘 카메라를 보는 부드러운 점
+		mesh = QuadMesh.new()
+		(mesh as QuadMesh).size = Vector2(s, s)
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		mat.billboard_keep_scale = true
+		mat.albedo_texture = soft_dot()
+		p.damping_min = float(k.get("damping", 0.0)) * 0.7
+		p.damping_max = float(k.get("damping", 0.0))
+		p.angle_max = 360.0
+		var grow := Curve.new()
+		grow.max_value = 1.5
+		grow.add_point(Vector2(0, 0.35))
+		grow.add_point(Vector2(0.35, 1.0))
+		grow.add_point(Vector2(1, 1.4))
+		p.scale_amount_curve = grow
+	else:
+		mesh = BoxMesh.new()
+		(mesh as BoxMesh).size = Vector3(s, s, s)
 	mat.vertex_color_use_as_albedo = true
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	if bool(k.get("unshaded", false)):
@@ -73,6 +103,38 @@ func _make(k: Dictionary) -> CPUParticles3D:
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.local_coords = false
 	return p
+
+
+## 늘 카메라를 보는 부드러운 점(굴뚝 연기처럼 계속 나오는 입자용). 색은 입자 색을 쓴다.
+static func puff_mesh(size: float) -> QuadMesh:
+	var mesh := QuadMesh.new()
+	mesh.size = Vector2(size, size)
+	var mat := StandardMaterial3D.new()
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.billboard_keep_scale = true
+	mat.albedo_texture = soft_dot()
+	mat.vertex_color_use_as_albedo = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mesh.material = mat
+	return mesh
+
+
+static var _dot: GradientTexture2D
+
+static func soft_dot() -> GradientTexture2D:
+	if _dot == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(1, 1, 1, 1))
+		g.add_point(0.45, Color(1, 1, 1, 0.55))
+		g.set_color(g.get_point_count() - 1, Color(1, 1, 1, 0))
+		_dot = GradientTexture2D.new()
+		_dot.gradient = g
+		_dot.fill = GradientTexture2D.FILL_RADIAL
+		_dot.fill_from = Vector2(0.5, 0.5)
+		_dot.fill_to = Vector2(1.0, 0.5)
+		_dot.width = 64
+		_dot.height = 64
+	return _dot
 
 
 func _camera_pos() -> Variant:
@@ -110,6 +172,42 @@ func burst(kind: String, pos: Vector3, normal := Vector3.UP) -> CPUParticles3D:
 	return p
 
 
+const TRACERS := 10
+const TRACER_SEC := 0.06
+const TRACER_LEN := 9.0
+var tracer_count := 0
+var _tracers: Array[MeshInstance3D] = []
+
+
+## 총알이 지나간 짧은 빛줄기. 길을 따라 아무 곳에나 한 토막만 보인다.
+func tracer(from: Vector3, to: Vector3) -> void:
+	var len := from.distance_to(to)
+	if not enabled or len < 2.0:
+		return
+	var i := tracer_count % TRACERS
+	tracer_count += 1
+	if _tracers.size() <= i:
+		var made := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(0.018, 0.018, 1.0)
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.albedo_color = Color(1.0, 0.86, 0.5, 0.75)
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		box.material = m
+		made.mesh = box
+		made.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(made)
+		_tracers.append(made)
+	var t := _tracers[i]
+	var dir := (to - from) / len
+	var part := minf(TRACER_LEN, len)
+	var mid := from + dir * (part * 0.5 + randf() * (len - part))
+	t.global_transform = Transform3D(Basis.looking_at(dir, Vector3.UP if absf(dir.y) < 0.99 else Vector3.RIGHT).scaled_local(Vector3(1, 1, part)), mid)
+	t.visible = true
+	get_tree().create_timer(TRACER_SEC).timeout.connect(t.hide)
+
+
 func pool_size(kind: String) -> int:
 	return (_pools.get(kind, []) as Array).size()
 
@@ -143,7 +241,11 @@ func signal_flare(parent: Node, pos: Vector3) -> Node3D:
 	glow.initial_velocity_max = 1.4
 	glow.gravity = Vector3.ZERO
 	glow.color = Color(1.0, 0.25, 0.15)
-	glow.mesh = _flare_mesh(0.09, true)
+	glow.mesh = puff_mesh(0.3)
+	var fire: StandardMaterial3D = glow.mesh.material
+	fire.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fire.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	fire.disable_fog = true
 	glow.position = Vector3(0, 0.55, 0)
 	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(glow)
@@ -166,7 +268,7 @@ func signal_flare(parent: Node, pos: Vector3) -> Node3D:
 	fade.set_color(0, Color(0.85, 0.2, 0.15, 0.85))
 	fade.set_color(1, Color(0.6, 0.35, 0.32, 0.0))
 	smoke.color_ramp = fade
-	smoke.mesh = _flare_mesh(0.9, false)
+	smoke.mesh = puff_mesh(1.3)
 	smoke.position = Vector3(0, 0.7, 0)
 	smoke.local_coords = false
 	smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -182,17 +284,3 @@ func signal_flare(parent: Node, pos: Vector3) -> Node3D:
 	glow.emitting = true
 	smoke.emitting = true
 	return root
-
-
-func _flare_mesh(size: float, unshaded: bool) -> BoxMesh:
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(size, size, size)
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true  # 색 띠는 sRGB 값
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	if unshaded:
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.disable_fog = true
-	mesh.material = mat
-	return mesh

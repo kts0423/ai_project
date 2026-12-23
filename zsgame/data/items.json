@@ -5,7 +5,7 @@
 			"id": "wood",
 			"name": "나무",
 			"category": "resource",
-			"max_stack": 50,
+			"max_stack": 100,
 			"weight": 1.0,
 			"color": "#8a5a2b"
 		},
@@ -13,7 +13,7 @@
 			"id": "stone",
 			"name": "돌",
 			"category": "resource",
-			"max_stack": 50,
+			"max_stack": 100,
 			"weight": 1.5,
 			"color": "#8c8c8c"
 		},
@@ -21,7 +21,7 @@
 			"id": "scrap_metal",
 			"name": "고철",
 			"category": "resource",
-			"max_stack": 30,
+			"max_stack": 200,
 			"weight": 2.0,
 			"color": "#5f6b73"
 		},
@@ -116,7 +116,9 @@
 				"noise": 6
 			},
 			"tool": {
-				"harvest_multiplier": 2
+				"wood": 2.0,
+				"ore": 1.0,
+				"scrap": 2.0
 			}
 		},
 		{
@@ -127,8 +129,8 @@
 			"weight": 0.05,
 			"color": "#8e2a52",
 			"use": {
-				"hunger": 6,
-				"thirst": 3
+				"hunger": 4,
+				"thirst": 2
 			}
 		},
 		{
@@ -138,6 +140,65 @@
 			"max_stack": 50,
 			"weight": 1.0,
 			"color": "#9aa4ab"
+		},
+		{
+			"id": "copper_wire",
+			"name": "구리 전선",
+			"category": "resource",
+			"max_stack": 30,
+			"weight": 0.5,
+			"color": "#c07a3e"
+		},
+		{
+			"id": "gear",
+			"name": "톱니바퀴",
+			"category": "resource",
+			"max_stack": 50,
+			"weight": 0.8,
+			"color": "#a08a52"
+		},
+		{
+			"id": "circuit",
+			"name": "회로 기판",
+			"category": "resource",
+			"max_stack": 30,
+			"weight": 0.2,
+			"color": "#3f8a5a"
+		},
+		{
+			"id": "lab_keycard",
+			"name": "연구동 출입 카드",
+			"category": "resource",
+			"max_stack": 5,
+			"weight": 0.05,
+			"color": "#3fa7bd"
+		},
+		{
+			"id": "tissue_sample",
+			"name": "감염 조직 시료",
+			"category": "resource",
+			"max_stack": 10,
+			"weight": 0.2,
+			"color": "#8a3f52"
+		},
+		{
+			"id": "flashlight",
+			"name": "손전등",
+			"category": "tool",
+			"max_stack": 1,
+			"weight": 0.4,
+			"color": "#d8b53a"
+		},
+		{
+			"id": "vaccine",
+			"name": "백신",
+			"category": "medical",
+			"max_stack": 5,
+			"weight": 0.1,
+			"color": "#59c2d6",
+			"use": {
+				"vaccine": 4320
+			}
 		},
 		{
 			"id": "radio_parts",
@@ -157,6 +218,18 @@
 			"use": {
 				"thirst": 40,
 				"upset": {"chance": 0.3, "hunger": -10, "thirst": -25}
+			}
+		},
+		{
+			"id": "river_water",
+			"name": "강물",
+			"category": "drink",
+			"max_stack": 5,
+			"weight": 0.6,
+			"color": "#6f8a5f",
+			"use": {
+				"thirst": 40,
+				"upset": {"chance": 0.45, "hunger": -12, "thirst": -28}
 			}
 		},
 		{
@@ -283,7 +356,9 @@
 				"noise": 7
 			},
 			"tool": {
-				"harvest_multiplier": 3
+				"wood": 3.0,
+				"ore": 1.0,
+				"scrap": 2.0
 			}
 		},
 		{
@@ -291,7 +366,7 @@
 			"name": "권총",
 			"category": "weapon",
 			"max_stack": 1,
-			"durability": 300,
+			"durability": 400,
 			"weight": 1.1,
 			"color": "#3b3b3b",
 			"gun": {
@@ -307,14 +382,14 @@
 				"headshot": 2.0,
 				"sound": "pistol_shot",
 				"recoil": 0.06
-			}
+			, "aim": {"zoom": 1.25, "time": 0.15, "spread": 0.45}}
 		},
 		{
 			"id": "shotgun",
 			"name": "산탄총",
 			"category": "weapon",
 			"max_stack": 1,
-			"durability": 200,
+			"durability": 260,
 			"weight": 3.2,
 			"color": "#4a3a2a",
 			"gun": {
@@ -330,7 +405,7 @@
 				"headshot": 1.5,
 				"sound": "shotgun_shot",
 				"recoil": 0.14
-			}
+			, "aim": {"zoom": 1.15, "time": 0.22, "spread": 0.7}}
 		},
 		{
 			"id": "pistol_ammo",
@@ -353,20 +428,30 @@
 			"name": "소총",
 			"category": "weapon",
 			"max_stack": 1,
-			"durability": 160,
+			"durability": 300,
 			"weight": 3.8,
 			"color": "#5a4630",
-			"gun": {"damage": 75, "pellets": 1, "spread_deg": 0.3, "range": 120, "cooldown": 1.2, "magazine": 5, "reload": 2.8, "ammo": "rifle_ammo", "noise": 75, "headshot": 2.5, "sound": "rifle_shot", "recoil": 0.18}
+			"gun": {"damage": 75, "pellets": 1, "spread_deg": 0.3, "range": 120, "cooldown": 1.2, "magazine": 5, "reload": 2.8, "ammo": "rifle_ammo", "noise": 75, "headshot": 2.5, "sound": "rifle_shot", "recoil": 0.18, "aim": {"zoom": 1.6, "time": 0.25, "spread": 0.2}}
+		},
+		{
+			"id": "sniper_rifle",
+			"name": "저격총",
+			"category": "weapon",
+			"max_stack": 1,
+			"durability": 160,
+			"weight": 5.2,
+			"color": "#3f4a3a",
+			"gun": {"damage": 170, "pellets": 1, "spread_deg": 4.5, "range": 220, "cooldown": 1.9, "magazine": 4, "reload": 3.4, "ammo": "rifle_ammo", "noise": 85, "headshot": 3.0, "sound": "sniper_shot", "recoil": 0.3, "aim": {"zoom": 6.0, "time": 0.35, "spread": 0.0, "scope": true, "sway_deg": 0.28}}
 		},
 		{
 			"id": "smg",
 			"name": "기관단총",
 			"category": "weapon",
 			"max_stack": 1,
-			"durability": 700,
+			"durability": 900,
 			"weight": 2.6,
 			"color": "#3a3f44",
-			"gun": {"damage": 17, "pellets": 1, "spread_deg": 3.5, "range": 45, "cooldown": 0.1, "magazine": 30, "reload": 2.2, "ammo": "pistol_ammo", "noise": 50, "headshot": 1.6, "sound": "smg_shot", "recoil": 0.035, "automatic": true}
+			"gun": {"damage": 17, "pellets": 1, "spread_deg": 3.5, "range": 45, "cooldown": 0.1, "magazine": 30, "reload": 2.2, "ammo": "pistol_ammo", "noise": 50, "headshot": 1.6, "sound": "smg_shot", "recoil": 0.035, "automatic": true, "aim": {"zoom": 1.25, "time": 0.18, "spread": 0.5}}
 		},
 		{
 			"id": "rifle_ammo",
@@ -390,6 +475,17 @@
 			}
 		},
 		{
+			"id": "splint",
+			"name": "부목",
+			"category": "medical",
+			"max_stack": 5,
+			"weight": 0.3,
+			"color": "#b08a5a",
+			"use": {
+				"splint": true
+			}
+		},
+		{
 			"id": "painkillers",
 			"name": "진통제",
 			"category": "medical",
@@ -397,7 +493,8 @@
 			"weight": 0.05,
 			"color": "#e8e0c0",
 			"use": {
-				"health": 20
+				"health": 20,
+				"numb": 180
 			}
 		},
 		{
@@ -459,6 +556,622 @@
 			"use": {
 				"repair": 0.5
 			}
-		}
+		},
+		{
+			"id": "building_plan",
+			"name": "건축 설계도",
+			"category": "tool",
+			"max_stack": 1,
+			"weight": 0.2,
+			"color": "#2f5f94",
+			"build_tool": "plan"
+		},
+		{
+			"id": "hammer",
+			"name": "건축 망치",
+			"category": "tool",
+			"max_stack": 1,
+			"weight": 1.2,
+			"color": "#8b8f92",
+			"build_tool": "hammer"
+		},
+		{
+			"id": "paint_brush",
+			"name": "페인트 붓",
+			"category": "tool",
+			"max_stack": 1,
+			"weight": 0.4,
+			"color": "#c8732f",
+			"build_tool": "brush"
+		},
+		{
+			"id": "paint_can",
+			"name": "페인트 통",
+			"category": "paint",
+			"max_stack": 5,
+			"weight": 1.0,
+			"color": "#3d7f80"
+		},
+		{
+			"id": "stone_pickaxe",
+			"name": "돌곡괭이",
+			"category": "tool",
+			"max_stack": 1,
+			"durability": 120,
+			"weight": 2.4,
+			"color": "#86867c",
+			"weapon": {
+				"damage": 22,
+				"range": 2.1,
+				"cooldown": 0.75,
+				"stamina": 11,
+				"noise": 6
+			},
+			"tool": {
+				"wood": 0.7,
+				"ore": 2.0,
+				"scrap": 2.0
+			}
+		},
+		{
+			"id": "iron_axe",
+			"name": "철도끼",
+			"category": "tool",
+			"max_stack": 1,
+			"durability": 320,
+			"weight": 2.6,
+			"color": "#8f9aa3",
+			"weapon": {
+				"damage": 38,
+				"range": 2.1,
+				"cooldown": 0.7,
+				"stamina": 11,
+				"noise": 6
+			},
+			"tool": {
+				"wood": 3.5,
+				"ore": 1.0,
+				"scrap": 3.0
+			}
+		},
+		{
+			"id": "iron_pickaxe",
+			"name": "철곡괭이",
+			"category": "tool",
+			"max_stack": 1,
+			"durability": 320,
+			"weight": 3.0,
+			"color": "#7f8a93",
+			"weapon": {
+				"damage": 34,
+				"range": 2.1,
+				"cooldown": 0.75,
+				"stamina": 12,
+				"noise": 6
+			},
+			"tool": {
+				"wood": 1.0,
+				"ore": 3.5,
+				"scrap": 3.0
+			}
+		},
+		{
+			"id": "iron_ore",
+			"name": "철광석",
+			"category": "resource",
+			"max_stack": 100,
+			"weight": 1.8,
+			"color": "#9c5a36"
+		},
+		{
+			"id": "sulfur_ore",
+			"name": "유황 광석",
+			"category": "resource",
+			"max_stack": 100,
+			"weight": 1.5,
+			"color": "#c9ab3a"
+		},
+		{
+			"id": "sulfur",
+			"name": "유황",
+			"category": "resource",
+			"max_stack": 100,
+			"weight": 0.5,
+			"color": "#ead25a"
+		},
+		{
+			"id": "charcoal",
+			"name": "숯",
+			"category": "resource",
+			"max_stack": 100,
+			"weight": 0.3,
+			"color": "#2e2c2b"
+		},
+		{
+			"id": "gunpowder",
+			"name": "화약",
+			"category": "resource",
+			"max_stack": 100,
+			"weight": 0.1,
+			"color": "#4b4f52"
+		},
+		{
+			"id": "bow",
+			"name": "나무 활",
+			"category": "weapon",
+			"max_stack": 1,
+			"durability": 150,
+			"weight": 0.9,
+			"color": "#8a5a34",
+			"bow": {
+				"draw": 0.85,
+				"min_draw": 0.3,
+				"speed": 46.0,
+				"cooldown": 0.55,
+				"stamina": 6,
+				"hold_stamina": 5.0,
+				"noise": 5,
+				"spread_deg": 3.0,
+				"headshot": 2.2,
+				"arrows": ["stone_arrow", "iron_arrow"]
+			}
+		},
+		{
+			"id": "stone_arrow",
+			"name": "돌촉 화살",
+			"category": "ammo",
+			"max_stack": 30,
+			"weight": 0.06,
+			"color": "#8f8a7c",
+			"arrow": {
+				"damage": 46,
+				"break": 0.3
+			}
+		},
+		{
+			"id": "iron_arrow",
+			"name": "철촉 화살",
+			"category": "ammo",
+			"max_stack": 30,
+			"weight": 0.07,
+			"color": "#8f9aa3",
+			"arrow": {
+				"damage": 66,
+				"pierce": 30,
+				"break": 0.12
+			}
+		},
+		{
+			"id": "pipe_bomb",
+			"name": "사제 폭탄",
+			"category": "weapon",
+			"max_stack": 5,
+			"weight": 0.9,
+			"color": "#6b5a4a",
+			"throw": {
+				"speed": 14.0,
+				"fuse": 3.0,
+				"cooldown": 1.1,
+				"stamina": 8,
+				"radius": 5.0,
+				"cover": true,
+				"zombie_damage": 170,
+				"player_damage": 75,
+				"structure_damage": 260,
+				"push": 8.5,
+				"noise": 60
+			}
+		},
+		{
+			"id": "beanie",
+			"name": "털모자",
+			"category": "wear",
+			"max_stack": 1,
+			"durability": 80,
+			"weight": 0.1,
+			"color": "#8c3b34",
+			"wear": {
+				"slot": "head",
+				"protect": {"claw": 0.08, "blunt": 0.05},
+				"guard": 0.15,
+				"cold": 3,
+				"rain": 0.05
+			}
+		},
+		{
+			"id": "hard_hat",
+			"name": "안전모",
+			"category": "wear",
+			"max_stack": 1,
+			"durability": 160,
+			"weight": 0.4,
+			"color": "#e0b43a",
+			"wear": {
+				"slot": "head",
+				"protect": {"claw": 0.25, "blunt": 0.5, "blast": 0.2, "acid": 0.15},
+				"hard": true,
+				"guard": 0.3,
+				"rain": 0.15
+			}
+		},
+		{
+			"id": "metal_helmet",
+			"name": "철판 투구",
+			"category": "wear",
+			"max_stack": 1,
+			"durability": 260,
+			"weight": 1.8,
+			"color": "#8b959c",
+			"wear": {
+				"slot": "head",
+				"protect": {"claw": 0.5, "blunt": 0.5, "blast": 0.35, "acid": 0.3},
+				"hard": true,
+				"guard": 0.7,
+				"cold": 0.5,
+				"rain": 0.1,
+				"speed": -0.01
+			}
+		},
+		{
+			"id": "padded_jacket",
+			"name": "누비 재킷",
+			"category": "wear",
+			"max_stack": 1,
+			"durability": 160,
+			"weight": 1.4,
+			"color": "#4f5f7a",
+			"wear": {
+				"slot": "body",
+				"covers": {"hands": 0.6},
+				"protect": {"claw": 0.2, "blunt": 0.15, "blast": 0.1, "acid": 0.1},
+				"guard": 0.35,
+				"cold": 7,
+				"rain": 0.2,
+				"look": {"sleeve": "#4f5f7a"}
+			}
+		},
+		{
+			"id": "raincoat",
+			"name": "비옷",
+			"category": "wear",
+			"max_stack": 1,
+			"durability": 90,
+			"weight": 0.6,
+			"color": "#d9a928",
+			"wear": {
+				"slot": "body",
+				"covers": {"hands": 0.6},
+				"protect": {"claw": 0.08, "acid": 0.45},
+				"guard": 0.1,
+				"cold": 2,
+				"rain": 0.8,
+				"look": {"sleeve": "#d9a928"}
+			}
+		},
+		{
+			"id": "hazmat_suit",
+			"name": "방호복",
+			"category": "wear",
+			"max_stack": 1,
+			"durability": 170,
+			"weight": 3.2,
+			"color": "#d8c23a",
+			"wear": {
+				"slot": "body",
+				"covers": {"legs": 0.8, "hands": 0.8, "head": 0.5},
+				"protect": {"claw": 0.2, "blunt": 0.1, "blast": 0.1, "acid": 0.8},
+				"guard": 0.5,
+				"cold": 5,
+				"rain": 0.95,
+				"speed": 0.97,
+				"look": {"sleeve": "#d8c23a"}
+			}
+		},
+		{
+			"id": "wood_vest",
+			"name": "나무판 갑옷",
+			"category": "wear",
+			"max_stack": 1,
+			"durability": 140,
+			"weight": 4.5,
+			"color": "#8a6238",
+			"wear": {
+				"slot": "body",
+				"protect": {"claw": 0.35, "blunt": 0.35, "blast": 0.2, "acid": 0.1},
+				"hard": true,
+				"guard": 0.5,
+				"cold": 1,
+				"speed": -0.04
+			}
+		},
+		{
+			"id": "metal_vest",
+			"name": "철판 조끼",
+			"category": "wear",
+			"max_stack": 1,
+			"durability": 340,
+			"weight": 6.5,
+			"color": "#8b959c",
+			"wear": {
+				"slot": "body",
+				"protect": {"claw": 0.5, "blunt": 0.45, "blast": 0.4, "acid": 0.25},
+				"hard": true,
+				"guard": 0.7,
+				"cold": 1,
+				"rain": 0.05,
+				"speed": -0.06
+			}
+		},
+		{
+			"id": "combat_helmet",
+			"name": "방탄모",
+			"category": "wear",
+			"max_stack": 1,
+			"durability": 360,
+			"weight": 1.4,
+			"color": "#5a6044",
+			"wear": {
+				"slot": "head",
+				"protect": {"claw": 0.55, "blunt": 0.6, "blast": 0.5, "acid": 0.25},
+				"hard": true,
+				"guard": 0.72,
+				"cold": 1,
+				"rain": 0.15
+			}
+		},
+		{
+			"id": "ballistic_vest",
+			"name": "방탄복",
+			"category": "wear",
+			"max_stack": 1,
+			"durability": 440,
+			"weight": 4.2,
+			"color": "#565b41",
+			"wear": {
+				"slot": "body",
+				"protect": {"claw": 0.55, "blunt": 0.45, "blast": 0.55, "acid": 0.2},
+				"guard": 0.72,
+				"cold": 2.5,
+				"rain": 0.1,
+				"speed": -0.03,
+				"look": {"sleeve": "#5b6146"}
+			}
+		},
+		{
+			"id": "work_gloves",
+			"name": "작업 장갑",
+			"category": "wear",
+			"max_stack": 1,
+			"durability": 110,
+			"weight": 0.2,
+			"color": "#a9793f",
+			"wear": {
+				"slot": "hands",
+				"protect": {"claw": 0.2, "blunt": 0.15, "blast": 0.05, "acid": 0.2},
+				"guard": 0.4,
+				"cold": 1.5,
+				"look": {"glove": "#7d6238"}
+			}
+		},
+		{
+			"id": "metal_bracers",
+			"name": "철판 팔 보호대",
+			"category": "wear",
+			"max_stack": 1,
+			"durability": 200,
+			"weight": 1.6,
+			"color": "#7d878d",
+			"wear": {
+				"slot": "hands",
+				"protect": {"claw": 0.45, "blunt": 0.4, "blast": 0.25, "acid": 0.2},
+				"hard": true,
+				"guard": 0.65,
+				"cold": 0.5,
+				"speed": -0.01,
+				"look": {"glove": "#4b4640", "sleeve": "#8b959c"}
+			}
+		},
+		{
+			"id": "padded_pants",
+			"name": "누비 바지",
+			"category": "wear",
+			"max_stack": 1,
+			"durability": 130,
+			"weight": 1.0,
+			"color": "#3f4a5a",
+			"wear": {
+				"slot": "legs",
+				"protect": {"claw": 0.18, "blunt": 0.12, "blast": 0.08, "acid": 0.1},
+				"guard": 0.35,
+				"cold": 4,
+				"rain": 0.1
+			}
+		},
+		{
+			"id": "metal_leg_guards",
+			"name": "철판 다리 보호대",
+			"category": "wear",
+			"max_stack": 1,
+			"durability": 260,
+			"weight": 3.2,
+			"color": "#8b959c",
+			"wear": {
+				"slot": "legs",
+				"protect": {"claw": 0.45, "blunt": 0.4, "blast": 0.3, "acid": 0.2},
+				"hard": true,
+				"guard": 0.65,
+				"cold": 0.5,
+				"speed": -0.03
+			}
+		},
+		{
+			"id": "work_boots",
+			"name": "작업화",
+			"category": "wear",
+			"max_stack": 1,
+			"durability": 180,
+			"weight": 1.2,
+			"color": "#5b4028",
+			"wear": {
+				"slot": "feet",
+				"covers": {"legs": 0.2},
+				"protect": {"claw": 0.25, "blunt": 0.35, "blast": 0.15, "acid": 0.35},
+				"guard": 0.5,
+				"cold": 2,
+				"rain": 0.15
+			}
+		},
+		{
+			"id": "combat_boots",
+			"name": "군화",
+			"category": "wear",
+			"max_stack": 1,
+			"durability": 280,
+			"weight": 1.3,
+			"color": "#2f2c26",
+			"wear": {
+				"slot": "feet",
+				"covers": {"legs": 0.3},
+				"protect": {"claw": 0.4, "blunt": 0.45, "blast": 0.25, "acid": 0.4},
+				"guard": 0.6,
+				"cold": 2.5,
+				"rain": 0.25,
+				"speed": 0.02
+			}
+		},
+		{
+			"id": "stash_note",
+			"name": "숨긴 물건 쪽지",
+			"category": "note",
+			"max_stack": 10,
+			"weight": 0.02,
+			"color": "#d9c79a"
+		},
+		{
+			"id": "bp_pistol",
+			"name": "권총 설계도",
+			"category": "blueprint",
+			"max_stack": 5,
+			"weight": 0.1,
+			"color": "#3f78b8"
+		},
+		{
+			"id": "bp_shotgun",
+			"name": "산탄총 설계도",
+			"category": "blueprint",
+			"max_stack": 5,
+			"weight": 0.1,
+			"color": "#3f78b8"
+		},
+		{
+			"id": "bp_smg",
+			"name": "기관단총 설계도",
+			"category": "blueprint",
+			"max_stack": 5,
+			"weight": 0.1,
+			"color": "#3f78b8"
+		},
+		{
+			"id": "bp_rifle",
+			"name": "소총 설계도",
+			"category": "blueprint",
+			"max_stack": 5,
+			"weight": 0.1,
+			"color": "#3f78b8"
+		},
+		{
+			"id": "bp_combat_helmet",
+			"name": "방탄모 설계도",
+			"category": "blueprint",
+			"max_stack": 5,
+			"weight": 0.1,
+			"color": "#3f78b8"
+		},
+		{
+			"id": "bp_ballistic_vest",
+			"name": "방탄복 설계도",
+			"category": "blueprint",
+			"max_stack": 5,
+			"weight": 0.1,
+			"color": "#3f78b8"
+		},
+		{
+			"id": "bp_combat_boots",
+			"name": "군화 설계도",
+			"category": "blueprint",
+			"max_stack": 5,
+			"weight": 0.1,
+			"color": "#3f78b8"
+		},
+		{
+			"id": "bp_antibiotics",
+			"name": "항생제 설계도",
+			"category": "blueprint",
+			"max_stack": 5,
+			"weight": 0.1,
+			"color": "#3f78b8"
+		},
+		{
+			"id": "raw_meat",
+			"name": "날고기",
+			"category": "food",
+			"max_stack": 20,
+			"weight": 0.4,
+			"color": "#b5423c",
+			"use": {
+				"hunger": 12,
+				"upset": {"chance": 0.6, "hunger": -15, "thirst": -18}
+			}
+		},
+		{
+			"id": "cooked_meat",
+			"name": "구운 고기",
+			"category": "food",
+			"max_stack": 20,
+			"weight": 0.3,
+			"color": "#7a4526",
+			"use": {
+				"hunger": 38,
+				"body_temp": 0.2
+			}
+		},
+		{
+			"id": "leather",
+			"name": "가죽",
+			"category": "resource",
+			"max_stack": 50,
+			"weight": 0.3,
+			"color": "#8a5a34"
+		},
+		{
+			"id": "feather",
+			"name": "깃털",
+			"category": "resource",
+			"max_stack": 100,
+			"weight": 0.02,
+			"color": "#e6e0d2"
+		},
+		{
+			"id": "saddle",
+			"name": "안장",
+			"category": "tool",
+			"max_stack": 1,
+			"weight": 5.0,
+			"color": "#6e4224"
+		},
+		{"id": "fur_coat", "name": "털가죽 외투", "category": "wear", "max_stack": 1, "durability": 220, "weight": 3.0, "color": "#6b4a30", "wear": {"slot": "body", "covers": {"hands": 0.6, "legs": 0.3}, "protect": {"claw": 0.32, "blunt": 0.25, "blast": 0.12, "acid": 0.15}, "guard": 0.5, "cold": 11, "rain": 0.35, "speed": -0.02, "look": {"sleeve": "#6b4a30"}}},
+		{"id": "fuel", "name": "연료", "category": "resource", "max_stack": 50, "weight": 0.7, "color": "#b5342a"},
+		{"id": "car_tire", "name": "타이어", "category": "resource", "max_stack": 4, "weight": 9.0, "color": "#2b2c2e"},
+		{"id": "engine_parts", "name": "엔진 부품", "category": "resource", "max_stack": 4, "weight": 8.0, "color": "#7f868a"},
+		{"id": "car_battery", "name": "자동차 배터리", "category": "resource", "max_stack": 2, "weight": 12.0, "color": "#33424f"},
+		{"id": "fishing_rod", "name": "낚싯대", "category": "tool", "max_stack": 1, "durability": 80, "weight": 1.0, "color": "#a9834f"},
+		{"id": "small_fish", "name": "작은 물고기", "category": "food", "max_stack": 20, "weight": 0.15, "color": "#9fb3b8", "use": {"hunger": 5, "upset": {"chance": 0.5, "hunger": -10, "thirst": -14}}},
+		{"id": "trout", "name": "송어", "category": "food", "max_stack": 10, "weight": 0.6, "color": "#a58a5c", "use": {"hunger": 12, "upset": {"chance": 0.5, "hunger": -10, "thirst": -14}}},
+		{"id": "mackerel", "name": "고등어", "category": "food", "max_stack": 10, "weight": 0.6, "color": "#4f7a93", "use": {"hunger": 12, "upset": {"chance": 0.5, "hunger": -10, "thirst": -14}}},
+		{"id": "amberjack", "name": "방어", "category": "food", "max_stack": 5, "weight": 3.0, "color": "#8d9aa0", "use": {"hunger": 20, "upset": {"chance": 0.5, "hunger": -10, "thirst": -14}}},
+		{"id": "cooked_fish", "name": "구운 생선", "category": "food", "max_stack": 20, "weight": 0.3, "color": "#b27a3e", "use": {"hunger": 32, "body_temp": 0.2}},
+		{"id": "bottle_letter", "name": "유리병 편지", "category": "note", "max_stack": 10, "weight": 0.3, "color": "#8fbf9f"},
+		{"id": "raft", "name": "뗏목", "category": "tool", "max_stack": 1, "weight": 16.0, "color": "#7a5a34"},
+		{"id": "motorboat_kit", "name": "모터보트 조립품", "category": "tool", "max_stack": 1, "weight": 30.0, "color": "#9aa6a2"}
 	]
 }

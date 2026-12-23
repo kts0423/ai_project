@@ -1,0 +1,79 @@
+{
+	"_comment": "안전 거점의 자판기. color = 기계 칠과 위 간판 색. offers = 생존자 교환과 같은 형식(give를 내면 get을 받음, stock = 하루에 파는 횟수, survivors.json restock_hour시에 다시 채움). 되팔아 고철이 늘어나는 고리가 없어야 한다(tests/test_outpost.gd가 모든 교환·제작법을 이어 확인).",
+	"shops": {
+		"resources": {
+			"name": "자원 자판기",
+			"sign": "자원",
+			"color": "#b07a34",
+			"offers": [
+				{"give": {"scrap_metal": 10}, "get": {"wood": 100}, "stock": 5},
+				{"give": {"scrap_metal": 12}, "get": {"stone": 100}, "stock": 5},
+				{"give": {"scrap_metal": 14}, "get": {"cloth": 10}, "stock": 4},
+				{"give": {"scrap_metal": 16}, "get": {"metal_plate": 5}, "stock": 6},
+				{"give": {"scrap_metal": 14}, "get": {"sulfur": 15}, "stock": 4},
+				{"give": {"scrap_metal": 10}, "get": {"charcoal": 15}, "stock": 4},
+				{"give": {"scrap_metal": 18}, "get": {"copper_wire": 2}, "stock": 4},
+				{"give": {"scrap_metal": 12}, "get": {"gear": 1}, "stock": 4},
+				{"give": {"scrap_metal": 30}, "get": {"circuit": 1}, "stock": 2},
+				{"give": {"scrap_metal": 60}, "get": {"saddle": 1}, "stock": 1},
+				{"give": {"scrap_metal": 15}, "get": {"fuel": 10}, "stock": 4}
+			]
+		},
+		"medicine": {
+			"name": "약품 자판기",
+			"sign": "약품",
+			"color": "#b8443c",
+			"offers": [
+				{"give": {"scrap_metal": 8}, "get": {"bandage": 2}, "stock": 6},
+				{"give": {"scrap_metal": 10}, "get": {"splint": 1}, "stock": 4},
+				{"give": {"scrap_metal": 9}, "get": {"painkillers": 1}, "stock": 5},
+				{"give": {"scrap_metal": 24}, "get": {"first_aid_kit": 1}, "stock": 3},
+				{"give": {"scrap_metal": 30}, "get": {"antibiotics": 1}, "stock": 3}
+			]
+		},
+		"ammo": {
+			"name": "탄약 자판기",
+			"sign": "탄약",
+			"color": "#5f6e3c",
+			"offers": [
+				{"give": {"scrap_metal": 12}, "get": {"pistol_ammo": 12}, "stock": 6},
+				{"give": {"scrap_metal": 14}, "get": {"shotgun_shell": 6}, "stock": 5},
+				{"give": {"scrap_metal": 16}, "get": {"rifle_ammo": 8}, "stock": 5},
+				{"give": {"scrap_metal": 9}, "get": {"iron_arrow": 5}, "stock": 5},
+				{"give": {"scrap_metal": 16}, "get": {"gunpowder": 10}, "stock": 4}
+			]
+		},
+		"tools": {
+			"name": "장비 자판기",
+			"sign": "장비",
+			"color": "#3f7f86",
+			"offers": [
+				{"give": {"scrap_metal": 14}, "get": {"repair_kit": 1}, "stock": 4},
+				{"give": {"scrap_metal": 25}, "get": {"paint_can": 1}, "stock": 2},
+				{"give": {"scrap_metal": 30}, "get": {"flashlight": 1}, "stock": 1},
+				{"give": {"scrap_metal": 40}, "get": {"iron_axe": 1}, "stock": 1},
+				{"give": {"scrap_metal": 45}, "get": {"iron_pickaxe": 1}, "stock": 1},
+				{"give": {"scrap_metal": 25}, "get": {"raincoat": 1}, "stock": 1},
+				{"give": {"scrap_metal": 25}, "get": {"hard_hat": 1}, "stock": 1},
+				{"give": {"scrap_metal": 35}, "get": {"car_tire": 1}, "stock": 2},
+				{"give": {"scrap_metal": 45}, "get": {"engine_parts": 1}, "stock": 1},
+				{"give": {"scrap_metal": 50}, "get": {"car_battery": 1}, "stock": 1}
+			]
+		},
+		"blueprints": {
+			"name": "설계도 자판기",
+			"sign": "설계도",
+			"color": "#3f78b8",
+			"offers": [
+				{"give": {"scrap_metal": 50}, "get": {"bp_combat_boots": 1}, "stock": 1},
+				{"give": {"scrap_metal": 75}, "get": {"bp_pistol": 1}, "stock": 1},
+				{"give": {"scrap_metal": 90}, "get": {"bp_antibiotics": 1}, "stock": 1},
+				{"give": {"scrap_metal": 100}, "get": {"bp_combat_helmet": 1}, "stock": 1},
+				{"give": {"scrap_metal": 125}, "get": {"bp_shotgun": 1}, "stock": 1},
+				{"give": {"scrap_metal": 175}, "get": {"bp_ballistic_vest": 1}, "stock": 1},
+				{"give": {"scrap_metal": 200}, "get": {"bp_smg": 1}, "stock": 1},
+				{"give": {"scrap_metal": 300}, "get": {"bp_rifle": 1}, "stock": 1}
+			]
+		}
+	}
+}

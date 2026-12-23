@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://c2ey7qp2bq4nt"
+path="res://.godot/imported/flashlight.png-0ea67b1e1a69923e18ecb5908031ca68.image"
+
+[deps]
+
+source_file="res://assets/icons/items/flashlight.png"
+dest_files=["res://.godot/imported/flashlight.png-0ea67b1e1a69923e18ecb5908031ca68.image"]
+
+[params]
+

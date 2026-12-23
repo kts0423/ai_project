@@ -1,6 +1,7 @@
 ## 습격과 떠도는 호드(data/raids.json).
 ## - 습격의 밤: every_days일마다 밤에 웨이브로 좀비가 몰려온다. 습격 좀비(hunting)는 플레이어 위치를 알고 찾아온다.
-##   회차가 늘수록 웨이브 수·크기가 커지고, 특수 좀비(자폭꾼·비명꾼)가 섞인다. 날이 밝거나 모두 쓰러뜨리면 끝난다.
+##   회차가 늘수록 웨이브 수·크기가 커지고, 특수 좀비가 섞인다(종류마다 처음 나오는 회차가 다름). 날이 밝거나 모두 쓰러뜨리면 끝난다.
+## - 보스: 정한 회차부터 습격의 마지막 웨이브에 한 마리. 최종 습격은 정한 웨이브마다(data/endgame.json boss_waves).
 ## - 떠도는 호드: 습격이 아닌 밤에 확률적으로 무리가 생겨 플레이어 근처를 지나간다.
 class_name RaidDirector
 extends Node
@@ -8,6 +9,7 @@ extends Node
 const PATH := "res://data/raids.json"
 const PERSIST_KEY := "raids"
 const ATTACK_NOTICE_SEC := 12.0
+const FINAL_RAID_INDEX := 999  # 회차 제한 없음
 
 ## 꺼 두면 습격·떠도는 호드가 저절로 생기지 않는다(시험 월드 기본값).
 @export var enabled := true
@@ -19,6 +21,15 @@ var warned_day := 0
 var waves_total := 0
 var waves_spawned := 0
 var wave_size := 0
+## 이번 웨이브에서 아직 안 나온 수(프레임마다 한 마리씩 나온다)
+var wave_pending := 0
+## 보스가 나오는 웨이브 번호들(1부터)과 아직 안 나온 보스 수
+var boss_waves: Array[int] = []
+var boss_pending := 0
+## 최종 습격: 회차와 상관없이 모든 종류가 나온다
+var final_raid := false
+const SPAWN_FAILS_MAX := 60
+var _spawn_fails := 0
 var wave_left := 0.0
 var spawned_total := 0
 ## 시작 뒤 지난 실제 초, 밤에 시작했는지(낮에 시험으로 시작한 습격은 "날이 밝음"으로 끝나지 않는다)
@@ -59,6 +70,11 @@ static func validate(d: Dictionary) -> PackedStringArray:
 			if ZombieDB.get_type(t).is_empty():
 				errors.append("%s: 없는 좀비 종류 %s" % [sec, t])
 	var r: Dictionary = d.get("raid", {})
+	for t: String in r.get("type_from_raid", {}):
+		if not (r.get("mix", {}) as Dictionary).has(t):
+			errors.append("raid: type_from_raid의 %s가 mix에 없음" % t)
+	if r.has("boss") and not bool(ZombieDB.get_type(str(r["boss"].get("type", ""))).get("boss", false)):
+		errors.append("raid: 보스가 아닌 종류 %s" % r["boss"].get("type", ""))
 	if int(r.get("every_days", 0)) < 1:
 		errors.append("raid: every_days는 1 이상")
 	if float(r.get("start_hour", 21.0)) < float(r.get("warning_hour", 17.0)):
@@ -121,15 +137,18 @@ func _physics_process(delta: float) -> void:
 			warned_day = day
 			EventBus.raid_state_changed.emit("warning")
 			EventBus.notification.emit(L.t("오늘 밤 %d시에 습격이 옵니다(%d번째). 기지를 준비하세요") % [int(rc.get("start_hour", 21.0)), raid_index(day)])
+			_announce_new_types(raid_index(day))
 		if hour >= float(rc.get("start_hour", 21.0)):
 			start_raid()
 	if active:
 		wave_left -= delta
 		elapsed += delta
 		if waves_spawned < waves_total and wave_left <= 0.0:
-			spawn_wave()
+			_begin_wave()
 			wave_left = float(rc.get("wave_interval_sec", 40.0))
-		if waves_spawned >= waves_total and alive_raiders() == 0:
+		if wave_pending > 0:
+			_spawn_raider()  # 한 프레임에 한 마리씩(30마리를 한꺼번에 만들면 40ms 넘게 멈췄다)
+		if waves_spawned >= waves_total and wave_pending == 0 and alive_raiders() == 0:
 			end_raid("survived")
 		elif night_raid and not WorldTime.is_night() and hour < 12.0:
 			end_raid("dawn")
@@ -151,6 +170,12 @@ func start_raid() -> void:
 	wave_size = mini(int(rc.get("wave_size_base", 6)) + (k - 1) * int(rc.get("wave_size_per_raid", 3)), int(rc.get("wave_size_max", 30)))
 	waves_spawned = 0
 	spawned_total = 0
+	wave_pending = 0
+	final_raid = false
+	boss_pending = 0
+	boss_waves.clear()
+	if rc.has("boss") and k >= int(rc["boss"].get("from_raid", 1)):
+		boss_waves.append(waves_total)
 	wave_left = 0.0
 	elapsed = 0.0
 	night_raid = WorldTime.is_night()
@@ -159,47 +184,92 @@ func start_raid() -> void:
 	EventBus.notification.emit(L.t("습격 시작! 웨이브 %d개, 웨이브마다 %d마리") % [waves_total, wave_size])
 
 
-## 웨이브 하나: 플레이어 둘레 고리에 생성, 모두 플레이어를 찾아온다. 생성한 수.
-func spawn_wave() -> int:
+## 이번 회차에 처음 나오는 특수 좀비·보스를 예고 때 알려 준다(대처법 한 줄).
+func _announce_new_types(k: int) -> void:
+	var rc := raid_cfg()
+	var first: Dictionary = (rc.get("type_from_raid", {}) as Dictionary).duplicate()
+	if rc.has("boss"):
+		first[str(rc["boss"]["type"])] = int(rc["boss"].get("from_raid", 1))
+	for t: String in first:
+		if int(first[t]) == k:
+			EventBus.notification.emit(L.t("새로운 위협 — %s: %s") % [ZombieDB.display_name(t), L.t(str(ZombieDB.get_type(t).get("hint", "")))])
+
+
+## 웨이브 하나를 시작한다: 만들 수를 정해 두면 프레임마다 한 마리씩 나온다. 정한 수.
+func _begin_wave() -> int:
+	waves_spawned += 1
+	if _spawner() == null or _player() == null:
+		wave_pending = 0
+		return 0
+	_spawn_fails = 0
+	wave_pending = clampi(int(raid_cfg().get("max_alive", 70)) - alive_raiders(), 0, wave_size)
+	if boss_waves.has(waves_spawned):
+		boss_pending += 1
+	wave_pending = maxi(wave_pending, boss_pending)  # 좀비가 가득해도 보스는 나온다
+	EventBus.raid_state_changed.emit("wave")
+	EventBus.notification.emit(L.t("웨이브 %d/%d: %d마리가 몰려옵니다") % [waves_spawned, waves_total, wave_pending])
+	return wave_pending
+
+
+## 기다리는 습격 좀비 한 마리를 플레이어 둘레 고리에 만든다(플레이어를 찾아온다). 만들었으면 true.
+## 자리를 못 찾으면 다음 프레임에 다시 해 보고, 한 웨이브에서 SPAWN_FAILS_MAX번 실패하면 나머지를 포기한다.
+func _spawn_raider() -> bool:
 	var sp := _spawner()
 	var p := _player()
 	if sp == null or p == null:
-		waves_spawned += 1
-		return 0
+		wave_pending = 0
+		return false
 	var rc := raid_cfg()
 	var k := raid_index(maxi(raid_day, 1))
-	var mix: Dictionary = rc.get("mix", {})
-	var specials_ok := k >= int(rc.get("specials_from_raid", 1))
-	var cap := int(rc.get("max_alive", 70))
+	var specials_ok := final_raid or k >= int(rc.get("specials_from_raid", 1))
+	var type := str(rc["boss"]["type"]) if boss_pending > 0 else _pick(rc.get("mix", {}), specials_ok, FINAL_RAID_INDEX if final_raid else k)
+	var z := sp.try_spawn_ring(p.global_position, float(rc.get("spawn_min", 38.0)), float(rc.get("spawn_max", 52.0)), type)
+	if z == null:
+		_spawn_fails += 1
+		if _spawn_fails >= SPAWN_FAILS_MAX:
+			wave_pending = 0
+		return false
+	wave_pending -= 1
+	z.hunting = true
+	z.go_investigate(p.global_position)
+	z.think_left = _rng.randf() * 0.3
+	spawned_total += 1
+	if boss_pending > 0:
+		boss_pending -= 1
+		z.scale_health(boss_health_multiplier(k))
+		Sfx.play("boss_roar", z.global_position)
+		EventBus.notification.emit(L.t("땅이 울립니다. %s이 나타났습니다!") % ZombieDB.display_name(type))
+	return true
+
+
+## 보스 체력 배율: 처음 나오는 회차는 1, 그 뒤 회차마다 늘어난다.
+func boss_health_multiplier(k: int) -> float:
+	var b: Dictionary = raid_cfg().get("boss", {})
+	return clampf(1.0 + (k - int(b.get("from_raid", 1))) * float(b.get("health_per_raid", 0.0)), 1.0, float(b.get("health_max", 1.0)))
+
+
+## 웨이브 하나를 지금 모두 만든다(시험·자체 점검용). 생성한 수.
+func spawn_wave() -> int:
+	_begin_wave()
 	var n := 0
-	for i in wave_size:
-		if alive_raiders() >= cap:
-			break
-		var type := _pick(mix, specials_ok)
-		var z := sp.try_spawn_ring(p.global_position, float(rc.get("spawn_min", 38.0)), float(rc.get("spawn_max", 52.0)), type)
-		if z == null:
-			continue
-		z.hunting = true
-		z.go_investigate(p.global_position)
-		z.think_left = _rng.randf() * 0.3
-		n += 1
-	waves_spawned += 1
-	spawned_total += n
-	EventBus.raid_state_changed.emit("wave")
-	EventBus.notification.emit(L.t("웨이브 %d/%d: %d마리가 몰려옵니다") % [waves_spawned, waves_total, n])
+	while wave_pending > 0:
+		if _spawn_raider():
+			n += 1
 	return n
 
 
-func _pick(mix: Dictionary, specials_ok: bool) -> String:
+## 섞는 비율대로 종류를 고른다. k = 습격 회차(아직 안 나올 종류는 뺀다).
+func _pick(mix: Dictionary, specials_ok: bool, k := FINAL_RAID_INDEX) -> String:
+	var from_raid: Dictionary = raid_cfg().get("type_from_raid", {})
+	var allowed: Array[String] = []
 	var total := 0.0
 	for t: String in mix:
-		if not specials_ok and ZombieDB.get_type(t).has("special"):
+		if (not specials_ok and ZombieDB.get_type(t).has("special")) or k < int(from_raid.get(t, 0)) or (ZombieDB.is_nocturnal(t) and not WorldTime.is_night()):
 			continue
+		allowed.append(t)
 		total += float(mix[t])
 	var r := _rng.randf() * total
-	for t: String in mix:
-		if not specials_ok and ZombieDB.get_type(t).has("special"):
-			continue
+	for t in allowed:
 		r -= float(mix[t])
 		if r <= 0.0:
 			return t
@@ -221,6 +291,8 @@ func end_raid(result: String) -> void:
 	if not active:
 		return
 	active = false
+	wave_pending = 0
+	boss_pending = 0
 	last_result = result
 	# 남은 습격 좀비는 평범한 좀비가 된다
 	var sp := _spawner()
@@ -237,9 +309,12 @@ func end_raid(result: String) -> void:
 
 
 ## 최종 목표의 마지막 습격(구조 신호를 들은 무리): 웨이브 수·크기를 정해서 지금 시작한다.
-## 이미 습격 중이면 남은 웨이브에 더한다. 날이 밝아도 끝나지 않는다.
-func start_final_raid(waves: int, size: int) -> void:
+## 이미 습격 중이면 남은 웨이브에 더한다. 날이 밝아도 끝나지 않는다. with_boss = 보스가 나올 웨이브 번호들(이 무리 안에서 1부터).
+func start_final_raid(waves: int, size: int, with_boss: Array = []) -> void:
+	final_raid = true
 	if active:
+		for w: Variant in with_boss:
+			boss_waves.append(waves_total + int(w))
 		waves_total += maxi(0, waves)
 		wave_size = maxi(wave_size, size)
 		EventBus.notification.emit(L.t("구조 신호를 들은 무리가 습격에 합류합니다! 웨이브 %d개 추가") % waves)
@@ -247,10 +322,15 @@ func start_final_raid(waves: int, size: int) -> void:
 	active = true
 	raid_day = WorldTime.day
 	warned_day = WorldTime.day
+	boss_pending = 0
+	boss_waves.clear()
+	for w: Variant in with_boss:
+		boss_waves.append(int(w))
 	waves_total = maxi(1, waves)
 	wave_size = maxi(1, size)
 	waves_spawned = 0
 	spawned_total = 0
+	wave_pending = 0
 	wave_left = 0.0
 	elapsed = 0.0
 	night_raid = false
@@ -347,8 +427,9 @@ func get_persist_key() -> String:
 func save_state() -> Dictionary:
 	return {
 		"active": active, "raid_day": raid_day, "warned_day": warned_day, "waves_total": waves_total,
-		"waves_spawned": waves_spawned, "wave_size": wave_size, "wave_left": wave_left, "spawned_total": spawned_total,
+		"waves_spawned": waves_spawned, "wave_size": wave_size, "wave_left": wave_left, "wave_pending": wave_pending, "spawned_total": spawned_total,
 		"roam_day": roam_day, "roam_left": roam_left, "elapsed": elapsed, "night_raid": night_raid,
+		"boss_waves": boss_waves.duplicate(), "boss_pending": boss_pending, "final_raid": final_raid,
 	}
 
 
@@ -360,6 +441,12 @@ func load_state(d: Dictionary) -> void:
 	waves_spawned = clampi(int(d.get("waves_spawned", 0)), 0, waves_total)
 	wave_size = maxi(0, int(d.get("wave_size", 0)))
 	wave_left = float(d.get("wave_left", 0.0))
+	wave_pending = clampi(int(d.get("wave_pending", 0)), 0, maxi(wave_size, 1))
+	boss_pending = maxi(0, int(d.get("boss_pending", 0)))
+	boss_waves.clear()
+	for w: Variant in d.get("boss_waves", []):
+		boss_waves.append(int(w))
+	final_raid = bool(d.get("final_raid", false))
 	spawned_total = int(d.get("spawned_total", 0))
 	roam_day = int(d.get("roam_day", 0))
 	roam_left = float(d.get("roam_left", -1.0))

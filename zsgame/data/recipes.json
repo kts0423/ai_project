@@ -11,6 +11,27 @@
 			}
 		},
 		{
+			"id": "splint",
+			"inputs": {
+				"wood": 3,
+				"cloth": 2
+			},
+			"outputs": {
+				"splint": 1
+			}
+		},
+		{
+			"id": "sniper_rifle",
+			"inputs": {
+				"rifle": 1,
+				"metal_plate": 10,
+				"scrap_metal": 8
+			},
+			"outputs": {
+				"sniper_rifle": 1
+			}
+		},
+		{
 			"id": "wood_club",
 			"inputs": {
 				"wood": 6
@@ -29,6 +50,36 @@
 				"stone_axe": 1
 			}
 		},
+		{
+			"id": "stone_pickaxe",
+			"inputs": {
+				"wood": 5,
+				"stone": 5
+			},
+			"outputs": {
+				"stone_pickaxe": 1
+			}
+		},
+		{
+			"id": "building_plan",
+			"inputs": {
+				"wood": 5
+			},
+			"outputs": {
+				"building_plan": 1
+			}
+		},
+		{
+			"id": "hammer",
+			"inputs": {
+				"wood": 8,
+				"stone": 2
+			},
+			"outputs": {
+				"hammer": 1
+			}
+		},
+		{"id": "paint_brush", "inputs": {"wood": 3, "cloth": 2}, "outputs": {"paint_brush": 1}},
 		{
 			"id": "pipe_weapon",
 			"inputs": {
@@ -171,6 +222,44 @@
 			}
 		},
 		{
+			"id": "boil_river",
+			"name": "강물 끓이기",
+			"station": "campfire",
+			"time": 6.0,
+			"inputs": {
+				"river_water": 1
+			},
+			"outputs": {
+				"boiled_water": 1
+			}
+		},
+		{
+			"id": "purify_rain",
+			"name": "빗물 정수",
+			"station": "purifier",
+			"time": 16.0,
+			"inputs": {
+				"rain_water": 4,
+				"charcoal": 1
+			},
+			"outputs": {
+				"water_bottle": 4
+			}
+		},
+		{
+			"id": "purify_river",
+			"name": "강물 정수",
+			"station": "purifier",
+			"time": 16.0,
+			"inputs": {
+				"river_water": 4,
+				"charcoal": 1
+			},
+			"outputs": {
+				"water_bottle": 4
+			}
+		},
+		{
 			"id": "baked_potato",
 			"station": "campfire",
 			"time": 8.0,
@@ -191,6 +280,271 @@
 			"outputs": {
 				"repair_kit": 1
 			}
-		}
+		},
+		{
+			"id": "flashlight",
+			"inputs": {
+				"scrap_metal": 6,
+				"cloth": 1,
+				"metal_plate": 1
+			},
+			"outputs": {
+				"flashlight": 1
+			}
+		},
+		{
+			"id": "iron_axe",
+			"inputs": {
+				"wood": 10,
+				"metal_plate": 5
+			},
+			"outputs": {
+				"iron_axe": 1
+			}
+		},
+		{
+			"id": "iron_pickaxe",
+			"inputs": {
+				"wood": 10,
+				"metal_plate": 6
+			},
+			"outputs": {
+				"iron_pickaxe": 1
+			}
+		},
+		{
+			"id": "smelt_iron",
+			"station": "smelter",
+			"time": 8.0,
+			"inputs": {
+				"iron_ore": 2
+			},
+			"outputs": {
+				"metal_plate": 1
+			}
+		},
+		{
+			"id": "smelt_sulfur",
+			"station": "smelter",
+			"time": 6.0,
+			"inputs": {
+				"sulfur_ore": 2
+			},
+			"outputs": {
+				"sulfur": 1
+			}
+		},
+		{
+			"id": "charcoal",
+			"station": "campfire",
+			"time": 6.0,
+			"inputs": {
+				"wood": 3
+			},
+			"outputs": {
+				"charcoal": 2
+			}
+		},
+		{
+			"id": "gunpowder",
+			"inputs": {
+				"charcoal": 2,
+				"sulfur": 2
+			},
+			"outputs": {
+				"gunpowder": 4
+			}
+		},
+		{
+			"id": "pistol_ammo_powder",
+			"inputs": {
+				"metal_plate": 1,
+				"gunpowder": 2
+			},
+			"outputs": {
+				"pistol_ammo": 15
+			}
+		},
+		{
+			"id": "shotgun_shell_powder",
+			"inputs": {
+				"metal_plate": 1,
+				"gunpowder": 3
+			},
+			"outputs": {
+				"shotgun_shell": 8
+			}
+		},
+		{
+			"id": "rifle_ammo_powder",
+			"inputs": {
+				"metal_plate": 1,
+				"gunpowder": 4
+			},
+			"outputs": {
+				"rifle_ammo": 8
+			}
+		},
+		{
+			"id": "bow",
+			"inputs": {
+				"wood": 12,
+				"cloth": 5
+			},
+			"outputs": {
+				"bow": 1
+			}
+		},
+		{
+			"id": "stone_arrow",
+			"inputs": {
+				"wood": 3,
+				"stone": 2
+			},
+			"outputs": {
+				"stone_arrow": 4
+			}
+		},
+		{
+			"id": "iron_arrow",
+			"inputs": {
+				"wood": 3,
+				"metal_plate": 1
+			},
+			"outputs": {
+				"iron_arrow": 5
+			}
+		},
+		{
+			"id": "pipe_bomb",
+			"inputs": {
+				"scrap_metal": 2,
+				"gunpowder": 6,
+				"cloth": 1
+			},
+			"outputs": {
+				"pipe_bomb": 1
+			}
+		},
+		{
+			"id": "beanie",
+			"inputs": {
+				"cloth": 5
+			},
+			"outputs": {
+				"beanie": 1
+			}
+		},
+		{
+			"id": "padded_jacket",
+			"inputs": {
+				"cloth": 16
+			},
+			"outputs": {
+				"padded_jacket": 1
+			}
+		},
+		{
+			"id": "padded_pants",
+			"inputs": {
+				"cloth": 12
+			},
+			"outputs": {
+				"padded_pants": 1
+			}
+		},
+		{
+			"id": "work_gloves",
+			"inputs": {
+				"cloth": 6
+			},
+			"outputs": {
+				"work_gloves": 1
+			}
+		},
+		{
+			"id": "work_boots",
+			"inputs": {
+				"cloth": 6,
+				"scrap_metal": 2
+			},
+			"outputs": {
+				"work_boots": 1
+			}
+		},
+		{
+			"id": "wood_vest",
+			"inputs": {
+				"wood": 25,
+				"cloth": 4
+			},
+			"outputs": {
+				"wood_vest": 1
+			}
+		},
+		{
+			"id": "metal_helmet",
+			"inputs": {
+				"metal_plate": 3,
+				"cloth": 2
+			},
+			"outputs": {
+				"metal_helmet": 1
+			}
+		},
+		{
+			"id": "metal_vest",
+			"inputs": {
+				"metal_plate": 7,
+				"cloth": 5
+			},
+			"outputs": {
+				"metal_vest": 1
+			}
+		},
+		{
+			"id": "metal_bracers",
+			"inputs": {
+				"metal_plate": 2,
+				"cloth": 2
+			},
+			"outputs": {
+				"metal_bracers": 1
+			}
+		},
+		{
+			"id": "metal_leg_guards",
+			"inputs": {
+				"metal_plate": 4,
+				"cloth": 3
+			},
+			"outputs": {
+				"metal_leg_guards": 1
+			}
+		},
+		{"id": "pistol", "inputs": {"metal_plate": 8, "scrap_metal": 10, "wood": 2}, "outputs": {"pistol": 1}},
+		{"id": "shotgun", "inputs": {"metal_plate": 12, "scrap_metal": 14, "wood": 6}, "outputs": {"shotgun": 1}},
+		{"id": "smg", "inputs": {"metal_plate": 16, "scrap_metal": 18}, "outputs": {"smg": 1}},
+		{"id": "rifle", "inputs": {"metal_plate": 22, "scrap_metal": 20, "wood": 8}, "outputs": {"rifle": 1}},
+		{"id": "combat_helmet", "inputs": {"metal_plate": 8, "cloth": 6}, "outputs": {"combat_helmet": 1}},
+		{"id": "ballistic_vest", "inputs": {"metal_plate": 14, "cloth": 16}, "outputs": {"ballistic_vest": 1}},
+		{"id": "combat_boots", "inputs": {"cloth": 10, "scrap_metal": 8}, "outputs": {"combat_boots": 1}},
+		{"id": "antibiotics", "inputs": {"tissue_sample": 1, "berries": 8, "water_bottle": 1}, "outputs": {"antibiotics": 1}},
+		{"id": "cooked_meat", "station": "campfire", "time": 8.0, "inputs": {"raw_meat": 1}, "outputs": {"cooked_meat": 1}},
+		{"id": "feather_arrow", "name": "깃털 화살", "inputs": {"wood": 2, "stone": 2, "feather": 3}, "outputs": {"stone_arrow": 6}},
+		{"id": "feather_iron_arrow", "name": "깃털 철촉 화살", "inputs": {"wood": 2, "metal_plate": 1, "feather": 3}, "outputs": {"iron_arrow": 8}},
+		{"id": "saddle", "inputs": {"leather": 12, "cloth": 6, "scrap_metal": 4}, "outputs": {"saddle": 1}},
+		{"id": "fur_coat", "inputs": {"leather": 14, "cloth": 6}, "outputs": {"fur_coat": 1}},
+		{"id": "car_tire", "inputs": {"leather": 5, "cloth": 6, "metal_plate": 2}, "outputs": {"car_tire": 1}},
+		{"id": "engine_parts", "inputs": {"gear": 2, "metal_plate": 6}, "outputs": {"engine_parts": 1}},
+		{"id": "car_battery", "inputs": {"copper_wire": 3, "metal_plate": 3, "sulfur": 6}, "outputs": {"car_battery": 1}},
+		{"id": "biofuel", "name": "감자 연료", "station": "campfire", "time": 12.0, "inputs": {"potato": 6}, "outputs": {"fuel": 3}},
+		{"id": "fishing_rod", "inputs": {"wood": 8, "cloth": 3, "scrap_metal": 1}, "outputs": {"fishing_rod": 1}},
+		{"id": "raft", "inputs": {"wood": 60, "cloth": 8}, "outputs": {"raft": 1}},
+		{"id": "motorboat_kit", "inputs": {"wood": 60, "metal_plate": 14, "engine_parts": 2, "car_battery": 1, "cloth": 6}, "outputs": {"motorboat_kit": 1}},
+		{"id": "grill_small_fish", "name": "작은 물고기 굽기", "station": "campfire", "time": 7.0, "inputs": {"small_fish": 2}, "outputs": {"cooked_fish": 1}},
+		{"id": "grill_trout", "name": "송어 굽기", "station": "campfire", "time": 8.0, "inputs": {"trout": 1}, "outputs": {"cooked_fish": 1}},
+		{"id": "grill_mackerel", "name": "고등어 굽기", "station": "campfire", "time": 8.0, "inputs": {"mackerel": 1}, "outputs": {"cooked_fish": 1}},
+		{"id": "grill_amberjack", "name": "방어 굽기", "station": "campfire", "time": 14.0, "inputs": {"amberjack": 1}, "outputs": {"cooked_fish": 4}}
 	]
 }

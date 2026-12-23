@@ -44,7 +44,7 @@ func _ready() -> void:
 	var sp: ZombieSpawner = world.get_node("ZombieSpawner")
 	var zs := [sp.spawn("walker", Vector3(14, 0.05, -2)), sp.spawn("runner", Vector3(17, 0.05, 2)), sp.spawn("brute", Vector3(20, 0.05, -1))]
 	for z: Zombie in zs:
-		z._face(player.global_position)
+		z.face(player.global_position)
 		z.set_physics_process(false)
 	player.inventory.add_item("pipe", 1)
 	GameCommands.request_equip(player, "pipe")

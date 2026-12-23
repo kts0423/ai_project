@@ -1,9 +1,9 @@
 ## 모델 줄 세우기 캡처(개발용, 게임에 포함 안 됨): 폴더의 모델들을 격자로 놓고 찍는다.
-## 실행: godot --path . res://tools/capture_models.tscn -- --dir=res://assets/models/quaternius_nature/ --match=Tree --out=/경로 [--name=파일이름] [--scale=1.0] [--yaw=도]
+## 실행: godot --path . res://tools/capture_models.tscn -- --dir=res://assets/models/quaternius_town/ --match=Car --out=/경로 [--name=파일이름] [--scale=1.0] [--yaw=도]
 extends Node3D
 
 var out_dir := "user://captures"
-var dir := "res://assets/models/quaternius_nature/"
+var dir := "res://assets/models/quaternius_town/"
 var name_filter := ""
 var shot_name := "models"
 var model_scale := 1.0
@@ -56,8 +56,6 @@ func _ready() -> void:
 	for i in files.size():
 		var inst: Node3D = (load(dir + files[i]) as PackedScene).instantiate()
 		for mi: MeshInstance3D in inst.find_children("*", "MeshInstance3D", true, false):
-			if mi.mesh.surface_get_material(0) == null:
-				mi.material_override = ModelLibrary.vertex_color_material()
 		inst.scale = Vector3.ONE * model_scale
 		inst.rotation_degrees.y = model_yaw
 		var row := i / cols

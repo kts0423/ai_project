@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://c63ai6qtmgthj"
+path="res://.godot/imported/motorboat_kit.png-85c52a08fd8f1a8a5530acc76b44ca44.image"
+
+[deps]
+
+source_file="res://assets/icons/items/motorboat_kit.png"
+dest_files=["res://.godot/imported/motorboat_kit.png-85c52a08fd8f1a8a5530acc76b44ca44.image"]
+
+[params]
+

@@ -103,10 +103,11 @@ func test_hud_prompt_and_inventory_list() -> void:
 	hud.set_inventory_open(true)
 	var lines: PackedStringArray = hud.get_inventory_lines()
 	assert_eq(lines.size(), player.inventory.slot_count)
-	assert_true(lines[0].contains("나무") and lines[0].contains("x12"), "첫 줄: " + lines[0])
+	var bag := Inventory.HOTBAR_SLOTS  # 재료는 빠른 칸 다음부터
+	assert_true(lines[bag].contains("나무") and lines[bag].contains("x12"), "배낭 첫 칸: " + lines[bag])
 	player.inventory.add_item("stone", 3)
 	lines = hud.get_inventory_lines()
-	assert_true(lines[1].contains("돌") and lines[1].contains("x3"), "열린 채로 갱신: " + lines[1])
+	assert_true(lines[bag + 1].contains("돌") and lines[bag + 1].contains("x3"), "열린 채로 갱신: " + lines[bag + 1])
 	hud.set_inventory_open(false)
 
 
@@ -168,8 +169,8 @@ func test_hud_crafting_and_use() -> void:
 	hud.set_crafting_open(true)
 	var lines: PackedStringArray = hud.get_crafting_lines()
 	assert_eq(lines.size(), CraftingDB.get_recipe_ids().size())
-	var idx := Array(CraftingDB.get_recipe_ids()).find("bandage")
-	assert_true(lines[idx].contains("[가능]"), lines[idx])
+	var idx := 0  # 만들 수 있는 것이 맨 위
+	assert_true(lines[idx].begins_with("붕대") and lines[idx].contains("[가능]"), lines[idx])
 	hud._on_recipe_activated(idx)
 	assert_eq(player.inventory.count_item("bandage"), 1, "제작 창에서 제작")
 	hud.set_inventory_open(true)
@@ -192,7 +193,7 @@ func test_death_screen_and_respawn() -> void:
 	player.respawn_after_death()
 	await get_tree().process_frame
 	assert_false(hud.is_death_screen_visible())
-	assert_almost(player.stats.health, 100.0, 0.01)
+	assert_almost(player.stats.health, float(player.stats.cfg["respawn"]["health"]), 0.5)
 
 
 func test_ramp_leads_to_tower_pipe() -> void:

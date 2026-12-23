@@ -1,4 +1,4 @@
-## 플레이어 건축물 관리: 배치 판정(소켓 맞춤·지면·겹침·지지), 강화·수리·철거, 붕괴, 저장.
+## 플레이어 건축물 관리: 배치 판정(소켓 맞춤·지면·겹침·안정도), 강화·수리·철거, 붕괴, 저장.
 ## 판정과 변경은 GameCommands를 통해서만 호출한다(서버 권한 구조).
 class_name BuildingSystem
 extends Node3D
@@ -6,10 +6,34 @@ extends Node3D
 const PERSIST_KEY := "structures"
 const MATCH_POS := 0.06
 const MATCH_ANGLE := 0.05
-const MAX_FLOOR_HOPS := 1
 const NEIGHBOR_RADIUS := 4.8
 const QUERY_MASK := 1 | 4 | 8 | 16
 const GROUND_MASK := 1
+## 겨눈 곳에서 이만큼 안에 있는 자리로 달라붙는다(m)
+const SNAP_DISTANCE := 2.2
+## 가장 가까운 자리가 차 있으면, 이만큼 더 먼 빈 자리까지는 대신 고른다(m)
+const SNAP_SLACK := 0.5
+const SNAP_SLACK_DECK := 1.5  # 토대·바닥은 대표 점이 판 가운데라 더 멀다
+const SNAP_REACH := 6.5
+## 허공을 겨눌 때 토대를 놓을 거리와, 땅에서 띄울 수 있는 높이(m)
+const FREE_DISTANCE := 4.5
+const MAX_LIFT := 1.6
+const MAX_FOUNDATION_DEPTH := 4.0
+## 안정도(0~1): 땅에 박힌 토대가 1. 받치는 부품을 하나 거칠 때마다 줄고, MIN_STABILITY보다 낮은 자리에는 놓을 수 없다.
+const MIN_STABILITY := 0.1
+## 이보다 낮아지면 무너진다(놓을 때보다 조금 너그럽게).
+const COLLAPSE_STABILITY := 0.05
+## [받는 부품 class][받치는 부품 class] → 전달 비율. 바닥·지붕은 받침 여럿의 합, 나머지는 가장 튼튼한 받침 하나.
+const STABILITY_SHARE := {
+	"wall": {"foundation": 0.95, "floor": 0.9, "wall": 0.88},
+	"floor": {"wall": 0.5, "floor": 0.35},
+	"roof": {"wall": 0.5, "roof": 0.35, "foundation": 0.95, "floor": 0.9},
+	"stairs": {"foundation": 0.95, "floor": 0.9},
+	"ramp": {"foundation": 1.0},
+	"door": {"wall": 1.0, "floor": 1.0},
+	"machine": {"foundation": 1.0, "floor": 1.0},
+}
+const STABILITY_CAP := 0.97  # 여럿이 받쳐도 가장 튼튼한 받침보다 튼튼할 수는 없다
 
 signal piece_placed(piece: StructurePiece)
 signal piece_removed(piece_id: int, collapsed: bool)
@@ -19,161 +43,344 @@ signal pieces_reloaded
 
 var pieces: Dictionary = {}  # id -> StructurePiece
 var next_id := 1
+var debris := DebrisField.new()  ## 부서지고 무너지는 조각의 물리
+var _quiet := false  # 불러오는 중에는 무너져도 조각을 만들지 않는다
 
 
 func _ready() -> void:
+	debris.name = "Debris"
+	add_child(debris)
 	add_to_group("persist")
 	add_to_group("building_system")
 
 
-## 배치 판정. aim = 레이캐스트 결과(collider, position, normal).
-## 결과: {ok, reason, xform, depth, supporters}
+## 배치 판정. aim = 레이캐스트 결과(collider, position, normal)에 시선(from, dir)을 더한 것. 맞은 것이 없으면 시선만.
+## 결과: {ok, reason, xform, depth, supporters, grounded, stability}
 func evaluate(type: String, aim: Dictionary, viewer_pos: Vector3, viewer_yaw: float, rot_steps := 0) -> Dictionary:
-	var res := {"ok": false, "reason": "", "xform": Transform3D.IDENTITY, "depth": 1.0, "supporters": [], "grounded": false}
+	var res := {"ok": false, "reason": "", "xform": Transform3D.IDENTITY, "depth": 1.0, "supporters": [], "grounded": false, "stability": 0.0}
 	if not StructureDB.has_piece(type):
 		res["reason"] = L.t("알 수 없는 부품")
 		return res
-	if aim.is_empty() or aim.get("collider") == null:
+	if aim.get("collider") == null and not aim.has("dir"):
 		res["reason"] = L.t("놓을 곳을 바라보세요")
 		return res
 	var cls := StructureDB.piece_class(type)
-	var col: Object = aim["collider"]
-	var hit: Vector3 = aim["position"]
-	var normal: Vector3 = aim.get("normal", Vector3.UP)
-	var xf := Transform3D.IDENTITY
 	var snapped := false
+	var reason := ""
 	if cls == "machine":
-		var face_yaw := viewer_yaw + PI + rot_steps * PI * 0.5
-		if col is StructurePiece:
-			if not StructureDB.piece_class(col.type) in ["foundation", "floor"] or normal.y < 0.9:
-				res["reason"] = L.t("토대·바닥 위나 평평한 땅에 놓아야 합니다")
-				return res
-			if bool(MachineDB.get_def(type).get("ground_only", false)):
-				res["reason"] = L.t("땅에만 설치할 수 있습니다")
-				return res
-			# 토대 방향에 맞춰 90도 단위로
-			var base_yaw := _yaw_of(col.global_transform.basis)
-			var k := roundi(wrapf(face_yaw - base_yaw, -PI, PI) / (PI * 0.5))
-			xf = Transform3D(Basis(Vector3.UP, base_yaw + k * PI * 0.5), hit)
-		else:
-			if col is ResourceNode or col is LootContainer or (col is Node and (col as Node).is_in_group("no_build")):
-				res["reason"] = L.t("여기에는 놓을 수 없습니다")
-				return res
-			if normal.y < 0.9:
-				res["reason"] = L.t("너무 가파른 곳")
-				return res
-			xf = Transform3D(Basis(Vector3.UP, face_yaw), hit)
-			res["grounded"] = true
-	elif col is StructurePiece and not StructureDB.sockets(col.type, cls).is_empty():
-		xf = _pick_socket(col, cls, hit, viewer_pos, viewer_yaw, rot_steps)
-		snapped = true
-	elif StructureDB.is_free_placeable(type) and (cls == "spikes" or not col is StructurePiece):
-		if normal.y < 0.6:
-			res["reason"] = L.t("너무 가파른 곳")
-			return res
-		xf = Transform3D(Basis(Vector3.UP, viewer_yaw + rot_steps * PI * 0.5), hit)
+		reason = _place_machine(type, aim, viewer_yaw, rot_steps, res)
 	else:
-		res["reason"] = L.t("토대·벽·바닥에 붙여야 합니다") if not col is StructurePiece else L.t("여기에는 붙일 수 없습니다")
+		var sock := _find_snap(type, cls, aim, viewer_pos, viewer_yaw, rot_steps)
+		if not sock.is_empty():
+			res["xform"] = sock["xform"]
+			snapped = true
+			if sock["taken"]:
+				res["reason"] = L.t("다른 물체와 겹칩니다")
+				return res
+		else:
+			reason = _place_free(type, cls, aim, viewer_yaw, rot_steps, res)
+	if reason.is_empty() and cls == "foundation":
+		reason = _fit_foundation(type, snapped, res)
+	elif reason.is_empty() and cls == "ramp":
+		reason = _fit_ramp(res)
+	if not reason.is_empty():
+		res["reason"] = reason
 		return res
-	res["xform"] = xf
-	# 토대: 지면 높이에 맞춰 윗면 높이와 깊이를 정한다
-	if cls == "foundation":
-		var hs := _ground_heights(xf)
-		if hs.is_empty():
-			res["reason"] = L.t("아래에 땅이 없습니다")
-			return res
-		if hs.has(INF):
-			res["reason"] = L.t("기존 건물 위에는 지을 수 없습니다")
-			return res
-		var hi: float = hs.max()
-		var lo: float = hs.min()
-		var top := xf.origin.y if snapped else hi + 0.1
-		if hi > top + 0.05:
-			res["reason"] = L.t("땅이 토대보다 높습니다")
-			return res
-		var depth := top - lo + 0.5
-		if depth > 4.0:
-			res["reason"] = L.t("경사가 너무 심합니다")
-			return res
-		xf.origin.y = top
-		res["depth"] = depth
-		res["xform"] = xf
-	elif cls == "spikes":
-		xf.origin.y -= 0.05
-		res["xform"] = xf
-	# 겹침
-	var q := StructureDB.query_box(type)
-	var shape := BoxShape3D.new()
-	shape.size = q["size"]
-	var params := PhysicsShapeQueryParameters3D.new()
-	params.shape = shape
-	params.transform = xf * (q["xform"] as Transform3D)
-	# 가시 울타리는 경사진 땅에도 놓이므로 지형(1층)은 빼고 본다
-	params.collision_mask = QUERY_MASK & ~1 if cls == "spikes" else QUERY_MASK
-	var hits := get_world_3d().direct_space_state.intersect_shape(params, 4)
-	if not hits.is_empty():
+	var xf: Transform3D = res["xform"]
+	if (StructureDB.is_grounded(type) or res["grounded"] or cls == "machine") and _too_deep(xf.origin):
+		res["reason"] = L.t("물이 너무 깊습니다")
+		return res
+	if _in_facility(xf.origin):
+		res["reason"] = L.t("시설 안에는 지을 수 없습니다")
+		return res
+	if (cls == "foundation" and _is_taken(type, cls, xf, _near(xf.origin))) or _overlaps(type, cls, xf):
 		res["reason"] = L.t("다른 물체와 겹칩니다")
 		return res
-	# 지지
 	var sup := find_supporters(type, xf)
 	res["supporters"] = sup
-	if not StructureDB.is_grounded(type) and not res["grounded"]:
+	if StructureDB.is_grounded(type) or res["grounded"]:
+		res["stability"] = 1.0
+	else:
 		if sup.is_empty():
 			res["reason"] = L.t("받칠 것이 없습니다")
 			return res
-		if cls == "floor" and _floor_hops_from(sup) > MAX_FLOOR_HOPS:
-			res["reason"] = L.t("받침 없이 너무 멀리 뻗었습니다")
+		res["stability"] = _stability_from(cls, sup)
+		if res["stability"] < MIN_STABILITY:
+			res["reason"] = L.t("안정도가 너무 낮습니다")
 			return res
 	res["ok"] = true
 	return res
 
 
-func _pick_socket(parent: StructurePiece, cls: String, hit: Vector3, viewer_pos: Vector3, viewer_yaw: float, rot_steps: int) -> Transform3D:
-	var best: Dictionary = {}
-	var best_d := INF
-	var view_fwd := Vector3(-sin(viewer_yaw), 0, -cos(viewer_yaw))
-	for s: Dictionary in StructureDB.sockets(parent.type, cls):
-		var g: Transform3D = parent.global_transform * (s["xform"] as Transform3D)
-		var d := g.origin.distance_to(hit)
-		if cls == "stairs":
-			# 같은 자리의 4방향 중 바라보는 방향으로 오르는 것
-			d = -(-g.basis.z).dot(view_fwd)
-		if d < best_d - 0.001:
-			best_d = d
-			best = s
-	var xf: Transform3D = parent.global_transform * (best["xform"] as Transform3D)
-	if best.get("flip", false):
-		# 벽류: 앞면(+Z)이 보는 사람 쪽으로
-		if xf.basis.z.dot(viewer_pos - xf.origin) < 0.0:
-			xf.basis = xf.basis * Basis(Vector3.UP, PI)
-		if rot_steps % 2 == 1:
-			xf.basis = xf.basis * Basis(Vector3.UP, PI)
-	elif cls == "stairs" and rot_steps != 0:
-		xf.basis = xf.basis * Basis(Vector3.UP, rot_steps * PI * 0.5)
-	return xf
+## 물이 이보다 깊은 곳에는 토대·기계를 놓을 수 없다(m)
+const MAX_BUILD_WATER := 1.2
 
 
-## 모서리 4곳과 가운데의 지면 높이(구조물 제외). 하나라도 땅이 없으면 빈 배열.
-func _ground_heights(xf: Transform3D) -> Array:
-	var space := get_world_3d().direct_space_state
-	var out: Array = []
-	var h := StructureDB.G * 0.5 - 0.05
-	for p: Vector3 in [Vector3(-h, 0, -h), Vector3(h, 0, -h), Vector3(h, 0, h), Vector3(-h, 0, h), Vector3.ZERO]:
-		var w := xf * p
-		var q := PhysicsRayQueryParameters3D.create(Vector3(w.x, xf.origin.y + 6.0, w.z), Vector3(w.x, xf.origin.y - 60.0, w.z), GROUND_MASK)
-		var r := space.intersect_ray(q)
-		# 나무·바위·상자는 땅이 아니므로 건너뛰고 그 아래를 본다(겹침은 따로 검사)
-		var tries := 0
-		while not r.is_empty() and tries < 4 and (r["collider"] is ResourceNode or r["collider"] is LootContainer):
-			q.exclude = q.exclude + [r["rid"]]
-			r = space.intersect_ray(q)
-			tries += 1
-		if r.is_empty():
-			return []
-		if r["collider"] is Node and (r["collider"] as Node).is_in_group("no_build"):
-			return [INF]
-		out.append(r["position"].y)
+func _too_deep(at: Vector3) -> bool:
+	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager if is_inside_tree() else null
+	return cm != null and cm.gen != null and cm.gen.island != null and at.y < cm.gen.water_level(at.x, at.z) + 0.5 and cm.gen.water_depth(at.x, at.z) > MAX_BUILD_WATER
+
+
+## 군사시설 같은 큰 시설의 담장 안과 지하철역 입구에는 짓지 못한다(주둔 좀비·전리품 자리).
+func _in_facility(at: Vector3) -> bool:
+	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager if is_inside_tree() else null
+	return cm != null and cm.gen != null and (not cm.gen.facility_at(at.x, at.z, 3.0).is_empty() or not cm.gen.station_at(at.x, at.z, 2.0).is_empty() or cm.gen.in_metro(at))
+
+
+## 기계 자리. 놓을 수 없으면 까닭을 돌려준다.
+func _place_machine(type: String, aim: Dictionary, viewer_yaw: float, rot_steps: int, res: Dictionary) -> String:
+	var col: Object = aim.get("collider")
+	if col == null:
+		return L.t("놓을 곳을 바라보세요")
+	var hit: Vector3 = aim["position"]
+	var normal: Vector3 = aim.get("normal", Vector3.UP)
+	var face_yaw := viewer_yaw + PI + rot_steps * PI * 0.5
+	var flat := bool(MachineDB.get_def(type).get("flat", false))
+	if col is StructurePiece and not flat and bool(MachineDB.get_def(col.type).get("flat", false)) and normal.y > 0.9:
+		# 깔아 둔 양탄자 위: 그 밑의 바닥에 놓는 셈으로 친다
+		var yaw := _yaw_of(col.global_transform.basis)
+		var turns := roundi(wrapf(face_yaw - yaw, -PI, PI) / (PI * 0.5))
+		res["xform"] = Transform3D(Basis(Vector3.UP, yaw + turns * PI * 0.5), Vector3(hit.x, col.global_position.y, hit.z))
+		return L.t("땅에만 설치할 수 있습니다") if bool(MachineDB.get_def(type).get("ground_only", false)) else ""
+	if flat and not col is StructurePiece:
+		return L.t("토대나 바닥 위에 깔아야 합니다")
+	if col is StructurePiece:
+		if not StructureDB.piece_class(col.type) in ["foundation", "floor"] or normal.y < 0.9:
+			return L.t("토대·바닥 위나 평평한 땅에 놓아야 합니다")
+		if bool(MachineDB.get_def(type).get("ground_only", false)):
+			return L.t("땅에만 설치할 수 있습니다")
+		# 토대 방향에 맞춰 90도 단위로
+		var base_yaw := _yaw_of(col.global_transform.basis)
+		var k := roundi(wrapf(face_yaw - base_yaw, -PI, PI) / (PI * 0.5))
+		res["xform"] = Transform3D(Basis(Vector3.UP, base_yaw + k * PI * 0.5), hit)
+		return ""
+	if col is ResourceNode or col is LootContainer or (col is Node and (col as Node).is_in_group("no_build")):
+		return L.t("여기에는 놓을 수 없습니다")
+	if normal.y < 0.9:
+		return L.t("너무 가파른 곳")
+	res["xform"] = Transform3D(Basis(Vector3.UP, face_yaw), hit)
+	res["grounded"] = true
+	return ""
+
+
+## 다른 부품에 붙지 않고 땅에 바로 놓는 자리(토대·가시 울타리).
+func _place_free(type: String, cls: String, aim: Dictionary, viewer_yaw: float, rot_steps: int, res: Dictionary) -> String:
+	var col: Object = aim.get("collider")
+	if not StructureDB.is_free_placeable(type) or (col is StructurePiece and cls != "spikes"):
+		if cls == "ramp":
+			return L.t("토대 모서리에 붙여야 합니다")
+		return L.t("토대·벽·바닥에 붙여야 합니다") if not col is StructurePiece else L.t("여기에는 붙일 수 없습니다")
+	var step := PI / 3.0 if PieceShapes.is_tri(type) else PI * 0.5
+	var basis := Basis(Vector3.UP, viewer_yaw + rot_steps * step)
+	if cls == "foundation" and aim.has("dir"):
+		# 시선을 따라 FREE_DISTANCE까지: 땅보다 높으면 그만큼 띄운다(위를 볼수록 높은 토대)
+		var from: Vector3 = aim["from"]
+		var dir: Vector3 = aim["dir"]
+		var along := FREE_DISTANCE
+		if col != null:
+			along = minf(along, from.distance_to(aim["position"]))
+		res["xform"] = Transform3D(basis, from + dir * along)
+		res["free"] = true
+		return ""
+	if col == null:
+		return L.t("놓을 곳을 바라보세요")
+	if (aim.get("normal", Vector3.UP) as Vector3).y < 0.6:
+		return L.t("너무 가파른 곳")
+	res["xform"] = Transform3D(basis, aim["position"] - (Vector3(0, 0.05, 0) if cls == "spikes" else Vector3.ZERO))
+	return ""
+
+
+## 토대: 지면 높이에 맞춰 윗면 높이와 깊이를 정한다.
+func _fit_foundation(type: String, snapped: bool, res: Dictionary) -> String:
+	var xf: Transform3D = res["xform"]
+	var hs := _ground_heights(xf, PieceShapes.is_tri(type))
+	if hs.is_empty():
+		return L.t("아래에 땅이 없습니다")
+	if hs.has(INF):
+		return L.t("기존 건물 위에는 지을 수 없습니다")
+	var hi: float = hs.max()
+	var lo: float = hs.min()
+	var top := xf.origin.y
+	if not snapped:
+		top = hi + 0.1
+		if res.get("free", false):
+			top = clampf(xf.origin.y, top, hi + MAX_LIFT)
+	if hi > top + 0.05:
+		return L.t("땅이 토대보다 높습니다")
+	var depth := top - lo + 0.5
+	if depth > MAX_FOUNDATION_DEPTH:
+		return L.t("경사가 너무 심합니다")
+	xf.origin.y = top
+	res["depth"] = depth
+	res["xform"] = xf
+	return ""
+
+
+## 경사로·토대 계단: 아래쪽 끝이 땅에 닿아야 오르내릴 수 있다.
+func _fit_ramp(res: Dictionary) -> String:
+	var xf: Transform3D = res["xform"]
+	var foot := xf * Vector3(0, 0, PieceShapes.G * 0.6)
+	var g: Variant = _ground_at(foot, xf.origin.y)
+	if g == null or g == INF or float(g) < xf.origin.y - PieceShapes.DROP - 0.45:
+		return L.t("아래쪽 끝이 땅에 닿지 않습니다")
+	if float(g) > xf.origin.y - 0.15:
+		return L.t("땅과 높이가 같아 필요 없습니다")
+	return ""
+
+
+func _near(at: Vector3, radius := NEIGHBOR_RADIUS) -> Array[StructurePiece]:
+	var out: Array[StructurePiece] = []
+	for id: int in pieces:
+		if pieces[id].global_position.distance_squared_to(at) <= radius * radius:
+			out.append(pieces[id])
 	return out
+
+
+func _overlaps(type: String, cls: String, xf: Transform3D) -> bool:
+	var space := get_world_3d().direct_space_state
+	# 가운데가 뚫린 바닥 틀은 계단이 올라오는 자리라 계단과 겹쳐도 된다
+	var skip: Array[RID] = []
+	if cls == "floor" and type.ends_with("_frame"):
+		for id: int in pieces:
+			if StructureDB.piece_class(pieces[id].type) == "stairs" and pieces[id].global_position.distance_to(xf.origin) < NEIGHBOR_RADIUS:
+				skip.append(pieces[id].get_rid())
+	for s: Dictionary in StructureDB.query_solids(type):
+		var cs := PieceShapes.collision_shape(s)
+		var params := PhysicsShapeQueryParameters3D.new()
+		params.shape = cs.shape
+		params.exclude = skip
+		params.transform = xf * cs.transform
+		# 가시 울타리·경사로는 경사진 땅에 묻히므로 지형(1층)은 빼고 본다
+		params.collision_mask = QUERY_MASK & ~1 if cls in ["spikes", "ramp"] else QUERY_MASK
+		cs.free()
+		if not space.intersect_shape(params, 1).is_empty():
+			return true
+	return false
+
+
+## 겨눈 곳에 가장 가까운 소켓 {"xform", "taken": 이미 같은 부품이 있음}. 없으면 {}.
+func _find_snap(type: String, cls: String, aim: Dictionary, viewer_pos: Vector3, viewer_yaw: float, rot_steps: int) -> Dictionary:
+	var hit: Variant = aim.get("position") if aim.get("collider") != null else null
+	var from: Vector3 = aim.get("from", Vector3.ZERO)
+	var dir: Vector3 = aim.get("dir", Vector3.ZERO)
+	var reach := from.distance_to(hit) if hit != null else SNAP_REACH
+	var center: Vector3 = hit if hit != null else from + dir * reach
+	var anchor := PieceShapes.anchor(type, cls)
+	var view_fwd := Vector3(-sin(viewer_yaw), 0, -cos(viewer_yaw))
+	var best := {}
+	var best_free := {}
+	var near := _near(center, NEIGHBOR_RADIUS + SNAP_DISTANCE)
+	for p in near:
+		var facing := -INF
+		var view_pick := {}
+		for s: Dictionary in StructureDB.sockets(p.type, type):
+			var xf: Transform3D = p.global_transform * (s["xform"] as Transform3D)
+			if s["view"]:
+				# 같은 자리의 여러 방향 가운데 보는 쪽으로 오르는 것 하나만
+				var f := (-xf.basis.z).dot(view_fwd)
+				if f > facing + 0.001:
+					facing = f
+					view_pick = {"xform": xf}
+				continue
+			if s["flip"]:
+				xf.basis = _face_viewer(xf, viewer_pos, rot_steps)
+			_consider_snap(type, cls, xf, anchor, hit, from, dir, reach, near, best, best_free)
+		if not view_pick.is_empty():
+			var xf: Transform3D = view_pick["xform"]
+			var step := TAU / 3.0 if PieceShapes.is_tri(type) else PI * 0.5
+			xf.basis = xf.basis * Basis(Vector3.UP, rot_steps * step)
+			_consider_snap(type, cls, xf, anchor, hit, from, dir, reach, near, best, best_free)
+	if best.is_empty():
+		return {}
+	var slack := SNAP_SLACK_DECK if cls in ["foundation", "floor"] else SNAP_SLACK
+	if best["taken"] and not best_free.is_empty() and best_free["score"] <= best["score"] + slack:
+		return best_free
+	return best
+
+
+func _consider_snap(type: String, cls: String, xf: Transform3D, anchor: Vector3, hit: Variant, from: Vector3, dir: Vector3, reach: float, near: Array[StructurePiece], best: Dictionary, best_free: Dictionary) -> void:
+	var at := xf * anchor
+	var score := INF
+	if hit != null:
+		score = minf(at.distance_to(hit), xf.origin.distance_to(hit))
+	if dir != Vector3.ZERO:
+		# 시선이 스쳐 지나가는 빈자리(벽 사이 허공 등)도 고를 수 있게. 맞은 것 너머는 보지 않는다
+		var along := (at - from).dot(dir)
+		if along > 0.5 and along < minf(reach + 1.0, SNAP_REACH):
+			score = minf(score, at.distance_to(from + dir * along) + 0.25)
+	if score > SNAP_DISTANCE:
+		return
+	if not best.is_empty() and score >= best["score"] - 0.001 and not best_free.is_empty() and score >= best_free["score"] - 0.001:
+		return
+	var found := {"xform": xf, "score": score, "taken": _is_taken(type, cls, xf, near)}
+	if best.is_empty() or score < best["score"] - 0.001:
+		best.merge(found, true)
+	if not found["taken"] and (best_free.is_empty() or score < best_free["score"] - 0.001):
+		best_free.merge(found, true)
+
+
+## 벽류: 앞면(+Z)이 보는 사람 쪽으로. 회전 키를 누르면 뒤집는다.
+static func _face_viewer(xf: Transform3D, viewer_pos: Vector3, rot_steps: int) -> Basis:
+	var turn := xf.basis.z.dot(viewer_pos - xf.origin) < 0.0
+	if rot_steps % 2 == 1:
+		turn = not turn
+	return xf.basis * Basis(Vector3.UP, PI) if turn else xf.basis
+
+
+## 그 자리를 같은 종류 부품이 이미 차지했는가. 토대·바닥은 네모와 세모가 조금이라도 겹치면 찬 자리로 본다.
+static func _is_taken(type: String, cls: String, xf: Transform3D, near: Array[StructurePiece]) -> bool:
+	for p in near:
+		if StructureDB.piece_class(p.type) != cls:
+			continue
+		var d := p.global_position - xf.origin
+		if d.length_squared() < 0.01 and PieceShapes.is_tri(p.type) == PieceShapes.is_tri(type):
+			return true
+		if cls == "foundation" or (cls == "floor" and absf(d.y) < 0.2):
+			if d.x * d.x + d.z * d.z < 12.0 and _decks_overlap(type, xf, p):
+				return true
+	return false
+
+
+## 두 판이 위에서 볼 때 겹치는가(맞닿은 변은 겹침이 아님).
+static func _decks_overlap(type: String, xf: Transform3D, p: StructurePiece) -> bool:
+	var rel := p.global_transform.affine_inverse() * xf
+	var mine := PackedVector2Array()
+	for c in PieceShapes.inset(PieceShapes.deck_outline(PieceShapes.is_tri(type)), 0.05):
+		var v := rel * Vector3(c.x, 0, -c.y)
+		mine.append(Vector2(v.x, -v.z))
+	return not Geometry2D.intersect_polygons(mine, PieceShapes.deck_outline(PieceShapes.is_tri(p.type))).is_empty()
+
+
+## 꼭짓점들과 가운데의 지면 높이(구조물 제외). 하나라도 땅이 없으면 빈 배열, 기존 건물 위면 INF가 들어 있다.
+func _ground_heights(xf: Transform3D, tri: bool) -> Array:
+	var spots: Array[Vector3] = [Vector3.ZERO]
+	for c in PieceShapes.inset(PieceShapes.deck_outline(tri), 0.05):
+		spots.append(Vector3(c.x, 0, -c.y))
+	var out: Array = []
+	for p in spots:
+		var g: Variant = _ground_at(xf * p, xf.origin.y)
+		if g == null:
+			return []
+		out.append(g)
+	return out
+
+
+## 한 점의 땅 높이. 땅이 없으면 null, 기존 건물 위면 INF.
+func _ground_at(w: Vector3, y: float) -> Variant:
+	var space := get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(Vector3(w.x, y + 6.0, w.z), Vector3(w.x, y - 60.0, w.z), GROUND_MASK)
+	var r := space.intersect_ray(q)
+	# 나무·바위·상자는 땅이 아니므로 건너뛰고 그 아래를 본다(겹침은 따로 검사)
+	var tries := 0
+	while not r.is_empty() and tries < 4 and (r["collider"] is ResourceNode or r["collider"] is LootContainer):
+		q.exclude = q.exclude + [r["rid"]]
+		r = space.intersect_ray(q)
+		tries += 1
+	if r.is_empty():
+		return null
+	if r["collider"] is Node and (r["collider"] as Node).is_in_group("no_build"):
+		return INF
+	return r["position"].y
 
 
 ## xf 자리에 type 부품을 놓으면 받쳐 줄 기존 부품 id들.
@@ -187,46 +394,35 @@ func find_supporters(type: String, xf: Transform3D) -> Array[int]:
 		if cls == "machine":
 			if _carries_machine(p, xf.origin):
 				out.append(id)
-		elif _offers(p, cls, type, xf):
+		elif _offers(p, type, xf):
 			out.append(id)
 	return out
 
 
 ## 토대·바닥 윗면에 기계 기준점이 올라가 있는가.
 func _carries_machine(p: StructurePiece, point: Vector3) -> bool:
-	if not StructureDB.piece_class(p.type) in ["foundation", "floor"]:
+	if not StructureDB.piece_class(p.type) in ["foundation", "floor"] or p.type.ends_with("_frame"):
 		return false
 	var local := p.global_transform.affine_inverse() * point
-	var h := StructureDB.G * 0.5 + 0.05
-	return absf(local.x) <= h and absf(local.z) <= h and absf(local.y) <= 0.1
+	var deck := PieceShapes.inset(PieceShapes.deck_outline(PieceShapes.is_tri(p.type)), -0.05)
+	return absf(local.y) <= 0.1 and Geometry2D.is_point_in_polygon(Vector2(local.x, -local.z), deck)
 
 
 static func _yaw_of(b: Basis) -> float:
-	return atan2(-b.z.x, -b.z.z)
+	return atan2(b.z.x, b.z.z)
 
 
 func _grounded(p: StructurePiece) -> bool:
 	return StructureDB.is_grounded(p.type) or p.grounded
 
 
-func _offers(p: StructurePiece, cls: String, type: String, xf: Transform3D) -> bool:
-	var period := _yaw_period(cls)
-	for s: Dictionary in StructureDB.sockets(p.type, cls):
+func _offers(p: StructurePiece, type: String, xf: Transform3D) -> bool:
+	var period := PieceShapes.yaw_period(type, StructureDB.piece_class(type))
+	for s: Dictionary in StructureDB.sockets(p.type, type):
 		var g: Transform3D = p.global_transform * (s["xform"] as Transform3D)
-		if g.origin.distance_to(xf.origin) > MATCH_POS:
-			continue
-		if _yaw_match(g.basis, xf.basis, period):
+		if g.origin.distance_to(xf.origin) <= MATCH_POS and _yaw_match(g.basis, xf.basis, period):
 			return true
 	return false
-
-
-static func _yaw_period(cls: String) -> float:
-	match cls:
-		"foundation", "floor":
-			return PI * 0.5
-		"wall":
-			return PI
-	return TAU
 
 
 static func _yaw_match(a: Basis, b: Basis, period: float) -> bool:
@@ -236,18 +432,21 @@ static func _yaw_match(a: Basis, b: Basis, period: float) -> bool:
 	return d < MATCH_ANGLE or period - d < MATCH_ANGLE
 
 
-func _floor_hops_from(sup: Array[int]) -> int:
-	var best := 1 << 20
-	for id in sup:
+## 받침들의 안정도로 정해지는 안정도.
+func _stability_from(cls: String, supporters: Array) -> float:
+	var share: Dictionary = STABILITY_SHARE.get(cls, {})
+	var best := 0.0
+	var best_single := 0.0
+	var sum := 0.0
+	for id: int in supporters:
 		var s: StructurePiece = pieces.get(id)
 		if s == null:
 			continue
-		var sc := StructureDB.piece_class(s.type)
-		if sc == "wall":
-			best = 0
-		elif sc == "floor":
-			best = mini(best, s.hops + 1)
-	return best
+		var part := s.stability * float(share.get(StructureDB.piece_class(s.type), 0.0))
+		best = maxf(best, s.stability)
+		best_single = maxf(best_single, part)
+		sum += part
+	return minf(sum, best * STABILITY_CAP) if cls in ["floor", "roof"] else best_single
 
 
 ## 실제 배치(판정은 이미 통과했다고 가정).
@@ -255,7 +454,7 @@ func place(type: String, xf: Transform3D, depth := 1.0, tier := "", p_id := 0, g
 	var piece := StructurePiece.new()
 	var id := p_id if p_id > 0 else next_id
 	next_id = maxi(next_id, id + 1)
-	piece.setup(id, type, tier if not tier.is_empty() else StructureDB.first_tier(type), depth)
+	piece.setup(id, type, tier if not tier.is_empty() else StructureDB.default_tier(type), depth)
 	piece.grounded = grounded
 	piece.transform = xf
 	add_child(piece)
@@ -263,6 +462,7 @@ func place(type: String, xf: Transform3D, depth := 1.0, tier := "", p_id := 0, g
 	piece.destroyed.connect(_on_piece_destroyed)
 	_link(piece)
 	recompute_stability(false)
+	_refresh_roof_sides(piece)
 	piece_placed.emit(piece)
 	EventBus.structure_nav_changed.emit(piece.nav_rect())
 	return piece
@@ -271,72 +471,88 @@ func place(type: String, xf: Transform3D, depth := 1.0, tier := "", p_id := 0, g
 ## 새 부품과 이웃 사이의 지지 관계를 양쪽으로 연결한다.
 func _link(piece: StructurePiece) -> void:
 	piece.supporters = find_supporters(piece.type, piece.global_transform)
-	var cls := StructureDB.piece_class(piece.type)
 	for id: int in pieces:
 		var other: StructurePiece = pieces[id]
 		if other == piece or other.global_position.distance_to(piece.global_position) > NEIGHBOR_RADIUS:
 			continue
-		var ocls := StructureDB.piece_class(other.type)
-		if _offers(piece, ocls, other.type, other.global_transform) and not other.supporters.has(piece.piece_id):
+		if _offers(piece, other.type, other.global_transform) and not other.supporters.has(piece.piece_id):
 			other.supporters.append(piece.piece_id)
-	if cls == "floor":
-		piece.hops = _floor_hops_from(piece.supporters)
 
 
-## 땅에서부터 지지가 이어지는지 다시 계산. 끊긴 부품 목록을 돌려주고, collapse면 부순다.
-func recompute_stability(collapse := true) -> Array[StructurePiece]:
-	var state := {}  # id -> hops
-	for id: int in pieces:
-		if _grounded(pieces[id]):
-			state[id] = 0
-	var changed := true
-	var guard := 0
-	while changed and guard < 1000:
-		changed = false
-		guard += 1
-		for id: int in pieces:
-			var p: StructurePiece = pieces[id]
-			if _grounded(p):
-				continue
-			var is_floor := StructureDB.piece_class(p.type) == "floor"
-			var best := 1 << 20
-			for s_id in p.supporters:
-				if not state.has(s_id):
-					continue
-				var s: StructurePiece = pieces.get(s_id)
-				if s == null:
-					continue
-				var h := 0
-				if is_floor:
-					h = (int(state[s_id]) + 1) if StructureDB.piece_class(s.type) == "floor" else 0
-				best = mini(best, h)
-			if best <= (MAX_FLOOR_HOPS if is_floor else 0) and (not state.has(id) or best < int(state[id])):
-				state[id] = best
-				changed = true
-	var loose: Array[StructurePiece] = []
+## 땅에서부터 이어지는 안정도를 다시 계산한다. 버틸 수 없는 부품 목록을 돌려주고, collapse면 부순다.
+## floor_limit = 이 안정도 아래가 무너짐(불러올 때는 0에 가깝게: 예전 저장의 높은 건물이 갑자기 무너지지 않게).
+func recompute_stability(collapse := true, floor_limit := COLLAPSE_STABILITY) -> Array[StructurePiece]:
+	var queue: Array[int] = []
 	for id: int in pieces:
 		var p: StructurePiece = pieces[id]
-		if state.has(id):
-			p.hops = int(state[id])
-		else:
-			loose.append(p)
-	if collapse:
+		p.stability = 1.0 if _grounded(p) else 0.0
+		if not _grounded(p):
+			queue.append(id)
+	# 0에서 시작해 늘어나기만 하므로 순서와 상관없이 같은 값으로 멈춘다
+	var changed := true
+	var guard := 0
+	while changed and guard < 200:
+		changed = false
+		guard += 1
+		for id in queue:
+			var p: StructurePiece = pieces[id]
+			var v := _stability_from(StructureDB.piece_class(p.type), p.supporters)
+			if v > p.stability + 0.002:
+				p.stability = v
+				changed = true
+	var loose: Array[StructurePiece] = []
+	for id in queue:
+		if pieces[id].stability < floor_limit:
+			loose.append(pieces[id])
+	if collapse and not loose.is_empty():
 		for p in loose:
+			if not _quiet:
+				debris.drop_piece(p)
 			_remove(p, true)
+		# 무너진 부품이 받치던 것도 이어서
+		loose.append_array(recompute_stability(true, floor_limit))
 	return loose
 
 
+## 지붕 옆 막이: 같은 방향 지붕이 옆에 이어지지 않은 쪽만 세모 벽으로 막는다.
+func _refresh_roof_sides(around: StructurePiece) -> void:
+	if StructureDB.piece_class(around.type) != "roof":
+		return
+	for id: int in pieces:
+		var p: StructurePiece = pieces[id]
+		if StructureDB.piece_class(p.type) == "roof" and p.global_position.distance_to(around.global_position) <= NEIGHBOR_RADIUS:
+			p.set_roof_sides(_roof_sides(p))
+
+
+func _roof_sides(p: StructurePiece) -> int:
+	var sides := 3
+	for id: int in pieces:
+		var o: StructurePiece = pieces[id]
+		if o == p or o.type != p.type or absf(o.global_position.y - p.global_position.y) > 0.05 or o.is_queued_for_deletion():
+			continue
+		var rel := p.global_transform.affine_inverse() * o.global_transform
+		var yaw := absf(wrapf(_yaw_of(rel.basis), -PI, PI))
+		var near := yaw < 0.05 and absf(absf(rel.origin.x) - PieceShapes.G) < 0.1 and absf(rel.origin.z) < 0.1
+		if p.type == "roof_tri":
+			near = absf(yaw - PI / 3.0) < 0.05 and rel.origin.length() < PieceShapes.G
+		if near:
+			sides &= ~(1 if rel.origin.x < 0.0 else 2)
+	return sides
+
+
 func _on_piece_destroyed(piece: StructurePiece) -> void:
-	destroy(piece)
+	destroy(piece, piece.hit_from, 4.5 if piece.hit_from != null else 2.2)
 
 
 ## 부품을 부순다(내구도 0, 철거). 받침이 끊긴 부품도 무너진다. 무너진 부품 수를 돌려준다.
-func destroy(piece: StructurePiece) -> int:
+## from = 때린 쪽(조각이 반대쪽으로 튄다), power = 조각이 튀는 속도(m/s).
+func destroy(piece: StructurePiece, from: Variant = null, power := 1.6) -> int:
 	if piece == null or not pieces.has(piece.piece_id):
 		return 0
 	Sfx.play("break", piece.global_position + Vector3.UP * 0.5)
 	Fx.burst("debris", piece.global_position + Vector3.UP * 0.8)
 	Fx.burst("dust", piece.global_position + Vector3.UP * 0.3)
+	debris.shatter_piece(piece, from, power)
 	_remove(piece, false)
 	return recompute_stability(true).size()
 
@@ -349,6 +565,7 @@ func _remove(piece: StructurePiece, collapsed: bool) -> void:
 	for other_id: int in pieces:
 		pieces[other_id].supporters.erase(id)
 	var area := piece.nav_rect()
+	_refresh_roof_sides(piece)
 	if piece.is_inside_tree():
 		piece.get_parent().remove_child(piece)
 	piece.queue_free()
@@ -356,13 +573,81 @@ func _remove(piece: StructurePiece, collapsed: bool) -> void:
 	EventBus.structure_nav_changed.emit(area)
 
 
+## 놓인 기계를 같은 자리에서 다른 종류로 바꾼다(작업대 키우기). 번호와 남은 내구도 비율은 그대로.
+func swap_machine(piece: StructurePiece, type: String) -> StructurePiece:
+	var frac := piece.hp / piece.max_hp()
+	var xf := piece.global_transform
+	var id := piece.piece_id
+	var on_ground := piece.grounded
+	_remove(piece, false)
+	var out := place(type, xf, 1.0, "", id, on_ground)
+	out.hp = out.max_hp() * frac
+	return out
+
+
+## 이어진 같은 종류(벽끼리, 바닥끼리 …)의 부품들. 한꺼번에 칠할 때 쓴다. 자기 자신이 첫째, 가까운 것부터 limit개까지.
+func connected_same(piece: StructurePiece, limit: int) -> Array[StructurePiece]:
+	var out: Array[StructurePiece] = [piece]
+	var cls := StructureDB.piece_class(piece.type)
+	if cls == "machine":
+		return out
+	var left: Array = pieces.values().filter(func(p: StructurePiece) -> bool:
+		return p != piece and StructureDB.piece_class(p.type) == cls and DecorDB.can_paint(p))
+	var i := 0
+	while i < out.size() and out.size() < limit:
+		var from := out[i].global_position
+		for p: StructurePiece in left.duplicate():
+			if p.global_position.distance_to(from) <= PieceShapes.G + 0.1:
+				left.erase(p)
+				out.append(p)
+				if out.size() >= limit:
+					break
+		i += 1
+	return out
+
+
 func get_piece(id: int) -> StructurePiece:
 	return pieces.get(id)
 
 
-func upgrade_cost(piece: StructurePiece) -> Dictionary:
-	var nt := StructureDB.next_tier(piece.type, piece.tier)
-	return StructureDB.cost(piece.type, nt) if not nt.is_empty() else {}
+## tier로 올리는 재료(비우면 바로 다음 등급). 올릴 수 없으면 {}.
+func upgrade_cost(piece: StructurePiece, tier := "") -> Dictionary:
+	var nt := tier if not tier.is_empty() else StructureDB.next_tier(piece.type, piece.tier)
+	return StructureDB.cost(piece.type, nt) if StructureDB.higher_tiers(piece.type, piece.tier).has(nt) else {}
+
+
+## 놓인 부품을 다음 방향으로 돌린다(벽은 앞뒤, 계단·지붕은 90도·세모는 120도). 돌릴 수 없는 부품이면 false.
+func rotate_piece(piece: StructurePiece) -> bool:
+	var step := 0.0
+	match StructureDB.piece_class(piece.type):
+		"wall":
+			step = PI
+		"stairs", "roof":
+			step = TAU / 3.0 if PieceShapes.is_tri(piece.type) else PI * 0.5
+		"door":
+			if not piece.has_ladder():
+				return false
+			step = PI * 0.5
+		_:
+			return false
+	var xf := piece.global_transform
+	for i in 3:
+		xf.basis = xf.basis * Basis(Vector3.UP, step)
+		var sup := find_supporters(piece.type, xf)
+		sup.erase(piece.piece_id)
+		if sup.is_empty() or _stability_from(StructureDB.piece_class(piece.type), sup) < MIN_STABILITY:
+			continue  # 벽 위 지붕처럼 그 방향으로는 받침이 없는 경우
+		if xf.basis.is_equal_approx(piece.global_basis):
+			return false
+		piece.global_transform = xf
+		for other_id: int in pieces:
+			pieces[other_id].supporters.erase(piece.piece_id)
+		_link(piece)
+		recompute_stability(true)
+		_refresh_roof_sides(piece)
+		EventBus.structure_nav_changed.emit(piece.nav_rect())
+		return true
+	return false
 
 
 func repair_cost(piece: StructurePiece) -> Dictionary:
@@ -393,6 +678,7 @@ func clear_all() -> void:
 			p.get_parent().remove_child(p)
 		p.queue_free()
 	pieces.clear()
+	debris.clear()
 	pieces_cleared.emit()
 	EventBus.structure_nav_changed.emit(Rect2())
 
@@ -432,12 +718,18 @@ func load_state(d: Dictionary) -> void:
 		piece.hp = clampf(float(e.get("hp", piece.max_hp())), 1.0, piece.max_hp())
 		piece.is_open = bool(e.get("open", false))
 		piece.grounded = bool(e.get("grounded", false))
+		piece.set_decor(str(e.get("finish", "")), str(e.get("color", "")))
 		add_child(piece)
 		pieces[id] = piece
 		piece.destroyed.connect(_on_piece_destroyed)
 		next_id = maxi(next_id, id + 1)
 	for id: int in pieces:
 		pieces[id].supporters = find_supporters(pieces[id].type, pieces[id].global_transform)
-	recompute_stability(true)
+	_quiet = true
+	recompute_stability(true, 0.001)
+	_quiet = false
+	for id: int in pieces:
+		if StructureDB.piece_class(pieces[id].type) == "roof":
+			pieces[id].set_roof_sides(_roof_sides(pieces[id]))
 	pieces_reloaded.emit()
 	EventBus.structure_nav_changed.emit(Rect2())

@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://cqua4q81pe5ld"
+path="res://.godot/imported/vaccine.png-8d48ccd31c1022d1048814610c9da62a.image"
+
+[deps]
+
+source_file="res://assets/icons/items/vaccine.png"
+dest_files=["res://.godot/imported/vaccine.png-8d48ccd31c1022d1048814610c9da62a.image"]
+
+[params]
+

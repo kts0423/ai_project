@@ -5,7 +5,7 @@
 			"name": "워커",
 			"health": 60,
 			"wander_speed": 0.9,
-			"chase_speed": 2.4,
+			"chase_speed": 1.9,
 			"damage": 10,
 			"attack_range": 1.6,
 			"attack_cooldown": 1.3,
@@ -38,7 +38,7 @@
 			"name": "러너",
 			"health": 40,
 			"wander_speed": 1.1,
-			"chase_speed": 5.2,
+			"chase_speed": 3.8,
 			"damage": 7,
 			"attack_range": 1.5,
 			"attack_cooldown": 0.9,
@@ -71,7 +71,7 @@
 			"name": "브루트",
 			"health": 200,
 			"wander_speed": 0.7,
-			"chase_speed": 1.9,
+			"chase_speed": 1.5,
 			"damage": 24,
 			"attack_range": 1.9,
 			"attack_cooldown": 1.8,
@@ -98,13 +98,17 @@
 				}
 			],
 			"night_speed_multiplier": 1.1,
-			"structure_damage_multiplier": 3.0
+			"structure_damage_multiplier": 3.0,
+			"head_hitbox": {
+				"height": 2.08,
+				"radius": 0.2
+			}
 		},
 		"screamer": {
 			"name": "비명꾼",
 			"health": 45,
 			"wander_speed": 0.8,
-			"chase_speed": 2.0,
+			"chase_speed": 1.6,
 			"damage": 5,
 			"attack_range": 1.5,
 			"attack_cooldown": 1.4,
@@ -138,7 +142,7 @@
 			"name": "자폭꾼",
 			"health": 50,
 			"wander_speed": 0.7,
-			"chase_speed": 1.9,
+			"chase_speed": 1.5,
 			"damage": 0,
 			"attack_range": 1.8,
 			"attack_cooldown": 1.0,
@@ -149,6 +153,10 @@
 			"infect_chance": 0.0,
 			"color": "#8f9a3a",
 			"scale": 1.2,
+			"head_hitbox": {
+				"height": 1.83,
+				"radius": 0.17
+			},
 			"spawn_weight": 4,
 			"loot": [
 				{
@@ -167,6 +175,340 @@
 				"player_damage": 40.0,
 				"structure_damage": 160.0,
 				"zombie_damage": 50.0
+			}
+		},
+		"spitter": {
+			"name": "산성꾼",
+			"hint": "멀리서 산성 침을 뱉어 사람과 벽을 녹입니다. 던지는 순간 옆으로 피하고 먼저 쏘세요",
+			"health": 55,
+			"wander_speed": 0.8,
+			"chase_speed": 1.8,
+			"damage": 6,
+			"attack_range": 1.5,
+			"attack_cooldown": 1.4,
+			"sight_range": 26,
+			"fov_deg": 140,
+			"hearing_multiplier": 1.0,
+			"bleed_chance": 0.1,
+			"infect_chance": 0.04,
+			"color": "#7a5a8a",
+			"scale": 1.0,
+			"spawn_weight": 0,
+			"loot": [
+				{
+					"item": "cloth",
+					"chance": 0.6,
+					"min": 1,
+					"max": 2
+				},
+				{
+					"item": "antibiotics",
+					"chance": 0.12,
+					"min": 1,
+					"max": 1
+				}
+			],
+			"night_speed_multiplier": 1.1,
+			"structure_damage_multiplier": 0.6,
+			"special": {
+				"kind": "spit",
+				"ranged": {
+					"kind": "acid",
+					"range": 18.0,
+					"min_range": 4.0,
+					"hold_range": 13.0,
+					"windup": 0.75,
+					"cooldown": 4.0,
+					"speed": 15.0,
+					"damage": 14.0,
+					"radius": 1.5,
+					"structure_damage": 35.0,
+					"sound": "spit",
+					"windup_sound": "spit_windup",
+					"hit_sound": "acid_splash",
+					"pool": {
+						"radius": 1.5,
+						"seconds": 4.0,
+						"dps": 6.0
+					}
+				}
+			}
+		},
+		"stalker": {
+			"name": "야행꾼",
+			"health": 75,
+			"wander_speed": 1.3,
+			"chase_speed": 3.3,
+			"damage": 14,
+			"attack_range": 1.6,
+			"attack_cooldown": 1.0,
+			"sight_range": 24,
+			"fov_deg": 170,
+			"hearing_multiplier": 1.6,
+			"bleed_chance": 0.35,
+			"infect_chance": 0.06,
+			"color": "#3a3f55",
+			"scale": 1.02,
+			"spawn_weight": 0,
+			"night_weight": 16,
+			"silent": true,
+			"loot": [
+				{
+					"item": "cloth",
+					"chance": 0.5,
+					"min": 1,
+					"max": 2
+				},
+				{
+					"item": "painkillers",
+					"chance": 0.12,
+					"min": 1,
+					"max": 1
+				}
+			],
+			"night_speed_multiplier": 1.25,
+			"night_sight_multiplier": 1.25,
+			"structure_damage_multiplier": 0.8,
+			"special": {
+				"kind": "night",
+				"hint": "밤에만 소리 없이 다가와 달려듭니다. 전등과 모닥불 곁에서는 약해지고 햇빛에 탑니다",
+				"lunge": {"range": 7.0, "min_range": 2.2, "speed": 1.7, "time": 0.7, "cooldown": 5.0, "sound": "stalker_lunge"},
+				"light": {"speed": 0.5, "damage": 0.5, "burn_per_sec": 9.0}
+			}
+		},
+		"researcher": {
+			"name": "연구원 좀비",
+			"health": 65,
+			"wander_speed": 0.9,
+			"chase_speed": 2.4,
+			"damage": 11,
+			"attack_range": 1.6,
+			"attack_cooldown": 1.1,
+			"sight_range": 17,
+			"fov_deg": 120,
+			"hearing_multiplier": 1.1,
+			"bleed_chance": 0.2,
+			"infect_chance": 0.1,
+			"color": "#d9dcd6",
+			"scale": 1.0,
+			"spawn_weight": 0,
+			"loot": [
+				{"item": "cloth", "chance": 0.35, "min": 1, "max": 2},
+				{"item": "painkillers", "chance": 0.15, "min": 1, "max": 1},
+				{"item": "tissue_sample", "chance": 0.12, "min": 1, "max": 1},
+				{"item": "lab_keycard", "chance": 0.05, "min": 1, "max": 1}
+			],
+			"night_speed_multiplier": 1.15
+		},
+		"subject": {
+			"name": "실험체",
+			"hint": "잠시라도 때리지 않으면 상처가 빠르게 아뭅니다. 쉬지 않고 몰아쳐 쓰러뜨리세요",
+			"health": 420,
+			"wander_speed": 0.9,
+			"chase_speed": 2.6,
+			"damage": 24,
+			"attack_range": 1.8,
+			"attack_cooldown": 1.4,
+			"sight_range": 24,
+			"fov_deg": 160,
+			"hearing_multiplier": 1.3,
+			"bleed_chance": 0.4,
+			"infect_chance": 0.25,
+			"color": "#7a4a5a",
+			"scale": 1.18,
+			"head_hitbox": {
+				"height": 1.97,
+				"radius": 0.19
+			},
+			"spawn_weight": 0,
+			"loot": [
+				{"item": "tissue_sample", "chance": 1.0, "min": 2, "max": 3},
+				{"item": "antibiotics", "chance": 0.5, "min": 1, "max": 1}
+			],
+			"night_speed_multiplier": 1.1,
+			"structure_damage_multiplier": 1.5,
+			"special": {
+				"kind": "regen",
+				"regen": {"delay": 3.0, "per_sec": 22.0}
+			}
+		},
+		"worker": {
+			"name": "작업자 좀비",
+			"health": 75,
+			"wander_speed": 0.8,
+			"chase_speed": 2.2,
+			"damage": 12,
+			"attack_range": 1.6,
+			"attack_cooldown": 1.25,
+			"sight_range": 18,
+			"fov_deg": 120,
+			"hearing_multiplier": 0.8,
+			"bleed_chance": 0.25,
+			"infect_chance": 0.05,
+			"color": "#d0641e",
+			"scale": 1.0,
+			"spawn_weight": 0,
+			"loot": [
+				{"item": "scrap_metal", "chance": 0.4, "min": 1, "max": 3},
+				{"item": "copper_wire", "chance": 0.15, "min": 1, "max": 1},
+				{"item": "charcoal", "chance": 0.3, "min": 1, "max": 3},
+				{"item": "work_gloves", "chance": 0.04, "min": 1, "max": 1},
+				{"item": "hard_hat", "chance": 0.05, "min": 1, "max": 1}
+			],
+			"night_speed_multiplier": 1.15,
+			"structure_damage_multiplier": 1.4
+		},
+		"soldier": {
+			"name": "병사 좀비",
+			"health": 85,
+			"wander_speed": 0.9,
+			"chase_speed": 2.3,
+			"damage": 13,
+			"attack_range": 1.6,
+			"attack_cooldown": 1.2,
+			"sight_range": 21,
+			"fov_deg": 130,
+			"hearing_multiplier": 1.2,
+			"bleed_chance": 0.25,
+			"infect_chance": 0.05,
+			"color": "#565b41",
+			"scale": 1.0,
+			"spawn_weight": 0,
+			"loot": [
+				{"item": "rifle_ammo", "chance": 0.3, "min": 1, "max": 4},
+				{"item": "pistol_ammo", "chance": 0.35, "min": 3, "max": 8},
+				{"item": "bandage", "chance": 0.2, "min": 1, "max": 1},
+				{"item": "cloth", "chance": 0.35, "min": 1, "max": 2}
+			],
+			"night_speed_multiplier": 1.15,
+			"structure_damage_multiplier": 1.3
+		},
+		"armored": {
+			"name": "철갑꾼",
+			"hint": "앞의 철판이 총알을 막습니다. 머리를 쏘거나 뒤로 돌아가세요. 가시와 폭발은 막지 못합니다",
+			"health": 110,
+			"wander_speed": 0.7,
+			"chase_speed": 1.7,
+			"damage": 14,
+			"attack_range": 1.7,
+			"attack_cooldown": 1.5,
+			"sight_range": 16,
+			"fov_deg": 110,
+			"hearing_multiplier": 0.8,
+			"bleed_chance": 0.3,
+			"infect_chance": 0.05,
+			"color": "#5c666c",
+			"scale": 1.0,
+			"spawn_weight": 0,
+			"loot": [
+				{
+					"item": "metal_plate",
+					"chance": 0.6,
+					"min": 1,
+					"max": 1
+				},
+				{
+					"item": "scrap_metal",
+					"chance": 0.8,
+					"min": 1,
+					"max": 3
+				}
+			],
+			"night_speed_multiplier": 1.1,
+			"structure_damage_multiplier": 2.0,
+			"special": {
+				"kind": "armor",
+				"armor": {
+					"health": 180.0,
+					"block": 0.8,
+					"front_deg": 160.0
+				}
+			}
+		},
+		"tyrant": {
+			"name": "폭군",
+			"hint": "땅을 내려쳐 벽을 무너뜨리고 멀리서는 바위를 던집니다. 체력이 절반 아래면 격분해 무리를 부릅니다",
+			"boss": true,
+			"health": 1600,
+			"wander_speed": 0.9,
+			"chase_speed": 2.1,
+			"damage": 38,
+			"attack_range": 2.8,
+			"attack_cooldown": 1.8,
+			"sight_range": 45,
+			"fov_deg": 200,
+			"hearing_multiplier": 1.0,
+			"bleed_chance": 0.5,
+			"infect_chance": 0.1,
+			"color": "#6a2f2a",
+			"scale": 1.45,
+			"spawn_weight": 0,
+			"body": {
+				"radius": 0.5,
+				"height": 2.15
+			},
+			"head_hitbox": {
+				"height": 2.42,
+				"radius": 0.27
+			},
+			"loot": [
+				{
+					"item": "radio_parts",
+					"chance": 1.0,
+					"min": 1,
+					"max": 1
+				},
+				{
+					"item": "first_aid_kit",
+					"chance": 1.0,
+					"min": 1,
+					"max": 1
+				},
+				{
+					"item": "rifle_ammo",
+					"chance": 1.0,
+					"min": 8,
+					"max": 15
+				},
+				{
+					"item": "metal_plate",
+					"chance": 1.0,
+					"min": 3,
+					"max": 6
+				}
+			],
+			"night_speed_multiplier": 1.1,
+			"structure_damage_multiplier": 5.0,
+			"special": {
+				"kind": "boss",
+				"slam": {
+					"windup": 0.8,
+					"radius": 3.3,
+					"structure_damage": 130.0,
+					"knockback": 7.0,
+					"sound": "boss_slam",
+					"windup_sound": "boss_windup"
+				},
+				"ranged": {
+					"kind": "rock",
+					"range": 28.0,
+					"min_range": 8.0,
+					"windup": 0.9,
+					"cooldown": 9.0,
+					"speed": 18.0,
+					"damage": 30.0,
+					"radius": 2.2,
+					"structure_damage": 130.0,
+					"sound": "swing",
+					"windup_sound": "boss_windup",
+					"hit_sound": "boss_slam"
+				},
+				"enrage": {
+					"at": 0.5,
+					"speed": 1.35,
+					"cooldown": 0.65,
+					"calls": 4
+				}
 			}
 		}
 	}

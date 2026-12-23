@@ -1,5 +1,5 @@
 ## 손에 든 무기 화면 확인용 캡처(개발용, 게임에 포함 안 됨): 무기마다 1인칭 화면, 사격 순간(총구 불꽃), 좀비 맞히기.
-## 실행: godot --path . res://tools/capture_weapons.tscn -- --out=/경로
+## 실행: godot --path . res://tools/capture_weapons.tscn -- --out=/경로 [--only=id,…]
 extends Node
 
 var out_dir := "user://captures"
@@ -7,13 +7,15 @@ var world: Node3D
 var player: Player
 var sp: ZombieSpawner
 var cm: ChunkManager
-const WEAPONS := ["pipe", "wood_club", "stone_axe", "knife", "fire_axe", "barbed_bat", "spear", "saw_bat", "pistol", "shotgun", "rifle", "smg"]
+var weapons := ["pipe", "wood_club", "stone_axe", "knife", "fire_axe", "barbed_bat", "spear", "saw_bat", "pistol", "shotgun", "rifle", "smg"]
 
 
 func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):
 			out_dir = arg.substr(6)
+		elif arg.begins_with("--only="):
+			weapons = Array(arg.substr(7).split(","))
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	WorldTime.time_scale = 0.0
 	WorldTime.set_hour(15.0)
@@ -33,28 +35,28 @@ func _ready() -> void:
 	player.rotation.y = 0.0
 	player.head.rotation.x = 0.0
 	player.view_bob = false
-	for id in WEAPONS:
+	for id: String in weapons:
 		player.inventory.add_item(id, 1)
 	player.inventory.add_item("pistol_ammo", 24)
 	player.inventory.add_item("shotgun_shell", 12)
 	player.inventory.add_item("rifle_ammo", 10)
 	player.inventory.add_item("pistol_ammo", 40)
 	await _physics(5)
-	for id in WEAPONS:
+	for id: String in weapons:
 		player.set_equipped(id)
-		await _physics(3)
+		await _physics(25)
 		await _shot("wq_%s" % id)
 	# 사격 순간: 총구 불꽃(소프트웨어 렌더러는 프레임이 길어 시간을 느리게)
 	var z := sp.spawn("walker", Vector3(0, cm.gen.height(0, -6) + 0.1, -6), 7)
 	z._set_state(Zombie.State.IDLE)
 	z.idle_left = 1e9
 	z.think_left = 1e9
-	z._face(base)
-	for id in ["pistol", "shotgun", "rifle", "smg"]:
+	z.face(base)
+	for id: String in weapons.filter(func(w: String) -> bool: return ItemDB.is_gun(w)):
 		player.set_equipped(id)
 		player.set_mag(id, int(ItemDB.get_gun(id)["magazine"]))
 		player.attack_cooldown_left = 0.0
-		await _physics(3)
+		await _physics(25)
 		Engine.time_scale = 0.05
 		var r := player.try_shoot()
 		player._muzzle_light_left = 1e9  # 캡처: 불꽃을 찍을 때까지 켜 둔다(소프트웨어 렌더러는 프레임이 길어 0.06초가 금방 지남)

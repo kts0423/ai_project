@@ -22,6 +22,8 @@ func _ready() -> void:
 	chunks.load_around_now(start, 1)
 	ModelLibrary.preload_zombie_models()  # 첫 좀비가 나올 때 모델 읽기로 멈칫하지 않게
 	ModelLibrary.preload_survivor_models()
+	ModelLibrary.preload_scientist_models()
+	AnimalDB.preload_models()
 	start_load_ms = (Time.get_ticks_usec() - t0) / 1000.0
 	EventBus.game_loaded.connect(_on_game_loaded)
 	Music.enter_world()
@@ -66,7 +68,7 @@ func _physics_process(_delta: float) -> void:
 		# 서 있는 칸이 아직 없으면(순간이동·아주 빠른 이동) 그 자리만 바로 만든다
 		chunks.load_around_now(pos, 0)
 	var ground := chunks.gen.height(pos.x, pos.z)
-	if pos.y < ground - 3.0:
+	if pos.y < ground - 3.0 and chunks.gen.basement_at(pos).is_empty():
 		player.global_position = Vector3(pos.x, ground + 0.5, pos.z)
 		player.velocity = Vector3.ZERO
 		rescued_count += 1
@@ -74,6 +76,7 @@ func _physics_process(_delta: float) -> void:
 
 ## 새 게임: 기술은 기초만, 첫 목표 안내 시작.
 func start_new_game() -> void:
+	WorldTime.reset()  # 하던 게임에서 시작 메뉴로 나왔다가 새로 시작해도 첫날 아침부터
 	var player := get_node_or_null("Player") as Player
 	if player != null:
 		player.tech.start_new()
@@ -137,7 +140,94 @@ func _selfcheck_world() -> String:
 	return "OK(world %d, %d road chunks, %d vehicles, %d props)" % [chunks.gen.world_version, road_chunks, vehicles, props]
 
 
+## 큰 시설 점검: 자리가 정해졌고, 건물 조각·상자 모델·병사 좀비 모델이 내보낸 파일에 들어 있는지.
+func _selfcheck_facility() -> String:
+	var list := chunks.gen.facilities()
+	if list.is_empty():
+		return "FAIL(no facility, world %d)" % chunks.gen.world_version
+	var boxes := 0
+	var no_model: PackedStringArray = []
+	for f: Dictionary in list:
+		for b: Dictionary in f["def"]["buildings"]:
+			for c: Dictionary in FacilityShapes.build(b["type"], 1, "check_", Transform3D())["containers"]:
+				boxes += 1
+				if ModelLibrary.container_parts(c["kind"], LootDB.container_def(c["kind"])["size"]).is_empty() and not no_model.has(c["kind"]):
+					no_model.append(c["kind"])
+	if not no_model.is_empty() or boxes == 0 or not ModelLibrary.has_zombie_model("soldier") or FacilitySystem.find(get_tree()) == null:
+		return "FAIL(%d containers, no model: %s)" % [boxes, ", ".join(no_model)]
+	return "OK(%d facility, %d containers)" % [list.size(), boxes]
+
+
+## 볼거리 점검: 종류마다 하나 이상 있고, 상자 모델과 발견 소리가 내보낸 파일에 들어 있는지.
+func _selfcheck_places() -> String:
+	var errors := PlaceGen.validate()
+	var list := chunks.gen.places()
+	var kinds := {}
+	for f: Dictionary in list:
+		kinds[f["kind"]] = true
+	if not errors.is_empty() or kinds.size() < 5 or PlaceSystem.find(get_tree()) == null:
+		return "FAIL(%d places, %d kinds: %s)" % [list.size(), kinds.size(), ", ".join(errors)]
+	return "OK(%d places, %d kinds)" % [list.size(), kinds.size()]
+
+
+## 지하철 점검: 노선·역이 시설 수만큼 있고, 역·옆방의 상자 모델과 열차 소리가 내보낸 파일에 들어 있는지.
+func _selfcheck_metro() -> String:
+	var map := chunks.gen.metro()
+	var ms := MetroSystem.find(get_tree())
+	if map == null or ms == null or not ms.ensure_ready() or map.stations.size() != chunks.gen.facilities().size():
+		return "FAIL(no line, world %d)" % chunks.gen.world_version
+	var kinds := {}
+	for i in 2:
+		for c: Dictionary in Underground.build_level(MetroMap.station_def("#ffffff"), i, 1, "check_", Transform3D())["containers"]:
+			kinds[c["kind"]] = true
+	for r: Dictionary in map.rooms:
+		for e: Array in MetroMap.cfg()["rooms"][r["kind"]]["loot"]:
+			kinds[e[0]] = true
+	for k: String in kinds:
+		if ModelLibrary.container_parts(k, LootDB.container_def(k)["size"]).is_empty():
+			return "FAIL(no model: %s)" % k
+	if not Sfx.has_sound("train_run") or not Sfx.has_sound("train_bell") or ms.train.solids.is_empty():
+		return "FAIL(train)"
+	return "OK(%d stations, %.1f km, %d rooms)" % [map.stations.size(), map.line.length() / 1000.0, map.rooms.size()]
+
+
 ## 가로등 점검: 관리 노드·발광 셰이더가 내보낸 파일에 들어 있고, 올라온 마을 청크의 가로등이 등록됐는지.
+func _selfcheck_scientists() -> String:
+	var errors := ScientistDB.validate()
+	for id: String in ScientistDB.types():
+		var m := ModelLibrary.make_scientist_model(id)
+		if m.is_empty() or m["weapon"] == null:
+			errors.append("모델 %s" % id)
+		if not m.is_empty():
+			(m["root"] as Node).free()
+	var posts := 0
+	for f: Dictionary in chunks.gen.facilities() + chunks.gen.metro_stations():
+		posts += (f["def"].get("guards", []) as Array).size()
+	if ScientistSystem.find(get_tree()) == null or posts == 0:
+		errors.append("자리 없음")
+	return "OK(%d types, %d posts)" % [ScientistDB.types().size(), posts] if errors.is_empty() else "FAIL(%s)" % ", ".join(errors)
+
+
+func _selfcheck_animals() -> String:
+	var errors := AnimalDB.validate()
+	var sys := AnimalSystem.find(get_tree())
+	if sys == null:
+		return "FAIL(no AnimalSystem)"
+	for id: String in AnimalDB.types():
+		var a := sys.spawn(id, player.global_position + Vector3(0, 0.1, 8))
+		if a.current_action() == "" or not a.is_active():
+			errors.append("모델 %s" % id)
+		a.deactivate()
+	return "OK(%d types)" % AnimalDB.types().size() if errors.is_empty() else "FAIL(%s)" % ", ".join(errors)
+
+
+func _selfcheck_vehicles() -> String:
+	var errors := VehicleDB.validate()
+	if VehicleSystem.find(get_tree()) == null:
+		errors.append("no VehicleSystem")
+	return "OK(%d kinds)" % VehicleDB.kinds().size() if errors.is_empty() else "FAIL(%s)" % ", ".join(errors)
+
+
 func _selfcheck_lamps() -> String:
 	var sl := get_node_or_null("StreetLights") as StreetLights
 	var shader_ok := StreetLights.GLOW_SHADER != null and StreetLights.GLOW_SHADER.code.contains("INSTANCE_CUSTOM")
@@ -209,7 +299,7 @@ func _selfcheck_music() -> String:
 
 ## 생존자 점검: 데이터가 맞고, 모델 4종이 무기 하나·동작과 함께 만들어지는지, 가까운 마을(첫 마을)에 생존자가 서 있는지.
 func _selfcheck_survivors() -> String:
-	var errors := SurvivorDB.validate()
+	var errors := SurvivorDB.validate() + SettlerDB.validate() + ShopDB.validate() + BlueprintDB.validate() + RecycleDB.validate()
 	for id: String in SurvivorDB.characters():
 		var m := ModelLibrary.make_survivor_model(id)
 		if m.is_empty() or m["weapon"] == null or not (m["anims"] as Dictionary).has("idle") or not (m["anims"] as Dictionary).has("wave"):
@@ -297,6 +387,22 @@ func _selfcheck_farm() -> String:
 	return "OK(rain_water %d in %ds, potato x%d in %ds)" % [water, roundi(per), potatoes, roundi(grow)]
 
 
+## 전력 저장 점검(계산만): 바람이 남기면 배터리가 차고, 바람이 멎으면 배터리로 버티는가.
+func _selfcheck_power() -> String:
+	var sim := FactorySim.new()
+	sim.add_machine(1, "wind_turbine", Vector3.ZERO)
+	var b := sim.add_machine(2, "battery", Vector3(2, 0, 0))
+	var lamp := sim.add_machine(3, "light", Vector3(4, 0, 0))
+	for i in 100:
+		sim.tick(1.0, 0.0, 0.0, 1.0)
+	var stored := b.charge
+	for i in 20:
+		sim.tick(1.0, 0.0, 0.0, 0.0)
+	if stored <= 0.0 or b.charge >= stored or lamp.power < 0.999:
+		return "FAIL(charge %.0f -> %.0f, lamp %.2f)" % [stored, b.charge, lamp.power]
+	return "OK(stored %d in 100s, lamp on without wind)" % roundi(stored)
+
+
 ## 입력 배치 점검: 게임패드 기본 배치, 메뉴용 A/B, 바꾼 키 수.
 func _selfcheck_input() -> String:
 	var pad := 0
@@ -366,6 +472,12 @@ func _run_selfcheck() -> void:
 	var input_result := _selfcheck_input()
 	var lang_result := _selfcheck_lang()
 	var world_result := _selfcheck_world()
+	var facility_result := _selfcheck_facility()
+	var places_result := _selfcheck_places()
+	var scientists_result := _selfcheck_scientists()
+	var animals_result := _selfcheck_animals()
+	var vehicles_result := _selfcheck_vehicles()
+	var metro_result := _selfcheck_metro()
 	var lamps_result := _selfcheck_lamps()
 	var grass_result := _selfcheck_grass()
 	var music_result := _selfcheck_music()
@@ -373,6 +485,7 @@ func _run_selfcheck() -> void:
 	var buildings_result := _selfcheck_buildings()
 	var endgame_result := _selfcheck_endgame()
 	var farm_result := _selfcheck_farm()
+	var power_result := _selfcheck_power()
 	var lines: PackedStringArray = [
 		"engine=%s" % Engine.get_version_info()["string"],
 		"scene=open_world",
@@ -396,6 +509,12 @@ func _run_selfcheck() -> void:
 		"input=%s" % input_result,
 		"lang=%s" % lang_result,
 		"world=%s" % world_result,
+		"facility=%s" % facility_result,
+		"places=%s" % places_result,
+		"scientists=%s" % scientists_result,
+		"animals=%s" % animals_result,
+		"vehicles=%s" % vehicles_result,
+		"metro=%s" % metro_result,
 		"lamps=%s" % lamps_result,
 		"grass=%s" % grass_result,
 		"music=%s" % music_result,
@@ -403,6 +522,7 @@ func _run_selfcheck() -> void:
 		"buildings_look=%s" % buildings_result,
 		"endgame=%s" % endgame_result,
 		"farm=%s" % farm_result,
+		"power=%s" % power_result,
 		"audio=%s" % ("OK(%d sounds)" % Sfx.cfg.get("sounds", {}).size() if Sfx.validate().is_empty() else "FAIL(%s)" % ", ".join(Sfx.validate())),
 		"native=%s" % NativeStatus.describe(),
 		"dev=%s" % ("on" if DevMode.enabled() else "off"),  # 시험용 기능(F7 등). 출시 실행은 off, -- --dev면 on
@@ -411,7 +531,7 @@ func _run_selfcheck() -> void:
 	var ok: bool = player.is_on_floor() and ItemDB.get_all_ids().size() > 0 \
 		and ItemDB.load_errors.is_empty() and CraftingDB.load_errors.is_empty() and LootDB.load_errors.is_empty() \
 		and StructureDB.load_errors.is_empty() and build_result.begins_with("OK") \
-		and MachineDB.load_errors.is_empty() and factory_result.begins_with("OK") and raid_result.begins_with("OK") and Sfx.validate().is_empty() and art_result.begins_with("OK") and progress_result.begins_with("OK") and input_result.begins_with("OK") and lang_result.begins_with("OK") and world_result.begins_with("OK") and lamps_result.begins_with("OK") and grass_result.begins_with("OK") and music_result.begins_with("OK") and survivors_result.begins_with("OK") and buildings_result.begins_with("OK") and endgame_result.begins_with("OK") and farm_result.begins_with("OK") \
+		and MachineDB.load_errors.is_empty() and factory_result.begins_with("OK") and raid_result.begins_with("OK") and Sfx.validate().is_empty() and art_result.begins_with("OK") and progress_result.begins_with("OK") and input_result.begins_with("OK") and lang_result.begins_with("OK") and world_result.begins_with("OK") and facility_result.begins_with("OK") and places_result.begins_with("OK") and scientists_result.begins_with("OK") and animals_result.begins_with("OK") and vehicles_result.begins_with("OK") and metro_result.begins_with("OK") and lamps_result.begins_with("OK") and grass_result.begins_with("OK") and music_result.begins_with("OK") and survivors_result.begins_with("OK") and buildings_result.begins_with("OK") and endgame_result.begins_with("OK") and farm_result.begins_with("OK") and power_result.begins_with("OK") \
 		and chunks.chunks.size() >= 9 and nav_ok and spawner.active_count() > 0 and buildings > 0
 	lines.append("RESULT=%s" % ("PASS" if ok else "FAIL"))
 	var text := "\n".join(lines)
@@ -458,7 +578,7 @@ func _selfcheck_build() -> String:
 
 
 ## 자체 점검용 자동화: 발전기·채굴기·보관함을 놓고 컨베이어로 이어 60초 분량을 계산한 뒤 모두 지운다.
-## 습격: 웨이브 생성(습격 좀비), 자폭꾼 폭발을 확인하고 정리한다.
+## 습격: 웨이브 생성(습격 좀비), 보스 등장, 자폭꾼 폭발을 확인하고 정리한다.
 func _selfcheck_raid() -> String:
 	var rd: RaidDirector = get_node_or_null("RaidDirector")
 	if rd == null:
@@ -470,8 +590,11 @@ func _selfcheck_raid() -> String:
 	var was_enabled := rd.enabled
 	rd.enabled = false
 	rd.start_raid_now()
+	rd.boss_pending = 1
 	var n := rd.spawn_wave()
 	var hunters := rd.alive_raiders()
+	var boss := get_tree().get_first_node_in_group(Zombie.BOSS_GROUP) as Zombie
+	var boss_ok := boss != null and boss.has_model() and boss.hunting and boss.skills.enabled
 	var p := player.global_position + Vector3(0, 0, -30)
 	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p.x, 80, p.z), Vector3(p.x, -80, p.z), 1))
 	var bloater_ok := false
@@ -491,7 +614,9 @@ func _selfcheck_raid() -> String:
 		return "FAIL(wave %d, hunters %d)" % [n, hunters]
 	if not bloater_ok:
 		return "FAIL(bloater)"
-	return "OK(wave %d, bloater exploded)" % n
+	if not boss_ok:
+		return "FAIL(boss)"
+	return "OK(wave %d, boss, bloater exploded)" % n
 
 
 func _selfcheck_factory() -> String:

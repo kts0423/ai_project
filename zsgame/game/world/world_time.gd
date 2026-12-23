@@ -20,6 +20,9 @@ var time_scale := 1.0
 var rng := RandomNumberGenerator.new()
 
 var _last_whole_hour := -1
+## 바람 세기 0~1. 날씨가 바뀌면 서서히 따라간다.
+var _wind := 0.3
+const WIND_CHANGE_PER_SEC := 0.02
 
 
 func _ready() -> void:
@@ -53,6 +56,7 @@ func advance(real_seconds: float) -> void:
 	if whole != _last_whole_hour:
 		_last_whole_hour = whole
 		hour_changed.emit(whole)
+	_wind = move_toward(_wind, _wind_goal(), WIND_CHANGE_PER_SEC * real_seconds)
 	weather_left -= real_seconds
 	while weather_left <= 0.0:
 		var carry := weather_left
@@ -91,6 +95,22 @@ func weather_name() -> String:
 	return L.t(str(weather_cfg().get("name", weather)))
 
 
+func _wind_goal() -> float:
+	return float(weather_cfg().get("wind", 0.3))
+
+
+## 지금 바람 세기 0~1: 날씨마다의 세기에 돌풍이 얹힌다(시각으로 정해져서 저장·불러오기 뒤에도 같다).
+func wind_strength() -> float:
+	var t := day * 24.0 + hour
+	return clampf(_wind * (1.0 + 0.22 * sin(t * 5.3) + 0.13 * sin(t * 13.7 + 1.0)), 0.0, 1.0)
+
+
+## 바람이 부는 방향(수평). 하루에 걸쳐 천천히 돈다.
+func wind_direction() -> Vector3:
+	var a := (day * 24.0 + hour) * 0.11
+	return Vector3(cos(a), 0, sin(a))
+
+
 ## 바깥 기온(°C): 낮·밤 기온을 어둠 정도로 섞고 날씨 보정.
 func ambient_temperature() -> float:
 	var t: Dictionary = cfg["temperature"]
@@ -118,9 +138,11 @@ func force_weather(id: String) -> bool:
 	return true
 
 
-func _set_weather(id: String, _reset_timer: bool) -> void:
+func _set_weather(id: String, at_once: bool) -> void:
 	var changed := id != weather
 	weather = id
+	if at_once:
+		_wind = _wind_goal()
 	var w := weather_cfg()
 	weather_left = rng.randf_range(float(w.get("min_sec", 60)), float(w.get("max_sec", 120)))
 	if changed:
@@ -153,7 +175,7 @@ func get_persist_key() -> String:
 
 
 func save_state() -> Dictionary:
-	return {"hour": hour, "day": day, "weather": weather, "weather_left": weather_left}
+	return {"hour": hour, "day": day, "weather": weather, "weather_left": weather_left, "wind": _wind}
 
 
 func load_state(d: Dictionary) -> void:
@@ -166,4 +188,5 @@ func load_state(d: Dictionary) -> void:
 		if changed:
 			weather_changed.emit(weather)
 	weather_left = float(d.get("weather_left", weather_left))
+	_wind = clampf(float(d.get("wind", _wind_goal())), 0.0, 1.0)
 	_last_whole_hour = int(hour)

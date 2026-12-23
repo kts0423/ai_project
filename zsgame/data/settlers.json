@@ -1,0 +1,61 @@
+{
+	"_comment": "기지에 데려온 생존자. 시간은 초(하루 1440초, 게임 1시간 = 60초), 거리 m. danger: 다가오는 좀비는 flee, 아직 모르는 좀비는 flee_calm 안이면 숨음. 체력이 weak(비율) 밑이면 보초도 숨고 well까지 쉼(regen_rest). 혼자 다가온 좀비의 체력이 brave 이하면 일꾼도 맞섬(crowd_range 안에 둘 이상이면 달아남). invite: 부르는 조건(trades = 그 사람과 바꾼 횟수, meals = 보관함에 있어야 할 끼니). meal: every초마다 허기 points만큼 보관함의 음식을 먹음(eats = 먹는 순서, keep = 남겨 두는 수). perks: 직업마다 잘하는 일. jobs: 맡기는 일. gather.kinds: 자원 종류마다 한 번에 얻는 양 n·걸리는 시간 sec·이만큼 있으면 충분 enough. cook.recipes: 위에서부터 재료가 있는 것(keep = 남겨 둘 재료, enough = 이만큼 있으면 안 만듦). haul.feed: 떨어지지 않게 채워 주는 기계(below보다 적으면 n까지).",
+	"max": 4,
+	"work_radius": 24.0,
+	"see_distance": 95.0,
+	"walk_speed": 1.55,
+	"run_speed": 3.9,
+	"walk_ref": 1.5,
+	"run_ref": 3.6,
+	"invite": {"trades": 3, "meals": 2, "travel_speed": 4.0, "travel_min": 45.0, "travel_max": 480.0},
+	"meal": {
+		"every": 600.0, "points": 28.0, "sec": 8.0, "starve_after": 1440.0, "hungry_rate": 0.5,
+		"eats": ["baked_potato", "cooked_meat", "cooked_fish", "hot_canned_food", "berry_jam", "berries", "canned_food", "energy_bar", "potato"],
+		"keep": {"potato": 4}
+	},
+	"sleep": {"from": 21.5, "to": 6.0, "guard_from": 8.0, "guard_to": 15.0},
+	"rate": {"perk": 1.5, "comfort": 0.3},
+	"health": {"max": 120.0, "regen": 0.2, "regen_rest": 0.6, "down_sec": 480.0, "lie_sec": 6.0},
+	"danger": {"scan": 0.3, "flee": 13.0, "flee_calm": 7.0, "weak": 0.4, "well": 0.75, "crowd_range": 8.0, "brave": 60.0, "calm_sec": 6.0, "hide_max": 45.0, "melee_range": 1.9, "melee_damage": 26.0, "melee_cooldown": 1.2},
+	"guard": {"range": 20.0, "damage": 34.0, "cooldown": 1.1, "noise": 25.0, "ammo": "pistol_ammo", "load": 12, "reload_below": 4, "ring": 7.0, "stay": 9.0},
+	"carry_max": 30,
+	"jobs": {
+		"farm": {"name": "농사", "desc": "텃밭에 감자를 심고 물을 주고 거둠. 빗물도 모아 옴"},
+		"cook": {"name": "요리", "desc": "모닥불·벽난로·전기 조리기에서 고기와 감자를 굽고 물을 끓임"},
+		"haul": {"name": "운반", "desc": "기계가 만든 것을 보관함으로 옮기고 발전기 땔감과 포탑 탄약을 채움"},
+		"repair": {"name": "수리", "desc": "부서진 건축물을 보관함의 재료로 고침"},
+		"gather": {"name": "채집", "desc": "가까운 나무·바위·덤불에서 나무, 돌, 베리를 모아 옴"},
+		"guard": {"name": "보초", "desc": "밤새 기지를 돌며 좀비를 쏨. 보관함의 권총탄을 씀. 낮에 잠"}
+	},
+	"perks": {"trader": ["gather", "cook"], "mechanic": ["repair", "haul"], "medic": ["farm", "guard"]},
+	"farm": {"seed_to": 2, "water_below": 120.0, "water_n": 2, "waters": ["rain_water", "river_water"], "sec": 9.0},
+	"cook": {
+		"batch": 5, "sec": 6.0,
+		"recipes": [
+			{"id": "cooked_meat", "keep": 0, "enough": 30},
+			{"id": "grill_amberjack", "keep": 0, "enough": 30},
+			{"id": "grill_trout", "keep": 0, "enough": 30},
+			{"id": "grill_mackerel", "keep": 0, "enough": 30},
+			{"id": "grill_small_fish", "keep": 4, "enough": 30},
+			{"id": "baked_potato", "keep": 6, "enough": 30},
+			{"id": "boiled_water", "keep": 4, "enough": 20},
+			{"id": "boil_river", "keep": 0, "enough": 20}
+		]
+	},
+	"haul": {
+		"at_least": 4, "sec": 4.0,
+		"feed": {
+			"generator": {"item": "wood", "below": 10, "n": 20},
+			"turret": {"item": "ammo", "below": 30, "n": 30}
+		}
+	},
+	"repair": {"quiet": 20.0, "sec": 5.0, "sec_full": 20.0},
+	"gather": {
+		"radius": 45.0, "spots": 10,
+		"kinds": {
+			"tree": {"item": "wood", "n": 4, "sec": 16.0, "enough": 250, "act": "chop", "tool": "stone_axe"},
+			"rock": {"item": "stone", "n": 3, "sec": 16.0, "enough": 200, "act": "chop", "tool": "stone_pickaxe"},
+			"bush": {"item": "berries", "n": 4, "sec": 12.0, "enough": 40, "act": "low", "tool": ""}
+		}
+	}
+}

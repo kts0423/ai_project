@@ -15,17 +15,17 @@ func test_add_stacks_into_same_slot() -> void:
 
 func test_overflow_goes_to_new_slot() -> void:
 	var inv := _inv()
-	assert_eq(inv.add_item("wood", 70), 0)
-	assert_eq(inv.get_slot(0)["count"], 50)
+	assert_eq(inv.add_item("wood", 120), 0)
+	assert_eq(inv.get_slot(0)["count"], 100)
 	assert_eq(inv.get_slot(1)["count"], 20)
-	assert_eq(inv.count_item("wood"), 70)
+	assert_eq(inv.count_item("wood"), 120)
 
 
 func test_full_inventory_returns_leftover() -> void:
 	var inv := _inv(2)
 	assert_eq(inv.add_item("pipe", 1), 0)
-	assert_eq(inv.add_item("wood", 60), 10, "칸 2개: 파이프 1칸 + 나무 50 → 10 남음")
-	assert_eq(inv.count_item("wood"), 50)
+	assert_eq(inv.add_item("wood", 110), 10, "칸 2개: 파이프 1칸 + 나무 100 → 10 남음")
+	assert_eq(inv.count_item("wood"), 100)
 	assert_eq(inv.add_item("stone", 5), 5, "가득 차면 전부 남음")
 
 
@@ -65,14 +65,14 @@ func test_changed_signal() -> void:
 
 func test_move_slot_swap_and_merge() -> void:
 	var inv := _inv()
-	inv.add_item("wood", 45)
+	inv.add_item("wood", 95)
 	inv.add_item("stone", 3)
 	assert_true(inv.move_slot(0, 1))
 	assert_eq(inv.get_slot(0)["id"], "stone")
 	assert_eq(inv.get_slot(1)["id"], "wood")
 	inv.slots[2] = {"id": "wood", "count": 10}
 	assert_true(inv.move_slot(2, 1), "같은 아이템은 합침")
-	assert_eq(inv.get_slot(1)["count"], 50)
+	assert_eq(inv.get_slot(1)["count"], 100)
 	assert_eq(inv.get_slot(2)["count"], 5, "넘친 양은 원래 칸에 남음")
 	assert_false(inv.move_slot(3, 0), "빈칸 이동은 실패")
 

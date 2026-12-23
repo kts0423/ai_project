@@ -17,6 +17,7 @@ const PICK_INTERVAL := 0.25
 const LIGHT_RADIUS := 60.0
 const FADE_BEGIN := 38.0
 const FADE_LENGTH := 18.0
+const MANAGER_GROUP := "street_light_manager"
 const LIGHT_RANGE := 18.0
 const LIGHT_ANGLE := 58.0
 const LIGHT_ENERGY := 10.0
@@ -42,6 +43,7 @@ var _night_set := -1.0
 
 
 func _ready() -> void:
+	add_to_group(MANAGER_GROUP)
 	_warm_up()
 	for i in MAX_LIGHTS:
 		var l := SpotLight3D.new()
@@ -100,6 +102,8 @@ func step(delta: float) -> void:
 	_pick_left -= delta
 	if _pick_left <= 0.0:
 		_pick_left = PICK_INTERVAL
+		var sys := FacilitySystem.find(get_tree()) if is_inside_tree() else null
+		_apply_grid(chunks, sys != null and sys.grid_on())
 		_pick(chunks)
 	_apply()
 
@@ -115,6 +119,20 @@ func _focus() -> Variant:
 		return focus_override
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	return cam.global_position if cam != null else null
+
+
+## 발전소가 돌면 꺼졌거나 깜빡이던 가로등도 모두 켜지고, 멈추면 원래대로 돌아간다.
+func _apply_grid(chunks: Array, grid: bool) -> void:
+	for c: Node in chunks:
+		for lamp: Dictionary in (c as TerrainChunk).lamps:
+			var own: int = lamp.get("own_state", lamp["state"])
+			var want := ON if grid else own
+			if lamp["state"] == want:
+				continue
+			lamp["own_state"] = own
+			lamp["state"] = want
+			lamp["value"] = 0.0 if want == BROKEN else 1.0
+			(lamp["mmi"] as MultiMeshInstance3D).multimesh.set_instance_custom_data(lamp["index"], custom_data(lamp))
 
 
 func _update_flicker(chunks: Array) -> void:
@@ -173,7 +191,16 @@ func _apply() -> void:
 		l.visible = e > 0.001
 
 
-## 지금 실제 빛이 맡은 가로등들(시험·확인용).
+## 실제로 빛나는 가로등 아래(reach m 안)인가.
+func is_lit(pos: Vector3, reach: float) -> bool:
+	for lamp: Dictionary in lit_lamps():
+		var at: Vector3 = lamp["world"]
+		if Vector2(at.x - pos.x, at.z - pos.z).length() <= reach and at.y > pos.y - 1.0 and at.y < pos.y + 10.0:
+			return true
+	return false
+
+
+## 지금 실제 빛이 맡은 가로등들.
 func lit_lamps() -> Array:
 	var out: Array = []
 	for i in lights.size():

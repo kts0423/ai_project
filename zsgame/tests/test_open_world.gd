@@ -61,7 +61,7 @@ func test_streaming_follows_player() -> void:
 
 
 func test_load_far_save_builds_ground_immediately() -> void:
-	var far := Vector3(-450, 0, 380)
+	var far := Vector3(-450, 0, -380)
 	far.y = cm.gen.height(far.x, far.z) + 0.2
 	_teleport(far)
 	await physics_frames(30)

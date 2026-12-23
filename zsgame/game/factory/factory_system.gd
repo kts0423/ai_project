@@ -7,6 +7,7 @@ extends Node3D
 ## 자폭꾼 거리 점수 배율(작을수록 먼저 노림): 2배 거리까지는 자폭꾼 우선
 const TURRET_BLOATER_PRIORITY := 0.25
 const PERSIST_KEY := "factory"
+const RECIPE_ROWS := 3  # 제작법이 이보다 많으면 기계 창에 바로 늘어놓지 않는다
 const PORT_HEIGHT := 0.55
 const TURRET_SCAN_SEC := 0.25
 const TURRET_SIGHT_MASK := 1 | 16
@@ -17,6 +18,18 @@ const SKY_MASK := 1 | 16
 const SKY_RAY := 40.0
 const SKY_CHECK_SEC := 2.0
 const FARM_LOOK_SEC := 0.5
+## 전력 기계 모습(바람개비 방향·배터리 눈금·전등)과 자동문을 살피는 주기
+const POWER_LOOK_SEC := 0.4
+const DOOR_SCAN_SEC := 0.15
+## 실제 빛을 켜는 전등 수(가까운 것부터). 나머지는 갓만 빛난다.
+const REAL_LIGHTS := 6
+const LIGHT_DARKNESS := 0.35
+## 풍력: 이 거리 안에서 옆이 막힌 만큼 바람을 덜 받고, 높은 곳일수록 더 받는다
+const WIND_CLEAR := 8.0
+const WIND_RAYS := 8
+const WIND_LOW := 0.8
+const WIND_HIGH := 1.4
+const WIND_HIGH_Y := 90.0
 
 ## SaveSystem: 건축물(0)보다 나중에 불러온다
 var persist_order := 10
@@ -34,11 +47,20 @@ var _last_pos: Dictionary = {}  # piece id -> 위치(부서진 뒤 내용물 떨
 var _sky_left := 0.0
 var _farm_look_left := 0.0
 var _farm_look: Dictionary = {}  # piece id -> 마지막 모습 키
+var _power_look_left := 0.0
+var _door_left := 0.0
+var guards := GuardSystem.new()
+var _comfort_cfg: Dictionary = {}
+var _elapsed := 0.0  # 계산한 시간의 합(초)
+var _hit_at: Dictionary = {}  # 건축물 id -> 마지막으로 맞은 _elapsed
+var _doors: Dictionary = {}  # 자동문 장치 piece id -> 가까운 문 piece id 목록
+var _door_near: Dictionary = {}  # 문 piece id -> 사람이 없어진 뒤 지난 초(0 = 지금 가까이 있음)
 
 
 func _ready() -> void:
 	add_to_group("factory_system")
 	add_to_group("persist")
+	EventBus.structure_damaged.connect(_on_structure_damaged)
 	_wire_mesh = ImmediateMesh.new()
 	var wires := MeshInstance3D.new()
 	wires.name = "Wires"
@@ -80,6 +102,7 @@ func _on_piece_placed(piece: StructurePiece) -> void:
 		_wires_dirty = true
 		_sky_left = 0.0  # 새 빗물 받이·텃밭(또는 위를 막을 수 있는 것)이 생기면 바로 다시 확인
 		_farm_look_left = 0.0
+		_power_look_left = 0.0
 
 
 func _on_piece_removed(id: int, _collapsed: bool) -> void:
@@ -100,6 +123,9 @@ func detach_machine(id: int) -> Dictionary:
 	_fire_on.erase(id)
 	_last_pos.erase(id)
 	_farm_look.erase(id)
+	_doors.erase(id)
+	_hit_at.erase(id)
+	guards.forget(id)
 	_wires_dirty = true
 	return r["contents"]
 
@@ -116,7 +142,7 @@ func _drop(contents: Dictionary, pos: Vector3, wear: Dictionary = {}) -> void:
 		while left > 0:
 			var n := mini(left, ItemDB.get_max_stack(item))
 			var dur := int(worn.pop_front()) if n == 1 and not worn.is_empty() else -1
-			root.spawn(item, n, pos + Vector3(0.3 * (i % 3) - 0.3, 0, 0.3 * (i / 3 % 3) - 0.3), "", dur)
+			root.toss(item, n, pos + Vector3(0.3 * (i % 3) - 0.3, 0.2, 0.3 * (i / 3 % 3) - 0.3), Vector3((i % 3) - 1.0, 2.0, (i / 3 % 3) - 1.0), dur)
 			left -= n
 			i += 1
 
@@ -131,8 +157,13 @@ func _reset_from_pieces() -> void:
 	_fire_on.clear()
 	_last_pos.clear()
 	_farm_look.clear()
+	_doors.clear()
+	_hit_at.clear()
+	guards.clear()
+	_door_near.clear()
 	_sky_left = 0.0
 	_farm_look_left = 0.0
+	_power_look_left = 0.0
 	if _bs != null:
 		var ids := _bs.pieces.keys()
 		ids.sort()
@@ -257,6 +288,38 @@ func rain_now() -> float:
 	return maxf(0.0, float(WorldTime.weather_cfg().get("rain", 0.0)))
 
 
+## 지금 바람 세기 0~1.
+func wind_now() -> float:
+	return WorldTime.wind_strength()
+
+
+## 지금 날씨와 시각으로 계산만 dt초 진행한다(매 프레임, 그리고 잠자는 동안).
+func advance(dt: float) -> void:
+	var dark := WorldTime.darkness() > LIGHT_DARKNESS
+	for id: int in sim.machines:
+		var m: FactorySim.Machine = sim.machines[id]
+		if m.def.has("light"):
+			m.wanted = dark
+	if dt >= 1.0:
+		guards.set_quiet(sim)
+	var fs := FacilitySystem.find(get_tree()) if is_inside_tree() else null
+	sim.grid_on = fs != null and fs.grid_on()
+	sim.tick(dt, solar_now(), rain_now(), wind_now())
+	_elapsed += dt
+	if _bs != null:
+		for id: int in sim.machines:
+			if (sim.machines[id] as FactorySim.Machine).def.has("caretaker"):
+				Caretaker.run(sim.machines[id], dt, _bs, _since_hit)
+
+
+func _on_structure_damaged(piece: Node, _amount: float) -> void:
+	_hit_at[(piece as StructurePiece).piece_id] = _elapsed
+
+
+func _since_hit(piece_id: int) -> float:
+	return _elapsed - float(_hit_at.get(piece_id, -INF))
+
+
 func _physics_process(delta: float) -> void:
 	if _wires_dirty:
 		_rebuild_wires()
@@ -266,13 +329,22 @@ func _physics_process(delta: float) -> void:
 	if _sky_left <= 0.0:
 		_sky_left = SKY_CHECK_SEC
 		update_cover()
-	sim.tick(delta, solar_now(), rain_now())
+	advance(delta)
 	_update_turrets(delta)
+	guards.update(self, delta)
+	_door_left -= delta
+	if _door_left <= 0.0:
+		_update_doors(DOOR_SCAN_SEC)
+		_door_left = DOOR_SCAN_SEC
 	_update_lamps()
 	_farm_look_left -= delta
 	if _farm_look_left <= 0.0:
 		_farm_look_left = FARM_LOOK_SEC
 		_update_farm_looks()
+	_power_look_left -= delta
+	if _power_look_left <= 0.0:
+		_power_look_left = POWER_LOOK_SEC
+		_update_power_looks()
 	for lid: int in _views:
 		var l: FactorySim.Link = sim.links.get(lid)
 		if l != null:
@@ -289,7 +361,10 @@ func _update_lamps() -> void:
 		if p != null:
 			p.set_lamp(lamp_color(m.status))
 			if m.type == "generator":
-				_set_hum(p, m.status == "working")
+				_set_hum(p, m.status == "working", "generator", 0.8)
+			elif bool(m.def.get("wind", false)):
+				_set_hum(p, m.status == "working", "turbine", PowerLook.HUB_HEIGHT)
+			_power_look_left = 0.0
 	for id: int in sim.machines:
 		var m: FactorySim.Machine = sim.machines[id]
 		if sim.is_burner(m):
@@ -301,13 +376,32 @@ func _update_lamps() -> void:
 					p.set_fire(on)
 
 
-## 빗물 받이·텃밭마다 위로 광선을 쏴서 지붕(바닥·건물·바위 등)에 가렸는지 정한다.
+## 빗물 받이·텃밭마다 위로 광선을 쏴서 지붕(바닥·건물·바위 등)에 가렸는지 정한다. 풍력 발전기의 자리와 자동문 장치 곁의 문도 함께 살핀다.
 func update_cover() -> void:
 	if not is_inside_tree():
 		return
 	var space := get_world_3d().direct_space_state
 	for id: int in sim.machines:
 		var m: FactorySim.Machine = sim.machines[id]
+		if bool(m.def.get("wind", false)):
+			m.site = _wind_site(m, space)
+			continue
+		if m.def.has("trees"):
+			_update_tree_site(m, space)
+			continue
+		if m.def.has("vein"):
+			_update_vein_site(m, space)
+			continue
+		if m.def.has("grid"):
+			m.site = 1.0 if _road_near(m.pos, float(m.def["grid"]["range"])) else 0.0
+			continue
+		if m.def.has("river"):
+			m.site = 1.0 if _river_near(m.pos, float(m.def["river"]["range"])) else 0.0
+			continue
+		if m.def.has("door_opener"):
+			_doors[id] = _doors_near(m)
+			m.wanted = not (_doors[id] as Array).is_empty()
+			continue
 		if not (m.def.has("rain") or m.def.has("garden")):
 			continue
 		var p := machine_piece(id)
@@ -316,6 +410,194 @@ func update_cover() -> void:
 		var from := p.global_position + Vector3.UP * (MachineDB.size_of(m.type).y + 0.05)
 		var q := PhysicsRayQueryParameters3D.create(from, from + Vector3.UP * SKY_RAY, SKY_MASK, [p.get_rid()])
 		m.covered = not space.intersect_ray(q).is_empty()
+
+
+## 풍력 발전기가 놓인 자리의 바람: 높을수록 세고, 바람개비 높이에서 둘레가 막힌 만큼 약하다. 위가 막히면 거의 돌지 않는다.
+func _wind_site(m: FactorySim.Machine, space: PhysicsDirectSpaceState3D) -> float:
+	var p := machine_piece(m.id)
+	if p == null or not p.is_inside_tree():
+		return 1.0
+	var hub := p.global_position + Vector3.UP * PowerLook.HUB_HEIGHT
+	var open := 0
+	for i in WIND_RAYS:
+		var dir := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / WIND_RAYS)
+		if space.intersect_ray(PhysicsRayQueryParameters3D.create(hub, hub + dir * WIND_CLEAR, SKY_MASK, [p.get_rid()])).is_empty():
+			open += 1
+	var high := lerpf(WIND_LOW, WIND_HIGH, clampf(p.global_position.y / WIND_HIGH_Y, 0.0, 1.0))
+	if not space.intersect_ray(PhysicsRayQueryParameters3D.create(hub, hub + Vector3.UP * SKY_RAY, SKY_MASK, [p.get_rid()])).is_empty():
+		return 0.1
+	return high * lerpf(0.3, 1.0, float(open) / WIND_RAYS)
+
+
+## 자동 벌목기: 둘레에 서 있는 나무 수(full그루면 가장 빠름). 지형이 내려가 있는 동안에는 마지막으로 센 값을 그대로 쓴다.
+func _update_tree_site(m: FactorySim.Machine, space: PhysicsDirectSpaceState3D) -> void:
+	var r := float(m.def["trees"]["range"])
+	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
+	if cm != null:
+		for corner: Vector3 in [Vector3(-r, 0, -r), Vector3(r, 0, -r), Vector3(-r, 0, r), Vector3(r, 0, r)]:
+			if cm.chunk_at(m.pos + corner) == null:
+				return
+	var q := PhysicsShapeQueryParameters3D.new()
+	var zone := CylinderShape3D.new()
+	zone.radius = r
+	zone.height = 24.0
+	q.shape = zone
+	q.transform = Transform3D(Basis.IDENTITY, m.pos)
+	q.collision_mask = 2
+	var trees := 0
+	for hit in space.intersect_shape(q, 160):
+		var node := hit["collider"] as ResourceNode
+		if node != null and node.kind == "tree" and node.remaining > 0:
+			trees += 1
+	m.site = clampf(float(trees) / float(m.def["trees"]["full"]), 0.0, 1.0)
+
+
+## 광맥 채굴기: 둘레에서 가장 가까운 광맥의 광석을 캔다(광맥을 손으로 다 캐도 깊은 곳은 남아 있다). 지형이 내려가 있으면 마지막 값을 쓴다.
+func _update_vein_site(m: FactorySim.Machine, space: PhysicsDirectSpaceState3D) -> void:
+	var r := float(m.def["vein"]["range"])
+	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
+	if m.vein != "" and cm != null and cm.chunk_at(m.pos) == null:
+		return
+	var q := PhysicsShapeQueryParameters3D.new()
+	var zone := CylinderShape3D.new()
+	zone.radius = r
+	zone.height = 12.0
+	q.shape = zone
+	q.transform = Transform3D(Basis.IDENTITY, m.pos)
+	q.collision_mask = 2
+	var near := INF
+	var found := ""
+	for hit in space.intersect_shape(q, 64):
+		var node := hit["collider"] as ResourceNode
+		if node == null or not m.def["vein"]["kinds"].has(node.kind):
+			continue
+		var d := node.global_position.distance_to(m.pos)
+		if d < near:
+			near = d
+			found = str(m.def["vein"]["kinds"][node.kind])
+	if not found.is_empty():  # 한 번 뚫은 자리는 광맥이 다시 자라는 동안에도 계속 캔다
+		m.vein = found
+	m.site = 1.0 if m.vein != "" else 0.0
+
+
+## 도로 가운데까지 reach(m) 안인지(전력 인입함).
+func _road_near(pos: Vector3, reach: float) -> bool:
+	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
+	if cm == null or cm.gen == null or cm.gen.roads == null:
+		return false
+	var rn := cm.gen.roads
+	for road in rn.roads_near(pos.x, pos.z, pos.x, pos.z, reach + 20.0):
+		if rn.distance(road, pos.x, pos.z) <= reach:
+			return true
+	return false
+
+
+## 이 둘레에 물이 흐르는 강이 있는가(바닷물은 못 쓴다).
+func _river_near(pos: Vector3, reach: float) -> bool:
+	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
+	if cm == null or cm.gen == null or cm.gen.island == null:
+		return false
+	for ring: float in [0.0, 0.5, 1.0]:
+		for i in 12:
+			var p := pos + Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 12.0) * reach * ring
+			var w := cm.gen.island.river_surface(p.x, p.z)
+			if w > pos.y - 6.0 and cm.gen.height(p.x, p.z) < w - 0.1:
+				return true
+	return false
+
+
+# --- 자동문 ---
+
+func _doors_near(m: FactorySim.Machine) -> Array:
+	var out: Array = []
+	var reach := float(m.def["door_opener"]["reach"])
+	for id: int in _bs.pieces:
+		var p: StructurePiece = _bs.pieces[id]
+		if p.is_door() and not p.has_ladder() and p.global_position.distance_to(m.pos) <= reach:
+			out.append(id)
+	return out
+
+
+## 전기가 들어온 장치 곁의 문: 사람이 다가오면 열고, 멀어지고 close_after초 뒤 닫는다.
+## 다가온 순간과 떠난 순간에만 움직이므로, 곁에 선 채 손으로 닫으면 그대로 닫혀 있다.
+func _update_doors(dt: float) -> void:
+	var player := get_tree().get_first_node_in_group("player") as Player
+	for id: int in _doors:
+		var m: FactorySim.Machine = sim.machines.get(id)
+		if m == null or m.status != "watching":
+			continue
+		var spec: Dictionary = m.def["door_opener"]
+		for door_id: int in _doors[id]:
+			var door := machine_piece(door_id)
+			if door == null:
+				continue
+			var near := player != null and not player.stats.dead and _is_near_door(player.global_position, door.global_position, float(spec["sense"]))
+			if near:
+				if not _door_near.has(door_id):
+					_move_door(door, true)
+				_door_near[door_id] = 0.0
+			elif _door_near.has(door_id):
+				_door_near[door_id] += dt
+				if _door_near[door_id] >= float(spec["close_after"]):
+					_door_near.erase(door_id)
+					_move_door(door, false)
+
+
+static func _is_near_door(who: Vector3, door: Vector3, sense: float) -> bool:
+	return Vector2(who.x - door.x, who.z - door.z).length() <= sense and absf(who.y - door.y) < 2.2
+
+
+func _move_door(door: StructurePiece, open: bool) -> void:
+	if door.is_open == open:
+		return
+	door.set_open(open)
+	EventBus.noise_emitted.emit(door.global_position, 3.0)
+	Sfx.play("door", door.global_position + Vector3.UP)
+	_power_look_left = 0.0
+
+
+# --- 전력 기계 모습 ---
+
+func _update_power_looks() -> void:
+	var wind := wind_now()
+	var toward := WorldTime.wind_direction()
+	var lamps: Array = []  # [거리², 기계, 모습]
+	var cam := get_viewport().get_camera_3d()
+	var eye := cam.global_position if cam != null else Vector3.ZERO
+	for id: int in sim.machines:
+		var m: FactorySim.Machine = sim.machines[id]
+		var p := machine_piece(id)
+		if p == null or p.power_look == null:
+			continue
+		var look := p.power_look
+		match look.kind:
+			"wind_turbine":
+				look.set_wind(clampf(wind * m.site, 0.0, 1.0) if m.enabled else 0.0, toward)
+			"battery":
+				look.set_charge(sim.charge_ratio(m))
+			"logger":
+				look.set_saw(m.status == "working")
+			"electric_fence":
+				look.set_live(m.status == "live")
+			"grid_box":
+				look.set_eye(m.status == "working", true)
+			"sensor":
+				look.set_eye(m.status in ["watching", "detected"], m.status == "detected")
+			"alarm":
+				look.set_beacon(m.status == "ringing", guards.is_sounding(id))
+			"door_opener":
+				var opened := (_doors.get(id, []) as Array).any(func(d: int) -> bool: return _door_near.has(d))
+				look.set_eye(m.status == "watching", opened)
+			"light", "lantern":
+				lamps.append([p.global_position.distance_squared_to(eye), m, look])
+	lamps.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var real := 0
+	for e: Array in lamps:
+		var m: FactorySim.Machine = e[1]
+		var power := m.power if m.enabled and m.wanted else 0.0
+		(e[2] as PowerLook).set_light(power, real < REAL_LIGHTS, float(m.def["light"]["range"]), float(m.def["light"]["energy"]))
+		if power > 0.0:
+			real += 1
 
 
 ## 텃밭(심은 것·자람·물기·거둘 것)과 빗물 받이(찬 정도) 모습을 상태에 맞춘다(바뀐 것만).
@@ -344,15 +626,15 @@ func _update_farm_looks() -> void:
 			_farm_look[id] = key
 
 
-## 돌아가는 발전기 소음(반복 소리를 기계에 붙여 두고 켜고 끈다).
-func _set_hum(p: StructurePiece, on: bool) -> void:
+## 돌아가는 발전기·바람개비 소음(반복 소리를 기계에 붙여 두고 켜고 끈다).
+func _set_hum(p: StructurePiece, on: bool, sound: String, height: float) -> void:
 	var hum: AudioStreamPlayer3D = p.get_node_or_null("Hum")
 	if hum == null:
 		if not on:
 			return
-		hum = Sfx.loop_at("generator", p)
+		hum = Sfx.loop_at(sound, p)
 		hum.name = "Hum"
-		hum.position = Vector3(0, 0.8, 0)
+		hum.position = Vector3(0, height, 0)
 	if on and not hum.playing:
 		hum.play()
 	elif not on and hum.playing:
@@ -361,9 +643,9 @@ func _set_hum(p: StructurePiece, on: bool) -> void:
 
 static func lamp_color(status: String) -> Color:
 	match status:
-		"working", "ready", "listening", "growing", "collecting":
+		"working", "ready", "listening", "growing", "collecting", "watching", "repairing", "live", "armed", "charging", "full", "discharging":
 			return Color(0.2, 0.9, 0.3)
-		"no_power", "no_fuel", "no_ammo":
+		"no_power", "no_fuel", "no_ammo", "empty", "no_door", "no_material", "no_tree", "no_river", "no_ore", "no_road", "detected", "ringing":
 			return Color(0.95, 0.2, 0.15)
 		"off", "":
 			return Color(0.3, 0.3, 0.3)
@@ -393,7 +675,7 @@ func _rebuild_wires() -> void:
 
 func _wire_point(m: FactorySim.Machine) -> Vector3:
 	var h := MachineDB.size_of(m.type).y
-	return m.pos + Vector3.UP * (h - 0.15 if m.type == "power_pole" else h)
+	return m.pos + Vector3.UP * (h - 0.15 if m.type == "power_pole" else float(m.def.get("wire_y", h)))
 
 
 # --- 포탑 ---
@@ -422,11 +704,11 @@ func _update_turrets(delta: float) -> void:
 		if float(st["scan"]) <= 0.0:
 			st["scan"] = TURRET_SCAN_SEC
 			st["target"] = _find_target(piece, range_m)
-		var z: Zombie = st["target"] as Zombie if is_instance_valid(st["target"]) else null
+		var z: Creature = st["target"] as Creature if is_instance_valid(st["target"]) else null
 		if z == null or z.is_dead() or not z.is_active():
 			st["target"] = null
 			continue
-		var aim := z.global_position + Vector3.UP * 1.1
+		var aim := z.global_position + Vector3.UP * z.aim_height()
 		_aim_head(piece, aim)
 		if float(st["cool"]) > 0.0:
 			continue
@@ -438,28 +720,28 @@ func _update_turrets(delta: float) -> void:
 			shots_fired += 1
 			Sfx.play("turret_shot", piece.turret_head.global_position)
 			z.take_damage(float(m.def.get("damage", 15.0)), piece)
-			Fx.burst("blood", aim, (piece.turret_head.global_position - aim).normalized())
+			z.hit_fx(aim, (piece.turret_head.global_position - aim).normalized(), false)
 			if piece.muzzle_flash != null:
 				piece.muzzle_flash.visible = true
 				st["flash"] = FLASH_SEC
 			EventBus.noise_emitted.emit(piece.global_position, float(m.def.get("noise", 12.0)))
 
 
-func _find_target(piece: StructurePiece, range_m: float) -> Zombie:
-	var best: Zombie = null
+func _find_target(piece: StructurePiece, range_m: float) -> Creature:
+	var best: Creature = null
 	var max_d := range_m * range_m
 	var best_score := INF
 	var eye := piece.turret_head.global_position
-	for n in get_tree().get_nodes_in_group("zombies"):
-		var z := n as Zombie
-		if z == null or z.is_dead() or not z.is_active():
+	for n in get_tree().get_nodes_in_group(Creature.GROUP):
+		var z := n as Creature
+		if z == null or z.is_dead() or not z.is_active() or not z.is_threat():
 			continue
-		var aim := z.global_position + Vector3.UP * 1.1
+		var aim := z.global_position + Vector3.UP * z.aim_height()
 		var d := eye.distance_squared_to(aim)
 		if d > max_d:
 			continue
 		# 자폭꾼을 먼저 쏜다(멀리서 터뜨리면 곁의 좀비까지 다친다)
-		var score := d * (TURRET_BLOATER_PRIORITY if z.special_kind() == "explode" else 1.0)
+		var score := d * (TURRET_BLOATER_PRIORITY if z is Zombie and (z as Zombie).special_kind() == "explode" else 1.0)
 		if score >= best_score:
 			continue
 		if _clear_shot(piece, aim):
@@ -484,8 +766,13 @@ func short_status(id: int) -> String:
 	var m: FactorySim.Machine = sim.machines.get(id)
 	if m == null:
 		return ""
+	if m.def.has("caretaker"):
+		return FactorySim.status_text(m.status)
 	if m.def.has("capacity"):
-		return L.t("물건 %d/%d") % [FactorySim._total(m.inputs), int(m.def["capacity"])]
+		var held := L.t("물건 %d/%d") % [FactorySim._total(m.inputs), int(m.def["capacity"])]
+		return held if m.keeps.is_empty() else "%s · %s" % [ItemGroups.names_text(m.keeps), held]
+	if m.def.has("battery"):
+		return "%d%% · %s" % [roundi(sim.charge_ratio(m) * 100.0), FactorySim.status_text(m.status)]
 	return FactorySim.status_text(m.status)
 
 
@@ -507,31 +794,68 @@ func panel_info(id: int, inv: Inventory, tech: TechState = null) -> Dictionary:
 		lines.append(L.t("상태: %s") % st)
 	var net := sim.network_of(m)
 	if net != null:
-		lines.append(L.t("전력망: 공급 %dW / 사용 %dW%s") % [roundi(net.supply), roundi(net.demand), "" if net.satisfaction >= 0.999 else L.t(" (부족 %d%%)") % roundi(net.satisfaction * 100.0)])
-	if m.def.has("power_out"):
+		lines.append(L.t("전력망: 공급 %dW / 사용 %dW%s") % [roundi(net.supply), roundi(net.demand), "" if net.satisfaction >= 0.999 else L.t(" (부족 %d%%)") % roundi((1.0 - net.satisfaction) * 100.0)])
+		if net.capacity > 0.0:
+			lines.append(_storage_text(net))
+	if bool(m.def.get("wind", false)):
+		lines.append(L.t("발전량: 지금 %dW (최대 %dW) · 바람 %d%%") % [roundi(sim.free_output(m, 0.0, wind_now())) if m.enabled else 0, int(m.def["power_out"]), roundi(wind_now() * 100.0)])
+		lines.append(L.t("이 자리: 바람 %d%% 받음 · 높고 둘레가 트일수록 좋음") % roundi(m.site * 100.0))
+	elif m.def.has("grid"):
+		lines.append(L.t("도로에서 %dm 안에 있어야 하고, 발전소가 도는 동안 %dW를 냅니다") % [int(m.def["grid"]["range"]), int(m.def["power_out"])])
+		var fs := FacilitySystem.find(get_tree()) if is_inside_tree() else null
+		var left := fs.grid_days_left() if fs != null else 0.0
+		lines.append(L.t("발전소: 앞으로 %d일 %d시간 가동") % [int(left), int(fposmod(left, 1.0) * 24.0)] if left > 0.0 else L.t("발전소: 멈춤. 지도에 표시된 발전소를 돌리세요"))
+	elif m.def.has("power_out"):
 		lines.append(L.t("발전량: %dW%s") % [int(m.def["power_out"]), L.t(" (햇빛에 따라)") if bool(m.def.get("solar", false)) else ""])
+	if m.def.has("battery"):
+		lines.append(L.t("이 배터리: %d%% 참 · 한꺼번에 최대 %dW") % [roundi(sim.charge_ratio(m) * 100.0), int(m.def["battery"]["rate"])])
+		lines.append(L.t("햇빛과 바람에서 쓰고 남은 전기만 모읍니다"))
+	if m.def.has("door_opener"):
+		lines.append(L.t("맡은 문: %d개(%.1fm 안) · 전기가 끊기면 손으로 여닫습니다") % [(_doors.get(id, []) as Array).size(), float(m.def["door_opener"]["reach"])])
+	if m.def.has("sensor"):
+		lines.append(L.t("둘레 %dm 안의 좀비를 벽 너머로도 느낍니다. 같은 전력망의 경보기와 전기 울타리에 알립니다") % int(m.def["sensor"]["range"]))
+	if m.def.has("fence"):
+		lines.append(L.t("닿은 좀비에게 %.1f초마다 피해 %d, 잠깐 멈춤 · 사람은 다치지 않습니다") % [float(m.def["fence"]["every"]), int(m.def["fence"]["damage"])])
+		lines.append(L.t("같은 전력망에 센서가 있으면 좀비가 가까울 때만 켜져 전기를 아낍니다"))
+	if m.def.has("alarm"):
+		lines.append(L.t("센서가 좀비를 느끼면 방향과 수를 알리고 울립니다 · 소리는 %dm까지 좀비도 듣습니다") % int(m.def["alarm"]["noise"]))
+	if m.def.has("light"):
+		lines.append(L.t("어두워지면 저절로 켜집니다 · 밝히는 거리 %dm") % int(m.def["light"]["range"]))
 	if m.def.has("power_in"):
 		lines.append(L.t("필요 전력: %dW") % int(m.def["power_in"]))
 	if m.def.has("fuel"):
 		var fuels: PackedStringArray = []
+		var burn := m.fuel_left
 		for f: String in m.def["fuel"]:
 			fuels.append(L.t("%s(%d초)") % [ItemDB.get_display_name(f), int(m.def["fuel"][f])])
-		lines.append(L.t("연료: %s · 타는 중 %d초 남음") % [", ".join(fuels), ceili(m.fuel_left)])
+			burn += float(m.inputs.get(f, 0)) * float(m.def["fuel"][f])
+		lines.append(L.t("연료: %s · 넣은 연료로 %s 더 탐") % [", ".join(fuels), _clock(burn)])
 	if m.def.has("warmth_radius"):
 		lines.append(L.t("온기: 불이 타는 동안 반경 %dm 안에서 +%d°C") % [int(m.def["warmth_radius"]), int(m.def.get("warmth_c", 0))])
-	if m.def.has("produce"):
+	if m.def.has("trees"):
+		var full := int(m.def["trees"]["full"])
+		var count := roundi(m.site * full)
+		lines.append(L.t("둘레 %dm 안의 나무: %s그루 · %d그루부터 가장 빠름") % [int(m.def["trees"]["range"]), str(count) + ("+" if count >= full else ""), full])
+		if count > 0:
+			lines.append(L.t("%s %d개에 %.1f초 · 나무는 베어 없어지지 않습니다") % [ItemDB.get_display_name("wood"), int(m.def["produce"]["wood"]), float(m.def["cycle"]) / m.site])
+	elif m.def.has("river"):
+		lines.append(L.t("강에서 %dm 안에 놓아야 합니다 · %d초마다 %s") % [int(m.def["river"]["range"]), int(m.def["cycle"]), _items_text(m.def["produce"])])
+	elif m.def.has("vein"):
+		if m.vein.is_empty():
+			lines.append(L.t("철이나 유황 광맥에서 %dm 안에 놓아야 합니다") % int(m.def["vein"]["range"]))
+		else:
+			lines.append(L.t("채굴: %d초마다 %s · 광맥은 줄어들지 않습니다") % [int(m.def["cycle"]), _items_text(FactorySim.yield_of(m))])
+	elif m.def.has("produce"):
 		lines.append(L.t("채굴: %d초마다 %s, %d번마다 %s") % [int(m.def["cycle"]), _items_text(m.def["produce"]), int(m.def.get("bonus_every", 0)), _items_text(m.def.get("bonus", {}))])
 	if m.def.has("station"):
 		var r := CraftingDB.get_recipe(m.recipe)
 		lines.append(L.t("제작법: %s ← %s (%d초)") % [CraftingDB.get_display_name(m.recipe), CraftingDB.describe_inputs(m.recipe), int(CraftingDB.recipe_time(m.recipe))])
-		if not r.is_empty() and MachineDB.recipes_for(m.type).size() > 1:
-			var rs := MachineDB.recipes_for(m.type)
-			var at := rs.find(m.recipe)
-			for step in range(1, rs.size()):
-				var nxt: String = rs[(at + step) % rs.size()]
-				if tech == null or tech.is_unlocked("recipes", nxt):
-					actions.append({"label": L.t("제작법 바꾸기 → %s") % CraftingDB.get_display_name(nxt), "kind": "recipe", "recipe": nxt})
-					break
+		if not r.is_empty():
+			var others := recipe_actions(id, inv, tech)
+			if others.size() > RECIPE_ROWS:  # 많으면 따로 목록을 연다
+				actions.append({"label": L.t("제작법 고르기 ▸ (%d가지)") % others.size(), "kind": "pick_recipe"})
+			else:
+				actions.append_array(others)
 	if m.def.has("ammo"):
 		lines.append(L.t("사거리 %dm · 한 발 피해 %d · 탄약 1개/발") % [int(m.def.get("range", 0)), int(m.def.get("damage", 0))])
 	if m.def.has("rain"):
@@ -564,6 +888,15 @@ func panel_info(id: int, inv: Inventory, tech: TechState = null) -> Dictionary:
 			outs += 1
 	if ins + outs > 0:
 		lines.append(L.t("컨베이어: 들어옴 %d · 나감 %d") % [ins, outs])
+	if m.def.has("caretaker") and _bs != null:
+		var hurt := Caretaker.damaged(m, _bs)
+		lines.append(L.t("상태: %s") % FactorySim.status_text(m.status))
+		lines.append(L.t("둘레 %dm 안에서 고칠 곳: %d") % [int(m.def["caretaker"]["radius"]), hurt.size()])
+		var lack := Caretaker.missing(m, _bs)
+		if not lack.is_empty():
+			lines.append(L.t("더 필요한 재료: %s") % _items_text(lack))
+	if m.def.has("sorter"):
+		_sorter_info(m, lines, actions)
 	if m.def.has("capacity"):
 		lines.append(L.t("보관: %d/%d") % [FactorySim._total(m.inputs), int(m.def["capacity"])])
 	else:
@@ -579,6 +912,9 @@ func panel_info(id: int, inv: Inventory, tech: TechState = null) -> Dictionary:
 			actions.append({"label": L.t("꺼내기 ◀ %s x%d") % [ItemDB.get_display_name(item), int(d[item])], "kind": "take", "item": item})
 	# 넣기(가진 것 중 받는 것)
 	if inv != null:
+		var bag := sim.bag_items_for(m, inv) if m.def.has("capacity") else PackedStringArray()
+		if bag.size() > 1 and sim.room_for(m, bag[0]) > 0:
+			actions.push_front({"label": L.t("모두 넣기 ▶ 빠른 칸 물건만 남김 (%d종)") % bag.size(), "kind": "insert_all"})
 		var seen := {}
 		for i in inv.slot_count:
 			var s: Variant = inv.get_slot(i)
@@ -590,9 +926,66 @@ func panel_info(id: int, inv: Inventory, tech: TechState = null) -> Dictionary:
 			seen[item] = true
 			if sim.accepts(m, item) and sim.room_for(m, item) > 0:
 				actions.append({"label": L.t("넣기 ▶ %s (가진 것 %d)") % [ItemDB.get_display_name(item), inv.count_item(item)], "kind": "insert", "item": item})
-	if m.type != "power_pole" and not m.def.has("capacity"):
+	if m.type != "power_pole" and (not m.def.has("capacity") or m.def.has("caretaker")):
 		actions.append({"label": L.t("끄기") if m.enabled else L.t("켜기"), "kind": "toggle"})
 	return {"title": title, "lines": lines, "actions": actions}
+
+
+## 이 기계에서 고를 수 있는(연구한) 다른 제작법 줄. 가진 재료로 바로 되는 것이 위.
+func recipe_actions(id: int, inv: Inventory, tech: TechState = null) -> Array:
+	var m: FactorySim.Machine = sim.machines.get(id)
+	var ready: Array = []
+	var rest: Array = []
+	if m == null:
+		return ready
+	for rid in MachineDB.recipes_for(m.type):
+		if rid == m.recipe or (tech != null and not tech.is_unlocked("recipes", rid)):
+			continue
+		var out: Dictionary = CraftingDB.get_recipe(rid).get("outputs", {})
+		var a := {"label": L.t("제작법 바꾸기 → %s  ←  %s") % [CraftingDB.get_display_name(rid), CraftingDB.describe_inputs(rid)], "kind": "recipe", "recipe": rid, "item": str(out.keys()[0]) if not out.is_empty() else ""}
+		(ready if inv != null and CraftingDB.has_inputs(inv, rid) else rest).append(a)
+	return ready + rest
+
+
+## 자원 분류기: 나가는 컨베이어마다 어디로 무엇을 보내는지와, 맡을 아이템 바꾸기.
+func _sorter_info(m: FactorySim.Machine, lines: PackedStringArray, actions: Array) -> void:
+	var ids := sim.links.keys()
+	ids.sort()
+	var choices := sim.filter_choices(m)
+	choices.insert(0, "")
+	var any := false
+	for lid: int in ids:
+		var l: FactorySim.Link = sim.links[lid]
+		if l.from_id != m.id:
+			continue
+		any = true
+		var to: FactorySim.Machine = sim.machines[l.to_id]
+		var where := L.t("%s쪽 %dm %s") % [GuardSystem.compass(to.pos - m.pos), roundi(l.length), MachineDB.machine_name(to.type)]
+		lines.append("%s ← %s" % [where, _filter_text(l.filter)])
+		var nxt := choices[(choices.find(l.filter) + 1) % choices.size()]
+		if nxt != l.filter:
+			var act := {"label": L.t("%s: %s 보내기") % [where, _filter_text(nxt)], "kind": "filter", "link": lid, "filter": nxt}
+			if not nxt.is_empty():
+				act["item"] = nxt
+			actions.append(act)
+	if not any:
+		lines.append(L.t("컨베이어로 들어온 것을 나가는 컨베이어마다 정한 아이템만 보냅니다. 나가는 컨베이어를 이어 주세요"))
+	elif choices.size() == 1:
+		lines.append(L.t("물건이 한 번 지나가면 컨베이어마다 맡길 아이템을 고를 수 있습니다"))
+
+
+static func _filter_text(item: String) -> String:
+	return L.t("나머지 모두") if item.is_empty() else ItemDB.get_display_name(item)
+
+
+## 전력망의 배터리: 모은 정도와, 지금대로면 얼마나 버티는지(또는 언제 가득 차는지).
+static func _storage_text(net: FactorySim.Network) -> String:
+	var text := L.t("모아 둔 전기: %d%%") % roundi(100.0 * net.stored / net.capacity)
+	if net.flow < -0.5:
+		text += L.t(" · 지금대로면 %s 버팀") % _clock(net.stored / -net.flow)
+	elif net.flow > 0.5:
+		text += L.t(" · %s 뒤 가득") % _clock((net.capacity - net.stored) / net.flow)
+	return text
 
 
 ## 초 → "m:ss"
@@ -608,6 +1001,21 @@ static func _items_text(d: Dictionary) -> String:
 	for k: String in keys:
 		parts.append("%s %d" % [ItemDB.get_display_name(k), int(d[k])])
 	return ", ".join(parts) if not parts.is_empty() else "-"
+
+
+## 보관함 앞에 맡은 갈래를 적는다.
+func refresh_sign(id: int) -> void:
+	var m := sim.get_machine(id)
+	var piece := machine_piece(id)
+	if piece != null and StorageNet.is_store(m):
+		piece.set_sign("" if m.keeps.is_empty() else ItemGroups.names_text(m.keeps))
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready():
+		for id: int in sim.machines:
+			if not sim.machines[id].keeps.is_empty():
+				refresh_sign(id)
 
 
 # --- 저장 ---
@@ -636,6 +1044,8 @@ func load_state(d: Dictionary) -> void:
 			var m: FactorySim.Machine = sim.machines.get(int(str(k)))
 			if m != null and typeof(ms[k]) == TYPE_DICTIONARY:
 				sim.apply_machine_state(m, ms[k])
+				if not m.keeps.is_empty():
+					refresh_sign(m.id)
 	var ls: Variant = d.get("links", [])
 	if typeof(ls) == TYPE_ARRAY:
 		for e: Variant in ls:
@@ -647,8 +1057,22 @@ func load_state(d: Dictionary) -> void:
 				continue
 			var lid := create_link(a, b, int(e.get("id", 0)))
 			sim.apply_link_items(sim.links[lid], e.get("items", []))
+			sim.set_filter(sim.links[lid], str(e.get("filter", "")))
 	sim.next_link_id = maxi(sim.next_link_id, int(d.get("next_link_id", 1)))
 	_wires_dirty = true
+
+
+## 이 위치가 켜진 전등이나 타는 불 곁인가(밤에만 다니는 좀비가 싫어하는 밝은 자리).
+func is_lit(pos: Vector3) -> bool:
+	for m: FactorySim.Machine in sim.machines.values():
+		var reach := 0.0
+		if m.def.has("light"):
+			reach = float(m.def["light"]["range"]) * LightMap.LAMP_REACH if m.enabled and m.wanted and m.power > 0.0 else 0.0
+		elif sim.is_burning(m):
+			reach = float(m.def.get("warmth_radius", 0.0))
+		if reach > 0.0 and Vector2(pos.x - m.pos.x, pos.z - m.pos.z).length() <= reach and absf(pos.y - m.pos.y) <= 4.0:
+			return true
+	return false
 
 
 ## 이 위치가 받는 모닥불 온기(°C, 주변 기온에 더한다). 가까울수록 크고 반경 밖은 0.
@@ -664,6 +1088,40 @@ func warmth_at(pos: Vector3) -> float:
 		var k := clampf((r - d) / (r * 0.6), 0.0, 1.0)  # 반경의 40% 안쪽은 최대
 		best = maxf(best, float(m.def.get("warmth_c", 0.0)) * k)
 	return best
+
+
+## 이 자리의 아늑함 0~100: 둘레의 서로 다른 가구 값을 더한다(같은 것을 여러 개 놓아도 한 번). 불과 등은 켜져 있을 때만.
+func comfort_at(pos: Vector3, sheltered := true) -> float:
+	var c: Dictionary = DataFiles.load_dict(SurvivalStats.CONFIG_PATH)["comfort"] if _comfort_cfg.is_empty() else _comfort_cfg
+	_comfort_cfg = c
+	var seen := {}
+	var sum := 0.0
+	for m: FactorySim.Machine in sim.machines.values():
+		var v := float(m.def.get("comfort", 0.0))
+		if v <= 0.0 or seen.has(m.type) or absf(pos.y - m.pos.y) > float(c["height"]) or Vector2(pos.x - m.pos.x, pos.z - m.pos.z).length() > float(c["radius"]):
+			continue
+		if sim.is_burner(m) and not sim.is_burning(m):
+			continue
+		if m.def.has("light") and m.def.has("power_in") and not (m.enabled and m.power > 0.0):
+			continue
+		seen[m.type] = true
+		sum += v
+	return minf(float(c["max"]), sum * (1.0 if sheltered else float(c["outdoors"])))
+
+
+## pos에서 range_m 안에 있는 가장 좋은 작업대. 없으면 null.
+func bench_near(pos: Vector3, range_m := TechDB.workbench_range) -> StructurePiece:
+	var best: FactorySim.Machine = null
+	for m: FactorySim.Machine in sim.machines.values():
+		if MachineDB.bench_level(m.type) > 0 and m.pos.distance_to(pos) <= range_m and (best == null or MachineDB.bench_level(m.type) > MachineDB.bench_level(best.type)):
+			best = m
+	return machine_piece(best.id) if best != null else null
+
+
+## 가까운 작업대의 단계(없으면 0).
+func bench_level(pos: Vector3) -> int:
+	var b := bench_near(pos)
+	return MachineDB.bench_level(b.type) if b != null else 0
 
 
 ## pos에서 range_m 안에 이 종류의 기계가 있는가(작업대 근처 연구 등).

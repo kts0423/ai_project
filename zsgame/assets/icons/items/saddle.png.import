@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://bhukhj8ji3elc"
+path="res://.godot/imported/saddle.png-34660eb49c68727d464f82bfdcd7d8fb.image"
+
+[deps]
+
+source_file="res://assets/icons/items/saddle.png"
+dest_files=["res://.godot/imported/saddle.png-34660eb49c68727d464f82bfdcd7d8fb.image"]
+
+[params]
+

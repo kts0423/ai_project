@@ -5,7 +5,12 @@ extends RefCounted
 
 signal changed
 
+## 앞쪽 몇 칸이 화면 아래 빠른 칸인가(플레이어 인벤토리)
+const HOTBAR_SLOTS := 6
+
 var slot_count: int
+## 앞의 이만큼은 빠른 칸: 재료·탄약처럼 바로 쓰지 않는 것은 뒤 칸이 다 찼을 때만 들어간다. 0 = 구분 없음(상자 등).
+var reserved := 0
 ## 각 원소는 null(빈칸) 또는 {"id": String, "count": int}. 내구도가 있는 물건(무기·도구, 한 칸에 1개)은 "dur": int도 가진다.
 var slots: Array = []
 ## 마지막 remove_item으로 뺀 내구도 있는 물건들의 내구도(뺀 순서). 보관함·기계로 옮길 때 그대로 넘긴다.
@@ -52,9 +57,11 @@ func add_item(id: String, quantity: int, wear: Array = []) -> int:
 	# 2) 빈 슬롯에 새 묶음을 만든다.
 	var max_dur := _max_dur(id)
 	var wi := 0
-	for i in slot_count:
+	var bag_from := reserved if reserved < slot_count and _db.has_method("is_handy") and not _db.is_handy(id) else 0
+	for k in slot_count:
 		if remaining == 0:
 			break
+		var i := (k + bag_from) % slot_count
 		if slots[i] == null:
 			var moved := mini(remaining, max_stack)
 			slots[i] = {"id": id, "count": moved}
@@ -91,6 +98,19 @@ func remove_item(id: String, quantity: int) -> bool:
 				slots[i] = null
 	changed.emit()
 	return true
+
+
+## 그 칸에서만 quantity개를 뺀다. 실제로 뺀 수.
+func take_from_slot(index: int, quantity: int) -> int:
+	var s: Variant = get_slot(index)
+	if s == null or quantity <= 0:
+		return 0
+	var taken := mini(quantity, int(s["count"]))
+	s["count"] -= taken
+	if s["count"] == 0:
+		slots[index] = null
+	changed.emit()
+	return taken
 
 
 func count_item(id: String) -> int:
@@ -183,6 +203,33 @@ func move_slot(from: int, to: int) -> bool:
 		slots[to] = a
 	changed.emit()
 	return true
+
+
+## 빠른 칸(앞 from칸) 뒤를 정리한다: 나뉜 묶음을 합치고 갈래(ItemGroups)·이름 순서로 앞에서부터 채운다.
+## 같은 무기·도구끼리의 앞뒤는 그대로 두어 들고 있던 것이 바뀌지 않는다.
+func sort_bag(from := 0) -> void:
+	var bag: Array = []
+	for i in range(from, slot_count):
+		var s: Variant = slots[i]
+		slots[i] = null
+		if s == null:
+			continue
+		var max_stack: int = _db.get_max_stack(s["id"])
+		for e: Dictionary in bag:
+			if e["id"] == s["id"] and int(e["count"]) < max_stack and not s.has("dur"):
+				var moved := mini(int(s["count"]), max_stack - int(e["count"]))
+				e["count"] += moved
+				s["count"] -= moved
+		if int(s["count"]) > 0:
+			bag.append(s)
+	var idx := range(bag.size())
+	idx.sort_custom(func(a: int, b: int) -> bool:
+		var x: String = bag[a]["id"]
+		var y: String = bag[b]["id"]
+		return ItemGroups.before(x, y) if x != y else a < b)
+	for k in idx.size():
+		slots[from + k] = bag[idx[k]]
+	changed.emit()
 
 
 func clear() -> void:

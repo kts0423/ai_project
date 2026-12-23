@@ -1,5 +1,5 @@
 ## 플레이어가 지은 건축 부품 하나(토대·벽·바닥·계단·문·가시·자동화 기계).
-## 모양은 StructureDB.boxes()로 만들고, 등급(나무·돌·철)에 따라 색과 내구도가 달라진다.
+## 충돌은 StructureDB.solids()로, 겉모습은 등급마다 PieceLook이 만든다.
 ## 기계의 동작(전력·생산)은 FactorySystem이 맡고, 여기서는 모양·내구도·상태등만 다룬다.
 class_name StructurePiece
 extends StaticBody3D
@@ -16,8 +16,13 @@ var hp := 1.0
 var depth := 1.0  # 토대 깊이
 var is_open := false  # 문
 var supporters: Array[int] = []
-var hops := 0  # 바닥이 벽에서 몇 칸 떨어져 지지되는가
+var stability := 1.0  # 안정도 0~1(BuildingSystem이 계산)
+var roof_sides := 0  # 지붕 옆 막이(1 왼쪽, 2 오른쪽)
+## 꾸미기(DecorDB): 겉면과 칠한 색. 빈 글이면 등급·가구 기본
+var finish := ""
+var color := ""
 var grounded := false  # 땅에 바로 놓인 기계(토대 없이 섬)
+var hit_from: Variant = null  # 마지막으로 때린 쪽(Vector3). 부서질 때 조각이 튀는 방향
 ## 기계: 상태등, 포탑 머리
 var lamp: MeshInstance3D
 var turret_head: Node3D
@@ -30,14 +35,21 @@ var garden_soil: MeshInstance3D
 var garden_plants: Node3D
 var garden_harvest: Node3D
 var collector_gauge: Node3D
+## 풍력 발전기·배터리·전등·자동문 장치의 겉모습
+var power_look: PowerLook
+## 색을 칠하면 바뀌는 조각(보관함 뚜껑, 침대 담요)과 그 원래 겉면
+var _paint_part: MeshInstance3D
+var _paint_coat := ""
+var _paint_base := Color.WHITE
+var _paint_dark := 0.0
 var _model_parts: Array[MeshInstance3D] = []
 var _shapes: Array[CollisionShape3D] = []
 var _meshes: Array[MeshInstance3D] = []
 var _closed_xforms: Array[Transform3D] = []
+var _solids: Array = []
 var _area: Area3D
 var _tick_left := 0.0
 
-static var _mat_cache: Dictionary = {}
 
 
 func setup(p_id: int, p_type: String, p_tier: String, p_depth := 1.0) -> void:
@@ -51,30 +63,78 @@ func setup(p_id: int, p_type: String, p_tier: String, p_depth := 1.0) -> void:
 
 func _ready() -> void:
 	add_to_group("structures")
-	collision_layer = LAYER_STRUCTURE | (LAYER_INTERACT if type == "door" else 0)
+	if has_ladder():
+		add_to_group("ladders")
+	collision_layer = LAYER_STRUCTURE | (LAYER_INTERACT if is_door() else 0)
 	collision_mask = 0
-	for b: Dictionary in StructureDB.boxes(type, depth):
-		var shape := BoxShape3D.new()
-		shape.size = b["size"]
-		var cs := CollisionShape3D.new()
-		cs.shape = shape
-		cs.transform = b["xform"]
-		add_child(cs)
-		_shapes.append(cs)
-		var mesh := BoxMesh.new()
-		mesh.size = b["size"]
-		var mi := MeshInstance3D.new()
-		mi.mesh = mesh
-		mi.transform = b["xform"]
-		add_child(mi)
-		_meshes.append(mi)
-		_closed_xforms.append(b["xform"])
+	_build_shapes()
 	if StructureDB.piece_class(type) == "spikes":
 		_build_spikes()
 	if is_machine():
 		_build_machine_visual()
+		if not color.is_empty():
+			_paint_machine()
 	_update_look()
 	_apply_door()
+
+
+func _build_shapes() -> void:
+	for cs in _shapes:
+		cs.queue_free()
+	_shapes.clear()
+	_closed_xforms.clear()
+	_solids = StructureDB.solids(type, depth, roof_sides)
+	for s: Dictionary in _solids:
+		var cs := PieceShapes.collision_shape(s)
+		add_child(cs)
+		_shapes.append(cs)
+		_closed_xforms.append(cs.transform)
+	if not _meshes.is_empty():
+		return
+	# 겉모습: 문짝·기계는 덩어리마다, 나머지는 부품 하나로 합친 메시
+	var count := _solids.size() if is_door() or is_machine() else 1
+	for i in count:
+		var mi := MeshInstance3D.new()
+		if is_machine():
+			mi.mesh = PieceShapes.mesh_of([_solids[i]])
+		add_child(mi)
+		_meshes.append(mi)
+
+
+## 이어진 지붕 쪽 옆 막이를 없애거나 다시 세운다.
+func set_roof_sides(sides: int) -> void:
+	if sides == roof_sides:
+		return
+	roof_sides = sides
+	if is_node_ready():
+		_build_shapes()
+		_update_look()
+
+
+func is_door() -> bool:
+	return StructureDB.piece_class(type) == "door"
+
+
+func has_ladder() -> bool:
+	return type == "ladder_hatch"
+
+
+## 사다리를 타고 내려가는 길이(LadderClimb).
+func climb_height() -> float:
+	return PieceShapes.H
+
+
+## 해치 구멍에 사람이나 좀비가 있어 닫을 수 없는가.
+func is_hole_blocked() -> bool:
+	if not has_ladder():
+		return false
+	var q := PhysicsShapeQueryParameters3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(PieceShapes.HATCH_HOLE - 0.1, 0.5, PieceShapes.HATCH_HOLE - 0.1)
+	q.shape = box
+	q.transform = global_transform
+	q.collision_mask = 4 | 8
+	return not get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
 
 
 func max_hp() -> float:
@@ -94,8 +154,28 @@ func is_machine() -> bool:
 func set_tier(new_tier: String) -> void:
 	var frac := hp / max_hp() if max_hp() > 0.0 else 1.0
 	tier = new_tier
+	if not DecorDB.has_finish(finish, tier):
+		finish = ""
 	hp = max_hp() * frac
 	_update_look()
+
+
+## 겉면과 칠한 색을 바꾼다(맞지 않는 값은 기본으로).
+func set_decor(p_finish: String, p_color: String) -> void:
+	finish = p_finish if DecorDB.has_finish(p_finish, tier) else ""
+	color = p_color if DecorDB.has_color(p_color) and DecorDB.can_paint(self) else ""
+	if not is_node_ready():
+		return
+	if is_machine():
+		_paint_machine()
+	_update_look()
+
+
+## 칠할 수 있는 가구: 구운 메시는 그 색으로 구운 것으로, 상자·침대는 조각 색을 바꾼다.
+func _paint_machine() -> void:
+	HomeLook.repaint(self, MachineDB.size_of(type))
+	if _paint_part != null:
+		_paint_part.material_override = SurfaceMaterials.coated(_paint_coat, _paint_base if color.is_empty() else DecorDB.color(color).darkened(_paint_dark))
 
 
 func repair_full() -> void:
@@ -103,10 +183,16 @@ func repair_full() -> void:
 	_update_look()
 
 
+func repair_by(amount: float) -> void:
+	hp = minf(max_hp(), hp + amount)
+	_update_look()
+
+
 ## 피해를 받는다. 0이 되면 BuildingSystem이 부순다(destroyed 신호).
-func apply_damage(amount: float) -> void:
+func apply_damage(amount: float, from: Variant = null) -> void:
 	if hp <= 0.0 or amount <= 0.0:
 		return
+	hit_from = from
 	hp = maxf(0.0, hp - amount)
 	_update_look()
 	EventBus.structure_damaged.emit(self, amount)
@@ -115,33 +201,31 @@ func apply_damage(amount: float) -> void:
 
 
 func _update_look() -> void:
-	var c := StructureDB.tier_color(tier)
-	if type == "door":
-		c = c.darkened(0.15)
-	elif is_machine():
-		c = MachineDB.color_of(type)
+	if _meshes.is_empty():
+		return
 	# 많이 부서질수록 어둡게
 	var dmg := 1.0 - (hp / max_hp() if max_hp() > 0.0 else 1.0)
-	if not is_machine():
-		var tex := SurfaceMaterials.get_material(StructureDB.tier_surface(tier), int(dmg * 4.0) * 0.08 + (0.15 if type == "door" else 0.0))
-		if tex != null:
-			for mi in _meshes:
-				mi.material_override = tex
-			return
-	var key := "%s|%d" % [c.to_html(), int(dmg * 4.0)]
-	if not _mat_cache.has(key):
-		var m := StandardMaterial3D.new()
-		m.albedo_color = c.darkened(int(dmg * 4.0) * 0.08)
-		m.roughness = 0.9
-		_mat_cache[key] = m
+	if is_machine():
+		var c := DecorDB.color(color) if type == "storage" and not color.is_empty() else MachineDB.color_of(type)
+		var coat := str(MachineDB.get_def(type).get("coat", "paint"))
+		for mi in _meshes:
+			mi.material_override = SurfaceMaterials.coated(coat, c.darkened(int(dmg * 4.0) * 0.08))
+		return
+	if is_door():
+		for i in _meshes.size():
+			_meshes[i].mesh = PieceLook.leaf_mesh(_solids[i], tier, "%s%d" % [type, i])
+	else:
+		_meshes[0].mesh = PieceLook.mesh_for(type, StructureDB.piece_class(type), tier, depth, roof_sides)
+	var mats := PieceLook.materials(tier, dmg, 0.15 if is_door() else 0.0, finish, color)
 	for mi in _meshes:
-		mi.material_override = _mat_cache[key]
+		for i in mi.mesh.get_surface_count():
+			mi.set_surface_override_material(i, mats[i])
 
 
 # --- 문 ---
 
 func can_interact() -> bool:
-	return type == "door" or (is_machine() and type != "power_pole")
+	return is_door() or (is_machine() and type != "power_pole" and not bool(MachineDB.get_def(type).get("decor", false)))
 
 
 func get_interaction_prompt() -> String:
@@ -153,9 +237,9 @@ func get_interaction_prompt() -> String:
 		var fs := get_tree().get_first_node_in_group("factory_system") if is_inside_tree() else null
 		var st: String = fs.short_status(piece_id) if fs != null else ""
 		return "[E] %s%s" % [display_name(), (" · " + st) if not st.is_empty() else ""]
-	if type != "door":
+	if not is_door():
 		return ""
-	return L.t("[E] 문 %s") % (L.t("닫기") if is_open else L.t("열기"))
+	return (L.t("[E] 해치 %s") if has_ladder() else L.t("[E] 문 %s")) % (L.t("닫기") if is_open else L.t("열기"))
 
 
 func interact(player: Node) -> void:
@@ -179,47 +263,53 @@ func set_open(open: bool) -> void:
 		EventBus.structure_nav_changed.emit(nav_rect())
 
 
-## 길찾기에서 걸을 수 있는 면(토대·바닥·계단 윗면)인지. 아니면 좀비가 돌아가는 장애물.
+## 길찾기에서 걸을 수 있는 면(토대·바닥·계단·경사로 윗면)인지. 아니면 좀비가 돌아가는 장애물.
 func is_nav_walkable() -> bool:
-	return StructureDB.piece_class(type) in ["foundation", "floor", "stairs"]
+	return StructureDB.piece_class(type) in ["foundation", "floor", "stairs", "ramp"]
 
 
-## 길찾기 굽기용 충돌 상자들 [{size, xform(월드)}]. 문은 열린 모양 그대로.
-func nav_boxes() -> Array:
+## 길찾기 굽기용 충돌 덩어리들 [{verts(월드), n}](PieceShapes 형식). 문은 열린 모양 그대로.
+func nav_solids() -> Array:
 	var out: Array = []
+	if bool(MachineDB.get_def(type).get("flat", false)):  # 밟고 지나가는 양탄자
+		return out
 	var base := global_transform if is_inside_tree() else transform
-	for cs in _shapes:
-		var box := cs.shape as BoxShape3D
-		if box != null:
-			out.append({"size": box.size, "xform": base * cs.transform})
+	for i in _solids.size():
+		var verts: PackedVector3Array = _solids[i]["verts"]
+		out.append({"verts": base * (_door_turn(i) * verts), "n": _solids[i]["n"]})
 	return out
 
 
-## 충돌 상자들이 차지하는 월드 XZ 범위.
+## 충돌 덩어리들이 차지하는 월드 XZ 범위.
 func nav_rect() -> Rect2:
 	var r := Rect2()
 	var first := true
-	for b: Dictionary in nav_boxes():
-		var h: Vector3 = b["size"] * 0.5
-		var xf: Transform3D = b["xform"]
-		for sx: float in [-1.0, 1.0]:
-			for sz: float in [-1.0, 1.0]:
-				var p := xf * Vector3(sx * h.x, 0.0, sz * h.z)
-				if first:
-					r = Rect2(Vector2(p.x, p.z), Vector2.ZERO)
-					first = false
-				else:
-					r = r.expand(Vector2(p.x, p.z))
+	for s: Dictionary in nav_solids():
+		for p: Vector3 in s["verts"]:
+			if first:
+				r = Rect2(Vector2(p.x, p.z), Vector2.ZERO)
+				first = false
+			else:
+				r = r.expand(Vector2(p.x, p.z))
 	return r.grow(0.01)
 
 
+## i번째 문짝의 열림 회전(경첩 기준). 문이 아니거나 닫혀 있으면 그대로.
+func _door_turn(i: int) -> Transform3D:
+	if not is_open or not is_door():
+		return Transform3D.IDENTITY
+	var hinge: Dictionary = PieceShapes.hinges(type)[i]
+	var pivot: Vector3 = hinge["pivot"]
+	var b := Basis(hinge["axis"], hinge["turn"])
+	return Transform3D(b, pivot - b * pivot)
+
+
 func _apply_door() -> void:
-	if type != "door":
+	if not is_door():
 		return
-	var rot := Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3.ZERO) if is_open else Transform3D.IDENTITY
 	for i in _shapes.size():
-		_shapes[i].transform = rot * _closed_xforms[i]
-		_meshes[i].transform = rot * _closed_xforms[i]
+		_shapes[i].transform = _door_turn(i) * _closed_xforms[i]
+		_meshes[i].transform = _door_turn(i)
 
 
 # --- 가시 울타리: 닿은 좀비에게 주기적으로 피해, 그만큼 닳는다 ---
@@ -261,7 +351,7 @@ func _physics_process(delta: float) -> void:
 	for b in _area.get_overlapping_bodies():
 		if hp <= 0.0:
 			return
-		if b is Zombie and not b.is_dead() and b.is_active():
+		if b is Creature and not b.is_dead() and b.is_active():
 			b.take_damage(spike_damage())
 			apply_damage(float(def.get("wear_per_hit", 5.0)))
 
@@ -274,14 +364,13 @@ func spike_damage() -> float:
 
 # --- 기계 모양(보이기만 함) ---
 
-static var _lamp_mats: Dictionary = {}
-static var _detail_mats: Dictionary = {}
+static var _plain_mats: Dictionary = {}
 
 
+## 무늬 없는 색 재질(흙·잎·불빛).
 static func _flat_mat(c: Color, emissive := false) -> StandardMaterial3D:
-	var cache := _lamp_mats if emissive else _detail_mats
-	var key := c.to_html()
-	if not cache.has(key):
+	var key := "%s|%s" % [c.to_html(), emissive]
+	if not _plain_mats.has(key):
 		var m := StandardMaterial3D.new()
 		m.albedo_color = c
 		m.roughness = 0.8
@@ -289,17 +378,25 @@ static func _flat_mat(c: Color, emissive := false) -> StandardMaterial3D:
 			m.emission_enabled = true
 			m.emission = c
 			m.emission_energy_multiplier = 1.5
-		cache[key] = m
-	return cache[key]
+		_plain_mats[key] = m
+	return _plain_mats[key]
 
 
-func _detail(mesh: Mesh, xf: Transform3D, c: Color, parent: Node3D = null) -> MeshInstance3D:
+## 기계에 덧붙이는 조각. coat = 겉면(SurfaceMaterials.COATS, 빈 글이면 무늬 없는 색).
+func _detail(mesh: Mesh, xf: Transform3D, c: Color, parent: Node3D = null, coat := "paint") -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	mi.transform = xf
-	mi.material_override = _flat_mat(c)
+	mi.material_override = _flat_mat(c) if coat.is_empty() else SurfaceMaterials.coated(coat, c)
 	(parent if parent != null else self).add_child(mi)
 	return mi
+
+
+func _paint_with(part: MeshInstance3D, coat: String, base: Color, dark := 0.0) -> void:
+	_paint_part = part
+	_paint_coat = coat
+	_paint_base = base
+	_paint_dark = dark
 
 
 func _build_machine_visual() -> void:
@@ -318,16 +415,37 @@ func _build_machine_visual() -> void:
 			mi.material_override = p.get("material")
 			add_child(mi)
 			_model_parts.append(mi)
-		if type == "campfire":
-			_build_fire(sz)
+		if MachineDB.bench_level(type) > 1:
+			HomeLook.grow_bench(self, sz, MachineDB.bench_level(type))
+		elif type == "campfire":
+			_build_fire(Vector3(0, sz.y * 0.6, 0), Vector3(0, sz.y + 0.5, 0))
 		elif type == "rain_collector":
 			_build_collector(sz)
+		return
+	if HomeLook.build(self, type, sz):
+		for mi in _meshes:
+			mi.visible = false
+		if type == "fireplace":
+			_build_fire(Vector3(0, 0.3, -0.16), Vector3(0, 0.6, -0.75))
+			fire_particles.emission_sphere_radius = 0.2
+		return
+	power_look = PowerLook.make(type, sz)
+	if power_look != null:
+		for mi in _meshes:
+			mi.visible = false
+		add_child(power_look)
+		if grounded:
+			var base := BoxMesh.new()
+			base.size = Vector3(maxf(sz.x, 0.24) + 0.04, 0.6, maxf(sz.z, 0.24) + 0.04)
+			_detail(base, Transform3D(Basis(), Vector3(0, -0.29, 0)), dark)
 		return
 	if grounded:
 		# 땅에 놓인 기계: 경사진 곳에서 바닥 틈이 보이지 않게 받침을 땅속까지
 		var foot := BoxMesh.new()
 		foot.size = Vector3(sz.x * 0.96, 0.7, sz.z * 0.96)
 		_detail(foot, Transform3D(Basis(), Vector3(0, -0.3, 0)), dark)
+	if type in ["generator", "drill", "smelter", "assembler"]:
+		_detail(_frame_mesh(sz), Transform3D.IDENTITY, Color(0.2, 0.21, 0.21))
 	match type:
 		"generator":
 			var pipe := CylinderMesh.new()
@@ -343,11 +461,11 @@ func _build_machine_visual() -> void:
 		"solar_panel":
 			var cells := BoxMesh.new()
 			cells.size = Vector3(sz.x * 0.94, 0.02, sz.z * 0.94)
-			_detail(cells, Transform3D(Basis(), Vector3(0, sz.y + 0.005, 0)), Color(0.08, 0.13, 0.25))
+			_detail(cells, Transform3D(Basis(), Vector3(0, sz.y + 0.005, 0)), Color(0.08, 0.13, 0.25), null, "")
 		"power_pole":
 			var bar := BoxMesh.new()
 			bar.size = Vector3(1.2, 0.12, 0.12)
-			_detail(bar, Transform3D(Basis(), Vector3(0, sz.y - 0.3, 0)), Color(0.35, 0.26, 0.17))
+			_detail(bar, Transform3D(Basis(), Vector3(0, sz.y - 0.3, 0)), Color(0.35, 0.26, 0.17), null, "timber")
 			var ins := CylinderMesh.new()
 			ins.radial_segments = 10
 			ins.rings = 1
@@ -367,6 +485,8 @@ func _build_machine_visual() -> void:
 			var tower := BoxMesh.new()
 			tower.size = Vector3(0.35, 1.0, 0.35)
 			_detail(tower, Transform3D(Basis(), Vector3(0, sz.y + 0.5, 0)), Color(0.55, 0.44, 0.15))
+		"furnace":
+			_build_furnace(sz)
 		"smelter":
 			var chim := CylinderMesh.new()
 			chim.radial_segments = 10
@@ -377,7 +497,7 @@ func _build_machine_visual() -> void:
 			_detail(chim, Transform3D(Basis(), Vector3(-sz.x * 0.25, sz.y + 0.5, -sz.z * 0.25)), Color(0.35, 0.3, 0.27))
 			var mouth := BoxMesh.new()
 			mouth.size = Vector3(0.6, 0.45, 0.04)
-			_detail(mouth, Transform3D(Basis(), Vector3(0, 0.6, sz.z * 0.5 + 0.02)), Color(0.9, 0.45, 0.1))
+			_detail(mouth, Transform3D(Basis(), Vector3(0, 0.6, sz.z * 0.5 + 0.02)), Color(0.9, 0.45, 0.1), null, "")
 		"assembler":
 			var top := BoxMesh.new()
 			top.size = Vector3(sz.x * 0.6, 0.4, sz.z * 0.6)
@@ -420,7 +540,9 @@ func _build_machine_visual() -> void:
 		"storage":
 			var lid := BoxMesh.new()
 			lid.size = Vector3(sz.x + 0.04, 0.08, sz.z + 0.04)
-			_detail(lid, Transform3D(Basis(), Vector3(0, sz.y - 0.1, 0)), Color(0.35, 0.25, 0.15))
+			_paint_with(_detail(lid, Transform3D(Basis(), Vector3(0, sz.y - 0.1, 0)), Color(0.35, 0.25, 0.15), null, "timber"), "timber", Color(0.35, 0.25, 0.15), 0.4)
+		"caretaker":
+			_build_cabinet(sz)
 		"turret":
 			turret_head = Node3D.new()
 			turret_head.name = "Head"
@@ -449,31 +571,132 @@ func _build_machine_visual() -> void:
 			muzzle_flash.visible = false
 			turret_head.add_child(muzzle_flash)
 	if type != "power_pole" and type != "bed":
-		var lm := BoxMesh.new()
-		lm.size = Vector3(0.14, 0.14, 0.06)
 		var top_y := sz.y + 0.07 if type != "turret" else sz.y * 0.6
-		lamp = MeshInstance3D.new()
-		lamp.mesh = lm
-		lamp.position = Vector3(sz.x * 0.35, top_y, sz.z * 0.5 + 0.03) if type != "solar_panel" else Vector3(0.0, 0.6, 0.16)
-		lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(lamp)
-		set_lamp(Color(0.3, 0.3, 0.3))
+		var at := Vector3(sz.x * 0.35, top_y, sz.z * 0.5 + 0.03) if type != "solar_panel" else Vector3(0.0, 0.6, 0.16)
+		if type == "furnace":
+			at = Vector3(0.0, 0.73, -0.71)  # 아궁이 위
+		add_lamp(at)
+
+
+## 보관함 앞면 글씨의 자리: [높이 비율, 앞으로 띄우는 거리(m)]
+const SIGN_AT := {"storage": [0.55, 0.012], "storage_big": [0.9, 0.012], "shelf": [0.97, 0.0]}
+const SIGN_VIEW := 14.0
+var _sign: Label3D
+
+
+## 앞면(-Z)에 글씨를 적는다. 빈 글이면 지운다.
+func set_sign(text: String) -> void:
+	if text.is_empty():
+		if _sign != null:
+			_sign.queue_free()
+			_sign = null
+		return
+	if _sign == null:
+		var sz := MachineDB.size_of(type)
+		var at: Array = SIGN_AT.get(type, [0.6, 0.03])
+		_sign = Label3D.new()
+		_sign.name = "Sign"
+		_sign.font_size = 48
+		_sign.pixel_size = 0.13 / 48.0
+		_sign.outline_size = 12
+		_sign.modulate = Color(0.96, 0.93, 0.84)
+		_sign.outline_modulate = Color(0.08, 0.07, 0.06, 0.85)
+		_sign.double_sided = false
+		_sign.shaded = true
+		_sign.position = Vector3(0, sz.y * float(at[0]), -sz.z * 0.5 - float(at[1]))
+		_sign.rotation.y = PI
+		_sign.visibility_range_end = SIGN_VIEW
+		add_child(_sign)
+	_sign.text = text
+
+
+## 상태등을 단다.
+func add_lamp(at: Vector3) -> void:
+	var lm := BoxMesh.new()
+	lm.size = Vector3(0.14, 0.14, 0.06)
+	lamp = MeshInstance3D.new()
+	lamp.mesh = lm
+	lamp.position = at
+	lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(lamp)
+	set_lamp(Color(0.3, 0.3, 0.3))
+
+
+static var _frames: Dictionary = {}  # 크기 -> 메시
+
+
+## 큰 기계의 철제 틀: 모서리 기둥과 가로대, 옆면 가운데 보강대와 볼트, 뒷면 환기 살.
+static func _frame_mesh(sz: Vector3) -> ArrayMesh:
+	if _frames.has(sz):
+		return _frames[sz]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var put := func(size: Vector3, at: Vector3) -> void:
+		var b := BoxMesh.new()
+		b.size = size
+		st.append_from(b, 0, Transform3D(Basis(), at))
+	var h := sz * 0.5
+	const BAR := 0.08
+	for x: float in [-1.0, 1.0]:
+		for z: float in [-1.0, 1.0]:
+			put.call(Vector3(BAR, sz.y + 0.04, BAR), Vector3(x * h.x, h.y, z * h.z))
+	for y: float in [0.04, sz.y - 0.01]:
+		for s: float in [-1.0, 1.0]:
+			put.call(Vector3(sz.x, BAR, BAR), Vector3(0, y, s * h.z))
+			put.call(Vector3(BAR, BAR, sz.z), Vector3(s * h.x, y, 0))
+	for s: float in [-1.0, 1.0]:
+		put.call(Vector3(0.03, 0.06, sz.z), Vector3(s * (h.x + 0.012), sz.y * 0.55, 0))
+		for i in 5:
+			put.call(Vector3(0.025, 0.025, 0.025), Vector3(s * (h.x + 0.035), sz.y * 0.55, (i / 4.0 - 0.5) * sz.z * 0.86))
+	for i in 6:
+		put.call(Vector3(sz.x * 0.5, 0.025, 0.05), Vector3(0, sz.y * (0.3 + i * 0.075), -h.z - 0.015))
+	st.index()
+	_frames[sz] = st.commit()
+	return _frames[sz]
+
+
+## 기지 관리함: 문 두 짝 달린 장, 위에 얹은 선반과 앞에 걸린 망치.
+func _build_cabinet(sz: Vector3) -> void:
+	var wood := Color(0.52, 0.38, 0.23)
+	var steel := Color(0.55, 0.6, 0.63)
+	for x: float in [-1.0, 1.0]:
+		var leaf := BoxMesh.new()
+		leaf.size = Vector3(sz.x * 0.46, sz.y * 0.8, 0.04)
+		_detail(leaf, Transform3D(Basis(), Vector3(x * sz.x * 0.24, sz.y * 0.5, -sz.z * 0.5 - 0.02)), wood, null, "timber")
+		var knob := BoxMesh.new()
+		knob.size = Vector3(0.03, 0.16, 0.04)
+		_detail(knob, Transform3D(Basis(), Vector3(x * 0.05, sz.y * 0.5, -sz.z * 0.5 - 0.05)), steel)
+	var top := BoxMesh.new()
+	top.size = Vector3(sz.x + 0.1, 0.06, sz.z + 0.1)
+	_detail(top, Transform3D(Basis(), Vector3(0, sz.y + 0.03, 0)), wood.darkened(0.3), null, "timber")
+	var tilt := Basis(Vector3.BACK, 0.6)
+	var at := Vector3(-sz.x * 0.24, sz.y * 0.68, -sz.z * 0.5 - 0.06)
+	var handle := BoxMesh.new()
+	handle.size = Vector3(0.035, 0.34, 0.03)
+	_detail(handle, Transform3D(tilt, at), Color(0.72, 0.55, 0.33), null, "timber")
+	var head := BoxMesh.new()
+	head.size = Vector3(0.18, 0.07, 0.05)
+	_detail(head, Transform3D(tilt, at + tilt * Vector3(0, 0.17, 0)), steel)
+	for i in 3:  # 위에 쌓아 둔 판자
+		var plank := BoxMesh.new()
+		plank.size = Vector3(sz.x * 0.8, 0.05, 0.14)
+		_detail(plank, Transform3D(Basis(Vector3.UP, 0.05 * (i - 1)), Vector3(0, sz.y + 0.085 + i * 0.05, 0.02 * i)), Color(0.66, 0.5, 0.31), null, "timber")
 
 
 ## 침대: 나무 틀(기본 상자) 위에 매트리스·베개·담요, 머리 쪽(+Z) 머리판.
 func _build_bed(sz: Vector3) -> void:
 	var mat := BoxMesh.new()
 	mat.size = Vector3(sz.x * 0.9, 0.16, sz.z * 0.92)
-	_detail(mat, Transform3D(Basis(), Vector3(0, sz.y + 0.08, 0)), Color(0.86, 0.84, 0.78))
+	_detail(mat, Transform3D(Basis(), Vector3(0, sz.y + 0.08, 0)), Color(0.86, 0.84, 0.78), null, "cloth")
 	var blanket := BoxMesh.new()
 	blanket.size = Vector3(sz.x * 0.94, 0.06, sz.z * 0.55)
-	_detail(blanket, Transform3D(Basis(), Vector3(0, sz.y + 0.18, -sz.z * 0.2)), Color(0.36, 0.42, 0.3))
+	_paint_with(_detail(blanket, Transform3D(Basis(), Vector3(0, sz.y + 0.18, -sz.z * 0.2)), Color(0.36, 0.42, 0.3), null, "cloth"), "cloth", Color(0.36, 0.42, 0.3))
 	var pillow := BoxMesh.new()
 	pillow.size = Vector3(sz.x * 0.6, 0.1, 0.32)
-	_detail(pillow, Transform3D(Basis(), Vector3(0, sz.y + 0.21, sz.z * 0.36)), Color(0.93, 0.92, 0.88))
+	_detail(pillow, Transform3D(Basis(), Vector3(0, sz.y + 0.21, sz.z * 0.36)), Color(0.93, 0.92, 0.88), null, "cloth")
 	var head := BoxMesh.new()
 	head.size = Vector3(sz.x, 0.55, 0.08)
-	_detail(head, Transform3D(Basis(), Vector3(0, sz.y + 0.2, sz.z * 0.5 - 0.04)), Color(0.36, 0.25, 0.15))
+	_detail(head, Transform3D(Basis(), Vector3(0, sz.y + 0.2, sz.z * 0.5 - 0.04)), Color(0.36, 0.25, 0.15), null, "timber")
 
 
 const SOIL_DRY := Color(0.47, 0.35, 0.23)
@@ -487,11 +710,11 @@ func _build_garden(sz: Vector3) -> void:
 	rim.size = Vector3(sz.x, 0.1, 0.1)
 	var rim_c := Color(0.36, 0.25, 0.15)
 	for zs: float in [-1.0, 1.0]:
-		_detail(rim, Transform3D(Basis(), Vector3(0, sz.y + 0.03, zs * (sz.z * 0.5 - 0.05))), rim_c)
-		_detail(rim, Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(zs * (sz.x * 0.5 - 0.05), sz.y + 0.03, 0)), rim_c)
+		_detail(rim, Transform3D(Basis(), Vector3(0, sz.y + 0.03, zs * (sz.z * 0.5 - 0.05))), rim_c, null, "timber")
+		_detail(rim, Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(zs * (sz.x * 0.5 - 0.05), sz.y + 0.03, 0)), rim_c, null, "timber")
 	var soil := BoxMesh.new()
 	soil.size = Vector3(sz.x - 0.2, 0.04, sz.z - 0.2)
-	garden_soil = _detail(soil, Transform3D(Basis(), Vector3(0, sz.y + 0.005, 0)), SOIL_DRY)
+	garden_soil = _detail(soil, Transform3D(Basis(), Vector3(0, sz.y + 0.005, 0)), SOIL_DRY, null, "")
 	garden_soil.name = "Soil"
 	garden_plants = Node3D.new()
 	garden_plants.name = "Plants"
@@ -508,10 +731,10 @@ func _build_garden(sz: Vector3) -> void:
 		plant.name = "Plant%d" % i
 		plant.position = Vector3(spot.x, sz.y + 0.02, spot.y)
 		garden_plants.add_child(plant)
-		_detail(stem, Transform3D(Basis(), Vector3(0, 0.1, 0)), Color(0.27, 0.45, 0.18), plant)
+		_detail(stem, Transform3D(Basis(), Vector3(0, 0.1, 0)), Color(0.27, 0.45, 0.18), plant, "")
 		for k in 5:
 			var b := Basis(Vector3.UP, k * TAU / 5.0 + i * 0.9) * Basis(Vector3.RIGHT, 0.75)
-			_detail(leaf, Transform3D(b, Vector3(0, 0.06, 0) + b * Vector3(0, 0.15, 0)), Color(0.33, 0.6, 0.22) if k % 2 == 0 else Color(0.28, 0.53, 0.19), plant)
+			_detail(leaf, Transform3D(b, Vector3(0, 0.06, 0) + b * Vector3(0, 0.15, 0)), Color(0.33, 0.6, 0.22) if k % 2 == 0 else Color(0.28, 0.53, 0.19), plant, "")
 	garden_harvest = Node3D.new()
 	garden_harvest.name = "Harvest"
 	garden_harvest.visible = false
@@ -522,7 +745,7 @@ func _build_garden(sz: Vector3) -> void:
 	tuber.radius = 0.07
 	tuber.height = 0.11
 	for j in 4:
-		_detail(tuber, Transform3D(Basis(), Vector3(-0.75 + 0.13 * j, sz.y + 0.07, -0.78 + 0.05 * (j % 2))), Color(0.69, 0.55, 0.34), garden_harvest)
+		_detail(tuber, Transform3D(Basis(), Vector3(-0.75 + 0.13 * j, sz.y + 0.07, -0.78 + 0.05 * (j % 2))), Color(0.69, 0.55, 0.34), garden_harvest, "")
 	set_garden_look(0.0, false, false, 0)
 
 
@@ -561,7 +784,7 @@ func _build_collector(sz: Vector3) -> void:
 	water.top_radius = 0.3
 	water.bottom_radius = 0.3
 	water.height = 0.02
-	_detail(water, Transform3D(Basis(), Vector3(0, sz.y + 0.02, 0)), Color(0.18, 0.27, 0.32))
+	_detail(water, Transform3D(Basis(), Vector3(0, sz.y + 0.02, 0)), Color(0.18, 0.27, 0.32), null, "")
 	var back := BoxMesh.new()
 	back.size = Vector3(0.1, 0.72, 0.02)
 	_detail(back, Transform3D(Basis(), Vector3(0, sz.y * 0.5, -sz.z * 0.5 + 0.01)), Color(0.12, 0.12, 0.12))
@@ -585,14 +808,42 @@ func set_collector_fill(fill: float) -> void:
 	collector_gauge.scale = Vector3(1, maxf(0.02, f), 1)
 
 
-func _build_fire(sz: Vector3) -> void:
+## 돌 화로: 아래가 넓은 팔각 돌 몸통, 앞(-Z) 아궁이, 테두리와 굴뚝. 충돌은 상자 그대로.
+func _build_furnace(sz: Vector3) -> void:
+	for mi in _meshes:
+		mi.visible = false
+	var stone := SurfaceMaterials.get_material("stone_wall", 0.12)
+	var trim := SurfaceMaterials.get_material("stone_trim", 0.2)
+	var turn := Basis(Vector3.UP, PI / 8.0)
+	# [윗반지름, 밑반지름, 높이, 가운데 높이, 재질]
+	for r: Array in [[0.74, 0.76, 0.5, -0.03, trim], [0.5, 0.72, 0.95, 0.68, stone], [0.56, 0.56, 0.12, 1.2, trim], [0.2, 0.34, 0.45, 1.46, stone]]:
+		var ring := CylinderMesh.new()
+		ring.radial_segments = 8
+		ring.rings = 1
+		ring.top_radius = r[0]
+		ring.bottom_radius = r[1]
+		ring.height = r[2]
+		_detail(ring, Transform3D(turn, Vector3(0, r[3], 0)), Color.WHITE).material_override = r[4]
+	var frame := BoxMesh.new()
+	frame.size = Vector3(0.66, 0.56, 0.16)
+	_detail(frame, Transform3D(Basis(), Vector3(0, 0.5, -0.62)), Color.WHITE).material_override = trim
+	var hole := BoxMesh.new()
+	hole.size = Vector3(0.44, 0.36, 0.02)
+	_detail(hole, Transform3D(Basis(), Vector3(0, 0.46, -0.705)), Color(0.05, 0.045, 0.04))
+	_build_fire(Vector3(0, 0.36, -0.74), Vector3(0, 0.6, -1.0))
+	fire_particles.emission_sphere_radius = 0.11
+	fire_particles.scale_amount_max = 1.0
+
+
+## 불꽃과 불빛. flame_at = 불꽃 자리, light_at = 빛 자리(부품 기준).
+func _build_fire(flame_at: Vector3, light_at: Vector3) -> void:
 	fire_light = OmniLight3D.new()
 	fire_light.name = "FireLight"
 	fire_light.light_color = Color(1.0, 0.6, 0.25)
 	fire_light.light_energy = 1.6
 	fire_light.omni_range = 7.0
 	fire_light.shadow_enabled = false
-	fire_light.position = Vector3(0, sz.y + 0.5, 0)
+	fire_light.position = light_at
 	fire_light.visible = false
 	add_child(fire_light)
 	fire_particles = CPUParticles3D.new()
@@ -626,7 +877,7 @@ func _build_fire(sz: Vector3) -> void:
 	mat.disable_fog = true
 	fm.material = mat
 	fire_particles.mesh = fm
-	fire_particles.position = Vector3(0, sz.y * 0.6, 0)
+	fire_particles.position = flame_at
 	fire_particles.emitting = false
 	fire_particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(fire_particles)
@@ -652,11 +903,16 @@ func set_lamp(c: Color) -> void:
 
 func save_state() -> Dictionary:
 	var xf := global_transform
-	return {
+	var out := {
 		"id": piece_id, "type": type, "tier": tier, "hp": hp, "depth": depth, "open": is_open, "grounded": grounded,
 		"basis": [xf.basis.x.x, xf.basis.x.y, xf.basis.x.z, xf.basis.y.x, xf.basis.y.y, xf.basis.y.z, xf.basis.z.x, xf.basis.z.y, xf.basis.z.z],
 		"origin": [xf.origin.x, xf.origin.y, xf.origin.z],
 	}
+	if not finish.is_empty():
+		out["finish"] = finish
+	if not color.is_empty():
+		out["color"] = color
+	return out
 
 
 static func xform_from_state(d: Dictionary) -> Transform3D:

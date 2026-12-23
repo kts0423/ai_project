@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://ckakwokwm0atu"
+path="res://.godot/imported/gunpowder.png-675f048e342d8cba8ccacc8342f1dc90.image"
+
+[deps]
+
+source_file="res://assets/icons/items/gunpowder.png"
+dest_files=["res://.godot/imported/gunpowder.png-675f048e342d8cba8ccacc8342f1dc90.image"]
+
+[params]
+

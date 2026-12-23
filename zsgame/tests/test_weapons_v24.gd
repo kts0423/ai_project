@@ -48,7 +48,7 @@ func _arm(id: String, mag := -1, spare := 0) -> void:
 
 func _zombie(type_id: String, dist: float) -> Zombie:
 	var z := spawner.spawn(type_id, Vector3(0, 0, -dist), 31)
-	z._face(z.global_position + Vector3(0, 0, -1))
+	z.face(z.global_position + Vector3(0, 0, -1))
 	return z
 
 
@@ -78,7 +78,7 @@ func test_new_weapon_data_and_sources() -> void:
 	for id in ["pipe", "wood_club", "stone_axe", "knife", "barbed_bat", "saw_bat", "fire_axe"]:
 		assert_gt(_melee_range_of("spear"), _melee_range_of(id) + 0.4, "창이 %s보다 멀리 닿음" % id)
 	assert_gt(float(ItemDB.get_weapon("saw_bat")["damage"]), float(ItemDB.get_weapon("barbed_bat")["damage"]))
-	# 손 모델(Quaternius CC0)
+	# 손 모델(사진 재질)
 	assert_eq(ModelLibrary.validate().size(), 0, "모델 설정 오류 없음: %s" % [ModelLibrary.validate()])
 	for id in ["rifle", "smg", "spear", "saw_bat"]:
 		var parts := ModelLibrary.held_parts(id)
@@ -86,7 +86,7 @@ func test_new_weapon_data_and_sources() -> void:
 		var box := ModelLibrary.parts_aabb(parts)
 		assert_gt(box.size.z, box.size.y, "%s 앞으로 뻗음" % id)
 	for id in ["rifle", "smg"]:
-		assert_lt(ModelLibrary.parts_aabb(ModelLibrary.held_parts(id)).size.z, 1.0, "%s 화면에 들어오는 길이" % id)
+		assert_lt(ModelLibrary.parts_aabb(ModelLibrary.held_parts(id)).size.z, 1.3, "%s 화면에 들어오는 길이" % id)
 	# 제작·연구
 	assert_true(CraftingDB.is_hand_recipe("spear") and CraftingDB.is_hand_recipe("saw_bat"), "창·톱날 방망이는 손 제작")
 	assert_eq(int(CraftingDB.get_recipe("saw_bat")["inputs"].get("barbed_bat", 0)), 1, "톱날 방망이 = 못 박힌 몽둥이 강화")
@@ -119,7 +119,7 @@ func test_new_weapon_data_and_sources() -> void:
 	for id in ["rifle", "smg", "rifle_ammo", "spear", "saw_bat"]:
 		assert_true(ItemDB.get_icon(id) != null, "%s 아이콘" % id)
 	var ledger := FileAccess.get_file_as_string("res://docs/licenses/asset_ledger.csv")
-	for f in ["Rifle.gltf", "SMG.gltf", "Spear.gltf", "WoodenBat_Saw.gltf"]:
+	for f in ["rifle.res", "smg.res", "spear.res", "saw_bat.res"]:
 		assert_true(ledger.contains(f), "장부에 %s" % f)
 
 

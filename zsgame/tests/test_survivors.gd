@@ -14,7 +14,7 @@ var made: Array = []
 
 func before_each() -> void:
 	cfg = DataFiles.load_dict("res://data/world.json")["terrain"]
-	g = TerrainGen.new(cfg)
+	g = TerrainGen.new(cfg, {}, 2)
 	WorldTime.day = 1
 	WorldTime.set_hour(12.0)
 
@@ -77,8 +77,8 @@ func test_data_valid_and_pick_covers_roles() -> void:
 		sv.free()
 	assert_eq(seen_chars.size(), 4, "모델 넷 모두 나옴")
 	var ledger := FileAccess.get_file_as_string("res://docs/licenses/asset_ledger.csv")
-	assert_true(ledger.contains("assets/models/quaternius_survivors/"), "사람 모델이 에셋 장부에 기록됨")
-	assert_true(FileAccess.file_exists("res://assets/models/quaternius_survivors/License.txt"), "원본 라이선스 파일 함께 둠")
+	assert_true(ledger.contains("assets/models/people/"), "사람 모델이 에셋 장부에 기록됨")
+	assert_true(FileAccess.file_exists("res://assets/models/people/License.txt"), "원본 라이선스 파일 함께 둠")
 	# 잘못된 데이터는 잡아낸다
 	var good := SurvivorDB.cfg()
 	var bad := good.duplicate(true)
@@ -99,14 +99,13 @@ func test_models_keep_one_pistol_and_have_actions() -> void:
 		var root: Node3D = m["root"]
 		var visible_meshes: Array = []
 		for n in root.find_children("*", "MeshInstance3D", true, false):
-			if (n as MeshInstance3D).visible:
+			if (n as MeshInstance3D).visible and n != m["hair"]:
 				visible_meshes.append(n.name)
 		assert_eq(visible_meshes.size(), 2, "%s: 몸 + 권총만 보임 %s" % [id, visible_meshes])
-		assert_true(m["weapon"] != null and (m["weapon"] as Node).name == "Pistol", id + " 권총")
+		assert_true(m["weapon"] != null and (m["weapon"] as Node).name == "pistol", id + " 권총")
 		var anims: Dictionary = m["anims"]
 		for action in ["idle", "wave", "yes", "no"]:
-			assert_true(anims.has(action), "%s 동작 %s" % [id, action])
-		assert_eq(anims.get("idle"), "Idle_Gun", "총 든 서기")
+			assert_true((m["player"] as AnimationPlayer).has_animation(str(anims.get(action))), "%s 동작 %s" % [id, action])
 		var ap: AnimationPlayer = m["player"]
 		assert_eq(ap.get_animation(anims["idle"]).loop_mode, Animation.LOOP_LINEAR, "서기 반복")
 		assert_eq(ap.get_animation(anims["wave"]).loop_mode, Animation.LOOP_NONE, "손 흔들기는 한 번")
@@ -143,14 +142,14 @@ func test_first_town_always_has_survivor_on_front_yard() -> void:
 	assert_gt(rn.distance(X0, sp.x, sp.y), rn.half_width + rn.shoulder, "도로·길가 밖")
 	var face: Vector2 = s["face"]
 	assert_gt(face.normalized().dot((rn.point(X0, float(lot["t"])) - sp).normalized()), 0.95, "도로 쪽을 봄")
-	var again := TerrainGen.new(cfg).town(X0, 0)
+	var again := TerrainGen.new(cfg, {}, 2).town(X0, 0)
 	assert_eq(again["survivor"], s, "같은 월드 = 같은 자리")
 
 
 func test_survivor_chance_and_town_layout_unchanged() -> void:
 	var cfg_off := cfg.duplicate(true)
 	cfg_off["roads"]["town"].erase("survivor")
-	var g_off := TerrainGen.new(cfg_off)
+	var g_off := TerrainGen.new(cfg_off, {}, 2)
 	var towns := 0
 	var with := 0
 	for axis in 2:
@@ -177,7 +176,7 @@ func test_survivor_chance_and_town_layout_unchanged() -> void:
 	# 확률 0이어도 첫 마을에는 있다
 	var cfg_zero := cfg.duplicate(true)
 	cfg_zero["roads"]["town"]["survivor"]["chance"] = 0.0
-	var g_zero := TerrainGen.new(cfg_zero)
+	var g_zero := TerrainGen.new(cfg_zero, {}, 2)
 	assert_false(g_zero.town(X0, 0)["survivor"].is_empty(), "첫 마을은 언제나")
 	var others := 0
 	for k in range(-3, 4):
@@ -222,7 +221,7 @@ func test_chunk_data_carries_survivor_in_owning_chunk() -> void:
 func test_trade_rules_stock_and_restock() -> void:
 	var s := _survivor("trader", Vector3.ZERO)
 	await process_frames(2)
-	assert_eq(s.offers().size(), 5, "상인 교환 5가지(감자 포함)")
+	assert_eq(s.offers().size(), 6, "상인 교환 6가지(감자·비옷 포함)")
 	var inv := _inv({"scrap_metal": 9})
 	assert_eq(s.trade(inv, 0), "재료 부족", "산딸기 없음")
 	assert_eq(inv.count_item("scrap_metal"), 9, "실패하면 그대로")
@@ -410,7 +409,7 @@ func test_open_world_survivor_state_survives_reload_and_save() -> void:
 	var cm: ChunkManager = world.get_node("ChunkManager")
 	var wp: Player = world.get_node("Player")
 	wp.use_device_input = false
-	var info: Dictionary = cm.gen.town(X0, 0)["survivor"]
+	var info: Dictionary = cm.gen.first_town()["survivor"]
 	var sp: Vector2 = info["pos"]
 	var at := Vector3(sp.x, cm.gen.height(sp.x, sp.y), sp.y)
 	cm.load_around_now(at, 1)
@@ -422,16 +421,18 @@ func test_open_world_survivor_state_survives_reload_and_save() -> void:
 		return
 	assert_lt(s.global_position.distance_to(at), 0.01)
 	assert_eq({"character": s.character, "role": s.role}, SurvivorDB.pick(int(info["seed"])), "마을 씨앗으로 정한 사람")
-	wp.inventory.add_item("scrap_metal", 20)
+	var need: Dictionary = s.offers()[0]["give"]
+	for item: String in need:
+		wp.inventory.add_item(item, int(need[item]))
 	assert_true(GameCommands.request_talk(wp, s))
 	var hud = world.get_node("HUD")
 	assert_true(hud.machine_open, "교환 창 열림")
-	assert_eq(hud.get_machine_lines().size(), s.offers().size(), "교환 줄 수")
+	assert_eq(hud.shop_panel.rows.size(), s.offers().size(), "교환 줄 수")
 	var greys := 0
 	for i in s.offers().size():
-		var col: Color = hud._mach_list.get_item_custom_fg_color(i)
-		assert_eq(col.r < 0.7, s.trade_block(wp.inventory, i) != "", "할 수 없는 교환은 회색 %d" % i)
-		if col.r < 0.7:
+		var can: bool = hud.shop_panel.row_ok(i)
+		assert_eq(can, s.trade_block(wp.inventory, i) == "", "할 수 없는 교환은 흐리게 %d" % i)
+		if not can:
 			greys += 1
 	assert_gt(greys, 0, "재료가 모자란 줄이 있음")
 	var idx := -1
@@ -439,11 +440,11 @@ func test_open_world_survivor_state_survives_reload_and_save() -> void:
 		if s.trade_block(wp.inventory, i) == "":
 			idx = i
 			break
-	assert_gt(idx, -1, "고철로 할 수 있는 교환이 있음(역할 %s)" % s.role)
+	assert_gt(idx, -1, "가진 재료로 할 수 있는 교환이 있음(역할 %s)" % s.role)
 	if idx < 0:
 		return
 	var before := s.stock_left(idx)
-	hud._on_machine_action(idx)
+	hud.shop_panel.rows[idx].pressed.emit()
 	assert_eq(s.stock_left(idx), before - 1, "창에서 고른 교환이 됨")
 	wp.global_position = at + Vector3(10, 0.5, 0)
 	await process_frames(30)

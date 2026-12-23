@@ -32,7 +32,7 @@ func test_walking_zombie_sways_and_swings_arms() -> void:
 
 func test_idle_zombie_settles_to_rest_pose() -> void:
 	var z := spawner.spawn("walker", Vector3(0, 0, -12), 2)
-	z._face(Vector3(0, 0, -30))
+	z.face(Vector3(0, 0, -30))
 	z._set_state(Zombie.State.IDLE)
 	z.idle_left = 99.0
 	await physics_frames(30)
@@ -42,7 +42,7 @@ func test_idle_zombie_settles_to_rest_pose() -> void:
 
 func test_attack_lunges_arms_and_hit_leans_back() -> void:
 	var z := spawner.spawn("walker", Vector3(0, 0, -1.3), 3)
-	z._face(player.global_position)
+	z.face(player.global_position)
 	var min_z := 0.0
 	var t0 := Time.get_ticks_msec()
 	while z.attack_anim <= 0.0 and Time.get_ticks_msec() - t0 < 4000:
@@ -61,6 +61,7 @@ func test_attack_lunges_arms_and_hit_leans_back() -> void:
 
 
 func test_dead_zombie_falls_and_pose_resets_on_reuse() -> void:
+	Ragdoll.enabled = false  # 멀리서 죽을 때의 애니메이션(가까이의 물리 몸은 test_physics)
 	var z := spawner.spawn("walker", Vector3(0, 0, -5), 4)
 	z.take_damage(9999.0)
 	await physics_frames(40)
@@ -75,6 +76,7 @@ func test_dead_zombie_falls_and_pose_resets_on_reuse() -> void:
 	assert_true(again._arm_r.transform.is_equal_approx(again._arm_r_base))
 	if again.has_model():
 		assert_eq(again.current_action(), "idle", "다시 쓰면 서기 동작")
+	Ragdoll.enabled = true
 
 
 func test_far_zombie_not_animated() -> void:
@@ -98,7 +100,7 @@ func test_bloater_swells_while_fuse_burns() -> void:
 
 func test_screamer_tilts_head_when_screaming() -> void:
 	var s := spawner.spawn("screamer", Vector3(0, 0, -10), 8)
-	s._face(player.global_position)
+	s.face(player.global_position)
 	s.think_left = 0.0
 	await physics_frames(3)
 	assert_eq(s.screams, 1)

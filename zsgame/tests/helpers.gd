@@ -32,6 +32,18 @@ static func make_arena(parent: Node) -> Dictionary:
 	return {"root": root, "player": player}
 
 
+## 좀비가 다른 층의 목표를 쫓을 때와 같은 한도로 찾은 길.
+static func floor_path(map: RID, from: Vector3, to: Vector3) -> PackedVector3Array:
+	var q := NavigationPathQueryParameters3D.new()
+	q.map = map
+	q.start_position = from
+	q.target_position = to
+	q.path_search_max_polygons = PathFollower.SEARCH_FLOORS
+	var r := NavigationPathQueryResult3D.new()
+	NavigationServer3D.query_path(q, r)
+	return r.path
+
+
 static func make_pickup(parent: Node, pid: String, item: String, qty: int, pos: Vector3) -> Pickup:
 	var p: Pickup = load(PICKUP_SCENE).instantiate()
 	p.pickup_id = pid

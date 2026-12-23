@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://b0al5uucttd8h"
+path="res://.godot/imported/padded_jacket.png-18a1a819688875e3f7f21d9176e0a47c.image"
+
+[deps]
+
+source_file="res://assets/icons/items/padded_jacket.png"
+dest_files=["res://.godot/imported/padded_jacket.png-18a1a819688875e3f7f21d9176e0a47c.image"]
+
+[params]
+

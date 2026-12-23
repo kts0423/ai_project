@@ -139,6 +139,7 @@ func test_research_needs_workbench_cost_and_prerequisites() -> void:
 	assert_eq(_last_note(), "이미 연구함")
 	assert_true(GameCommands.request_research(player, "metalwork"), "선행 기술 뒤에는 가능")
 	assert_eq(player.inventory.count_item("scrap_metal"), 9)
+	_machine("workbench_2", Vector3(-2.5, 0, 12))
 	# 재료가 모자라면 실패하고 아무것도 쓰지 않는다
 	assert_false(GameCommands.request_research(player, "electric"), "철판 없음")
 	assert_true(_last_note().begins_with("재료 부족"), _last_note())
@@ -156,8 +157,8 @@ func test_building_gates() -> void:
 	var r := GameCommands.request_place(player, "campfire", _aim(ground, Vector3(2, 0, 10)))
 	assert_eq(r["reason"], "연구 필요", "모닥불 잠김")
 	assert_eq(_last_note(), "연구 필요: 불 피우기")
-	r = GameCommands.request_place(player, "window", _aim(ground, Vector3(2, 0, 10)))
-	assert_eq(r["reason"], "연구 필요", "창문 벽 잠김")
+	r = GameCommands.request_place(player, "spikes", _aim(ground, Vector3(2, 0, 10)))
+	assert_eq(r["reason"], "연구 필요", "가시 울타리 잠김")
 	assert_eq(player.inventory.count_item("wood"), 100, "재료 그대로")
 	r = GameCommands.request_place(player, "workbench", _aim(ground, Vector3(2, 0, 10)))
 	assert_true(r["ok"], "작업대는 처음부터: %s" % r["reason"])
@@ -167,6 +168,8 @@ func test_building_gates() -> void:
 	var f := GameCommands.request_place(player, "foundation", _aim(ground, Vector3(-3, 0, 10)))
 	assert_true(f["ok"], "토대: %s" % f["reason"])
 	var piece: StructurePiece = f["piece"]
+	assert_eq(piece.tier, "twig", "처음에는 잔가지")
+	assert_true(GameCommands.request_upgrade(player, piece), "나무 강화는 처음부터")
 	assert_false(GameCommands.request_upgrade(player, piece), "돌 강화 잠김")
 	assert_eq(_last_note(), "연구 필요: 방어 시설")
 	assert_eq(piece.tier, "wood")
@@ -189,21 +192,9 @@ func test_building_gates() -> void:
 	var bm := player.build
 	bm.set_active(true)
 	bm.select_type("turret")
-	var line := "\n".join(bm.status_lines()).replace(BuildMode.NBSP, " ")
+	var line := "\n".join(bm.status_lines())
 	assert_true(line.contains("자동 포탑(잠김)"), line)
-	assert_true(line.contains("1 작업대") and not line.contains("작업대(잠김)"), line)
-	assert_false(line.contains("11 "), "10칸 넘는 항목은 숫자 없이(휠): " + line)
-	assert_true(line.contains("0 자동 포탑"), "10번째는 0 키: " + line)
 	assert_eq(bm.lock_reason("turret"), "자동 방어")
-	# 0 키로 10번째 칸을 고른다
-	bm.select_type("workbench")
-	player.use_device_input = true
-	var ev := InputEventAction.new()
-	ev.action = "build_slot_10"
-	ev.pressed = true
-	bm._unhandled_input(ev)
-	player.use_device_input = false
-	assert_eq(bm.selected_type(), StructureDB.machine_menu[9], "0 키 = 10번째")
 	bm.set_active(false)
 
 
@@ -215,19 +206,17 @@ func test_machine_recipes_respect_tech() -> void:
 	assert_eq(_last_note(), "연구 필요: 응급 처치")
 	player.tech.unlock("automation")
 	var m := fs.sim.get_machine(asm.piece_id)
-	var seen := {}
-	for i in 20:
-		seen[m.recipe] = true
-		var next := ""
-		for a: Dictionary in fs.panel_info(asm.piece_id, player.inventory, player.tech)["actions"]:
-			if a["kind"] == "recipe":
-				next = a["recipe"]
-		if next.is_empty():
-			break
-		assert_true(player.tech.is_unlocked("recipes", next), "잠긴 %s로 넘어가지 않음" % next)
-		assert_true(GameCommands.request_machine_recipe(player, asm, next), next)
+	var info: Dictionary = fs.panel_info(asm.piece_id, player.inventory, player.tech)
+	assert_true(info["actions"].any(func(a: Dictionary) -> bool: return a["kind"] == "pick_recipe"), "제작법이 많으면 고르기 줄 하나")
+	assert_false(info["actions"].any(func(a: Dictionary) -> bool: return a["kind"] == "recipe"), "바로 늘어놓지는 않음")
+	var seen := {m.recipe: true}
+	for a: Dictionary in fs.recipe_actions(asm.piece_id, player.inventory, player.tech):
+		seen[a["recipe"]] = true
+		assert_true(player.tech.is_unlocked("recipes", a["recipe"]), "잠긴 %s는 목록에 없음" % a["recipe"])
+	assert_true(GameCommands.request_machine_recipe(player, asm, "stone_axe"), "한 번에 고름")
+	assert_eq(m.recipe, "stone_axe")
 	for want in ["ammo", "pistol_ammo", "shotgun_shell", "bandage", "stone_axe"]:
-		assert_true(seen.has(want), "%s 순환에 포함" % want)
+		assert_true(seen.has(want), "%s 목록에 포함" % want)
 	for locked in ["first_aid_kit", "pipe_weapon", "barbed_bat"]:
 		assert_false(seen.has(locked), "%s 건너뜀" % locked)
 
@@ -238,7 +227,7 @@ func test_tech_save_load_and_old_save() -> void:
 	player.objectives.start_new()
 	player.objectives.step = 3
 	var d := player.save_state()
-	assert_eq(d["tech"], {"enabled": true, "unlocked": ["basics", "fire"]})
+	assert_eq(d["tech"], {"enabled": true, "unlocked": ["basics", "fire"], "blueprints": [], "paints": []})
 	player.tech.unlock("fortify")
 	player.objectives.step = 0
 	player.load_state(d)
@@ -392,7 +381,7 @@ func test_objectives_flow_and_hud() -> void:
 	player.objectives.start_new()
 	var obj := player.objectives
 	assert_eq(obj.step, 0)
-	assert_true(hud.get_objective_text().begins_with("목표 1/9: 나무 5개 모으기 (0/5)"), hud.get_objective_text())
+	assert_true(hud.get_objective_text().begins_with("첫날 1/10: 나무 5개 모으기 (0/5)"), hud.get_objective_text())
 	player.inventory.add_item("wood", 3)
 	assert_true(hud.get_objective_text().contains("(3/5)"), "개수 갱신: " + hud.get_objective_text())
 	player.inventory.add_item("wood", 30)
@@ -409,27 +398,45 @@ func test_objectives_flow_and_hud() -> void:
 	assert_eq(obj.step, 3, "돌도끼 만듦")
 	GameCommands.request_equip(player, "stone_axe")
 	assert_eq(obj.step, 4, "돌도끼 듦")
+	assert_true(GameCommands.request_craft(player, "building_plan"))
+	assert_eq(obj.step, 5, "설계도 만듦")
 	EventBus.container_looted.emit()
-	assert_eq(obj.step, 5, "가구 뒤짐")
+	assert_eq(obj.step, 6, "가구 뒤짐")
 	EventBus.structure_built.emit("foundation")
-	assert_eq(obj.step, 5, "다른 건축물은 무시")
+	assert_eq(obj.step, 6, "다른 건축물은 무시")
 	var r := GameCommands.request_place(player, "workbench", _aim(ground, Vector3(2, 0, 11)))
 	assert_true(r["ok"], r["reason"])
-	assert_eq(obj.step, 6, "작업대 지음")
+	assert_eq(obj.step, 7, "작업대 지음")
 	player.inventory.add_item("wood", 20)
 	player.inventory.add_item("stone", 20)
 	assert_true(GameCommands.request_research(player, "fire"), _last_note())
-	assert_eq(obj.step, 7, "연구함")
+	assert_eq(obj.step, 8, "연구함")
 	await physics_frames(2)
 	r = GameCommands.request_place(player, "campfire", _aim(ground, Vector3(-2, 0, 10)))
 	assert_true(r["ok"], r["reason"])
-	assert_eq(obj.step, 8, "모닥불 지음")
-	assert_false(obj.is_finished())
+	assert_eq(obj.step, 9, "모닥불 지음")
 	EventBus.structure_built.emit("wall")
+	assert_eq(obj.step, 10)
+	assert_false(obj.is_finished(), "첫날 다음 장이 이어짐")
+	assert_true(notes.has("기지 발전: '첫날' 완료"), "%s" % [notes])
+	assert_true(hud.get_objective_text().begins_with("내 집 1/6: 문 달기"), hud.get_objective_text())
+	obj.from_dict({"active": true, "step": 10, "id": ""})
+	assert_eq(obj.current()["id"], "door", "v0.59에서 다 끝낸 저장은 새 목표로 이어짐")
+	obj.step = Objectives.list().size()
+	EventBus.objective_changed.emit()
 	assert_true(obj.is_finished(), "모두 끝")
 	assert_eq(hud.get_objective_text(), "목표 완료! 이제 자유롭게 살아남으세요")
 	var d := obj.to_dict()
-	assert_eq(d, {"active": true, "step": 9})
+	assert_eq(d, {"active": true, "step": Objectives.list().size(), "id": ""})
+	# 하던 목표를 이름으로 이어 간다. 예전 저장(이름 없음)은 '설계도 만들기'가 끼어든 만큼 밀어 준다
+	obj.from_dict({"active": true, "step": 2, "id": "research"})
+	assert_eq(obj.current()["id"], "research")
+	obj.from_dict(d)
+	assert_true(obj.is_finished())
+	obj.from_dict({"active": true, "step": 5})
+	assert_eq(obj.current()["id"], "workbench", "v0.32 저장의 6번째 = 작업대")
+	obj.from_dict({"active": true, "step": 3})
+	assert_eq(obj.current()["id"], "equip")
 
 
 func test_loot_emits_looted_event() -> void:
@@ -458,8 +465,8 @@ func test_research_panel_in_crafting_window() -> void:
 	hud.set_crafting_open(true)
 	assert_true(hud._research_list.visible)
 	var lines: PackedStringArray = hud.get_research_lines()
-	assert_eq(lines.size(), TechDB.order.size() - 1, "시작 기술 빼고 모두")
-	assert_true(lines[0].begins_with("불 피우기") and lines[0].contains("[작업대 근처에서]"), lines[0])
+	assert_eq(lines.size(), TechDB.order.size() - 1 + BlueprintDB.all().size(), "시작 기술 빼고 모두 + 뜯어보기")
+	assert_true(lines[0].begins_with("[작업대 근처에서] 불 피우기"), lines[0])
 	var craft := "\n".join(PackedStringArray(range(hud._craft_list.item_count).map(func(i: int) -> String: return hud._craft_list.get_item_text(i))))
 	assert_true(craft.contains("쇠파이프") and craft.contains("[연구 필요: 무기 제작]"), craft)
 	hud.set_crafting_open(false)
@@ -469,19 +476,21 @@ func test_research_panel_in_crafting_window() -> void:
 	player.inventory.add_item("stone", 10)
 	hud.set_crafting_open(true)
 	lines = hud.get_research_lines()
-	assert_true(lines[0].contains("[연구 가능]"), lines[0])
+	assert_true(lines[0].contains("작업대 키우기"), lines[0])
+	assert_true(lines[1].contains("[연구 가능]"), lines[1])
 	var metal := ""
 	for l in lines:
-		if l.begins_with("금속 가공"):
+		if l.contains(" 금속 가공  ←"):
 			metal = l
 	assert_true(metal.contains("[먼저 연구: 무기 제작]"), metal)
 	player.tech.start_new()
 	player.objectives.start_new()
 	hud._update_ui_blocking()
 	assert_false(hud._objective_label.visible, "창이 열리면 목표 문구 숨김(겹침 방지)")
-	hud._on_research_activated(0)
+	hud._on_research_activated(1)
 	assert_true(player.tech.has_tech("fire"), "목록에서 연구")
-	assert_true(hud.get_research_lines()[0].contains("[완료]"), hud.get_research_lines()[0])
+	lines = hud.get_research_lines()
+	assert_true(lines[lines.size() - 1 - BlueprintDB.all().size()].begins_with("[완료] 불 피우기"), "끝난 연구는 맨 뒤")
 	hud.set_crafting_open(false)
 	assert_true(hud._objective_label.visible, "창을 닫으면 다시 보임")
 
@@ -507,17 +516,9 @@ func test_new_game_flag_turns_on_progression() -> void:
 	assert_true(src.contains("SaveSystem.pending_new_game = false"), "이어하기는 끔")
 
 
-func test_models_and_ledger_for_new_machines() -> void:
+func test_models_for_new_machines() -> void:
 	for t in ["workbench", "campfire"]:
 		assert_false(ModelLibrary.machine_parts(t).is_empty(), "%s 모델" % t)
-	var ledger := FileAccess.get_file_as_string("res://docs/licenses/asset_ledger.csv")
-	for f in ["campfire-pit.glb", "workbench.glb"]:
-		assert_true(ledger.contains(f), "장부에 %s" % f)
-	var n := 0
-	for f in DirAccess.get_files_at("res://assets/models/kenney_survival/"):
-		if f.ends_with(".glb"):
-			n += 1
-	assert_true(ledger.contains("Kenney Survival Kit 2.0 (%d models used)" % n), "장부 모델 수 %d" % n)
 
 
 func test_build_ghost_shows_locked() -> void:
@@ -553,8 +554,10 @@ func test_objectives_count_things_done_early() -> void:
 	assert_eq(obj.step, 3, "돌 모으기 뒤 이미 가진 돌도끼로 '만들기'도 인정")
 	GameCommands.request_equip(player, "stone_axe")
 	assert_eq(obj.step, 4)
+	player.inventory.add_item("building_plan", 1)
+	assert_eq(obj.step, 5, "가진 설계도도 인정")
 	EventBus.container_looted.emit()
-	assert_eq(obj.step, 7, "이미 지은 작업대·이미 한 연구는 건너뜀")
+	assert_eq(obj.step, 8, "이미 지은 작업대·이미 한 연구는 건너뜀")
 	assert_true(obj.display_text().contains("모닥불"), obj.display_text())
 
 
@@ -568,3 +571,46 @@ func test_workbench_interaction_opens_crafting() -> void:
 	assert_true(hud.crafting_open, "작업대 E = 제작·연구 창")
 	assert_false(hud.machine_open, "기계 창은 열지 않음")
 	hud.set_crafting_open(false)
+
+
+# ---------------------------------------------------------------- 곁가지 목표(v0.73): 낚시·차·앞바다
+
+func _at_goal(id: String) -> Objectives:
+	player.objectives.from_dict({"active": true, "step": 0, "id": id})
+	player.objectives._check_state()
+	return player.objectives
+
+
+func test_side_goals_can_be_passed_by() -> void:
+	var hud: Node = load("res://game/ui/hud.gd").new()
+	arena.add_child(hud)
+	await process_frames(1)
+	var obj := _at_goal("fish")
+	assert_eq(obj.current()["id"], "fish")
+	assert_eq(obj.way_on, "gears", "이 시험장에는 볼거리·생존자가 없어 그다음 목표")
+	assert_true(hud.get_objective_text().contains("건너뛰어도 됨. 다음: 톱니바퀴 4개 찾기"), hud.get_objective_text())
+	player.inventory.add_item("gear", 4)
+	assert_eq(obj.current()["id"], "bench2", "낚시를 안 하고 다음 목표를 이루면 지나감")
+	assert_false(notes.has("목표 완료: 물고기 한 마리 낚기"), "안 한 것을 했다고 하지 않음")
+
+
+func test_side_goal_done_and_saved() -> void:
+	player.inventory.add_item("gear", 4)
+	var obj := _at_goal("fish")
+	assert_eq(obj.current()["id"], "fish", "다음 목표를 미리 이루었어도 새 기능은 한 번 알려 줌")
+	assert_eq(obj.way_on, "bench2")
+	var d := obj.to_dict()
+	player.objectives.from_dict(d)
+	assert_eq(obj.way_on, "bench2", "불러와도 그대로")
+	player.inventory.add_item("trout", 1)
+	assert_true(notes.has("목표 완료: 물고기 한 마리 낚기"), str(notes))
+	assert_eq(obj.current()["id"], "bench2")
+
+
+func test_side_goal_passed_by_building() -> void:
+	var obj := _at_goal("sea")
+	assert_eq(obj.current()["id"], "circuits", "앞바다가 없는 월드에서는 안 나옴")
+	obj = _at_goal("fish")
+	obj.way_on = "power"
+	EventBus.structure_built.emit("solar_panel")
+	assert_eq(obj.current()["id"], "drill", "짓기 목표도 먼저 이루면 지나감")

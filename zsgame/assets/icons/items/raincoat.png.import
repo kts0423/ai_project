@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://cyg1wwm1ianoy"
+path="res://.godot/imported/raincoat.png-c32cf78b034ff7217f6c4797808117c9.image"
+
+[deps]
+
+source_file="res://assets/icons/items/raincoat.png"
+dest_files=["res://.godot/imported/raincoat.png-c32cf78b034ff7217f6c4797808117c9.image"]
+
+[params]
+

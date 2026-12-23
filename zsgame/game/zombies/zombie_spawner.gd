@@ -15,6 +15,8 @@ const PERSIST_KEY := "zombies"
 @export var rng_seed := 0
 ## 밤에는 최대 수를 이 배율만큼 늘린다(시간에 따른 위험도).
 @export var night_multiplier := 1.5
+## 날이 갈수록 떠도는 좀비가 늘어난다(data/raids.json wandering.by_day). 오픈월드에서만 켠다.
+@export var grows_by_day := false
 ## 비명·습격으로 늘어나도 이 수를 넘지 않는다(성능 상한)
 @export var hard_cap := 120
 ## 그림자를 그리는 좀비 수(플레이어에서 가까운 순, shadow_distance 안). 몰려들 때 그림자 비용이 모델 수만큼 늘지 않게.
@@ -22,9 +24,16 @@ const PERSIST_KEY := "zombies"
 @export var shadow_distance := 25.0
 const SHADOW_UPDATE_SEC := 0.25
 var _shadow_left := 0.0
+static var _by_day: Array = []
+## 둘레에서 쓰러뜨린 떠도는 좀비 수: 마을과 대도시처럼 좀비가 몰린 곳에서는 그만큼 한동안 덜 생겨서 싸워 치운 보람이 있다(raids.json wandering.calm). 시간이 지나거나 멀리 가면 풀린다.
+var calmed := 0.0
+static var _calm: Dictionary = {}
+var _calm_at := Vector3.INF
 
 ## 지금까지 새로 만든 인스턴스 수(풀링 확인용)
 var instantiated_count := 0
+## 좀비가 던진 산성 침·돌
+var projectiles := ZombieProjectiles.new()
 var _all: Array[Zombie] = []
 var _spawn_left := 0.0
 var _rng := RandomNumberGenerator.new()
@@ -33,6 +42,8 @@ var _rng := RandomNumberGenerator.new()
 func _ready() -> void:
 	add_to_group("persist")
 	add_to_group("zombie_spawner")
+	projectiles.name = "Projectiles"
+	add_child(projectiles)
 	if rng_seed != 0:
 		_rng.seed = rng_seed
 	EventBus.zombie_screamed.connect(_on_scream)
@@ -47,16 +58,50 @@ func get_active() -> Array[Zombie]:
 
 
 func current_max() -> int:
-	return int(round(max_alive * (night_multiplier if WorldTime.is_night() else 1.0) * town_multiplier()))
+	var dense := town_multiplier()
+	var full := max_alive * (night_multiplier if WorldTime.is_night() else 1.0) * dense * (day_multiplier(WorldTime.day) if grows_by_day else 1.0)
+	return int(round(full if dense <= 1.0 else maxf(full - calmed, full * float(_calm.get("least", 0.0)))))
 
 
-## 플레이어가 마을 안이면 좀비가 더 많다(물자가 많은 대신 위험). data/world.json roads.town.zombie_multiplier
+## 떠도는 좀비가 쓰러질 때마다 센다. 자리를 지키던 것과 습격·장치 소리에 몰려온 것은 빼고.
+func _tick_calm(here: Vector3, delta: float) -> void:
+	if _calm.is_empty():
+		_calm = DataFiles.load_dict(RaidDirector.PATH)["wandering"]["calm"]
+	calmed = maxf(0.0, calmed - delta / float(_calm["refill_sec"]))
+	if calmed <= 0.0 or here.distance_to(_calm_at) > float(_calm["radius"]):
+		calmed = 0.0
+		_calm_at = here
+	for z in _all:
+		if z.is_dead() and not z.counted:
+			z.counted = true
+			if z.post.is_empty() and not z.hunting:
+				calmed = minf(calmed + 1.0, max_alive * 3.0)
+
+
+## 그날의 떠도는 좀비 배율: 표에 적힌 날 사이는 고르게 이어지고, 마지막 날 뒤로는 그대로.
+static func day_multiplier(day: int) -> float:
+	if _by_day.is_empty():
+		_by_day = DataFiles.load_dict(RaidDirector.PATH)["wandering"]["by_day"]
+	var out := float(_by_day[0][1])
+	for i in range(1, _by_day.size()):
+		var a: Array = _by_day[i - 1]
+		var b: Array = _by_day[i]
+		out = lerpf(float(a[1]), float(b[1]), clampf(inverse_lerp(float(a[0]), float(b[0]), float(day)), 0.0, 1.0)) if day > int(a[0]) else out
+	return out
+
+
+## 지금 있는 곳의 떠도는 좀비 배율. 마을 안이면 더 많다(물자가 많은 대신 위험). data/world.json roads.town.zombie_multiplier
 func town_multiplier() -> float:
 	var player := get_tree().get_first_node_in_group("player") as Node3D
 	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
 	if player == null or cm == null or cm.gen.roads == null:
 		return 1.0
 	var p := player.global_position
+	if cm.gen.in_metro(p):  # 지하철에는 정해진 자리의 좀비만 있다
+		return 0.0
+	var f := cm.gen.facility_at(p.x, p.z, 12.0)
+	if not f.is_empty():  # 시설에는 주둔 좀비가 따로 있어 떠도는 좀비는 줄인다
+		return float(f["def"].get("wander_multiplier", 1.0))
 	if not cm.gen.in_town(p.x, p.z):
 		return 1.0
 	return float(cm.gen.cfg["roads"]["town"].get("zombie_multiplier", 1.0))
@@ -73,6 +118,8 @@ func _physics_process(delta: float) -> void:
 			z.deactivate()
 		elif z.is_active() and not z.is_dead() and player != null and z.global_position.distance_to(player.global_position) > despawn_distance:
 			z.deactivate()
+	if grows_by_day and player != null:
+		_tick_calm(player.global_position, delta)
 	_shadow_left -= delta
 	if _shadow_left <= 0.0 and player != null:
 		_shadow_left = SHADOW_UPDATE_SEC
@@ -113,18 +160,39 @@ func try_spawn_ring(center: Vector3, r_min: float, r_max: float, type := "") -> 
 	if active_count() >= hard_cap:
 		return null
 	var map := get_world_3d().navigation_map
+	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
 	for attempt in 8:
 		var a := _rng.randf() * TAU
 		var r := _rng.randf_range(r_min, r_max)
 		var cand := center + Vector3(cos(a) * r, 0, sin(a) * r)
-		var p := NavigationServer3D.map_get_closest_point(map, cand)
+		var p := _closest_nav_point(map, cand)
 		if p == Vector3.ZERO and cand.length() > 1.0:
 			continue
 		var d := Vector2(p.x - center.x, p.z - center.z).length()
 		if d < r_min * 0.8 or d > r_max * 1.2:
 			continue
-		return spawn(type if not type.is_empty() else ZombieDB.pick_weighted(_rng), p + Vector3.UP * 0.05)
+		if cm != null and SafeZone.covers(cm.gen, p):  # 거점 안에서는 생기지 않는다
+			continue
+		if type.is_empty() and cm != null and _on_islet(cm.gen, p):  # 떠도는 좀비는 앞바다의 작은 섬까지 오지 못한다(섬에 자리 잡은 좀비만 있다)
+			continue
+		return spawn(type if not type.is_empty() else ZombieDB.pick_weighted(_rng, WorldTime.is_night()), p + Vector3.UP * 0.05)
 	return null
+
+
+static func _on_islet(gen: TerrainGen, p: Vector3) -> bool:
+	return gen.island != null and not gen.island.islet_at(p.x, p.z).is_empty()
+
+
+## cand에서 가장 가까운 걸을 수 있는 점. 지도 전체를 훑으면 한 번에 0.5ms라서, 그 점이 든 청크만 본다.
+func _closest_nav_point(map: RID, cand: Vector3) -> Vector3:
+	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
+	if cm != null:
+		var chunk := cm.chunk_at(cand)
+		if chunk != null and chunk.is_nav_synced():
+			return NavigationServer3D.region_get_closest_point(chunk.nav_region.get_rid(), cand)
+	if NavigationServer3D.map_get_iteration_id(map) == 0:  # 게임을 막 시작해 길찾기 지도가 아직 없다
+		return Vector3.ZERO
+	return NavigationServer3D.map_get_closest_point(map, cand)
 
 
 ## 비명꾼이 부른 좀비: 비명 지른 곳 둘레에 생겨 그곳으로 온다(습격 중이면 습격 좀비로).
@@ -158,6 +226,7 @@ func spawn(type_id: String, pos: Vector3, seed_value: int = 0) -> Zombie:
 func despawn_all() -> void:
 	for z in _all:
 		z.deactivate()
+	projectiles.clear()
 
 
 func get_persist_key() -> String:
@@ -173,12 +242,10 @@ func save_state() -> Dictionary:
 
 func load_state(d: Dictionary) -> void:
 	despawn_all()
+	calmed = 0.0
 	for e: Variant in d.get("zombies", []):
 		if typeof(e) != TYPE_DICTIONARY or typeof(e.get("position")) != TYPE_ARRAY or e["position"].size() != 3:
 			continue
 		var pos := Vector3(float(e["position"][0]), float(e["position"][1]), float(e["position"][2]))
-		var z := spawn(str(e.get("type", "walker")), pos)
-		z.health = minf(float(e.get("health", z.health)), z.health)
-		z.rotation.y = float(e.get("yaw", 0.0))
-		z.hunting = bool(e.get("hunting", false))
+		spawn(str(e.get("type", "walker")), pos).load_state(e)
 	_spawn_left = spawn_interval

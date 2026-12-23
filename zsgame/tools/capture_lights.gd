@@ -31,8 +31,8 @@ func _ready() -> void:
 	add_child(free_cam)
 	var g := cm.gen
 	var rn := g.roads
-	var road := Vector2i(0, 0)
-	var town := g.town(road, 0)
+	var town := g.first_town()
+	var road: Vector2i = town["road"]
 	var t0: float = town["t0"]
 	# 1) 밤 거리(눈높이, 도로를 따라)
 	_env()

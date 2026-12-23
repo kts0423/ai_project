@@ -9,7 +9,7 @@ func test_recipes_valid() -> void:
 func test_item_definitions_for_phase2() -> void:
 	assert_false(ItemDB.get_use_effects("canned_food").is_empty())
 	assert_false(ItemDB.get_weapon("pipe").is_empty())
-	assert_eq(int(ItemDB.get_tool("stone_axe")["harvest_multiplier"]), 2)
+	assert_eq(float(ItemDB.get_tool("stone_axe")["wood"]), 2.0)
 	assert_true(ZombieDB.validate().is_empty(), ", ".join(ZombieDB.validate()))
 
 

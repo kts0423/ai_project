@@ -28,7 +28,7 @@ func _place(type: String, aim: Dictionary) -> StructurePiece:
 
 func _tex_path(p: StructurePiece) -> String:
 	var mi: MeshInstance3D = p._meshes[0]
-	var m := mi.material_override as StandardMaterial3D
+	var m := mi.get_active_material(0) as StandardMaterial3D
 	return m.albedo_texture.resource_path if m != null and m.albedo_texture != null else ""
 
 
@@ -45,8 +45,9 @@ func test_surface_data_valid_and_recorded() -> void:
 			assert_true(SurfaceMaterials.has_surface(texs[part]), "%s.%s → %s 정의됨" % [t, part, texs[part]])
 			used += 1
 	assert_gt(used, 0)
-	for tier: String in ["wood", "stone", "metal"]:
+	for tier: String in ["twig", "wood", "stone", "metal", "steel"]:
 		assert_true(SurfaceMaterials.has_surface(StructureDB.tier_surface(tier)), "등급 %s 표면" % tier)
+		assert_true(SurfaceMaterials.has_surface(StructureDB.tier_trim(tier)), "등급 %s 테두리" % tier)
 	# 받은 텍스처 파일은 모두 에셋 장부에 출처와 함께 있어야 함
 	var ledger := FileAccess.get_file_as_string("res://docs/licenses/asset_ledger.csv")
 	for f in DirAccess.get_files_at("res://assets/textures/polyhaven"):
@@ -67,8 +68,9 @@ func test_materials_shared_and_triplanar() -> void:
 	assert_lt(dark.albedo_color.v, a.albedo_color.v, "부서지면 어둡게")
 	var t := SurfaceMaterials.terrain_material()
 	assert_true(t == SurfaceMaterials.terrain_material(), "지면 재질은 청크끼리 공유")
-	assert_true(t.vertex_color_use_as_albedo and t.albedo_texture != null, "바이옴 색 × 잔무늬")
-	assert_true(t.uv1_world_triplanar, "지면은 월드 기준(청크 경계가 이어짐)")
+	for key: String in ["ground_color", "ground_shape"]:
+		var tex: TextureLayered = t.get_shader_parameter(key)
+		assert_true(tex != null and tex.get_layers() == 6, "사진 재질 여섯 장: %s" % key)
 
 
 func test_structure_texture_follows_tier_and_damage() -> void:
@@ -77,14 +79,14 @@ func test_structure_texture_follows_tier_and_damage() -> void:
 	var w := _place("wall", {"collider": f, "position": Vector3(0, 0.1, 1.3), "normal": Vector3.UP})
 	assert_true(_tex_path(f).contains("weathered_brown_planks"), "나무 = 판자 텍스처")
 	player.inventory.add_item("stone", 30)
-	player.inventory.add_item("scrap_metal", 20)
+	player.inventory.add_item("metal_plate", 4)
 	assert_true(GameCommands.request_upgrade(player, w))
 	assert_true(_tex_path(w).contains("rustic_stone_wall"), "돌 = 돌벽 텍스처")
 	assert_true(GameCommands.request_upgrade(player, w))
 	assert_true(_tex_path(w).contains("rusty_metal_sheet"), "철 = 철판 텍스처")
-	var before := (w._meshes[0].material_override as StandardMaterial3D).albedo_color.v
+	var before := (w._meshes[0].get_active_material(0) as StandardMaterial3D).albedo_color.v
 	w.apply_damage(w.max_hp() * 0.6)
-	var after := (w._meshes[0].material_override as StandardMaterial3D).albedo_color.v
+	var after := (w._meshes[0].get_active_material(0) as StandardMaterial3D).albedo_color.v
 	assert_lt(after, before, "부서지면 어두워짐")
 
 
@@ -103,3 +105,20 @@ func test_generated_buildings_use_textures() -> void:
 		if m != null and m.albedo_texture != null:
 			textured += 1
 	assert_eq(textured, mi.mesh.get_surface_count(), "건물 모든 면이 텍스처 재질")
+
+
+## 색을 입힌 겉면은 같은 색끼리 공유하고, 화면 효과를 끄면 요철만 꺼진다.
+func test_coated_surfaces_share_and_relief_switches() -> void:
+	var a := SurfaceMaterials.coated("paint", Color.RED)
+	assert_true(a == SurfaceMaterials.coated("paint", Color.RED), "같은 색은 하나")
+	assert_true(a != SurfaceMaterials.coated("timber", Color.RED), "겉면이 다르면 다른 재질")
+	for kind: String in SurfaceMaterials.COATS:
+		assert_true(SurfaceMaterials.coated(kind, Color.WHITE).normal_texture != null, "%s 요철 그림" % kind)
+	var wall := SurfaceMaterials.get_material("stone_wall")
+	SurfaceMaterials.set_relief(true)
+	assert_true(wall.normal_enabled and a.normal_enabled)
+	SurfaceMaterials.set_relief(false)
+	assert_false(wall.normal_enabled or a.normal_enabled, "끔")
+	assert_true(wall.albedo_texture != null, "사진 무늬는 그대로")
+	assert_false(SurfaceMaterials.coated("paint", Color("123456")).normal_enabled, "나중에 만든 재질도 설정을 따름")
+	SurfaceMaterials.set_relief(true)

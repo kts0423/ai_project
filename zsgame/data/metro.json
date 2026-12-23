@@ -1,0 +1,57 @@
+{
+	"_comment": "지하철(월드 판 7~, MetroMap). 큰 시설마다 정문 앞 길가에 역이 하나씩 저절로 생기고, 모든 역을 한 바퀴 도는 터널이 이어진다. facilities.json에 시설을 더하면 역과 노선도 따라 늘어난다.",
+	"since_world": 7,
+	"line": {
+		"_comment": "터널: half_width·height = 안쪽 반폭과 높이, cover = 땅과 터널 천장 사이 최소 두께, max_grade = 최대 기울기, lead = 역을 나와 곧게 가는 길이, corner = 모퉁이를 둥글게 도는 길이, lamp_gap = 등 간격, room_gap = 옆방 간격 [최소, 최대], post_gap = 터널 좀비 자리 간격, posts = 좀비 종류 가중치",
+		"half_width": 2.8, "height": 4.6, "cover": 3.0, "max_grade": 0.05, "lead": 34.0, "corner": 62.0,
+		"lamp_gap": 24.0, "room_gap": [170.0, 260.0], "post_gap": [26.0, 48.0], "temp_c": 13.0,
+		"posts": {"walker": 5, "worker": 5, "stalker": 3, "runner": 2, "spitter": 1, "bloater": 1}
+	},
+	"rooms": {
+		"_comment": "터널 옆방: loot = [상자 종류, 방 기준 x, z, 방향(도), 나올 확률](+Z = 터널 쪽), posts = [좀비, x, z]",
+		"store": {"weight": 3, "loot": [["toolbox", -2.6, -1.9, 0, 1.0], ["parts_crate", 2.3, -1.8, 0, 0.8], ["crate", -2.7, 0.6, 90, 0.6]], "posts": [["worker", 0.0, -0.6]]},
+		"electric": {"weight": 2, "loot": [["electric_cabinet", -2.2, -2.2, 0, 1.0], ["electric_cabinet", -1.1, -2.2, 0, 0.6], ["toolbox", 2.5, -1.9, 0, 0.7]], "posts": [["stalker", 0.6, -0.8]]},
+		"shelter": {"weight": 2, "loot": [["medcabinet", -2.9, -1.2, 90, 0.9], ["crate", 2.6, -1.9, 0, 0.9], ["security_locker", 0.6, -2.2, 0, 0.5]], "posts": [["walker", -0.6, -0.8], ["runner", 1.2, 0.2]]},
+		"cache": {"weight": 1, "loot": [["ammo_crate", -1.6, -2.0, 0, 1.0], ["med_crate", 0.4, -2.0, 0, 0.7], ["army_locker", 2.4, -2.2, 0, 0.7]], "posts": [["brute", 0.0, -0.4]]}
+	},
+	"train": {
+		"_comment": "열차: 숯을 태워 달린다(전력망이 켜져 있으면 연료 없이). meters_per_fuel = 숯 하나로 가는 거리, tank = 실을 수 있는 숯, ram = 들이받는 피해(속도 1m/s마다)",
+		"max_speed": 14.0, "reverse_speed": 5.0, "accel": 1.6, "brake": 4.0, "drag": 0.25, "call_speed": 18.0,
+		"fuel_item": "charcoal", "meters_per_fuel": 240.0, "tank": 30, "start_fuel": 8, "ram_min_speed": 2.5, "ram": 14.0, "noise": 40.0
+	},
+	"station": {
+		"_comment": "역 하나(모든 역이 같은 구조). 좌표는 역 기준(m): 원점 = 입구 가운데 땅, +Z = 도로 쪽, 선로는 X 방향으로 z = track_z. 지하 1층 = 표 사는 곳(-6), 지하 2층 = 승강장(선로 바닥 -13, 승강장 +1). 형식은 facilities.json underground와 같고, 방의 lift = 바닥을 높이는 정도, 문 다섯째 값 = 문턱 높이, 계단 base = 아래쪽 끝 높이.",
+		"half": [8.6, 3.2], "track_z": 16.0, "track_x": 4.0, "hall_half": 22.0, "track_y": -13.0, "platform": 1.0,
+		"buildings": [{"type": "metro_entrance", "pos": [0.0, 0.0], "yaw_deg": 0}],
+		"underground": {
+			"temp_c": 14.0,
+			"holes": [[-4.55, -1.45, 4.45, 1.45]],
+			"levels": [
+				{
+					"y": -6.0,
+					"rooms": [
+						{"id": "stair", "kit": "metro_stair", "wall": "metro_wall", "floor": "metro_floor", "rect": [-4.7, -1.6, 7.0, 1.6], "h": 5.65, "wall_h": 5.98, "open_top": [[-4.55, -1.45, 4.45, 1.45]], "lamps": [[5.7, 0.0, "always", 8.0]], "lamp_y": 3.4},
+						{"id": "ticket", "kit": "metro_ticket", "wall": "metro_wall", "floor": "metro_floor", "rect": [7.0, -5.0, 23.0, 5.0], "h": 3.4, "lamps": [[11.0, 0.0, "grid", 9.0], [19.0, 0.0, "always", 9.0]]},
+						{"id": "office", "kit": "metro_office", "wall": "metro_wall", "floor": "metro_floor", "rect": [7.0, -11.0, 15.0, -5.0], "h": 3.2, "lamps": [[11.0, -8.0, "grid", 7.5]]},
+						{"id": "down", "kit": "metro_stair", "wall": "metro_wall", "floor": "metro_floor", "rect": [8.0, 5.0, 20.5, 8.0], "h": 3.4, "open_floor": [[8.15, 5.15, 18.0, 7.85]]}
+					],
+					"doors": [[7.0, 0.0, 2.6, 2.6], [11.0, -5.0, 2.0], [19.3, 5.0, 2.2, 2.6]],
+					"stairs": [{"top": [-4.5, 0.0], "dir": [1, 0], "width": 2.8, "to": 0.0}]
+				},
+				{
+					"y": -13.0,
+					"rooms": [
+						{"id": "down", "kit": "metro_stair", "wall": "metro_wall", "floor": "metro_floor", "rect": [6.2, 5.0, 18.2, 8.0], "lift": 1.0, "h": 5.5, "wall_h": 5.74, "open_top": [[8.15, 5.15, 18.0, 7.85]], "lamps": [[7.4, 6.5, "always", 7.0]], "lamp_y": 3.4},
+						{"id": "hall", "kit": "metro_hall", "wall": "metro_wall", "floor": "tunnel_floor", "rect": [-18.0, 8.0, 26.0, 19.0], "h": 5.4, "lamps": [[-11.0, 11.4, "grid", 10.0], [-2.0, 11.4, "always", 10.0], [7.6, 11.4, "grid", 10.0], [16.0, 11.4, "always", 10.0], [23.0, 11.4, "grid", 9.0]]}
+					],
+					"doors": [[7.6, 8.0, 2.4, 2.5, 1.0], [-18.0, 16.0, 5.6, 4.6], [26.0, 16.0, 5.6, 4.6]],
+					"stairs": [{"top": [17.95, 6.5], "dir": [-1, 0], "width": 2.7, "to": -6.0, "base": 1.0}],
+					"nodes": [{"kind": "metro_call", "at": [3.4, 1.0, 8.45]}]
+				}
+			]
+		},
+		"guards": [{"type": "guard", "at": [13.0, 1.6, -6.0], "yaw": -90}, {"type": "sidearm", "at": [19.0, -2.4, -6.0], "yaw": -90}, {"type": "sidearm", "at": [11.0, -7.8, -6.0]}],
+		"residents": [["walker", -7.0, 11.0, -12.0], ["stalker", 1.0, 12.4, -12.0], ["walker", 14.0, 10.6, -12.0], ["runner", 19.5, 12.6, -12.0], ["worker", -15.6, 16.0, -13.0]],
+		"props": [], "vehicles": []
+	}
+}

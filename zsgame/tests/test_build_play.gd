@@ -84,18 +84,22 @@ func test_build_mode_ghost_and_place() -> void:
 	await physics_frames(3)
 	assert_true(bm.last_eval.get("ok", false), "바닥을 보면 토대 가능: %s" % bm.last_eval.get("reason"))
 	assert_true(bm._ghost.visible, "미리보기 보임")
-	var mi: MeshInstance3D = bm._ghost.get_child(0)
-	assert_eq(mi.material_override, bm._mat_ok, "초록")
+	assert_eq(bm._ghost_mesh.material_override, bm._mat_ok, "놓을 수 있는 색")
 	var r := bm.place_now()
 	assert_false(r["ok"], "재료 없음")
 	player.inventory.add_item("wood", 40)
 	r = bm.place_now()
 	assert_true(r["ok"], "배치됨")
+	assert_eq((r["piece"] as StructurePiece).tier, "twig", "항상 잔가지로 놓임")
+	assert_eq(player.inventory.count_item("wood"), 35, "잔가지 값 나무 5")
 	await physics_frames(3)
 	# 같은 곳(이제 토대 위)을 보면 옆 칸 토대 자리로 맞춰짐
 	assert_true(bm.target_piece != null, "바라보는 부품 인식")
 	var lines := bm.status_lines()
-	assert_true("\n".join(lines).contains("U 강화"), "강화 안내 표시")
+	assert_true("\n".join(lines).contains("안정도 100%"), "바라보는 부품의 안정도: %s" % "\n".join(lines))
+	bm._set_mode(BuildMode.Mode.HAMMER)
+	await physics_frames(3)
+	assert_true("\n".join(bm.status_lines()).contains("U 나무 강화"), "망치 강화 안내: %s" % "\n".join(bm.status_lines()))
 	bm.set_active(false)
 	assert_false(bm._ghost.visible)
 
@@ -160,7 +164,7 @@ func test_walls_block_zombie_sight() -> void:
 	arena.add_child(sp)
 	player.global_position = Vector3(0, 0.05, 0)
 	var z := sp.spawn("walker", Vector3(0, 0.05, -6), 3)
-	z._face(player.global_position)
+	z.face(player.global_position)
 	await physics_frames(3)
 	assert_true(z.can_see(player), "가림 없으면 보임")
 	var f := _place("foundation", _aim(ground, Vector3(0, 0, -3)))
@@ -199,10 +203,10 @@ func test_spikes_upgrade_to_metal() -> void:
 	var hp0 := spikes.max_hp()
 	var dmg0 := spikes.spike_damage()
 	assert_eq(StructureDB.next_tier("spikes", "wood"), "metal", "나무 → 철")
-	player.inventory.add_item("scrap_metal", 8)
+	player.inventory.add_item("metal_plate", 3)
 	assert_true(GameCommands.request_upgrade(player, spikes), "철로 강화")
 	assert_eq(spikes.tier, "metal")
-	assert_eq(player.inventory.count_item("scrap_metal"), 0, "고철 8개 사용")
+	assert_eq(player.inventory.count_item("metal_plate"), 0, "철판 3개 사용")
 	assert_gt(spikes.max_hp(), hp0 * 4.0, "철 가시는 훨씬 튼튼")
 	assert_gt(spikes.spike_damage(), dmg0, "철 가시는 더 아픔")
 	assert_true(spikes.display_name().contains("철"), spikes.display_name())
@@ -242,7 +246,7 @@ func test_ramp_not_skipped_by_step_up() -> void:
 	player.move_input = Vector2(0, 1)
 	var prev := player.global_position
 	var max_step := 0.0
-	for i in 90:
+	for i in roundi(400.0 / player.walk_speed):
 		await get_tree().physics_frame
 		max_step = maxf(max_step, Vector2(player.global_position.x - prev.x, player.global_position.z - prev.z).length())
 		prev = player.global_position

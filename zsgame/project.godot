@@ -7,7 +7,7 @@ config_version=5
 
 config/name="ZSGame"
 config/description="오픈월드 좀비 생존 샌드박스"
-config/version="0.29.1"
+config/version="0.74.0"
 config/icon="res://assets/icon/icon.png"
 run/main_scene="res://game/ui/main_menu.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
@@ -29,16 +29,19 @@ Sfx="*res://game/audio/sfx.gd"
 Music="*res://game/audio/music.gd"
 Fx="*res://game/fx/fx.gd"
 Settings="*res://game/core/settings.gd"
+PathJobs="*res://game/zombies/path_jobs.gd"
 
 [display]
 
 window/size/viewport_width=1280
 window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
 window/vsync/vsync_mode=1
 
 [gui]
 
-theme/custom_font="res://assets/thirdparty/fonts/noto_sans_kr/NotoSansKR-Variable.ttf"
+theme/custom_font="res://assets/ui_font.tres"
 
 [internationalization]
 
@@ -51,6 +54,29 @@ locale/fallback="ko"
 3d_physics/layer_2="interactable"
 3d_physics/layer_3="player"
 3d_physics/layer_4="zombie"
+3d_physics/layer_5="structure"
+3d_physics/layer_6="zombie_head"
+3d_physics/layer_7="loose"
+3d_physics/layer_8="ragdoll"
+
+[physics]
+
+3d/physics_engine="Jolt Physics"
+
+[shader_globals]
+
+cloud_shift={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
+sky_sun_dir={
+"type": "vec3",
+"value": Vector3(0, 1, 0)
+}
+sky_sun_light={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
 
 [rendering]
 

@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://bvkhfmb5xnjjb"
+path="res://.godot/imported/fishing_rod.png-c7e08f3b00032da4fecf54017e8a1ed6.image"
+
+[deps]
+
+source_file="res://assets/icons/items/fishing_rod.png"
+dest_files=["res://.godot/imported/fishing_rod.png-c7e08f3b00032da4fecf54017e8a1ed6.image"]
+
+[params]
+

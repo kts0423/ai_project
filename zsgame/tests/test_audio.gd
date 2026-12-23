@@ -96,7 +96,7 @@ func test_landing_sound() -> void:
 
 func test_combat_and_zombie_sounds() -> void:
 	var z := spawner.spawn("walker", Vector3(0, 0, -1.2), 99)
-	z._face(z.global_position + Vector3(0, 0, -1))
+	z.face(z.global_position + Vector3(0, 0, -1))
 	await physics_frames(3)
 	var swing0 := _count("swing")
 	var flesh0 := _count("hit_flesh")
@@ -187,6 +187,26 @@ func test_ambient_follows_weather_and_night() -> void:
 	WorldTime.force_weather("clear")
 	Sfx.update_ambient(true)
 	assert_false(Sfx.ambient_state()["rain_playing"], "그치면 멈춤")
+
+
+## 재생 중인 플레이어의 음량을 직접 바꾸면 엔진이 꺼질 수 있어, 서서히 바뀌는 소리는 저마다의 버스로 조절한다.
+func test_fading_sounds_use_their_own_bus() -> void:
+	var seen := {}
+	for p: AudioStreamPlayer in [Sfx._wind, Sfx._rain, Sfx._waves, Sfx._river] + Music._players:
+		var i := AudioServer.get_bus_index(p.bus)
+		assert_false(seen.has(p.bus), "버스를 함께 쓰지 않음 %s" % p.bus)
+		seen[p.bus] = true
+		var up := "Ambient" if p.get_parent() == Sfx else "Music"
+		assert_eq(str(AudioServer.get_bus_send(i)), up, "설정 음량이 그대로 먹힘")
+		assert_gt(i, AudioServer.get_bus_index(up), "보내는 버스보다 뒤")
+	WorldTime.set_hour(12.0)
+	for w: String in ["clear", "storm"]:
+		WorldTime.force_weather(w)
+		Sfx.update_ambient(true)
+		assert_eq(Sfx._wind.volume_db, 0.0, "플레이어 음량은 그대로")
+		assert_almost(Sfx.level(Sfx._wind), float(Sfx.cfg["ambient"]["wind_db"][w]), 0.01, "버스 음량이 바뀜")
+	WorldTime.force_weather("clear")
+	Sfx.update_ambient(true)
 
 
 func test_volume_settings() -> void:

@@ -1,20 +1,13 @@
 {
-	"_comment": "마을 생존자(물물교환). characters: 모델(Quaternius Zombie Apocalypse Kit 사람 모델, CC0)·이름·키(m). weapon: 손에 남길 무기 메시 이름(나머지는 숨김). anims: 동작 → 모델 안 애니메이션 이름 후보. roles: 역할 이름·인사말·교환 목록(give를 주면 get을 받음, stock = 하루에 바꿔 주는 횟수, 매일 restock_hour시에 다시 채움). defense: 가까이 온 좀비를 권총으로 쏨(range m, damage, cooldown 초, noise = 총소리가 좀비를 부르는 반경 m). 좀비는 생존자를 공격하지 않는다. 배치 확률은 world.json terrain.roads.town.survivor.",
+	"_comment": "마을 생존자(물물교환). characters: 사람 모델(assets/models/people)·이름·키(m). weapon: 손에 드는 물건. anims: 동작 → 동작 이름. roles: 역할 이름·인사말·교환 목록(give를 주면 get을 받음, stock = 하루에 바꿔 주는 횟수, 매일 restock_hour시에 다시 채움). defense: 가까이 온 좀비를 권총으로 쏨(range m, damage, cooldown 초, noise = 총소리가 좀비를 부르는 반경 m). 좀비는 생존자를 공격하지 않는다. outpost_roles: 안전 거점(facilities.json vendors)에만 서는 상인, 형식은 roles와 같음. 배치 확률은 world.json terrain.roads.town.survivor.",
 	"characters": {
-		"lis": {"scene": "quaternius_survivors/Characters_Lis.gltf", "name": "리스", "height": 1.72},
-		"matt": {"scene": "quaternius_survivors/Characters_Matt.gltf", "name": "맷", "height": 1.8},
-		"sam": {"scene": "quaternius_survivors/Characters_Sam.gltf", "name": "샘", "height": 1.75},
-		"shaun": {"scene": "quaternius_survivors/Characters_Shaun.gltf", "name": "숀", "height": 1.8}
+		"lis": {"model": "lis", "name": "리스", "height": 1.72},
+		"matt": {"model": "matt", "name": "맷", "height": 1.8},
+		"sam": {"model": "sam", "name": "샘", "height": 1.75},
+		"shaun": {"model": "shaun", "name": "숀", "height": 1.8}
 	},
-	"weapon": "Pistol",
-	"yaw_deg": 180.0,
-	"anims": {
-		"idle": ["Idle_Gun", "Idle"],
-		"wave": ["Wave"],
-		"yes": ["Yes"],
-		"no": ["No"]
-	},
-	"loop": ["idle"],
+	"weapon": "pistol",
+	"anims": {"idle": "stand", "wave": "wave", "yes": "yes", "no": "no"},
 	"roles": {
 		"trader": {
 			"title": "상인",
@@ -24,7 +17,8 @@
 				{"give": {"scrap_metal": 4}, "get": {"water_bottle": 1}, "stock": 5},
 				{"give": {"cloth": 5}, "get": {"energy_bar": 1}, "stock": 4},
 				{"give": {"canned_food": 2}, "get": {"pistol_ammo": 6}, "stock": 3},
-				{"give": {"berries": 4}, "get": {"potato": 2}, "stock": 3}
+				{"give": {"berries": 4}, "get": {"potato": 2}, "stock": 3},
+				{"give": {"canned_food": 3}, "get": {"raincoat": 1}, "stock": 1}
 			]
 		},
 		"mechanic": {
@@ -34,11 +28,14 @@
 				{"give": {"scrap_metal": 6}, "get": {"metal_plate": 2}, "stock": 6},
 				{"give": {"metal_plate": 3}, "get": {"pistol_ammo": 10}, "stock": 4},
 				{"give": {"scrap_metal": 8}, "get": {"shotgun_shell": 4}, "stock": 3},
-				{"give": {"metal_plate": 12}, "get": {"shotgun": 1}, "stock": 1},
+				{"give": {"metal_plate": 30}, "get": {"shotgun": 1}, "stock": 1},
 				{"give": {"metal_plate": 4}, "get": {"radio_parts": 1}, "stock": 1},
 				{"give": {"metal_plate": 2}, "get": {"rifle_ammo": 5}, "stock": 3},
-				{"give": {"metal_plate": 15}, "get": {"rifle": 1}, "stock": 1},
-				{"give": {"scrap_metal": 5}, "get": {"repair_kit": 1}, "stock": 3}
+				{"give": {"metal_plate": 45}, "get": {"rifle": 1}, "stock": 1},
+				{"give": {"scrap_metal": 5}, "get": {"repair_kit": 1}, "stock": 3},
+				{"give": {"scrap_metal": 8}, "get": {"hard_hat": 1}, "stock": 1},
+				{"give": {"scrap_metal": 4}, "get": {"iron_arrow": 5}, "stock": 3},
+				{"give": {"rifle": 1, "metal_plate": 14}, "get": {"sniper_rifle": 1}, "stock": 1}
 			]
 		},
 		"medic": {
@@ -48,7 +45,52 @@
 				{"give": {"cloth": 4}, "get": {"bandage": 2}, "stock": 5},
 				{"give": {"canned_food": 2}, "get": {"painkillers": 1}, "stock": 4},
 				{"give": {"water_bottle": 2, "canned_food": 2}, "get": {"first_aid_kit": 1}, "stock": 2},
-				{"give": {"canned_food": 2, "cloth": 3}, "get": {"antibiotics": 1}, "stock": 2}
+				{"give": {"canned_food": 2, "cloth": 3}, "get": {"antibiotics": 1}, "stock": 2},
+				{"give": {"wood": 4, "cloth": 2}, "get": {"splint": 1}, "stock": 3}
+			]
+		}
+	},
+	"outpost_roles": {
+		"scrap_buyer": {
+			"title": "고물상",
+			"greeting": ["쓸모없어 보여도 내겐 다 돈이야. 고철로 쳐 줄게.", "총이든 천이든 가져와 봐. 값은 깎지 마."],
+			"offers": [
+				{"give": {"metal_plate": 10}, "get": {"scrap_metal": 8}, "stock": 5},
+				{"give": {"cloth": 10}, "get": {"scrap_metal": 6}, "stock": 4},
+				{"give": {"copper_wire": 3}, "get": {"scrap_metal": 8}, "stock": 4},
+				{"give": {"gunpowder": 10}, "get": {"scrap_metal": 8}, "stock": 4},
+				{"give": {"tissue_sample": 1}, "get": {"scrap_metal": 7}, "stock": 5},
+				{"give": {"canned_food": 3}, "get": {"scrap_metal": 6}, "stock": 3},
+				{"give": {"pistol": 1}, "get": {"scrap_metal": 16}, "stock": 2},
+				{"give": {"shotgun": 1}, "get": {"scrap_metal": 22}, "stock": 2},
+				{"give": {"smg": 1}, "get": {"scrap_metal": 28}, "stock": 2},
+				{"give": {"rifle": 1}, "get": {"scrap_metal": 36}, "stock": 2},
+				{"give": {"ballistic_vest": 1}, "get": {"scrap_metal": 24}, "stock": 1}
+			]
+		},
+		"arms_dealer": {
+			"title": "무기상",
+			"greeting": ["안에서는 쏘지 마. 경비들이 농담을 몰라.", "싸지는 않아도 제대로 나가는 총이야."],
+			"offers": [
+				{"give": {"scrap_metal": 110}, "get": {"pistol": 1}, "stock": 1},
+				{"give": {"scrap_metal": 170}, "get": {"shotgun": 1}, "stock": 1},
+				{"give": {"scrap_metal": 240}, "get": {"smg": 1}, "stock": 1},
+				{"give": {"scrap_metal": 320}, "get": {"rifle": 1}, "stock": 1},
+				{"give": {"scrap_metal": 130}, "get": {"combat_helmet": 1}, "stock": 1},
+				{"give": {"scrap_metal": 210}, "get": {"ballistic_vest": 1}, "stock": 1},
+				{"give": {"scrap_metal": 35}, "get": {"pipe_bomb": 1}, "stock": 3}
+			]
+		},
+		"cook": {
+			"title": "요리사",
+			"greeting": ["뜨거운 밥 먹어 본 게 언제야? 앉아.", "물은 끓인 거야. 배탈 걱정은 말고."],
+			"offers": [
+				{"give": {"scrap_metal": 8}, "get": {"canned_food": 2}, "stock": 6},
+				{"give": {"scrap_metal": 5}, "get": {"water_bottle": 1}, "stock": 8},
+				{"give": {"scrap_metal": 6}, "get": {"energy_bar": 1}, "stock": 6},
+				{"give": {"scrap_metal": 10}, "get": {"hot_canned_food": 2}, "stock": 4},
+				{"give": {"scrap_metal": 7}, "get": {"berry_jam": 1}, "stock": 4},
+				{"give": {"scrap_metal": 6}, "get": {"potato": 4}, "stock": 4}
 			]
 		}
 	},

@@ -15,25 +15,37 @@
 [ext_resource type="Script" path="res://game/npc/survivor_registry.gd" id="13_survivors"]
 [ext_resource type="Script" path="res://game/progress/endgame.gd" id="14_endgame"]
 [ext_resource type="Script" path="res://game/ui/ending_screen.gd" id="15_ending"]
-
-[sub_resource type="ProceduralSkyMaterial" id="Sky_mat"]
-sky_top_color = Color(0.16, 0.19, 0.24, 1)
-sky_horizon_color = Color(0.42, 0.42, 0.40, 1)
-ground_bottom_color = Color(0.10, 0.10, 0.10, 1)
-ground_horizon_color = Color(0.42, 0.42, 0.40, 1)
-sun_angle_max = 20.0
+[ext_resource type="Script" path="res://game/world/facility_system.gd" id="16_facilities"]
+[ext_resource type="Script" path="res://game/world/metro_system.gd" id="17_metro"]
+[ext_resource type="Script" path="res://game/scientists/scientist_system.gd" id="18_scientists"]
+[ext_resource type="Script" path="res://game/trade/safe_zone.gd" id="19_safe"]
+[ext_resource type="Script" path="res://game/animals/animal_system.gd" id="20_animals"]
+[ext_resource type="Script" path="res://game/world/place_system.gd" id="21_places"]
+[ext_resource type="Script" path="res://game/settlers/settler_system.gd" id="22_settlers"]
+[ext_resource type="Script" path="res://game/vehicles/vehicle_system.gd" id="23_vehicles"]
+[ext_resource type="Script" path="res://game/world/flotsam_system.gd" id="24_flotsam"]
 
 [sub_resource type="Sky" id="Sky_1"]
-sky_material = SubResource("Sky_mat")
+radiance_size = 2
 
 [sub_resource type="Environment" id="Env_1"]
 background_mode = 2
 sky = SubResource("Sky_1")
 ambient_light_source = 3
 ambient_light_energy = 0.6
-tonemap_mode = 2
+tonemap_mode = 3
+tonemap_white = 6.0
+ssao_radius = 1.4
+ssao_intensity = 1.6
+glow_intensity = 0.5
+glow_bloom = 0.03
+glow_hdr_threshold = 1.2
+adjustment_enabled = true
+adjustment_contrast = 1.06
+adjustment_saturation = 1.06
 fog_enabled = true
 fog_light_color = Color(0.45, 0.46, 0.46, 1)
+fog_sun_scatter = 0.12
 fog_density = 0.025
 fog_sky_affect = 0.6
 
@@ -58,6 +70,18 @@ environment_path = NodePath("../WorldEnvironment")
 [node name="Survivors" type="Node" parent="."]
 script = ExtResource("13_survivors")
 
+[node name="Facilities" type="Node" parent="."]
+script = ExtResource("16_facilities")
+
+[node name="Places" type="Node3D" parent="."]
+script = ExtResource("21_places")
+
+[node name="SafeZone" type="Node" parent="."]
+script = ExtResource("19_safe")
+
+[node name="Metro" type="Node3D" parent="."]
+script = ExtResource("17_metro")
+
 [node name="ChunkManager" type="Node3D" parent="."]
 script = ExtResource("4_chunks")
 
@@ -70,12 +94,28 @@ script = ExtResource("6_dyn")
 [node name="ZombieSpawner" type="Node3D" parent="."]
 script = ExtResource("5_spawner")
 max_alive = 10
+grows_by_day = true
+
+[node name="Scientists" type="Node3D" parent="."]
+script = ExtResource("18_scientists")
+
+[node name="Animals" type="Node3D" parent="."]
+script = ExtResource("20_animals")
 
 [node name="BuildingSystem" type="Node3D" parent="."]
 script = ExtResource("8_bsys")
 
 [node name="FactorySystem" type="Node3D" parent="."]
 script = ExtResource("9_fsys")
+
+[node name="Settlers" type="Node3D" parent="."]
+script = ExtResource("22_settlers")
+
+[node name="Vehicles" type="Node3D" parent="."]
+script = ExtResource("23_vehicles")
+
+[node name="Flotsam" type="Node3D" parent="."]
+script = ExtResource("24_flotsam")
 
 [node name="RaidDirector" type="Node" parent="."]
 script = ExtResource("10_raids")

@@ -64,6 +64,18 @@ func _validate(id: String, m: Dictionary) -> PackedStringArray:
 		for item: String in dd:
 			if not ItemDB.has_item(item) or float(dd[item]) <= 0.0:
 				e.append("%s: %s의 잘못된 아이템 %s" % [id, dict_key, item])
+	if m.has("battery"):
+		for k: String in ["capacity", "rate"]:
+			if float(m["battery"].get(k, 0.0)) <= 0.0:
+				e.append("%s: battery.%s는 0보다 커야 함" % [id, k])
+	if m.has("vein"):
+		for kind: String in m["vein"].get("kinds", {}):
+			if not ItemDB.has_item(str(m["vein"]["kinds"][kind])):
+				e.append("%s: vein의 잘못된 아이템 %s" % [id, m["vein"]["kinds"][kind]])
+	if m.has("next"):
+		for item: String in m["next"].get("cost", {}):
+			if not ItemDB.has_item(item):
+				e.append("%s: next의 잘못된 아이템 %s" % [id, item])
 	if m.has("produce") and not m.has("cycle"):
 		e.append("%s: produce에는 cycle 필요" % id)
 	if m.has("ammo") and not ItemDB.has_item(str(m["ammo"])):
@@ -83,6 +95,23 @@ func get_def(type: String) -> Dictionary:
 
 func machine_name(type: String) -> String:
 	return L.t(str(get_def(type).get("name", type)))
+
+
+## 작업대의 단계(1~3). 작업대가 아니면 0.
+func bench_level(type: String) -> int:
+	return int(get_def(type).get("workbench", 0))
+
+
+func top_bench() -> int:
+	var top := 0
+	for id: String in machines:
+		top = maxi(top, bench_level(id))
+	return top
+
+
+## 놓인 기계를 그 자리에서 다음 단계로 키울 때 {type, cost}. 없으면 {}.
+func next_stage(type: String) -> Dictionary:
+	return get_def(type).get("next", {})
 
 
 func size_of(type: String) -> Vector3:

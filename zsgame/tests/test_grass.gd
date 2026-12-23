@@ -1,7 +1,7 @@
 extends TestCase
 ## 풀 장식(v0.18): 덤불 메시, 배치(땅 높이·도로·부지·비탈), 가까운 청크만 만들기, 설정, 건축물 밑 숨기기.
 
-const X0 := Vector2i(0, 0)
+const X0 := Vector2i(IslandRoads.AXIS, 0)
 const C := Vector3(10.0, 0.0, 10.0)  # 시작 근처 평지(청크 (0,0))
 
 
@@ -51,14 +51,16 @@ func test_clump_mesh_is_light_and_rooted() -> void:
 	assert_eq(m.get_surface_count(), 1)
 	var a := m.surface_get_arrays(0)
 	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-	var col: PackedColorArray = a[Mesh.ARRAY_COLOR]
-	assert_eq(v.size(), Grass.BLADES * 3, "풀잎 하나 = 삼각형 하나")
-	for b in Grass.BLADES:
-		assert_almost(v[b * 3].y, 0.0, 0.0001, "뿌리는 땅(0)")
-		assert_almost(v[b * 3 + 1].y, 0.0, 0.0001)
-		assert_true(v[b * 3 + 2].y >= 0.3 and v[b * 3 + 2].y <= 0.6, "끝 높이 %.2f" % v[b * 3 + 2].y)
-		assert_lt(col[b * 3].r, col[b * 3 + 2].r, "뿌리가 끝보다 어두움")
-		assert_lt(Vector2(v[b * 3].x, v[b * 3].z).length(), 0.35, "덤불 반지름 안")
+	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+	var info: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2]
+	assert_eq(v.size(), Grass.CARDS * 6, "풀 카드 하나 = 삼각형 둘")
+	for i in v.size():
+		if info[i].y < 0.5:
+			assert_almost(v[i].y, 0.0, 0.0001, "뿌리는 땅(0)")
+			assert_almost(uv[i].y, 1.0, 0.0001, "그림 아래쪽이 뿌리")
+		else:
+			assert_true(v[i].y >= Grass.CARD_HEIGHT * 0.85 and v[i].y <= Grass.CARD_HEIGHT * 1.1, "끝 높이 %.2f" % v[i].y)
+		assert_lt(Vector2(v[i].x, v[i].z).length(), Grass.CARD_WIDTH * 0.7, "덤불 반지름 안")
 	assert_true(Grass.clump_mesh() == m, "모든 칸이 같은 메시를 씀")
 
 
@@ -83,7 +85,7 @@ func test_placement_is_deterministic_and_sits_on_ground_mesh() -> void:
 			for i in range(0, pos.size(), 7):
 				var p := pos[i]
 				var w := o + p
-				assert_almost(p.y + 0.02, _mesh_h(g, w.x, w.z), 0.01, "덤불 뿌리 = 화면 지면 높이")
+				assert_almost(p.y + Grass.SINK, _mesh_h(g, w.x, w.z), 0.01, "덤불 뿌리 = 화면 지면 높이")
 				assert_true(absf(p.x - center.x) <= Grass.TILE * 0.5 + 0.001 and absf(p.z - center.z) <= Grass.TILE * 0.5 + 0.001, "칸 안")
 				var xf := Grass.read_transform(buf, i)
 				assert_true((xf.origin + center).distance_to(p) < 0.001, "버퍼 위치 = 칸 기준 위치")
@@ -236,8 +238,8 @@ func test_tiles_are_multimesh_nodes_with_shared_mesh_and_shader() -> void:
 		assert_true(mmi.material_override == Grass.material(), "공유 풀 재질")
 		assert_eq((mmi.material_override as ShaderMaterial).shader, Grass.SHADER)
 		assert_eq(mmi.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "그림자 없음(성능)")
-		assert_almost(mmi.visibility_range_end, Grass.TILE_RANGE, 0.001, "먼 칸은 안 그림")
-		assert_gt(Grass.TILE_RANGE, Grass.FADE_END + Grass.TILE * 0.7, "칸 모서리 풀까지 다 줄어든 뒤 칸이 빠짐")
+		assert_almost(mmi.visibility_range_end, Grass.tile_range(int(Settings.get_value("grass"))), 0.001, "먼 칸은 안 그림")
+		assert_gt(Grass.tile_range(2), Grass.level_range(2) + Grass.TILE * 0.7, "칸 모서리 풀까지 다 줄어든 뒤 칸이 빠짐")
 		if _can_read_instance_data():
 			var buf: PackedFloat32Array = t["buffer"]
 			for i in range(0, int(t["count"]), 11):
@@ -279,11 +281,11 @@ func test_settings_off_low_normal() -> void:
 	cm.update_grass(C + Vector3(64, 0, 0))
 	var c2 := cm.gen.chunk_of(C + Vector3(64, 0, 0))
 	assert_eq((cm.chunks[c2] as TerrainChunk).grass_state, TerrainChunk.GRASS_NONE, "끄면 풀 작업 안 함")
-	Settings.set_value("grass", 2)
+	Settings.set_value("grass", 3)
 	for t: Dictionary in ch.grass_tiles:
 		assert_true((t["mmi"] as Node3D).visible)
-		assert_eq((t["mmi"] as MultiMeshInstance3D).multimesh.visible_instance_count, -1, "보통 = 전부")
-	# 섞인 순서: 앞쪽 45%가 칸 전체에 퍼져 있음(한쪽에 몰리지 않음)
+		assert_eq((t["mmi"] as MultiMeshInstance3D).multimesh.visible_instance_count, -1, "많이 = 전부")
+	# 섞인 순서: 앞쪽 절반이 칸 전체에 퍼져 있음(한쪽에 몰리지 않음)
 	var t0: Dictionary = ch.grass_tiles[0]
 	for t: Dictionary in ch.grass_tiles:
 		if int(t["count"]) > int(t0["count"]):
@@ -296,7 +298,7 @@ func test_settings_off_low_normal() -> void:
 		quads[(1 if pos[i].x > cen.x else 0) + (2 if pos[i].z > cen.z else 0)] += 1
 	for q: int in quads:
 		assert_gt(q, k * 0.12, "적게에서도 칸 네 귀퉁이에 고르게: %s" % [quads])
-	assert_eq(Settings._sanitize("grass", 7), 2)
+	assert_eq(Settings._sanitize("grass", 7), 3)
 	assert_eq(Settings._sanitize("grass", -3), 0)
 
 
@@ -347,7 +349,8 @@ func test_grass_hidden_under_structures_and_back_after_removal() -> void:
 			hidden_again += b
 	assert_eq(hidden_again, hidden, "다시 만든 풀도 토대 밑은 숨김")
 	# 2층 높이 상자는 풀을 가리지 않음
-	var high := [{"size": Vector3(3, 0.2, 3), "xform": Transform3D(Basis(), Vector3(C.x - o.x, h + 3.0, C.z - o.z)), "walkable": true}]
+	var slab := PieceShapes.box(Vector3(3, 0.2, 3), Vector3(C.x - o.x, h + 3.0, C.z - o.z))
+	var high := [{"verts": slab["verts"], "n": slab["n"], "walkable": true}]
 	ch.update_grass_cover(high)
 	var hidden_high := 0
 	for t: Dictionary in ch.grass_tiles:

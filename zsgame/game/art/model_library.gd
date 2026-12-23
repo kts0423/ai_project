@@ -11,7 +11,10 @@ static var load_errors: PackedStringArray = []
 static var _file_parts: Dictionary = {}  # 파일 -> Array[{mesh, xform}]
 static var _variants: Dictionary = {}  # "resources/tree" -> Array[Array[{mesh, xform}]]
 static var _palette_mats: Dictionary = {}  # 팩 이름 -> StandardMaterial3D
-static var _vc_mat: StandardMaterial3D = null
+const HELD_MODEL := "res://assets/models/held/%s.res"
+const MESH_PATH := "res://assets/models/%s.res"
+static var _view_mats: Dictionary = {}  # 원래 재질 -> 1인칭 화면용 재질
+const VIEW_CLIP_SCALE := 0.25
 
 
 static func _ensure() -> void:
@@ -36,32 +39,33 @@ static func palette_material(pack: String) -> StandardMaterial3D:
 	if path != "" and ResourceLoader.exists(path):
 		m = StandardMaterial3D.new()
 		m.albedo_texture = load(path)
-		m.roughness = 0.95
-		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS  # 색 칸 팔레트라 번지지 않게
+		m.roughness = 0.8
+		SurfaceMaterials.weather(m)
 	_palette_mats[pack] = m
 	return m
 
 
-## 정점 색 재질(모든 다시 칠한 모델이 하나를 공유).
-static func vertex_color_material() -> StandardMaterial3D:
-	if _vc_mat == null:
-		_vc_mat = StandardMaterial3D.new()
-		_vc_mat.vertex_color_use_as_albedo = true
-		_vc_mat.vertex_color_is_srgb = true  # 색 표는 sRGB(html) 값
-		_vc_mat.roughness = 0.95
-	return _vc_mat
-
-
-## 팩의 재질 이름 → 색 표(data/models.json "recolor"). 없으면 {}.
-static func recolor_map(pack: String) -> Dictionary:
-	_ensure()
-	return cfg.get("recolor", {}).get(pack, {})
+## 직접 만든 차량(tools/art/build_vehicles.py)의 재질: 구운 색(녹·때·그늘 포함) + 거칠기·금속 + 법선.
+static func vehicle_material(id: String) -> StandardMaterial3D:
+	var base := MODEL_DIR + "vehicles/" + id
+	if not ResourceLoader.exists(base + ".webp"):
+		return null
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load(base + ".webp")
+	var orm: Texture2D = load(base + "_orm.webp")
+	m.roughness_texture = orm
+	m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+	m.metallic = 1.0
+	m.metallic_texture = orm
+	m.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
+	m.normal_enabled = true
+	m.normal_texture = load(base + "_n.webp")
+	return m
 
 
 ## glb 하나의 메시 조각들 [{mesh, xform, material}]. 없거나 못 읽으면 [].
 ## 메시는 복사하지 않고 원본을 공유한다(실행 중 메시를 읽거나 복사하면 Vulkan에서 GPU 읽기 대기로 수백 ms씩 멈춤).
-## material: 팔레트 팩은 공유 팔레트 재질, recolor 팩은 정점 색 재질(가져올 때 tools/import/recolor_post_import.gd가 색을 구움),
-## 그 밖은 null(모델 자체 재질). 쓰는 쪽은 material_override로 입힌다.
+## material: 팔레트 팩은 공유 팔레트 재질, 그 밖은 null(모델 자체 재질). 쓰는 쪽은 material_override로 입힌다.
 static func file_parts(file: String) -> Array:
 	if _file_parts.has(file):
 		return _file_parts[file]
@@ -71,9 +75,7 @@ static func file_parts(file: String) -> Array:
 	if scene != null:
 		var root := scene.instantiate()
 		var pack := file.get_slice("/", 0)
-		var mat: Material = palette_material(pack)
-		if mat == null and not recolor_map(pack).is_empty():
-			mat = vertex_color_material()
+		var mat: Material = vehicle_material(file.get_file().get_basename()) if pack == "vehicles" else palette_material(pack)
 		_collect(root, Transform3D.IDENTITY, parts, mat, true)
 		root.free()
 	_file_parts[file] = parts
@@ -96,7 +98,16 @@ static func build(spec: Dictionary) -> Array:
 	for p: Dictionary in spec.get("parts", []):
 		var rot: Array = p.get("rot_deg", [0, 0, 0])
 		var pos: Array = p.get("pos", [0, 0, 0])
-		var local := Transform3D(Basis.from_euler(Vector3(deg_to_rad(rot[0]), deg_to_rad(rot[1]), deg_to_rad(rot[2]))), Vector3(pos[0], pos[1], pos[2]))
+		var local := Transform3D(Basis.from_euler(Vector3(deg_to_rad(rot[0]), deg_to_rad(rot[1]), deg_to_rad(rot[2]))) * Basis.from_scale(_part_scale(p.get("scale", 1.0))), Vector3(pos[0], pos[1], pos[2]))
+		if p.has("primitive"):  # 기본 도형으로 만든 조각(관물대·금고 등)
+			for fp: Dictionary in primitive_parts(p["primitive"]):
+				raw.append({"mesh": fp["mesh"], "xform": local * fp["xform"], "material": fp["material"]})
+			continue
+		if p.has("mesh"):  # 직접 만든 메시(스캔 소품 props/…, 손에 드는 물건 held/…). 재질은 메시에 들어 있다
+			var mesh_path := MESH_PATH % str(p["mesh"])
+			if ResourceLoader.exists(mesh_path):
+				raw.append({"mesh": load(mesh_path), "xform": local, "material": null})
+			continue
 		for fp: Dictionary in file_parts(str(p.get("file", ""))):
 			raw.append({"mesh": fp["mesh"], "xform": local * fp["xform"], "material": fp["material"]})
 	if raw.is_empty():
@@ -123,6 +134,11 @@ static func build(spec: Dictionary) -> Array:
 	return out
 
 
+## 조각 크기 배율: 숫자 하나거나 [x, y, z].
+static func _part_scale(v: Variant) -> Vector3:
+	return _vec(v) if v is Array else Vector3.ONE * float(v)
+
+
 static func parts_aabb(parts: Array) -> AABB:
 	var box := AABB()
 	var first := true
@@ -141,11 +157,21 @@ static func resource_variants(kind: String) -> Array:
 		return _variants[key]
 	var out: Array = []
 	for spec: Dictionary in cfg.get("resources", {}).get(kind, []):
-		var parts := build(spec)
+		var parts := TreeMesh.parts(spec) if spec.has("tree") else OreMesh.rock_parts(spec) if spec.has("rock") else build(spec)
 		if not parts.is_empty():
 			out.append(parts)
 	_variants[key] = out
 	return out
+
+
+## 나무 모양 후보 vi를 멀리서 대신 그리는 그림 카드 메시. 나무가 아니면 null.
+static func resource_far(kind: String, vi: int) -> ArrayMesh:
+	var key := "far/%s/%d" % [kind, vi]
+	if not _variants.has(key):
+		var specs: Array = cfg.get("resources", {}).get(kind, [])
+		var tall: bool = kind == "tree" and vi < specs.size() and (specs[vi] as Dictionary).has("tree")
+		_variants[key] = [TreeMesh.far_mesh(vi, TreeMesh.far_side(resource_variants(kind)[vi]))] if tall else [null]
+	return _variants[key][0]
 
 
 ## 손에 든 물건 모델(조각 배열). 없으면 [].
@@ -154,10 +180,16 @@ static func held_parts(item_id: String) -> Array:
 	var key := "held/" + item_id
 	if not _variants.has(key):
 		var spec: Dictionary = cfg.get("held", {}).get(item_id, {})
-		if spec.has("primitive"):
+		if bool(spec.get("bow", false)):
+			_variants[key] = BowView.parts()
+		elif spec.has("model"):
+			_variants[key] = [{"mesh": load(HELD_MODEL % spec["model"]), "xform": Transform3D.IDENTITY, "material": null}]
+		elif spec.has("primitive"):
 			_variants[key] = primitive_parts(spec["primitive"])
 		else:
 			_variants[key] = build(spec) if not spec.is_empty() else []
+		if spec.has("extra"):  # 모델에 덧붙인 조각(조준경 등). 크기를 맞춘 뒤의 자리
+			_variants[key].append_array(primitive_parts(spec["extra"]))
 	return _variants[key]
 
 
@@ -171,33 +203,134 @@ static func machine_parts(type: String) -> Array:
 	return _variants[key]
 
 
-## 모델 파일이 없는 손 무기(쇠파이프·나무 몽둥이)용 단순 원기둥 {shape, top_radius, bottom_radius, height, color, metallic}.
-## 다른 손 모델처럼 앞(-Z)으로 뻗고 가운데가 원점이다(top 쪽이 앞).
-static func primitive_parts(p: Dictionary) -> Array:
-	if str(p.get("shape", "")) != "cylinder":
-		return []
-	var m := CylinderMesh.new()
-	m.top_radius = float(p.get("top_radius", 0.03))
-	m.bottom_radius = float(p.get("bottom_radius", m.top_radius))
-	m.height = float(p.get("height", 0.8))
-	m.radial_segments = 8  # 기본값(64)은 삼각형이 너무 많다
-	m.rings = 1
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color.from_string(str(p.get("color", "#808080")), Color.GRAY)
-	mat.metallic = float(p.get("metallic", 0.0))
-	mat.roughness = float(p.get("roughness", 0.8))
-	return [{"mesh": m, "xform": Transform3D(Basis(Vector3.RIGHT, -PI / 2), Vector3.ZERO), "material": mat}]
+## 모델 파일이 없는 손 물건용 단순 도형. 하나(Dictionary)면 앞(-Z)으로 뻗은 원기둥(top 쪽이 앞),
+## 목록이면 도형마다 pos·rot_deg로 놓는다. 모르는 모양이 있으면 [].
+static func primitive_parts(p: Variant) -> Array:
+	var out: Array = []
+	for d: Dictionary in (p if p is Array else [p]):
+		var mesh := _primitive_mesh(d)
+		if mesh == null:
+			return []
+		var color := Color.from_string(str(d.get("color", "#808080")), Color.GRAY)
+		var mat: StandardMaterial3D
+		if d.has("surface"):  # 벽·바닥과 같은 사진 재질(data/materials.json)에 색을 곱함
+			mat = SurfaceMaterials.get_material(str(d["surface"]), 0.0, color if d.has("color") else Color.WHITE)
+		elif d.has("glow"):
+			mat = StandardMaterial3D.new()
+			mat.albedo_color = color
+			mat.emission_enabled = true
+			mat.emission = color
+			mat.emission_energy_multiplier = float(d["glow"])
+		else:
+			mat = SurfaceMaterials.coated(str(d.get("coat", "paint")), color, float(d.get("metallic", 0.0)), float(d.get("roughness", 0.8)))
+		var rot := _vec(d["rot_deg"]) * (PI / 180.0) if p is Array and d.has("rot_deg") else (Vector3.ZERO if p is Array else Vector3(-PI / 2, 0, 0))
+		out.append({"mesh": mesh, "xform": Transform3D(Basis.from_euler(rot), _vec(d.get("pos"))), "material": mat})
+	return out
 
 
-## 손에 든 물건의 화면 자세(카메라 기준 WeaponView 변환). 설정에 view가 없으면 null(기본 자세).
-static func held_view(item_id: String) -> Variant:
+static func _primitive_mesh(d: Dictionary) -> Mesh:
+	match str(d.get("shape", "")):
+		"cylinder":
+			var m := CylinderMesh.new()
+			m.top_radius = float(d.get("top_radius", 0.03))
+			m.bottom_radius = float(d.get("bottom_radius", m.top_radius))
+			m.height = float(d.get("height", 0.8))
+			m.radial_segments = int(d.get("segments", 8 if m.height > 0.5 else 12))  # 기본값(64)은 삼각형이 너무 많다
+			m.rings = 1
+			return m
+		"box":
+			var b := BoxMesh.new()
+			b.size = _vec(d.get("size"))
+			return b
+	return null
+
+
+## 손에 든 물건의 화면 자세(카메라 기준 WeaponView 변환). view의 pos = 물건 원점 위치, grip_at = 쥔 곳(held.grip)의 위치.
+## view가 없으면 근접 무기 기본 자세(models.json hands.view).
+## 겨눌 때 자세가 따로 있는 물건(활)은 pose = "aim".
+static func held_view(item_id: String, pose := "view") -> Transform3D:
 	_ensure()
-	var v: Dictionary = cfg.get("held", {}).get(item_id, {}).get("view", {})
-	if v.is_empty():
-		return null
-	var rot: Array = v.get("rot_deg", [0, 0, 0])
-	var pos: Array = v.get("pos", [0, 0, 0])
-	return Transform3D(Basis.from_euler(Vector3(deg_to_rad(rot[0]), deg_to_rad(rot[1]), deg_to_rad(rot[2]))), Vector3(pos[0], pos[1], pos[2]))
+	var spec: Dictionary = cfg.get("held", {}).get(item_id, {})
+	var v: Dictionary = spec.get(pose, spec.get("view", cfg.get("hands", {}).get("view", {})))
+	var t := Transform3D(Basis.from_euler(_vec(v.get("rot_deg")) * (PI / 180.0)), Vector3.ZERO)
+	if v.has("grip_at"):
+		t.origin = _vec(v["grip_at"]) - t.basis * _vec(spec.get("grip"))
+	else:
+		t.origin = _vec(v.get("pos"))
+	return t
+
+
+const SIGHT_GAP := 0.012  # 겨눌 때 총 윗면이 화면 가운데보다 이만큼 아래에 온다
+const SIGHT_FORWARD := 0.04
+
+
+## 겨눈 자세. "aim"이 없는 총은 총 윗면이 화면 가운데 바로 아래에 곧게 오게 한다.
+static func held_aim(item_id: String) -> Transform3D:
+	_ensure()
+	if cfg.get("held", {}).get(item_id, {}).has("aim") or ItemDB.get_gun(item_id).is_empty():
+		return held_view(item_id, "aim")
+	var parts := held_parts(item_id)
+	if parts.is_empty():
+		return held_view(item_id)
+	var box := parts_aabb(parts)
+	return Transform3D(Basis.IDENTITY, Vector3(-box.get_center().x, -box.end.y - SIGHT_GAP, held_view(item_id).origin.z + SIGHT_FORWARD))
+
+
+## 쥐는 손 {"right"/"left": {pose, at, thumb, elbow}}(at·thumb·elbow는 Vector3, pose는 ArmMesh의 자세 이름). at·thumb는 든 물건 기준(맨손이면 카메라 기준), elbow는 카메라 기준.
+static func held_hands(item_id: String) -> Dictionary:
+	_ensure()
+	var spec: Dictionary = cfg.get("hands", {}).get("fists", {})
+	if not item_id.is_empty():
+		var held: Dictionary = cfg.get("held", {}).get(item_id, {})
+		spec = held.get("hands", {"right": {"at": held.get("grip", [0, 0, 0])}})
+	var out := {}
+	for side: String in ["right", "left"]:
+		if spec.has(side):
+			out[side] = _hand(side, spec[side])
+	return out
+
+
+## 재장전 때 탄창을 잡는 왼손. 설정이 없으면 원래 잡던 자리.
+static func held_magazine_hand(item_id: String) -> Dictionary:
+	_ensure()
+	var spec: Dictionary = cfg.get("held", {}).get(item_id, {}).get("hands", {})
+	return _hand("left", spec.get("magazine", spec.get("left", {})))
+
+
+static func _hand(side: String, spec: Dictionary) -> Dictionary:
+	var elbows: Dictionary = cfg.get("hands", {}).get("elbow", {})
+	return {"pose": str(spec.get("pose", "grip")), "at": _vec(spec.get("at")), "thumb": _vec(spec.get("thumb", [0, 0, -1])).normalized(), "elbow": _vec(spec.get("elbow", elbows.get(side, [0, -1, 1])))}
+
+
+## 손을 물건(카메라 기준 변환 held)에 쥐인 팔 변환. 팔 모델 좌표: 원점 = 쥔 곳, +Y = 엄지 쪽, +Z = 팔꿈치 쪽.
+## 물건이 어떻게 돌아도 손은 자루를 축으로만 돌아 elbow(카메라 기준 방향)에 팔꿈치를 가장 가깝게 둔다.
+static func arm_transform(hand: Dictionary, held: Transform3D, elbow: Vector3) -> Transform3D:
+	var y := (held.basis * (hand["thumb"] as Vector3)).normalized()
+	var z := (elbow - y * elbow.dot(y)).normalized()
+	return Transform3D(Basis(y.cross(z), y, z), held * (hand["at"] as Vector3))
+
+
+## 휘두르는 방식(ViewModel.SWINGS의 이름).
+static func held_swing(item_id: String) -> String:
+	_ensure()
+	return str(cfg.get("held", {}).get(item_id, {}).get("swing", "chop"))
+
+
+static func _vec(v: Variant) -> Vector3:
+	return Vector3(v[0], v[1], v[2]) if v is Array and (v as Array).size() == 3 else Vector3.ZERO
+
+
+## 1인칭 화면용 재질(손·든 물건): 깊이를 앞으로 당겨 벽에 바짝 붙어도 벽 속으로 파묻히지 않는다. 원래 재질마다 하나를 공유.
+static func view_material(source: Material) -> Material:
+	var base := source as BaseMaterial3D
+	if base == null:
+		return source
+	if not _view_mats.has(base):
+		var m: BaseMaterial3D = base.duplicate()
+		m.use_z_clip_scale = true
+		m.z_clip_scale = VIEW_CLIP_SCALE
+		_view_mats[base] = m
+	return _view_mats[base]
 
 
 ## 총구 위치(WeaponView 기준). 설정 muzzle = 모델 상자 안 비율 [왼→오른쪽, 아래→위, 앞→뒤], 없으면 [0.5, 0.8, 0](앞 끝 위쪽).
@@ -286,6 +419,8 @@ static func darkened_parts(parts: Array, amount: float) -> Array:
 	for p: Dictionary in parts:
 		var q := p.duplicate()
 		var src := p.get("material") as StandardMaterial3D
+		if src == null and (p["mesh"] as Mesh).get_surface_count() == 1:
+			src = (p["mesh"] as Mesh).surface_get_material(0) as StandardMaterial3D  # 스캔 소품은 재질이 메시에 있다
 		if src != null:
 			var k := "%d|%.2f" % [src.get_instance_id(), amount]
 			if not _dark_mats.has(k):
@@ -321,55 +456,59 @@ static func validate() -> PackedStringArray:
 				if spec.has("primitive") and primitive_parts(spec["primitive"]).is_empty():
 					out.append("%s/%s: 모르는 기본 모양" % [group, key])
 				for p: Dictionary in spec.get("parts", []):
+					if p.has("primitive"):
+						if primitive_parts(p["primitive"]).is_empty():
+							out.append("%s/%s: 모르는 기본 모양" % [group, key])
+						continue
+					if p.has("mesh"):
+						if not ResourceLoader.exists(MESH_PATH % str(p["mesh"])):
+							out.append("%s/%s: 메시 파일 없음 %s" % [group, key, p["mesh"]])
+						continue
 					var file := str(p.get("file", ""))
 					if file_parts(file).is_empty():
 						out.append("%s/%s: 모델을 읽을 수 없음 %s" % [group, key, file])
-	for pack: String in cfg.get("recolor", {}):
-		for mat_name: String in cfg["recolor"][pack]:
-			if not Color.html_is_valid(str(cfg["recolor"][pack][mat_name])):
-				out.append("recolor/%s/%s: 색이 아님" % [pack, mat_name])
 	var z: Dictionary = cfg.get("zombie", {})
 	for key: String in z.get("models", {}):
-		var f := str(z["models"][key].get("scene", ""))
-		if not ResourceLoader.exists(MODEL_DIR + f):
-			out.append("zombie/models/%s: 파일 없음 %s" % [key, f])
+		if not People.exists(key):
+			out.append("zombie/models/%s: 파일 없음" % key)
 	for t: String in z.get("types", {}):
 		var td: Dictionary = z["types"][t]
-		if not z.get("models", {}).has(str(td.get("model", ""))):
-			out.append("zombie/types/%s: 모델 설정 없음 %s" % [t, td.get("model", "")])
+		if (td.get("models", []) as Array).is_empty():
+			out.append("zombie/types/%s: 모델 없음" % t)
+		for key: Variant in td.get("models", []):
+			if not z.get("models", {}).has(key):
+				out.append("zombie/types/%s: 모델 설정 없음 %s" % [t, key])
 		if not Color.html_is_valid(str(td.get("tint", "#ffffff"))):
 			out.append("zombie/types/%s: 색이 아님" % t)
-		var tex := str(td.get("texture", ""))
-		if tex != "" and not ResourceLoader.exists(MODEL_DIR + tex):
-			out.append("zombie/types/%s: 텍스처 없음 %s" % [t, tex])
+		for a: Dictionary in td.get("attach", []):
+			if not Color.html_is_valid(str(a.get("color", "#ffffff"))) or not (a.has("size") or a.has("radius")):
+				out.append("zombie/types/%s: attach 모양·색이 잘못됨" % t)
 	return out
 
 
-# --- 좀비(뼈대 애니메이션) ---
-# data/models.json "zombie": models(모델 파일·높이), types(좀비 종류 → 모델·색), anims(동작 → 모델 안 애니메이션 이름 후보), loop(반복 동작)
-
-static var _zombie_mats: Dictionary = {}
-static var _zombie_scenes: Dictionary = {}  # 모델 키 -> PackedScene. 계속 들고 있어야 좀비가 모두 사라져도 다시 읽지 않는다(애니메이션 반복 설정도 유지).
-
+# --- 좀비 ---
+# data/models.json "zombie": models(사람 모델·키·걸음 기준 속도), types(좀비 종류 → 모델 후보·장식), anims(동작 → 동작 이름)
 
 static func zombie_spec() -> Dictionary:
 	_ensure()
 	return cfg.get("zombie", {})
 
 
-## 좀비 종류가 쓰는 모델 설정 {key, scene, height, tint}. 없으면 {}.
-static func zombie_model_spec(type_id: String) -> Dictionary:
-	var spec := zombie_spec()
-	var types: Dictionary = spec.get("types", {})
-	var t: Dictionary = types.get(type_id, types.get("default", {}))
-	var key := str(t.get("model", ""))
-	var m: Dictionary = spec.get("models", {}).get(key, {})
-	if m.is_empty() or not ResourceLoader.exists(MODEL_DIR + str(m.get("scene", ""))):
+## 좀비 종류가 쓰는 모델 이름들(여럿이면 좀비마다 다르게 고른다).
+static func zombie_models(type_id: String) -> Array:
+	return zombie_spec().get("types", {}).get(type_id, {}).get("models", [])
+
+
+## 모델 설정 {key, height, walk_ref, …}. variant = zombie_models의 번호(넘으면 돌아감). 없으면 {}.
+static func zombie_model_spec(type_id: String, variant := 0) -> Dictionary:
+	var keys := zombie_models(type_id)
+	if keys.is_empty():
 		return {}
-	var out := m.duplicate()
+	var key := str(keys[posmod(variant, keys.size())])
+	if not People.exists(key):
+		return {}
+	var out: Dictionary = (zombie_spec().get("models", {}).get(key, {}) as Dictionary).duplicate()
 	out["key"] = key
-	out["tint"] = str(t.get("tint", "#ffffff"))
-	out["texture"] = str(t.get("texture", ""))
 	return out
 
 
@@ -379,137 +518,169 @@ static func has_zombie_model(type_id := "walker") -> bool:
 
 ## 좀비 모델 파일을 미리 읽어 둔다(게임 시작 때). 이미 읽었으면 아무것도 안 한다.
 static func preload_zombie_models() -> void:
-	var models: Dictionary = zombie_spec().get("models", {})
-	for key: String in models:
-		var f := MODEL_DIR + str(models[key].get("scene", ""))
-		if not _zombie_scenes.has(key) and ResourceLoader.exists(f):
-			_zombie_scenes[key] = load(f)
+	for key: String in zombie_spec().get("models", {}):
+		People.preload_model(key)
 
 
-## 좀비 모델 하나를 만든다: {root, mesh, skeleton, player, anims(동작 → 애니메이션 이름)}. 모델이 없으면 {}.
-## 애니메이션은 모델 파일에 든 것을 그대로 쓴다(같은 모델끼리 공유). 진행은 수동(Zombie가 거리별 빈도로 advance).
-static func make_zombie_model(type_id: String) -> Dictionary:
-	var ms := zombie_model_spec(type_id)
+## 좀비 모델 하나: People.make의 결과 + {anims(동작 → 동작 이름), model}. 모델이 없으면 {}.
+static func make_zombie_model(type_id: String, variant := 0) -> Dictionary:
+	var ms := zombie_model_spec(type_id, variant)
 	if ms.is_empty():
 		return {}
-	var spec := zombie_spec()
-	var key := str(ms["key"])
-	if not _zombie_scenes.has(key):
-		_zombie_scenes[key] = load(MODEL_DIR + str(ms["scene"]))
-	var inst: Node3D = (_zombie_scenes[key] as PackedScene).instantiate()
-	var skel := inst.find_child("Skeleton3D", true, false) as Skeleton3D
-	var ap := inst.find_child("AnimationPlayer", true, false) as AnimationPlayer
-	var mesh: MeshInstance3D = null
-	for n in inst.find_children("*", "MeshInstance3D", true, false):
-		mesh = n
-		break
-	if skel == null or mesh == null or ap == null:
-		inst.free()
-		return {}
-	# 반복 동작 설정(애니메이션 리소스는 같은 모델의 모든 인스턴스가 공유한다. 값만 바꾸므로 매번 해도 싸다)
-	var loops: Array = spec.get("loop", [])
-	for an in ap.get_animation_list():
-		ap.get_animation(an).loop_mode = Animation.LOOP_LINEAR if loops.has(_action_of(an, spec)) else Animation.LOOP_NONE
-	var wrapper := Node3D.new()
-	wrapper.name = "Model"
-	var s := float(ms.get("height", 1.75)) / maxf(mesh.mesh.get_aabb().size.y, 0.01)
-	wrapper.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(float(spec.get("yaw_deg", 180.0)))).scaled(Vector3.ONE * s), Vector3.ZERO)
-	wrapper.add_child(inst)
-	ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-	mesh.visibility_range_end = 110.0
-	mesh.lod_bias = float(spec.get("lod_bias", 1.0))
-	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # 그림자는 Zombie가 가까울 때만 켠다(그림자 그리기는 LOD가 잘 안 내려가 삼각형이 많다)
-	var names := {}
-	var candidates: Dictionary = spec.get("anims", {})
-	for action: String in candidates:
-		for an in candidates[action]:
-			if ap.has_animation(str(an)):
-				names[action] = str(an)
-				break
-	return {"root": wrapper, "mesh": mesh, "skeleton": skel, "player": ap, "anims": names, "model": key}
+	var m := People.make(str(ms["key"]), float(ms.get("height", 1.8)))
+	var names: Dictionary = (zombie_spec().get("anims", {}) as Dictionary).duplicate()
+	names.merge(ms.get("anims", {}), true)
+	m["anims"] = names
+	m["model"] = ms["key"]
+	(m["mesh"] as MeshInstance3D).lod_bias = float(zombie_spec().get("lod_bias", 1.0))
+	return m
 
 
-static var _survivor_scenes: Dictionary = {}  # 생존자 모델 id -> PackedScene
+## 좀비 종류의 장식(data/models.json zombie.types.*.attach: 고름 주머니·빛나는 눈 등)을 뼈에 붙인다. 붙인 노드들.
+## 위치·크기는 메시 원본 자세에서 잰 값이다(발이 원점, 앞 = -Z, 키 = 모델 height, m). 뼈 하나·재질 하나마다 메시 하나로 합친다.
+static func attach_zombie_parts(type_id: String, model_root: Node3D, mesh: MeshInstance3D, skel: Skeleton3D) -> Array[Node3D]:
+	return _attach_parts(type_id, zombie_spec().get("types", {}).get(type_id, {}).get("attach", []), model_root, mesh, skel)
+
+
+static func _attach_parts(type_id: String, specs: Array, model_root: Node3D, mesh: MeshInstance3D, skel: Skeleton3D) -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	if specs.is_empty():
+		return out
+	var body_to_mesh := _transform_between(model_root, mesh).affine_inverse()
+	var groups := {}  # "뼈|색|빛" -> 장식 설정들
+	for a: Dictionary in specs:
+		var key := "%s|%s|%s" % [a["bone"], a.get("color", ""), a.get("glow", 0.0)]
+		if not groups.has(key):
+			groups[key] = []
+		groups[key].append(a)
+	for key: String in groups:
+		var first: Dictionary = groups[key][0]
+		# 메시 원본 자세 → 뼈 공간. 뼈대의 쉬는 자세는 메시 원본 자세와 달라서 스킨에 적힌 값을 써야 몸에 붙는다
+		var to_bone: Variant = _bind_pose(mesh.skin, skel, str(first["bone"]))
+		if to_bone == null:
+			push_error("ModelLibrary: %s에 없는 뼈 %s" % [type_id, first["bone"]])
+			continue
+		var node := BoneAttachment3D.new()
+		node.bone_name = str(first["bone"])
+		skel.add_child(node)
+		var mi := MeshInstance3D.new()
+		mi.mesh = _attach_mesh(type_id + "|" + key, groups[key], to_bone * body_to_mesh)
+		mi.material_override = _attach_material(first)
+		mi.visibility_range_end = 60.0
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.add_child(mi)
+		out.append(node)
+	return out
+
+
+static func _bind_pose(skin: Skin, skel: Skeleton3D, bone: String) -> Variant:
+	for i in skin.get_bind_count():
+		var bone_name := skin.get_bind_name(i)
+		if String(bone_name) == bone or (bone_name.is_empty() and skin.get_bind_bone(i) == skel.find_bone(bone)):
+			return skin.get_bind_pose(i)
+	return null
+
+
+static var _attach_meshes: Dictionary = {}
+static var _attach_mats: Dictionary = {}
+
+
+static func _attach_mesh(key: String, specs: Array, to_bone: Transform3D) -> Mesh:
+	if _attach_meshes.has(key):
+		return _attach_meshes[key]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for a: Dictionary in specs:
+		var shape: PrimitiveMesh
+		if a.has("radius"):
+			var s := SphereMesh.new()
+			s.radius = float(a["radius"])
+			s.height = s.radius * 2.0
+			s.radial_segments = 14 if a.has("scale") else 10
+			s.rings = 7 if a.has("scale") else 5
+			shape = s
+		else:
+			var b := BoxMesh.new()
+			b.size = Vector3(a["size"][0], a["size"][1], a["size"][2])
+			shape = b
+		var rot: Array = a.get("rot_deg", [0, 0, 0])
+		var pos: Array = a.get("pos", [0, 0, 0])
+		var basis := Basis.from_euler(Vector3(deg_to_rad(rot[0]), deg_to_rad(rot[1]), deg_to_rad(rot[2])))
+		if a.has("scale"):  # 납작한 공(철모)
+			basis = basis.scaled_local(Vector3(a["scale"][0], a["scale"][1], a["scale"][2]))
+		st.append_from(shape, 0, to_bone * Transform3D(basis, Vector3(pos[0], pos[1], pos[2])))
+	_attach_meshes[key] = st.commit()
+	return _attach_meshes[key]
+
+
+static func _attach_material(a: Dictionary) -> StandardMaterial3D:
+	var glow := float(a.get("glow", 0.0))
+	var key := "%s|%s" % [a.get("color", "#ffffff"), glow]
+	if not _attach_mats.has(key):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color.html(str(a.get("color", "#ffffff")))
+		m.metallic = float(a.get("metallic", 0.0))
+		m.roughness = float(a.get("roughness", 0.8))
+		if glow > 0.0:
+			m.emission_enabled = true
+			m.emission = m.albedo_color
+			m.emission_energy_multiplier = glow
+		_attach_mats[key] = m
+	return _attach_mats[key]
+
+
+## 좀비 몸 공간(root의 부모)에서 본 node의 변환. 트리에 들어 있지 않아도 된다.
+static func _transform_between(root: Node3D, node: Node3D) -> Transform3D:
+	var t := Transform3D.IDENTITY
+	var n: Node = node
+	while n != null:
+		if n is Node3D:
+			t = (n as Node3D).transform * t
+		if n == root:
+			break
+		n = n.get_parent()
+	return t
 
 
 static func preload_survivor_models() -> void:
 	for id: String in SurvivorDB.characters():
-		var f := MODEL_DIR + str(SurvivorDB.character(id).get("scene", ""))
-		if not _survivor_scenes.has(id) and ResourceLoader.exists(f):
-			_survivor_scenes[id] = load(f)
+		People.preload_model(str(SurvivorDB.character(id).get("model", "")))
 
 
-## 생존자 모델 하나: {root, mesh, skeleton, player, anims, weapon}. 손 무기는 data의 weapon 하나만 남긴다. 없으면 {}.
+## 생존자 모델 하나: People.make의 결과 + {anims, weapon}. 손에는 data의 weapon을 든다. 없으면 {}.
 ## 애니메이션 진행은 수동(Survivor가 가까울 때만 advance).
 static func make_survivor_model(character: String) -> Dictionary:
 	var ch := SurvivorDB.character(character)
-	if ch.is_empty():
+	var m := People.make(str(ch.get("model", "")), float(ch.get("height", 1.8)))
+	if m.is_empty():
 		return {}
-	if not _survivor_scenes.has(character):
-		var f := MODEL_DIR + str(ch.get("scene", ""))
-		if not ResourceLoader.exists(f):
-			return {}
-		_survivor_scenes[character] = load(f)
-	var inst: Node3D = (_survivor_scenes[character] as PackedScene).instantiate()
-	var skel := inst.find_child("Skeleton3D", true, false) as Skeleton3D
-	var ap := inst.find_child("AnimationPlayer", true, false) as AnimationPlayer
-	var body: MeshInstance3D = null
-	var weapon: MeshInstance3D = null
-	var keep := str(SurvivorDB.value("weapon", "Pistol"))
-	for n in inst.find_children("*", "MeshInstance3D", true, false):
-		var mi := n as MeshInstance3D
-		if mi.skin != null or mi.get_parent() is Skeleton3D:
-			body = mi
-		elif mi.name == keep:
-			weapon = mi
-		else:
-			mi.visible = false
-		mi.visibility_range_end = 110.0
-	if skel == null or body == null or ap == null:
-		inst.free()
-		return {}
-	var loops: Array = SurvivorDB.value("loop", [])
-	var candidates: Dictionary = SurvivorDB.value("anims", {})
-	var names := {}
-	for action: String in candidates:
-		for an in candidates[action]:
-			if ap.has_animation(str(an)):
-				names[action] = str(an)
-				ap.get_animation(str(an)).loop_mode = Animation.LOOP_LINEAR if loops.has(action) else Animation.LOOP_NONE
-				break
-	var wrapper := Node3D.new()
-	wrapper.name = "Model"
-	var s := float(ch.get("height", 1.75)) / maxf(body.get_aabb().size.y, 0.01)
-	wrapper.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(float(SurvivorDB.value("yaw_deg", 180.0)))).scaled(Vector3.ONE * s), Vector3.ZERO)
-	wrapper.add_child(inst)
-	ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-	return {"root": wrapper, "mesh": body, "skeleton": skel, "player": ap, "anims": names, "weapon": weapon}
-
-
-## 애니메이션 이름이 어떤 동작(idle, walk, run...)의 후보인지. 없으면 "".
-static func _action_of(anim_name: String, spec: Dictionary) -> String:
-	var candidates: Dictionary = spec.get("anims", {})
-	for action: String in candidates:
-		if (candidates[action] as Array).has(anim_name):
-			return action
-	return ""
-
-
-## 좀비 종류의 몸 재질: 모델 원래 텍스처 × 종류 색(tint), 빛남(glow). 같은 조합은 공유.
-static func zombie_material(type_id: String, source: Material, glow: Color) -> StandardMaterial3D:
-	var ms := zombie_model_spec(type_id)
-	var key := "%s|%s|%s|%s" % [ms.get("key", ""), ms.get("tint", ""), ms.get("texture", ""), glow.to_html()]
-	if _zombie_mats.has(key):
-		return _zombie_mats[key]
-	var m: StandardMaterial3D = (source as StandardMaterial3D).duplicate() if source is StandardMaterial3D else StandardMaterial3D.new()
-	m.albedo_color = Color.html(str(ms.get("tint", "#ffffff")))
-	var tex := str(ms.get("texture", ""))
-	if tex != "" and ResourceLoader.exists(MODEL_DIR + tex):
-		m.albedo_texture = load(MODEL_DIR + tex)
-	m.roughness = 0.9
-	m.metallic = 0.0
-	if glow.a > 0.0:
-		m.emission_enabled = true
-		m.emission = glow
-	_zombie_mats[key] = m
+	m["anims"] = SurvivorDB.value("anims", {})
+	m["weapon"] = People.give(m["skeleton"], str(SurvivorDB.value("weapon", "pistol")), "pistol")
 	return m
+
+
+## 무장 과학자 모델 하나(형식은 생존자와 같다). 총에 따라 긴 총 자세나 권총 자세를 쓴다.
+static func make_scientist_model(type_id: String) -> Dictionary:
+	var t := ScientistDB.get_type(type_id)
+	var m := People.make(str(t.get("model", "")), float(ScientistDB.cfg()["model"]["height"]))
+	if m.is_empty():
+		return {}
+	var hold := str(t["gun"].get("hold", "rifle"))
+	var names := {}
+	var anims: Dictionary = ScientistDB.cfg()["model"]["anims"]
+	for action: String in anims:
+		names[action] = str(anims[action]).replace("{hold}", hold)
+	m["anims"] = names
+	m["weapon"] = People.give(m["skeleton"], str(t["gun"]["model"]), hold)
+	_attach_parts("scientist/" + type_id, t.get("attach", []), m["root"], m["mesh"], m["skeleton"])
+	return m
+
+
+static func preload_scientist_models() -> void:
+	for id: String in ScientistDB.types():
+		People.preload_model(str(ScientistDB.get_type(id).get("model", "")))
+
+
+## 좀비 종류의 몸 재질(빛남 glow). 같은 조합은 공유.
+static func zombie_material(type_id: String, model: String, glow: Color) -> StandardMaterial3D:
+	return People.material(model, Color.html(str(zombie_spec().get("types", {}).get(type_id, {}).get("tint", "#ffffff"))), glow)

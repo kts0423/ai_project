@@ -3,7 +3,7 @@ extends TestCase
 ## 문구 찾는 규칙은 tools/i18n/extract.py와 같다(개발자용 경고·검사 함수·자체 점검 문구는 뺌).
 
 const PO := "res://locale/en.po"
-const SKIP_FUNCS := ["validate", "_validate", "load_from_file", "load_from_dict"]
+const SKIP_FUNCS := ["validate", "_validate", "load_from_file", "load_from_dict", "josa"]
 ## 영어 화면에서도 일부러 한국어로 두는 글자(언어 고르기 항목)
 const ALLOWED_HANGUL := ["한국어", "(언어)"]
 
@@ -289,7 +289,7 @@ func test_english_game_screens_have_no_hangul() -> void:
 	var texts: PackedStringArray = []
 	_texts(hud, texts)
 	assert_true(hud.get_help_text().begins_with("WASD move"), hud.get_help_text())
-	assert_true(hud.get_objective_text().begins_with("Goal 1/9: Gather 5 wood"), hud.get_objective_text())
+	assert_true(hud.get_objective_text().begins_with("First day 1/10: Gather 5 wood"), hud.get_objective_text())
 	assert_true(hud.get_objective_text().contains("press E"), "키 자리표시 채움: " + hud.get_objective_text())
 	# 인벤토리·제작·연구
 	player.inventory.add_item("wood", 12)
@@ -301,7 +301,7 @@ func test_english_game_screens_have_no_hangul() -> void:
 	hud.set_inventory_open(false)
 	hud.set_crafting_open(true)
 	_texts(hud, texts)
-	assert_true(hud.get_research_lines()[0].begins_with("Fire — "), hud.get_research_lines()[0])
+	assert_true(hud.get_research_lines()[0].contains("] Fire  ← "), hud.get_research_lines()[0])
 	hud.set_crafting_open(false)
 	# 기계 창(모닥불·발전기·보관함)
 	for spec: Array in [["campfire", Vector3(-3, 0, 9)], ["generator", Vector3(3, 0, 9)], ["storage", Vector3(0, 0, 7)]]:
@@ -315,6 +315,14 @@ func test_english_game_screens_have_no_hangul() -> void:
 	texts.append_array(player.build.status_lines())
 	player.build.category = 1
 	texts.append_array(player.build.status_lines())
+	player.build.open_menu()
+	_texts(player.build.menu, texts)
+	for c in 2:
+		player.build.set_category(c)
+		player.build.open_menu()
+		for i in player.build.menu.items.size():
+			player.build.menu.point_at(i)
+			texts.append(player.build.menu.center_text())
 	player.build.set_active(false)
 	# 알림: 재료 부족·작업대 없음·먼 곳·사용·장착
 	GameCommands.request_craft(player, "first_aid_kit")
@@ -390,7 +398,7 @@ func test_menus_switch_language_live() -> void:
 	_texts(hud, texts)
 	var bad := _hangul_lines(texts)
 	assert_true(bad.is_empty(), "바꾼 뒤 남은 한글 %d줄:\n%s" % [bad.size(), "\n".join(bad.slice(0, 15))])
-	assert_true(texts.has("Resume") and texts.has("Key bindings") and texts.has("New game") and texts.has("Health"), "영어로 바뀜")
+	assert_true(texts.has("Resume") and texts.has("Key bindings") and texts.has("New game") and hud._bleed_label.text == "Bleeding (needs a bandage)", "영어로 바뀜")
 	assert_eq(lang.get_item_text(lang.selected), "English")
 	pause.close()
 	settings.visible = false
@@ -399,7 +407,16 @@ func test_menus_switch_language_live() -> void:
 	texts.clear()
 	_texts(menu, texts)
 	_texts(hud, texts)
-	assert_true(texts.has("새 게임") and texts.has("체력"), "한국어로 되돌아옴")
+	assert_true(texts.has("새 게임") and hud._bleed_label.text == "출혈 중 (붕대 필요)", "한국어로 되돌아옴")
 	assert_true(hud.get_help_text().begins_with("WASD 이동"), hud.get_help_text())
 	pause.queue_free()
 	menu.queue_free()
+
+
+func test_josa_follows_the_last_letter() -> void:
+	assert_eq(L.josa("돌 사각 토대(으)로 강화"), "돌 사각 토대로 강화")
+	assert_eq(L.josa("돌 벽(으)로 강화"), "돌 벽으로 강화")
+	assert_eq(L.josa("창틀(으)로 강화"), "창틀로 강화", "ㄹ 받침")
+	assert_eq(L.josa("건축 망치이(가) 없습니다"), "건축 망치가 없습니다")
+	assert_eq(L.josa("생존자 한솔을(를) 만났습니다"), "생존자 한솔을 만났습니다")
+	assert_eq(L.josa("Bat이(가) 부서졌습니다"), "Bat이(가) 부서졌습니다", "한글이 아니면 그대로")

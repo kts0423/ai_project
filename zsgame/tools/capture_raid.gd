@@ -19,7 +19,7 @@ func _ready() -> void:
 			out_dir = arg.substr(6)
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	WorldTime.time_scale = 0.0
-	WorldTime.day = 3
+	WorldTime.day = 5
 	WorldTime.set_hour(16.5)
 	WorldTime.force_weather("clear")
 	world = load("res://game/world/open_world.tscn").instantiate()
@@ -94,7 +94,7 @@ func _ready() -> void:
 	player.global_position = Vector3(10, 0.1, 0)
 	var s := sp.spawn("screamer", Vector3(10, 0.1, -12), 902)
 	s.hunting = true
-	s._face(player.global_position)
+	s.face(player.global_position)
 	s.think_left = 0.0
 	_look_at(s.global_position + Vector3(0, 1.0, 0), 0.0)
 	await _physics(10)

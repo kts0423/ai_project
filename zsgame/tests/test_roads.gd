@@ -1,5 +1,5 @@
 extends TestCase
-## 도로망·마을·버려진 차량(v0.15).
+## 도로망·마을·버려진 차량(v0.15). 격자 도로(월드 판 2, 예전 저장)를 시험한다. 섬 도로는 test_island.gd.
 
 var cfg: Dictionary
 var bcfg: Dictionary
@@ -13,7 +13,7 @@ const Z0 := Vector2i(1, 0)  # 서쪽 Z 도로
 func before_each() -> void:
 	cfg = DataFiles.load_dict("res://data/world.json")["terrain"]
 	bcfg = DataFiles.load_dict("res://data/buildings.json")
-	g = TerrainGen.new(cfg)
+	g = TerrainGen.new(cfg, {}, 2)
 	rn = g.roads
 
 
@@ -38,7 +38,7 @@ func _first_town() -> Dictionary:
 
 
 func test_roads_deterministic_and_anchored() -> void:
-	var g2 := TerrainGen.new(cfg)
+	var g2 := TerrainGen.new(cfg, {}, 2)
 	for t in [-500.0, -37.5, 0.0, 123.0, 900.0]:
 		assert_eq(rn.center(X0, t), g2.roads.center(X0, t), "같은 시드 = 같은 도로")
 	var ax: Array = cfg["roads"]["anchor_x_road"]
@@ -283,7 +283,7 @@ func test_vehicles_on_roads_spaced_and_lootable_data() -> void:
 		assert_true(LootDB.has_container(kind), "차량 종류 %s는 파밍 상자" % kind)
 		var nr := rn.nearest(rn.roads_near(p.x, p.z, p.x, p.z, 10.0), p.x, p.z)
 		assert_lt(nr["d"], rn.half_width + 0.5, "차량이 도로 위 (%.1f, %.1f)" % [p.x, p.z])
-		assert_almost(p.y, g.height(p.x, p.z) + RoadMesh.lift(g, nr["road"]) * (1.0 if nr["d"] <= rn.half_width else 0.0), 0.02, "차량이 도로 면에 놓임")
+		assert_almost(p.y, g.height(p.x, p.z) + rn.lift(nr["road"]) * (1.0 if nr["d"] <= rn.half_width else 0.0), 0.02, "차량이 도로 면에 놓임")
 		var up: Vector3 = (all[i][2] as Transform3D).basis.y
 		assert_gt(up.normalized().y, 0.85, "차량이 도로 기울기만큼만 기울어짐")
 		for j in range(i + 1, all.size()):
@@ -330,8 +330,14 @@ func test_town_assets_recorded_and_loadable() -> void:
 			continue
 		files += 1
 		assert_true(ledger.contains(f.get_basename() + " ") or ledger.contains(f.get_basename() + " .gltf"), "장부에 %s" % f)
-	assert_eq(files, 21, "마을·차량 모델 21개")
-	assert_true(ledger.contains("zombie_atlas_muted.png") and ledger.contains("asphalt_01_diff_1k.jpg") and ledger.contains("bookcaseOpen.glb"), "장부에 팔레트·아스팔트·선반")
+	assert_eq(files, 7, "마을 소품 모델 7개")
+	for id: String in ["car_pickup", "car_truck", "army_truck", "army_pickup"]:
+		assert_true(ledger.contains(id), "장부에 %s" % id)
+		var parts := ModelLibrary.container_parts(id, LootDB.container_def(id)["size"])
+		assert_true(parts.size() == 1 and parts[0]["material"] != null, "%s: 메시 하나와 구운 재질" % id)
+		var size: Vector3 = LootDB.container_def(id)["size"]
+		assert_true((ModelLibrary.parts_aabb(parts).size - size).length() < 0.2, "%s: 모델과 충돌 상자 크기가 같음" % id)
+	assert_true(ledger.contains("zombie_atlas_muted.png") and ledger.contains("asphalt_01_diff_1k.jpg"), "장부에 팔레트·아스팔트")
 	for model: String in ModelLibrary.cfg.get("props", {}):
 		if not model.begins_with("_"):
 			assert_false(ModelLibrary.prop_parts(model).is_empty(), "소품 모델 %s 읽힘" % model)
@@ -350,6 +356,7 @@ func test_town_assets_recorded_and_loadable() -> void:
 func _load_first_town() -> Dictionary:
 	var cm := ChunkManager.new()
 	add_child(cm)
+	cm.rebuild_world(2)
 	var town := cm.gen.town(X0, 0)
 	var v: Dictionary = town["vehicles"][0]
 	var vp: Vector2 = v["pos"]
@@ -502,9 +509,9 @@ func test_vehicle_blocks_zombie_paths() -> void:
 func test_old_save_keeps_old_world_without_roads() -> void:
 	var cm := ChunkManager.new()
 	add_child(cm)
+	cm.rebuild_world(2)
 	cm.load_around_now(Vector3(170, 0, -62), 0)
-	assert_eq(cm.gen.world_version, TerrainGen.LATEST_WORLD)
-	assert_eq(int(cm.save_state()["world"]), TerrainGen.LATEST_WORLD, "새 저장에 월드 판 기록")
+	assert_eq(int(cm.save_state()["world"]), 2, "저장에 월드 판 기록")
 	var mid := cm.gen.roads.point(X0, 170.0)
 	var with_road := cm.gen.height(mid.x, mid.y)
 	# v0.14 저장: "world" 없음
@@ -518,14 +525,15 @@ func test_old_save_keeps_old_world_without_roads() -> void:
 	var ch: TerrainChunk = cm.chunks[cm.gen.chunk_of(Vector3(mid.x, 0, mid.y))]
 	assert_true(ch.road_mesh == null and ch.vehicles.is_empty(), "예전 판 청크에는 도로·차량 없음")
 	assert_eq(int(cm.save_state()["world"]), 1, "다시 저장해도 예전 판 유지")
-	cm.load_state({"seed": cm.gen.seed_value, "states": {}, "world": TerrainGen.LATEST_WORLD})
-	assert_eq(cm.gen.world_version, TerrainGen.LATEST_WORLD)
+	cm.load_state({"seed": cm.gen.seed_value, "states": {}, "world": 2})
+	assert_eq(cm.gen.world_version, 2)
 	assert_almost(cm.gen.height(mid.x, mid.y), with_road, 0.0001, "새 판으로 돌아오면 도로")
 
 
 func test_more_zombies_in_town() -> void:
 	var cm := ChunkManager.new()
 	add_child(cm)
+	cm.rebuild_world(2)
 	var p: Player = load(TestHelpers.PLAYER_SCENE).instantiate()
 	p.use_device_input = false
 	p.position = Vector3(0, 0.3, 0)
@@ -541,6 +549,29 @@ func test_more_zombies_in_town() -> void:
 	var mul := float(cfg["roads"]["town"]["zombie_multiplier"])
 	assert_eq(sp.town_multiplier(), mul, "마을 안 배율")
 	assert_eq(sp.current_max(), int(round(base * mul)), "마을 안 좀비 최대 수")
+	# 쓰러뜨린 만큼 한동안 덜 생긴다(마을처럼 몰린 곳에서만)
+	sp.grows_by_day = true
+	WorldTime.day = 12
+	var full := sp.current_max()
+	var calm: Dictionary = DataFiles.load_dict(RaidDirector.PATH)["wandering"]["calm"]
+	var here := p.global_position
+	for i in 4:
+		sp.spawn("walker", here + Vector3(30 + i * 2, 0, 0)).take_damage(1000.0)
+	var guard := sp.spawn("walker", here + Vector3(40, 0, 4))
+	guard.post = "x#0"
+	guard.take_damage(1000.0)
+	sp._tick_calm(here, 0.0)
+	sp._tick_calm(here, 0.0)
+	assert_almost(sp.calmed, 4.0, 0.1, "자리를 지키던 좀비는 세지 않고, 두 번 세지 않음")
+	assert_eq(sp.current_max(), full - 4)
+	sp._tick_calm(here, float(calm["refill_sec"]) * 2.0)
+	assert_almost(sp.calmed, 2.0, 0.1, "시간이 지나면 돌아옴")
+	sp.calmed = 100.0
+	assert_eq(sp.current_max(), int(round(full * float(calm["least"]))), "아주 비지는 않음")
+	p.global_position = Vector3(0, 0.3, 0)
+	assert_eq(sp.current_max(), 10, "들판에서는 줄지 않음")
+	sp._tick_calm(here + Vector3(500, 0, 0), 0.0)
+	assert_eq(sp.calmed, 0.0, "멀리 가면 풀림")
 
 
 func test_town_chunk_build_time() -> void:

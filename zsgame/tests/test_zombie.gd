@@ -18,9 +18,9 @@ func before_each() -> void:
 func _spawn(type_id: String, pos: Vector3, face_player := true) -> Zombie:
 	var z := spawner.spawn(type_id, pos, 777)
 	if face_player:
-		z._face(player.global_position)
+		z.face(player.global_position)
 	else:
-		z._face(z.global_position + (z.global_position - player.global_position))
+		z.face(z.global_position + (z.global_position - player.global_position))
 	return z
 
 

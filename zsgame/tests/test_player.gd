@@ -25,7 +25,7 @@ func test_walk_forward() -> void:
 	player.move_input = Vector2(0, 1)
 	await physics_frames(60)
 	var d := player.global_position - start
-	assert_lt(d.z, -3.5, "1초 동안 앞(-Z)으로 3.5m 이상")
+	assert_lt(d.z, -player.walk_speed * 0.85, "1초 동안 앞(-Z)으로 걸음")
 	assert_almost(d.x, 0.0, 0.05, "옆으로 새지 않음")
 	assert_almost(_hspeed(), player.walk_speed, 0.1, "걷기 속도 도달")
 
@@ -64,7 +64,7 @@ func test_turn_changes_direction() -> void:
 	player.move_input = Vector2(0, 1)
 	await physics_frames(60)
 	var d := player.global_position - start
-	assert_lt(d.x, -3.5, "왼쪽으로 90도 돈 뒤 앞 = -X")
+	assert_lt(d.x, -player.walk_speed * 0.85, "왼쪽으로 90도 돈 뒤 앞 = -X")
 	assert_almost(d.z, 0.0, 0.05)
 
 
@@ -161,7 +161,7 @@ func test_server_rejects_far_pickup() -> void:
 func test_partial_pickup_when_nearly_full() -> void:
 	for i in player.inventory.slot_count - 1:
 		player.inventory.add_item("pipe", 1)
-	player.inventory.add_item("wood", 48)
+	player.inventory.add_item("wood", ItemDB.get_max_stack("wood") - 2)
 	var pk := TestHelpers.make_pickup(arena, "t5", "wood", 5, Vector3(0, 1.6, -1.5))
 	await physics_frames(1)
 	assert_eq(GameCommands.request_pickup(player, pk), 2)

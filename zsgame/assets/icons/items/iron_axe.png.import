@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://3c8w1st8h7wg"
+path="res://.godot/imported/iron_axe.png-c28394061a4d666d28e811d9f8d6f4c5.image"
+
+[deps]
+
+source_file="res://assets/icons/items/iron_axe.png"
+dest_files=["res://.godot/imported/iron_axe.png-c28394061a4d666d28e811d9f8d6f4c5.image"]
+
+[params]
+

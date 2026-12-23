@@ -36,6 +36,7 @@ func load_from_dict(d: Dictionary) -> bool:
 			"cost": CraftingDB._int_map(raw.get("cost")),
 			"requires": PackedStringArray(raw.get("requires", [])),
 			"start": bool(raw.get("start", false)),
+			"bench": maxi(1, int(raw.get("bench", 1))),
 			"unlocks": {},
 		}
 		var u: Dictionary = raw.get("unlocks", {}) if raw.get("unlocks") is Dictionary else {}
@@ -52,6 +53,8 @@ func load_from_dict(d: Dictionary) -> bool:
 		for r: String in techs[id]["requires"]:
 			if not techs.has(r):
 				load_errors.append("%s: 없는 선행 기술 %s" % [id, r])
+			elif techs[r]["bench"] > techs[id]["bench"]:
+				load_errors.append("%s: 선행 기술 %s가 더 높은 작업대를 요구" % [id, r])
 	for e in load_errors:
 		push_warning(e)
 	return load_errors.is_empty()
@@ -74,6 +77,11 @@ func unlocked_by(kind: String, id: String) -> String:
 	return str(_unlocked_by.get(kind + "/" + id, ""))
 
 
+## 이 기술을 연구하는 데 필요한 작업대 단계(1~3).
+func bench_of(id: String) -> int:
+	return int(techs[id]["bench"]) if techs.has(id) else 1
+
+
 func start_techs() -> PackedStringArray:
 	var out: PackedStringArray = []
 	for id in order:
@@ -85,6 +93,9 @@ func start_techs() -> PackedStringArray:
 ## 데이터 점검: 가리키는 것이 실제로 있는가, 게임의 제작법·부품·기계·강화 등급이 모두 어떤 기술에 들어 있는가.
 func validate() -> PackedStringArray:
 	var out := load_errors.duplicate()
+	for id in order:
+		if techs[id]["bench"] > MachineDB.top_bench():
+			out.append("%s: 없는 작업대 단계 %d" % [id, techs[id]["bench"]])
 	for id in order:
 		var u: Dictionary = techs[id]["unlocks"]
 		for r: String in u["recipes"]:
@@ -103,7 +114,7 @@ func validate() -> PackedStringArray:
 			if not ItemDB.has_item(item):
 				out.append("%s: 없는 재료 %s" % [id, item])
 	for r: String in CraftingDB._all_order:
-		if unlocked_by("recipes", r).is_empty():
+		if unlocked_by("recipes", r).is_empty() and not BlueprintDB.has(r):
 			out.append("어느 기술에도 없는 제작법 %s" % r)
 	for p: String in StructureDB.menu:
 		if unlocked_by("pieces", p).is_empty():

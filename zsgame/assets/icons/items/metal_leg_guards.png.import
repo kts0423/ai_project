@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://cv010e5tm4hdb"
+path="res://.godot/imported/metal_leg_guards.png-0a5f2fb22942f9a0fbf7386ffd6ee178.image"
+
+[deps]
+
+source_file="res://assets/icons/items/metal_leg_guards.png"
+dest_files=["res://.godot/imported/metal_leg_guards.png-0a5f2fb22942f9a0fbf7386ffd6ee178.image"]
+
+[params]
+

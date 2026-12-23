@@ -12,6 +12,7 @@ signal contents_changed(c: LootContainer)
 var searched := false
 var items: Array = []  # [{"item": id, "qty": n}]
 var size := Vector3.ONE
+var gone := false  # 고쳐서 타고 간 차의 빈자리(숨김)
 var _mesh: MeshInstance3D  # 모델이 없을 때의 상자 도형
 var _model_meshes: Array[MeshInstance3D] = []  # 모델 조각(data/models.json containers)
 var _pending_state: Dictionary = {}
@@ -54,6 +55,20 @@ func _ready() -> void:
 		load_state(_pending_state)
 		_pending_state = {}
 	_update_look()
+	if gone:
+		set_gone(true)
+
+
+## 고쳐서 타고 갔거나(true), 그 전의 저장을 불러와 다시 버려져 있음(false).
+func set_gone(on: bool) -> void:
+	gone = on
+	visible = not on
+	collision_layer = 0 if on else 1 | 2
+
+
+## 다 뒤진 뒤에는 부품을 달아 고칠 수 있는 차인가.
+func is_fixable() -> bool:
+	return is_empty_looted() and VehicleDB.has(kind)
 
 
 ## 상자(충돌 상자) 위에서 p에 가장 가까운 점. 큰 상자(차량)는 가운데가 멀어도 옆에 서면 손이 닿는다.
@@ -73,17 +88,22 @@ func is_empty_looted() -> bool:
 
 
 func can_interact() -> bool:
-	return not is_empty_looted()
+	return not gone and (not is_empty_looted() or is_fixable())
 
 
 func get_interaction_prompt() -> String:
 	if not searched:
 		return L.t("[E] %s 뒤지기") % display_name()
+	if is_fixable():
+		return L.t("[E] %s 고치기: %s") % [display_name(), VehicleDB.missing_text(kind, VehicleDB.found_parts(kind, loot_seed))]
 	return L.t("[E] %s: 남은 물건 %d종 챙기기") % [display_name(), items.size()]
 
 
 func interact(player: Node) -> void:
-	GameCommands.request_loot(player, self)
+	if is_fixable():
+		GameCommands.request_fix_wreck(player, self)
+	else:
+		GameCommands.request_loot(player, self)
 
 
 ## 처음 뒤질 때 한 번만 내용물을 정한다.

@@ -1,0 +1,43 @@
+{
+	"_comment": "낚시. 시간은 초, 거리는 m. cast.range = 던지는 거리, depth = 이보다 얕으면 못 낚음. wait = 입질까지 [빠름, 느림](미끼 speed가 클수록 빨라짐), bite = 입질 뒤 챌 수 있는 시간. reel: 감는 빠르기 speed, 감는 동안 줄이 팽팽해지는 빠르기 strain(+ 물고기 힘 × pull), 놓으면 느슨해지는 빠르기 ease, 물고기가 날뛰는 때 surge(배수), 끌려가는 빠르기 run, 풀린 줄이 max_line을 넘으면 놓침. water: 강 river·얕은 바다 coast·deep_from보다 깊은 바다 deep. catch: weight = 잡힐 비율, power = 물고기 힘(0이면 물건), bait = 이 미끼일 때 weight에 곱함",
+	"rod": "fishing_rod",
+	"cast": {"range": [3.0, 14.0], "depth": 0.6, "leash": 26.0, "sec": 0.7},
+	"deep_from": 9.0,
+	"wait": [6.0, 17.0],
+	"bite": 1.5,
+	"faster": {"dawn_hours": [4.5, 8.0], "dusk_hours": [17.0, 20.5], "twilight": 1.35, "rain": 1.25, "chum": 1.0},
+	"reel": {"speed": 2.1, "strain": 0.3, "pull": 0.62, "ease": 0.75, "surge": 1.7, "surge_every": [1.6, 3.6], "surge_sec": [0.5, 1.1], "run": 1.5, "max_line": 30.0, "land": 1.6, "start": 0.2},
+	"bait_order": ["", "berries", "raw_meat", "small_fish"],
+	"baits": {
+		"": {"speed": 0.75},
+		"berries": {"speed": 1.15},
+		"raw_meat": {"speed": 1.4},
+		"small_fish": {"speed": 1.3}
+	},
+	"catch": {
+		"river": [
+			{"item": "small_fish", "n": 1, "weight": 42, "power": 0.15, "bait": {"berries": 1.3, "small_fish": 0.3}},
+			{"item": "trout", "n": 1, "weight": 30, "power": 0.45, "bait": {"berries": 1.2, "raw_meat": 1.6, "small_fish": 2.2}},
+			{"item": "wood", "n": 5, "weight": 7, "power": 0},
+			{"item": "cloth", "n": 2, "weight": 6, "power": 0},
+			{"item": "scrap_metal", "n": 3, "weight": 8, "power": 0},
+			{"item": "bottle_letter", "n": 1, "weight": 2, "power": 0}
+		],
+		"coast": [
+			{"item": "small_fish", "n": 2, "weight": 38, "power": 0.2, "bait": {"berries": 1.3, "small_fish": 0.3}},
+			{"item": "mackerel", "n": 1, "weight": 32, "power": 0.45, "bait": {"raw_meat": 1.7, "small_fish": 2.0}},
+			{"item": "wood", "n": 5, "weight": 7, "power": 0},
+			{"item": "cloth", "n": 2, "weight": 6, "power": 0},
+			{"item": "scrap_metal", "n": 4, "weight": 7, "power": 0},
+			{"item": "bottle_letter", "n": 1, "weight": 4, "power": 0}
+		],
+		"deep": [
+			{"item": "small_fish", "n": 2, "weight": 14, "power": 0.2, "bait": {"small_fish": 0.2}},
+			{"item": "mackerel", "n": 2, "weight": 42, "power": 0.5, "bait": {"raw_meat": 1.4}},
+			{"item": "amberjack", "n": 1, "weight": 14, "power": 0.9, "bait": {"raw_meat": 1.8, "small_fish": 3.5}},
+			{"item": "scrap_metal", "n": 6, "weight": 5, "power": 0},
+			{"item": "gear", "n": 1, "weight": 3, "power": 0},
+			{"item": "bottle_letter", "n": 1, "weight": 5, "power": 0}
+		]
+	}
+}

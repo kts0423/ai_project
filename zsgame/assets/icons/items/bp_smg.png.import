@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://ci2xu62gjv4qi"
+path="res://.godot/imported/bp_smg.png-e5da1748bdc77e733f6a92befe7e5da5.image"
+
+[deps]
+
+source_file="res://assets/icons/items/bp_smg.png"
+dest_files=["res://.godot/imported/bp_smg.png-e5da1748bdc77e733f6a92befe7e5da5.image"]
+
+[params]
+

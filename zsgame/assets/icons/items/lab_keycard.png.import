@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://d4njf8rod7tgp"
+path="res://.godot/imported/lab_keycard.png-4db1282207beb88bc7c8242f09e72380.image"
+
+[deps]
+
+source_file="res://assets/icons/items/lab_keycard.png"
+dest_files=["res://.godot/imported/lab_keycard.png-4db1282207beb88bc7c8242f09e72380.image"]
+
+[params]
+

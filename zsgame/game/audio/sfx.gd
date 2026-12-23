@@ -26,6 +26,8 @@ var _next_ui := 0
 var _rng := RandomNumberGenerator.new()
 var _wind: AudioStreamPlayer
 var _rain: AudioStreamPlayer
+var _waves: AudioStreamPlayer
+var _river: AudioStreamPlayer
 var _hurt_left := 0.0
 var _sheltered := false
 
@@ -52,8 +54,11 @@ func _ready() -> void:
 		_ui_pool.append(u)
 	_wind = _make_ambient("wind")
 	_rain = _make_ambient("rain")
+	_waves = _make_ambient("waves")
+	_river = _make_ambient("river")
 	EventBus.zombie_killed.connect(func(_t: String, pos: Vector3) -> void: play("zombie_death", pos))
-	EventBus.zombie_screamed.connect(func(pos: Vector3, _c: int, _s: Node) -> void: play("scream", pos))
+	EventBus.zombie_screamed.connect(func(pos: Vector3, _c: int, source: Node) -> void:
+		play("boss_roar" if source is Zombie and (source as Zombie).is_boss() else "scream", pos))
 	EventBus.player_damaged.connect(_on_player_damaged)
 	EventBus.player_died.connect(func() -> void: play_ui("player_death"))
 	EventBus.item_picked_up.connect(func(_i: String, _q: int) -> void: play_ui("pickup"))
@@ -100,6 +105,11 @@ func _pick(id: String) -> AudioStream:
 	if list.is_empty():
 		return null
 	return list[_rng.randi() % list.size()]
+
+
+## 스스로 재생할 곳(차 엔진)에 줄 소리.
+func stream_of(id: String) -> AudioStream:
+	return _pick(id)
 
 
 func _count(id: String, dict: Dictionary) -> void:
@@ -193,6 +203,8 @@ func shutdown() -> void:
 		u.stop()
 	_wind.stop()
 	_rain.stop()
+	_waves.stop()
+	_river.stop()
 	Music.shutdown()
 
 
@@ -207,9 +219,8 @@ func quit_game(code := 0) -> void:
 
 func _make_ambient(id: String) -> AudioStreamPlayer:
 	var a := AudioStreamPlayer.new()
-	a.bus = "Ambient"
+	give_own_bus(a, "Ambient " + id, "Ambient")
 	a.stream = _pick(id)
-	a.volume_db = -80.0
 	add_child(a)
 	return a
 
@@ -232,24 +243,59 @@ func update_ambient(instant := false) -> void:
 		_sheltered = pl.is_sheltered()
 	if _sheltered and rain_db > -80.0:
 		rain_db += float(amb.get("sheltered_db", -8.0))
+	if pl is Player and pl.is_inside_tree() and (pl as Player).is_underground():  # 바깥 바람·비 소리는 지하까지 안 들린다
+		rain_db = -80.0
+		wind_db = -80.0
 	_set_ambient(_wind, wind_db if enabled else -80.0, instant)
 	_set_ambient(_rain, rain_db if enabled else -80.0, instant)
+	# 바닷가 파도·강물 소리: 가까울수록 크게(크기는 WaterSense가 0.4초마다 잼)
+	var water: WaterSense = (pl as Player).water if pl is Player and pl.is_inside_tree() else null
+	_set_ambient(_waves, _near_db(water.shore if water != null else 0.0, float(amb.get("waves_db", -16.0))), instant)
+	_set_ambient(_river, _near_db(water.stream if water != null else 0.0, float(amb.get("river_db", -18.0))), instant)
+
+
+## 가까운 정도(0~1)를 음량으로. 0이면 꺼짐.
+func _near_db(amount: float, full_db: float) -> float:
+	return full_db + linear_to_db(maxf(amount * amount, 0.001)) if enabled and amount > 0.03 else -80.0
 
 
 
 func _set_ambient(a: AudioStreamPlayer, target_db: float, instant: bool) -> void:
 	if a == null or a.stream == null:
 		return
-	a.volume_db = target_db if instant else move_toward(a.volume_db, target_db, 20.0 * get_process_delta_time())
-	var want := a.volume_db > -60.0
+	var db := target_db if instant else move_toward(level(a), target_db, 20.0 * get_process_delta_time())
+	set_level(a, db)
+	var want := db > -60.0
 	if want and not a.playing:
 		a.play()
 	elif not want and a.playing:
 		a.stop()
 
 
+## 서서히 커지고 작아지는 소리(환경음·음악)는 자기만의 버스를 두고 그 버스의 음량을 바꾼다.
+## 재생 중인 플레이어의 volume_db를 바꾸면 Godot 4.7.2는 재생 정보를 새로 만들고 앞의 것을 두 프레임 뒤에 지우는데,
+## 소리 스레드가 아직 읽고 있는지는 보지 않아 드물게 게임이 꺼졌다(signal 11, AudioServer::_mix_step). 버스 음량은 숫자 하나라 안전하다.
+static func give_own_bus(p: AudioStreamPlayer, bus_name: String, send: String) -> void:
+	var i := AudioServer.get_bus_index(bus_name)
+	if i < 0:
+		AudioServer.add_bus()
+		i = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(i, bus_name)
+		AudioServer.set_bus_send(i, send)
+	p.bus = bus_name
+	set_level(p, -80.0)
+
+
+static func set_level(p: AudioStreamPlayer, db: float) -> void:
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index(p.bus), db)
+
+
+static func level(p: AudioStreamPlayer) -> float:
+	return AudioServer.get_bus_volume_db(AudioServer.get_bus_index(p.bus))
+
+
 func ambient_state() -> Dictionary:
-	return {"wind_db": _wind.volume_db, "wind_playing": _wind.playing, "rain_db": _rain.volume_db, "rain_playing": _rain.playing}
+	return {"wind_db": level(_wind), "wind_playing": _wind.playing, "rain_db": level(_rain), "rain_playing": _rain.playing}
 
 
 func _on_player_damaged(_amount: float) -> void:

@@ -20,6 +20,7 @@ func _ready() -> void:
 	world = load("res://game/world/open_world.tscn").instantiate()
 	world.get_node("ZombieSpawner").enabled = false
 	add_child(world)
+	get_viewport().disable_3d = true
 	player = world.get_node("Player")
 	player.use_device_input = false
 	bs = world.get_node("BuildingSystem")
@@ -63,6 +64,9 @@ func _ready() -> void:
 	_look_at(Vector3(2.0, 0.5, 12.0), -0.05)
 	await _frames(20)
 	await _shot("fac_02_conveyor_close")
+	if OS.get_cmdline_user_args().has("--short"):
+		get_tree().quit()
+		return
 	# 3) 기계 창
 	player.global_position = Vector3(-1.0, 0.1, 18.8)
 	_look_at(asm.global_position + Vector3(0, 0.8, 0), 0.0)
@@ -157,6 +161,10 @@ func _frames(n: int) -> void:
 
 
 func _shot(name: String) -> void:
+	get_viewport().disable_3d = false  # 기다리는 동안은 그리지 않아 빠르다
+	for i in 6:
+		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [out_dir, name])
+	get_viewport().disable_3d = true
 	print("shot ", name)

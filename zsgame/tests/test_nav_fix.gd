@@ -11,7 +11,10 @@ var g: TerrainGen
 
 func before_each() -> void:
 	cfg = DataFiles.load_dict("res://data/world.json")["terrain"]
-	g = TerrainGen.new(cfg)
+	for b: String in cfg["biomes"]:  # KNOWN을 찾은 때(광맥이 생기기 전)의 장애물 배치로 재현한다
+		cfg["biomes"][b]["density"].erase("iron")
+		cfg["biomes"][b]["density"].erase("sulfur")
+	g = TerrainGen.new(cfg, {}, 2)  # KNOWN은 판 2 월드에서 찾은 청크
 
 
 func _template() -> NavigationMesh:
@@ -92,6 +95,7 @@ func test_fast_check_agrees_with_full_count() -> void:
 func test_game_chunk_mesh_has_no_overlaps_after_bake_and_rebake() -> void:
 	var cm := ChunkManager.new()
 	add_child(cm)
+	cm.rebuild_world(2)
 	var c := Vector2i(0, -1)
 	var center := g.chunk_origin(c.x, c.y) + Vector3(32, 0, 32)
 	cm.load_around_now(center, 0)

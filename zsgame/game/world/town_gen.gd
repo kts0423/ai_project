@@ -20,14 +20,13 @@ static func compute(g: TerrainGen, road: Vector2i, cell: int) -> Dictionary:
 	rng.seed = hash([g.seed_value, road.x, road.y, cell, "town"])
 	var cell_len := float(tc["cell"])
 	var half_len := float(tc["half_length"])
-	var first: Dictionary = tc.get("first", {})
-	var forced := not first.is_empty() and int(first["axis"]) == road.x and int(first["k"]) == road.y \
-		and floori(float(first["t"]) / cell_len) == cell
+	var first := rn.first_town()
+	var forced: bool = not first.is_empty() and first[0] == road and rn.town_cell(road, first[1]) == cell
 	var t_c: float
 	if forced:
-		t_c = float(first["t"])
+		t_c = first[1]
 	else:
-		if rng.randf() >= float(tc["chance"]):
+		if rng.randf() >= rn.town_chance():
 			return {}
 		t_c = cell * cell_len + rng.randf_range(half_len + 30.0, cell_len - half_len - 30.0)
 	var c := rn.point(road, t_c)
@@ -41,6 +40,8 @@ static func compute(g: TerrainGen, road: Vector2i, cell: int) -> Dictionary:
 			var p := rn.point(road, t)
 			var h := g.road_height(p.x, p.y)
 			if absf(h - prev) / 10.0 > float(tc["max_grade"]):
+				return {}
+			if rn.is_bridge(road, t):
 				return {}
 			prev = h
 			t += 10.0
@@ -157,6 +158,8 @@ static func _make_lot(g: TerrainGen, town: Dictionary, type: String, side: float
 		"seed": hash([town["seed"], idx]),
 	}
 	if not g.site_clear_of_roads(lot, m):
+		return {}
+	if g.island != null and g._river_near(Rect2(center - half, half * 2.0).grow(m + f)):
 		return {}
 	var pad_h := g.road_height(center.x, center.y)
 	for q in g.rect_points(lot, 0.0):
@@ -329,10 +332,12 @@ static func rural_vehicle(g: TerrainGen, road: Vector2i, seg: int) -> Dictionary
 	if rng.randf() >= float(vcfg["rural_chance"]):
 		return {}
 	var t := seg * RURAL_SEGMENT + rng.randf_range(4.0, RURAL_SEGMENT - 4.0)
-	var cell := float(g.cfg["roads"]["town"]["cell"])
-	var tw := g.town(road, floori(t / cell))
+	var tw := g.town(road, g.roads.town_cell(road, t))
 	if not tw.is_empty() and t > float(tw["t0"]) - 30.0 and t < float(tw["t1"]) + 30.0:
 		return {}  # 마을 안 차량은 마을이 정한다
+	for f: Dictionary in g.facilities() + g.places():
+		if f.get("road") == road and absf(t - float(f["t"])) < 16.0:
+			return {}  # 시설 진입로 앞은 비운다
 	return _vehicle(g, road, t, rng, "v%d_%d_%d" % [road.x, road.y, seg], vcfg["kinds"])
 
 
@@ -357,8 +362,7 @@ static func chunk_extras(g: TerrainGen, cx: int, cz: int) -> Dictionary:
 			survivors.append({"key": s["key"], "seed": s["seed"], "face": s["face"], "pos": Vector3(sp.x - o.x, g.height(sp.x, sp.y), sp.y - o.z)})
 	var rn := g.roads
 	for road in rn.roads_near(rect.position.x, rect.position.y, rect.end.x, rect.end.y, rn.half_width + 4.0):
-		var t_lo := rect.position.x if road.x == 0 else rect.position.y
-		for s in range(floori((t_lo - 8.0) / RURAL_SEGMENT), floori((t_lo + g.chunk_size + 8.0) / RURAL_SEGMENT) + 1):
+		for s in rn.steps_in(road, rect.grow(8.0), RURAL_SEGMENT):
 			var v := rural_vehicle(g, road, s)
 			if v.is_empty():
 				continue
@@ -382,7 +386,9 @@ static func _surface_y(g: TerrainGen, pos: Vector2) -> float:
 	var best := 0.0
 	for r in rn.roads_near(pos.x, pos.y, pos.x, pos.y, rn.half_width + 1.0):
 		if rn.distance(r, pos.x, pos.y) <= rn.half_width:
-			best = maxf(best, RoadMesh.lift(g, r))
+			if rn.is_bridge(r, rn.t_at(r, pos.x, pos.y)):
+				y = maxf(y, g.road_height(pos.x, pos.y))
+			best = maxf(best, rn.lift(r))
 	return y + best
 
 

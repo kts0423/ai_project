@@ -94,8 +94,9 @@ func _build_menu() -> void:
 	_button("제작 정보", _on_credits)
 	_button("종료", func() -> void: Sfx.quit_game())
 	if Settings.auto_quality_applied:
-		# 처음 실행이 내장 그래픽이라 "낮음"으로 시작했음을 알린다(설정에서 올릴 수 있음)
-		var note := UiTheme.title("내장 그래픽이라 그래픽 품질을 '낮음'으로 시작합니다. 설정에서 바꿀 수 있습니다.", 15)
+		# 처음 실행이 내장 그래픽이라 품질을 맞춰 시작했음을 알린다(설정에서 올릴 수 있음)
+		var note := UiTheme.title("내장 그래픽이라 그래픽 품질을 '보통'으로 시작합니다. 설정에서 바꿀 수 있습니다." if Settings.quality() == "medium"
+			else "내장 그래픽이라 그래픽 품질을 '낮음'으로 시작합니다. 설정에서 바꿀 수 있습니다.", 15)
 		note.name = "AutoQualityNote"
 		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		note.custom_minimum_size.x = 400

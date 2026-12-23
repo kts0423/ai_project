@@ -1,10 +1,11 @@
 ## 장면마다 무엇을 그리는 데 얼마나 드는지 잰다(개발용, 게임에 포함 안 됨). 같은 자리·시각·날씨에서 요소를 하나씩 빼며 비교한다.
 ## 실행: godot --path . --resolution 960x540 res://tools/bench_draw.tscn -- [--spots=field,forest,town,city] [--q=low,medium,high]
 ##   [--cuts=grass,near_trees,far_cards,horizon_trees,far_land,ground,buildings,props,sun_shadow,effects] [--frames=1] [--seconds=30(장면·품질마다 되풀이해 재는 시간)] [--shot=/폴더]
+##   자리 base = 측정용 큰 기지(--yaw=바라볼 방향(도))
 ## 출력: 화면에 보이는 물체·삼각형·그리기 호출(카메라 + 그림자), GPU 시간(중앙값). --frames=0이면 시간은 재지 않는다.
 extends Node
 
-var args := {"spots": "field,forest,town,city", "q": "low,medium,high", "cuts": "", "frames": "1", "seconds": "30", "shot": "", "hour": "10", "weather": "clear"}
+var args := {"spots": "field,forest,town,city", "q": "low,medium,high", "cuts": "", "frames": "1", "seconds": "30", "shot": "", "hour": "10", "weather": "clear", "yaw": "0"}
 var world: Node3D
 var player: Player
 var cm: ChunkManager
@@ -103,6 +104,11 @@ func _measure() -> Dictionary:
 
 ## 자리로 옮기고 바라볼 방향(라디안)을 준다.
 func _go(spot: String) -> float:
+	if spot == "base":  # 측정용 큰 기지(perf_run 과 같은 저장)
+		SaveSystem.apply_save_data(JSON.parse_string(FileAccess.get_file_as_string(PerfRun.BASE)))
+		WorldTime.time_scale = 0.0
+		WorldTime.set_hour(float(args["hour"]))
+		return deg_to_rad(float(args["yaw"]))
 	var at := DrawCuts.stand(cm.gen, player.global_position, spot)
 	player.global_position = at[0]
 	return at[1]

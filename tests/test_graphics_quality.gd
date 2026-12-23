@@ -98,10 +98,20 @@ func test_low_end_gpu_detection() -> void:
 	assert_false(Settings.is_low_end_gpu(RenderingDevice.DEVICE_TYPE_DISCRETE_GPU, "Intel(R) Iris(R) Xe MAX Graphics"), "종류가 외장이면 이름이 Intel이어도 외장")
 
 
+func test_start_quality_by_adapter() -> void:
+	var igpu := RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU
+	for n: String in ["Intel(R) Iris(R) Xe Graphics", "Intel(R) Arc(TM) Graphics", "AMD Radeon 780M Graphics"]:
+		assert_eq(Settings.start_quality(igpu, n), "medium", n)
+	for n: String in ["Intel(R) UHD Graphics 620", "Intel(R) Iris(R) Plus Graphics", "AMD Radeon(TM) Graphics"]:
+		assert_eq(Settings.start_quality(igpu, n), "low", n)
+	assert_eq(Settings.start_quality(RenderingDevice.DEVICE_TYPE_CPU, "llvmpipe"), "low")
+	assert_eq(Settings.start_quality(RenderingDevice.DEVICE_TYPE_DISCRETE_GPU, "NVIDIA GeForce RTX 4060"), "high")
+
+
 func test_auto_quality_once_on_low_end_with_default_graphics() -> void:
 	Settings.auto_quality_checked = false
-	assert_true(Settings._auto_quality(RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU, "Intel(R) Iris(R) Xe Graphics"), "내장 그래픽 + 기본값 → 낮음")
-	assert_eq(Settings.quality(), "low")
+	assert_true(Settings._auto_quality(RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU, "Intel(R) Iris(R) Xe Graphics"), "내장 그래픽 + 기본값 → 단계 낮춤")
+	assert_eq(Settings.quality(), "medium")
 	assert_true(Settings.auto_quality_applied)
 	assert_true(Settings.auto_quality_checked)
 	# 한 번만: 사용자가 높음으로 되돌리면 다시 낮추지 않는다
@@ -168,10 +178,17 @@ func test_hud_info_shows_3d_resolution() -> void:
 
 func test_main_menu_notes_auto_low_quality() -> void:
 	Settings.auto_quality_applied = true
+	Settings.apply_quality("low")
 	var menu: Control = load("res://game/ui/main_menu.tscn").instantiate()
 	add_child(menu)
 	var note := menu.find_child("AutoQualityNote", true, false) as Label
 	assert_true(note != null and note.text.contains("낮음"), "자동으로 낮췄다고 알림")
+	menu.queue_free()
+	Settings.apply_quality("medium")
+	menu = load("res://game/ui/main_menu.tscn").instantiate()
+	add_child(menu)
+	note = menu.find_child("AutoQualityNote", true, false) as Label
+	assert_true(note != null and note.text.contains("보통"), "보통으로 시작했다고 알림")
 	menu.queue_free()
 	Settings.auto_quality_applied = false
 	var menu2: Control = load("res://game/ui/main_menu.tscn").instantiate()

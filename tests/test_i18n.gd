@@ -53,6 +53,8 @@ func _gd_files(dir: String, out: PackedStringArray) -> void:
 		if f.ends_with(".gd"):
 			out.append(dir.path_join(f))
 	for d in DirAccess.get_directories_at(dir):
+		if d == "perf":  # 성능 측정 도구는 놀이 화면에 나오지 않는다
+			continue
 		_gd_files(dir.path_join(d), out)
 
 

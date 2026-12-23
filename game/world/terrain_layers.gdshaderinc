@@ -28,7 +28,7 @@ vec4 read_layer(sampler2DArray tex, vec3 at, vec2 gx, vec2 gy, bool even) {
 }
 
 // 층 하나의 색 무늬와 월드 법선 기울기. 바위만 가파른 면을 옆에서 투영한다.
-void layer_at(int layer, vec3 p, vec3 n, vec3 dpx, vec3 dpy, float bump, bool even, out vec3 tone, out vec3 tilt, out float height) {
+void layer_at(int layer, vec3 p, vec3 n, vec3 dpx, vec3 dpy, float bump, bool even, out vec3 tone, out vec3 tilt, out float height, out float bump_height) {
 	float s = 1.0 / (LAYER_SIZE[layer] * layer_stretch);
 	vec2 uv = p.xz;
 	vec2 gx = dpx.xz;
@@ -51,11 +51,13 @@ void layer_at(int layer, vec3 p, vec3 n, vec3 dpx, vec3 dpy, float bump, bool ev
 	vec3 at = vec3(uv * s, float(layer));
 	tone = read_layer(ground_color, at, gx * s, gy * s, even).rgb;
 	height = dot(tone, vec3(0.6));
+	bump_height = 0.0;
 	tilt = vec3(0.0);
 	if (bump > 0.0) {
 		vec3 t = read_layer(ground_shape, at, gx * s, gy * s, even).rgb;
 		vec2 d = (t.xy * 2.0 - 1.0) * bump;
 		tilt = u_axis * d.x + v_axis * d.y;
+		bump_height = t.z;
 		height = mix(height, t.z, min(bump / relief, 1.0));
 	}
 }
@@ -88,18 +90,22 @@ void blend_ground(vec3 p, vec3 n, vec4 w, vec3 base, bool srgb_out, float bump, 
 	vec3 tone;
 	vec3 tilt;
 	float ha;
-	layer_at(a, p, n, dpx, dpy, bump, even, tone, tilt, ha);
+	float ba;
+	layer_at(a, p, n, dpx, dpy, bump, even, tone, tilt, ha, ba);
 	float rock = a == LAYER_ROCK ? 1.0 : 0.0;
 	if (weight[b] > 0.04) {
 		vec3 tone_b;
 		vec3 tilt_b;
 		float hb;
-		layer_at(b, p, n, dpx, dpy, bump, even, tone_b, tilt_b, hb);
+		float bb;
+		layer_at(b, p, n, dpx, dpy, bump, even, tone_b, tilt_b, hb, bb);
 		// 높은 돌·잎이 먼저 드러나게 높이로 경계를 가른다
 		float sum = weight[a] + weight[b];
-		float k = smoothstep(-0.18, 0.18, (weight[b] / sum - 0.5) * 1.3 + (hb - ha) * 0.35);
+		float share = (weight[b] / sum - 0.5) * 1.3;
+		float k = smoothstep(-0.18, 0.18, share + (hb - ha) * 0.35);
 		tone = mix(tone, tone_b, k);
-		tilt = mix(tilt, tilt_b, k);
+		// 기울기는 색 사진 없이 요철 그림만으로 섞는다: 법선만 그리는 단계(구석 그늘용)에서 색 사진을 읽지 않아도 된다
+		tilt = mix(tilt, tilt_b, smoothstep(-0.18, 0.18, share + (bb - ba) * 0.35));
 		rock = mix(rock, b == LAYER_ROCK ? 1.0 : 0.0, k);
 	}
 	vec3 rc = srgb_out ? pow(rock_color, vec3(1.0 / 2.2)) : rock_color;

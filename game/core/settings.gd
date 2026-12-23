@@ -140,14 +140,25 @@ static func is_low_end_gpu(adapter_type: int, adapter_name: String) -> bool:
 	return n.contains("intel") and not n.contains("arc")
 
 
-## 처음 한 번: 저사양 GPU이고 그래픽 값을 아직 안 바꿨으면(예전 기본 = "high") "low"로 시작한다. 결과는 파일에 남겨 다시 하지 않는다.
+## 처음 켤 때 고를 품질. 요즘 내장 그래픽은 "보통"으로 60프레임이 나온다(Iris Xe 실측: 1080p 보통 평균 68~96). 그 밖의 저사양은 "낮음".
+static func start_quality(adapter_type: int, adapter_name: String) -> String:
+	if not is_low_end_gpu(adapter_type, adapter_name):
+		return "high"
+	var n := adapter_name.to_lower()
+	for strong: String in ["iris(r) xe", "iris xe", "arc", "680m", "760m", "780m", "880m", "890m"]:
+		if n.contains(strong):
+			return "medium"
+	return "low"
+
+
+## 처음 한 번: 저사양 GPU이고 그래픽 값을 아직 안 바꿨으면(기본 = "high") 맞는 단계로 시작한다. 결과는 파일에 남겨 다시 하지 않는다.
 func _auto_quality(adapter_type: int, adapter_name: String) -> bool:
 	if auto_quality_checked:
 		return false
 	auto_quality_checked = true
 	auto_quality_applied = quality() == "high" and is_low_end_gpu(adapter_type, adapter_name)
 	if auto_quality_applied:
-		apply_quality("low")
+		apply_quality(start_quality(adapter_type, adapter_name))
 	save_file()
 	return auto_quality_applied
 

@@ -21,10 +21,11 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 c = texture(cards, UV);
 	vec2 gx = dFdx(UV) * CARD_PIXELS;
 	vec2 gy = dFdy(UV) * CARD_PIXELS;
 	float lod = max(0.5 * log2(max(dot(gx, gx), dot(gy, gy))), 0.0);
+	// 그림자 지도에는 구멍 모양만 있으면 된다: 비스듬한 카드에 비싼 비등방 읽기를 쓰지 않는다
+	vec4 c = IN_SHADOW_PASS ? textureLod(cards, UV, lod) : texture(cards, UV);
 	ALPHA = c.a * (1.0 + lod * 0.3);
 	ALPHA_SCISSOR_THRESHOLD = 0.4;
 	vec3 a = c.rgb * tone;

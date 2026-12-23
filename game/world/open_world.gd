@@ -24,6 +24,7 @@ func _ready() -> void:
 	ModelLibrary.preload_survivor_models()
 	ModelLibrary.preload_scientist_models()
 	AnimalDB.preload_models()
+	add_child(ShaderWarmup.new())
 	start_load_ms = (Time.get_ticks_usec() - t0) / 1000.0
 	EventBus.game_loaded.connect(_on_game_loaded)
 	Music.enter_world()

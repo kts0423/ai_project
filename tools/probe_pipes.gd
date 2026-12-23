@@ -1,0 +1,164 @@
+## 처음 보는 모양 때문에 셰이더를 그 자리에서 준비하는 순간(멈칫)을 찾는다(개발용, 게임에 포함 안 됨).
+## 새 게임처럼 시작해 자리마다 한 바퀴 돌며, 파이프라인이 새로 생긴 프레임과 그때 처음 화면에 들어온 노드를 적는다.
+## 실행: godot --path . --resolution 320x180 res://tools/probe_pipes.tscn -- --spots=field,town --q=medium,high --hour=10
+extends Node
+
+const KINDS := {"canvas": RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_CANVAS, "mesh": RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_MESH,
+	"surface": RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE, "draw": RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW,
+	"special": RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SPECIALIZATION}
+var args := {"spots": "field,town", "q": "medium,high", "hour": "10", "steps": "36", "wait": "150"}
+var _was := {}
+var _seen := {}
+var _found := {}
+var world: Node3D
+
+
+func _ready() -> void:
+	for a in OS.get_cmdline_user_args():
+		var kv := a.trim_prefix("--").split("=")
+		if kv.size() == 2:
+			args[kv[0]] = kv[1]
+	Settings.reset_to_defaults()
+	Settings.set_value("quality", str(args["q"]).get_slice(",", 0))
+	WorldTime.set_hour(float(args["hour"]))
+	WorldTime.force_weather("clear")
+	world = load("res://game/world/open_world.tscn").instantiate()
+	world.set("autosave_sec", 0.0)
+	add_child(world)
+	var player: Player = world.get_node("Player")
+	player.use_device_input = false
+	var cm: ChunkManager = world.get_node("ChunkManager")
+	await _frame("시작")
+	for spot: String in str(args["spots"]).split(","):
+		if has_method("_do_" + spot):
+			for title: String in await call("_do_" + spot):
+				await _frame(title)
+			for i in 6:
+				player.rotation.y += TAU / 6.0
+				await _frame("%s %d" % [spot, i])
+			continue
+		var at := DrawCuts.stand(cm.gen, Vector3.ZERO, spot)
+		player.global_position = at[0]
+		cm.load_around_now(at[0], 1)
+		for q: String in str(args["q"]).split(","):
+			Settings.set_value("quality", q)
+			for i in int(args["wait"]):
+				await get_tree().physics_frame
+			var n := int(args["steps"])
+			for i in n:
+				player.rotation.y += TAU / n
+				await _frame("%s %s %d" % [spot, q, i])
+	if args.has("save"):
+		_save(str(args["save"]))
+	print("PROBE_DONE")
+	get_tree().quit()
+
+
+## 찾은 모양을 이미 있는 목록에 더해 적는다.
+func _save(path: String) -> void:
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+	for look: Dictionary in (data["looks"] if data is Dictionary else []):
+		look["form"] = int(look["form"])
+		for k: String in look.get("set", {}):
+			look["set"][k] = int(look["set"][k])
+		_found[JSON.stringify(look)] = look
+	var keys := _found.keys()
+	keys.sort()
+	FileAccess.open(path, FileAccess.WRITE).store_string("{\n\t\"version\": 1,\n\t\"looks\": [\n\t\t%s\n\t]\n}\n" % ",\n\t\t".join(keys))
+
+
+## 아래 _do_* 는 --spots 에 이름을 적으면 그 자리에서 해 보는 일이다. 프레임 제목들을 돌려준다.
+func _front(i: int) -> Vector3:
+	var player: Player = world.get_node("Player")
+	var p := player.global_position + Basis(Vector3.UP, player.rotation.y + (i - 4) * 0.12) * Vector3(0, 0, -7.0)
+	p.y = world.get_node("ChunkManager").gen.height(p.x, p.z) + 0.1
+	return p
+
+
+func _do_base() -> PackedStringArray:
+	SaveSystem.apply_save_data(JSON.parse_string(FileAccess.get_file_as_string("res://data/perf_base.json")))
+	for i in int(args["wait"]):
+		await get_tree().physics_frame
+	return ["base"]
+
+
+func _do_zombies() -> PackedStringArray:
+	for type_id: String in ZombieDB.types():
+		world.get_node("ZombieSpawner").spawn(type_id, _front(randi() % 9), 1)
+		await _frame("zombie " + type_id)
+	return []
+
+
+func _do_animals() -> PackedStringArray:
+	var sys: Node = world.find_children("*", "Node", true, false).filter(func(n: Node) -> bool: return n is AnimalSystem)[0]
+	for type_id: String in AnimalDB.types():
+		sys.spawn(type_id, _front(randi() % 9))
+		await _frame("animal " + type_id)
+	return []
+
+
+func _do_cave() -> PackedStringArray:
+	var gen: TerrainGen = world.get_node("ChunkManager").gen
+	for p: Dictionary in gen.caves():
+		if str(p["kind"]).begins_with("cave"):
+			var at := FacilityGen.to_world(p, Vector2.ZERO)
+			var pos := Vector3(at.x, gen.height(at.x, at.y) + 0.3, at.y)
+			world.get_node("Player").global_position = pos
+			world.get_node("ChunkManager").load_around_now(pos, 1)
+			for i in int(args["wait"]):
+				await get_tree().physics_frame
+			await _frame(str(p["kind"]))
+	return []
+
+
+func _do_flash() -> PackedStringArray:
+	world.get_node("Player").flashlight.switch(true)
+	return ["flashlight"]
+
+
+func _do_night() -> PackedStringArray:
+	WorldTime.set_hour(23.0)
+	for i in 30:
+		await get_tree().physics_frame
+	return ["night"]
+
+
+func _do_fx() -> PackedStringArray:
+	for kind: String in Fx.KINDS:
+		Fx.burst(kind, _front(4) + Vector3.UP)
+		await _frame("fx " + kind)
+	Fx.tracer(_front(3) + Vector3.UP, _front(5) + Vector3.UP)
+	return ["tracer"]
+
+
+func _do_held() -> PackedStringArray:
+	var player: Player = world.get_node("Player")
+	for id: String in ItemDB._items:
+		if not ModelLibrary.held_parts(id).is_empty():
+			player.view_model.show_item(id, false)
+			await _frame("held " + id)
+	return []
+
+
+func _frame(title: String) -> void:
+	await RenderingServer.frame_post_draw
+	var grew: PackedStringArray = []
+	for k: String in KINDS:
+		var n := int(RenderingServer.get_rendering_info(KINDS[k]))
+		if n > int(_was.get(k, 0)):
+			grew.append("%s +%d" % [k, n - int(_was.get(k, 0))])
+		_was[k] = n
+	var fresh: PackedStringArray = []
+	for node: Node in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
+		var g := node as GeometryInstance3D
+		if _seen.has(g.get_instance_id()) or not g.is_visible_in_tree():
+			continue
+		_seen[g.get_instance_id()] = true
+		for look in ShaderWarmup.looks_of(g):
+			var key := JSON.stringify(look)
+			if not _seen.has(key):
+				_seen[key] = true
+				_found[key] = look
+				fresh.append("%s <- %s" % [key, str(g.get_path()).right(70)])
+	if not grew.is_empty() and not title.begins_with("시작"):
+		print("[준비] %s: %s\n    %s" % [title, ", ".join(grew), "\n    ".join(fresh)])

@@ -21,6 +21,8 @@ def unescape(s):
 def code_msgids():
     out = {}
     for f in sorted(glob.glob(os.path.join(ROOT, "game", "**", "*.gd"), recursive=True)):
+        if os.sep + "perf" + os.sep in f:
+            continue  # 성능 측정 도구는 놀이 화면에 나오지 않는다
         fn = None
         for i, line in enumerate(open(f, encoding="utf-8")):
             m = re.match(r"\s*(static\s+)?func\s+(\w+)", line)

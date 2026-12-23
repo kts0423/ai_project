@@ -58,6 +58,30 @@ static func apply(world: Node3D, what: String) -> Callable:
 		"soft1":
 			RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW)
 			return func() -> void: RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW)
+		"tree_shadow":  # 잎·먼 나무 카드의 그림자만
+			var off: Array[GeometryInstance3D] = []
+			for n: Node in world.get_node("ChunkManager").find_children("*", "MultiMeshInstance3D", true, false):
+				var g := n as MultiMeshInstance3D
+				if g.material_override is ShaderMaterial and g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON:
+					g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					off.append(g)
+			return func() -> void:
+				for g in off:
+					if is_instance_valid(g):
+						g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		"shadow_lean":  # 후보를 한꺼번에
+			var undos: Array[Callable] = [apply(world, "splits2"), apply(world, "soft1")]
+			return func() -> void: undos.map(func(u: Callable) -> void: u.call())
+		"ssao_medium":  # v0.80까지
+			_ssao(RenderingServer.ENV_SSAO_QUALITY_MEDIUM)
+			return _ssao.bind(RenderingServer.ENV_SSAO_QUALITY_LOW)
+		"glow_bicubic":  # v0.80까지
+			RenderingServer.environment_glow_set_use_bicubic_upscale(true)
+			return func() -> void: RenderingServer.environment_glow_set_use_bicubic_upscale(false)
+		"fxaa":
+			return _swap(vp, "screen_space_aa", Viewport.SCREEN_SPACE_AA_FXAA)
+		"aniso2":
+			return _swap(vp, "anisotropic_filtering_level", Viewport.ANISOTROPY_2X)
 		"plus_clock":  # 빼는 것이 아니라 더하는 것: 실제 게임처럼 해가 움직인다
 			return _swap(WorldTime, "time_scale", 1.0)
 		"effects":
@@ -67,6 +91,10 @@ static func apply(world: Node3D, what: String) -> Callable:
 				for u in undo:
 					u.call()
 	return _hide(world.get_node("ChunkManager"), what)
+
+
+static func _ssao(quality: RenderingServer.EnvironmentSSAOQuality) -> void:
+	RenderingServer.environment_set_ssao_quality(quality, true, 0.5, 2, 50.0, 300.0)
 
 
 static func _swap(o: Object, property: String, value: Variant) -> Callable:

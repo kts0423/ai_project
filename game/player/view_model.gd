@@ -4,6 +4,7 @@
 class_name ViewModel
 extends Node3D
 
+const NEAR_LAYER := 2  # 눈앞의 손과 든 물건의 그리기 층. 손전등의 센 빛에서 빼서 하얗게 타지 않게 한다
 const DRAW_TIME := 0.28  # 물건을 꺼내 드는 시간(초)
 const DRAW_DROP := 0.32  # 꺼내기 시작할 때 화면 아래로 내려간 거리(m)
 const RECOIL_TIME := 0.12
@@ -77,10 +78,12 @@ var _thrown := false  # 던진 직후: 손이 비었다가 다음 것을 꺼낸�
 
 func _ready() -> void:
 	_box_mesh = weapon.mesh
+	weapon.layers = NEAR_LAYER
 	for side: String in ["right", "left"]:
 		var mi := MeshInstance3D.new()
 		mi.name = side.capitalize() + "Arm"
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.layers = NEAR_LAYER
 		add_child(mi)
 		arms[side] = mi
 	show_item("", false)
@@ -180,6 +183,7 @@ func _build_weapon() -> void:
 				mi.set_surface_override_material(surface, ModelLibrary.view_material(mi.mesh.surface_get_material(surface)))
 		mi.transform = parts[i]["xform"]
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.layers = NEAR_LAYER
 		weapon.add_child(mi)
 
 

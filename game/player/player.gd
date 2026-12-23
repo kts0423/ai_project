@@ -197,6 +197,7 @@ func _ready() -> void:
 	fm.material = fmat
 	_muzzle_flash.mesh = fm
 	_muzzle_flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_muzzle_flash.layers = ViewModel.NEAR_LAYER
 	_muzzle_flash.visible = false
 	weapon_view.add_child(_muzzle_flash)
 	view_model.show_item(equipped_id, false)

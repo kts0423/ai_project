@@ -569,7 +569,7 @@ func _update_footsteps(delta: float) -> void:
 		_air_time += delta
 		return
 	if _air_time > LAND_SOUND_AIR_SEC:
-		Sfx.play_ui("step", 4.0)
+		Sfx.play_ui(Footing.sound(self), 4.0)
 		footsteps += 1
 	_air_time = 0.0
 	var hv := Vector2(velocity.x, velocity.z).length()
@@ -579,7 +579,7 @@ func _update_footsteps(delta: float) -> void:
 	var stride := STRIDE_SPRINT if is_sprinting else STRIDE_WALK
 	if _step_dist >= stride:
 		_step_dist -= stride
-		Sfx.play_ui("wade" if water.depth > 0.12 else "step", 3.0 if is_sprinting else (-9.0 if is_crouching else 0.0))
+		Sfx.play_ui(Footing.sound(self), 3.0 if is_sprinting else (-9.0 if is_crouching else 0.0))
 		footsteps += 1
 
 

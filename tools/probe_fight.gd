@@ -1,10 +1,11 @@
 ## 적이 있는 탐험 측정(개발용): 봇이 그 시점에 갖출 만한 장비로 큰 시설·지하철·볼거리를 들어가 뒤지고 장치까지 돌린다.
 ## 좀비·짐승·과학자는 모두 켜 두고(습격만 끔) 쓰러진 횟수·누구에게 다쳤는지·쓴 약과 탄약·뒤진 상자를 적는다.
 ## 봇의 솜씨: 보고 0.35초 뒤에 쏘고 조준이 aim_deg만큼 흔들린다. cover = 엄폐해서 내다보고 쏘고 숨어서 치료(사람에 가까움), plain = 서서 쏘기만(아래쪽 기준선).
-## 인자: --kind=시설|metro|places|places:종류 --gear=mid|iron|mil --style=cover|plain --seed= --aim= --hour= --stops=뒤질 상자 수 --minutes= --log
+## 인자: --kind=시설|metro|places|places:종류 --gear=early|mid|iron|mil --style=cover|plain --seed= --aim= --hour= --stops=뒤질 상자 수 --minutes= --log
 extends "res://tools/probe_days.gd"
 
 const KITS := {
+	"early": {"spear": 1, "stone_axe": 1, "stone_pickaxe": 1, "bandage": 3, "wear": ["padded_jacket"]},
 	"mid": {"pistol": 1, "pistol_ammo": 60, "spear": 1, "bandage": 6, "first_aid_kit": 1,
 		"wear": ["hard_hat", "padded_jacket", "work_gloves", "padded_pants", "work_boots"]},
 	"iron": {"rifle": 1, "rifle_ammo": 40, "shotgun": 1, "shotgun_shell": 30, "spear": 1, "bandage": 6, "first_aid_kit": 3,
@@ -86,6 +87,7 @@ func _ready() -> void:
 	else:
 		list = cm.gen.facilities().filter(func(q: Dictionary) -> bool: return q["kind"] == kind)
 	var seen := {}
+	list = _pick_places(list)
 	for q: Dictionary in list:
 		if kind.begins_with("places"):  # 종류마다 하나씩
 			if seen.has(q["kind"]):
@@ -96,7 +98,12 @@ func _ready() -> void:
 	get_tree().quit()
 
 
+func _pick_places(list: Array) -> Array:
+	return list
+
+
 func _equip_kit() -> void:
+	# 곡괭이는 어느 장비든 하나 든다(동굴에서 캠)
 	player.inventory.clear()
 	player.gear.from_dict({})
 	for id: String in KITS[kit]["wear"]:
@@ -107,6 +114,8 @@ func _equip_kit() -> void:
 			player.inventory.add_item(id, int(KITS[kit][id]))
 	for id: String in player.inventory.slots.filter(func(s: Variant) -> bool: return s != null and ItemDB.is_gun(s["id"])).map(func(s: Dictionary) -> String: return s["id"]):
 		player.set_mag(id, int(ItemDB.get_gun(id)["magazine"]))
+	if not KITS[kit].has("stone_pickaxe"):
+		player.inventory.add_item("stone_pickaxe", 1)
 	for i in 2:
 		player.inventory.add_item("energy_bar", 1)
 		player.inventory.add_item("water_bottle", 1)
@@ -209,7 +218,7 @@ func _tour() -> void:
 func _trim() -> void:
 	for i in player.inventory.slots.size():
 		var s: Variant = player.inventory.get_slot(i)
-		if s != null and str(ItemDB.get_item(s["id"]).get("category", "")) not in ["medical", "ammo", "food", "drink"] and not KITS[kit].has(s["id"]):
+		if s != null and str(ItemDB.get_item(s["id"]).get("category", "")) not in ["medical", "ammo", "food", "drink"] and not KITS[kit].has(s["id"]) and s["id"] != "stone_pickaxe":
 			player.inventory.take_from_slot(i, int(s["count"]))
 
 
@@ -583,7 +592,9 @@ func _fight(foe: Creature) -> void:
 				player.move_input = Vector2.ZERO
 				player.try_attack()
 			else:
-				player.move_input = Vector2(0, 1.0 if shooter else (0.6 if d < 7.0 else 0.0))
+				var spits: bool = foe is Zombie and not foe.skills.ranged.is_empty()  # 멀리서 뱉는 것은 기다리지 않고 달려가 친다
+				player.move_input = Vector2(0, 1.0 if shooter or spits else (0.6 if d < 7.0 else 0.0))
+				player.sprint_input = spits and d > 4.0 and player.stats.stamina > 30.0
 		await _ticks(6, "싸움")
 		t += 0.1
 	if is_instance_valid(foe) and foe is Scientist:

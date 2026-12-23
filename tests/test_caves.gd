@@ -198,6 +198,20 @@ func test_residents_stand_inside_and_can_reach_the_mouth() -> void:
 		var path := TestHelpers.floor_path(cm.get_world_3d().navigation_map, w, _at(Vector3(0, 0, 7.0)))
 		assert_true(path.size() > 1 and path[path.size() - 1].distance_to(_at(Vector3(0, 0, 7.0))) < 1.5, "입구까지 닿는 길")
 	assert_eq(found, posts.size(), "모두 굴 바닥에 서 있음")
+	# 굴속은 낮에도 어둡다: 밤처럼 빨라지고, 밖으로 끌려 나오면 낮으로 돌아간다
+	WorldTime.set_hour(12.0)
+	WorldTime.force_weather("fog")
+	var z: Zombie = sp.get_active().filter(func(o: Zombie) -> bool: return o.post.begins_with(f["id"]))[0]
+	var base := float(z.cfg["chase_speed"])
+	assert_true(z.in_dark())
+	assert_almost(z.chase_speed(), base * float(z.cfg["night_speed_multiplier"]), 0.01, "굴속")
+	assert_almost(z.sight_range(), float(z.cfg["sight_range"]) * float(z.cfg.get("night_sight_multiplier", 0.8)), 0.01, "안개는 굴에 없음")
+	FacilitySystem.find(get_tree())._relink()
+	assert_true(z.in_dark(), "불러온 뒤에도")
+	z.global_position = _at(Vector3(0, 0.5, 9.0))
+	assert_false(z.in_dark())
+	assert_almost(z.chase_speed(), base, 0.01, "바깥 낮")
+	WorldTime.force_weather("clear")
 
 
 ## 굴이 청크 경계를 비스듬히 지나는 곳도 양쪽 방향으로 이어진다(경계 높이가 어긋나 나오는 길만 끊기던 동굴).

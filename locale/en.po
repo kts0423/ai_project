@@ -2505,8 +2505,8 @@ msgid "효과음"
 msgstr "Sound effects"
 
 #: game/ui/settings_panel.gd:51
-msgid "환경음(바람·비)"
-msgstr "Ambience (wind, rain)"
+msgid "환경음(바람·물·새소리)"
+msgstr "Ambience (wind, water, wildlife)"
 
 #: game/ui/settings_panel.gd:52
 msgid "음악"
@@ -4757,24 +4757,24 @@ msgid "바위 굴"
 msgstr "Rocky cave"
 
 #: data/places.json
-msgid "어두운 굴. 안쪽에 굵은 철 광맥과 구리 광맥. 손전등이 필요함"
-msgstr "A dark cave with a rich iron vein and a copper vein deep inside. Bring a flashlight"
+msgid "어두운 굴. 안쪽에 굵은 철 광맥과 구리 광맥. 손전등과 창이면 해 볼 만함"
+msgstr "A dark cave with rich iron and copper veins deep inside. Manageable with a flashlight and a spear"
 
 #: data/places.json
 msgid "버려진 갱도"
 msgstr "Abandoned mine"
 
 #: data/places.json
-msgid "갱목으로 받친 옛 광산. 굵은 철과 유황 광맥, 광부가 두고 간 부품 상자"
-msgstr "An old mine held up by timber. Rich iron and sulfur veins, and parts crates the miners left behind"
+msgid "갱목으로 받친 옛 광산. 굵은 철과 유황 광맥, 부품 상자. 작업자 좀비가 많아 총을 챙길 것"
+msgstr "An old mine held up by timber, with rich iron and sulfur veins and a parts crate. Full of worker zombies, so bring a gun"
 
 #: data/places.json
 msgid "깊은 종유굴"
 msgstr "Deep stalactite cave"
 
 #: data/places.json
-msgid "빛나는 버섯이 자라는 큰 굴. 구리 광맥이 가장 많지만 어둠 속에 야행꾼이 숨어 있음"
-msgstr "A large cave where glowing mushrooms grow. It has the most copper veins, but nightstalkers hide in the dark"
+msgid "빛나는 버섯이 자라는 큰 굴. 구리 광맥이 가장 많지만 야행꾼 무리가 소리 없이 덤벼듦. 총과 약을 넉넉히 챙길 것"
+msgstr "A vast cave of glowing mushrooms with the most copper, but packs of nightstalkers attack without a sound. Bring a gun and plenty of medicine"
 
 #: data/recipes.json
 msgid "강물 끓이기"

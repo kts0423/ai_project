@@ -68,6 +68,11 @@ static func _warm_up() -> void:
 			kinds[v[0]] = true
 		for p: Array in def["props"]:
 			ModelLibrary.prop_parts(p[0])
+		for e: Array in def.get("cave", {}).get("fill", []):
+			if e[0] == "box":
+				kinds[e[1]] = true
+			elif e[0] == "ore":
+				ResourceNode.visual_variants(e[1])
 		for b: Dictionary in def["buildings"]:
 			_note_kinds(FacilityShapes.build(b["type"], 1, "warm_", Transform3D()), kinds)
 	kinds["stash"] = true
@@ -143,10 +148,15 @@ func _keep_garrison(f: Dictionary, player: Player, reach := SPAWN_RANGE) -> void
 		_note_losses(f["id"])
 		return
 	var list: Array = []
-	for r: Array in f["def"].get("residents", []):
+	for r: Array in f.get("residents", f["def"].get("residents", [])):
 		var at := FacilityGen.to_world(f, Vector2(r[1], r[2]))
 		list.append([r[0], Vector3(at.x, float(f["pad_h"]) + (float(r[3]) if r.size() > 3 else 0.0), at.y)])  # 넷째 값 = 지하 높이
-	_keep_posts(f["id"], list, here)
+	_keep_posts(f["id"], list, here, dark_line(f))
+
+
+## 이 높이보다 아래면 낮에도 어둡다(동굴만. 연구시설과 지하철은 전등이 있다).
+static func dark_line(f: Dictionary) -> float:
+	return float(f["pad_h"]) - Underground.BELOW if f.has("cave") else -INF
 
 
 ## 터널과 옆방의 좀비: 플레이어가 지하철 안에 있을 때만 세운다.
@@ -174,7 +184,7 @@ func _note_losses(id: String) -> Dictionary:
 
 
 ## list = [[종류, 자리(월드)], …]. 가까운 빈자리에 하나씩 세운다.
-func _keep_posts(id: String, list: Array, here: Vector2) -> void:
+func _keep_posts(id: String, list: Array, here: Vector2, dark := -INF) -> void:
 	var sp := _spawner()
 	if sp == null or not sp.enabled:
 		return
@@ -201,6 +211,7 @@ func _keep_posts(id: String, list: Array, here: Vector2) -> void:
 			return
 		var z := sp.spawn(str(list[i][0]), on_nav + Vector3.UP * 0.05)
 		z.post = _post_key(id, k)
+		z.dark_below = dark
 		posts[k] = z
 		killed.erase(k)
 		return  # 한 번에 하나씩(끊김 방지)
@@ -495,3 +506,6 @@ func _relink() -> void:
 		var parts := z.post.split("#")
 		if parts.size() == 2:
 			(_posts.get_or_add(parts[0], {}) as Dictionary)[parts[1]] = z
+			for f: Dictionary in _gen().caves() if _gen() != null else []:
+				if f["id"] == parts[0]:
+					z.dark_below = dark_line(f)

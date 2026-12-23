@@ -402,6 +402,10 @@ func test_flashlight_toggles_and_is_seen() -> void:
 	player.inventory.add_item("flashlight", 1)
 	assert_true(fl.toggle())
 	assert_true(fl.visible and fl.on)
+	for held: String in ["iron_pickaxe", "bow", "pistol", ""]:
+		player.view_model.show_item(held)
+		for n: Node in player.view_model.find_children("*", "VisualInstance3D", true, false):
+			assert_eq((n as VisualInstance3D).layers & fl.light_cull_mask, 0, "손과 든 물건은 센 빛에 안 탐: %s %s" % [held, n.name])
 	WorldTime.set_hour(12.0)
 	assert_eq(fl.exposure(), 1.0, "낮에는 눈에 안 띔")
 	WorldTime.set_hour(1.0)

@@ -411,7 +411,7 @@ static func building_mesh(b: Dictionary, part := "mesh") -> ArrayMesh:
 			arrays[Mesh.ARRAY_TEX_UV] = e["uvs"]
 			arrays[Mesh.ARRAY_TEX_UV2] = e["uvs2"]
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		var tex_mat: Material = SurfaceMaterials.facade(mat_name == CityShapes.FACADE_CUT) if e.has("uvs") else SurfaceMaterials.get_material(str(e.get("texture", "")), 0.0, e.get("tint", Color.WHITE))
+		var tex_mat: Material = SurfaceMaterials.cave_material() if mat_name == CaveMesh.MATERIAL else SurfaceMaterials.facade(mat_name == CityShapes.FACADE_CUT) if e.has("uvs") else SurfaceMaterials.get_material(str(e.get("texture", "")), 0.0, e.get("tint", Color.WHITE))
 		mesh.surface_set_material(mesh.get_surface_count() - 1, tex_mat if tex_mat != null else _flat_material(e["color"]))
 	return mesh
 
@@ -608,15 +608,19 @@ func apply_grass_level(level: int) -> void:
 
 
 ## 건축물(토대·바닥·벽 등) 밑의 풀을 숨긴다. boxes = ChunkManager.structure_solids_for(청크 기준). 바뀐 칸만 버퍼를 다시 넣는다.
-func update_grass_cover(boxes: Array) -> void:
+## area(청크 기준 XZ)를 주면 그 범위에 닿는 칸만 다시 본다. 이때 boxes는 그 칸들에 닿는 것이 모두 있어야 한다.
+func update_grass_cover(boxes: Array, area := Rect2()) -> void:
 	if grass_tiles.is_empty():
 		return
 	var feet: Array = []
 	for b: Dictionary in boxes:
 		feet.append(_footprint(b))
+	var touched := area.grow(GRASS_COVER_MARGIN * 2.0)
 	for t: Dictionary in grass_tiles:
 		var c: Vector3 = t["center"]
 		var rect := Rect2(c.x - Grass.TILE * 0.5, c.z - Grass.TILE * 0.5, Grass.TILE, Grass.TILE).grow(0.5)
+		if area.size != Vector2.ZERO and not touched.intersects(rect):
+			continue
 		var near: Array = []
 		for f: Dictionary in feet:
 			if (f["rect"] as Rect2).intersects(rect):
@@ -853,7 +857,7 @@ static func nav_source_base(data: Dictionary) -> NavigationMeshSourceGeometryDat
 		src.add_faces(deck, Transform3D.IDENTITY)
 	for o: Dictionary in data["objects"]:
 		var p: Vector3 = o["pos"]
-		var r := 1.0 if o["kind"] in ["rock", "iron", "sulfur"] else 0.6
+		var r := 1.0 if o["kind"] in HarvestDB.ROCKS else 0.6
 		var outline := PackedVector3Array([p + Vector3(-r, 0, -r), p + Vector3(r, 0, -r), p + Vector3(r, 0, r), p + Vector3(-r, 0, r)])
 		src.add_projected_obstruction(outline, p.y - 0.5, 3.0, false)
 	var blist: Array = data.get("buildings", [])

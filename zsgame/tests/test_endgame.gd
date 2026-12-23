@@ -318,8 +318,8 @@ func test_hud_final_goal_line() -> void:
 	# 긴 알림(구조 요청)은 왼쪽 위 칸 안에서 줄바꿈 → 가운데 위 목표 줄과 겹치지 않음
 	var box: Control = hud._notify_box
 	assert_true(box.get_child_count() > 0, "구조 요청 알림이 화면에 뜸")
+	assert_true(box.get_children().any(func(l: Label) -> bool: return l.get_line_count() > 1), "긴 알림은 줄바꿈")
 	for l in box.get_children():
-		assert_true((l as Label).autowrap_mode != TextServer.AUTOWRAP_OFF, "알림 줄바꿈")
 		assert_true((l as Label).get_global_rect().end.x <= 16.0 + hud.NOTIFY_WIDTH + 0.5, "알림 오른쪽 끝 %s" % (l as Label).get_global_rect())
 	var first: String = hud.get_objective_text()
 	assert_true(first.begins_with("최종 목표: 구조대 도착까지 버티기 6:00"), "요청 뒤엔 남은 시간: " + first)

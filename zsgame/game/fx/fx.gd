@@ -11,6 +11,7 @@ const KINDS := {
 	"chips_wood": {"amount": 10, "lifetime": 0.6, "color": Color(0.55, 0.38, 0.2), "speed": [2.0, 4.0], "spread": 60.0, "gravity": -9.8, "size": 0.06},
 	"chips_stone": {"amount": 10, "lifetime": 0.5, "color": Color(0.55, 0.55, 0.52), "speed": [2.0, 4.5], "spread": 60.0, "gravity": -9.8, "size": 0.05},
 	"chips_iron": {"amount": 11, "lifetime": 0.5, "color": Color(0.6, 0.38, 0.26), "speed": [2.0, 4.5], "spread": 60.0, "gravity": -9.8, "size": 0.05},
+	"chips_copper": {"amount": 11, "lifetime": 0.5, "color": Color(0.36, 0.68, 0.56), "speed": [2.0, 4.5], "spread": 60.0, "gravity": -9.8, "size": 0.05},
 	"chips_sulfur": {"amount": 11, "lifetime": 0.5, "color": Color(0.88, 0.76, 0.28), "speed": [2.0, 4.5], "spread": 60.0, "gravity": -9.8, "size": 0.05},
 	"chips_metal": {"amount": 8, "lifetime": 0.4, "color": Color(1.0, 0.8, 0.4), "speed": [3.0, 6.0], "spread": 70.0, "gravity": -9.8, "size": 0.03, "unshaded": true},
 	"spark": {"amount": 14, "lifetime": 0.28, "color": Color(0.62, 0.82, 1.0), "speed": [2.0, 6.0], "spread": 180.0, "gravity": -6.0, "size": 0.035, "unshaded": true},

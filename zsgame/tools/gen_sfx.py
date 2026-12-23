@@ -1186,7 +1186,327 @@ def fish_land():
 V72_SOUNDS = {"row_1": lambda: row(0), "row_2": lambda: row(1), "float_drop": float_drop, "fish_bite": fish_bite, "reel": reel, "line_snap": line_snap, "fish_land": fish_land}
 
 
+# --- 장소 소리(v0.77). 저마다 고정 시드를 써서 다른 소리와 상관없이 항상 같은 파일이 나온다. ---
+# 반복 소리는 크기를 RMS로 맞춘다: data/sfx.json의 dB만 보고 서로의 크기를 견줄 수 있게.
+
+BED_RMS_DB = -20.0
+
+
+def seeded(seed, fn):
+    """fn을 고정 시드로 만든다."""
+    def run():
+        global rng
+        keep = rng
+        rng = np.random.default_rng(seed)
+        out = fn()
+        rng = keep
+        return out
+    return run
+
+
+def write_bed(name, x):
+    x = np.asarray(x, dtype=np.float64)
+    x = x - np.mean(x)
+    x *= 10 ** (BED_RMS_DB / 20) / np.sqrt(np.mean(x * x))
+    top = np.max(np.abs(x))
+    if top > 0.89:  # 드문 꼭대기만 부드럽게 눌러 클리핑을 막는다
+        x = np.where(np.abs(x) > 0.6, np.sign(x) * (0.6 + 0.29 * np.tanh((np.abs(x) - 0.6) / 0.29)), x)
+    return write(name, x, peak=float(np.max(np.abs(x))), loop=True)
+
+
+def ring_noise(n, lo, hi):
+    """처음과 끝이 이어지는 잡음(주파수 영역에서 만들어 이음매가 없다)."""
+    f = np.fft.rfftfreq(n, 1.0 / SR)
+    g = 1.0 / (1.0 + (lo / np.maximum(f, 1e-3)) ** 4) / (1.0 + (f / hi) ** 4)
+    out = np.fft.irfft(g * np.exp(1j * rng.uniform(0, 2 * np.pi, len(f))), n)
+    return out / np.sqrt(np.mean(out * out))
+
+
+def ring_swell(n, waves, lo=0.0):
+    """한 바퀴에 정수 번 오르내리는 느린 물결(lo~1)."""
+    t = np.arange(n) / n
+    x = sum(np.sin(2 * np.pi * (k * t + rng.uniform())) / (i + 1) for i, k in enumerate(waves))
+    x = (x - x.min()) / (x.max() - x.min())
+    return lo + (1 - lo) * x
+
+
+def ring_add(x, at, seg):
+    """반복 소리의 at(표본)에 seg를 더한다. 끝을 넘으면 처음으로 돈다."""
+    x[(at + np.arange(len(seg))) % len(x)] += seg
+
+
+def cave_air():
+    # 굴속 공기: 바위 틈을 지나는 낮은 울림. 노트북 스피커에서도 들리게 150~420Hz에 힘을 싣는다
+    n = SR * 12
+    out = ring_noise(n, 90, 340) * ring_swell(n, [2, 3, 5], 0.45)
+    for f, a in [(148, 0.5), (223, 0.42), (331, 0.3), (418, 0.2)]:
+        out += ring_noise(n, f * 0.94, f * 1.06) * ring_swell(n, [1, 3, 4], 0.1) * a
+    return out + ring_noise(n, 900, 2600) * 0.07
+
+
+def leaves():
+    # 바람에 스치는 나뭇잎: 돌풍마다 높은 바스락거림이 일어난다
+    n = SR * 11
+    gust = ring_swell(n, [2, 3, 7], 0.3) ** 1.6
+    out = ring_noise(n, 1500, 5200) * gust + ring_noise(n, 300, 1100) * 0.35 * gust
+    flick = np.zeros(n)
+    for k in rng.integers(0, n, 420):
+        d = rng.uniform(0.012, 0.05)
+        ring_add(flick, k, fft_filter(noise(d), 2200, 7500) * env_exp(d, d / 4) * rng.uniform(0.2, 1.0) * gust[k])
+    return out + flick * 1.6
+
+
+def crickets():
+    # 밤 풀벌레: 귀뚜라미 네 마리가 저마다의 빠르기로 짧게 떨며 운다
+    n = SR * 10
+    out = np.zeros(n)
+    for f, per, pulses, amp in [(4350, 0.625, 3, 1.0), (4720, 0.8, 4, 0.55), (3980, 1.0, 3, 0.4), (5150, 0.5, 2, 0.28)]:
+        beat = per * SR
+        shift = rng.uniform(0, beat)
+        for i in range(int(round(n / beat))):
+            if rng.uniform() < 0.07:
+                continue
+            for p in range(pulses):
+                d = 0.026
+                seg = np.sin(2 * np.pi * f * t_axis(d)) * np.sin(np.pi * np.arange(int(SR * d)) / (SR * d)) ** 1.5
+                ring_add(out, int(shift + i * beat + p * 0.042 * SR), seg * amp * rng.uniform(0.85, 1.0))
+    return out + ring_noise(n, 3000, 6500) * 0.012
+
+
+def meadow():
+    # 맑은 낮의 풀밭: 여치의 거친 떨림이 일었다 잦아든다
+    n = SR * 11
+    t = np.arange(n) / SR
+    out = np.zeros(n)
+    for lo, hi, rate, waves in [(5200, 7600, 38, [2, 5]), (4300, 6200, 27, [3, 4])]:
+        rattle = np.maximum(np.sin(2 * np.pi * rate * t), 0) ** 3
+        out += ring_noise(n, lo, hi) * rattle * np.maximum(ring_swell(n, waves) - 0.42, 0)
+    return out + ring_noise(n, 1800, 5000) * 0.03
+
+
+def high_wind():
+    # 산마루 바람: 좁은 대역이 오르내리며 휘파람처럼 운다
+    n = SR * 13
+    out = ring_noise(n, 180, 650) * ring_swell(n, [2, 3, 5], 0.35)
+    for f, waves, a in [(420, [1, 3], 0.6), (560, [2, 3], 0.5), (735, [1, 4], 0.36), (930, [3, 5], 0.2)]:
+        out += ring_noise(n, f * 0.95, f * 1.05) * ring_swell(n, waves) ** 3 * a * 2.0
+    return out
+
+
+def room_hum():
+    # 지하 시설: 전등과 변압기의 120Hz 웅웅거림, 환기구의 바람
+    n = SR * 8
+    t = np.arange(n) / SR
+    out = sum(a * np.sin(2 * np.pi * f * t + rng.uniform(0, 6.28)) for f, a in [(120, 0.55), (240, 0.5), (360, 0.26), (480, 0.15), (720, 0.05)])
+    return out * ring_swell(n, [1, 2], 0.85) + ring_noise(n, 160, 700) * 0.42
+
+
+def ruin_air():
+    # 버려진 건물 사이로 부는 바람: 골목에서 우는 낮은 바람과 멀리 떨리는 함석
+    n = SR * 12
+    out = ring_noise(n, 140, 520) * ring_swell(n, [2, 3, 5], 0.3)
+    out += ring_noise(n, 265, 300) * ring_swell(n, [1, 4]) ** 2 * 0.7
+    t = np.arange(n) / SR
+    out += ring_noise(n, 900, 2400) * np.maximum(np.sin(2 * np.pi * 9 * t), 0) ** 2 * np.maximum(ring_swell(n, [3, 5]) - 0.6, 0) * 0.9
+    return out
+
+
+def lap():
+    # 배 옆구리를 치는 잔물결
+    n = SR * 9
+    out = ring_noise(n, 150, 700) * 0.3 * ring_swell(n, [3, 5], 0.4)
+    for i in range(13):
+        d = rng.uniform(0.28, 0.6)
+        body = fft_filter(noise(d), 220, 1500) * np.sin(np.pi * np.linspace(0, 1, int(SR * d))) ** 2
+        at = int((i + rng.uniform(-0.3, 0.3)) * n / 13)
+        ring_add(out, at, body * rng.uniform(1.5, 3.2))
+        for k in range(3):
+            f = rng.uniform(420, 950)
+            b = np.sin(2 * np.pi * (f * t_axis(0.07) + 3200 * t_axis(0.07) ** 2)) * env_exp(0.07, 0.018, 0.005)
+            ring_add(out, at + int(rng.uniform(0.05, d) * SR), b * rng.uniform(0.3, 0.8))
+    return out
+
+
+def drip(i):
+    # 물방울이 고인 물에 떨어짐: 짧은 톡 소리 뒤에 올라가는 거품 소리. 메아리는 게임의 울림이 붙인다
+    d = 0.3
+    f = [980, 1320, 760, 1650][i]
+    t = t_axis(d)
+    plop = np.sin(2 * np.pi * (f * t + f * 1.6 * t * t)) * env_exp(d, 0.035, 0.002)
+    tick = fft_filter(noise(d), 2500, 8000) * env_exp(d, 0.004) * 0.5
+    late = np.roll(plop, int(SR * 0.055)) * 0.35
+    late[:int(SR * 0.055)] = 0
+    return plop + tick + late
+
+
+def rock_settle(i):
+    # 멀리서 바위가 내려앉음: 낮은 울림에 잔돌 구르는 소리
+    d = 1.9
+    out = fft_filter(noise(d), 60, 240) * env_ar(d, 0.12, 1.5) * 1.1
+    for k in range(9 + 4 * i):
+        at = int(SR * (0.15 + 1.3 * rng.uniform() ** 1.5))
+        e = 0.06
+        seg = fft_filter(noise(e), 500, 2600) * env_exp(e, 0.012) * rng.uniform(0.15, 0.6)
+        out[at:at + len(seg)] += seg
+    return out
+
+
+def bird(i):
+    # 새소리 네 가지: 휘파람 두 음, 빠른 떨림, 내려가는 지저귐, 맑은 세 음
+    def note(f0, f1, d, amp=1.0, wob=0.0, hz=30):
+        t = t_axis(d)
+        f = f0 + (f1 - f0) * t / d + wob * np.sin(2 * np.pi * hz * t)
+        ph = 2 * np.pi * np.cumsum(f) / SR
+        return (np.sin(ph) + 0.12 * np.sin(2 * ph)) * np.sin(np.pi * t / d) ** 0.7 * amp
+    gap = lambda s: np.zeros(int(SR * s))
+    if i == 0:
+        parts = [note(3900, 3700, 0.28), gap(0.07), note(3050, 3000, 0.42, 0.9)]
+    elif i == 1:
+        parts = sum([[note(4600 + 90 * k, 3700, 0.045, 0.6 + 0.04 * k), gap(0.022)] for k in range(11)], [])
+    elif i == 2:
+        parts = sum([[note(5200 - 330 * k, 4300 - 300 * k, 0.085, 1.0 - 0.09 * k), gap(0.045)] for k in range(6)], [])
+    else:
+        parts = [note(2700, 2950, 0.16), gap(0.05), note(3300, 3300, 0.2, 0.9, 60, 24), gap(0.05), note(2850, 2300, 0.26, 0.8)]
+    return np.concatenate(parts)
+
+
+def crow(i):
+    # 까마귀: 거친 까악 두세 번
+    parts = []
+    for k in range(2 + i):
+        d = 0.3
+        t = t_axis(d)
+        f = (560 - 40 * i) * (1 + 0.12 * np.sin(np.pi * t / d)) * (1 + 0.02 * noise(d))
+        x = formant(saw(f, d) + 0.5 * noise(d), [(1250, 1.0), (2100, 0.7)], 420) * (1 + 0.5 * np.sin(2 * np.pi * 78 * t))
+        parts += [x * np.sin(np.pi * t / d) ** 0.6, np.zeros(int(SR * 0.17))]
+    return np.concatenate(parts)
+
+
+def gull(i):
+    # 갈매기: 높게 꺾였다 내려오는 울음이 이어진다
+    parts = []
+    for k in range(3 + i):
+        d = 0.36 - 0.04 * k
+        t = t_axis(d)
+        f = 1150 + 520 * np.sin(np.pi * np.minimum(t / d * 1.5, 1.0)) - 90 * k
+        ph = 2 * np.pi * np.cumsum(f) / SR
+        x = np.sin(ph) + 0.55 * np.sin(2 * ph) + 0.3 * np.sin(3 * ph) + 0.12 * noise(d)
+        parts += [x * np.sin(np.pi * t / d) ** 0.5 * (1 - 0.14 * k), np.zeros(int(SR * 0.09))]
+    return np.concatenate(parts)
+
+
+def owl():
+    # 부엉이: 낮게 우 — 우우
+    def hoot(d, f):
+        t = t_axis(d)
+        ph = 2 * np.pi * np.cumsum(f * (1 + 0.03 * np.sin(np.pi * t / d))) / SR
+        return (np.sin(ph) + 0.25 * np.sin(2 * ph) + 0.05 * fft_filter(noise(d), 200, 900)) * np.sin(np.pi * t / d) ** 0.8
+    return np.concatenate([hoot(0.4, 395), np.zeros(int(SR * 0.28)), hoot(0.16, 400), np.zeros(int(SR * 0.09)), hoot(0.62, 385)])
+
+
+def frog(i):
+    # 개구리: 목주머니가 떨리는 개굴 소리
+    parts = []
+    for k in range(3 + 2 * i):
+        d = 0.17
+        t = t_axis(d)
+        rate = 62 + 20 * i
+        x = formant(saw(rate, d), [(620 + 160 * i, 1.0), (1500 + 200 * i, 0.6)], 260) * np.sin(np.pi * t / d) ** 0.6
+        parts += [x, np.zeros(int(SR * 0.12))]
+    return np.concatenate(parts)
+
+
+def metal_creak(i):
+    # 버려진 철골이 바람에 삐걱임
+    d = 1.5 + 0.4 * i
+    t = t_axis(d)
+    f = 310 + 70 * i + 55 * np.sin(2 * np.pi * 0.9 * t) + 14 * np.sin(2 * np.pi * 6.3 * t)
+    x = formant(saw(f, d), [(720, 1.0), (1430, 0.6), (2350, 0.3)], 170) * (0.35 + 0.65 * np.maximum(np.sin(2 * np.pi * (1.1 + 0.3 * i) * t), 0))
+    return x * env_ar(d, 0.25, 0.6) + decaying_partials([523, 811, 1290], [0.5, 0.35, 0.2], d, [0.05, 0.04, 0.03])
+
+
+def metal_bang():
+    # 멀리서 함석판이 부딪힘
+    d = 1.3
+    out = decaying_partials([187, 296, 431, 640, 905, 1410], [0.5, 0.42, 0.3, 0.22, 0.14, 0.09], d, [0.7, 1.0, 0.8, 0.5, 0.35, 0.2])
+    out += fft_filter(noise(d), 300, 3000) * env_exp(d, 0.03)
+    again = np.roll(out, int(SR * 0.23)) * 0.4
+    again[:int(SR * 0.23)] = 0
+    return out + again
+
+
+def thunder(i):
+    # 천둥: 0 = 가까이(갈라지는 소리 뒤 우르릉), 1 = 멀리(낮게 구르는 소리만)
+    d = 4.2 + 0.8 * i
+    n = int(SR * d)
+    t = t_axis(d)
+    roll = np.zeros(n)
+    for k in range(7):
+        at = rng.uniform(0.0, 2.4)
+        e = np.where(t > at, np.exp(-(t - at) / rng.uniform(0.4, 0.95)) * np.minimum((t - at) / 0.05, 1.0), 0.0)
+        roll += fft_filter(noise(d), 45, rng.uniform(170, 420))[:n] * e * rng.uniform(0.5, 1.0)
+    roll *= env_ar(d, 0.02 + 0.5 * i, 1.4)
+    if i == 0:
+        roll = roll / np.max(np.abs(roll)) + fft_filter(noise(d), 350, 4200) * env_exp(d, 0.11) * 0.8
+    return roll
+
+
+# 발밑: 땅마다 다른 발소리(풀, 모래·눈, 돌, 나무, 쇠)
+def step_on(kind, i):
+    d = 0.17
+    w = 1.0 + 0.06 * i
+    if kind == "grass":
+        x = fft_filter(noise(d), 900 * w, 5200) * env_ar(d, 0.03, 0.12) * 0.9 + sine(62 * w, d) * env_exp(d, 0.022) * 0.35
+    elif kind == "sand":
+        x = fft_filter(noise(d), 350 * w, 1900) * env_ar(d, 0.045, 0.11) + sine(55 * w, d) * env_exp(d, 0.03) * 0.3
+    elif kind == "snow":
+        crunch = np.maximum(np.sin(2 * np.pi * (46 + 5 * i) * t_axis(d)), 0) ** 2
+        x = fft_filter(noise(d), 700 * w, 3400) * (0.35 + crunch) * env_ar(d, 0.03, 0.1)
+    elif kind == "stone":
+        x = fft_filter(noise(d), 700 * w, 4600) * env_exp(d, 0.014) + sine(150 * w, d) * env_exp(d, 0.016) * 0.7
+        for k in range(3):  # 잔돌
+            at = int(SR * rng.uniform(0.02, 0.11))
+            seg = fft_filter(noise(0.02), 1800, 6500) * env_exp(0.02, 0.004) * rng.uniform(0.15, 0.4)
+            x[at:at + len(seg)] += seg
+    elif kind == "wood":
+        x = decaying_partials([118 * w, 203 * w, 342 * w], [0.05, 0.035, 0.02], d, [1.0, 0.7, 0.35]) + fft_filter(noise(d), 300, 1800) * env_exp(d, 0.012) * 0.6
+    else:
+        x = decaying_partials([233 * w, 417 * w, 689 * w, 1130 * w], [0.09, 0.07, 0.05, 0.03], d, [0.8, 0.7, 0.5, 0.25]) + fft_filter(noise(d), 500, 3600) * env_exp(d, 0.01) * 0.7
+    x = x / np.sqrt(np.mean(x * x)) * 0.12  # 땅이 달라도 크기는 같게
+    return np.clip(x, -0.95, 0.95)
+
+
+STEP_KINDS = ["grass", "sand", "snow", "stone", "wood", "metal"]
+V77_BEDS = {"cave_air": cave_air, "leaves": leaves, "crickets": crickets, "meadow": meadow, "high_wind": high_wind, "room_hum": room_hum, "ruin_air": ruin_air, "lap": lap}
+V77_SOUNDS = {
+    **{"drip_%d" % (i + 1): (lambda i=i: drip(i)) for i in range(4)},
+    **{"rock_settle_%d" % (i + 1): (lambda i=i: rock_settle(i)) for i in range(2)},
+    **{"bird_%d" % (i + 1): (lambda i=i: bird(i)) for i in range(4)},
+    **{"crow_%d" % (i + 1): (lambda i=i: crow(i)) for i in range(2)},
+    **{"gull_%d" % (i + 1): (lambda i=i: gull(i)) for i in range(2)},
+    "owl": owl,
+    **{"frog_%d" % (i + 1): (lambda i=i: frog(i)) for i in range(2)},
+    **{"metal_creak_%d" % (i + 1): (lambda i=i: metal_creak(i)) for i in range(2)},
+    "metal_bang": metal_bang,
+    **{"thunder_%d" % (i + 1): (lambda i=i: thunder(i)) for i in range(2)},
+}
+
+
+def write_v77():
+    for k, (name, fn) in enumerate(V77_BEDS.items()):
+        write_bed(name + "_loop", seeded(77000 + k, fn)())
+    for k, (name, fn) in enumerate(V77_SOUNDS.items()):
+        write(name, seeded(77100 + k, fn)())
+    for k, kind in enumerate(STEP_KINDS):
+        for i in range(3):
+            x = seeded(77200 + k * 10 + i, lambda: step_on(kind, i))()
+            write("step_%s_%d" % (kind, i + 1), x, peak=float(np.max(np.abs(x))))
+
+
 def main():
+    if "--v77" in sys.argv:  # 장소 소리만 다시 만든다
+        write_v77()
+        return 0
     os.makedirs(OUT, exist_ok=True)
     for name, fn in SOUNDS.items():
         write(name, fn())
@@ -1236,6 +1556,7 @@ def main():
         write(name, fn())
     for name, fn in V72_SOUNDS.items():
         write(name, fn())
+    write_v77()
     total = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT) if f.endswith(".wav"))
     print("wrote %d sounds, %.1f KB" % (len(SOUNDS) + len(LOOPS) + len(WEAPON_SOUNDS) + len(WEAPON2_SOUNDS) + len(SPECIAL_SOUNDS), total / 1024))
 

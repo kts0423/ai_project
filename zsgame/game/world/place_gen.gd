@@ -69,7 +69,7 @@ static func compute_all(g: TerrainGen) -> Array:
 			if spot.is_empty():
 				continue
 			out.append(_place(g, kind, def, spot, n))
-			taken.append([spot["center"], float(gap["place"])])
+			taken.append([spot["center"], float(gap["place"]) + float(def.get("reach", 0.0))])
 	return out
 
 
@@ -116,7 +116,8 @@ static func _find_spot(g: TerrainGen, def: Dictionary, land: Dictionary, taken: 
 	var where: String = def["where"]
 	var best := {}
 	var best_score := -INF
-	for k in int(cfg()["tries"]) * 2:
+	var reach := float(def.get("reach", 0.0))  # 땅속으로 뻗는 거리(동굴)
+	for k in int(cfg()["tries"]) * (2 if g.world_version < 14 else 6):
 		if k >= int(cfg()["tries"]) and not best.is_empty():
 			break  # 자리가 안 나온 종류만 더 찾는다
 		var spot := _road_spot(g, def, rng) if where == "road" else _open_spot(g, def, land[where], rng)
@@ -124,7 +125,7 @@ static func _find_spot(g: TerrainGen, def: Dictionary, land: Dictionary, taken: 
 			continue
 		var room := INF
 		for t: Array in taken:
-			room = minf(room, (spot["center"] as Vector2).distance_to(t[0]) - float(t[1]))
+			room = minf(room, (spot["center"] as Vector2).distance_to(t[0]) - float(t[1]) - reach)
 		if room < 0.0 or room - 60.0 < best_score * 0.25 and room < best_score:
 			continue
 		var cut := _cut(g, spot, def)
@@ -132,6 +133,10 @@ static func _find_spot(g: TerrainGen, def: Dictionary, land: Dictionary, taken: 
 			continue
 		var score := minf(room, FAR_ENOUGH) - cut * 22.0
 		if score > best_score and _is_clear(g, spot, def):
+			if def.has("cave"):
+				spot["cave"] = CaveGen.compute(g, spot, def["cave"])
+				if (spot["cave"] as Dictionary).is_empty():
+					continue
 			best_score = score
 			best = spot
 	return best
@@ -166,6 +171,11 @@ static func _open_spot(g: TerrainGen, def: Dictionary, points: PackedVector2Arra
 			return {"center": c, "yaw": yaw, "pad_h": g.island.sea + float(def["pad"]["level"])}
 	elif not (def["biomes"] as Array).has(g.biome(c.x, c.y)):
 		return {}
+	if def.has("cave"):  # 입구는 내리막 쪽으로 연다(굴은 산속으로)
+		var isl := g.island
+		var fall := Vector2(isl.coarse(c.x - 24.0, c.y) - isl.coarse(c.x + 24.0, c.y), isl.coarse(c.x, c.y - 24.0) - isl.coarse(c.x, c.y + 24.0))
+		if fall.length() > 1.5:
+			yaw = atan2(fall.x, fall.y) + rng.randf_range(-0.3, 0.3)
 	return {"center": c, "yaw": yaw, "pad_h": g.natural_height(c.x, c.y)}
 
 
@@ -249,6 +259,10 @@ static func _place(g: TerrainGen, kind: String, def: Dictionary, spot: Dictionar
 		clear.append(Rect2(r.position - pad.get_center(), r.size))
 	f["sites"][0]["clear"] = clear
 	f["under"] = {}
+	if f.has("cave"):
+		f["under"] = {"cave": true, "holes": [CaveGen.HOLE]}
+		clear.append(Rect2(CaveGen.HOLE.get_center() - Vector2(7.0, 8.0), Vector2(14.0, 15.0)))
+		f["residents"] = (f["cave"]["posts"] as Array).map(func(e: Array) -> Array: return [e[0], e[1].x, e[1].z, e[1].y])
 	return f
 
 
@@ -278,6 +292,9 @@ static func chunk_objects(g: TerrainGen, cx: int, cz: int, busy: PackedVector2Ar
 			var w := FacilityGen.to_world(f, Vector2(e[1], e[2]))
 			if g.chunk_of_xz(w) == me:
 				out.append(_node("%s_%s%d" % [f["id"], e[0], i], e[0], Vector3(w.x - o.x, g.height(w.x, w.y) - 0.05, w.y - o.z), hash([f["seed"], i]), float(e[3])))
+	for f: Dictionary in g.caves():
+		for e: Array in CaveMesh.chunk_ores(g, f, me, o):
+			out.append(_node(e[4], e[0], e[1], e[3], e[2]))
 	out.append_array(_barrels(g, me, o, busy))
 	return out
 
@@ -352,7 +369,10 @@ static func validate() -> PackedStringArray:
 		for e: Array in d["nodes"]:
 			if HarvestDB.def(e[0]).is_empty():
 				out.append("%s: 없는 자원 %s" % [kind, e[0]])
-		for r: Array in d["residents"]:
+		for e: Array in d.get("cave", {}).get("fill", []):
+			if e[0] == "ore" and HarvestDB.def(e[1]).is_empty() or e[0] == "box" and not LootDB.has_container(e[1]):
+				out.append("%s: 없는 것 %s" % [kind, e[1]])
+		for r: Array in d["residents"] + d.get("cave", {}).get("posts", []):
 			if ZombieDB.get_type(r[0]).is_empty():
 				out.append("%s: 없는 좀비 %s" % [kind, r[0]])
 	return out

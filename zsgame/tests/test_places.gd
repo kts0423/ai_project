@@ -125,7 +125,7 @@ func test_world_13_adds_places_at_sea() -> void:
 				assert_gt(g.water_depth(e.x, e.y), 0.7, tag + f["id"] + " 선착장 끝")
 				var shore := FacilityGen.to_world(f, Vector2(0, -9))
 				assert_lt(g.water_depth(shore.x, shore.y), 0.01, tag + f["id"] + " 마른 마당")
-		for kind: String in PlaceGen.kinds():
+		for kind: String in PlaceGen.kinds_in(13):
 			assert_eq(seen.get(kind, 0), int(PlaceGen.kinds()[kind]["count"]), tag + kind)
 
 
@@ -159,6 +159,8 @@ func test_layout_data_is_valid() -> void:
 			for o: Array in rects:
 				assert_false(r.grow(-0.2).intersects(o[1]), "%s: %s와 %s가 겹치지 않음" % [kind, e["type"], o[0]])
 			rects.append([e["type"], r])
+		for e: Array in def.get("cave", {}).get("fill", []):
+			boxes += int(e[2][0]) if e[0] == "box" else 0
 		assert_gt(boxes, 0, kind + ": 뒤질 상자가 있음")
 		assert_eq(lookouts, 1 if def.has("lookout") else 0, kind + ": 쌍안경")
 		for p: Array in def["props"]:

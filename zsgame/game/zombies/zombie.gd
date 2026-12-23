@@ -40,6 +40,8 @@ var _push_left := -1.0  # 길이 끊긴 목표로 곧장 밀고 가는 남은 �
 var hunting := false
 ## 큰 시설의 주둔 자리("시설 id#번호", 없으면 빈 문자열). FacilitySystem이 정하고, 내려가면 지워진다.
 var post := ""
+## 동굴에 사는 좀비: 이 높이보다 아래면 낮에도 어둡다(주둔 자리를 잡을 때 정함)
+var dark_below := -INF
 ## 쓰러진 것을 스포너가 셌는가
 var counted := false
 const HUNT_SPEED_RATIO := 0.75
@@ -152,6 +154,7 @@ func activate(p_type: String, pos: Vector3, seed_value: int = 0) -> void:
 	hunting = false
 	counted = false
 	post = ""
+	dark_below = -INF
 	screams = 0
 	scream_left = 0.0
 	fuse_left = -1.0
@@ -639,10 +642,15 @@ func can_see(p: Node3D) -> bool:
 	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
+## 어두운 곳인가: 밤이거나, 낮에도 해가 안 드는 동굴 속. 어두우면 빨라지고 야행꾼은 더 멀리 본다.
+func in_dark() -> bool:
+	return global_position.y < dark_below or WorldTime.is_night()
+
+
 ## 날씨·밤을 반영한 시야 거리.
 func sight_range() -> float:
-	var r := float(cfg["sight_range"]) * WorldTime.zombie_sight_multiplier()
-	if WorldTime.is_night():
+	var r := float(cfg["sight_range"]) * (1.0 if global_position.y < dark_below else WorldTime.zombie_sight_multiplier())  # 동굴에는 비도 안개도 없다
+	if in_dark():
 		r *= float(cfg.get("night_sight_multiplier", 0.8))
 	return r
 
@@ -650,7 +658,7 @@ func sight_range() -> float:
 ## 밤에 빨라지는 추적 속도.
 func chase_speed() -> float:
 	var s := float(cfg["chase_speed"])
-	if WorldTime.is_night():
+	if in_dark():
 		s *= float(cfg.get("night_speed_multiplier", 1.0))
 	return s * skills.speed_multiplier()
 

@@ -508,12 +508,14 @@ func _river_near(pos: Vector3, reach: float) -> bool:
 
 # --- 자동문 ---
 
+const GARAGE_SENSE := 9.0  # 차를 타고 이만큼 다가오면 차고 문을 연다(m)
+
 func _doors_near(m: FactorySim.Machine) -> Array:
 	var out: Array = []
 	var reach := float(m.def["door_opener"]["reach"])
 	for id: int in _bs.pieces:
 		var p: StructurePiece = _bs.pieces[id]
-		if p.is_door() and not p.has_ladder() and p.global_position.distance_to(m.pos) <= reach:
+		if p.is_door() and not p.has_ladder() and p.closest_point(m.pos).distance_to(m.pos) <= reach:
 			out.append(id)
 	return out
 
@@ -531,14 +533,14 @@ func _update_doors(dt: float) -> void:
 			var door := machine_piece(door_id)
 			if door == null:
 				continue
-			var near := player != null and not player.stats.dead and _is_near_door(player.global_position, door.global_position, float(spec["sense"]))
+			var near := player != null and not player.stats.dead and _is_near_door(player.global_position, door.closest_point(player.global_position), GARAGE_SENSE if door.is_garage() and player.driving != null else float(spec["sense"]))
 			if near:
 				if not _door_near.has(door_id):
 					_move_door(door, true)
 				_door_near[door_id] = 0.0
 			elif _door_near.has(door_id):
 				_door_near[door_id] += dt
-				if _door_near[door_id] >= float(spec["close_after"]):
+				if _door_near[door_id] >= float(spec["close_after"]) and not (door.is_garage() and door.is_hole_blocked()):
 					_door_near.erase(door_id)
 					_move_door(door, false)
 
@@ -766,6 +768,11 @@ func short_status(id: int) -> String:
 	var m: FactorySim.Machine = sim.machines.get(id)
 	if m == null:
 		return ""
+	if m.def.has("outpost"):
+		var os := OutpostSystem.find(get_tree()) if is_inside_tree() else null
+		return os.info_text(machine_piece(id)) if os != null else ""
+	if m.def.has("service"):
+		return L.t("곁에 선 탈것 %d") % ServiceBay.cars_near(machine_piece(id)).size()
 	if m.def.has("caretaker"):
 		return FactorySim.status_text(m.status)
 	if m.def.has("capacity"):
@@ -785,6 +792,16 @@ func panel_info(id: int, inv: Inventory, tech: TechState = null) -> Dictionary:
 	var lines: PackedStringArray = []
 	var actions: Array = []
 	var title := MachineDB.machine_name(m.type)
+	if m.def.has("service"):
+		ServiceBay.panel(self, m, lines, actions)
+		return {"title": title, "lines": lines, "actions": actions}
+	if m.def.has("outpost"):
+		var os := OutpostSystem.find(get_tree()) if is_inside_tree() else null
+		if os != null:
+			lines.append("%s: %s" % [os.name_of(machine_piece(id)), os.info_text(machine_piece(id))])
+		lines.append(L.t("지도와 나침반에 표시되고, 하루에 하나씩 %dm 안의 모르는 볼거리를 알아냅니다") % int(m.def["outpost"]["scout"]))
+		lines.append(L.t("%dm 안에 침대나 야영 천막을 두면 쓰러졌을 때 여기서 일어날 수 있습니다") % int(m.def["outpost"]["radius"]))
+		return {"title": title, "lines": lines, "actions": actions}
 	if not m.def.has("capacity") and m.type != "power_pole":
 		var st := FactorySim.status_text(m.status)
 		if m.def.has("produce") or m.job or m.status == "collecting":

@@ -1,12 +1,12 @@
 ## 새 게임 화면: 섬 시드를 고르고(직접 적거나 무작위) 지도를 미리 본 뒤 시작한다.
 class_name NewGamePanel
-extends VBoxContainer
+extends PanelContainer
 
 signal started(island_seed: int)
 signal closed
 
 const MAX_SEED := 99999999
-const PREVIEW_PX := 340.0
+const PREVIEW_PX := 480.0
 ## 숫자를 치는 동안에는 이만큼(초) 쉬었을 때만 미리보기를 다시 그린다(섬 계산이 0.5초 안팎이라 작업 스레드에서 함)
 const TYPE_DELAY := 0.45
 
@@ -20,20 +20,26 @@ var _start_button: Button
 
 
 func _init() -> void:
-	add_theme_constant_override("separation", 10)
-	var title := Label.new()
-	L.set_text(title, "새 게임: 섬 고르기")
-	title.add_theme_font_size_override("font_size", 24)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	add_child(title)
+	var both := HBoxContainer.new()
+	both.add_theme_constant_override("separation", 24)
+	add_child(both)
+	var box := VBoxContainer.new()
+	box.custom_minimum_size.x = 330
+	box.add_theme_constant_override("separation", 12)
 	view.show_towns = false  # 마을은 가 봐야 안다
 	view.custom_minimum_size = Vector2(PREVIEW_PX, PREVIEW_PX)
 	view.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	add_child(view)
+	both.add_child(view)
+	both.add_child(box)
+	box.add_child(UiTheme.title("새 게임"))
+	var about := UiTheme.title("섬마다 산과 강, 마을과 동굴의 자리가 다릅니다. 숫자가 같으면 언제나 같은 섬입니다.\n\n첫날 아침, 남쪽 해안 가까이에서 시작합니다. 하던 게임의 저장은 그대로 남습니다.", 16)
+	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	about.add_theme_color_override("font_color", UiTheme.SOFT)
+	about.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_child(about)
 	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 8)
-	add_child(row)
+	box.add_child(row)
 	var lb := Label.new()
 	L.set_text(lb, "섬 시드")
 	row.add_child(lb)
@@ -44,12 +50,12 @@ func _init() -> void:
 	row.add_child(seed_edit)
 	row.add_child(_button("무작위", _on_random, 110))
 	var row2 := HBoxContainer.new()
-	row2.alignment = BoxContainer.ALIGNMENT_CENTER
 	row2.add_theme_constant_override("separation", 12)
-	add_child(row2)
-	_start_button = _button("시작", _on_start, 160)
+	box.add_child(row2)
+	_start_button = _button("시작", _on_start, 159)
+	_start_button.theme_type_variation = "PrimaryButton"
 	row2.add_child(_start_button)
-	row2.add_child(_button("뒤로", func() -> void: closed.emit(), 160))
+	row2.add_child(_button("뒤로", func() -> void: closed.emit(), 159))
 	_seed = int(_cfg["seed"])
 	seed_edit.text = str(_seed)
 

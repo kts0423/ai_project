@@ -71,6 +71,8 @@ func _survey(sd: int, radius: float) -> void:
 		for b: Dictionary in f["def"]["buildings"]:
 			for c: Dictionary in FacilityShapes.build(b["type"], 1, "p", Transform3D())["containers"]:
 				_count(boxes, "볼거리 " + ring, c["kind"])
+		for c: Array in f.get("cave", {}).get("boxes", []):
+			_count(boxes, "동굴", c[0])
 		for v: Array in f["def"]["vehicles"]:
 			_count(boxes, "볼거리 " + ring, v[0])
 	for where: String in boxes:

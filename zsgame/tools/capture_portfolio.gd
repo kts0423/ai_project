@@ -1,10 +1,12 @@
 ## README용 화면·움직이는 그림 캡처(개발용, 게임에 포함 안 됨). 실제 섬 위에서 찍고 F3 정보와 조작 안내 줄만 끈다.
-## 화면: godot --path . --resolution 1280x720 res://tools/capture_portfolio.tscn -- --out=/경로 --only=base,yard,home,settlers,ride,drive,boat,fish,map,combat [--lang=en]
-## 움직이는 그림(프레임별 jpg, ffmpeg으로 묶음): --fixed-fps 12 --resolution 640x360 ... -- --out=/경로 --clip=ride|drive|boat|chop|build|live
+## 화면: godot --path . --resolution 1280x720 res://tools/capture_portfolio.tscn -- --out=/경로 --only=base,yard,home,settlers,garage,craft,ride,drive,boat,fish,map,combat,cave,stalkers,camp [--lang=en]
+## 움직이는 그림(프레임별 jpg, ffmpeg으로 묶음): --fixed-fps 12 --resolution 640x360 ... -- --out=/경로 --clip=ride|drive|boat|chop|build|live|garage|cave
 extends Node
 
 const SETTLER_FROM := Vector3(3.6, 2.3, 17.6)
 const SETTLER_TO := Vector3(5.2, 0.9, 9.0)
+const GARAGE_FROM := Vector3(-13.2, 3.0, 18.6)
+const GARAGE_TO := Vector3(-4.6, 2.0, 5.5)
 const G := PieceShapes.G
 const H := PieceShapes.H
 ## 꾸미기: 층마다 [겉면, 색]. 붓과 같은 규칙(등급에 없는 겉면은 못 씀)
@@ -26,6 +28,9 @@ var cam := Camera3D.new()
 var base := Transform3D()  # 기지의 원점(왼쪽 뒤 토대 가운데)과 방향. +Z가 앞
 var ride: Vehicle
 var road: PathLine
+var cave_no := 0
+var ore_no := 0
+var camp_no := 0
 var road_no := 2
 var road_at := 900.0
 var sail_goal := Vector2.ZERO
@@ -43,6 +48,11 @@ func _ready() -> void:
 		elif arg.begins_with("--road="):  # 몇 번째 길의 몇 m부터 달릴지
 			road_no = int(arg.substr(7).get_slice(",", 0))
 			road_at = float(arg.substr(7).get_slice(",", 1))
+		elif arg.begins_with("--pick="):  # 몇 번째 종유굴의 몇 번째 구리 광맥, 몇 번째 숲 자리
+			var n := arg.substr(7).split_floats(",")
+			cave_no = int(n[0])
+			ore_no = int(n[1])
+			camp_no = int(n[2])
 		elif arg.begins_with("--lang="):
 			Settings.set_value("language", arg.substr(7))
 	DirAccess.make_dir_recursive_absolute(out_dir)
@@ -83,6 +93,10 @@ func _ready() -> void:
 			await _clip_build()
 		"live":
 			await _clip_live()
+		"garage":
+			await _clip_garage()
+		"cave":
+			await _clip_cave()
 		_:
 			await _stills()
 	print("CAPTURE_DONE ", ProjectSettings.globalize_path(out_dir))
@@ -96,7 +110,7 @@ func _want(n: String) -> bool:
 # --- 화면 ---
 
 func _stills() -> void:
-	if _want("base") or _want("yard") or _want("home") or _want("settlers"):
+	if _want("base") or _want("menu") or _want("yard") or _want("home") or _want("settlers") or _want("garage") or _want("craft"):
 		await _find_site()
 		for step in _plan():
 			_do(step)
@@ -105,6 +119,9 @@ func _stills() -> void:
 	if _want("base"):
 		await _hour(16.4)
 		await _view(Vector3(-4.5, 3.2, 20.0), Vector3(7.6, 2.7, 2.0), "base")
+	if _want("menu"):  # 시작 메뉴 배경(assets/ui/menu_base.jpg): 메뉴가 놓이는 왼쪽을 비우고 집은 오른쪽에
+		await _hour(18.45)
+		await _view(Vector3(-4.5, 2.6, 19.0), Vector3(1.2, 3.6, -1.0), "menu")
 	if _want("yard"):
 		await _hour(10.5)
 		await _view(Vector3(26.6, 4.4, 9.4), Vector3(17.6, 0.7, 1.6), "factory")
@@ -120,6 +137,17 @@ func _stills() -> void:
 		await _shot("home")
 	if _want("settlers"):
 		await _settlers()
+	if _want("garage"):
+		await _garage()
+	if _want("craft"):
+		await _craft()
+	if _want("cave"):
+		await _cave_mine()
+		await _shot("cave")
+	if _want("stalkers"):
+		await _cave_fight()
+	if _want("camp"):
+		await _camp()
 	if _want("ride"):
 		await _hour(9.0)
 		await _saddle()
@@ -357,6 +385,7 @@ func _combat() -> void:
 	player.inventory.add_item("shotgun_shell", 24)
 	GameCommands.request_equip(player, "shotgun")
 	player.set_mag("shotgun", 6)
+	await _physics(420)  # 알림이 사라질 때까지
 	var kinds: Array[String] = ["walker", "runner", "brute", "walker", "bloater", "walker"]
 	var side := Vector2(-fwd.y, fwd.x)
 	for i in kinds.size():
@@ -371,7 +400,225 @@ func _combat() -> void:
 	sp.despawn_all()
 
 
+## 집 옆에 두 칸 폭 차고를 짓고 안에 정비대와 보관함을 놓는다.
+func _build_garage() -> void:
+	for z in 3:
+		for x: float in [-9.0, -6.0]:
+			bs.place("foundation", base * Transform3D(Basis(), Vector3(x, 0, z * G)), 1.0, "stone", 0, true)
+			bs.place("floor", base * Transform3D(Basis(), Vector3(x, H * 1.5, z * G)), 1.0, "wood")
+		for e: Array in [[-10.5, -90.0], [-4.5, 90.0]]:
+			_garage_wall(Vector3(e[0], 0, z * G), e[1])
+	for x: float in [-9.0, -6.0]:
+		_garage_wall(Vector3(x, 0, -0.5 * G), 180.0)
+		bs.place("ramp", base * Transform3D(Basis(), Vector3(x, 0, 2.5 * G)), 1.0, "stone", 0, true)
+	bs.place("garage_frame", base * Transform3D(Basis(), Vector3(-7.5, 0, 2.5 * G)), 1.0, "stone")
+	placed["garage_door"] = bs.place("garage_door", base * Transform3D(Basis(), Vector3(-7.5, 0, 2.5 * G)), 1.0, "metal")
+	(placed["garage_door"] as StructurePiece).set_decor("", "green")
+	await _physics(4)
+	_do(["service_bay", Vector3(-9.2, 0.3, -0.7), 0, "", "in", "bay"])
+	_do(["storage_big", Vector3(-6.0, 0.3, -0.8), 0, "", "in", "garage_store"])
+	for e: Array in [["metal_plate", 20], ["fuel", 60]]:
+		fs.sim.insert(fs.sim.get_machine((placed["garage_store"] as StructurePiece).piece_id), e[0], e[1])
+	await _physics(30)
+
+
+func _garage_wall(at: Vector3, yaw: float) -> void:
+	for e: Array in [["wall", 0.0], ["wall_half", H]]:
+		var p := bs.place(e[0], base * Transform3D(Basis(Vector3.UP, deg_to_rad(yaw)), at + Vector3.UP * float(e[1])), 1.0, "stone")
+		p.set_decor(PAINT["stone"][0], PAINT["stone"][1])
+
+
+## 고친 픽업을 차고 앞에 세우고 탄다. 문은 운전석에서 왼쪽 클릭으로 연다.
+func _park_outside(back: float) -> void:
+	var at := base * Vector3(-7.5, 0, 7.5 + back)
+	at.y = cm.gen.height(at.x, at.z) + 0.3
+	ride = _vehicle("car_pickup", Transform3D(base.basis * Basis(Vector3.UP, PI), at))
+	await _physics(20)
+	ride.board(player)
+
+
+func _garage_step() -> void:
+	var door: StructurePiece = placed["garage_door"]
+	if not door.is_open and GameCommands.garage_ahead(player) == door:
+		player.try_attack()
+	var z := (base.affine_inverse() * ride.global_position).z
+	player.move_input = Vector2(0, 0.42 if z > 2.6 else 0.0)
+	if z <= 2.6:
+		player._jump_requested = true
+	await get_tree().physics_frame
+
+
+func _garage() -> void:
+	await _build_garage()
+	await _hour(16.4)
+	await _park_outside(11.0)
+	for i in 600:
+		await _garage_step()
+		if (base.affine_inverse() * ride.global_position).z < 9.6:
+			break
+	var z := (base.affine_inverse() * ride.global_position).z
+	print("차고 앞 ", snappedf(z, 0.1), " 문 ", (placed["garage_door"] as StructurePiece).is_open, " 부딪힘 ", ride.crashes)
+	await _view(GARAGE_FROM, GARAGE_TO, "garage", 1)
+	player.get_off()
+
+
+func _clip_garage() -> void:
+	await _find_site()
+	for step in _plan():
+		_do(step)
+	_paint(1.0)
+	await _start_machines()
+	await _build_garage()
+	await _hour(16.4)
+	await _park_outside(19.0)
+	player.visible = false
+	hud.visible = false
+	cam.make_current()
+	cam.look_at_from_position(base * GARAGE_FROM, base * GARAGE_TO)
+	get_tree().physics_frame.connect(_garage_step)
+	await _film("garage", 56, func(_i: int) -> void: pass)
+
+
+## 집 안에서 연 제작 창.
+func _craft() -> void:
+	await _hour(12.0)
+	hud.visible = true
+	player.visible = true
+	player.global_position = base * Vector3(3.0, 0.35, 5.4)
+	player.velocity = Vector3.ZERO
+	_look_at(base * Vector3(1.0, 0.9, -1.0))
+	player.camera.make_current()
+	for e: Array in [["wood", 60], ["stone", 40], ["metal_plate", 12], ["cloth", 12], ["leather", 6], ["scrap_metal", 24], ["pistol", 1], ["pistol_ammo", 30], ["bandage", 3], ["stone_axe", 1]]:
+		player.inventory.add_item(e[0], e[1])
+	await _physics(700)  # 알림이 사라질 때까지
+	hud.call("set_crafting_open", true)
+	await _physics(20)
+	await _shot("craft")
+	hud.call("set_crafting_open", false)
+
+
+func _cave(kind: String, n: int) -> Dictionary:
+	return cm.gen.caves().filter(func(e: Dictionary) -> bool: return e["kind"] == kind)[n]
+
+
+## 동굴 안의 자리(동굴 기준)로 옮기고 손전등을 켠다.
+func _go_cave(f: Dictionary, at: Vector3) -> void:
+	hud.visible = true
+	player.visible = true
+	player.camera.make_current()
+	await _go_sea((f["xform"] as Transform3D) * at + Vector3.UP * 0.15)
+	if player.inventory.count_item(Flashlight.ITEM) == 0:
+		player.inventory.add_item(Flashlight.ITEM, 1)
+	player.flashlight.switch(true)
+	await _physics(40)
+
+
+## 깊은 종유굴의 구리 광맥 앞에 곡괭이를 들고 선다.
+func _cave_mine() -> void:
+	await _hour(12.0)
+	var f := _cave("cave_deep", cave_no)
+	var xf: Transform3D = f["xform"]
+	var ores: Array = (f["cave"]["ores"] as Array).filter(func(o: Array) -> bool: return o[0] == "copper")
+	var glow := func(o: Array) -> float: return (f["cave"]["glows"] as Array).reduce(func(m: float, e: Array) -> float: return minf(m, (e[1] as Vector3).distance_to(o[1])), 99.0)
+	ores.sort_custom(func(a: Array, b: Array) -> bool: return glow.call(a) < glow.call(b))  # 빛나는 버섯에 가까운 것부터
+	var ore: Array = ores[ore_no]
+	print("배치 광맥과 버섯 사이 ", snappedf(glow.call(ore), 0.1))
+	var room: Dictionary = (f["cave"]["rooms"] as Array).reduce(func(a: Dictionary, b: Dictionary) -> Dictionary:
+		return a if (a["at"] as Vector3).distance_to(ore[1]) < (b["at"] as Vector3).distance_to(ore[1]) else b)
+	var out := ((room["at"] as Vector3) - (ore[1] as Vector3)).slide(Vector3.UP).normalized()
+	await _go_cave(f, (ore[1] as Vector3) + out * 2.1)
+	player.inventory.add_item("iron_pickaxe", 1)
+	GameCommands.request_equip(player, "iron_pickaxe")
+	_look_at(xf * ((ore[1] as Vector3) + Vector3.UP * 0.55))
+	await _physics(420)
+	for i in 40:  # 두 번 내려쳐 약점이 드러난 모습
+		player.try_attack()
+		await get_tree().physics_frame
+
+
+## 종유굴 방에서 손전등 빛에 드러난 야행꾼들과 맞선다.
+func _cave_fight() -> void:
+	await _hour(12.0)
+	var f := _cave("cave_deep", cave_no)
+	var xf: Transform3D = f["xform"]
+	var room: Dictionary = (f["cave"]["rooms"] as Array).reduce(func(a: Dictionary, b: Dictionary) -> Dictionary: return a if float(a["r"]) > float(b["r"]) else b)
+	var a: float = room["links"][0]
+	var d := Vector3(sin(a), 0, cos(a))
+	var side := Vector3(d.z, 0, -d.x)
+	await _go_cave(f, (room["at"] as Vector3) + d * float(room["r"]) * 0.95)
+	player.inventory.add_item("pistol", 1)
+	player.inventory.add_item("pistol_ammo", 24)
+	GameCommands.request_equip(player, "pistol")
+	player.set_mag("pistol", 9)
+	_look_at(xf * ((room["at"] as Vector3) + Vector3.UP * 1.1))
+	await _physics(420)
+	sp.despawn_all()
+	var kinds: Array[String] = ["stalker", "walker", "stalker", "stalker"]
+	for i in kinds.size():
+		var z := sp.spawn(kinds[i], xf * ((room["at"] as Vector3) + d * (0.6 - i * 1.3) + side * [1.3, -1.2, 0.2, -2.4][i] + Vector3.UP * 0.1), 40 + i)
+		z.hunting = true
+		z.go_investigate(player.global_position)
+	await _physics(14)
+	player.try_attack()
+	await get_tree().process_frame
+	await _shot("stalkers")
+	sp.despawn_all()
+
+
+## 숲 가장자리에 세운 전진 기지의 저녁.
+func _camp() -> void:
+	var at := _open_ground("forest", camp_no)
+	await _go(at + Vector3(0, 0, 6))
+	for r: ResourceNode in get_tree().get_nodes_in_group("resource_nodes"):
+		if r.global_position.distance_to(at) < 9.0:
+			r.set_remaining(0)
+	base = Transform3D(Basis(Vector3.UP, atan2(at.x, at.z)), at)
+	for e: Array in [["tent", Vector3(-1.6, 0, 0), 0.0], ["outpost_flag", Vector3(1.9, 0, -1.2), 0.0], ["campfire", Vector3(0.6, 0, 2.6), 0.0], ["storage", Vector3(3.4, 0, 1.0), -45.0]]:
+		_do([e[0], e[1], e[2], "", "ground", {"campfire": "fire"}.get(e[0], e[0])])
+	await _physics(130)
+	await _hour(17.7)
+	await _view(Vector3(2.8, 1.9, 7.8), Vector3(0.5, 1.35, 0), "camp")
+
+
 # --- 움직이는 그림 ---
+
+## 낮의 들판에서 갱도로 걸어 들어간 뒤, 종유굴에서 구리를 캔다.
+func _clip_cave() -> void:
+	await _hour(10.0)
+	var f := _cave("cave_mine", 0)
+	var xf: Transform3D = f["xform"]
+	await _go_cave(f, Vector3(0, 0, 11.0))
+	var map := cm.get_world_3d().navigation_map
+	for i in 1200:
+		await get_tree().physics_frame
+		if i > 30 and cm.chunks.values().all(func(c: TerrainChunk) -> bool: return c.is_nav_on_map()):
+			break
+	var path := TestHelpers.floor_path(map, player.global_position, xf * (f["cave"]["rooms"][0]["at"] as Vector3))
+	print("굴 길 ", path.size(), "점")
+	hud.visible = false
+	var at := [1]
+	var step := func() -> void:
+		if at[0] >= path.size():
+			player.move_input = Vector2.ZERO
+			return
+		var q: Vector3 = path[at[0]]
+		var to := q - player.global_position
+		if Vector2(to.x, to.z).length() < 0.6:
+			at[0] += 1
+		player.rotation.y = lerp_angle(player.rotation.y, atan2(-to.x, -to.z), 0.08)
+		player.head.rotation.x = -0.08
+		player.move_input = Vector2(0, 1)
+		player.sprint_input = true
+	player.rotation.y = atan2(player.global_position.x - path[-1].x, player.global_position.z - path[-1].z)
+	get_tree().physics_frame.connect(step)
+	await _film("cave_a", 36, func(_i: int) -> void: pass)
+	get_tree().physics_frame.disconnect(step)
+	player.move_input = Vector2.ZERO
+	player.sprint_input = false
+	await _cave_mine()
+	hud.visible = false
+	await _film("cave_b", 24, func(_i: int) -> void: player.try_attack())
+
 
 func _clip_ride() -> void:
 	await _hour(9.0)
@@ -511,7 +758,7 @@ func _find_site() -> void:
 	hud.visible = false
 	for r: Node in get_tree().get_nodes_in_group("resource_nodes"):  # 집터의 나무와 바위는 먼저 캔 것으로 친다
 		var p := base.affine_inverse() * (r as Node3D).global_position
-		if p.x > -13.0 and p.x < 29.0 and p.z > -5.0 and p.z < 30.0:
+		if p.x > (-24.0 if _want("garage") or clip == "garage" else -13.0) and p.x < 29.0 and p.z > -5.0 and p.z < 30.0:
 			(r as ResourceNode).set_remaining(0)
 
 

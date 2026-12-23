@@ -4,6 +4,8 @@
 ## --draw3d=0: 화면은 있되 3D를 그리지 않음(메모리만 볼 때 빠름). 저장 폴더를 쓰므로 XDG_DATA_HOME을 따로 줄 것. 메모리·객체는 "[오래]" 줄을 첫 바퀴와 견준다(첫 바퀴는 한 번만 만드는 것들이 섞임).
 extends "res://tools/capture_settlers.gd"
 
+const FrameCost := preload("res://tools/frame_cost.gd")
+
 const FORT := 5  # 요새 한 변 칸 수(2층)
 const SPEED := 15.0
 const JOBS4 := ["farm", "guard", "cook", "gather"]
@@ -16,6 +18,7 @@ var base := Vector3.ZERO
 var t_game := 0.0
 var _times: PackedInt64Array = []
 var _last := 0
+var cost := FrameCost.new()
 var _first: Dictionary = {}
 var _feed_left := 0.0
 var reach := 1100.0  # 먼 길의 한도(m)
@@ -64,8 +67,11 @@ func _ready() -> void:
 			var t0 := Time.get_ticks_msec()
 			_now = what
 			_times.clear()
+			cost.start()
+			_last = 0
 			await call("_do_" + what)
 			_line("%d %s" % [r, what], Time.get_ticks_msec() - t0)
+			cost.report(what)
 		await _go_home()
 		await _wait(5.0)
 		_sum_up(r)
@@ -95,7 +101,9 @@ func _hook() -> void:
 
 func _each_frame() -> void:
 	var now := Time.get_ticks_usec()
-	_times.append(now - _last)
+	if _last > 0:
+		_times.append(now - _last)
+		cost.add(now - _last)
 	_last = now
 	t_game += 1.0 / 60.0
 	if not is_instance_valid(world) or not world.is_inside_tree() or player.stats.dead:

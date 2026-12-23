@@ -43,7 +43,7 @@ func update_now() -> void:
 		var f := cm.gen.built_site(facility)
 		if f.is_empty():
 			return
-		show = is_seen(f, level, cam.global_position)
+		show = CaveGen.is_seen(f, cam.global_position) if CaveGen.is_cave(f) else is_seen(f, level, cam.global_position)
 		if f.has("metro") and level == (f["under"]["levels"] as Array).size() - 1:  # 승강장은 터널에서도 보인다
 			show = show or MetroMap.sees_tracks(cm.gen, cam.global_position)
 	(get_parent() as Node3D).visible = show

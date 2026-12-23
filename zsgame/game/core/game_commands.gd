@@ -8,6 +8,7 @@ const LAYER_ZOMBIE := 8
 const LAYER_STRUCTURE := 16
 const MAX_BUILD_DISTANCE := 7.0
 const BUILD_NOISE := 8.0
+const GARAGE_REACH := 12.0  # 차를 탄 채 차고 문을 여닫을 수 있는 거리(m)
 const HARVEST_STAMINA := 4.0
 const HARVEST_NOISE := 9.0
 const LOOT_NOISE := 4.0
@@ -188,7 +189,7 @@ func _service(player: Node, car: Vehicle) -> bool:
 		else:
 			EventBus.notification.emit(L.t("손볼 곳이 없습니다"))
 		return false
-	Sfx.play("build", car.global_position + Vector3.UP)
+	Sfx.play("build_place", car.global_position + Vector3.UP)
 	EventBus.noise_emitted.emit(car.global_position, BUILD_NOISE)
 	EventBus.notification.emit(L.t("%s: %s 넣음") % [car.display_name(), ", ".join(names)])
 	if car.is_complete() and not ready:
@@ -283,25 +284,70 @@ func request_unload(player: Node, car: Vehicle) -> Dictionary:
 	if stores.is_empty():
 		EventBus.notification.emit(L.t("차 둘레 %dm 안에 보관함이 없습니다") % int(StorageNet.RADIUS))
 		return r
-	var used := {}
-	for item: String in ItemGroups.sorted(car.trunk().inputs.keys()):
-		var goals := StorageNet.places_for(stores, item)
-		for m in stores:
-			if m.keeps.is_empty() and not goals.has(m):
-				goals.append(m)
-		for m in goals:
-			var n := StorageNet.move(_factory().sim, car.hold, m, item)
-			if n > 0:
-				r["moved"] += n
-				used[m.id] = true
-	r["stores"] = used.size()
-	r["left"] = car.cargo_count()
-	car.refresh_look()
+	r = ServiceBay.unload(_factory().sim, stores, car)
+	_unloaded(r)
+	return r
+
+
+# --- 탈것 정비대 ---
+
+func _bay_ok(player: Node, bay: Node, car: Variant) -> bool:
+	return _machine_ok(player, bay) != null and MachineDB.get_def(bay.type).has("service") and is_instance_valid(car) and car is Vehicle and ServiceBay.cars_near(bay).has(car)
+
+
+## 정비대 곁의 차를 보관함의 재료로 손본다. 쓴 것이 있으면 true.
+func request_bay_service(player: Node, bay: Node, car: Variant) -> bool:
+	if not _bay_ok(player, bay, car):
+		return false
+	var sim := _factory().sim
+	var used := ServiceBay.service(sim, StorageNet.near(sim, bay.global_position), car)
+	if used.is_empty():
+		EventBus.notification.emit(L.t("보관함에 필요한 재료가 없습니다"))
+		return false
+	_serviced(bay, car, used)
+	return true
+
+
+func _serviced(bay: Node3D, car: Vehicle, used: Dictionary) -> void:
+	Sfx.play("build_place", car.global_position + Vector3.UP)
+	EventBus.noise_emitted.emit(bay.global_position, BUILD_NOISE)
+	EventBus.notification.emit(L.t("%s 손봄: %s") % [car.display_name(), ServiceBay.used_text(used)])
+
+
+func request_bay_unload(player: Node, bay: Node, car: Variant) -> Dictionary:
+	if not _bay_ok(player, bay, car):
+		return {"moved": 0, "stores": 0, "left": 0}
+	var sim := _factory().sim
+	var stores := StorageNet.near(sim, bay.global_position)
+	if stores.is_empty():
+		EventBus.notification.emit(L.t("가까운 보관함이 없습니다"))
+		return {"moved": 0, "stores": 0, "left": car.cargo_count()}
+	var r := ServiceBay.unload(sim, stores, car)
+	_unloaded(r)
+	return r
+
+
+func _unloaded(r: Dictionary) -> void:
 	if r["moved"] > 0:
 		EventBus.notification.emit(L.t("보관함 %d곳에 짐 %d개를 내렸습니다") % [r["stores"], r["moved"]])
 	if r["left"] > 0:
 		EventBus.notification.emit(L.t("짐 %d개는 넣을 자리가 없습니다") % r["left"])
-	return r
+
+
+## 켜 둔 정비대 곁에 차를 세웠을 때(VehicleSystem이 부름). 부품이 모자란 차에는 손대지 않는다.
+func auto_service(bay: StructurePiece, car: Vehicle) -> void:
+	var sim := _factory().sim
+	var stores := StorageNet.near(sim, bay.global_position)
+	if stores.is_empty():
+		return
+	if car.cargo_count() > 0:
+		_unloaded(ServiceBay.unload(sim, stores, car, true))
+	if car.is_complete():
+		var used := ServiceBay.service(sim, stores, car)
+		if not used.is_empty():
+			_serviced(bay, car, used)
+		elif car.hp_percent() < 70 or car.fuel < float(car.def["tank"]) * 0.3:
+			EventBus.notification.emit(L.t("탈것 정비대: 보관함에 연료나 수리 재료가 없어 손보지 못했습니다"))
 
 
 var _harvest_rng := RandomNumberGenerator.new()
@@ -840,7 +886,8 @@ func request_equip(player: Node, item_id: String) -> String:
 	return "equipped"
 
 
-func request_craft(player: Node, recipe_id: String) -> bool:
+## times번까지 이어서 만든다(재료나 칸이 떨어지면 거기까지). 하나도 못 만들면 까닭을 알리고 false.
+func request_craft(player: Node, recipe_id: String, times := 1) -> bool:
 	if not _alive(player):
 		return false
 	if not CraftingDB.is_hand_recipe(recipe_id):
@@ -851,13 +898,16 @@ func request_craft(player: Node, recipe_id: String) -> bool:
 	if not CraftingDB.has_inputs(player.inventory, recipe_id):
 		EventBus.notification.emit(L.t("재료가 부족합니다"))
 		return false
-	if not CraftingDB.craft(player.inventory, recipe_id):
+	var made := 0
+	while made < times and CraftingDB.craft(player.inventory, recipe_id):
+		made += 1
+		EventBus.item_crafted.emit(recipe_id)
+	if made == 0:
 		EventBus.notification.emit(L.t("인벤토리 공간이 부족합니다"))
 		return false
-	EventBus.notification.emit(L.t("%s 제작 완료") % CraftingDB.get_display_name(recipe_id))
+	EventBus.notification.emit(L.t("%s 제작 완료") % CraftingDB.get_display_name(recipe_id) + (" ×%d" % made if made > 1 else ""))
 	Sfx.play_ui("craft_done")
 	EventBus.noise_emitted.emit(player.global_position, 3.0)
-	EventBus.item_crafted.emit(recipe_id)
 	return true
 
 
@@ -1523,7 +1573,7 @@ func provoke(collider: Object) -> void:
 func set_home_bed(player: Node, piece: StructurePiece) -> void:
 	if player.home_bed != piece.piece_id:
 		player.home_bed = piece.piece_id
-		EventBus.notification.emit(L.t("이제 쓰러지면 이 침대에서 일어납니다"))
+		EventBus.notification.emit(L.t("이제 쓰러지면 이 천막에서 일어납니다") if piece.is_camp() else L.t("이제 쓰러지면 이 침대에서 일어납니다"))
 
 
 ## 침대에서 잔다: 피로가 다 풀리고 밤이 지날 때까지(최대 sleep_max_sec) 시간을 건너뛴다. 그동안 기계도 돌아가고,
@@ -1556,7 +1606,7 @@ func request_sleep(player: Node, piece: Node) -> Dictionary:
 	var fcfg: Dictionary = st.cfg["fatigue"]
 	var fs := _factory()
 	var rd := get_tree().get_first_node_in_group("raid_director") as RaidDirector
-	var away: float = player.local_temperature() - WorldTime.ambient_temperature() + player.warmth()  # 높은 산의 추위와 모닥불은 자는 동안 그대로
+	var away: float = player.local_temperature() - WorldTime.ambient_temperature() + player.warmth() + float(MachineDB.get_def(piece.type).get("camp", {}).get("warmth_c", 0.0))  # 높은 산의 추위와 모닥불은 자는 동안 그대로
 	var comfort := float(st.cfg["temperature"]["comfort_low_c"])
 	var max_sec := float(fcfg["sleep_max_sec"])
 	var wake_hp := float(fcfg["wake_health_below"])
@@ -1870,15 +1920,35 @@ func request_unlink(player: Node, link_id: int) -> bool:
 func request_toggle_door(player: Node, piece: Node) -> bool:
 	if not _alive(player) or not is_instance_valid(piece) or not piece is StructurePiece or not piece.is_door():
 		return false
-	if not _in_reach(player, piece):
+	if player.driving != null:  # 차 안에서는 가까운 차고 문만(request_garage)
+		if not piece.is_garage() or garage_ahead(player) != piece:
+			return false
+	elif not _in_reach(player, piece):
 		return false
 	if piece.is_open and piece.is_hole_blocked():
-		EventBus.notification.emit(L.t("해치에 누가 있어 닫을 수 없습니다"))
+		EventBus.notification.emit(L.t("문 밑에 무언가 있어 닫을 수 없습니다") if piece.is_garage() else L.t("해치에 누가 있어 닫을 수 없습니다"))
 		return false
 	piece.set_open(not piece.is_open)
 	EventBus.noise_emitted.emit(piece.global_position, 3.0)
 	Sfx.play("door", piece.global_position + Vector3.UP)
 	return true
+
+
+## 차를 탄 채 여닫을 수 있는 차고 문: GARAGE_REACH 안에서 가장 가까운 것. 없으면 null.
+func garage_ahead(player: Node) -> StructurePiece:
+	var bs := _building_system()
+	if bs == null or player.driving == null:
+		return null
+	var at: Vector3 = player.driving.global_position
+	var best: StructurePiece = null
+	var best_d := GARAGE_REACH
+	for p: StructurePiece in bs.pieces.values():
+		if p.is_garage():
+			var d := p.closest_point(at).distance_to(at)
+			if d < best_d:
+				best = p
+				best_d = d
+	return best
 
 
 ## 전리품 떨어뜨리기. loot = [{"item","chance","min","max"}]. 떨어뜨린 Pickup 목록을 돌려준다.

@@ -47,6 +47,7 @@ var _shapes: Array[CollisionShape3D] = []
 var _meshes: Array[MeshInstance3D] = []
 var _closed_xforms: Array[Transform3D] = []
 var _solids: Array = []
+var _nav_kept: Dictionary = {}  # 지난번 nav_solids 결과 {at, open, solids, rect}
 var _area: Area3D
 var _tick_left := 0.0
 
@@ -84,6 +85,7 @@ func _build_shapes() -> void:
 	_shapes.clear()
 	_closed_xforms.clear()
 	_solids = StructureDB.solids(type, depth, roof_sides)
+	_nav_kept.clear()
 	for s: Dictionary in _solids:
 		var cs := PieceShapes.collision_shape(s)
 		add_child(cs)
@@ -124,8 +126,28 @@ func climb_height() -> float:
 	return PieceShapes.H
 
 
-## 해치 구멍에 사람이나 좀비가 있어 닫을 수 없는가.
+func is_garage() -> bool:
+	return type == "garage_door"
+
+
+## 차고 문은 넓어서 가장 가까운 자리까지의 거리로 손이 닿는지 본다.
+func closest_point(p: Vector3) -> Vector3:
+	if not is_garage():
+		return global_position
+	var q := to_local(p)
+	return to_global(Vector3(clampf(q.x, -2.7, 2.7), clampf(q.y, 0.0, 4.2), 0.0))
+
+
+## 해치 구멍에 사람이나 좀비가, 차고 문 밑에 차나 누가 있어 닫을 수 없는가.
 func is_hole_blocked() -> bool:
+	if is_garage():
+		var gate := PhysicsShapeQueryParameters3D.new()
+		var slab := BoxShape3D.new()
+		slab.size = Vector3(PieceShapes.GARAGE_W - 0.7, 3.8, 0.3)
+		gate.shape = slab
+		gate.transform = global_transform * Transform3D(Basis(), Vector3(0, 2.1, 0))
+		gate.collision_mask = 1 | 2 | 4 | 8
+		return get_world_3d().direct_space_state.intersect_shape(gate, 16).any(func(r: Dictionary) -> bool: return r["collider"] is Vehicle or r["collider"] is Player or r["collider"] is Creature)
 	if not has_ladder():
 		return false
 	var q := PhysicsShapeQueryParameters3D.new()
@@ -225,7 +247,7 @@ func _update_look() -> void:
 # --- 문 ---
 
 func can_interact() -> bool:
-	return is_door() or (is_machine() and type != "power_pole" and not bool(MachineDB.get_def(type).get("decor", false)))
+	return is_door() or (type == "garage_frame" and gate() != null) or (is_machine() and type != "power_pole" and not bool(MachineDB.get_def(type).get("decor", false)))
 
 
 func get_interaction_prompt() -> String:
@@ -237,8 +259,13 @@ func get_interaction_prompt() -> String:
 		var fs := get_tree().get_first_node_in_group("factory_system") if is_inside_tree() else null
 		var st: String = fs.short_status(piece_id) if fs != null else ""
 		return "[E] %s%s" % [display_name(), (" · " + st) if not st.is_empty() else ""]
+	if type == "garage_frame":
+		var g := gate()
+		return g.get_interaction_prompt() if g != null else ""
 	if not is_door():
 		return ""
+	if is_garage():
+		return L.t("[E] 차고 문 %s") % (L.t("닫기") if is_open else L.t("열기"))
 	return (L.t("[E] 해치 %s") if has_ladder() else L.t("[E] 문 %s")) % (L.t("닫기") if is_open else L.t("열기"))
 
 
@@ -249,7 +276,30 @@ func interact(player: Node) -> void:
 	if is_machine():
 		GameCommands.request_open_machine(player, self)
 		return
-	GameCommands.request_toggle_door(player, self)
+	GameCommands.request_toggle_door(player, gate() if type == "garage_frame" else self)
+
+
+## 밖에 치는 잠자리(천막)인가. 생존자의 침대로는 쓰지 않는다.
+func is_camp() -> bool:
+	return is_machine() and MachineDB.get_def(type).has("camp")
+
+
+## 이 문틀에 달린 차고 문(없으면 null). 열린 문은 머리 위에 누워 있어 문틀을 바라보고 닫는다.
+func gate() -> StructurePiece:
+	var bs := get_parent() as BuildingSystem
+	if type != "garage_frame" or bs == null:
+		return null
+	for id: int in bs.pieces:
+		var p: StructurePiece = bs.pieces[id]
+		if p.is_garage() and p.supporters.has(piece_id):
+			return p
+	return null
+
+
+## 잠자리에서 일어나 설 자리(월드). 천막은 들머리 앞, 침대는 그 위.
+func wake_spot() -> Vector3:
+	var sz := MachineDB.size_of(type)
+	return global_transform * Vector3(0, 0.5, -sz.z * 0.5 - 0.8) if is_camp() else global_position + Vector3.UP * (sz.y + 0.3)
 
 
 func is_bed() -> bool:
@@ -257,10 +307,11 @@ func is_bed() -> bool:
 
 
 func set_open(open: bool) -> void:
+	var before := nav_rect()
 	is_open = open
 	_apply_door()
 	if is_inside_tree():
-		EventBus.structure_nav_changed.emit(nav_rect())
+		EventBus.structure_nav_changed.emit(before.merge(nav_rect()))  # 문짝이 떠난 자리까지
 
 
 ## 길찾기에서 걸을 수 있는 면(토대·바닥·계단·경사로 윗면)인지. 아니면 좀비가 돌아가는 장애물.
@@ -269,11 +320,20 @@ func is_nav_walkable() -> bool:
 
 
 ## 길찾기 굽기용 충돌 덩어리들 [{verts(월드), n}](PieceShapes 형식). 문은 열린 모양 그대로.
+## 자리와 문 상태가 그대로면 지난번 것을 돌려준다(문 하나만 여닫아도 둘레 기지 전체를 다시 묻기 때문). 받은 쪽에서 고치지 말 것.
 func nav_solids() -> Array:
+	var base := global_transform if is_inside_tree() else transform
+	if not _nav_kept.is_empty() and _nav_kept["at"] == base and _nav_kept["open"] == is_open:
+		return _nav_kept["solids"]
+	var out := _make_nav_solids(base)
+	_nav_kept = {"at": base, "open": is_open, "solids": out, "rect": _rect_of(out)}
+	return out
+
+
+func _make_nav_solids(base: Transform3D) -> Array:
 	var out: Array = []
 	if bool(MachineDB.get_def(type).get("flat", false)):  # 밟고 지나가는 양탄자
 		return out
-	var base := global_transform if is_inside_tree() else transform
 	for i in _solids.size():
 		var verts: PackedVector3Array = _solids[i]["verts"]
 		out.append({"verts": base * (_door_turn(i) * verts), "n": _solids[i]["n"]})
@@ -282,9 +342,14 @@ func nav_solids() -> Array:
 
 ## 충돌 덩어리들이 차지하는 월드 XZ 범위.
 func nav_rect() -> Rect2:
+	nav_solids()
+	return _nav_kept["rect"]
+
+
+static func _rect_of(solids: Array) -> Rect2:
 	var r := Rect2()
 	var first := true
-	for s: Dictionary in nav_solids():
+	for s: Dictionary in solids:
 		for p: Vector3 in s["verts"]:
 			if first:
 				r = Rect2(Vector2(p.x, p.z), Vector2.ZERO)

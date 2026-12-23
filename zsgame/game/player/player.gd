@@ -6,12 +6,18 @@ extends CharacterBody3D
 const PERSIST_KEY := "player"
 const FALL_RESPAWN_Y := -50.0
 const DUSK_HOUR := 18
+## 쓰러진 뒤 이만큼은 일어날 곳을 고르지 못한다(s): 싸우며 누르던 재장전·점프·클릭으로 저절로 골라지지 않게
+const WAKE_GUARD := 0.8
 const WAKE_CLEAR_ZOMBIES := 30.0
 const WAKE_CLEAR_ANIMALS := 50.0
 const WAKE_SHY_SEC := 45.0
 const PITCH_LIMIT := deg_to_rad(89.0)
 ## 이 높이까지의 턱(토대 가장자리, 계단 한 칸)은 걸어서 오른다.
 const STEP_HEIGHT := 0.45
+## 선착장 옆에서 기어오르는 속도(m/s)와, 발에서 상판까지 이보다 높으면 못 오르는 높이(m). 헤엄칠 때는 1.84m쯤이다
+const PIER_CLIMB := 2.6
+const PIER_REACH := 2.1
+const BOAT_LOOK := 4.0  # 배를 바라보고 탈 수 있는 거리(m). 실제로는 배의 가장 가까운 면이 손 닿는 곳에 있어야 함
 const STEP_FORWARD := 0.3
 const BODY_MASK := 25  # 지형, 좀비·동물, 건축물(player.tscn과 같은 값)
 ## 떨어질 때 다치기 시작하는 속도(m/s, 약 4.6m 높이)와 죽는 속도(약 17m)
@@ -64,6 +70,15 @@ var objectives: Objectives
 var spawn_position := Vector3.ZERO
 const COMFORT_SCAN_SEC := 0.5
 var _comfort_wait := 0.0
+var far_boat: Boat = null  # 손보다 멀리서 바라본 배와 그 겉면의 자리(배의 어느 쪽을 보는지 가릴 때 씀)
+var far_point := Vector3.ZERO
+## 쓰러진 까닭: 맞은 방식(survival.json armor.hits) → 글
+const DEATH_CAUSES := {"bite": "물어뜯겨 쓰러졌습니다", "bullet": "총에 맞았습니다", "blast": "폭발에 휘말렸습니다", "crush": "무너지거나 쓰러지는 것에 깔렸습니다", "fall": "세게 떨어지거나 부딪혔습니다",
+	"slam": "강한 내려치기에 맞았습니다", "rock": "날아온 돌에 맞았습니다", "acid": "산을 뒤집어썼습니다", "acid_pool": "산 웅덩이에서 녹아내렸습니다", "hurt": "큰 상처를 입었습니다"}
+var map_pin := Vector2.INF  ## 지도에 직접 찍은 표식(XZ). INF = 없음
+var _last_hit := ""  # 지금 받고 있는 피해의 방식(몸 안에서 깎이는 것이면 "")
+var _death_hit := ""
+var _died_frame := -1000
 var home_bed := 0  # 쓰러지면 일어날 침대의 건축물 번호(0 = 정하지 않음)
 var build: BuildMode
 ## 장착한 무기·도구 아이템 id. 빈 문자열이면 맨손.
@@ -94,6 +109,8 @@ var _muzzle_flash: MeshInstance3D  # 총구 불꽃(잠깐 보이는 빛나는 �
 var _muzzle_light_left := 0.0
 var is_sprinting := false
 var is_crouching := false
+var look_up_sign := 1.0  # 위아래 시점 뒤집기면 -1
+var _hold_crouch := true  # 키를 누르는 동안만 웅크림(설정에서 끄면 한 번 눌러 웅크리고 다시 눌러 일어섬)
 var _crouch_latched := false  # 게임패드는 한 번 누르면 웅크리고 다시 누르면 일어선다
 var _body: CapsuleShape3D
 var water := WaterSense.new()  ## 물에 잠긴 깊이·헤엄·마시기
@@ -180,6 +197,7 @@ func _ready() -> void:
 	fm.material = fmat
 	_muzzle_flash.mesh = fm
 	_muzzle_flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_muzzle_flash.layers = ViewModel.NEAR_LAYER
 	_muzzle_flash.visible = false
 	weapon_view.add_child(_muzzle_flash)
 	view_model.show_item(equipped_id, false)
@@ -189,14 +207,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not use_device_input:
 		return
 	if event.is_action_pressed("respawn") and stats.dead:
-		respawn_after_death()
+		if Engine.get_physics_frames() - _died_frame > int(WAKE_GUARD * Engine.physics_ticks_per_second):
+			respawn_after_death()
 		return
 	if _ui_blocking or stats.dead:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var rel: Vector2 = event.screen_relative
 		var slow := look_scale()
-		rotate_look(-rel.x * mouse_sensitivity * slow, -rel.y * mouse_sensitivity * slow)
+		rotate_look(-rel.x * mouse_sensitivity * slow, -rel.y * mouse_sensitivity * slow * look_up_sign)
 	elif event.is_action_pressed("interact"):
 		try_interact()
 	elif event.is_action_pressed("attack") and pointer_ok(event) and not build.active:
@@ -217,7 +236,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			GameCommands.request_switch_arrow(self)
 	elif event.is_action_pressed("drop_item"):
 		drop_held()
-	elif event.is_action_pressed("crouch_toggle") and not build.active:
+	elif (event.is_action_pressed("crouch_toggle") and not build.active) or (not _hold_crouch and event.is_action_pressed("crouch")):
 		_crouch_latched = not _crouch_latched
 	elif event.is_action_pressed("sprint"):
 		_crouch_latched = false
@@ -247,7 +266,7 @@ func _physics_process(delta: float) -> void:
 		else:
 			input_dir = Input.get_vector("move_left", "move_right", "move_back", "move_forward")
 			sprint_wanted = Input.is_action_pressed("sprint")
-			crouch_input = Input.is_action_pressed("crouch") or _crouch_latched
+			crouch_input = (_hold_crouch and Input.is_action_pressed("crouch")) or _crouch_latched
 			if Input.is_action_just_pressed("jump"):
 				_jump_requested = true
 	if stats.dead:
@@ -340,6 +359,8 @@ func _physics_process(delta: float) -> void:
 		if not stepped and is_on_wall() and get_wall_normal().dot(dir) < -0.35:
 			# 턱 옆면을 타고 미끄러지는 중이면 속도는 옆을 향한다 → 가려는 쪽으로 다시 본다
 			StepUp.try(self, dir * speed * delta, STEP_HEIGHT, STEP_FORWARD, true)
+	if not ladder.on and dir.length() > 0.1 and _pier_side(dir):
+		velocity.y = maxf(velocity.y, PIER_CLIMB)
 	var fall := -velocity.y
 	var was_in_air := not is_on_floor()
 	var stood := global_position
@@ -569,7 +590,7 @@ func _update_footsteps(delta: float) -> void:
 		_air_time += delta
 		return
 	if _air_time > LAND_SOUND_AIR_SEC:
-		Sfx.play_ui("step", 4.0)
+		Sfx.play_ui(Footing.sound(self), 4.0)
 		footsteps += 1
 	_air_time = 0.0
 	var hv := Vector2(velocity.x, velocity.z).length()
@@ -579,7 +600,7 @@ func _update_footsteps(delta: float) -> void:
 	var stride := STRIDE_SPRINT if is_sprinting else STRIDE_WALK
 	if _step_dist >= stride:
 		_step_dist -= stride
-		Sfx.play_ui("wade" if water.depth > 0.12 else "step", 3.0 if is_sprinting else (-9.0 if is_crouching else 0.0))
+		Sfx.play_ui(Footing.sound(self), 3.0 if is_sprinting else (-9.0 if is_crouching else 0.0))
 		footsteps += 1
 
 
@@ -588,6 +609,8 @@ func apply_settings() -> void:
 	mouse_sensitivity = BASE_MOUSE_SENSITIVITY * float(Settings.get_value("mouse_sensitivity"))
 	stick_speed = BASE_STICK_SPEED * float(Settings.get_value("stick_sensitivity"))
 	view_bob = bool(Settings.get_value("view_bob"))
+	look_up_sign = -1.0 if bool(Settings.get_value("invert_y")) else 1.0
+	_hold_crouch = not bool(Settings.get_value("crouch_toggle"))
 	_base_fov = float(Settings.get_value("fov"))
 	if aiming.amount <= 0.0 and bow_draw <= 0.0:
 		camera.fov = _base_fov
@@ -629,7 +652,7 @@ func apply_stick_look(stick: Vector2, delta: float) -> void:
 		return
 	var curved := stick * stick.length()
 	var slow := look_scale()
-	rotate_look(-curved.x * stick_speed * delta * slow, -curved.y * stick_speed * delta * slow)
+	rotate_look(-curved.x * stick_speed * delta * slow, -curved.y * stick_speed * delta * slow * look_up_sign)
 
 
 ## 클릭이 게임 조작인가: 마우스가 잡혀 있거나(창 밖 클릭 아님) 게임패드 입력.
@@ -640,6 +663,18 @@ static func pointer_ok(event: InputEvent) -> bool:
 ## 앞이 낮은 턱으로 막혀 있으면 그 위로 올라선다. 올라섰으면 true(StepUp.try).
 func try_step_up(motion: Vector3) -> bool:
 	return StepUp.try(self, motion, STEP_HEIGHT, STEP_FORWARD)
+
+
+## 선착장 옆면에 닿은 채 그쪽으로 가려 하는가: 모래톱이나 물속에서 상판으로 기어오른다(PIER_CLIMB).
+func _pier_side(dir: Vector3) -> bool:
+	var hit := KinematicCollision3D.new()
+	if not test_move(global_transform, dir.normalized() * 0.2, hit):
+		return false
+	var pier := hit.get_collider() as StructurePiece
+	if pier == null or pier.type != "pier" or hit.get_normal().dot(dir) > -0.3 * dir.length():
+		return false
+	var rise := pier.global_position.y - global_position.y
+	return rise > (STEP_HEIGHT if is_on_floor() else 0.02) and rise < PIER_REACH
 
 
 ## 다음 물리 프레임에 바닥에 있으면 점프한다(스태미나 필요).
@@ -738,7 +773,11 @@ func _step_out() -> void:
 ## 공격 버튼: 총이면 사격(결과는 request_shoot), 아니면 근접 공격(결과 Dictionary(attacked, hit, target, damage)).
 func try_attack() -> Dictionary:
 	if in_cab():
-		driving.honk()
+		var gate := GameCommands.garage_ahead(self)
+		if gate != null:
+			GameCommands.request_toggle_door(self, gate)
+		else:
+			driving.honk()
 		return {"attacked": false, "hit": false}
 	if water.swimming:
 		return {"attacked": false, "hit": false}
@@ -987,7 +1026,9 @@ func apply_damage(amount: float, bleed := false, infect := false, hit := "") -> 
 		bleed = bleed and gear.rng.randf() >= kept_out
 		infect = infect and gear.rng.randf() >= kept_out
 		_feel_block(res)
+	_last_hit = hit if not hit.is_empty() else "hurt"
 	stats.take_damage(amount, bleed, infect)
+	_last_hit = ""
 	stats.try_injure(hit, amount)
 	EventBus.player_damaged.emit(amount)
 	if stats.bleeding and not was_bleeding and not stats.dead and inventory.count_item("bandage") == 0:
@@ -1085,6 +1126,10 @@ func is_sheltered() -> bool:
 	return not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
+func has_map_pin() -> bool:
+	return map_pin != Vector2.INF
+
+
 func respawn() -> void:
 	get_off()
 	global_position = spawn_position
@@ -1109,14 +1154,17 @@ func home_bed_piece() -> StructurePiece:
 ## 쓰러진 뒤 일어나는 자리(침대 위, 침대가 없으면 처음 시작한 곳).
 func wake_point() -> Vector3:
 	var bed := home_bed_piece()
-	return bed.global_position + Vector3.UP * (MachineDB.size_of(bed.type).y + 0.3) if bed != null else spawn_position
+	return bed.wake_spot() if bed != null else spawn_position
 
 
 ## 사망 후 부활: 침대(없으면 시작 위치)에서 지친 채로 깨어난다(SurvivalStats.revive). 인벤토리는 유지(Phase 2 기준, 이후 규칙 결정).
-func respawn_after_death() -> void:
+## bed_id = 고른 잠자리의 건축물 번호(0 = 마지막으로 잔 곳).
+func respawn_after_death(bed_id := 0) -> void:
+	var bs := get_tree().get_first_node_in_group("building_system") as BuildingSystem
+	var bed := bs.get_piece(bed_id) if bs != null and bed_id > 0 else null
 	stats.revive()
 	respawn()
-	global_position = wake_point()
+	global_position = bed.wake_spot() if bed != null and bed.is_bed() else wake_point()
 	_clear_waking_place()
 	EventBus.player_respawned.emit()
 
@@ -1136,11 +1184,30 @@ func _clear_waking_place() -> void:
 
 
 func _on_died() -> void:
+	_died_frame = Engine.get_physics_frames()
+	_death_hit = _last_hit
 	if mount != null or driving != null:
 		get_off()
 	is_sprinting = false
 	cancel_reload()
 	EventBus.player_died.emit()
+
+
+## 쓰러진 까닭 한 줄. 맞아서가 아니면 몸 상태에서 고른다.
+func death_cause() -> String:
+	if not _death_hit.is_empty():
+		return L.t(DEATH_CAUSES.get(_death_hit, DEATH_CAUSES["hurt"]))
+	if stats.bleeding:
+		return L.t("피를 너무 많이 흘렸습니다")
+	if stats.is_hypothermic():
+		return L.t("추위에 얼어붙었습니다")
+	if stats.thirst <= 0.0:
+		return L.t("목이 말라 쓰러졌습니다")
+	if stats.hunger <= 0.0:
+		return L.t("굶주려 쓰러졌습니다")
+	if stats.is_infected():
+		return L.t("감염을 이기지 못했습니다")
+	return L.t(DEATH_CAUSES["hurt"])
 
 
 func _on_inventory_changed() -> void:
@@ -1154,14 +1221,27 @@ func _on_gear_changed() -> void:
 	EventBus.gear_changed.emit(gear)
 
 
+## 물에 낮게 뜬 배는 선착장에서 가운데를 보면 손 닿는 거리보다 멀다. 조금 더 멀리까지 본다.
+func _boat_ahead() -> Boat:
+	var from := get_eye_position()
+	var q := PhysicsRayQueryParameters3D.create(from, from + get_aim_direction() * BOAT_LOOK, interact_ray.collision_mask, [get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	far_point = hit.get("position", Vector3.ZERO)
+	return hit.get("collider") as Boat
+
+
 func _update_focus() -> void:
 	var target: Object = null
+	far_boat = null
 	var free := mount == null and not in_cab()
 	if free and interact_ray.is_colliding():
 		var c := interact_ray.get_collider()
 		if c != null and c.has_method("interact") and c.has_method("get_interaction_prompt"):
 			if not c.has_method("can_interact") or c.can_interact():
 				target = c
+	if target == null and free and driving == null:
+		far_boat = _boat_ahead()
+		target = far_boat
 	if target == null and free and driving == null and not water.swimming and water.look(self, get_eye_position(), get_aim_direction()):
 		target = water
 	# 같은 대상이라도 문구가 바뀌면 다시 알린다(남은 양, 바꿔 든 도구)
@@ -1194,6 +1274,7 @@ func save_state() -> Dictionary:
 		"objectives": objectives.to_dict(),
 		"build_tools": true,
 		"home_bed": home_bed,
+		"map_pin": [map_pin.x, map_pin.y] if has_map_pin() else [],
 	}
 
 
@@ -1226,6 +1307,8 @@ func load_state(data: Dictionary) -> void:
 			if not g.is_empty():
 				gun_mag[id] = clampi(int(mags[id]), 0, int(g["magazine"]))
 	arrow_id = str(data.get("arrow", ""))
+	var pin: Variant = data.get("map_pin", [])
+	map_pin = Vector2(float(pin[0]), float(pin[1])) if typeof(pin) == TYPE_ARRAY and pin.size() == 2 else Vector2.INF
 	flashlight.switch(bool(data.get("light", false)) and flashlight.owned())
 	if not data.has("build_tools"):
 		# v0.32까지는 건축에 도구가 필요 없었다: 예전 저장에는 설계도와 망치를 넣어 준다

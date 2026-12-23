@@ -36,6 +36,7 @@ func _init() -> void:
 
 func _node(mesh: Mesh, mat: Material) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
+	mi.layers = ViewModel.NEAR_LAYER
 	mi.mesh = mesh
 	mi.material_override = ModelLibrary.view_material(mat)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -66,6 +67,7 @@ func set_arrow(id: String) -> void:
 		c.free()
 	for part: Dictionary in ModelLibrary.held_parts(id):
 		var mi := MeshInstance3D.new()
+		mi.layers = ViewModel.NEAR_LAYER
 		mi.mesh = part["mesh"]
 		mi.material_override = ModelLibrary.view_material(part["material"])
 		mi.transform = part["xform"]

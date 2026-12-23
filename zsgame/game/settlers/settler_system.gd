@@ -13,6 +13,7 @@ const STAND_GAP := 0.5  # 기계·침대에서 이만큼 떨어져 선다
 const HOLD := 12.0  # 이만큼 더 멀어져야 몸을 거둔다
 const ROOMY := 3.0  # 서는 자리에서 적어도 이만큼은 걸어 나갈 수 있어야 한다(가구와 벽, 침대와 침대 사이에 갇힌 조각이 아니게)
 const STAND_KEEP := 5.0  # 고른 자리를 이만큼(초) 다시 쓴다
+const STAND_RETRY := 1.0  # 설 자리를 못 찾았으면 이만큼(초) 뒤에 다시 찾는다(달아나는 동안에는 매 프레임 묻는다)
 
 var persist_order := 20  # 건축물(0)과 기계(10) 다음
 var people: Array[Settler] = []
@@ -84,7 +85,7 @@ func free_beds() -> Array[StructurePiece]:
 	var p := player()
 	var own := p.home_bed_piece() if p != null else null
 	for q: StructurePiece in bs.pieces.values():
-		if q.is_bed() and q != own and not people.any(func(s: Settler) -> bool: return s.bed_id == q.piece_id):
+		if q.is_bed() and not q.is_camp() and q != own and not people.any(func(s: Settler) -> bool: return s.bed_id == q.piece_id):
 			out.append(q)
 	return out
 
@@ -265,7 +266,8 @@ func _standing_place(p: StructurePiece, center: Vector3, offsets: Array) -> Vect
 	var world_3d := get_world_3d()
 	var best := Vector3.INF
 	var widest := -1.0
-	if NavigationServer3D.map_get_iteration_id(world_3d.navigation_map) > 0:
+	var mapped := NavigationServer3D.map_get_iteration_id(world_3d.navigation_map) > 0
+	if mapped:
 		for o: Vector3 in offsets:
 			var at := center + o
 			var on := NavigationServer3D.map_get_closest_point(world_3d.navigation_map, at + Vector3.UP * 0.3)
@@ -282,10 +284,11 @@ func _standing_place(p: StructurePiece, center: Vector3, offsets: Array) -> Vect
 				best = Vector3(on.x, at.y, on.z)
 			if wide >= ROOMY:
 				break
-	if best == Vector3.INF:
-		return center + offsets[0]
-	if id > 0:
-		_stand[id] = {"at": best, "center": center, "until": _clock + STAND_KEEP}
+	var found := best != Vector3.INF
+	if not found:
+		best = center + offsets[0]
+	if id > 0 and mapped:
+		_stand[id] = {"at": best, "center": center, "until": _clock + (STAND_KEEP if found else STAND_RETRY)}
 	return best
 
 

@@ -324,6 +324,17 @@
 			}
 		},
 		{
+			"id": "smelt_copper",
+			"station": "smelter",
+			"time": 8.0,
+			"inputs": {
+				"copper_ore": 4
+			},
+			"outputs": {
+				"copper_wire": 1
+			}
+		},
+		{
 			"id": "smelt_sulfur",
 			"station": "smelter",
 			"time": 6.0,

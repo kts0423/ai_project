@@ -107,6 +107,9 @@ static func _fill_of(type: String, sz: Vector3) -> Callable:
 		"planter": return _planter.bind(sz)
 		"sofa": return _sofa.bind(sz)
 		"fireplace": return _fireplace.bind(sz)
+		"tent": return _tent.bind(sz)
+		"outpost_flag": return _flag.bind(sz)
+		"service_bay": return _service_bay.bind(sz)
 	return Callable()
 
 
@@ -116,7 +119,7 @@ static func build(piece: StructurePiece, type: String, sz: Vector3) -> bool:
 	if not fill.is_valid():
 		return false
 	_show(piece, type, fill)
-	if piece.grounded:  # 경사진 땅에서 바닥 틈이 보이지 않게
+	if piece.grounded and not type in ["tent", "outpost_flag"]:  # 경사진 땅에서 바닥 틈이 보이지 않게
 		_show(piece, type + "/foot", func(b: Batch) -> void: _box(b, Vector3(sz.x * 0.94, 0.7, sz.z * 0.94), _at(0, -0.34, 0), DARK))
 	if LAMPS.has(type):
 		piece.add_lamp(LAMPS[type])
@@ -400,3 +403,98 @@ static func _fireplace(p: Batch, sz: Vector3) -> void:
 	_rod(p, 0.03, 0.03, 0.16, _at(-0.55, sz.y + 0.07, -0.12), Color(0.88, 0.83, 0.7), "", 10)
 	_box(p, Vector3(0.22, 0.17, 0.02), _at(0.5, sz.y + 0.07, -0.05, Basis(Vector3.RIGHT, 0.18)), WOOD, "timber")
 	_box(p, Vector3(0.17, 0.12, 0.022), _at(0.5, sz.y + 0.07, -0.053, Basis(Vector3.RIGHT, 0.18)), Color(0.48, 0.55, 0.5), "")
+
+
+## 두 점을 잇는 둥근 막대.
+static func _pole(p: Batch, a: Vector3, b: Vector3, r: float, c: Color, coat := "timber") -> void:
+	var d := b - a
+	var y := d.normalized()
+	var x := y.cross(Vector3.FORWARD if absf(y.z) < 0.9 else Vector3.RIGHT).normalized()
+	_rod(p, r, r, d.length(), Transform3D(Basis(x, y, x.cross(y)), (a + b) * 0.5), c, coat, 8)
+
+
+## 야영 천막: 앞이 트인 맞배 천, 나무 기둥과 당김줄, 안에 깐 자리와 담요.
+static func _tent(p: Batch, sz: Vector3) -> void:
+	var canvas := _dye(Color(0.37, 0.42, 0.29))
+	var hw := sz.x * 0.5
+	var hz := sz.z * 0.5
+	var ridge := sz.y
+	var slope := Vector2(hw, ridge).length()
+	for s: float in [-1.0, 1.0]:
+		var turn := Basis(Vector3.BACK, s * atan2(hw, ridge))
+		_box(p, Vector3(0.025, slope + 0.05, sz.z), _at(s * hw * 0.5, ridge * 0.5, 0, turn), canvas, "cloth")
+		_box(p, Vector3(0.03, 0.1, sz.z + 0.02), _at(s * (hw - 0.03), 0.04, 0, turn), canvas.darkened(0.3), "cloth")
+		for k: float in [-1.0, 1.0]:  # 땅에 박은 말뚝과 줄
+			var peg := Vector3(s * (hw + 0.32), 0.05, k * (hz + 0.1))
+			_pole(p, Vector3(s * hw * 0.45, ridge * 0.56, k * hz), peg, 0.007, Color(0.72, 0.68, 0.56), "")
+			_pole(p, peg + Vector3(0, -0.2, 0), peg + Vector3(0, 0.1, 0), 0.018, WOOD)
+	_pole(p, Vector3(0, ridge + 0.01, -hz - 0.08), Vector3(0, ridge + 0.01, hz + 0.08), 0.024, WOOD)
+	for k: float in [-1.0, 1.0]:
+		_pole(p, Vector3(0, -0.2, k * (hz - 0.04)), Vector3(0, ridge, k * (hz - 0.04)), 0.028, WOOD)
+	var back := PrismMesh.new()  # 뒤는 막혀 있음
+	back.size = Vector3(sz.x - 0.04, ridge - 0.02, 0.02)
+	p.put(back, _at(0, ridge * 0.5, hz - 0.08), _mat(canvas.darkened(0.12), "cloth"))
+	_box(p, Vector3(sz.x - 0.3, 0.05, sz.z - 0.15), _at(0, 0.03, 0), Color(0.28, 0.25, 0.2), "cloth")
+	_box(p, Vector3(0.72, 0.1, 1.85), _at(-0.18, 0.1, 0.05), Color(0.46, 0.36, 0.22), "cloth")
+	_box(p, Vector3(0.76, 0.05, 1.2), _at(-0.18, 0.16, -0.25), Color(0.34, 0.2, 0.17), "cloth")
+	_box(p, Vector3(0.46, 0.11, 0.28), _at(-0.18, 0.19, 0.78), Color(0.62, 0.58, 0.48), "cloth")
+
+
+## 전진 기지 깃발: 돌무더기에 세운 장대, 바람에 물결치는 천, 밧줄 고리.
+static func _flag(p: Batch, sz: Vector3) -> void:
+	var cloth := _dye(Color(0.66, 0.24, 0.15))
+	_pole(p, Vector3(0, -0.4, 0), Vector3(0, sz.y, 0), 0.04, WOOD.darkened(0.1))
+	_rod(p, 0.0, 0.06, 0.14, _at(0, sz.y + 0.06, 0), STEEL, "paint", 8)
+	var stone := SurfaceMaterials.get_material("stone_trim", 0.1)
+	for i in 7:
+		var b := BoxMesh.new()
+		b.size = Vector3(0.24, 0.2, 0.2) * (0.8 + 0.1 * (i % 4))
+		var a := i * TAU / 7.0
+		p.put(b, Transform3D(Basis.from_euler(Vector3(0.3 * i, a * 1.7, 0.2 * i)), Vector3(cos(a) * 0.2, 0.05, sin(a) * 0.2)), stone)
+	var n := 9
+	var w := 1.35 / n
+	var y := sz.y - 0.48
+	var at := Vector3(0.04, 0, 0)
+	for i in n:
+		var bend := sin(i * 0.85) * 0.5
+		var turn := Basis(Vector3.UP, bend)
+		var h := 0.82 - 0.035 * i
+		at += turn.x * w * 0.5
+		_box(p, Vector3(w + 0.012, h, 0.012), Transform3D(turn, Vector3(at.x, y, at.z)), cloth.darkened(0.06 * (i % 2)), "cloth")
+		_box(p, Vector3(w + 0.013, h * 0.24, 0.016), Transform3D(turn, Vector3(at.x, y, at.z)), Color(0.86, 0.8, 0.64), "cloth")
+		at += turn.x * w * 0.5
+
+
+## 탈것 정비대: 서랍이 달린 공구 작업대, 렌치를 건 판, 기름통과 호스, 세워 둔 타이어.
+static func _service_bay(p: Batch, sz: Vector3) -> void:
+	var hw := sz.x * 0.5
+	var hz := sz.z * 0.5
+	var red := Color(0.55, 0.2, 0.13)
+	_box(p, Vector3(1.1, 0.78, sz.z - 0.1), _at(-hw + 0.6, 0.45, 0.02), red)
+	_box(p, Vector3(1.2, 0.06, sz.z), _at(-hw + 0.6, 0.87, 0), STEEL.darkened(0.25))
+	for i in 3:  # 서랍
+		_box(p, Vector3(1.0, 0.2, 0.03), _at(-hw + 0.6, 0.22 + i * 0.235, -hz + 0.06), red.lightened(0.07))
+		_box(p, Vector3(0.36, 0.025, 0.03), _at(-hw + 0.6, 0.27 + i * 0.235, -hz + 0.035), STEEL)
+	_box(p, Vector3(1.2, 0.85, 0.04), _at(-hw + 0.6, 1.45, hz - 0.04), Color(0.3, 0.34, 0.33))
+	for i in 6:  # 걸어 둔 렌치
+		var x := -hw + 0.16 + i * 0.17
+		var h := 0.24 + 0.05 * (i % 3)
+		_box(p, Vector3(0.028, h, 0.018), _at(x, 1.5, hz - 0.075), STEEL)
+		_rod(p, 0.034, 0.034, 0.02, _at(x, 1.5 + h * 0.5, hz - 0.075, Basis(Vector3.RIGHT, PI * 0.5)), STEEL, "paint", 6)
+	_box(p, Vector3(0.9, 0.05, 0.12), _at(-hw + 0.6, 1.93, hz - 0.12), Color(0.95, 0.9, 0.72), "glow")
+	_box(p, Vector3(0.2, 0.16, 0.24), _at(-hw + 0.95, 0.98, 0.0), Color(0.27, 0.3, 0.33))  # 바이스
+	_box(p, Vector3(0.3, 0.05, 0.05), _at(-hw + 0.95, 1.08, -0.05), STEEL)
+	_box(p, Vector3(0.3, 0.17, 0.2), _at(-hw + 0.32, 0.985, 0.08), YELLOW)
+	_rod(p, 0.27, 0.27, 0.86, _at(hw - 0.3, 0.45, 0.08), Color(0.2, 0.33, 0.4), "paint", 18)  # 기름통
+	for y: float in [0.2, 0.45, 0.7, 0.87]:
+		_rod(p, 0.283, 0.283, 0.03, _at(hw - 0.3, y, 0.08), Color(0.16, 0.26, 0.32), "paint", 18)
+	_box(p, Vector3(0.12, 0.26, 0.12), _at(hw - 0.3, 1.0, 0.08), STEEL)
+	_pole(p, Vector3(hw - 0.3, 1.1, 0.02), Vector3(hw - 0.12, 0.62, -0.26), 0.02, DARK, "")
+	_pole(p, Vector3(hw - 0.12, 0.62, -0.26), Vector3(hw - 0.2, 1.0, -0.2), 0.025, YELLOW)
+	for i in 2:  # 기대 세운 타이어
+		var ring := TorusMesh.new()
+		ring.inner_radius = 0.16
+		ring.outer_radius = 0.33
+		ring.rings = 20
+		ring.ring_segments = 8
+		p.put(ring, _at(hw - 0.45 + i * 0.12, 0.33, -hz + 0.02 - i * 0.12, Basis(Vector3.RIGHT, PI * 0.5 - 0.2)), _mat(Color(0.07, 0.07, 0.075), ""))

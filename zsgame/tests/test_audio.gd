@@ -192,19 +192,22 @@ func test_ambient_follows_weather_and_night() -> void:
 ## 재생 중인 플레이어의 음량을 직접 바꾸면 엔진이 꺼질 수 있어, 서서히 바뀌는 소리는 저마다의 버스로 조절한다.
 func test_fading_sounds_use_their_own_bus() -> void:
 	var seen := {}
-	for p: AudioStreamPlayer in [Sfx._wind, Sfx._rain, Sfx._waves, Sfx._river] + Music._players:
+	for p: AudioStreamPlayer in Sfx.ambience.players.values() + Music._players:
 		var i := AudioServer.get_bus_index(p.bus)
 		assert_false(seen.has(p.bus), "버스를 함께 쓰지 않음 %s" % p.bus)
 		seen[p.bus] = true
-		var up := "Ambient" if p.get_parent() == Sfx else "Music"
+		var id: Variant = Sfx.ambience.players.find_key(p)
+		var up: String = Ambience.BEDS[id] if id != null else "Music"
 		assert_eq(str(AudioServer.get_bus_send(i)), up, "설정 음량이 그대로 먹힘")
 		assert_gt(i, AudioServer.get_bus_index(up), "보내는 버스보다 뒤")
+	for up: String in [Ambience.OUTSIDE, Ambience.INSIDE]:
+		assert_eq(str(AudioServer.get_bus_send(AudioServer.get_bus_index(up))), "Ambient", "환경음 음량 설정을 따름")
 	WorldTime.set_hour(12.0)
 	for w: String in ["clear", "storm"]:
 		WorldTime.force_weather(w)
 		Sfx.update_ambient(true)
-		assert_eq(Sfx._wind.volume_db, 0.0, "플레이어 음량은 그대로")
-		assert_almost(Sfx.level(Sfx._wind), float(Sfx.cfg["ambient"]["wind_db"][w]), 0.01, "버스 음량이 바뀜")
+		assert_eq(Sfx.ambience.players["wind"].volume_db, 0.0, "플레이어 음량은 그대로")
+		assert_almost(Sfx.level(Sfx.ambience.players["wind"]), float(Sfx.cfg["ambient"]["wind_db"][w]), 0.01, "버스 음량이 바뀜")
 	WorldTime.force_weather("clear")
 	Sfx.update_ambient(true)
 

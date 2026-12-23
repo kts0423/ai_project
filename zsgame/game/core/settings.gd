@@ -17,10 +17,14 @@ const DEFAULTS := {
 	"ui_volume": 1.0,
 	"mouse_sensitivity": 1.0,
 	"stick_sensitivity": 1.0,
+	"invert_y": false,
+	"crouch_toggle": false,
 	"view_bob": true,
 	"fov": 75.0,
 	"vignette": true,
 	"fullscreen": false,
+	"vsync": true,
+	"brightness": 1.0,
 	"shadows": true,
 	"view_radius": 3,
 	"grass": 3,
@@ -49,7 +53,8 @@ const VIEW_RADIUS_RANGE := Vector2i(2, 4)
 const SENSITIVITY_RANGE := Vector2(0.25, 3.0)
 ## 세로 시야각(도)
 const FOV_RANGE := Vector2(70.0, 90.0)
-const FPS_CHOICES := [0, 30, 60]
+const BRIGHTNESS_RANGE := Vector2(0.7, 1.5)
+const FPS_CHOICES := [0, 30, 60, 120, 144]
 ## "auto" = 시스템 언어가 한국어면 한국어, 아니면 영어
 const LANGUAGES := ["auto", "ko", "en"]
 const VOLUME_BUSES := {"master_volume": "Master", "sfx_volume": "SFX", "ambient_volume": "Ambient", "music_volume": "Music", "ui_volume": "UI"}
@@ -186,6 +191,8 @@ func _sanitize(key: String, v: Variant) -> Variant:
 				return clampf(float(v), SENSITIVITY_RANGE.x, SENSITIVITY_RANGE.y)
 			if key == "fov":
 				return clampf(roundf(float(v)), FOV_RANGE.x, FOV_RANGE.y)
+			if key == "brightness":
+				return clampf(float(v), BRIGHTNESS_RANGE.x, BRIGHTNESS_RANGE.y)
 			return clampf(float(v), 0.0, 1.0)
 	return v
 
@@ -195,9 +202,17 @@ func reset_to_defaults() -> void:
 	apply()
 
 
-## 키 하나를 바꾼다(키보드 물리 키 코드). 기본 키와 같으면 바꾼 기록을 지운다.
+## 이 설정들만 기본값으로(설정 화면의 한 쪽).
+func reset_some(keys: Array) -> void:
+	for k: String in keys:
+		if DEFAULTS.has(k):
+			values[k] = DEFAULTS[k]
+	apply()
+
+
+## 키 하나를 바꾼다(키보드 물리 키 코드, 마우스 단추는 InputSetup.MOUSE_CODES의 음수). 기본 키와 같으면 바꾼 기록을 지운다.
 func set_key(action: String, keycode: int) -> bool:
-	if not InputSetup.is_rebindable(action) or keycode == KEY_NONE or keycode == KEY_ESCAPE:
+	if not InputSetup.is_rebindable(action) or not InputSetup.is_code(keycode):
 		return false
 	var defaults: Array = InputSetup.DEFAULT_KEYS.get(action, [])
 	if defaults.size() == 1 and int(defaults[0]) == keycode:
@@ -236,6 +251,9 @@ func apply() -> void:
 	Engine.max_fps = int(get_value("max_fps"))
 	_apply_render_scale(get_viewport())
 	if DisplayServer.get_name() != "headless":
+		var sync := DisplayServer.VSYNC_ENABLED if bool(get_value("vsync")) else DisplayServer.VSYNC_DISABLED
+		if DisplayServer.window_get_vsync_mode() != sync and not OS.get_cmdline_args().has("--disable-vsync"):
+			DisplayServer.window_set_vsync_mode(sync)
 		var want := DisplayServer.WINDOW_MODE_FULLSCREEN if bool(get_value("fullscreen")) else DisplayServer.WINDOW_MODE_WINDOWED
 		if DisplayServer.window_get_mode() != want and not (want == DisplayServer.WINDOW_MODE_WINDOWED and DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_MAXIMIZED):
 			DisplayServer.window_set_mode(want)
@@ -287,7 +305,7 @@ func load_file() -> Error:
 	if cf.has_section("keys"):
 		for a: String in cf.get_section_keys("keys"):
 			var code := int(cf.get_value("keys", a, 0))
-			if InputSetup.is_rebindable(a) and code > 0 and code != KEY_ESCAPE:
+			if InputSetup.is_rebindable(a) and InputSetup.is_code(code):
 				key_overrides[a] = code
 	return OK
 

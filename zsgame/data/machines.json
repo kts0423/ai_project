@@ -181,6 +181,18 @@
 			"size": [1.1, 0.5, 2.1],
 			"color": "#6b4f33",
 			"bed": true
+		},
+		"tent": {
+			"paint": true, "coat": "cloth", "name": "야영 천막", "desc": "어디에나 치는 잠자리. 자고, 쓰러지면 여기서 일어날 수 있음", "size": [1.9, 1.35, 2.3], "color": "#5f6b4a",
+			"bed": true, "camp": {"warmth_c": 8.0}
+		},
+		"outpost_flag": {
+			"paint": true, "coat": "timber", "name": "전진 기지 깃발", "desc": "지도와 나침반에 이름과 함께 남고, 날마다 둘레의 볼거리를 하나씩 알아냄", "size": [0.4, 4.4, 0.4], "color": "#a8432f",
+			"outpost": {"radius": 16.0, "apart": 200.0, "scout": 1200.0}
+		},
+		"service_bay": {
+			"name": "탈것 정비대", "desc": "곁에 세운 차와 배를 보관함의 재료로 손보고 짐을 내려 줌", "size": [1.9, 2.0, 0.8], "color": "#a5552e",
+			"service": {"reach": 10.0}
 		}
 	},
 	"default_link_range": 3.5

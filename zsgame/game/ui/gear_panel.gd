@@ -44,7 +44,7 @@ func _init() -> void:
 ## slot_icon(아이템 id) = 칸 그림
 func refresh(gear: WornGear, slot_icon: Callable) -> void:
 	_gear = gear
-	_title.text = L.t("입은 것  (더블클릭/Enter 벗기)")
+	_title.text = L.t("입은 것")
 	var keep := list.get_selected_items()
 	list.clear()
 	for i in WornGear.SLOTS.size():

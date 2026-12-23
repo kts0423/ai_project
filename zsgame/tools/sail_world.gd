@@ -5,6 +5,8 @@
 ## save = 달리다 저장·불러오기와 세워 두고 멀리 갔다 오기, edge = 지도 끝까지 곧장
 extends Node
 
+const FrameCost := preload("res://tools/frame_cost.gd")
+
 var world: Node
 var player: Player
 var cm: ChunkManager
@@ -13,6 +15,7 @@ var opt := {"kind": "boat_motor", "sec": "45", "mode": "coast"}
 var seen := {"slow": 0, "worst": 0.0, "wait": 0, "went": 0.0, "top": 0.0, "tilt": 1.0, "dry": 0, "crash": 0, "low": 0}
 var _last := Vector3.ZERO
 var _tick := 0
+var cost := FrameCost.new()
 
 
 func _ready() -> void:
@@ -76,6 +79,7 @@ func _start(at: Vector2, dir: Vector2) -> void:
 		print("  못 탐")
 	_last = boat.global_position
 	_tick = 0
+	cost.start()
 
 
 func _frame() -> void:
@@ -84,6 +88,7 @@ func _frame() -> void:
 	if not opt.has("fast") and used < 16667:
 		OS.delay_usec(16667 - used)
 	if _tick > 0:
+		cost.add(used)
 		seen["slow"] += int(used > 16667)
 		seen["worst"] = maxf(seen["worst"], used / 1000.0)
 	_tick = Time.get_ticks_usec()
@@ -103,6 +108,7 @@ func _frame() -> void:
 
 
 func _report(title: String) -> void:
+	cost.report(title)
 	print("sail %s %s seed=%d %.0fm 최고 %.1fm/s 땅 기다림 %d 느린 프레임 %d(최대 %.0fms) 부딪힘 %d 물 밖 %d 땅밑 %d 가장 기움 %.2f 선체 %d%% 연료 %.1f" % [title, boat.kind, cm.gen.seed_value, seen["went"], seen["top"], seen["wait"], seen["slow"], seen["worst"], seen["crash"], seen["dry"], seen["low"], seen["tilt"], boat.hp_percent(), boat.fuel])
 
 

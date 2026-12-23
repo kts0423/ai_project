@@ -407,3 +407,44 @@ func test_stairs_lead_to_second_floor() -> void:
 	assert_eq(stuck.size(), 0, "좀비가 계단으로 2층(%.2f)까지 올라옴. 멈춘 출발점: %s" % [top.y, ", ".join(stuck)])
 	var stairs: StructurePiece = s["stairs"]
 	assert_almost(stairs.hp, stairs.max_hp(), 0.01, "오르는 계단을 부수지 않음")
+
+
+## 기억해 둔 덩어리는 문을 여닫거나 자리가 바뀌면 새로 구하고, 여닫을 때는 문짝이 떠난 자리까지 알린다(v0.75).
+func test_kept_solids_follow_door_and_place() -> void:
+	bs = BuildingSystem.new()
+	add_child(bs)
+	var d := bs.place("door", Transform3D(Basis(), Vector3(2, 0, 3)))
+	var shut := d.nav_rect()
+	var shut_verts: PackedVector3Array = d.nav_solids()[0]["verts"]
+	assert_true(is_same(d.nav_solids(), d.nav_solids()), "그대로면 다시 만들지 않음")
+	var told: Array[Rect2] = []
+	var hear := func(r: Rect2) -> void: told.append(r)
+	EventBus.structure_nav_changed.connect(hear)
+	d.set_open(true)
+	EventBus.structure_nav_changed.disconnect(hear)
+	var wide := d.nav_rect()
+	assert_true(d.nav_solids()[0]["verts"] != shut_verts, "열린 문짝 자리")
+	assert_true(told.size() == 1 and told[0].encloses(shut) and told[0].encloses(wide), "닫힌 자리와 열린 자리를 함께 알림")
+	d.set_open(false)
+	assert_eq(d.nav_solids()[0]["verts"], shut_verts, "닫으면 처음과 같음")
+	d.global_position += Vector3(5, 0, 0)
+	assert_almost(d.nav_rect().position.x, shut.position.x + 5.0, 0.001, "옮기면 따라감")
+
+
+## 여러 청크가 함께 바뀌어도 한 프레임에 한 청크만 굽기 시작하고, 끝내 모두 굽는다(v0.75).
+func test_rebakes_start_one_chunk_per_frame() -> void:
+	await _world()
+	var before := {}
+	for c: Vector2i in cm.chunks:
+		before[c] = (cm.chunks[c] as TerrainChunk).nav_rebakes
+	EventBus.structure_nav_changed.emit(Rect2())
+	assert_eq(cm._nav_dirty.size(), cm.chunks.size())
+	var most := 0
+	var t0 := Time.get_ticks_msec()
+	while cm.nav_rebuild_pending() and Time.get_ticks_msec() - t0 < 15000:
+		var had := cm._nav_dirty.size()
+		await get_tree().physics_frame
+		most = maxi(most, had - cm._nav_dirty.size())
+	assert_eq(most, 1, "한 프레임에 시작한 수")
+	for c: Vector2i in cm.chunks:
+		assert_eq((cm.chunks[c] as TerrainChunk).nav_rebakes, int(before[c]) + 1, "모두 한 번씩 다시 구움")

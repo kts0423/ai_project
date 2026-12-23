@@ -6,7 +6,7 @@ class_name Objectives
 extends Node
 
 const DEFAULT_PATH := "res://data/objectives.json"
-const KINDS := ["have_item", "crafted", "equipped", "looted", "built", "researched", "tier", "comfort", "places", "settlers", "have_any", "car", "sea_places"]
+const KINDS := ["have_item", "crafted", "equipped", "looted", "built", "researched", "tier", "comfort", "places", "settlers", "have_any", "car", "sea_places", "cave_ore"]
 
 const V33_PLAN_STEP := 4
 const V59_COUNT := 10  # v0.59까지의 저장은 첫날 목표 10개가 전부였다
@@ -38,7 +38,7 @@ static func validate() -> PackedStringArray:
 		var kind := str(o.get("kind", ""))
 		if not KINDS.has(kind):
 			out.append("%s: 모르는 종류 %s" % [o.get("id", "?"), kind])
-		if kind in ["have_item", "equipped"] and not ItemDB.has_item(str(o.get("item", ""))):
+		if kind in ["have_item", "equipped", "cave_ore"] and not ItemDB.has_item(str(o.get("item", ""))):
 			out.append("%s: 없는 아이템 %s" % [o.get("id", "?"), o.get("item", "")])
 		for item: String in o.get("items", []):
 			if not ItemDB.has_item(item):
@@ -205,6 +205,9 @@ func _already_done(o: Dictionary) -> bool:
 	match str(o["kind"]):
 		"have_item":
 			return _count(str(o["item"])) >= int(o["count"])
+		"cave_ore":  # 동굴이 없는 예전 월드에서는 건너뛴다
+			var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
+			return cm == null or cm.gen == null or cm.gen.caves().is_empty() or _count(str(o["item"])) >= int(o["count"])
 		"equipped":
 			return p.equipped_id == str(o["item"])
 		"crafted":  # 만든 것(또는 이미 가진 것)이 있으면
@@ -281,7 +284,9 @@ func _on_event(kind: String, value: String) -> void:
 	if o.is_empty():
 		return
 	if o.get("side", false):  # 곁가지를 두고 다음 목표를 먼저 이룬 것인가
-		if way_on.is_empty():
+		if _event_does(o, kind, value):
+			_finish_step()
+		elif way_on.is_empty():
 			_check_state()
 		elif _event_does(list()[index_of(way_on)], kind, value):
 			step = index_of(way_on)

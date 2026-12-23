@@ -11,6 +11,7 @@ func _ready() -> void:
 	add_to_group("persist")
 	TerrainChunk.taken_vehicles = {}
 	VehicleView.preload_models()
+	EventBus.vehicle_parked.connect(_on_parked)
 
 
 func _exit_tree() -> void:
@@ -61,7 +62,7 @@ static func boat_fits(node: Node3D, kind: String, at: Vector3, yaw: float, skip:
 		if g.water_depth(p.x, p.z) < deep or not g.basement_at(p).is_empty():
 			return false
 	var box := BoxShape3D.new()
-	box.size = Vector3(2.7, 1.6, 5.0)
+	box.size = Vector3(2.7, 1.6, 2.0 * _half_length(d) + 0.5)
 	var q := PhysicsShapeQueryParameters3D.new()
 	q.shape = box
 	q.transform = Transform3D(b, Vector3(at.x, g.water_level(at.x, at.z) + 0.75, at.z))
@@ -70,7 +71,15 @@ static func boat_fits(node: Node3D, kind: String, at: Vector3, yaw: float, skip:
 	return node.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
 
 
-## 앞의 물에 새 배를 띄운다. 물이 없으면 null.
+## 배의 가운데에서 뱃머리나 뱃고물까지 더 먼 쪽(m).
+static func _half_length(d: Dictionary) -> float:
+	var far := 0.0
+	for h: Array in d["hull"]:
+		far = maxf(far, absf(h[2]) + h[5] * 0.5)
+	return far
+
+
+## 앞의 물에 새 배를 띄운다. 선착장 끝에서도 바로 탈 수 있게 되도록 가까이. 물이 없으면 null.
 func launch(kind: String, from: Vector3, yaw: float) -> Boat:
 	var c: Dictionary = VehicleDB.boat_cfg()["launch"]
 	var g := (get_tree().get_first_node_in_group("chunk_manager") as ChunkManager).gen
@@ -85,8 +94,19 @@ func launch(kind: String, from: Vector3, yaw: float) -> Boat:
 				v.parts = (v.def["parts"] as Dictionary).duplicate()
 				v.refresh_look()
 				return v
-			r += 0.75
+			r += 0.25
 	return null
+
+
+## 타고 와서 세우면 곁의 켜 둔 정비대가 손보고 짐을 내린다.
+func _on_parked(node: Node) -> void:
+	var fs := get_tree().get_first_node_in_group("factory_system") as FactorySystem
+	var car := node as Vehicle
+	if fs == null or car == null or car.get_parent() != self:
+		return
+	var bay := ServiceBay.bay_for(fs, car)
+	if bay != null:
+		GameCommands.auto_service(bay, car)
 
 
 ## 버려진 차를 고칠 수 있는 차로 바꾼다(부품은 남아 있던 것만).

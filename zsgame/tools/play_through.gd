@@ -1,6 +1,6 @@
 ## 이어서 하는 플레이 점검(개발용): 시작 메뉴부터 실제 입력(키·마우스 사건)만으로 새 게임을 진행하고, 단계마다 화면과 겹친 글자를 남긴다.
 ## 게임 함수는 부르지 않는다. 상태를 읽는 것(가까운 나무 찾기, 길찾기)만 한다. 진행 순서는 목표 안내(objectives.json)를 따른다.
-## 실행(그리기 필요): Xvfb에서 godot --fixed-fps 60 --disable-vsync res://tools/play_through.tscn -- --out=/경로 [--seed=] [--until=목표id] [--lang=en] [--continue] [--tough] [--calm] [--give=] [--jump=목표id]
+## 실행(그리기 필요): Xvfb에서 godot --fixed-fps 60 --disable-vsync res://tools/play_through.tscn -- --out=/경로 [--seed=] [--until=목표id] [--lang=en] [--continue] [--tough] [--calm] [--give=] [--jump=목표id] [--check-save]
 ## 그리기는 찍을 때만 켜서 빠르게 돈다.
 extends Node
 
@@ -96,7 +96,7 @@ func _run() -> void:
 			await wait(150)
 		await shot("new_game")
 		await click_button("시작")
-	await wait(30)
+	await world_up()
 	_bind()
 	await wait(120)
 	_bind()
@@ -107,6 +107,11 @@ func _run() -> void:
 		await stash()
 	for g in give.split(",", false):
 		p.inventory.add_item(g.get_slice(":", 0), int(g.get_slice(":", 1)))
+	if OS.get_cmdline_user_args().has("--check-save"):  # 저장 흐름만 보고 끝낸다
+		await check_save()
+		say("끝")
+		get_tree().quit()
+		return
 	await before_goals()
 	var last := ""
 	var tried := 0
@@ -341,8 +346,30 @@ func click_at(c: Variant, dbl := false) -> void:
 		await wait(2)
 
 
-func click_button(text: String) -> bool:
-	for b in _find_all(get_tree().root, "Button"):
+## 불러오는 화면이 걷힐 때까지 기다린다. 땅을 만드는 일은 실제 시간으로 걸리므로 프레임 수로 끊지 않는다.
+func world_up() -> void:
+	await wait(5)
+	await shot("loading")
+	var from := Time.get_ticks_msec()
+	while LoadingScreen.is_up(get_tree()):
+		if Time.get_ticks_msec() - from > 90000:
+			say("!! 불러오는 화면이 안 끝남")
+			return
+		await wait(1)
+	say("불러오는 데 %.1f초" % ((Time.get_ticks_msec() - from) / 1000.0))
+	await wait(40)
+
+
+## 지금 떠 있는 되묻는 창.
+func _box() -> Node:
+	for c in _find_all(get_tree().root, "ConfirmBox"):
+		if not c.is_queued_for_deletion():
+			return c
+	return get_tree().root
+
+
+func click_button(text: String, inside: Node = null) -> bool:
+	for b in _find_all(inside if inside != null else get_tree().root, "Button"):
 		if (b as Button).is_visible_in_tree() and (b as Button).text.begins_with(L.t(text)):
 			await click_at(b)
 			await wait(10)
@@ -720,10 +747,15 @@ func loot_until(done: Callable, tries := 10, want := "") -> void:
 			await _roam()
 			continue
 		say("상자로: %s %.0fm" % [best.kind, bd])
-		if not await go(best.global_position, 1.9 + maxf(best.size.x, best.size.z) * 0.3) or not await interact_with(best, best.global_transform * Vector3(0, best.size.y * 0.5, 0)):
+		var id := best.node_id
+		var there := await go(best.global_position, 1.9 + maxf(best.size.x, best.size.z) * 0.3)
+		if not is_instance_valid(best):  # 멀어져 땅과 함께 사라짐
+			skip[id] = true
+			continue
+		if not there or not await interact_with(best, best.global_transform * Vector3(0, best.size.y * 0.5, 0)):
 			say("!! 상자에 못 닿음: %s @%s, 안내 '%s'" % [best.kind, Vector3i(best.global_position), hud.get_prompt_text()])
 			await shot("loot_fail")
-		skip[best.node_id] = true
+		skip[id] = true
 		await wait(20)
 
 
@@ -1010,10 +1042,12 @@ func check_save() -> void:
 	await wait(5)
 	await shot("pause")
 	await click_button("시작 메뉴로")
+	await wait(5)
+	await click_button("저장하지 않고 나가기")
 	await wait(30)
 	await shot("menu_again")
 	await click_button("이어하기")
-	await wait(30)
+	await world_up()
 	_bind()
 	await wait(60)
 	_compare("이어하기", want)
@@ -1022,20 +1056,28 @@ func check_save() -> void:
 	await act("release_mouse")
 	await wait(5)
 	await click_button("시작 메뉴로")
+	await wait(5)
+	await click_button("저장하지 않고 나가기")
 	await wait(30)
 	await click_button("새 게임")
 	await wait(30)
 	await shot("new_game_again")
 	await click_button("시작")
-	await wait(30)
+	await world_up()
 	_bind()
 	await wait(60)
 	say("새 게임 다시: %s" % JSON.stringify(_digest()))
 	await shot("start_again")
 	await act("release_mouse")
 	await wait(5)
-	await click_button("불러오기 (가장 최근 저장)")
-	await wait(60)
+	await click_button("저장·불러오기")
+	await wait(5)
+	await shot("saves")
+	await click_button("불러오기")
+	await wait(5)
+	await click_button("불러오기", _box())
+	await wait(5)
+	await world_up()
 	_bind()
 	_compare("새 게임에서 불러오기", want)
 
@@ -1185,7 +1227,7 @@ func panel_do(kind: String, item: String) -> bool:
 		return false
 	for i in hud._mach_actions.size():
 		var a: Dictionary = hud._mach_actions[i]
-		if a.get("kind", "") == kind and (a.get("item", a.get("recipe", "")) == item):
+		if a.get("kind", "") == kind and item in [a.get("item", ""), a.get("recipe", "")]:
 			hud._mach_list.ensure_current_is_visible()
 			await pick_row(hud._mach_list, func(j: int) -> bool: return j == i)
 			await wait(4)

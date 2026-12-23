@@ -8,8 +8,9 @@ extends RefCounted
 ## 6 = 연구시설도(v0.46~), 7 = 모든 시설을 잇는 지하철(v0.47~, MetroMap),
 ## 8 = 한 변 4.5km 지도의 큰 섬(v0.53~, data/world.json island_large), 9 = 안전 거점, 10 = 대도시, 11 = 산업단지,
 ## 12 = 시설 사이 빈 땅의 작은 볼거리와 길가 드럼통(v0.62~, PlaceGen).
+## 13 = 앞바다의 작은 섬·포구·시추대, 14 = 동굴(v0.76~, CaveGen).
 ## 예전 저장은 저장된 판 그대로 연다(이미 지은 기지 밑의 땅이 바뀌지 않게).
-const LATEST_WORLD := 13
+const LATEST_WORLD := 14
 ## 마른 평원에 섞이는 아직 푸른 풀밭 색
 const MEADOW_GREEN := Color("686a46")
 const ROCK_TINT := Color("595048")
@@ -32,6 +33,7 @@ var _facilities: Array = []  # 판 4: 섬의 큰 시설(처음 쓸 때 한 번 �
 var _facilities_ready := false
 var _facility_mutex := Mutex.new()
 var _places: Array = []  # 판 12: 작은 볼거리(처음 쓸 때 한 번 계산)
+var _caves: Array = []  # 판 14: 볼거리 가운데 동굴
 var _places_ready := false
 var _place_mutex := Mutex.new()
 var _metro: MetroMap = null  # 판 7: 지하철 노선(처음 쓸 때 한 번 계산)
@@ -735,9 +737,22 @@ func places() -> Array:
 	_place_mutex.lock()
 	if not _places_ready:
 		_places = PlaceGen.compute_all(self)
+		_caves = _places.filter(CaveGen.is_cave)
 		_places_ready = true
 	_place_mutex.unlock()
 	return _places
+
+
+## 동굴 전부(판 14부터). 지하인지 묻는 일이 잦아 따로 모아 둔다.
+func caves() -> Array:
+	if world_version < 14 or places().is_empty():
+		return []
+	return _caves
+
+
+## 이 점이 든 동굴(없으면 {}).
+func cave_at(p: Vector3) -> Dictionary:
+	return CaveGen.space_at(self, p).get("facility", {})
 
 
 ## rect(월드 XZ)에 땅 모양이 영향을 주는 볼거리들.

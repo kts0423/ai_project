@@ -56,6 +56,9 @@ static func at(g: TerrainGen, p: Vector3, grow := 0.5) -> Dictionary:
 		var tunnel := m.space_at(p, grow)
 		if not tunnel.is_empty():
 			return tunnel
+	var cave := CaveGen.space_at(g, p, grow)
+	if not cave.is_empty():
+		return cave
 	for f: Dictionary in g.facilities() + g.metro_stations():
 		var u: Dictionary = f["under"]
 		if u.is_empty() or p.y > float(f["pad_h"]) - BELOW or p.y < float(f["pad_h"]) + float(u["low"]) - 3.0:

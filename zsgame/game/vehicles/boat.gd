@@ -77,6 +77,13 @@ func _tipped() -> bool:
 	return global_transform.basis.y.y < 0.45
 
 
+func zone_for(player: Node) -> String:
+	var p := player as Player
+	if p != null and p.far_boat == self:
+		return zone_at(p.far_point)
+	return super(player)
+
+
 func get_interaction_prompt() -> String:
 	var player := get_tree().get_first_node_in_group("player") as Player
 	var zone := zone_for(player) if player != null else "door"
@@ -127,9 +134,10 @@ func _landing(p: Player) -> Vector3:
 	return _swim_at if _swim_at != Vector3.INF else global_position + Vector3.UP * 1.0
 
 
-## 배 옆에서 발이 닿는 자리(선착장·바닷가·얕은 물). 없으면 INF이고, 헤엄칠 자리를 _swim_at에 적는다.
+## 배 옆에서 발이 닿는 자리. 물 밖(선착장·바닷가)이 얕은 물보다 먼저다. 없으면 INF이고, 헤엄칠 자리를 _swim_at에 적는다.
 func _footing(who := RID()) -> Vector3:
 	_swim_at = Vector3.INF
+	var wade := Vector3.INF
 	var space := get_world_3d().direct_space_state
 	var shape := CapsuleShape3D.new()
 	shape.radius = 0.32
@@ -162,9 +170,13 @@ func _footing(who := RID()) -> Vector3:
 			q.transform = Transform3D(Basis.IDENTITY, stand + Vector3.UP * 0.95)
 			q.collision_mask = VehicleDrive.MASK
 			q.exclude = [who]
-			if space.intersect_shape(q, 1).is_empty():
+			if not space.intersect_shape(q, 1).is_empty():
+				continue
+			if stand.y > level:
 				return stand
-	return Vector3.INF
+			if wade == Vector3.INF:
+				wade = stand
+	return wade
 
 
 # ---------------------------------------------------------------- 물 위에서

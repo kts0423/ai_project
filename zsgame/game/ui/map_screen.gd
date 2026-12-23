@@ -6,12 +6,17 @@ extends PanelContainer
 const VIEW_PX := 588.0
 const REFRESH_SEC := 0.25
 const ZOOM_STEP := 1.25
+const PIN_COLOR := Color("ff9ad5")
+const PIN_GLYPH := "◆"
+const PIN_PICK_PX := 14.0  # 표식에서 이만큼 안을 누르면 지운다
 const PAD_PAN := 520.0  # 스틱을 끝까지 기울였을 때 초당 화소
 
 var view := MapView.new()
 var _title := Label.new()
+var _keys := Label.new()  # 다루는 법
 var _info := Label.new()
 var _found := Label.new()  # 볼거리 발견 기록
+var _camps := Label.new()  # 전진 기지의 살림
 var _left := 0.0
 
 
@@ -27,7 +32,14 @@ func _init() -> void:
 	add_child(box)
 	_title.name = "MapTitle"
 	_title.add_theme_font_size_override("font_size", 18)
-	box.add_child(_title)
+	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_keys.add_theme_font_size_override("font_size", 13)
+	_keys.add_theme_color_override("font_color", UiTheme.SOFT)
+	_keys.size_flags_vertical = Control.SIZE_SHRINK_END
+	var head := HBoxContainer.new()
+	head.add_child(_title)
+	head.add_child(_keys)
+	box.add_child(head)
 	view.custom_minimum_size = Vector2(VIEW_PX, VIEW_PX)
 	view.mouse_filter = Control.MOUSE_FILTER_STOP
 	view.gui_input.connect(_on_view_input)
@@ -41,6 +53,10 @@ func _init() -> void:
 	_found.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_found.custom_minimum_size.x = VIEW_PX
 	box.add_child(_found)
+	_camps.name = "MapOutposts"
+	_camps.add_theme_font_size_override("font_size", 13)
+	_camps.modulate = OutpostSystem.COLOR
+	box.add_child(_camps)
 
 
 func _gen() -> TerrainGen:
@@ -69,22 +85,42 @@ func _on_view_input(event: InputEvent) -> void:
 		if view.is_drawn():
 			view.zoom_at(mb.position, ZOOM_STEP if mb.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / ZOOM_STEP)
 		view.accept_event()
+	if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT and view.is_drawn():
+		_toggle_pin(mb.position)
+		view.accept_event()
 	var mm := event as InputEventMouseMotion
 	if mm != null and mm.button_mask & MOUSE_BUTTON_MASK_LEFT and view.is_drawn():
 		view.pan(mm.relative)
 		view.accept_event()
 
 
+## 누른 자리에 표식을 찍는다. 있던 표식을 누르면 지운다.
+func _toggle_pin(at: Vector2) -> void:
+	var pl := get_tree().get_first_node_in_group("player") as Player
+	if pl == null:
+		return
+	Sfx.play_ui("ui_click")
+	if pl.has_map_pin() and view.to_map(pl.map_pin).distance_to(at) <= PIN_PICK_PX:
+		pl.map_pin = Vector2.INF
+	else:
+		pl.map_pin = view.to_world(at)
+	refresh()
+
+
 func _input(event: InputEvent) -> void:
 	if not visible or not view.is_drawn() or not event is InputEventJoypadButton:
 		return
+	if event.is_action_pressed("interact"):  # 패드 X: 지도 가운데에 표식
+		_toggle_pin(view.size * 0.5)
+		get_viewport().set_input_as_handled()
 	if event.is_action_pressed("build_next") or event.is_action_pressed("build_prev"):
 		view.zoom_at(view.size * 0.5, ZOOM_STEP if event.is_action_pressed("build_next") else 1.0 / ZOOM_STEP)
 		get_viewport().set_input_as_handled()
 
 
 func refresh() -> void:
-	_title.text = L.t("섬 지도  (휠 확대·끌어서 이동, %s·Esc 닫기)") % InputSetup.first_key("toggle_map")
+	_title.text = L.t("섬 지도")
+	_keys.text = L.t("휠 확대 · 끌어서 이동 · 우클릭 표식 · %s·Esc 닫기") % InputSetup.first_key("toggle_map")
 	var pl := get_tree().get_first_node_in_group("player") as Player
 	var list: Array = []
 	var seen: Dictionary = {}
@@ -107,10 +143,17 @@ func refresh() -> void:
 		list.append({"pos": Vector2(at.x, at.z), "color": Color(0.5, 0.75, 1.0), "size": 4.0, "label": L.t("내 차")})
 	for at: Vector3 in garage.markers(true) if garage != null else []:
 		list.append({"pos": Vector2(at.x, at.z), "color": Color(0.45, 0.95, 0.95), "size": 4.0, "label": L.t("내 배")})
+	var camps := OutpostSystem.find(get_tree())
+	_camps.text = camps.map_text() if camps != null else ""
+	_camps.visible = not _camps.text.is_empty()
+	if camps != null:
+		list.append_array(camps.map_markers())
 	if pl != null:
 		var home := Vector2(pl.wake_point().x, pl.wake_point().z)
 		list.append({"pos": home, "color": Color(0.6, 1.0, 0.6), "size": 4.0, "label": L.t("되살아나는 곳")})
 		var p := Vector2(pl.global_position.x, pl.global_position.z)
+		if pl.has_map_pin():
+			list.append({"pos": pl.map_pin, "color": PIN_COLOR, "size": 6.0, "glyph": PIN_GLYPH, "label": L.t("내 표식 %dm") % roundi(p.distance_to(pl.map_pin))})
 		list.append({"pos": p, "color": Color(1.0, 0.35, 0.25), "size": 8.0, "yaw": pl.rotation.y})
 		_info.text = L.t("현재 칸 %s · 지역 %s · 높이 %dm · 섬 시드 %d") % [view.cell_name(p), view.gen.area_name(p.x, p.y), roundi(pl.global_position.y - view.gen.island.sea), view.gen.seed_value]
 	view.markers = list

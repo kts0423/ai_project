@@ -7,6 +7,7 @@ const ITEM := "flashlight"
 const RANGE := 26.0
 const SEEN_FROM := 1.35
 const FOLLOW := 16.0  # 시선을 따라가는 빠르기
+const SPILL := 0.32  # 빛살 밖으로 번지는 약한 빛: 바로 둘레와 손을 비춘다
 const OFFSET := Vector3(0.16, -0.14, 0.05)
 
 var on := false
@@ -24,10 +25,20 @@ func _init(p_player: Player) -> void:
 	light_specular = 0.4
 	spot_range = RANGE
 	spot_angle = 31.0
-	spot_angle_attenuation = 1.3
+	spot_angle_attenuation = 0.8
 	spot_attenuation = 0.9
 	shadow_bias = 0.06
+	light_cull_mask &= ~ViewModel.NEAR_LAYER
 	visible = false
+	var spill := OmniLight3D.new()
+	spill.name = "Spill"
+	spill.light_color = light_color
+	spill.light_energy = SPILL
+	spill.light_specular = 0.0
+	spill.light_volumetric_fog_energy = 0.0
+	spill.omni_range = 9.0
+	spill.omni_attenuation = 0.5
+	add_child(spill)
 
 
 func owned() -> bool:

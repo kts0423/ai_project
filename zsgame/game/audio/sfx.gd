@@ -2,7 +2,7 @@
 ## - play(id, pos): 3D 위치 소리(재사용 풀). 듣는 사람(카메라)에서 max_distance 밖이면 재생하지 않는다.
 ## - play_ui(id): 위치 없는 소리(플레이어 자신·UI).
 ## - loop_at(id, parent): 기계 소음처럼 물체에 붙는 반복 소리.
-## - 바람·비 소리는 날씨에 따라 스스로 조절한다.
+## - 장소·날씨에 따른 환경음과 굴속 울림은 Ambience(ambience.gd)가 맡는다.
 ## 음량 버스: Master > SFX(효과음) / Ambient(환경음) / UI.
 extends Node
 
@@ -24,12 +24,8 @@ var _ui_pool: Array[AudioStreamPlayer] = []
 var _next := 0
 var _next_ui := 0
 var _rng := RandomNumberGenerator.new()
-var _wind: AudioStreamPlayer
-var _rain: AudioStreamPlayer
-var _waves: AudioStreamPlayer
-var _river: AudioStreamPlayer
+var ambience: Ambience
 var _hurt_left := 0.0
-var _sheltered := false
 
 
 func _ready() -> void:
@@ -52,10 +48,9 @@ func _ready() -> void:
 		u.bus = "UI"
 		add_child(u)
 		_ui_pool.append(u)
-	_wind = _make_ambient("wind")
-	_rain = _make_ambient("rain")
-	_waves = _make_ambient("waves")
-	_river = _make_ambient("river")
+	ambience = Ambience.new()
+	ambience.name = "Ambience"
+	add_child(ambience)
 	EventBus.zombie_killed.connect(func(_t: String, pos: Vector3) -> void: play("zombie_death", pos))
 	EventBus.zombie_screamed.connect(func(pos: Vector3, _c: int, source: Node) -> void:
 		play("boss_roar" if source is Zombie and (source as Zombie).is_boss() else "scream", pos))
@@ -110,6 +105,11 @@ func _pick(id: String) -> AudioStream:
 ## 스스로 재생할 곳(차 엔진)에 줄 소리.
 func stream_of(id: String) -> AudioStream:
 	return _pick(id)
+
+
+## 시험용 기록에 남긴다(환경음처럼 play를 거치지 않는 소리).
+func note_played(id: String) -> void:
+	_count(id, play_count)
 
 
 func _count(id: String, dict: Dictionary) -> void:
@@ -172,6 +172,7 @@ func play_ui(id: String, volume_offset := 0.0) -> AudioStreamPlayer:
 	var u := _ui_pool[_next_ui]
 	_next_ui = (_next_ui + 1) % _ui_pool.size()
 	u.stop()
+	u.bus = str(c.get("bus", "UI"))  # 발소리·장전처럼 몸에서 나는 소리는 효과음 음량을 따르고 굴에서 울린다
 	u.stream = stream
 	u.volume_db = float(c.get("volume_db", 0.0)) + volume_offset
 	u.pitch_scale = 1.0 + _rng.randf_range(-1.0, 1.0) * float(c.get("pitch_var", 0.0))
@@ -201,10 +202,7 @@ func shutdown() -> void:
 		p.stop()
 	for u in _ui_pool:
 		u.stop()
-	_wind.stop()
-	_rain.stop()
-	_waves.stop()
-	_river.stop()
+	ambience.stop()
 	Music.shutdown()
 
 
@@ -217,59 +215,14 @@ func quit_game(code := 0) -> void:
 	get_tree().quit(code)
 
 
-func _make_ambient(id: String) -> AudioStreamPlayer:
-	var a := AudioStreamPlayer.new()
-	give_own_bus(a, "Ambient " + id, "Ambient")
-	a.stream = _pick(id)
-	add_child(a)
-	return a
-
-
 func _process(delta: float) -> void:
 	_hurt_left = maxf(0.0, _hurt_left - delta)
-	update_ambient()
+	ambience.update(delta)
 
 
-## 날씨·밤·지붕 아래에 맞춰 바람·비 소리 음량을 정한다(목표 값으로 천천히).
+## 서 있는 곳과 날씨에 맞춰 환경음을 갱신한다(instant = 서서히가 아니라 바로).
 func update_ambient(instant := false) -> void:
-	var amb: Dictionary = cfg.get("ambient", {})
-	var w := WorldTime.weather
-	var wind_db := float(amb.get("wind_db", {}).get(w, -24.0))
-	if WorldTime.is_night():
-		wind_db += float(amb.get("night_wind_db", 0.0))
-	var rain_db := float(amb.get("rain_db", {}).get(w, -80.0))
-	var pl := get_tree().get_first_node_in_group("player")
-	if rain_db > -80.0 and pl != null and pl.has_method("is_sheltered") and pl.is_inside_tree() and Engine.get_process_frames() % 20 == 0:
-		_sheltered = pl.is_sheltered()
-	if _sheltered and rain_db > -80.0:
-		rain_db += float(amb.get("sheltered_db", -8.0))
-	if pl is Player and pl.is_inside_tree() and (pl as Player).is_underground():  # 바깥 바람·비 소리는 지하까지 안 들린다
-		rain_db = -80.0
-		wind_db = -80.0
-	_set_ambient(_wind, wind_db if enabled else -80.0, instant)
-	_set_ambient(_rain, rain_db if enabled else -80.0, instant)
-	# 바닷가 파도·강물 소리: 가까울수록 크게(크기는 WaterSense가 0.4초마다 잼)
-	var water: WaterSense = (pl as Player).water if pl is Player and pl.is_inside_tree() else null
-	_set_ambient(_waves, _near_db(water.shore if water != null else 0.0, float(amb.get("waves_db", -16.0))), instant)
-	_set_ambient(_river, _near_db(water.stream if water != null else 0.0, float(amb.get("river_db", -18.0))), instant)
-
-
-## 가까운 정도(0~1)를 음량으로. 0이면 꺼짐.
-func _near_db(amount: float, full_db: float) -> float:
-	return full_db + linear_to_db(maxf(amount * amount, 0.001)) if enabled and amount > 0.03 else -80.0
-
-
-
-func _set_ambient(a: AudioStreamPlayer, target_db: float, instant: bool) -> void:
-	if a == null or a.stream == null:
-		return
-	var db := target_db if instant else move_toward(level(a), target_db, 20.0 * get_process_delta_time())
-	set_level(a, db)
-	var want := db > -60.0
-	if want and not a.playing:
-		a.play()
-	elif not want and a.playing:
-		a.stop()
+	ambience.update(get_process_delta_time(), instant)
 
 
 ## 서서히 커지고 작아지는 소리(환경음·음악)는 자기만의 버스를 두고 그 버스의 음량을 바꾼다.
@@ -295,7 +248,11 @@ static func level(p: AudioStreamPlayer) -> float:
 
 
 func ambient_state() -> Dictionary:
-	return {"wind_db": level(_wind), "wind_playing": _wind.playing, "rain_db": level(_rain), "rain_playing": _rain.playing}
+	var out := {}
+	for id: String in ambience.players:
+		out[id + "_db"] = level(ambience.players[id])
+		out[id + "_playing"] = ambience.players[id].playing
+	return out
 
 
 func _on_player_damaged(_amount: float) -> void:

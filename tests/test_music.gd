@@ -98,11 +98,11 @@ func test_menu_plays_menu_theme_and_fades_in() -> void:
 	var k: int = m._active
 	var p: AudioStreamPlayer = m._players[k]
 	assert_true(p.playing, "메뉴 곡 재생")
-	assert_eq(p.bus, &"Music")
+	assert_eq(str(AudioServer.get_bus_send(AudioServer.get_bus_index(p.bus))), "Music")
 	assert_lt(m._gain[k], 0.1, "처음엔 작게")
 	_run(float(m.cfg["fade_in"]) + 0.5)
 	assert_almost(m._gain[k], 1.0, 0.001, "서서히 커짐")
-	assert_almost(p.volume_db, float(m.cfg["tracks"]["menu_theme"]["volume_db"]), 0.01)
+	assert_almost(Sfx.level(p), float(m.cfg["tracks"]["menu_theme"]["volume_db"]), 0.01)
 	_run(120.0, 1.0)
 	assert_eq(m.current, "menu_theme", "메뉴 곡은 계속 반복")
 	assert_eq(int(m.start_count.get("menu_theme", 0)), 1, "다시 시작하지 않음(반복 재생)")

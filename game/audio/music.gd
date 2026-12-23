@@ -53,8 +53,7 @@ func _ready() -> void:
 	_load_streams()
 	for i in PLAYERS:
 		var p := AudioStreamPlayer.new()
-		p.bus = BUS
-		p.volume_db = SILENT_DB
+		Sfx.give_own_bus(p, "%s %d" % [BUS, i], BUS)
 		add_child(p)
 		_players.append(p)
 		_gain.append(0.0)
@@ -230,7 +229,7 @@ func _update_fades(delta: float) -> void:
 
 
 func _apply_volume(k: int) -> void:
-	_players[k].volume_db = SILENT_DB if _gain[k] <= 0.0001 else _track_db[k] + linear_to_db(_gain[k])
+	Sfx.set_level(_players[k], SILENT_DB if _gain[k] <= 0.0001 else _track_db[k] + linear_to_db(_gain[k]))
 
 
 func _range(key: String, fallback: float) -> float:

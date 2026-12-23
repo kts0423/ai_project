@@ -214,9 +214,8 @@ func quit_game(code := 0) -> void:
 
 func _make_ambient(id: String) -> AudioStreamPlayer:
 	var a := AudioStreamPlayer.new()
-	a.bus = "Ambient"
+	give_own_bus(a, "Ambient " + id, "Ambient")
 	a.stream = _pick(id)
-	a.volume_db = -80.0
 	add_child(a)
 	return a
 
@@ -259,16 +258,39 @@ func _near_db(amount: float, full_db: float) -> float:
 func _set_ambient(a: AudioStreamPlayer, target_db: float, instant: bool) -> void:
 	if a == null or a.stream == null:
 		return
-	a.volume_db = target_db if instant else move_toward(a.volume_db, target_db, 20.0 * get_process_delta_time())
-	var want := a.volume_db > -60.0
+	var db := target_db if instant else move_toward(level(a), target_db, 20.0 * get_process_delta_time())
+	set_level(a, db)
+	var want := db > -60.0
 	if want and not a.playing:
 		a.play()
 	elif not want and a.playing:
 		a.stop()
 
 
+## 서서히 커지고 작아지는 소리(환경음·음악)는 자기만의 버스를 두고 그 버스의 음량을 바꾼다.
+## 재생 중인 플레이어의 volume_db를 바꾸면 Godot 4.7.2는 재생 정보를 새로 만들고 앞의 것을 두 프레임 뒤에 지우는데,
+## 소리 스레드가 아직 읽고 있는지는 보지 않아 드물게 게임이 꺼졌다(signal 11, AudioServer::_mix_step). 버스 음량은 숫자 하나라 안전하다.
+static func give_own_bus(p: AudioStreamPlayer, bus_name: String, send: String) -> void:
+	var i := AudioServer.get_bus_index(bus_name)
+	if i < 0:
+		AudioServer.add_bus()
+		i = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(i, bus_name)
+		AudioServer.set_bus_send(i, send)
+	p.bus = bus_name
+	set_level(p, -80.0)
+
+
+static func set_level(p: AudioStreamPlayer, db: float) -> void:
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index(p.bus), db)
+
+
+static func level(p: AudioStreamPlayer) -> float:
+	return AudioServer.get_bus_volume_db(AudioServer.get_bus_index(p.bus))
+
+
 func ambient_state() -> Dictionary:
-	return {"wind_db": _wind.volume_db, "wind_playing": _wind.playing, "rain_db": _rain.volume_db, "rain_playing": _rain.playing}
+	return {"wind_db": level(_wind), "wind_playing": _wind.playing, "rain_db": level(_rain), "rain_playing": _rain.playing}
 
 
 func _on_player_damaged(_amount: float) -> void:

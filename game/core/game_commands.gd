@@ -1612,8 +1612,9 @@ func drop_loot(pos: Vector3, loot: Array, rng: RandomNumberGenerator) -> Array:
 			continue
 		var n := rng.randi_range(int(entry.get("min", 1)), int(entry.get("max", 1)))
 		var offset := Vector3(rng.randf_range(-0.4, 0.4), 0.25, rng.randf_range(-0.4, 0.4))
-		var p: Node = root.toss(str(entry["item"]), n, pos + offset + Vector3.UP * 0.5, Vector3(offset.x * 3.0, 2.2, offset.z * 3.0))
+		var p: Pickup = root.toss(str(entry["item"]), n, pos + offset + Vector3.UP * 0.5, Vector3(offset.x * 3.0, 2.2, offset.z * 3.0))
 		if p != null:
+			p.left_sec = root.LOOT_SEC
 			out.append(p)
 	return out
 

@@ -6,6 +6,10 @@ const PERSIST_KEY := "dynamic_pickups"
 
 const STUCK_CHECK_SEC := 1.0
 const STUCK_CHECK_RANGE := 60.0
+## 줍지 않은 전리품은 플레이어가 LOOT_FAR(m)보다 멀리 있는 시간이 LOOT_SEC(초)를 넘으면 없어진다.
+## 아니면 오래 돌아다닐수록 물건과 저장 파일이 끝없이 늘어난다. 곁에 있는 동안은 줄지 않는다.
+const LOOT_SEC := 1800.0
+const LOOT_FAR := 60.0
 
 var _next_id := 1
 var _stuck_left := STUCK_CHECK_SEC
@@ -22,8 +26,10 @@ func spawn(item_id: String, qty: int, pos: Vector3, id := "", dur := -1) -> Pick
 	if not ItemDB.has_item(item_id) or qty <= 0:
 		return null
 	var p: Pickup = PICKUP_SCENE.instantiate()
-	p.pickup_id = id if not id.is_empty() else "dyn_%d" % _next_id
-	_next_id += 1
+	p.pickup_id = id
+	if id.is_empty():
+		p.pickup_id = "dyn_%d" % _next_id
+		_next_id += 1
 	p.item_id = item_id
 	p.quantity = qty
 	p.durability = mini(dur, ItemDB.get_max_durability(item_id)) if dur > 0 and ItemDB.has_durability(item_id) else -1
@@ -48,7 +54,7 @@ func stick(item_id: String, xf: Transform3D, id := "") -> Pickup:
 	return p
 
 
-## 박혀 있던 것(벽·나무)이 없어지면 화살이 떨어진다. 멀리 있는 것은 청크가 없을 수 있어 가까운 것만 본다.
+## 다 주운 것과 오래 버려진 전리품을 지운다. 박혀 있던 것(벽·나무)이 없어지면 화살이 떨어진다. 멀리 있는 것은 청크가 없을 수 있어 가까운 것만 본다.
 func _physics_process(delta: float) -> void:
 	_stuck_left -= delta
 	if _stuck_left > 0.0:
@@ -58,8 +64,16 @@ func _physics_process(delta: float) -> void:
 	if player == null:
 		return
 	for p: Pickup in get_children():
-		if p.stuck and p.quantity > 0 and p.global_position.distance_to(player.global_position) < STUCK_CHECK_RANGE and not p.is_held_fast():
+		if p.quantity <= 0:  # 다 주운 것
+			p.queue_free()
+			continue
+		var d := p.global_position.distance_to(player.global_position)
+		if p.stuck and d < STUCK_CHECK_RANGE and not p.is_held_fast():
 			p.throw_with(Vector3.ZERO)
+		elif p.left_sec >= 0.0 and d > LOOT_FAR:
+			p.left_sec -= STUCK_CHECK_SEC
+			if p.left_sec < 0.0:
+				p.queue_free()
 
 
 ## 건축물이 바뀐 곳에 놓여 있던 물건은 다시 떨어진다(바닥이 무너지면 같이 내려간다).
@@ -84,6 +98,8 @@ func save_state() -> Dictionary:
 			var e := {"id": p.pickup_id, "item": p.item_id, "qty": p.quantity, "pos": [v.x, v.y, v.z]}
 			if p.durability > 0:
 				e["dur"] = p.durability
+			if p.left_sec >= 0.0:
+				e["left"] = roundi(p.left_sec)
 			if p.stuck:
 				var q := p.global_basis.get_rotation_quaternion()
 				e["stuck"] = [q.x, q.y, q.z, q.w]
@@ -103,4 +119,6 @@ func load_state(d: Dictionary) -> void:
 			if q is Array and (q as Array).size() == 4:
 				stick(str(e.get("item", "")), Transform3D(Basis(Quaternion(float(q[0]), float(q[1]), float(q[2]), float(q[3])).normalized()), at), str(e.get("id", "")))
 			else:
-				spawn(str(e.get("item", "")), int(e.get("qty", 0)), at, str(e.get("id", "")), int(e.get("dur", -1)))
+				var p := spawn(str(e.get("item", "")), int(e.get("qty", 0)), at, str(e.get("id", "")), int(e.get("dur", -1)))
+				if p != null:
+					p.left_sec = float(e.get("left", -1.0))

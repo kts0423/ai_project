@@ -34,7 +34,7 @@
 
 ## 한눈에 보기
 - **섬**: 한 변 4.5km 지도에 땅 약 11km². 시드마다 산·강·도로·마을·큰 시설 6곳·볼거리 36곳의 자리가 달라지고, 새 게임에서 지도로 미리 봄
-- **코드 약 5만 줄 + 시험 약 2.3만 줄**, 자동 시험 955개 통과(v0.69.0)
+- **코드 약 5만 줄 + 시험 약 2.3만 줄**, 자동 시험 957개 통과(v0.70.0)
 - **콘텐츠는 데이터로**: 아이템 94·제작법 64·기계와 가구 41·좀비 13종·동물 4종과 전리품·날씨·습격 값이 모두 `data/*.json`
 
 ## 기술적으로 볼 만한 부분
@@ -107,7 +107,7 @@ SHARD=1/3 GODOT=/경로/godot tools/run_tests.sh  # 셋으로 나눈 첫 묶음(
 GODOT=/경로/godot tools/export.sh               # Windows/Linux 내보내기 → build/
 ZSGame -- --selfcheck                           # 내보낸 게임 자체 점검
 ```
-v0.69.0의 시험 955개는 네 묶음으로 나눠 동시에 돌려 약 5분 만에 모두 통과했습니다(클라우드 리눅스, CPU 4개). GitHub에서는 [Actions](https://github.com/kts0423/ai_project/actions/workflows/zsgame-tests.yml)가 세 묶음으로 나눠 돌리도록 설정했습니다.
+v0.70.0의 시험 957개는 네 묶음으로 나눠 동시에 돌려 약 5분 만에 모두 통과했습니다(클라우드 리눅스, CPU 4개). GitHub에서는 [Actions](https://github.com/kts0423/ai_project/actions/workflows/zsgame-tests.yml)가 세 묶음으로 나눠 돌리도록 설정했습니다.
 
 시험과 별도로, 키와 마우스 입력만으로 새 게임부터 목표를 따라가는 도구([`play_through.gd`](tools/play_through.gd))로 흐름을 확인합니다. 전기 단계부터 엔딩까지는 체력을 고정하고 떠도는 적을 끈 채 한 시드에서, 일부 재료를 지급하며 확인했습니다. 적이 있는 탐험은 따로, 그 시점의 장비를 든 봇이 큰 시설·지하철·볼거리를 뒤지고 장치까지 돌리는 도구([`probe_fight.gd`](tools/probe_fight.gd))로 여러 섬에서 쓰러진 횟수와 원인을 재어 맞춥니다.
 

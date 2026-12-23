@@ -300,6 +300,36 @@ func test_wall_shields_from_blast_and_blast_moves_loose_things() -> void:
 
 # ---------------------------------------------------------------- 버리기
 
+## 오래 돌아다녀도 물건이 끝없이 쌓이지 않는다: 다 주운 것은 지우고, 멀리 두고 온 전리품은 30분 뒤 없어진다.
+func test_old_loot_and_picked_up_items_are_cleared() -> void:
+	_floor()
+	var root := _pickups()
+	var p := _player(Vector3(0, 0.05, 0))
+	p.add_to_group("player")
+	var rng := RandomNumberGenerator.new()
+	var loot := [{"item": "cloth", "chance": 1.0, "min": 1, "max": 1}]
+	var near: Pickup = GameCommands.drop_loot(Vector3(4, 0, 0), loot, rng)[0]
+	var far: Pickup = GameCommands.drop_loot(Vector3(200, 0, 0), loot, rng)[0]
+	var mine: Pickup = root.spawn("wood", 3, Vector3(200, 0, 5))
+	var taken: Pickup = root.spawn("wood", 3, Vector3(2, 0, 0))
+	taken.set_remaining(0)
+	assert_eq(far.left_sec, root.LOOT_SEC, "전리품에는 남은 시간이 있음")
+	assert_eq(mine.left_sec, -1.0, "버린 물건에는 없음")
+	far.left_sec = 1.0
+	near.left_sec = 1.0
+	var saved: Dictionary = root.save_state()
+	assert_eq((saved["pickups"] as Array).size(), 3, "다 주운 것은 저장하지 않음")
+	await physics_frames(200)
+	assert_false(is_instance_valid(taken), "다 주운 것은 지움")
+	assert_false(is_instance_valid(far), "멀리 두고 온 전리품은 없어짐")
+	assert_true(is_instance_valid(near) and near.left_sec == 1.0, "곁의 전리품은 그대로")
+	assert_true(is_instance_valid(mine), "직접 버린 물건은 남음")
+	var next: int = saved["next_id"]
+	root.load_state(saved)
+	assert_eq(root.save_state()["next_id"], next, "불러오기가 번호를 늘리지 않음")
+	assert_eq(root.get_children().map(func(q: Pickup) -> float: return q.left_sec), [1.0, 1.0, -1.0], "남은 시간도 저장됨")
+
+
 func test_drop_item_flies_rolls_and_keeps_wear() -> void:
 	_floor()
 	var root := _pickups()

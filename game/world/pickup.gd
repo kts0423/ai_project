@@ -1,5 +1,5 @@
 ## 바닥에 놓인 아이템. 줍기는 GameCommands를 거쳐 검증된 뒤에만 반영된다.
-## 다 주우면 삭제하지 않고 숨긴다(불러오기로 되살릴 수 있게).
+## 다 주우면 숨긴다. 장면에 놓아 둔 것은 불러오기로 되살릴 수 있게 남고, 실행 중에 생긴 것은 DynamicPickups가 곧 지운다.
 class_name Pickup
 extends StaticBody3D
 
@@ -11,6 +11,9 @@ const INTERACT_LAYER := 2
 @export var quantity := 1
 ## 닳은 무기·도구의 남은 내구도(-1 = 새것 또는 내구도 없는 물건)
 var durability := -1
+
+## 버려 둔 전리품이 없어지기까지 남은 시간(초). -1 = 없어지지 않음(플레이어가 버린 것, 화살, 기계에서 나온 것)
+var left_sec := -1.0
 
 const PARCEL := Vector3(0.34, 0.26, 0.34)
 

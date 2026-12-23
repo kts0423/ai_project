@@ -1,5 +1,5 @@
 {
-	"_comment": "작은 볼거리(v0.62, 월드 판 12): 큰 시설과 마을 사이의 빈 땅에 흩어 놓은 곳. 가까이 가면 발견되어 지도에 남는다(game/world/place_system.gd). where = road(길가)·high(높은 곳)·coast(바닷가)·wild(들과 숲), count = 큰 섬에 놓을 수, half = 땅을 고르는 반크기(m), far = 멀리서도 보이는 건물, lookout = 올라가 둘러보면 드러나는 거리(m), nodes = [자원 종류, x, z, 크기]. 좌표는 볼거리 기준(+Z = 길·바다 쪽)",
+	"_comment": "작은 볼거리(v0.62, 월드 판 12): 큰 시설과 마을 사이의 빈 땅에 흩어 놓은 곳. 가까이 가면 발견되어 지도에 남는다(game/world/place_system.gd). where = road(길가)·high(높은 곳)·coast(바닷가)·wild(들과 숲)·islet(앞바다 작은 섬)·sea(먼바다), since = 이 월드 판부터(적지 않으면 since_world), pad = 땅을 고르는 부분만 따로(pos·half, level = 수면에서 잰 높이), count = 큰 섬에 놓을 수, half = 땅을 고르는 반크기(m), far = 멀리서도 보이는 건물, lookout = 올라가 둘러보면 드러나는 거리(m), nodes = [자원 종류, x, z, 크기]. 좌표는 볼거리 기준(+Z = 길·바다 쪽)",
 	"since_world": 12,
 	"_gap": "떨어질 거리(m): place = 볼거리끼리, facility = 큰 시설, town = 마을, start = 시작 지점",
 	"gap": {"place": 210.0, "facility": 130.0, "town": 90.0, "start": 170.0},
@@ -75,6 +75,36 @@
 			"buildings": [{"type": "relay_hut", "pos": [-3.6, -2.4], "yaw_deg": 0}, {"type": "radio_mast", "pos": [5.2, -3.0], "yaw_deg": 0, "far": true}],
 			"props": [["pallet", 7.6, 3.6, 20]], "vehicles": [],
 			"residents": [], "guards": [{"type": "sidearm", "at": [0.6, 4.2], "patrol": [[0.6, 4.2], [7.6, 1.6], [2.2, -5.6]]}, {"type": "guard", "at": [-7.8, 3.0]}], "nodes": []
+		},
+		"harbor": {
+			"name": "고기잡이 포구", "note": "고칠 수 있는 모터보트와 연료, 낚시 도구", "mark": "#3fa7c4", "where": "coast", "since": 13, "count": 4, "biomes": [],
+			"half": [11.0, 17.0], "pad": {"pos": [0.0, -9.0], "half": [11.0, 8.0], "level": 1.3}, "margin": 1.0, "falloff": 6.0, "max_cut": 2.6, "ground": "#8b8069",
+			"buildings": [{"type": "boat_house", "pos": [-5.4, -11.6], "yaw_deg": 0}, {"type": "fish_pier", "pos": [3.2, 6.6], "yaw_deg": 0}],
+			"props": [["pallet", 8.8, -14.6, 12]],
+			"vehicles": [["boat_motor", 7.6, -7.4, 158]],
+			"residents": [["walker", 1.6, -12.4], ["worker", 3.0, -7.0], ["walker", -7.6, -4.6]], "guards": [], "nodes": [["barrel", -9.6, -6.6, 1.0], ["barrel", -9.0, -5.8, 1.0], ["scrap", 9.6, -2.4, 1.0]]
+		},
+		"smuggler": {
+			"name": "밀수꾼의 섬", "note": "숨겨 둔 무기와 금고. 배로 가는 편이 안전함", "mark": "#c07ad8", "where": "islet", "since": 13, "count": 4, "biomes": [],
+			"half": [10.0, 8.0], "margin": 1.5, "falloff": 10.0, "max_cut": 4.5, "ground": "#7b6f56",
+			"buildings": [{"type": "smuggler_hut", "pos": [-4.4, -2.6], "yaw_deg": 0}, {"type": "smuggler_cargo", "pos": [5.6, -2.6], "yaw_deg": 0}],
+			"props": [["pallet_broken", 1.6, 5.6, 40]], "vehicles": [],
+			"residents": [["walker", -1.0, 4.0], ["runner", 5.6, 4.0], ["worker", -8.0, 5.0], ["brute", 1.0, 0.8]], "guards": [], "nodes": [["barrel", 8.8, 3.6, 1.0], ["barrel", 9.2, 4.6, 1.0]]
+		},
+		"castaway": {
+			"name": "조난자의 섬", "note": "먼저 떠밀려 온 사람의 살림. 조용해서 쉬어 가기 좋음", "mark": "#e8c987", "where": "islet", "since": 13, "count": 3, "biomes": [],
+			"half": [8.0, 7.0], "margin": 1.5, "falloff": 10.0, "max_cut": 4.5, "ground": "#8a7d60",
+			"buildings": [{"type": "castaway_camp", "pos": [0.0, -1.0], "yaw_deg": 0}],
+			"props": [], "vehicles": [],
+			"residents": [], "guards": [], "nodes": [["potato_plant", -6.6, 4.8, 1.0], ["potato_plant", -5.0, 5.6, 1.0], ["potato_plant", 5.4, 5.4, 1.0], ["scrap", 6.8, 3.6, 1.0]]
+		},
+		"sea_rig": {
+			"name": "해상 시추대", "note": "먼바다 위의 철골 시설. 무장 과학자가 지키고 회로 기판과 부품이 많음", "mark": "#f08a3c", "where": "sea", "since": 13, "count": 2, "biomes": [],
+			"half": [15.5, 12.5], "pad": {"pos": [0.0, 0.0], "half": [15.5, 12.5], "level": -13.0}, "margin": 2.0, "falloff": 16.0, "max_cut": 6.5, "ground": "#6f6a5c",
+			"buildings": [{"type": "sea_rig", "pos": [0.0, 0.0], "yaw_deg": 0, "far": true}],
+			"props": [], "vehicles": [], "residents": [],
+			"guards": [{"type": "guard", "at": [0.0, 5.2, 19.0], "patrol": [[0.0, 5.2], [-9.6, 5.4], [-1.0, 1.0]]}, {"type": "guard", "at": [9.8, 3.0, 19.0], "patrol": [[9.8, 3.0], [2.6, 0.6]]}, {"type": "sidearm", "at": [-3.0, -2.0, 19.0]}, {"type": "heavy", "at": [2.2, -7.8, 19.0]}, {"type": "marksman", "at": [11.6, -9.4, 19.0]}],
+			"nodes": []
 		}
 	}
 }

@@ -65,6 +65,7 @@ var _death_overlay: ColorRect
 var _clock_label: Label
 var _build_label: Label
 var _ride_label: Label
+var _fish_bar := FishingBar.new()
 var _temp_label: Label
 var _damage_flash: ColorRect
 var hit_direction: HitDirection
@@ -192,6 +193,8 @@ func _build() -> void:
 	_ride_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	_place(_ride_label, Vector2(0.5, 1), Rect2(-350, -230, 700, 100))
 	_ride_label.visible = false
+	root.add_child(_fish_bar)
+	_place(_fish_bar, Vector2(0.5, 1), Rect2(-300, -300, 600, 60))
 
 	_debug = _label(root, "Debug", 15)
 	_debug.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -442,6 +445,7 @@ func _build_boss_bar(root: Control) -> void:
 
 ## 열차를 모는 동안: 속도·다음 역·연료와 조작 안내.
 func _refresh_ride(p: Player) -> void:
+	_fish_bar.refresh(p)
 	_ride_label.visible = p != null and p.is_mounted() and not p.stats.dead
 	if not _ride_label.visible:
 		return
@@ -480,9 +484,25 @@ func _vehicle_text(car: Vehicle) -> String:
 	var top := L.t("%d km/h · 연료 %d/%d · 차체 %d%% · 짐 %d/%d") % [roundi(absf(car.drive.v) * 3.6), ceili(car.fuel), int(car.def["tank"]), car.hp_percent(), car.cargo_count(), int(car.def["capacity"])]
 	if not car.why_not().is_empty():
 		top = car.why_not()
+	if car is Boat:
+		return _boat_text(car, top)
 	if car.wedged:
 		top += "\n" + L.t("[%s] 끼인 차 끌어내기") % InputSetup.first_key("reload")
 	return top + "\n" + L.t("[%s] 가속 · [%s] 제동·후진 · [%s] 손 브레이크 · [%s] 전조등 · [좌클릭] 경적 · [%s] 내리기") % [InputSetup.first_key("move_forward"), InputSetup.first_key("move_back"), InputSetup.first_key("jump"), InputSetup.first_key("toggle_light"), InputSetup.first_key("interact")]
+
+
+## 배를 모는 동안. 열린 배라 좌클릭은 손에 든 것에 쓴다.
+func _boat_text(boat: Boat, top: String) -> String:
+	if boat.is_row() and boat.why_not().is_empty():
+		top = L.t("%.1f km/h · 선체 %d%% · 짐 %d/%d") % [absf(boat.drive.v) * 3.6, boat.hp_percent(), boat.cargo_count(), int(boat.def["capacity"])]
+	elif boat.why_not().is_empty():
+		top = L.t("%d km/h · 연료 %d/%d · 선체 %d%% · 짐 %d/%d") % [roundi(absf(boat.drive.v) * 3.6), ceili(boat.fuel), int(boat.def["tank"]), boat.hp_percent(), boat.cargo_count(), int(boat.def["capacity"])]
+	if boat.wedged:
+		top += "\n" + L.t("[%s] 걸린 배를 물로 밀기") % InputSetup.first_key("reload")
+	var keys := [InputSetup.first_key("move_forward"), InputSetup.first_key("move_back"), InputSetup.first_key("jump")]
+	if boat.is_row():
+		return top + "\n" + L.t("[%s] 노 젓기 · [%s] 뒤로 · [%s] 멈추기 · [%s] 내리기") % (keys + [InputSetup.first_key("interact")])
+	return top + "\n" + L.t("[%s] 가속 · [%s] 제동·후진 · [%s] 멈추기 · [%s] 전조등 · [%s] 내리기") % (keys + [InputSetup.first_key("toggle_light"), InputSetup.first_key("interact")])
 
 
 ## 가까운 보스가 있으면 막대를 보인다(여럿이면 가장 가까운 것).

@@ -9,6 +9,10 @@ const DATA_PATH := "res://data/places.json"
 const PREFIX := "p_"
 ## 이보다 멀리 떨어지면 더 좋은 자리로 치지 않는다(m)
 const FAR_ENOUGH := 700.0
+## 바다 위 볼거리가 지도 끝에서 떨어질 거리와 가장 가까운 땅에서 떨어질 거리(m)
+const PIER_DEPTH := 0.9  # 선착장 끝의 물 깊이
+const SEA_EDGE := 220.0
+const SEA_OFF := [230.0, 620.0]
 
 static var _cfg: Dictionary = {}
 static var _lock := Mutex.new()
@@ -24,6 +28,11 @@ static func cfg() -> Dictionary:
 
 static func kinds() -> Dictionary:
 	return cfg()["kinds"]
+
+
+## 이 월드 판에 있는 종류(나중에 더한 종류는 제 "since" 판부터).
+static func kinds_in(world: int) -> Array:
+	return kinds().keys().filter(func(k: String) -> bool: return world >= int(kinds()[k].get("since", cfg()["since_world"])))
 
 
 static func is_place(f: Dictionary) -> bool:
@@ -48,10 +57,11 @@ static func compute_all(g: TerrainGen) -> Array:
 	var land := _land_points(g)
 	# 종류를 번갈아 하나씩 놓는다(한 종류가 좋은 자리를 다 차지하지 않게)
 	var most := 0
-	for kind: String in kinds():
+	var here := kinds_in(g.world_version)
+	for kind: String in here:
 		most = maxi(most, int(kinds()[kind]["count"]))
 	for n in most:
-		for kind: String in kinds():
+		for kind: String in here:
 			var def: Dictionary = kinds()[kind]
 			if n >= int(def["count"]):
 				continue
@@ -66,13 +76,17 @@ static func compute_all(g: TerrainGen) -> Array:
 ## 후보로 쓸 섬의 칸들 {high, coast, land}: 월드 XZ.
 static func _land_points(g: TerrainGen) -> Dictionary:
 	var isl := g.island
-	var out := {"high": PackedVector2Array(), "coast": PackedVector2Array(), "wild": PackedVector2Array()}
+	var out := {"high": PackedVector2Array(), "coast": PackedVector2Array(), "wild": PackedVector2Array(), "islet": PackedVector2Array(), "sea": PackedVector2Array()}
+	for o: Dictionary in isl.islets:
+		out["islet"].append(o["center"])
 	for j in range(4, isl.n - 4, 2):
 		for i in range(4, isl.n - 4, 2):
 			var h: float = isl.land[j * isl.n + i]
-			if h < isl.sea + 1.4:
-				continue
 			var p := isl.origin + Vector2(i, j) * isl.cell
+			if h < isl.sea - 7.0 and not isl.islets.is_empty() and mini(mini(i, j), isl.n - 1 - maxi(i, j)) * isl.cell > SEA_EDGE:
+				out["sea"].append(p)
+			if h < isl.sea + 1.4 or not isl.islet_at(p.x, p.y).is_empty():
+				continue
 			out["wild"].append(p)
 			if h < isl.sea + 9.0 and _sea_side(isl, p) != Vector2.ZERO:
 				out["coast"].append(p)
@@ -126,13 +140,30 @@ static func _find_spot(g: TerrainGen, def: Dictionary, land: Dictionary, taken: 
 static func _open_spot(g: TerrainGen, def: Dictionary, points: PackedVector2Array, rng: RandomNumberGenerator) -> Dictionary:
 	if points.is_empty():
 		return {}
-	var c := points[rng.randi() % points.size()] + Vector2(rng.randf_range(-12.0, 12.0), rng.randf_range(-12.0, 12.0))
+	var where: String = def["where"]
+	var c := points[rng.randi() % points.size()]
+	if where != "islet":
+		c += Vector2(rng.randf_range(-12.0, 12.0), rng.randf_range(-12.0, 12.0))
 	var yaw := rng.randf() * TAU
+	if where == "sea":
+		var off := g.island.from_shore(c)
+		return {"center": c, "yaw": yaw, "pad_h": g.island.sea + float(def["pad"]["level"])} if off >= SEA_OFF[0] and off <= SEA_OFF[1] else {}
+	if where == "islet":
+		return {"center": c, "yaw": yaw, "pad_h": g.natural_height(c.x, c.y)}
 	if def["where"] == "coast":  # 앞(+Z)이 바다
 		var sea := _sea_side(g.island, c)
 		if sea == Vector2.ZERO:
 			return {}
 		yaw = atan2(sea.x, sea.y)
+		if def.has("pad"):  # 가운데를 물가에 맞춘다(뒤는 땅, 앞은 물)
+			for k in 40:
+				if g.island.coarse(c.x, c.y) < g.island.sea + 0.4:
+					break
+				c += sea * 1.5
+			var tip := c + sea * float(def["half"][1])
+			if g.island.coarse(tip.x, tip.y) > g.island.sea - PIER_DEPTH:
+				return {}
+			return {"center": c, "yaw": yaw, "pad_h": g.island.sea + float(def["pad"]["level"])}
 	elif not (def["biomes"] as Array).has(g.biome(c.x, c.y)):
 		return {}
 	return {"center": c, "yaw": yaw, "pad_h": g.natural_height(c.x, c.y)}
@@ -157,16 +188,25 @@ static func _road_spot(g: TerrainGen, def: Dictionary, rng: RandomNumberGenerato
 	return {"center": c, "yaw": atan2(-out.x, -out.y), "pad_h": g.road_height(p.x, p.y), "road": road, "t": t}
 
 
+## 땅을 고르는 네모(볼거리 기준). 보통은 전체이고, "pad"가 있으면 그 부분만(포구의 뭍, 시추대의 바다 밑).
+static func pad_rect(def: Dictionary) -> Rect2:
+	var pad: Dictionary = def.get("pad", {})
+	var half: Array = pad.get("half", def["half"])
+	var at: Array = pad.get("pos", [0.0, 0.0])
+	return Rect2(float(at[0]) - float(half[0]), float(at[1]) - float(half[1]), float(half[0]) * 2.0, float(half[1]) * 2.0)
+
+
 ## 땅을 깎거나 메우는 정도(m). 너무 크거나 물가면 -1.
 static func _cut(g: TerrainGen, spot: Dictionary, def: Dictionary) -> float:
-	var half := Vector2(float(def["half"][0]), float(def["half"][1]))
+	var pad := pad_rect(def)
 	var worst := 0.0
+	var lowest := g.island.sea + (0.7 if not def.has("pad") else -0.2)
 	for j: float in [-1.0, 0.0, 1.0]:
 		for i: float in [-1.0, -0.5, 0.0, 0.5, 1.0]:
-			var q := FacilityGen.to_world(spot, Vector2(i, j) * half)
+			var q := FacilityGen.to_world(spot, pad.get_center() + Vector2(i, j) * pad.size * 0.5)
 			var h := g.island.coarse(q.x, q.y)
 			worst = maxf(worst, absf(h - float(spot["pad_h"])))
-			if worst > float(def["max_cut"]) or h < g.island.sea + 0.7:
+			if worst > float(def["max_cut"]) or (h < lowest and def["where"] != "sea"):
 				return -1.0
 	return worst
 
@@ -196,14 +236,18 @@ static func _place(g: TerrainGen, kind: String, def: Dictionary, spot: Dictionar
 	f["lhalf"] = lhalf
 	f["seed"] = hash([g.seed_value, kind, n, "place"])
 	f["xform"] = Transform3D(Basis(Vector3.UP, f["yaw"]), Vector3(f["center"].x, f["pad_h"], f["center"].y))
-	f["sites"] = [FacilityGen._pad(f, f["id"], Vector2.ZERO, lhalf, float(def["margin"]), float(def["falloff"]))]
+	var pad := pad_rect(def)
+	f["sites"] = [FacilityGen._pad(f, f["id"], pad.get_center(), pad.size * 0.5, float(def["margin"]), float(def["falloff"]))]
 	if f.has("road"):  # 도로에서 들어오는 길
 		f["sites"].append(FacilityGen._pad(f, f["id"] + "_way", Vector2(0, lhalf.y + float(def["margin"]) + 1.6), Vector2(lhalf.x - 3.0, 2.6), 0.5, 4.0))
 	f["reach_rect"] = f["sites"][0]["reach_rect"]
 	for s: Dictionary in f["sites"]:
 		f["reach_rect"] = (f["reach_rect"] as Rect2).merge(s["reach_rect"])
 		s["ground"] = Color.from_string(str(def["ground"]), Color.GRAY)
-	f["sites"][0]["clear"] = _clear_rects(f)
+	var clear: Array[Rect2] = []
+	for r: Rect2 in _clear_rects(f):  # 부지 가운데 기준
+		clear.append(Rect2(r.position - pad.get_center(), r.size))
+	f["sites"][0]["clear"] = clear
 	f["under"] = {}
 	return f
 
@@ -283,7 +327,7 @@ static func stash_spot(g: TerrainGen, from: Vector2, seed_v: int) -> Vector2:
 	var range_m: Array = cfg()["stash"]["distance"]
 	for k in 300:
 		var p := from + Vector2.RIGHT.rotated(rng.randf() * TAU) * rng.randf_range(float(range_m[0]), float(range_m[1]))
-		if g.height(p.x, p.y) < g.island.sea + 1.2 or g.water_depth(p.x, p.y) > 0.0 or g.slope(p.x, p.y) > 0.3:
+		if g.height(p.x, p.y) < g.island.sea + 1.2 or not g.island.islet_at(p.x, p.y).is_empty() or g.water_depth(p.x, p.y) > 0.0 or g.slope(p.x, p.y) > 0.3:
 			continue
 		var box := Rect2(p, Vector2.ZERO)
 		if g._river_near(box.grow(4.0)) or g.in_town(p.x, p.y) or not g.built_sites_near(box.grow(20.0)).is_empty() or not g.chunk_ctx(floori(p.x / g.chunk_size), floori(p.y / g.chunk_size))["sites"].is_empty():

@@ -105,6 +105,8 @@ func refresh() -> void:
 	var garage := VehicleSystem.find(get_tree())
 	for at: Vector3 in garage.markers() if garage != null else []:
 		list.append({"pos": Vector2(at.x, at.z), "color": Color(0.5, 0.75, 1.0), "size": 4.0, "label": L.t("내 차")})
+	for at: Vector3 in garage.markers(true) if garage != null else []:
+		list.append({"pos": Vector2(at.x, at.z), "color": Color(0.45, 0.95, 0.95), "size": 4.0, "label": L.t("내 배")})
 	if pl != null:
 		var home := Vector2(pl.wake_point().x, pl.wake_point().z)
 		list.append({"pos": home, "color": Color(0.6, 1.0, 0.6), "size": 4.0, "label": L.t("되살아나는 곳")})

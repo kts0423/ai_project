@@ -1,6 +1,6 @@
-"""버려진 차량 4종을 Blender(bpy)로 만들고, 칠·녹·때·그늘을 그림 한 장으로 굽는다. 남의 모델은 쓰지 않는다.
+"""버려진 차량 4종과 배 2종을 Blender(bpy)로 만들고, 칠·녹·때·그늘을 그림 한 장으로 굽는다. 남의 모델은 쓰지 않는다.
 
-사용: python -I build_vehicles.py 결과폴더 [car_pickup car_truck army_truck army_pickup] [--size=1024] [--samples=12] [--drive]
+사용: python -I build_vehicles.py 결과폴더 [car_pickup car_truck army_truck army_pickup boat_motor raft] [--size=1024] [--samples=12] [--drive]
 --drive = 고쳐서 모는 차(이름_drive): 운전석을 파내고 의자·계기판을 넣으며, 유리·등·핸들·바퀴를 따로 움직일 조각으로 나눈다.
 좌표: X 폭, -Y 앞, Z 위(m). glTF로 나가면 +Z가 앞. 크기는 data/loot.json의 size와 같다.
 """
@@ -681,7 +681,149 @@ def army_pickup():
     wheel(1, 0.0, 0.0, 0.4, 0.24, O)
 
 
-VEHICLES = {"car_pickup": car_pickup, "car_truck": car_truck, "army_truck": army_truck, "army_pickup": army_pickup}
+# ---------------------------------------------------------------- 배
+
+def loft(mat, rings, bevel=0.0, smooth=50, close=True):
+    """같은 수의 점으로 된 단면(앞에서 뒤로)을 이어 붙인 통. close = 단면이 닫힌 고리."""
+    bm = bmesh.new()
+    rows = [[bm.verts.new(p) for p in ring] for ring in rings]
+    n = len(rows[0])
+    for a, b in zip(rows, rows[1:]):
+        for i in range(n if close else n - 1):
+            j = (i + 1) % n
+            bm.faces.new((a[i], a[j], b[j], b[i]))
+    if close:
+        bm.faces.new(rows[0])
+        bm.faces.new(rows[-1][::-1])
+    return obj(bm, mat, bevel, 1, smooth)
+
+
+def boat_motor():
+    """바깥에 엔진을 단 작은 고기잡이배. 물에 0.26m 잠기고 바닥 널은 그보다 위(0.36m)에 있다."""
+    P = "paint"
+    material(P, ((0.42, 0.45, 0.43), 0.45, 0.1, 0.42, 0.6))
+    material("stripe", ((0.05, 0.16, 0.23), 0.45, 0.1, 0.5, 0.5))
+    # 앞(-y)에서 뒤로: (y, 바닥 가운데 높이, 모서리 폭, 모서리 높이, 뱃전 폭, 뱃전 높이)
+    st = [(-2.52, 0.62, 0.03, 0.72, 0.07, 0.98), (-2.3, 0.3, 0.16, 0.5, 0.36, 0.95), (-1.9, 0.12, 0.42, 0.34, 0.66, 0.9), (-1.3, 0.03, 0.66, 0.24, 0.88, 0.84),
+          (-0.5, 0.0, 0.78, 0.2, 0.96, 0.79), (0.6, 0.0, 0.8, 0.18, 0.98, 0.76), (2.2, 0.0, 0.76, 0.17, 0.93, 0.76)]
+    t = 0.045
+    rings = []
+    for y, k, cw, cz, w, g in st:
+        f = max(0.36, k + 0.1)
+        iw = max(0.012, cw + (w - cw) * max(0.0, (f - cz) / max(g - cz, 0.01)) - t)
+        rings.append([(0, y, k), (cw, y, cz), (w, y, g), (max(w - t, 0.015), y, g), (iw, y, min(f, g - 0.05)), (0, y, min(f, g - 0.05)),
+                      (-iw, y, min(f, g - 0.05)), (-max(w - t, 0.015), y, g), (-w, y, g), (-cw, y, cz)])
+    loft(P, rings, 0.006, 40)
+    both(lambda s: loft("stripe", [[(s * (w + 0.004 - (w - cw) * 0.2), y, g - (g - cz) * 0.2), (s * (w + 0.006 - (w - cw) * 0.36), y, g - (g - cz) * 0.36)] for y, k, cw, cz, w, g in st], 0, 50, False))
+    both(lambda s: pipe("rubber", [(s * (w + 0.005), y, g) for y, k, cw, cz, w, g in st], 0.03, 8))
+    box(P, (-0.9, 0.9), (2.16, 2.23), (0.12, 0.8), 0.015)
+    for y in np.arange(-1.55, 2.1, 0.29):  # 바닥 널
+        w = float(np.interp(y, [a[0] for a in st], [a[2] for a in st])) - 0.02
+        box("wood", (-w, w), (y, y + 0.27), (0.352, 0.375), 0.004)
+    # 앞쪽 짐 상자, 가운데 조종대, 앉는 자리
+    box("wood", (-0.42, 0.42), (-1.62, -1.12), (0.37, 0.7), 0.012)
+    box("wood", (-0.45, 0.45), (-1.65, -1.09), (0.7, 0.74), 0.01)
+    box("steel", (-0.07, 0.07), (-1.098, -1.085), (0.6, 0.7), 0.004)
+    box(P, (-0.36, 0.36), (-0.5, -0.12), (0.37, 1.02), 0.03, None)
+    box("dark", (-0.33, 0.33), (-0.47, -0.1), (1.0, 1.05), 0.012, ("X", -10))
+    loft("glass", [[(-0.33, -0.5, 1.04), (0.33, -0.5, 1.04)], [(-0.27, -0.36, 1.36), (0.27, -0.36, 1.36)]], 0, 30, False)
+    pipe("chrome", [(-0.33, -0.5, 1.04), (-0.27, -0.36, 1.36), (0.27, -0.36, 1.36), (0.33, -0.5, 1.04)], 0.011, 8)
+    for i, x in enumerate((-0.2, -0.07, 0.24)):
+        cyl("chrome", (x, -0.13, 0.86), (x, -0.112, 0.86), 0.045, 16)
+        cyl("dark", (x, -0.125, 0.86), (x, -0.108, 0.86), 0.038, 16)
+    box("wood", (-0.42, 0.42), (0.62, 1.02), (0.37, 0.78), 0.012)
+    box("seat", (-0.4, 0.4), (0.62, 1.0), (0.78, 0.86), 0.03)
+    box("seat", (-0.4, 0.4), (1.0, 1.07), (0.8, 1.16), 0.03)
+    box("wood", (-0.84, 0.84), (1.62, 1.98), (0.62, 0.66), 0.01)
+    # 밧줄, 고리, 연료통, 앞등과 뒷등
+    for a in range(3):
+        ring = [(-0.52 + math.cos(k * math.pi / 8) * (0.15 - a * 0.02), 1.36 + math.sin(k * math.pi / 8) * (0.15 - a * 0.02), 0.39 + a * 0.028) for k in range(17)]
+        pipe("canvas", ring, 0.017, 6)
+    material("can", ((0.36, 0.045, 0.025), 0.4, 0.0, 0.3, 0.4))
+    box("can", (0.36, 0.66), (1.22, 1.44), (0.37, 0.62), 0.03)
+    cyl("steel", (0, -2.3, 0.94), (0, -2.3, 1.03), 0.02, 8)
+    cyl("steel", (-0.09, -2.3, 1.03), (0.09, -2.3, 1.03), 0.016, 8)
+    both(lambda s: cyl("steel", (s * 0.95, 1.9, 0.79), (s * 0.95, 2.05, 0.79), 0.018, 8))
+    box("dark", (-0.16, 0.16), (-0.57, -0.49), (0.86, 0.98), 0.012)
+    box("lamp", (-0.14, 0.14), (-0.585, -0.56), (0.875, 0.965), 0.01)
+    box("red", (-0.86, -0.76), (2.225, 2.245), (0.66, 0.72), 0.006)
+    box("red", (0.76, 0.86), (2.225, 2.245), (0.66, 0.72), 0.006)
+    # 엔진: 뒤판에 걸어 두고, 꺾으면 함께 돈다
+    if DRIVE:
+        TAG[0] = "motor"
+        PIVOT["motor"] = (0.0, 2.34, 0.6)
+    box("steel", (-0.13, 0.13), (2.14, 2.3), (0.56, 0.86), 0.015)
+    box("dark", (-0.17, 0.17), (2.2, 2.62), (0.84, 1.2), 0.06)
+    box("stripe", (-0.172, 0.172), (2.24, 2.58), (0.93, 0.99), 0.004)
+    box("steel", (-0.07, 0.07), (2.3, 2.46), (0.1, 0.86), 0.03)
+    box("steel", (-0.13, 0.13), (2.28, 2.62), (0.09, 0.105), 0.004)
+    prism("steel", [(2.3, 0.1), (2.5, 0.1), (2.44, -0.14), (2.34, -0.14)], -0.012, 0.012, 0.004)
+    cyl("steel", (0, 2.26, -0.02), (0, 2.58, -0.02), 0.05, 12, 0.015)
+    for k in range(3):
+        a = 2 * math.pi * k / 3
+        box("steel", (math.cos(a) * 0.08 - 0.045, math.cos(a) * 0.08 + 0.045), (2.57, 2.582), (-0.02 + math.sin(a) * 0.08 - 0.045, -0.02 + math.sin(a) * 0.08 + 0.045), 0.004, ("Y", 30))
+    TAG[0] = "body"
+
+
+def raft():
+    """통나무를 밧줄로 묶은 뗏목. 물에 0.2m 잠긴다. 노(steer)는 따로 움직인다."""
+    material("log", ((0.13, 0.085, 0.05), 0.92, 0.0, 0.0, 0.5))
+    material("cut", ((0.3, 0.2, 0.11), 0.9, 0.0, 0.0, 0.4))
+    n = 8
+    for i in range(n):
+        x = -1.12 + i * 0.32
+        r = 0.158 + 0.016 * math.sin(i * 2.3)
+        y0, y1 = -1.62 + 0.09 * math.sin(i * 1.7), 1.6 + 0.08 * math.cos(i * 2.1)
+        cyl("log", (x, y0, 0.16), (x, y1, 0.16), r, 14, 0.02)
+        for y, d in ((y0, -1), (y1, 1)):
+            cyl("cut", (x, y - d * 0.01, 0.16), (x, y + d * 0.004, 0.16), r * 0.86, 14)
+    for y in (-1.1, 0.0, 1.1):
+        cyl("log", (-1.26, y, 0.34), (1.26, y, 0.34), 0.055, 10, 0.01)
+        for i in range(n):
+            x = -1.12 + i * 0.32
+            for e in (-0.05, 0.0, 0.05):
+                pipe("canvas", [(x - 0.17, y + e - 0.02, 0.3), (x - 0.05, y + e, 0.41), (x + 0.05, y + e, 0.41), (x + 0.17, y + e + 0.02, 0.3)], 0.013, 5)
+    for i in range(7):  # 가운데 널
+        box("wood", (-0.62, 0.62), (-0.86 + i * 0.25, -0.63 + i * 0.25), (0.392, 0.418), 0.005, ("Z", (-1) ** i * 0.8))
+    box("wood", (-0.3, 0.3), (0.18, 0.56), (0.418, 0.7), 0.012)  # 앉는 나무 상자
+    box("wood", (-0.33, 0.33), (0.15, 0.59), (0.7, 0.73), 0.008)
+    if DRIVE:
+        TAG[0] = "steer"
+        PIVOT["steer"] = (0.0, FAR, 0.0)
+        cyl("wood", (0, FAR, 0.75), (0, FAR, -0.75), 0.021, 10)
+        cyl("wood", (-0.07, FAR, 0.75), (0.07, FAR, 0.75), 0.019, 8)
+        prism("wood", [(FAR - 0.013, -0.7), (FAR + 0.013, -0.7), (FAR + 0.009, -1.22), (FAR - 0.009, -1.22)], -0.085, 0.085, 0.008)
+        TAG[0] = "body"
+    else:
+        cyl("wood", (0.85, -0.7, 0.44), (0.85, 0.8, 0.44), 0.021, 10)
+        box("wood", (0.765, 0.935), (0.78, 1.3), (0.43, 0.452), 0.006)
+
+
+VEHICLES = {"car_pickup": car_pickup, "car_truck": car_truck, "army_truck": army_truck, "army_pickup": army_pickup, "boat_motor": boat_motor, "raft": raft}
+
+
+def split_boat():
+    """배: 앞등·뒷등·유리를 나누고 핸들을 따로 만든다. 운전석은 파낼 것이 없다."""
+    for o in PARTS:
+        mat = o.data.materials[0].name
+        if mat in ("lamp", "glass") or mat == "red":
+            o["part"] = {"red": "tail"}.get(mat, mat)
+    if "steer" not in PIVOT:
+        TAG[0] = "steer"
+        helm()
+        TAG[0] = "body"
+
+
+def helm():
+    """핸들: 원점에 세워 만들고(축 = Y) 게임에서 기울인다."""
+    TAG[0] = "steer"
+    PIVOT["steer"] = (0.0, FAR, 0.0)
+    at = lambda a, r: (math.cos(a) * r, FAR, math.sin(a) * r)
+    ring = [at(2 * math.pi * k / 28, 0.185) for k in range(29)]
+    pipe("dark", ring, 0.0145, 8)
+    for a in (math.pi * 0.5 * 3, math.radians(18), math.radians(162)):
+        cyl("dark", (0, FAR - 0.02, 0), at(a, 0.18), 0.012, 8)
+    cyl("dark", (0, FAR - 0.035, 0), (0, FAR + 0.012, 0), 0.045, 16, 0.008)
 
 
 def fit_out(name):
@@ -726,15 +868,7 @@ def fit_out(name):
     cyl("dark", (0.02, wy + 0.18, floor), (0.02, wy + 0.1, z[1] - 0.02), 0.012, 8)  # 변속기 막대
     lathe("dark", [(-0.03, 0.012), (-0.015, 0.028), (0.015, 0.028), (0.03, 0.012)], (0.02, wy + 0.1, z[1]), 12)
     cyl("dark", (wx, y[1] - 0.03, wz - 0.1), (wx, wy - 0.015, wz - 0.01), 0.03, 10)
-    # 핸들: 원점에 세워 만들고(축 = Y) 게임에서 기울인다
-    TAG[0] = "steer"
-    PIVOT["steer"] = (0.0, FAR, 0.0)
-    at = lambda a, r: (math.cos(a) * r, FAR, math.sin(a) * r)
-    ring = [at(2 * math.pi * k / 28, 0.185) for k in range(29)]
-    pipe("dark", ring, 0.0145, 8)
-    for a in (math.pi * 0.5 * 3, math.radians(18), math.radians(162)):
-        cyl("dark", (0, FAR - 0.02, 0), at(a, 0.18), 0.012, 8)
-    cyl("dark", (0, FAR - 0.035, 0), (0, FAR + 0.012, 0), 0.045, 16, 0.008)
+    helm()
     for i, (tag, r, w, dual) in enumerate(cab["tyres"]):
         TAG[0] = tag
         PIVOT[tag] = (FAR * (i + 1), 0.0, 0.0)
@@ -862,7 +996,10 @@ def build(name):
     TAG[0] = "body"
     VEHICLES[name]()
     if DRIVE:
-        fit_out(name)
+        if name in CABS:
+            fit_out(name)
+        else:
+            split_boat()
         name += "_drive"
     car = join()
     bpy.ops.object.mode_set(mode="EDIT")

@@ -1163,6 +1163,15 @@
 		{"id": "fuel", "name": "연료", "category": "resource", "max_stack": 50, "weight": 0.7, "color": "#b5342a"},
 		{"id": "car_tire", "name": "타이어", "category": "resource", "max_stack": 4, "weight": 9.0, "color": "#2b2c2e"},
 		{"id": "engine_parts", "name": "엔진 부품", "category": "resource", "max_stack": 4, "weight": 8.0, "color": "#7f868a"},
-		{"id": "car_battery", "name": "자동차 배터리", "category": "resource", "max_stack": 2, "weight": 12.0, "color": "#33424f"}
+		{"id": "car_battery", "name": "자동차 배터리", "category": "resource", "max_stack": 2, "weight": 12.0, "color": "#33424f"},
+		{"id": "fishing_rod", "name": "낚싯대", "category": "tool", "max_stack": 1, "durability": 80, "weight": 1.0, "color": "#a9834f"},
+		{"id": "small_fish", "name": "작은 물고기", "category": "food", "max_stack": 20, "weight": 0.15, "color": "#9fb3b8", "use": {"hunger": 5, "upset": {"chance": 0.5, "hunger": -10, "thirst": -14}}},
+		{"id": "trout", "name": "송어", "category": "food", "max_stack": 10, "weight": 0.6, "color": "#a58a5c", "use": {"hunger": 12, "upset": {"chance": 0.5, "hunger": -10, "thirst": -14}}},
+		{"id": "mackerel", "name": "고등어", "category": "food", "max_stack": 10, "weight": 0.6, "color": "#4f7a93", "use": {"hunger": 12, "upset": {"chance": 0.5, "hunger": -10, "thirst": -14}}},
+		{"id": "amberjack", "name": "방어", "category": "food", "max_stack": 5, "weight": 3.0, "color": "#8d9aa0", "use": {"hunger": 20, "upset": {"chance": 0.5, "hunger": -10, "thirst": -14}}},
+		{"id": "cooked_fish", "name": "구운 생선", "category": "food", "max_stack": 20, "weight": 0.3, "color": "#b27a3e", "use": {"hunger": 32, "body_temp": 0.2}},
+		{"id": "bottle_letter", "name": "유리병 편지", "category": "note", "max_stack": 10, "weight": 0.3, "color": "#8fbf9f"},
+		{"id": "raft", "name": "뗏목", "category": "tool", "max_stack": 1, "weight": 16.0, "color": "#7a5a34"},
+		{"id": "motorboat_kit", "name": "모터보트 조립품", "category": "tool", "max_stack": 1, "weight": 30.0, "color": "#9aa6a2"}
 	]
 }

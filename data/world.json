@@ -217,6 +217,11 @@
 				"keep_apart": 8
 			}
 		},
+		"island_sea": {
+			"_comment": "월드 판 13(v0.72~): 앞바다의 작은 섬. count = 수, radius = 반지름 범위, dome = 가운데가 더 솟은 높이 범위, shore = 본섬 해안에서 떨어진 거리 범위, gap = 작은 섬끼리 거리, edge = 지도 끝에서 떨어질 거리",
+			"since_world": 13,
+			"islets": {"count": 7, "radius": [46.0, 68.0], "dome": [2.5, 7.0], "shore": [190.0, 520.0], "gap": 520.0, "edge": 190.0}
+		},
 		"biomes": {
 			"plains": {
 				"name": "평원",

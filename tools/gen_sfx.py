@@ -1112,6 +1112,80 @@ V71_LOOPS = {"car_engine": car_engine}
 V71_SOUNDS = {"car_start": car_start, "car_stop": car_stop, "car_horn": car_horn, "car_crash": car_crash, "car_hit": car_hit}
 
 
+def _drops(d, n, lo, hi, start, end, amp=0.2):
+    # 방울이 튀는 짧은 높은 음들
+    out = np.zeros(int(SR * d))
+    for k in rng.integers(int(SR * start), int(SR * end), n):
+        t = t_axis(0.05)
+        seg = np.sin(2 * np.pi * (rng.uniform(lo, hi) * t + 9000 * t * t)) * env_exp(0.05, 0.012)
+        out[k:k + len(seg)] += seg[: len(out) - k] * rng.uniform(0.3, 1.0) * amp
+    return out
+
+
+def row(i):
+    # 노가 물을 가르고(낮은 물소리) 나오며 떨어지는 물방울
+    d = 0.95
+    t = t_axis(d)
+    pull = fft_filter(noise(d), 160, 1100) * np.exp(-((t - 0.24) / 0.13) ** 2)
+    hiss = fft_filter(noise(d), 1200, 5200) * np.exp(-((t - 0.3) / 0.16) ** 2) * 0.28
+    creak = decaying_partials([210 + 24 * i, 430 + 31 * i], [0.05, 0.03], d) * 0.12
+    return pull + hiss + creak + _drops(d, 9 + 3 * i, 700, 1700, 0.42, 0.85, 0.16)
+
+
+def float_drop():
+    d = 0.4
+    t = t_axis(d)
+    plop = np.sin(2 * np.pi * (380 * t + 1500 * t * t)) * env_exp(d, 0.04)
+    return plop + 0.35 * fft_filter(noise(d), 900, 5000) * env_exp(d, 0.03) + _drops(d, 4, 900, 1800, 0.08, 0.3, 0.2)
+
+
+def fish_bite():
+    # 찌가 쑥 잠기며 물이 튐: 두 번 잇따라
+    d = 0.75
+    out = np.zeros(int(SR * d))
+    for start, amp in ((0.0, 1.0), (0.24, 0.7)):
+        n = 0.36
+        t = t_axis(n)
+        s = np.sin(2 * np.pi * (520 * t - 420 * t * t)) * env_exp(n, 0.05) + 0.7 * fft_filter(noise(n), 500, 6000) * env_exp(n, 0.06)
+        k = int(SR * start)
+        out[k:k + len(s)] += s[: len(out) - k] * amp
+    return out + _drops(d, 10, 800, 2000, 0.1, 0.65, 0.22)
+
+
+def reel():
+    # 릴이 돌며 나는 딸깍임
+    d = 0.42
+    out = np.zeros(int(SR * d))
+    for j in range(11):
+        c = decaying_partials([2300, 3650, 5200], [0.006, 0.004, 0.003], 0.03) * (0.8 + 0.2 * (j % 2))
+        k = int(SR * j * 0.037)
+        out[k:k + len(c)] += c[: len(out) - k]
+    return out + 0.05 * fft_filter(noise(d), 600, 2600)
+
+
+def line_snap():
+    d = 0.5
+    t = t_axis(d)
+    crack = fft_filter(noise(d), 1500, 11000) * env_exp(d, 0.012)
+    twang = np.sin(2 * np.pi * (640 * t - 500 * t * t)) * env_exp(d, 0.11) * 0.45
+    return crack + twang
+
+
+def fish_land():
+    # 물에서 건져 올림: 물이 쏟아지고 퍼덕임
+    d = 1.0
+    out = 0.7 * fft_filter(noise(d), 500, 5200) * env_exp(d, 0.13)
+    for start, amp in ((0.28, 0.9), (0.42, 0.7), (0.58, 0.5), (0.8, 0.35)):
+        n = 0.12
+        s = (fft_filter(noise(n), 140, 1700) * env_exp(n, 0.02) + 0.6 * decaying_partials([150, 240], [0.03, 0.02], n)) * amp
+        k = int(SR * start)
+        out[k:k + len(s)] += s[: len(out) - k]
+    return out + _drops(d, 10, 700, 1800, 0.05, 0.5, 0.15)
+
+
+V72_SOUNDS = {"row_1": lambda: row(0), "row_2": lambda: row(1), "float_drop": float_drop, "fish_bite": fish_bite, "reel": reel, "line_snap": line_snap, "fish_land": fish_land}
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     for name, fn in SOUNDS.items():
@@ -1159,6 +1233,8 @@ def main():
     for name, fn in V71_LOOPS.items():
         write(name, fn(), peak=0.6, loop=True)
     for name, fn in V71_SOUNDS.items():
+        write(name, fn())
+    for name, fn in V72_SOUNDS.items():
         write(name, fn())
     total = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT) if f.endswith(".wav"))
     print("wrote %d sounds, %.1f KB" % (len(SOUNDS) + len(LOOPS) + len(WEAPON_SOUNDS) + len(WEAPON2_SOUNDS) + len(SPECIAL_SOUNDS), total / 1024))

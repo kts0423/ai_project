@@ -111,6 +111,19 @@ func look_around(gen: TerrainGen, from: Vector3, reach: float) -> int:
 	return n
 
 
+## 아직 모르는 앞바다 볼거리 가운데 가까운 것 하나를 드러낸다. 없으면 {}.
+func reveal_sea(gen: TerrainGen, from: Vector2) -> Dictionary:
+	var best := {}
+	for f: Dictionary in gen.places():
+		if known.has(f["id"]) or not str(f["def"]["where"]) in ["islet", "sea"]:
+			continue
+		if best.is_empty() or from.distance_to(f["center"]) < from.distance_to(best["center"]):
+			best = f
+	if not best.is_empty():
+		known[best["id"]] = SPOTTED
+	return best
+
+
 ## 지도에 그릴 표시(MapView.markers 형식).
 func map_markers(gen: TerrainGen) -> Array:
 	var out: Array = []

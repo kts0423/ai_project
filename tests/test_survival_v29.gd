@@ -75,8 +75,8 @@ func test_data_v29() -> void:
 	assert_eq(ItemDB.load_errors, PackedStringArray(), "아이템 데이터 오류 없음")
 	assert_eq(TechDB.validate(), PackedStringArray(), "기술 데이터")
 	for id: String in ItemDB.get_all_ids():
-		var usable := not ItemDB.get_weapon(id).is_empty() or not ItemDB.get_tool(id).is_empty() or ItemDB.is_gun(id) or not ItemDB.get_bow(id).is_empty() or not ItemDB.get_wear(id).is_empty()
-		assert_eq(ItemDB.has_durability(id), usable, id + ": 무기·도구·총·활·입는 것만 내구도")
+		var usable := not ItemDB.get_weapon(id).is_empty() or not ItemDB.get_tool(id).is_empty() or ItemDB.is_gun(id) or not ItemDB.get_bow(id).is_empty() or not ItemDB.get_wear(id).is_empty() or FishingDB.is_rod(id)
+		assert_eq(ItemDB.has_durability(id), usable, id + ": 무기·도구·총·활·입는 것·낚싯대만 내구도")
 		if usable:
 			assert_eq(ItemDB.get_max_stack(id), 1, id + " 한 칸에 하나")
 	assert_eq(int(ItemDB.get_use_effects("antibiotics").get("cure_infection", 0)), 50)

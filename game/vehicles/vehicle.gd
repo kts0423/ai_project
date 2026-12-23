@@ -56,8 +56,17 @@ func setup(p_kind: String) -> void:
 			mid += float(w[1])
 	mass = float(def["mass"])
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
-	center_of_mass = Vector3(0, float(def["hull"][0][1]) * 0.8, mid / wheels.size())
-	drive = VehicleDrive.new(self)
+	center_of_mass = Vector3(0, float(def["hull"][0][1]) * 0.8, mid / maxi(wheels.size(), 1))
+	drive = _make_drive()
+
+
+func _make_drive() -> VehicleDrive:
+	return VehicleDrive.new(self)
+
+
+## 문이 닫힌 차인가. 배처럼 열려 있으면 탄 채로 손에 든 것을 쓰고 비를 맞는다.
+func is_closed() -> bool:
+	return true
 
 
 func _ready() -> void:
@@ -221,6 +230,15 @@ func closest_point(p: Vector3) -> Vector3:
 
 # ---------------------------------------------------------------- 고치기
 
+## 차체를 고치는 아이템과 하나로 고치는 만큼.
+func fix_item() -> String:
+	return VehicleDB.plate_item()
+
+
+func fix_each() -> float:
+	return float(VehicleDB.cfg()["plate_hp"])
+
+
 ## 가진 부품·연료·철판을 넣는다. have(아이템) → 가진 수. 실제로 쓴 것 {아이템: 수}.
 func service(have: Callable) -> Dictionary:
 	var used := {}
@@ -236,8 +254,8 @@ func service(have: Callable) -> Dictionary:
 		if pour > 0:
 			fuel += pour
 			used[f] = pour
-		var plate := VehicleDB.plate_item()
-		var each := float(VehicleDB.cfg()["plate_hp"])
+		var plate := fix_item()
+		var each := fix_each()
 		var n := mini(ceili((max_hp() - hp) / each), int(have.call(plate)))
 		if n > 0:
 			hp = minf(max_hp(), hp + n * each)
@@ -262,11 +280,15 @@ func board(p: Player) -> bool:
 	drive.handbrake = false
 	p.on_boarded(self)
 	if can_run():
-		Sfx.play_ui("car_start")
+		_board_sound()
 	else:
 		EventBus.notification.emit(why_not())
 	_start_engine_sound()
 	return true
+
+
+func _board_sound() -> void:
+	Sfx.play_ui("car_start")
 
 
 ## 시동이 안 걸리는 까닭("" = 달릴 수 있음).
@@ -542,7 +564,7 @@ func _make_noise(delta: float) -> void:
 	var c: Dictionary = VehicleDB.cfg()["noise"]
 	_noise_left = float(c["every"])
 	var k := clampf(absf(drive.v) / float(def["speed"]), 0.0, 1.0)
-	EventBus.noise_emitted.emit(global_position, float(c["idle"]) if k < 0.05 else lerpf(float(c["run"]), float(c["fast"]), k))
+	EventBus.noise_emitted.emit(global_position, (float(c["idle"]) if k < 0.05 else lerpf(float(c["run"]), float(c["fast"]), k)) * float(def.get("loud", 1.0)))
 
 
 # ---------------------------------------------------------------- 끼임·뒤집힘

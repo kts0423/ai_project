@@ -9,7 +9,7 @@ extends RefCounted
 ## 8 = 한 변 4.5km 지도의 큰 섬(v0.53~, data/world.json island_large), 9 = 안전 거점, 10 = 대도시, 11 = 산업단지,
 ## 12 = 시설 사이 빈 땅의 작은 볼거리와 길가 드럼통(v0.62~, PlaceGen).
 ## 예전 저장은 저장된 판 그대로 연다(이미 지은 기지 밑의 땅이 바뀌지 않게).
-const LATEST_WORLD := 12
+const LATEST_WORLD := 13
 ## 마른 평원에 섞이는 아직 푸른 풀밭 색
 const MEADOW_GREEN := Color("686a46")
 const ROCK_TINT := Color("595048")
@@ -86,18 +86,19 @@ func _init(terrain_cfg: Dictionary, buildings_cfg: Dictionary = {}, world := LAT
 		roads = RoadNet.new(cfg["roads"], seed_value)
 
 
-## 이 월드 판의 섬 설정: 기본 섬(island) 위에 큰 섬(island_large)에서 달라지는 값만 덮어쓴다.
+## 이 월드 판의 섬 설정: 기본 섬(island) 위에 큰 섬(island_large)과 앞바다(island_sea)에서 달라지는 값만 덮어쓴다.
 static func island_cfg(terrain_cfg: Dictionary, world: int) -> Dictionary:
 	var out: Dictionary = terrain_cfg["island"]
-	var large: Dictionary = terrain_cfg.get("island_large", {})
-	if large.is_empty() or world < int(large["since_world"]):
-		return out
-	out = out.duplicate(true)
-	for k: String in large:
-		if typeof(large[k]) == TYPE_DICTIONARY:
-			(out[k] as Dictionary).merge(large[k], true)
-		else:
-			out[k] = large[k]
+	for part: String in ["island_large", "island_sea"]:
+		var more: Dictionary = terrain_cfg.get(part, {})
+		if more.is_empty() or world < int(more["since_world"]):
+			continue
+		out = out.duplicate(true)
+		for k: String in more:
+			if typeof(more[k]) == TYPE_DICTIONARY and out.has(k):
+				(out[k] as Dictionary).merge(more[k], true)
+			else:
+				out[k] = more[k]
 	return out
 
 

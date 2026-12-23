@@ -3,8 +3,10 @@ class_name VehicleDB
 extends RefCounted
 
 const PATH := "res://data/vehicles.json"
+const BOAT_PATH := "res://data/boats.json"
 
 static var _data: Dictionary = {}
+static var _boats: Dictionary = {}
 
 
 static func cfg() -> Dictionary:
@@ -17,12 +19,34 @@ static func kinds() -> Array:
 	return (cfg()["vehicles"] as Dictionary).keys()
 
 
+static func boat_cfg() -> Dictionary:
+	if _boats.is_empty():
+		_boats = DataFiles.load_dict(BOAT_PATH)
+	return _boats
+
+
+static func boat_kinds() -> Array:
+	return (boat_cfg()["boats"] as Dictionary).keys()
+
+
+static func is_boat(kind: String) -> bool:
+	return (boat_cfg()["boats"] as Dictionary).has(kind)
+
+
+## 이 아이템으로 띄우는 배의 종류("" = 배가 아님).
+static func boat_of_item(item: String) -> String:
+	for kind: String in boat_kinds():
+		if get_def(kind)["kit"] == item:
+			return kind
+	return ""
+
+
 static func has(kind: String) -> bool:
-	return (cfg()["vehicles"] as Dictionary).has(kind)
+	return is_boat(kind) or (cfg()["vehicles"] as Dictionary).has(kind)
 
 
 static func get_def(kind: String) -> Dictionary:
-	return (cfg()["vehicles"] as Dictionary).get(kind, {})
+	return boat_cfg()["boats"][kind] if is_boat(kind) else (cfg()["vehicles"] as Dictionary).get(kind, {})
 
 
 static func display_name(kind: String) -> String:
@@ -85,4 +109,15 @@ static func validate() -> PackedStringArray:
 				errors.append("차 %s: 바퀴 모양 %s 없음" % [kind, w[3]])
 		if (d["wheels"] as Array).size() * 2 != int(d["parts"]["car_tire"]) and not (kind == "car_truck" and int(d["parts"]["car_tire"]) == 6):
 			errors.append("차 %s: 바퀴 수와 타이어 수" % kind)
+	for kind: String in boat_kinds():
+		var d := get_def(kind)
+		if bool(d["wreck"]) and not LootDB.has_container(kind):
+			errors.append("배 %s: 버려진 차량 종류가 아님" % kind)
+		for item: String in (d["parts"] as Dictionary).keys() + [d["kit"], d["fix"][0]]:
+			if not ItemDB.has_item(item):
+				errors.append("배 %s: 없는 아이템 %s" % [kind, item])
+		var parts := VehicleView.load_parts(d["model"])
+		for need: String in ["body", "steer"] + ([] if bool(d["row"]) else ["glass", "lamp", "tail", "motor"]):
+			if not parts.has(need):
+				errors.append("배 %s: 모델 조각 %s 없음" % [kind, need])
 	return errors

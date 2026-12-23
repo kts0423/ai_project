@@ -101,7 +101,8 @@ var _stroke_left := 0.0
 var ladder := LadderClimb.new()  ## 사다리 오르내리기
 var flashlight: Flashlight
 var mount: Animal  ## 타고 있는 말
-var driving: Vehicle  ## 몰고 있는 차
+var driving: Vehicle  ## 몰고 있는 차나 배
+var fishing := Fishing.new()
 var riding: MetroSystem  ## 몰고 있는 열차(조작대를 잡은 동안 제자리에 서 있다)
 
 var _jump_requested := false
@@ -201,9 +202,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		try_attack()
 	elif event.is_action_pressed("build_menu") and drawing:
 		cancel_draw()
-	elif event.is_action_pressed("reload") and driving != null:
+	elif event.is_action_pressed("reload") and driving != null and (driving.wedged or in_cab()):
 		if driving.wedged:
 			GameCommands.request_recover_vehicle(self, driving)
+	elif event.is_action_pressed("reload") and FishingDB.is_rod(equipped_id):
+		fishing.next_bait(inventory)
+		Sfx.play_ui("ui_click", -4.0)
 	elif event.is_action_pressed("reload") and not build.active:
 		if ItemDB.get_bow(equipped_id).is_empty():
 			GameCommands.request_reload(self)
@@ -216,7 +220,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("sprint"):
 		_crouch_latched = false
 	elif event.is_action_pressed("toggle_light"):
-		if driving != null:
+		if driving != null and driving.def["parts"].has("car_battery"):
 			driving.toggle_lights()
 		else:
 			flashlight.toggle()
@@ -255,13 +259,14 @@ func _physics_process(delta: float) -> void:
 		if not Input.is_action_pressed("attack"):
 			_attack_latched = false
 		attack_held = _attack_latched and not (_ui_blocking or stats.dead or build.active)
-		var free := not (_ui_blocking or stats.dead or build.active or driving != null)
+		var free := not (_ui_blocking or stats.dead or build.active or in_cab())
 		aiming.held = free and Input.is_action_pressed("build_menu")
 		aiming.hold_breath = free and Input.is_action_pressed("sprint")
 		if _ui_blocking:
 			cancel_draw()  # 창을 열면 쏘지 않고 내린다
 	_update_bow(delta)
 	aiming.update(self, delta)
+	fishing.update(self, delta)
 	_update_zoom(delta)
 	if attack_held and not stats.dead and not build.active and attack_cooldown_left <= 0.0 and can_auto_fire():
 		try_shoot()
@@ -404,6 +409,12 @@ func _drive(input_dir: Vector2, delta: float) -> void:
 	head.position.y = EYE_STAND
 	global_position = car.eye_point() - Vector3.UP * (EYE_STAND + _camera_base.y)
 	velocity = car.linear_velocity
+	var wet := 0.0
+	if not car.is_closed():
+		water.update(self, delta)
+		water.depth = 0.0
+		water.swimming = false
+		wet = wetness()
 	bob_offset = 0.0
 	_land_dip = 0.0
 	_shake = move_toward(_shake, 0.0, delta * 1.6)
@@ -412,12 +423,14 @@ func _drive(input_dir: Vector2, delta: float) -> void:
 	camera.h_offset = randf_range(-k, k)
 	camera.v_offset = randf_range(-k, k)
 	_update_comfort(delta)
-	stats.tick(delta, false, felt_temperature(0.0), 0.0)
+	stats.tick(delta, false, felt_temperature(wet), wet)
 	_update_focus()
 
 
 func on_boarded(car: Vehicle) -> void:
 	driving = car
+	interact_ray.add_exception(car)
+	fishing.stop(self)
 	cancel_draw()
 	cancel_reload()
 	water.depth = 0.0
@@ -430,7 +443,10 @@ func on_boarded(car: Vehicle) -> void:
 
 
 func on_left_vehicle(at: Vector3, speed: Vector3) -> void:
+	if driving != null and is_instance_valid(driving):
+		interact_ray.remove_exception(driving)
 	driving = null
+	fishing.stop(self)
 	camera.h_offset = 0.0
 	camera.v_offset = 0.0
 	collision_mask = BODY_MASK
@@ -438,6 +454,11 @@ func on_left_vehicle(at: Vector3, speed: Vector3) -> void:
 	velocity = speed
 	build.refresh_mode()
 	_update_focus()
+
+
+## 문이 닫힌 차 안인가(손에 든 것을 쓸 수 없고 비를 맞지 않음). 배는 아니다.
+func in_cab() -> bool:
+	return driving != null and driving.is_closed()
 
 
 ## 말·차·열차 가운데 무엇이든 타고 있는가.
@@ -591,7 +612,7 @@ func _update_view_bob(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
-	view_model.visible = not stats.dead and not water.swimming and not is_scoped() and driving == null and (mount == null or not equipped_id.is_empty())  # 맨손으로 말을 타면 주먹을 들지 않는다
+	view_model.visible = not stats.dead and not water.swimming and not is_scoped() and not in_cab() and ((mount == null and driving == null) or not equipped_id.is_empty())  # 맨손으로 말이나 배를 타면 주먹을 들지 않는다
 	view_model.set_aim(aiming.amount)
 	view_model.set_reload(1.0 - reload_left / _reload_time if is_reloading() else -1.0)
 	if view_model.bow != null:
@@ -686,10 +707,13 @@ func try_interact() -> bool:
 	if mount != null:
 		mount.ride.dismount()
 		return true
-	if driving != null:
+	if in_cab():
 		driving.leave()
 		return true
 	var target := get_focused()
+	if target == null and driving != null:
+		driving.leave()
+		return true
 	if target == null:
 		return false
 	target.interact(self)
@@ -700,11 +724,14 @@ func try_interact() -> bool:
 
 ## 공격 버튼: 총이면 사격(결과는 request_shoot), 아니면 근접 공격(결과 Dictionary(attacked, hit, target, damage)).
 func try_attack() -> Dictionary:
-	if driving != null:
+	if in_cab():
 		driving.honk()
 		return {"attacked": false, "hit": false}
 	if water.swimming:
 		return {"attacked": false, "hit": false}
+	if FishingDB.is_rod(equipped_id):
+		fishing.click(self)
+		return {"attacked": fishing.active(), "hit": false}
 	var body := get_focused() as AnimalBody
 	if body != null and body.animal.is_dead() and not ItemDB.is_gun(equipped_id) and ItemDB.get_bow(equipped_id).is_empty() and ItemDB.get_throwable(equipped_id).is_empty():
 		return {"attacked": butcher(body.animal), "hit": false}
@@ -747,7 +774,7 @@ func drop_held() -> Pickup:
 
 
 func try_shoot() -> Dictionary:
-	if water.swimming or driving != null:
+	if water.swimming or in_cab():
 		return {"fired": false}
 	var result := GameCommands.request_shoot(self)
 	if result.get("fired", false):
@@ -763,7 +790,7 @@ func try_shoot() -> Dictionary:
 ## 공격 버튼을 누르고 있으면 당기고, 떼면 쏜다. 덜 당겼으면 그냥 내린다. 힘이 다하면 놓치지 않고 내린다.
 func _update_bow(delta: float) -> void:
 	var b := ItemDB.get_bow(equipped_id)
-	if b.is_empty() or stats.dead or build.active or water.swimming or driving != null:
+	if b.is_empty() or stats.dead or build.active or water.swimming or in_cab():
 		cancel_draw()
 		_draw_blocked = attack_held
 	elif not attack_held:
@@ -933,7 +960,7 @@ func _on_hour_changed(hour: int) -> void:
 func apply_damage(amount: float, bleed := false, infect := false, hit := "") -> void:
 	if stats.dead:
 		return
-	if driving != null and hit in ["bite", "bullet", "blast"]:  # 차가 먼저 맞는다. 문이 닫혀 있어 물리거나 피가 나지 않는다
+	if in_cab() and hit in ["bite", "bullet", "blast"]:  # 차가 먼저 맞는다. 문이 닫혀 있어 물리거나 피가 나지 않는다
 		amount = driving.shield(amount)
 		if driving.hp > 0.0:
 			bleed = false
@@ -1038,7 +1065,7 @@ func felt_temperature(wet := 0.0) -> float:
 
 ## 머리 위에 막는 것이 있으면 비를 피한다(Phase 4 건축 지붕도 같은 방식으로 인정).
 func is_sheltered() -> bool:
-	if driving != null:
+	if in_cab():
 		return true
 	var from := global_position + Vector3.UP * 1.0
 	var q := PhysicsRayQueryParameters3D.create(from, from + Vector3.UP * 30.0, 1 | 16, [get_rid()])
@@ -1116,13 +1143,13 @@ func _on_gear_changed() -> void:
 
 func _update_focus() -> void:
 	var target: Object = null
-	var free := mount == null and driving == null
+	var free := mount == null and not in_cab()
 	if free and interact_ray.is_colliding():
 		var c := interact_ray.get_collider()
 		if c != null and c.has_method("interact") and c.has_method("get_interaction_prompt"):
 			if not c.has_method("can_interact") or c.can_interact():
 				target = c
-	if target == null and free and not water.swimming and water.look(self, get_eye_position(), get_aim_direction()):
+	if target == null and free and driving == null and not water.swimming and water.look(self, get_eye_position(), get_aim_direction()):
 		target = water
 	# 같은 대상이라도 문구가 바뀌면 다시 알린다(남은 양, 바꿔 든 도구)
 	var text: String = target.get_interaction_prompt() if target != null else ""

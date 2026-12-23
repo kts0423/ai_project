@@ -22,6 +22,7 @@ const KINDS := {
 	"muzzle": {"amount": 8, "lifetime": 0.07, "color": Color(1.0, 0.8, 0.4), "speed": [2.0, 5.0], "spread": 18.0, "gravity": 0.0, "size": 0.05, "unshaded": true},
 	"impact": {"amount": 6, "lifetime": 0.35, "color": Color(0.55, 0.5, 0.45, 0.8), "speed": [0.8, 2.2], "spread": 40.0, "gravity": -3.0, "size": 0.06},
 	"acid": {"amount": 16, "lifetime": 0.55, "color": Color(0.5, 0.9, 0.12, 0.9), "speed": [1.5, 4.0], "spread": 65.0, "gravity": -9.8, "size": 0.07, "unshaded": true},
+	"splash": {"amount": 12, "lifetime": 0.55, "color": Color(0.86, 0.93, 0.96, 0.6), "speed": [1.0, 3.0], "spread": 35.0, "gravity": -9.8, "size": 0.06},
 	"smoulder": {"amount": 7, "lifetime": 1.0, "color": Color(0.3, 0.28, 0.27, 0.4), "speed": [0.4, 1.2], "spread": 40.0, "gravity": 0.8, "size": 0.5, "soft": true, "damping": 1.0},
 	"smoke": {"amount": 22, "lifetime": 2.6, "color": Color(0.17, 0.16, 0.15, 0.55), "speed": [0.8, 3.4], "spread": 75.0, "gravity": 0.9, "size": 2.1, "soft": true, "damping": 1.8},
 }

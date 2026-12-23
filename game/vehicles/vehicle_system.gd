@@ -29,20 +29,64 @@ func all() -> Array[Vehicle]:
 	return out
 
 
-## 다 고친 차가 있는 곳(지도 표시).
-func markers() -> Array[Vector3]:
+## 차나 배가 있는 곳(지도 표시).
+func markers(boats := false) -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	for v in all():
-		out.append(v.global_position)
+		if (v is Boat) == boats:
+			out.append(v.global_position)
 	return out
 
 
 func add_vehicle(kind: String, xf: Transform3D) -> Vehicle:
-	var v := Vehicle.new()
+	var v: Vehicle = Boat.new() if VehicleDB.is_boat(kind) else Vehicle.new()
 	v.setup(kind)
 	v.transform = global_transform.affine_inverse() * xf if is_inside_tree() else xf
 	add_child(v, true)
 	return v
+
+
+## 이 자리 물 위에 배를 띄울 수 있는가: 네 귀퉁이가 다 물이고 부딪히는 것이 없음.
+static func boat_fits(node: Node3D, kind: String, at: Vector3, yaw: float, skip: Array[RID] = []) -> bool:
+	var cm := node.get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
+	if cm == null or not cm.is_ready_around(at):
+		return false
+	var g := cm.gen
+	var d := VehicleDB.get_def(kind)
+	var deep := float(VehicleDB.boat_cfg()["launch"]["depth"])
+	var b := Basis(Vector3.UP, yaw + PI)
+	var f: Array = d["float"]
+	for off: Vector3 in [Vector3.ZERO, Vector3(f[0], 0, f[1]), Vector3(-f[0], 0, f[1]), Vector3(f[0], 0, f[2]), Vector3(-f[0], 0, f[2])]:
+		var p := at + b * off
+		if g.water_depth(p.x, p.z) < deep or not g.basement_at(p).is_empty():
+			return false
+	var box := BoxShape3D.new()
+	box.size = Vector3(2.7, 1.6, 5.0)
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = box
+	q.transform = Transform3D(b, Vector3(at.x, g.water_level(at.x, at.z) + 0.75, at.z))
+	q.collision_mask = VehicleDrive.MASK
+	q.exclude = skip
+	return node.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
+## 앞의 물에 새 배를 띄운다. 물이 없으면 null.
+func launch(kind: String, from: Vector3, yaw: float) -> Boat:
+	var c: Dictionary = VehicleDB.boat_cfg()["launch"]
+	var g := (get_tree().get_first_node_in_group("chunk_manager") as ChunkManager).gen
+	for turn: float in [0.0, 0.5, -0.5, 1.0, -1.0]:
+		var dir := Vector3(-sin(yaw + turn), 0, -cos(yaw + turn))
+		var r := float(c["near"])
+		while r <= float(c["far"]):
+			var at := from + dir * r
+			if boat_fits(self, kind, at, yaw):
+				at.y = g.water_level(at.x, at.z) - float(VehicleDB.get_def(kind)["draft"])
+				var v := add_vehicle(kind, Transform3D(Basis(Vector3.UP, yaw + PI), at)) as Boat
+				v.parts = (v.def["parts"] as Dictionary).duplicate()
+				v.refresh_look()
+				return v
+			r += 0.75
+	return null
 
 
 ## 버려진 차를 고칠 수 있는 차로 바꾼다(부품은 남아 있던 것만).

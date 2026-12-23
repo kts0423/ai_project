@@ -181,6 +181,8 @@ func _service(player: Node, car: Vehicle) -> bool:
 	if used.is_empty():
 		if not ready:
 			EventBus.notification.emit(L.t("필요한 부품: %s") % VehicleDB.missing_text(car.kind, car.parts))
+		elif car is Boat and (car as Boat).is_row():
+			EventBus.notification.emit(L.t("%s이(가) 필요합니다") % ItemDB.get_display_name(car.fix_item()))
 		elif car.fuel < float(car.def["tank"]) - 1.0 or car.hp < car.max_hp():
 			EventBus.notification.emit(L.t("연료나 철판이 없습니다"))
 		else:
@@ -205,6 +207,9 @@ func request_recover_vehicle(player: Node, car: Vehicle) -> bool:
 	if car.driver == null and not _in_reach(player, car):
 		return false
 	var ok := car.recover()
+	if car is Boat:
+		EventBus.notification.emit(L.t("배를 물에 띄웠습니다") if ok else L.t("가까이에 배를 띄울 물이 없습니다"))
+		return ok
 	EventBus.notification.emit(L.t("차를 끌어냈습니다") if ok else L.t("둘레에 차를 세울 자리가 없습니다"))
 	return ok
 
@@ -380,6 +385,10 @@ func request_use_slot(player: Node, slot: int) -> String:
 		return "paint" if _open_paint(player, slot) else ""
 	if id == STASH_NOTE:
 		return "read" if _read_stash_note(player, slot) else ""
+	if id == BOTTLE_LETTER:
+		return "read" if _read_letter(player, slot) else ""
+	if not VehicleDB.boat_of_item(id).is_empty():
+		return "launched" if _launch_boat(player, slot, id) != null else ""
 	if effects.has("repair"):
 		return _use_repair_kit(player, slot, float(effects["repair"]))
 	if not effects.is_empty():
@@ -393,7 +402,7 @@ func request_use_slot(player: Node, slot: int) -> String:
 		player.inventory.changed.emit()
 		EventBus.notification.emit(L.t("%s 사용") % ItemDB.get_display_name(id))
 		if player.stats.last_upset:
-			EventBus.notification.emit(L.t("배탈이 났습니다. 날고기는 모닥불에 구워 드세요") if id == "raw_meat" else L.t("배탈이 났습니다. 빗물은 모닥불에 끓여 마시세요"))
+			EventBus.notification.emit(L.t("배탈이 났습니다. 날고기와 날생선은 모닥불에 구워 드세요") if id in ["raw_meat", "small_fish", "trout", "mackerel", "amberjack"] else L.t("배탈이 났습니다. 빗물은 모닥불에 끓여 마시세요"))
 		return "used"
 	if not ItemDB.get_wear(id).is_empty():
 		return "worn" if request_wear(player, slot) else ""
@@ -418,6 +427,7 @@ func _open_paint(player: Node, slot: int) -> bool:
 
 ## 숨긴 물건 쪽지
 const STASH_NOTE := "stash_note"
+const BOTTLE_LETTER := "bottle_letter"
 
 
 ## 쪽지를 읽어 숨긴 물건의 자리를 지도에 표시한다.
@@ -439,6 +449,120 @@ func _read_stash_note(player: Node, slot: int) -> bool:
 	var to := at - from
 	EventBus.notification.emit(L.t("숨긴 물건: %s쪽 약 %dm, 지도에 × 표시") % [GuardSystem.compass(Vector3(to.x, 0, to.y)), roundi(to.length() / 10.0) * 10])
 	Sfx.play_ui("discover")
+	return true
+
+
+## 유리병 편지: 아직 모르는 앞바다 볼거리 하나를 지도에 드러낸다. 남은 곳이 없으면 숨긴 물건 쪽지와 같다.
+func _read_letter(player: Node, slot: int) -> bool:
+	var places := PlaceSystem.find(get_tree())
+	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
+	if places == null or cm == null or cm.gen.island == null:
+		EventBus.notification.emit(L.t("이 월드에는 지도가 없습니다(새 게임의 섬에서 쓸 수 있음)"))
+		return false
+	var from := Vector2(player.global_position.x, player.global_position.z)
+	var f := places.reveal_sea(cm.gen, from)
+	if f.is_empty():
+		return _read_stash_note(player, slot)
+	player.inventory.take_from_slot(slot, 1)
+	var to: Vector2 = f["center"] - from
+	EventBus.notification.emit(L.t("편지에 적힌 바다 위의 자리: %s쪽 약 %dm, 지도에 ? 표시") % [GuardSystem.compass(Vector3(to.x, 0, to.y)), roundi(to.length() / 10.0) * 10])
+	Sfx.play_ui("discover")
+	return true
+
+
+# ---------------------------------------------------------------- 배
+
+## 가진 배를 앞의 물에 띄운다. 띄울 물이 없으면 null.
+func _launch_boat(player: Node, slot: int, id: String) -> Boat:
+	var sys := VehicleSystem.find(get_tree())
+	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
+	if sys == null or cm == null or player.is_mounted():
+		return null
+	var boat := sys.launch(VehicleDB.boat_of_item(id), player.global_position, player.rotation.y) if cm.gen.island != null else null
+	if boat == null:
+		EventBus.notification.emit(L.t("물가에서 물을 바라보고 쓰세요. 배를 띄울 만큼 깊은 물이 앞에 없습니다"))
+		return null
+	player.inventory.take_from_slot(slot, 1)
+	Sfx.play("splash", boat.global_position)
+	EventBus.notification.emit(L.t("%s을 띄웠습니다") % boat.display_name() if boat.is_row() else L.t("%s를 띄웠습니다. 뒤쪽 엔진에 연료를 넣으세요") % boat.display_name())
+	return boat
+
+
+## 빈 뗏목을 거두어 가방에 넣는다.
+func request_pack_boat(player: Node, boat: Boat) -> bool:
+	if not _alive(player) or not is_instance_valid(boat) or boat.driver != null or not boat.is_row() or boat.cargo_count() > 0 or boat.hp < boat.max_hp() or not _in_reach(player, boat):
+		return false
+	if player.inventory.add_item(boat.def["kit"], 1) > 0:
+		EventBus.notification.emit(L.t("가방이 가득 찼습니다"))
+		return false
+	boat.queue_free()
+	Sfx.play_ui("pickup")
+	return true
+
+
+# ---------------------------------------------------------------- 낚시
+
+## 바라보는 물에 찌를 던진다. 던졌으면 true.
+func request_cast(player: Player) -> bool:
+	if not _alive(player) or not FishingDB.is_rod(player.equipped_id) or player.fishing.active() or player.water.swimming or player.attack_cooldown_left > 0.0:
+		return false
+	var spot := cast_spot(player)
+	if spot.is_empty():
+		EventBus.notification.emit(L.t("물에 던지세요. 너무 얕거나 막힌 곳에는 던질 수 없습니다"))
+		return false
+	player.attack_cooldown_left = 0.4
+	player.fishing.cast(player, spot["at"], spot["water"], player.fishing.current_bait(player.inventory))
+	return true
+
+
+## 던지면 찌가 떨어질 물 {at, water}. 낚을 수 없으면 {}.
+func cast_spot(player: Player) -> Dictionary:
+	var g := player.water.gen_of(player)
+	if g == null:
+		return {}
+	var span: Array = FishingDB.cfg()["cast"]["range"]
+	var eye := player.get_eye_position()
+	var dir := player.get_aim_direction()
+	var flat := Vector3(dir.x, 0, dir.z).normalized()
+	var far := float(span[1])
+	if dir.y < -0.05:  # 바라보는 곳의 수면까지. 멀거나 수평이면 가장 멀리
+		far = clampf((eye.y - g.water_level(eye.x + flat.x * 6.0, eye.z + flat.z * 6.0)) / -dir.y * Vector2(dir.x, dir.z).length(), float(span[0]), far)
+	while far >= float(span[0]) - 0.01:
+		var at := eye + flat * far
+		var water := FishingDB.water_at(g, at)
+		if not water.is_empty():
+			at.y = g.water_level(at.x, at.z)
+			var q := PhysicsRayQueryParameters3D.create(eye, at + Vector3.UP * 0.1, 1 | 16, player.own_rids())
+			if player.get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+				return {"at": at, "water": water}
+		far -= 1.0
+	return {}
+
+
+func lose_bait(player: Player, bait: String) -> void:
+	if not bait.is_empty():
+		player.inventory.remove_item(bait, 1)
+
+
+## 줄이 끊어짐: 미끼를 잃고 낚싯대가 더 닳는다.
+func break_line(player: Player, bait: String) -> void:
+	lose_bait(player, bait)
+	Sfx.play_ui("line_snap")
+	EventBus.notification.emit(L.t("줄이 끊어졌습니다. 줄이 붉어지면 잠깐 놓으세요"))
+	wear_equipped(player, 4)
+
+
+## 끌어온 것을 챙긴다. 가방이 가득 차면 발밑에 놓인다.
+func request_land_fish(player: Player, got: Dictionary, bait: String) -> bool:
+	if not _alive(player) or got.is_empty() or not ItemDB.has_item(str(got.get("item", ""))):
+		return false
+	lose_bait(player, bait)
+	var id: String = got["item"]
+	EventBus.notification.emit((L.t("낚았습니다: %s") if float(got["power"]) > 0.0 else L.t("건져 올렸습니다: %s")) % "%s x%d" % [ItemDB.get_display_name(id), int(got["n"])])
+	_give_or_drop(player, {id: int(got["n"])}, player.global_position + Vector3.UP * 0.6)
+	Sfx.play_ui("fish_land")
+	EventBus.noise_emitted.emit(player.global_position, 6.0)
+	wear_equipped(player)
 	return true
 
 
@@ -696,7 +820,7 @@ func wear_equipped(player: Node, amount := 1) -> bool:
 
 ## 손에 들 수 있는 물건인가(무기·총·도구·건축 도구).
 func can_equip(item_id: String) -> bool:
-	return not (ItemDB.get_weapon(item_id).is_empty() and ItemDB.get_tool(item_id).is_empty() and not ItemDB.is_gun(item_id) and ItemDB.get_throwable(item_id).is_empty() and ItemDB.get_bow(item_id).is_empty() and ItemDB.get_build_tool(item_id).is_empty())
+	return not (ItemDB.get_weapon(item_id).is_empty() and ItemDB.get_tool(item_id).is_empty() and not ItemDB.is_gun(item_id) and ItemDB.get_throwable(item_id).is_empty() and ItemDB.get_bow(item_id).is_empty() and ItemDB.get_build_tool(item_id).is_empty() and not FishingDB.is_rod(item_id))
 
 
 func request_equip(player: Node, item_id: String) -> String:

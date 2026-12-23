@@ -66,6 +66,7 @@ var _reload := -1.0  # 진행도 0~1, 음수 = 재장전 아님
 var _look: Dictionary = {}  # 입은 장갑·옷의 색(WornGear.look)
 var bow: BowView  # 활을 들었을 때만
 var _aim := Transform3D.IDENTITY  # 활·총을 겨눈 자세
+var _pull := 0.0
 var _aim_amount := 0.0  # 총을 눈앞으로 올린 정도 0~1
 var _nock := -1.0  # 쏜 뒤 다음 화살을 거는 진행도 0~1, 음수 = 아님
 var _nock_time := 0.5
@@ -130,6 +131,7 @@ func show_item(id: String, draw := true) -> void:
 	_reload = -1.0
 	_thrown = false
 	_nock = -1.0
+	_pull = 0.0
 	bow = null
 	_draw_left = DRAW_TIME if draw else 0.0
 	_rest = ModelLibrary.held_view(id)
@@ -258,6 +260,14 @@ func set_aim(amount: float) -> void:
 	apply_pose()
 
 
+## 낚싯대가 당겨지는 정도(0~1): 끝이 아래로 휘청인다.
+func set_pull(amount: float) -> void:
+	if is_equal_approx(amount, _pull):
+		return
+	_pull = amount
+	apply_pose()
+
+
 func set_bob(offset: Vector3) -> void:
 	bob = offset
 	apply_pose()
@@ -286,6 +296,8 @@ func apply_pose() -> void:
 	if _kick > 0.0:
 		var kick := _kick * _kick * _kick_amount
 		t = t * Transform3D(Basis(Vector3.RIGHT, kick * 2.5), Vector3(0, 0, kick))
+	if _pull > 0.0:
+		t = t * Transform3D(Basis(Vector3.RIGHT, -0.3 * _pull + 0.02 * _pull * sin(Time.get_ticks_msec() * 0.03)), Vector3.ZERO)
 	weapon.transform = t
 	for side: String in _hands:
 		if side == "left" and _reload >= 0.0:

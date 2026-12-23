@@ -10,7 +10,7 @@
 	"invite": {"trades": 3, "meals": 2, "travel_speed": 4.0, "travel_min": 45.0, "travel_max": 480.0},
 	"meal": {
 		"every": 600.0, "points": 28.0, "sec": 8.0, "starve_after": 1440.0, "hungry_rate": 0.5,
-		"eats": ["baked_potato", "cooked_meat", "hot_canned_food", "berry_jam", "berries", "canned_food", "energy_bar", "potato"],
+		"eats": ["baked_potato", "cooked_meat", "cooked_fish", "hot_canned_food", "berry_jam", "berries", "canned_food", "energy_bar", "potato"],
 		"keep": {"potato": 4}
 	},
 	"sleep": {"from": 21.5, "to": 6.0, "guard_from": 8.0, "guard_to": 15.0},
@@ -33,6 +33,9 @@
 		"batch": 5, "sec": 6.0,
 		"recipes": [
 			{"id": "cooked_meat", "keep": 0, "enough": 30},
+			{"id": "grill_amberjack", "keep": 0, "enough": 30},
+			{"id": "grill_trout", "keep": 0, "enough": 30},
+			{"id": "grill_mackerel", "keep": 0, "enough": 30},
 			{"id": "baked_potato", "keep": 6, "enough": 30},
 			{"id": "boiled_water", "keep": 4, "enough": 20},
 			{"id": "boil_river", "keep": 0, "enough": 20}

@@ -77,7 +77,7 @@ func test_places_fill_the_empty_land_without_touching_anything() -> void:
 			kinds[f["kind"]] = true
 			ids[f["id"]] = true
 		assert_gt(list.size(), 30, tag + "볼거리 수")
-		assert_eq(kinds.size(), PlaceGen.kinds().size(), tag + "모든 종류가 있음")
+		assert_eq(kinds.size(), PlaceGen.kinds_in(12).size(), tag + "모든 종류가 있음")
 		assert_eq(ids.size(), list.size(), tag + "번호가 겹치지 않음")
 		for i in list.size():
 			var f: Dictionary = list[i]
@@ -95,6 +95,38 @@ func test_places_fill_the_empty_land_without_touching_anything() -> void:
 					assert_lt(g.water_depth(w.x, w.y), 0.01, tag + f["id"] + " 물이 없음")
 		var again := TerrainGen.new(cfg, {}, 12, s)
 		assert_eq(again.places().map(func(f: Dictionary) -> Vector2: return f["center"]), list.map(func(f: Dictionary) -> Vector2: return f["center"]), tag + "같은 시드면 같은 자리")
+
+
+## 판 13: 포구·앞바다의 작은 섬·해상 시추대가 더해지고, 판 12의 자리는 그대로다.
+func test_world_13_adds_places_at_sea() -> void:
+	for s: int in SEEDS:
+		var tag := "시드 %d: " % s
+		var g := TerrainGen.new(cfg, {}, 13, s)
+		var m := g.island
+		assert_eq(m.islets.size(), int(cfg["island_sea"]["islets"]["count"]), tag + "작은 섬 수")
+		assert_true(TerrainGen.new(cfg, {}, 12, s).island.islets.is_empty(), tag + "판 12에는 없음")
+		var seen := {}
+		for f: Dictionary in g.places():
+			seen[f["kind"]] = seen.get(f["kind"], 0) + 1
+			var c: Vector2 = f["center"]
+			var out := Rect2(m.origin, Vector2.ONE * m.n * m.cell).grow(-150.0)
+			assert_true(out.has_point(c), tag + f["id"] + " 지도 안")
+			match str(f["def"]["where"]):
+				"islet":
+					assert_false(m.islet_at(c.x, c.y).is_empty(), tag + f["id"] + " 작은 섬 위")
+					assert_gt(g.height(c.x, c.y), m.sea + 0.5, tag + f["id"] + " 물 위의 땅")
+				"sea":
+					assert_gt(g.water_depth(c.x, c.y), 11.0, tag + f["id"] + " 깊은 바다")
+					assert_almost(f["pad_h"] + SeaShapes.RIG_SEA, m.sea, 0.05, tag + "수면 높이가 맞음")
+				_:
+					assert_true(m.islet_at(c.x, c.y).is_empty(), tag + f["id"] + "는 본섬")
+			if f["kind"] == "harbor":  # 선착장 끝은 배가 뜰 만큼 깊음
+				var e := FacilityGen.to_world(f, Vector2(3.2, 17.5))
+				assert_gt(g.water_depth(e.x, e.y), 0.7, tag + f["id"] + " 선착장 끝")
+				var shore := FacilityGen.to_world(f, Vector2(0, -9))
+				assert_lt(g.water_depth(shore.x, shore.y), 0.01, tag + f["id"] + " 마른 마당")
+		for kind: String in PlaceGen.kinds():
+			assert_eq(seen.get(kind, 0), int(PlaceGen.kinds()[kind]["count"]), tag + kind)
 
 
 func test_layout_data_is_valid() -> void:

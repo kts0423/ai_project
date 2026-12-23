@@ -1,7 +1,7 @@
 ## 월드 판 3의 섬 설계도(순수 계산): 해안선·산맥·강·도로를 섬 전체를 보고 한 번에 정한다.
 ## 청크는 이 설계도를 읽기만 하므로, 만든 뒤에는 여러 스레드가 같이 써도 된다. 같은 시드 = 항상 같은 섬.
 ##
-## 순서: 지형 모양(잡음) → 16m 격자로 섬 전체 높이 → 산의 샘에서 바다까지 강 → 해안 일주 도로와 산길.
+## 순서: 지형 모양(잡음) → 앞바다의 작은 섬 자리(판 13부터) → 16m 격자로 섬 전체 높이 → 산의 샘에서 바다까지 강 → 해안 일주 도로와 산길.
 ## 강과 도로는 격자 위 최단 경로(비탈·물에 벌점)로 길을 찾고, 매끈하게 다듬은 뒤 높이를 정한다.
 class_name IslandMap
 extends RefCounted
@@ -9,6 +9,8 @@ extends RefCounted
 const NO_WATER := -INF
 ## 길 여러 개의 높이를 섞는 거리(m). 도로가 땅에 영향을 주는 거리보다 조금 크게
 const ROAD_BLEND_RANGE := 31.0
+## 작은 섬이 바다 밑바닥을 끌어올리는 거리(가운데에서, m)
+const ISLET_REACH := 420.0
 
 var cfg: Dictionary
 var seed_value: int
@@ -22,6 +24,7 @@ var grid := PackedFloat32Array()  ## 강을 파기 전 높이
 var land := PackedFloat32Array()  ## 강을 판 뒤 높이(먼 풍경·지도용)
 var rivers: PathIndex
 var roads: PathIndex
+var islets: Array[Dictionary] = []  ## 앞바다의 작은 섬 {center: Vector2, radius, dome}
 var build_ms := 0.0
 
 var _floor: float
@@ -90,6 +93,8 @@ func _init(island_cfg: Dictionary, seed_v: int) -> void:
 	for j in n:
 		for i in n:
 			grid[j * n + i] = shape(origin.x + i * cell, origin.y + j * cell)
+	if cfg.has("islets"):
+		_add_islets(cfg["islets"])
 	var no_lines: Array[PathLine] = []
 	rivers = PathIndex.new(no_lines, 1.0)
 	rivers = PathIndex.new(IslandPaths.make_rivers(self), _valley.y + _max_half_width() + 1.0)
@@ -110,7 +115,69 @@ func _max_half_width() -> float:
 
 ## 해안에서 안쪽으로 들어온 거리(m, 바다 쪽은 음수). 시작점 둘레의 해안선은 언제나 남쪽 _shore_z 부근이다.
 func inland(x: float, z: float) -> float:
-	return _inland_start(x, z).x
+	var c := _inland_start(x, z).x
+	return c if islets.is_empty() else maxf(c, _in_islet(x, z)[0])
+
+
+## 작은 섬의 자리: 본섬 해안에서 알맞게 떨어지고, 지도 안쪽이고, 서로 먼 바다. 같은 시드 = 같은 자리.
+func _add_islets(c: Dictionary) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([seed_value, "islets"])
+	var found: Array[Dictionary] = []
+	var half := (n - 1) * cell * 0.5 - float(c["edge"])
+	for k in 3000:
+		if found.size() >= int(c["count"]):
+			break
+		var p := center + Vector2(rng.randf_range(-half, half), rng.randf_range(-half, half))
+		var r := rng.randf_range(float(c["radius"][0]), float(c["radius"][1]))
+		var dome := rng.randf_range(float(c["dome"][0]), float(c["dome"][1]))
+		if coarse(p.x, p.y) > sea - 4.0 or not found.all(func(o: Dictionary) -> bool: return (o["center"] as Vector2).distance_to(p) > float(c["gap"])):
+			continue
+		var off := from_shore(p) - r
+		if off >= float(c["shore"][0]) and off <= float(c["shore"][1]):
+			found.append({"center": p, "radius": r, "dome": dome})
+	islets = found
+	for o in islets:  # 섬 둘레의 격자만 다시 계산
+		var lo := ((o["center"] as Vector2) - Vector2.ONE * ISLET_REACH - origin) / cell
+		var hi := ((o["center"] as Vector2) + Vector2.ONE * ISLET_REACH - origin) / cell
+		for j in range(maxi(int(lo.y), 0), mini(int(hi.y) + 2, n)):
+			for i in range(maxi(int(lo.x), 0), mini(int(hi.x) + 2, n)):
+				grid[j * n + i] = shape(origin.x + i * cell, origin.y + j * cell)
+
+
+## 바다 위의 점에서 가장 가까운 땅까지의 대략 거리(m, 격자에서 32m 단위로 재어 봄). 땅 위면 0, 너무 멀면 900.
+func from_shore(p: Vector2) -> float:
+	if coarse(p.x, p.y) > sea:
+		return 0.0
+	for r in range(32, 900, 32):
+		for k in 16:
+			var q := p + Vector2.RIGHT.rotated(TAU * k / 16.0) * r
+			if coarse(q.x, q.y) > sea:
+				return r
+	return 900.0
+
+
+## 작은 섬의 해안에서 안쪽으로 들어온 거리(m)와 그 섬(없으면 {}). 해안선은 살짝 구불거린다.
+func _in_islet(x: float, z: float) -> Array:
+	var best := -INF
+	var who := {}
+	for o: Dictionary in islets:
+		var c: Vector2 = o["center"]
+		var dx := x - c.x
+		var dz := z - c.y
+		if absf(dx) < ISLET_REACH and absf(dz) < ISLET_REACH:
+			var wave := _coast_noise.get_noise_2d(x * 9.0, z * 9.0) * 0.55
+			var d := float(o["radius"]) * (1.0 + wave) - sqrt(dx * dx + dz * dz)
+			if d > best:
+				best = d
+				who = o
+	return [best, who]
+
+
+## 이 점이 앞바다의 작은 섬(땅 위)이면 그 섬, 아니면 {}.
+func islet_at(x: float, z: float) -> Dictionary:
+	var e := _in_islet(x, z)
+	return e[1] if e[0] > -12.0 else {}
 
 
 ## (해안에서 들어온 거리, 시작 구역이면 1 → 밖으로 갈수록 0).
@@ -130,6 +197,12 @@ func _inland_start(x: float, z: float) -> Vector2:
 func shape(x: float, z: float) -> float:
 	var cs := _inland_start(x, z)
 	var c := cs.x
+	if c < 0.0 and not islets.is_empty():
+		var e := _in_islet(x, z)
+		if e[0] > c:
+			c = e[0]
+			if c > 0.0:
+				return sea + minf(c * 0.13, 3.2) + float(e[1]["dome"]) * TerrainGen.smooth01((c - 14.0) / 34.0) + (_hill_noise.get_noise_2d(x * 2.0, z * 2.0) * 0.8 + 0.4) * TerrainGen.smooth01((c - 8.0) / 20.0)
 	if c <= 0.0:
 		return maxf(sea + c * 0.075, _floor)  # 바다 밑: 완만하게 깊어짐
 	# 해변: 바다 높이에서 0m 높이까지 천천히 오름

@@ -538,6 +538,13 @@
 		{"id": "car_tire", "inputs": {"leather": 8, "cloth": 6, "metal_plate": 2}, "outputs": {"car_tire": 1}},
 		{"id": "engine_parts", "inputs": {"gear": 2, "metal_plate": 6}, "outputs": {"engine_parts": 1}},
 		{"id": "car_battery", "inputs": {"copper_wire": 3, "metal_plate": 3, "sulfur": 6}, "outputs": {"car_battery": 1}},
-		{"id": "biofuel", "name": "감자 연료", "station": "campfire", "time": 12.0, "inputs": {"potato": 6}, "outputs": {"fuel": 3}}
+		{"id": "biofuel", "name": "감자 연료", "station": "campfire", "time": 12.0, "inputs": {"potato": 6}, "outputs": {"fuel": 3}},
+		{"id": "fishing_rod", "inputs": {"wood": 8, "cloth": 3, "scrap_metal": 1}, "outputs": {"fishing_rod": 1}},
+		{"id": "raft", "inputs": {"wood": 60, "cloth": 8}, "outputs": {"raft": 1}},
+		{"id": "motorboat_kit", "inputs": {"wood": 60, "metal_plate": 14, "engine_parts": 2, "car_battery": 1, "cloth": 6}, "outputs": {"motorboat_kit": 1}},
+		{"id": "grill_small_fish", "name": "작은 물고기 굽기", "station": "campfire", "time": 7.0, "inputs": {"small_fish": 2}, "outputs": {"cooked_fish": 1}},
+		{"id": "grill_trout", "name": "송어 굽기", "station": "campfire", "time": 8.0, "inputs": {"trout": 1}, "outputs": {"cooked_fish": 1}},
+		{"id": "grill_mackerel", "name": "고등어 굽기", "station": "campfire", "time": 8.0, "inputs": {"mackerel": 1}, "outputs": {"cooked_fish": 1}},
+		{"id": "grill_amberjack", "name": "방어 굽기", "station": "campfire", "time": 14.0, "inputs": {"amberjack": 1}, "outputs": {"cooked_fish": 4}}
 	]
 }

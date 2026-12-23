@@ -1,0 +1,23 @@
+{
+	"_comment": "배. 형식은 vehicles.json과 같고 아래가 다르다. 자리는 모델 기준(m): +X 왼쪽, +Y 위, +Z 앞. draft = 떠 있을 때 잠기는 깊이, float = 물에 뜨는 네 점의 [폭, 앞, 뒤], turn = 초당 도는 각(도), pivot = 멈춰서도 도는 비율(노), kit = 물가에서 바로 띄우는 아이템, fix = [고치는 아이템, 하나로 고치는 만큼], loud = 소음 배율(차 기준), wreck = 버려진 배(loot.json containers)가 있음",
+	"launch": {"_comment": "아이템을 써서 띄울 물: 앞으로 near~far m, 깊이 depth 이상", "near": 2.0, "far": 8.0, "depth": 0.7},
+	"edge": {"_comment": "지도 끝 물살: 끝에서 이만큼 안쪽부터 밀어낸다", "margin": 130.0, "push": 9.0},
+	"boats": {
+		"raft": {
+			"name": "뗏목", "model": "raft_drive", "mass": 420, "hp": 200, "start_hp": 1.0, "capacity": 150, "tank": 0, "start_fuel": [0, 0],
+			"parts": {}, "found": {}, "kit": "raft", "fix": ["wood", 12], "loud": 0.12, "wreck": false, "row": true,
+			"speed": 3.0, "accel": 1.5, "reverse": 1.4, "meters_per_fuel": 100000, "turn": 46, "pivot": 0.8, "draft": 0.17, "float": [1.05, 1.4, -1.4], "sheltered": 0.0, "ram": 2.0,
+			"eye": [0.0, 1.42, -0.34], "steer_wheel": [-0.75, 1.0, 0.1], "steer_tilt": 0, "lights": [0, 0.5, 1.6], "door": [1.75, 0.0],
+			"wheels": [], "hull": [[0, 0.2, 0, 2.5, 0.4, 3.3]],
+			"cargo": [[-0.75, 0.4, 0.95], [0.75, 0.4, 1.0], [0.72, 0.4, -1.1]]
+		},
+		"boat_motor": {
+			"name": "모터보트", "model": "boat_motor_drive", "mass": 950, "hp": 420, "start_hp": 0.5, "capacity": 450, "tank": 30, "start_fuel": [0, 5],
+			"parts": {"engine_parts": 2, "car_battery": 1}, "found": {"engine_parts": [0, 1], "car_battery": [0, 0]}, "kit": "motorboat_kit", "fix": ["metal_plate", 45], "loud": 0.8, "wreck": true, "row": false,
+			"speed": 12.0, "accel": 3.6, "reverse": 3.5, "meters_per_fuel": 210, "turn": 52, "pivot": 0.12, "draft": 0.25, "float": [0.8, 1.7, -2.0], "sheltered": 0.0, "ram": 9.0,
+			"eye": [0.0, 1.5, -0.72], "steer_wheel": [0.0, 1.03, 0.02], "steer_tilt": 32, "lights": [0.0, 0.95, 0.7], "door": [1.5, -0.3],
+			"wheels": [], "hull": [[0, 0.2, -0.45, 1.7, 0.36, 3.5], [0, 0.4, 1.75, 1.0, 0.5, 1.1], [0.88, 0.6, -0.5, 0.14, 0.42, 3.4], [-0.88, 0.6, -0.5, 0.14, 0.42, 3.4], [0, 0.6, -2.2, 1.7, 0.42, 0.14], [0, 0.72, 0.3, 0.72, 0.66, 0.4]],
+			"cargo": [[-0.4, 0.37, -1.35], [0.0, 0.74, 1.36], [0.5, 0.37, 0.55]]
+		}
+	}
+}

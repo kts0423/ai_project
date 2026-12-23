@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://db0w7schkb6le"
+path="res://.godot/imported/amberjack.png-eb103021c6ff1edc53b5946ad4d94051.image"
+
+[deps]
+
+source_file="res://assets/icons/items/amberjack.png"
+dest_files=["res://.godot/imported/amberjack.png-eb103021c6ff1edc53b5946ad4d94051.image"]
+
+[params]
+

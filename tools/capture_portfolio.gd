@@ -1,11 +1,16 @@
 ## README용 화면·움직이는 그림 캡처(개발용, 게임에 포함 안 됨). 실제 섬 위에서 찍고 F3 정보와 조작 안내 줄만 끈다.
-## 화면: godot --path . --resolution 1280x720 res://tools/capture_portfolio.tscn -- --out=/경로 --only=base,yard,home,ride,map,combat [--lang=en]
-## 움직이는 그림(프레임별 jpg, ffmpeg으로 묶음): --fixed-fps 12 --resolution 640x360 ... -- --out=/경로 --clip=ride|chop|build
+## 화면: godot --path . --resolution 1280x720 res://tools/capture_portfolio.tscn -- --out=/경로 --only=base,yard,home,settlers,ride,drive,boat,fish,map,combat [--lang=en]
+## 움직이는 그림(프레임별 jpg, ffmpeg으로 묶음): --fixed-fps 12 --resolution 640x360 ... -- --out=/경로 --clip=ride|drive|boat|chop|build|live
 extends Node
 
-const CLIP_FPS := 12
+const SETTLER_FROM := Vector3(3.6, 2.3, 17.6)
+const SETTLER_TO := Vector3(5.2, 0.9, 9.0)
 const G := PieceShapes.G
 const H := PieceShapes.H
+## 꾸미기: 층마다 [겉면, 색]. 붓과 같은 규칙(등급에 없는 겉면은 못 씀)
+const PAINT := {
+	"stone": ["plaster", "white"], "wood": ["fine_boards", "olive"], "roof": ["", "red"], "door": ["", "green"],
+}
 
 var out_dir := "user://captures"
 var only: PackedStringArray = []
@@ -19,6 +24,11 @@ var sp: ZombieSpawner
 var hud: CanvasLayer
 var cam := Camera3D.new()
 var base := Transform3D()  # 기지의 원점(왼쪽 뒤 토대 가운데)과 방향. +Z가 앞
+var ride: Vehicle
+var road: PathLine
+var road_no := 2
+var road_at := 900.0
+var sail_goal := Vector2.ZERO
 var placed := {}  # 이름 -> StructurePiece
 
 
@@ -30,6 +40,9 @@ func _ready() -> void:
 			only = arg.substr(7).split(",")
 		elif arg.begins_with("--clip="):
 			clip = arg.substr(7)
+		elif arg.begins_with("--road="):  # 몇 번째 길의 몇 m부터 달릴지
+			road_no = int(arg.substr(7).get_slice(",", 0))
+			road_at = float(arg.substr(7).get_slice(",", 1))
 		elif arg.begins_with("--lang="):
 			Settings.set_value("language", arg.substr(7))
 	DirAccess.make_dir_recursive_absolute(out_dir)
@@ -60,10 +73,16 @@ func _ready() -> void:
 	match clip:
 		"ride":
 			await _clip_ride()
+		"drive":
+			await _clip_drive()
+		"boat":
+			await _clip_boat()
 		"chop":
 			await _clip_chop()
 		"build":
 			await _clip_build()
+		"live":
+			await _clip_live()
 		_:
 			await _stills()
 	print("CAPTURE_DONE ", ProjectSettings.globalize_path(out_dir))
@@ -77,10 +96,11 @@ func _want(n: String) -> bool:
 # --- 화면 ---
 
 func _stills() -> void:
-	if _want("base") or _want("yard") or _want("home"):
+	if _want("base") or _want("yard") or _want("home") or _want("settlers"):
 		await _find_site()
 		for step in _plan():
 			_do(step)
+		_paint(1.0)
 		await _start_machines()
 	if _want("base"):
 		await _hour(16.4)
@@ -98,6 +118,8 @@ func _stills() -> void:
 		player.camera.make_current()
 		await _physics(90)
 		await _shot("home")
+	if _want("settlers"):
+		await _settlers()
 	if _want("ride"):
 		await _hour(9.0)
 		await _saddle()
@@ -106,10 +128,193 @@ func _stills() -> void:
 		player.mount.ride.dismount()
 		player.move_input = Vector2.ZERO
 		player.sprint_input = false
+	if _want("drive"):
+		await _hour(9.5)
+		await _start_drive()
+		for i in 200:
+			await _steer_frame()
+		print("달린 자리 ", road_at, " 속도 ", snappedf(ride.drive.v, 0.1), " 부딪힘 ", ride.crashes)
+		await _shot("drive%s" % ("_%d_%d" % [road_no, road_at] if OS.get_cmdline_user_args().has("--try") else ""))
+		player.get_off()
+	if _want("boat"):
+		await _hour(9.5)
+		await _start_boat()
+		for i in 520:
+			await _sail_frame()
+		await _shot("boat")
+		player.get_off()
+	if _want("fish"):
+		await _fish()
 	if _want("map"):
 		await _map()
 	if _want("combat"):
 		await _combat()
+
+
+## 집 앞에서 함께 사는 생존자들이 일하는 모습. 밭과 모닥불에서 동시에 일하는 순간을 기다려 찍는다.
+func _settlers() -> void:
+	await _wait_for_work()
+	await _view(SETTLER_FROM, SETTLER_TO, "settlers", 4)
+
+
+func _wait_for_work() -> void:
+	await _hour(10.0)
+	bs.destroy(placed["fireplace"])  # 요리를 마당의 모닥불에서 하게
+	await _move_in()
+	var t := 0
+	while t < 60 * 90:
+		await get_tree().physics_frame
+		t += 1
+		if _people_working() >= 2:
+			break
+	print("일하는 생존자 %d명, %.0f초" % [_people_working(), t / 60.0])
+
+
+## 위층 침대 셋에 생존자를 들이고 농사·요리·채집을 맡긴다.
+func _move_in() -> void:
+	player.global_position = base * Vector3(4.0, 0.3, 15.5)
+	await _physics(30)
+	var t0 := Time.get_ticks_msec()
+	while cm.nav_rebuild_pending() and Time.get_ticks_msec() - t0 < 60000:
+		await get_tree().process_frame
+	var store := fs.sim.get_machine((placed["store2"] as StructurePiece).piece_id)
+	for item: Array in [["potato", 16], ["wood", 60], ["raw_meat", 12], ["rain_water", 14], ["river_water", 10], ["pistol_ammo", 60]]:
+		fs.sim.insert(store, item[0], item[1])
+	player.home_bed = (placed["bed"] as StructurePiece).piece_id
+	var sys: SettlerSystem = world.get_node("Settlers")
+	var who := [["farm", "medic", "lis"], ["cook", "trader", "matt"], ["gather", "mechanic", "shaun"]]
+	for k in who.size():
+		var beds := sys.free_beds()
+		if beds.is_empty():
+			print("침대 없음 ", k)
+			return
+		var s := Settler.new()
+		s.key = "cap_%d" % k
+		s.job = who[k][0]
+		s.role = who[k][1]
+		s.character = who[k][2]
+		s.health = SettlerDB.num("health", "max")
+		s.fed = 500.0
+		sys._give_bed(s, beds[0])
+		var at := base * Vector3(3.0 + k * 2.4, 0, 10.4)
+		s.pos = Vector3(at.x, cm.gen.height(at.x, at.z), at.z)
+		sys.people.append(s)
+
+
+func _people_working() -> int:
+	var n := 0
+	for s in (world.get_node("Settlers") as SettlerSystem).people:
+		var at := base.affine_inverse() * s.pos
+		n += int(s.working and at.z > 8.0 and at.x < 13.0)
+	return n
+
+
+## 도로에 고친 픽업을 세우고 탄다.
+func _start_drive() -> void:
+	var lines: Array = cm.gen.island.roads.lines
+	road = lines[road_no]
+	var p := road.point(road_at)
+	var f := road.tangent(road_at)
+	var at := Vector3(p.x, road.height_at(road_at) + 0.25, p.y)
+	await _go(at)
+	ride = _vehicle("car_pickup", Transform3D(Basis(Vector3.UP, atan2(f.x, f.y)), at))
+	ride.board(player)
+	player.stats.health = 100.0
+	hud.visible = true
+	player.camera.make_current()
+
+
+## 굽은 길의 앞 점을 보고 꺾는다.
+func _steer_frame() -> void:
+	var p := Vector2(ride.global_position.x, ride.global_position.z)
+	while road_at < road.length() and road.point(road_at + 1.0).distance_to(p) < road.point(road_at).distance_to(p):
+		road_at += 1.0
+	_turn_to(road.point(road_at + 7.0 + maxf(ride.drive.v, 0.0) * 0.7), 2.6)
+	await get_tree().physics_frame
+
+
+## 포구 앞바다에서 모터보트로 가장 가까운 시추대를 향한다.
+func _start_boat() -> void:
+	var rig := _place("sea_rig", 0)
+	sail_goal = FacilityGen.to_world(rig, Vector2(0, 0))
+	var from := sail_goal
+	for k in 16:  # 시추대에서 150m 떨어진 깊은 물 가운데 해를 등지는 쪽
+		var q: Vector2 = sail_goal + Vector2.from_angle(PI * 0.75 + k * TAU / 16.0) * 150.0
+		if cm.gen.water_depth(q.x, q.y) > 3.0:
+			from = q
+			break
+	var level := cm.gen.water_level(from.x, from.y)
+	var d := (sail_goal - from).normalized().rotated(0.12)
+	await _go_sea(Vector3(from.x, level + 0.5, from.y))
+	ride = _vehicle("boat_motor", Transform3D(Basis(Vector3.UP, atan2(d.x, d.y)), Vector3(from.x, level - 0.1, from.y)))
+	ride.board(player)
+	hud.visible = true
+	player.camera.make_current()
+	player.head.rotation.x = -0.1
+
+
+func _sail_frame() -> void:
+	_turn_to(sail_goal + Vector2(ride.global_position.z - sail_goal.y, sail_goal.x - ride.global_position.x).normalized() * 28.0, 2.2)
+	await get_tree().physics_frame
+
+
+func _turn_to(goal: Vector2, gain: float) -> void:
+	var f := ride.global_transform.basis.z
+	var to := goal - Vector2(ride.global_position.x, ride.global_position.z)
+	player.move_input = Vector2(clampf(-wrapf(atan2(to.x, to.y) - atan2(f.x, f.z), -PI, PI) * gain, -1.0, 1.0), 1.0)
+
+
+func _vehicle(kind: String, xf: Transform3D) -> Vehicle:
+	var v := VehicleSystem.find(get_tree()).add_vehicle(kind, xf)
+	v.parts = (v.def["parts"] as Dictionary).duplicate()
+	v.fuel = float(v.def["tank"])
+	v.hp = v.max_hp()
+	v.refresh_look()
+	return v
+
+
+func _place(kind: String, n: int) -> Dictionary:
+	return cm.gen.places().filter(func(e: Dictionary) -> bool: return e["kind"] == kind)[n]
+
+
+## 물 위로 옮긴다: 땅이 준비될 때까지 자리를 붙든다.
+func _go_sea(at: Vector3) -> void:
+	cm.load_around_now(at, 1)
+	for i in 600:
+		player.global_position = at
+		player.velocity = Vector3.ZERO
+		await get_tree().physics_frame
+		if i > 20 and cm._pending.is_empty() and cm._collision_queue.is_empty():
+			break
+
+
+## 포구 선착장에서 고등어를 감아올린다.
+func _fish() -> void:
+	await _hour(7.2)
+	var f := _place("harbor", 0)
+	var at := FacilityGen.to_world(f, Vector2(3.2, 13.6))
+	await _go_sea(Vector3(at.x, cm.gen.island.sea + 1.6, at.y))
+	hud.visible = true
+	player.visible = true
+	player.camera.make_current()
+	player.rotation.y = (f["xform"] as Transform3D).basis.get_euler().y + PI + 0.42
+	player.move_input = Vector2.ZERO
+	player.head.rotation.x = -0.12
+	player.inventory.add_item("fishing_rod", 1)
+	player.inventory.add_item("raw_meat", 3)
+	player.set_equipped("fishing_rod")
+	player.fishing.next_bait(player.inventory)
+	await _physics(60)
+	player.try_attack()
+	await _physics(90)
+	player.fishing.hooked = {"item": "mackerel", "n": 1, "power": 0.5}
+	player.fishing.state = Fishing.BITE
+	player.fishing.click(player)
+	player.attack_held = true
+	await _physics(26)
+	await _shot("fish")
+	player.attack_held = false
+	player.fishing.stop(player)
 
 
 ## 산불 감시탑에 올라 둘러본 뒤의 지도.
@@ -176,6 +381,24 @@ func _clip_ride() -> void:
 	await _film("ride", 36, func(_i: int) -> void: pass)
 
 
+func _clip_drive() -> void:
+	await _hour(9.5)
+	await _start_drive()
+	for i in 90:
+		await _steer_frame()
+	hud.visible = false
+	await _film("drive", 30, func(_i: int) -> void: _steer_frame())
+
+
+func _clip_boat() -> void:
+	await _hour(9.5)
+	await _start_boat()
+	for i in 200:
+		await _sail_frame()
+	hud.visible = false
+	await _film("boat", 30, func(_i: int) -> void: _sail_frame())
+
+
 ## 숲에서 도끼로 나무 한 그루를 베어 넘긴다.
 func _clip_chop() -> void:
 	await _hour(10.0)
@@ -205,21 +428,55 @@ func _clip_chop() -> void:
 func _clip_build() -> void:
 	await _find_site()
 	var steps := _plan()
-	var n := 84
+	var n := 100
 	cam.make_current()
 	hud.visible = false
 	player.visible = false
 	var done := [0]
 	await _film("build", n, func(i: int) -> void:
-		var k := clampf(float(i) / float(n - 14), 0.0, 1.0)
+		var k := clampf(float(i) / 70.0, 0.0, 1.0)
 		while done[0] < int(k * steps.size()):
 			_do(steps[done[0]])
 			done[0] += 1
+		_paint(clampf(float(i - 70) / 16.0, 0.0, 1.0))
 		WorldTime.set_hour(lerpf(8.0, 18.9, float(i) / n))
 		var a := lerpf(-0.42, 0.12, smoothstep(0.0, 1.0, float(i) / n))
 		var mid := base * Vector3(7.5, 1.8, 3.0)
 		cam.global_position = mid + base.basis * (Vector3(sin(a), 0, cos(a)) * 21.5 + Vector3.UP * 4.6)
 		cam.look_at(mid))
+
+
+## 왼쪽부터 part(0~1)만큼 칠한다.
+func _paint(part: float) -> void:
+	if part <= 0.0:
+		return
+	for p: StructurePiece in bs.pieces.values():
+		var at := base.affine_inverse() * p.global_position
+		if (at.x + 2.0) / 13.0 > part or not p.color.is_empty() or not DecorDB.can_paint(p) or p.is_machine():
+			continue
+		var look := ""
+		if p.type.begins_with("roof"):
+			look = "roof"
+		elif p.type.ends_with("door"):
+			look = "door"
+		elif p.type.begins_with("wall") or p.type in ["window", "doorway"]:
+			look = p.tier
+		if PAINT.has(look):
+			p.set_decor(PAINT[look][0], PAINT[look][1])
+
+
+## 집 앞에서 일하는 생존자들.
+func _clip_live() -> void:
+	await _find_site()
+	for step in _plan():
+		_do(step)
+	_paint(1.0)
+	await _start_machines()
+	await _wait_for_work()
+	player.visible = false
+	cam.make_current()
+	await _film("live", 36, func(i: int) -> void:
+		cam.look_at_from_position(base * (SETTLER_FROM + Vector3(i * 0.03, 0, 0)), base * SETTLER_TO))
 
 
 func _film(prefix: String, n: int, each: Callable) -> void:
@@ -328,8 +585,11 @@ func _plan() -> Array:
 		s.append(["wall_low", Vector3(x * G, H, -0.5 * G), 180, "wood"])
 	# 살림
 	for e: Array in [["rug", 1.53, 1.75, 0], ["fireplace", 1.4, -0.95, 0], ["bed", -0.6, 0.6, 0], ["sofa", 3.7, 2.2, -90], ["table", 1.53, 1.75, 0], ["chair", 0.25, 1.75, -90], ["shelf", 3.4, -1.0, 0], ["planter", 0.1, -1.0, 0], ["lantern", 4.0, 0.2, 0],
-			["workbench_3", 6.2, 0.0, 0], ["storage_big", 6.0, 6.0, 0], ["planter", 4.0, 6.6, 0]]:
+			["workbench_3", 6.2, 0.0, 0], ["planter", 4.0, 6.6, 0]]:
 		s.append([e[0], Vector3(e[1], 0.3, e[2]), e[3], "", "in", e[0]])
+	s.append(["storage_big", Vector3(5.4, 0.3, 2.6), 90, "", "in", "store2"])
+	for x in 3:  # 함께 사는 생존자의 침대
+		s.append(["bed", Vector3(-0.5 + x * 1.9, H + 0.3, 0.0), 0, "", "in", ""])
 	# 마당: 자동화 줄과 전기, 텃밭
 	s.append(["generator", Vector3(14.6, 0, -2.6), 0, "", "ground", "gen"])
 	s.append(["wind_turbine", Vector3(20.0, 0, -4.0), 0, "", "ground", "wind"])
@@ -423,12 +683,12 @@ func _hour(h: float) -> void:
 	await get_tree().process_frame
 
 
-func _view(from: Vector3, to: Vector3, shot_name: String) -> void:
+func _view(from: Vector3, to: Vector3, shot_name: String, wait := 30) -> void:
 	hud.visible = false
 	player.visible = false
 	cam.make_current()
 	cam.look_at_from_position(base * from, base * to)
-	await _physics(30)
+	await _physics(wait)
 	await _shot(shot_name)
 
 

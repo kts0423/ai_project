@@ -342,6 +342,8 @@ func get_interaction_prompt() -> String:
 			return L.t("[E] %s · 잠자기") % display_name()
 		var fs := get_tree().get_first_node_in_group("factory_system") if is_inside_tree() else null
 		var st: String = fs.short_status(piece_id) if fs != null else ""
+		if quick_switch():
+			return L.t("[E] %s %s · [%s] 설정") % [display_name(), L.t("끄기") if fs.sim.machines[piece_id].enabled else L.t("켜기"), InputSetup.first_key("reload")]
 		return "[E] %s%s" % [display_name(), (" · " + st) if not st.is_empty() else ""]
 	if type == "garage_frame":
 		var g := gate()
@@ -361,6 +363,9 @@ func interact(player: Node) -> void:
 	if is_bed():
 		GameCommands.request_sleep(player, self)
 		return
+	if quick_switch():
+		GameCommands.request_machine_toggle(player, self)
+		return
 	if is_machine():
 		GameCommands.request_open_machine(player, self)
 		return
@@ -369,6 +374,15 @@ func interact(player: Node) -> void:
 			(player as Player).build.open_sign_menu(self)
 		return
 	GameCommands.request_toggle_door(player, gate() if type == "garage_frame" else self)
+
+
+## 기계를 맡긴 전기 스위치인가. 그러면 창을 열지 않고 바로 켜고 끈다(창은 설정 키로).
+func quick_switch() -> bool:
+	if type != "power_switch" or not is_inside_tree():
+		return false
+	var fs := get_tree().get_first_node_in_group("factory_system") as FactorySystem
+	var m := fs.sim.get_machine(piece_id) if fs != null else null
+	return m != null and not m.targets.is_empty()
 
 
 ## 밖에 치는 잠자리(천막)인가. 생존자의 침대로는 쓰지 않는다.

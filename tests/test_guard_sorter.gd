@@ -217,10 +217,10 @@ func test_sorter_splits_by_filter() -> void:
 	sim.insert(m["src"], "scrap_metal", 20)
 	sim.insert(m["src"], "stone", 20)
 	sim.insert(m["src"], "cloth", 8)
-	assert_true(sim.set_filter(m["l0"], "scrap_metal"))
-	assert_true(sim.set_filter(m["l1"], "stone"))
-	assert_false(sim.set_filter(m["l0"], "없는것"))
-	assert_false(sim.set_filter(sim.links[1], "stone"), "분류기에서 나가는 것만")
+	assert_true(sim.set_pick(m["l0"], "scrap_metal"))
+	assert_true(sim.set_pick(m["l1"], "stone"))
+	assert_false(sim.set_pick(m["l0"], "없는것"))
+	assert_false(sim.set_pick(sim.links[1], "stone"), "분류기에서 나가는 것만")
 	for i in 60 * 40:
 		sim.tick(1.0 / 60.0)
 	assert_eq(m["a"].inputs, {"scrap_metal": 20})
@@ -232,7 +232,7 @@ func test_sorter_splits_by_filter() -> void:
 func test_sorter_full_branch_does_not_block_others_and_needs_power() -> void:
 	var sim := FactorySim.new()
 	var m := _line(sim)
-	sim.set_filter(m["l0"], "scrap_metal")
+	sim.set_pick(m["l0"], "scrap_metal")
 	sim.insert(m["a"], "wood", 300)  # 고철 보관함이 가득 참
 	sim.insert(m["sorter"], "scrap_metal", 10)
 	sim.insert(m["src"], "stone", 10)
@@ -261,12 +261,13 @@ func test_sorter_panel_command_and_save() -> void:
 	player.global_position = Vector3(0, 0.1, 1.8)
 	var info := fs.panel_info(so.id, player.inventory)
 	assert_true("\n".join(info["lines"]).contains("북쪽 3m 보관함 ← 나머지 모두"), str(info["lines"]))
-	var act: Dictionary = (info["actions"] as Array).filter(func(a: Dictionary) -> bool: return a["kind"] == "filter")[0]
-	assert_eq(act["label"], "북쪽 3m 보관함: 돌 보내기")
-	assert_true(GameCommands.request_sorter_filter(player, fs.machine_piece(so.id), act["link"], act["filter"]))
-	assert_eq(fs.sim.links[lid].filter, "stone")
-	assert_false(GameCommands.request_sorter_filter(player, fs.machine_piece(box.id), lid, ""), "다른 기계의 컨베이어")
+	var open: Dictionary = (info["actions"] as Array).filter(func(a: Dictionary) -> bool: return a["kind"] == "sub")[0]
+	assert_eq(open["label"], "북쪽 3m 보관함: 보낼 것 고르기 ▸")
+	var act: Dictionary = fs.sub_actions(so.id, open["sub"], player.inventory).filter(func(a: Dictionary) -> bool: return a.get("pick", "") == "stone")[0]
+	assert_true(GameCommands.request_sorter_pick(player, fs.machine_piece(so.id), act["link"], act["pick"], act["on"]))
+	assert_eq(fs.sim.links[lid].picks, {"stone": [0, 0]})
+	assert_false(GameCommands.request_sorter_pick(player, fs.machine_piece(box.id), lid, ""), "다른 기계의 컨베이어")
 	var data: Dictionary = JSON.parse_string(JSON.stringify(fs.save_state()))
 	fs.load_state(data)
-	assert_eq(fs.sim.links[lid].filter, "stone")
+	assert_eq(fs.sim.links[lid].picks, {"stone": [0, 0]})
 	assert_true(fs.sim.get_machine(so.id).filters.has("stone") and fs.sim.get_machine(so.id).seen.has("stone"))

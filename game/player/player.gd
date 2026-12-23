@@ -226,6 +226,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("reload") and driving != null and (driving.wedged or in_cab()):
 		if driving.wedged:
 			GameCommands.request_recover_vehicle(self, driving)
+	elif event.is_action_pressed("reload") and not build.active and get_focused() is StructurePiece and (get_focused() as StructurePiece).quick_switch():
+		GameCommands.request_open_machine(self, get_focused())
 	elif event.is_action_pressed("reload") and FishingDB.is_rod(equipped_id):
 		fishing.next_bait(inventory)
 		Sfx.play_ui("ui_click", -4.0)

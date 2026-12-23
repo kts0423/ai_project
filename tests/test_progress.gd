@@ -207,7 +207,7 @@ func test_machine_recipes_respect_tech() -> void:
 	player.tech.unlock("automation")
 	var m := fs.sim.get_machine(asm.piece_id)
 	var info: Dictionary = fs.panel_info(asm.piece_id, player.inventory, player.tech)
-	assert_true(info["actions"].any(func(a: Dictionary) -> bool: return a["kind"] == "pick_recipe"), "제작법이 많으면 고르기 줄 하나")
+	assert_true(info["actions"].any(func(a: Dictionary) -> bool: return a.get("sub", "") == "recipes"), "제작법이 많으면 고르기 줄 하나")
 	assert_false(info["actions"].any(func(a: Dictionary) -> bool: return a["kind"] == "recipe"), "바로 늘어놓지는 않음")
 	var seen := {m.recipe: true}
 	for a: Dictionary in fs.recipe_actions(asm.piece_id, player.inventory, player.tech):

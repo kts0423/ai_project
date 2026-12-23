@@ -52,7 +52,7 @@ func _ready() -> void:
 	fs.create_link(so, boxes[2])
 	fs.sim.insert(fs.sim.get_machine(boxes[0].piece_id), "scrap_metal", 60)
 	fs.sim.insert(fs.sim.get_machine(boxes[0].piece_id), "stone", 60)
-	fs.sim.set_filter(fs.sim.links[to_a], "scrap_metal")
+	fs.sim.set_pick(fs.sim.links[to_a], "scrap_metal")
 	_place(base + Vector3(0.4, 0, 12.5), base + Vector3(0.2, 0, 3.0), -0.06)
 	await _settle(40)
 	await _shot("gd_01_base")

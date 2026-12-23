@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://dosmty14ok6g1"
-path="res://.godot/imported/switch_on.wav-b23d958c5c4e25bc8932a336399c71ce.sample"
+uid="uid://bfducf1yeujl6"
+path="res://.godot/imported/timer_dial.wav-c62918b77b2d3210df31b69d6caa18d8.sample"
 
 [deps]
 
-source_file="res://assets/prep/sfx/switch_on.wav"
-dest_files=["res://.godot/imported/switch_on.wav-b23d958c5c4e25bc8932a336399c71ce.sample"]
+source_file="res://assets/sfx/timer_dial.wav"
+dest_files=["res://.godot/imported/timer_dial.wav-c62918b77b2d3210df31b69d6caa18d8.sample"]
 
 [params]
 

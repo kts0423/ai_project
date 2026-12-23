@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://drbvf5xvkjmx8"
-path="res://.godot/imported/relay_click.wav-60748bbc56c9a4132238ddbf4e0acef6.sample"
+path="res://.godot/imported/relay_click.wav-e9b81ff53fe75085a826e49dd12342e4.sample"
 
 [deps]
 
-source_file="res://assets/prep/sfx/relay_click.wav"
-dest_files=["res://.godot/imported/relay_click.wav-60748bbc56c9a4132238ddbf4e0acef6.sample"]
+source_file="res://assets/sfx/relay_click.wav"
+dest_files=["res://.godot/imported/relay_click.wav-e9b81ff53fe75085a826e49dd12342e4.sample"]
 
 [params]
 

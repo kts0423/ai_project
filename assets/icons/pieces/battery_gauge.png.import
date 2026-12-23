@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bjb7jo2njiji6"
-path="res://.godot/imported/power_timer.png-20e904aafe69b41db7e945694a4485e0.ctex"
+uid="uid://c5l84bpae0n3o"
+path="res://.godot/imported/battery_gauge.png-d5f493515d9d6dcbd1a0beb0010d637f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/prep/icons/pieces/power_timer.png"
-dest_files=["res://.godot/imported/power_timer.png-20e904aafe69b41db7e945694a4485e0.ctex"]
+source_file="res://assets/icons/pieces/battery_gauge.png"
+dest_files=["res://.godot/imported/battery_gauge.png-d5f493515d9d6dcbd1a0beb0010d637f.ctex"]
 
 [params]
 

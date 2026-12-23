@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://8mtjyufrr8hj"
-path="res://.godot/imported/power_switch.png-9b535779274f3f0099c266e9e2e82211.ctex"
+uid="uid://bscjekcywbe7w"
+path="res://.godot/imported/power_splitter.png-e1c07e4bd3156d1a2006babfeeac11bf.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/prep/icons/pieces/power_switch.png"
-dest_files=["res://.godot/imported/power_switch.png-9b535779274f3f0099c266e9e2e82211.ctex"]
+source_file="res://assets/icons/pieces/power_splitter.png"
+dest_files=["res://.godot/imported/power_splitter.png-e1c07e4bd3156d1a2006babfeeac11bf.ctex"]
 
 [params]
 

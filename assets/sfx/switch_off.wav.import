@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://dsygof8maepye"
-path="res://.godot/imported/switch_off.wav-bb7e89909c8a89259cc7e6f91f3cfe40.sample"
+path="res://.godot/imported/switch_off.wav-eef70eaf68c2ea25e50af6862edc152e.sample"
 
 [deps]
 
-source_file="res://assets/prep/sfx/switch_off.wav"
-dest_files=["res://.godot/imported/switch_off.wav-bb7e89909c8a89259cc7e6f91f3cfe40.sample"]
+source_file="res://assets/sfx/switch_off.wav"
+dest_files=["res://.godot/imported/switch_off.wav-eef70eaf68c2ea25e50af6862edc152e.sample"]
 
 [params]
 

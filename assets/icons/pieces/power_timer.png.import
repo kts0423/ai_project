@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bscjekcywbe7w"
-path="res://.godot/imported/power_splitter.png-e386d485b9dc854928388990a566380e.ctex"
+uid="uid://bjb7jo2njiji6"
+path="res://.godot/imported/power_timer.png-415f99b71b229c7823870b05775417a4.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/prep/icons/pieces/power_splitter.png"
-dest_files=["res://.godot/imported/power_splitter.png-e386d485b9dc854928388990a566380e.ctex"]
+source_file="res://assets/icons/pieces/power_timer.png"
+dest_files=["res://.godot/imported/power_timer.png-415f99b71b229c7823870b05775417a4.ctex"]
 
 [params]
 

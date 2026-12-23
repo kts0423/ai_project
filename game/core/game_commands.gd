@@ -1911,13 +1911,57 @@ func request_machine_recipe(player: Node, piece: Node, recipe_id: String) -> boo
 	return true
 
 
-## 자원 분류기에서 나가는 컨베이어가 맡을 아이템("" = 나머지 모두).
-func request_sorter_filter(player: Node, piece: Node, link_id: int, item: String) -> bool:
+## 이 기계(자원 분류기)에서 나가는 컨베이어. 아니면 null.
+func _link_from(player: Node, piece: Node, link_id: int) -> FactorySim.Link:
 	var m := _machine_ok(player, piece)
-	if m == null:
+	var l: FactorySim.Link = _factory().sim.links.get(link_id) if m != null else null
+	return l if l != null and l.from_id == m.id else null
+
+
+## 자원 분류기에서 나가는 컨베이어에 아이템을 맡기거나 뺀다("" = 모두 빼고 나머지를 보냄).
+func request_sorter_pick(player: Node, piece: Node, link_id: int, item: String, on := true) -> bool:
+	var l := _link_from(player, piece, link_id)
+	return l != null and _factory().sim.set_pick(l, item, on)
+
+
+## 맡긴 아이템을 most개까지만 채우고 least개로 줄면 다시 채운다(most 0 = 제한 없음).
+func request_sorter_limit(player: Node, piece: Node, link_id: int, item: String, least: int, most: int) -> bool:
+	var l := _link_from(player, piece, link_id)
+	return l != null and _factory().sim.set_limit(l, item, least, most)
+
+
+## 스위치·타이머·배터리 계기에 같은 전력망의 기계를 맡기거나 뺀다.
+func request_control_targets(player: Node, piece: Node, ids: Array, on: bool) -> bool:
+	var m := _machine_ok(player, piece)
+	return m != null and PowerControl.set_targets(_factory().sim, m, ids, on)
+
+
+## 타이머의 시각, 배터리 계기의 양을 정한다(turns_on이면 켜는 쪽).
+func request_control_mark(player: Node, piece: Node, turns_on: bool, value: int) -> bool:
+	var m := _machine_ok(player, piece)
+	if m == null or not PowerControl.set_mark(m, turns_on, value):
 		return false
-	var l: FactorySim.Link = _factory().sim.links.get(link_id)
-	return l != null and l.from_id == m.id and _factory().sim.set_filter(l, item)
+	Sfx.play("timer_dial", piece.global_position + Vector3.UP)
+	return true
+
+
+## 전력 분배기로 기계가 전기를 받는 순위(1~3)를 정한다.
+func request_power_rank(player: Node, piece: Node, ids: Array, rank: int) -> bool:
+	var m := _machine_ok(player, piece)
+	return m != null and PowerControl.set_rank(_factory().sim, m, ids, rank)
+
+
+## 전력 분배기의 순위 하나를 통째로 끄거나 다시 켠다.
+func request_power_row(player: Node, piece: Node, row: int) -> bool:
+	var m := _machine_ok(player, piece)
+	if m == null or not m.def.has("splitter") or row < 1 or row > PowerControl.RANKS:
+		return false
+	var opened: bool = m.closed_rows.erase(row)
+	if not opened:
+		m.closed_rows[row] = true
+	_factory().touch_looks()
+	Sfx.play("switch_on" if opened else "switch_off", piece.global_position + Vector3.UP)
+	return true
 
 
 func request_machine_toggle(player: Node, piece: Node) -> bool:
@@ -1925,6 +1969,9 @@ func request_machine_toggle(player: Node, piece: Node) -> bool:
 	if m == null:
 		return false
 	m.enabled = not m.enabled
+	if m.def.has("control") or m.def.has("splitter"):
+		_factory().touch_looks()
+		Sfx.play("switch_on" if m.enabled else "switch_off", piece.global_position + Vector3.UP)
 	EventBus.notification.emit("%s %s" % [MachineDB.machine_name(m.type), L.t("켬") if m.enabled else L.t("끔")])
 	return true
 

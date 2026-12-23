@@ -77,7 +77,7 @@ func update(fs: FactorySystem, delta: float) -> void:
 
 
 func _sense(m: FactorySim.Machine, zombies: Array[Zombie], dt: float) -> void:
-	if not m.enabled or m.power < float(m.def.get("min_power", 0.5)):
+	if not m.on or m.power < float(m.def.get("min_power", 0.5)):
 		_seen.erase(m.id)
 		_found.erase(m.id)
 		return
@@ -110,7 +110,7 @@ func _apply(sim: FactorySim) -> void:
 	for m: FactorySim.Machine in sim.machines.values():
 		if m.def.has("sensor"):
 			m.wanted = _seen.has(m.id)
-			if m.enabled:
+			if m.on:
 				var net := sim.network_of(m)
 				if net != null:
 					nets[net.id] = bool(nets.get(net.id, false)) or m.wanted

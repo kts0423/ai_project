@@ -123,7 +123,7 @@ func set_recipe(q: StructurePiece, id: String) -> void:
 	while sim_of(q).recipe != id and n < 80:
 		if await panel_do("recipe", id):
 			break
-		var i: int = hud._mach_actions.find_custom(func(a: Dictionary) -> bool: return a["kind"] in ["recipe", "pick_recipe"])
+		var i: int = hud._mach_actions.find_custom(func(a: Dictionary) -> bool: return a["kind"] == "recipe" or a.get("sub", "") == "recipes")
 		if i < 0:
 			break
 		await pick_row(hud._mach_list, func(j: int) -> bool: return j == i)
@@ -1279,7 +1279,7 @@ func try_walk() -> void:
 func try_recipes() -> void:
 	if await open_at(machines("assembler")[0]):
 		await shot("recipes_before")
-		var i: int = hud._mach_actions.find_custom(func(a: Dictionary) -> bool: return a["kind"] == "pick_recipe")
+		var i: int = hud._mach_actions.find_custom(func(a: Dictionary) -> bool: return a.get("sub", "") == "recipes")
 		await pick_row(hud._mach_list, func(j: int) -> bool: return j == i)
 		await wait(6)
 		await shot("recipes_open")

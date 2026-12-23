@@ -124,6 +124,24 @@ func _do_outer() -> PackedStringArray:
 	return []
 
 
+func _do_control() -> PackedStringArray:
+	var bs := get_tree().get_first_node_in_group("building_system") as BuildingSystem
+	var fs := get_tree().get_first_node_in_group("factory_system") as FactorySystem
+	var ids: Array[int] = []
+	for type_id: String in ControlLook.BODY:
+		ids.append(bs.place(type_id, Transform3D(Basis(Vector3.UP, PI), _front(2 + ids.size())), 1.0, "", 0, true).piece_id)
+		await _frame(type_id)
+	var light := bs.place("light", Transform3D(Basis(), _front(6)), 1.0, "", 0, true)
+	for id in ids:  # 등이 켜진 모습
+		PowerControl.set_targets(fs.sim, fs.sim.get_machine(id), [light.piece_id], true)
+	for i in 40:
+		await get_tree().physics_frame
+	for id in ids:  # 재질이 바뀐 등을 처음 보는 것으로 다시 적는다
+		for g in bs.get_piece(id).power_look.find_children("*", "GeometryInstance3D", true, false):
+			_seen.erase(g.get_instance_id())
+	return ["control"]
+
+
 func _do_flash() -> PackedStringArray:
 	world.get_node("Player").flashlight.switch(true)
 	return ["flashlight"]

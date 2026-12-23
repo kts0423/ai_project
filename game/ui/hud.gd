@@ -99,7 +99,7 @@ var _shop: Node3D
 var _zone_label: Label
 var _mach_actions: Array = []
 var _mach_refresh := 0.0
-var _picking := false  # 기계 창에서 제작법 목록을 연 상태
+var _sub := ""  # 기계 창에서 연 목록(제작법, 맡길 기계 …). 첫 화면이면 ""
 var _objective_refresh := 0.0
 var _mach_opened_frame := -1
 const BOSS_BAR_DISTANCE := 60.0
@@ -837,7 +837,7 @@ func open_machine(piece: Node) -> void:
 	_close_shop()
 	_close_settler()
 	_mach_piece = piece
-	_picking = false
+	_sub = ""
 	machine_open = true
 	_place(_mach_panel, Vector2(0.5, 0.5), MACHINE_RECT)
 	Sfx.play_ui("ui_click")
@@ -1004,12 +1004,12 @@ func refresh_machine() -> void:
 	var info := fs.panel_info(_mach_piece.piece_id, p.inventory if p != null else null, p.tech if p != null else null)
 	_mach_title.text = L.t("%s  (내구도 %d/%d)") % [info.get("title", ""), roundi(_mach_piece.hp), roundi(_mach_piece.max_hp())]
 	_mach_info.text = L.wrap_words(_mach_info, "\n".join(info.get("lines", PackedStringArray())), MACHINE_WIDTH - 24.0)
+	_mach_info.visible = _sub in ["", "recipes", "ranks", "ranks/each"]  # 고르는 목록은 넓게 보여 준다
 	var sel := _mach_list.get_selected_items()
 	var keep := sel[0] if not sel.is_empty() else -1
 	_mach_actions = info.get("actions", [])
-	if _picking:
-		_mach_actions = [{"label": L.t("◂ 돌아가기"), "kind": "pick_back"}]
-		_mach_actions.append_array(fs.recipe_actions(_mach_piece.piece_id, p.inventory if p != null else null, p.tech if p != null else null))
+	if not _sub.is_empty():
+		_mach_actions = fs.sub_actions(_mach_piece.piece_id, _sub, p.inventory if p != null else null, p.tech if p != null else null)
 	_mach_list.clear()
 	for a: Dictionary in _mach_actions:
 		_mach_list.add_item(str(a["label"]), ItemDB.get_icon(str(a.get("item", ""))) if a.has("item") else null)
@@ -1110,13 +1110,23 @@ func _on_machine_action(index: int) -> void:
 			GameCommands.request_machine_take(p, _mach_piece, str(a["item"]))
 		"recipe":
 			GameCommands.request_machine_recipe(p, _mach_piece, str(a["recipe"]))
-			_show_picking(false)
-		"pick_recipe":
-			_show_picking(true)
-		"pick_back":
-			_show_picking(false)
-		"filter":
-			GameCommands.request_sorter_filter(p, _mach_piece, int(a["link"]), str(a["filter"]))
+			_show_sub("")
+		"sub":
+			_show_sub(str(a["sub"]))
+		"pick":
+			GameCommands.request_sorter_pick(p, _mach_piece, int(a["link"]), str(a["pick"]), bool(a["on"]))
+		"limit":
+			if GameCommands.request_sorter_limit(p, _mach_piece, int(a["link"]), str(a["pick"]), int(a["least"]), int(a["most"])):
+				_show_sub(_sub.get_slice("/", 0))
+		"target":
+			GameCommands.request_control_targets(p, _mach_piece, a["ids"], bool(a["on"]))
+		"mark":
+			if GameCommands.request_control_mark(p, _mach_piece, bool(a["turns_on"]), int(a["value"])):
+				_show_sub("")
+		"rank":
+			GameCommands.request_power_rank(p, _mach_piece, a["ids"], int(a["rank"]))
+		"row":
+			GameCommands.request_power_row(p, _mach_piece, int(a["row"]))
 		"toggle":
 			GameCommands.request_machine_toggle(p, _mach_piece)
 		"service":
@@ -1128,8 +1138,8 @@ func _on_machine_action(index: int) -> void:
 	refresh_machine()
 
 
-func _show_picking(on: bool) -> void:
-	_picking = on
+func _show_sub(key: String) -> void:
+	_sub = key
 	_mach_list.deselect_all()
 	_mach_list.get_v_scroll_bar().value = 0.0
 

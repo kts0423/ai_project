@@ -54,6 +54,10 @@
 		"grid_box": {"class": "machine", "base_hp": 260, "cost": {"machine": {"copper_wire": 4, "metal_plate": 6, "scrap_metal": 6}}},
 		"battery": {"class": "machine", "base_hp": 200, "cost": {"machine": {"metal_plate": 5, "sulfur": 10, "scrap_metal": 4}}},
 		"light": {"class": "machine", "base_hp": 60, "cost": {"machine": {"scrap_metal": 3}}},
+		"power_switch": {"class": "machine", "base_hp": 100, "cost": {"machine": {"scrap_metal": 4, "metal_plate": 1}}},
+		"power_timer": {"class": "machine", "base_hp": 100, "cost": {"machine": {"scrap_metal": 6, "metal_plate": 2}}},
+		"battery_gauge": {"class": "machine", "base_hp": 100, "cost": {"machine": {"scrap_metal": 6, "metal_plate": 2}}},
+		"power_splitter": {"class": "machine", "base_hp": 180, "cost": {"machine": {"scrap_metal": 10, "metal_plate": 5}}},
 		"door_opener": {"class": "machine", "base_hp": 120, "cost": {"machine": {"metal_plate": 3, "scrap_metal": 6}}},
 		"power_pole": {"class": "machine", "base_hp": 150, "cost": {"machine": {"wood": 6, "scrap_metal": 2}}},
 		"drill": {"class": "machine", "base_hp": 400, "cost": {"machine": {"scrap_metal": 15, "wood": 10}}},
@@ -96,5 +100,5 @@
 	"menu": ["foundation", "foundation_tri", "foundation_steps", "ramp", "pier", "wall", "doorway", "window", "wall_frame", "garage_frame", "wall_half", "wall_low", "floor", "floor_tri", "floor_frame", "floor_tri_frame", "roof", "roof_tri", "stairs", "stairs_l", "stairs_u", "stairs_spiral", "door", "double_door", "garage_door", "ladder_hatch", "spikes"],
 	"outer_menu": ["outer_wall", "outer_gate", "wire_top", "sign_post", "sign_large", "sign_wall", "sign_hanging", "frame_small", "frame_large"],
 	"home_menu": ["workbench", "campfire", "furnace", "storage", "storage_big", "caretaker", "bed", "tent", "outpost_flag", "rain_collector", "garden", "stove", "chair", "table", "rug", "shelf", "planter", "lantern", "sofa", "fireplace"],
-	"machine_menu": ["workbench", "campfire", "furnace", "storage", "storage_big", "caretaker", "service_bay", "tent", "outpost_flag", "generator", "solar_panel", "wind_turbine", "grid_box", "battery", "power_pole", "light", "door_opener", "drill", "ore_drill", "logger", "smelter", "assembler", "conveyor", "sorter", "turret", "electric_fence", "sensor", "alarm", "radio", "rain_collector", "pump", "purifier", "stove", "garden", "bed", "chair", "table", "rug", "shelf", "planter", "lantern", "sofa", "fireplace"]
+	"machine_menu": ["workbench", "campfire", "furnace", "storage", "storage_big", "caretaker", "service_bay", "tent", "outpost_flag", "generator", "solar_panel", "wind_turbine", "grid_box", "battery", "power_pole", "power_switch", "power_timer", "battery_gauge", "power_splitter", "light", "door_opener", "drill", "ore_drill", "logger", "smelter", "assembler", "conveyor", "sorter", "turret", "electric_fence", "sensor", "alarm", "radio", "rain_collector", "pump", "purifier", "stove", "garden", "bed", "chair", "table", "rug", "shelf", "planter", "lantern", "sofa", "fireplace"]
 }

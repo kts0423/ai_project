@@ -18,7 +18,8 @@ const STATUS_TEXT := {
 	"no_tree": "가까운 나무 없음", "no_river": "가까운 강 없음", "no_ore": "가까운 광맥 없음",
 	"no_road": "가까운 도로 없음", "no_grid": "전기 안 들어옴",
 	"repairing": "고치는 중", "no_material": "재료 부족", "waiting_calm": "공격이 멎기를 기다림",
-	"growing": "자라는 중", "thirsty": "물 부족", "no_seed": "씨감자 없음", "": "",
+	"cut": "장치가 꺼 둠", "feeding": "켜 둠", "holding": "꺼 둠", "no_targets": "맡긴 기계 없음", "no_battery": "배터리 없음",
+	"sharing": "순서대로 나눔", "short": "모자라서 뒤 순위를 줄임", "growing": "자라는 중", "thirsty": "물 부족", "no_seed": "씨감자 없음", "": "",
 }
 
 
@@ -27,7 +28,28 @@ class Machine:
 	var type := ""
 	var def: Dictionary = {}
 	var pos := Vector3.ZERO
-	var enabled := true
+	## 사람이 켜 두었는가. 실제로 도는지는 on(장치가 꺼 두었으면 enabled여도 멈춘다)
+	var enabled := true:
+		set(v):
+			enabled = v
+			on = v and not cut
+	## 스위치·타이머·계기·분배기가 꺼 두었는가(PowerControl이 매번 다시 정함)
+	var cut := false:
+		set(v):
+			cut = v
+			on = enabled and not v
+	var on := true  # 읽는 곳이 훨씬 많아 바뀔 때 적어 둔다
+	## 계기가 켠 발전기: 배터리까지 채운다
+	var topped := false
+	## 전력 분배기가 있을 때 전기를 받는 순서 1~3
+	var rank := PowerControl.DEFAULT_RANK
+	## 조절 장치: 맡은 기계 id -> true, 켜는·끄는 때(시각 또는 %), 지금 켜 두는 중인가
+	var targets: Dictionary = {}
+	var mark_on := 0
+	var mark_off := 0
+	var feeding := false
+	## 전력 분배기: 통째로 꺼 둔 순위 -> true
+	var closed_rows: Dictionary = {}
 	## 들어온 재료(보관함은 내용물 전체)
 	var inputs: Dictionary = {}
 	## 만들어진 것
@@ -60,6 +82,8 @@ class Machine:
 	## 자원 분류기: 지나간 적 있는 아이템(고를 목록), 나가는 컨베이어가 맡은 아이템
 	var seen: Dictionary = {}
 	var filters: Dictionary = {}
+	## 자원 분류기: 최대를 정해 둔 아이템 -> true(맡은 곳이 다 차면 나머지 쪽으로 흘린다)
+	var limited: Dictionary = {}
 	## 자원 분류기: 아이템 -> 마지막으로 가져간 컨베이어(같은 것을 맡은 곳끼리 번갈아 보냄)
 	var last_out: Dictionary = {}
 	## 기지 관리함: 재료별로 아직 빼지 않은 소수 몫
@@ -75,8 +99,10 @@ class Link:
 	var from_id := 0
 	var to_id := 0
 	var length := 1.0
-	## 자원 분류기에서 나갈 때 맡은 아이템("" = 다른 컨베이어가 맡지 않은 나머지 모두)
-	var filter := ""
+	## 자원 분류기에서 나갈 때 맡은 아이템 -> [최소, 최대](최대 0 = 제한 없음). 비었으면 다른 컨베이어가 맡지 않은 나머지 모두
+	var picks: Dictionary = {}
+	## 도착한 곳이 최대까지 차서, 최소로 줄 때까지 보내지 않는 아이템 -> true
+	var held: Dictionary = {}
 	## [[아이템, 출발점부터 거리], ...] 0번이 도착에 가장 가깝다
 	var items: Array = []
 
@@ -91,17 +117,30 @@ class Network:
 	var stored := 0.0
 	var capacity := 0.0
 	var flow := 0.0
+	var batteries: Array[int] = []
+	var controls: Array[Machine] = []
+	var splitters: Array[Machine] = []
+	## 켜진 분배기가 있어 순위대로 나누는가. 아래 두 값은 그때만 맞다
+	var ranked := false
+	var rank_demand := PackedFloat32Array([0, 0, 0])
+	var rank_share := PackedFloat32Array([1, 1, 1])
 
 
 var machines: Dictionary = {}  # id -> Machine
 var links: Dictionary = {}  # id -> Link
 var networks: Array = []  # Network
+## 조절 장치나 분배기가 있는 전력망만(대부분은 없다)
+var ruled: Array[Network] = []
 ## 전선으로 그릴 연결 [a_id, b_id]
 var power_edges: Array = []
 var next_link_id := 1
 var speed := 1.5
 var spacing := 0.5
 var _topology_dirty := true
+## 지금 시각(0~24, 타이머). FactorySystem이 적는다.
+var hour := 12.0
+## 지난번에 장치가 손댄 기계(다음 계산 때 먼저 되돌린다)
+var cut_ids: Array[int] = []
 
 
 func _init() -> void:
@@ -121,6 +160,9 @@ func add_machine(id: int, type: String, pos: Vector3) -> Machine:
 		m.site = 0.0
 	var rs := MachineDB.recipes_for(type)
 	m.recipe = rs[0] if not rs.is_empty() else ""
+	if m.def.has("control"):
+		m.mark_on = int(m.def["control"].get("on", 0))
+		m.mark_off = int(m.def["control"].get("off", 0))
 	machines[id] = m
 	_topology_dirty = true
 	return m
@@ -189,7 +231,7 @@ static func yield_of(m: Machine) -> Dictionary:
 
 
 func is_power_node(m: Machine) -> bool:
-	return m.def.has("power_in") or m.def.has("power_out") or m.def.has("link_range") or m.def.has("battery")
+	return m.def.has("power_in") or m.def.has("power_out") or m.def.has("link_range") or m.def.has("battery") or m.def.has("control") or m.def.has("splitter")
 
 
 ## 컨베이어로 꺼내 갈 수 있는 기계(채굴기·제작기·보관함).
@@ -390,12 +432,26 @@ func remove_link(id: int) -> Dictionary:
 	return out
 
 
-## 자원 분류기에서 나가는 컨베이어가 맡을 아이템을 정한다("" = 나머지 모두).
-func set_filter(l: Link, item: String) -> bool:
+## 자원 분류기에서 나가는 컨베이어에 아이템을 맡기거나 뺀다. item이 ""이면 모두 빼서 나머지를 보내게 한다.
+func set_pick(l: Link, item: String, on := true) -> bool:
 	var src: Machine = machines.get(l.from_id)
 	if src == null or not src.def.has("sorter") or not (item.is_empty() or ItemDB.has_item(item)):
 		return false
-	l.filter = item
+	if item.is_empty():
+		l.picks.clear()
+	elif not on:
+		l.picks.erase(item)
+	elif not l.picks.has(item):
+		l.picks[item] = [0, 0]
+	_update_filters(l.from_id)
+	return true
+
+
+## 맡은 아이템을 도착한 곳에 most개까지만 채우고, least개로 줄면 다시 채운다(most 0 = 제한 없음).
+func set_limit(l: Link, item: String, least: int, most: int) -> bool:
+	if not l.picks.has(item) or most < 0 or least < 0 or (least >= most and most > 0):
+		return false
+	l.picks[item] = [least if most > 0 else 0, most]
 	_update_filters(l.from_id)
 	return true
 
@@ -405,9 +461,17 @@ func _update_filters(from_id: int) -> void:
 	if src == null or not src.def.has("sorter"):
 		return
 	src.filters = {}
+	src.limited = {}
 	for l: Link in links.values():
-		if l.from_id == from_id and not l.filter.is_empty():
-			src.filters[l.filter] = true
+		if l.from_id != from_id:
+			continue
+		for item: String in l.picks:
+			src.filters[item] = true
+			if int(l.picks[item][1]) > 0:
+				src.limited[item] = true
+		for item: String in l.held.keys():
+			if not l.picks.has(item) or int(l.picks[item][1]) <= 0:
+				l.held.erase(item)
 
 
 ## 분류기에서 이 컨베이어로 고를 수 있는 것: 지나간 적 있거나 들어 있거나 이미 맡긴 아이템.
@@ -429,11 +493,15 @@ func mark_topology_dirty() -> void:
 ## 전력 연결: 두 기계 사이 거리가 둘 중 긴 연결 거리 이하이면 이어진다(전선주 12m, 기계끼리 3.5m).
 func rebuild_networks() -> void:
 	networks.clear()
+	ruled.clear()
 	power_edges.clear()
 	var ids: Array[int] = []
 	for id: int in machines:
 		var m: Machine = machines[id]
 		m.network = -1
+		for t: int in m.targets.keys():
+			if not machines.has(t):
+				m.targets.erase(t)
 		if is_power_node(m):
 			ids.append(id)
 	ids.sort()
@@ -485,7 +553,18 @@ func rebuild_networks() -> void:
 			by_root[root] = net_new
 		var net: Network = by_root[root]
 		net.members.append(id)
-		machines[id].network = net.id
+		var member: Machine = machines[id]
+		member.network = net.id
+		if member.def.has("battery"):
+			net.batteries.append(id)
+		elif member.def.has("control"):
+			net.controls.append(member)
+			if not ruled.has(net):
+				ruled.append(net)
+		elif member.def.has("splitter"):
+			net.splitters.append(member)
+			if not ruled.has(net):
+				ruled.append(net)
 	_topology_dirty = false
 
 
@@ -510,9 +589,14 @@ func tick(dt: float, solar := 1.0, rain := 0.0, wind := 0.0) -> void:
 		return
 	if _topology_dirty:
 		rebuild_networks()
+	if not ruled.is_empty() or not cut_ids.is_empty():
+		PowerControl.update(self)
 	_update_power(dt, solar, wind)
 	for m: Machine in machines.values():
 		_run_machine(m, dt, solar, rain)
+	for id in cut_ids:
+		if machines[id].cut and machines[id].enabled:
+			machines[id].status = "cut"
 	for l: Link in links.values():
 		_run_link(l, dt)
 
@@ -525,7 +609,7 @@ func _has_fuel(m: Machine) -> bool:
 
 
 func _wants_power(m: Machine) -> bool:
-	if not m.enabled or float(m.def.get("power_in", 0.0)) <= 0.0:
+	if not m.on or float(m.def.get("power_in", 0.0)) <= 0.0:
 		return false
 	if m.def.has("light") or m.def.has("fence") or m.def.has("alarm"):
 		return m.wanted
@@ -554,35 +638,55 @@ func free_output(m: Machine, solar: float, wind: float) -> float:
 	return out
 
 
-## 전기를 쓰는 순서: 햇빛·바람 → 배터리 → 연료. 햇빛·바람이 남으면 배터리에 모은다(연료를 태워 충전하지는 않는다).
+## 전기를 쓰는 순서: 햇빛·바람 → 계기가 켠 발전기 → 배터리 → 그 밖의 연료.
+## 배터리에는 햇빛·바람과 계기가 켠 발전기의 남는 몫만 모은다. 모자라면 고르게 줄이고, 분배기가 있으면 앞 순위부터 채운다.
 func _update_power(dt: float, solar: float, wind: float) -> void:
 	for net: Network in networks:
 		var free_supply := 0.0
+		var topped_supply := 0.0
 		var fuel_supply := 0.0
 		var battery_supply := 0.0
 		var demand := 0.0
 		var batteries: Array[Machine] = []
 		net.capacity = 0.0
 		net.stored = 0.0
+		var ranked := net.ranked
+		if ranked:
+			net.rank_demand.fill(0.0)
 		for id in net.members:
 			var m: Machine = machines[id]
-			if not m.enabled:
+			if not m.on:
 				continue
 			if m.def.has("battery"):
 				batteries.append(m)
 				battery_supply += _discharge_room(m, dt)
 			elif m.def.has("fuel"):
 				if m.fuel_left > 0.0 or _has_fuel(m):
-					fuel_supply += float(m.def.get("power_out", 0.0))
+					if m.topped:
+						topped_supply += float(m.def.get("power_out", 0.0))
+					else:
+						fuel_supply += float(m.def.get("power_out", 0.0))
 			else:
 				free_supply += free_output(m, solar, wind)
 			if _wants_power(m):
-				demand += float(m.def["power_in"])
-		net.supply = free_supply + battery_supply + fuel_supply
+				var need := float(m.def["power_in"])
+				demand += need
+				if ranked:
+					net.rank_demand[m.rank - 1] += need
+		var steady := free_supply + topped_supply
+		net.supply = steady + battery_supply + fuel_supply
 		net.demand = demand
 		net.satisfaction = 1.0 if demand <= 0.0 else clampf(net.supply / demand, 0.0, 1.0)
-		var from_battery := clampf(demand - free_supply, 0.0, battery_supply)
-		net.flow = _charge(batteries, maxf(0.0, free_supply - demand), dt) - from_battery
+		var share := net.satisfaction if net.supply > 0.0 else 0.0
+		if ranked:
+			var left := net.supply
+			for r in PowerControl.RANKS:
+				var want := net.rank_demand[r]
+				net.rank_share[r] = clampf(left / want, 0.0, 1.0) if want > 0.0 else (1.0 if left > 0.0 else 0.0)
+				left = maxf(0.0, left - want)
+		var from_battery := clampf(demand - steady, 0.0, battery_supply)
+		var stored := _charge(batteries, maxf(0.0, steady - demand), dt)
+		net.flow = stored - from_battery
 		for b in batteries:
 			var give := _discharge_room(b, dt) * from_battery / battery_supply if from_battery > 0.0 else 0.0
 			b.charge = maxf(0.0, b.charge - give * dt)
@@ -590,23 +694,27 @@ func _update_power(dt: float, solar: float, wind: float) -> void:
 			net.capacity += float(b.def["battery"]["capacity"])
 			if give > 0.0:
 				b.status = "discharging"
+		var topped_load := clampf((demand + stored - free_supply) / topped_supply, 0.0, 1.0) if topped_supply > 0.0 else 0.0
 		var fuel_load := 0.0
 		if fuel_supply > 0.0:
-			fuel_load = clampf((demand - free_supply - from_battery) / fuel_supply, 0.0, 1.0)
+			fuel_load = clampf((demand - steady - from_battery) / fuel_supply, 0.0, 1.0)
 		for id in net.members:
 			var m: Machine = machines[id]
 			if float(m.def.get("power_in", 0.0)) > 0.0:
-				m.power = 0.0 if net.supply <= 0.0 else net.satisfaction
-			if m.def.has("fuel") and m.enabled:
-				_burn(m, dt * fuel_load)
-				m.status = "no_fuel" if (m.fuel_left <= 0.0 and not _has_fuel(m)) else ("working" if fuel_load > 0.0 else "idle")
+				m.power = 0.0 if m.cut else (net.rank_share[m.rank - 1] if ranked else share)
+			if m.def.has("fuel") and m.on:
+				var load_now := topped_load if m.topped else fuel_load
+				_burn(m, dt * load_now)
+				m.status = "no_fuel" if (m.fuel_left <= 0.0 and not _has_fuel(m)) else ("working" if load_now > 0.0 else "idle")
 			elif bool(m.def.get("solar", false)):
-				m.status = "off" if not m.enabled else ("working" if solar > 0.01 else "night")
+				m.status = "off" if not m.on else ("working" if solar > 0.01 else "night")
 			elif bool(m.def.get("wind", false)):
-				m.status = "off" if not m.enabled else ("working" if wind * m.site > 0.05 else "calm")
+				m.status = "off" if not m.on else ("working" if wind * m.site > 0.05 else "calm")
 			elif m.def.has("grid"):
-				m.status = "off" if not m.enabled else ("no_road" if m.site <= 0.0 else ("working" if grid_on else "no_grid"))
-			elif m.def.has("fuel") or (m.def.has("battery") and not m.enabled):
+				m.status = "off" if not m.on else ("no_road" if m.site <= 0.0 else ("working" if grid_on else "no_grid"))
+			elif m.def.has("splitter"):
+				m.status = "off" if not m.on else ("short" if net.satisfaction < 0.999 else "sharing")
+			elif m.def.has("fuel") or (m.def.has("battery") and not m.on):
 				m.status = "off"
 
 
@@ -690,16 +798,16 @@ func is_burner(m: Machine) -> bool:
 
 ## 지금 불이 붙어 있는가(모닥불의 온기·불빛).
 func is_burning(m: Machine) -> bool:
-	return is_burner(m) and m.enabled and m.fuel_left > 0.0
+	return is_burner(m) and m.on and m.fuel_left > 0.0
 
 
 ## 모닥불: 켜져 있고 연료가 있으면 계속 탄다(조리하지 않아도). 타는 동안만 조리가 진행된다.
 func _run_burner(m: Machine, dt: float) -> void:
-	if m.enabled:
+	if m.on:
 		_burn(m, dt)
-	m.power = 1.0 if (m.enabled and m.fuel_left > 0.0) else 0.0
+	m.power = 1.0 if (m.on and m.fuel_left > 0.0) else 0.0
 	_run_crafter(m, dt)
-	if m.enabled and m.power <= 0.0 and m.status in ["no_power", "no_input"]:
+	if m.on and m.power <= 0.0 and m.status in ["no_power", "no_input"]:
 		m.status = "no_fuel"
 
 
@@ -715,7 +823,7 @@ func _run_machine(m: Machine, dt: float, _solar: float, rain := 0.0) -> void:
 	elif m.def.has("station"):
 		_run_crafter(m, dt)
 	elif m.def.has("ammo"):
-		if not m.enabled:
+		if not m.on:
 			m.status = "off"
 		elif int(m.inputs.get(str(m.def["ammo"]), 0)) <= 0:
 			m.status = "no_ammo"
@@ -724,19 +832,19 @@ func _run_machine(m: Machine, dt: float, _solar: float, rain := 0.0) -> void:
 		else:
 			m.status = "ready"
 	elif m.def.has("sorter"):
-		m.status = "off" if not m.enabled else _power_status(m)
+		m.status = "off" if not m.on else _power_status(m)
 	elif m.def.has("sensor"):
 		m.status = _guard_status(m, "detected" if m.wanted else "watching")
 	elif m.def.has("fence"):
-		m.status = _guard_status(m, "live") if m.wanted or not m.enabled else "armed"
+		m.status = _guard_status(m, "live") if m.wanted or not m.on else "armed"
 	elif m.def.has("alarm"):
-		m.status = _guard_status(m, "ringing") if m.wanted or not m.enabled else ("armed" if m.linked else "no_sensor")
+		m.status = _guard_status(m, "ringing") if m.wanted or not m.on else ("armed" if m.linked else "no_sensor")
 	elif m.def.has("light"):
 		if not m.def.has("power_in"):  # 촛불
 			m.power = 1.0
-		m.status = "off" if not m.enabled else ("standby" if not m.wanted else _power_status(m))
+		m.status = "off" if not m.on else ("standby" if not m.wanted else _power_status(m))
 	elif m.def.has("door_opener"):
-		if not m.enabled:
+		if not m.on:
 			m.status = "off"
 		elif m.power < float(m.def.get("min_power", 0.5)):
 			m.status = "no_power"
@@ -744,7 +852,7 @@ func _run_machine(m: Machine, dt: float, _solar: float, rain := 0.0) -> void:
 			m.status = "watching" if m.wanted else "no_door"
 	elif bool(m.def.get("radio", false)):
 		# 무전기: 전기가 min_power 이상이면 송수신 가능(구조 요청은 Endgame이 처리)
-		if not m.enabled:
+		if not m.on:
 			m.status = "off"
 		elif m.power <= 0.0:
 			m.status = "no_power"
@@ -770,7 +878,7 @@ func _run_collector(m: Machine, dt: float, rain: float) -> void:
 	var r: Dictionary = m.def["rain"]
 	var item := str(r.get("item", ""))
 	var cap := int(m.def.get("buffer", DEFAULT_BUFFER))
-	if not m.enabled:
+	if not m.on:
 		m.status = "off"
 	elif int(m.outputs.get(item, 0)) >= cap:
 		m.status = "output_full"
@@ -804,7 +912,7 @@ func _run_garden(m: Machine, dt: float, rain: float) -> void:
 	var water_max := float(g.get("water_max", 0.0))
 	if rain > 0.0 and not m.covered:
 		m.fuel_left = water_max
-	if not m.enabled:
+	if not m.on:
 		m.status = "off"
 		return
 	if not m.job:
@@ -844,13 +952,13 @@ func _power_status(m: Machine) -> String:
 
 
 func _guard_status(m: Machine, on: String) -> String:
-	if not m.enabled:
+	if not m.on:
 		return "off"
 	return on if m.power >= float(m.def.get("min_power", 0.5)) else "no_power"
 
 
 func _run_drill(m: Machine, dt: float) -> void:
-	if not m.enabled:
+	if not m.on:
 		m.status = "off"
 		return
 	if not _produce_room(m):
@@ -876,7 +984,7 @@ func _run_drill(m: Machine, dt: float) -> void:
 
 
 func _run_crafter(m: Machine, dt: float) -> void:
-	if not m.enabled:
+	if not m.on:
 		m.status = "off"
 		return
 	if not m.job:
@@ -924,7 +1032,9 @@ func _run_link(l: Link, dt: float) -> void:
 		else:
 			break
 	if l.items.is_empty() or float(l.items[-1][1]) >= spacing:
-		var item := _pick_offer(src, dst, l.filter)
+		if src.limited:
+			_update_held(l, dst)
+		var item := _pick_offer(src, dst, l)
 		if not item.is_empty() and src.def.has("sorter"):
 			if _other_turn(src, l, item):
 				item = ""
@@ -937,12 +1047,46 @@ func _run_link(l: Link, dt: float) -> void:
 			l.items.append([item, 0.0, w] if w > 0 else [item, 0.0])
 
 
+## 분류기에서 나가는 컨베이어: 도착한 곳에 든 것과 가는 길에 있는 것을 세어, 최대에 닿으면 멈추고 최소로 줄면 다시 보낸다.
+func _update_held(l: Link, dst: Machine) -> void:
+	for item: String in l.picks:
+		var most := int(l.picks[item][1])
+		if most <= 0:
+			continue
+		var n := int(dst.inputs.get(item, 0)) + int(dst.outputs.get(item, 0)) + _on_belt(l, item)
+		if n >= most:
+			l.held[item] = true
+		elif n <= int(l.picks[item][0]):
+			l.held.erase(item)
+
+
+static func _on_belt(l: Link, item: String) -> int:
+	var n := 0
+	for e: Array in l.items:
+		n += int(e[0] == item)
+	return n
+
+
+## 분류기에서 이 컨베이어가 지금 이 아이템을 보내는가. 맡은 곳이 모두 최대까지 찼으면 나머지 쪽이 가져간다.
+func _sends(src: Machine, l: Link, item: String) -> bool:
+	if not l.picks.is_empty():
+		return l.picks.has(item) and not l.held.has(item)
+	if not src.filters.has(item):
+		return true
+	if not src.limited.has(item):
+		return false
+	for o: Link in links.values():
+		if o.from_id == src.id and o.picks.has(item) and not o.held.has(item):
+			return false
+	return true
+
+
 ## 지난번에 이 컨베이어가 가져갔고, 같은 것을 맡은 다른 컨베이어가 지금 받을 수 있으면 양보한다.
 func _other_turn(src: Machine, l: Link, item: String) -> bool:
 	if int(src.last_out.get(item, 0)) != l.id:
 		return false
 	for o: Link in links.values():
-		if o.from_id != l.from_id or o.id == l.id or o.filter != l.filter:
+		if o.from_id != l.from_id or o.id == l.id or not _sends(src, o, item):
 			continue
 		if (o.items.is_empty() or float(o.items[-1][1]) >= spacing) and accepts(machines[o.to_id], item):
 			return true
@@ -950,17 +1094,21 @@ func _other_turn(src: Machine, l: Link, item: String) -> bool:
 
 
 ## 출발 기계에서 도착 기계가 받는 것 하나를 고른다(이름순, 결정적).
-func _pick_offer(src: Machine, dst: Machine, filter := "") -> String:
+## 분류기로 보낼 때는 분류기에 자리가 있는 것만 싣는다(갈 곳이 찬 물건이 컨베이어를 막아 다른 물건까지 세우지 않게).
+func _pick_offer(src: Machine, dst: Machine, l: Link) -> String:
 	var sorts := src.def.has("sorter")
-	if sorts and (not src.enabled or src.power <= 0.0):
+	if sorts and (not src.on or src.power <= 0.0):
 		return ""  # 전기가 없으면 분류기는 멈춘다
 	var offer := offer_of(src)
 	if offer.is_empty():
 		return ""
+	var to_sorter := dst.def.has("sorter")
 	var keys := offer.keys()
 	keys.sort()
 	for k: String in keys:
-		if sorts and (k != filter if not filter.is_empty() else src.filters.has(k)):
+		if sorts and not _sends(src, l, k):
+			continue
+		if to_sorter and room_for(dst, k) <= _on_belt(l, k):
 			continue
 		if int(offer[k]) > 0 and accepts(dst, k):
 			return k
@@ -993,6 +1141,7 @@ func machine_state(m: Machine) -> Dictionary:
 		"enabled": m.enabled, "inputs": m.inputs.duplicate(), "outputs": m.outputs.duplicate(),
 		"fuel_left": m.fuel_left, "progress": m.progress, "recipe": m.recipe, "job": m.job, "cycles": m.cycles,
 	}
+	PowerControl.save_to(m, d)
 	if m.def.has("battery"):
 		d["charge"] = snappedf(m.charge, 0.1)
 	if needs_site(m):
@@ -1019,6 +1168,7 @@ func apply_machine_state(m: Machine, d: Dictionary) -> void:
 	m.fuel_left = maxf(0.0, float(d.get("fuel_left", 0.0)))
 	m.progress = maxf(0.0, float(d.get("progress", 0.0)))
 	m.cycles = maxi(0, int(d.get("cycles", 0)))
+	PowerControl.load_from(m, d)
 	if m.def.has("battery"):
 		m.charge = clampf(float(d.get("charge", 0.0)), 0.0, float(m.def["battery"]["capacity"]))
 	if needs_site(m):
@@ -1077,9 +1227,24 @@ func link_state(l: Link) -> Dictionary:
 	for e: Array in l.items:
 		items.append([e[0], snappedf(float(e[1]), 0.001)] + ([int(e[2])] if e.size() > 2 else []))
 	var d := {"id": l.id, "from": l.from_id, "to": l.to_id, "items": items}
-	if not l.filter.is_empty():
-		d["filter"] = l.filter
+	if not l.picks.is_empty():
+		d["picks"] = l.picks.duplicate(true)
+	if not l.held.is_empty():
+		d["held"] = l.held.keys()
 	return d
+
+
+## 저장된 분류 설정을 되살린다. v0.83까지는 맡은 아이템 하나("filter")뿐이었다.
+func apply_link_picks(l: Link, d: Dictionary) -> void:
+	var picks: Variant = d.get("picks", {d["filter"]: [0, 0]} if not str(d.get("filter", "")).is_empty() else {})
+	if picks is Dictionary:
+		for item: Variant in picks:
+			if set_pick(l, str(item)) and picks[item] is Array and picks[item].size() == 2:
+				set_limit(l, str(item), int(picks[item][0]), int(picks[item][1]))
+	if d.get("held") is Array:
+		for item: Variant in d["held"]:
+			if l.picks.has(item) and int(l.picks[item][1]) > 0:
+				l.held[str(item)] = true
 
 
 ## 저장된 컨베이어 위 물건을 되살린다(없는 아이템·잘못된 위치는 버림).

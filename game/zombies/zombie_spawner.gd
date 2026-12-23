@@ -3,6 +3,7 @@
 class_name ZombieSpawner
 extends Node3D
 
+const PERCH := 1.0  # 땅에서 이보다 높은 곳은 내려오는 길이 있을 때만 생김
 const ZOMBIE_SCENE := preload("res://game/zombies/zombie.tscn")
 const PERSIST_KEY := "zombies"
 
@@ -174,12 +175,20 @@ func try_spawn_ring(center: Vector3, r_min: float, r_max: float, type := "") -> 
 			continue
 		if cm != null and SafeZone.covers(cm.gen, p):  # 거점 안에서는 생기지 않는다
 			continue
+		if cm != null and p.y > cm.gen.height(p.x, p.z) + PERCH and not _leads_to(map, p, center):  # 큰 트럭 위나 외딴 지붕에 갇혀 생기지 않는다
+			continue
 		if bs != null and bs.walled_in(p):  # 높은 담으로 둘러싼 마당 안에서는 생기지 않는다
 			continue
 		if type.is_empty() and cm != null and _on_islet(cm.gen, p):  # 떠도는 좀비는 앞바다의 작은 섬까지 오지 못한다(섬에 자리 잡은 좀비만 있다)
 			continue
 		return spawn(type if not type.is_empty() else ZombieDB.pick_weighted(_rng, WorldTime.is_night()), p + Vector3.UP * 0.05)
 	return null
+
+
+## p에서 center까지 걸어서 이어지는지.
+static func _leads_to(map: RID, p: Vector3, center: Vector3) -> bool:
+	var path := NavigationServer3D.map_get_path(map, p, center, true)
+	return not path.is_empty() and path[path.size() - 1].distance_to(center) < 3.0
 
 
 static func _on_islet(gen: TerrainGen, p: Vector3) -> bool:

@@ -750,6 +750,8 @@ func request_use_device(player: Node, dev: Node) -> bool:
 	var sys := FacilitySystem.find(get_tree())
 	if sys == null or dev.is_done():
 		return false
+	if DigWork.is_dig(sys.facility(dev.facility)):
+		return _use_dig(player, sys, dev)
 	if dev.kind == "tray":
 		return _take_yield(player, sys, dev)
 	if sys.power(dev.facility) != FacilitySystem.POWER_OFF:
@@ -857,6 +859,43 @@ func request_use_train(player: Node, part: Node) -> bool:
 	player.inventory.remove_item(sys.fuel_item(), n)
 	sys.fuel += n
 	Sfx.play("build_place", part.global_position + Vector3.UP)
+	return true
+
+
+## 거대 굴착기의 장치: 연료 넣기·광석 고르기·켜고 끄기·저장통에서 꺼내기.
+func _use_dig(player: Node, sys: FacilitySystem, dev: Node) -> bool:
+	var f := sys.facility(dev.facility)
+	var at: Vector3 = dev.global_position + Vector3.UP
+	match str(dev.kind):
+		"fueler":
+			var c: Dictionary = DigWork.cfg(f)["fuel"]
+			var item := str(c["item"])
+			var free := DigWork.room(sys, f)
+			var n := mini(mini(player.inventory.count_item(item), int(c["put"])), free)
+			if n <= 0:
+				EventBus.notification.emit(L.t("탱크가 가득 찼습니다") if free <= 0 else L.t("%s가 필요합니다") % ItemDB.get_display_name(item))
+				return false
+			player.inventory.remove_item(item, n)
+			DigWork.add_fuel(sys, f, n)
+			Sfx.play("build_place", at)
+		"picker":
+			EventBus.notification.emit(L.t("캘 광석: %s") % ItemDB.get_display_name(DigWork.pick_next(sys, f)))
+			Sfx.play("build_place", at)
+		"lever":
+			if not DigWork.toggle(sys, f):
+				return false
+			Sfx.play("siren" if DigWork.running(sys, f) else "build_place", at)
+		"bunker":
+			if DigWork.bin_count(sys, f) <= 0:
+				return false
+			var got := DigWork.take(sys, f, player.inventory)
+			if got.is_empty():
+				EventBus.notification.emit(L.t("인벤토리가 가득 찼습니다"))
+				return false
+			for k: String in got:
+				EventBus.item_picked_up.emit(k, got[k])
+		_: return false
+	EventBus.noise_emitted.emit(at, BUILD_NOISE)
 	return true
 
 

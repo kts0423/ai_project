@@ -10,6 +10,10 @@ const DATA_PATH := "res://data/facilities.json"
 const STEP := 20.0
 
 
+## "마른 땅" 시설이 서는 가장 약한 마름
+const DRY_MIN := 0.4
+
+
 ## 이 월드의 시설 전부. 종류마다 한 곳(자리가 없으면 조건을 늦춰 다시 찾는다).
 static func compute_all(g: TerrainGen, defs: Dictionary) -> Array:
 	var out: Array = []
@@ -17,20 +21,24 @@ static func compute_all(g: TerrainGen, defs: Dictionary) -> Array:
 		if kind.begins_with("_") or g.world_version < int(defs[kind]["since_world"]):
 			continue
 		var def: Dictionary = defs[kind]
-		for relax: float in [1.0, 1.5, 2.5]:
-			var spot := _find_spot(g, def, out, relax)
+		var spot := {}
+		for dry: bool in ([true, false] if def["place"].get("zone", "") == "dry" else [false]):  # 마른 땅에 자리가 없으면 어디든
+			for relax: float in [1.0, 1.5, 2.5]:
+				spot = _find_spot(g, def, out, relax, dry)
+				if not spot.is_empty():
+					break
 			if not spot.is_empty():
 				out.append(_facility(g, kind, def, spot))
 				break
 	return out
 
 
-static func _find_spot(g: TerrainGen, def: Dictionary, others: Array, relax: float) -> Dictionary:
+static func _find_spot(g: TerrainGen, def: Dictionary, others: Array, relax: float, dry := false) -> Dictionary:
 	var rn := g.roads as IslandRoads
 	var pc: Dictionary = def["place"]
 	var lhalf := Vector2(float(def["half"][0]), float(def["half"][1]))
 	var m := float(def["margin"])
-	var max_cut := float(pc["max_cut"]) * relax
+	var max_cut := float(pc["max_cut"]) * (minf(relax, 1.6) if dry else relax)
 	var max_grade := float(pc["max_grade"]) * relax
 	var near := float(pc["start_dist"][0]) / relax
 	var far := float(pc["start_dist"][1]) * relax * float(g.island.cfg["facility"][0])  # 큰 섬에서는 더 멀리까지
@@ -54,6 +62,8 @@ static func _find_spot(g: TerrainGen, def: Dictionary, others: Array, relax: flo
 					var center := p + nrm * front
 					var d := center.length()
 					if d < near or d > far:
+						continue
+					if h < g.island.sea + float(pc.get("min_level", 0.0)) or (dry and g.climate(center.x, center.y).y < DRY_MIN):
 						continue
 					var spot := {"road": road, "t": t, "center": center, "yaw": atan2(-nrm.x, -nrm.y), "pad_h": h, "side": side}
 					var cut := _ground_range(g, spot, lhalf + Vector2(m, m), h, max_cut)
@@ -164,6 +174,14 @@ static func _facility(g: TerrainGen, kind: String, def: Dictionary, spot: Dictio
 		_pad(f, f["id"] + "_pad", Vector2.ZERO, lhalf, m, float(def["falloff"])),
 		_pad(f, f["id"] + "_way", Vector2(0, (z0 + z1) * 0.5), Vector2(float(def["driveway"]), (z1 - z0) * 0.5), 0.8, 6.0),
 	]
+	var n := 0
+	for p: Dictionary in def.get("pits", []):  # 파낸 구덩이(뒤의 것이 앞의 것 안에 더 깊이)
+		n += 1
+		var r: Array = p["rect"]
+		var pit := _pad(f, "%s_pit%d" % [f["id"], n], Vector2(r[0] + r[2], r[1] + r[3]) * 0.5, Vector2(r[2] - r[0], r[3] - r[1]) * 0.5, 0.0, float(p["falloff"]))
+		pit["pad_h"] = float(f["pad_h"]) - float(p["depth"])
+		pit["ground"] = Color.from_string(str(p["ground"]), Color.GRAY)
+		f["sites"].append(pit)
 	if g.world_version >= int(MetroMap.cfg()["since_world"]):  # 정문 앞 지하철역 입구 자리
 		var at := MetroMap.stand_for(g, f)
 		var sh: Array = MetroMap.cfg()["station"]["half"]
@@ -216,6 +234,7 @@ const SIZES := {
 	"bank": Vector2(10.9, 11.4), "garage": Vector2(15.2, 12.2), "market_hall": Vector2(9.4, 7.9), "construction": Vector2(9.2, 7.7), "tower_crane": Vector2(2.3, 2.3),
 	"foundry": Vector2(14.4, 8.4), "blast_furnace": Vector2(11.6, 8.9), "warehouse": Vector2(13.4, 8.6), "silos": Vector2(14.2, 3.2), "tank_farm": Vector2(18.6, 7.8),
 	"container_yard": Vector2(15.6, 13.2), "rail_yard": Vector2(33.4, 3.6), "plant_office": Vector2(9.4, 6.6), "recycle_shed": Vector2(5.9, 4.4), "recycle_stand": Vector2(3.0, 2.2),
+	"excavator": Vector2(41.2, 42.4), "ore_hopper": Vector2(5.2, 4.2), "crusher": Vector2(17.0, 21.6), "haul_truck": Vector2(5.6, 3.2), "spoil_row": Vector2(9.2, 3.2), "mine_office": Vector2(13.6, 3.8),
 	"tower_a": Vector2(9.4, 11.3), "tower_b": Vector2(7.9, 9.8), "tower_c": Vector2(12.4, 8.3), "fountain": Vector2(7.4, 7.4), "bus_stop": Vector2(2.2, 1.0),
 }
 
@@ -253,7 +272,7 @@ static func chunk_parts(g: TerrainGen, cx: int, cz: int) -> Dictionary:
 			var size: Vector2 = SIZES[b["type"]]
 			if not mine and not bounds(f, Vector2.ONE * size.length(), at).intersects(rect.grow(NAV_EDGE)):
 				continue
-			var xf := to_chunk * Transform3D(Basis(Vector3.UP, deg_to_rad(float(b["yaw_deg"]))), Vector3(at.x, 0, at.y))
+			var xf := to_chunk * Transform3D(Basis(Vector3.UP, deg_to_rad(float(b["yaw_deg"]))), Vector3(at.x, stand_y(b), at.y))
 			var data := FacilityShapes.build_shared(b["type"], hash([f["seed"], i]), "%s_b%d_" % [f["id"], i], xf)
 			data["far"] = b.get("far", false)
 			if f["def"].get("safe", false):  # 거점 물건은 뒤지지 않는다
@@ -325,6 +344,11 @@ static func _add_near(to: PackedVector3Array, faces: PackedVector3Array, side: f
 		to.append(c)
 
 
+## 건물이 선 높이(시설 땅 기준). 구덩이 바닥에 선 굴착기처럼 "y"를 적은 것만 0이 아니다.
+static func stand_y(b: Dictionary) -> float:
+	return float(b.get("y", 0.0))
+
+
 ## 멀리서도 보이는 높은 건물("far": true)들 [{chunk, data, xform(월드)}]. 청크가 내려가 있을 때 먼 풍경이 대신 그린다.
 static func landmarks(g: TerrainGen) -> Array:
 	var out := []
@@ -335,7 +359,7 @@ static func landmarks(g: TerrainGen) -> Array:
 			if not b.get("far", false):
 				continue
 			var at := Vector2(b["pos"][0], b["pos"][1])
-			var xf := (f["xform"] as Transform3D) * Transform3D(Basis(Vector3.UP, deg_to_rad(float(b["yaw_deg"]))), Vector3(at.x, 0, at.y))
+			var xf := (f["xform"] as Transform3D) * Transform3D(Basis(Vector3.UP, deg_to_rad(float(b["yaw_deg"]))), Vector3(at.x, stand_y(b), at.y))
 			var data := FacilityShapes.build_shared(b["type"], hash([f["seed"], i]), "%s_b%d_" % [f["id"], i], xf)
 			for n: Dictionary in data["nodes"]:
 				n["facility"] = f["id"]

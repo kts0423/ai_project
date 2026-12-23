@@ -1186,6 +1186,44 @@ def fish_land():
 V72_SOUNDS = {"row_1": lambda: row(0), "row_2": lambda: row(1), "float_drop": float_drop, "fish_bite": fish_bite, "reel": reel, "line_snap": line_snap, "fish_land": fish_land}
 
 
+# --- 거대 굴착기(v0.88). 고정 시드 ---
+
+def excavator_engine():
+    """큰 디젤 기관 둘: 낮은 폭발음이 조금 어긋나 겹치고 과급기 휘파람이 얹힌다."""
+    g = np.random.default_rng(8801)
+    d = 4.0
+    t = t_axis(d)
+    out = np.zeros_like(t)
+    for rate, amp in ((11.0, 1.0), (11.75, 0.8)):
+        phase = (t * rate) % 1.0
+        out += amp * np.exp(-phase * 5.0) * np.sin(2 * np.pi * 42 * phase / rate * 3.0) * 1.2
+    n = g.standard_normal(len(t))
+    out += fft_filter(n, 25, 130) * 0.16 + fft_filter(n, 300, 1100) * 0.035
+    whine = np.sin(2 * np.pi * 940 * t + 2.0 * np.sin(2 * np.pi * 0.5 * t)) * 0.022
+    return make_loop(np.tanh(out * 1.4) + whine)
+
+
+def excavator_dig():
+    """버킷이 흙을 긁고 쏟는 소리: 1초쯤마다 철컹하고 자갈이 구른다."""
+    g = np.random.default_rng(8802)
+    d = 4.2
+    t = t_axis(d)
+    n = g.standard_normal(len(t))
+    out = fft_filter(n, 60, 420) * 0.16
+    for k in range(5):  # 버킷 다섯이 차례로 물린다
+        at = 0.05 + k * d / 5.0
+        q = np.clip(t - at, 0, None)
+        on = t >= at
+        scrape = fft_filter(g.standard_normal(len(t)), 180, 1500) * np.exp(-((q - 0.32) / 0.2) ** 2) * on
+        clank = sum(a * np.sin(2 * np.pi * f * q) * np.exp(-q * r) for f, a, r in ((86, 1.0, 14), (173, 0.6, 17), (412, 0.28, 24), (930, 0.12, 34))) * on
+        fall = fft_filter(g.standard_normal(len(t)), 700, 4200) * (g.random(len(t)) < 0.02) * np.exp(-((q - 0.6) / 0.22) ** 2) * on
+        out += scrape * 0.42 + clank * g.uniform(0.34, 0.46) + fft_filter(fall, 500, 5000) * 1.6
+    return make_loop(out)
+
+
+V88_LOOPS = {"excavator_engine": excavator_engine, "excavator_dig": excavator_dig}
+
+
 # --- 장소 소리(v0.77). 저마다 고정 시드를 써서 다른 소리와 상관없이 항상 같은 파일이 나온다. ---
 # 반복 소리는 크기를 RMS로 맞춘다: data/sfx.json의 dB만 보고 서로의 크기를 견줄 수 있게.
 
@@ -1507,6 +1545,10 @@ def main():
     if "--v77" in sys.argv:  # 장소 소리만 다시 만든다
         write_v77()
         return 0
+    if "--v88" in sys.argv:
+        for name, fn in V88_LOOPS.items():
+            write(name, fn(), peak=0.6, loop=True)
+        return 0
     os.makedirs(OUT, exist_ok=True)
     for name, fn in SOUNDS.items():
         write(name, fn())
@@ -1556,6 +1598,8 @@ def main():
         write(name, fn())
     for name, fn in V72_SOUNDS.items():
         write(name, fn())
+    for name, fn in V88_LOOPS.items():
+        write(name, fn(), peak=0.6, loop=True)
     write_v77()
     total = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT) if f.endswith(".wav"))
     print("wrote %d sounds, %.1f KB" % (len(SOUNDS) + len(LOOPS) + len(WEAPON_SOUNDS) + len(WEAPON2_SOUNDS) + len(SPECIAL_SOUNDS), total / 1024))

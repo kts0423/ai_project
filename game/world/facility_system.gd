@@ -3,6 +3,7 @@
 ## - 비상 발전기(군사시설): 수리 도구로 고쳐 시동을 걸면 정해진 시간 동안 사이렌이 울리며 좀비가 몰려온다. 버티면 무기고 셔터가 열린다(계속 열려 있음).
 ## - 발전소: 준비(연료·밸브)를 마치고 시동을 걸어 버티면 며칠 동안 돈다(run_days). 도는 동안 섬의 가로등이 모두 켜지고 전력 인입함이 전기를 낸다.
 ## - 산업단지: 원료를 넣고 송풍 밸브를 열어 고로를 돌리면 철판이 쏟아진다(yield). 대도시: 은행 금고에 드릴을 달아 버티면 문이 열린다.
+## - 노천 광산: 거대 굴착기는 정해진 시간 없이 연료가 있는 동안 돈다(DigWork).
 ## - 연구시설: 카드로 문을 열고(준비 "keep" = 다시 멈춰도 남음) 비상 전원을 켠 뒤, 시료를 넣고 배양을 버티면 백신이 나온다(yield).
 class_name FacilitySystem
 extends Node
@@ -116,7 +117,10 @@ func _physics_process(delta: float) -> void:
 		return
 	for f: Dictionary in gen.facilities():
 		if power(f["id"]) == POWER_STARTING:
-			_run_startup(f, player, delta)
+			if DigWork.is_dig(f):
+				DigWork.run(self, f, player, delta)
+			else:
+				_run_startup(f, player, delta)
 	_left -= delta
 	if _left > 0.0:
 		return
@@ -236,7 +240,7 @@ func power_cfg(f: Dictionary) -> Dictionary:
 
 ## 비상 발전기가 이 시설의 장치인가. 대도시 검문소의 발전기처럼 다른 장치(은행 드릴)로 도는 곳에서는 장식일 뿐이다.
 func runs_on_generator(id: String) -> bool:
-	var f := _facility(id)
+	var f := facility(id)
 	return not f.is_empty() and str(power_cfg(f).get("at", "generator")) == "generator" and (power_cfg(f).get("steps", []) as Array).is_empty()
 
 
@@ -245,8 +249,8 @@ func start_generator(id: String) -> bool:
 	var st := state_of(id)
 	if st["power"] != POWER_OFF:
 		return false
-	var f := _facility(id)
-	if f.is_empty():
+	var f := facility(id)
+	if f.is_empty() or DigWork.is_dig(f):
 		return false
 	st["power"] = POWER_STARTING
 	st["repaired"] = true
@@ -260,7 +264,7 @@ func start_generator(id: String) -> bool:
 
 ## 아직 안 한 준비 [{id, name, needs}].
 func missing_steps(id: String) -> Array:
-	var f := _facility(id)
+	var f := facility(id)
 	if f.is_empty():
 		return []
 	return (power_cfg(f).get("steps", []) as Array).filter(func(s: Dictionary) -> bool: return not has_step(id, s["id"]))
@@ -271,7 +275,7 @@ func has_step(id: String, step: String) -> bool:
 
 
 func _step_def(id: String, step: String) -> Dictionary:
-	var f := _facility(id)
+	var f := facility(id)
 	if not f.is_empty():
 		for s: Dictionary in power_cfg(f).get("steps", []):
 			if s["id"] == step:
@@ -290,7 +294,7 @@ func step_name(id: String, step: String) -> String:
 
 ## 조작대에 뜨는 글.
 func lever_text(id: String) -> String:
-	var f := _facility(id)
+	var f := facility(id)
 	return str(power_cfg(f)["texts"].get("lever", "")) if not f.is_empty() else ""
 
 
@@ -301,13 +305,13 @@ func yield_left(id: String) -> int:
 
 ## 결과물 아이템. 없는 시설이면 "".
 func yield_item(id: String) -> String:
-	var f := _facility(id)
+	var f := facility(id)
 	return str(power_cfg(f).get("yield", {}).get("item", "")) if not f.is_empty() else ""
 
 
 ## 결과물 통에 뜨는 글(%d = 남은 수).
 func yield_text(id: String) -> String:
-	var f := _facility(id)
+	var f := facility(id)
 	return str(power_cfg(f).get("yield", {}).get("text", "[E] 백신 꺼내기 (%d개)")) if not f.is_empty() else ""
 
 
@@ -360,7 +364,7 @@ func grid_days_left() -> float:
 	return 0.0
 
 
-func _facility(id: String) -> Dictionary:
+func facility(id: String) -> Dictionary:
 	var gen := _gen()
 	if gen != null:
 		for f: Dictionary in gen.facilities():
@@ -397,7 +401,7 @@ func _run_startup(f: Dictionary, player: Player, delta: float) -> void:
 	var after := total - float(st["left"])
 	for w: Array in pc["waves"]:  # [초, {종류: 수}]
 		if float(w[0]) >= before and float(w[0]) < after:
-			_send_wave(f, at, w[1], player)
+			send_wave(f, at, w[1], player)
 	_siren_left -= delta
 	if _siren_left <= 0.0:
 		_siren_left = 4.0
@@ -419,7 +423,12 @@ func _run_startup(f: Dictionary, player: Player, delta: float) -> void:
 		EventBus.notification.emit(L.t(str(pc["texts"]["done"])))
 
 
-func _send_wave(f: Dictionary, at: Vector3, types: Dictionary, player: Player) -> void:
+## 시설 상태가 바뀌었다고 장치·조명·소리에 알린다.
+func changed(id: String) -> void:
+	EventBus.facility_power_changed.emit(id, power(id))
+
+
+func send_wave(f: Dictionary, at: Vector3, types: Dictionary, player: Player) -> void:
 	var sp := _spawner()
 	if sp == null:
 		return
@@ -457,7 +466,7 @@ func wave_gates(f: Dictionary, player_pos: Vector3) -> Array[Vector3]:
 
 ## 상자가 다시 찰 때(Restock): 버티기로 열어 둔 문을 도로 잠근다. 며칠씩 도는 장치가 지금 돌고 있으면 그대로 둔다.
 func lock_again(id: String) -> void:
-	var f := _facility(id)
+	var f := facility(id)
 	var st := state_of(id)
 	if f.is_empty() or st["power"] == POWER_STARTING or (st["power"] == POWER_ON and power_cfg(f).has("run_days")):
 		return
@@ -474,7 +483,7 @@ func _drop_steps(f: Dictionary) -> void:
 
 
 func name_of(id: String) -> String:
-	return str(_facility(id).get("name", ""))
+	return str(facility(id).get("name", ""))
 
 
 ## 사라진 장소(ExtraSites)의 기록을 지운다.
@@ -515,6 +524,7 @@ func load_state(d: Dictionary) -> void:
 			st["until"] = float(e.get("until", 0.0))
 			st["yield"] = maxi(int(e.get("yield", 0)), 0)
 			st["ran"] = bool(e.get("ran", st["power"] == POWER_ON))
+			DigWork.load_into(st, e)
 			if typeof(e.get("steps")) == TYPE_DICTIONARY:
 				for k: String in e["steps"]:
 					st["steps"][k] = bool(e["steps"][k])

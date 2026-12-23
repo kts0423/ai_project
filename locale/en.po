@@ -828,311 +828,319 @@ msgstr "You feel sick. Drink river water only in an emergency"
 msgid "%s가 필요합니다"
 msgstr "You need: %s"
 
-#: game/core/game_commands.gd:809
+#: game/core/game_commands.gd:811
 msgid "떨어뜨린 물건을 모두 되찾았습니다"
 msgstr "You got all your dropped items back"
 
-#: game/core/game_commands.gd:812
+#: game/core/game_commands.gd:814
 msgid "가방이 가득 차 %d칸을 남겼습니다"
 msgstr "Your bag is full. %d stacks were left behind"
 
-#: game/core/game_commands.gd:887
+#: game/core/game_commands.gd:876
+msgid "탱크가 가득 찼습니다"
+msgstr "The tank is full"
+
+#: game/core/game_commands.gd:882
+msgid "캘 광석: %s"
+msgstr "Now digging for: %s"
+
+#: game/core/game_commands.gd:926
 msgid "나누어 놓을 빈칸이 없습니다"
 msgstr "No empty slot to split into"
 
-#: game/core/game_commands.gd:903
+#: game/core/game_commands.gd:942
 msgid "%s 수리 (내구도 %d%%)"
 msgstr "%s repaired (durability %d%%)"
 
-#: game/core/game_commands.gd:906
+#: game/core/game_commands.gd:945
 msgid "고칠 무기나 도구를 손에 드세요"
 msgstr "Hold the weapon or tool you want to repair"
 
-#: game/core/game_commands.gd:908
+#: game/core/game_commands.gd:947
 msgid "이미 멀쩡합니다: %s"
 msgstr "Already in good condition: %s"
 
-#: game/core/game_commands.gd:935
+#: game/core/game_commands.gd:974
 msgid "%s이(가) 부서졌습니다"
 msgstr "%s broke"
 
-#: game/core/game_commands.gd:939
+#: game/core/game_commands.gd:978
 msgid "%s 내구도가 얼마 남지 않았습니다 (%d%%). 수리 도구로 고치세요"
 msgstr "%s is almost broken (%d%%). Use a repair kit"
 
-#: game/core/game_commands.gd:953
+#: game/core/game_commands.gd:992
 msgid "맨손"
 msgstr "Bare hands"
 
-#: game/core/game_commands.gd:960
+#: game/core/game_commands.gd:999
 msgid "%s 장착"
 msgstr "Equipped %s"
 
-#: game/core/game_commands.gd:969
+#: game/core/game_commands.gd:1008
 msgid "기계에서만 만들 수 있습니다"
 msgstr "Can only be made in a machine"
 
-#: game/core/game_commands.gd:974
+#: game/core/game_commands.gd:1013
 msgid "재료가 부족합니다"
 msgstr "Not enough materials"
 
-#: game/core/game_commands.gd:985
+#: game/core/game_commands.gd:1024
 msgid "인벤토리 공간이 부족합니다"
 msgstr "Not enough inventory space"
 
-#: game/core/game_commands.gd:987
+#: game/core/game_commands.gd:1026
 msgid "%s 제작 완료"
 msgstr "Crafted %s"
 
-#: game/core/game_commands.gd:1018
+#: game/core/game_commands.gd:1057
 msgid "작업대 근처에서 연구할 수 있습니다"
 msgstr "Research must be done near a workbench"
 
-#: game/core/game_commands.gd:1021
+#: game/core/game_commands.gd:1060
 msgid "%d단계 작업대가 필요합니다. 연구 목록 맨 위에서 작업대를 키우세요"
 msgstr "Needs a level %d workbench. Upgrade yours at the top of the research list"
 
-#: game/core/game_commands.gd:1029
+#: game/core/game_commands.gd:1068
 msgid "연구 완료: %s (%s)"
 msgstr "Research complete: %s — %s"
 
-#: game/core/game_commands.gd:1042
+#: game/core/game_commands.gd:1081
 msgid "작업대가 가까이 없습니다"
 msgstr "No workbench nearby"
 
-#: game/core/game_commands.gd:1046
+#: game/core/game_commands.gd:1085
 msgid "더 키울 수 없습니다"
 msgstr "Already at the highest level"
 
-#: game/core/game_commands.gd:1054
+#: game/core/game_commands.gd:1093
 msgid "작업대를 키웠습니다: %s"
 msgstr "Workbench upgraded: %s"
 
-#: game/core/game_commands.gd:1175
+#: game/core/game_commands.gd:1214
 msgid "탄약 없음: %s"
 msgstr "Out of ammo: %s"
 
-#: game/core/game_commands.gd:1237
+#: game/core/game_commands.gd:1276
 msgid "화살 없음: 제작 창에서 만들 수 있습니다"
 msgstr "No arrows: craft some in the crafting window"
 
-#: game/core/game_commands.gd:1278
+#: game/core/game_commands.gd:1317
 msgid "쓸 화살: %s"
 msgstr "Arrow in use: %s"
 
-#: game/core/game_commands.gd:1369
+#: game/core/game_commands.gd:1408
 msgid "쓸 볼트: %s"
 msgstr "Bolt selected: %s"
 
-#: game/core/game_commands.gd:1404
+#: game/core/game_commands.gd:1443
 msgid "%s에 달았습니다: %s"
 msgstr "Fitted to %s: %s"
 
-#: game/core/game_commands.gd:1415
+#: game/core/game_commands.gd:1454
 msgid "뗐습니다: %s"
 msgstr "Removed: %s"
 
-#: game/core/game_commands.gd:1426
+#: game/core/game_commands.gd:1465
 msgid "이것을 달 수 있는 총이 가방에 없습니다: %s"
 msgstr "No weapon in your bag takes this: %s"
 
-#: game/core/game_commands.gd:1437
+#: game/core/game_commands.gd:1476
 msgid "부착물을 떼어 두었습니다: %s"
 msgstr "Attachments kept: %s"
 
-#: game/core/game_commands.gd:1491
+#: game/core/game_commands.gd:1530
 msgid "지금은 지을 수 없습니다"
 msgstr "Can't build right now"
 
-#: game/core/game_commands.gd:1494
+#: game/core/game_commands.gd:1533
 msgid "너무 멉니다"
 msgstr "Too far away"
 
-#: game/core/game_commands.gd:1539
+#: game/core/game_commands.gd:1578
 msgid "더 강화할 수 없습니다"
 msgstr "Can't be upgraded further"
 
-#: game/core/game_commands.gd:1551
+#: game/core/game_commands.gd:1590
 msgid "%s(으)로 강화"
 msgstr "Upgraded to %s"
 
-#: game/core/game_commands.gd:1562
+#: game/core/game_commands.gd:1601
 msgid "이 부품은 돌릴 수 없습니다"
 msgstr "This piece can't be rotated"
 
-#: game/core/game_commands.gd:1573
+#: game/core/game_commands.gd:1612
 msgid "칠할 수 없는 물건입니다"
 msgstr "This can't be painted"
 
-#: game/core/game_commands.gd:1573
+#: game/core/game_commands.gd:1612
 msgid "칠하려면 먼저 망치로 강화하세요"
 msgstr "Upgrade it with the hammer before painting"
 
-#: game/core/game_commands.gd:1583
+#: game/core/game_commands.gd:1622
 msgid "모르는 색입니다. 페인트 통을 찾아 여세요"
 msgstr "You don't know that color. Find and open paint cans"
 
-#: game/core/game_commands.gd:1603
+#: game/core/game_commands.gd:1642
 msgid "%d개를 꾸몄습니다"
 msgstr "Decorated %d pieces"
 
-#: game/core/game_commands.gd:1629
+#: game/core/game_commands.gd:1668
 msgid "%s 수리 완료"
 msgstr "Repaired %s"
 
-#: game/core/game_commands.gd:1649
+#: game/core/game_commands.gd:1688
 msgid "%s 철거%s"
 msgstr "Demolished %s%s"
 
-#: game/core/game_commands.gd:1649
+#: game/core/game_commands.gd:1688
 msgid " (받침 잃은 %d개 붕괴)"
 msgstr " (%d unsupported pieces collapsed)"
 
-#: game/core/game_commands.gd:1712
+#: game/core/game_commands.gd:1751
 msgid "교환할 수 없습니다: %s"
 msgstr "Can't trade: %s"
 
-#: game/core/game_commands.gd:1715
+#: game/core/game_commands.gd:1754
 msgid "재활용: %s → %s"
 msgstr "Recycled: %s → %s"
 
-#: game/core/game_commands.gd:1715
+#: game/core/game_commands.gd:1754
 msgid "교환: %s → %s"
 msgstr "Traded: %s → %s"
 
-#: game/core/game_commands.gd:1747
+#: game/core/game_commands.gd:1786
 msgid "%s: 알았어. %s 맡을게"
 msgstr "%s: Got it. I'll handle %s"
 
-#: game/core/game_commands.gd:1766
+#: game/core/game_commands.gd:1805
 msgid "적대 상태라 거래해 주지 않습니다"
 msgstr "No one will trade with you while you are hostile"
 
-#: game/core/game_commands.gd:1784
+#: game/core/game_commands.gd:1823
 msgid "이제 쓰러지면 이 천막에서 일어납니다"
 msgstr "You will now wake up at this tent if you fall"
 
-#: game/core/game_commands.gd:1784
+#: game/core/game_commands.gd:1823
 msgid "이제 쓰러지면 이 침대에서 일어납니다"
 msgstr "You will now wake up in this bed after you fall"
 
-#: game/core/game_commands.gd:1801
+#: game/core/game_commands.gd:1840
 msgid "아직 졸리지 않습니다 (피로 %d%%)"
 msgstr "You are not sleepy yet (fatigue %d%%)"
 
-#: game/core/game_commands.gd:1803
+#: game/core/game_commands.gd:1842
 msgid "습격 중에는 잘 수 없습니다"
 msgstr "You cannot sleep during a raid"
 
-#: game/core/game_commands.gd:1805
+#: game/core/game_commands.gd:1844
 msgid "구조를 기다리는 동안에는 잘 수 없습니다"
 msgstr "You cannot sleep while waiting for rescue"
 
-#: game/core/game_commands.gd:1807
+#: game/core/game_commands.gd:1846
 msgid "근처에 좀비가 있어 잘 수 없습니다"
 msgstr "You cannot sleep with zombies nearby"
 
-#: game/core/game_commands.gd:1809
+#: game/core/game_commands.gd:1848
 msgid "사나운 짐승이 가까이 있어 잘 수 없습니다"
 msgstr "You can't sleep with a predator hunting nearby"
 
-#: game/core/game_commands.gd:1811
+#: game/core/game_commands.gd:1850
 msgid "무장 과학자들이 찾고 있어 잘 수 없습니다"
 msgstr "You can't sleep while armed scientists are searching for you"
 
-#: game/core/game_commands.gd:1854
+#: game/core/game_commands.gd:1893
 msgid "%.1f시간 잤습니다. 개운합니다"
 msgstr "Slept %.1f hours. You feel rested"
 
-#: game/core/game_commands.gd:1856
+#: game/core/game_commands.gd:1895
 msgid "%.1f시간 잤습니다"
 msgstr "Slept %.1f hours"
 
-#: game/core/game_commands.gd:1858
+#: game/core/game_commands.gd:1897
 msgid "습격이 다가와 잠에서 깼습니다 (%.1f시간)"
 msgstr "A raid is coming. You woke up (%.1f hours)"
 
-#: game/core/game_commands.gd:1860
+#: game/core/game_commands.gd:1899
 msgid "몸이 좋지 않아 잠에서 깼습니다 (%.1f시간)"
 msgstr "You woke up feeling unwell (%.1f hours)"
 
-#: game/core/game_commands.gd:1914
+#: game/core/game_commands.gd:1953
 msgid "%s x%d 넣음"
 msgstr "Put in %s x%d"
 
-#: game/core/game_commands.gd:1950
+#: game/core/game_commands.gd:1989
 msgid "보관함 %d곳에 %d종을 나눠 넣었습니다"
 msgstr "Stored in %d boxes: %d kinds of items"
 
-#: game/core/game_commands.gd:1952
+#: game/core/game_commands.gd:1991
 msgid "%d종은 넣을 곳이 없습니다. 보관함에 맡을 갈래를 정하거나 하나를 먼저 넣어 두세요"
 msgstr "%d kinds have no place. Set groups for a box, or put one in first"
 
-#: game/core/game_commands.gd:1954
+#: game/core/game_commands.gd:1993
 msgid "나눠 넣을 물건이 없습니다"
 msgstr "Nothing to put away"
 
-#: game/core/game_commands.gd:1964
+#: game/core/game_commands.gd:2003
 msgid "보관함 %d곳을 정리했습니다(옮긴 물건 %d개)"
 msgstr "Tidied %d storage boxes (%d items moved)"
 
-#: game/core/game_commands.gd:1964
+#: game/core/game_commands.gd:2003
 msgid "이미 정리되어 있습니다"
 msgstr "Already tidy"
 
-#: game/core/game_commands.gd:1993
+#: game/core/game_commands.gd:2032
 msgid "%s x%d 꺼냄"
 msgstr "Took out %s x%d"
 
-#: game/core/game_commands.gd:2033
+#: game/core/game_commands.gd:2072
 msgid "다음에 심기: %s"
 msgstr "Next to plant: %s"
 
-#: game/core/game_commands.gd:2039
+#: game/core/game_commands.gd:2078
 msgid "제작법: %s"
 msgstr "Recipe: %s"
 
-#: game/core/game_commands.gd:2104
+#: game/core/game_commands.gd:2143
 msgid "켬"
 msgstr "On"
 
-#: game/core/game_commands.gd:2104
+#: game/core/game_commands.gd:2143
 msgid "끔"
 msgstr "Off"
 
-#: game/core/game_commands.gd:2112
+#: game/core/game_commands.gd:2151
 msgid "무전기를 바라보세요"
 msgstr "Look at the radio"
 
-#: game/core/game_commands.gd:2115
+#: game/core/game_commands.gd:2154
 msgid "지금은 구조를 요청할 수 없습니다"
 msgstr "You can't call for rescue right now"
 
-#: game/core/game_commands.gd:2130
+#: game/core/game_commands.gd:2169
 msgid "기계를 바라보세요"
 msgstr "Look at a machine"
 
-#: game/core/game_commands.gd:2133
+#: game/core/game_commands.gd:2172
 msgid "기계에만 연결할 수 있습니다"
 msgstr "Can only connect to machines"
 
-#: game/core/game_commands.gd:2156
+#: game/core/game_commands.gd:2195
 msgid "컨베이어 연결: %s → %s (%.1fm)"
 msgstr "Conveyor linked: %s → %s (%.1fm)"
 
-#: game/core/game_commands.gd:2180
+#: game/core/game_commands.gd:2219
 msgid "컨베이어 철거"
 msgstr "Conveyor removed"
 
-#: game/core/game_commands.gd:2193
+#: game/core/game_commands.gd:2232
 msgid "문 밑에 무언가 있어 닫을 수 없습니다"
 msgstr "Something is under the door, so it cannot close"
 
-#: game/core/game_commands.gd:2193
+#: game/core/game_commands.gd:2232
 msgid "해치에 누가 있어 닫을 수 없습니다"
 msgstr "Someone is in the hatch, so it can't close"
 
-#: game/core/game_commands.gd:2197
+#: game/core/game_commands.gd:2236
 msgid "문이 열릴 자리에 차가 있습니다"
 msgstr "A vehicle is in the way of the gate"
 
@@ -2203,6 +2211,10 @@ msgstr "You were drenched in acid"
 #: game/player/player.gd:77
 msgid "산 웅덩이에서 녹아내렸습니다"
 msgstr "You melted in an acid pool"
+
+#: game/player/player.gd:77
+msgid "굴착기 바퀴에 휘말렸습니다"
+msgstr "Caught in the excavator wheel"
 
 #: game/player/player.gd:77
 msgid "큰 상처를 입었습니다"
@@ -4256,7 +4268,35 @@ msgstr "Heavy vault door: run the drill to open it"
 msgid "주차장"
 msgstr "PARKING"
 
-#: game/world/facility_device.gd:175
+#: game/world/dig_work.gd:78
+msgid "기관실에 연료를 먼저 채워야 합니다"
+msgstr "Fill the engine room tank with fuel first"
+
+#: game/world/facility_device.gd:228
+msgid "[E] 연료 넣기 (탱크 %d / %d)"
+msgstr "[E] Add fuel (tank %d / %d)"
+
+#: game/world/facility_device.gd:230
+msgid "[E] 캘 광석 바꾸기 (지금 %s)"
+msgstr "[E] Change ore (now %s)"
+
+#: game/world/facility_device.gd:235
+msgid "광석 저장통이 비어 있음"
+msgstr "The ore bin is empty"
+
+#: game/world/facility_device.gd:236
+msgid "[E] 광석 꺼내기 (%s)"
+msgstr "[E] Take ore (%s)"
+
+#: game/world/facility_device.gd:239
+msgid "[E] %s (연료 %d초 남음)"
+msgstr "[E] %s (%d s of fuel left)"
+
+#: game/world/facility_device.gd:242
+msgid "[E] %s (%s, %d초)"
+msgstr "[E] %s (%s, %d s)"
+
+#: game/world/facility_device.gd:258
 msgid "시동 준비가 덜 됨: %s"
 msgstr "Not ready to start: %s"
 
@@ -4272,11 +4312,11 @@ msgstr "[E] Repair the emergency generator (1 %s)"
 msgid "잠긴 셔터: 비상 발전기를 돌려야 열립니다"
 msgstr "Locked shutter: run the emergency generator to open it"
 
-#: game/world/facility_system.gd:311
+#: game/world/facility_system.gd:315
 msgid "[E] 백신 꺼내기 (%d개)"
 msgstr "[E] Take vaccine (%d)"
 
-#: game/world/facility_system.gd:428
+#: game/world/facility_system.gd:437
 msgid "새로운 위협 — %s: %s"
 msgstr "New threat — %s: %s"
 
@@ -4355,6 +4395,14 @@ msgstr "No fuel. Put %s in the firebox"
 #: game/world/metro_train_part.gd:62
 msgid "열차 몰기"
 msgstr "Drive train"
+
+#: game/world/mine_shapes.gd:524
+msgid "광석 저장통"
+msgstr "Ore Bin"
+
+#: game/world/mine_shapes.gd:648
+msgid "노천 광산"
+msgstr "Strip Mine"
 
 #: game/world/outpost_shapes.gd:9
 msgid "고물상"
@@ -4803,6 +4851,38 @@ msgstr "The furnace went out. You have to start it again"
 #: data/facilities.json
 msgid "산업단지의 고로가 식었습니다. 원료를 넣으면 다시 돌릴 수 있습니다"
 msgstr "The industrial park's furnace has gone cold. Load ore to run it again"
+
+#: data/facilities.json
+msgid "굴착기 돌리기"
+msgstr "Start the excavator"
+
+#: data/facilities.json
+msgid "굴착기 세우기"
+msgstr "Stop the excavator"
+
+#: data/facilities.json
+msgid "거대 굴착기가 돌기 시작했습니다! 소리를 듣고 좀비가 몰려옵니다"
+msgstr "The giant excavator is running! The noise is drawing zombies"
+
+#: data/facilities.json
+msgid "연료가 %d초 뒤에 떨어집니다"
+msgstr "Fuel runs out in %d s"
+
+#: data/facilities.json
+msgid "연료가 떨어져 굴착기가 멈췄습니다. 저장통에서 광석을 꺼내세요"
+msgstr "The excavator ran out of fuel. Collect the ore from the bin"
+
+#: data/facilities.json
+msgid "지키는 사람이 없어 굴착기가 멈췄습니다"
+msgstr "The excavator stopped with no one watching it"
+
+#: data/facilities.json
+msgid "굴착기를 세웠습니다"
+msgstr "The excavator has stopped"
+
+#: data/facilities.json
+msgid "저장통이 가득 차 굴착기가 멈췄습니다"
+msgstr "The bin is full, so the excavator stopped"
 
 #: data/harvest.json
 msgid "나무"

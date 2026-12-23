@@ -130,6 +130,8 @@
 		"car_horn": {"files": ["car_horn"], "volume_db": -4.0, "pitch_var": 0.0, "max_distance": 90.0},
 		"car_crash": {"files": ["car_crash"], "volume_db": -2.0, "pitch_var": 0.1, "max_distance": 70.0},
 		"car_hit": {"files": ["car_hit"], "volume_db": -4.0, "pitch_var": 0.1, "max_distance": 45.0},
+		"excavator_engine": {"files": ["excavator_engine"], "volume_db": -3.0, "pitch_var": 0.0, "max_distance": 130.0, "loop": true},
+		"excavator_dig": {"files": ["excavator_dig"], "volume_db": -1.0, "pitch_var": 0.0, "max_distance": 150.0, "loop": true},
 		"train_run": {"files": ["train_loop"], "volume_db": -4.0, "pitch_var": 0.0, "max_distance": 90.0, "loop": true},
 		"train_bell": {"files": ["train_bell"], "volume_db": -4.0, "pitch_var": 0.0, "max_distance": 70.0},
 		"waves": {"files": ["waves_loop"], "volume_db": 0.0, "pitch_var": 0.0, "ui": true, "loop": true},

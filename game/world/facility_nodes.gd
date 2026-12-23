@@ -42,7 +42,13 @@ static func make(spec: Dictionary) -> Node3D:
 			n = LighthouseLamp.new()
 		"plant_hum":
 			n = FacilityHum.new()
-			(n as FacilityHum).facility = str(spec.get("facility", ""))
+			(n as FacilityHum).setup(spec)
+		"bucket_wheel":
+			n = BucketWheel.new()
+			(n as BucketWheel).setup(spec)
+		"ore_belt":
+			n = OreBelt.new()
+			(n as OreBelt).setup(spec)
 		"vending":
 			n = VendingMachine.new()
 			(n as VendingMachine).setup(spec)
@@ -59,7 +65,10 @@ static func make(spec: Dictionary) -> Node3D:
 			n = MetroSign.new()
 			(n as MetroSign).setup(spec)
 	n.position = spec["pos"]
-	n.rotation.y = float(spec.get("yaw", 0.0))
+	if spec.has("basis"):
+		n.basis = spec["basis"]
+	else:
+		n.rotation.y = float(spec.get("yaw", 0.0))
 	return n
 
 

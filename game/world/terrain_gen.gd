@@ -11,7 +11,7 @@ extends RefCounted
 ## 13 = 앞바다의 작은 섬·포구·시추대, 14 = 동굴(v0.76~, CaveGen).
 ## 15 = 기후 지역(v0.87~): 북쪽 눈 지대, 동쪽이나 서쪽의 마른 땅, 나머지는 온화한 숲과 들(climate).
 ## 예전 저장은 저장된 판 그대로 연다(이미 지은 기지 밑의 땅이 바뀌지 않게).
-const LATEST_WORLD := 15
+const LATEST_WORLD := 16
 ## 마른 평원에 섞이는 아직 푸른 풀밭 색
 const MEADOW_GREEN := Color("686a46")
 const ROCK_TINT := Color("595048")

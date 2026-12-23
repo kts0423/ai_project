@@ -1,4 +1,4 @@
-﻿ZSGame v0.87.0 (Windows 64비트)
+﻿ZSGame v0.88.0 (Windows 64비트)
 
 English: Settings → "Language (언어)" → English. "Auto" follows the Windows language
 (Korean if Windows is Korean, otherwise English).
@@ -7,6 +7,10 @@ English: Settings → "Language (언어)" → English. "Auto" follows the Window
 - run_perf_test.bat을 두 번 누르면 게임이 스스로 여러 곳을 돌며 프레임을 잽니다(약 8분).
   충전기를 꽂고, 끝날 때까지 마우스와 키보드를 만지지 마세요. 그만두려면 Esc.
 - 결과는 같은 폴더의 ZSGame_perf.txt에 쌓입니다. 게임의 저장과 설정은 바뀌지 않습니다.
+
+[v0.88.0에서 바뀐 것]
+- 새 게임의 섬에 노천 광산이 생깁니다(예전 저장은 그대로 열립니다). 멀리서도 보이는 거대 굴착기에 올라 연료를 넣고 광석을 골라 돌리면 저장통에 광석이 쌓입니다. 소리를 듣고 좀비가 몰려옵니다.
+- 시설 계단의 첫 칸에 좀비가 끼어 올라오지 못하던 문제와, 큰 트럭 위처럼 내려올 수 없는 곳에 좀비가 생기던 문제를 고쳤습니다.
 
 [v0.87.0에서 바뀐 것]
 - 새 게임의 섬이 기후 지역으로 나뉩니다. 북쪽은 눈 지대, 동쪽이나 서쪽은 마른 땅입니다(예전 저장은 그대로 열립니다).

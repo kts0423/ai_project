@@ -4,6 +4,9 @@ extends Node3D
 
 const LOOKS := {
 	"smoke": {"amount": 34, "life": 11.0, "speed": [2.6, 3.6], "size": [2.4, 4.6], "color": Color(0.22, 0.21, 0.2, 0.5), "spread": 6.0},
+	"exhaust": {"amount": 22, "life": 5.0, "speed": [2.4, 3.4], "size": [1.0, 2.2], "color": Color(0.16, 0.155, 0.15, 0.5), "spread": 7.0},
+	"dig_dust": {"amount": 30, "life": 6.0, "speed": [0.8, 2.2], "size": [3.0, 6.0], "color": Color(0.5, 0.39, 0.27, 0.4), "spread": 70.0, "area": Vector3(1.5, 2.5, 1.5)},
+	"ore_fall": {"amount": 90, "life": 1.15, "speed": [0.2, 0.8], "size": [0.12, 0.34], "color": Color(0.3, 0.21, 0.14, 1.0), "spread": 25.0, "area": Vector3(0.35, 0.1, 0.35), "fall": 9.8},
 	"steam": {"amount": 40, "life": 12.0, "speed": [1.8, 2.8], "size": [5.0, 8.5], "color": Color(0.93, 0.95, 0.97, 0.34), "spread": 9.0},
 }
 
@@ -45,7 +48,10 @@ func _make() -> CPUParticles3D:
 	p.spread = k["spread"]
 	p.initial_velocity_min = k["speed"][0]
 	p.initial_velocity_max = k["speed"][1]
-	p.gravity = Vector3(0.22, 0.05, 0.12)  # 바람에 천천히 기울어짐
+	p.gravity = Vector3(0, -float(k["fall"]), 0) if k.has("fall") else Vector3(0.22, 0.05, 0.12)  # 바람에 천천히 기울어짐
+	if k.has("area"):
+		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		p.emission_box_extents = k["area"]
 	p.scale_amount_min = k["size"][0]
 	p.scale_amount_max = k["size"][1]
 	var grow := Curve.new()
@@ -55,10 +61,25 @@ func _make() -> CPUParticles3D:
 	var c: Color = k["color"]
 	var fade := Gradient.new()
 	fade.set_color(0, c)
-	fade.set_color(1, Color(c, 0.0))
+	fade.set_color(1, c if k.has("fall") else Color(c, 0.0))
 	p.color_ramp = fade
-	p.mesh = Fx.puff_mesh(1.0)
+	p.mesh = _lump_mesh() if k.has("fall") else Fx.puff_mesh(1.0)
 	p.local_coords = false
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.visibility_aabb = AABB(Vector3(-25, -5, -25), Vector3(60, 65, 60))
 	return p
+
+
+static var _lump: BoxMesh
+
+
+## 떨어지는 광석 덩어리.
+static func _lump_mesh() -> BoxMesh:
+	if _lump == null:
+		_lump = BoxMesh.new()
+		_lump.size = Vector3(1.0, 0.8, 0.9)
+		var m := StandardMaterial3D.new()
+		m.vertex_color_use_as_albedo = true
+		m.roughness = 1.0
+		_lump.material = m
+	return _lump

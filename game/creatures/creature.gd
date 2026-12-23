@@ -306,10 +306,11 @@ func _update_stall(speed: float, delta: float) -> void:
 		_stall_time = 0.0
 
 
-## 억지로 오를 만한 것에 닿아 있는지.
+## 억지로 오를 만한 것(건축물, 마을·시설의 건물과 소품)에 닿아 있는지.
 func _touching_step() -> bool:
 	for i in get_slide_collision_count():
-		if get_slide_collision(i).get_collider() is StructurePiece:
+		var c := get_slide_collision(i).get_collider()
+		if c is StructurePiece or (c is StaticBody3D and c.is_in_group("no_build")):
 			return true
 	return false
 

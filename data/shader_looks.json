@@ -13,6 +13,7 @@
 		{"form":0,"set":{"vertex_color_is_srgb":1,"vertex_color_use_as_albedo":1}},
 		{"form":0,"set":{}},
 		{"form":0,"shader":"res://game/world/far_ocean.gdshader"},
+		{"form":0,"shader":"res://game/world/ore_belt.gdshader"},
 		{"form":34359738375,"set":{"normal_enabled":1,"texture_filter":5,"uv1_triplanar":1}},
 		{"form":34359738375,"set":{}},
 		{"form":34359738377,"set":{"blend_mode":1,"cull_mode":2,"disable_fog":1,"shading_mode":0,"transparency":1,"vertex_color_use_as_albedo":1}},

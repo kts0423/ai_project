@@ -132,7 +132,7 @@ func _add_landmark(e: Dictionary) -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	holder.add_child(mi)
 	for n: Dictionary in e["data"]["nodes"]:
-		if n["kind"] in ["smoke", "light_beam"]:
+		if n["kind"] in ["smoke", "light_beam", "bucket_wheel"]:
 			holder.add_child(FacilityNodes.make(n))
 	add_child(holder)
 	if not landmarks.has(e["chunk"]):

@@ -14,7 +14,7 @@ const KITS := {
 		"wear": ["combat_helmet", "ballistic_vest", "metal_bracers", "metal_leg_guards", "combat_boots"]},
 }
 const NEEDS := {"repair_kit": 1, "charcoal": 35, "lab_keycard": 1, "tissue_sample": 4, "metal_plate": 4, "copper_wire": 3, "iron_ore": 40}
-const FROM_Z := {"military": 58.0, "power_plant": 64.0, "research_lab": 56.0, "city": 96.0, "industrial": 76.0}
+const FROM_Z := {"military": 58.0, "power_plant": 64.0, "research_lab": 56.0, "city": 96.0, "industrial": 76.0, "strip_mine": 70.0}
 const MAX_DEATHS := 4
 
 var kind := "military"
@@ -262,6 +262,9 @@ func _next_box() -> LootContainer:
 ## 준비를 차례로 마치고 장치를 돌린 뒤 끝날 때까지 버틴다.
 func _power() -> void:
 	where_now = "장치"
+	if DigWork.is_dig(f):
+		await _dig()
+		return
 	for id: String in NEEDS:
 		player.inventory.add_item(id, NEEDS[id])
 	for k in 14:
@@ -299,6 +302,42 @@ func _power() -> void:
 				else:
 					await _ticks(10)
 			_say("버티기 끝 %s" % sys.power(f["id"]))
+
+
+## 거대 굴착기: 기관실에 연료 15개를 넣고 운전실에서 돌린 뒤, 연료가 떨어질 때까지 버티고 저장통에서 꺼낸다.
+func _dig() -> void:
+	for kind_of: String in ["fueler", "fueler", "lever", "bunker"]:
+		var done := false
+		for k in 6:
+			if _over() or done:
+				break
+			await _revive()
+			var dev: Node3D = null
+			for n: Node in world.find_children("*", "", true, false):
+				if n is FacilityDevice and n.facility == f["id"] and n.kind == kind_of:
+					dev = n
+			if dev == null:
+				await _go(sys.generator_position(f), 20.0, "이동")
+				continue
+			where_now = "장치 " + kind_of
+			if kind_of == "fueler" and player.inventory.count_item("fuel") < 10:  # 싸우는 동안 봇이 가방을 비우므로 그때그때 든다
+				player.inventory.take_from_slot(player.inventory.slots.size() - 1, 999)
+				player.inventory.add_item("fuel", 10)
+			if await _go(dev.global_position + dev.global_basis.z * 1.1, 1.0, "이동") or await _reach(dev.global_position, 1.9, where_now):
+				done = GameCommands.request_use_device(player, dev)
+				_say("%s %s 연료 %d" % [where_now, done, player.inventory.count_item("fuel")])
+		if kind_of == "lever" and done:
+			where_now = "굴착"
+			var most := 0
+			while DigWork.running(sys, f) and not player.stats.dead:
+				most = maxi(most, sp.active_count())
+				await _care()
+				var foe := _threat(26.0)
+				if foe != null:
+					await _fight(foe)
+				else:
+					await _ticks(10)
+			_say("굴착 끝: 저장통 %s 남은 연료 %.1f 물결 %d 좀비 최대 %d" % [DigWork.bin(sys, f), DigWork.fuel(sys, f), sys.state_of(f["id"])["wave"], most])
 
 
 # --- 걷기(층을 가린다) ---

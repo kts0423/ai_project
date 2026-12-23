@@ -1,4 +1,4 @@
-## 시설 천장등. mode: main = 비상 차단기를 올린 뒤 켜짐, red = 그 전까지만 켜져 있는 비상등, power = 시설이 도는 동안, grid = 섬 전력망이 켜진 동안(발전소), always = 늘.
+## 시설 천장등. mode: main = 비상 차단기를 올린 뒤 켜짐, red = 그 전까지만 켜져 있는 비상등, power = 시설이 도는 동안, work = 시동을 건 때부터 멈출 때까지, grid = 섬 전력망이 켜진 동안(발전소), always = 늘.
 ## 켜진 등 둘레는 밝은 곳으로 친다(LightMap) → 야행꾼이 약해진다.
 class_name FacilityLamp
 extends Node3D
@@ -57,6 +57,7 @@ func refresh() -> void:
 		"red": on = not restored
 		"main": on = restored
 		"power": on = sys != null and sys.power(facility) == FacilitySystem.POWER_ON
+		"work": on = sys != null and sys.power(facility) != FacilitySystem.POWER_OFF
 		"grid": on = sys != null and sys.grid_on()
 		_: on = true
 	_show(on)

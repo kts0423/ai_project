@@ -95,6 +95,27 @@ func _do_storms() -> PackedStringArray:
 	return []
 
 
+## 돌고 있는 거대 굴착기(벨트, 먼지, 배기, 장치).
+func _do_mine() -> PackedStringArray:
+	var cm: ChunkManager = world.get_node("ChunkManager")
+	var player: Player = world.get_node("Player")
+	var sys := FacilitySystem.find(get_tree())
+	for f: Dictionary in cm.gen.facilities():
+		if DigWork.is_dig(f):
+			DigWork.add_fuel(sys, f, 30)
+			for p: Vector3 in [Vector3(-36.0, -5.2, 0.0), Vector3(-15.0, 0.5, -16.0), Vector3(-30.0, 5.2, -19.6), Vector3(-24.0, 0.3, 34.0)]:
+				player.global_position = (f["xform"] as Transform3D) * p
+				cm.load_around_now(player.global_position, 1)
+				if not DigWork.running(sys, f):
+					DigWork.toggle(sys, f)
+				for i in int(args["wait"]):
+					await get_tree().physics_frame
+				for i in 8:
+					player.rotation.y += TAU / 8.0
+					await _frame("mine %s %d" % [p, i])
+	return []
+
+
 func _do_zombies() -> PackedStringArray:
 	for type_id: String in ZombieDB.types():
 		world.get_node("ZombieSpawner").spawn(type_id, _front(randi() % 9), 1)

@@ -140,7 +140,7 @@ static func _hide(chunks: Node, what: String) -> Callable:
 
 ## 재는 자리 [바닥 위치, 바라볼 방향(라디안)]. spot = field(시작한 곳), town, 바이옴 이름(forest·taiga·desert…), 또는 시설 종류 이름.
 static func stand(gen: TerrainGen, from: Vector3, spot: String) -> Array:
-	const STAND := {"city": Vector2(-15.0, 62.0)}  # 시설을 바라보고 서는 자리(시설 기준)
+	const STAND := {"city": Vector2(-15.0, 62.0), "strip_mine": Vector2(16.0, 23.0)}  # 시설을 바라보고 서는 자리(시설 기준)
 	var at := Vector2(from.x, from.z)
 	var look := deg_to_rad(150.0)
 	if spot == "town":

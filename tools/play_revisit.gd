@@ -93,7 +93,7 @@ func _guards(id: String) -> int:
 
 
 func _cargo() -> void:
-	for kind: String in ["military", "power_plant", "research_lab", "city", "industrial"]:
+	for kind: String in ["military", "power_plant", "research_lab", "city", "industrial", "strip_mine"]:
 		var ev := SiteEvents.find(get_tree())
 		var f := _f(kind)
 		if not ev.now.is_empty():
@@ -128,7 +128,7 @@ func _cargo() -> void:
 
 
 func _swarm() -> void:
-	for kind: String in ["military", "power_plant", "research_lab", "city", "industrial"]:
+	for kind: String in ["military", "power_plant", "research_lab", "city", "industrial", "strip_mine"]:
 		var ev := SiteEvents.find(get_tree())
 		if not ev.now.is_empty():
 			ev.end()

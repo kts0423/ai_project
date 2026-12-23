@@ -74,7 +74,7 @@ var far_boat: Boat = null  # 손보다 멀리서 바라본 배와 그 겉면의 
 var far_point := Vector3.ZERO
 ## 쓰러진 까닭: 맞은 방식(survival.json armor.hits) → 글
 const DEATH_CAUSES := {"bite": "물어뜯겨 쓰러졌습니다", "bullet": "총에 맞았습니다", "blast": "폭발에 휘말렸습니다", "crush": "무너지거나 쓰러지는 것에 깔렸습니다", "fall": "세게 떨어지거나 부딪혔습니다",
-	"slam": "강한 내려치기에 맞았습니다", "rock": "날아온 돌에 맞았습니다", "acid": "산을 뒤집어썼습니다", "acid_pool": "산 웅덩이에서 녹아내렸습니다", "hurt": "큰 상처를 입었습니다"}
+	"slam": "강한 내려치기에 맞았습니다", "rock": "날아온 돌에 맞았습니다", "acid": "산을 뒤집어썼습니다", "acid_pool": "산 웅덩이에서 녹아내렸습니다", "wheel": "굴착기 바퀴에 휘말렸습니다", "hurt": "큰 상처를 입었습니다"}
 var map_pin := Vector2.INF  ## 지도에 직접 찍은 표식(XZ). INF = 없음
 var _last_hit := ""  # 지금 받고 있는 피해의 방식(몸 안에서 깎이는 것이면 "")
 var _death_hit := ""

@@ -136,6 +136,26 @@ const INDUSTRY_VIEWS := {
 	"office": [-12.0, 50.0, 1.7, -24.0, 43.0, 3.6],
 	"office_in": [-20.0, 50.6, 1.7, -24.0, 44.0, 1.2],
 }
+const MINE_VIEWS := {
+	"air": [70.0, 84.0, 46.0, -14.0, -10.0, 0.0],
+	"air_back": [-100.0, -80.0, 34.0, -20.0, -14.0, 4.0],
+	"far": [60.0, 300.0, 52.0, -20.0, -16.0, 14.0],
+	"gate": [1.5, 76.0, 1.7, -8.0, 10.0, 7.0],
+	"rim": [20.0, 21.0, 1.7, -30.0, -16.0, 8.0],
+	"pit": [-36.0, 0.0, -5.3, -50.0, -16.0, 0.6],
+	"wheel": [-47.0, -4.0, -5.2, -58.0, -16.0, -2.4],
+	"under": [2.0, -27.0, -5.2, -24.0, -14.0, -1.0],
+	"deck": [-34.0, -23.4, 1.9, -20.0, -13.0, 3.6],
+	"engine": [-24.0, -16.0, 1.9, -11.0, -17.0, 1.0],
+	"cab": [-28.6, -18.6, 6.7, -34.6, -21.0, 5.6],
+	"roof": [-10.0, -19.0, 6.6, -36.0, -15.0, 6.0],
+	"walk": [-35.5, -13.4, 1.7, -56.0, -14.6, -3.0],
+	"hopper": [-24.0, 36.0, 1.7, -29.0, 24.0, 3.6],
+	"bunker": [-26.4, 30.6, 1.7, -28.0, 28.0, 0.9],
+	"truck": [-4.0, 33.0, 1.7, -14.0, 26.0, 2.2],
+	"crusher": [38.0, 0.0, 1.7, 62.0, -34.0, 6.0],
+	"office": [24.0, 57.0, 1.7, 34.0, 44.0, 2.6],
+}
 const CITY_VIEWS := {
 	"road": [-22.0, 116.0, 3.0, 2.0, 60.0, 12.0],
 	"gate": [1.5, 92.0, 1.7, -2.0, 30.0, 9.0],
@@ -294,7 +314,7 @@ func _ready() -> void:
 					await _view(n, PLACE_VIEWS[k][n])
 		Sfx.quit_game(0)
 		return
-	var views: Dictionary = {"power_plant": PLANT_VIEWS, "research_lab": LAB_VIEWS, "metro": METRO_VIEWS, "outpost": OUTPOST_VIEWS, "city": CITY_VIEWS, "industrial": INDUSTRY_VIEWS}.get(kind, PLACE_VIEWS.get(kind, VIEWS))
+	var views: Dictionary = {"power_plant": PLANT_VIEWS, "research_lab": LAB_VIEWS, "metro": METRO_VIEWS, "outpost": OUTPOST_VIEWS, "city": CITY_VIEWS, "industrial": INDUSTRY_VIEWS, "strip_mine": MINE_VIEWS}.get(kind, PLACE_VIEWS.get(kind, VIEWS))
 	for n: String in views:
 		if only.is_empty() or only.has(n):
 			await _view(n, views[n])

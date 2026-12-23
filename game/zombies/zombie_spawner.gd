@@ -97,7 +97,7 @@ func town_multiplier() -> float:
 	if player == null or cm == null or cm.gen.roads == null:
 		return 1.0
 	var p := player.global_position
-	if cm.gen.in_metro(p):  # 지하철에는 정해진 자리의 좀비만 있다
+	if cm.gen.in_metro(p) or not cm.gen.cave_at(p).is_empty():  # 지하철과 동굴에는 정해진 자리의 좀비만 있다
 		return 0.0
 	var f := cm.gen.facility_at(p.x, p.z, 12.0)
 	if not f.is_empty():  # 시설에는 주둔 좀비가 따로 있어 떠도는 좀비는 줄인다

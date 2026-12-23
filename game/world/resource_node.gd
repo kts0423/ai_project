@@ -8,7 +8,7 @@ signal remaining_changed(node: ResourceNode)
 signal felled(node: ResourceNode, dir: Vector3)
 
 @export var node_id := ""
-@export_enum("tree", "rock", "iron", "sulfur", "scrap", "bush", "barrel", "potato_plant") var kind := "tree"
+@export_enum("tree", "rock", "iron", "sulfur", "iron_rich", "copper", "scrap", "bush", "barrel", "potato_plant") var kind := "tree"
 ## true면 모양을 스스로 만들지 않는다(청크가 MultiMesh로 한꺼번에 그림).
 @export var external_visual := false
 ## 크기 배율(청크가 모양과 같은 배율을 줘서 충돌 크기가 보이는 크기와 맞게 한다).
@@ -155,6 +155,9 @@ func can_respawn() -> bool:
 ## 이 자리에 플레이어가 지은 것이 있는가.
 func is_built_over() -> bool:
 	var here := Vector2(global_position.x, global_position.z)
+	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
+	if cm != null and cm.gen != null and not cm.gen.basement_at(global_position + Vector3.UP).is_empty():
+		return false  # 동굴 속 광맥은 위에 집을 지어도 그대로
 	for s in get_tree().get_nodes_in_group("structures"):
 		var piece := s as StructurePiece
 		if piece != null and not piece.is_queued_for_deletion() and piece.nav_rect().grow(0.5).has_point(here):
@@ -340,7 +343,7 @@ func _build_shape() -> void:
 			shape.height = 4.0
 			col.shape = shape
 			col.position.y = 2.0
-		"rock", "iron", "sulfur":
+		"rock", "iron", "sulfur", "iron_rich", "copper":
 			col.shape = SphereShape3D.new()
 			_apply_stage_shape()
 		"scrap":

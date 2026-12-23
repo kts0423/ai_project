@@ -30,8 +30,9 @@
 		{"chapter": "공장이 된 기지", "id": "assembler", "text": "자동 제작기 놓기", "hint": "'자동 제작' 연구 후 기계 목록에서 자동 제작기", "kind": "built", "type": "assembler"},
 		{"id": "metal_base", "text": "기지를 철로 강화하기", "hint": "'금속 가공' 연구 후 건축 망치 → 철 등급. 모자라면 기지를 더 넓히기", "kind": "tier", "tier": "metal", "count": 12},
 		{"id": "sea", "side": true, "text": "배로 앞바다 볼거리 찾아가기", "hint": "'낚시와 뗏목' 연구 → 뗏목을 만들어 물가에서 쓰기. 작은 섬은 지도({toggle_map})에 보이고, 포구에는 고칠 모터보트가 있음", "kind": "sea_places", "count": 1},
+		{"id": "cave", "side": true, "text": "동굴에서 구리 광석 캐기", "hint": "지도({toggle_map})나 쌍안경으로 동굴을 찾아 손전등과 곡괭이를 들고 들어가기. 화로에 녹이면 구리 전선이 되고, 전선은 작업대 3단계에 쓰거나 안전 거점에서 고철로 바꿈", "kind": "cave_ore", "item": "copper_ore", "count": 8},
 		{"id": "circuits", "text": "회로 기판 4개 찾기", "hint": "발전소의 배전함, 군사시설 서류함, 연구시설, 은행 금고처럼 큰 시설에 있음(지도에 표시)", "kind": "have_item", "item": "circuit", "count": 4, "or_built": "workbench_3"},
-		{"id": "bench3", "text": "작업대를 3단계로 키우기", "hint": "작업대 곁에서 연구 목록 맨 위의 작업대 키우기. 구리 전선은 배전함과 자판기에서 구함", "kind": "built", "type": "workbench_3"},
+		{"id": "bench3", "text": "작업대를 3단계로 키우기", "hint": "작업대 곁에서 연구 목록 맨 위의 작업대 키우기. 구리 전선은 배전함과 자판기에서 구하거나 동굴의 구리 광석을 녹임", "kind": "built", "type": "workbench_3"},
 		{"chapter": "섬의 요새", "id": "ore_drill", "text": "광맥 채굴기 놓기", "hint": "'깊은 채광' 연구(회로 기판 2개 더) 후 철이나 유황 광맥 곁에 놓기. 전선주로 전기를 잇거나 그 자리에 전초 기지 짓기", "kind": "built", "type": "ore_drill"},
 		{"id": "turret", "text": "자동 포탑 세우기", "hint": "'자동 방어' 연구 후 기계 목록에서 자동 포탑(회로 기판은 연구와 포탑에 1개씩). 탄약은 자동 제작기로 만듦", "kind": "built", "type": "turret"},
 		{"id": "steel_base", "text": "기지를 강철로 강화하기", "hint": "건축 망치 → 강철 등급. 가장 튼튼한 벽", "kind": "tier", "tier": "steel", "count": 12}

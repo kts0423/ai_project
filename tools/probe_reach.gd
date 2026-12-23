@@ -63,7 +63,14 @@ func _check(cm: ChunkManager, f: Dictionary, tag: String) -> void:
 				var p := xf * ((c["pos"] as Vector3) + Basis(Vector3.UP, c["yaw"]) * Vector3(0, 0, 1.0))
 				if absf(p.y) < 1.0:
 					spots.append([p.x, p.z, p.y])
-	for r: Array in f["def"]["residents"]:
+	for e: Array in f.get("cave", {}).get("ores", []) + f.get("cave", {}).get("boxes", []):  # 광맥·상자 앞에 설 수 있는지
+		var room: Dictionary = {}
+		for r: Dictionary in f["cave"]["rooms"]:
+			if room.is_empty() or (r["at"] as Vector3).distance_to(e[1]) < (room["at"] as Vector3).distance_to(e[1]):
+				room = r
+		var p: Vector3 = e[1] + ((room["at"] as Vector3) - (e[1] as Vector3)).normalized() * 1.6
+		spots.append([p.x, p.z, p.y])
+	for r: Array in f.get("residents", f["def"]["residents"]):
 		spots.append([r[1], r[2], r[3] if r.size() > 3 else 0.0])
 	for lv: Dictionary in f["def"].get("underground", {}).get("levels", []):
 		for d: Array in lv["doors"]:
@@ -78,4 +85,12 @@ func _check(cm: ChunkManager, f: Dictionary, tag: String) -> void:
 		var off := path[path.size() - 1].distance_to(to) if path.size() > 1 else 99.0
 		if off > 1.3:
 			bad.append("%s(%.1f)" % [s, off])
-	print("%s 각도 %.0f: %d곳 중 못 닿음 %d %s" % [tag, rad_to_deg(f["yaw"]), spots.size(), bad.size(), bad.slice(0, 5)])
+	for r: Dictionary in f.get("cave", {}).get("rooms", []):  # 동굴은 방에서 입구로, 방끼리도
+		for q: Vector3 in [Vector3(0, 0, 7.0)] + (f["cave"]["rooms"] as Array).map(func(o: Dictionary) -> Vector3: return o["at"]):
+			var a := _at(f, r["at"].x, r["at"].z, r["at"].y)
+			var b := _at(f, q.x, q.z, q.y)
+			var path := TestHelpers.floor_path(map, a, b)
+			if path.is_empty() or path[path.size() - 1].distance_to(b) > 1.3:
+				var e := path[path.size() - 1] if not path.is_empty() else a
+				bad.append("방 %s에서 %s로(%.1f, 끊긴 곳 청크 안 %.1f,%.1f 높이 %.1f)" % [r["at"].round(), q.round(), e.distance_to(b), fposmod(e.x, 64.0), fposmod(e.z, 64.0), e.y])
+	print("%s 각도 %.0f: %d곳 중 못 닿음 %d %s" % [tag, rad_to_deg(f["yaw"]), spots.size(), bad.size(), bad.slice(0, 8)])

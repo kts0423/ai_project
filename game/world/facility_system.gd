@@ -68,6 +68,11 @@ static func _warm_up() -> void:
 			kinds[v[0]] = true
 		for p: Array in def["props"]:
 			ModelLibrary.prop_parts(p[0])
+		for e: Array in def.get("cave", {}).get("fill", []):
+			if e[0] == "box":
+				kinds[e[1]] = true
+			elif e[0] == "ore":
+				ResourceNode.visual_variants(e[1])
 		for b: Dictionary in def["buildings"]:
 			_note_kinds(FacilityShapes.build(b["type"], 1, "warm_", Transform3D()), kinds)
 	kinds["stash"] = true
@@ -143,7 +148,7 @@ func _keep_garrison(f: Dictionary, player: Player, reach := SPAWN_RANGE) -> void
 		_note_losses(f["id"])
 		return
 	var list: Array = []
-	for r: Array in f["def"].get("residents", []):
+	for r: Array in f.get("residents", f["def"].get("residents", [])):
 		var at := FacilityGen.to_world(f, Vector2(r[1], r[2]))
 		list.append([r[0], Vector3(at.x, float(f["pad_h"]) + (float(r[3]) if r.size() > 3 else 0.0), at.y)])  # 넷째 값 = 지하 높이
 	_keep_posts(f["id"], list, here)

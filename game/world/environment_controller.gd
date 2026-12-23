@@ -101,6 +101,7 @@ func apply_now() -> void:
 	var cam := get_viewport().get_camera_3d()
 	var gen := _gen()
 	under = Underground.depth(gen, cam.global_position) if cam != null and gen != null else 0.0
+	SurfaceMaterials.cave_material().set_shader_parameter("under", under)
 	# 해: 6시 동쪽 지평선 → 12시 남중 → 18시 서쪽. 밤에는 달빛(같은 조명을 반대편에서 약하게)
 	var t := (WorldTime.hour - 6.0) / 12.0
 	var is_day := dark < 0.5

@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://c4o5yo64ljdec"
+path="res://.godot/imported/copper_ore.png-7037406748db407fe948e979c5253faf.image"
+
+[deps]
+
+source_file="res://assets/icons/items/copper_ore.png"
+dest_files=["res://.godot/imported/copper_ore.png-7037406748db407fe948e979c5253faf.image"]
+
+[params]
+

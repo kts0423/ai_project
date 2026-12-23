@@ -144,6 +144,8 @@ static func set_relief(on: bool) -> void:
 	if on == _relief_on:
 		return
 	_relief_on = on
+	if _cave != null:
+		_cave.set_shader_parameter("relief", 0.9 if on else 0.0)
 	for m in _relief_mats:
 		m.normal_enabled = on
 
@@ -216,6 +218,19 @@ static func facade(cut := false) -> ShaderMaterial:
 		m.set_shader_parameter("wall_nor", load("res://assets/textures/city/facade_nor.jpg"))
 		_facades[int(cut)] = m
 	return _facades[int(cut)]
+
+
+static var _cave: ShaderMaterial
+
+
+## 동굴 벽·바닥 재질(지면과 같은 사진을 쓴다).
+static func cave_material() -> ShaderMaterial:
+	if _cave == null:
+		_cave = ShaderMaterial.new()
+		_cave.shader = preload("res://game/art/cave.gdshader")
+		_cave.set_shader_parameter("relief", 0.9 if _relief_on else 0.0)
+		set_ground_layers(_cave)
+	return _cave
 
 
 static var _water: ShaderMaterial

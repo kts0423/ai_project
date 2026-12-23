@@ -243,7 +243,7 @@ static func chunk_parts(g: TerrainGen, cx: int, cz: int) -> Dictionary:
 	var o := g.chunk_origin(cx, cz)
 	var rect := Rect2(o.x, o.z, g.chunk_size, g.chunk_size)
 	var me := Vector2i(cx, cz)
-	for f: Dictionary in g.built_sites_near(rect):
+	for f: Dictionary in g.built_sites_near(rect) + g.caves().filter(func(c: Dictionary) -> bool: return not (c["reach_rect"] as Rect2).intersects(rect)):
 		var to_chunk := Transform3D(Basis(), -o) * (f["xform"] as Transform3D)
 		var i := 0
 		for b: Dictionary in f["def"]["buildings"]:
@@ -290,6 +290,9 @@ static func chunk_parts(g: TerrainGen, cx: int, cz: int) -> Dictionary:
 ## 지하층: 층마다 가운데가 든 청크 하나가 만들고, 걸친 이웃 청크에는 그 둘레의 길찾기 면만 넘긴다.
 static func _underground_parts(g: TerrainGen, f: Dictionary, me: Vector2i, rect: Rect2, to_chunk: Transform3D, out: Dictionary) -> void:
 	if (f["under"] as Dictionary).is_empty():
+		return
+	if CaveGen.is_cave(f):
+		CaveMesh.chunk_parts(g, f, me, rect, to_chunk, out)
 		return
 	var levels: Array = f["under"]["levels"]
 	for i in levels.size():

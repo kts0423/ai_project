@@ -664,6 +664,14 @@
 			"color": "#9c5a36"
 		},
 		{
+			"id": "copper_ore",
+			"name": "구리 광석",
+			"category": "resource",
+			"max_stack": 100,
+			"weight": 1.8,
+			"color": "#4f9f86"
+		},
+		{
 			"id": "sulfur_ore",
 			"name": "유황 광석",
 			"category": "resource",

@@ -411,7 +411,7 @@ static func building_mesh(b: Dictionary, part := "mesh") -> ArrayMesh:
 			arrays[Mesh.ARRAY_TEX_UV] = e["uvs"]
 			arrays[Mesh.ARRAY_TEX_UV2] = e["uvs2"]
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		var tex_mat: Material = SurfaceMaterials.facade(mat_name == CityShapes.FACADE_CUT) if e.has("uvs") else SurfaceMaterials.get_material(str(e.get("texture", "")), 0.0, e.get("tint", Color.WHITE))
+		var tex_mat: Material = SurfaceMaterials.cave_material() if mat_name == CaveMesh.MATERIAL else SurfaceMaterials.facade(mat_name == CityShapes.FACADE_CUT) if e.has("uvs") else SurfaceMaterials.get_material(str(e.get("texture", "")), 0.0, e.get("tint", Color.WHITE))
 		mesh.surface_set_material(mesh.get_surface_count() - 1, tex_mat if tex_mat != null else _flat_material(e["color"]))
 	return mesh
 
@@ -857,7 +857,7 @@ static func nav_source_base(data: Dictionary) -> NavigationMeshSourceGeometryDat
 		src.add_faces(deck, Transform3D.IDENTITY)
 	for o: Dictionary in data["objects"]:
 		var p: Vector3 = o["pos"]
-		var r := 1.0 if o["kind"] in ["rock", "iron", "sulfur"] else 0.6
+		var r := 1.0 if o["kind"] in HarvestDB.ROCKS else 0.6
 		var outline := PackedVector3Array([p + Vector3(-r, 0, -r), p + Vector3(r, 0, -r), p + Vector3(r, 0, r), p + Vector3(-r, 0, r)])
 		src.add_projected_obstruction(outline, p.y - 0.5, 3.0, false)
 	var blist: Array = data.get("buildings", [])

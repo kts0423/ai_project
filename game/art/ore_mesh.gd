@@ -26,6 +26,8 @@ const TINT: Array[Color] = [Color(1.0, 1.0, 1.0), Color(0.94, 0.94, 0.94), Color
 const HEIGHT := 1.25
 const LOOK := {
 	"iron": {"seed": 4101, "rock": Color(0.8, 0.78, 0.76), "dark": Color("382219"), "light": Color("8a6048"), "metallic": 0.45, "amount": 0.44},
+	"iron_rich": {"seed": 5307, "rock": Color(0.62, 0.6, 0.6), "dark": Color("3c2219"), "light": Color("8f5f45"), "metallic": 0.5, "amount": 0.62},
+	"copper": {"seed": 6011, "rock": Color(0.74, 0.76, 0.74), "dark": Color("1f5a4c"), "light": Color("55b394"), "metallic": 0.15, "amount": 0.5},
 	"sulfur": {"seed": 7203, "rock": Color(1.0, 0.98, 0.92), "dark": Color("6e6132"), "light": Color("cdbf72"), "metallic": 0.0, "amount": 0.42},
 }
 
@@ -63,8 +65,8 @@ static func build(kind: String, variant: int) -> ArrayMesh:
 	var skin := mesh.generate_triangle_mesh()
 	var vein := SurfaceTool.new()
 	vein.begin(Mesh.PRIMITIVE_TRIANGLES)
-	if kind == "iron":
-		_add_iron(vein, rng, skin, 5)
+	if kind != "sulfur":
+		_add_iron(vein, rng, skin, 5 if kind == "iron" else 8, CHUNKS[kind])
 	else:
 		_add_sulfur(vein, rng, skin, 8)
 	vein.commit(mesh)
@@ -91,8 +93,12 @@ static func _surface(skin: TriangleMesh, dir: Vector3) -> Array:
 	return [] if hit.is_empty() else [hit["position"], hit["normal"]]
 
 
-## 철: 겉면을 따라 이어지는 녹슨 쇳덩이 줄기.
-static func _add_iron(st: SurfaceTool, rng: RandomNumberGenerator, skin: TriangleMesh, veins: int) -> void:
+## 겉면에 박힌 쇳덩이의 어두운 색과 밝은 색
+const CHUNKS := {"iron": [Color("50352a"), Color("85634f")], "iron_rich": [Color("553222"), Color("9a6a4c")], "copper": [Color("8a4a2a"), Color("5fb89a")]}
+
+
+## 철·구리: 겉면을 따라 이어지는 쇳덩이 줄기.
+static func _add_iron(st: SurfaceTool, rng: RandomNumberGenerator, skin: TriangleMesh, veins: int, tone: Array) -> void:
 	for i in veins:
 		var a := TAU * (i + rng.randf_range(-0.2, 0.2)) / veins
 		var e := rng.randf_range(0.2, 0.7)
@@ -101,7 +107,7 @@ static func _add_iron(st: SurfaceTool, rng: RandomNumberGenerator, skin: Triangl
 			var s := _surface(skin, Vector3(cos(a) * cos(e), sin(e), sin(a) * cos(e)))
 			a += rng.randf_range(0.13, 0.22) * (1.0 if turn >= 0.0 else -1.0)
 			e = clampf(e + turn + rng.randf_range(-0.08, 0.08), 0.1, 1.35)
-			var col := Color("50352a").lerp(Color("85634f"), rng.randf()) * rng.randf_range(0.85, 1.1)
+			var col := (tone[0] as Color).lerp(tone[1], rng.randf()) * rng.randf_range(0.85, 1.1)
 			if not s.is_empty():
 				_add_blob(st, rng, s[0], rng.randf_range(0.06, 0.12), s[1], col)
 
@@ -211,7 +217,7 @@ static func _rock_mat(i: int, kind: String) -> ShaderMaterial:
 
 
 static func _vein_mat(kind: String) -> StandardMaterial3D:
-	return _mat("iron", 0.5, 0.55) if kind == "iron" else _mat("sulfur", 0.4, 0.0)
+	return _mat("iron", 0.5, 0.55) if kind != "sulfur" else _mat("sulfur", 0.4, 0.0)
 
 
 static func _mat(key: String, roughness: float, metallic: float) -> StandardMaterial3D:

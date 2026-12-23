@@ -325,7 +325,8 @@ func test_repaired_harbor_boat_floats_where_you_can_step_aboard() -> void:
 		print("%s: %.1fm 옮김, %.1fms" % [f["name"], Vector2(b.global_position.x - at.x, b.global_position.z - at.z).length(), (Time.get_ticks_usec() - t) / 1000.0])
 		assert_true(b._footing() != Vector3.INF, "헤엄치지 않고 타는 자리 %s" % str(x.affine_inverse() * b.global_position))
 		var ahead := b.global_position + b.global_transform.basis.z * 6.0
-		assert_gt(cm.gen.water_depth(ahead.x, ahead.z), 0.7, "뱃머리가 트인 물 쪽")
+		# 잠기는 깊이(0.25m)의 두 배면 바닥에 닿지 않고 나간다(얕은 모래톱을 낀 포구가 있음)
+		assert_gt(cm.gen.water_depth(ahead.x, ahead.z), float(b.def["draft"]) * 2.0, "뱃머리가 트인 물 쪽")
 		b.queue_free()
 		await process_frames(2)
 

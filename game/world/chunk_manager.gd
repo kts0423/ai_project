@@ -73,6 +73,8 @@ func _ready() -> void:
 	_nav_template.agent_max_climb = 0.5
 	_nav_template.border_size = 1.0
 	_nav_template.edge_max_error = 1.0
+	# 기운 굴이 청크 경계를 지나면 양쪽 가장자리의 높이가 0.25m쯤 어긋나, 기본 여유(0.25m)로는 한쪽 방향만 이어지기도 한다
+	NavigationServer3D.map_set_edge_connection_margin(get_world_3d().navigation_map, 0.4)
 	EventBus.structure_nav_changed.connect(_on_structure_nav_changed)
 	_grass_level = int(Settings.get_value("grass"))
 	Grass.set_level(_grass_level)

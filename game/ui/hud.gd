@@ -1611,7 +1611,7 @@ func _process(delta: float) -> void:
 	var area := ""
 	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
 	if cm != null:
-		area = L.t("\n지역 %s · 청크 %d개") % [cm.gen.area_name(pos.x, pos.z), cm.chunks.size()]
+		area = L.t("\n지역 %s · 청크 %d개") % [cm.gen.area_name(pos.x, pos.z) if cm.gen.cave_at(pos).is_empty() else L.t(cm.gen.cave_at(pos)["name"]), cm.chunks.size()]
 	_debug.text = L.t("FPS %d\n렌더러 %s · %s\nGPU %s\n위치 %.1f, %.1f, %.1f\n네이티브 모듈 %s\n좀비 %d%s") % [
 		Engine.get_frames_per_second(),
 		RenderingServer.get_current_rendering_method(),

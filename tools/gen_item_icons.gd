@@ -302,6 +302,7 @@ const ICONS := {
 	"iron_axe": {"held": "iron_axe", "view": [0, 90, 220]},
 	"iron_pickaxe": {"held": "iron_pickaxe", "view": [0, 42, 226]},
 	"iron_ore": {"ore": "iron", "view": [18, -24, 0]},
+	"copper_ore": {"ore": "copper", "view": [18, 10, 0]},
 	"sulfur_ore": {"ore": "sulfur", "view": [18, 40, 0]},
 	"sulfur": {"prims": [
 		{"shape": "cyl", "radius": 0.06, "bottom_radius": 0.48, "height": 0.42, "segments": 10, "color": "#ead25a", "roughness": 0.95},

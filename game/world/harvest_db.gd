@@ -2,6 +2,9 @@
 class_name HarvestDB
 extends RefCounted
 
+## 바위처럼 둥근 것(충돌 공, 캘수록 작아짐)
+const ROCKS := ["rock", "iron", "sulfur", "iron_rich", "copper"]
+
 const PATH := "res://data/harvest.json"
 
 static var _cfg: Dictionary = {}

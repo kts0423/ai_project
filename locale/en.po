@@ -8,23 +8,23 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: game/animals/animal.gd:356
+#: game/animals/animal.gd:378
 msgid "[E] %s 해체하기 · 칼을 들면 더 많이 얻음"
 msgstr "[E] Butcher %s · a knife yields more"
 
-#: game/animals/animal.gd:357
+#: game/animals/animal.gd:379
 msgid "[E] %s 해체하기"
 msgstr "[E] Butcher %s"
 
-#: game/animals/animal.gd:359
+#: game/animals/animal.gd:381
 msgid "[E] 말 타기 · 지구력 %d%% · 배부름 %d%%"
 msgstr "[E] Ride horse · stamina %d%% · fed %d%%"
 
-#: game/animals/animal.gd:361
+#: game/animals/animal.gd:383
 msgid "[E] 말에 안장 얹기"
 msgstr "[E] Saddle the horse"
 
-#: game/animals/animal.gd:362
+#: game/animals/animal.gd:384
 msgid "말 · 안장이 있어야 탈 수 있음"
 msgstr "Horse · needs a saddle to ride"
 
@@ -344,27 +344,27 @@ msgstr "Conveyor"
 msgid " · 아늑함 +%d"
 msgstr " · comfort +%d"
 
-#: game/building/structure_piece.gd:234
+#: game/building/structure_piece.gd:236
 msgid "[E] %s · 제작·연구"
 msgstr "[E] %s · craft/research"
 
-#: game/building/structure_piece.gd:236
+#: game/building/structure_piece.gd:238
 msgid "[E] %s · 잠자기"
 msgstr "[E] %s · Sleep"
 
-#: game/building/structure_piece.gd:242
+#: game/building/structure_piece.gd:244
 msgid "[E] 해치 %s"
 msgstr "[E] %s hatch"
 
-#: game/building/structure_piece.gd:242
+#: game/building/structure_piece.gd:244
 msgid "[E] 문 %s"
 msgstr "[E] %s door"
 
-#: game/building/structure_piece.gd:242
+#: game/building/structure_piece.gd:244
 msgid "닫기"
 msgstr "Close"
 
-#: game/building/structure_piece.gd:242
+#: game/building/structure_piece.gd:244
 msgid "열기"
 msgstr "Open"
 
@@ -1476,39 +1476,43 @@ msgstr "Hold [LMB] to reel · Let go when the line turns red (%dm)"
 msgid "손전등이 없습니다. '무기 제작'을 연구하면 만들 수 있습니다"
 msgstr "You have no flashlight. Research 'Weapon crafting' to make one"
 
-#: game/player/player.gd:140
+#: game/player/player.gd:142
 msgid "부러진 다리가 다 나았습니다"
 msgstr "Your broken leg has healed"
 
-#: game/player/player.gd:140
+#: game/player/player.gd:142
 msgid "부러진 팔이 다 나았습니다"
 msgstr "Your broken arm has healed"
 
-#: game/player/player.gd:955
+#: game/player/player.gd:732
+msgid "달리는 중입니다. 뛰어내리려면 한 번 더 누르세요"
+msgstr "Still moving. Press again to jump out"
+
+#: game/player/player.gd:968
 msgid "곧 어두워집니다. 침대에서 자면 아침이 됩니다. 손전등은 '무기 제작' 연구 뒤 만들 수 있습니다"
 msgstr "It will be dark soon. Sleep in a bed to skip to morning. Research 'Weapon crafting' to make a flashlight"
 
-#: game/player/player.gd:981
+#: game/player/player.gd:994
 msgid "피가 납니다. 붕대를 감으면 바로 멎습니다 (제작 창에서 천 조각 2개로 만듦)"
 msgstr "You are bleeding. A bandage stops it at once (craft one from 2 cloth)"
 
-#: game/player/player.gd:983
+#: game/player/player.gd:996
 msgid "물렸습니다! 감염됐습니다. 항생제를 구하세요"
 msgstr "You were bitten and infected! Find antibiotics"
 
-#: game/player/player.gd:989
+#: game/player/player.gd:1002
 msgid "다리가 부러졌습니다! 부목을 대세요 (느려지고 달릴 수 없음)"
 msgstr "Your leg is broken! Apply a splint (slower, can't sprint)"
 
-#: game/player/player.gd:989
+#: game/player/player.gd:1002
 msgid "팔이 부러졌습니다! 부목을 대세요 (조준이 흔들리고 손이 느려짐)"
 msgstr "Your arm is broken! Apply a splint (shaky aim, slower hands)"
 
-#: game/player/player.gd:997
+#: game/player/player.gd:1010
 msgid "%s: 거의 망가졌습니다. 수리 도구로 고치세요"
 msgstr "%s: almost ruined. Fix it with a repair kit"
 
-#: game/player/player.gd:1000
+#: game/player/player.gd:1013
 msgid "%s: 부서졌습니다"
 msgstr "%s: broke apart"
 
@@ -1628,11 +1632,11 @@ msgstr "Goals complete! Now survive however you like"
 msgid "(건너뛰어도 됨. 다음: %s)"
 msgstr "(Optional. Next: %s)"
 
-#: game/progress/objectives.gd:314
+#: game/progress/objectives.gd:317
 msgid "목표 완료: %s"
 msgstr "Goal complete: %s"
 
-#: game/progress/objectives.gd:319
+#: game/progress/objectives.gd:322
 msgid "기지 발전: '%s' 완료"
 msgstr "Base growth: '%s' complete"
 
@@ -1800,87 +1804,87 @@ msgstr "Really send back (press again)"
 msgid "마을로 돌려보내기"
 msgstr "Send back to town"
 
-#: game/settlers/settler_system.gd:105
+#: game/settlers/settler_system.gd:106
 msgid "조금 더 친해져야 함 (교환 %d/%d번)"
 msgstr "Get to know them better (%d/%d trades)"
 
-#: game/settlers/settler_system.gd:107
+#: game/settlers/settler_system.gd:108
 msgid "기지에는 %d명까지 함께 살 수 있음"
 msgstr "Up to %d people can live at the base"
 
-#: game/settlers/settler_system.gd:109
+#: game/settlers/settler_system.gd:110
 msgid "기지에 내 침대 말고 빈 침대가 하나 더 필요함"
 msgstr "The base needs a free bed besides yours"
 
-#: game/settlers/settler_system.gd:111
+#: game/settlers/settler_system.gd:112
 msgid "빈 침대에서 %dm 안에 음식을 넣은 보관함이 필요함"
 msgstr "Needs storage with food within %d m of the free bed"
 
-#: game/settlers/settler_system.gd:133
+#: game/settlers/settler_system.gd:134
 msgid "%s: 기지로 갈게. %d분쯤 뒤에 보자"
 msgstr "%s: I'll head to your base. See you in about %d min"
 
-#: game/settlers/settler_system.gd:149
+#: game/settlers/settler_system.gd:150
 msgid "%s: 신세 졌어. 마을에서 또 보자"
 msgstr "%s: Thanks for everything. See you in town"
 
-#: game/settlers/settler_system.gd:426
+#: game/settlers/settler_system.gd:429
 msgid "%s이(가) 다시 일어났습니다"
 msgstr "%s is back on their feet"
 
-#: game/settlers/settler_system.gd:433
+#: game/settlers/settler_system.gd:436
 msgid "잘 침대가 없음"
 msgstr "No bed to sleep in"
 
-#: game/settlers/settler_system.gd:434
+#: game/settlers/settler_system.gd:437
 msgid "%s의 침대가 없어져 일을 멈췄습니다. 빈 침대를 놓아 주세요"
 msgstr "%s has lost their bed and stopped working. Please place a free bed"
 
-#: game/settlers/settler_system.gd:483
+#: game/settlers/settler_system.gd:486
 msgid "%s이(가) 기지에 도착했습니다. 말을 걸어 일을 맡기세요"
 msgstr "%s has arrived at the base. Talk to them to assign a job"
 
-#: game/settlers/settler_system.gd:492
+#: game/settlers/settler_system.gd:495
 msgid "%s이(가) 쓰러졌습니다! 침대에서 한동안 쉬어야 합니다"
 msgstr "%s was knocked down! They need to rest in bed for a while"
 
-#: game/settlers/settler_system.gd:502
+#: game/settlers/settler_system.gd:505
 msgid "%s 어제 한 일: %s"
 msgstr "%s did yesterday: %s"
 
-#: game/settlers/settler_system.gd:505
+#: game/settlers/settler_system.gd:508
 msgid "%s이(가) 배고파합니다. 보관함에 음식을 넣어 주세요"
 msgstr "%s is hungry. Put food in storage"
 
-#: game/settlers/settler_system.gd:511
+#: game/settlers/settler_system.gd:514
 msgid "수리 %d곳"
 msgstr "%d repairs"
 
-#: game/settlers/settler_system.gd:518
+#: game/settlers/settler_system.gd:521
 msgid "기지로 오는 중"
 msgstr "On the way to the base"
 
-#: game/settlers/settler_system.gd:522
+#: game/settlers/settler_system.gd:525
 msgid "위험을 피하는 중"
 msgstr "Hiding from danger"
 
-#: game/settlers/settler_system.gd:524
+#: game/settlers/settler_system.gd:527
 msgid "좀비와 싸우는 중"
 msgstr "Fighting zombies"
 
-#: game/settlers/settler_system.gd:526
+#: game/settlers/settler_system.gd:529
 msgid "자는 중"
 msgstr "Sleeping"
 
-#: game/settlers/settler_system.gd:531
+#: game/settlers/settler_system.gd:534
 msgid "밥 먹는 중"
 msgstr "Eating"
 
-#: game/settlers/settler_system.gd:533
+#: game/settlers/settler_system.gd:536
 msgid "보관함에 넣는 중"
 msgstr "Storing items"
 
-#: game/settlers/settler_system.gd:534
+#: game/settlers/settler_system.gd:537
 msgid "일하는 중: %s"
 msgstr "Working: %s"
 
@@ -2760,55 +2764,55 @@ msgstr "Bag %d"
 msgid "둘레 보관함 %d곳에 %d"
 msgstr "%d nearby boxes hold %d"
 
-#: game/vehicles/boat.gd:53
+#: game/vehicles/boat.gd:55
 msgid "배가 망가졌습니다. 밖에서 고치세요(%s)"
 msgstr "The boat is wrecked. Repair it from outside (%s)"
 
-#: game/vehicles/boat.gd:55
+#: game/vehicles/boat.gd:57
 msgid "연료가 없습니다. 뒤쪽 엔진에 연료를 넣으세요"
 msgstr "Out of fuel. Add fuel at the engine in the back"
 
-#: game/vehicles/boat.gd:81
+#: game/vehicles/boat.gd:83
 msgid "선체 %d%%"
 msgstr "Hull %d%%"
 
-#: game/vehicles/boat.gd:81
+#: game/vehicles/boat.gd:83
 msgid "연료 %d/%d · 선체 %d%%"
 msgstr "Fuel %d/%d · Hull %d%%"
 
-#: game/vehicles/boat.gd:83
+#: game/vehicles/boat.gd:85
 msgid "[E] %s 바로 세우기"
 msgstr "[E] Turn the %s upright"
 
-#: game/vehicles/boat.gd:85
+#: game/vehicles/boat.gd:87
 msgid "[E] %s 짐칸 (%d/%d)"
 msgstr "[E] %s cargo (%d/%d)"
 
-#: game/vehicles/boat.gd:87
+#: game/vehicles/boat.gd:89
 msgid "[E] %s 고치기: %s"
 msgstr "[E] Repair %s: %s"
 
-#: game/vehicles/boat.gd:90
+#: game/vehicles/boat.gd:92
 msgid "[E] 뗏목 거두기 (%s)"
 msgstr "[E] Pack up the raft (%s)"
 
-#: game/vehicles/boat.gd:90
+#: game/vehicles/boat.gd:92
 msgid "[E] 뗏목 고치기: 나무 (%s)"
 msgstr "[E] Repair the raft: wood (%s)"
 
-#: game/vehicles/boat.gd:91
+#: game/vehicles/boat.gd:93
 msgid "[E] 엔진: 연료 넣고 철판으로 고치기 (%s)"
 msgstr "[E] Engine: add fuel, repair with metal plates (%s)"
 
-#: game/vehicles/boat.gd:93
+#: game/vehicles/boat.gd:95
 msgid "[E] %s 물에 띄우기"
 msgstr "[E] Push the %s into the water"
 
-#: game/vehicles/boat.gd:94
+#: game/vehicles/boat.gd:96
 msgid "[E] %s 타기 (%s)"
 msgstr "[E] Drive %s (%s)"
 
-#: game/vehicles/boat.gd:198
+#: game/vehicles/boat.gd:208
 msgid "먼바다의 물살이 섬 쪽으로 밀어냅니다. 더 나갈 수 없습니다"
 msgstr "The open-sea current pushes you back toward the island. You can't go farther"
 
@@ -2829,9 +2833,6 @@ msgid "차가 망가졌습니다. 보닛에서 철판으로 고치세요"
 msgstr "The vehicle is wrecked. Patch it with metal plates at the hood"
 
 #: game/vehicles/vehicle.gd:299
-msgid "달리는 중입니다. 뛰어내리려면 한 번 더 누르세요"
-msgstr "Still moving. Press again to jump out"
-
 msgid "엔진이 물에 잠겼습니다"
 msgstr "The engine is flooded"
 
@@ -2883,11 +2884,11 @@ msgstr "[E] Repair the emergency generator (1 %s)"
 msgid "잠긴 셔터: 비상 발전기를 돌려야 열립니다"
 msgstr "Locked shutter: run the emergency generator to open it"
 
-#: game/world/facility_system.gd:298
+#: game/world/facility_system.gd:303
 msgid "[E] 백신 꺼내기 (%d개)"
 msgstr "[E] Take vaccine (%d)"
 
-#: game/world/facility_system.gd:417
+#: game/world/facility_system.gd:422
 msgid "새로운 위협 — %s: %s"
 msgstr "New threat — %s: %s"
 
@@ -3420,6 +3421,14 @@ msgid "유황 광맥"
 msgstr "Sulfur Vein"
 
 #: data/harvest.json
+msgid "굵은 철 광맥"
+msgstr "Rich iron vein"
+
+#: data/harvest.json
+msgid "구리 광맥"
+msgstr "Copper vein"
+
+#: data/harvest.json
 msgid "고철 더미"
 msgstr "Scrap Heap"
 
@@ -3662,6 +3671,10 @@ msgstr "Iron Pickaxe"
 #: data/items.json
 msgid "철광석"
 msgstr "Iron Ore"
+
+#: data/items.json
+msgid "구리 광석"
+msgstr "Copper ore"
 
 #: data/items.json
 msgid "유황 광석"
@@ -4588,6 +4601,14 @@ msgid "'낚시와 뗏목' 연구 → 뗏목을 만들어 물가에서 쓰기. �
 msgstr "Research 'Fishing and Rafts', craft a raft and use it at the shore. Islets show on the map ({toggle_map}), and harbors have a motorboat to repair"
 
 #: data/objectives.json
+msgid "동굴에서 구리 광석 캐기"
+msgstr "Mine copper ore in a cave"
+
+#: data/objectives.json
+msgid "지도({toggle_map})나 쌍안경으로 동굴을 찾아 손전등과 곡괭이를 들고 들어가기. 화로에 녹이면 구리 전선이 되고, 전선은 작업대 3단계에 쓰거나 안전 거점에서 고철로 바꿈"
+msgstr "Find a cave on the map ({toggle_map}) or through binoculars, then go in with a flashlight and a pickaxe. A furnace turns the ore into copper wire, which goes into workbench level 3 or can be traded for scrap at the outpost"
+
+#: data/objectives.json
 msgid "회로 기판 4개 찾기"
 msgstr "Find 4 circuit boards"
 
@@ -4600,8 +4621,8 @@ msgid "작업대를 3단계로 키우기"
 msgstr "Upgrade the workbench to level 3"
 
 #: data/objectives.json
-msgid "작업대 곁에서 연구 목록 맨 위의 작업대 키우기. 구리 전선은 배전함과 자판기에서 구함"
-msgstr "Use 'Upgrade workbench' at the top of the research list. Copper wire comes from electrical cabinets and vending machines"
+msgid "작업대 곁에서 연구 목록 맨 위의 작업대 키우기. 구리 전선은 배전함과 자판기에서 구하거나 동굴의 구리 광석을 녹임"
+msgstr "Upgrade the workbench at the top of the research list next to a workbench. Get copper wire from electrical cabinets and vending machines, or smelt copper ore from caves"
 
 #: data/objectives.json
 msgid "섬의 요새"
@@ -4730,6 +4751,30 @@ msgstr "Offshore Rig"
 #: data/places.json
 msgid "먼바다 위의 철골 시설. 무장 과학자가 지키고 회로 기판과 부품이 많음"
 msgstr "A steel platform out at sea. Guarded by armed scientists, rich in circuits and parts"
+
+#: data/places.json
+msgid "바위 굴"
+msgstr "Rocky cave"
+
+#: data/places.json
+msgid "어두운 굴. 안쪽에 굵은 철 광맥과 구리 광맥. 손전등이 필요함"
+msgstr "A dark cave with a rich iron vein and a copper vein deep inside. Bring a flashlight"
+
+#: data/places.json
+msgid "버려진 갱도"
+msgstr "Abandoned mine"
+
+#: data/places.json
+msgid "갱목으로 받친 옛 광산. 굵은 철과 유황 광맥, 광부가 두고 간 부품 상자"
+msgstr "An old mine held up by timber. Rich iron and sulfur veins, and parts crates the miners left behind"
+
+#: data/places.json
+msgid "깊은 종유굴"
+msgstr "Deep stalactite cave"
+
+#: data/places.json
+msgid "빛나는 버섯이 자라는 큰 굴. 구리 광맥이 가장 많지만 어둠 속에 야행꾼이 숨어 있음"
+msgstr "A large cave where glowing mushrooms grow. It has the most copper veins, but nightstalkers hide in the dark"
 
 #: data/recipes.json
 msgid "강물 끓이기"
@@ -5172,8 +5217,8 @@ msgid "채광과 제련"
 msgstr "Mining and Smelting"
 
 #: data/tech.json
-msgid "돌 화로(광석 제련), 숯, 철도끼·철곡괭이"
-msgstr "Stone furnace (smelts ore), charcoal, iron axe and pickaxe"
+msgid "돌 화로(철·구리·유황 광석 제련), 숯, 철도끼·철곡괭이"
+msgstr "Stone furnace (smelts iron, copper and sulfur ore), charcoal, iron axe and iron pickaxe"
 
 #: data/tech.json
 msgid "농사와 물"

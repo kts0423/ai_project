@@ -84,7 +84,10 @@ const LAB_VIEWS := {
 }
 
 ## 작은 볼거리(종류 -> 보기)
-const PLACE_VIEWS := {
+static var PLACE_VIEWS := {
+	"cave_small": {"front": [7.0, 15.0, 2.6, 0.0, -2.0, 1.2]},
+	"cave_mine": {"front": [-6.0, 16.0, 2.4, 0.0, -2.0, 1.2], "mouth": [0.0, 6.5, 1.7, 0.0, -6.0, -2.4]},
+	"cave_deep": {"front": [4.0, 20.0, 3.4, 0.0, -2.0, 1.6], "out": [0.0, -7.0, -2.0, 0.0, 6.0, 1.6]},
 	"gas_station": {"front": [-12.0, 22.0, 2.4, -1.0, 0.0, 2.0], "store": [-2.0, 1.0, 1.7, -3.0, -6.0, 1.4], "in": [-1.0, -3.6, 1.7, -6.0, -7.4, 1.0]},
 	"farmstead": {"front": [-2.0, 24.0, 3.4, -3.0, 0.0, 2.0], "barn": [-9.0, 2.0, 1.7, -9.0, -8.0, 2.4], "field": [0.6, 6.0, 1.9, 9.0, 0.0, 0.4]},
 	"fire_tower": {"front": [9.0, 13.0, 2.0, 0.0, 0.0, 7.0], "top": [0.0, 1.9, 14.2, 0.0, -3.0, 13.6], "far": [90.0, 120.0, 6.0, 0.0, 0.0, 9.0]},
@@ -284,6 +287,8 @@ func _ready() -> void:
 			for e: Dictionary in cm.gen.places():
 				if e["kind"] == k:
 					f = e
+			if f.has("cave"):
+				_cave_views(k)
 			for n: String in PLACE_VIEWS[k]:
 				if only.is_empty() or only.has(k) or only.has(k + "/" + n):
 					await _view(n, PLACE_VIEWS[k][n])
@@ -294,6 +299,18 @@ func _ready() -> void:
 		if only.is_empty() or only.has(n):
 			await _view(n, views[n])
 	Sfx.quit_game(0)
+
+
+## 동굴은 섬마다 모양이 달라 보는 자리를 그때 정한다: 방마다 들어온 굴 쪽에서 안을 본다.
+func _cave_views(k: String) -> void:
+	var rooms: Array = f["cave"]["rooms"]
+	for i in rooms.size():
+		var r: Dictionary = rooms[i]
+		var at: Vector3 = r["at"]
+		var a: float = r["links"][0]
+		var from := at + Vector3(sin(a), 0, cos(a)) * float(r["r"]) * 0.85
+		var to := at - Vector3(sin(a), 0, cos(a)) * float(r["r"]) * 0.6
+		PLACE_VIEWS[k]["room%d" % i] = [from.x, from.z, at.y + 1.7, to.x, to.z, at.y + 1.0]
 
 
 ## 정해진 자리가 아닌 지하철 모습.

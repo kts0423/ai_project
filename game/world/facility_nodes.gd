@@ -46,6 +46,9 @@ static func make(spec: Dictionary) -> Node3D:
 		"recycler":
 			n = Recycler.new()
 			(n as Recycler).setup(spec)
+		"cave_glow":
+			n = CaveGlow.new()
+			(n as CaveGlow).look = str(spec["look"])
 		"metro_call":
 			n = MetroCall.new()
 			(n as MetroCall).station = str(spec.get("facility", ""))

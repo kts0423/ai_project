@@ -738,7 +738,11 @@ func _step_out() -> void:
 ## 공격 버튼: 총이면 사격(결과는 request_shoot), 아니면 근접 공격(결과 Dictionary(attacked, hit, target, damage)).
 func try_attack() -> Dictionary:
 	if in_cab():
-		driving.honk()
+		var gate := GameCommands.garage_ahead(self)
+		if gate != null:
+			GameCommands.request_toggle_door(self, gate)
+		else:
+			driving.honk()
 		return {"attacked": false, "hit": false}
 	if water.swimming:
 		return {"attacked": false, "hit": false}
@@ -1109,14 +1113,17 @@ func home_bed_piece() -> StructurePiece:
 ## 쓰러진 뒤 일어나는 자리(침대 위, 침대가 없으면 처음 시작한 곳).
 func wake_point() -> Vector3:
 	var bed := home_bed_piece()
-	return bed.global_position + Vector3.UP * (MachineDB.size_of(bed.type).y + 0.3) if bed != null else spawn_position
+	return bed.wake_spot() if bed != null else spawn_position
 
 
 ## 사망 후 부활: 침대(없으면 시작 위치)에서 지친 채로 깨어난다(SurvivalStats.revive). 인벤토리는 유지(Phase 2 기준, 이후 규칙 결정).
-func respawn_after_death() -> void:
+## bed_id = 고른 잠자리의 건축물 번호(0 = 마지막으로 잔 곳).
+func respawn_after_death(bed_id := 0) -> void:
+	var bs := get_tree().get_first_node_in_group("building_system") as BuildingSystem
+	var bed := bs.get_piece(bed_id) if bs != null and bed_id > 0 else null
 	stats.revive()
 	respawn()
-	global_position = wake_point()
+	global_position = bed.wake_spot() if bed != null and bed.is_bed() else wake_point()
 	_clear_waking_place()
 	EventBus.player_respawned.emit()
 

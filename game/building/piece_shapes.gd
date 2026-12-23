@@ -23,6 +23,11 @@ const STEP_THICK := 0.36
 const SPIRAL_R := 1.4
 const ROOF_RISE := 1.5
 const ROOF_T := 0.16
+const PIER_T := 0.55  # 선착장 판의 두께(배가 밑으로 끼지 않게 수면 가까이까지)
+const PIER_POST := 0.24
+const GARAGE_W := 6.0  # 차고 문틀은 토대 두 칸 너비
+const GARAGE_H := 4.5
+const GARAGE_BEAM := 0.25
 const DROP := 1.5  # 경사로·토대 계단이 내려가는 높이
 const APOTHEM := 0.8660254  # 정삼각형(한 변 3m) 가운데에서 변까지
 const CIRCUM := 1.7320508  # 가운데에서 꼭짓점까지
@@ -30,7 +35,7 @@ const CIRCUM := 1.7320508  # 가운데에서 꼭짓점까지
 ## 세모 부품
 const TRIS := ["foundation_tri", "floor_tri", "floor_tri_frame", "roof_tri"]
 ## 벽류의 높이
-const WALL_HEIGHTS := {"wall_half": HALF_H, "wall_low": LOW_H}
+const WALL_HEIGHTS := {"wall_half": HALF_H, "wall_low": LOW_H, "garage_frame": GARAGE_H}
 
 
 # ---------------------------------------------------------------- 덩어리
@@ -190,6 +195,13 @@ static func solids(type: String, depth := 1.0, sides := 0) -> Array:
 	match type:
 		"foundation", "foundation_tri":
 			return [prism(deck_outline(is_tri(type)), -depth, 0.0, flat())]
+		"pier":
+			var out: Array = [prism(deck_outline(false), -PIER_T, 0.0, flat())]
+			var side := G * 0.5 - 0.22
+			for x: float in [-side, side]:
+				for z: float in [-side, side]:
+					out.append(box(Vector3(PIER_POST, maxf(depth - PIER_T, 0.1), PIER_POST), Vector3(x, -(depth + PIER_T) * 0.5, z)))
+			return out
 		"floor", "floor_tri":
 			return [prism(deck_outline(is_tri(type)), -FLOOR_T, 0.0, flat())]
 		"floor_frame", "floor_tri_frame":
@@ -217,6 +229,13 @@ static func solids(type: String, depth := 1.0, sides := 0) -> Array:
 				box(Vector3(FRAME_BEAM, H, T), Vector3(-(G - FRAME_BEAM) * 0.5, H * 0.5, 0)),
 				box(Vector3(FRAME_BEAM, H, T), Vector3((G - FRAME_BEAM) * 0.5, H * 0.5, 0)),
 				box(Vector3(G - FRAME_BEAM * 2.0, FRAME_BEAM, T), Vector3(0, H - FRAME_BEAM * 0.5, 0)),
+			]
+		"garage_frame":
+			var inner := GARAGE_W - GARAGE_BEAM * 2.0
+			return [
+				box(Vector3(GARAGE_BEAM, GARAGE_H, T), Vector3(-(GARAGE_W - GARAGE_BEAM) * 0.5, GARAGE_H * 0.5, 0)),
+				box(Vector3(GARAGE_BEAM, GARAGE_H, T), Vector3((GARAGE_W - GARAGE_BEAM) * 0.5, GARAGE_H * 0.5, 0)),
+				box(Vector3(inner, GARAGE_BEAM, T), Vector3(0, GARAGE_H - GARAGE_BEAM * 0.5, 0)),
 			]
 		"stairs":
 			var out: Array = []
@@ -255,6 +274,8 @@ static func solids(type: String, depth := 1.0, sides := 0) -> Array:
 				box(Vector3(w - 0.02, h - 0.02, 0.1), Vector3(-w * 0.5, (h - 0.02) * 0.5, 0)),
 				box(Vector3(w - 0.02, h - 0.02, 0.1), Vector3(w * 0.5, (h - 0.02) * 0.5, 0)),
 			]
+		"garage_door":
+			return [box(Vector3(GARAGE_W - GARAGE_BEAM * 2.0 - 0.04, GARAGE_H - GARAGE_BEAM - 0.03, 0.12), Vector3(0, (GARAGE_H - GARAGE_BEAM - 0.03) * 0.5, 0))]
 		"spikes":
 			return [box(Vector3(2.4, 0.9, 0.5), Vector3(0, 0.45, 0))]
 		"ladder_hatch":
@@ -287,6 +308,8 @@ static func hinges(type: String) -> Array:
 		for i in 5:
 			out.append({"pivot": Vector3.ZERO, "axis": Vector3.UP, "turn": 0.0})
 		return out
+	if type == "garage_door":  # 위쪽 가장자리를 축으로 안(-Z)으로 들려 천장 밑에 눕는다
+		return [{"pivot": Vector3(0, GARAGE_H - GARAGE_BEAM - 0.1, 0), "axis": Vector3.RIGHT, "turn": PI * 0.5}]
 	if type == "double_door":
 		var w := (G - FRAME_BEAM * 2.0) * 0.5
 		return [{"pivot": Vector3(-w, 0, 0), "axis": Vector3.UP, "turn": -PI * 0.5}, {"pivot": Vector3(w, 0, 0), "axis": Vector3.UP, "turn": PI * 0.5}]
@@ -375,6 +398,10 @@ static func sockets(parent: String, pc: String, child: String, cc: String) -> Ar
 			if cc == pc:
 				for e in deck_edges(tri):
 					out.append(_sock(e * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO) * _from_edge(is_tri(child))))
+			elif child == "garage_frame":  # 나란한 두 칸의 가운데: 이 칸의 변에서 반 칸 옆
+				for e in deck_edges(tri) if not tri else []:
+					for x: float in [-G * 0.5, G * 0.5]:
+						out.append(_sock(e * Transform3D(Basis(), Vector3(x, 0, 0)), true))
 			elif cc == "wall":
 				for e in deck_edges(tri):
 					out.append(_sock(e, true))
@@ -389,8 +416,10 @@ static func sockets(parent: String, pc: String, child: String, cc: String) -> Ar
 				for e in deck_edges(tri):
 					out.append(_sock(e))
 		"wall":
-			var top := Vector3(0, wall_height(parent), 0)
-			if parent != "wall_low":
+			for x: float in [-G * 0.5, G * 0.5] if parent == "garage_frame" else [0.0]:
+				var top := Vector3(x, wall_height(parent), 0)
+				if parent == "wall_low" or child == "garage_frame":
+					break
 				if cc == "wall":
 					out.append(_sock(Transform3D(Basis(), top), true))
 				elif cc == "floor" or cc == "roof":
@@ -399,7 +428,7 @@ static func sockets(parent: String, pc: String, child: String, cc: String) -> Ar
 			if child == "door" and parent == "doorway":
 				out.append(_sock(Transform3D(Basis(), Vector3(-DOOR_W * 0.5, 0, 0))))
 				out.append(_sock(Transform3D(Basis(Vector3.UP, PI), Vector3(DOOR_W * 0.5, 0, 0))))
-			elif child == "double_door" and parent == "wall_frame":
+			elif child == "double_door" and parent == "wall_frame" or child == "garage_door" and parent == "garage_frame":
 				out.append(_sock(Transform3D(), true))
 		"roof":
 			if child == "roof" and parent == "roof":
@@ -448,14 +477,22 @@ static func anchor(type: String, cls: String) -> Vector3:
 		"door":
 			if type == "ladder_hatch":
 				return Vector3.ZERO
-			return Vector3(0.0 if type == "double_door" else DOOR_W * 0.5, 1.1, 0)
+			return Vector3(0.0 if type in ["double_door", "garage_door"] else DOOR_W * 0.5, 1.1, 0)
 	return Vector3.ZERO
 
 
 ## 겹침 검사용 덩어리들(이웃 부품과 맞닿는 면은 피하도록 줄임).
 static func query_solids(type: String, cls: String) -> Array:
 	match type:
-		"foundation", "foundation_tri":
+		"garage_frame":
+			var x := GARAGE_W * 0.5 - 0.2
+			return [
+				box(Vector3(0.1, GARAGE_H - 0.4, T - 0.06), Vector3(-x, (GARAGE_H - 0.3) * 0.5 + 0.05, 0)),
+				box(Vector3(0.1, GARAGE_H - 0.4, T - 0.06), Vector3(x, (GARAGE_H - 0.3) * 0.5 + 0.05, 0)),
+			]
+		"garage_door":
+			return [box(Vector3(GARAGE_W - GARAGE_BEAM * 2.0 - 0.1, GARAGE_H - GARAGE_BEAM - 0.2, 0.08), Vector3(0, (GARAGE_H - GARAGE_BEAM) * 0.5, 0))]
+		"foundation", "foundation_tri", "pier":
 			return [prism(inset(deck_outline(is_tri(type)), 0.05), 0.05, 2.45, flat())]
 		"floor", "floor_tri":
 			return [prism(inset(deck_outline(is_tri(type)), 0.25), -FLOOR_T + 0.03, -0.03, flat())]

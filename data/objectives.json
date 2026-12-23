@@ -23,6 +23,7 @@
 		{"id": "settler", "text": "생존자를 기지로 부르기", "hint": "마을 건물 앞에 선 생존자와 3번 교환하기 → 기지에 침대를 하나 더 놓고 가까운 보관함에 음식 넣기 → 다시 말을 걸어 부르기", "kind": "settlers", "count": 1},
 		{"id": "gears", "text": "톱니바퀴 4개 찾기", "hint": "마을의 공구함과 버려진 차량, 발전소의 부품 상자에 있음. 안전 거점의 자원 자판기에서도 팖", "kind": "have_item", "item": "gear", "count": 4, "or_built": "workbench_2"},
 		{"id": "bench2", "text": "작업대를 2단계로 키우기", "hint": "톱니바퀴 4, 철판 10, 나무 30을 들고 작업대에서 {interact} → 연구 목록 맨 위", "kind": "built", "type": "workbench_2"},
+		{"id": "outpost", "side": true, "text": "먼 곳에 전진 기지 깃발 세우기", "hint": "'원정 야영' 연구 후 살림 목록에서 전진 기지 깃발(나무 8, 천 조각 2)과 야영 천막. 지도에 남고, 쓰러지면 그곳에서 일어날 수 있음", "kind": "built", "type": "outpost_flag"},
 		{"id": "car", "side": true, "text": "버려진 차 고치기", "hint": "길가의 픽업이나 트럭을 비우고 바라보면 모자란 부품이 보임. 타이어는 승용차에서, 나머지는 다른 차와 공구함에서", "kind": "car"},
 		{"id": "power", "text": "전기 만들기", "hint": "'금속 가공' 연구로 발전기, '전기 설비' 연구로 태양광 패널", "kind": "built", "type": "generator", "or_built": "solar_panel"},
 		{"id": "drill", "text": "채굴기 놓기", "hint": "'전기 설비' 연구 후 기계 목록에서 채굴기. 전기를 이으면 돌과 고철을 스스로 캠", "kind": "built", "type": "drill"},

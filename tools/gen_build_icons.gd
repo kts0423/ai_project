@@ -17,6 +17,7 @@ const VIEWS := {
 	"ladder_hatch": [16, 24, 0], "caretaker": [14, 150, 0],
 	"electric_fence": [12, 152, 0], "sensor": [14, 150, 0], "alarm": [8, 150, 0], "sorter": [26, 146, 0],
 	"logger": [16, 140, 0], "pump": [22, 140, 0], "purifier": [14, 152, 0], "ore_drill": [12, 146, 0], "stove": [24, 150, 0], "chair": [18, 146, 0], "table": [26, 146, 0], "rug": [48, 146, 0], "shelf": [12, 152, 0], "planter": [18, 146, 0], "lantern": [10, 150, 0], "sofa": [22, 146, 0], "fireplace": [12, 152, 0], "workbench_2": [20, 150, 0], "workbench_3": [20, 150, 0], "storage_big": [18, 146, 0],
+	"pier": [24, -34, 0], "garage_frame": [14, -30, 0], "garage_door": [14, -28, 0], "service_bay": [16, 150, 0], "tent": [20, 140, 0], "outpost_flag": [6, 172, 0],
 }
 ## 도형으로 그리는 동작·연결 도구
 const ACTIONS := {

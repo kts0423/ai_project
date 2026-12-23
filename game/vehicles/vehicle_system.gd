@@ -11,6 +11,7 @@ func _ready() -> void:
 	add_to_group("persist")
 	TerrainChunk.taken_vehicles = {}
 	VehicleView.preload_models()
+	EventBus.vehicle_parked.connect(_on_parked)
 
 
 func _exit_tree() -> void:
@@ -87,6 +88,17 @@ func launch(kind: String, from: Vector3, yaw: float) -> Boat:
 				return v
 			r += 0.75
 	return null
+
+
+## 타고 와서 세우면 곁의 켜 둔 정비대가 손보고 짐을 내린다.
+func _on_parked(node: Node) -> void:
+	var fs := get_tree().get_first_node_in_group("factory_system") as FactorySystem
+	var car := node as Vehicle
+	if fs == null or car == null or car.get_parent() != self:
+		return
+	var bay := ServiceBay.bay_for(fs, car)
+	if bay != null:
+		GameCommands.auto_service(bay, car)
 
 
 ## 버려진 차를 고칠 수 있는 차로 바꾼다(부품은 남아 있던 것만).

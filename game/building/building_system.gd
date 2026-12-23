@@ -6,7 +6,7 @@ extends Node3D
 const PERSIST_KEY := "structures"
 const MATCH_POS := 0.06
 const MATCH_ANGLE := 0.05
-const NEIGHBOR_RADIUS := 4.8
+const NEIGHBOR_RADIUS := 5.1  # 차고 문틀(높이 4.5m) 위의 바닥까지 닿는 거리
 const QUERY_MASK := 1 | 4 | 8 | 16
 const GROUND_MASK := 1
 ## 겨눈 곳에서 이만큼 안에 있는 자리로 달라붙는다(m)
@@ -18,6 +18,10 @@ const SNAP_REACH := 6.5
 ## 허공을 겨눌 때 토대를 놓을 거리와, 땅에서 띄울 수 있는 높이(m)
 const FREE_DISTANCE := 4.5
 const MAX_LIFT := 1.6
+## 선착장: 수면에서 판 윗면까지의 높이와, 이보다 낮게는 이어 붙일 수 없는 높이, 기둥이 닿을 수 있는 깊이(m)
+const PIER_OVER := 0.6
+const PIER_LOW := 0.5
+const PIER_DEPTH := 9.0
 const MAX_FOUNDATION_DEPTH := 4.0
 ## 안정도(0~1): 땅에 박힌 토대가 1. 받치는 부품을 하나 거칠 때마다 줄고, MIN_STABILITY보다 낮은 자리에는 놓을 수 없다.
 const MIN_STABILITY := 0.1
@@ -87,7 +91,7 @@ func evaluate(type: String, aim: Dictionary, viewer_pos: Vector3, viewer_yaw: fl
 		res["reason"] = reason
 		return res
 	var xf: Transform3D = res["xform"]
-	if (StructureDB.is_grounded(type) or res["grounded"] or cls == "machine") and _too_deep(xf.origin):
+	if type != "pier" and (StructureDB.is_grounded(type) or res["grounded"] or cls == "machine") and _too_deep(xf.origin):
 		res["reason"] = L.t("물이 너무 깊습니다")
 		return res
 	if _in_facility(xf.origin):
@@ -98,6 +102,13 @@ func evaluate(type: String, aim: Dictionary, viewer_pos: Vector3, viewer_yaw: fl
 		return res
 	var sup := find_supporters(type, xf)
 	res["supporters"] = sup
+	if type == "garage_frame" and sup.size() < 2:
+		res["reason"] = L.t("나란한 토대 두 칸이 필요합니다")
+		return res
+	var apart := float(MachineDB.get_def(type).get("outpost", {}).get("apart", 0.0)) if cls == "machine" else 0.0
+	if apart > 0.0 and pieces.values().any(func(p: StructurePiece) -> bool: return p.type == type and p.global_position.distance_to(xf.origin) < apart):
+		res["reason"] = L.t("다른 전진 기지에서 %dm 넘게 떨어져야 합니다") % int(apart)
+		return res
 	if StructureDB.is_grounded(type) or res["grounded"]:
 		res["stability"] = 1.0
 	else:
@@ -119,6 +130,14 @@ const MAX_BUILD_WATER := 1.2
 func _too_deep(at: Vector3) -> bool:
 	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager if is_inside_tree() else null
 	return cm != null and cm.gen != null and cm.gen.island != null and at.y < cm.gen.water_level(at.x, at.z) + 0.5 and cm.gen.water_depth(at.x, at.z) > MAX_BUILD_WATER
+
+
+## 이 자리의 수면 높이. 물이 없는 월드(시험장)면 -INF.
+func _water_top(at: Vector3) -> float:
+	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager if is_inside_tree() else null
+	if cm == null or cm.gen == null or cm.gen.island == null or cm.gen.water_depth(at.x, at.z) <= 0.0:
+		return -INF
+	return cm.gen.water_level(at.x, at.z)
 
 
 ## 군사시설 같은 큰 시설의 담장 안과 지하철역 입구에는 짓지 못한다(주둔 좀비·전리품 자리).
@@ -201,14 +220,20 @@ func _fit_foundation(type: String, snapped: bool, res: Dictionary) -> String:
 	var hi: float = hs.max()
 	var lo: float = hs.min()
 	var top := xf.origin.y
+	var pier := type == "pier"
+	var water := _water_top(xf.origin) if pier else -INF
 	if not snapped:
-		top = hi + 0.1
+		top = maxf(hi + 0.1, water + PIER_OVER)
 		if res.get("free", false):
-			top = clampf(xf.origin.y, top, hi + MAX_LIFT)
+			top = clampf(xf.origin.y, top, maxf(hi, water) + MAX_LIFT)
 	if hi > top + 0.05:
 		return L.t("땅이 토대보다 높습니다")
+	if top < water + PIER_LOW:
+		return L.t("선착장이 물에 잠깁니다")
 	var depth := top - lo + 0.5
-	if depth > MAX_FOUNDATION_DEPTH:
+	if pier and depth > PIER_DEPTH:
+		return L.t("물이 너무 깊습니다")
+	if not pier and depth > MAX_FOUNDATION_DEPTH:
 		return L.t("경사가 너무 심합니다")
 	xf.origin.y = top
 	res["depth"] = depth
@@ -333,6 +358,12 @@ static func _is_taken(type: String, cls: String, xf: Transform3D, near: Array[St
 		if StructureDB.piece_class(p.type) != cls:
 			continue
 		var d := p.global_position - xf.origin
+		if cls == "wall" and (type == "garage_frame") != (p.type == "garage_frame"):
+			# 너비 6m 문틀이 걸친 두 칸의 벽 자리
+			var wide := xf if type == "garage_frame" else p.global_transform
+			var q := wide.affine_inverse() * (p.global_position if type == "garage_frame" else xf.origin)
+			if absf(q.z) < 0.1 and absf(q.x) < 2.0 and q.y > -0.1 and q.y < PieceShapes.GARAGE_H - 0.1:
+				return true
 		if d.length_squared() < 0.01 and PieceShapes.is_tri(p.type) == PieceShapes.is_tri(type):
 			return true
 		if cls == "foundation" or (cls == "floor" and absf(d.y) < 0.2):

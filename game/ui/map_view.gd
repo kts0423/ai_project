@@ -123,7 +123,11 @@ func finish_now() -> void:
 # ---------------------------------------------------------------- 좌표
 
 func world_rect() -> Rect2:
-	var isl := gen.island
+	return rect_of(gen)
+
+
+static func rect_of(g: TerrainGen) -> Rect2:
+	var isl := g.island
 	var half := isl.cell * 0.5
 	return Rect2(isl.origin - Vector2(half, half), Vector2.ONE * isl.n * isl.cell)
 
@@ -164,8 +168,13 @@ func pan(by: Vector2) -> void:
 
 ## 모눈 칸 이름: 서→동 A, B, … Z, AA, …, 북→남 1, 2, …
 func cell_name(p: Vector2) -> String:
-	var c := ((p - world_rect().position) / GRID_M).floor()
-	var cols := ceili(world_rect().size.x / GRID_M)
+	return cell_of(gen, p)
+
+
+static func cell_of(g: TerrainGen, p: Vector2) -> String:
+	var box := rect_of(g)
+	var c := ((p - box.position) / GRID_M).floor()
+	var cols := ceili(box.size.x / GRID_M)
 	if c.x < 0 or c.y < 0 or c.x >= cols or c.y >= cols:
 		return "-"
 	return "%s%d" % [column_name(int(c.x)), int(c.y) + 1]

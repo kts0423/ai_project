@@ -62,6 +62,7 @@ var gains: GainFeed
 var _objective_label: Label
 var _objective_text := ""  # 줄을 나누기 전 목표 글
 var _death_overlay: ColorRect
+var _wake_box := VBoxContainer.new()  ## 일어날 곳 고르기(잠자리가 여러 곳일 때)
 var _clock_label: Label
 var _build_label: Label
 var _ride_label: Label
@@ -415,8 +416,12 @@ func _build() -> void:
 	L.set_text(dl, "사망했습니다\nR 키(게임패드 A)를 눌러 다시 일어나기")
 	dl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	dl.add_theme_font_size_override("font_size", 30)
-	_place(dl, Vector2(0.5, 0.5), Rect2(-300, -50, 600, 100))
+	_place(dl, Vector2(0.5, 0.5), Rect2(-300, -150, 600, 100))
 	_death_overlay.add_child(dl)
+	_wake_box.name = "WakePlaces"
+	_wake_box.add_theme_constant_override("separation", 8)
+	_place(_wake_box, Vector2(0.5, 0.5), Rect2(-230, -30, 460, 240))
+	_death_overlay.add_child(_wake_box)
 
 
 ## 보스 이름과 체력 막대(위 가운데, 목표 안내 아래).
@@ -488,6 +493,9 @@ func _vehicle_text(car: Vehicle) -> String:
 		return _boat_text(car, top)
 	if car.wedged:
 		top += "\n" + L.t("[%s] 끼인 차 끌어내기") % InputSetup.first_key("reload")
+	var gate := GameCommands.garage_ahead(_player())
+	if gate != null:
+		top += "\n" + L.t("[좌클릭] 차고 문 %s") % (L.t("닫기") if gate.is_open else L.t("열기"))
 	return top + "\n" + L.t("[%s] 가속 · [%s] 제동·후진 · [%s] 손 브레이크 · [%s] 전조등 · [좌클릭] 경적 · [%s] 내리기") % [InputSetup.first_key("move_forward"), InputSetup.first_key("move_back"), InputSetup.first_key("jump"), InputSetup.first_key("toggle_light"), InputSetup.first_key("interact")]
 
 
@@ -993,6 +1001,10 @@ func _on_machine_action(index: int) -> void:
 			GameCommands.request_sorter_filter(p, _mach_piece, int(a["link"]), str(a["filter"]))
 		"toggle":
 			GameCommands.request_machine_toggle(p, _mach_piece)
+		"service":
+			GameCommands.request_bay_service(p, _mach_piece, a["car"])
+		"unload_car":
+			GameCommands.request_bay_unload(p, _mach_piece, a["car"])
 		"call_rescue":
 			GameCommands.request_call_rescue(p, _mach_piece)
 	refresh_machine()
@@ -1208,6 +1220,7 @@ func is_death_screen_visible() -> bool:
 
 func _set_dead(dead: bool) -> void:
 	_death_overlay.visible = dead
+	_fill_wake_places(dead)
 	if dead:
 		set_inventory_open(false)
 		set_crafting_open(false)
@@ -1215,6 +1228,32 @@ func _set_dead(dead: bool) -> void:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## 잠자리가 두 곳 이상이면 어디서 일어날지 단추로 보인다. 첫 단추(마지막으로 잔 곳)는 R 키와 같다.
+func _fill_wake_places(dead: bool) -> void:
+	for n in _wake_box.get_children():
+		_wake_box.remove_child(n)
+		n.queue_free()
+	var camps := OutpostSystem.find(get_tree()) if is_inside_tree() else null
+	var p := _player() as Player
+	var list: Array = camps.wake_places(p) if dead and camps != null and p != null else []
+	if list.size() < 2:
+		return
+	var head := Label.new()
+	L.set_text(head, "또는 일어날 곳 고르기")
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_wake_box.add_child(head)
+	for i in list.size():
+		var w: Dictionary = list[i]
+		var b := Button.new()
+		b.custom_minimum_size.y = 40
+		b.text = L.t("%s · 쓰러진 곳에서 %dm") % [w["name"], roundi(w["distance"])] + (L.t(" · 마지막으로 잔 곳") if i == 0 else "")
+		b.pressed.connect(func() -> void:
+			if p.stats.dead:
+				p.respawn_after_death(int(w["id"])))
+		_wake_box.add_child(b)
+	(_wake_box.get_child(1) as Button).grab_focus()
 
 
 func _on_player_damaged(amount: float) -> void:
@@ -1594,7 +1633,9 @@ func _process(delta: float) -> void:
 		var places := PlaceSystem.find(get_tree())
 		if places != null and places.current_gen() != null and pl is Player:
 			var here := (pl as Player).global_position
-			compass.set_marks(places.compass_marks(places.current_gen(), Vector2(here.x, here.z)))
+			var camps := OutpostSystem.find(get_tree())
+			var at := Vector2(here.x, here.z)
+			compass.set_marks(places.compass_marks(places.current_gen(), at) + (camps.compass_marks(at) if camps != null else []))
 		_tint(_zone_label, Color("ff7a5c") if zone != null and zone.hostile_left > 0.0 else Color("9fe08a"))
 		# 최종 목표 남은 시간·부품 수
 		var eg := get_tree().get_first_node_in_group(Endgame.GROUP) as Endgame

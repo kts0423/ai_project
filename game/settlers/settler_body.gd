@@ -404,7 +404,7 @@ func _in_sight(at: Vector3) -> bool:
 
 
 static func door_center(p: StructurePiece) -> Vector3:
-	return p.global_position if p.type == "double_door" else p.global_transform * Vector3(PieceShapes.DOOR_W * 0.5, 0, 0)
+	return p.global_position if p.type in ["double_door", "garage_door"] else p.global_transform * Vector3(PieceShapes.DOOR_W * 0.5, 0, 0)
 
 
 ## 다른 층으로 가야 하는데 길이 끊겼으면 가까운 나선 계단이나 사다리로 간다. 거기까지 걸어왔으면 오르내리기 시작한다.

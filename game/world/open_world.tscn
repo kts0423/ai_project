@@ -24,6 +24,7 @@
 [ext_resource type="Script" path="res://game/settlers/settler_system.gd" id="22_settlers"]
 [ext_resource type="Script" path="res://game/vehicles/vehicle_system.gd" id="23_vehicles"]
 [ext_resource type="Script" path="res://game/world/flotsam_system.gd" id="24_flotsam"]
+[ext_resource type="Script" path="res://game/progress/outpost_system.gd" id="25_outposts"]
 
 [sub_resource type="Sky" id="Sky_1"]
 radiance_size = 2
@@ -113,6 +114,9 @@ script = ExtResource("22_settlers")
 
 [node name="Vehicles" type="Node3D" parent="."]
 script = ExtResource("23_vehicles")
+
+[node name="Outposts" type="Node" parent="."]
+script = ExtResource("25_outposts")
 
 [node name="Flotsam" type="Node3D" parent="."]
 script = ExtResource("24_flotsam")

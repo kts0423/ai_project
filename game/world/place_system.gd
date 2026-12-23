@@ -133,6 +133,20 @@ func reveal_sea(gen: TerrainGen, from: Vector2) -> Dictionary:
 	return best
 
 
+## 아직 모르는 볼거리 가운데 reach(m) 안에서 가장 가까운 것 하나를 드러낸다(전진 기지의 정찰). 없으면 {}.
+func reveal_near(gen: TerrainGen, from: Vector3, reach: float) -> Dictionary:
+	var here := Vector2(from.x, from.z)
+	var best := {}
+	for f: Dictionary in gen.places():
+		if known.has(f["id"]) or here.distance_to(f["center"]) > reach:
+			continue
+		if best.is_empty() or here.distance_to(f["center"]) < here.distance_to(best["center"]):
+			best = f
+	if not best.is_empty():
+		known[best["id"]] = SPOTTED
+	return best
+
+
 ## 지도에 그릴 표시(MapView.markers 형식).
 func map_markers(gen: TerrainGen) -> Array:
 	var out: Array = []

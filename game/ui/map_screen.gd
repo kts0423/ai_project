@@ -12,6 +12,7 @@ var view := MapView.new()
 var _title := Label.new()
 var _info := Label.new()
 var _found := Label.new()  # 볼거리 발견 기록
+var _camps := Label.new()  # 전진 기지의 살림
 var _left := 0.0
 
 
@@ -41,6 +42,10 @@ func _init() -> void:
 	_found.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_found.custom_minimum_size.x = VIEW_PX
 	box.add_child(_found)
+	_camps.name = "MapOutposts"
+	_camps.add_theme_font_size_override("font_size", 13)
+	_camps.modulate = OutpostSystem.COLOR
+	box.add_child(_camps)
 
 
 func _gen() -> TerrainGen:
@@ -107,6 +112,11 @@ func refresh() -> void:
 		list.append({"pos": Vector2(at.x, at.z), "color": Color(0.5, 0.75, 1.0), "size": 4.0, "label": L.t("내 차")})
 	for at: Vector3 in garage.markers(true) if garage != null else []:
 		list.append({"pos": Vector2(at.x, at.z), "color": Color(0.45, 0.95, 0.95), "size": 4.0, "label": L.t("내 배")})
+	var camps := OutpostSystem.find(get_tree())
+	_camps.text = camps.map_text() if camps != null else ""
+	_camps.visible = not _camps.text.is_empty()
+	if camps != null:
+		list.append_array(camps.map_markers())
 	if pl != null:
 		var home := Vector2(pl.wake_point().x, pl.wake_point().z)
 		list.append({"pos": home, "color": Color(0.6, 1.0, 0.6), "size": 4.0, "label": L.t("되살아나는 곳")})

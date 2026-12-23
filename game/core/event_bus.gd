@@ -57,6 +57,8 @@ signal survivor_opened(survivor: Node)
 signal settler_opened(body: Node)
 ## 기지에 사는 사람이 늘거나 줄어듦
 signal settlers_changed
+## 타고 온 차나 배가 내린 뒤 멈춰 섬
+signal vehicle_parked(vehicle: Node)
 ## 차 짐칸을 엶(짐칸 창)
 signal trunk_opened(vehicle: Node)
 ## 설계도나 뜯어보기로 제작법을 배움

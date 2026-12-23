@@ -48,6 +48,9 @@ static func _ladder(b: Dictionary, out: Array) -> void:
 static func _build(type: String, cls: String, tier: String, depth: float, sides: int) -> ArrayMesh:
 	var main: Array = []
 	var trim: Array = []
+	if type == "pier":
+		_pier(depth, tier, main, trim)
+		return _commit(main, trim)
 	for s: Dictionary in PieceShapes.solids(type, depth, sides):
 		var panel: Dictionary = s.get("panel", {})
 		match cls:
@@ -183,6 +186,25 @@ static func _deck_panel(p: Dictionary, tier: String, beam: bool, main: Array, tr
 	elif tier == "wood":
 		for s: Array in _slices(o, 1.0, true):
 			trim.append(_stick(s[0], s[1], 0.1, z0 - 0.06, z0, xf))
+
+
+## 선착장: 틈을 둔 널판과 그 밑의 들보, 네 귀퉁이의 기둥(판 위로 조금 솟음)과 물에 닿는 고무 받침.
+static func _pier(depth: float, tier: String, main: Array, trim: Array) -> void:
+	var g := PieceShapes.G
+	if tier == "stone":
+		main.append(PieceShapes.box(Vector3(g, 0.3, g), Vector3(0, -0.15, 0)))
+	else:
+		var n := 12
+		for i in n:
+			main.append(PieceShapes.box(Vector3(g, 0.08, g / n - 0.025), Vector3(0, -0.04, (i + 0.5) * g / n - g * 0.5)))
+	var under := -0.3 if tier == "stone" else -0.08
+	for s: float in [-1.0, 1.0]:
+		trim.append(PieceShapes.box(Vector3(0.14, PieceShapes.PIER_T + under, g), Vector3(s * (g * 0.5 - 0.08), (under - PieceShapes.PIER_T) * 0.5, 0)))
+		trim.append(PieceShapes.box(Vector3(g - 0.3, 0.2, 0.12), Vector3(0, under - 0.1, s * (g * 0.5 - 0.08))))
+	var at := g * 0.5 - 0.22
+	for x: float in [-at, at]:
+		for z: float in [-at, at]:
+			trim.append(PieceShapes.box(Vector3(PieceShapes.PIER_POST, depth + 0.02, PieceShapes.PIER_POST), Vector3(x, 0.02 - (depth + 0.02) * 0.5, z)))
 
 
 static func _roof_slab(s: Dictionary, tier: String, main: Array, trim: Array) -> void:

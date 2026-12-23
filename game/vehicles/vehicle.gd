@@ -32,6 +32,7 @@ var crashes := 0
 
 static var _sim: FactorySim
 var _rest := 0.0
+var _rode := false  # 탔다가 아직 세워지지 않음
 var _last_v := Vector3.ZERO
 var _noise_left := 0.0
 var _stuck := 0.0
@@ -270,6 +271,7 @@ func board(p: Player) -> bool:
 	if driver != null or not is_complete() or p.is_mounted() or p.stats.dead:
 		return false
 	driver = p
+	_rode = true
 	freeze = false
 	_rest = 0.0
 	_stuck = 0.0
@@ -433,6 +435,9 @@ func park() -> void:
 	freeze = true
 	drive.v = 0.0
 	refresh_look()
+	if _rode:
+		_rode = false
+		EventBus.vehicle_parked.emit(self)
 
 
 ## 청크가 아직 올라오지 않은 쪽으로는 달리지 않는다. 발밑이 없으면 그 자리에 멈춰 세운다.

@@ -284,7 +284,9 @@ func _on_event(kind: String, value: String) -> void:
 	if o.is_empty():
 		return
 	if o.get("side", false):  # 곁가지를 두고 다음 목표를 먼저 이룬 것인가
-		if way_on.is_empty():
+		if _event_does(o, kind, value):
+			_finish_step()
+		elif way_on.is_empty():
 			_check_state()
 		elif _event_does(list()[index_of(way_on)], kind, value):
 			step = index_of(way_on)

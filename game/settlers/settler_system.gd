@@ -85,7 +85,7 @@ func free_beds() -> Array[StructurePiece]:
 	var p := player()
 	var own := p.home_bed_piece() if p != null else null
 	for q: StructurePiece in bs.pieces.values():
-		if q.is_bed() and q != own and not people.any(func(s: Settler) -> bool: return s.bed_id == q.piece_id):
+		if q.is_bed() and not q.is_camp() and q != own and not people.any(func(s: Settler) -> bool: return s.bed_id == q.piece_id):
 			out.append(q)
 	return out
 

@@ -447,6 +447,15 @@
 			}
 		},
 		{
+			"id": "sun_hat",
+			"inputs": {
+				"cloth": 6
+			},
+			"outputs": {
+				"sun_hat": 1
+			}
+		},
+		{
 			"id": "padded_jacket",
 			"inputs": {
 				"cloth": 16

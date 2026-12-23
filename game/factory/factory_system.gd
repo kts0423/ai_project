@@ -424,14 +424,23 @@ func update_cover() -> void:
 		var from := p.global_position + Vector3.UP * (MachineDB.size_of(m.type).y + 0.05)
 		var q := PhysicsRayQueryParameters3D.create(from, from + Vector3.UP * SKY_RAY, SKY_MASK, [p.get_rid()])
 		m.covered = not space.intersect_ray(q).is_empty()
+		m.rain_share = _rain_share(m.pos)
 		if m.def.has("garden"):
 			m.chilly = _is_snowy(m.pos)
 
 
-## 눈 덮인 높은 산인가(바깥 텃밭이 더디게 자란다).
+## 비가 올 때 이 자리에 떨어지는 몫: 눈 지대는 눈이라 절반만 모이고, 마른 땅에는 내리지 않는다.
+func _rain_share(pos: Vector3) -> float:
+	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
+	if cm == null or cm.gen == null:
+		return 1.0
+	return float({"snow": 0.5, "dry": 0.0}.get(cm.gen.falls_as(pos.x, pos.z), 1.0))
+
+
+## 눈 덮인 곳인가(바깥 텃밭이 더디게 자란다).
 func _is_snowy(pos: Vector3) -> bool:
 	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
-	return cm != null and cm.gen != null and cm.gen.biome(pos.x, pos.z) == "snow"
+	return cm != null and cm.gen != null and (cm.gen.biome(pos.x, pos.z) == "snow" or cm.gen.climate(pos.x, pos.z).x > 0.5)
 
 
 ## 풍력 발전기가 놓인 자리의 바람: 높을수록 세고, 바람개비 높이에서 둘레가 막힌 만큼 약하다. 위가 막히면 거의 돌지 않는다.
@@ -469,7 +478,7 @@ func _update_tree_site(m: FactorySim.Machine, space: PhysicsDirectSpaceState3D) 
 	var trees := 0
 	for hit in space.intersect_shape(q, 160):
 		var node := hit["collider"] as ResourceNode
-		if node != null and node.kind == "tree" and node.remaining > 0:
+		if node != null and HarvestDB.gives_wood(node.kind) and node.remaining > 0:
 			trees += 1
 	m.site = clampf(float(trees) / float(m.def["trees"]["full"]), 0.0, 1.0)
 

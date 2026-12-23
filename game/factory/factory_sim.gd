@@ -70,6 +70,7 @@ class Machine:
 	var status := ""
 	## 위가 막혀 비를 맞지 않음(빗물 받이·텃밭, FactorySystem이 광선으로 정함)
 	var covered := false
+	var rain_share := 1.0  # 비가 이 자리에 내리는 몫(눈 지대는 눈이라 절반, 마른 땅은 0)
 	## 배터리: 모아 둔 전기(와트·초)
 	var charge := 0.0
 	## 자리의 좋고 나쁨(FactorySystem이 정함). 풍력: 바람을 받는 정도(높으면 1보다 크고 막히면 작다). 벌목기: 둘레 나무 0~1. 양수기: 강이 가까우면 1
@@ -834,9 +835,9 @@ func _run_machine(m: Machine, dt: float, _solar: float, rain := 0.0) -> void:
 	if is_burner(m):
 		_run_burner(m, dt)
 	elif m.def.has("rain"):
-		_run_collector(m, dt, rain)
+		_run_collector(m, dt, rain * m.rain_share)
 	elif m.def.has("garden"):
-		Garden.run(m, dt, rain)
+		Garden.run(m, dt, rain * m.rain_share)
 	elif m.def.has("compost"):
 		Garden.run_compost(m, dt)
 	elif m.def.has("produce"):

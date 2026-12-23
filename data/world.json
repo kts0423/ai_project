@@ -104,6 +104,17 @@
 					"cloudy": 0.3
 				}
 			}
+		},
+		"_local": "local: 같은 날씨가 지역마다 다르게 보이는 것(TerrainGen.falls_as → 날씨 id → 덮어쓸 값). wetness = 비에 견준 젖는 정도, haze = 안개색(tint)이 하늘과 해까지 가리는 정도, falling = 내리는 입자",
+		"local": {
+			"snow": {
+				"rain": {"id": "snow", "name": "눈", "falling": "snow", "rain": 0.5, "wetness": 0.35, "light": 0.66, "fog_density_island": 0.016, "temp_offset_c": -3.0, "tint": "#c9d2da", "haze": 0.35},
+				"storm": {"id": "blizzard", "name": "눈보라", "falling": "snow", "rain": 0.8, "wetness": 0.55, "light": 0.5, "fog_density_island": 0.045, "temp_offset_c": -8.0, "zombie_sight": 0.55, "tint": "#b7c0ca", "haze": 0.9}
+			},
+			"dry": {
+				"rain": {"id": "overcast", "name": "흐림", "falling": "", "rain": 0.0, "wet": false, "light": 0.72, "fog_density_island": 0.0045, "temp_offset_c": -2.0, "zombie_sight": 1.0, "zombie_hearing": 1.0},
+				"storm": {"id": "sandstorm", "name": "모래바람", "falling": "sand", "rain": 0.0, "wet": false, "light": 0.62, "fog_density_island": 0.05, "temp_offset_c": -3.0, "zombie_sight": 0.5, "zombie_hearing": 0.5, "tint": "#b48c5e", "haze": 0.95}
+			}
 		}
 	},
 	"terrain": {
@@ -222,6 +233,12 @@
 			"since_world": 13,
 			"islets": {"count": 7, "radius": [46.0, 68.0], "dome": [2.5, 7.0], "shore": [190.0, 520.0], "gap": 520.0, "edge": 190.0}
 		},
+		"climate": {
+			"_comment": "월드 판 15(v0.87~)의 기후 지역. line = 경계(섬 반지름의 배수, 섬 가운데에서 북쪽·마른 쪽으로 잰 값), blend = 경계가 섞이는 폭, north_line = 마른 땅이 북쪽으로 올라가는 끝. biomes = 이 지역에서 다섯 바이옴이 무엇으로 바뀌는지. cold_c = 온화한 곳보다 추운 정도, day/night_heat_c = 더운 정도(°C)",
+			"since_world": 15,
+			"cold": {"name": "눈 지대", "line": 0.27, "blend": 0.055, "cold_c": 14.0, "biomes": {"plains": "snowfield", "forest": "taiga", "hills": "snow", "beach": "beach", "snow": "snow"}},
+			"dry": {"name": "마른 땅", "line": 0.27, "blend": 0.055, "north_line": 0.13, "day_heat_c": 17.0, "night_heat_c": -3.0, "biomes": {"plains": "desert", "forest": "scrub", "hills": "badlands", "beach": "palm_beach", "snow": "badlands"}}
+		},
 		"biomes": {
 			"plains": {
 				"name": "평원",
@@ -282,6 +299,30 @@
 					"iron": 5,
 					"sulfur": 5
 				}
+			},
+			"snowfield": {
+				"name": "설원", "like": "plains", "color": "#a4acb5", "far_trees": {"tree_snow": 0.2},
+				"density": {"tree_snow": 3, "rock": 2, "scrap": 1, "iron": 1.2, "sulfur": 0.5}
+			},
+			"taiga": {
+				"name": "침엽수림", "like": "forest", "color": "#5c564a", "far_trees": {"tree_snow": 1.7},
+				"density": {"tree_snow": 26, "rock": 2, "iron": 1.0, "sulfur": 0.3}
+			},
+			"desert": {
+				"name": "사막", "like": "plains", "color": "#8c7352", "far_trees": {"cactus": 0.25},
+				"density": {"rock": 3, "scrap": 1, "iron": 0.5, "sulfur": 1.0, "palm": 8, "dead_tree": 1, "cactus": 5, "dry_bush": 6}
+			},
+			"scrub": {
+				"name": "덤불 지대", "like": "forest", "color": "#755d3f", "far_trees": {"dead_tree": 0.35, "cactus": 0.1},
+				"density": {"rock": 2, "iron": 0.5, "sulfur": 0.7, "palm": 8, "dead_tree": 6, "cactus": 2, "dry_bush": 11}
+			},
+			"badlands": {
+				"name": "붉은 바위산", "like": "hills", "color": "#6d4e3b", "far_trees": {"dead_tree": 0.1},
+				"density": {"rock": 9, "scrap": 1, "iron": 3, "sulfur": 5, "dead_tree": 2, "cactus": 1, "dry_bush": 2}
+			},
+			"palm_beach": {
+				"name": "야자수 해변", "like": "beach", "color": "#96835f", "far_trees": {"palm": 0.45},
+				"density": {"rock": 1, "scrap": 2, "palm": 9, "dry_bush": 1}
 			}
 		}
 	}

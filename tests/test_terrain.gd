@@ -38,7 +38,7 @@ func test_terrain_has_relief_and_biomes() -> void:
 			hi = maxf(hi, h)
 			biomes[g.biome(x, z)] = true
 	assert_gt(hi - lo, 80.0, "높낮이 차 %.1fm" % (hi - lo))
-	assert_eq(biomes.size(), 5, "바이옴 5종 모두 등장: %s" % [biomes.keys()])
+	assert_gt(biomes.size(), 4, "바이옴 5종 넘게 등장: %s" % [biomes.keys()])
 
 
 func test_chunk_mesh_matches_height_and_faces_up() -> void:

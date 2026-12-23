@@ -28,6 +28,9 @@ var _ocean: MeshInstance3D
 var landmarks := {}  # 청크 -> [Node3D] 굴뚝·냉각탑처럼 멀리서도 보이는 건물
 
 
+var _snow_tex: ImageTexture
+
+
 func _init() -> void:
 	name = "Horizon"
 
@@ -44,6 +47,7 @@ func setup(gen: TerrainGen) -> void:
 		_side = 0
 		return
 	var isl := gen.island
+	_set_snow_map(gen)
 	var span := (isl.n - 1) * isl.cell
 	_first = Vector2i((isl.origin / gen.chunk_size).floor())
 	_side = ceili(span / gen.chunk_size) + 1
@@ -93,6 +97,24 @@ func setup(gen: TerrainGen) -> void:
 	for e: Dictionary in FacilityGen.landmarks(gen):
 		_add_landmark(e)
 	_dirty = true
+
+
+const SNOW_STEP := 4  # 눈 지대 그림의 한 점 = 섬 격자 네 칸(64m)
+
+
+## 눈 지대가 어디인지를 담은 거친 그림(바위 셰이더가 윗면의 눈에 쓴다). 기후 지역이 없는 판에서는 온통 0.
+func _set_snow_map(gen: TerrainGen) -> void:
+	var isl := gen.island
+	var n := ceili(float(isl.n) / SNOW_STEP)
+	var step := isl.cell * SNOW_STEP
+	var img := Image.create(n, n, false, Image.FORMAT_R8)
+	if gen.has_climate():
+		for j in n:
+			for i in n:
+				img.set_pixel(i, j, Color(gen.climate(isl.origin.x + (i + 0.5) * step, isl.origin.y + (j + 0.5) * step).x, 0.0, 0.0))
+	_snow_tex = ImageTexture.create_from_image(img)
+	RenderingServer.global_shader_parameter_set("snow_map", _snow_tex)
+	RenderingServer.global_shader_parameter_set("snow_rect", Vector4(isl.origin.x, isl.origin.y, n * step, n * step))
 
 
 ## 먼 산의 울퉁불퉁한 빛(설정 "effects" 0이면 끔).
@@ -157,10 +179,14 @@ static func _land_meshes(gen: TerrainGen, trees: Dictionary) -> Array[ArrayMesh]
 	var isl := gen.island
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([gen.seed_value, "far_trees"])
-	var kinds := ModelLibrary.resource_variants("tree").size()
-	var sides := PackedFloat32Array()
-	for vi in kinds:
-		sides.append(TreeMesh.far_side(ModelLibrary.resource_variants("tree")[vi]))
+	var sides := {}  # 자원 종류 -> 모양마다 그림 한 변
+	for kind: String in TreeMesh.FAR_KINDS:
+		var list := PackedFloat32Array()
+		for v: Array in ModelLibrary.resource_variants(kind):
+			list.append(TreeMesh.far_side(v))
+		sides[kind] = list
+	var zoned := gen.world_version >= 15
+	var biomes: Dictionary = gen.cfg["biomes"]
 	var n := isl.n
 	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
@@ -187,12 +213,17 @@ static func _land_meshes(gen: TerrainGen, trees: Dictionary) -> Array[ArrayMesh]
 				var g := gen.ground_point(x, z)
 				colors[k] = _far_color(g[0], g[1], h).srgb_to_linear()
 				mix[k] = g[1]
-				if h > isl.sea + 2.5 and normals[k].y > 0.8:
-					var want := lerpf(TREES_OPEN, TREES_FOREST, g[1].r) * (1.0 - g[1].a)
-					for _t in int(want + rng.randf()):
-						var at := Vector2(x + rng.randf_range(-0.5, 0.5) * isl.cell, z + rng.randf_range(-0.5, 0.5) * isl.cell)
-						var vi := rng.randi() % kinds
-						_add_tree(trees, isl, at, vi, sides[vi] * rng.randf_range(0.8, 1.2), rng.randf() * PI)
+				if h > isl.sea + (0.8 if zoned and gen.biome(x, z) == "palm_beach" else 2.5) and normals[k].y > 0.8:
+					var mixed: Dictionary = biomes[gen.biome(x, z)].get("far_trees", {}) if zoned else {}
+					if mixed.is_empty():
+						mixed = {"tree": lerpf(TREES_OPEN, TREES_FOREST, g[1].r) * (1.0 - g[1].a)}
+					for kind: String in mixed:
+						for _t in int(float(mixed[kind]) + rng.randf()):
+							var at := Vector2(x + rng.randf_range(-0.5, 0.5) * isl.cell, z + rng.randf_range(-0.5, 0.5) * isl.cell)
+							if isl.coarse(at.x, at.y) < isl.sea + 0.4:
+								continue  # 물가에서 바다 쪽으로 밀려난 것
+							var vi: int = rng.randi() % (sides[kind] as PackedFloat32Array).size()
+							_add_tree(trees, isl, at, TreeMesh.far_index(kind, vi), sides[kind][vi] * rng.randf_range(0.8, 1.2), rng.randf() * PI, TreeMesh.far_plain(kind))
 	var out: Array[ArrayMesh] = []
 	for sj in range(0, n - 1, LAND_SECTOR):
 		for si in range(0, n - 1, LAND_SECTOR):
@@ -231,8 +262,8 @@ static func _land_meshes(gen: TerrainGen, trees: Dictionary) -> Array[ArrayMesh]
 	return out
 
 
-## 배경 나무 하나를 구역 버퍼(변환 12 + 사용자 값 4)에 더한다. 사용자 값 x = 그림 칸 번호.
-static func _add_tree(trees: Dictionary, isl: IslandMap, at: Vector2, vi: int, side: float, yaw: float) -> void:
+## 배경 나무 하나를 구역 버퍼(변환 12 + 사용자 값 4)에 더한다. 사용자 값 x = 그림 칸 번호, y = 색을 물들이지 않는 정도.
+static func _add_tree(trees: Dictionary, isl: IslandMap, at: Vector2, index: int, side: float, yaw: float, plain := 0.0) -> void:
 	var key := Vector2i((at / TREE_SECTOR).floor())
 	if not trees.has(key):
 		trees[key] = PackedFloat32Array()
@@ -242,7 +273,7 @@ static func _add_tree(trees: Dictionary, isl: IslandMap, at: Vector2, vi: int, s
 		c, 0.0, s, at.x - (key.x + 0.5) * TREE_SECTOR,
 		0.0, side, 0.0, isl.coarse(at.x, at.y) - 0.15,
 		-s, 0.0, c, at.y - (key.y + 0.5) * TREE_SECTOR,
-		float(vi), 0.0, 0.0, 0.0])
+		float(index), plain, 0.0, 0.0])
 
 
 func _add_trees(trees: Dictionary, mask_rect: Vector4) -> void:
@@ -273,6 +304,7 @@ func _add_trees(trees: Dictionary, mask_rect: Vector4) -> void:
 
 ## 멀리서 본 땅 색: 숲은 나무 때문에 더 어둡게(가파른 산의 바위는 셰이더가 정한다).
 static func _far_color(c: Color, mix: Color, h: float) -> Color:
-	c = c.lerp(Color("26361f"), mix.r * 0.45)
+	var under := mix.r * 0.45 * (1.0 - mix.a)  # 눈 덮인 숲은 덜 어둡다
+	c = c.lerp(Color(Color("26361f"), c.a), under)
 	var v := 1.0 + clampf(h / 200.0, -0.05, 0.15)
-	return Color(c.r * v, c.g * v, c.b * v)
+	return Color(c.r * v, c.g * v, c.b * v, c.a)

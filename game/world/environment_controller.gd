@@ -12,7 +12,12 @@ var env: Environment
 var shade: CornerShade  # 구석 그늘(품질 높음)
 var sky_mat: ShaderMaterial
 var rain: GPUParticles3D
+var snow: GPUParticles3D
+var sand: GPUParticles3D
 var _left := 0.0
+var _roof_left := 0.0
+## 날씨가 바뀌거나 지역의 경계를 넘을 때 값이 서서히 따라간다(light, fog, haze, tint)
+var _sky_now := {}
 var _clouds := Vector2.ZERO
 var _sky_values := {}  # 셰이더에 마지막으로 넣은 값
 var _bake_dir := Vector3.ZERO  # 하늘빛을 구울 때 쓴 해
@@ -26,6 +31,11 @@ var under := 0.0
 const FAR_ISLAND := 1000.0
 const FAR_NEAR := 400.0
 const FAR_UNDER := 140.0
+## 날씨 값이 새 날씨로 옮겨 가는 데 걸리는 시간(초, 지수적으로 다가감)
+const EASE_SEC := 2.5
+## 지붕 밑에서는 이 거리(m) 안에 비와 눈을 그리지 않는다(방 안에 내리지 않게)
+const ROOF_CLEAR := 5.0
+const FALL_COLORS := {"rain": Color(0.7, 0.75, 0.85, 0.35), "snow": Color(0.93, 0.95, 0.98, 0.95), "sand": Color(0.80, 0.62, 0.40, 0.8)}
 const UNDER_FOG := Color(0.012, 0.016, 0.02)
 const UNDER_FOG_DENSITY := 0.02
 ## 지하의 바탕 빛: 하늘 대신 이 색을 써서 낮밤이 같다
@@ -93,17 +103,18 @@ func _process(delta: float) -> void:
 	_left -= delta
 	if _left <= 0.0:
 		_left = update_interval
-		apply_now()
-	if rain != null and rain.emitting:
-		var cam := get_viewport().get_camera_3d()
-		if cam != null:
-			rain.global_position = cam.global_position + Vector3.UP * 8.0
+		apply_now(update_interval)
+	_move_falling(delta)
 
 
-func apply_now() -> void:
+## passed = 지난번 뒤로 흐른 시간. 주지 않으면 날씨 값을 바로 끝까지 옮긴다.
+func apply_now(passed := INF) -> void:
 	var dark := WorldTime.darkness()
-	var w := WorldTime.weather_cfg()
-	var light_mul := float(w.get("light", 1.0))
+	var w := WorldTime.here_cfg()
+	_ease_weather(w, passed)
+	var light_mul := snappedf(float(_sky_now["light"]), 0.02)  # 하늘빛을 너무 자주 다시 굽지 않게 계단으로
+	var haze := float(_sky_now["haze"])
+	var tint: Color = _sky_now["tint"]
 	var cam := get_viewport().get_camera_3d()
 	var gen := _gen()
 	under = Underground.depth(gen, cam.global_position) if cam != null and gen != null else 0.0
@@ -131,27 +142,95 @@ func apply_now() -> void:
 	# 해나 달이 비출 때만 밝은 점의 그늘을 옅게(지하·실내 등은 늘 진하게)
 	shade.ambient = env.ambient_light_color.srgb_to_linear().get_luminance() * env.ambient_light_energy * SHADE_ALBEDO if sun.visible else 1000.0
 	env.background_energy_multiplier = 1.0 - under  # 하늘이 벽에 비치지 않게
-	env.fog_density = lerpf(_fog_density(w) * lerpf(1.0, 1.3, dark), UNDER_FOG_DENSITY, under)
+	env.fog_density = lerpf(float(_sky_now["fog"]) * lerpf(1.0, 1.3, dark), UNDER_FOG_DENSITY, under)
 	if cam != null:
 		cam.far = FAR_UNDER if under >= 1.0 else (_gen().island.radius * 2.0 + FAR_ISLAND if _on_island() else FAR_NEAR)
-	env.fog_sky_affect = 0.12 if _on_island() else 0.6
+	env.fog_sky_affect = lerpf(0.12 if _on_island() else 0.6, 0.92, haze)
 	_set_sky("fog_glow", env.fog_sun_scatter * env.fog_sky_affect / (1.0 - env.fog_sky_affect))
 	env.fog_light_color = (DAY_FOG_ISLAND.lerp(CLEAR_FOG, clear) if _on_island() else DAY_FOG).lerp(NIGHT_FOG, dark) * lerpf(1.0, light_mul, 0.6)
+	var veil := tint.lerp(tint * NIGHT_FOG * 2.0, dark) * lerpf(1.0, light_mul, 0.4)  # 눈보라·모래바람의 빛깔
+	env.fog_light_color = env.fog_light_color.lerp(veil, haze)
+	sun.light_energy *= 1.0 - 0.5 * haze
 	env.fog_light_color = env.fog_light_color.lerp(UNDER_FOG, under)
 	var dim := lerpf(1.0, light_mul, 0.5)
-	var horizon := DAY_SKY_HORIZON.lerp(CLEAR_SKY_HORIZON, clear).lerp(LOW_SKY_HORIZON, low * 0.6).lerp(NIGHT_SKY_HORIZON, dark) * dim
-	_set_sky("top_color", DAY_SKY_TOP.lerp(CLEAR_SKY_TOP, clear).lerp(NIGHT_SKY_TOP, dark) * dim)
+	var horizon := DAY_SKY_HORIZON.lerp(CLEAR_SKY_HORIZON, clear).lerp(LOW_SKY_HORIZON, low * 0.6).lerp(tint, haze * 0.8).lerp(NIGHT_SKY_HORIZON, dark) * dim
+	_set_sky("top_color", DAY_SKY_TOP.lerp(CLEAR_SKY_TOP, clear).lerp(tint, haze * 0.6).lerp(NIGHT_SKY_TOP, dark) * dim)
 	_set_sky("horizon_color", horizon)
 	_set_sky("cloud_light", Color(1.0, 0.98, 0.95).lerp(Color(1.0, 0.80, 0.62), low * 0.7))
 	_set_sky("cloud_energy", lerpf(1.0, 0.05, dark) * dim)
 	_set_sky("cover", lerpf(COVER_DULL, COVER_CLEAR, clear))
 	_set_sky("night", dark)
 	Grass.material().set_shader_parameter("wind", lerpf(0.08, 0.34, WorldTime.wind_strength()))
-	if rain != null:
-		var wet := WorldTime.is_wet() and under <= 0.3
-		rain.emitting = wet and rain_amount > 0
-		if wet:
-			rain.amount_ratio = 1.0 if WorldTime.weather == "storm" else 0.6
+	_choose_falling(w)
+
+
+## 날씨 값을 지금 날씨 쪽으로 옮긴다.
+func _ease_weather(w: Dictionary, passed: float) -> void:
+	var goal := {"light": float(w.get("light", 1.0)), "fog": _fog_density(w), "haze": float(w.get("haze", 0.0)), "tint": Color(str(w.get("tint", "#a0a8b0")))}
+	if _sky_now.is_empty() or passed == INF:
+		_sky_now = goal
+		return
+	var k := 1.0 - exp(-passed / EASE_SEC)
+	if goal["haze"] <= 0.0:
+		goal["tint"] = _sky_now["tint"]  # 걷히는 동안에는 빛깔을 그대로 두고 옅어지기만
+	elif float(_sky_now["haze"]) < 0.02:
+		_sky_now["tint"] = goal["tint"]
+	for key: String in goal:
+		var next: Variant = lerp(_sky_now[key], goal[key], k)
+		if next is float and absf(float(next) - float(goal[key])) < 0.0002:
+			next = goal[key]
+		_sky_now[key] = next
+
+
+## 내리는 것(비·눈·모래) 가운데 지금 날씨의 것만 켠다.
+func _choose_falling(w: Dictionary) -> void:
+	if rain == null:
+		return
+	var kind := str(w.get("falling", "rain" if bool(w.get("wet", false)) else "")) if under <= 0.3 else ""
+	var hard := WorldTime.weather == "storm"
+	var list := {"rain": rain, "snow": snow, "sand": sand}
+	for id: String in list:
+		(list[id] as GPUParticles3D).emitting = id == kind
+	if kind.is_empty():
+		return
+	(list[kind] as GPUParticles3D).amount_ratio = 1.0 if hard else 0.6
+	var shown: Color = FALL_COLORS[kind]
+	var bright := lerpf(1.0, 0.16, WorldTime.darkness())  # 빛을 받지 않는 재질이라 밤에는 직접 어둡게
+	(((list[kind] as GPUParticles3D).draw_pass_1 as QuadMesh).material as StandardMaterial3D).albedo_color = Color(shown.r * bright, shown.g * bright, shown.b * bright, shown.a)
+	if kind != "rain":  # 눈과 모래는 바람을 탄다
+		var pm: ParticleProcessMaterial = (list[kind] as GPUParticles3D).process_material
+		var blow := WorldTime.wind_direction() * (WorldTime.wind_strength() * (7.0 if hard else 1.6) if kind == "snow" else 15.0)
+		pm.direction = (blow + Vector3.DOWN * (1.5 if kind == "snow" else 0.4)).normalized()
+		var speed := blow.length() + (1.5 if kind == "snow" else 0.0)
+		pm.initial_velocity_min = speed * 0.8
+		pm.initial_velocity_max = speed * 1.25
+
+
+## 내리는 것은 늘 카메라 둘레에 있고, 지붕 밑에서는 가까운 것을 그리지 않는다.
+func _move_falling(delta: float) -> void:
+	if rain == null:
+		return
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	_roof_left -= delta
+	var look_up := _roof_left <= 0.0
+	if look_up:
+		_roof_left = 0.4
+	for e: Array in [[rain, 8.0], [snow, 3.0], [sand, 0.5]]:
+		var p: GPUParticles3D = e[0]
+		if not p.emitting:
+			continue
+		p.global_position = cam.global_position + Vector3.UP * float(e[1])
+		if p != rain:  # 바람을 타고 오므로 불어오는 쪽에서 띄운다
+			var v: ParticleProcessMaterial = p.process_material
+			p.global_position -= Vector3(v.direction.x, 0, v.direction.z) * v.initial_velocity_min * p.lifetime * 0.45
+		if look_up:
+			var pl := get_tree().get_first_node_in_group("player") as Player
+			var near := ROOF_CLEAR if pl != null and pl.is_inside_tree() and pl.is_sheltered() else (1.6 if p == sand else 0.5)
+			var m: StandardMaterial3D = (p.draw_pass_1 as QuadMesh).material
+			m.distance_fade_min_distance = near
+			m.distance_fade_max_distance = near + 0.6
 
 
 ## 화면의 해는 늘 따라가고, 하늘빛을 굽는 해는 BAKE_SUN_STEP도 넘게 움직였거나 밝기가 달라졌을 때만 바꾼다.
@@ -228,28 +307,78 @@ func _gen() -> TerrainGen:
 func _build_rain() -> void:
 	if rain_amount <= 0:
 		return
-	rain = GPUParticles3D.new()
-	rain.name = "Rain"
-	rain.amount = rain_amount
-	rain.lifetime = 1.2
-	rain.visibility_aabb = AABB(Vector3(-20, -20, -20), Vector3(40, 30, 40))
-	rain.emitting = false
-	var pm := ParticleProcessMaterial.new()
-	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	pm.emission_box_extents = Vector3(18, 1, 18)
+	rain = _falling("Rain", rain_amount, 1.2, Vector3(18, 1, 18), Vector2(0.02, 0.5), FALL_COLORS["rain"], BaseMaterial3D.BILLBOARD_FIXED_Y)
+	var pm: ParticleProcessMaterial = rain.process_material
 	pm.direction = Vector3(0.1, -1, 0)
 	pm.spread = 3.0
 	pm.initial_velocity_min = 16.0
 	pm.initial_velocity_max = 20.0
 	pm.gravity = Vector3(0, -9.8, 0)
-	rain.process_material = pm
+	# 눈송이: 천천히 흔들리며 내린다
+	snow = _falling("Snow", rain_amount * 2, 4.5, Vector3(17, 7, 17), Vector2(0.07, 0.07), FALL_COLORS["snow"], BaseMaterial3D.BILLBOARD_ENABLED, true)
+	pm = snow.process_material
+	pm.spread = 12.0
+	pm.gravity = Vector3.ZERO
+	pm.scale_min = 0.6
+	pm.scale_max = 1.5
+	pm.turbulence_enabled = true
+	pm.turbulence_noise_strength = 0.6
+	pm.turbulence_noise_scale = 3.0
+	pm.turbulence_influence_min = 0.02
+	pm.turbulence_influence_max = 0.06
+	# 모래: 땅 가까이를 빠르게 훑고 지나간다
+	sand = _falling("Sand", rain_amount * 2, 1.6, Vector3(20, 4.5, 20), Vector2(0.032, 0.032), FALL_COLORS["sand"], BaseMaterial3D.BILLBOARD_ENABLED, true)
+	pm = sand.process_material
+	pm.spread = 7.0
+	pm.gravity = Vector3(0, -0.6, 0)
+	pm.scale_min = 0.5
+	pm.scale_max = 1.6
+
+
+## 카메라 둘레의 상자 안에서 떨어지는 입자 하나(꺼진 채로 만든다).
+func _falling(id: String, count: int, life: float, box: Vector3, size: Vector2, color: Color, billboard: BaseMaterial3D.BillboardMode, soft := false) -> GPUParticles3D:
+	var p := GPUParticles3D.new()
+	p.name = id
+	p.amount = count
+	p.lifetime = life
+	p.preprocess = life * 0.6 if soft else 0.0
+	p.visibility_aabb = AABB(Vector3(-45, -25, -45), Vector3(90, 45, 90))
+	p.emitting = false
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = box
+	p.process_material = pm
 	var mesh := QuadMesh.new()
-	mesh.size = Vector2(0.02, 0.5)
+	mesh.size = size
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = Color(0.7, 0.75, 0.85, 0.35)
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+	mat.albedo_color = color
+	mat.billboard_mode = billboard
+	mat.billboard_keep_scale = true
+	mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	mat.distance_fade_min_distance = 0.5
+	mat.distance_fade_max_distance = 1.1
+	if soft:
+		mat.albedo_texture = _soft_dot()
 	mesh.material = mat
-	rain.draw_pass_1 = mesh
-	add_child(rain)
+	p.draw_pass_1 = mesh
+	add_child(p)
+	return p
+
+
+## 가장자리가 흐린 동그란 점(눈송이·모래알).
+static func _soft_dot() -> GradientTexture2D:
+	var g := Gradient.new()
+	g.set_color(0, Color.WHITE)
+	g.set_color(1, Color(1, 1, 1, 0))
+	g.set_offset(0, 0.35)
+	var t := GradientTexture2D.new()
+	t.gradient = g
+	t.width = 16
+	t.height = 16
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(1.0, 0.5)
+	return t

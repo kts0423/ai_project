@@ -13,6 +13,11 @@
 		"scrap": {"name": "고철 더미", "verb": "뒤지기", "item": "scrap_metal", "per_hit": 1, "capacity": 6, "respawn": 600, "skill": "scrap", "hand": 1.0, "sound": "hit_metal", "fx": "chips_metal"},
 		"bush": {"name": "덤불", "verb": "따기", "item": "berries", "per_hit": 2, "capacity": 4, "respawn": 1200, "skill": "none", "hand": 1.0, "sound": "step", "fx": "leaves"},
 		"barrel": {"name": "드럼통", "verb": "부수기", "item": "scrap_metal", "per_hit": 1, "capacity": 3, "respawn": 2400, "skill": "none", "hand": 1.0, "strike": true, "finish": {"scrap_metal": 1}, "chance": {"gear": 0.2, "cloth": 0.25, "stash_note": 0.03, "fuel": 0.35}, "sound": "hit_metal", "fx": "chips_metal"},
-		"potato_plant": {"name": "감자 포기", "verb": "캐기", "item": "potato", "per_hit": 2, "capacity": 2, "respawn": 2400, "skill": "none", "hand": 1.0, "sound": "step", "fx": "leaves"}
+		"potato_plant": {"name": "감자 포기", "verb": "캐기", "item": "potato", "per_hit": 2, "capacity": 2, "respawn": 2400, "skill": "none", "hand": 1.0, "sound": "step", "fx": "leaves"},
+		"tree_snow": {"name": "눈 덮인 나무", "verb": "베기", "item": "wood", "per_hit": 3, "capacity": 45, "respawn": 1200, "skill": "wood", "hand": 1.0, "strike": true, "finish": {"wood": 5}, "fells": true, "sound": "hit_wood", "fx": "chips_wood"},
+		"palm": {"name": "야자수", "verb": "베기", "item": "wood", "per_hit": 3, "capacity": 30, "respawn": 1200, "skill": "wood", "hand": 1.0, "strike": true, "finish": {"wood": 3, "coconut": 2}, "fells": true, "sound": "hit_wood", "fx": "chips_wood"},
+		"dead_tree": {"name": "마른 나무", "verb": "베기", "item": "wood", "per_hit": 3, "capacity": 24, "respawn": 1200, "skill": "wood", "hand": 1.0, "strike": true, "finish": {"wood": 4}, "fells": true, "sound": "hit_wood", "fx": "chips_wood"},
+		"cactus": {"name": "선인장", "verb": "베기", "item": "cactus_fruit", "per_hit": 1, "capacity": 5, "respawn": 1500, "skill": "none", "hand": 1.0, "strike": true, "finish": {"cactus_fruit": 1}, "fells": true, "sound": "hit_wood", "fx": "leaves"},
+		"dry_bush": {"name": "마른 덤불", "verb": "꺾기", "item": "wood", "per_hit": 2, "capacity": 6, "respawn": 900, "skill": "none", "hand": 1.0, "sound": "step", "fx": "chips_wood"}
 	}
 }

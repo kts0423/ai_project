@@ -103,7 +103,7 @@
 			{"item": "shotgun_shell", "weight": 2, "min": 2, "max": 5},
 			{"item": "rifle", "weight": 0.4, "min": 1, "max": 1}, {"item": "sniper_rifle", "weight": 0.1, "min": 1, "max": 1},
 			{"item": "rifle_ammo", "weight": 2, "min": 3, "max": 6},
-			{"item": "beanie", "weight": 2, "min": 1, "max": 1}, {"item": "work_gloves", "weight": 2, "min": 1, "max": 1},
+			{"item": "beanie", "weight": 2, "min": 1, "max": 1}, {"item": "sun_hat", "weight": 1, "min": 1, "max": 1}, {"item": "work_gloves", "weight": 2, "min": 1, "max": 1},
 			{"item": "padded_jacket", "weight": 1, "min": 1, "max": 1}, {"item": "padded_pants", "weight": 1, "min": 1, "max": 1}, {"item": "raincoat", "weight": 1, "min": 1, "max": 1}, {"item": "work_boots", "weight": 1, "min": 1, "max": 1}
 		]},
 		"tools": {"rolls": [1, 2], "empty_chance": 0.1, "entries": [

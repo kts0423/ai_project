@@ -63,7 +63,7 @@ func refresh(gear: WornGear, slot_icon: Callable) -> void:
 			list.set_item_custom_fg_color(i, LOW)
 	if not keep.is_empty():
 		list.select(keep[0])
-	var sum := WornGear.comfort_text(gear.cold_guard(), gear.rain_guard(), gear.speed_multiplier())
+	var sum := WornGear.comfort_text(gear.cold_guard(), gear.rain_guard(), gear.speed_multiplier(), gear.heat_guard())
 	_sum.text = " · ".join(sum) if not sum.is_empty() else L.t("추위와 비를 막아 주는 옷이 없습니다")
 	figure.show_gear(gear)
 

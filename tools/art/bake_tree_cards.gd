@@ -7,7 +7,9 @@ const SS := 2
 
 
 func _ready() -> void:
-	var trees := ModelLibrary.resource_variants("tree")
+	var trees: Array = []
+	for kind: String in TreeMesh.FAR_KINDS:
+		trees.append_array(ModelLibrary.resource_variants(kind))
 	var grid := TreeMesh.FAR_GRID
 	var atlas := Image.create(grid.x * CELL, grid.y * CELL, false, Image.FORMAT_RGBA8)
 	var vp := SubViewport.new()
@@ -29,6 +31,8 @@ func _ready() -> void:
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	vp.add_child(cam)
 	TreeMesh.leaf_material().set_shader_parameter("wind", 0.0)
+	for snowy: bool in [true, false]:
+		TreeMesh.zone_material(snowy).set_shader_parameter("wind", 0.0)
 	for i in trees.size():
 		var side := TreeMesh.far_side(trees[i])
 		cam.size = side

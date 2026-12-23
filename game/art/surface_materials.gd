@@ -78,8 +78,8 @@ static func validate() -> PackedStringArray:
 			out.append("%s: meters는 0보다 커야 함" % key)
 	for key: String in ["color", "shape"]:
 		var path := str(cfg.get("ground_layers", {}).get(key, ""))
-		if not (ResourceLoader.exists(path) and load(path) is TextureLayered and (load(path) as TextureLayered).get_layers() == 6):
-			out.append("ground_layers.%s: 여섯 장짜리 그림이 아님 %s" % [key, path])
+		if not (ResourceLoader.exists(path) and load(path) is TextureLayered and (load(path) as TextureLayered).get_layers() == 7):
+			out.append("ground_layers.%s: 일곱 장짜리 그림이 아님 %s" % [key, path])
 	return out
 
 

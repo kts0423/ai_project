@@ -9,11 +9,13 @@ extends RefCounted
 ## 8 = 한 변 4.5km 지도의 큰 섬(v0.53~, data/world.json island_large), 9 = 안전 거점, 10 = 대도시, 11 = 산업단지,
 ## 12 = 시설 사이 빈 땅의 작은 볼거리와 길가 드럼통(v0.62~, PlaceGen).
 ## 13 = 앞바다의 작은 섬·포구·시추대, 14 = 동굴(v0.76~, CaveGen).
+## 15 = 기후 지역(v0.87~): 북쪽 눈 지대, 동쪽이나 서쪽의 마른 땅, 나머지는 온화한 숲과 들(climate).
 ## 예전 저장은 저장된 판 그대로 연다(이미 지은 기지 밑의 땅이 바뀌지 않게).
-const LATEST_WORLD := 14
+const LATEST_WORLD := 15
 ## 마른 평원에 섞이는 아직 푸른 풀밭 색
 const MEADOW_GREEN := Color("686a46")
 const ROCK_TINT := Color("595048")
+const CRACKED_EARTH := Color("7d6043")
 const RIVER_BED := Color("8a8069")
 const DEEP_BED := Color("4a5550")
 
@@ -45,6 +47,9 @@ var _detail_noise := FastNoiseLite.new()
 var _biome_noise := FastNoiseLite.new()
 var _ridge_noise := FastNoiseLite.new()
 var _biome_colors: Dictionary = {}
+## 기후 지역 설정(판 15부터, 아니면 빈 사전)과 마른 땅이 있는 쪽(1 = 동쪽, -1 = 서쪽)
+var _climate: Dictionary = {}
+var dry_side := 1.0
 ## 건물 부지 설정(data/buildings.json)
 var bcfg: Dictionary
 ## 여러 스레드가 읽으므로 캐시는 뮤텍스로 보호한다(계산은 잠금 밖에서).
@@ -84,6 +89,10 @@ func _init(terrain_cfg: Dictionary, buildings_cfg: Dictionary = {}, world := LAT
 	if world_version >= 3:
 		island = IslandMap.shared(island_cfg(cfg, world_version), seed_value)
 		roads = IslandRoads.new(cfg["roads"], island)
+		var cc: Dictionary = cfg.get("climate", {})
+		if world_version >= int(cc.get("since_world", 1 << 30)):
+			_climate = cc
+			dry_side = 1.0 if hash([seed_value, "dry_side"]) % 2 == 0 else -1.0
 	elif world_version >= 2 and cfg.has("roads"):
 		roads = RoadNet.new(cfg["roads"], seed_value)
 
@@ -256,7 +265,19 @@ func biome(x: float, z: float) -> String:
 
 
 ## 섬의 바이옴: 바닷가 → 평원·숲 → 산악 → 눈 덮인 봉우리(높이로 나누고 경계는 잡음으로 흔든다).
+## 판 15부터는 여기에 기후 지역이 얹힌다: 같은 자리의 평원이 눈 지대에서는 설원, 마른 땅에서는 사막이 된다.
 func _island_biome(x: float, z: float) -> String:
+	var b := _plain_biome(x, z)
+	if _climate.is_empty():
+		return b
+	var cl := climate(x, z)
+	if cl.x > 0.5:
+		return str(_climate["cold"]["biomes"][b])
+	return str(_climate["dry"]["biomes"][b]) if cl.y > 0.5 else b
+
+
+## 기후를 뺀 바이옴(판 14까지와 같은 값).
+func _plain_biome(x: float, z: float) -> String:
 	var h := island.coarse(x, z)
 	if h < island.sea + 2.3:
 		return "beach"
@@ -266,12 +287,76 @@ func _island_biome(x: float, z: float) -> String:
 	return "forest" if n > 0.0 else "plains"
 
 
+## 바이옴 b를 기후 지역이 없던 때의 다섯 갈래로 본 것(설원 → 평원, 침엽수림 → 숲 …). 지역과 상관없는 규칙이 쓴다.
+func kin(b: String) -> String:
+	return str(cfg["biomes"][b].get("like", b))
+
+
+## 기후 (추운 정도, 마른 정도) 0~1. 북쪽이 눈 지대, dry_side 쪽 남쪽이 마른 땅이고 둘 사이에는 온화한 띠가 있다.
+## 시작점 둘레는 언제나 (0, 0). 판 14까지는 어디나 (0, 0).
+func climate(x: float, z: float) -> Vector2:
+	if _climate.is_empty():
+		return Vector2.ZERO
+	var r := island.radius
+	var wave := _biome_noise.get_noise_2d(x * 0.6 + 4000.0, z * 0.6)
+	var ripple := _biome_noise.get_noise_2d(x * 3.0, z * 3.0 - 7000.0)
+	var north := (island.center.y - z) / r + wave * 0.3 + ripple * 0.022
+	var side := (x - island.center.x) * dry_side / r - wave * 0.13 + ripple * 0.022
+	var c: Dictionary = _climate["cold"]
+	var d: Dictionary = _climate["dry"]
+	var cold := smooth01((north - float(c["line"])) / float(c["blend"]) + 0.5)
+	var dry := smooth01((side - float(d["line"])) / float(d["blend"]) + 0.5) * smooth01((float(d["north_line"]) - north) / float(d["blend"]) + 0.5)
+	return Vector2(cold, dry)
+
+
+func has_climate() -> bool:
+	return not _climate.is_empty()
+
+
+## 지도에 적을 지역 이름 [{name, pos}]: 그 지역에 드는 땅의 한가운데.
+func zone_names() -> Array:
+	var out: Array = []
+	if _climate.is_empty():
+		return out
+	var sum := [Vector3.ZERO, Vector3.ZERO]
+	var step := island.radius / 24.0
+	for j in range(-24, 25):
+		for i in range(-24, 25):
+			var x := island.center.x + i * step
+			var z := island.center.y + j * step
+			if island.coarse(x, z) < island.sea + 1.0:
+				continue
+			var cl := climate(x, z)
+			var k := 0 if cl.x > 0.5 else 1
+			if cl[k] > 0.5:
+				sum[k] += Vector3(x, 1.0, z)
+	for k in 2:
+		if sum[k].y > 0.0:
+			out.append({"name": str(_climate["cold" if k == 0 else "dry"]["name"]), "pos": Vector2(sum[k].x, sum[k].z) / sum[k].y})
+	return out
+
+
+## 길 위에 쌓인 것: 아스팔트 색 c에 눈 지대의 눈과 마른 땅의 모래를 얹는다(가장자리일수록 많이). side = 길 가운데에서 가장자리까지 0~1.
+func road_dust(x: float, z: float, c: Color, side: float) -> Color:
+	if _climate.is_empty():
+		return c
+	var cl := climate(x, z)
+	if cl.x <= 0.0 and cl.y <= 0.0:
+		return c
+	var n := _detail_noise.get_noise_2d(x * 2.1 + 300.0, z * 2.1) * 0.35
+	var a := clampf(0.34 + 0.5 * side * side + n, 0.0, 0.9)
+	return c.lerp(Color(0.80, 0.92, 1.0), a * cl.x).lerp(Color(0.66, 0.53, 0.37), a * 0.8 * cl.y)
+
+
 ## 땅 색의 바탕. 섬은 바이옴 사이를 매끈하게 섞는다(바이옴 판정은 그대로 뚜렷하게 나뉨).
 func base_color(x: float, z: float) -> Color:
-	return ground_point(x, z)[0]
+	var c := ground_point(x, z)[0]
+	c.a = 1.0
+	return c
 
 
-## 땅 한 점의 [바탕 색, 사진 재질 비중(숲 바닥, 모래, 흙자갈, 눈)]. 나머지 비중은 풀밭이고, 비탈의 바위는 셰이더가 정한다.
+## 땅 한 점의 [바탕 색(a = 1 - 갈라진 마른 땅 비중), 사진 재질 비중(숲 바닥, 모래, 흙자갈, 눈)].
+## 나머지 비중은 풀밭이고, 비탈의 바위는 셰이더가 정한다.
 func ground_point(x: float, z: float) -> Array[Color]:
 	if island == null:
 		var b := biome(x, z)
@@ -282,18 +367,60 @@ func ground_point(x: float, z: float) -> Array[Color]:
 	var wood := smooth01((n + j * 0.05 + 0.09) / 0.18)
 	var shore := 1.0 - smooth01((h - island.sea - 1.9 + j * 0.8) / 1.1)
 	# 평원은 마른 금빛 풀밭에 아직 푸른 자리가 섞인다
-	var meadow: Color = _biome_colors["plains"].lerp(MEADOW_GREEN, smooth01((_detail_noise.get_noise_2d(x * 0.31 + 900.0, z * 0.31) + 0.02) / 0.5) * 0.55)
+	var patch := smooth01((_detail_noise.get_noise_2d(x * 0.31 + 900.0, z * 0.31) + 0.02) / 0.5)
+	var meadow: Color = _biome_colors["plains"].lerp(MEADOW_GREEN, patch * 0.55)
 	var c: Color = meadow.lerp(_biome_colors["forest"], wood)
 	c = c.lerp(_biome_colors["beach"], shore)
 	var mix := Color(wood * (1.0 - shore), shore, 0.0, 0.0)
 	var line := float(island.cfg["hills_line"]) + j * 5.0
+	var high := 0.0
+	var white := 0.0
 	if h > line - 7.0:
-		var high := smooth01((h - line + 7.0) / 12.0)
-		var white := smooth01((h - float(island.cfg["snow_line"]) - n * 14.0 + 4.0 + j * 6.0) / 8.0)
+		high = smooth01((h - line + 7.0) / 12.0)
+		white = smooth01((h - float(island.cfg["snow_line"]) - n * 14.0 + 4.0 + j * 6.0) / 8.0)
 		c = c.lerp(_biome_colors["hills"], high)
 		c = c.lerp(_biome_colors["snow"], white)
 		mix = mix.lerp(Color(0.0, 0.0, 0.8, 0.0), high).lerp(Color(0.0, 0.0, 0.0, 1.0), white)
+	if _climate.is_empty():
+		return [c, mix]
+	var cl := climate(x, z)
+	if cl.x > 0.0:
+		var t := _cold_ground(wood * (1.0 - high), shore, patch)
+		c = c.lerp(t[0], cl.x)
+		mix = mix.lerp(t[1], cl.x)
+	elif cl.y > 0.0:
+		var t := _dry_ground(wood, shore, high, patch, j)
+		c = c.lerp(t[0], cl.y)
+		mix = mix.lerp(t[1], cl.y)
 	return [c, mix]
+
+
+## 눈 지대의 땅: 어디나 눈이 덮고, 침엽수 밑과 물가에서는 군데군데 녹아 바닥이 드러난다.
+func _cold_ground(wood: float, shore: float, patch: float) -> Array[Color]:
+	var bare := wood * smooth01((patch - 0.35) / 0.5) * 0.75
+	var c: Color = _biome_colors["snowfield"].lerp(_biome_colors["taiga"], bare)
+	var mix := Color(bare, 0.0, 0.0, 1.0 - bare)
+	var beach := shore * 0.7
+	return [c.lerp(_biome_colors["beach"], beach), mix.lerp(Color(0.0, 1.0, 0.0, 0.0), beach)]
+
+
+## 마른 땅: 모래벌판 사이로 갈라진 땅이 드러나고, 덤불 지대는 누런 풀이 섞이며, 산은 붉은 자갈과 바위다.
+func _dry_ground(wood: float, shore: float, high: float, patch: float, j: float) -> Array[Color]:
+	var crack := smooth01((patch + j * 0.12 - 0.42) / 0.22)
+	var sand: Color = _biome_colors["desert"]
+	sand.a = 1.0 - crack
+	var c := sand.lerp(Color(CRACKED_EARTH, 0.0), crack * 0.6)
+	c.a = 1.0 - crack
+	var mix := Color(0.0, 1.0 - crack, 0.0, 0.0)
+	var brush: Color = _biome_colors["scrub"]
+	brush.a = 1.0 - 0.6 * crack
+	c = c.lerp(brush, wood)
+	mix = mix.lerp(Color(0.0, 0.0, 0.35 * (1.0 - crack), 0.0), wood)
+	c = c.lerp(_biome_colors["palm_beach"], shore)
+	mix = mix.lerp(Color(0.0, 1.0, 0.0, 0.0), shore)
+	var red: Color = _biome_colors["badlands"]
+	red.a = 0.75
+	return [c.lerp(red, high), mix.lerp(Color(0.0, 0.0, 0.7, 0.0), high)]
 
 
 func biome_name(id: String) -> String:
@@ -329,6 +456,8 @@ const NO_WATER := -INF
 const WADE_DEPTH := 0.9
 ## 눈 덮인 꼭대기가 해안보다 추운 정도(°C)
 const MOUNTAIN_COLD_C := 15.0
+## 이만큼(°C)보다 추운 곳에서는 비 대신 눈이 내린다
+const SNOWFALL_C := 8.0
 
 
 ## 이 점의 수면 높이(강 또는 바다). 땅이 물 위로 나와 있어도 물가면 값이 있을 수 있으므로 깊이는 water_depth로 본다.
@@ -338,9 +467,32 @@ func water_level(x: float, z: float) -> float:
 	return maxf(island.river_surface(x, z), island.sea if island.coarse(x, z) < island.sea + 8.0 else NO_WATER)
 
 
-## 높은 산일수록 추운 정도(°C 낮아지는 값, 섬만).
+## 해안의 온화한 땅보다 추운 정도(°C 낮아지는 값, 섬만): 높은 산과 눈 지대. 둘이 겹치면 다 더하지는 않는다.
 func cold_at(x: float, z: float) -> float:
-	return smooth01((island.coarse(x, z) - 30.0) / 55.0) * MOUNTAIN_COLD_C if island != null else 0.0
+	if island == null:
+		return 0.0
+	var high := smooth01((island.coarse(x, z) - 30.0) / 55.0) * MOUNTAIN_COLD_C
+	if _climate.is_empty():
+		return high
+	var cl := climate(x, z)
+	return high * (1.0 - 0.6 * cl.x) * (1.0 - 0.5 * cl.y) + float(_climate["cold"]["cold_c"]) * cl.x
+
+
+## 마른 땅이라 온화한 곳보다 더운 정도(°C). dark = 어두운 정도(WorldTime.darkness): 낮에는 뜨겁고 밤에는 도리어 식는다.
+func heat_at(x: float, z: float, dark: float) -> float:
+	if _climate.is_empty():
+		return 0.0
+	var d: Dictionary = _climate["dry"]
+	return climate(x, z).y * lerpf(float(d["day_heat_c"]), float(d["night_heat_c"]), dark)
+
+
+## 비가 오는 날씨에 이곳에 내리는 것: "rain" 비 / "snow" 눈 / "dry" 마른 땅이라 내리지 않음(폭풍이면 모래바람).
+func falls_as(x: float, z: float) -> String:
+	if island == null:
+		return "rain"
+	if climate(x, z).y > 0.5:
+		return "dry"
+	return "snow" if cold_at(x, z) > SNOWFALL_C else "rain"
 
 
 ## 땅(강바닥·바닷속)에서 수면까지 깊이(m). 물이 없으면 0.
@@ -964,7 +1116,7 @@ func build_chunk(cx: int, cz: int) -> Dictionary:
 			nav_faces = Underground.cut(f, origin, nav_faces)["verts"]
 	var buildings: Array = []
 	for s: Dictionary in sites_for_chunk(cx, cz):
-		buildings.append(BuildingGen.build(s, bcfg["types"][s["type"]], str(s["id_prefix"])))
+		buildings.append(BuildingGen.build(s, bcfg["types"][s["type"]], str(s["id_prefix"]), climate(s["center"].x, s["center"].y).x > 0.5))
 	var road := RoadMesh.build(self, cx, cz, ctx["roads"]) if roads != null else {}
 	var extras := TownGen.chunk_extras(self, cx, cz) if roads != null else {"vehicles": [], "props": [], "survivors": []}
 	var facility := FacilityGen.chunk_parts(self, cx, cz)
@@ -1080,10 +1232,10 @@ func _ground_skin(sites: Array, origin: Vector3, grid: PackedFloat32Array, gw: i
 			var c := gp[0]
 			var w := gp[1]
 			if nrm.y < 0.8:
-				c = c.lerp(ROCK_TINT, 0.35)
+				c = c.lerp(Color(ROCK_TINT, c.a), 0.35)
 			# 높이와 작은 잡음으로 약간의 명암
 			var v := 1.0 + clampf(y / 40.0, -0.15, 0.15) + _detail_noise.get_noise_2d(x * 3.1, z * 3.1) * 0.09
-			c = Color(c.r * v, c.g * v, c.b * v)
+			c = Color(c.r * v, c.g * v, c.b * v, c.a)
 			if not wet.is_empty() and wet[g] != NO_WATER and y < wet[g] + 0.6:
 				# 물가와 물 밑: 강은 자갈, 바다는 이미 칠해진 모래
 				var under := clampf((wet[g] - y) / 4.0, 0.0, 1.0)
@@ -1092,6 +1244,8 @@ func _ground_skin(sites: Array, origin: Vector3, grid: PackedFloat32Array, gw: i
 					c = c.lerp(RIVER_BED, wetness)
 					w = w.lerp(Color(0.0, 0.0, 1.0, 0.0), wetness)
 				c = c.lerp(DEEP_BED, under * 0.7)
+				if wet[g] > island.sea + 0.05:
+					c.a = lerpf(c.a, 1.0, wetness)
 			for s: Dictionary in painted:
 				# 시설 땅은 다져진 자갈 색으로(풀이 나는 얼룩은 원래 색에 가깝게)
 				var d := _site_distance(s, x, z)
@@ -1099,9 +1253,8 @@ func _ground_skin(sites: Array, origin: Vector3, grid: PackedFloat32Array, gw: i
 					continue
 				var fn := facility_noise(x, z)
 				var a := (1.0 - smooth01(d / 5.0)) * clampf(0.92 - maxf(fn - FacilityGen.GRASS_NOISE + 0.06, 0.0) * 4.0, 0.25, 0.92)
-				c = c.lerp((s["ground"] as Color) * (1.0 + fn * 0.16), a)
+				c = c.lerp(Color((s["ground"] as Color) * (1.0 + fn * 0.16), 1.0), a)
 				w = w.lerp(Color(0.0, 0.0, 1.0, 0.0), a)
-			c.a = 1.0
 			colors[k] = c
 			mix[k] = w
 	return {"points": points, "normals": normals, "colors": colors, "mix": mix}
@@ -1115,6 +1268,11 @@ func facility_noise(x: float, z: float) -> float:
 const ROCK_MAX_SLOPE := 0.85
 ## 광맥이 다른 자원과 떨어지는 최소 거리(m)
 const ORE_SPACING := 2.6
+
+
+## 마른 땅의 강가(오아시스)나 바닷가인지.
+func _near_water(x: float, z: float) -> bool:
+	return not island.rivers.near(x, z).is_empty() or island.coarse(x, z) < island.sea + 4.5
 
 
 static func _near_any(objects: Array, at: Vector2, dist: float) -> bool:
@@ -1141,7 +1299,7 @@ func _place_objects(cx: int, cz: int, ctx: Dictionary) -> Array:
 		road_clear = roads.half_width + roads.shoulder + roads.falloff * 0.6
 	var idx := 0
 	# 새 종류는 맨 뒤에 더한다(앞쪽 난수 순서가 그대로라 예전 저장의 나무·바위 자리와 id가 바뀌지 않음)
-	for kind: String in ["tree", "rock", "bush", "scrap", "iron", "sulfur"]:
+	for kind: String in ["tree", "rock", "bush", "scrap", "iron", "sulfur", "tree_snow", "palm", "dead_tree", "cactus", "dry_bush"]:
 		var ore := kind in ["iron", "sulfur"]
 		var count := int(dens.get(kind, 0))
 		if ore:  # 드문 것은 소수 밀도(0.3 = 청크 셋에 하나꼴)
@@ -1173,6 +1331,8 @@ func _place_objects(cx: int, cz: int, ctx: Dictionary) -> Array:
 				var ld := float(cfg["biomes"][local_b]["density"].get(kind, 0))
 				if rng.randf() * maxf(1.0, count) > ld:
 					continue
+			if kind == "palm" and local_b != "palm_beach" and not _near_water(wx, wz):
+				continue  # 야자수는 바닷가와 강가에만
 			if ore and _near_any(out, Vector2(lx, lz), ORE_SPACING):
 				continue
 			out.append({

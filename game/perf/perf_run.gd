@@ -10,7 +10,7 @@ const ARG := "--perf="
 const FILE := "ZSGame_perf.txt"
 ## 자리마다 [이름, 시각, 품질들]. 높음을 기준으로 재고, 무거운 상황만 보통·낮음도 잰다.
 ## horde = 들판에서 좀비 HORDE마리에 둘러싸임, base = 부품 195개·기계 44대·생존자 4명이 있는 큰 기지(data/perf_base.json, tools/soak로 만듦)
-const SPOTS := [["field", 10.0, ["high"]], ["forest", 10.0, ["high", "medium"]], ["town", 10.0, ["high", "medium"]], ["city", 15.0, ["high", "medium"]],
+const SPOTS := [["field", 10.0, ["high"]], ["forest", 10.0, ["high", "medium"]], ["taiga", 10.0, ["high"]], ["scrub", 13.0, ["high"]], ["town", 10.0, ["high", "medium"]], ["city", 15.0, ["high", "medium"]],
 	["town", 23.0, ["high"]], ["horde", 10.0, ["high", "medium", "low"]], ["base", 10.0, ["high", "medium", "low"]], ["base", 22.0, ["high"]]]
 const QUICK_SPOTS := [["field", 10.0, ["high"]], ["forest", 10.0, ["high"]], ["city", 15.0, ["high"]]]
 const COMPARE := ["forest", "city", "base"]

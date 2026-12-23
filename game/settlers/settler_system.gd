@@ -356,13 +356,16 @@ func scan_spots() -> void:
 	var found := {}
 	for n in get_tree().get_nodes_in_group("resource_nodes"):
 		var node := n as ResourceNode
-		if node == null or not kinds.has(node.kind) or node.remaining <= 0:
+		if node == null or node.remaining <= 0:
+			continue
+		var kind := HarvestDB.gather_as(node.kind)
+		if not kinds.has(kind):
 			continue
 		for s in people:
 			if node.global_position.distance_to(s.home) <= r:
-				if not found.has(node.kind):
-					found[node.kind] = []
-				found[node.kind].append(node.global_position)
+				if not found.has(kind):
+					found[kind] = []
+				found[kind].append(node.global_position)
 				break
 	if found.is_empty():
 		return

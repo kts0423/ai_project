@@ -135,6 +135,8 @@ func tick(delta: float, sprinting: bool, ambient_c: float = 20.0, wet: float = 0
 			regen *= _c("thirst", "low_stamina_regen_multiplier")
 		if is_cold():
 			regen *= _c("temperature", "cold_stamina_regen_multiplier")
+		if is_hot():
+			regen *= _c("temperature", "hot_stamina_regen_multiplier")
 		if is_fevered():
 			regen *= _c("infection", "stamina_regen_multiplier")
 		if is_exhausted():
@@ -196,6 +198,8 @@ func _health_step(delta: float) -> void:
 		bleeding = bleed_left > 0.0
 	if is_hypothermic():
 		dmg += _c("temperature", "hypothermia_damage_per_sec")
+	if is_heatstruck():
+		dmg += _c("temperature", "heatstroke_damage_per_sec")
 	dmg += infection_drain()
 	if dmg > 0.0:
 		_apply_damage(dmg * delta)
@@ -274,6 +278,11 @@ func is_cold() -> bool:
 
 func is_hypothermic() -> bool:
 	return body_temp < _c("temperature", "hypothermia_threshold")
+
+
+## 열사병: 더위에 달리거나 두껍게 입고 오래 있으면 온다. 열이 나는 것(감염)만으로는 여기까지 오르지 않는다.
+func is_heatstruck() -> bool:
+	return body_temp > _c("temperature", "heatstroke_threshold")
 
 
 func is_hot() -> bool:
@@ -498,6 +507,9 @@ func apply_effects(effects: Dictionary) -> bool:
 				pass  # 다른 효과를 다 적용한 뒤 굴린다(아래)
 			_:
 				push_warning("SurvivalStats: 모르는 효과 '%s'" % key)
+	var drink := float(effects.get("thirst", 0.0))
+	if applied and drink > 0.0 and body_temp > _c("temperature", "normal"):  # 더울 때 마시면 몸이 식는다
+		body_temp = maxf(_c("temperature", "normal"), body_temp - drink * _c("temperature", "drink_cool"))
 	# 배탈: {chance, hunger, thirst} — chance 확률로 허기·갈증을 잃는다(먹은 효과 뒤에 적용)
 	var up: Variant = effects.get("upset")
 	if applied and typeof(up) == TYPE_DICTIONARY and rng.randf() < float(up.get("chance", 0.0)):

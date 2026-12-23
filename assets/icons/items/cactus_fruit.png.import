@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://x4iespifv6pb"
+path="res://.godot/imported/cactus_fruit.png-eccb7825de755db8184b05f5a733a683.image"
+
+[deps]
+
+source_file="res://assets/icons/items/cactus_fruit.png"
+dest_files=["res://.godot/imported/cactus_fruit.png-eccb7825de755db8184b05f5a733a683.image"]
+
+[params]
+

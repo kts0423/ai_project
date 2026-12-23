@@ -10,7 +10,7 @@
 	"invite": {"trades": 3, "meals": 2, "travel_speed": 4.0, "travel_min": 45.0, "travel_max": 480.0},
 	"meal": {
 		"every": 600.0, "points": 28.0, "sec": 8.0, "starve_after": 1440.0, "hungry_rate": 0.5,
-		"eats": ["meat_stew", "tomato_soup", "baked_potato", "roast_corn", "cooked_meat", "cooked_fish", "hot_canned_food", "berry_jam", "berries", "canned_food", "energy_bar", "salad", "kimchi", "cabbage", "carrot", "tomato", "corn", "potato"],
+		"eats": ["meat_stew", "tomato_soup", "baked_potato", "roast_corn", "cooked_meat", "cooked_fish", "hot_canned_food", "berry_jam", "berries", "canned_food", "energy_bar", "salad", "kimchi", "cabbage", "carrot", "tomato", "corn", "cactus_fruit", "coconut", "potato"],
 		"keep": {"potato": 4, "carrot": 6, "tomato": 6, "corn": 4, "cabbage": 4, "salad": 2, "kimchi": 4}
 	},
 	"sleep": {"from": 21.5, "to": 6.0, "guard_from": 8.0, "guard_to": 15.0},

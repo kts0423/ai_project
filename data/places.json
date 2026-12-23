@@ -17,7 +17,7 @@
 			"residents": [["walker", 1.0, 0.6], ["worker", -8.6, 1.0], ["walker", 7.0, -3.4]], "guards": [], "nodes": [["barrel", 8.0, -7.6, 1.0], ["barrel", 8.7, -7.0, 1.0]]
 		},
 		"farmstead": {
-			"name": "버려진 농장", "note": "감자밭과 농기구, 톱니바퀴", "mark": "#d8b04a", "where": "wild", "count": 4, "biomes": ["plains"],
+			"name": "버려진 농장", "note": "감자밭과 농기구, 톱니바퀴", "mark": "#d8b04a", "where": "wild", "count": 4, "mild": true, "biomes": ["plains"],
 			"half": [19.0, 15.0], "margin": 2.0, "falloff": 10.0, "max_cut": 3.4, "ground": "#74664c",
 			"buildings": [{"type": "farm_barn", "pos": [-9.0, -6.6], "yaw_deg": 0, "far": true}, {"type": "farm_field", "pos": [8.4, 1.0], "yaw_deg": 0}],
 			"props": [["pallet_broken", -1.6, -10.2, 30], ["water_tower", 14.8, -11.0, 0]],

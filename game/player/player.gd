@@ -122,6 +122,9 @@ var ladder := LadderClimb.new()  ## 사다리 오르내리기
 var flashlight: Flashlight
 var mount: Animal  ## 타고 있는 말
 var driving: Vehicle  ## 몰고 있는 차나 배
+const GROUND_SCAN_SEC := 0.5
+var _ground_wait := 0.0
+var regions_met: Array = []  ## 들어서 본 기후 지역("cold"·"dry")
 const JUMP_CONFIRM_MS := 2000
 var _jump_asked := -JUMP_CONFIRM_MS
 var fishing := Fishing.new()
@@ -263,6 +266,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_update_ground(delta)
 	var input_dir := move_input
 	var sprint_wanted := sprint_input
 	if use_device_input:
@@ -1155,8 +1159,34 @@ func local_temperature() -> float:
 	var cellar: Dictionary = g.basement_at(global_position) if g != null else {}
 	if not cellar.is_empty():  # 지하는 낮밤·날씨와 상관없이 늘 같다
 		return float(cellar["temp_c"])
-	var high := g.cold_at(global_position.x, global_position.z) if g != null else 0.0
-	return WorldTime.ambient_temperature() - high - water.chill()
+	if g == null:
+		return WorldTime.ambient_temperature() - water.chill()
+	var heat := g.heat_at(global_position.x, global_position.z, WorldTime.darkness())
+	if heat > 0.0 and is_sheltered():
+		heat = maxf(0.0, heat - float(stats.cfg["temperature"]["shade_c"]))
+	return WorldTime.ambient_temperature() - g.cold_at(global_position.x, global_position.z) + heat - water.chill()
+
+
+## 서 있는 땅에 비가 무엇으로 내리는지 날씨에 알린다(눈 지대의 눈, 마른 땅의 모래바람). 굴이나 지하에서도 위의 땅을 따른다.
+func _update_ground(delta: float) -> void:
+	_ground_wait -= delta
+	if _ground_wait > 0.0:
+		return
+	_ground_wait = GROUND_SCAN_SEC
+	var g := water.gen_of(self)
+	WorldTime.ground = g.falls_as(global_position.x, global_position.z) if g != null else "rain"
+	if g != null and g.has_climate():
+		_warn_region(g.climate(global_position.x, global_position.z))
+
+
+## 눈 지대나 마른 땅에 처음 들어서면 무엇을 챙겨야 하는지 한 번 알려 준다.
+func _warn_region(c: Vector2) -> void:
+	var id := "cold" if c.x > 0.5 else ("dry" if c.y > 0.5 else "")
+	if id.is_empty() or regions_met.has(id):
+		return
+	regions_met.append(id)
+	EventBus.notification.emit(L.t("눈 지대입니다. 따뜻한 옷과 모닥불 없이 오래 머물면 몸이 얼어붙습니다") if id == "cold"
+		else L.t("마른 땅입니다. 낮에는 뜨거우니 물을 챙기고, 그늘에서 쉬며 두꺼운 옷은 벗으세요"))
 
 
 func is_underground() -> bool:
@@ -1168,12 +1198,18 @@ func is_underground() -> bool:
 func wetness() -> float:
 	if water.wet_left > 0.0:
 		return 1.0
-	return 1.0 - gear.rain_guard() if WorldTime.is_wet() and not is_sheltered() else 0.0
+	return (1.0 - gear.rain_guard()) * WorldTime.wetness() if WorldTime.is_wet() and not is_sheltered() else 0.0
 
 
 ## 몸이 느끼는 기온(°C): 서 있는 곳 + 모닥불 + 입은 옷.
 func felt_temperature(wet := 0.0) -> float:
-	return gear.felt_temperature(local_temperature() + warmth(), float(stats.cfg["temperature"]["comfort_low_c"]), wet)
+	return feel(local_temperature(), warmth(), wet)
+
+
+## 기온 c인 곳에서 온기 warm을 쬐며 느끼는 기온. 모닥불은 추위만 녹이고 더위를 보태지는 않는다.
+func feel(c: float, warm: float, wet := 0.0) -> float:
+	var t: Dictionary = stats.cfg["temperature"]
+	return gear.felt_temperature(maxf(c, minf(c + warm, float(t["warm_top_c"]))), float(t["comfort_low_c"]), wet, float(t["comfort_high_c"]))
 
 
 ## 머리 위에 막는 것이 있으면 비를 피한다(Phase 4 건축 지붕도 같은 방식으로 인정).
@@ -1260,6 +1296,8 @@ func death_cause() -> String:
 		return L.t("피를 너무 많이 흘렸습니다")
 	if stats.is_hypothermic():
 		return L.t("추위에 얼어붙었습니다")
+	if stats.is_heatstruck():
+		return L.t("더위를 이기지 못했습니다")
 	if stats.thirst <= 0.0:
 		return L.t("목이 말라 쓰러졌습니다")
 	if stats.hunger <= 0.0:
@@ -1342,6 +1380,7 @@ func save_state() -> Dictionary:
 		"objectives": objectives.to_dict(),
 		"build_tools": true,
 		"home_bed": home_bed,
+		"regions_met": regions_met.duplicate(),
 		"map_pin": [map_pin.x, map_pin.y] if has_map_pin() else [],
 	}
 
@@ -1356,6 +1395,7 @@ func load_state(data: Dictionary) -> void:
 	velocity = Vector3.ZERO
 	objectives.active = false  # 아래에서 물건을 되돌리는 동안 하던 판의 목표가 이루어진 것으로 치지 않게
 	home_bed = int(data.get("home_bed", 0))
+	regions_met = (data.get("regions_met", []) as Array).duplicate()
 	inventory.slots.fill(null)
 	kit.from_dict(null)  # 아래에서 가방이 바뀌는 동안 하던 판의 부착물이 섞이지 않게
 	gear.from_dict(data.get("gear"))  # 없으면(예전 세이브) 아무것도 안 입음. 멘 배낭이 가방 칸 수를 정하므로 가방보다 먼저

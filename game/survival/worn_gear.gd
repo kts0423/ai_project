@@ -215,8 +215,16 @@ func rain_guard() -> float:
 	return clampf(_sum("rain"), 0.0, 1.0)
 
 
-## 입은 채로 느끼는 기온. 추위만 덜어 줄 뿐 comfort보다 덥게 만들지는 않는다. 젖으면(wet 0~1) 옷이 덜 따뜻하다.
-func felt_temperature(ambient_c: float, comfort: float, wet := 0.0) -> float:
+## 더위를 막아 주는 정도(°C, 챙 넓은 모자).
+func heat_guard() -> float:
+	return _sum("heat")
+
+
+## 입은 채로 느끼는 기온. 추우면 옷이 덜어 주되 comfort보다 덥게 만들지는 않고, 젖으면(wet 0~1) 덜 따뜻하다.
+## hot보다 더우면 두꺼운 옷이 짐이 되고 햇볕을 가리는 모자가 덜어 준다(hot 아래로 시원해지지는 않는다).
+func felt_temperature(ambient_c: float, comfort: float, wet := 0.0, hot := INF) -> float:
+	if ambient_c > hot:
+		return maxf(hot, ambient_c + cold_guard() * float(cfg["stuffy"]) - heat_guard())
 	if ambient_c >= comfort:
 		return ambient_c
 	return minf(comfort, ambient_c + cold_guard() * (1.0 - float(cfg["wet_loss"]) * clampf(wet, 0.0, 1.0)))
@@ -251,13 +259,15 @@ static func describe(item_id: String) -> String:
 	var rest: PackedStringArray = [L.t(SLOT_NAMES[w["slot"]])]
 	if w.has("slots"):
 		guards.append(L.t("가방 +%d칸") % int(w["slots"]))
-	rest.append_array(comfort_text(float(w.get("cold", 0.0)), float(w.get("rain", 0.0)), 1.0 + float(w.get("speed", 0.0))))
+	rest.append_array(comfort_text(float(w.get("cold", 0.0)), float(w.get("rain", 0.0)), 1.0 + float(w.get("speed", 0.0)), float(w.get("heat", 0.0))))
 	return "%s\n%s" % [" · ".join(guards), " · ".join(rest)]
 
 
-## 추위·비·걸음 글(0인 것은 뺀다).
-static func comfort_text(cold: float, rain: float, speed: float) -> PackedStringArray:
+## 추위·더위·비·걸음 글(0인 것은 뺀다).
+static func comfort_text(cold: float, rain: float, speed: float, heat := 0.0) -> PackedStringArray:
 	var out: PackedStringArray = []
+	if heat > 0.0:
+		out.append(L.t("더위 %s°C 막음") % String.num(heat, 1).trim_suffix(".0"))
 	if cold > 0.0:
 		out.append(L.t("추위 %s°C 막음") % String.num(cold, 1).trim_suffix(".0"))
 	if rain > 0.0:

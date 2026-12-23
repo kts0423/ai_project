@@ -168,9 +168,8 @@ static func resource_variants(kind: String) -> Array:
 static func resource_far(kind: String, vi: int) -> ArrayMesh:
 	var key := "far/%s/%d" % [kind, vi]
 	if not _variants.has(key):
-		var specs: Array = cfg.get("resources", {}).get(kind, [])
-		var tall: bool = kind == "tree" and vi < specs.size() and (specs[vi] as Dictionary).has("tree")
-		_variants[key] = [TreeMesh.far_mesh(vi, TreeMesh.far_side(resource_variants(kind)[vi]))] if tall else [null]
+		var tall: bool = kind in TreeMesh.FAR_KINDS and vi < resource_variants(kind).size()
+		_variants[key] = [TreeMesh.far_mesh(TreeMesh.far_index(kind, vi), TreeMesh.far_side(resource_variants(kind)[vi]), TreeMesh.far_plain(kind))] if tall else [null]
 	return _variants[key][0]
 
 

@@ -142,6 +142,12 @@ static func _find_spot(g: TerrainGen, def: Dictionary, land: Dictionary, taken: 
 	return best
 
 
+## 이 볼거리가 생기는 땅인가. 눈 지대와 마른 땅에서는 닮은 바이옴으로 본다("mild" = 온화한 땅에만).
+static func _fits_biome(g: TerrainGen, def: Dictionary, c: Vector2) -> bool:
+	var b := g.biome(c.x, c.y)
+	return (def["biomes"] as Array).has(b if bool(def.get("mild", false)) else g.kin(b))
+
+
 static func _open_spot(g: TerrainGen, def: Dictionary, points: PackedVector2Array, rng: RandomNumberGenerator) -> Dictionary:
 	if points.is_empty():
 		return {}
@@ -169,7 +175,7 @@ static func _open_spot(g: TerrainGen, def: Dictionary, points: PackedVector2Arra
 			if g.island.coarse(tip.x, tip.y) > g.island.sea - PIER_DEPTH:
 				return {}
 			return {"center": c, "yaw": yaw, "pad_h": g.island.sea + float(def["pad"]["level"])}
-	elif not (def["biomes"] as Array).has(g.biome(c.x, c.y)):
+	elif not _fits_biome(g, def, c):
 		return {}
 	if def.has("cave"):  # 입구는 내리막 쪽으로 연다(굴은 산속으로)
 		var isl := g.island
@@ -193,7 +199,7 @@ static func _road_spot(g: TerrainGen, def: Dictionary, rng: RandomNumberGenerato
 	var p := rn.point(road, t)
 	var out := rn.normal(road, t) * (1.0 if rng.randf() < 0.5 else -1.0)
 	var c := p + out * (FacilityGen.road_edge(rn) + float(def["margin"]) + float(def["half"][1]) + 0.6)
-	if not (def["biomes"] as Array).has(g.biome(c.x, c.y)):
+	if not _fits_biome(g, def, c):
 		return {}
 	return {"center": c, "yaw": atan2(-out.x, -out.y), "pad_h": g.road_height(p.x, p.y), "road": road, "t": t}
 

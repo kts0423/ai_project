@@ -213,7 +213,9 @@ func test_horizon_trees_stand_on_land() -> void:
 	var gen := TerrainGen.new(cfg)
 	var trees := {}
 	Horizon._land_meshes(gen, trees)
-	var kinds := ModelLibrary.resource_variants("tree").size()
+	var kinds := 0
+	for k: String in TreeMesh.FAR_KINDS:
+		kinds += ModelLibrary.resource_variants(k).size()
 	var total := 0
 	for key: Vector2i in trees:
 		var buf: PackedFloat32Array = trees[key]

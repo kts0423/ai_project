@@ -351,6 +351,24 @@ const ICONS := {
 		{"shape": "dome", "radius": 0.42, "scale": [1.0, 1.12, 1.0], "pos": [0, 0.06, 0], "color": "#8c3b34", "roughness": 0.95},
 		{"shape": "torus", "inner": 0.33, "radius": 0.5, "scale": [1.0, 1.5, 1.0], "pos": [0, 0.05, 0], "color": "#a34a41", "roughness": 0.95},
 		{"shape": "sphere", "radius": 0.12, "pos": [0, 0.58, 0], "color": "#e6ddc8", "roughness": 1.0}], "view": [14, -20, 0]},
+	"sun_hat": {"prims": [
+		{"shape": "dome", "radius": 0.33, "scale": [1.0, 1.45, 1.12], "pos": [0, 0.02, 0], "color": "#cdb078", "roughness": 0.95},
+		{"shape": "cyl", "radius": 0.7, "bottom_radius": 0.74, "height": 0.035, "scale": [1.0, 1.0, 1.06], "pos": [0, 0.0, 0], "segments": 32, "color": "#c2a46a", "roughness": 0.95},
+		{"shape": "torus", "inner": 0.66, "radius": 0.74, "scale": [1.0, 0.5, 1.06], "pos": [0, 0.0, 0], "color": "#a98a52", "roughness": 0.95},
+		{"shape": "cyl", "radius": 0.335, "height": 0.1, "scale": [1.0, 1.0, 1.12], "pos": [0, 0.07, 0], "segments": 28, "color": "#6d3b2c", "roughness": 0.9}], "view": [24, -24, 0]},
+	"coconut": {"prims": [
+		{"shape": "sphere", "radius": 0.4, "scale": [1.0, 0.95, 1.0], "pos": [-0.2, 0.02, -0.12], "color": "#6b4a2c", "roughness": 0.98},
+		{"shape": "sphere", "radius": 0.045, "pos": [-0.3, 0.3, 0.12], "color": "#2e1d10"}, {"shape": "sphere", "radius": 0.045, "pos": [-0.17, 0.32, 0.12], "color": "#2e1d10"}, {"shape": "sphere", "radius": 0.045, "pos": [-0.23, 0.22, 0.2], "color": "#2e1d10"},
+		{"shape": "dome", "radius": 0.36, "rot_deg": [128, 0, -14], "pos": [0.34, -0.12, 0.28], "color": "#6b4a2c", "roughness": 0.98},
+		{"shape": "cyl", "radius": 0.335, "height": 0.03, "rot_deg": [38, 0, -14], "pos": [0.34, -0.11, 0.285], "segments": 28, "color": "#f3eee0", "roughness": 0.7},
+		{"shape": "cyl", "radius": 0.23, "height": 0.034, "rot_deg": [38, 0, -14], "pos": [0.341, -0.105, 0.288], "segments": 28, "color": "#dfe3dc", "roughness": 0.25}], "view": [26, -14, 0]},
+	"cactus_fruit": {"prims": [
+		{"shape": "sphere", "radius": 0.27, "scale": [0.85, 1.25, 0.85], "rot_deg": [0, 0, 24], "pos": [-0.24, 0.02, 0], "color": "#b8365f", "roughness": 0.55},
+		{"shape": "cyl", "radius": 0.13, "bottom_radius": 0.1, "height": 0.06, "rot_deg": [0, 0, 24], "pos": [-0.375, 0.32, 0], "segments": 14, "color": "#7f8a3c", "roughness": 0.9},
+		{"shape": "sphere", "radius": 0.25, "scale": [0.85, 1.25, 0.85], "rot_deg": [0, 0, -30], "pos": [0.26, -0.03, 0.06], "color": "#cf5a3a", "roughness": 0.55},
+		{"shape": "cyl", "radius": 0.12, "bottom_radius": 0.09, "height": 0.06, "rot_deg": [0, 0, -30], "pos": [0.42, 0.24, 0.06], "segments": 14, "color": "#7f8a3c", "roughness": 0.9},
+		{"shape": "sphere", "radius": 0.02, "pos": [-0.2, 0.1, 0.24], "color": "#e8d9a0"}, {"shape": "sphere", "radius": 0.02, "pos": [-0.32, -0.06, 0.21], "color": "#e8d9a0"}, {"shape": "sphere", "radius": 0.02, "pos": [-0.14, -0.14, 0.22], "color": "#e8d9a0"},
+		{"shape": "sphere", "radius": 0.02, "pos": [0.22, 0.08, 0.27], "color": "#f0dca0"}, {"shape": "sphere", "radius": 0.02, "pos": [0.32, -0.08, 0.26], "color": "#f0dca0"}, {"shape": "sphere", "radius": 0.02, "pos": [0.14, -0.14, 0.26], "color": "#f0dca0"}], "view": [14, -10, 0]},
 	"hard_hat": {"prims": [
 		{"shape": "dome", "radius": 0.44, "scale": [1.0, 1.3, 1.12], "color": "#e8b92f", "roughness": 0.4},
 		{"shape": "cyl", "radius": 0.52, "height": 0.045, "scale": [0.98, 1.0, 1.22], "pos": [0, 0, 0.05], "color": "#d9a71f", "roughness": 0.4},

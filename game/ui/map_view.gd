@@ -13,6 +13,7 @@ const WATER_SHALLOW := Color(0.25, 0.42, 0.46)
 const RIVER := Color(0.24, 0.42, 0.52)
 const ROAD := Color(0.13, 0.12, 0.11)
 const METRO := Color(0.97, 0.76, 0.22)
+const ZONE := Color(0.97, 0.97, 0.92, 0.6)
 const TOWN := Color(0.95, 0.85, 0.55)
 
 var gen: TerrainGen
@@ -29,6 +30,7 @@ var _job_gen: TerrainGen
 var _make := Callable()  # 섬을 작업 스레드에서 만들 때 부를 함수(set_source)
 var _job_make := Callable()
 var _towns: Array = []
+var _zones: Array = []  # 기후 지역 이름 [{name, pos}]
 var _facilities: Array = []
 var _metro: MetroMap
 
@@ -105,6 +107,7 @@ func _finish_job() -> void:
 		_towns = gen.all_towns()
 		_facilities = gen.facilities()
 		_metro = gen.metro()
+		_zones = gen.zone_names()
 	queue_redraw()
 
 
@@ -234,6 +237,11 @@ func _draw() -> void:
 		_line(_metro.line, Color(0, 0, 0, 0.45), 4.0)
 		_dashes(_metro.line, METRO)
 	_draw_grid()
+	if size.x > 420.0:
+		for zn: Dictionary in _zones:
+			var label := L.t(zn["name"])
+			var wide := get_theme_default_font().get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x
+			_text(to_map(zn["pos"]) - Vector2(wide * 0.5, 0), label, ZONE, 26)
 	for t: Dictionary in _towns:
 		var c := to_map((t["bbox"] as Rect2).get_center())
 		draw_rect(Rect2(c - Vector2(4, 4), Vector2(8, 8)), Color(0, 0, 0, 0.7))

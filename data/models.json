@@ -11,6 +11,28 @@
 			{"tree": "fir", "seed": 4, "height": 6.4},
 			{"tree": "oak", "seed": 5, "height": 7.2, "leaf": 1}
 		],
+		"tree_snow": [
+			{"tree": "snow_fir", "seed": 11, "height": 11.5},
+			{"tree": "snow_fir", "seed": 12, "height": 8.8},
+			{"tree": "snow_fir", "seed": 13, "height": 6.2},
+			{"tree": "snag", "seed": 14, "height": 6.4}
+		],
+		"palm": [
+			{"tree": "palm", "seed": 21, "height": 8.6},
+			{"tree": "palm", "seed": 22, "height": 6.8}
+		],
+		"dead_tree": [
+			{"tree": "snag", "seed": 31, "height": 5.6},
+			{"tree": "snag", "seed": 32, "height": 4.4}
+		],
+		"cactus": [
+			{"tree": "cactus", "seed": 41, "height": 3.9},
+			{"tree": "cactus", "seed": 42, "height": 2.5}
+		],
+		"dry_bush": [
+			{"tree": "dry_bush", "seed": 51, "height": 1.0},
+			{"tree": "dry_bush", "seed": 52, "height": 0.8}
+		],
 		"rock": [
 			{"rock": 0, "height": 1.05},
 			{"rock": 1, "height": 0.95},

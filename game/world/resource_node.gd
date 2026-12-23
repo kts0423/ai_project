@@ -8,7 +8,7 @@ signal remaining_changed(node: ResourceNode)
 signal felled(node: ResourceNode, dir: Vector3)
 
 @export var node_id := ""
-@export_enum("tree", "rock", "iron", "sulfur", "iron_rich", "copper", "scrap", "bush", "barrel", "potato_plant") var kind := "tree"
+@export_enum("tree", "rock", "iron", "sulfur", "iron_rich", "copper", "scrap", "bush", "barrel", "potato_plant", "tree_snow", "palm", "dead_tree", "cactus", "dry_bush") var kind := "tree"
 ## true면 모양을 스스로 만들지 않는다(청크가 MultiMesh로 한꺼번에 그림).
 @export var external_visual := false
 ## 크기 배율(청크가 모양과 같은 배율을 줘서 충돌 크기가 보이는 크기와 맞게 한다).
@@ -247,14 +247,14 @@ func surface_toward(a: float, h: float, elev: float) -> Dictionary:
 	var out := Vector3(sin(a), 0, cos(a))
 	var target := Vector3(0, h, 0)
 	var from := target + out * 2.5
-	if kind != "tree":
+	if not HarvestDB.is_tree(kind):
 		target = Vector3(0, 0.3, 0) * size_scale * stage_scale()
 		from = target + (out * cos(elev) + Vector3.UP * sin(elev)) * 3.0
 	var variants := visual_variants(kind)
 	var scl := size_scale * stage_scale()
 	var best := {}
 	for part: Dictionary in variants[ModelLibrary.variant_index(node_id, variants.size())]:
-		if part.get("leaf", false) and kind == "tree":  # 도끼는 줄기에 맞는다
+		if part.get("leaf", false) and HarvestDB.is_tree(kind):  # 도끼는 줄기에 맞는다
 			continue
 		var xf := Transform3D(Basis().scaled(Vector3.ONE * scl), Vector3.ZERO) * (part["xform"] as Transform3D)
 		var inv := xf.affine_inverse()
@@ -265,7 +265,7 @@ func surface_toward(a: float, h: float, elev: float) -> Dictionary:
 		if best.is_empty() or pos.distance_to(from) < (best["pos"] as Vector3).distance_to(from):
 			best = {"pos": pos, "normal": (inv.basis.transposed() * (hit["normal"] as Vector3)).normalized()}
 	if best.is_empty():
-		var r := (0.25 if kind == "tree" else 0.7) * scl
+		var r := (0.25 if HarvestDB.is_tree(kind) else 0.7) * scl
 		best = {"pos": target + (from - target).normalized() * r, "normal": (from - target).normalized()}
 	if (best["normal"] as Vector3).dot(from - target) < 0.0:
 		best["normal"] = -(best["normal"] as Vector3)
@@ -284,12 +284,12 @@ static func _tri_mesh(mesh: Mesh) -> TriangleMesh:
 func _show_weak_mark() -> void:
 	if _weak_mark == null:
 		_weak_mark = MeshInstance3D.new()
-		_weak_mark.mesh = _mark_mesh(kind == "tree")
+		_weak_mark.mesh = _mark_mesh(HarvestDB.is_tree(kind))
 		_weak_mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(_weak_mark)
 	var n := weak_normal
 	var up := Vector3.UP if absf(n.y) < 0.95 else Vector3.FORWARD
-	_weak_mark.transform = Transform3D(Basis.looking_at(-n, up), weak_pos + n * (0.012 if kind == "tree" else 0.045))  # 광맥은 울퉁불퉁해서 조금 띄운다
+	_weak_mark.transform = Transform3D(Basis.looking_at(-n, up), weak_pos + n * (0.012 if HarvestDB.is_tree(kind) else 0.045))  # 광맥은 울퉁불퉁해서 조금 띄운다
 
 
 static var _marks: Dictionary = {}
@@ -337,9 +337,9 @@ func _build_shape() -> void:
 	add_child(col)
 	_shape_col = col
 	match kind:
-		"tree":
+		"tree", "tree_snow", "palm", "dead_tree", "cactus":
 			var shape := CylinderShape3D.new()
-			shape.radius = 0.4 * size_scale
+			shape.radius = (0.4 if kind in ["tree", "tree_snow"] else 0.28) * size_scale
 			shape.height = 4.0
 			col.shape = shape
 			col.position.y = 2.0
@@ -351,7 +351,7 @@ func _build_shape() -> void:
 			shape.size = Vector3(1.4, 0.7, 1.0)
 			col.shape = shape
 			col.position.y = 0.35
-		"bush":
+		"bush", "dry_bush":
 			var shape := SphereShape3D.new()
 			shape.radius = 0.6
 			col.shape = shape
@@ -380,7 +380,7 @@ func _build_shape() -> void:
 
 ## 바위·광맥의 충돌 공을 남은 양에 맞는 크기로.
 func _apply_stage_shape() -> void:
-	if _shape_col == null or not _shape_col.shape is SphereShape3D or kind == "bush":
+	if _shape_col == null or not _shape_col.shape is SphereShape3D or kind in ["bush", "dry_bush"]:
 		return
 	var s := size_scale * stage_scale()
 	(_shape_col.shape as SphereShape3D).radius = 0.8 * s

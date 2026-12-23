@@ -41,6 +41,7 @@
 		"store_tiles": {"_comment": "상점·로비 타일 바닥", "file": "res://assets/textures/polyhaven/interior_tiles_diff_1k.jpg", "meters": 1.9, "tint": "#c9c4ba", "boost": 0.95},
 		"shed_planks": {"file": "res://assets/textures/polyhaven/weathered_planks_diff_1k.jpg", "meters": 2.0, "tint": "#ffffff"},
 		"cracked_concrete": {"file": "res://assets/textures/polyhaven/cracked_concrete_wall_diff_1k.jpg", "meters": 1.5, "tint": "#a8a49a"},
+		"roof_snow": {"_comment": "눈 지대 지붕에 쌓인 눈", "file": "res://assets/textures/polyhaven/snow_02_diff_1k.jpg", "meters": 2.5, "tint": "#e8eef4"},
 		"roof_tiles": {"file": "res://assets/textures/polyhaven/grey_roof_tiles_diff_1k.jpg", "meters": 3.0, "tint": "#ffffff"},
 		"floor_planks": {"file": "res://assets/textures/polyhaven/wood_planks_grey_diff_1k.jpg", "meters": 1.5, "tint": "#ffffff"},
 		"concrete_floor": {"file": "res://assets/textures/polyhaven/concrete_floor_worn_001_diff_1k.jpg", "meters": 3.0, "tint": "#ffffff"},

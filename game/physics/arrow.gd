@@ -156,7 +156,7 @@ func _hit_solid(hit: Dictionary) -> void:
 ## 박힐 수 있는가: 땅·벽·나무는 박히고, 바위·광맥·차·움직이는 문·사람에게서는 떨어진다.
 static func can_stick_to(what: Object) -> bool:
 	if what is ResourceNode:
-		return (what as ResourceNode).kind == "tree"
+		return HarvestDB.is_tree((what as ResourceNode).kind)
 	if what is StructurePiece:
 		return not (what as StructurePiece).is_door()
 	return what is StaticBody3D and not (what is LootContainer or what is Survivor or what is VendingMachine)

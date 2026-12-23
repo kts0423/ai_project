@@ -272,6 +272,8 @@
 		{"id": "tomato", "name": "토마토", "category": "food", "max_stack": 20, "weight": 0.15, "color": "#c2301f", "use": {"hunger": 7, "thirst": 8}},
 		{"id": "corn", "name": "옥수수", "category": "food", "max_stack": 20, "weight": 0.25, "color": "#d9ad35", "use": {"hunger": 9}},
 		{"id": "cabbage", "name": "배추", "category": "food", "max_stack": 10, "weight": 0.6, "color": "#7ba244", "use": {"hunger": 12, "thirst": 6}},
+		{"id": "coconut", "name": "코코넛", "category": "food", "max_stack": 10, "weight": 0.8, "color": "#7a5a38", "use": {"hunger": 10, "thirst": 22}},
+		{"id": "cactus_fruit", "name": "선인장 열매", "category": "food", "max_stack": 20, "weight": 0.15, "color": "#b23a5e", "use": {"hunger": 5, "thirst": 13}},
 		{"id": "carrot_seeds", "name": "당근 씨앗", "category": "resource", "max_stack": 50, "weight": 0.01, "color": "#dd7825"},
 		{"id": "tomato_seeds", "name": "토마토 씨앗", "category": "resource", "max_stack": 50, "weight": 0.01, "color": "#c2301f"},
 		{"id": "corn_seeds", "name": "옥수수 씨앗", "category": "resource", "max_stack": 50, "weight": 0.01, "color": "#d9ad35"},
@@ -803,6 +805,22 @@
 				"guard": 0.15,
 				"cold": 3,
 				"rain": 0.05
+			}
+		},
+		{
+			"id": "sun_hat",
+			"name": "챙 넓은 모자",
+			"category": "wear",
+			"max_stack": 1,
+			"durability": 80,
+			"weight": 0.15,
+			"color": "#c9ab6e",
+			"wear": {
+				"slot": "head",
+				"protect": {"claw": 0.05},
+				"guard": 0.1,
+				"heat": 5,
+				"rain": 0.1
 			}
 		},
 		{

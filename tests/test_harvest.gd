@@ -291,7 +291,7 @@ func test_ore_placement_keeps_old_ids() -> void:
 			var seen_ore := false
 			for o: Dictionary in objs:
 				var ore: bool = o["kind"] in ["iron", "sulfur"]
-				assert_false(seen_ore and not ore, "광맥은 언제나 뒤에 더해짐(예전 나무·바위 id 유지)")
+				assert_false(seen_ore and o["kind"] in ["tree", "rock", "bush", "scrap"], "광맥은 언제나 뒤에 더해짐(예전 나무·바위 id 유지)")
 				seen_ore = seen_ore or ore
 				if counts.has(o["kind"]):
 					counts[o["kind"]] += 1

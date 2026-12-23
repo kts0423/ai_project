@@ -1814,8 +1814,7 @@ func request_sleep(player: Node, piece: Node) -> Dictionary:
 	var fcfg: Dictionary = st.cfg["fatigue"]
 	var fs := _factory()
 	var rd := get_tree().get_first_node_in_group("raid_director") as RaidDirector
-	var away: float = player.local_temperature() - WorldTime.ambient_temperature() + player.warmth() + float(MachineDB.get_def(piece.type).get("camp", {}).get("warmth_c", 0.0))  # 높은 산의 추위와 모닥불은 자는 동안 그대로
-	var comfort := float(st.cfg["temperature"]["comfort_low_c"])
+	var fire: float = player.warmth() + float(MachineDB.get_def(piece.type).get("camp", {}).get("warmth_c", 0.0))
 	var max_sec := float(fcfg["sleep_max_sec"])
 	var wake_hp := float(fcfg["wake_health_below"])
 	var start_hp := st.health
@@ -1831,7 +1830,7 @@ func request_sleep(player: Node, piece: Node) -> Dictionary:
 			fs.advance(SLEEP_STEP)
 		if settlers != null:
 			settlers.skip(SLEEP_STEP)
-		st.sleep_tick(SLEEP_STEP, player.gear.felt_temperature(WorldTime.ambient_temperature() + away, comfort))
+		st.sleep_tick(SLEEP_STEP, player.feel(player.local_temperature(), fire))
 		slept += SLEEP_STEP
 		if st.dead:
 			reason = "died"

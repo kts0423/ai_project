@@ -200,7 +200,7 @@
 		"thunder": "천둥"
 	},
 	"ambient": {
-		"wind_db": {"clear": -26.0, "cloudy": -22.0, "fog": -28.0, "rain": -20.0, "storm": -12.0},
+		"wind_db": {"clear": -26.0, "cloudy": -22.0, "fog": -28.0, "rain": -20.0, "storm": -12.0, "snow": -23.0, "blizzard": -11.0, "overcast": -22.0, "sandstorm": -10.0},
 		"waves_db": -15.0,
 		"river_db": -19.0,
 		"rain_db": {"rain": -14.0, "storm": -8.0},

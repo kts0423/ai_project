@@ -82,6 +82,19 @@ func _do_base() -> PackedStringArray:
 	return ["base"]
 
 
+## 눈보라와 모래바람(내리는 입자).
+func _do_storms() -> PackedStringArray:
+	var ctl := world.get_node("EnvironmentController")
+	WorldTime.force_weather("storm")
+	for falls: String in ["rain", "snow", "dry"]:
+		WorldTime.ground = falls
+		ctl.apply_now()
+		for i in 3:
+			await _frame("storm " + falls)
+	WorldTime.force_weather("clear")
+	return []
+
+
 func _do_zombies() -> PackedStringArray:
 	for type_id: String in ZombieDB.types():
 		world.get_node("ZombieSpawner").spawn(type_id, _front(randi() % 9), 1)

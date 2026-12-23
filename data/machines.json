@@ -173,7 +173,7 @@
 		},
 		"compost_bin": {
 			"name": "거름통", "desc": "작물과 베리를 삭혀 거름을 만듦", "size": [1.0, 0.95, 1.0], "color": "#6f5a40",
-			"compost": {"need": 6, "sec": 120.0, "item": "fertilizer", "points": {"berries": 1, "potato": 2, "carrot": 2, "tomato": 2, "corn": 2, "cabbage": 3}},
+			"compost": {"need": 6, "sec": 120.0, "item": "fertilizer", "points": {"berries": 1, "cactus_fruit": 1, "coconut": 2, "potato": 2, "carrot": 2, "tomato": 2, "corn": 2, "cabbage": 3}},
 			"buffer": 20
 		},
 		"sprinkler": {

@@ -9,7 +9,7 @@ uniform sampler2D trees : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D loaded_mask : filter_nearest, repeat_disable;
 uniform vec4 mask_rect;
 uniform bool masked = false;
-const vec2 ATLAS_PIXELS = vec2(2048.0, 1024.0);
+const vec2 ATLAS_PIXELS = vec2(2048.0, 2048.0);
 
 varying vec3 tone;
 
@@ -17,8 +17,9 @@ void vertex() {
 	vec3 root = MODEL_MATRIX[3].xyz;
 	float pick = fract(sin(dot(floor(root.xz * 4.0), vec2(12.9898, 78.233))) * 43758.5453);
 	bool hide;
+	float plain = masked ? INSTANCE_CUSTOM.y : COLOR.b;  // 눈 덮인 나무는 누렇게 물들이지 않는다
 	if (masked) {
-		UV = (vec2(mod(INSTANCE_CUSTOM.x, 4.0), floor(INSTANCE_CUSTOM.x / 4.0)) + UV * 0.996 + 0.002) / vec2(4.0, 2.0);
+		UV = (vec2(mod(INSTANCE_CUSTOM.x, 4.0), floor(INSTANCE_CUSTOM.x / 4.0)) + UV * 0.996 + 0.002) / vec2(4.0, 4.0);
 		hide = textureLod(loaded_mask, (root.xz - mask_rect.xy) / mask_rect.zw, 0.0).g > 0.5;
 	} else {
 		hide = distance(root, MAIN_CAM_INV_VIEW_MATRIX[3].xyz) <= (IN_SHADOW_PASS ? SHADOW_LOD : lod_distance);
@@ -26,7 +27,7 @@ void vertex() {
 	if (hide) {
 		VERTEX = root;
 	}
-	tone = mix(vec3(0.86, 0.90, 0.80), vec3(1.10, 1.02, 0.86), pick) * mix(0.8, 1.1, fract(pick * 9.0));
+	tone = mix(mix(vec3(0.86, 0.90, 0.80), vec3(1.10, 1.02, 0.86), pick), vec3(1.0), plain * 0.8) * mix(0.8, 1.1, fract(pick * 9.0));
 }
 
 void fragment() {

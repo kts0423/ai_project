@@ -138,7 +138,7 @@ static func _hide(chunks: Node, what: String) -> Callable:
 				n.visible = true
 
 
-## 재는 자리 [바닥 위치, 바라볼 방향(라디안)]. spot = field(시작한 곳), forest, town, 또는 시설 종류 이름.
+## 재는 자리 [바닥 위치, 바라볼 방향(라디안)]. spot = field(시작한 곳), town, 바이옴 이름(forest·taiga·desert…), 또는 시설 종류 이름.
 static func stand(gen: TerrainGen, from: Vector3, spot: String) -> Array:
 	const STAND := {"city": Vector2(-15.0, 62.0)}  # 시설을 바라보고 서는 자리(시설 기준)
 	var at := Vector2(from.x, from.z)
@@ -149,13 +149,15 @@ static func stand(gen: TerrainGen, from: Vector3, spot: String) -> Array:
 		var b := gen.roads.point(town["road"], float(town["t0"]) + 30.0)
 		at = a
 		look = atan2(a.x - b.x, a.y - b.y)
-	elif spot == "forest":
+	elif gen.cfg["biomes"].has(spot):  # 그 바이옴이 넓게 이어진 가장 가까운 자리
 		var best := INF
-		for i in 90:
-			for j in 90:
-				var p := Vector2(from.x, from.z) + Vector2(i - 45, j - 45) * 16.0
+		var half := 45 if spot == "forest" else 125
+		var step := 16.0 if spot == "forest" else 32.0
+		for i in half * 2:
+			for j in half * 2:
+				var p := Vector2(from.x, from.z) + Vector2(i - half, j - half) * step
 				var d := p.distance_to(Vector2(from.x, from.z))
-				if d < best and gen.biome(p.x, p.y) == "forest" and gen.biome(p.x + 14, p.y) == "forest" and gen.biome(p.x - 14, p.y + 9) == "forest" and gen.slope(p.x, p.y) < 0.3:
+				if d < best and gen.biome(p.x, p.y) == spot and gen.biome(p.x + 14, p.y) == spot and gen.biome(p.x - 14, p.y + 9) == spot and gen.slope(p.x, p.y) < 0.3:
 					best = d
 					at = p
 		look = deg_to_rad(-32.0)

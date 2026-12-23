@@ -2,11 +2,16 @@
 	"pad_margin": 1.5,
 	"pad_falloff": 6.0,
 	"max_pad_range": 3.0,
-	"chance_by_biome": {"plains": 0.45, "forest": 0.2, "hills": 0.1},
+	"chance_by_biome": {"plains": 0.45, "forest": 0.2, "hills": 0.1, "snowfield": 0.35, "taiga": 0.15, "desert": 0.16, "scrub": 0.24, "badlands": 0.08},
 	"types_by_biome": {
 		"plains": {"house": 3, "shed": 2, "ruin": 1},
 		"forest": {"shed": 2, "ruin": 1, "house": 1},
-		"hills": {"ruin": 2, "shed": 1}
+		"hills": {"ruin": 2, "shed": 1},
+		"snowfield": {"house": 3, "shed": 2, "ruin": 1},
+		"taiga": {"shed": 2, "ruin": 1, "house": 1},
+		"desert": {"house": 1, "shed": 2, "ruin": 2},
+		"scrub": {"house": 2, "shed": 2, "ruin": 2},
+		"badlands": {"ruin": 2, "shed": 1}
 	},
 	"start_site": {"chunk": [0, -1], "type": "house", "center": [14, -24], "yaw_quarter": 0},
 	"types": {

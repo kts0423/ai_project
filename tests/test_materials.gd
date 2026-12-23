@@ -70,7 +70,7 @@ func test_materials_shared_and_triplanar() -> void:
 	assert_true(t == SurfaceMaterials.terrain_material(), "지면 재질은 청크끼리 공유")
 	for key: String in ["ground_color", "ground_shape"]:
 		var tex: TextureLayered = t.get_shader_parameter(key)
-		assert_true(tex != null and tex.get_layers() == 6, "사진 재질 여섯 장: %s" % key)
+		assert_true(tex != null and tex.get_layers() == 7, "사진 재질 일곱 장: %s" % key)
 
 
 func test_structure_texture_follows_tier_and_damage() -> void:

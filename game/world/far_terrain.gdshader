@@ -42,7 +42,7 @@ void fragment() {
 	}
 	vec3 albedo;
 	vec3 n;
-	blend_ground(world_pos, normalize(world_normal), layer_mix, COLOR.rgb, OUTPUT_IS_SRGB, relief, albedo, n);
+	blend_ground(world_pos, normalize(world_normal), layer_mix, 1.0 - COLOR.a, COLOR.rgb, OUTPUT_IS_SRGB, relief, albedo, n);
 	ALBEDO = albedo;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	ROUGHNESS = 1.0;

@@ -1789,6 +1789,8 @@ func _process(delta: float) -> void:
 			state = L.t("  저체온! 체력 감소")
 		elif st.is_cold():
 			state = L.t("  추움")
+		elif st.is_heatstruck():
+			state = L.t("  열사병! 체력 감소")
 		elif st.is_fevered():
 			state = L.t("  발열")
 		elif st.is_hot():

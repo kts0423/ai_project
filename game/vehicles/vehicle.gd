@@ -674,9 +674,9 @@ func _sound(delta: float) -> void:
 		_engine.pitch_scale = _pitch
 	Sfx.set_level(_engine, move_toward(Sfx.level(_engine), lerpf(-15.0, -7.0, maxf(load_, k * 0.2)), delta * 40.0))
 	_dust_left -= delta
-	if _dust_left <= 0.0 and not drive.on_road and absf(drive.v) > 5.0 and drive.grounded > 1 and not WorldTime.is_wet():
+	if _dust_left <= 0.0 and not drive.on_road and absf(drive.v) > 5.0 and drive.grounded > 1 and (WorldTime.ground == "snow" or not WorldTime.is_wet()):
 		_dust_left = 0.22
-		Fx.burst("dust", global_transform * Vector3(0, 0.2, -2.4))
+		Fx.burst("snow_puff" if WorldTime.ground == "snow" else "dust", global_transform * Vector3(0, 0.2, -2.4))
 
 
 # ---------------------------------------------------------------- 저장

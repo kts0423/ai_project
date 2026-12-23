@@ -6,6 +6,7 @@ extends Vehicle
 const AFLOAT := 0.5  # 떠 있을 때 깊이의 이 비율만큼도 잠기지 않으면 뭍에 있는 것(물결 때문에 여유를 둠)
 const LAUNCH_REACH := 60.0
 const LAUNCH_BESIDE := 30.0  # 띄울 물을 찾은 뒤에도 이만큼 더 멀리까지 걸어서 탈 수 있는 자리를 찾는다
+const CLEAR_AHEAD := 6.0
 const STEP_UP := 2.4  # 배에서 한 번에 올라설 수 있는 높이(선착장)
 const WADE_IN := 0.9  # 내릴 때 발이 닿는 것으로 보는 물 깊이
 
@@ -236,6 +237,7 @@ func recover() -> bool:
 		return true
 	var here := global_position
 	var first := Transform3D()
+	var beside := Transform3D()  # 바로 탈 수 있지만 뱃머리 앞이 얕은 자리
 	var limit := LAUNCH_REACH
 	var r := 0.0
 	while r < limit:
@@ -248,15 +250,28 @@ func recover() -> bool:
 				at.y = d.surface(at.x, at.z) - float(def["draft"])
 				place_at(at, _seaward(at, y + turn))
 				if _footing() != Vector3.INF:
-					return true
+					if _clear_ahead(g):
+						return true
+					if beside == Transform3D():
+						beside = global_transform
+						limit = minf(r + LAUNCH_BESIDE, limit)
 				if limit == LAUNCH_REACH and first == Transform3D():
 					first = Transform3D(Basis(Vector3.UP, y + turn), at)
 					limit = minf(r + LAUNCH_BESIDE, LAUNCH_REACH)
 		r += 2.0
+	if beside != Transform3D():
+		place_at(beside.origin, atan2(-beside.basis.z.x, -beside.basis.z.z))
+		return true
 	if first == Transform3D():
 		return false
 	place_at(first.origin, _seaward(first.origin, first.basis.get_euler().y))
 	return true
+
+
+## 뱃머리 앞이 바닥에 닿지 않고 나갈 만큼 깊은가.
+func _clear_ahead(g: TerrainGen) -> bool:
+	var ahead := global_position + global_transform.basis.z * CLEAR_AHEAD
+	return g.water_depth(ahead.x, ahead.z) > float(def["draft"]) * 2.0
 
 
 ## 뱃머리를 앞뒤 가운데 트인 물 쪽으로 돌린 방향. 타자마자 뭍이나 선착장을 들이받지 않게 한다.

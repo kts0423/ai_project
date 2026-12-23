@@ -31,7 +31,7 @@ static func compute(g: TerrainGen, road: Vector2i, cell: int) -> Dictionary:
 		t_c = cell * cell_len + rng.randf_range(half_len + 30.0, cell_len - half_len - 30.0)
 	var c := rn.point(road, t_c)
 	if not forced:
-		if not (g.biome(c.x, c.y) in tc["biomes"]):
+		if not (g.kin(g.biome(c.x, c.y)) in tc["biomes"]):
 			return {}
 		# 마을 구간 도로가 너무 가파르면 만들지 않는다
 		var prev := g.road_height(rn.point(road, t_c - half_len).x, rn.point(road, t_c - half_len).y)

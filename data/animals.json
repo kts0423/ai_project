@@ -26,7 +26,7 @@
 			"mood": "timid", "sight": 7.0, "hearing": 0.7, "wander": 6.0, "eat_share": 0.6,
 			"yield": {"raw_meat": 2, "feather": 6}, "cuts": 2,
 			"sounds": {"idle": "hen_cluck", "scared": "hen_squawk", "hurt": "hen_squawk", "death": "hen_squawk"}, "idle_sound_every": [7, 18],
-			"spawn": {"group": [2, 4], "max": 6, "every": 45, "biomes": {"plains": 1.0, "forest": 0.5, "beach": 0.2}}
+			"spawn": {"group": [2, 4], "max": 6, "every": 45, "biomes": {"plains": 1.0, "forest": 0.5, "beach": 0.2, "scrub": 0.5, "desert": 0.1, "palm_beach": 0.3, "taiga": 0.1}}
 		},
 		"wolf": {
 			"name": "늑대", "models": ["wolf"], "size": 1.0, "fur": true,
@@ -39,7 +39,7 @@
 			"call": {"sound": "wolf_howl", "hit_at": 0.7},
 			"yield": {"raw_meat": 4, "leather": 3}, "cuts": 4,
 			"sounds": {"idle": "", "angry": "wolf_growl", "hurt": "wolf_yelp", "death": "wolf_yelp"}, "idle_sound_every": [40, 90],
-			"spawn": {"group": [2, 4], "max": 4, "early": [3, 3], "every": 200, "night": 2.0, "biomes": {"forest": 1.0, "plains": 0.35, "hills": 0.7, "snow": 1.0}}
+			"spawn": {"group": [2, 4], "max": 4, "early": [3, 3], "every": 200, "night": 2.0, "biomes": {"forest": 1.0, "plains": 0.35, "hills": 0.7, "snow": 1.0, "taiga": 1.5, "snowfield": 1.0, "scrub": 0.35, "badlands": 0.4}}
 		},
 		"bear": {
 			"name": "곰", "models": ["bear"], "size": 1.0, "fur": true,
@@ -52,7 +52,7 @@
 			"call": {"sound": "bear_roar", "hit_at": 0.75},
 			"yield": {"raw_meat": 14, "leather": 10}, "cuts": 9,
 			"sounds": {"idle": "", "angry": "bear_growl", "hurt": "bear_growl", "death": "bear_growl"}, "idle_sound_every": [25, 60],
-			"spawn": {"group": [1, 1], "max": 1, "every": 300, "biomes": {"forest": 0.7, "hills": 1.0, "snow": 0.8}}
+			"spawn": {"group": [1, 1], "max": 1, "every": 300, "biomes": {"forest": 0.7, "hills": 1.0, "snow": 0.9, "taiga": 1.0, "snowfield": 0.5}}
 		},
 		"horse": {
 			"name": "말", "models": ["horse_a", "horse_b"], "saddled_suffix": "_saddle", "size": 1.0, "fur": false,
@@ -71,7 +71,7 @@
 				"wade": 1.15, "ram_speed": 6.0, "ram_damage": 9.0, "throw_damage": 9.0
 			},
 			"feed": {"carrot": {"fed": 45, "health": 25, "stamina": 50}, "corn": {"fed": 45, "health": 20, "stamina": 45}, "potato": {"fed": 40, "health": 20, "stamina": 40}, "berries": {"fed": 12, "health": 6, "stamina": 12}},
-			"spawn": {"group": [1, 3], "max": 4, "every": 150, "biomes": {"plains": 1.0, "forest": 0.2, "beach": 0.15}}
+			"spawn": {"group": [1, 3], "max": 4, "every": 150, "biomes": {"plains": 1.0, "forest": 0.2, "beach": 0.15, "scrub": 0.8, "desert": 0.5, "badlands": 0.2, "palm_beach": 0.2}}
 		}
 	}
 }

@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://0gbsvbt3atmq"
+path="res://.godot/imported/sight_reddot.png-2a790e62d17e6adfb2cb6a0fecdb7d45.image"
+
+[deps]
+
+source_file="res://assets/icons/items/sight_reddot.png"
+dest_files=["res://.godot/imported/sight_reddot.png-2a790e62d17e6adfb2cb6a0fecdb7d45.image"]
+
+[params]
+

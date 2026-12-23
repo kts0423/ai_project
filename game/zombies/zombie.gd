@@ -1052,8 +1052,7 @@ func save_state() -> Dictionary:
 	if not post.is_empty():
 		d["post"] = post
 	skills.save_into(d)
-	if not lodged.is_empty():
-		d["arrows"] = lodged.duplicate()
+	_save_arrows(d)
 	return d
 
 
@@ -1065,8 +1064,4 @@ func load_state(d: Dictionary) -> void:
 	hunting = bool(d.get("hunting", false))
 	post = str(d.get("post", ""))
 	skills.load_from(d)
-	var arrows: Variant = d.get("arrows")
-	if arrows is Dictionary:  # 박힌 모습은 되살리지 않고 수만 기억한다
-		for id: String in arrows:
-			if not ItemDB.get_arrow(id).is_empty():
-				lodged[id] = maxi(0, int(arrows[id]))
+	_load_arrows(d)

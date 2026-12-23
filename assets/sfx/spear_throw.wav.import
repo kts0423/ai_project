@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://cd38bcfemh5db"
-path="res://.godot/imported/spear_throw.wav-5ef9490704fa8e5e63dbef440705e3b4.sample"
+path="res://.godot/imported/spear_throw.wav-2ece9fa6c56cd72d54578cb34689ca6a.sample"
 
 [deps]
 
-source_file="res://assets/prep/sfx/spear_throw.wav"
-dest_files=["res://.godot/imported/spear_throw.wav-5ef9490704fa8e5e63dbef440705e3b4.sample"]
+source_file="res://assets/sfx/spear_throw.wav"
+dest_files=["res://.godot/imported/spear_throw.wav-2ece9fa6c56cd72d54578cb34689ca6a.sample"]
 
 [params]
 

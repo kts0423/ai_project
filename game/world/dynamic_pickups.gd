@@ -46,9 +46,9 @@ func toss(item_id: String, qty: int, pos: Vector3, velocity: Vector3, dur := -1)
 	return p
 
 
-## 화살이 박힌 채로 남는다. xf = 촉 끝의 자리와 방향.
-func stick(item_id: String, xf: Transform3D, id := "") -> Pickup:
-	var p := spawn(item_id, 1, xf.origin, id)
+## 화살이나 던진 창이 박힌 채로 남는다. xf = 촉 끝의 자리와 방향.
+func stick(item_id: String, xf: Transform3D, id := "", dur := -1) -> Pickup:
+	var p := spawn(item_id, 1, xf.origin, id, dur)
 	if p != null:
 		p.stick_at(xf)
 	return p
@@ -117,7 +117,7 @@ func load_state(d: Dictionary) -> void:
 			var at := Vector3(float(e["pos"][0]), float(e["pos"][1]), float(e["pos"][2]))
 			var q: Variant = e.get("stuck")
 			if q is Array and (q as Array).size() == 4:
-				stick(str(e.get("item", "")), Transform3D(Basis(Quaternion(float(q[0]), float(q[1]), float(q[2]), float(q[3])).normalized()), at), str(e.get("id", "")))
+				stick(str(e.get("item", "")), Transform3D(Basis(Quaternion(float(q[0]), float(q[1]), float(q[2]), float(q[3])).normalized()), at), str(e.get("id", "")), int(e.get("dur", -1)))
 			else:
 				var p := spawn(str(e.get("item", "")), int(e.get("qty", 0)), at, str(e.get("id", "")), int(e.get("dur", -1)))
 				if p != null:

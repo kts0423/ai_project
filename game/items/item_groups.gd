@@ -5,7 +5,7 @@ extends RefCounted
 ## 늘어놓는 순서
 const IDS := ["material", "food", "medical", "weapon", "ammo", "wear", "other"]
 const NAMES := {"material": "재료", "food": "음식", "medical": "의료", "weapon": "무기·도구", "ammo": "탄약류", "wear": "옷", "other": "기타"}
-const OF_CATEGORY := {"resource": "material", "food": "food", "drink": "food", "medical": "medical", "weapon": "weapon", "tool": "weapon", "ammo": "ammo", "wear": "wear"}
+const OF_CATEGORY := {"resource": "material", "food": "food", "drink": "food", "medical": "medical", "weapon": "weapon", "tool": "weapon", "part": "weapon", "ammo": "ammo", "wear": "wear"}
 const SPECIAL := {"ammo": "ammo", "lab_keycard": "other", "keycard_guard": "other", "keycard_admin": "other", "keycard_control": "other", "tissue_sample": "other"}
 
 

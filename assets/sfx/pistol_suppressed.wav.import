@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://b26k5yvbevkcw"
-path="res://.godot/imported/pistol_suppressed.wav-bd89c391deebd22cacf59a93c193bd7d.sample"
+path="res://.godot/imported/pistol_suppressed.wav-163624b4c25e0eeb174cc6d3f99576e3.sample"
 
 [deps]
 
-source_file="res://assets/prep/sfx/pistol_suppressed.wav"
-dest_files=["res://.godot/imported/pistol_suppressed.wav-bd89c391deebd22cacf59a93c193bd7d.sample"]
+source_file="res://assets/sfx/pistol_suppressed.wav"
+dest_files=["res://.godot/imported/pistol_suppressed.wav-163624b4c25e0eeb174cc6d3f99576e3.sample"]
 
 [params]
 

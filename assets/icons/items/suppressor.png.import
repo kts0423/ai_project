@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://cybt2socfh70q"
+path="res://.godot/imported/suppressor.png-9c1b4693cf8ef9f39e909b25f526d198.image"
+
+[deps]
+
+source_file="res://assets/icons/items/suppressor.png"
+dest_files=["res://.godot/imported/suppressor.png-9c1b4693cf8ef9f39e909b25f526d198.image"]
+
+[params]
+

@@ -270,6 +270,13 @@ const ICONS := {
 	"pack_small": {"mesh": "drop/pack_small", "view": [14, -28, 0]},
 	"pack_hiker": {"mesh": "drop/pack_hiker", "view": [14, -28, 0]},
 	"pack_army": {"mesh": "drop/pack_army", "view": [14, -28, 0]},
+	"suppressor": {"mesh": "gunparts/suppressor", "view": [20, 60, 30]},
+	"sight_reddot": {"mesh": "gunparts/sight_reddot", "view": [16, 148, 0]},
+	"sight_scope": {"mesh": "gunparts/sight_scope", "view": [18, 128, 10]},
+	"mag_extended": {"mesh": "gunparts/mag_rifle", "view": [8, 62, 0]},
+	"crossbow": {"held": "crossbow", "view": [62, 28, -22]},
+	"bolt_wood": {"fan": "bolt_wood", "view": [80, 0, -45]},
+	"bolt_iron": {"fan": "bolt_iron", "view": [80, 0, -45]},
 	"bow": {"held": "bow", "view": [0, 90, -45], "thick": 2.4},
 	"stone_arrow": {"held": "stone_arrow", "view": [20, 90, 225], "thick": 3.2},
 	"iron_arrow": {"held": "iron_arrow", "view": [20, 90, 225], "thick": 3.2},
@@ -704,6 +711,11 @@ func _parts_for(spec: Dictionary) -> Array:
 		var on: Array = spec["packet"]
 		return [{"mesh": packet, "xform": Transform3D(), "material": null},
 			{"mesh": load(ModelLibrary.MESH_PATH % str(on[0])), "xform": Transform3D(Basis(Vector3.UP, deg_to_rad(on[2])).scaled(Vector3.ONE * float(on[3])), Vector3(on[1][0], on[1][1], on[1][2])), "material": null}]
+	if spec.has("fan"):  # 같은 것 셋을 부챗살로
+		var fan: Array = []
+		for k in [0, 1, -1]:
+			fan.append({"mesh": ModelLibrary.held_parts(str(spec["fan"]))[0]["mesh"], "xform": Transform3D(Basis(Vector3.UP, deg_to_rad(5.0 * k)), Vector3(0.032 * k, 0, 0.014 * absi(k))), "material": null})
+		return fan
 	if spec.has("held"):
 		return ModelLibrary.held_parts(str(spec["held"]))
 	if spec.has("ore"):

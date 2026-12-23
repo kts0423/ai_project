@@ -4,7 +4,7 @@ extends Node
 
 const DEFAULT_PATH := "res://data/items.json"
 ## 총 설정 필수 항목. pellets(한 번에 나가는 탄 수), spread_deg(퍼짐), headshot(머리 배율), sound, recoil은 선택.
-const GUN_KEYS := ["damage", "range", "cooldown", "magazine", "reload", "ammo", "noise"]
+const GUN_KEYS := ["range", "cooldown", "magazine", "reload", "ammo", "noise"]  # 여기에 damage(볼트를 쏘는 석궁은 damage 대신 bolts와 speed)
 const BOW_KEYS := ["draw", "min_draw", "speed", "cooldown", "stamina", "noise", "arrows"]
 
 var _items: Dictionary = {}
@@ -64,6 +64,8 @@ func load_from_json_text(text: String) -> bool:
 			"throw": _dict_or_empty(raw.get("throw")),
 			"bow": _dict_or_empty(raw.get("bow")),
 			"arrow": _dict_or_empty(raw.get("arrow")),
+			"hurl": _dict_or_empty(raw.get("hurl")),
+			"part": _dict_or_empty(raw.get("part")),
 			"wear": _dict_or_empty(raw.get("wear")),
 			"durability": maxi(0, int(raw.get("durability", 0))),
 			"build_tool": str(raw.get("build_tool", "")),
@@ -74,13 +76,19 @@ func load_from_json_text(text: String) -> bool:
 		var g: Dictionary = _items[id]["gun"]
 		if g.is_empty():
 			continue
-		for k in GUN_KEYS:
+		for k in GUN_KEYS + (["bolts", "speed"] if g.has("bolts") else ["damage"]):
 			if not g.has(k):
 				load_errors.append("%s: 총 설정에 %s 없음" % [id, k])
 		if not _items.has(str(g.get("ammo", ""))):
 			load_errors.append("%s: 없는 탄약 %s" % [id, g.get("ammo", "")])
 		if int(g.get("magazine", 0)) < 1 or int(g.get("pellets", 1)) < 1:
 			load_errors.append("%s: 탄창·산탄 수는 1 이상" % id)
+		for a: Variant in g.get("bolts", []):
+			if not _items.has(str(a)) or not _items[str(a)]["arrow"].has("damage"):
+				load_errors.append("%s: 없는 볼트 %s" % [id, a])
+		for part: String in g.get("parts", {}):
+			if not _items.has(part) or not GunKit.SLOTS.has(str(_items[part]["part"].get("slot", ""))):
+				load_errors.append("%s: 없는 부착물 %s" % [id, part])
 	for id: String in _items:
 		var b: Dictionary = _items[id]["bow"]
 		if b.is_empty():
@@ -205,6 +213,16 @@ func get_bow(id: String) -> Dictionary:
 ## 화살 능력치(damage, pierce = 방어판을 뚫는 피해, break = 부러질 확률). 화살이 아니면 빈 Dictionary.
 func get_arrow(id: String) -> Dictionary:
 	return _items[id]["arrow"] if _items.has(id) else {}
+
+
+## 던져서 꽂는 무기(창)의 던졌을 때 수치(damage, pierce, speed, headshot, stamina, cooldown, noise, wear = 한 번에 닳는 양, depth = 박히는 깊이, aim). 아니면 빈 Dictionary.
+func get_hurl(id: String) -> Dictionary:
+	return _items[id]["hurl"] if _items.has(id) else {}
+
+
+## 총 부착물의 수치(slot과 바꾸는 값, GunKit 참고). 부착물이 아니면 빈 Dictionary.
+func get_part(id: String) -> Dictionary:
+	return _items[id]["part"] if _items.has(id) else {}
 
 
 ## 총 능력치(damage, pellets, spread_deg, range, cooldown, magazine, reload, ammo, noise, headshot). 총이 아니면 빈 Dictionary.

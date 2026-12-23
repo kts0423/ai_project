@@ -1084,8 +1084,7 @@ func save_state() -> Dictionary:
 		d["cuts"] = cuts_left
 		d["taken"] = taken.duplicate()
 		d["corpse"] = corpse_left
-	if not lodged.is_empty():
-		d["arrows"] = lodged.duplicate()
+	_save_arrows(d)
 	return d
 
 
@@ -1096,15 +1095,11 @@ func load_state(d: Dictionary) -> void:
 	if ride != null:
 		ride.load_from(d)
 		refresh_model()
-	var arrows: Variant = d.get("arrows")
-	if arrows is Dictionary:
-		for id: String in arrows:
-			if not ItemDB.get_arrow(id).is_empty():
-				lodged[id] = maxi(0, int(arrows[id]))
+	_load_arrows(d)
 	if bool(d.get("dead", false)):
 		var left: Variant = d.get("taken")
 		health = 0.0
-		lodged.clear()
+		_clear_arrows()
 		_die()
 		cuts_left = clampi(int(d.get("cuts", cuts_left)), 1, int(cfg["cuts"]))
 		corpse_left = float(d.get("corpse", corpse_left))

@@ -262,6 +262,42 @@ static func held_view(item_id: String, pose := "view") -> Transform3D:
 
 const SIGHT_GAP := 0.012  # 겨눌 때 총 윗면이 화면 가운데보다 이만큼 아래에 온다
 const SIGHT_FORWARD := 0.04
+const SIGHT_AIM_Z := -0.3  # 조준기를 눈앞에 댔을 때 총의 앞뒤 자리
+const GUN_PART_MODEL := "res://assets/models/gunparts/%s.res"
+
+
+## 총에 단 부착물의 조각들(held_parts와 같은 형식, 총 기준 자리). 자리가 없는 것은 뺀다.
+static func fitted_parts(gun: String, fitted: Array) -> Array:
+	_ensure()
+	var out: Array = []
+	var mounts: Dictionary = cfg.get("held", {}).get(gun, {}).get("mounts", {})
+	for id: String in fitted:
+		if mounts.has(id):
+			var m: Array = mounts[id]
+			out.append({"mesh": load(GUN_PART_MODEL % (m[4] if m.size() > 4 else id)), "xform": Transform3D(Basis.from_scale(Vector3.ONE * float(m[3])), Vector3(m[0], m[1], m[2])), "material": null})
+	return out
+
+
+## 조준기를 단 총을 겨눈 자세: 보는 축이 화면 가운데에 온다. 조준기가 없으면 held_aim과 같다.
+static func fitted_aim(gun: String, fitted: Array) -> Transform3D:
+	_ensure()
+	for id: String in fitted:
+		var eye := float(cfg.get("gun_parts", {}).get(id, {}).get("eye", 0.0))
+		if eye > 0.0:
+			var m: Array = cfg["held"][gun]["mounts"][id]
+			return Transform3D(Basis.IDENTITY, Vector3(-float(m[0]), -(float(m[1]) + eye * float(m[3])), SIGHT_AIM_Z))
+	return held_aim(gun)
+
+
+## 부착물까지 반영한 총구 자리(소음기를 달면 그 끝).
+static func fitted_muzzle(gun: String, fitted: Array) -> Vector3:
+	_ensure()
+	for id: String in fitted:
+		var length := float(cfg.get("gun_parts", {}).get(id, {}).get("length", 0.0))
+		if length > 0.0:
+			var m: Array = cfg["held"][gun]["mounts"][id]
+			return Vector3(m[0], m[1], float(m[2]) - length * float(m[3]))
+	return held_muzzle(gun)
 
 
 ## 겨눈 자세. "aim"이 없는 총은 총 윗면이 화면 가운데 바로 아래에 곧게 오게 한다.

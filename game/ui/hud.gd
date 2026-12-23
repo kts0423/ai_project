@@ -41,6 +41,8 @@ var _inv_detail: Label
 var _use_button: Button
 var _drop_button: Button
 var _split_button: Button
+var _parts_row := GunPartsRow.new()
+var _dot := Panel.new()  # 붉은 점 조준기의 점
 var _root: Control
 var captions := SoundCaptions.new()
 var _outside := Control.new()  # 가방 창 밖: 여기로 끌어다 놓으면 버린다
@@ -173,6 +175,17 @@ func _build() -> void:
 	_place(cross, Vector2(0.5, 0.5), Rect2(-2, -2, 4, 4))
 	cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(cross)
+	_dot.name = "RedDot"
+	var glow := StyleBoxFlat.new()
+	glow.bg_color = Color(1.0, 0.16, 0.1)
+	glow.set_corner_radius_all(3)
+	glow.shadow_color = Color(1.0, 0.1, 0.05, 0.35)
+	glow.shadow_size = 3
+	_dot.add_theme_stylebox_override("panel", glow)
+	_place(_dot, Vector2(0.5, 0.5), Rect2(-2.5, -2.5, 5, 5))
+	_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dot.visible = false
+	root.add_child(_dot)
 
 	_prompt = _label(root, "Prompt", 20)
 	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -289,6 +302,7 @@ func _build() -> void:
 	for b: Button in [_use_button, _drop_button, _split_button]:
 		b.focus_mode = Control.FOCUS_NONE
 		acts.add_child(b)
+	acts.add_child(_parts_row)
 	var inv_hint := Label.new()
 	L.set_text(inv_hint, "더블클릭/Enter: 쓰기 · 끌어서 옮기기, 창 밖으로 끌면 버리기 · Shift를 누르고 끌면 절반만 · 우클릭: 나누기 · 숫자 1~6: 빠른 칸(첫 줄)으로")
 	inv_hint.add_theme_font_size_override("font_size", 14)
@@ -1209,6 +1223,12 @@ func _still_there(d: Dictionary) -> bool:
 func _drop_on_slot(d: Dictionary, to: int) -> void:
 	if to < 0 or not _still_there(d):
 		return
+	var there: Variant = _last_inventory.get_slot(to)
+	if there != null and GunKit.fits(there["id"], d["id"]):  # 부착물을 총 위에 끌어 놓으면 단다
+		GameCommands.request_fit(_player(), there["id"], d["id"])
+		_inv_list.select(to)
+		_refresh_inv_detail()
+		return
 	var qty := int(d.get("qty", -1))
 	if GameCommands.request_split_slot(_player(), int(d["slot"]), qty, to) >= 0 if qty > 0 else GameCommands.request_move_slot(_player(), int(d["slot"]), to):
 		Sfx.play_ui("ui_click", -6.0)
@@ -1449,9 +1469,14 @@ func refresh_equip_label() -> void:
 	var p := _player()
 	var id: String = p.equipped_id if p != null else ""
 	var text := L.t("장착: ") + (L.t("맨손") if id.is_empty() else ItemDB.get_display_name(id))
-	var g := ItemDB.get_gun(id)
-	if not g.is_empty() and p != null:
+	var g: Dictionary = p.held_gun() if p != null else {}
+	if g.has("bolts"):
+		var next: String = p.gun_ammo(id)
+		text += "  " + (ItemDB.get_display_name(p.loaded_bolt) if p.get_mag(id) > 0 and not p.loaded_bolt.is_empty() else L.t("장전 안 됨"))
+		text += L.t("  (예비 %s x%d)") % [ItemDB.get_display_name(next), p.inventory.count_item(next)]
+	elif not g.is_empty():
 		text += L.t("  %d/%d (예비 %d)") % [p.get_mag(id), int(g["magazine"]), p.inventory.count_item(str(g["ammo"]))]
+	if not g.is_empty():
 		if p.is_reloading():
 			text += L.t("  재장전 중")
 	if p != null and not ItemDB.get_bow(id).is_empty():
@@ -1459,6 +1484,8 @@ func refresh_equip_label() -> void:
 		text += L.t("  화살 없음") if arrow.is_empty() else "  %s x%d" % [ItemDB.get_display_name(arrow), p.inventory.count_item(arrow)]
 		if p.usable_arrows().size() > 1:
 			text += L.t("  (%s 바꾸기)") % InputSetup.first_key("reload")
+	if p != null and not ItemDB.get_hurl(id).is_empty():
+		text += L.t("  (우클릭으로 겨누고 던지기)")
 	if p != null and not ItemDB.get_throwable(id).is_empty():
 		text += "  x%d" % p.inventory.count_item(id)
 	if p != null:
@@ -1614,6 +1641,7 @@ func _refresh_inv_detail() -> void:
 	_drop_button.text = "%s (%s)" % [L.t("버리기"), InputSetup.first_key("drop_item")]
 	_use_button.disabled = worn_id.is_empty() and (s == null or not _usable(s["id"]))
 	_use_button.text = L.t("벗기") if not worn_id.is_empty() else _use_word(s["id"] if s != null else "")
+	_parts_row.show_for(_player() as Player, str(s["id"]) if s != null and worn_id.is_empty() else "")
 	if not worn_id.is_empty():
 		_inv_detail.text = "%s\n%s" % [ItemDB.get_display_name(worn_id) + L.t("  내구도 %d/%d") % [int((_player() as Player).gear.get_worn(worn)["dur"]), ItemDB.get_max_durability(worn_id)], WornGear.describe(worn_id)]
 		return
@@ -1624,19 +1652,21 @@ func _refresh_inv_detail() -> void:
 	_inv_detail.text = "%s  x%d" % [ItemDB.get_display_name(id), s["count"]]
 	if s.has("dur"):
 		_inv_detail.text += L.t("  내구도 %d/%d") % [int(s["dur"]), ItemDB.get_max_durability(id)]
-	var facts := L.t("읽으면(더블클릭) 숨긴 물건의 자리가 지도에 표시됩니다") if id == GameCommands.STASH_NOTE else ItemFacts.describe(id)
+	var facts := L.t("읽으면(더블클릭) 숨긴 물건의 자리가 지도에 표시됩니다") if id == GameCommands.STASH_NOTE else ItemFacts.describe(id, (_player() as Player).kit.stats(id) if _player() is Player else {})
 	if not facts.is_empty():
 		_inv_detail.text += "\n" + facts
 
 
 static func _usable(id: String) -> bool:
-	return ItemDB.is_handy(id) or not ItemDB.get_wear(id).is_empty() or not BlueprintDB.recipe_of(id).is_empty() or not VehicleDB.boat_of_item(id).is_empty() \
+	return ItemDB.is_handy(id) or not ItemDB.get_wear(id).is_empty() or not ItemDB.get_part(id).is_empty() or not BlueprintDB.recipe_of(id).is_empty() or not VehicleDB.boat_of_item(id).is_empty() \
 		or id in [GameCommands.STASH_NOTE, GameCommands.BOTTLE_LETTER, DecorDB.PAINT_CAN, Flashlight.ITEM]
 
 
 static func _use_word(id: String) -> String:
 	if not ItemDB.get_wear(id).is_empty():
 		return L.t("입기")
+	if not ItemDB.get_part(id).is_empty():
+		return L.t("총에 달기")
 	return L.t("손에 들기") if not id.is_empty() and GameCommands.can_equip(id) else L.t("사용")
 
 
@@ -1768,7 +1798,9 @@ func _process(delta: float) -> void:
 		_tint(_temp_label, Color("7fb3ff") if st.is_cold() else (Color("ff9f43") if st.is_hot() else Color.WHITE))
 	_scope.show_for(pl as Player)
 	_refresh_ride(pl as Player)
-	_cross.visible = not _scope.visible and not blocked and not _death_overlay.visible
+	var clear := not _scope.visible and not blocked and not _death_overlay.visible
+	_dot.visible = clear and pl is Player and (pl as Player).aiming.shows_dot((pl as Player).aim_spec())
+	_cross.visible = clear and not _dot.visible
 	if pl is Player:
 		compass.look((pl as Player).get_aim_direction())
 	if _help_left > 0.0:

@@ -1,11 +1,11 @@
 ## 총 부착물·석궁·볼트 모델을 만든다(개발용). 모두 이 도구가 조립한 자체 제작 모양이고, 겉에는 이미 있는 CC0 사진 재질을 쓴다.
 ## 실행: godot --headless --path . -s res://tools/art/build_gunparts.gd [-- id …]
-## 결과: 부착물과 석궁 조각은 assets/models/gunparts/<id>.res, 손에 드는 완성품은 assets/prep/held/<id>.res. 좌표: -Z = 총구 쪽, +Y = 위.
+## 결과: 부착물과 석궁 조각은 assets/models/gunparts/<id>.res, 손에 드는 완성품은 assets/models/held/<id>.res. 좌표: -Z = 총구 쪽, +Y = 위.
 ## 부착물 원점 = 붙는 자리(총마다의 자리는 MOUNTS). mag_*와 석궁 조각은 총과 같은 원점(오른손 쥐는 곳)이라 겹쳐 놓기만 하면 된다.
 extends "res://tools/art/mesh_kit.gd"
 
 const OUT := "res://assets/models/gunparts/"
-const HELD := "res://assets/prep/held/"
+const HELD := "res://assets/models/held/"
 const BLACK := "#4a4e52"
 const DARK := "#33363a"
 ## 총마다 부착물을 놓는 자리와 배율(총 메시의 총구·윗면을 재서 정함)

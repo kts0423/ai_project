@@ -586,6 +586,13 @@
 		{"id": "meat_stew", "station": "kitchen", "time": 20.0, "inputs": {"raw_meat": 1, "potato": 1, "carrot": 1}, "outputs": {"meat_stew": 1}},
 		{"id": "tomato_soup", "station": "kitchen", "time": 16.0, "inputs": {"tomato": 3, "potato": 1}, "outputs": {"tomato_soup": 1}},
 		{"id": "salad", "station": "kitchen", "time": 8.0, "inputs": {"tomato": 1, "carrot": 1, "cabbage": 1}, "outputs": {"salad": 2}},
-		{"id": "kimchi", "station": "kitchen", "time": 40.0, "inputs": {"cabbage": 2, "carrot": 1}, "outputs": {"kimchi": 4}}
+		{"id": "kimchi", "station": "kitchen", "time": 40.0, "inputs": {"cabbage": 2, "carrot": 1}, "outputs": {"kimchi": 4}},
+		{"id": "crossbow", "inputs": {"wood": 14, "metal_plate": 6, "cloth": 4}, "outputs": {"crossbow": 1}},
+		{"id": "bolt_wood", "inputs": {"wood": 2, "scrap_metal": 1}, "outputs": {"bolt_wood": 4}},
+		{"id": "bolt_iron", "inputs": {"scrap_metal": 1, "metal_plate": 1}, "outputs": {"bolt_iron": 5}},
+		{"id": "suppressor", "inputs": {"metal_plate": 6, "scrap_metal": 6, "cloth": 2}, "outputs": {"suppressor": 1}},
+		{"id": "sight_reddot", "inputs": {"metal_plate": 3, "copper_wire": 1, "circuit": 1}, "outputs": {"sight_reddot": 1}},
+		{"id": "sight_scope", "inputs": {"metal_plate": 6, "gear": 1, "circuit": 1}, "outputs": {"sight_scope": 1}},
+		{"id": "mag_extended", "inputs": {"metal_plate": 5, "gear": 1}, "outputs": {"mag_extended": 1}}
 	]
 }

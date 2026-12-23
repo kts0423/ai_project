@@ -93,6 +93,9 @@ var gun_mag: Dictionary = {}
 ## 재장전 남은 시간(0 = 재장전 중 아님)과 재장전 중인 총
 var reload_left := 0.0
 var reloading_id := ""
+var kit := GunKit.new()  ## 총에 단 부착물
+var bolt_id := ""  # 석궁에 다음에 넣을 볼트로 고른 것(없으면 가진 것 가운데 처음)
+var loaded_bolt := ""  # 석궁에 장전된 볼트(gun_mag이 1일 때)
 var _reload_time := 1.0  # 이번 재장전에 걸리는 전체 시간
 ## 활: 당기는 중인지, 당긴 정도(0~1), 고른 화살(없으면 가진 것 가운데 처음)
 var drawing := false
@@ -233,7 +236,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		Sfx.play_ui("ui_click", -4.0)
 	elif event.is_action_pressed("reload") and not build.active:
 		if ItemDB.get_bow(equipped_id).is_empty():
-			GameCommands.request_reload(self)
+			if not GameCommands.request_reload(self):
+				GameCommands.request_switch_bolt(self)
 		else:
 			GameCommands.request_switch_arrow(self)
 	elif event.is_action_pressed("drop_item"):
@@ -644,6 +648,8 @@ func _process(delta: float) -> void:
 	view_model.set_reload(1.0 - reload_left / _reload_time if is_reloading() else -1.0)
 	if view_model.bow != null:
 		view_model.set_bow(bow_draw, current_arrow())
+	if view_model.crossbow != null:
+		view_model.set_bolt(loaded_bolt if get_mag(equipped_id) > 0 else "", gun_ammo(equipped_id))
 	if use_device_input and not _ui_blocking and not stats.dead and not build.menu_open():
 		apply_stick_look(Input.get_vector("look_left", "look_right", "look_up", "look_down"), delta)
 
@@ -795,6 +801,8 @@ func try_attack() -> Dictionary:
 		return {"attacked": false, "hit": false}
 	if not ItemDB.get_throwable(equipped_id).is_empty():
 		return {"attacked": try_throw() != null, "hit": false}
+	if aiming.held and not ItemDB.get_hurl(equipped_id).is_empty():  # 창을 들어 올렸으면 던진다(덜 올렸으면 아직)
+		return {"attacked": try_hurl() != null, "hit": false}
 	var result := GameCommands.request_melee(self)
 	if result.get("attacked", false):
 		view_model.play_attack(float(get_weapon_stats()["cooldown"]))
@@ -804,10 +812,10 @@ func try_attack() -> Dictionary:
 
 ## 연사 총(automatic)을 들고 있고, 탄창에 탄이 있거나 재장전할 탄약이 있음(탄약이 아예 없으면 누르고 있어도 헛방 소리를 되풀이하지 않는다).
 func can_auto_fire() -> bool:
-	var g := ItemDB.get_gun(equipped_id)
+	var g := held_gun()
 	if g.is_empty() or not bool(g.get("automatic", false)) or is_reloading():
 		return false
-	return get_mag(equipped_id) > 0 or inventory.count_item(str(g["ammo"])) > 0
+	return get_mag(equipped_id) > 0 or inventory.count_item(gun_ammo(equipped_id)) > 0
 
 
 ## 든 것을 던진다(사제 폭탄).
@@ -821,6 +829,19 @@ func try_throw() -> ThrownBomb:
 	return bomb
 
 
+## 들어 올린 창을 던진다. 날아가는 창, 못 던지면 null.
+func try_hurl() -> Arrow:
+	if aiming.amount < GunAim.HURL_AT:
+		return null
+	var id := equipped_id
+	var spear := GameCommands.request_hurl(self)
+	if spear != null:
+		aiming.drop()
+		if equipped_id == id:  # 하나뿐이었으면 이미 맨손
+			view_model.play_throw(float(ItemDB.get_hurl(id)["cooldown"]))
+	return spear
+
+
 ## 든 물건 하나를 버린다. 맨손이면 아무 일도 없다.
 func drop_held() -> Pickup:
 	var slot := inventory.first_slot_of(equipped_id) if not equipped_id.is_empty() else -1
@@ -832,10 +853,11 @@ func try_shoot() -> Dictionary:
 		return {"fired": false}
 	var result := GameCommands.request_shoot(self)
 	if result.get("fired", false):
-		var recoil := float(ItemDB.get_gun(equipped_id).get("recoil", 0.06))
+		var recoil := float(held_gun().get("recoil", 0.06))
 		view_model.play_recoil(recoil)
 		aiming.kick(recoil)
-		_flash_muzzle()
+		if held_gun().has("damage"):  # 석궁은 불꽃이 없다
+			_flash_muzzle()
 	return result
 
 
@@ -864,7 +886,7 @@ func _update_bow(delta: float) -> void:
 func _update_zoom(delta: float) -> void:
 	var goal := lerpf(1.0, BOW_ZOOM, smoothstep(0.3, 1.0, bow_draw)) * _base_fov
 	if aiming.amount > 0.0:
-		goal = aiming.fov(_base_fov, GunAim.spec(ItemDB.get_gun(equipped_id)))
+		goal = aiming.fov(_base_fov, aim_spec())
 	var scoped := is_scoped()
 	camera.fov = goal if scoped or _was_scoped else lerpf(camera.fov, goal, 1.0 - exp(-12.0 * delta))
 	_was_scoped = scoped
@@ -876,7 +898,7 @@ func _update_zoom(delta: float) -> void:
 
 ## 조준경을 들여다보고 있는가.
 func is_scoped() -> bool:
-	return aiming.is_scoped(GunAim.spec(ItemDB.get_gun(equipped_id)))
+	return aiming.is_scoped(aim_spec())
 
 
 ## 확대해 볼 때는 같은 손놀림에 화면이 같은 만큼 움직이게 시점을 천천히 돌린다.
@@ -921,6 +943,39 @@ func set_arrow(id: String) -> void:
 
 
 # --- 총 ---
+
+## 든 총의 수치(부착물 반영). 총이 아니면 빈 Dictionary.
+func held_gun() -> Dictionary:
+	return kit.stats(equipped_id)
+
+
+## 든 것을 겨눌 때의 값(총, 던지는 창). 겨눌 수 없으면 빈 Dictionary.
+func aim_spec() -> Dictionary:
+	return GunAim.spec(held_gun()) if ItemDB.is_gun(equipped_id) else ItemDB.get_hurl(equipped_id).get("aim", {})
+
+
+## 이 총에 다음에 넣을 탄약. 석궁은 고른 볼트, 없으면 가진 것.
+func gun_ammo(id: String) -> String:
+	var g := ItemDB.get_gun(id)
+	var have := usable_bolts(id)
+	if have.is_empty():
+		return str(g.get("ammo", ""))
+	return bolt_id if have.has(bolt_id) else str(have[0])
+
+
+func usable_bolts(id: String) -> Array:
+	return (ItemDB.get_gun(id).get("bolts", []) as Array).filter(func(b: String) -> bool: return inventory.count_item(b) > 0)
+
+
+## 부착물이 바뀐 뒤 손에 든 모습을 맞춘다.
+func refit(gun: String) -> void:
+	if equipped_id == gun:
+		cancel_reload()
+		view_model.fitted = kit.parts_of(gun)
+		view_model.show_item(gun, false)
+	EventBus.ammo_changed.emit(gun)
+
+
 func get_mag(id: String) -> int:
 	return int(gun_mag.get(id, 0))
 
@@ -953,19 +1008,20 @@ func cancel_reload() -> void:
 func get_muzzle_position() -> Vector3:
 	if not weapon_view.visible:
 		return get_eye_position() + get_aim_direction() * 0.5
-	return weapon_view.global_transform * ModelLibrary.held_muzzle(equipped_id)
+	return weapon_view.global_transform * ModelLibrary.fitted_muzzle(equipped_id, kit.parts_of(equipped_id))
 
 
 func _flash_muzzle() -> void:
 	var pos := get_muzzle_position()
 	Fx.burst("muzzle", pos, get_aim_direction())
 	_muzzle_light.global_position = pos + get_aim_direction() * 0.6  # 총 자체가 하얗게 타지 않게 앞쪽에서 비춘다
-	_muzzle_light.light_energy = 1.2
+	var hushed := not kit.get_part(equipped_id, "muzzle").is_empty()  # 소음기는 불꽃도 가린다
+	_muzzle_light.light_energy = 0.25 if hushed else 1.2
 	_muzzle_light.visible = true
-	_muzzle_flash.position = ModelLibrary.held_muzzle(equipped_id) + Vector3(0, 0, -0.05)
+	_muzzle_flash.position = ModelLibrary.fitted_muzzle(equipped_id, kit.parts_of(equipped_id)) + Vector3(0, 0, -0.05)
 	var parts := ModelLibrary.held_parts(equipped_id)
 	var gun_len := ModelLibrary.parts_aabb(parts).size.z if not parts.is_empty() else 0.5
-	_muzzle_flash.scale = Vector3(1.0, 1.0, 2.2) * clampf(gun_len / 0.7, 0.5, 1.2) * randf_range(0.8, 1.2)  # 작은 총은 불꽃도 작게
+	_muzzle_flash.scale = Vector3(1.0, 1.0, 2.2) * clampf(gun_len / 0.7, 0.5, 1.2) * randf_range(0.8, 1.2) * (0.45 if hushed else 1.0)  # 작은 총은 불꽃도 작게
 	_muzzle_flash.rotation.z = randf() * TAU
 	_muzzle_flash.visible = true
 	_muzzle_light_left = 0.06
@@ -999,6 +1055,7 @@ func set_equipped(item_id: String) -> void:
 	cancel_draw()
 	aiming.drop()
 	equipped_id = item_id
+	view_model.fitted = kit.parts_of(item_id)
 	view_model.show_item(item_id)
 	EventBus.equipped_changed.emit(equipped_id)
 
@@ -1215,6 +1272,9 @@ func death_cause() -> String:
 func _on_inventory_changed() -> void:
 	if not equipped_id.is_empty() and inventory.count_item(equipped_id) == 0:
 		set_equipped("")
+	for gun: String in kit.fitted.keys():
+		if inventory.count_item(gun) == 0:
+			GameCommands.keep_parts(self, gun)
 	EventBus.inventory_changed.emit(inventory)
 
 
@@ -1274,6 +1334,8 @@ func save_state() -> Dictionary:
 		"gear": gear.to_dict(),
 		"equipped": equipped_id,
 		"gun_mag": gun_mag.duplicate(),
+		"gun_parts": kit.to_dict(),
+		"bolt": [bolt_id, loaded_bolt],
 		"arrow": arrow_id,
 		"light": flashlight.on,
 		"tech": tech.to_dict(),
@@ -1295,6 +1357,7 @@ func load_state(data: Dictionary) -> void:
 	objectives.active = false  # 아래에서 물건을 되돌리는 동안 하던 판의 목표가 이루어진 것으로 치지 않게
 	home_bed = int(data.get("home_bed", 0))
 	inventory.slots.fill(null)
+	kit.from_dict(null)  # 아래에서 가방이 바뀌는 동안 하던 판의 부착물이 섞이지 않게
 	gear.from_dict(data.get("gear"))  # 없으면(예전 세이브) 아무것도 안 입음. 멘 배낭이 가방 칸 수를 정하므로 가방보다 먼저
 	if typeof(data.get("inventory")) == TYPE_DICTIONARY:
 		var dropped := inventory.from_dict(data["inventory"])
@@ -1306,14 +1369,21 @@ func load_state(data: Dictionary) -> void:
 		stats.reset()
 	tech.from_dict(data.get("tech"))  # 없으면(예전 세이브) 모두 해금
 	objectives.from_dict(data.get("objectives"))  # 없으면 안내 없음
+	kit.from_dict(data.get("gun_parts"))
+	for gun: String in kit.fitted.keys():
+		if inventory.count_item(gun) == 0:
+			kit.strip(gun)
 	gun_mag = {}
 	var mags: Variant = data.get("gun_mag", {})
 	if typeof(mags) == TYPE_DICTIONARY:
 		for id: String in mags:
-			var g := ItemDB.get_gun(id)
+			var g := kit.stats(id)
 			if not g.is_empty():
 				gun_mag[id] = clampi(int(mags[id]), 0, int(g["magazine"]))
 	arrow_id = str(data.get("arrow", ""))
+	var bolts: Variant = data.get("bolt")
+	bolt_id = str(bolts[0]) if bolts is Array and (bolts as Array).size() == 2 else ""
+	loaded_bolt = str(bolts[1]) if bolts is Array and (bolts as Array).size() == 2 and not ItemDB.get_arrow(str(bolts[1])).is_empty() else ""
 	var pin: Variant = data.get("map_pin", [])
 	map_pin = Vector2(float(pin[0]), float(pin[1])) if typeof(pin) == TYPE_ARRAY and pin.size() == 2 else Vector2.INF
 	flashlight.switch(bool(data.get("light", false)) and flashlight.owned())

@@ -336,7 +336,8 @@
 				"cooldown": 0.85,
 				"stamina": 12,
 				"noise": 4
-			}
+			},
+			"hurl": {"damage": 70, "pierce": 25, "speed": 25.0, "headshot": 2.0, "stamina": 16, "cooldown": 1.0, "noise": 5, "wear": 4, "depth": 0.16, "aim": {"zoom": 1.12, "time": 0.28}}
 		},
 		{
 			"id": "saw_bat",
@@ -395,7 +396,9 @@
 				"noise": 45,
 				"headshot": 2.0,
 				"sound": "pistol_shot",
-				"recoil": 0.06
+				"recoil": 0.06,
+				"falloff": [15, 45, 0.5],
+				"parts": {"suppressor": {"sound": "pistol_suppressed"}, "sight_reddot": {}, "mag_extended": {"magazine": 18}}
 			, "aim": {"zoom": 1.25, "time": 0.15, "spread": 0.45}}
 		},
 		{
@@ -418,7 +421,9 @@
 				"noise": 60,
 				"headshot": 1.5,
 				"sound": "shotgun_shot",
-				"recoil": 0.14
+				"recoil": 0.14,
+				"falloff": [8, 28, 0.3],
+				"parts": {"sight_reddot": {}, "mag_extended": {"magazine": 9}}
 			, "aim": {"zoom": 1.15, "time": 0.22, "spread": 0.7}}
 		},
 		{
@@ -445,7 +450,7 @@
 			"durability": 300,
 			"weight": 3.8,
 			"color": "#5a4630",
-			"gun": {"damage": 75, "pellets": 1, "spread_deg": 0.3, "range": 120, "cooldown": 1.2, "magazine": 5, "reload": 2.8, "ammo": "rifle_ammo", "noise": 75, "headshot": 2.5, "sound": "rifle_shot", "recoil": 0.18, "aim": {"zoom": 1.6, "time": 0.25, "spread": 0.2}}
+			"gun": {"damage": 75, "pellets": 1, "spread_deg": 0.3, "range": 120, "cooldown": 1.2, "magazine": 5, "reload": 2.8, "ammo": "rifle_ammo", "noise": 75, "headshot": 2.5, "sound": "rifle_shot", "recoil": 0.18, "falloff": [55, 115, 0.65], "parts": {"suppressor": {"sound": "rifle_suppressed"}, "sight_reddot": {}, "sight_scope": {}, "mag_extended": {"magazine": 10}}, "aim": {"zoom": 1.6, "time": 0.25, "spread": 0.2}}
 		},
 		{
 			"id": "sniper_rifle",
@@ -455,7 +460,7 @@
 			"durability": 160,
 			"weight": 5.2,
 			"color": "#3f4a3a",
-			"gun": {"damage": 170, "pellets": 1, "spread_deg": 4.5, "range": 220, "cooldown": 1.9, "magazine": 4, "reload": 3.4, "ammo": "rifle_ammo", "noise": 85, "headshot": 3.0, "sound": "sniper_shot", "recoil": 0.3, "aim": {"zoom": 6.0, "time": 0.35, "spread": 0.0, "scope": true, "sway_deg": 0.28}}
+			"gun": {"damage": 170, "pellets": 1, "spread_deg": 4.5, "range": 220, "cooldown": 1.9, "magazine": 4, "reload": 3.4, "ammo": "rifle_ammo", "noise": 85, "headshot": 3.0, "sound": "sniper_shot", "recoil": 0.3, "falloff": [120, 220, 0.75], "parts": {"suppressor": {"sound": "rifle_suppressed"}}, "aim": {"zoom": 6.0, "time": 0.35, "spread": 0.0, "scope": true, "sway_deg": 0.28}}
 		},
 		{
 			"id": "smg",
@@ -465,7 +470,7 @@
 			"durability": 900,
 			"weight": 2.6,
 			"color": "#3a3f44",
-			"gun": {"damage": 17, "pellets": 1, "spread_deg": 3.5, "range": 45, "cooldown": 0.1, "magazine": 30, "reload": 2.2, "ammo": "pistol_ammo", "noise": 50, "headshot": 1.6, "sound": "smg_shot", "recoil": 0.035, "automatic": true, "aim": {"zoom": 1.25, "time": 0.18, "spread": 0.5}}
+			"gun": {"damage": 17, "pellets": 1, "spread_deg": 3.5, "range": 45, "cooldown": 0.1, "magazine": 30, "reload": 2.2, "ammo": "pistol_ammo", "noise": 50, "headshot": 1.6, "sound": "smg_shot", "recoil": 0.035, "falloff": [12, 38, 0.5], "parts": {"suppressor": {"sound": "smg_suppressed"}, "sight_reddot": {}, "sight_scope": {}, "mag_extended": {"magazine": 45}}, "automatic": true, "aim": {"zoom": 1.25, "time": 0.18, "spread": 0.5}}
 		},
 		{
 			"id": "rifle_ammo",
@@ -1276,6 +1281,15 @@
 				"protect": {},
 				"slots": 18
 			}
-		}
+		},
+		{"id": "crossbow", "name": "석궁", "category": "weapon", "max_stack": 1, "durability": 180, "weight": 3.4, "color": "#56636a",
+			"gun": {"bolts": ["bolt_wood", "bolt_iron"], "ammo": "bolt_wood", "speed": 68.0, "spread_deg": 2.2, "range": 90, "cooldown": 0.45, "magazine": 1, "reload": 2.6, "reload_sound": "crossbow_cock", "noise": 9, "headshot": 2.2, "sound": "crossbow_shot", "recoil": 0.05,
+				"parts": {"sight_reddot": {}, "sight_scope": {}}, "aim": {"zoom": 1.4, "time": 0.25, "spread": 0.08}}},
+		{"id": "bolt_wood", "name": "나무 볼트", "category": "ammo", "max_stack": 30, "weight": 0.05, "color": "#b89468", "arrow": {"damage": 80, "pierce": 15, "break": 0.25}},
+		{"id": "bolt_iron", "name": "쇠 볼트", "category": "ammo", "max_stack": 30, "weight": 0.08, "color": "#6a7175", "arrow": {"damage": 108, "pierce": 60, "break": 0.08}},
+		{"id": "suppressor", "name": "소음기", "category": "part", "max_stack": 5, "weight": 0.4, "color": "#4a4e52", "part": {"slot": "muzzle", "noise": 0.32, "reach": 0.85}},
+		{"id": "sight_reddot", "name": "붉은 점 조준기", "category": "part", "max_stack": 5, "weight": 0.2, "color": "#b3261d", "part": {"slot": "sight", "steady": 0.55, "aim_time": 0.85, "aim": {"dot": true}}},
+		{"id": "sight_scope", "name": "3배 조준경", "category": "part", "max_stack": 5, "weight": 0.5, "color": "#33363a", "part": {"slot": "sight", "steady": 0.35, "aim_time": 1.25, "aim": {"zoom": 3.0, "scope": true, "sway_deg": 0.2}}},
+		{"id": "mag_extended", "name": "대용량 탄창", "category": "part", "max_stack": 5, "weight": 0.3, "color": "#3a3f44", "part": {"slot": "mag", "reload": 1.15}}
 	]
 }

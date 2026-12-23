@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://b6xd715n45kp0"
+path="res://.godot/imported/crossbow.png-a85bc45c8e15ea325ffc111887abd6f4.image"
+
+[deps]
+
+source_file="res://assets/icons/items/crossbow.png"
+dest_files=["res://.godot/imported/crossbow.png-a85bc45c8e15ea325ffc111887abd6f4.image"]
+
+[params]
+

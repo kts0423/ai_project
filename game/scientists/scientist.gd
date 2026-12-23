@@ -1093,8 +1093,7 @@ func _footsteps(delta: float, speed: float) -> void:
 func save_state() -> Dictionary:
 	var p := global_position
 	var d := {"type": type_id, "post": post["key"], "position": [p.x, p.y, p.z], "yaw": rotation.y, "health": health, "mag": mag}
-	if not lodged.is_empty():
-		d["arrows"] = lodged.duplicate()
+	_save_arrows(d)
 	return d
 
 
@@ -1105,10 +1104,6 @@ func load_state(d: Dictionary) -> void:
 	rotation.y = float(d.get("yaw", 0.0))
 	health = clampf(float(d.get("health", max_health)), 1.0, max_health)
 	mag = clampi(int(d.get("mag", mag)), 0, int(gun["magazine"]))
-	var arrows: Variant = d.get("arrows")
-	if arrows is Dictionary:
-		for id: String in arrows:
-			if not ItemDB.get_arrow(id).is_empty():
-				lodged[id] = maxi(0, int(arrows[id]))
+	_load_arrows(d)
 	if not is_fixed() and not _arrived(post["pos"]):
 		_set_state(State.RETURN)

@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://cm6xysiyco5aj"
-path="res://.godot/imported/crossbow_cock.wav-91340060dfd21927f7c0a2185b8e2d29.sample"
+path="res://.godot/imported/crossbow_cock.wav-d78ee15836e9e7d148427088052c4d03.sample"
 
 [deps]
 
-source_file="res://assets/prep/sfx/crossbow_cock.wav"
-dest_files=["res://.godot/imported/crossbow_cock.wav-91340060dfd21927f7c0a2185b8e2d29.sample"]
+source_file="res://assets/sfx/crossbow_cock.wav"
+dest_files=["res://.godot/imported/crossbow_cock.wav-d78ee15836e9e7d148427088052c4d03.sample"]
 
 [params]
 

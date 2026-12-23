@@ -3,6 +3,7 @@
 	"looks": [
 		{"form":0,"set":{"cull_mode":2,"shading_mode":0,"transparency":1}},
 		{"form":0,"set":{"cull_mode":2}},
+		{"form":0,"set":{"disable_fog":1,"shading_mode":0}},
 		{"form":0,"set":{"emission_enabled":1}},
 		{"form":0,"set":{"normal_enabled":1,"texture_filter":5,"use_z_clip_scale":1,"uv1_triplanar":1}},
 		{"form":0,"set":{"normal_enabled":1,"texture_filter":5,"uv1_triplanar":1}},
@@ -41,6 +42,8 @@
 		{"form":34359742495,"set":{"ao_enabled":1,"metallic_texture_channel":2,"normal_enabled":1,"roughness_texture_channel":1,"use_z_clip_scale":1,"vertex_color_use_as_albedo":1}},
 		{"form":34359742495,"set":{"cull_mode":2,"normal_enabled":1,"texture_filter":5,"uv1_triplanar":1,"vertex_color_is_srgb":1,"vertex_color_use_as_albedo":1}},
 		{"form":34359742495,"set":{"emission_enabled":1,"normal_enabled":1,"texture_filter":5,"uv1_triplanar":1,"vertex_color_is_srgb":1,"vertex_color_use_as_albedo":1}},
+		{"form":34359742495,"set":{"normal_enabled":1,"texture_filter":5,"use_z_clip_scale":1,"uv1_triplanar":1,"vertex_color_is_srgb":1,"vertex_color_use_as_albedo":1}},
+		{"form":34359742495,"set":{"normal_enabled":1,"texture_filter":5,"use_z_clip_scale":1,"vertex_color_is_srgb":1,"vertex_color_use_as_albedo":1}},
 		{"form":34359742495,"set":{"normal_enabled":1,"texture_filter":5,"uv1_triplanar":1,"vertex_color_is_srgb":1,"vertex_color_use_as_albedo":1}},
 		{"form":34359742495,"set":{"normal_enabled":1,"texture_filter":5,"vertex_color_is_srgb":1,"vertex_color_use_as_albedo":1}},
 		{"form":34359742495,"set":{"texture_filter":5,"transparency":2}},

@@ -25,7 +25,8 @@ var max_health := 1.0
 var corpse_left := 0.0
 ## 감전: 남은 시간 동안 그 자리에 굳는다
 var stun_left := 0.0
-var lodged: Dictionary = {}  # 몸에 박힌 화살 id -> 수
+var lodged: Dictionary = {}  # 몸에 박힌 화살·창 id -> 수
+var _lodged_wear: Dictionary = {}  # 박힌 창 id -> [남은 내구도, …]
 var ragdoll: Ragdoll = null
 ## 길 따라가기. 길 계산은 작업 스레드에서 한다(PathJobs).
 var nav := PathFollower.new(self)
@@ -175,8 +176,10 @@ func head_bottom_y() -> float:
 # ---------------------------------------------------------------- 박힌 화살
 
 ## 화살이 박힌다: 가까운 뼈에 붙어 함께 움직이고, 쓰러질 때 떨어져 다시 주울 수 있다.
-func lodge_arrow(id: String, tip: Transform3D) -> void:
+func lodge_arrow(id: String, tip: Transform3D, dur := -1) -> void:
 	lodged[id] = int(lodged.get(id, 0)) + 1
+	if dur > 0:
+		_lodged_wear[id] = _lodged_wear.get(id, []) + [dur]
 	if _arrow_nodes.size() >= MAX_ARROWS_SEEN:
 		return
 	var holder: Node3D = visual
@@ -196,12 +199,7 @@ func lodge_arrow(id: String, tip: Transform3D) -> void:
 		holder = bone
 		_arrow_nodes.append(bone)
 	var look := Node3D.new()
-	for part: Dictionary in ModelLibrary.held_parts(id):
-		var mi := MeshInstance3D.new()
-		mi.mesh = part["mesh"]
-		mi.material_override = part["material"]
-		mi.transform = (part["xform"] as Transform3D).translated(Vector3(0, 0, Arrow.LENGTH))
-		look.add_child(mi)
+	Arrow.add_look(look, id)
 	holder.add_child(look)
 	look.global_transform = tip.orthonormalized()
 	if holder == visual:
@@ -210,6 +208,7 @@ func lodge_arrow(id: String, tip: Transform3D) -> void:
 
 func _clear_arrows() -> void:
 	lodged.clear()
+	_lodged_wear.clear()
 	for n in _arrow_nodes:
 		if is_instance_valid(n):
 			n.queue_free()
@@ -221,8 +220,32 @@ func _drop_arrows() -> void:
 	var root := get_tree().get_first_node_in_group("dynamic_pickups_root")
 	if root != null:
 		for id: String in lodged:
-			root.toss(id, lodged[id], global_position + Vector3.UP * 0.9, Vector3(randf_range(-1, 1), 1.5, randf_range(-1, 1)))
+			var worn: Array = _lodged_wear.get(id, [])
+			var single := ItemDB.has_durability(id)  # 닳는 무기는 하나씩 따로
+			for i in (int(lodged[id]) if single else 1):
+				root.toss(id, 1 if single else lodged[id], global_position + Vector3.UP * 0.9, Vector3(randf_range(-1, 1), 1.5, randf_range(-1, 1)), int(worn[i]) if i < worn.size() else -1)
 	_clear_arrows()
+
+
+## 박힌 모습은 되살리지 않고 수와 내구도만 저장한다.
+func _save_arrows(d: Dictionary) -> void:
+	if not lodged.is_empty():
+		d["arrows"] = lodged.duplicate()
+	if not _lodged_wear.is_empty():
+		d["arrow_wear"] = _lodged_wear.duplicate(true)
+
+
+func _load_arrows(d: Dictionary) -> void:
+	var arrows: Variant = d.get("arrows")
+	if not arrows is Dictionary:
+		return
+	var wear: Variant = d.get("arrow_wear")
+	for id: String in arrows:
+		if Arrow.spec_of(id).is_empty():
+			continue
+		lodged[id] = maxi(0, int(arrows[id]))
+		if wear is Dictionary and wear.get(id) is Array:
+			_lodged_wear[id] = (wear[id] as Array).map(func(v: Variant) -> int: return int(v))
 
 
 # ---------------------------------------------------------------- 쓰러지는 몸

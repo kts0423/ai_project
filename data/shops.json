@@ -41,6 +41,7 @@
 				{"give": {"scrap_metal": 14}, "get": {"shotgun_shell": 6}, "stock": 5},
 				{"give": {"scrap_metal": 16}, "get": {"rifle_ammo": 8}, "stock": 5},
 				{"give": {"scrap_metal": 9}, "get": {"iron_arrow": 5}, "stock": 5},
+				{"give": {"scrap_metal": 11}, "get": {"bolt_iron": 5}, "stock": 5},
 				{"give": {"scrap_metal": 16}, "get": {"gunpowder": 10}, "stock": 4}
 			]
 		},
@@ -61,7 +62,12 @@
 				{"give": {"scrap_metal": 25}, "get": {"hard_hat": 1}, "stock": 1},
 				{"give": {"scrap_metal": 35}, "get": {"car_tire": 1}, "stock": 2},
 				{"give": {"scrap_metal": 45}, "get": {"engine_parts": 1}, "stock": 1},
-				{"give": {"scrap_metal": 50}, "get": {"car_battery": 1}, "stock": 1}
+				{"give": {"scrap_metal": 50}, "get": {"car_battery": 1}, "stock": 1},
+				{"give": {"scrap_metal": 90}, "get": {"crossbow": 1}, "stock": 1},
+				{"give": {"scrap_metal": 80}, "get": {"mag_extended": 1}, "stock": 1},
+				{"give": {"scrap_metal": 90}, "get": {"sight_reddot": 1}, "stock": 1},
+				{"give": {"scrap_metal": 110}, "get": {"suppressor": 1}, "stock": 1},
+				{"give": {"scrap_metal": 130}, "get": {"sight_scope": 1}, "stock": 1}
 			]
 		},
 		"blueprints": {

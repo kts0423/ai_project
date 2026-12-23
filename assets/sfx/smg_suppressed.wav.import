@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://ccdunl7x1oblt"
-path="res://.godot/imported/smg_suppressed.wav-875317ec8ce6224cd59ec2c28c0c56f8.sample"
+path="res://.godot/imported/smg_suppressed.wav-4db5540439197bab9a1b9bb6adcb1ed9.sample"
 
 [deps]
 
-source_file="res://assets/prep/sfx/smg_suppressed.wav"
-dest_files=["res://.godot/imported/smg_suppressed.wav-875317ec8ce6224cd59ec2c28c0c56f8.sample"]
+source_file="res://assets/sfx/smg_suppressed.wav"
+dest_files=["res://.godot/imported/smg_suppressed.wav-4db5540439197bab9a1b9bb6adcb1ed9.sample"]
 
 [params]
 

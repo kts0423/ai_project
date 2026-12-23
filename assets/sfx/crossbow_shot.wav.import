@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://ctrjvicmtnfdt"
-path="res://.godot/imported/crossbow_shot.wav-3c24a3344a3d5a2065e06a3874b05da1.sample"
+path="res://.godot/imported/crossbow_shot.wav-b2a1713862404b3579af5ac63bb19d24.sample"
 
 [deps]
 
-source_file="res://assets/prep/sfx/crossbow_shot.wav"
-dest_files=["res://.godot/imported/crossbow_shot.wav-3c24a3344a3d5a2065e06a3874b05da1.sample"]
+source_file="res://assets/sfx/crossbow_shot.wav"
+dest_files=["res://.godot/imported/crossbow_shot.wav-b2a1713862404b3579af5ac63bb19d24.sample"]
 
 [params]
 

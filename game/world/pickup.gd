@@ -20,6 +20,7 @@ const PARCEL := Vector3(0.34, 0.26, 0.34)
 var stuck := false  # 화살이 벽·나무에 박혀 있음(원점 = 촉 끝, -Z = 박힌 방향)
 var toss: ItemToss = null  # 날아가거나 구르는 동안의 물리 몸
 var _size := PARCEL
+var _length := PARCEL.z  # 자르지 않은 앞뒤 길이(박힌 자리를 정할 때)
 
 @onready var _mesh: MeshInstance3D = $Mesh
 @onready var _shape: CollisionShape3D = $CollisionShape3D
@@ -68,6 +69,7 @@ func _build_look() -> void:
 		var box := ModelLibrary.parts_aabb(parts)
 		var lay := Transform3D(Basis(Vector3.BACK, PI / 2), Vector3.ZERO) if box.size.y > box.size.x else Transform3D()
 		var laid := lay * box
+		_length = laid.size.z
 		_size = laid.size.clamp(Vector3(0.12, 0.08, 0.12), Vector3(1.2, 0.5, 1.2))
 		for part: Dictionary in parts:
 			var mi := MeshInstance3D.new()
@@ -136,9 +138,9 @@ const STUCK_MASK := 1 | 16
 func stick_at(xf: Transform3D) -> void:
 	stuck = true
 	global_transform = xf.orthonormalized()
-	_place_look(Vector3(0, 0, _size.z * 0.5))
+	_place_look(Vector3(0, 0, _length * 0.5))
 	var shape := BoxShape3D.new()
-	shape.size = Vector3(0.24, 0.24, _size.z + 0.1)
+	shape.size = Vector3(0.24, 0.24, _length + 0.1)
 	_shape.shape = shape
 
 
@@ -162,7 +164,7 @@ func is_held_fast() -> bool:
 func throw_with(velocity: Vector3, spin := Vector3.ZERO) -> void:
 	if stuck:
 		stuck = false
-		global_position += global_basis.z * _size.z * 0.5
+		global_position += global_basis.z * _length * 0.5
 		_place_look(Vector3.ZERO)
 	toss = ItemToss.start(self, velocity, spin)
 

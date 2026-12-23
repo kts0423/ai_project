@@ -85,9 +85,14 @@ func info(flag: StructurePiece) -> Dictionary:
 		if StorageNet.is_store(m):
 			out["held"] += FactorySim._total(m.inputs)
 			out["capacity"] += int(m.def["capacity"])
-		elif m.enabled and STOPPED.has(m.status):
+		elif m.enabled and STOPPED.has(m.status) and not _is_idle(m):
 			out["stopped"] += 1
 	return out
+
+
+## 아무것도 넣지 않은 모닥불·화로는 멈춘 것이 아니라 안 쓰는 것이다.
+static func _is_idle(m: FactorySim.Machine) -> bool:
+	return m.def.has("station") and m.inputs.is_empty() and m.outputs.is_empty()
 
 
 ## "잠자리 · 보관 120/300 · 멈춘 기계 1"

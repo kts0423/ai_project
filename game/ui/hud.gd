@@ -494,9 +494,11 @@ func _vehicle_text(car: Vehicle) -> String:
 	if car.wedged:
 		top += "\n" + L.t("[%s] 끼인 차 끌어내기") % InputSetup.first_key("reload")
 	var gate := GameCommands.garage_ahead(_player())
-	if gate != null:
+	var keys := [InputSetup.first_key("move_forward"), InputSetup.first_key("move_back"), InputSetup.first_key("jump"), InputSetup.first_key("toggle_light"), InputSetup.first_key("interact")]
+	if gate != null:  # 이때 좌클릭은 경적이 아니라 문이다
 		top += "\n" + L.t("[좌클릭] 차고 문 %s") % (L.t("닫기") if gate.is_open else L.t("열기"))
-	return top + "\n" + L.t("[%s] 가속 · [%s] 제동·후진 · [%s] 손 브레이크 · [%s] 전조등 · [좌클릭] 경적 · [%s] 내리기") % [InputSetup.first_key("move_forward"), InputSetup.first_key("move_back"), InputSetup.first_key("jump"), InputSetup.first_key("toggle_light"), InputSetup.first_key("interact")]
+		return top + "\n" + L.t("[%s] 가속 · [%s] 제동·후진 · [%s] 손 브레이크 · [%s] 전조등 · [%s] 내리기") % keys
+	return top + "\n" + L.t("[%s] 가속 · [%s] 제동·후진 · [%s] 손 브레이크 · [%s] 전조등 · [좌클릭] 경적 · [%s] 내리기") % keys
 
 
 ## 배를 모는 동안. 열린 배라 좌클릭은 손에 든 것에 쓴다.
@@ -1249,11 +1251,19 @@ func _fill_wake_places(dead: bool) -> void:
 		var b := Button.new()
 		b.custom_minimum_size.y = 40
 		b.text = L.t("%s · 쓰러진 곳에서 %dm") % [w["name"], roundi(w["distance"])] + (L.t(" · 마지막으로 잔 곳") if i == 0 else "")
+		b.disabled = true
 		b.pressed.connect(func() -> void:
 			if p.stats.dead:
 				p.respawn_after_death(int(w["id"])))
 		_wake_box.add_child(b)
-	(_wake_box.get_child(1) as Button).grab_focus()
+	var first := _wake_box.get_child(1) as Button
+	get_tree().create_timer(Player.WAKE_GUARD).timeout.connect(func() -> void:
+		if not is_instance_valid(first) or first.get_parent() != _wake_box:
+			return
+		for n in _wake_box.get_children():
+			if n is Button:
+				(n as Button).disabled = false
+		first.grab_focus())
 
 
 func _on_player_damaged(amount: float) -> void:

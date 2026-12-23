@@ -233,6 +233,17 @@ func test_bay_tends_a_car_that_comes_home() -> void:
 	v.leave()
 	await physics_frames(120)
 	assert_eq(int(v.hold.inputs.get("wood", 0)), 5, "꺼 두면 손대지 않음")
+	b[2].enabled = true
+	fs.sim.take(box, "metal_plate", 99)
+	v.hp = v.max_hp() * 0.5
+	var said: Array[String] = []
+	var hear := func(t: String) -> void: said.append(t)
+	EventBus.notification.connect(hear)
+	v.board(player)
+	v.leave()
+	await physics_frames(120)
+	EventBus.notification.disconnect(hear)
+	assert_true(said.any(func(t: String) -> bool: return t.contains("재료가 없어")), "고칠 것이 있는데 재료가 없으면 알림: %s" % [said])
 
 
 # ---------------------------------------------------------------- 전진 기지
@@ -255,12 +266,39 @@ func test_wake_places_and_choice() -> void:
 	assert_true(player.stats.dead and hud.is_death_screen_visible())
 	var buttons: Array = hud._wake_box.get_children().filter(func(n: Node) -> bool: return n is Button)
 	assert_eq(buttons.size(), 2)
+	assert_true((buttons[0] as Button).disabled, "싸우며 누르던 클릭으로 골라지지 않게 잠깐 잠김")
+	player.use_device_input = true
+	var key := InputEventAction.new()
+	key.action = "respawn"
+	key.pressed = true
+	player._unhandled_input(key)
+	assert_true(player.stats.dead, "쓰러지며 누른 재장전 키로 일어나지 않음")
+	await physics_frames(60)
+	assert_false((buttons[0] as Button).disabled, "곧 풀림")
 	(buttons[1] as Button).pressed.emit()
 	assert_false(player.stats.dead)
 	assert_lt(player.global_position.distance_to(tent.global_position), 3.0, "고른 천막에서 일어남")
 	assert_gt(player.global_position.distance_to(tent.global_position), 1.5, "천막 앞에 섬")
 	assert_eq(player.home_bed, home.piece_id, "마지막으로 잔 곳은 그대로")
 	assert_eq(hud._wake_box.get_child_count(), 0)
+	player.apply_damage(10000.0)
+	await physics_frames(60)
+	player._unhandled_input(key)
+	assert_false(player.stats.dead, "잠깐 뒤에는 키로 일어남")
+	assert_lt(player.global_position.distance_to(home.global_position), 2.5)
+	player.use_device_input = false
+
+
+func test_unlit_campfire_is_not_a_stopped_machine() -> void:
+	await _arena()
+	var flag := bs.place("outpost_flag", Transform3D(Basis(), Vector3(0, 0, 0)), 1.0, "", 0, true)
+	var fire := bs.place("campfire", Transform3D(Basis(), Vector3(3, 0, 0)), 1.0, "", 0, true)
+	await physics_frames(5)
+	fs.advance(1.0)
+	assert_eq(camps.info(flag)["stopped"], 0, "안 쓰는 모닥불")
+	fs.sim.insert(fs.sim.get_machine(fire.piece_id), "berries", 5)
+	fs.advance(1.0)
+	assert_eq(camps.info(flag)["stopped"], 1, "재료는 있는데 나무가 떨어진 모닥불")
 
 
 func test_tent_sleeps_but_is_not_a_settler_bed() -> void:
@@ -377,6 +415,72 @@ func test_pier_reaches_deep_water_and_boat_docks() -> void:
 	await physics_frames(20)
 	assert_almost(player.global_position.y, end.y, 0.25, "선착장으로 내림")
 	assert_true(player.is_on_floor())
+	# 발이 닿는 얕은 물에서도 어느 쪽에 대었든 물속이 아니라 선착장으로 내린다
+	var shallow: StructurePiece = null
+	for q: StructurePiece in bs.pieces.values():
+		var deep := g.water_depth(q.global_position.x, q.global_position.z)
+		if q.type == "pier" and deep > 0.7 and deep < 1.3:
+			shallow = q
+	assert_true(shallow != null, "얕은 물 위의 칸")
+	if shallow != null:
+		var by := shallow.global_position
+		for s2: float in [1.0, -1.0]:
+			boat.global_transform = Transform3D(Basis(Vector3.UP, atan2(dir.x, dir.z)), Vector3(by.x, g.water_level(by.x, by.z) - float(boat.def["draft"]), by.z) + side * 2.75 * s2)
+			await physics_frames(2)
+			assert_almost(boat._footing(player.get_rid()).y, by.y, 0.2, "%s쪽에 대고 내림" % ("오른" if s2 > 0.0 else "왼"))
+
+
+## 바닷가에서 걸어, 깊은 물에서 헤엄쳐 선착장에 오른다.
+func test_walk_and_swim_up_onto_a_pier() -> void:
+	var cm := _open()
+	var g := cm.gen
+	var s := _shore(g)
+	var p: Vector2 = s["at"]
+	var dir := Vector3(s["dir"].x, 0, s["dir"].y)
+	await _go(cm, Vector3(p.x, g.height(p.x, p.y) + 0.6, p.y))
+	var yaw := atan2(-dir.x, -dir.z)
+	var lv := g.water_level(p.x + dir.x * 14.0, p.y + dir.z * 14.0)
+	var tiles: Array[StructurePiece] = []
+	for i in 6:
+		var at := Vector3(p.x, 0, p.y) + dir * (1.5 + i * 3.0)
+		at.y = lv + 0.6
+		tiles.append(bs.place("pier", Transform3D(Basis(Vector3.UP, yaw), at), maxf(at.y - g.height(at.x, at.z), 0.6) + 0.5))
+	await physics_frames(3)
+	var side := Vector3(dir.z, 0, -dir.x)
+	var low := Vector3.INF  # 걸어서 닿는 얕은 물, 상판보다 한 걸음(0.45m) 넘게 낮은 곳
+	for q in tiles:
+		var by := q.global_position + side * 3.5
+		by.y = g.height(by.x, by.z)
+		if low == Vector3.INF and lv - by.y > 0.1 and lv - by.y < 1.0:
+			low = by
+	assert_true(low != Vector3.INF, "얕은 물")
+	player.global_position = low + Vector3.UP * 0.1
+	player.rotation.y = atan2(side.x, side.z)
+	await physics_frames(20)
+	assert_false(player.water.swimming)
+	player.move_input = Vector2(0, 1)
+	var walked := false
+	for i in 240:
+		await physics_frames(1)
+		if player.is_on_floor() and absf(player.global_position.y - (lv + 0.6)) < 0.12:
+			walked = true
+			break
+	player.move_input = Vector2.ZERO
+	assert_true(walked, "얕은 물에서 걸어 올라감(높이 차 %.2f)" % (lv + 0.6 - player.global_position.y))
+	var end := tiles[5].global_position
+	player.global_position = end + side * 4.0 - Vector3.UP * 1.8
+	player.rotation.y = atan2(side.x, side.z)
+	await physics_frames(60)
+	assert_true(player.water.swimming, "헤엄치는 중")
+	player.move_input = Vector2(0, 1)
+	var up := false
+	for i in 240:
+		await physics_frames(1)
+		if player.is_on_floor() and absf(player.global_position.y - end.y) < 0.12:
+			up = true
+			break
+	player.move_input = Vector2.ZERO
+	assert_true(up, "헤엄치다 기어오름(높이 차 %.2f)" % (end.y - player.global_position.y))
 
 
 func test_flag_scouts_names_and_saves() -> void:
@@ -408,3 +512,40 @@ func test_flag_scouts_names_and_saves() -> void:
 	assert_eq(camps.flags().size(), 1)
 	camps.update()
 	assert_eq(places.known, seen, "불러와도 같은 날 또 알아내지 않음")
+
+
+## 선착장 가장자리에 서서 띄운 뗏목은 그 자리에서 바로 탈 수 있다.
+func test_raft_launched_from_a_pier_is_in_reach() -> void:
+	var cm := _open()
+	var g := cm.gen
+	var s := _shore(g)
+	var p: Vector2 = s["at"]
+	var dir := Vector3(s["dir"].x, 0, s["dir"].y)
+	await _go(cm, Vector3(p.x, g.height(p.x, p.y) + 0.6, p.y))
+	var yaw := atan2(-dir.x, -dir.z)
+	var end := Vector3.ZERO
+	for i in 7:
+		end = Vector3(p.x, 0, p.y) + dir * (1.5 + i * 3.0)
+		end.y = g.water_level(p.x + dir.x * 14.0, p.y + dir.z * 14.0) + 0.6
+		bs.place("pier", Transform3D(Basis(Vector3.UP, yaw), end), maxf(end.y - g.height(end.x, end.z), 0.6) + 0.5)
+	await physics_frames(3)
+	for way: Vector3 in [dir, Vector3(dir.z, 0, -dir.x), Vector3(-dir.z, 0, dir.x)]:
+		player.global_position = end + way * 1.2 + Vector3.UP * 0.05
+		player.rotation.y = atan2(-way.x, -way.z)
+		await physics_frames(10)
+		var raft := VehicleSystem.find(get_tree()).launch("raft", player.global_position, player.rotation.y)
+		assert_true(raft != null, "뗏목이 뜸")
+		if raft == null:
+			continue
+		await physics_frames(40)
+		var to := raft.global_position + Vector3.UP * 0.4 - player.get_eye_position()
+		player.head.rotation.x = atan2(to.y, Vector2(to.x, to.z).length())
+		await physics_frames(3)
+		assert_true(player.get_focused() == raft, "가운데를 바라보면 안내가 뜸(%.1fm)" % to.length())
+		assert_true(player._focus_text.contains("타기"), "안내가 타기: %s" % player._focus_text)
+		player.try_interact()
+		assert_true(player.driving == raft, "그 자리에서 탐")
+		raft.leave()
+		await physics_frames(2)
+		raft.free()
+		await physics_frames(2)

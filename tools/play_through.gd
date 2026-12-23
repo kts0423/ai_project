@@ -720,10 +720,15 @@ func loot_until(done: Callable, tries := 10, want := "") -> void:
 			await _roam()
 			continue
 		say("상자로: %s %.0fm" % [best.kind, bd])
-		if not await go(best.global_position, 1.9 + maxf(best.size.x, best.size.z) * 0.3) or not await interact_with(best, best.global_transform * Vector3(0, best.size.y * 0.5, 0)):
+		var id := best.node_id
+		var there := await go(best.global_position, 1.9 + maxf(best.size.x, best.size.z) * 0.3)
+		if not is_instance_valid(best):  # 멀어져 땅과 함께 사라짐
+			skip[id] = true
+			continue
+		if not there or not await interact_with(best, best.global_transform * Vector3(0, best.size.y * 0.5, 0)):
 			say("!! 상자에 못 닿음: %s @%s, 안내 '%s'" % [best.kind, Vector3i(best.global_position), hud.get_prompt_text()])
 			await shot("loot_fail")
-		skip[best.node_id] = true
+		skip[id] = true
 		await wait(20)
 
 
@@ -1185,7 +1190,7 @@ func panel_do(kind: String, item: String) -> bool:
 		return false
 	for i in hud._mach_actions.size():
 		var a: Dictionary = hud._mach_actions[i]
-		if a.get("kind", "") == kind and (a.get("item", a.get("recipe", "")) == item):
+		if a.get("kind", "") == kind and item in [a.get("item", ""), a.get("recipe", "")]:
 			hud._mach_list.ensure_current_is_visible()
 			await pick_row(hud._mach_list, func(j: int) -> bool: return j == i)
 			await wait(4)

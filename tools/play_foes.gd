@@ -268,7 +268,7 @@ func _care() -> void:
 func _drop_junk() -> void:
 	if p.inventory.slots.filter(func(x: Variant) -> bool: return x != null).size() < p.inventory.slot_count - 4 or _threat(12.0) != null:
 		return
-	const KEEP := ["engine_parts", "car_battery", "car_tire", "fuel", "gear", "stone_axe", "stone_pickaxe", "hammer", "building_plan", "fishing_rod", "raft", "spear", "pistol", "pistol_ammo", "antibiotics", "bandage", "first_aid_kit", "painkillers", "water_bottle", "canned_food", "cloth", "scrap_metal", "wood", "metal_plate"]
+	const KEEP := ["iron_ore", "stone", "leather", "circuit", "copper_wire", "engine_parts", "car_battery", "car_tire", "fuel", "gear", "stone_axe", "stone_pickaxe", "hammer", "building_plan", "fishing_rod", "raft", "spear", "pistol", "pistol_ammo", "antibiotics", "bandage", "first_aid_kit", "painkillers", "water_bottle", "canned_food", "cloth", "scrap_metal", "wood", "metal_plate"]
 	await act("toggle_inventory")
 	var out: PackedStringArray = []
 	for i in range(p.inventory.slot_count - 1, -1, -1):

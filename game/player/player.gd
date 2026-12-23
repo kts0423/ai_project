@@ -6,12 +6,18 @@ extends CharacterBody3D
 const PERSIST_KEY := "player"
 const FALL_RESPAWN_Y := -50.0
 const DUSK_HOUR := 18
+## 쓰러진 뒤 이만큼은 일어날 곳을 고르지 못한다(s): 싸우며 누르던 재장전·점프·클릭으로 저절로 골라지지 않게
+const WAKE_GUARD := 0.8
 const WAKE_CLEAR_ZOMBIES := 30.0
 const WAKE_CLEAR_ANIMALS := 50.0
 const WAKE_SHY_SEC := 45.0
 const PITCH_LIMIT := deg_to_rad(89.0)
 ## 이 높이까지의 턱(토대 가장자리, 계단 한 칸)은 걸어서 오른다.
 const STEP_HEIGHT := 0.45
+## 선착장 옆에서 기어오르는 속도(m/s)와, 발에서 상판까지 이보다 높으면 못 오르는 높이(m). 헤엄칠 때는 1.84m쯤이다
+const PIER_CLIMB := 2.6
+const PIER_REACH := 2.1
+const BOAT_LOOK := 4.0  # 배를 바라보고 탈 수 있는 거리(m). 실제로는 배의 가장 가까운 면이 손 닿는 곳에 있어야 함
 const STEP_FORWARD := 0.3
 const BODY_MASK := 25  # 지형, 좀비·동물, 건축물(player.tscn과 같은 값)
 ## 떨어질 때 다치기 시작하는 속도(m/s, 약 4.6m 높이)와 죽는 속도(약 17m)
@@ -64,6 +70,9 @@ var objectives: Objectives
 var spawn_position := Vector3.ZERO
 const COMFORT_SCAN_SEC := 0.5
 var _comfort_wait := 0.0
+var far_boat: Boat = null  # 손보다 멀리서 바라본 배와 그 겉면의 자리(배의 어느 쪽을 보는지 가릴 때 씀)
+var far_point := Vector3.ZERO
+var _died_frame := -1000
 var home_bed := 0  # 쓰러지면 일어날 침대의 건축물 번호(0 = 정하지 않음)
 var build: BuildMode
 ## 장착한 무기·도구 아이템 id. 빈 문자열이면 맨손.
@@ -189,7 +198,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not use_device_input:
 		return
 	if event.is_action_pressed("respawn") and stats.dead:
-		respawn_after_death()
+		if Engine.get_physics_frames() - _died_frame > int(WAKE_GUARD * Engine.physics_ticks_per_second):
+			respawn_after_death()
 		return
 	if _ui_blocking or stats.dead:
 		return
@@ -340,6 +350,8 @@ func _physics_process(delta: float) -> void:
 		if not stepped and is_on_wall() and get_wall_normal().dot(dir) < -0.35:
 			# 턱 옆면을 타고 미끄러지는 중이면 속도는 옆을 향한다 → 가려는 쪽으로 다시 본다
 			StepUp.try(self, dir * speed * delta, STEP_HEIGHT, STEP_FORWARD, true)
+	if not ladder.on and dir.length() > 0.1 and _pier_side(dir):
+		velocity.y = maxf(velocity.y, PIER_CLIMB)
 	var fall := -velocity.y
 	var was_in_air := not is_on_floor()
 	var stood := global_position
@@ -640,6 +652,18 @@ static func pointer_ok(event: InputEvent) -> bool:
 ## 앞이 낮은 턱으로 막혀 있으면 그 위로 올라선다. 올라섰으면 true(StepUp.try).
 func try_step_up(motion: Vector3) -> bool:
 	return StepUp.try(self, motion, STEP_HEIGHT, STEP_FORWARD)
+
+
+## 선착장 옆면에 닿은 채 그쪽으로 가려 하는가: 모래톱이나 물속에서 상판으로 기어오른다(PIER_CLIMB).
+func _pier_side(dir: Vector3) -> bool:
+	var hit := KinematicCollision3D.new()
+	if not test_move(global_transform, dir.normalized() * 0.2, hit):
+		return false
+	var pier := hit.get_collider() as StructurePiece
+	if pier == null or pier.type != "pier" or hit.get_normal().dot(dir) > -0.3 * dir.length():
+		return false
+	var rise := pier.global_position.y - global_position.y
+	return rise > (STEP_HEIGHT if is_on_floor() else 0.02) and rise < PIER_REACH
 
 
 ## 다음 물리 프레임에 바닥에 있으면 점프한다(스태미나 필요).
@@ -1143,6 +1167,7 @@ func _clear_waking_place() -> void:
 
 
 func _on_died() -> void:
+	_died_frame = Engine.get_physics_frames()
 	if mount != null or driving != null:
 		get_off()
 	is_sprinting = false
@@ -1161,14 +1186,27 @@ func _on_gear_changed() -> void:
 	EventBus.gear_changed.emit(gear)
 
 
+## 물에 낮게 뜬 배는 선착장에서 가운데를 보면 손 닿는 거리보다 멀다. 조금 더 멀리까지 본다.
+func _boat_ahead() -> Boat:
+	var from := get_eye_position()
+	var q := PhysicsRayQueryParameters3D.create(from, from + get_aim_direction() * BOAT_LOOK, interact_ray.collision_mask, [get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	far_point = hit.get("position", Vector3.ZERO)
+	return hit.get("collider") as Boat
+
+
 func _update_focus() -> void:
 	var target: Object = null
+	far_boat = null
 	var free := mount == null and not in_cab()
 	if free and interact_ray.is_colliding():
 		var c := interact_ray.get_collider()
 		if c != null and c.has_method("interact") and c.has_method("get_interaction_prompt"):
 			if not c.has_method("can_interact") or c.can_interact():
 				target = c
+	if target == null and free and driving == null:
+		far_boat = _boat_ahead()
+		target = far_boat
 	if target == null and free and driving == null and not water.swimming and water.look(self, get_eye_position(), get_aim_direction()):
 		target = water
 	# 같은 대상이라도 문구가 바뀌면 다시 알린다(남은 양, 바꿔 든 도구)

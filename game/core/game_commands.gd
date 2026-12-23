@@ -346,6 +346,8 @@ func auto_service(bay: StructurePiece, car: Vehicle) -> void:
 		var used := ServiceBay.service(sim, stores, car)
 		if not used.is_empty():
 			_serviced(bay, car, used)
+		elif car.hp_percent() < 70 or car.fuel < float(car.def["tank"]) * 0.3:
+			EventBus.notification.emit(L.t("탈것 정비대: 보관함에 연료나 수리 재료가 없어 손보지 못했습니다"))
 
 
 var _harvest_rng := RandomNumberGenerator.new()
@@ -1567,7 +1569,7 @@ func provoke(collider: Object) -> void:
 func set_home_bed(player: Node, piece: StructurePiece) -> void:
 	if player.home_bed != piece.piece_id:
 		player.home_bed = piece.piece_id
-		EventBus.notification.emit(L.t("이제 쓰러지면 이 침대에서 일어납니다"))
+		EventBus.notification.emit(L.t("이제 쓰러지면 이 천막에서 일어납니다") if piece.is_camp() else L.t("이제 쓰러지면 이 침대에서 일어납니다"))
 
 
 ## 침대에서 잔다: 피로가 다 풀리고 밤이 지날 때까지(최대 sleep_max_sec) 시간을 건너뛴다. 그동안 기계도 돌아가고,

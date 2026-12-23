@@ -30,6 +30,10 @@ static func kinds() -> Dictionary:
 	return cfg()["kinds"]
 
 
+## 이 판보다 뒤에 더한 종류는 나머지를 다 놓은 다음에 놓는다(다른 볼거리의 자리가 안 바뀜).
+const MIXED_UNTIL := 14
+
+
 ## 이 월드 판에 있는 종류(나중에 더한 종류는 제 "since" 판부터).
 static func kinds_in(world: int) -> Array:
 	return kinds().keys().filter(func(k: String) -> bool: return world >= int(kinds()[k].get("since", cfg()["since_world"])))
@@ -56,20 +60,22 @@ static func compute_all(g: TerrainGen) -> Array:
 		taken.append([box.get_center(), float(gap["town"]) + box.size.length() * 0.5])
 	var land := _land_points(g)
 	# 종류를 번갈아 하나씩 놓는다(한 종류가 좋은 자리를 다 차지하지 않게)
-	var most := 0
 	var here := kinds_in(g.world_version)
-	for kind: String in here:
-		most = maxi(most, int(kinds()[kind]["count"]))
-	for n in most:
-		for kind: String in here:
-			var def: Dictionary = kinds()[kind]
-			if n >= int(def["count"]):
-				continue
-			var spot := _find_spot(g, def, land, taken, rng)
-			if spot.is_empty():
-				continue
-			out.append(_place(g, kind, def, spot, n))
-			taken.append([spot["center"], float(gap["place"]) + float(def.get("reach", 0.0))])
+	var added := func(kind: String) -> bool: return int(kinds()[kind].get("since", 0)) > MIXED_UNTIL
+	for list: Array in [here.filter(func(kind: String) -> bool: return not added.call(kind)), here.filter(added)]:
+		var most := 0
+		for kind: String in list:
+			most = maxi(most, int(kinds()[kind]["count"]))
+		for n in most:
+			for kind: String in list:
+				var def: Dictionary = kinds()[kind]
+				if n >= int(def["count"]):
+					continue
+				var spot := _find_spot(g, def, land, taken, rng)
+				if spot.is_empty():
+					continue
+				out.append(_place(g, kind, def, spot, n))
+				taken.append([spot["center"], float(gap["place"]) + float(def.get("reach", 0.0))])
 	return out
 
 

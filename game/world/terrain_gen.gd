@@ -10,8 +10,9 @@ extends RefCounted
 ## 12 = 시설 사이 빈 땅의 작은 볼거리와 길가 드럼통(v0.62~, PlaceGen).
 ## 13 = 앞바다의 작은 섬·포구·시추대, 14 = 동굴(v0.76~, CaveGen).
 ## 15 = 기후 지역(v0.87~): 북쪽 눈 지대, 동쪽이나 서쪽의 마른 땅, 나머지는 온화한 숲과 들(climate).
+## 18 = 대형 시추대(v0.90~, RigShapes).
 ## 예전 저장은 저장된 판 그대로 연다(이미 지은 기지 밑의 땅이 바뀌지 않게).
-const LATEST_WORLD := 17
+const LATEST_WORLD := 18
 ## 마른 평원에 섞이는 아직 푸른 풀밭 색
 const MEADOW_GREEN := Color("686a46")
 const ROCK_TINT := Color("595048")

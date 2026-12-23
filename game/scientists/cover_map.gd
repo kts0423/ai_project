@@ -1,6 +1,7 @@
 ## 엄폐 자리 지도: 격자 칸마다 걸을 수 있는 자리 하나를 잡고, 여덟 방향으로 무엇이 가려 주는지 재어 둔다.
 ## 시설마다 손으로 찍지 않고 실제 벽·차·모래주머니·지하 방에서 재므로, 새 시설을 더해도 고칠 것이 없다.
 ## 재는 일은 한 프레임에 CELLS_PER_FRAME칸씩 나눠 하고(끊김 방지), 결과는 계속 들고 있는다.
+## 움직이는 배 위(deck)에서는 칸을 배 기준 좌표로 적어 두고, 광선을 쏠 때와 답을 줄 때만 월드 좌표로 바꾼다.
 class_name CoverMap
 extends RefCounted
 
@@ -18,13 +19,40 @@ const MASK := Creature.LAYER_WORLD | Creature.LAYER_STRUCTURE
 
 var tree: SceneTree
 var cells: Dictionary = {}  # Vector3i -> {} (쓸 수 없음) 또는 {pos, low, high(방향 비트)}
+## 이 지도가 붙은 배(없으면 땅)
+var deck: CargoShip = null
 var _queue: Array[Vector3i] = []
 var _queued: Dictionary = {}
 var _queue_y: Dictionary = {}
 
 
-func _init(p_tree: SceneTree) -> void:
+func _init(p_tree: SceneTree, p_deck: CargoShip = null) -> void:
 	tree = p_tree
+	deck = p_deck
+
+
+func to_grid(p: Vector3) -> Vector3:
+	return p if deck == null else deck.global_transform.affine_inverse() * p
+
+
+func to_world(p: Vector3) -> Vector3:
+	return p if deck == null else deck.global_transform * p
+
+
+func _covered(space: PhysicsDirectSpaceState3D, a: Vector3, b: Vector3) -> bool:
+	return AreaHit.is_covered(space, to_world(a), to_world(b))
+
+
+## p 둘레 r칸 안의 숨을 자리들(월드 좌표).
+func spots_around(p: Vector3, r: int) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	var c := key_of(to_grid(p))
+	for dz in range(-r, r + 1):
+		for dx in range(-r, r + 1):
+			var cell: Dictionary = cells.get(Vector3i(c.x + dx, c.y, c.z + dz), {})
+			if not cell.is_empty():
+				out.append(to_world(cell["pos"]))
+	return out
 
 
 static func key_of(p: Vector3) -> Vector3i:
@@ -44,6 +72,7 @@ static func direction(i: int) -> Vector3:
 func request(center: Vector3, radius: float) -> void:
 	if cells.size() > MAX_CELLS:
 		cells.clear()
+	center = to_grid(center)
 	var c := key_of(center)
 	var n := ceili(radius / CELL)
 	var fresh: Array[Vector3i] = []
@@ -71,7 +100,7 @@ func step(space: PhysicsDirectSpaceState3D, budget := CELLS_PER_FRAME) -> void:
 	for i in n:
 		var k := _queue[i]
 		# 아직 길찾기가 준비되지 않은 칸은 적어 두지 않는다. 적으면 준비된 뒤에도 못 쓰는 칸으로 남는다.
-		if _nav_ready(Vector3((k.x + 0.5) * CELL, _queue_y[k], (k.z + 0.5) * CELL)):
+		if is_ready_at(Vector3((k.x + 0.5) * CELL, _queue_y[k], (k.z + 0.5) * CELL)):
 			cells[k] = _measure(space, k, _queue_y[k])
 		_queued.erase(k)
 		_queue_y.erase(k)
@@ -90,7 +119,9 @@ func forget(area: Rect2) -> void:
 
 
 ## want가 있는 청크의 길찾기를 물을 수 있는지(청크가 없는 시험장은 늘 참).
-func _nav_ready(want: Vector3) -> bool:
+func is_ready_at(want: Vector3) -> bool:
+	if deck != null:
+		return deck.is_nav_ready()
 	var cm := tree.get_first_node_in_group("chunk_manager") as ChunkManager
 	if cm == null:
 		return true
@@ -100,30 +131,39 @@ func _nav_ready(want: Vector3) -> bool:
 
 func _measure(space: PhysicsDirectSpaceState3D, k: Vector3i, y: float) -> Dictionary:
 	var want := Vector3((k.x + 0.5) * CELL, y, (k.z + 0.5) * CELL)
-	var on_nav: Variant = snap(want)
+	var on_nav: Variant = _snap(want, 0.9, 2.2)
 	if on_nav == null:
 		return {}
 	var p: Vector3 = on_nav
-	var floor_hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * 0.6, p + Vector3.DOWN * 1.6, MASK))
+	var floor_hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(to_world(p + Vector3.UP * 0.6), to_world(p + Vector3.DOWN * 1.6), MASK))
 	if floor_hit.is_empty():
 		return {}
-	p = floor_hit["position"]
+	p = to_grid(floor_hit["position"])
 	var low := 0
 	var high := 0
 	for i in DIRS:
 		var d := direction(i) * REACH
-		if AreaHit.is_covered(space, p + Vector3.UP * LOW, p + Vector3.UP * LOW + d):
+		if _covered(space, p + Vector3.UP * LOW, p + Vector3.UP * LOW + d):
 			low |= 1 << i
-			if AreaHit.is_covered(space, p + Vector3.UP * HIGH, p + Vector3.UP * HIGH + d * 1.15):
+			if _covered(space, p + Vector3.UP * HIGH, p + Vector3.UP * HIGH + d * 1.15):
 				high |= 1 << i
 	return {"pos": p, "low": low, "high": high} if low != 0 else {}
 
 
 ## want 바로 곁의 걸을 수 있는 자리. 없으면 null.
 func snap(want: Vector3, side := 0.9, height := 2.2) -> Variant:
+	var p: Variant = _snap(to_grid(want), side, height)
+	return null if p == null else to_world(p)
+
+
+func _snap(want: Vector3, side: float, height: float) -> Variant:
 	var cm := tree.get_first_node_in_group("chunk_manager") as ChunkManager
 	var p := Vector3.INF
-	if cm != null:
+	if deck != null:
+		if not deck.is_nav_ready():
+			return null
+		p = NavigationServer3D.map_get_closest_point(deck.nav_map, want)
+	elif cm != null:
 		var chunk := cm.chunk_at(want)
 		if chunk == null or not chunk.is_nav_synced():
 			return null
@@ -139,12 +179,16 @@ func snap(want: Vector3, side := 0.9, height := 2.2) -> Variant:
 ## opts: radius 찾는 반경, keep [가깝게, 멀게] 싸울 거리, avoid 비켜야 할 자리들, from_dir·min_deg 이 방향(threat에서 본 동료 쪽)과 벌릴 각도.
 ## 결과 {pos, peek(쏠 때 서는 자리), low(그 자리에서 일어나면 됨)}, 없으면 {}.
 func find(space: PhysicsDirectSpaceState3D, me: Vector3, threat: Vector3, opts: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
+	me = to_grid(me)
+	threat = to_grid(threat)
 	var c := key_of(me)
 	var radius := float(opts.get("radius", 15.0))
 	var n := ceili(radius / CELL)
 	var keep: Array = opts.get("keep", [8.0, 24.0])
-	var avoid: Array = opts.get("avoid", [])
+	var avoid: Array = (opts.get("avoid", []) as Array).map(to_grid)
 	var from_dir: Vector3 = opts.get("from_dir", Vector3.ZERO)
+	if deck != null:
+		from_dir = deck.global_basis.inverse() * from_dir
 	var min_deg := float(opts.get("min_deg", 0.0))
 	var best: Array = []  # [점수, 칸]
 	for dz in range(-n, n + 1):
@@ -175,25 +219,27 @@ func find(space: PhysicsDirectSpaceState3D, me: Vector3, threat: Vector3, opts: 
 	for e: Array in best.slice(0, CHECK_BEST):
 		var spot := check_spot(space, e[1], threat, int(e[2]))
 		if not spot.is_empty():
+			spot["pos"] = to_world(spot["pos"])
+			spot["peek"] = to_world(spot["peek"])
 			return spot
 	return {}
 
 
-## 이 칸이 정말 threat에게서 가려지고, 내다볼 수 있는지 광선으로 확인한다.
+## 이 칸이 정말 threat에게서 가려지고, 내다볼 수 있는지 광선으로 확인한다(좌표는 모두 칸 기준).
 func check_spot(space: PhysicsDirectSpaceState3D, cell: Dictionary, threat: Vector3, i: int) -> Dictionary:
 	var p: Vector3 = cell["pos"]
-	if not AreaHit.is_covered(space, threat, p + Vector3.UP * LOW):
+	if not _covered(space, threat, p + Vector3.UP * LOW):
 		return {}
-	if not int(cell["high"]) & (1 << i) and not AreaHit.is_covered(space, threat, p + Vector3.UP * HIGH):
+	if not int(cell["high"]) & (1 << i) and not _covered(space, threat, p + Vector3.UP * HIGH):
 		return {"pos": p, "peek": p, "low": true}
-	if not AreaHit.is_covered(space, threat, p + Vector3.UP * HIGH):
+	if not _covered(space, threat, p + Vector3.UP * HIGH):
 		return {}
 	var side := direction(i).cross(Vector3.UP)
 	for lean: float in LEANS:
 		for s: float in [1.0, -1.0]:
 			var q := p + side * s * lean
-			if AreaHit.is_covered(space, threat, q + Vector3.UP * HIGH) or AreaHit.is_covered(space, p + Vector3.UP, q + Vector3.UP + side * s * 0.3):
+			if _covered(space, threat, q + Vector3.UP * HIGH) or _covered(space, p + Vector3.UP, q + Vector3.UP + side * s * 0.3):
 				continue
-			if AreaHit.is_covered(space, q + Vector3.UP, q + Vector3.DOWN * 0.7):  # 디딜 바닥이 있음
+			if _covered(space, q + Vector3.UP, q + Vector3.DOWN * 0.7):  # 디딜 바닥이 있음
 				return {"pos": p, "peek": q, "low": false}
 	return {}

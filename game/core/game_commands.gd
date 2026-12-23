@@ -818,10 +818,12 @@ func request_take_bag(player: Node, bag: Node) -> int:
 	return got
 
 
-## 시설 사건의 잠긴 상자: 잠금을 풀기 시작한다. 경보가 울린다.
+## 시설 사건·화물선·대형 시추대의 잠긴 상자: 잠금을 풀기 시작한다. 경보가 울린다.
 func request_unlock_crate(player: Node, crate: Node) -> bool:
 	if not _alive(player) or not is_instance_valid(crate) or not crate is LockedCrate or not crate.is_locked() or not _in_reach(player, crate):
 		return false
+	if crate.keeper != null:
+		return crate.keeper.start_unlock()
 	var ev := SiteEvents.find(get_tree())
 	return ev != null and ev.start_unlock()
 

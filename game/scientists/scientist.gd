@@ -125,7 +125,7 @@ func activate(p_type: String, p_post: Dictionary, p_squad: ScientistSquad, seed_
 	max_health = float(cfg["health"])
 	health = max_health
 	mag = int(gun["magazine"])
-	global_position = post["pos"]
+	global_position = post.get("spawn", post["pos"])
 	rotation.y = float(post.get("yaw", 0.0))
 	velocity = Vector3.ZERO
 	awareness = 0.0
@@ -148,6 +148,7 @@ func activate(p_type: String, p_post: Dictionary, p_squad: ScientistSquad, seed_
 	_drop_ragdoll()
 	_clear_arrows()
 	nav.reset()
+	nav.deck = p_squad.cover.deck
 	_ensure_model()
 	_set_enabled(true)
 	_set_state(State.POST)
@@ -162,6 +163,33 @@ func deactivate() -> void:
 	nav.reset()
 	state = State.INACTIVE
 	_set_enabled(false)
+
+
+## 배와 함께: 외워 둔 자리들도 배를 따라간다.
+func carry(d: Transform3D) -> void:
+	super(d)
+	var turn := d.basis.get_euler().y
+	_goal = d * _goal
+	_suspect_pos = d * _suspect_pos
+	_aim_at = d * _aim_at
+	_look_yaw += turn
+	if _side_to != Vector3.INF:
+		_side_to = d * _side_to
+	if _search_point != null:
+		_search_point = d * (_search_point as Vector3)
+	_avoid = _avoid.map(func(p: Vector3) -> Vector3: return d * p)
+	if not spot.is_empty():
+		spot["pos"] = d * (spot["pos"] as Vector3)
+		if spot.has("peek"):
+			spot["peek"] = d * (spot["peek"] as Vector3)
+	post["pos"] = d * (post["pos"] as Vector3)
+	post["yaw"] = float(post["yaw"]) + turn
+	post["patrol"] = (post["patrol"] as Array).map(func(p: Vector3) -> Vector3: return d * p)
+
+
+## 배 위에서는 물리 몸이 갑판에서 미끄러지므로 쓰러지는 동작으로 대신한다.
+func _start_ragdoll() -> bool:
+	return false if nav.deck != null else super()
 
 
 func is_active() -> bool:
@@ -299,6 +327,14 @@ func engage() -> void:
 	_avoid.clear()
 	_set_act(Act.NONE, _rng.randf_range(0.15, 0.5))
 	squad.cover.request(global_position, 15.0)
+
+
+## 지원 병력: 나온 방에 숨지 않고 먼저 맡은 자리까지 달려 나간다.
+func rush_out() -> void:
+	engage()
+	spot = {"pos": post["pos"], "open": true}
+	_path_checked = true
+	_set_act(Act.MOVE)
 
 
 ## 동료의 무전: sec 뒤에 알아듣고 함께 싸운다.

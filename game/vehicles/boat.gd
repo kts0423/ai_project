@@ -14,6 +14,7 @@ var _swim_at := Vector3.INF
 var _splash_left := 0.0
 var _edge_told := false
 var _paddle := 0.0
+var _push := 0.0  # 노에 실은 힘(부드럽게 바뀐다)
 
 
 func _make_drive() -> VehicleDrive:
@@ -307,7 +308,8 @@ func _row(delta: float) -> void:
 	var push := maxf(absf(drive.throttle), absf(drive.steer) * 0.8) if can_run() else 0.0
 	var before := _paddle
 	_paddle += delta * push * 2.6
-	view.pose_paddle(_paddle, push)
+	_push = move_toward(_push, push, delta * 4.0)
+	view.pose_paddle(_paddle, _push)
 	if floori(before / PI) != floori(_paddle / PI) and push > 0.1:
 		Sfx.play("row", global_position + Vector3.UP * 0.4)
 

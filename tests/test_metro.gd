@@ -56,6 +56,18 @@ func _wait_nav() -> void:
 			return
 
 
+## 길찾기 맵이 합쳐질 때까지 되풀이해 물어 goal 가까이 닿는 길(20초 안에 없으면 마지막 결과).
+func _path_to(from: Vector3, goal: Vector3, near: float) -> PackedVector3Array:
+	var path := PackedVector3Array()
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 20000:
+		path = NavigationServer3D.map_get_path(world.get_world_3d().navigation_map, from, goal, true)
+		if path.size() > 1 and path[-1].distance_to(goal) < near:
+			break
+		await get_tree().physics_frame
+	return path
+
+
 func _walk(points: Array, tag: String) -> bool:
 	for q: Array in points:
 		var goal := _at(q[0], q[1])
@@ -207,16 +219,14 @@ func test_zombies_can_path_from_street_to_tunnel() -> void:
 	_start()
 	await _go(_at(4.0, 8.0, 0.3))
 	await _wait_nav()
-	var nav := world.get_world_3d().navigation_map
 	for goal: Vector3 in [_at(19.0, 0.0, -6.0), _at(21.4, -3.0, -6.0), _at(0.0, 10.8, -12.0), _at(40.0, 16.0, -13.0), _at(-34.0, 16.0, -13.0)]:
-		var path := NavigationServer3D.map_get_path(nav, _at(-6.4, 6.0), goal, true)
+		var path := await _path_to(_at(-6.4, 6.0), goal, 2.2)
 		assert_true(path.size() > 1 and path[-1].distance_to(goal) < 2.2, "%s까지 길 (끝 %s)" % [goal, path[-1] if path.size() > 0 else null])
 	for r: Dictionary in m.rooms:  # 옆방 하나까지
 		var from := m.line.point(r["t"])
 		var at: Vector3 = (r["xform"] as Transform3D).origin
 		cm.load_around_now(at, 1)
-		await _wait_nav()
-		var path := NavigationServer3D.map_get_path(nav, Vector3(from.x, m.line.height_at(r["t"]), from.y), at, true)
+		var path := await _path_to(Vector3(from.x, m.line.height_at(r["t"]), from.y), at, 1.2)
 		assert_true(path.size() > 1 and path[-1].distance_to(at) < 1.2, "옆방까지 길")
 		break
 

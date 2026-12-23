@@ -1,6 +1,6 @@
 extends Node3D
 ## 버려진 차량 가까이 찍기.
-## 실행: godot --path . res://tools/capture_vehicles.tscn -- --out=/경로 [--ids=a,b] [--back] [--empty] [--drive]  (--drive = 고친 차의 밖과 운전석에서 본 모습)
+## 실행: godot --path . res://tools/capture_vehicles.tscn -- --out=/경로 [--ids=a,b] [--back] [--empty] [--drive]  [--seat]  (--seat = 핸들 잡은 손, --drive = 고친 차의 밖과 운전석에서 본 모습)
 
 const KINDS := ["car_pickup", "car_truck", "army_truck", "army_pickup"]
 
@@ -11,6 +11,7 @@ func _ready() -> void:
 	var back := false
 	var empty := false
 	var drive := false
+	var seat := false
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.substr(6)
@@ -22,6 +23,8 @@ func _ready() -> void:
 			empty = true
 		elif a == "--drive":
 			drive = true
+		elif a == "--seat":
+			seat = true
 	var we := WorldEnvironment.new()
 	we.environment = Environment.new()
 	we.environment.background_mode = Environment.BG_SKY
@@ -44,6 +47,10 @@ func _ready() -> void:
 	cam.fov = 34
 	add_child(cam)
 	cam.make_current()
+	if seat:
+		await _hands(out, ids, cam)
+		get_tree().quit()
+		return
 	if drive:
 		await _drivable(out, ids, cam)
 		get_tree().quit()
@@ -87,4 +94,31 @@ func _drivable(out: String, ids: PackedStringArray, cam: Camera3D) -> void:
 				await get_tree().process_frame
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_jpg("%s/drv_%s_%s.jpg" % [out, id, shot[0]], 0.92)
+		v.free()
+
+
+## 운전석에서 본 손: 핸들을 곧게·왼쪽·끝까지 돌렸을 때, 노는 젓는 네 순간.
+func _hands(out: String, ids: PackedStringArray, cam: Camera3D) -> void:
+	for id in ids:
+		var v: Vehicle = Boat.new() if VehicleDB.is_boat(id) else Vehicle.new()
+		v.setup(id)
+		add_child(v)
+		v.parts = (v.def["parts"] as Dictionary).duplicate()
+		v.refresh_look()
+		var row := bool(v.def.get("row", false))
+		var eye: Array = v.def["eye"]
+		cam.fov = 75.0
+		cam.near = 0.05
+		cam.position = Vector3(eye[0], eye[1], eye[2])
+		cam.look_at(cam.position + Vector3(0, -0.3, 1.0))
+		v.view.show_hands(["right", "left"], {})
+		for k: float in [0.15, 1.2, 1.75, 2.6, 4.0] if row else [0.0, 0.8, -2.8]:
+			if row:
+				v.view.pose_paddle(k, 1.0)
+			else:
+				v.view.pose_steer(k)
+			for i in 4:
+				await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_jpg("%s/seat_%s_%s.jpg" % [out, id, k], 0.92)
 		v.free()

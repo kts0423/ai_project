@@ -7,7 +7,7 @@ const MASK := 1 | 2 | 16
 const BY_TIER := {"twig": "step_wood", "wood": "step_wood", "stone": "step", "metal": "step_metal", "steel": "step_metal", "machine": "step_metal"}
 ## 나무 바닥인 건물. 나머지 건물은 콘크리트로 친다.
 const WOODEN := ["house", "shed", "ruin", "farm_barn", "fire_tower", "keeper_hut", "camp_site", "boat_house", "fish_pier", "smuggler_hut", "castaway_camp"]
-const METAL := ["sea_rig", "container_yard", "tower_crane", "crash_front", "crash_tail", "shipwreck"]
+const METAL := ["sea_rig", "sea_platform", "cargo_ship", "container_yard", "tower_crane", "crash_front", "crash_tail", "shipwreck"]
 
 
 ## 발소리 id(data/sfx.json).

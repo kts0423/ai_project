@@ -15,12 +15,15 @@ const LOOKS := {
 
 var facility := ""
 var look := "smoke"
+## 시설과 상관없이 늘 피어오름(화물선 굴뚝)
+var always := false
 var puffs: CPUParticles3D
 
 
 func setup(spec: Dictionary) -> void:
 	facility = str(spec.get("facility", ""))
 	look = str(spec.get("look", "smoke"))
+	always = bool(spec.get("always", false))
 
 
 func _ready() -> void:
@@ -36,6 +39,7 @@ func refresh() -> void:
 	var running := sys != null and sys.power(facility) != FacilitySystem.POWER_OFF
 	if bool(LOOKS[look].get("idle", false)):  # 새는 가스는 정화탑이 다 돌 때까지 뿜는다
 		running = sys == null or sys.power(facility) != FacilitySystem.POWER_ON
+	running = running or always
 	if running and puffs == null:
 		puffs = _make()
 		add_child(puffs)

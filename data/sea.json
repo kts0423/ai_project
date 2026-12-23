@@ -1,0 +1,38 @@
+{
+	"_comment": "바다의 큰 것들(game/world/sea_system.gd). ship = 때맞춰 지나가는 화물선: 먼바다에서 와서 섬 둘레에 stops번 멈췄다 떠난다. 자리는 배 기준(+Z = 뱃머리, 높이는 수면에서). platform = 대형 시추대(places.json sea_platform)의 잠긴 상자. crate: unlock_sec = 잠금이 풀리는 시간, calls = 시작한 지 이만큼(초) 뒤에 지원 병력(guards의 wave 1, 2…)이 닫힌 방에서 나옴, gate = 나오는 자리.",
+	"ship": {
+		"name": "화물선 해무호",
+		"first_day": 4.0,
+		"every_days": 3.0,
+		"hours": [6.0, 13.0],
+		"speed": 6.0,
+		"accel": 0.25,
+		"stops": 3,
+		"stop_sec": 150.0,
+		"_keep_off": "깊은 물의 가장자리와 시추대·작은 섬에서 떨어지는 거리(m), 멈추는 곳이 지도 끝에서 떨어지는 거리(m)",
+		"keep_off": 150.0,
+		"inside": 200.0,
+		"stop_gap": [500.0, 1100.0],
+		"_sail_in": "들어오고 나가는 지도 가장자리까지의 거리(m)",
+		"sail_in": 1000.0,
+		"crate": {"box": "ship_cargo", "unlock_sec": 80, "noise": 85.0, "calls": [8, 42]},
+		"guards": [
+			{"type": "guard", "at": [0.6, -18.2, 4.4], "yaw": 0, "patrol": [[0.6, -18.2], [-6.2, -18.6], [-6.2, -2.0], [-1.6, -5.2]]},
+			{"type": "sidearm", "at": [5.9, 8.0, 4.4], "yaw": 90, "patrol": [[5.9, 8.0], [5.9, -1.0], [1.0, 23.4]]},
+			{"type": "guard", "at": [-0.6, 26.4, 4.4], "yaw": 0},
+			{"type": "heavy", "at": [-0.6, 3.4, 0.9], "yaw": 0, "patrol": [[-0.6, 3.4], [-0.4, 11.0]]},
+			{"type": "sidearm", "at": [4.2, -25.0, 7.6], "yaw": 90, "patrol": [[4.2, -25.0], [2.4, -21.0]]},
+			{"type": "marksman", "at": [1.6, -23.6, 10.6], "yaw": 0, "fixed": true},
+			{"type": "guard", "at": [1.4, -5.4, 4.4], "gate": [1.2, -31.6, 4.4], "wave": 1},
+			{"type": "guard", "at": [-5.9, 4.0, 4.4], "gate": [-1.2, -31.6, 4.4], "wave": 1},
+			{"type": "sidearm", "at": [5.9, -1.0, 4.4], "gate": [0.0, -30.6, 4.4], "wave": 2},
+			{"type": "heavy", "at": [2.0, -4.8, 4.4], "gate": [0.0, -31.8, 4.4], "wave": 2}
+		]
+	},
+	"platform": {
+		"again_days": 4.0,
+		"away": 120.0,
+		"near": 260.0,
+		"crate": {"box": "rig_cargo", "unlock_sec": 100, "noise": 95.0, "calls": [8, 55]}
+	}
+}

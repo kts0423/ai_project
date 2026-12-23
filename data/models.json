@@ -474,6 +474,8 @@
 			{"mesh": "props/army_crate", "pos": [0.02, 0.26, 0.01], "rot_deg": [0, 2.5, 0]}
 		]},
 		"event_cargo": {"parts": [{"mesh": "drop/supply_crate"}]},
+		"ship_cargo": {"parts": [{"mesh": "drop/supply_crate"}]},
+		"rig_cargo": {"parts": [{"mesh": "drop/supply_crate"}]},
 		"supply_drop": {"parts": [{"mesh": "drop/supply_crate"}]},
 		"chem_shelf": {"parts": [
 			{"primitive": [

@@ -4,6 +4,8 @@ extends LootContainer
 
 ## 열릴 때까지 남은 시간(초). -1 = 아직 시작하지 않음, 0 = 열림
 var unlock_left := -1.0
+## 잠금을 맡은 곳(화물선, 대형 시추대). 없으면 시설 사건(SiteEvents)의 상자
+var keeper: CrateHold
 
 
 func is_locked() -> bool:

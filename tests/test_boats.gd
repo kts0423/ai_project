@@ -184,6 +184,42 @@ func test_open_boat_lets_you_use_what_you_hold() -> void:
 
 # ---------------------------------------------------------------- 내리기
 
+func test_hands_hold_the_wheel_and_the_paddle() -> void:
+	await _arena()
+	var v := _boat("boat_motor")
+	assert_false(v.view.hand_shown("left"), "아무도 안 탔으면 손이 없음")
+	await _get_in(v)
+	await process_frames(2)
+	assert_true(v.view.hand_shown("left") and v.view.hand_shown("right"), "맨손이면 두 손으로 핸들")
+	var wheel: Array = v.def["steer_wheel"]
+	var at := Vector3(wheel[0], wheel[1], wheel[2])
+	for turn: float in [0.0, 1.0, -3.0]:
+		v.view.pose_steer(turn)
+		for side: String in ["left", "right"]:
+			var hand: MeshInstance3D = v.view._hands[side]
+			assert_true(absf(hand.position.distance_to(at) - VehicleView.RIM) < 0.002, "손이 테 위에 있음")
+			assert_true(hand.basis.z.z < 0.0, "팔꿈치는 몸 쪽")
+		assert_true(v.view._hands["left"].position.x > v.view._hands["right"].position.x, "두 손이 엇갈리지 않음")
+	player.inventory.add_item("pistol", 1)
+	player.set_equipped("pistol")
+	await process_frames(2)
+	assert_false(v.view.hand_shown("right"), "물건을 쥔 손은 핸들에서 뗌")
+	player.set_equipped("")
+	player.get_off()
+	await process_frames(2)
+	assert_false(v.view.hand_shown("left") or v.view.hand_shown("right"), "내리면 손이 사라짐")
+	var raft := _boat("raft", Vector3(20, LEVEL, 0))
+	await _get_in(raft)
+	await _hold(Vector2(0, 1), 0.5)
+	var far := 0.0
+	for i in 60:
+		raft.view.pose_paddle(i * TAU / 60.0, 1.0)
+		var eye: Array = raft.def["eye"]
+		for side: String in ["left", "right"]:
+			far = maxf(far, (raft.view._hands[side].position as Vector3).distance_to(Vector3(eye[0], eye[1], eye[2])))
+	assert_true(raft.view.hand_shown("left") and far < 1.15, "젓는 내내 노가 팔 닿는 곳에 있음: %.2f" % far)
+
+
 func test_leaving_steps_onto_a_pier_or_into_the_water() -> void:
 	await _arena([[Vector3(4, 4.4, 20), Vector3(3.6, 2.2, 0)]])  # 수면 위 1.4m 상판
 	var b := _boat("boat_motor")

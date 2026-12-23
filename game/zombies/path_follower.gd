@@ -23,6 +23,8 @@ const RETARGET_MIN := 0.3
 const RETARGET_MAX := 4.0
 
 var body: Node3D
+## 움직이는 배 위에 있으면 그 배: 길은 배의 길찾기 지도에서 배 기준 좌표로 찾고, 받은 길은 배와 함께 옮긴다(carry)
+var deck: CargoShip = null
 var target := Vector3.ZERO
 var path := PackedVector3Array()
 var index := 0
@@ -70,6 +72,15 @@ func set_target(p: Vector3) -> void:
 
 static func retarget_tolerance(distance: float) -> float:
 	return clampf(distance * RETARGET_RATIO, RETARGET_MIN, RETARGET_MAX)
+
+
+## 배와 함께 옮긴다(d = 이번 프레임에 배가 움직인 변환).
+func carry(d: Transform3D) -> void:
+	path = d * path
+	target = d * target
+	_requested_target = d * _requested_target
+	if _moved_from != Vector3.INF:
+		_moved_from = d * _moved_from
 
 
 ## 길과 요청을 버린다(풀로 돌아가거나 다시 쓸 때). 계산 중이던 결과도 받지 않는다.
@@ -160,9 +171,10 @@ func prepare() -> bool:
 	in_flight = true
 	_sent_generation = _generation
 	_requested_target = target
-	_query.map = body.get_world_3d().navigation_map
-	_query.start_position = body.global_position
-	_query.target_position = target
+	var local := Transform3D() if deck == null else deck.global_transform.affine_inverse()
+	_query.map = body.get_world_3d().navigation_map if deck == null else deck.nav_map
+	_query.start_position = local * body.global_position
+	_query.target_position = local * target
 	_query.path_search_max_polygons = SEARCH_FLOORS if absf(target.y - body.global_position.y) > FLOOR_GAP else SEARCH
 	_map_iteration = NavigationServer3D.map_get_iteration_id(_query.map)
 	return true
@@ -185,6 +197,8 @@ func apply_result() -> void:
 	if path.is_empty():
 		return
 	_reaches_target = path[-1].distance_to(_query.target_position) < TARGET_DISTANCE
+	if deck != null:
+		path = deck.global_transform * path
 	# 첫 점은 찾기 시작할 때 서 있던 자리다. 그사이 걸어온 만큼 지난 점은 건너뛴다(뒤로 돌아가지 않게).
 	var origin := body.global_position
 	while index < path.size() - 1:

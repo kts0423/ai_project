@@ -1625,6 +1625,39 @@ def write_v77():
             write("step_%s_%d" % (kind, i + 1), x, peak=float(np.max(np.abs(x))))
 
 
+def ship_horn():
+    """큰 배의 기적: 아주 낮은 음들이 천천히 차올랐다 멀리 사그라진다."""
+    d = 4.2
+    t = t_axis(d)
+    tone = np.zeros_like(t)
+    for f, a in ((73.4, 1.0), (87.3, 0.8), (110.0, 0.45)):
+        tone += a * np.tanh(saw(f, d) * 1.5)
+    env = (1 - np.exp(-t * 7)) * np.where(t < 2.5, 1.0, np.exp(-(t - 2.5) * 2.6))
+    body = normalize(fft_filter(tone, 55, 1300)) * env
+    echo = np.zeros_like(t)
+    for at, a in ((0.42, 0.3), (0.95, 0.17)):
+        k = int(SR * at)
+        echo[k:] += body[:-k] * a
+    return (body + fft_filter(echo, 55, 600) + normalize(fft_filter(noise(d), 200, 1500)) * env * 0.04) * env_ar(d, 0.02, 0.4)
+
+
+def ship_engine():
+    """배 엔진(반복): 천천히 쿵쿵거리는 큰 디젤과 물을 미는 소리."""
+    d = 2.4
+    t = t_axis(d)
+    out = np.zeros_like(t)
+    for k, a in ((1, 0.7), (2, 1.0), (3, 0.5), (4, 0.45), (6, 0.25), (9, 0.12)):
+        out += a * np.sin(2 * np.pi * 25 * k * t + k * 0.9) * (1.0 + 0.25 * np.sin(2 * np.pi * 5 * t + k))
+    knock = (0.5 + 0.5 * np.sin(2 * np.pi * 10 * t)) ** 4
+    clank = normalize(fft_filter(noise(d), 300, 1400)) * knock
+    wash = normalize(fft_filter(noise(d), 90, 500))
+    return make_loop(np.tanh(normalize(out) * 1.4) * 0.8 + clank * 0.22 + wash * 0.2)
+
+
+V90_SOUNDS = {"ship_horn": ship_horn}
+V90_LOOPS = {"ship_engine": ship_engine}
+
+
 def main():
     if "--v77" in sys.argv:  # 장소 소리만 다시 만든다
         write_v77()
@@ -1690,6 +1723,10 @@ def main():
         write(name, fn(), peak=0.6, loop=True)
     for name, fn in V89_SOUNDS.items():
         write(name, fn())
+    for name, fn in V90_SOUNDS.items():
+        write(name, fn())
+    for name, fn in V90_LOOPS.items():
+        write(name, fn(), peak=0.6, loop=True)
     write_v77()
     total = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT) if f.endswith(".wav"))
     print("wrote %d sounds, %.1f KB" % (len(SOUNDS) + len(LOOPS) + len(WEAPON_SOUNDS) + len(WEAPON2_SOUNDS) + len(SPECIAL_SOUNDS), total / 1024))

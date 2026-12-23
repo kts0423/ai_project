@@ -334,16 +334,21 @@ func _on_resource_felled(r: ResourceNode, dir: Vector3) -> void:
 	FallingTree.spawn(self, ResourceNode.cut_meshes(r.kind, _variant_of[r.node_id])["top"], at, base.basis, dir)
 
 
-## 건물: 충돌 상자, 재질별로 합친 메시 하나, 파밍 상자.
 func _build_building(b: Dictionary, states: Dictionary) -> void:
 	var bnode := Node3D.new()
 	bnode.name = "Building_%s" % b["type"] if buildings.is_empty() else "Building_%s_%d" % [b["type"], buildings.size()]
-	bnode.transform = b["xform"]
-	bnode.set_meta("building_type", b["type"])
 	add_child(bnode)
 	buildings.append(bnode)
 	if building == null:
 		building = bnode
+	containers.append_array(raise_building(bnode, b, states))
+
+
+## 건물 하나를 bnode에 채운다: 충돌 상자, 재질별로 합친 메시 하나, 파밍 상자, 장치. 놓은 파밍 상자들을 돌려준다(화물선도 같이 씀).
+static func raise_building(bnode: Node3D, b: Dictionary, states: Dictionary) -> Array[LootContainer]:
+	var boxes: Array[LootContainer] = []
+	bnode.transform = b["xform"]
+	bnode.set_meta("building_type", b["type"])
 	var body := StaticBody3D.new()
 	body.name = "Body"
 	body.collision_layer = 1
@@ -391,9 +396,10 @@ func _build_building(b: Dictionary, states: Dictionary) -> void:
 		if states.has(lc.node_id):
 			lc.preset_state(states[lc.node_id])
 		bnode.add_child(lc)
-		containers.append(lc)
+		boxes.append(lc)
 	for n: Dictionary in b.get("nodes", []):  # 큰 시설: 고정 사다리·발전기·셔터·경고등·지하 조명
 		bnode.add_child(FacilityNodes.make(n))
+	return boxes
 
 
 ## 건물 데이터의 재질별 면을 메시 하나로(먼 풍경의 이정표도 같이 씀).

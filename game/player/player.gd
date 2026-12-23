@@ -479,6 +479,7 @@ func on_boarded(car: Vehicle) -> void:
 func on_left_vehicle(at: Vector3, speed: Vector3) -> void:
 	if driving != null and is_instance_valid(driving):
 		interact_ray.remove_exception(driving)
+		driving.view.show_hands([], {})
 	driving = null
 	fishing.stop(self)
 	camera.h_offset = 0.0
@@ -493,6 +494,17 @@ func on_left_vehicle(at: Vector3, speed: Vector3) -> void:
 ## 문이 닫힌 차 안인가(손에 든 것을 쓸 수 없고 비를 맞지 않음). 배는 아니다.
 func in_cab() -> bool:
 	return driving != null and driving.is_closed()
+
+
+## 핸들이나 노를 잡고 있는 손. 배에서 물건을 들면 그 물건을 쥐지 않은 손만 핸들에 남는다.
+func steering_hands() -> Array[String]:
+	var out: Array[String] = []
+	if driving == null or stats.dead:
+		return out
+	for side: String in ["right", "left"]:
+		if in_cab() or equipped_id.is_empty() or (not driving.def.get("row", false) and not ModelLibrary.held_hands(equipped_id).has(side)):
+			out.append(side)
+	return out
 
 
 ## 말·차·열차 가운데 무엇이든 타고 있는가.
@@ -649,6 +661,8 @@ func _update_view_bob(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	view_model.visible = not stats.dead and not water.swimming and not is_scoped() and not in_cab() and ((mount == null and driving == null) or not equipped_id.is_empty())  # 맨손으로 말이나 배를 타면 주먹을 들지 않는다
+	if driving != null:
+		driving.view.show_hands(steering_hands(), gear.look())
 	view_model.set_aim(aiming.amount)
 	view_model.set_reload(1.0 - reload_left / _reload_time if is_reloading() else -1.0)
 	if view_model.bow != null:

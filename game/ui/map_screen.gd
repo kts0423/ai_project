@@ -164,10 +164,10 @@ func refresh() -> void:
 	view.queue_redraw()
 
 
-## 잠깐 있다 사라지는 것들의 지도 표시: 시설 사건, 보급품, 쓰러진 자리의 가방.
+## 잠깐 있다 사라지는 것들의 지도 표시: 시설 사건, 보급품, 쓰러진 자리의 가방, 화물선.
 static func event_markers(tree: SceneTree) -> Array:
 	var out: Array = []
-	for n: Node in [SiteEvents.find(tree), AirDrops.find(tree), DeathBags.find(tree)]:
+	for n: Node in [SiteEvents.find(tree), AirDrops.find(tree), DeathBags.find(tree), SeaSystem.find(tree)]:
 		if n != null:
 			out.append_array(n.map_markers())
 	return out
@@ -176,7 +176,7 @@ static func event_markers(tree: SceneTree) -> Array:
 ## 같은 것들의 나침반 표시.
 static func event_marks(tree: SceneTree, from: Vector2) -> Array:
 	var out: Array = []
-	for n: Node in [SiteEvents.find(tree), AirDrops.find(tree), DeathBags.find(tree)]:
+	for n: Node in [SiteEvents.find(tree), AirDrops.find(tree), DeathBags.find(tree), SeaSystem.find(tree)]:
 		if n != null:
 			out.append_array(n.compass_marks(from))
 	return out

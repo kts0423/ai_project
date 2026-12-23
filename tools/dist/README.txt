@@ -1,4 +1,4 @@
-﻿ZSGame v0.89.0 (Windows 64비트)
+﻿ZSGame v0.90.0 (Windows 64비트)
 
 English: Settings → "Language (언어)" → English. "Auto" follows the Windows language
 (Korean if Windows is Korean, otherwise English).
@@ -7,6 +7,11 @@ English: Settings → "Language (언어)" → English. "Auto" follows the Window
 - run_perf_test.bat을 두 번 누르면 게임이 스스로 여러 곳을 돌며 프레임을 잽니다(약 8분).
   충전기를 꽂고, 끝날 때까지 마우스와 키보드를 만지지 마세요. 그만두려면 Esc.
 - 결과는 같은 폴더의 ZSGame_perf.txt에 쌓입니다. 게임의 저장과 설정은 바뀌지 않습니다.
+
+[v0.90.0에서 바뀐 것]
+- 넷째 날부터 사흘마다 낮에 화물선이 섬 둘레를 지나갑니다. 무전으로 알려 주고 지도에 표시되며, 앞바다 세 곳에 잠시 멈춥니다. 달리는 배에도 뒤쪽 경사로나 옆 사다리로 오를 수 있습니다.
+- 새 게임의 먼바다에 세 층짜리 대형 시추대가 생깁니다(예전 저장은 그대로 열립니다). 봉인된 상자를 열기 시작하면 지원 병력이 나오니 버텨야 합니다.
+- 차와 모터보트를 몰 때 핸들을 잡은 손이, 뗏목을 저을 때 노를 잡은 손이 보입니다.
 
 [v0.89.0에서 바뀐 것]
 - 새 게임의 섬에 화학 공장과 오염 지대가 생깁니다(예전 저장은 그대로 열립니다). 독한 공기 속에서는 방독면과 필터가 필요하고, 중독되면 해독제로 고칩니다. 정문 안쪽 제독소에 방독면 하나가 늘 있습니다.

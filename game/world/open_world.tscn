@@ -26,6 +26,7 @@
 [ext_resource type="Script" path="res://game/world/flotsam_system.gd" id="24_flotsam"]
 [ext_resource type="Script" path="res://game/progress/outpost_system.gd" id="25_outposts"]
 [ext_resource type="Script" path="res://game/world/restock.gd" id="26_restock"]
+[ext_resource type="Script" path="res://game/world/sea_system.gd" id="30_sea"]
 [ext_resource type="Script" path="res://game/world/site_events.gd" id="27_events"]
 [ext_resource type="Script" path="res://game/world/air_drops.gd" id="28_drops"]
 [ext_resource type="Script" path="res://game/progress/death_bags.gd" id="29_bags"]
@@ -92,6 +93,9 @@ script = ExtResource("26_restock")
 
 [node name="SiteEvents" type="Node3D" parent="."]
 script = ExtResource("27_events")
+
+[node name="SeaSystem" type="Node3D" parent="."]
+script = ExtResource("30_sea")
 
 [node name="AirDrops" type="Node3D" parent="."]
 script = ExtResource("28_drops")

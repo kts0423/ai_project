@@ -187,12 +187,8 @@ func begin_search() -> void:
 	var guess := last_seen + Vector3(last_vel.x, 0, last_vel.z).limit_length(4.0) * 1.5
 	search_points = [last_seen]
 	var found: Array = []
-	var c := CoverMap.key_of(last_seen)
-	for dz in range(-10, 11):
-		for dx in range(-10, 11):
-			var cell: Dictionary = cover.cells.get(Vector3i(c.x + dx, c.y, c.z + dz), {})
-			if not cell.is_empty():
-				found.append([(cell["pos"] as Vector3).distance_to(guess) + _rng.randf() * 3.0, cell["pos"]])
+	for p in cover.spots_around(last_seen, 10):
+		found.append([p.distance_to(guess) + _rng.randf() * 3.0, p])
 	found.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	for e: Array in found:
 		var p: Vector3 = e[1]
@@ -214,6 +210,13 @@ func begin_search() -> void:
 ## 아직 어딘가를 뒤지러 가는 사람이 있는가
 func still_searching() -> bool:
 	return alive().any(func(m: Scientist) -> bool: return m.is_searching_somewhere())
+
+
+## 배와 함께 옮긴다(d = 이번 프레임에 배가 움직인 변환).
+func carry(d: Transform3D) -> void:
+	last_seen = d * last_seen
+	for i in search_points.size():
+		search_points[i] = d * search_points[i]
 
 
 ## 다음에 뒤질 곳(가까운 것). 남은 곳이 없으면 null.

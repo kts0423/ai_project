@@ -270,6 +270,13 @@ func _drop_ragdoll() -> void:
 
 # ---------------------------------------------------------------- 움직임
 
+## 움직이는 배 위에 서 있는 동안 배와 함께 옮긴다(d = 이번 프레임에 배가 움직인 변환).
+func carry(d: Transform3D) -> void:
+	global_transform = d * global_transform
+	velocity = d.basis * velocity
+	nav.carry(d)
+
+
 func face(point: Vector3) -> void:
 	var d := point - global_position
 	d.y = 0.0

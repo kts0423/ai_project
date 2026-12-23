@@ -257,9 +257,13 @@ func test_free_waits_for_frames_without_finishing_work() -> void:
 	cm._physics_process(0.016)
 	assert_true(cm.chunks.has(c2), "이 프레임에 청크를 붙임")
 	assert_true(is_instance_valid(ch), "일한 프레임에는 안 지움")
-	cm._physics_process(0.016)  # 지면 충돌
-	cm._physics_process(0.016)  # 길찾기 굽기 시작
-	assert_true(is_instance_valid(ch), "마무리 단계 동안에도 안 지움")
+	var c2_node: TerrainChunk = cm.chunks[c2]
+	var steps := 0
+	while steps < 20 and (c2_node.has_pending_buildings() or c2_node.has_pending_collision() or c2_node.has_pending_bake()):
+		cm._physics_process(0.016)  # 나머지 건물 → 지면 충돌 → 길찾기 굽기 시작
+		steps += 1
+		assert_true(is_instance_valid(ch), "마무리 단계 동안에도 안 지움")
+	assert_true(steps >= 2 and steps < 20, "마무리가 여러 프레임에 나뉘어 끝남: %d" % steps)
 	cm._physics_process(0.016)
 	assert_false(is_instance_valid(ch), "한가한 프레임에 지움")
 	p.queue_free()

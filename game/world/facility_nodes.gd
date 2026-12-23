@@ -12,6 +12,9 @@ static func make(spec: Dictionary) -> Node3D:
 		"shutter":
 			n = FacilityShutter.new()
 			(n as FacilityShutter).setup(spec)
+		"crew_shutter":
+			n = CrewShutter.new()
+			(n as CrewShutter).setup(spec)
 		"generator":
 			n = FacilityGenerator.new()
 			(n as FacilityGenerator).setup(spec)

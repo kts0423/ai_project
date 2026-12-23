@@ -964,7 +964,7 @@ func do_bench3() -> void:
 		await interact_with(q)
 	await wait(6)
 	await shot("bench3_row")
-	await pick_row(hud._research_list, func(j: int) -> bool: return j == 0)
+	await pick_tech(CraftPanel.GROW_BENCH)
 	await wait(6)
 	await act("toggle_crafting")
 

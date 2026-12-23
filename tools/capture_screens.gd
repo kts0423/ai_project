@@ -1,5 +1,5 @@
 ## 처음 켜는 순서대로 모든 화면을 찍는다(개발용, 게임에 포함 안 됨). 저장(user://saves)이 있으면 그 월드에서 찍는다.
-## 실행: godot --path . --resolution 1280x720 res://tools/capture_screens.tscn -- --out=/경로 [--lang=en] [--only=menu,hud,…]
+## 실행: godot --path . --resolution 1280x720 res://tools/capture_screens.tscn -- --out=/경로 [--lang=en] [--only=menu,hud,…] [--scale=1.3]
 extends Node
 
 var out_dir := "user://captures"
@@ -10,6 +10,9 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):
 			out_dir = arg.substr(6)
+		elif arg.begins_with("--scale="):
+			Settings.values["ui_scale"] = float(arg.substr(8))
+			Settings.apply()
 		elif arg.begins_with("--only="):
 			only = arg.substr(7).split(",")
 	DirAccess.make_dir_recursive_absolute(out_dir)
@@ -100,9 +103,26 @@ func _game() -> void:
 	hud._refresh_inv_detail()
 	await _wait(0.4)
 	await _shot("12_inventory")
+	hud._inv_list.select(p.inventory.first_slot_of("wood"))
+	hud._ask_split()
+	await _wait(0.4)
+	await _shot("12_split")
 	hud.set_crafting_open(true)
+	hud._craft_panel.set_times(3)
 	await _wait(0.4)
 	await _shot("13_crafting")
+	hud._craft_panel.search.text = "ㅊ"
+	hud._craft_panel._refilter()
+	await _wait(0.4)
+	await _shot("13_search")
+	hud.set_crafting_open(false)
+	Settings.values["captions"] = true
+	for c: Array in [["groan", Vector3(9, 0, 0)], ["wolf_howl", Vector3(-40, 0, -30)], ["rifle_shot", Vector3(0, 0, 60)], ["raid_horn", null]]:
+		Sfx.say(c[0], p.global_position + p.global_basis * (c[1] as Vector3) if c[1] != null else null)
+	hud.show_notification(L.t("저장했습니다"))
+	await _wait(0.4)
+	await _shot("19_captions")
+	Settings.values["captions"] = false
 	hud.set_map_open(true)
 	for i in 40:
 		if hud.map_screen.view.is_drawn():
@@ -125,6 +145,15 @@ func _game() -> void:
 			hud.open_machine(piece)
 			await _wait(0.4)
 			await _shot("17_research")
+			var known: Dictionary = p.tech.unlocked.duplicate()
+			p.tech.start_new()
+			for t: String in ["fire", "weapon_craft", "mining", "metalwork"]:
+				p.tech.unlock(t)
+			hud._refresh_crafting()
+			hud._research_list.select("deep_mining")
+			await _wait(0.4)
+			await _shot("17_tree")
+			p.tech.unlocked = known
 			hud.set_crafting_open(false)
 			continue
 		var kind := "15_storage" if StorageNet.is_store(fs.sim.get_machine(piece.piece_id)) else "16_machine"

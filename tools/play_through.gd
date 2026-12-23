@@ -409,6 +409,17 @@ func pick_row(list: ItemList, want: Variant) -> bool:
 	return false
 
 
+## 기술 나무에서 이 연구를 두 번 누른다.
+func pick_tech(id: String) -> bool:
+	var b: Button = hud._research_list.button_of(id)
+	if b == null:
+		return false
+	hud._research_list.show_node(id)
+	await wait(2)
+	await click_at(b.get_global_rect().get_center(), true)
+	return true
+
+
 # ---------------------------------------------------------------- 보고 걷기
 
 ## 한 번에 이 점을 바라보게 마우스를 움직인다.
@@ -914,7 +925,7 @@ func research(id: String) -> bool:
 	if not skip.has("research_shot"):
 		skip["research_shot"] = true
 		await shot("research")
-	await pick_row(hud._research_list, id)
+	await pick_tech(id)
 	await wait(5)
 	await act("toggle_crafting")
 	if not p.tech.unlocked.has(id):
@@ -1306,7 +1317,7 @@ func do_bench2() -> void:
 			return
 	await wait(6)
 	await shot("bench_row")
-	await pick_row(hud._research_list, func(j: int) -> bool: return j == 0)
+	await pick_tech(CraftPanel.GROW_BENCH)
 	await wait(6)
 	await act("toggle_crafting")
 

@@ -5,6 +5,8 @@ extends PanelContainer
 
 ## kind: take, put(item, half), put_all, put_away, unload(차 짐칸), tidy, sort_bag, group(item = 갈래)
 signal requested(kind: String, item: String, half: bool)
+## Shift+클릭: 몇 개를 옮길지 묻는다(kind = take, put)
+signal amount_asked(kind: String, item: String)
 
 const CELL := 62
 const COLUMNS := 6
@@ -124,7 +126,9 @@ func _side(parent: Node, label: Label, list: ItemList, kind: String) -> void:
 	list.item_activated.connect(func(i: int) -> void: _move(list, kind, i, false))
 	list.item_clicked.connect(func(i: int, _at: Vector2, button: int) -> void:
 		if button == MOUSE_BUTTON_RIGHT:
-			_move(list, kind, i, true))
+			_move(list, kind, i, true)
+		elif button == MOUSE_BUTTON_LEFT and Input.is_key_pressed(KEY_SHIFT):
+			amount_asked.emit(kind, str(list.get_item_metadata(i))))
 	list.item_selected.connect(func(_i: int) -> void:
 		(bag_list if list == store_list else store_list).deselect_all()
 		_show_detail())
@@ -209,7 +213,7 @@ func refresh() -> void:
 	buttons["put_away"].tooltip_text = L.t("가방의 물건을 둘레 보관함 %d곳의 제자리로") % _stores.size()
 	buttons["tidy"].tooltip_text = L.t("흩어진 물건을 갈래를 맡은 보관함이나 가장 많이 든 곳으로 모으기")
 	buttons["around"].tooltip_text = L.t("둘레 %dm 안 보관함의 물건을 한꺼번에 보고 꺼내기") % int(StorageNet.RADIUS)
-	_hint.text = L.t("더블클릭/Enter: 모두 옮기기 · 우클릭: 절반 · %s/Esc: 닫기") % InputSetup.first_key("interact")
+	_hint.text = L.t("더블클릭/Enter: 모두 옮기기 · 우클릭: 절반 · Shift+클릭: 개수 고르기 · %s/Esc: 닫기") % InputSetup.first_key("interact")
 	_fill_store()
 	_fill_bag()
 	_show_detail()

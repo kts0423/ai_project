@@ -22,7 +22,7 @@ func _build(heading: String, body: String, choices: Array) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	z_index = 50
-	var center := CenterContainer.new()
+	var center := FitBox.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 	var panel := PanelContainer.new()

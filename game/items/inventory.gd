@@ -205,6 +205,35 @@ func move_slot(from: int, to: int) -> bool:
 	return true
 
 
+## from 칸의 묶음에서 qty개를 떼어 to 칸(빈칸이나 같은 물건)에 놓는다. to가 -1이면 빈칸을 찾는다(가방 칸 먼저, 없으면 빠른 칸).
+## 놓은 칸 번호, 못 했으면 -1.
+func split_slot(from: int, qty: int, to := -1) -> int:
+	var a: Variant = get_slot(from)
+	if a == null or qty <= 0 or qty >= int(a["count"]) or a.has("dur"):
+		return -1
+	if to < 0:
+		for k in slot_count:
+			var i := (k + reserved) % slot_count
+			if slots[i] == null:
+				to = i
+				break
+	if to < 0 or to >= slot_count or to == from:
+		return -1
+	var b: Variant = slots[to]
+	if b == null:
+		slots[to] = {"id": a["id"], "count": qty}
+	elif b["id"] == a["id"]:
+		qty = mini(qty, int(_db.get_max_stack(a["id"])) - int(b["count"]))
+		if qty <= 0:
+			return -1
+		b["count"] += qty
+	else:
+		return -1
+	a["count"] -= qty
+	changed.emit()
+	return to
+
+
 ## 빠른 칸(앞 from칸) 뒤를 정리한다: 나뉜 묶음을 합치고 갈래(ItemGroups)·이름 순서로 앞에서부터 채운다.
 ## 같은 무기·도구끼리의 앞뒤는 그대로 두어 들고 있던 것이 바뀌지 않는다.
 func sort_bag(from := 0) -> void:

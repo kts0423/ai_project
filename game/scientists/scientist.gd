@@ -1084,6 +1084,8 @@ func _footsteps(delta: float, speed: float) -> void:
 	if _step_dist >= STRIDE:
 		_step_dist = 0.0
 		Sfx.play("step", global_position, 2.0 if speed > 2.6 else -3.0)
+		if speed > 2.6:
+			Sfx.say("guard_run", global_position)
 
 
 # ---------------------------------------------------------------- 저장

@@ -26,7 +26,7 @@ func _ready() -> void:
 	_root.add_child(dim)
 	var frame := PanelContainer.new()
 	frame.add_theme_stylebox_override("panel", UiTheme.box(Color(UiTheme.PANEL, 0.72), 4, Vector2(48, 32), UiTheme.EDGE, 1))
-	var center := CenterContainer.new()
+	var center := FitBox.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(center)
 	var box := VBoxContainer.new()

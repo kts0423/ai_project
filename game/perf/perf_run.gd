@@ -121,7 +121,7 @@ static func _pipelines() -> int:
 func _run() -> void:
 	Settings.use_scratch_file()
 	if not windowed:
-		Settings.values["fullscreen"] = true
+		Settings.values["window_mode"] = "borderless"
 	Settings.values["vsync"] = false
 	Settings.values["max_fps"] = cap
 	Settings.apply()

@@ -6,8 +6,12 @@
 ## 음량 버스: Master > SFX(효과음) / Ambient(환경음) / UI.
 extends Node
 
+## 자막이 있는 소리가 들렸다(pos = 난 곳, 없으면 null)
+signal heard(id: String, pos: Variant)
+
 const PATH := "res://data/sfx.json"
 const DIR := "res://assets/sfx/"
+const SAY_RANGE := 30.0  # 제 소리가 따로 없는 자막이 들리는 거리(m)
 const BUSES := ["SFX", "Ambient", "UI"]
 const SETTINGS_KEYS := {"Master": "master", "SFX": "sfx", "Ambient": "ambient", "UI": "ui"}
 
@@ -144,7 +148,21 @@ func play(id: String, pos: Vector3, volume_offset := 0.0) -> AudioStreamPlayer3D
 	p.global_position = pos
 	p.play()
 	_count(id, play_count)
+	say(id, pos)
 	return p
+
+
+## 자막으로 알린다. 소리 id 대신 captions에만 있는 이름(bash 등)도 쓸 수 있다: 같은 효과음이 뜻이 다른 곳에 쓰일 때.
+func say(id: String, pos: Variant = null) -> void:
+	if not cfg.get("captions", {}).has(id):
+		return
+	var lp: Variant = listener_position()
+	if pos == null or lp == null or (lp as Vector3).distance_to(pos) <= float(sound_cfg(id).get("max_distance", SAY_RANGE)):
+		heard.emit(id, pos)
+
+
+func caption(id: String) -> String:
+	return L.t(str(cfg.get("captions", {}).get(id, "")))
 
 
 ## 쉬는 플레이어를 고르고, 모두 쓰는 중이면 가장 오래된 것을 빼앗는다.
@@ -178,6 +196,7 @@ func play_ui(id: String, volume_offset := 0.0) -> AudioStreamPlayer:
 	u.pitch_scale = 1.0 + _rng.randf_range(-1.0, 1.0) * float(c.get("pitch_var", 0.0))
 	u.play()
 	_count(id, play_count)
+	say(id)
 	return u
 
 

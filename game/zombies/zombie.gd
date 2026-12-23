@@ -917,6 +917,7 @@ func _update_bash() -> bool:
 		var dmg := float(cfg["damage"]) * float(cfg.get("structure_damage_multiplier", 1.0))
 		EventBus.zombie_bash_noise.emit(global_position, BASH_NOISE, last_known_pos, self)
 		Sfx.play(Sfx.hit_sound_for_tier(bash_target.tier), bash_target.global_position + Vector3.UP)
+		Sfx.say("bash", bash_target.global_position + Vector3.UP)
 		Fx.burst(BASH_FX.get(bash_target.tier, "chips_wood"), global_position.lerp(bash_target.global_position, 0.6) + Vector3.UP)
 		attack_anim = 1.0
 		bash_target.apply_damage(dmg, global_position + Vector3.UP)

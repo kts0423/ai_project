@@ -173,7 +173,7 @@ func test_mouse_side_button_can_be_a_key() -> void:
 
 # ---------------------------------------------------------------- 제작·가방
 
-func test_craft_window_filters_and_makes_five() -> void:
+func test_craft_window_filters_and_makes_many() -> void:
 	player.inventory.add_item("cloth", 20)
 	hud.set_crafting_open(true)
 	var cp: CraftPanel = hud._craft_panel
@@ -184,7 +184,8 @@ func test_craft_window_filters_and_makes_five() -> void:
 	cp.recipes.select(range(cp.recipes.item_count).filter(func(i: int) -> bool: return cp.recipes.get_item_metadata(i) == "bandage")[0])
 	cp.show_detail()
 	var cloth := player.inventory.count_item("cloth")
-	assert_true(_press_button(cp, "5번 만들기"))
+	cp.set_times(5)
+	assert_true(_press_button(cp, "만들기 ×5"))
 	var made := player.inventory.count_item("bandage") - before
 	assert_true(made >= 5 and player.inventory.count_item("cloth") < cloth, "붕대 %d" % made)
 	hud.set_crafting_open(false)

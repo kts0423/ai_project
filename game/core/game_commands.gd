@@ -813,6 +813,16 @@ func request_move_slot(player: Node, from: int, to: int) -> bool:
 	return _alive(player) and player.inventory.move_slot(from, to)
 
 
+## 묶음에서 qty개를 떼어 다른 칸에 놓는다(to = -1이면 빈칸). 놓은 칸 번호, 못 했으면 -1.
+func request_split_slot(player: Node, from: int, qty: int, to := -1) -> int:
+	if not _alive(player):
+		return -1
+	var at: int = player.inventory.split_slot(from, qty, to)
+	if at < 0 and to < 0:
+		EventBus.notification.emit(L.t("나누어 놓을 빈칸이 없습니다"))
+	return at
+
+
 ## 수리 도구: 손에 든 무기·도구의 내구도를 최대치의 ratio만큼 되살린다. 든 것이 멀쩡하면 입은 것 가운데 가장 닳은 것을 고친다.
 func _use_repair_kit(player: Node, slot: int, ratio: float) -> String:
 	var eq: String = player.equipped_id
@@ -899,9 +909,13 @@ func request_craft(player: Node, recipe_id: String, times := 1) -> bool:
 		EventBus.notification.emit(L.t("재료가 부족합니다"))
 		return false
 	var made := 0
+	# 많이 만들 때 하나마다 화면을 새로 쓰지 않게, 바뀜 신호는 끝난 뒤 한 번만
+	player.inventory.set_block_signals(true)
 	while made < times and CraftingDB.craft(player.inventory, recipe_id):
 		made += 1
 		EventBus.item_crafted.emit(recipe_id)
+	player.inventory.set_block_signals(false)
+	player.inventory.changed.emit()
 	if made == 0:
 		EventBus.notification.emit(L.t("인벤토리 공간이 부족합니다"))
 		return false

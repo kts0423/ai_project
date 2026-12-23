@@ -340,6 +340,7 @@ func call_out(id: String) -> AudioStreamPlayer3D:
 	v.global_position = (ear as Vector3) + Vector3(sin(a), float(s.get("up", 0.1)), cos(a)) * lerpf(6.0, 25.0, far)
 	v.play()
 	Sfx.note_played(id)
+	Sfx.say(id, v.global_position)
 	return v
 
 

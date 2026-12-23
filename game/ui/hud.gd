@@ -9,6 +9,16 @@ const NOTIFY_SECONDS_PER_CHAR := 0.05
 const BRAKE_NOTICE_SEC := 3.0  # 열차가 역에 서려면 제동해야 할 때를 이만큼 먼저 알린다
 const MACHINE_WIDTH := 600.0
 const NOTIFY_WIDTH := 360.0
+## 창들의 자리(화면 가운데에서). 1280×720보다 좁게 보이면(글자를 크게 했을 때) _fit_panels가 줄이고 옮긴다.
+const CRAFT_RECT := Rect2(-460, -280, 880, 560)  # 오른쪽 끝은 생존 수치(오른쪽 아래)와 겹치지 않게
+const TREE_RECT := Rect2(-628, -346, 1256, 692)
+const MAP_RECT := Rect2(-306, -352, 612, 704)
+const BAG_RECT := Rect2(-240, -258, 480, 516)
+const GEAR_RECT := Rect2(-602, -258, 352, 516)
+const SHOP_RECT := Rect2(-400, -270, 760, 540)
+const SETTLER_RECT := Rect2(-320, -270, 640, 540)
+const MACHINE_RECT := Rect2(-MACHINE_WIDTH * 0.5, -250, MACHINE_WIDTH, 500)
+const EDGE := 8.0
 const OBJECTIVE_WIDTH := 310.0
 ## 오른쪽 아래 묶음(얻은 물건 → 몸 상태 → 생존 수치)의 폭. 가운데 창들의 오른쪽 끝(x 1040)과 겹치지 않는다.
 const STACK_WIDTH := 204.0
@@ -30,6 +40,9 @@ var _inv_list: ItemList
 var _inv_detail: Label
 var _use_button: Button
 var _drop_button: Button
+var _split_button: Button
+var _root: Control
+var captions := SoundCaptions.new()
 var _outside := Control.new()  # 가방 창 밖: 여기로 끌어다 놓으면 버린다
 var gear_panel := GearPanel.new()
 ## 인벤토리 칸 그림(테두리 + 아이콘) 캐시: 아이템 id("" = 빈 칸) -> ImageTexture
@@ -41,7 +54,7 @@ var _help: Label
 var _last_inventory: Inventory
 var _craft_panel := CraftPanel.new()
 var _craft_list: ItemList = _craft_panel.recipes
-var _research_list: ItemList = _craft_panel.research
+var _research_list: TechTree = _craft_panel.research
 var _bars: Dictionary = {}
 var _bleed_label: Label
 var _infection_label: Label
@@ -135,6 +148,7 @@ func _build() -> void:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
+	_root = root
 
 	_outside.name = "OutsideDrop"
 	_outside.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -178,7 +192,7 @@ func _build() -> void:
 	_place(compass, Vector2(0.5, 0), Rect2(-230, 14, 460, 30))
 	root.add_child(compass)
 
-	_place(map_screen, Vector2(0.5, 0.5), Rect2(-306, -352, 612, 704))
+	_place(map_screen, Vector2(0.5, 0.5), MAP_RECT)
 	map_screen.z_index = 5
 	root.add_child(map_screen)
 
@@ -213,7 +227,7 @@ func _build() -> void:
 	_inv_panel = PanelContainer.new()
 	_inv_panel.add_theme_stylebox_override("panel", panel_box())
 	_inv_panel.name = "InventoryPanel"
-	_place(_inv_panel, Vector2(0.5, 0.5), Rect2(-240, -258, 480, 516))
+	_place(_inv_panel, Vector2(0.5, 0.5), BAG_RECT)
 	_inv_panel.visible = false
 	root.add_child(_inv_panel)
 	var vb := VBoxContainer.new()
@@ -248,6 +262,12 @@ func _build() -> void:
 	_inv_list.max_text_lines = 1
 	_inv_list.add_theme_font_size_override("font_size", 14)
 	_inv_list.allow_search = false  # 숫자 키는 빠른 칸으로 옮기기에 쓴다
+	_inv_list.allow_rmb_select = true
+	_inv_list.item_clicked.connect(func(_i: int, _at: Vector2, button: int) -> void:
+		if button == MOUSE_BUTTON_RIGHT:
+			gear_panel.list.deselect_all()
+			_refresh_inv_detail()
+			_ask_split())
 	_inv_list.item_activated.connect(_on_inventory_activated)
 	_inv_list.item_selected.connect(func(_i: int) -> void:
 		gear_panel.list.deselect_all()
@@ -264,22 +284,23 @@ func _build() -> void:
 	vb.add_child(acts)
 	_use_button = UiTheme.button("사용", func() -> void: _use_selected(), "PrimaryButton", Vector2(110, 34))
 	_drop_button = UiTheme.button("버리기", func() -> void: _drop_selected(), "", Vector2(110, 34))
-	for b: Button in [_use_button, _drop_button]:
+	_split_button = UiTheme.button("나누기", _ask_split, "", Vector2(110, 34))
+	for b: Button in [_use_button, _drop_button, _split_button]:
 		b.focus_mode = Control.FOCUS_NONE
 		acts.add_child(b)
 	var inv_hint := Label.new()
-	L.set_text(inv_hint, "더블클릭/Enter: 먹기·입기·장착·벗기 · 끌어서 옮기기, 창 밖으로 끌면 버리기 · 숫자 1~6: 빠른 칸(첫 줄)으로")
+	L.set_text(inv_hint, "더블클릭/Enter: 쓰기 · 끌어서 옮기기, 창 밖으로 끌면 버리기 · Shift를 누르고 끌면 절반만 · 우클릭: 나누기 · 숫자 1~6: 빠른 칸(첫 줄)으로")
 	inv_hint.add_theme_font_size_override("font_size", 14)
 	inv_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vb.add_child(inv_hint)
 
 	_inv_list.set_drag_forwarding(_drag_from_bag, _can_drop, func(at: Vector2, d: Variant) -> void: _drop_on_slot(d, _inv_list.get_item_at_position(at, true)))
 	hotbar.set_drag_forwarding(Callable(), _can_drop, func(at: Vector2, d: Variant) -> void: _drop_on_slot(d, hotbar.slot_at(at)))
-	_outside.set_drag_forwarding(Callable(), _can_drop, func(_at: Vector2, d: Variant) -> void: _throw_out(int(d["slot"])))
+	_outside.set_drag_forwarding(Callable(), _can_drop, func(_at: Vector2, d: Variant) -> void: _throw_out(int(d["slot"]), int(d.get("qty", -1))))
 	gear_panel.set_drag_forwarding(Callable(), _can_drop, _wear_dropped)
 	gear_panel.list.set_drag_forwarding(Callable(), _can_drop, _wear_dropped)
 
-	_place(gear_panel, Vector2(0.5, 0.5), Rect2(-602, -258, 352, 516))
+	_place(gear_panel, Vector2(0.5, 0.5), GEAR_RECT)
 	gear_panel.add_theme_stylebox_override("panel", panel_box())
 	gear_panel.visible = false
 	root.add_child(gear_panel)
@@ -290,7 +311,8 @@ func _build() -> void:
 	_inv_list.focus_neighbor_left = _inv_list.get_path_to(gear_panel.list)
 	gear_panel.list.focus_neighbor_right = gear_panel.list.get_path_to(_inv_list)
 
-	_place(_craft_panel, Vector2(0.5, 0.5), Rect2(-460, -280, 880, 560))  # 오른쪽 끝은 생존 수치(오른쪽 아래)와 겹치지 않게
+	_place(_craft_panel, Vector2(0.5, 0.5), CRAFT_RECT)
+	_craft_panel.tab_changed.connect(_fit_panels)
 	root.add_child(_craft_panel)
 	_craft_panel.craft_requested.connect(_on_craft)
 	_craft_panel.research_requested.connect(_on_research)
@@ -298,7 +320,7 @@ func _build() -> void:
 	_mach_panel = PanelContainer.new()
 	_mach_panel.add_theme_stylebox_override("panel", panel_box())
 	_mach_panel.name = "MachinePanel"
-	_place(_mach_panel, Vector2(0.5, 0.5), Rect2(-MACHINE_WIDTH * 0.5, -250, MACHINE_WIDTH, 500))
+	_place(_mach_panel, Vector2(0.5, 0.5), MACHINE_RECT)
 	_mach_panel.visible = false
 	root.add_child(_mach_panel)
 	var mvb := VBoxContainer.new()
@@ -324,12 +346,12 @@ func _build() -> void:
 	mvb.add_child(mhint)
 
 	shop_panel.add_theme_stylebox_override("panel", panel_box())
-	_place(shop_panel, Vector2(0.5, 0.5), Rect2(-400, -270, 760, 540))
+	_place(shop_panel, Vector2(0.5, 0.5), SHOP_RECT)
 	root.add_child(shop_panel)
 	shop_panel.trade_requested.connect(_on_trade)
 	shop_panel.invite_requested.connect(_on_invite)
 	settler_panel.add_theme_stylebox_override("panel", panel_box())
-	_place(settler_panel, Vector2(0.5, 0.5), Rect2(-320, -270, 640, 540))
+	_place(settler_panel, Vector2(0.5, 0.5), SETTLER_RECT)
 	root.add_child(settler_panel)
 	settler_panel.job_chosen.connect(_on_settler_job)
 	settler_panel.trade_pressed.connect(func() -> void:
@@ -337,9 +359,10 @@ func _build() -> void:
 			open_shop(_settler))
 	settler_panel.leave_pressed.connect(_on_settler_leave)
 	storage_panel.add_theme_stylebox_override("panel", panel_box())
-	_place(storage_panel, Vector2(0.5, 0.5), Rect2(-460, -280, 880, 560))
+	_place(storage_panel, Vector2(0.5, 0.5), CRAFT_RECT)
 	root.add_child(storage_panel)
 	storage_panel.requested.connect(_on_storage)
+	storage_panel.amount_asked.connect(_ask_storage_amount)
 
 	# 오른쪽 아래: 위에서부터 얻은 물건, 몸 상태(있을 때만), 가는 줄(스태미나·휴식), 체력·물·음식
 	_stack = VBoxContainer.new()
@@ -428,10 +451,16 @@ func _build() -> void:
 	_death_overlay.add_child(_death_info)
 	for l: Label in [dl, _death_info]:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_place(captions, Vector2(0, 1), Rect2(16, -330, 260, 160))
+	root.add_child(captions)
+	root.resized.connect(_fit_screen)
+	for p: Control in [_inv_panel, gear_panel, _craft_panel, storage_panel, shop_panel, settler_panel, _mach_panel]:
+		p.z_index = 5  # 글자를 크게 하면 창이 시계·나침반 자리까지 온다
 	_wake_box.name = "WakePlaces"
 	_wake_box.add_theme_constant_override("separation", 8)
 	_place(_wake_box, Vector2(0.5, 0.5), Rect2(-230, -20, 460, 240))
 	_death_overlay.add_child(_wake_box)
+	_fit_screen()
 
 
 ## 보스 이름과 체력 막대(위 가운데, 목표 안내 아래).
@@ -553,6 +582,69 @@ func _place(c: Control, anchor: Vector2, rect: Rect2) -> void:
 	c.offset_bottom = rect.position.y + rect.size.y
 
 
+## 화면이 넓어지거나 좁아지면(창 크기·글자 크기) 가장자리 표시들이 서로 겹치지 않게 폭과 자리를 다시 잡는다.
+func _fit_screen() -> void:
+	var w := _root.size.x
+	if w < 1.0:
+		return
+	var side := NOTIFY_WIDTH + 24.0
+	var strip := clampf(w - side * 2.0, 300.0, 460.0)
+	_place(compass, Vector2(0.5, 0), Rect2(-strip * 0.5, 14, strip, 30))
+	compass.queue_redraw()
+	var middle := w - (STACK_WIDTH + 22.0) * 2.0
+	var half := minf(700.0, middle) * 0.5
+	_place(_build_label, Vector2(0.5, 1), Rect2(-half, -268, half * 2.0, 160))
+	_place(_ride_label, Vector2(0.5, 1), Rect2(-half, -230, half * 2.0, 100))
+	half = minf(600.0, middle) * 0.5
+	_place(_fish_bar, Vector2(0.5, 1), Rect2(-half, -300, half * 2.0, 60))
+	half = 440.0 if w >= 1200.0 else middle * 0.5
+	_place(_help, Vector2(0.5, 1), Rect2(-half, -190, half * 2.0, 80))
+	refresh_help()
+	_fit_panels()
+
+
+## 가운데 창들을 화면 안에 넣는다: 목록이 있는 창은 높이·폭을 줄이고, 줄일 수 없는 지도와 나란한 가방 창은 통째로 작게 그린다.
+func _fit_panels() -> void:
+	var view := _root.size
+	if view.x < 1.0:
+		return
+	var all := Rect2(Vector2.ONE * EDGE, view - Vector2.ONE * EDGE * 2.0)
+	var beside := all  # 가방은 먹고 마시며 생존 수치를 보므로 그 왼쪽까지만
+	beside.size.x = view.x - STACK_WIDTH - 22.0 - EDGE
+	_fit([gear_panel, _inv_panel], [GEAR_RECT, BAG_RECT], beside, true)
+	_fit([map_screen], [MAP_RECT], all, true)
+	for pair: Array in [[_craft_panel, TREE_RECT if _craft_panel.on_research() else CRAFT_RECT], [storage_panel, CRAFT_RECT],
+			[shop_panel, SHOP_RECT], [settler_panel, SETTLER_RECT], [_mach_panel, MACHINE_RECT]]:
+		_fit([pair[0]], [pair[1]], all, false)
+	_clear_stack()
+	# 기술 나무는 화면을 거의 채운다: 알림은 갈래 단추를 가리지 않게 제목 줄 가운데로
+	var wide := _craft_panel.visible and _craft_panel.on_research()
+	var top := 16.0 if wide or _root.size.x * 0.5 + compass.offset_left > NOTIFY_WIDTH + 16.0 else 76.0
+	_place(_notify_box, Vector2.ZERO, Rect2(236.0 if wide else 16.0, top, NOTIFY_WIDTH, 200))
+
+
+## 창들(rects = 화면 가운데에서의 자리)을 area 안에. rigid = 크기를 못 줄이는 창.
+func _fit(list: Array[Control], rects: Array[Rect2], area: Rect2, rigid: bool) -> void:
+	var whole := rects[0]
+	for r in rects:
+		whole = whole.merge(r)
+	var room := whole.size if rigid else whole.size.min(area.size)
+	var s := minf(1.0, minf(area.size.x / room.x, area.size.y / room.y))
+	var at := (_root.size * 0.5 + whole.get_center() * s - room * s * 0.5).clamp(area.position, area.end - room * s)
+	for i in list.size():
+		list[i].scale = Vector2.ONE * s
+		_place(list[i], Vector2(0.5, 0.5), Rect2(at - _root.size * 0.5 + (rects[i].position - whole.position) * s, rects[i].size if rigid else room))
+
+
+## 넓은 창이 오른쪽 아래 생존 수치를 덮으면 그동안 수치를 감춘다(창 뒤로 비치지 않게).
+func _clear_stack() -> void:
+	var left := _root.size.x - STACK_WIDTH - 14.0
+	var hidden := false
+	for c: Control in [_craft_panel, storage_panel, map_screen, shop_panel, settler_panel, _mach_panel]:
+		hidden = hidden or c.visible and c.position.x + c.size.x * c.scale.x > left
+	_stack.modulate.a = 0.0 if hidden else 1.0
+
+
 ## 창 바탕: 뒤의 풍경에 글이 묻히지 않는 짙은 색과 안쪽 여백.
 static func panel_box() -> StyleBoxFlat:
 	return UiTheme.box(UiTheme.PANEL, 4, Vector2(14, 12), UiTheme.EDGE, 1)
@@ -622,6 +714,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif inventory_open and event.is_action_pressed("drop_item"):
 		_drop_selected(event is InputEventWithModifiers and (event as InputEventWithModifiers).shift_pressed)
+		get_viewport().set_input_as_handled()
+	elif inventory_open and event.is_action_pressed("reload"):
+		_ask_split()
 		get_viewport().set_input_as_handled()
 	elif inventory_open and _move_to_hotbar(event):
 		get_viewport().set_input_as_handled()
@@ -715,6 +810,12 @@ func _update_ui_blocking() -> void:
 	var blocking := inventory_open or crafting_open or machine_open or map_open
 	_prompt.visible = not blocking
 	_objective_box.visible = not blocking and not _objective_text.is_empty()  # 창과 겹치지 않게
+	captions.visible = not blocking
+	if not blocking:
+		for c in _root.get_children():
+			if c is AmountBox:
+				(c as AmountBox).close()
+	_fit_panels()
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if blocking else Input.MOUSE_MODE_CAPTURED
 	EventBus.ui_blocking_changed.emit(blocking)
@@ -738,7 +839,7 @@ func open_machine(piece: Node) -> void:
 	_mach_piece = piece
 	_picking = false
 	machine_open = true
-	_place(_mach_panel, Vector2(0.5, 0.5), Rect2(-MACHINE_WIDTH * 0.5, -250, MACHINE_WIDTH, 500))
+	_place(_mach_panel, Vector2(0.5, 0.5), MACHINE_RECT)
 	Sfx.play_ui("ui_click")
 	_mach_opened_frame = Engine.get_process_frames()
 	var is_store := _store_open()
@@ -781,13 +882,13 @@ func _refresh_trunk(p: Player) -> void:
 	storage_panel.show_store(L.t("%s 짐칸") % _trunk.display_name(), _trunk.trunk(), stores, p.inventory)
 
 
-func _on_trunk(p: Player, kind: String, item: String, half: bool) -> void:
+func _on_trunk(p: Player, kind: String, item: String, half: bool, amount := -1) -> void:
 	Sfx.play_ui("ui_click")
 	match kind:
 		"take":
-			GameCommands.request_trunk_take(p, _trunk, item, ceili(storage_panel.held_count(item) * 0.5) if half else -1)
+			GameCommands.request_trunk_take(p, _trunk, item, ceili(storage_panel.held_count(item) * 0.5) if half else amount)
 		"put":
-			GameCommands.request_trunk_put(p, _trunk, item, ceili(p.inventory.count_item(item) * 0.5) if half else -1)
+			GameCommands.request_trunk_put(p, _trunk, item, ceili(p.inventory.count_item(item) * 0.5) if half else amount)
 		"put_all":
 			GameCommands.request_trunk_put_all(p, _trunk)
 		"unload":
@@ -922,15 +1023,29 @@ func _store_open() -> bool:
 	return fs != null and _mach_piece != null and StorageNet.is_store(fs.sim.get_machine(_mach_piece.piece_id))
 
 
-func _on_storage(kind: String, item: String, half: bool) -> void:
+## 보관함·짐칸에서 옮길 개수를 고른다. 하나뿐이면 묻지 않는다.
+func _ask_storage_amount(kind: String, item: String) -> void:
+	var p := _player()
+	if p == null or item.is_empty():
+		return
+	var most: int = mini(storage_panel.held_count(item), p.inventory.room_for(item)) if kind == "take" else p.inventory.count_item(item)
+	if most <= 1:
+		_on_storage(kind, item, false)
+		return
+	AmountBox.ask(_root, ItemDB.get_display_name(item), ItemDB.get_icon(item), most, ceili(most * 0.5),
+		[["꺼내기" if kind == "take" else "넣기", func(n: int) -> void: _on_storage(kind, item, false, n), "PrimaryButton"]])
+
+
+## amount = 옮길 개수(-1 = 모두). half면 절반.
+func _on_storage(kind: String, item: String, half: bool, amount := -1) -> void:
 	var p := _player()
 	if p != null and is_instance_valid(_trunk):
-		_on_trunk(p, kind, item, half)
+		_on_trunk(p, kind, item, half, amount)
 		return
 	if p == null or _mach_piece == null or not is_instance_valid(_mach_piece):
 		return
 	Sfx.play_ui("ui_click")
-	var qty := -1
+	var qty := amount
 	match kind:
 		"take":
 			if half:
@@ -1064,7 +1179,8 @@ func _drag_from_bag(at: Vector2) -> Variant:
 	pic.size = Vector2(48, 48)
 	pic.modulate.a = 0.85
 	_inv_list.set_drag_preview(pic)
-	return {"slot": slot, "id": s["id"]}
+	var half := Input.is_key_pressed(KEY_SHIFT) and int(s["count"]) > 1
+	return {"slot": slot, "id": s["id"], "qty": ceili(int(s["count"]) * 0.5) if half else -1}
 
 
 func _can_drop(_at: Vector2, d: Variant) -> bool:
@@ -1078,7 +1194,10 @@ func _still_there(d: Dictionary) -> bool:
 
 
 func _drop_on_slot(d: Dictionary, to: int) -> void:
-	if to >= 0 and _still_there(d) and GameCommands.request_move_slot(_player(), int(d["slot"]), to):
+	if to < 0 or not _still_there(d):
+		return
+	var qty := int(d.get("qty", -1))
+	if GameCommands.request_split_slot(_player(), int(d["slot"]), qty, to) >= 0 if qty > 0 else GameCommands.request_move_slot(_player(), int(d["slot"]), to):
 		Sfx.play_ui("ui_click", -6.0)
 		_inv_list.select(to)
 		_refresh_inv_detail()
@@ -1089,9 +1208,27 @@ func _wear_dropped(_at: Vector2, d: Dictionary) -> void:
 		_on_inventory_activated(int(d["slot"]))
 
 
-func _throw_out(slot: int) -> void:
+func _throw_out(slot: int, qty := -1) -> void:
 	if _player() != null:
-		GameCommands.request_drop(_player(), slot)
+		GameCommands.request_drop(_player(), slot, qty)
+
+
+## 고른 묶음을 몇 개로 나눌지 묻는다. 그 수만큼 빈칸으로 떼거나 버린다.
+func _ask_split() -> void:
+	var sel := _inv_list.get_selected_items()
+	var s: Variant = _last_inventory.get_slot(sel[0]) if not sel.is_empty() and _last_inventory != null else null
+	if s == null or int(s["count"]) < 2:
+		return
+	var from := {"slot": sel[0], "id": s["id"]}
+	AmountBox.ask(_root, L.t("%s 나누기") % ItemDB.get_display_name(s["id"]), ItemDB.get_icon(s["id"]), int(s["count"]) - 1, ceili(int(s["count"]) * 0.5), [
+		["빈칸으로 나누기", func(n: int) -> void:
+			var at := GameCommands.request_split_slot(_player(), from["slot"], n) if _still_there(from) else -1
+			if at >= 0:
+				_inv_list.select(at)
+				_refresh_inv_detail(), "PrimaryButton"],
+		["이만큼 버리기", func(n: int) -> void:
+			if _still_there(from):
+				_throw_out(from["slot"], n)]])
 
 
 ## 인벤토리 창에서 버리기 키: 고른 칸을 통째로(one = 하나만) 앞에 던져 버린다.
@@ -1123,7 +1260,8 @@ func _refresh_crafting() -> void:
 
 
 func _on_research_activated(index: int) -> void:
-	_on_research(str(_research_list.get_item_metadata(index)))
+	get_research_lines()
+	_on_research(_craft_panel.research_ids[index])
 
 
 func _on_research(id: String) -> void:
@@ -1141,6 +1279,8 @@ func _on_research(id: String) -> void:
 
 
 func get_research_lines() -> PackedStringArray:
+	if crafting_open and _craft_panel._stale:
+		_craft_panel.fill_research()
 	return _craft_panel.research_lines
 
 
@@ -1359,15 +1499,20 @@ func refresh_help() -> void:
 	var line := L.t("%s 이동 · %s 달리기 · %s 웅크리기 · %s 점프 · 좌클릭 공격 · 우클릭 겨누기 · %s 재장전 · %s 줍기/채집/뒤지기 · %s 설계도 · %s 망치 · %s 인벤토리 · %s 제작 · %s 지도 · %s 손전등 · %s/%s 저장·불러오기 · F3 정보 · Esc 메뉴") % [
 		move, k.call("sprint"), k.call("crouch"), k.call("jump"), k.call("reload"), k.call("interact"), k.call("toggle_build"), k.call("toggle_hammer"),
 		k.call("toggle_inventory"), k.call("toggle_crafting"), k.call("toggle_map"), k.call("toggle_light"), k.call("quick_save"), k.call("quick_load")]
-	# 두 줄로 나눈다: 자동 줄바꿈은 한글 낱말 가운데를 자른다
-	var parts := line.split(" · ")
-	_help.text = line
-	var half := 0
-	for i in parts.size():
-		half += parts[i].length() + 3
-		if half >= line.length() / 2:
-			_help.text = " · ".join(parts.slice(0, i + 1)) + "\n" + " · ".join(parts.slice(i + 1))
-			break
+	# 폭에 맞는 줄 수로 고르게 나눈다: 자동 줄바꿈은 한글 낱말 가운데를 자른다
+	var font := _help.get_theme_font("font")
+	var width := func(t: String) -> float: return font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, _help.get_theme_font_size("font_size")).x
+	var room := _help.offset_right - _help.offset_left
+	var rows := maxi(2, ceili(width.call(line) * 1.06 / maxf(1.0, room)))
+	var share: float = width.call(line) / rows
+	var out: PackedStringArray = [""]
+	for part in line.split(" · "):
+		var longer := part if out[-1].is_empty() else out[-1] + " · " + part
+		if not out[-1].is_empty() and out.size() < rows and width.call(longer) > share * 1.04:
+			out.append(part)
+		else:
+			out[-1] = longer
+	_help.text = "\n".join(out)
 
 
 func get_help_text() -> String:
@@ -1448,6 +1593,8 @@ func _refresh_inv_detail() -> void:
 	var sel := _inv_list.get_selected_items()
 	var s: Variant = _last_inventory.get_slot(sel[0]) if worn.is_empty() and not sel.is_empty() and _last_inventory != null else null
 	_drop_button.disabled = s == null
+	_split_button.disabled = s == null or int(s["count"]) < 2
+	_split_button.text = "%s (%s)" % [L.t("나누기"), InputSetup.first_key("reload")]
 	_drop_button.text = "%s (%s)" % [L.t("버리기"), InputSetup.first_key("drop_item")]
 	_use_button.disabled = worn_id.is_empty() and (s == null or not _usable(s["id"]))
 	_use_button.text = L.t("벗기") if not worn_id.is_empty() else _use_word(s["id"] if s != null else "")

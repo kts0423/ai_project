@@ -37,7 +37,7 @@ func _ready() -> void:
 	ver.add_theme_font_size_override("font_size", 14)
 	ver.modulate = Color(1, 1, 1, 0.55)
 	add_child(ver)
-	var center := CenterContainer.new()
+	var center := FitBox.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)

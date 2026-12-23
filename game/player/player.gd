@@ -116,6 +116,7 @@ var look_up_sign := 1.0  # 위아래 시점 뒤집기면 -1
 var _hold_crouch := true  # 키를 누르는 동안만 웅크림(설정에서 끄면 한 번 눌러 웅크리고 다시 눌러 일어섬)
 var _crouch_latched := false  # 게임패드는 한 번 누르면 웅크리고 다시 누르면 일어선다
 var _body: CapsuleShape3D
+var breathing := Breathing.new()  ## 독한 공기·방독면 필터·기침
 var water := WaterSense.new()  ## 물에 잠긴 깊이·헤엄·마시기
 var _stroke_left := 0.0
 var ladder := LadderClimb.new()  ## 사다리 오르내리기
@@ -1137,8 +1138,9 @@ func warmth() -> float:
 	return fs.warmth_at(global_position) if fs != null else 0.0
 
 
-## 둘레 가구의 아늑함(0.5초마다 다시 셈).
+## 둘레 공기(독한 정도)와 가구의 아늑함(0.5초마다 다시 셈).
 func _update_comfort(delta: float) -> void:
+	breathing.update(self, delta)
 	_comfort_wait -= delta
 	if _comfort_wait <= 0.0:
 		_comfort_wait = COMFORT_SCAN_SEC
@@ -1187,6 +1189,11 @@ func _warn_region(c: Vector2) -> void:
 	regions_met.append(id)
 	EventBus.notification.emit(L.t("눈 지대입니다. 따뜻한 옷과 모닥불 없이 오래 머물면 몸이 얼어붙습니다") if id == "cold"
 		else L.t("마른 땅입니다. 낮에는 뜨거우니 물을 챙기고, 그늘에서 쉬며 두꺼운 옷은 벗으세요"))
+
+
+## 화면 흔들기(0~1, 이미 더 세게 흔들리면 그대로).
+func add_shake(amount: float) -> void:
+	_shake = maxf(_shake, amount)
 
 
 func is_underground() -> bool:

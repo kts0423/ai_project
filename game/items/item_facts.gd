@@ -83,6 +83,10 @@ static func _use(u: Dictionary) -> PackedStringArray:
 		out.append(L.t("부러진 뼈를 고정"))
 	if u.has("cure_infection"):
 		out.append(L.t("감염 −%d%%") % int(u["cure_infection"]))
+	if u.has("cure_toxin"):
+		out.append(L.t("중독 −%d%%") % int(u["cure_toxin"]))
+	if u.has("filter"):
+		out.append(L.t("쓰고 있는 방독면의 필터를 새것으로 감 (다 되면 저절로 감)"))
 	if u.has("vaccine"):
 		out.append(L.t("한동안 감염되지 않음"))
 	if u.has("numb"):

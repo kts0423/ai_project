@@ -15,6 +15,8 @@ var kind := "valve"
 var step := ""
 ## 완성품 통(tray)에 쌓이는 것이 백신이 아니라 철판 묶음인지
 var goods := false
+## 화약 깡통인지(정화탑)
+var cans := false
 var _moving: Node3D  # 밸브 바퀴·레버 손잡이
 var _lamp: MeshInstance3D
 
@@ -24,6 +26,7 @@ func setup(spec: Dictionary) -> void:
 	kind = str(spec["device"])
 	step = str(spec["step"])
 	goods = bool(spec.get("goods", false))
+	cans = bool(spec.get("cans", false))
 
 
 func _ready() -> void:
@@ -111,7 +114,9 @@ func _build_look() -> void:
 			_moving.position = Vector3(0, 0.84, 0.25)
 			for i in 5 if goods else 0:
 				_moving.add_child(FacilityNodes.box_mesh(Vector3(0.8, 0.05, 0.44), Vector3(0.01 * (i % 2), 0.45 + i * 0.06, -0.25), SurfaceMaterials.get_material("metal_sheet")))
-			for i in 0 if goods else 3:
+			for i in 4 if cans else 0:
+				_moving.add_child(FacilityNodes.box_mesh(Vector3(0.17, 0.26, 0.17), Vector3(-0.27 + i * 0.18, 0.56, -0.25 + 0.05 * (i % 2)), yellow if i % 2 == 0 else dark))
+			for i in 0 if goods or cans else 3:
 				_moving.add_child(FacilityNodes.box_mesh(Vector3(0.06, 0.16, 0.06), Vector3(-0.16 + i * 0.16, 0.02, 0.02), FacilityNodes.lamp_material(Color(0.4, 0.8, 1.0), 0.9)))
 			lamp_at = Vector3(0.36, 1.14, 0.25)
 		"fueler":  # 주유기: 눈금과 호스

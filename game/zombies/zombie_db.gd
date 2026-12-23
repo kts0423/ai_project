@@ -5,7 +5,7 @@ extends RefCounted
 const PATH := "res://data/zombies.json"
 const REQUIRED := ["health", "wander_speed", "chase_speed", "damage", "attack_range", "attack_cooldown", "sight_range", "fov_deg", "hearing_multiplier", "bleed_chance"]
 
-const SPECIAL_KINDS := ["scream", "explode", "spit", "armor", "boss", "night", "regen"]
+const SPECIAL_KINDS := ["scream", "explode", "spit", "armor", "boss", "night", "regen", "gas"]
 ## special 안의 기술 묶음과 꼭 있어야 하는 값(ZombieSkills)
 const SKILL_KEYS := {
 	"ranged": ["kind", "range", "cooldown", "speed", "damage", "radius"],
@@ -50,6 +50,9 @@ static func validate() -> PackedStringArray:
 			if typeof(sp) != TYPE_DICTIONARY or not str(sp.get("kind", "")) in SPECIAL_KINDS:
 				errors.append("%s: 알 수 없는 특수 능력" % id)
 				continue
+			for k: String in ["radius", "seconds", "strength"] if sp["kind"] == "gas" else []:
+				if not sp.has(k):
+					errors.append("%s: 독가스 %s 없음" % [id, k])
 			for skill: String in SKILL_KEYS:
 				for k: String in SKILL_KEYS[skill]:
 					if sp.has(skill) and not (sp[skill] as Dictionary).has(k):

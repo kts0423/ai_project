@@ -176,6 +176,18 @@ static func coated(kind: String, color: Color, metallic := 0.0, roughness := 0.8
 	return _coated[key]
 
 
+## coated와 같지만 색을 정점 색에서 읽는다: 색이 다른 조각을 메시 하나로 합쳐 그릴 때.
+static func coated_by_vertex(kind: String, metallic := 0.0, roughness := 0.8) -> StandardMaterial3D:
+	var key := "%s|vertex|%.2f|%.2f" % [kind, metallic, roughness]
+	if not _coated.has(key):
+		var m: StandardMaterial3D = coated(kind, Color.WHITE, metallic, roughness).duplicate()
+		m.vertex_color_use_as_albedo = true
+		m.vertex_color_is_srgb = true
+		follow_relief(m)
+		_coated[key] = m
+	return _coated[key]
+
+
 ## 색 칸·정점 색으로 칠한 모델(차량·소품)에 긁힌 칠과 녹 자국을 덧입힌다(두 번째 UV 자리, 세상 기준 투영).
 static func weather(m: StandardMaterial3D) -> void:
 	m.detail_enabled = true

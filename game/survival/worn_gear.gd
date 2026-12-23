@@ -5,9 +5,9 @@ extends RefCounted
 
 signal changed
 
-## 입는 칸 = 몸의 부위(위에서 아래로)와 배낭을 메는 등
-const SLOTS: Array[String] = ["head", "body", "hands", "legs", "feet", "back"]
-const SLOT_NAMES := {"head": "머리", "body": "몸통", "hands": "팔·손", "legs": "다리", "feet": "발", "back": "등"}
+## 입는 칸 = 몸의 부위(위에서 아래로)와 배낭을 메는 등. 얼굴(방독면)은 맞는 부위가 아니다
+const SLOTS: Array[String] = ["head", "face", "body", "hands", "legs", "feet", "back"]
+const SLOT_NAMES := {"head": "머리", "face": "얼굴", "body": "몸통", "hands": "팔·손", "legs": "다리", "feet": "발", "back": "등"}
 ## 피해 갈래와 설명에 쓰는 이름
 const DAMAGE_TYPES := {"claw": "좀비 공격", "blunt": "충격", "blast": "총알·폭발", "acid": "산성"}
 
@@ -33,6 +33,38 @@ static func slot_of(item_id: String) -> String:
 ## 배낭인가(닳지 않는다).
 static func is_pack(item_id: String) -> bool:
 	return ItemDB.get_wear(item_id).has("slots")
+
+
+## 방독면처럼 필터로 숨을 거르는 것인가. 내구도 = 필터가 가장 독한 공기에서 버티는 초 + 1(1이면 다 된 것).
+static func is_filter(item_id: String) -> bool:
+	return bool(ItemDB.get_wear(item_id).get("filter", false))
+
+
+## 얼굴에 쓴 방독면의 필터가 남은 시간(초, 가장 독한 공기 기준). 안 썼거나 다 됐으면 0.
+func filter_left() -> int:
+	var w := get_worn("face")
+	return int(w["dur"]) - 1 if not w.is_empty() and is_filter(w["id"]) else 0
+
+
+## 필터를 sec초만큼 쓴다. 다 돼도 방독면은 남는다.
+func use_filter(sec: float) -> void:
+	if filter_left() <= 0:
+		return
+	var fray: float = _fray.get("face", 0.0) + sec
+	var spent := int(fray)
+	_fray["face"] = fray - spent
+	if spent > 0:
+		_worn["face"]["dur"] = maxi(1, int(_worn["face"]["dur"]) - spent)
+		changed.emit()
+
+
+## 새 필터로 간다.
+func refill_filter() -> void:
+	var w := get_worn("face")
+	if not w.is_empty() and is_filter(w["id"]):
+		w["dur"] = ItemDB.get_max_durability(w["id"])
+		_fray.erase("face")
+		changed.emit()
 
 
 func get_worn(slot: String) -> Dictionary:
@@ -80,6 +112,8 @@ func condition(slot: String) -> float:
 func most_worn_slot() -> String:
 	var best := ""
 	for slot in SLOTS:
+		if is_filter(worn_id(slot)):  # 필터는 고치는 것이 아니라 간다
+			continue
 		var c := condition(slot)
 		if c >= 0.0 and c < 1.0 and (best.is_empty() or c < condition(best)):
 			best = slot
@@ -200,6 +234,11 @@ func _sum(key: String) -> float:
 	return out
 
 
+## 독이 살갗에 닿지 않게 막는 정도 0~1(방호복, 비옷).
+func skin_guard() -> float:
+	return clampf(_sum("skin"), 0.0, 1.0)
+
+
 ## 추위를 막아 주는 정도(°C).
 func cold_guard() -> float:
 	return _sum("cold")
@@ -259,6 +298,10 @@ static func describe(item_id: String) -> String:
 	var rest: PackedStringArray = [L.t(SLOT_NAMES[w["slot"]])]
 	if w.has("slots"):
 		guards.append(L.t("가방 +%d칸") % int(w["slots"]))
+	if w.has("filter"):
+		guards.append(L.t("독한 공기를 거름 (필터 %d분)") % roundi(ItemDB.get_max_durability(item_id) / 60.0))
+	if w.has("skin"):
+		guards.append(L.t("살갗에 닿는 독 −%d%%") % roundi(float(w["skin"]) * 100.0))
 	rest.append_array(comfort_text(float(w.get("cold", 0.0)), float(w.get("rain", 0.0)), 1.0 + float(w.get("speed", 0.0)), float(w.get("heat", 0.0))))
 	return "%s\n%s" % [" · ".join(guards), " · ".join(rest)]
 

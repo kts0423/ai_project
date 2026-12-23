@@ -14,6 +14,7 @@ var sky_mat: ShaderMaterial
 var rain: GPUParticles3D
 var snow: GPUParticles3D
 var sand: GPUParticles3D
+var motes: GPUParticles3D  # 오염 지대에 떠다니는 것
 var _left := 0.0
 var _roof_left := 0.0
 ## 날씨가 바뀌거나 지역의 경계를 넘을 때 값이 서서히 따라간다(light, fog, haze, tint)
@@ -24,6 +25,8 @@ var _bake_dir := Vector3.ZERO  # 하늘빛을 구울 때 쓴 해
 var _bake_light := Vector3.ZERO
 ## 해가 이만큼(도) 움직이면 하늘빛을 다시 굽는다
 const BAKE_SUN_STEP := 3.0
+## 카메라가 있는 곳의 독한 공기 0~1(서서히 따라감)
+var toxic := 0.0
 ## 지하로 들어간 정도(0 = 땅 위, 1 = 바깥 빛이 전혀 없음)
 var under := 0.0
 
@@ -36,6 +39,10 @@ const EASE_SEC := 2.5
 ## 지붕 밑에서는 이 거리(m) 안에 비와 눈을 그리지 않는다(방 안에 내리지 않게)
 const ROOF_CLEAR := 5.0
 const FALL_COLORS := {"rain": Color(0.7, 0.75, 0.85, 0.35), "snow": Color(0.93, 0.95, 0.98, 0.95), "sand": Color(0.80, 0.62, 0.40, 0.8)}
+## 오염 지대의 안개: 빛깔, 가장 짙을 때의 짙기, 하늘을 가리는 정도, 땅에 깔린 짙은 층
+const TOXIC_FOG := Color(0.50, 0.52, 0.27)
+const TOXIC_DENSITY := 0.021
+const TOXIC_HAZE := 0.72
 const UNDER_FOG := Color(0.012, 0.016, 0.02)
 const UNDER_FOG_DENSITY := 0.02
 ## 지하의 바탕 빛: 하늘 대신 이 색을 써서 낮밤이 같다
@@ -46,6 +53,7 @@ const DAY_AMBIENT_COLOR := Color(0.7, 0.7, 0.68)
 const NIGHT_AMBIENT_COLOR := Color(0.36, 0.45, 0.62)
 const NIGHT_AMBIENT := 1.8
 const MOON_LIGHT := 0.5
+const MOTE := Color(0.72, 0.74, 0.38, 0.55)
 const UNDER_AMBIENT := 0.09
 const UNDER_AMBIENT_COLOR := Color(0.62, 0.72, 0.8)
 ## 구석 그늘에서 물건이 빛을 되비추는 정도로 어림한 값
@@ -119,6 +127,11 @@ func apply_now(passed := INF) -> void:
 	var gen := _gen()
 	under = Underground.depth(gen, cam.global_position) if cam != null and gen != null else 0.0
 	SurfaceMaterials.cave_material().set_shader_parameter("under", under)
+	var air := ToxicAir.zone_at(get_tree(), gen, cam.global_position) if cam != null and gen != null and under < 1.0 else 0.0
+	toxic = air if passed == INF else move_toward(lerpf(toxic, air, 1.0 - exp(-passed / EASE_SEC)), air, 0.0005)
+	var thick := toxic * (0.75 + 0.25 * light_mul)
+	haze = lerpf(haze, maxf(haze, TOXIC_HAZE), toxic)
+	tint = tint.lerp(TOXIC_FOG, toxic)
 	# 해: 6시 동쪽 지평선 → 12시 남중 → 18시 서쪽. 밤에는 달빛(같은 조명을 반대편에서 약하게)
 	var t := (WorldTime.hour - 6.0) / 12.0
 	var is_day := dark < 0.5
@@ -142,7 +155,7 @@ func apply_now(passed := INF) -> void:
 	# 해나 달이 비출 때만 밝은 점의 그늘을 옅게(지하·실내 등은 늘 진하게)
 	shade.ambient = env.ambient_light_color.srgb_to_linear().get_luminance() * env.ambient_light_energy * SHADE_ALBEDO if sun.visible else 1000.0
 	env.background_energy_multiplier = 1.0 - under  # 하늘이 벽에 비치지 않게
-	env.fog_density = lerpf(float(_sky_now["fog"]) * lerpf(1.0, 1.3, dark), UNDER_FOG_DENSITY, under)
+	env.fog_density = lerpf(float(_sky_now["fog"]) * lerpf(1.0, 1.3, dark) + TOXIC_DENSITY * thick, UNDER_FOG_DENSITY, under)
 	if cam != null:
 		cam.far = FAR_UNDER if under >= 1.0 else (_gen().island.radius * 2.0 + FAR_ISLAND if _on_island() else FAR_NEAR)
 	env.fog_sky_affect = lerpf(0.12 if _on_island() else 0.6, 0.92, haze)
@@ -162,6 +175,11 @@ func apply_now(passed := INF) -> void:
 	_set_sky("night", dark)
 	Grass.material().set_shader_parameter("wind", lerpf(0.08, 0.34, WorldTime.wind_strength()))
 	_choose_falling(w)
+	if motes != null:
+		motes.emitting = toxic > 0.12 and under <= 0.3
+		motes.amount_ratio = clampf(toxic, 0.05, 1.0)
+		var lit := lerpf(1.0, 0.16, dark)
+		((motes.draw_pass_1 as QuadMesh).material as StandardMaterial3D).albedo_color = Color(MOTE.r * lit, MOTE.g * lit, MOTE.b * lit, MOTE.a)
 
 
 ## 날씨 값을 지금 날씨 쪽으로 옮긴다.
@@ -217,6 +235,8 @@ func _move_falling(delta: float) -> void:
 	var look_up := _roof_left <= 0.0
 	if look_up:
 		_roof_left = 0.4
+	if motes.emitting:
+		motes.global_position = cam.global_position
 	for e: Array in [[rain, 8.0], [snow, 3.0], [sand, 0.5]]:
 		var p: GPUParticles3D = e[0]
 		if not p.emitting:
@@ -333,6 +353,16 @@ func _build_rain() -> void:
 	pm.gravity = Vector3(0, -0.6, 0)
 	pm.scale_min = 0.5
 	pm.scale_max = 1.6
+	# 오염 지대: 느리게 떠도는 잿빛 녹색 티끌
+	motes = _falling("Motes", 420, 7.0, Vector3(11, 4, 11), Vector2(0.034, 0.034), MOTE, BaseMaterial3D.BILLBOARD_ENABLED, true)
+	pm = motes.process_material
+	pm.direction = Vector3(0.8, 0.15, 0.4)
+	pm.spread = 60.0
+	pm.initial_velocity_min = 0.1
+	pm.initial_velocity_max = 0.45
+	pm.gravity = Vector3.ZERO
+	pm.scale_min = 0.5
+	pm.scale_max = 1.5
 
 
 ## 카메라 둘레의 상자 안에서 떨어지는 입자 하나(꺼진 채로 만든다).

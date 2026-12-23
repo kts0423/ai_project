@@ -179,7 +179,7 @@ func test_vault_rooms() -> void:
 		for b: Dictionary in defs[id]["buildings"] if not id.begins_with("_") else []:
 			if SecureShapes.TIERS.has(b["type"]):
 				found[id] = SecureShapes.TIERS[b["type"]]
-	assert_eq(found, {"military": "admin", "power_plant": "guard", "research_lab": "admin", "city": "control", "industrial": "guard", "strip_mine": "admin"})
+	assert_eq(found, {"military": "admin", "power_plant": "guard", "research_lab": "admin", "city": "control", "industrial": "guard", "strip_mine": "admin", "chem_plant": "control"})
 	# 카드 사슬: 경비 방에는 관리 카드, 관리 방에는 통제 카드가 늘 있다
 	for e: Array in [["secure_guard", "keycard_admin"], ["secure_admin", "keycard_control"]]:
 		var got := {}

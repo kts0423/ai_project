@@ -1224,6 +1224,90 @@ def excavator_dig():
 V88_LOOPS = {"excavator_engine": excavator_engine, "excavator_dig": excavator_dig}
 
 
+# --- 오염 지대(v0.89). 고정 시드 ---
+
+def mask_breath(i):
+    """방독면 속 숨: 필터로 빨아들이는 쉭 소리 뒤에 밸브가 딸깍 열리며 내쉰다."""
+    g = np.random.default_rng(8910 + i)
+    d = 2.5
+    t = t_axis(d)
+    n = g.standard_normal(len(t))
+    def swell(at, up, down):
+        return np.where(t < at, np.exp(-((t - at) / up) ** 2), np.exp(-((t - at) / down) ** 2))
+    inhale = (fft_filter(n, 900, 3600) * 0.5 + fft_filter(n, 260, 700) * 0.35) * swell(0.5, 0.24, 0.17)
+    exhale = (fft_filter(n, 180, 950) * 0.9 + fft_filter(n, 1500, 2600) * 0.12) * swell(1.4 + 0.05 * i, 0.12, 0.34)
+    out = inhale + exhale
+    for at, amp in ((0.84, 0.16), (1.17, 0.24)):
+        q = np.clip(t - at, 0, None)
+        out += (t >= at) * amp * np.sin(2 * np.pi * 1650 * q) * np.exp(-q * 170)
+    return out
+
+
+def cough(i):
+    """마른기침: 목이 터지며 낸 거친 바람에 짧은 목소리가 섞인다. 번호마다 횟수와 높이가 다르다."""
+    g = np.random.default_rng(8920 + i)
+    hits = [(0.02, 1.0), (0.34, 0.8)] if i == 0 else [(0.02, 0.9), (0.29, 1.0), (0.6, 0.6)] if i == 1 else [(0.02, 1.0)]
+    d = hits[-1][0] + 0.5
+    t = t_axis(d)
+    out = np.zeros_like(t)
+    for at, amp in hits:
+        q = np.clip(t - at, 0, None)
+        env = (t >= at) * np.clip(q / 0.012, 0, 1) * (np.exp(-q / 0.055) + 0.32 * np.exp(-((q - 0.16) / 0.07) ** 2))
+        n = g.standard_normal(len(t))
+        f0 = (148 - 9 * i) * (1.0 - 0.35 * np.clip(q / 0.2, 0, 1))
+        cord = np.sin(2 * np.pi * np.cumsum(f0) / SR)
+        throat = np.tanh(2.2 * cord + 0.9 * fft_filter(n, 40, 220))
+        out += amp * env * (formant(0.55 * n + 0.5 * throat, [(620, 1.0), (1250, 0.75), (2700, 0.35)], 420) + 0.06 * n)
+    return out
+
+
+def filter_low():
+    """필터 경고: 낮은 삑 소리 둘."""
+    d = 0.6
+    t = t_axis(d)
+    out = np.zeros_like(t)
+    for at, f in ((0.0, 880), (0.24, 740)):
+        q = np.clip(t - at, 0, None)
+        gate = (t >= at) * (q < 0.17) * np.clip(q / 0.006, 0, 1) * np.clip((0.17 - q) / 0.02, 0, 1)
+        out += gate * (np.sin(2 * np.pi * f * q) + 0.25 * np.sin(2 * np.pi * 2 * f * q))
+    return out
+
+
+def filter_swap():
+    """필터 갈기: 돌려 빼는 끼익, 새 통이 걸리는 딸깍 둘."""
+    g = np.random.default_rng(8931)
+    d = 1.15
+    t = t_axis(d)
+    n = g.standard_normal(len(t))
+    out = np.zeros_like(t)
+    for at, w in ((0.14, 0.09), (0.36, 0.08), (0.78, 0.1)):  # 나사산 긁히는 소리
+        teeth = 0.5 + 0.5 * np.sign(np.sin(2 * np.pi * 46 * t))
+        out += fft_filter(n, 1300, 4200) * teeth * np.exp(-((t - at) / w) ** 2) * 0.4
+    for at, amp in ((0.5, 0.7), (0.98, 1.0)):
+        q = np.clip(t - at, 0, None)
+        out += (t >= at) * amp * sum(a * np.sin(2 * np.pi * f * q) * np.exp(-q * r) for f, a, r in ((310, 0.8, 60), (1240, 0.5, 95), (2900, 0.25, 150)))
+    return out
+
+
+def gas_burst():
+    """오염체가 터지며 독가스가 새는 소리: 축축한 퍽 뒤에 길게 잦아드는 쉭."""
+    g = np.random.default_rng(8941)
+    d = 2.2
+    t = t_axis(d)
+    n = g.standard_normal(len(t))
+    pop = fft_filter(n, 60, 420) * np.exp(-t / 0.05) * 1.4 + np.sin(2 * np.pi * (120 * t - 60 * t ** 2)) * np.exp(-t / 0.06) * 0.8
+    hiss = fft_filter(g.standard_normal(len(t)), 1700, 7000) * np.clip(t / 0.06, 0, 1) * np.exp(-t / 0.62) * 0.55
+    bubble = np.zeros_like(t)
+    for at in g.uniform(0.08, 1.3, 16):
+        q = np.clip(t - at, 0, None)
+        bubble += (t >= at) * np.sin(2 * np.pi * (g.uniform(240, 520) * q + 900 * q ** 2)) * np.exp(-q * 55) * (1.4 - at) * 0.3
+    return pop + hiss + bubble
+
+
+V89_SOUNDS = {"mask_breath_1": lambda: mask_breath(0), "mask_breath_2": lambda: mask_breath(1), "cough_1": lambda: cough(0), "cough_2": lambda: cough(1), "cough_3": lambda: cough(2),
+              "filter_low": filter_low, "filter_swap": filter_swap, "gas_burst": gas_burst}
+
+
 # --- 장소 소리(v0.77). 저마다 고정 시드를 써서 다른 소리와 상관없이 항상 같은 파일이 나온다. ---
 # 반복 소리는 크기를 RMS로 맞춘다: data/sfx.json의 dB만 보고 서로의 크기를 견줄 수 있게.
 
@@ -1549,6 +1633,10 @@ def main():
         for name, fn in V88_LOOPS.items():
             write(name, fn(), peak=0.6, loop=True)
         return 0
+    if "--v89" in sys.argv:
+        for name, fn in V89_SOUNDS.items():
+            write(name, fn())
+        return 0
     os.makedirs(OUT, exist_ok=True)
     for name, fn in SOUNDS.items():
         write(name, fn())
@@ -1600,6 +1688,8 @@ def main():
         write(name, fn())
     for name, fn in V88_LOOPS.items():
         write(name, fn(), peak=0.6, loop=True)
+    for name, fn in V89_SOUNDS.items():
+        write(name, fn())
     write_v77()
     total = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT) if f.endswith(".wav"))
     print("wrote %d sounds, %.1f KB" % (len(SOUNDS) + len(LOOPS) + len(WEAPON_SOUNDS) + len(WEAPON2_SOUNDS) + len(SPECIAL_SOUNDS), total / 1024))

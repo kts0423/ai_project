@@ -1,4 +1,4 @@
-﻿ZSGame v0.88.0 (Windows 64비트)
+﻿ZSGame v0.89.0 (Windows 64비트)
 
 English: Settings → "Language (언어)" → English. "Auto" follows the Windows language
 (Korean if Windows is Korean, otherwise English).
@@ -7,6 +7,10 @@ English: Settings → "Language (언어)" → English. "Auto" follows the Window
 - run_perf_test.bat을 두 번 누르면 게임이 스스로 여러 곳을 돌며 프레임을 잽니다(약 8분).
   충전기를 꽂고, 끝날 때까지 마우스와 키보드를 만지지 마세요. 그만두려면 Esc.
 - 결과는 같은 폴더의 ZSGame_perf.txt에 쌓입니다. 게임의 저장과 설정은 바뀌지 않습니다.
+
+[v0.89.0에서 바뀐 것]
+- 새 게임의 섬에 화학 공장과 오염 지대가 생깁니다(예전 저장은 그대로 열립니다). 독한 공기 속에서는 방독면과 필터가 필요하고, 중독되면 해독제로 고칩니다. 정문 안쪽 제독소에 방독면 하나가 늘 있습니다.
+- 정화탑을 되살려 버티면 며칠 동안 공기가 맑아집니다. 쓰러지며 독가스를 남기는 오염체 좀비가 나옵니다.
 
 [v0.88.0에서 바뀐 것]
 - 새 게임의 섬에 노천 광산이 생깁니다(예전 저장은 그대로 열립니다). 멀리서도 보이는 거대 굴착기에 올라 연료를 넣고 광석을 골라 돌리면 저장통에 광석이 쌓입니다. 소리를 듣고 좀비가 몰려옵니다.

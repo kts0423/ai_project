@@ -60,6 +60,9 @@ var _research_list: TechTree = _craft_panel.research
 var _bars: Dictionary = {}
 var _bleed_label: Label
 var _infection_label: Label
+var _toxin_label: Label
+var _filter_label: Label
+var _mask_shown := -1.0
 var _fatigue_label: Label
 var _comfort_label: Label
 var _meal_label: Label
@@ -395,6 +398,8 @@ func _build() -> void:
 	_bleed_label = _status("Bleeding")
 	L.set_text(_bleed_label, "출혈 중 (붕대 필요)")
 	_tint(_bleed_label, Color("ff4d4d"))
+	_toxin_label = _status("Toxin")
+	_filter_label = _status("Filter")
 	_infection_label = _status("Infection")
 	_fatigue_label = _status("Fatigue")
 	_meal_label = _status("Meal")
@@ -694,7 +699,19 @@ func _tint(l: Label, c: Color) -> void:
 
 
 func _apply_vignette() -> void:
-	_vignette.visible = bool(Settings.get_value("vignette"))
+	_mask_shown = -1.0
+	_show_mask(0.0)
+
+
+## 방독면을 쓰면 화면 둘레에 유리창 테가 보인다(가장자리 어둡게와 같은 그림이라 더 그리는 비용이 없다).
+func _show_mask(on: float) -> void:
+	if on == _mask_shown:
+		return
+	_mask_shown = on
+	var edge := bool(Settings.get_value("vignette"))
+	_vignette.visible = edge or on > 0.0
+	(_vignette.material as ShaderMaterial).set_shader_parameter("mask", on)
+	(_vignette.material as ShaderMaterial).set_shader_parameter("strength", 0.26 if edge else 0.0)
 
 
 func _label(parent: Node, n: String, font_size: int) -> Label:
@@ -1706,6 +1723,27 @@ func _refresh_fractures(st: SurvivalStats) -> void:
 	_tint(_fracture_label, Color("ff7f7f") if bare else Color("e8d44d"))
 
 
+## 중독과 방독면 필터 줄. 필터는 독한 공기 속에서나 얼마 안 남았을 때, 가방을 열었을 때 보인다.
+func _refresh_air(pl: Player) -> void:
+	var st := pl.stats
+	var bad := pl.breathing.air > Breathing.NOTICE_AIR
+	_toxin_label.visible = st.toxin >= 1.0 or (bad and pl.gear.filter_left() <= 0)
+	if _toxin_label.visible:
+		var stage := L.t("기침이 남") if st.is_poisoned() else (L.t("독한 공기") if st.toxic_dose > 0.01 else L.t("빠지는 중"))
+		if st.is_badly_poisoned():
+			stage = L.t("체력 감소!")
+		_toxin_label.text = L.t("중독 %d%% (%s)") % [roundi(st.toxin), stage]
+		_tint(_toxin_label, Color("ff4d4d") if st.is_badly_poisoned() else (Color("d6c93f") if st.is_poisoned() or st.toxic_dose > 0.01 else Color("a9b36a")))
+	var worn := WornGear.is_filter(pl.gear.worn_id("face"))
+	var left := pl.gear.filter_left()
+	var low := left <= int(st.cfg["toxin"]["filter_warn_sec"])
+	_filter_label.visible = worn and (bad or low or inventory_open)
+	if _filter_label.visible:
+		_filter_label.text = L.t("방독면 필터 %d:%02d") % [left / 60, left % 60] if left > 0 else L.t("방독면 필터가 다 됨")
+		_tint(_filter_label, Color("ff7f7f") if low else Color("9fd0c0"))
+	_show_mask(1.0 if worn else 0.0)
+
+
 ## 감염·피로 상태 줄(없으면 숨김).
 func _refresh_conditions(st: SurvivalStats) -> void:
 	_infection_label.visible = st.is_infected() or st.is_immune()
@@ -1742,7 +1780,7 @@ func _refresh_conditions(st: SurvivalStats) -> void:
 
 func get_condition_text() -> String:
 	var parts: PackedStringArray = []
-	for l: Label in [_fracture_label, _bleed_label, _infection_label, _fatigue_label]:
+	for l: Label in [_fracture_label, _bleed_label, _toxin_label, _infection_label, _fatigue_label]:
 		if l.visible:
 			parts.append(l.text)
 	return " | ".join(parts)
@@ -1783,6 +1821,8 @@ func _process(delta: float) -> void:
 		_bars["rest"].visible = st.is_tired() or inventory_open
 		_bleed_label.visible = st.bleeding
 		_refresh_conditions(st)
+		if pl is Player:
+			_refresh_air(pl as Player)
 		_refresh_fractures(st)
 		var state := ""
 		if st.is_hypothermic():

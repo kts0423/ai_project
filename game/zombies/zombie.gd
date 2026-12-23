@@ -605,6 +605,9 @@ func _die() -> void:
 	# 자폭꾼은 쓰러질 때도 터진다(멀리서 쏘아 맞히면 안전)
 	if special_kind() == "explode" and not exploded:
 		explode()
+	elif special_kind() == "gas" and is_inside_tree():  # 오염체는 쓰러지며 독가스를 내뿜는다
+		GasCloud.release(get_parent(), global_position, cfg["special"])
+		Sfx.play("gas_burst", global_position + Vector3.UP)
 	if falling:
 		pass  # 몸은 물리가 쓰러뜨린다
 	elif _anim != null and _anim_names.has("death"):
@@ -782,6 +785,8 @@ func _physics_process(delta: float) -> void:
 					attack_anim = 1.0
 					if p.has_method("apply_damage"):
 						p.apply_damage(float(cfg["damage"]) * skills.damage_multiplier(), _rng.randf() < float(cfg["bleed_chance"]), _rng.randf() < float(cfg.get("infect_chance", 0.0)), "bite")
+						if p is Player and cfg.has("toxin"):
+							p.stats.poison(float(cfg["toxin"]))
 	if state in [State.CHASE, State.INVESTIGATE]:
 		if skills.holding:
 			speed = 0.0

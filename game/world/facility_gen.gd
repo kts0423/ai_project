@@ -22,9 +22,9 @@ static func compute_all(g: TerrainGen, defs: Dictionary) -> Array:
 			continue
 		var def: Dictionary = defs[kind]
 		var spot := {}
-		for dry: bool in ([true, false] if def["place"].get("zone", "") == "dry" else [false]):  # 마른 땅에 자리가 없으면 어디든
+		for zoned: bool in ([true, false] if def["place"].has("zone") else [false]):  # 바라는 지역에 자리가 없으면 어디든
 			for relax: float in [1.0, 1.5, 2.5]:
-				spot = _find_spot(g, def, out, relax, dry)
+				spot = _find_spot(g, def, out, relax, zoned)
 				if not spot.is_empty():
 					break
 			if not spot.is_empty():
@@ -33,12 +33,12 @@ static func compute_all(g: TerrainGen, defs: Dictionary) -> Array:
 	return out
 
 
-static func _find_spot(g: TerrainGen, def: Dictionary, others: Array, relax: float, dry := false) -> Dictionary:
+static func _find_spot(g: TerrainGen, def: Dictionary, others: Array, relax: float, zoned := false) -> Dictionary:
 	var rn := g.roads as IslandRoads
 	var pc: Dictionary = def["place"]
 	var lhalf := Vector2(float(def["half"][0]), float(def["half"][1]))
 	var m := float(def["margin"])
-	var max_cut := float(pc["max_cut"]) * (minf(relax, 1.6) if dry else relax)
+	var max_cut := float(pc["max_cut"]) * (minf(relax, 1.6) if zoned else relax)
 	var max_grade := float(pc["max_grade"]) * relax
 	var near := float(pc["start_dist"][0]) / relax
 	var far := float(pc["start_dist"][1]) * relax * float(g.island.cfg["facility"][0])  # 큰 섬에서는 더 멀리까지
@@ -63,9 +63,7 @@ static func _find_spot(g: TerrainGen, def: Dictionary, others: Array, relax: flo
 					var d := center.length()
 					if d < near or d > far:
 						continue
-					if h < g.island.sea + float(pc.get("min_level", 0.0)) or (dry and g.climate(center.x, center.y).y < DRY_MIN):
-						continue
-					if not dry and pc.get("zone", "") == "dry" and g.climate(center.x, center.y).x > 0.5:  # 마른 땅에 못 놓더라도 눈 지대는 피한다
+					if h < g.island.sea + float(pc.get("min_level", 0.0)) or not _in_zone(g, center, str(pc.get("zone", "")), zoned):
 						continue
 					var spot := {"road": road, "t": t, "center": center, "yaw": atan2(-nrm.x, -nrm.y), "pad_h": h, "side": side}
 					var cut := _ground_range(g, spot, lhalf + Vector2(m, m), h, max_cut)
@@ -77,6 +75,16 @@ static func _find_spot(g: TerrainGen, def: Dictionary, others: Array, relax: flo
 						best = spot
 			t += STEP
 	return best
+
+
+## 바라는 지역(zone)에 드는 자리인가: dry 마른 땅, mild 온화한 땅. 그 지역에 못 놓을 때(zoned 거짓)도 눈 지대는 피한다.
+static func _in_zone(g: TerrainGen, p: Vector2, zone: String, zoned: bool) -> bool:
+	if zone.is_empty():
+		return true
+	var cl := g.climate(p.x, p.y)
+	if not zoned:
+		return cl.x <= 0.5
+	return cl.y >= DRY_MIN if zone == "dry" else maxf(cl.x, cl.y) < 0.2
 
 
 ## 도로 가운데에서 길가 보호 폭 끝까지(m): 이 안의 땅은 시설이 바꾸지 않는다.
@@ -237,6 +245,8 @@ const SIZES := {
 	"foundry": Vector2(14.4, 8.4), "blast_furnace": Vector2(11.6, 8.9), "warehouse": Vector2(13.4, 8.6), "silos": Vector2(14.2, 3.2), "tank_farm": Vector2(18.6, 7.8),
 	"container_yard": Vector2(15.6, 13.2), "rail_yard": Vector2(33.4, 3.6), "plant_office": Vector2(9.4, 6.6), "recycle_shed": Vector2(5.9, 4.4), "recycle_stand": Vector2(3.0, 2.2),
 	"excavator": Vector2(41.2, 42.4), "ore_hopper": Vector2(5.2, 4.2), "crusher": Vector2(17.0, 21.6), "haul_truck": Vector2(5.6, 3.2), "spoil_row": Vector2(9.2, 3.2), "mine_office": Vector2(13.6, 3.8),
+	"reactor_hall": Vector2(15.4, 9.5), "scrubber": Vector2(8.6, 7.2), "leak_sphere": Vector2(11.0, 7.0), "distill": Vector2(6.8, 4.4), "pipe_rack": Vector2(12.2, 1.8), "sludge_pit": Vector2(7.8, 5.2),
+	"decon_post": Vector2(2.6, 3.6), "chem_drums": Vector2(2.0, 2.0), "hazard_sign": Vector2(1.2, 0.4),
 	"tower_a": Vector2(9.4, 11.3), "tower_b": Vector2(7.9, 9.8), "tower_c": Vector2(12.4, 8.3), "fountain": Vector2(7.4, 7.4), "bus_stop": Vector2(2.2, 1.0),
 }
 
@@ -277,6 +287,8 @@ static func chunk_parts(g: TerrainGen, cx: int, cz: int) -> Dictionary:
 			var xf := to_chunk * Transform3D(Basis(Vector3.UP, deg_to_rad(float(b["yaw_deg"]))), Vector3(at.x, stand_y(b), at.y))
 			var data := FacilityShapes.build_shared(b["type"], hash([f["seed"], i]), "%s_b%d_" % [f["id"], i], xf)
 			data["far"] = b.get("far", false)
+			if not b.get("devices", true):  # 다른 시설의 건물을 빌려 쓰며 장치는 뺄 때
+				data["nodes"] = data["nodes"].filter(func(n: Dictionary) -> bool: return n["kind"] != "device")
 			if f["def"].get("safe", false):  # 거점 물건은 뒤지지 않는다
 				data["containers"] = []
 			for n: Dictionary in data["nodes"]:

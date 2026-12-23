@@ -50,7 +50,7 @@ func _at(x: float, z: float, y := 0.0) -> Vector3:
 
 func _wait_nav() -> void:
 	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 25000:
+	while Time.get_ticks_msec() - t0 < 60000:
 		await get_tree().physics_frame
 		if cm.chunks.values().all(func(c: TerrainChunk) -> bool: return c.is_nav_on_map()):
 			return
@@ -265,7 +265,7 @@ func test_call_board_and_drive() -> void:
 	assert_true(GameCommands.request_call_train(player, box))
 	assert_eq(player.inventory.count_item("charcoal"), 3)
 	assert_eq(sys.call_state(s["id"]), "coming")
-	for i in 60 * 120:
+	for i in 60 * 200:  # 섬 반 바퀴(시설이 늘 때마다 길어진다)
 		await get_tree().physics_frame
 		if sys.call_state(s["id"]) == "here":
 			break

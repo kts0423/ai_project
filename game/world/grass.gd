@@ -27,13 +27,13 @@ const ATLAS_COLS := 2
 const ATLAS_ROWS := 4
 const ATLAS := preload("res://assets/textures/grass/grass_cards.png")
 ## 격자 칸에 덤불이 날 확률(바이옴별)
-const DENSITY := {"plains": 0.94, "forest": 0.6, "hills": 0.4, "snowfield": 0.06, "taiga": 0.06, "desert": 0.03, "scrub": 0.34, "badlands": 0.1, "palm_beach": 0.03}
+const DENSITY := {"plains": 0.94, "forest": 0.6, "hills": 0.4, "snowfield": 0.06, "taiga": 0.06, "desert": 0.03, "scrub": 0.34, "badlands": 0.1, "palm_beach": 0.03, "deadland": 0.2}
 ## 덤불 키(바이옴별 배율): 숲 그늘과 산은 낮다
-const TALLNESS := {"plains": 1.0, "forest": 0.7, "hills": 0.62, "snowfield": 0.85, "taiga": 0.75, "desert": 0.85, "scrub": 0.8, "badlands": 0.8, "palm_beach": 0.9}
+const TALLNESS := {"plains": 1.0, "forest": 0.7, "hills": 0.62, "snowfield": 0.85, "taiga": 0.75, "desert": 0.85, "scrub": 0.8, "badlands": 0.8, "palm_beach": 0.9, "deadland": 0.7}
 ## 덤불 너비(바이옴별 배율): 산에는 작은 포기만 드문드문
-const WIDENESS := {"plains": 1.0, "forest": 0.9, "hills": 0.5, "snowfield": 0.7, "taiga": 0.7, "desert": 0.65, "scrub": 0.6, "badlands": 0.65, "palm_beach": 0.7}
+const WIDENESS := {"plains": 1.0, "forest": 0.9, "hills": 0.5, "snowfield": 0.7, "taiga": 0.7, "desert": 0.65, "scrub": 0.6, "badlands": 0.65, "palm_beach": 0.7, "deadland": 0.6}
 ## 땅색 대신 마른 풀 색을 쓰는 바이옴(산의 바위색·눈·모래색 풀이 되지 않게)
-const DRY_GRASS := {"hills": Color("857a55"), "snowfield": Color("7d735a"), "taiga": Color("706850"), "desert": Color("8b7346"), "scrub": Color("806a40"), "badlands": Color("7e6440"), "palm_beach": Color("86784c")}
+const DRY_GRASS := {"hills": Color("857a55"), "snowfield": Color("7d735a"), "taiga": Color("706850"), "desert": Color("8b7346"), "scrub": Color("806a40"), "badlands": Color("7e6440"), "palm_beach": Color("86784c"), "deadland": Color("655d40")}
 ## 이보다 가파르면(지면 법선 y) 풀 없음(지형이 바위로 바뀌는 기준과 같음)
 const MIN_NORMAL_Y := 0.8
 ## 아스팔트 가장자리에서 더 비우는 폭(m)

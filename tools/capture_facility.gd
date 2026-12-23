@@ -78,7 +78,7 @@ const LAB_VIEWS := {
 	"console": [-1.6, 3.6, -9.1, -1.4, 0.0, -9.9],
 	"cell": [-11.0, -7.6, -9.1, -16.0, -10.0, -9.8],
 	"freezer": [-5.0, -12.8, -9.1, -10.0, -17.0, -9.9],
-	"vault": [1.5, -10.6, -9.1, 1.5, -17.0, -9.9],
+	"vault": [-19.4, -2.0, 1.8, -14.6, 0.6, 0.9],
 	"control": [13.0, -4.0, -9.1, 8.0, -11.0, -9.9],
 	"pump": [7.0, 2.2, -9.1, 13.0, -2.0, -9.9],
 }
@@ -156,6 +156,24 @@ const MINE_VIEWS := {
 	"crusher": [38.0, 0.0, 1.7, 62.0, -34.0, 6.0],
 	"office": [24.0, 57.0, 1.7, 34.0, 44.0, 2.6],
 }
+const CHEM_VIEWS := {
+	"air": [70.0, 90.0, 46.0, -6.0, -6.0, 0.0],
+	"air_back": [-90.0, -96.0, 40.0, 0.0, -10.0, 4.0],
+	"far": [40.0, 330.0, 50.0, 0.0, -18.0, 14.0],
+	"gate": [2.0, 78.0, 1.7, -6.0, 20.0, 6.0],
+	"decon": [-7.8, 51.0, 1.7, -11.2, 48.8, 0.9],
+	"yard": [2.0, 34.0, 1.7, -20.0, -4.0, 6.0],
+	"hall": [-41.0, 0.2, 1.7, -24.0, -10.0, 2.6],
+	"hall_up": [-40.6, -13.4, 6.1, -18.0, -8.0, 3.0],
+	"breaker": [-24.0, -15.0, 6.1, -16.0, -16.0, 5.4],
+	"vault": [-19.4, -2.0, 1.8, -14.6, 0.6, 0.9],
+	"scrubber": [14.0, 13.0, 1.7, 20.0, -6.0, 7.0],
+	"hopper": [22.0, 7.4, 1.7, 17.0, 0.0, 1.4],
+	"leak": [28.0, -24.0, 1.7, 41.0, -37.0, 4.0],
+	"valve": [36.0, -26.0, 1.7, 32.0, -37.0, 1.0],
+	"distill": [16.0, -26.0, 1.7, 2.0, -40.0, 9.0],
+	"sludge": [48.0, -2.0, 2.2, 57.0, -10.0, 0.4],
+}
 const CITY_VIEWS := {
 	"road": [-22.0, 116.0, 3.0, 2.0, 60.0, 12.0],
 	"gate": [1.5, 92.0, 1.7, -2.0, 30.0, 9.0],
@@ -166,7 +184,7 @@ const CITY_VIEWS := {
 	"avenue": [1.0, 6.0, 1.7, 0.0, -60.0, 9.0],
 	"bank": [-3.0, 34.0, 1.7, 9.0, 23.0, 3.4],
 	"bank_in": [9.6, 21.0, 1.7, 22.0, 26.0, 1.2],
-	"vault": [18.4, 25.6, 1.7, 23.0, 25.8, 1.0],
+	"vault": [-19.4, -2.0, 1.8, -14.6, 0.6, 0.9],
 	"vault_in": [22.8, 27.4, 1.7, 26.6, 24.4, 0.9],
 	"mall": [-24.0, 50.0, 1.7, -30.0, 34.0, 4.0],
 	"mall_in": [-23.0, 33.8, 1.7, -31.0, 20.0, 1.9],
@@ -314,7 +332,7 @@ func _ready() -> void:
 					await _view(n, PLACE_VIEWS[k][n])
 		Sfx.quit_game(0)
 		return
-	var views: Dictionary = {"power_plant": PLANT_VIEWS, "research_lab": LAB_VIEWS, "metro": METRO_VIEWS, "outpost": OUTPOST_VIEWS, "city": CITY_VIEWS, "industrial": INDUSTRY_VIEWS, "strip_mine": MINE_VIEWS}.get(kind, PLACE_VIEWS.get(kind, VIEWS))
+	var views: Dictionary = {"power_plant": PLANT_VIEWS, "research_lab": LAB_VIEWS, "metro": METRO_VIEWS, "outpost": OUTPOST_VIEWS, "city": CITY_VIEWS, "industrial": INDUSTRY_VIEWS, "strip_mine": MINE_VIEWS, "chem_plant": CHEM_VIEWS}.get(kind, PLACE_VIEWS.get(kind, VIEWS))
 	for n: String in views:
 		if only.is_empty() or only.has(n):
 			await _view(n, views[n])

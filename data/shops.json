@@ -29,7 +29,9 @@
 				{"give": {"scrap_metal": 10}, "get": {"splint": 1}, "stock": 4},
 				{"give": {"scrap_metal": 9}, "get": {"painkillers": 1}, "stock": 5},
 				{"give": {"scrap_metal": 24}, "get": {"first_aid_kit": 1}, "stock": 3},
-				{"give": {"scrap_metal": 30}, "get": {"antibiotics": 1}, "stock": 3}
+				{"give": {"scrap_metal": 30}, "get": {"antibiotics": 1}, "stock": 3},
+				{"give": {"scrap_metal": 16}, "get": {"antitoxin": 1}, "stock": 3},
+				{"give": {"scrap_metal": 14}, "get": {"mask_filter": 1}, "stock": 4}
 			]
 		},
 		"ammo": {

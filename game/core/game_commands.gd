@@ -436,6 +436,8 @@ func request_use_slot(player: Node, slot: int) -> String:
 		return "read" if _read_letter(player, slot) else ""
 	if not VehicleDB.boat_of_item(id).is_empty():
 		return "launched" if _launch_boat(player, slot, id) != null else ""
+	if effects.has("filter"):
+		return "used" if request_change_filter(player) else ""
 	if effects.has("repair"):
 		return _use_repair_kit(player, slot, float(effects["repair"]))
 	if not ItemDB.get_part(id).is_empty():
@@ -475,6 +477,7 @@ func _open_paint(player: Node, slot: int) -> bool:
 
 
 ## 숨긴 물건 쪽지
+const FILTER_ITEM := "mask_filter"
 const STASH_NOTE := "stash_note"
 const BOTTLE_LETTER := "bottle_letter"
 
@@ -928,6 +931,27 @@ func request_split_slot(player: Node, from: int, qty: int, to := -1) -> int:
 
 
 ## 수리 도구: 손에 든 무기·도구의 내구도를 최대치의 ratio만큼 되살린다. 든 것이 멀쩡하면 입은 것 가운데 가장 닳은 것을 고친다.
+## 쓰고 있는 방독면의 필터를 가방의 새것으로 간다. auto = 필터가 다 돼 저절로 가는 것(갈 것이 없어도 조용히 실패).
+func request_change_filter(player: Node, auto := false) -> bool:
+	if not _alive(player):
+		return false
+	var worn: String = player.gear.worn_id("face")
+	if not WornGear.is_filter(worn):
+		if not auto:
+			EventBus.notification.emit(L.t("방독면을 먼저 쓰세요"))
+		return false
+	if player.gear.condition("face") > 0.97:
+		EventBus.notification.emit(L.t("필터가 아직 새것입니다"))
+		return false
+	if player.inventory.count_item(FILTER_ITEM) < 1:
+		return false
+	player.inventory.remove_item(FILTER_ITEM, 1)
+	player.gear.refill_filter()
+	Sfx.play_ui("filter_swap")
+	EventBus.notification.emit(L.t("새 필터로 갈았습니다 (남은 필터 %d개)") % player.inventory.count_item(FILTER_ITEM))
+	return true
+
+
 func _use_repair_kit(player: Node, slot: int, ratio: float) -> String:
 	var eq: String = player.equipped_id
 	var ws: int = player.inventory.first_slot_of(eq) if ItemDB.has_durability(eq) else -1
@@ -1844,6 +1868,8 @@ func request_sleep(player: Node, piece: Node) -> Dictionary:
 				EventBus.notification.emit(L.t("구조를 기다리는 동안에는 잘 수 없습니다"))
 			"zombies":
 				EventBus.notification.emit(L.t("근처에 좀비가 있어 잘 수 없습니다"))
+			"air":
+				EventBus.notification.emit(L.t("공기가 독해 잘 수 없습니다"))
 			"animals":
 				EventBus.notification.emit(L.t("사나운 짐승이 가까이 있어 잘 수 없습니다"))
 			"scientists":
@@ -1912,6 +1938,8 @@ func sleep_blocker(player: Node) -> String:
 	var eg := get_tree().get_first_node_in_group(Endgame.GROUP) as Endgame
 	if eg != null and eg.called and not eg.rescued:
 		return "rescue"
+	if player.breathing.air > Breathing.NOTICE_AIR:
+		return "air"
 	var sp := get_tree().get_first_node_in_group("zombie_spawner") as ZombieSpawner
 	if sp != null:
 		var pos: Vector3 = player.global_position

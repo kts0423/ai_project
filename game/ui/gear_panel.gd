@@ -1,11 +1,11 @@
-## 인벤토리 옆 "입은 것" 창: 부위별로 막는 정도를 색으로 보여 주는 몸 그림, 입은 물건 5칸, 합친 추위·비·걸음.
+## 인벤토리 옆 "입은 것" 창: 부위별로 막는 정도를 색으로 보여 주는 몸 그림, 입은 물건(칸마다 하나), 합친 추위·비·걸음.
 class_name GearPanel
 extends PanelContainer
 
 signal take_off_requested(slot: String)
 signal slot_selected
 
-const ICON_PX := 34
+const ICON_PX := 30
 const BARE := Color(0.33, 0.35, 0.38)
 const COVERED := Color("e8b04a")
 const FULL := Color("7fbf5f")

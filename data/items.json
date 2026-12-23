@@ -568,6 +568,17 @@
 			}
 		},
 		{
+			"id": "antitoxin",
+			"name": "해독제",
+			"category": "medical",
+			"max_stack": 10,
+			"weight": 0.05,
+			"color": "#b9c24a",
+			"use": {
+				"cure_toxin": 60
+			}
+		},
+		{
 			"id": "repair_kit",
 			"name": "수리 도구",
 			"category": "tool",
@@ -792,6 +803,34 @@
 			}
 		},
 		{
+			"id": "gas_mask",
+			"name": "방독면",
+			"category": "wear",
+			"max_stack": 1,
+			"durability": 301,
+			"weight": 0.8,
+			"color": "#3f4740",
+			"wear": {
+				"slot": "face",
+				"covers": {"head": 0.4},
+				"protect": {"claw": 0.12, "acid": 0.5},
+				"guard": 0.15,
+				"cold": 1,
+				"filter": true
+			}
+		},
+		{
+			"id": "mask_filter",
+			"name": "방독면 필터",
+			"category": "medical",
+			"max_stack": 10,
+			"weight": 0.2,
+			"color": "#6f7a4a",
+			"use": {
+				"filter": 1
+			}
+		},
+		{
 			"id": "beanie",
 			"name": "털모자",
 			"category": "wear",
@@ -890,6 +929,7 @@
 				"guard": 0.1,
 				"cold": 2,
 				"rain": 0.8,
+				"skin": 0.5,
 				"look": {"sleeve": "#d9a928"}
 			}
 		},
@@ -908,6 +948,7 @@
 				"guard": 0.5,
 				"cold": 5,
 				"rain": 0.95,
+				"skin": 1.0,
 				"speed": 0.97,
 				"look": {"sleeve": "#d8c23a"}
 			}

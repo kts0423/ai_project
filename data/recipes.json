@@ -602,6 +602,9 @@
 		{"id": "suppressor", "inputs": {"metal_plate": 6, "scrap_metal": 6, "cloth": 2}, "outputs": {"suppressor": 1}},
 		{"id": "sight_reddot", "inputs": {"metal_plate": 3, "copper_wire": 1, "circuit": 1}, "outputs": {"sight_reddot": 1}},
 		{"id": "sight_scope", "inputs": {"metal_plate": 6, "gear": 1, "circuit": 1}, "outputs": {"sight_scope": 1}},
-		{"id": "mag_extended", "inputs": {"metal_plate": 5, "gear": 1}, "outputs": {"mag_extended": 1}}
+		{"id": "mag_extended", "inputs": {"metal_plate": 5, "gear": 1}, "outputs": {"mag_extended": 1}},
+		{"id": "gas_mask", "inputs": {"leather": 4, "cloth": 6, "scrap_metal": 6, "charcoal": 6}, "outputs": {"gas_mask": 1}},
+		{"id": "mask_filter", "inputs": {"charcoal": 6, "cloth": 3, "scrap_metal": 2}, "outputs": {"mask_filter": 1}},
+		{"id": "antitoxin", "inputs": {"charcoal": 4, "berries": 6, "water_bottle": 1}, "outputs": {"antitoxin": 1}}
 	]
 }

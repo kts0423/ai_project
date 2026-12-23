@@ -13,8 +13,8 @@ const KITS := {
 	"mil": {"rifle": 1, "rifle_ammo": 40, "smg": 1, "pistol_ammo": 180, "spear": 1, "bandage": 6, "first_aid_kit": 5, "pipe_bomb": 2,
 		"wear": ["combat_helmet", "ballistic_vest", "metal_bracers", "metal_leg_guards", "combat_boots"]},
 }
-const NEEDS := {"repair_kit": 1, "charcoal": 35, "lab_keycard": 1, "tissue_sample": 4, "metal_plate": 4, "copper_wire": 3, "iron_ore": 40}
-const FROM_Z := {"military": 58.0, "power_plant": 64.0, "research_lab": 56.0, "city": 96.0, "industrial": 76.0, "strip_mine": 70.0}
+const NEEDS := {"repair_kit": 1, "charcoal": 35, "cloth": 5, "lab_keycard": 1, "tissue_sample": 4, "metal_plate": 4, "copper_wire": 3, "iron_ore": 40}
+const FROM_Z := {"military": 58.0, "power_plant": 64.0, "research_lab": 56.0, "city": 96.0, "industrial": 76.0, "strip_mine": 70.0, "chem_plant": 68.0}
 const MAX_DEATHS := 4
 
 var kind := "military"
@@ -22,6 +22,8 @@ var kit := "iron"
 var cover_style := true
 var stops := 10
 var minutes := 14.0
+var masked := true  # 오염 지대에 방독면과 필터를 갖추고 간다(--mask=0이면 맨얼굴)
+var most_toxin := 0.0
 var f: Dictionary
 var start: Vector3
 var sci: ScientistSystem
@@ -54,6 +56,7 @@ func _ready() -> void:
 			"hour": hour = float(v)
 			"stops": stops = int(v)
 			"minutes": minutes = float(v)
+			"mask": masked = v != "0"
 			"log": verbose = true
 	rng.seed = sd
 	seed(sd)
@@ -116,6 +119,11 @@ func _equip_kit() -> void:
 		player.set_mag(id, int(ItemDB.get_gun(id)["magazine"]))
 	if not KITS[kit].has("stone_pickaxe"):
 		player.inventory.add_item("stone_pickaxe", 1)
+	if kind == "chem_plant" and masked:
+		player.inventory.add_item("gas_mask", 1)
+		GameCommands.request_wear(player, player.inventory.first_slot_of("gas_mask"))
+		player.inventory.add_item("mask_filter", 3)
+		player.inventory.add_item("antitoxin", 2)
 	for i in 2:
 		player.inventory.add_item("energy_bar", 1)
 		player.inventory.add_item("water_bottle", 1)
@@ -153,6 +161,8 @@ func _run(q: Dictionary) -> void:
 	var ran := ""
 	if q.has("def") and not (q["def"].get("power", {}) as Dictionary).is_empty():
 		ran = " | 장치 " + ("성공" if sys.has_run(q["id"]) or sys.power(q["id"]) == FacilitySystem.POWER_ON else "못 돌림(%s)" % ", ".join(sys.missing_steps(q["id"]).map(func(s: Dictionary) -> String: return s["id"])))
+	if kind == "chem_plant":
+		ran += " | 중독 최고 %d, 남은 필터 %d개+%d초" % [most_toxin, player.inventory.count_item("mask_filter"), player.gear.filter_left()]
 	print("%s 시드 %d %s %s | %.1f분 | 쓰러짐 %d%s %s | 상자 %d 못 감 %s%s | 다침 %d %s | 씀 %s | 처치 %s | 남은 약 %d 탄 %s" % [
 		name_of, cm.gen.seed_value, kit, "엄폐" if cover_style else "서서", _min(), falls.size(), " 포기" if gone else "", falls, looted, missed, ran,
 		hurt.values().reduce(func(a: float, b: float) -> float: return a + b, 0.0), hurt, used, killed,
@@ -196,7 +206,15 @@ func _tour() -> void:
 		for p: Vector3 in [Vector3(-6.0, 0, 0), Vector3(11, -6, 0), Vector3(3.4, -12, 10.4)]:
 			await _reach((f["xform"] as Transform3D) * p, 1.2, "역 %s" % p)
 			_say("역 %s" % p)
-	while looted < stops and not _over():
+	await _loot_until(stops)
+	if f.has("def") and not (f["def"].get("power", {}) as Dictionary).is_empty():
+		await _power()
+		if kind == "chem_plant" and sys.has_step(f["id"], "breaker"):  # 셔터가 열린 약품 보관실
+			await _loot_until(looted + 6)
+
+
+func _loot_until(goal: int) -> void:
+	while looted < goal and not _over():
 		await _revive()
 		var c := _next_box()
 		if c == null:
@@ -210,8 +228,6 @@ func _tour() -> void:
 				GameCommands.request_loot(player, c)
 				looted += 1
 				_trim()
-	if f.has("def") and not (f["def"].get("power", {}) as Dictionary).is_empty():
-		await _power()
 
 
 ## 줍다가 찬 가방: 싸움에 쓰는 것만 남긴다(재기 위한 것이라 나머지는 버린다). 상자에서 나온 약과 탄약은 쓴다.
@@ -251,6 +267,8 @@ func _next_box() -> LootContainer:
 		elif absf(l.x) > half.x + 6.0 or absf(l.z) > half.y + 6.0:
 			continue
 		if l.y < -4.0 and kind != "metro" and not sys.has_step(f["id"], "breaker"):
+			continue
+		if kind == "chem_plant" and Rect2(-22.2, -5.8, 9.2, 6.8).has_point(Vector2(l.x, l.z)) and l.y < 3.0 and not sys.has_step(f["id"], "breaker"):  # 잠긴 약품 보관실
 			continue
 		var d := c.global_position.distance_to(player.global_position) + absf(c.global_position.y - player.global_position.y) * 4.0
 		if d < bd:
@@ -480,6 +498,9 @@ func _care() -> void:
 	var s := player.stats
 	if s.dead:
 		return
+	most_toxin = maxf(most_toxin, s.toxin)
+	if s.toxin > 40.0:
+		_use(["antitoxin"])
 	if s.bleeding or s.health < 60.0:
 		_heal(70.0)
 	if s.hunger < 40.0:

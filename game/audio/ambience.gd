@@ -162,7 +162,7 @@ static func beds(c: Dictionary) -> Dictionary:
 		"leaves": _by_biome(c, {"forest": 1.0, "plains": 0.35, "hills": 0.4, "taiga": 0.7, "scrub": 0.3, "palm_beach": 0.4}) * gust * land * wild,
 		"crickets": _by_biome(c, {"forest": 0.9, "plains": 1.0, "hills": 0.45, "beach": 0.3, "desert": 0.45, "scrub": 0.8, "badlands": 0.4, "palm_beach": 0.45}) * _night(c) * dry * land * wild,
 		"meadow": _by_biome(c, {"plains": 1.0, "forest": 0.35, "hills": 0.3, "scrub": 0.35}) * _day(c) * float({"clear": 1.0, "cloudy": 0.5}.get(c["weather"], 0.0)) * land * wild,
-		"high_wind": _by_biome(c, {"snow": 1.0, "hills": 0.55, "snowfield": 0.8, "taiga": 0.35, "desert": 0.4, "badlands": 0.65}) * (0.45 + 0.55 * float(c["wind"])),
+		"high_wind": _by_biome(c, {"snow": 1.0, "hills": 0.55, "snowfield": 0.8, "taiga": 0.35, "desert": 0.4, "badlands": 0.65, "deadland": 0.5}) * (0.45 + 0.55 * float(c["wind"])),
 		"ruin_air": float(c["ruin"]) * gust,
 		"lap": float(c["sea"]),
 	}
@@ -183,7 +183,7 @@ static func calls(c: Dictionary) -> Dictionary:
 	var gust := 0.35 + 0.65 * float(c["wind"])
 	return {
 		"bird": _by_biome(c, {"forest": 1.0, "plains": 0.6, "hills": 0.35, "beach": 0.15, "taiga": 0.3, "scrub": 0.3, "palm_beach": 0.35}) * _day(c) * dry * land * wild,
-		"crow": maxf(float(c["ruin"]), _by_biome(c, {"plains": 0.3, "hills": 0.6, "snow": 0.3, "snowfield": 0.4, "taiga": 0.5, "desert": 0.35, "scrub": 0.5, "badlands": 0.6})) * _day(c) * dry * land,
+		"crow": maxf(float(c["ruin"]), _by_biome(c, {"plains": 0.3, "hills": 0.6, "snow": 0.3, "snowfield": 0.4, "taiga": 0.5, "desert": 0.35, "scrub": 0.5, "badlands": 0.6, "deadland": 0.8})) * _day(c) * dry * land,
 		"gull": clampf(float(c["shore"]) * 1.4 - 0.4, 0.0, 1.0) * _day(c) * (0.3 if _is_wet(c) else 1.0),
 		"owl": _by_biome(c, {"forest": 1.0, "plains": 0.3, "hills": 0.4, "taiga": 0.7, "scrub": 0.35}) * _night(c) * dry * wild,
 		"frog": float(c["stream"]) * _night(c) * (0.0 if c["biome"] in ["snow", "snowfield", "taiga"] else 1.0),

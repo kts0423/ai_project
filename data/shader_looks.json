@@ -30,6 +30,8 @@
 		{"form":34359738431,"shader":"res://game/world/facade.gdshader"},
 		{"form":34359738431,"shader":"res://game/world/facade_cut.gdshader"},
 		{"form":34359742471,"set":{"use_z_clip_scale":1}},
+		{"form":34359742479,"set":{"normal_enabled":1,"texture_filter":5,"uv1_triplanar":1,"vertex_color_is_srgb":1,"vertex_color_use_as_albedo":1}},
+		{"form":34359742479,"set":{"normal_enabled":1,"texture_filter":5,"uv1_triplanar":1}},
 		{"form":34359742479,"set":{"normal_enabled":1,"use_z_clip_scale":1,"uv1_triplanar":1,"vertex_color_is_srgb":1,"vertex_color_use_as_albedo":1}},
 		{"form":34359742487,"set":{"ao_enabled":1,"metallic_texture_channel":2,"normal_enabled":1,"roughness_texture_channel":1,"use_z_clip_scale":1}},
 		{"form":34359742487,"set":{"ao_enabled":1,"metallic_texture_channel":2,"normal_enabled":1,"roughness_texture_channel":1}},

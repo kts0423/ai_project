@@ -11,11 +11,12 @@ extends RefCounted
 ## 13 = 앞바다의 작은 섬·포구·시추대, 14 = 동굴(v0.76~, CaveGen).
 ## 15 = 기후 지역(v0.87~): 북쪽 눈 지대, 동쪽이나 서쪽의 마른 땅, 나머지는 온화한 숲과 들(climate).
 ## 예전 저장은 저장된 판 그대로 연다(이미 지은 기지 밑의 땅이 바뀌지 않게).
-const LATEST_WORLD := 16
+const LATEST_WORLD := 17
 ## 마른 평원에 섞이는 아직 푸른 풀밭 색
 const MEADOW_GREEN := Color("686a46")
 const ROCK_TINT := Color("595048")
 const CRACKED_EARTH := Color("7d6043")
+const TOXIC_STAIN := Color(0.36, 0.38, 0.11)
 const RIVER_BED := Color("8a8069")
 const DEEP_BED := Color("4a5550")
 
@@ -49,6 +50,9 @@ var _ridge_noise := FastNoiseLite.new()
 var _biome_colors: Dictionary = {}
 ## 기후 지역 설정(판 15부터, 아니면 빈 사전)과 마른 땅이 있는 쪽(1 = 동쪽, -1 = 서쪽)
 var _climate: Dictionary = {}
+## 판 17: 오염 지대들(시설 자료의 "toxic"). 시설 자리를 정한 뒤에야 알 수 있어 처음 쓸 때 한 번 모은다.
+var _toxic: Array[Dictionary] = []
+var _toxic_ready := false
 var dry_side := 1.0
 ## 건물 부지 설정(data/buildings.json)
 var bcfg: Dictionary
@@ -257,7 +261,7 @@ func _start_flat(x: float, z: float, h: float) -> float:
 
 func biome(x: float, z: float) -> String:
 	if island != null:
-		return _island_biome(x, z)
+		return "deadland" if blight_at(x, z) > 0.5 else _island_biome(x, z)
 	var hills := _ridge_noise.get_noise_2d(x, z) * 1.5 + 0.3
 	if hills > 0.75:
 		return "hills"
@@ -274,6 +278,11 @@ func _island_biome(x: float, z: float) -> String:
 	if cl.x > 0.5:
 		return str(_climate["cold"]["biomes"][b])
 	return str(_climate["dry"]["biomes"][b]) if cl.y > 0.5 else b
+
+
+## 오염 지대를 뺀 바이옴. 마을과 시설 자리를 정할 때 쓴다(오염 지대는 그 자리들이 정해진 뒤에 생기므로).
+func clean_biome(x: float, z: float) -> String:
+	return _island_biome(x, z) if island != null else biome(x, z)
 
 
 ## 기후를 뺀 바이옴(판 14까지와 같은 값).
@@ -307,6 +316,45 @@ func climate(x: float, z: float) -> Vector2:
 	var cold := smooth01((north - float(c["line"])) / float(c["blend"]) + 0.5)
 	var dry := smooth01((side - float(d["line"])) / float(d["blend"]) + 0.5) * smooth01((float(d["north_line"]) - north) / float(d["blend"]) + 0.5)
 	return Vector2(cold, dry)
+
+
+## 오염 지대들 [{id, name, center: Vector2, air, edge, land, land_edge}]. air = 공기가 나쁜 반지름, land = 땅이 병든 반지름, edge = 가장자리가 옅어지는 폭.
+func toxic_zones() -> Array[Dictionary]:
+	if _toxic_ready:
+		return _toxic
+	var all := facilities()
+	_facility_mutex.lock()
+	if not _toxic_ready:
+		for f: Dictionary in all:
+			if f["def"].has("toxic"):
+				var t: Dictionary = f["def"]["toxic"]
+				_toxic.append({"id": f["id"], "name": str(t["name"]), "center": FacilityGen.to_world(f, Vector2(t["at"][0], t["at"][1])),
+					"air": float(t["air"][0]), "edge": float(t["air"][1]), "land": float(t["land"][0]), "land_edge": float(t["land"][1])})
+		_toxic_ready = true
+	_facility_mutex.unlock()
+	return _toxic
+
+
+## 공기가 독한 정도 0~1(정화탑이 도는지는 보지 않은 값. 지하인지는 부르는 쪽이 본다).
+func toxic_at(x: float, z: float) -> float:
+	return _zone_share(x, z, "air", "edge")
+
+
+## 땅이 병든 정도 0~1: 공기보다 넓게 퍼져 있어, 숨이 막히기 전에 죽은 나무가 먼저 보인다.
+func blight_at(x: float, z: float) -> float:
+	return _zone_share(x, z, "land", "land_edge")
+
+
+func _zone_share(x: float, z: float, key: String, edge: String) -> float:
+	var out := 0.0
+	for t: Dictionary in toxic_zones():
+		var c: Vector2 = t["center"]
+		var r: float = t[key]
+		var d := Vector2(x - c.x, z - c.y).length()
+		if d < r * 1.2:
+			d += _biome_noise.get_noise_2d(x * 3.0 + 900.0, z * 3.0) * r * 0.2
+			out = maxf(out, smooth01((r - d) / float(t[edge])))
+	return out
 
 
 func has_climate() -> bool:
@@ -392,7 +440,21 @@ func ground_point(x: float, z: float) -> Array[Color]:
 		var t := _dry_ground(wood, shore, high, patch, j)
 		c = c.lerp(t[0], cl.y)
 		mix = mix.lerp(t[1], cl.y)
+	var sick := blight_at(x, z)
+	if sick > 0.0:
+		var t := _dead_ground(shore, patch, j)
+		c = c.lerp(t[0], sick)
+		mix = mix.lerp(t[1], sick)
 	return [c, mix]
+
+
+## 오염된 땅: 풀이 말라 죽은 잿빛 흙에 누런 녹색 얼룩이 번지고, 군데군데 갈라져 있다.
+func _dead_ground(shore: float, patch: float, j: float) -> Array[Color]:
+	var stain := smooth01((patch + j * 0.2 - 0.35) / 0.3)
+	var crack := smooth01((0.18 - patch + j * 0.15) / 0.16) * 0.42
+	var c: Color = _biome_colors["deadland"].lerp(TOXIC_STAIN, stain * 0.6)
+	c.a = 1.0 - crack
+	return [c.lerp(_biome_colors["beach"].lerp(TOXIC_STAIN, 0.4), shore), Color(0.6 * (1.0 - crack), 0.0, 0.3 * (1.0 - crack), 0.0).lerp(Color(0.0, 1.0, 0.0, 0.0), shore)]
 
 
 ## 눈 지대의 땅: 어디나 눈이 덮고, 침엽수 밑과 물가에서는 군데군데 녹아 바닥이 드러난다.

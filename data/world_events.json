@@ -25,7 +25,8 @@
 			"research_lab": [-4.3, 8.7],
 			"city": [-3.3, -23.3],
 			"industrial": [9.7, 4.7],
-			"strip_mine": [16.0, 42.0]
+			"strip_mine": [16.0, 42.0],
+			"chem_plant": [2.0, 24.0]
 		},
 		"kinds": {
 			"cargo": {

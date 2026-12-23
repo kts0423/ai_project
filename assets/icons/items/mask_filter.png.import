@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://diyf6nemf7bcv"
+path="res://.godot/imported/mask_filter.png-e919c75de8bc1a8648e4726d8882e3cc.image"
+
+[deps]
+
+source_file="res://assets/icons/items/mask_filter.png"
+dest_files=["res://.godot/imported/mask_filter.png-e919c75de8bc1a8648e4726d8882e3cc.image"]
+
+[params]
+

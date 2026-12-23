@@ -105,6 +105,22 @@
 		"severe_speed_multiplier": 0.9,
 		"terminal_drain_per_sec": 1.5
 	},
+	"toxin": {
+		"_comment": "중독 0~100. per_sec: 가장 독한 공기(1)를 그대로 마실 때 초당 쌓이는 양, skin: 그 가운데 숨이 아니라 살갗으로 들어오는 몫(방호복이 막음), cabin: 문 닫힌 차 안에서 들어오는 비율, cough_at부터 기침(cough_noise m 안의 좀비가 들음), drain_at부터 체력 감소, filter_warn_sec: 필터가 이만큼 남으면 알림",
+		"max": 100,
+		"per_sec": 2.5,
+		"skin": 0.06,
+		"cabin": 0.3,
+		"recover_per_sec": 0.6,
+		"cough_at": 25,
+		"cough_sec": [7.0, 12.0],
+		"cough_noise": 15.0,
+		"stamina_regen_multiplier": 0.6,
+		"drain_at": 60,
+		"drain_per_sec": 0.8,
+		"terminal_drain_per_sec": 4.0,
+		"filter_warn_sec": 45
+	},
 	"meal": {
 		"_comment": "섞는 요리를 먹은 뒤 한동안 이어지는 힘(items.json use.meal의 kind·sec, 종류마다 따로 잼). drain: 허기·갈증이 줄어드는 배율, ambient: 추울 때 더 따뜻하게 느끼는 °C, stamina: 스태미나 회복 배율",
 		"hearty": {"name": "든든함", "drain": 0.5},

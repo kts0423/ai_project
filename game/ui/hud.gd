@@ -512,16 +512,16 @@ func _build_boss_bar(root: Control) -> void:
 ## 열차를 모는 동안: 속도·다음 역·연료와 조작 안내.
 func _refresh_ride(p: Player) -> void:
 	_fish_bar.refresh(p)
-	_ride_label.visible = p != null and p.is_mounted() and not p.stats.dead
+	_ride_label.visible = p != null and p.seat.is_mounted() and not p.stats.dead
 	if not _ride_label.visible:
 		return
-	if p.mount != null:
-		_ride_label.text = _horse_text(p.mount)
+	if p.seat.mount != null:
+		_ride_label.text = _horse_text(p.seat.mount)
 		return
-	if p.driving != null:
-		_ride_label.text = _vehicle_text(p.driving)
+	if p.seat.driving != null:
+		_ride_label.text = _vehicle_text(p.seat.driving)
 		return
-	var sys := p.riding
+	var sys := p.seat.riding
 	var info := sys.ride_info()
 	var fs := FacilitySystem.find(get_tree())
 	var power := L.t("전력망으로 달리는 중") if fs != null and fs.grid_on() else "%s %.1f/%d" % [ItemDB.get_display_name(sys.fuel_item()), sys.fuel, sys.tank()]
@@ -1353,7 +1353,7 @@ func _set_dead(dead: bool) -> void:
 	if dead:
 		var p := _player() as Player
 		var eg := get_tree().get_first_node_in_group(Endgame.GROUP) as Endgame
-		_death_info.text = (p.death_cause() if p != null else "") + "\n" + L.t("%d일째") % WorldTime.day \
+		_death_info.text = (p.waking.death_cause() if p != null else "") + "\n" + L.t("%d일째") % WorldTime.day \
 			+ (" · " + L.t("플레이 %s") % UiTheme.span(SaveSystem.play_sec) if SaveSystem.play_sec >= 60.0 else "") \
 			+ (" · " + L.t("쓰러뜨린 좀비 %d") % eg.kills if eg != null else "")
 		var bags := DeathBags.find(get_tree())
@@ -1395,11 +1395,11 @@ func _fill_wake_places(dead: bool) -> void:
 		b.disabled = true
 		b.pressed.connect(func() -> void:
 			if p.stats.dead:
-				p.respawn_after_death(int(w["id"])))
+				p.waking.respawn_after_death(int(w["id"])))
 		_wake_box.add_child(b)
 	var first := _wake_box.get_child(1) as Button
 	var tw := first.create_tween()  # 단추에 묶어, 그 전에 창이 새로 그려지면 함께 사라진다
-	tw.tween_interval(Player.WAKE_GUARD)
+	tw.tween_interval(PlayerWaking.WAKE_GUARD)
 	tw.tween_callback(func() -> void:
 		for n in _wake_box.get_children():
 			if n is Button:
@@ -1486,27 +1486,27 @@ func refresh_equip_label() -> void:
 	var p := _player()
 	var id: String = p.equipped_id if p != null else ""
 	var text := L.t("장착: ") + (L.t("맨손") if id.is_empty() else ItemDB.get_display_name(id))
-	var g: Dictionary = p.held_gun() if p != null else {}
+	var g: Dictionary = p.arms.held_gun() if p != null else {}
 	if g.has("bolts"):
-		var next: String = p.gun_ammo(id)
-		text += "  " + (ItemDB.get_display_name(p.loaded_bolt) if p.get_mag(id) > 0 and not p.loaded_bolt.is_empty() else L.t("장전 안 됨"))
+		var next: String = p.arms.gun_ammo(id)
+		text += "  " + (ItemDB.get_display_name(p.arms.loaded_bolt) if p.arms.get_mag(id) > 0 and not p.arms.loaded_bolt.is_empty() else L.t("장전 안 됨"))
 		text += L.t("  (예비 %s x%d)") % [ItemDB.get_display_name(next), p.inventory.count_item(next)]
 	elif not g.is_empty():
-		text += L.t("  %d/%d (예비 %d)") % [p.get_mag(id), int(g["magazine"]), p.inventory.count_item(str(g["ammo"]))]
+		text += L.t("  %d/%d (예비 %d)") % [p.arms.get_mag(id), int(g["magazine"]), p.inventory.count_item(str(g["ammo"]))]
 	if not g.is_empty():
-		if p.is_reloading():
+		if p.arms.is_reloading():
 			text += L.t("  재장전 중")
 	if p != null and not ItemDB.get_bow(id).is_empty():
-		var arrow: String = p.current_arrow()
+		var arrow: String = p.arms.current_arrow()
 		text += L.t("  화살 없음") if arrow.is_empty() else "  %s x%d" % [ItemDB.get_display_name(arrow), p.inventory.count_item(arrow)]
-		if p.usable_arrows().size() > 1:
+		if p.arms.usable_arrows().size() > 1:
 			text += L.t("  (%s 바꾸기)") % InputSetup.first_key("reload")
 	if p != null and not ItemDB.get_hurl(id).is_empty():
 		text += L.t("  (우클릭으로 겨누고 던지기)")
 	if p != null and not ItemDB.get_throwable(id).is_empty():
 		text += "  x%d" % p.inventory.count_item(id)
 	if p != null:
-		var dur: Array = p.equipped_durability()
+		var dur: Array = p.arms.equipped_durability()
 		if int(dur[0]) >= 0:
 			text += L.t("  내구도 %d%%") % roundi(100.0 * int(dur[0]) / maxi(1, int(dur[1])))
 	_equip_label.text = text
@@ -1669,7 +1669,7 @@ func _refresh_inv_detail() -> void:
 	_inv_detail.text = "%s  x%d" % [ItemDB.get_display_name(id), s["count"]]
 	if s.has("dur"):
 		_inv_detail.text += L.t("  내구도 %d/%d") % [int(s["dur"]), ItemDB.get_max_durability(id)]
-	var facts := L.t("읽으면(더블클릭) 숨긴 물건의 자리가 지도에 표시됩니다") if id == ItemCommands.STASH_NOTE else ItemFacts.describe(id, (_player() as Player).kit.stats(id) if _player() is Player else {})
+	var facts := L.t("읽으면(더블클릭) 숨긴 물건의 자리가 지도에 표시됩니다") if id == ItemCommands.STASH_NOTE else ItemFacts.describe(id, (_player() as Player).arms.kit.stats(id) if _player() is Player else {})
 	if not facts.is_empty():
 		_inv_detail.text += "\n" + facts
 
@@ -1841,7 +1841,7 @@ func _process(delta: float) -> void:
 	_scope.show_for(pl as Player)
 	_refresh_ride(pl as Player)
 	var clear := not _scope.visible and not blocked and not _death_overlay.visible
-	_dot.visible = clear and pl is Player and (pl as Player).aiming.shows_dot((pl as Player).aim_spec())
+	_dot.visible = clear and pl is Player and (pl as Player).aiming.shows_dot((pl as Player).arms.aim_spec())
 	_cross.visible = clear and not _dot.visible
 	if pl is Player:
 		compass.look((pl as Player).get_aim_direction())
@@ -1868,7 +1868,7 @@ func _process(delta: float) -> void:
 			refresh_objective()
 	var rd := get_tree().get_first_node_in_group("raid_director") as RaidDirector
 	var raid_txt := rd.hud_text() if rd != null else ""
-	_clock_label.text = L.t("%s · %s · 기온 %.0f°C%s%s") % [WorldTime.format_clock(), WorldTime.weather_name(), (pl as Player).local_temperature() if pl is Player else WorldTime.ambient_temperature(), L.t("  (밤)") if WorldTime.is_night() else "", raid_txt]
+	_clock_label.text = L.t("%s · %s · 기온 %.0f°C%s%s") % [WorldTime.format_clock(), WorldTime.weather_name(), (pl as Player).senses.local_temperature() if pl is Player else WorldTime.ambient_temperature(), L.t("  (밤)") if WorldTime.is_night() else "", raid_txt]
 	if not debug_visible:
 		return
 	var p := pl as Node3D

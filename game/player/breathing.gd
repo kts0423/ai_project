@@ -25,7 +25,7 @@ func update(p: Player, delta: float) -> void:
 		_scan = SCAN_SEC
 		air = ToxicAir.at(p.get_tree(), p.water.gen_of(p), p.global_position + Vector3.UP)
 	var c: Dictionary = p.stats.cfg["toxin"]
-	var a := air * (float(c["cabin"]) if p.driving != null and p.driving.is_closed() else 1.0)
+	var a := air * (float(c["cabin"]) if p.seat.driving != null and p.seat.driving.is_closed() else 1.0)
 	if a > NOTICE_AIR:
 		_enter(p)
 	else:
@@ -82,5 +82,5 @@ func _cough(p: Player, delta: float) -> void:
 	var c: Dictionary = p.stats.cfg["toxin"]
 	_cough_left = randf_range(float(c["cough_sec"][0]), float(c["cough_sec"][1])) * (0.6 if p.stats.is_badly_poisoned() else 1.0)
 	Sfx.play("cough", p.get_eye_position())
-	p.add_shake(0.35)
+	p.sight.add_shake(0.35)
 	EventBus.noise_emitted.emit(p.global_position, float(c["cough_noise"]))

@@ -147,17 +147,17 @@ func test_walk_through_every_room_and_back_out() -> void:
 	_open("cave_mine")
 	await _go(_at(Vector3(0, 0.2, 7.0)))
 	await _wait_nav()
-	assert_false(player.is_underground(), "입구 앞은 땅 위")
+	assert_false(player.senses.is_underground(), "입구 앞은 땅 위")
 	var rooms: Array = f["cave"]["rooms"]
 	for i in rooms.size():
 		if not await _walk_to(_at(rooms[i]["at"]), "방 %d" % i):
 			return
 		assert_almost(player.global_position.y, _at(rooms[i]["at"]).y, 0.35, "방 %d 바닥에 섬" % i)
-	assert_true(player.is_underground(), "안은 지하")
-	assert_true(player.is_sheltered())
+	assert_true(player.senses.is_underground(), "안은 지하")
+	assert_true(player.senses.is_sheltered())
 	assert_eq(cm.gen.cave_at(player.global_position).get("id", ""), f["id"])
 	if await _walk_to(_at(Vector3(0, 0, 7.0)), "나오기"):
-		assert_false(player.is_underground(), "다시 땅 위")
+		assert_false(player.senses.is_underground(), "다시 땅 위")
 	assert_eq(world.rescued_count, 0, "땅 위로 끌려가지 않음")
 	assert_true(player.stats.health >= 99.0, "걷다가 다치지 않음")
 
@@ -169,7 +169,7 @@ func test_dark_cool_and_no_building_inside() -> void:
 	await _go(at + Vector3.UP * 0.2)
 	WorldTime.set_hour(13.0)
 	assert_almost(Underground.depth(cm.gen, player.global_position), 1.0, 0.01, "한낮에도 어두움")
-	assert_almost(player.local_temperature(), float(f["def"]["cave"]["temp_c"]), 0.01)
+	assert_almost(player.senses.local_temperature(), float(f["def"]["cave"]["temp_c"]), 0.01)
 	await physics_frames(10)
 	assert_almost(player.water.depth, 0.0, 0.001, "물에 잠기지 않음")
 	assert_true((world.get_node("BuildingSystem") as BuildingSystem)._in_facility(at), "안에는 못 지음")
@@ -279,7 +279,7 @@ func test_mine_save_and_load_inside() -> void:
 	assert_eq(SaveSystem.load_game(SLOT), OK)
 	await physics_frames(60)
 	assert_lt(player.global_position.distance_to(here), 0.6, "캐던 자리에서 깨어남")
-	assert_true(player.is_on_floor() and player.is_underground(), "굴 바닥에 섬")
+	assert_true(player.is_on_floor() and player.senses.is_underground(), "굴 바닥에 섬")
 	assert_eq(world.rescued_count, 0)
 	assert_gt(player.inventory.count_item("copper_ore"), 0)
 	var again := _ore_near(at)

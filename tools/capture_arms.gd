@@ -43,7 +43,7 @@ func _hold(id: String, parts: Array) -> void:
 	for p: String in parts:
 		GameCommands.combat.request_fit(player, id, p)
 	player.set_equipped(id)
-	player.set_mag(id, int(player.held_gun()["magazine"]))
+	player.arms.set_mag(id, int(player.arms.held_gun()["magazine"]))
 
 
 func _do_guns() -> void:
@@ -76,7 +76,7 @@ func _do_aim() -> void:
 	GameCommands.combat.request_fit(player, "rifle", "sight_scope")
 	await _wait(50)
 	await _shot("arm_rifle_scope")
-	player.loaded_bolt = "bolt_iron"
+	player.arms.loaded_bolt = "bolt_iron"
 	_hold("crossbow", ["sight_reddot"])
 	player.aiming.held = false
 	await _wait(50)
@@ -117,11 +117,11 @@ func _do_spear() -> void:
 	player.aiming.amount = 1.0
 	print("HURL ", GameCommands.combat.request_hurl(player))
 	await _wait(30)
-	player.loaded_bolt = "bolt_iron"
+	player.arms.loaded_bolt = "bolt_iron"
 	_hold("crossbow", [])
 	player.head.rotation.x += 0.05
 	player.attack_cooldown_left = 0.0
-	print("BOLT ", player.try_shoot(), " ", z.lodged)
+	print("BOLT ", player.arms.try_shoot(), " ", z.lodged)
 	await _wait(30)
 	player.set_equipped("")
 	print("LODGED ", z.lodged, " hp ", z.health)

@@ -23,7 +23,7 @@ func request_melee(player: Node) -> Dictionary:
 	var result := {"attacked": false, "hit": false, "target": null, "damage": 0.0, "harvested": 0}
 	if not _alive(player) or player.attack_cooldown_left > 0.0:
 		return result
-	var w: Dictionary = player.get_weapon_stats()
+	var w: Dictionary = player.arms.get_weapon_stats()
 	var from: Vector3 = player.get_eye_position()
 	var to: Vector3 = from + player.get_aim_direction() * float(w["range"])
 	var q := PhysicsRayQueryParameters3D.create(from, to, LAYER_WORLD | LAYER_ZOMBIE | LAYER_STRUCTURE | ZombieHitbox.LAYER, player.own_rids())
@@ -85,19 +85,19 @@ func request_shoot(player: Node) -> Dictionary:
 	if not _alive(player):
 		return result
 	var id: String = player.equipped_id
-	var g: Dictionary = player.kit.stats(id)
-	if g.is_empty() or player.attack_cooldown_left > 0.0 or player.is_reloading():
+	var g: Dictionary = player.arms.kit.stats(id)
+	if g.is_empty() or player.attack_cooldown_left > 0.0 or player.arms.is_reloading():
 		return result
-	if player.get_mag(id) <= 0:
+	if player.arms.get_mag(id) <= 0:
 		if request_reload(player):
 			result["reloading"] = true
 		else:
 			result["empty"] = true
 			player.attack_cooldown_left = 0.3
 			Sfx.play_ui("dry_fire")
-			EventBus.notification.emit(L.t("탄약 없음: %s") % ItemDB.get_display_name(player.gun_ammo(id)))
+			EventBus.notification.emit(L.t("탄약 없음: %s") % ItemDB.get_display_name(player.arms.gun_ammo(id)))
 		return result
-	player.set_mag(id, player.get_mag(id) - 1)
+	player.arms.set_mag(id, player.arms.get_mag(id) - 1)
 	player.attack_cooldown_left = float(g["cooldown"])
 	result["fired"] = true
 	var from: Vector3 = player.get_eye_position()
@@ -148,7 +148,7 @@ func request_draw(player: Node) -> String:
 	var b := ItemDB.get_bow(player.equipped_id)
 	if b.is_empty():
 		return ""
-	var id: String = player.current_arrow()
+	var id: String = player.arms.current_arrow()
 	if id.is_empty():
 		Sfx.play_ui("dry_fire", -4.0)
 		EventBus.notification.emit(L.t("화살 없음: 제작 창에서 만들 수 있습니다"))
@@ -165,7 +165,7 @@ func request_loose(player: Node, draw: float) -> Arrow:
 	if not _alive(player):
 		return null
 	var b := ItemDB.get_bow(player.equipped_id)
-	var id: String = player.current_arrow()
+	var id: String = player.arms.current_arrow()
 	if b.is_empty() or id.is_empty() or draw < float(b["min_draw"]):
 		return null
 	player.attack_cooldown_left = float(b["cooldown"])
@@ -185,12 +185,12 @@ func request_loose(player: Node, draw: float) -> Arrow:
 func request_switch_arrow(player: Node) -> String:
 	if not _alive(player):
 		return ""
-	var have: Array = player.usable_arrows()
+	var have: Array = player.arms.usable_arrows()
 	if have.is_empty():
 		return ""
-	var next: String = have[(have.find(player.current_arrow()) + 1) % have.size()]
-	if next != player.current_arrow():
-		player.set_arrow(next)
+	var next: String = have[(have.find(player.arms.current_arrow()) + 1) % have.size()]
+	if next != player.arms.current_arrow():
+		player.arms.set_arrow(next)
 		Sfx.play_ui("pickup", -6.0)
 		EventBus.notification.emit(L.t("쓸 화살: %s") % ItemDB.get_display_name(next))
 	return next
@@ -221,17 +221,17 @@ func _spread_dir(aim: Vector3, spread: float) -> Vector3:
 
 ## 재장전 시작. 시작했으면 true(탄창이 가득 찼거나 탄약이 없으면 false). 끝나는 처리는 complete_reload.
 func request_reload(player: Node) -> bool:
-	if not _alive(player) or player.is_reloading():
+	if not _alive(player) or player.arms.is_reloading():
 		return false
 	var id: String = player.equipped_id
-	var g: Dictionary = player.kit.stats(id)
-	if g.is_empty() or player.get_mag(id) >= int(g["magazine"]):
+	var g: Dictionary = player.arms.kit.stats(id)
+	if g.is_empty() or player.arms.get_mag(id) >= int(g["magazine"]):
 		return false
-	var ammo: String = player.gun_ammo(id)
+	var ammo: String = player.arms.gun_ammo(id)
 	if player.inventory.count_item(ammo) <= 0:
 		EventBus.notification.emit(L.t("탄약 없음: %s") % ItemDB.get_display_name(ammo))
 		return false
-	player.start_reload(id, float(g["reload"]) * player.stats.arm_slowdown())
+	player.arms.start_reload(id, float(g["reload"]) * player.stats.arm_slowdown())
 	Sfx.play_ui(str(g.get("reload_sound", "reload")))
 	EventBus.noise_emitted.emit(player.global_position, 3.0)
 	return true
@@ -239,25 +239,25 @@ func request_reload(player: Node) -> bool:
 
 ## 재장전 시간이 다 되면 Player가 부른다: 인벤토리 탄약을 탄창으로 옮긴다. 옮긴 수.
 func complete_reload(player: Node, id: String) -> int:
-	var g: Dictionary = player.kit.stats(id)
+	var g: Dictionary = player.arms.kit.stats(id)
 	if g.is_empty() or not _alive(player) or player.equipped_id != id:
 		return 0
-	var ammo: String = player.gun_ammo(id)
-	var take := mini(int(g["magazine"]) - player.get_mag(id), player.inventory.count_item(ammo))
+	var ammo: String = player.arms.gun_ammo(id)
+	var take := mini(int(g["magazine"]) - player.arms.get_mag(id), player.inventory.count_item(ammo))
 	if take <= 0:
 		return 0
 	if g.has("bolts"):
-		player.loaded_bolt = ammo
+		player.arms.loaded_bolt = ammo
 	player.inventory.remove_item(ammo, take)
-	player.set_mag(id, player.get_mag(id) + take)
+	player.arms.set_mag(id, player.arms.get_mag(id) + take)
 	return take
 
 
 # --- 석궁·던지는 창 ---
 
 func _shoot_bolt(player: Node, g: Dictionary, dir: Vector3) -> void:
-	var id: String = player.loaded_bolt if not player.loaded_bolt.is_empty() else str(g["ammo"])
-	player.loaded_bolt = ""
+	var id: String = player.arms.loaded_bolt if not player.arms.loaded_bolt.is_empty() else str(g["ammo"])
+	player.arms.loaded_bolt = ""
 	Arrow.shoot(player.get_parent(), id, _launch_point(player), dir * float(g["speed"]), player, shoot_rng, 1.0, float(g.get("headshot", 1.0)))
 	Sfx.play(str(g["sound"]), player.get_eye_position())
 	EventBus.noise_emitted.emit(player.global_position, float(g["noise"]))
@@ -274,16 +274,16 @@ func _launch_point(player: Node) -> Vector3:
 ## 장전된 석궁의 볼트를 다른 종류로 바꾼다: 든 것을 가방에 돌려놓고 새로 당긴다. 시작했으면 true.
 func request_switch_bolt(player: Node) -> bool:
 	var id: String = player.equipped_id
-	if not _alive(player) or player.is_reloading() or player.get_mag(id) <= 0 or not ItemDB.get_gun(id).has("bolts"):
+	if not _alive(player) or player.arms.is_reloading() or player.arms.get_mag(id) <= 0 or not ItemDB.get_gun(id).has("bolts"):
 		return false
-	var others: Array = player.usable_bolts(id).filter(func(b: String) -> bool: return b != player.loaded_bolt)
+	var others: Array = player.arms.usable_bolts(id).filter(func(b: String) -> bool: return b != player.arms.loaded_bolt)
 	if others.is_empty():
 		return false
-	player.set_mag(id, 0)
-	player.bolt_id = others[0]
-	_give_or_drop(player, {player.loaded_bolt: 1}, player.get_eye_position())
-	player.loaded_bolt = ""
-	EventBus.notification.emit(L.t("쓸 볼트: %s") % ItemDB.get_display_name(player.bolt_id))
+	player.arms.set_mag(id, 0)
+	player.arms.bolt_id = others[0]
+	_give_or_drop(player, {player.arms.loaded_bolt: 1}, player.get_eye_position())
+	player.arms.loaded_bolt = ""
+	EventBus.notification.emit(L.t("쓸 볼트: %s") % ItemDB.get_display_name(player.arms.bolt_id))
 	return request_reload(player)
 
 
@@ -313,9 +313,9 @@ func request_hurl(player: Node) -> Arrow:
 func request_fit(player: Node, gun: String, part: String) -> bool:
 	if not _alive(player) or not GunKit.fits(gun, part) or player.inventory.count_item(gun) <= 0:
 		return false
-	if player.kit.get_part(gun, GunKit.slot_of(part)) == part or not player.inventory.remove_item(part, 1):
+	if player.arms.kit.get_part(gun, GunKit.slot_of(part)) == part or not player.inventory.remove_item(part, 1):
 		return false
-	var before: String = player.kit.put(gun, GunKit.slot_of(part), part)
+	var before: String = player.arms.kit.put(gun, GunKit.slot_of(part), part)
 	_after_fit(player, gun, [] if before.is_empty() else [before])
 	Sfx.play_ui("attach_part")
 	EventBus.notification.emit(L.t("%s에 달았습니다: %s") % [ItemDB.get_display_name(gun), ItemDB.get_display_name(part)])
@@ -324,9 +324,9 @@ func request_fit(player: Node, gun: String, part: String) -> bool:
 
 ## 총에서 떼어 가방에 넣는다. 뗐으면 true.
 func request_unfit(player: Node, gun: String, slot: String) -> bool:
-	if not _alive(player) or player.kit.get_part(gun, slot).is_empty():
+	if not _alive(player) or player.arms.kit.get_part(gun, slot).is_empty():
 		return false
-	var part: String = player.kit.put(gun, slot, "")
+	var part: String = player.arms.kit.put(gun, slot, "")
 	_after_fit(player, gun, [part])
 	Sfx.play_ui("attach_part")
 	EventBus.notification.emit(L.t("뗐습니다: %s") % ItemDB.get_display_name(part))
@@ -337,19 +337,19 @@ func request_unfit(player: Node, gun: String, slot: String) -> bool:
 func _fit_from_bag(player: Node, part: String) -> bool:
 	var guns: Array = []
 	for s: Variant in player.inventory.slots:
-		if s != null and GunKit.fits(s["id"], part) and player.kit.get_part(s["id"], GunKit.slot_of(part)) != part and not guns.has(s["id"]):
+		if s != null and GunKit.fits(s["id"], part) and player.arms.kit.get_part(s["id"], GunKit.slot_of(part)) != part and not guns.has(s["id"]):
 			guns.append(s["id"])
 	if guns.is_empty():
 		EventBus.notification.emit(L.t("이것을 달 수 있는 총이 가방에 없습니다: %s") % ItemDB.get_display_name(part))
 		return false
-	var empty := guns.filter(func(g: String) -> bool: return player.kit.get_part(g, GunKit.slot_of(part)).is_empty())
+	var empty := guns.filter(func(g: String) -> bool: return player.arms.kit.get_part(g, GunKit.slot_of(part)).is_empty())
 	var gun: String = player.equipped_id if guns.has(player.equipped_id) else str((empty if not empty.is_empty() else guns)[0])
 	return request_fit(player, gun, part)
 
 
 ## 총이 가방에서 없어졌을 때(버림·보관·부서짐): 달려 있던 것은 가방에 남는다.
 func keep_parts(player: Node, gun: String) -> void:
-	var off: Array = player.kit.strip(gun)
+	var off: Array = player.arms.kit.strip(gun)
 	_after_fit(player, gun, off)
 	EventBus.notification.emit(L.t("부착물을 떼어 두었습니다: %s") % ", ".join(off.map(func(id: String) -> String: return ItemDB.get_display_name(id))))
 
@@ -359,12 +359,12 @@ func _after_fit(player: Node, gun: String, off: Array) -> void:
 	var back := {}
 	for id: String in off:
 		back[id] = int(back.get(id, 0)) + 1
-	var g: Dictionary = player.kit.stats(gun)
-	var over: int = player.get_mag(gun) - int(g["magazine"])
+	var g: Dictionary = player.arms.kit.stats(gun)
+	var over: int = player.arms.get_mag(gun) - int(g["magazine"])
 	if over > 0:
-		player.set_mag(gun, int(g["magazine"]))
+		player.arms.set_mag(gun, int(g["magazine"]))
 		back[str(g["ammo"])] = over
-	player.refit(gun)
+	player.arms.refit(gun)
 	_give_or_drop(player, back, player.get_eye_position() + Vector3.DOWN * 0.3)
 
 

@@ -63,7 +63,7 @@ func switch(lit: bool) -> void:
 
 ## 좀비가 알아채는 거리에 곱할 값: 어두운 곳에서 켠 빛만 눈에 띈다.
 func exposure() -> float:
-	return SEEN_FROM if on and (WorldTime.is_night() or player.is_underground()) else 1.0
+	return SEEN_FROM if on and (WorldTime.is_night() or player.senses.is_underground()) else 1.0
 
 
 func _process(delta: float) -> void:

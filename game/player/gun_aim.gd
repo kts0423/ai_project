@@ -38,8 +38,8 @@ static func spec(gun: Dictionary) -> Dictionary:
 
 ## 매 물리 프레임. arm = 팔 부상으로 불편한 정도(0~1).
 func update(p: Player, delta: float) -> void:
-	var s := p.aim_spec()
-	var up := held and not s.is_empty() and not p.stats.dead and not p.build.active and not p.water.swimming and not p.is_reloading()
+	var s := p.arms.aim_spec()
+	var up := held and not s.is_empty() and not p.stats.dead and not p.build.active and not p.water.swimming and not p.arms.is_reloading()
 	amount = move_toward(amount, 1.0 if up else 0.0, delta / maxf(float(s.get("time", 0.2)), 0.05))
 	_kick = maxf(0.0, _kick - delta / KICK_SEC)
 	_hold(p, s, delta)

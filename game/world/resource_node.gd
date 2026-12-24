@@ -74,8 +74,8 @@ func get_interaction_prompt() -> String:
 
 
 func interact(player: Node) -> void:
-	if is_strike() and player.has_method("swing_at"):
-		player.swing_at(self)
+	if is_strike() and player is Player:
+		player.arms.swing_at(self)
 	else:
 		GameCommands.gather.request_harvest(player, self)
 

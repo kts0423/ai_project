@@ -153,7 +153,7 @@ func refresh() -> void:
 	if camps != null:
 		list.append_array(camps.map_markers())
 	if pl != null:
-		var home := Vector2(pl.wake_point().x, pl.wake_point().z)
+		var home := Vector2(pl.waking.wake_point().x, pl.waking.wake_point().z)
 		list.append({"pos": home, "color": Color(0.6, 1.0, 0.6), "size": 4.0, "label": L.t("되살아나는 곳")})
 		var p := Vector2(pl.global_position.x, pl.global_position.z)
 		if pl.has_map_pin():

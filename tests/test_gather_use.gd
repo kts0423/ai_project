@@ -155,6 +155,6 @@ func test_dead_player_cannot_act() -> void:
 	await physics_frames(30)
 	assert_lt(player.global_position.distance_to(p0), 0.05, "죽으면 이동 불가")
 	assert_false(player.try_attack()["attacked"])
-	player.respawn_after_death()
+	player.waking.respawn_after_death()
 	assert_false(player.stats.dead)
 	assert_almost(player.stats.health, float(player.stats.cfg["respawn"]["health"]), 0.01)

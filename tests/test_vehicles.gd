@@ -48,7 +48,7 @@ func _hold(input: Vector2, sec: float, brake := false) -> void:
 	for i in int(sec * 60.0):
 		player.move_input = input
 		if brake:
-			player._jump_requested = true
+			player.jump_requested = true
 		await get_tree().physics_frame
 	player.move_input = Vector2.ZERO
 
@@ -136,7 +136,7 @@ func test_looking_at_each_part_offers_a_different_action() -> void:
 	player.global_position = Vector3(1.8, 0.1, 0.1)
 	await physics_frames(2)
 	v.interact(player)
-	assert_eq(player.driving, v, "옆에서는 타기")
+	assert_eq(player.seat.driving, v, "옆에서는 타기")
 
 
 # ---------------------------------------------------------------- 운전
@@ -165,7 +165,7 @@ func test_every_vehicle_reaches_speed_stops_and_turns() -> void:
 		await _hold(Vector2(1, 1), 3.0)
 		assert_lt(wrapf(v.yaw() - y, -PI, PI), -0.6, kind + ": 오른쪽으로 돎")
 		assert_gt(v.global_transform.basis.y.y, 0.95, kind + ": 뒤집히지 않음")
-		player.get_off()
+		player.seat.get_off()
 		v.free()
 
 
@@ -177,16 +177,16 @@ func test_leaving_a_fast_car_asks_first() -> void:
 	assert_gt(v.linear_velocity.length(), Vehicle.EXIT_SAFE_SPEED)
 	var hp := player.stats.health
 	assert_true(player.try_interact())
-	assert_eq(player.driving, v, "빠를 때 한 번은 알리기만")
+	assert_eq(player.seat.driving, v, "빠를 때 한 번은 알리기만")
 	assert_true(player.try_interact())
-	assert_eq(player.driving, null, "곧 한 번 더 누르면 뛰어내림")
+	assert_eq(player.seat.driving, null, "곧 한 번 더 누르면 뛰어내림")
 	assert_lt(player.stats.health, hp, "그 대신 다침")
 	player.stats.health = hp
 	player.stats.fractures.clear()
 	await physics_frames(200)
 	await _get_in(v)
 	player.try_interact()
-	assert_eq(player.driving, null, "서 있으면 바로 내림")
+	assert_eq(player.seat.driving, null, "서 있으면 바로 내림")
 	assert_almost(player.stats.health, hp, 0.5)
 
 
@@ -204,7 +204,7 @@ func test_hard_turn_at_top_speed_does_not_roll_over() -> void:
 			low = minf(low, v.global_transform.basis.y.y)
 		player.stats.health = 1000.0
 		assert_gt(low, 0.9, "%s: 급하게 꺾어도 서 있음(%.2f)" % [kind, low])
-		player.get_off()
+		player.seat.get_off()
 		v.free()
 
 
@@ -219,7 +219,7 @@ func test_climbs_a_slope_and_holds_there_when_parked() -> void:
 		await _hold(Vector2(0, 1), 7.5)
 		assert_gt(v.global_position.y, 4.0, kind + ": 17도 비탈을 오름")
 		await _hold(Vector2(0, 0), 2.5, true)
-		player.get_off()
+		player.seat.get_off()
 		var at := v.global_position
 		await physics_frames(240)
 		assert_true(v.freeze, kind + ": 내리면 멈춰 굳음")
@@ -283,7 +283,7 @@ func test_getting_out_uses_a_free_side() -> void:
 	await physics_frames(3)
 	assert_eq(player.collision_mask, 0)
 	player.try_interact()
-	assert_eq(player.driving, null, "내림")
+	assert_eq(player.seat.driving, null, "내림")
 	assert_lt(player.global_position.x, -1.0, "막힌 문 반대쪽으로")
 	await physics_frames(30)
 	assert_almost(player.global_position.y, 0.0, 0.1, "땅에 섬")
@@ -296,7 +296,7 @@ func test_weapons_and_building_wait_while_driving() -> void:
 	player.set_equipped("pistol")
 	var v := _car()
 	await _get_in(v)
-	assert_false(bool(player.try_shoot().get("fired", false)), "운전 중에는 못 쏨")
+	assert_false(bool(player.arms.try_shoot().get("fired", false)), "운전 중에는 못 쏨")
 	player.inventory.add_item("building_plan", 1)
 	player.build.toggle_tool("building_plan")
 	assert_false(player.build.active, "운전 중에는 못 지음")
@@ -363,7 +363,7 @@ func test_wedged_and_overturned_cars_can_be_recovered() -> void:
 	await _hold(Vector2(0, 1), 3.5)
 	assert_true(v.wedged, "밟아도 안 가면 끼인 것")
 	assert_true(GameCommands.rides.request_recover_vehicle(player, v), "탄 채 끌어내기")
-	player.get_off()
+	player.seat.get_off()
 	v.global_transform = Transform3D(Basis(Vector3.FORWARD, PI), Vector3(20, 2.0, 0))
 	v.freeze = true
 	assert_true(v.is_stranded(), "뒤집힘")
@@ -398,7 +398,7 @@ func test_save_and_load_keeps_car_cargo_and_driver() -> void:
 	assert_eq(SaveSystem.load_game(SLOT), OK)
 	await physics_frames(4)
 	assert_eq(sys.all().size(), 2, "두 대 모두")
-	var back := player.driving
+	var back := player.seat.driving
 	assert_true(back != null and back.kind == "army_pickup", "타고 있던 차에 다시 탐")
 	assert_lt(back.global_position.distance_to(at), 0.6)
 	assert_almost(wrapf(back.yaw() - y, -PI, PI), 0.0, 0.05)
@@ -407,5 +407,5 @@ func test_save_and_load_keeps_car_cargo_and_driver() -> void:
 	assert_eq(int(back.hold.inputs.get("iron_ore", 0)), 55)
 	assert_true(lc.gone, "고친 잔해는 계속 없음")
 	sys.reset_state()
-	assert_true(sys.all().is_empty() and player.driving == null, "차가 없던 저장")
+	assert_true(sys.all().is_empty() and player.seat.driving == null, "차가 없던 저장")
 	assert_true(lc.visible and lc.can_interact(), "잔해가 돌아옴")

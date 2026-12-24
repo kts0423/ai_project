@@ -27,7 +27,7 @@ static func explode(at_node: Node3D, center: Vector3, spec: Dictionary, skip: Cr
 	if p != null:
 		AreaHit.damage_player(p, center, r, float(spec.get("player_damage", 0.0)), "blast")
 		if p is Player:
-			(p as Player).feel_blast(center, r)
+			(p as Player).sight.feel_blast(center, r)
 	AreaHit.damage_structures(space, center, r, float(spec.get("structure_damage", 0.0)))
 	push_bodies(space, center, r * 1.3, push)  # 이번 폭발로 쓰러질 좀비는 아래에서 따로 민다
 	for z in victims:

@@ -215,7 +215,7 @@ func test_drag_moves_and_throws_out() -> void:
 func test_death_screen_tells_why() -> void:
 	player.apply_damage(9999.0, false, false, "bite")
 	await process_frames(3)
-	assert_eq(player.death_cause(), "물어뜯겨 쓰러졌습니다")
+	assert_eq(player.waking.death_cause(), "물어뜯겨 쓰러졌습니다")
 	assert_true(hud.is_death_screen_visible())
 	var text := "\n".join(PackedStringArray(hud._death_overlay.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)))
 	assert_true(text.contains("물어뜯겨"), text)
@@ -230,7 +230,7 @@ func test_starving_is_named() -> void:
 			break
 		await physics_frames(1)
 	assert_true(player.stats.dead)
-	assert_eq(player.death_cause(), "굶주려 쓰러졌습니다")
+	assert_eq(player.waking.death_cause(), "굶주려 쓰러졌습니다")
 
 
 func test_map_pin_survives_a_save() -> void:

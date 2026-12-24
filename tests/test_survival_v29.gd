@@ -392,7 +392,7 @@ func test_melee_hit_wears_weapon_and_breaks() -> void:
 	assert_true(_noted("부서졌습니다"))
 	assert_eq(player.inventory.count_item("pipe"), 1)
 	assert_eq(player.equipped_id, "pipe", "남은 파이프를 듦")
-	assert_eq(player.equipped_durability(), [77, mx])
+	assert_eq(player.arms.equipped_durability(), [77, mx])
 	player.inventory.set_durability(player.inventory.first_slot_of("pipe"), 1)
 	player.stats.stamina = 100.0
 	await physics_frames(50)
@@ -403,12 +403,12 @@ func test_melee_hit_wears_weapon_and_breaks() -> void:
 
 func test_gun_and_tool_wear() -> void:
 	var slot := _arm("pistol")
-	player.set_mag("pistol", 3)
-	assert_true(player.try_shoot()["fired"])
+	player.arms.set_mag("pistol", 3)
+	assert_true(player.arms.try_shoot()["fired"])
 	assert_eq(player.inventory.get_durability(slot), ItemDB.get_max_durability("pistol") - 1, "한 발에 1")
 	player.attack_cooldown_left = 0.0
-	player.set_mag("pistol", 0)
-	player.try_shoot()
+	player.arms.set_mag("pistol", 0)
+	player.arms.try_shoot()
 	assert_eq(player.inventory.get_durability(slot), ItemDB.get_max_durability("pistol") - 1, "헛방은 안 닳음")
 	var axe := _arm("fire_axe")
 	var n := ResourceNode.new()

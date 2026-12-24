@@ -182,7 +182,7 @@ func test_player_walks_in_and_is_sheltered() -> void:
 	var p := _player(Vector3(c.x, site["pad_h"] + 0.2, c.y + 8.0))
 	await physics_frames(30)
 	assert_true(p.is_on_floor(), "집 앞 땅에 섬")
-	assert_false(p.is_sheltered(), "밖에서는 하늘이 보임")
+	assert_false(p.senses.is_sheltered(), "밖에서는 하늘이 보임")
 	p.move_input = Vector2(0, 1)  # 앞(-Z)으로 걷기 = 문 쪽
 	await physics_frames(150)
 	p.move_input = Vector2.ZERO
@@ -191,7 +191,7 @@ func test_player_walks_in_and_is_sheltered() -> void:
 	assert_gt(p.global_position.z, c.y - 3.0, "뒷벽을 뚫지 않음")
 	assert_true(p.is_on_floor(), "실내 바닥에 섬")
 	assert_almost(p.global_position.y, site["pad_h"], 0.1, "실내 바닥 높이 = 부지 높이")
-	assert_true(p.is_sheltered(), "집 안에서는 비를 피함")
+	assert_true(p.senses.is_sheltered(), "집 안에서는 비를 피함")
 
 
 func test_zombie_can_path_into_house() -> void:

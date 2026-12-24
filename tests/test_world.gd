@@ -190,7 +190,7 @@ func test_death_screen_and_respawn() -> void:
 	player.apply_damage(500.0)
 	await get_tree().process_frame
 	assert_true(hud.is_death_screen_visible())
-	player.respawn_after_death()
+	player.waking.respawn_after_death()
 	await get_tree().process_frame
 	assert_false(hud.is_death_screen_visible())
 	assert_almost(player.stats.health, float(player.stats.cfg["respawn"]["health"]), 0.5)
@@ -265,7 +265,7 @@ func test_hud_machine_panel() -> void:
 	player.inventory.add_item("wood", 5)
 	assert_true(GameCommands.machines.request_open_machine(player, gen))
 	assert_true(hud.machine_open, "기계 창 열림")
-	assert_true(player._ui_blocking, "창이 열리면 조작 막힘")
+	assert_true(player.ui_blocking, "창이 열리면 조작 막힘")
 	var lines: PackedStringArray = hud.get_machine_lines()
 	var idx := -1
 	for i in lines.size():

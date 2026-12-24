@@ -95,7 +95,7 @@ func holds(p: Vector3) -> bool:
 
 
 func has_aboard(p: Player) -> bool:
-	if p == null or p.is_mounted():
+	if p == null or p.seat.is_mounted():
 		return false
 	return holds(p.global_position) or (p.ladder.on and is_instance_valid(p.ladder.ladder) and is_ancestor_of(p.ladder.ladder))
 
@@ -110,7 +110,7 @@ func move_to(to: Transform3D, delta: float, last := false) -> void:
 	if speed.length() > 40.0:  # 잠자는 동안 멀리 간 것
 		speed = Vector3.ZERO
 	_sound(delta)
-	if _was_aboard and not aboard and player != null and not player.is_mounted():
+	if _was_aboard and not aboard and player != null and not player.seat.is_mounted():
 		player.velocity += was  # 뛰어내리면 배의 빠르기를 지닌다
 	_was_aboard = aboard
 	if to.is_equal_approx(from):

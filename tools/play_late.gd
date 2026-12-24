@@ -610,7 +610,7 @@ func drive(car: Vehicle) -> void:
 	await go(door, 0.7, 20.0)
 	await interact_with(car, car.global_transform * Vector3(0, 0.9, float(car.def["door"][1])))
 	await wait(20)
-	if p.driving == null:
+	if p.seat.driving == null:
 		say("!! 못 탐, 안내 '%s'" % hud.get_prompt_text())
 		await shot("no_board")
 		return
@@ -699,19 +699,19 @@ func do_sea() -> void:
 			say("뗏목 안내: '%s'" % hud.get_prompt_text())
 			await act("interact")
 			await wait(20)
-		if p.driving != null:
+		if p.seat.driving != null:
 			break
 		hold("move_forward", true)
 		await wait(20)
 		release_all()
-	if p.driving == null:
+	if p.seat.driving == null:
 		say("!! 뗏목에 못 탐, 안내 '%s'" % hud.get_prompt_text())
 		await shot("no_board")
 		return
 	await shot("rafting")
 	var sec := 0.0
 	for i in 2600:
-		if p.objectives.current().get("id", "") != "sea" or p.driving == null:
+		if p.objectives.current().get("id", "") != "sea" or p.seat.driving == null:
 			break
 		var f := raft.global_transform.basis.z
 		var err := wrapf(atan2(goal.x - raft.global_position.x, goal.z - raft.global_position.z) - atan2(f.x, f.z), -PI, PI)
@@ -724,7 +724,7 @@ func do_sea() -> void:
 			break
 	release_all()
 	say("노 저어 %.0f초, 섬까지 %.0fm 남음" % [sec, flat(goal)])
-	if p.driving != null:
+	if p.seat.driving != null:
 		await act("interact")
 		await wait(30)
 	if p.objectives.current().get("id", "") == "sea":
@@ -1161,10 +1161,10 @@ func try_horse() -> void:
 	for k in 12:
 		if await go(best.global_position, 2.0, 40.0) and await interact_with(best.hitbox(), best.global_position + Vector3.UP * 1.1):
 			await wait(20)
-			if p.mount != null:
+			if p.seat.mount != null:
 				break
 		say("말 안내 '%s', 거리 %.1f" % [hud.get_prompt_text(), flat(best.global_position)])
-	if p.mount == null:
+	if p.seat.mount == null:
 		await shot("horse_fail")
 		return
 	await shot("riding")
@@ -1175,7 +1175,7 @@ func try_horse() -> void:
 	for k in 200:
 		look(Vector3(f["center"].x, p.get_eye_position().y, f["center"].y))
 		await wait(15)
-		if p.mount == null:
+		if p.seat.mount == null:
 			say("!! 말에서 내려짐")
 			break
 	release_all()
@@ -1183,7 +1183,7 @@ func try_horse() -> void:
 	await shot("rode")
 	await act("interact")
 	await wait(30)
-	say("내림: %s, 안내 '%s'" % [p.mount == null, hud.get_prompt_text()])
+	say("내림: %s, 안내 '%s'" % [p.seat.mount == null, hud.get_prompt_text()])
 
 
 func nodes_of(type: Variant) -> Array:
@@ -1260,7 +1260,7 @@ func try_metro() -> void:
 	await shot("metro_arrived")
 	await act("interact")
 	await wait(20)
-	say("내림 %s @%s" % [p.riding == null, p.global_position])
+	say("내림 %s @%s" % [p.seat.riding == null, p.global_position])
 	var s2 := sys.map.nearest_station(sys.t)
 	var x2: Transform3D = s2["xform"]
 	mid = sys.train.to_global(Vector3(0, MetroTrain.FLOOR_Y, 0))  # 문이 있는 가운데로 가서 승강장 쪽으로 내린다

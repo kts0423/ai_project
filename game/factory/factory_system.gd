@@ -564,7 +564,7 @@ func _update_doors(dt: float) -> void:
 			var door := machine_piece(door_id)
 			if door == null:
 				continue
-			var near := player != null and not player.stats.dead and _is_near_door(player.global_position, door.closest_point(player.global_position), GARAGE_SENSE if door.is_drive_door() and player.driving != null else float(spec["sense"]))
+			var near := player != null and not player.stats.dead and _is_near_door(player.global_position, door.closest_point(player.global_position), GARAGE_SENSE if door.is_drive_door() and player.seat.driving != null else float(spec["sense"]))
 			if near:
 				if not _door_near.has(door_id):
 					_move_door(door, true)

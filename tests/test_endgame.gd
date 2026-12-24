@@ -386,7 +386,7 @@ func test_falling_again_and_again_loses_the_signal() -> void:
 	for k in Endgame.LOSE_AFTER:
 		assert_true(eg.called and director.active, "%d번 쓰러져도 아직 이어짐" % k)
 		player.stats.take_damage(9999.0)
-		player.respawn_after_death()
+		player.waking.respawn_after_death()
 	assert_false(eg.called or director.active, "신호를 잃고 무리가 흩어짐")
 	assert_false(z.is_active(), "남은 무리도 물러감")
 	assert_eq(eg.stage(), Endgame.STAGE_CALL, "무전기가 멀쩡하면 바로 다시 요청할 수 있음")
@@ -398,5 +398,5 @@ func test_falling_again_and_again_loses_the_signal() -> void:
 	assert_true(eg.hud_text().contains("부서졌습니다"), eg.hud_text())
 	for k in Endgame.LOSE_AFTER:
 		player.stats.take_damage(9999.0)
-		player.respawn_after_death()
+		player.waking.respawn_after_death()
 	assert_eq(player.inventory.count_item("radio_parts"), eg.parts_needed())

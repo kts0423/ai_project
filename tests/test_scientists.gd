@@ -365,7 +365,7 @@ func test_player_gun_blast_and_turret_code_hit_scientists() -> void:
 	await physics_frames(3)
 	player.inventory.add_item("rifle", 1)
 	player.set_equipped("rifle")
-	player.set_mag("rifle", 5)
+	player.arms.set_mag("rifle", 5)
 	var at := s.global_position + Vector3.UP * 0.8  # 배(머리 뼈가 1.03m라 총알이 퍼져도 닿지 않게)
 	at -= player.get_eye_position()
 	player.rotation.y = atan2(-at.x, -at.z)

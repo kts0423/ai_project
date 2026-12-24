@@ -272,7 +272,7 @@ func _ui() -> void:
 	pl.stats.take_damage(9999.0)
 	await _wait(0.5)
 	await _shot("dead")
-	pl.respawn_after_death()
+	pl.waking.respawn_after_death()
 	_alive = true
 	var bag := DeathBags.find(get_tree()).bags()[0]
 	await _go(bag.global_position + Vector3(0, 0, 1.4), bag.global_position)

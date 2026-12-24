@@ -43,7 +43,7 @@ func show_for(p: Player, item: String) -> void:
 		b.visible = slots.has(slot)
 		if not b.visible:
 			continue
-		var on := p.kit.get_part(gun, slot)
+		var on := p.arms.kit.get_part(gun, slot)
 		var ready_part := _in_bag(p, slot)
 		b.icon = ItemDB.get_icon(on) if not on.is_empty() else null
 		b.text = "" if not on.is_empty() else L.t(GunKit.SLOT_NAMES[slot])
@@ -67,7 +67,7 @@ func _press(slot: String) -> void:
 	var p := get_tree().get_first_node_in_group("player") as Player
 	if p == null or gun.is_empty():
 		return
-	if p.kit.get_part(gun, slot).is_empty():
+	if p.arms.kit.get_part(gun, slot).is_empty():
 		GameCommands.combat.request_fit(p, gun, _in_bag(p, slot))
 	else:
 		GameCommands.combat.request_unfit(p, gun, slot)

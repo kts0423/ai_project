@@ -432,7 +432,7 @@ func look(at: Vector3) -> void:
 	var d := at - p.get_eye_position()
 	var yaw := wrapf(atan2(-d.x, -d.z) - p.rotation.y, -PI, PI)
 	var pitch := atan2(d.y, Vector2(d.x, d.z).length()) - p.head.rotation.x
-	move_mouse(Vector2(-yaw, -pitch) / p.mouse_sensitivity / maxf(0.01, p.look_scale()))
+	move_mouse(Vector2(-yaw, -pitch) / p.mouse_sensitivity / maxf(0.01, p.sight.look_scale()))
 
 
 ## 앞을 막은 닫힌 문을 바라보고 연다.
@@ -692,7 +692,7 @@ func gather(item: String, count: int) -> void:
 				await interact_with(node, node.to_global(node.weak_pos))
 			else:
 				await interact_with(node)
-			await wait(int(float(p.get_weapon_stats()["cooldown"]) * 60.0) + 2)
+			await wait(int(float(p.arms.get_weapon_stats()["cooldown"]) * 60.0) + 2)
 			if p.inventory.count_item(item) == had:
 				dry += 1
 				await wait(60)
@@ -1132,7 +1132,7 @@ func _digest() -> Dictionary:
 	for q: StructurePiece in bs.pieces.values():
 		kinds[q.type + ":" + q.tier] = int(kinds.get(q.type + ":" + q.tier, 0)) + 1
 	return {"pos": Vector3i((p.global_position * 2.0).round()), "items": JSON.stringify(p.inventory.to_dict()), "equipped": p.equipped_id, "pieces": kinds, "goal": p.objectives.current().get("id", ""),
-		"tech": p.tech.unlocked.keys() if p.tech.unlocked is Dictionary else p.tech.unlocked, "day": WorldTime.day, "hour": snappedf(WorldTime.hour, 0.1), "weather": WorldTime.weather, "hp": roundi(p.stats.health), "gear": p.gear.to_dict(), "home_bed": p.home_bed}
+		"tech": p.tech.unlocked.keys() if p.tech.unlocked is Dictionary else p.tech.unlocked, "day": WorldTime.day, "hour": snappedf(WorldTime.hour, 0.1), "weather": WorldTime.weather, "hp": roundi(p.stats.health), "gear": p.gear.to_dict(), "home_bed": p.waking.home_bed}
 
 
 func _compare(what: String, want: Dictionary) -> void:
@@ -1324,7 +1324,7 @@ func stash() -> void:
 func sleep_night() -> void:
 	if not WorldTime.is_night() or machines("bed").is_empty():
 		return
-	var bed: StructurePiece = p.home_bed_piece()  # 다른 침대에는 함께 사는 사람이 잔다
+	var bed: StructurePiece = p.waking.home_bed_piece()  # 다른 침대에는 함께 사는 사람이 잔다
 	if p.build.active:
 		await act("toggle_build")
 	var from := WorldTime.format_clock()

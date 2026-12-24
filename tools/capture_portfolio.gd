@@ -153,7 +153,7 @@ func _stills() -> void:
 		await _saddle()
 		await _physics(120)
 		await _shot("ride")
-		player.mount.ride.dismount()
+		player.seat.mount.ride.dismount()
 		player.move_input = Vector2.ZERO
 		player.sprint_input = false
 	if _want("drive"):
@@ -163,14 +163,14 @@ func _stills() -> void:
 			await _steer_frame()
 		print("달린 자리 ", road_at, " 속도 ", snappedf(ride.drive.v, 0.1), " 부딪힘 ", ride.crashes)
 		await _shot("drive%s" % ("_%d_%d" % [road_no, road_at] if OS.get_cmdline_user_args().has("--try") else ""))
-		player.get_off()
+		player.seat.get_off()
 	if _want("boat"):
 		await _hour(9.5)
 		await _start_boat()
 		for i in 520:
 			await _sail_frame()
 		await _shot("boat")
-		player.get_off()
+		player.seat.get_off()
 	if _want("fish"):
 		await _fish()
 	if _want("map"):
@@ -208,7 +208,7 @@ func _move_in() -> void:
 	var store := fs.sim.get_machine((placed["store2"] as StructurePiece).piece_id)
 	for item: Array in [["potato", 16], ["wood", 60], ["raw_meat", 12], ["rain_water", 14], ["river_water", 10], ["pistol_ammo", 60]]:
 		fs.sim.insert(store, item[0], item[1])
-	player.home_bed = (placed["bed"] as StructurePiece).piece_id
+	player.waking.home_bed = (placed["bed"] as StructurePiece).piece_id
 	var sys: SettlerSystem = world.get_node("Settlers")
 	var who := [["farm", "medic", "lis"], ["cook", "trader", "matt"], ["gather", "mechanic", "shaun"]]
 	for k in who.size():
@@ -384,7 +384,7 @@ func _combat() -> void:
 	player.inventory.add_item("shotgun", 1)
 	player.inventory.add_item("shotgun_shell", 24)
 	GameCommands.items.request_equip(player, "shotgun")
-	player.set_mag("shotgun", 6)
+	player.arms.set_mag("shotgun", 6)
 	await _physics(420)  # 알림이 사라질 때까지
 	var kinds: Array[String] = ["walker", "runner", "brute", "walker", "bloater", "walker"]
 	var side := Vector2(-fwd.y, fwd.x)
@@ -444,7 +444,7 @@ func _garage_step() -> void:
 	var z := (base.affine_inverse() * ride.global_position).z
 	player.move_input = Vector2(0, 0.42 if z > 2.6 else 0.0)
 	if z <= 2.6:
-		player._jump_requested = true
+		player.jump_requested = true
 	await get_tree().physics_frame
 
 
@@ -459,7 +459,7 @@ func _garage() -> void:
 	var z := (base.affine_inverse() * ride.global_position).z
 	print("차고 앞 ", snappedf(z, 0.1), " 문 ", (placed["garage_door"] as StructurePiece).is_open, " 부딪힘 ", ride.crashes)
 	await _view(GARAGE_FROM, GARAGE_TO, "garage", 1)
-	player.get_off()
+	player.seat.get_off()
 
 
 func _clip_garage() -> void:
@@ -549,7 +549,7 @@ func _cave_fight() -> void:
 	player.inventory.add_item("pistol", 1)
 	player.inventory.add_item("pistol_ammo", 24)
 	GameCommands.items.request_equip(player, "pistol")
-	player.set_mag("pistol", 9)
+	player.arms.set_mag("pistol", 9)
 	_look_at(xf * ((room["at"] as Vector3) + Vector3.UP * 1.1))
 	await _physics(420)
 	sp.despawn_all()

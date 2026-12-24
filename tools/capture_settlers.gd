@@ -122,7 +122,7 @@ func _one_floor(o: Vector3) -> void:
 		var p := _put_in(str(it[0]), o + Vector3(it[1], 0, it[2]), deg_to_rad(float(it[3])))
 		if p != null and it[0] == "storage":
 			store = fs.sim.get_machine(p.piece_id)
-	player.home_bed = _put("bed", o + Vector3(-7, 0, 3), 0.0).piece_id  # 셋이 집 안 침대를 쓰게 내 것은 밖에
+	player.waking.home_bed = _put("bed", o + Vector3(-7, 0, 3), 0.0).piece_id  # 셋이 집 안 침대를 쓰게 내 것은 밖에
 	inside = o + Vector3(2.0, 0.05, 2.0)
 
 
@@ -157,7 +157,7 @@ func _two_floors(o: Vector3) -> void:
 	for it: Array in [["bed", 3.7, 0.0, 0], ["bed", 3.7, 3.4, 0], ["bed", 3.7, 6.3, 0], ["lantern", 1.4, 7.0, 0]]:
 		_put_in(str(it[0]), top + Vector3(it[1], 0, it[2]), deg_to_rad(float(it[3])))
 	store = fs.sim.get_machine(_put_in("storage", o + Vector3(3.6, 0, -0.9), 0.0).piece_id)
-	player.home_bed = _put("bed", o + Vector3(-7, 0, 3), 0.0).piece_id
+	player.waking.home_bed = _put("bed", o + Vector3(-7, 0, 3), 0.0).piece_id
 	inside = o + Vector3(3.0, 0.05, 2.5)
 
 

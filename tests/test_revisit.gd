@@ -389,7 +389,7 @@ func test_drop_and_take_back() -> void:
 	var bag := db.bags()[0]
 	assert_lt(absf(bag.position.y), 0.2, "땅 위에")
 	assert_eq(db.map_markers().size(), 1)
-	player.respawn_after_death()
+	player.waking.respawn_after_death()
 	player.global_position = bag.position + Vector3(0, 0, 1)
 	await physics_frames(2)
 	assert_eq(GameCommands.gather.request_take_bag(player, bag), 2)

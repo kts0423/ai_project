@@ -68,7 +68,7 @@ func _view(world: Node3D, player: Player, g: TerrainGen, place: String, sky: Str
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("%s/zone_%s_%s.png" % [out_dir, place, sky])
-	print("shot %s %s %s 기온 %.1f 느낌 %.1f %s" % [place, sky, at.round(), player.local_temperature(), player.felt_temperature(), WorldTime.here_id()])
+	print("shot %s %s %s 기온 %.1f 느낌 %.1f %s" % [place, sky, at.round(), player.senses.local_temperature(), player.senses.felt_temperature(), WorldTime.here_id()])
 
 
 ## 둘레까지 같은 바이옴이고 평평한 자리(시작점에서 가까운 곳부터).

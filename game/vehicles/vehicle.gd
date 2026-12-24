@@ -99,8 +99,8 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	if driver != null and is_instance_valid(driver) and driver.driving == self:
-		driver.driving = null
+	if driver != null and is_instance_valid(driver) and driver.seat.driving == self:
+		driver.seat.driving = null
 		driver = null
 
 
@@ -268,7 +268,7 @@ func service(have: Callable) -> Dictionary:
 # ---------------------------------------------------------------- 타고 내리기
 
 func board(p: Player) -> bool:
-	if driver != null or not is_complete() or p.is_mounted() or p.stats.dead:
+	if driver != null or not is_complete() or p.seat.is_mounted() or p.stats.dead:
 		return false
 	driver = p
 	_rode = true
@@ -280,7 +280,7 @@ func board(p: Player) -> bool:
 	_last_yaw = yaw()
 	drive.let_go()
 	drive.handbrake = false
-	p.on_boarded(self)
+	p.seat.on_boarded(self)
 	if can_run():
 		_board_sound()
 	else:
@@ -314,7 +314,7 @@ func leave() -> void:
 		_engine.stop()
 	var speed := linear_velocity.length()
 	var at := _landing(p)
-	p.on_left_vehicle(at, linear_velocity * 0.4)
+	p.seat.on_left_vehicle(at, linear_velocity * 0.4)
 	if speed > EXIT_SAFE_SPEED and not p.stats.dead:
 		p.apply_damage((speed - EXIT_SAFE_SPEED) * 4.0, false, false, "fall")
 	refresh_look()
@@ -475,7 +475,7 @@ func _feel_crash() -> void:
 	Fx.burst("chips_metal", global_position + _last_v.normalized() * 2.0 + Vector3.UP * 0.7)
 	EventBus.noise_emitted.emit(global_position, 30.0)
 	if driver != null:
-		driver.feel_blast(driver.global_position, 1.0 + hit * 0.3)
+		driver.sight.feel_blast(driver.global_position, 1.0 + hit * 0.3)
 		if hit > float(c["hurt_from"]):
 			driver.apply_damage((hit - float(c["hurt_from"])) * float(c["hurt"]), false, false, "fall")
 

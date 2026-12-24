@@ -119,7 +119,7 @@ func _home() -> void:
 	await _shot("hm_02_home")
 	if bed != null:
 		GameCommands.rest.set_home_bed(player, bed)
-		player.respawn_after_death()
+		player.waking.respawn_after_death()
 		await _frames(60)
 		print("[home] 침대에서 일어난 자리 차이=%s 바닥에 섬=%s" % [player.global_position - bed.global_position, player.is_on_floor()])
 

@@ -73,25 +73,25 @@ func test_footsteps_follow_distance() -> void:
 	await physics_frames(150)
 	player.move_input = Vector2.ZERO
 	var walked := Vector2(player.global_position.x - start.x, player.global_position.z - start.z).length()
-	var expected := walked / Player.STRIDE_WALK
+	var expected := walked / PlayerSight.STRIDE_WALK
 	assert_gt(walked, 4.0, "걸어감 %.1fm" % walked)
-	assert_almost(float(player.footsteps), expected, 1.01, "보폭마다 발소리(%.1fm)" % walked)
-	assert_eq(_count("step") - steps0, player.footsteps, "발소리 재생 수")
-	var before := player.footsteps
+	assert_almost(float(player.sight.footsteps), expected, 1.01, "보폭마다 발소리(%.1fm)" % walked)
+	assert_eq(_count("step") - steps0, player.sight.footsteps, "발소리 재생 수")
+	var before := player.sight.footsteps
 	await physics_frames(30)
-	assert_eq(player.footsteps, before, "멈추면 발소리 없음")
+	assert_eq(player.sight.footsteps, before, "멈추면 발소리 없음")
 
 
 func test_landing_sound() -> void:
 	player.global_position = Vector3(0, 3.0, 0)
 	player.velocity = Vector3.ZERO
 	await physics_frames(5)
-	var before := player.footsteps
+	var before := player.sight.footsteps
 	var t0 := Time.get_ticks_msec()
 	while not player.is_on_floor() and Time.get_ticks_msec() - t0 < 3000:
 		await get_tree().physics_frame
 	await physics_frames(2)
-	assert_eq(player.footsteps, before + 1, "높이서 떨어지면 착지 소리 1번")
+	assert_eq(player.sight.footsteps, before + 1, "높이서 떨어지면 착지 소리 1번")
 
 
 func test_combat_and_zombie_sounds() -> void:

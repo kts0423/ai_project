@@ -348,7 +348,7 @@ func _do_sleep() -> void:
 	await _go_home()
 	WorldTime.set_hour(22.0)
 	await _wait(20.0)  # 생존자들이 먼저 눕는다
-	var bed := player.home_bed_piece()
+	var bed := player.waking.home_bed_piece()
 	player.global_position = bed.global_position + Vector3(1.3, 0.3, 0)
 	await _wait(1.0)
 	player.stats.fatigue = 90.0
@@ -385,7 +385,7 @@ func _do_die() -> void:
 		player.stats.health = 0.5
 		player.apply_damage(50.0)
 		await _wait(2.0)
-		player.respawn_after_death()
+		player.waking.respawn_after_death()
 		await _wait(2.0)
 
 

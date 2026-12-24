@@ -116,7 +116,7 @@ func _equip_kit() -> void:
 		if id != "wear":
 			player.inventory.add_item(id, int(KITS[kit][id]))
 	for id: String in player.inventory.slots.filter(func(s: Variant) -> bool: return s != null and ItemDB.is_gun(s["id"])).map(func(s: Dictionary) -> String: return s["id"]):
-		player.set_mag(id, int(ItemDB.get_gun(id)["magazine"]))
+		player.arms.set_mag(id, int(ItemDB.get_gun(id)["magazine"]))
 	if not KITS[kit].has("stone_pickaxe"):
 		player.inventory.add_item("stone_pickaxe", 1)
 	if kind == "chem_plant" and masked:
@@ -147,7 +147,7 @@ func _run(q: Dictionary) -> void:
 		start = (q["xform"] as Transform3D) * Vector3(-8.0, 14.1, 16.2)
 	player.stats.reset()
 	_equip_kit()
-	player.spawn_position = start
+	player.waking.spawn_position = start
 	player.global_position = start
 	player.velocity = Vector3.ZERO
 	cm.load_around_now(start, 2)
@@ -192,7 +192,7 @@ func _revive() -> bool:
 	falls.append("%.1f분 %s@%s(%s)" % [_min(), last_hit, Vector3i((f["xform"] as Transform3D).affine_inverse() * player.global_position), where_now])
 	_say("쓰러짐 " + last_hit)
 	await _ticks(300)
-	player.respawn_after_death()
+	player.waking.respawn_after_death()
 	player.crouch_input = false
 	player.global_position = start
 	_path_goal = Vector3.INF
@@ -469,7 +469,7 @@ func _threat(r: float) -> Creature:
 func _gun_for(d: float) -> String:
 	var order: Array = ["rifle", "smg", "pistol", "shotgun"] if d > 11.0 else ["shotgun", "smg", "pistol", "rifle"]
 	for id: String in order:
-		if player.inventory.count_item(id) > 0 and (player.get_mag(id) > 0 or player.inventory.count_item(str(ItemDB.get_gun(id)["ammo"])) > 0):
+		if player.inventory.count_item(id) > 0 and (player.arms.get_mag(id) > 0 or player.inventory.count_item(str(ItemDB.get_gun(id)["ammo"])) > 0):
 			if id == "shotgun" and d > 16.0:
 				continue
 			return id
@@ -537,15 +537,15 @@ func _hide_from(foe: Creature) -> bool:
 	t = 0.0
 	while t < 12.0 and not player.stats.dead:
 		var g := player.equipped_id
-		if ItemDB.is_gun(g) and player.get_mag(g) < int(ItemDB.get_gun(g)["magazine"]) and not player.is_reloading():
+		if ItemDB.is_gun(g) and player.arms.get_mag(g) < int(ItemDB.get_gun(g)["magazine"]) and not player.arms.is_reloading():
 			GameCommands.combat.request_reload(player)
 		_heal(80.0)
 		var near := super_threat(7.0)
 		if near != null:
 			break
-		if player.stats.health > 75.0 and not player.is_reloading() and t > 1.5:
+		if player.stats.health > 75.0 and not player.arms.is_reloading() and t > 1.5:
 			break
-		if t > 4.0 and not player.is_reloading() and player.inventory.count_item("bandage") + player.inventory.count_item("first_aid_kit") == 0:
+		if t > 4.0 and not player.arms.is_reloading() and player.inventory.count_item("bandage") + player.inventory.count_item("first_aid_kit") == 0:
 			break
 		await _ticks(30, "숨기")
 		t += 0.5
@@ -617,7 +617,7 @@ func _fight(foe: Creature) -> void:
 		if shooter and d > 35.0 and t > 8.0:  # 멀어서 맞히지 못하면 멈춰 있지 않고 갈 길을 간다
 			_ignore[foe.get_instance_id()] = Engine.get_physics_frames() + 480
 			break
-		if cover_style and shooter and d > 5.0 and t > no_cover and (player.stats.health < 50.0 or hp_in - player.stats.health > 28.0 or player.is_reloading() or (gun and player.get_mag(w) == 0)):
+		if cover_style and shooter and d > 5.0 and t > no_cover and (player.stats.health < 50.0 or hp_in - player.stats.health > 28.0 or player.arms.is_reloading() or (gun and player.arms.get_mag(w) == 0)):
 			player.aiming.held = false
 			if await _hide_from(foe):
 				hp_in = player.stats.health
@@ -636,9 +636,9 @@ func _fight(foe: Creature) -> void:
 			_aim_at(foe, steady)
 			steady += 0.1
 			# 총 쏘는 적 앞에서는 다음 발까지 옆으로 움직이고 쏘기 직전에 멈춘다
-			var idle := maxf(player.attack_cooldown_left, player.reload_left)
+			var idle := maxf(player.attack_cooldown_left, player.arms.reload_left)
 			player.move_input = Vector2(0, -1) if d < 4.0 and not shooter else (Vector2(1.0 if fmod(t, 2.4) < 1.2 else -1.0, 0) if shooter and idle > 0.25 else Vector2.ZERO)
-			if player.attack_cooldown_left <= 0.0 and not player.is_reloading():
+			if player.attack_cooldown_left <= 0.0 and not player.arms.is_reloading():
 				await _ticks(5, "싸움")
 				if is_instance_valid(foe) and not foe.is_dead():
 					_aim_at(foe, steady)
@@ -647,7 +647,7 @@ func _fight(foe: Creature) -> void:
 					used[ammo] = int(used.get(ammo, 0)) + 1
 		else:
 			_look(foe.global_position + Vector3.UP * 1.0, 0.0)
-			var stat := player.get_weapon_stats()
+			var stat := player.arms.get_weapon_stats()
 			if player.stats.stamina < float(stat["stamina"]):
 				player.move_input = Vector2(0, -1)
 			elif d < float(stat["range"]) + 0.2:

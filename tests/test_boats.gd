@@ -110,7 +110,7 @@ func test_boats_float_level_at_their_draft() -> void:
 		assert_almost(b.wet_depth(), float(b.def["draft"]), 0.09, kind + " 잠긴 깊이")
 		assert_gt(b.global_transform.basis.y.y, 0.99, kind + " 바로 섬")
 		assert_true(b.drive.grounded == 4 and not b.stalled, kind)
-		player.get_off()
+		player.seat.get_off()
 		b.free()
 
 
@@ -131,7 +131,7 @@ func test_rowing_and_motoring_move_turn_and_glide_to_a_stop() -> void:
 		await _hold(Vector2(0, -1), 4.0)
 		assert_lt(b.drive.v, 0.0, kind + " 뒤로")
 		assert_lt(side, top * 0.6, kind + " 옆으로 크게 미끄러지지 않음 %.1f" % side)
-		player.get_off()
+		player.seat.get_off()
 		b.free()
 
 
@@ -158,7 +158,7 @@ func test_raft_turns_on_the_spot_and_needs_no_fuel() -> void:
 	assert_gt(wrapf(b.yaw() - y, -PI, PI), 0.6, "제자리에서 왼쪽으로")
 	assert_lt(absf(b.drive.v), 0.5)
 	var m := _boat("boat_motor", Vector3(20, LEVEL, 0))
-	player.get_off()
+	player.seat.get_off()
 	m.fuel = 0.0
 	await _get_in(m)
 	await _hold(Vector2(0, 1), 2.0)
@@ -172,11 +172,11 @@ func test_open_boat_lets_you_use_what_you_hold() -> void:
 	player.inventory.add_item("pistol", 1)
 	player.inventory.add_item("pistol_ammo", 20)
 	player.set_equipped("pistol")
-	player.set_mag("pistol", 5) if player.has_method("set_mag") else GameCommands.combat.complete_reload(player, "pistol")
+	player.arms.set_mag("pistol", 5)
 	await _get_in(b)
-	assert_false(player.in_cab(), "배는 열려 있음")
-	assert_true(player.try_shoot().get("fired", false), "배에서 쏨")
-	assert_false(player.is_sheltered(), "비를 맞음")
+	assert_false(player.seat.in_cab(), "배는 열려 있음")
+	assert_true(player.arms.try_shoot().get("fired", false), "배에서 쏨")
+	assert_false(player.senses.is_sheltered(), "비를 맞음")
 	var h: float = player.stats.health
 	player.apply_damage(10.0, false, false, "bullet")
 	assert_lt(player.stats.health, h - 5.0, "배는 막아 주지 않음")
@@ -205,7 +205,7 @@ func test_hands_hold_the_wheel_and_the_paddle() -> void:
 	await process_frames(2)
 	assert_false(v.view.hand_shown("right"), "물건을 쥔 손은 핸들에서 뗌")
 	player.set_equipped("")
-	player.get_off()
+	player.seat.get_off()
 	await process_frames(2)
 	assert_false(v.view.hand_shown("left") or v.view.hand_shown("right"), "내리면 손이 사라짐")
 	var raft := _boat("raft", Vector3(20, LEVEL, 0))
@@ -233,7 +233,7 @@ func test_leaving_steps_onto_a_pier_or_into_the_water() -> void:
 	b.freeze = true
 	await _get_in(b)
 	await _hold(Vector2.ZERO, 0.3)
-	player.get_off()
+	player.seat.get_off()
 	assert_almost(player.global_position.y, LEVEL - WaterSense.FLOAT_DEPTH, 0.2, "물속으로")
 	assert_gt(Vector2(player.global_position.x - b.global_position.x, player.global_position.z - b.global_position.z).length(), 1.2, "배 옆")
 
@@ -337,12 +337,12 @@ func test_harbor_launch_ride_and_reload() -> void:
 	await physics_frames(60)
 	assert_true(b.drive.grounded == 4 and absf(b.wet_depth() - float(b.def["draft"])) < 0.12, "바다에 뜸 %.2f" % b.wet_depth())
 	assert_eq(SaveSystem.save_game(SLOT), OK)
-	player.get_off()
+	player.seat.get_off()
 	sys.load_state({})
 	assert_eq(SaveSystem.load_game(SLOT), OK)
 	await physics_frames(20)
 	assert_eq(sys.all().size(), 1)
-	assert_true(player.driving is Boat, "탄 채로 이어짐")
+	assert_true(player.seat.driving is Boat, "탄 채로 이어짐")
 
 
 func test_repaired_harbor_boat_floats_where_you_can_step_aboard() -> void:

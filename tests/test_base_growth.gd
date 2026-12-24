@@ -205,11 +205,11 @@ func test_parts_come_from_exploring() -> void:
 
 
 func test_wake_up_at_own_bed() -> void:
-	player.spawn_position = Vector3(0, 0.05, 12)
-	assert_true(player.wake_point().is_equal_approx(player.spawn_position), "침대가 없으면 시작한 곳")
+	player.waking.spawn_position = Vector3(0, 0.05, 12)
+	assert_true(player.waking.wake_point().is_equal_approx(player.waking.spawn_position), "침대가 없으면 시작한 곳")
 	var a := _put("bed", Vector3(20, 0, 0))
 	var b := _put("bed", Vector3(-20, 0, 0))
-	assert_eq(player.home_bed_piece(), b, "정하지 않았으면 가장 나중 침대")
+	assert_eq(player.waking.home_bed_piece(), b, "정하지 않았으면 가장 나중 침대")
 	player.global_position = Vector3(20, 0.05, 2)
 	await physics_frames(2)
 	GameCommands.rest.request_sleep(player, a)  # 졸리지 않아도 집으로는 정해진다
@@ -217,13 +217,13 @@ func test_wake_up_at_own_bed() -> void:
 	player.global_position = Vector3(0, 0.05, 12)
 	player.stats.take_damage(9999.0)
 	assert_true(player.stats.dead)
-	player.respawn_after_death()
+	player.waking.respawn_after_death()
 	await physics_frames(30)
 	assert_true(Vector2(player.global_position.x - 20.0, player.global_position.z).length() < 0.6, "내 침대 %s" % player.global_position)
 	assert_true(player.global_position.y > 0.3, "침대 위")
 	var d := player.save_state()
-	player.home_bed = 0
+	player.waking.home_bed = 0
 	player.load_state(d)
-	assert_eq(player.home_bed_piece(), a, "저장됨")
+	assert_eq(player.waking.home_bed_piece(), a, "저장됨")
 	bs.destroy(a)
-	assert_eq(player.home_bed_piece(), b, "부서지면 남은 침대")
+	assert_eq(player.waking.home_bed_piece(), b, "부서지면 남은 침대")

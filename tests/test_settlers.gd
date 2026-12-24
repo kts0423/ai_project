@@ -40,7 +40,7 @@ func _base(items := {}, bodies := false, walls: Array = []) -> void:
 	town.position = Vector3(20, 0, 15)
 	arena.add_child(town)
 	var own := _put("bed", Vector3(-6, 0, 0))
-	player.home_bed = own.piece_id
+	player.waking.home_bed = own.piece_id
 	bed = _put("bed", Vector3.ZERO)
 	store = fs.sim.get_machine(_put("storage", Vector3(4, 0, 0)).piece_id)
 	for id: String in items:
@@ -167,7 +167,7 @@ func test_dismiss_returns_home_and_leaves_goods() -> void:
 func test_player_taking_the_bed_moves_the_settler() -> void:
 	await _base({"canned_food": 5})
 	var s := _settler("haul")
-	player.home_bed = bed.piece_id
+	player.waking.home_bed = bed.piece_id
 	_pass(1.0)
 	assert_true(s.bed_id != bed.piece_id, "플레이어 침대는 쓰지 않음")
 	assert_gt(s.bed_id, 0, "비게 된 침대로 옮김")
@@ -409,7 +409,7 @@ func test_player_sleep_moves_their_time_too() -> void:
 	_settler("haul")
 	player.global_position = Vector3(-6, 0.1, 2)
 	player.stats.fatigue = 60.0
-	var r := GameCommands.rest.request_sleep(player, bs.get_piece(player.home_bed))
+	var r := GameCommands.rest.request_sleep(player, bs.get_piece(player.waking.home_bed))
 	assert_true(r["slept"], str(r))
 	assert_true(_have("stone") >= 30, str(_have("stone")))
 

@@ -489,7 +489,7 @@ static func light_on(p: Player) -> float:
 		return _light
 	_light_at = now
 	_light = 1.0
-	if WorldTime.is_night() or p.is_underground():
+	if WorldTime.is_night() or p.senses.is_underground():
 		if p.flashlight.on:
 			_light = float(ScientistDB.senses("torch_sight"))
 		elif not LightMap.is_lit(p.get_tree(), p.global_position):

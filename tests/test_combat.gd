@@ -25,8 +25,8 @@ func test_fist_hit_in_range() -> void:
 	var r := player.try_attack()
 	assert_true(r["attacked"])
 	assert_true(r["hit"], "맨손 사거리 1.7m 안")
-	assert_almost(z.health, 60.0 - Player.FISTS["damage"], 0.01)
-	assert_almost(player.stats.stamina, 100.0 - Player.FISTS["stamina"], 0.01)
+	assert_almost(z.health, 60.0 - PlayerArms.FISTS["damage"], 0.01)
+	assert_almost(player.stats.stamina, 100.0 - PlayerArms.FISTS["stamina"], 0.01)
 
 
 func test_miss_out_of_range() -> void:
@@ -99,7 +99,7 @@ func test_attack_makes_noise() -> void:
 	EventBus.noise_emitted.connect(cb)
 	player.try_attack()
 	EventBus.noise_emitted.disconnect(cb)
-	assert_eq(heard, [Player.FISTS["noise"]])
+	assert_eq(heard, [PlayerArms.FISTS["noise"]])
 
 
 func test_zombie_damage_can_cause_bleeding() -> void:

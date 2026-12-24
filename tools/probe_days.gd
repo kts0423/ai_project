@@ -70,7 +70,7 @@ func _ready() -> void:
 	world.start_new_game()
 	world.get_node("RaidDirector").enabled = false
 	home = Vector3(HOME.x, cm.gen.height(HOME.x, HOME.z), HOME.z)
-	player.spawn_position = home + Vector3.UP * 0.2
+	player.waking.spawn_position = home + Vector3.UP * 0.2
 	_new_day()
 	EventBus.item_picked_up.connect(func(id: String, n: int) -> void: _add("얻음", id, n))
 	EventBus.zombie_killed.connect(func(t: String, _p: Vector3) -> void: _add("처치", t, 1))
@@ -85,7 +85,7 @@ func _ready() -> void:
 	while WorldTime.day <= days:
 		if player.stats.dead:
 			await _ticks(120)
-			player.respawn_after_death()
+			player.waking.respawn_after_death()
 			_path_goal = Vector3.INF
 			await _ticks(10)
 		if WorldTime.day != _day:
@@ -363,7 +363,7 @@ func _harvest(kind: String) -> bool:
 		_look(best.to_global(best.weak_pos) if best.weak_active and rng.randf() < 0.6 else best.global_position + Vector3.UP * 0.9, 0.0)
 		var g := GameCommands.gather.request_harvest(player, best)
 		got += g
-		await _ticks(int(60.0 * float(player.get_weapon_stats()["cooldown"])) + 3, "채집")
+		await _ticks(int(60.0 * float(player.arms.get_weapon_stats()["cooldown"])) + 3, "채집")
 		if g == 0 and player.stats.stamina > 10.0:
 			tries[id] = 9
 			break
@@ -565,7 +565,7 @@ func _equip(id: String) -> void:
 func _weapon() -> String:
 	for id: String in GUNS:
 		var g := ItemDB.get_gun(id)
-		if player.inventory.count_item(id) > 0 and (player.get_mag(id) > 0 or player.inventory.count_item(str(g["ammo"])) > 0):
+		if player.inventory.count_item(id) > 0 and (player.arms.get_mag(id) > 0 or player.inventory.count_item(str(g["ammo"])) > 0):
 			return id
 	for id: String in MELEE:
 		if player.inventory.count_item(id) > 0:
@@ -597,17 +597,17 @@ func _fight(foe: Creature) -> void:
 		var gun := ItemDB.is_gun(w)
 		_look(foe.global_position + Vector3.UP * (1.1 if foe is Zombie else 0.6), aim_deg if gun else 0.0)
 		player.move_input = Vector2.ZERO
-		var tired: bool = not gun and player.stats.stamina < float(player.get_weapon_stats()["stamina"])
+		var tired: bool = not gun and player.stats.stamina < float(player.arms.get_weapon_stats()["stamina"])
 		if gun:
 			if d < 3.5:
 				player.move_input = Vector2(0, -1)
-			var had := player.get_mag(w)
+			var had := player.arms.get_mag(w)
 			if d < 18.0:
 				player.try_attack()
-			if player.get_mag(w) < had:
+			if player.arms.get_mag(w) < had:
 				_add("씀", str(ItemDB.get_gun(w)["ammo"]), 1)
 		else:
-			var reach := float(player.get_weapon_stats()["range"])
+			var reach := float(player.arms.get_weapon_stats()["range"])
 			if tired:
 				player.move_input = Vector2(0, -1)
 			elif d < reach + 0.2:

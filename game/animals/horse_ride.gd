@@ -70,13 +70,13 @@ func rest(delta: float, grazing: bool) -> void:
 # ---------------------------------------------------------------- 타고 내리기
 
 func mount(p: Player) -> bool:
-	if rider != null or not saddled or p.is_mounted() or horse.is_dead() or p.stats.dead:
+	if rider != null or not saddled or p.seat.is_mounted() or horse.is_dead() or p.stats.dead:
 		return false
 	rider = p
 	owned = true
 	v = 0.0
 	_let_go()
-	p.on_mounted(horse)
+	p.seat.on_mounted(horse)
 	horse.add_collision_exception_with(p)
 	horse.on_ridden(true)
 	return true
@@ -98,7 +98,7 @@ func dismount(thrown := false) -> void:
 	_let_go()
 	horse.remove_collision_exception_with(p)
 	horse.on_ridden(false)
-	p.on_dismounted(_landing(p), horse.velocity * (0.8 if thrown else 0.4))
+	p.seat.on_dismounted(_landing(p), horse.velocity * (0.8 if thrown else 0.4))
 	if thrown and not p.stats.dead:
 		p.apply_damage(float(cfg["throw_damage"]) + absf(v) * 0.8, false, false, "fall")
 		EventBus.notification.emit(L.t("말에서 떨어졌습니다"))

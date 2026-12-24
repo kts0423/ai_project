@@ -97,7 +97,7 @@ static func read(pl: Node) -> Dictionary:
 	var p := pl as Player
 	if p == null or not p.is_inside_tree():
 		return c
-	c["roof"] = p.is_sheltered()
+	c["roof"] = p.senses.is_sheltered()
 	c["shore"] = p.water.shore
 	c["stream"] = p.water.stream
 	var g := _gen_of(p)

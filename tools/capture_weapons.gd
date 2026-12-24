@@ -34,7 +34,7 @@ func _ready() -> void:
 	player.global_position = base
 	player.rotation.y = 0.0
 	player.head.rotation.x = 0.0
-	player.view_bob = false
+	player.sight.view_bob = false
 	for id: String in weapons:
 		player.inventory.add_item(id, 1)
 	player.inventory.add_item("pistol_ammo", 24)
@@ -54,18 +54,18 @@ func _ready() -> void:
 	z.face(base)
 	for id: String in weapons.filter(func(w: String) -> bool: return ItemDB.is_gun(w)):
 		player.set_equipped(id)
-		player.set_mag(id, int(ItemDB.get_gun(id)["magazine"]))
+		player.arms.set_mag(id, int(ItemDB.get_gun(id)["magazine"]))
 		player.attack_cooldown_left = 0.0
 		await _physics(25)
 		Engine.time_scale = 0.05
-		var r := player.try_shoot()
-		player._muzzle_light_left = 1e9  # 캡처: 불꽃을 찍을 때까지 켜 둔다(소프트웨어 렌더러는 프레임이 길어 0.06초가 금방 지남)
+		var r := player.arms.try_shoot()
+		player.arms.muzzle_light_left = 1e9  # 캡처: 불꽃을 찍을 때까지 켜 둔다(소프트웨어 렌더러는 프레임이 길어 0.06초가 금방 지남)
 		print("SHOT ", id, " ", r)
 		await _frames(2)
-		var mp := player.get_muzzle_position()
-		print("FLASH ", player.is_muzzle_flash_visible(), " muzzle=", mp, " screen=", player.camera.unproject_position(mp), " behind=", player.camera.is_position_behind(mp), " fx=", Fx.burst_count.get("muzzle", 0))
+		var mp := player.arms.get_muzzle_position()
+		print("FLASH ", player.arms.is_muzzle_flash_visible(), " muzzle=", mp, " screen=", player.camera.unproject_position(mp), " behind=", player.camera.is_position_behind(mp), " fx=", Fx.burst_count.get("muzzle", 0))
 		await _shot("wq_fire_%s" % id)
-		player._muzzle_light_left = 0.01
+		player.arms.muzzle_light_left = 0.01
 		Engine.time_scale = 1.0
 		await _physics(30)
 	await _shot("wq_hud")

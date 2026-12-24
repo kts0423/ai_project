@@ -272,7 +272,7 @@ func test_player_floats_swims_and_walks_out() -> void:
 	assert_almost(pl.water.depth, WaterSense.FLOAT_DEPTH, 0.12, "수면에 떠 있음")
 	assert_gt(pl.get_eye_position().y, isl.sea, "눈은 물 밖")
 	assert_false(pl.try_attack()["attacked"], "헤엄치며 휘두를 수 없음")
-	assert_lt(pl.local_temperature(), WorldTime.ambient_temperature() - 5.0, "찬물")
+	assert_lt(pl.senses.local_temperature(), WorldTime.ambient_temperature() - 5.0, "찬물")
 	# 북쪽(육지)으로 헤엄쳐 걸어 나온다
 	pl.rotation.y = 0.0
 	pl.move_input = Vector2(0, 1)

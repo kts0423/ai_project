@@ -83,7 +83,7 @@ func free_beds() -> Array[StructurePiece]:
 	if bs == null:
 		return out
 	var p := player()
-	var own := p.home_bed_piece() if p != null else null
+	var own := p.waking.home_bed_piece() if p != null else null
 	for q: StructurePiece in bs.pieces.values():
 		if q.is_bed() and not q.is_camp() and q != own and not people.any(func(s: Settler) -> bool: return s.bed_id == q.piece_id):
 			out.append(q)
@@ -179,7 +179,7 @@ func _give_bed(s: Settler, bed: StructurePiece) -> void:
 func _has_bed(s: Settler) -> bool:
 	var bed := piece(s.bed_id) if s.bed_id > 0 else null
 	var p := player()
-	if bed != null and bed.is_bed() and (p == null or p.home_bed != s.bed_id):
+	if bed != null and bed.is_bed() and (p == null or p.waking.home_bed != s.bed_id):
 		return true
 	s.bed_id = 0
 	for b in free_beds():

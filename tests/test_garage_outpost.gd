@@ -114,7 +114,7 @@ func test_every_car_drives_in_and_out() -> void:
 			if v.global_position.z < -4.6 and v.linear_velocity.length() < 0.3:
 				break
 			if v.global_position.z < -4.6:
-				player._jump_requested = true
+				player.jump_requested = true
 		assert_lt(v.global_position.z, -4.4, "%s 안으로 들어감" % kind)
 		assert_eq(v.crashes, 0, "%s 부딪히지 않음" % kind)
 		player.try_attack()
@@ -126,7 +126,7 @@ func test_every_car_drives_in_and_out() -> void:
 			if v.global_position.z >= 3.2:
 				break
 		assert_gt(v.global_position.z, 3.0, "%s 뒤로 나옴" % kind)
-		player.get_off()
+		player.seat.get_off()
 		v.free()
 		g[1].set_open(false)
 		await physics_frames(2)
@@ -153,7 +153,7 @@ func test_every_car_climbs_the_ramps() -> void:
 		assert_lt(v.global_position.z, -3.9, "%s 경사로를 오름" % kind)
 		assert_almost(v.global_position.y, 1.0, 0.3, "%s 토대 위" % kind)
 		assert_eq(v.crashes, 0, "%s 부딪히지 않음" % kind)
-		player.get_off()
+		player.seat.get_off()
 		v.free()
 		await physics_frames(2)
 
@@ -256,7 +256,7 @@ func test_wake_places_and_choice() -> void:
 	var near := bs.place("bed", Transform3D(Basis(), Vector3(6, 0, 0)), 1.0, "", 0, true)
 	var tent := bs.place("tent", Transform3D(Basis(), Vector3(60, 0, 0)), 1.0, "", 0, true)
 	bs.place("outpost_flag", Transform3D(Basis(), Vector3(64, 0, 0)), 1.0, "", 0, true)
-	player.home_bed = home.piece_id
+	player.waking.home_bed = home.piece_id
 	await physics_frames(2)
 	var list := camps.wake_places(player)
 	assert_eq(list.map(func(w: Dictionary) -> int: return w["id"]), [home.piece_id, tent.piece_id], "모인 침대는 한곳(%d 빠짐)" % near.piece_id)
@@ -279,7 +279,7 @@ func test_wake_places_and_choice() -> void:
 	assert_false(player.stats.dead)
 	assert_lt(player.global_position.distance_to(tent.global_position), 3.0, "고른 천막에서 일어남")
 	assert_gt(player.global_position.distance_to(tent.global_position), 1.5, "천막 앞에 섬")
-	assert_eq(player.home_bed, home.piece_id, "마지막으로 잔 곳은 그대로")
+	assert_eq(player.waking.home_bed, home.piece_id, "마지막으로 잔 곳은 그대로")
 	assert_eq(hud._wake_box.get_child_count(), 0)
 	player.apply_damage(10000.0)
 	await physics_frames(60)
@@ -313,7 +313,7 @@ func test_tent_sleeps_but_is_not_a_settler_bed() -> void:
 	player.stats.fatigue = 60.0
 	await physics_frames(2)
 	assert_true(GameCommands.rest.request_sleep(player, tent)["slept"], "천막에서 잠")
-	assert_eq(player.home_bed, tent.piece_id)
+	assert_eq(player.waking.home_bed, tent.piece_id)
 
 
 func test_side_objective_built_is_noticed() -> void:
@@ -411,7 +411,7 @@ func test_pier_reaches_deep_water_and_boat_docks() -> void:
 	assert_true(GameCommands.rides.request_drive(player, boat), "선착장에서 바로 탐")
 	await physics_frames(60)
 	assert_eq(boat.crashes, 0, "대어 둔 배가 부딪혀 상하지 않음")
-	player.get_off()
+	player.seat.get_off()
 	await physics_frames(20)
 	assert_almost(player.global_position.y, end.y, 0.25, "선착장으로 내림")
 	assert_true(player.is_on_floor())
@@ -544,7 +544,7 @@ func test_raft_launched_from_a_pier_is_in_reach() -> void:
 		assert_true(player.get_focused() == raft, "가운데를 바라보면 안내가 뜸(%.1fm)" % to.length())
 		assert_true(player._focus_text.contains("타기"), "안내가 타기: %s" % player._focus_text)
 		player.try_interact()
-		assert_true(player.driving == raft, "그 자리에서 탐")
+		assert_true(player.seat.driving == raft, "그 자리에서 탐")
 		raft.leave()
 		await physics_frames(2)
 		raft.free()

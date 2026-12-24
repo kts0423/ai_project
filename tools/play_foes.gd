@@ -141,7 +141,7 @@ func _near_count(r: float) -> int:
 
 
 func _best_weapon(foe: Creature) -> String:
-	var ammo := p.inventory.count_item("pistol") > 0 and p.get_mag("pistol") + p.inventory.count_item("pistol_ammo") > 0
+	var ammo := p.inventory.count_item("pistol") > 0 and p.arms.get_mag("pistol") + p.inventory.count_item("pistol_ammo") > 0
 	if ammo and (foe is Animal or not foe.type_id in COMMON or _near_count(9.0) > 1 or p.stats.health < 50.0):
 		return "pistol"
 	for id: String in ["fire_axe", "spear", "pipe", "wood_club", "stone_axe", "knife"]:
@@ -152,7 +152,7 @@ func _best_weapon(foe: Creature) -> String:
 
 func fight() -> void:
 	var foe := _threat(12.0)
-	if foe == null or p.driving != null:
+	if foe == null or p.seat.driving != null:
 		return
 	if p.water.swimming:  # 헤엄칠 때는 싸우지 못하니 갈 길을 간다
 		_ignore_near(16.0, 300)
@@ -179,7 +179,7 @@ func fight() -> void:
 		if gun:
 			aim += Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1)) * d * deg_to_rad(AIM_DEG)
 		look(aim)
-		var stat := p.get_weapon_stats()
+		var stat := p.arms.get_weapon_stats()
 		var tired := not gun and p.stats.stamina < float(stat["stamina"]) + 2.0
 		var reach := float(stat["range"])
 		hold("move_forward", not gun and not tired and d > reach - 0.1 and d < 7.0)
@@ -187,9 +187,9 @@ func fight() -> void:
 		var bite := float(foe.cfg.get("attack_range", 1.6)) + 0.9 if foe is Zombie else 1.6
 		hold("move_back", tired or d < 1.1 or gun and d < 4.0 or not gun and p.attack_cooldown_left > 0.15 and d < bite)
 		if gun:
-			if p.get_mag(w) == 0 and not p.is_reloading():
+			if p.arms.get_mag(w) == 0 and not p.arms.is_reloading():
 				await act("reload")
-			elif p.attack_cooldown_left <= 0.0 and not p.is_reloading() and d < 16.0:
+			elif p.attack_cooldown_left <= 0.0 and not p.arms.is_reloading() and d < 16.0:
 				await click()
 				count("총알", 1)
 		elif d < reach + 0.15 and not tired and p.attack_cooldown_left <= 0.0:
@@ -246,7 +246,7 @@ func _care() -> void:
 		await wait(120)
 		say("다시 일어남, 가진 것 %d칸" % p.inventory.slots.filter(func(x: Variant) -> bool: return x != null).size())
 		return
-	if p.driving != null:
+	if p.seat.driving != null:
 		return
 	await _care_wounds()
 	await _drop_junk()
@@ -551,7 +551,7 @@ func _boat_wreck() -> LootContainer:
 ## 배를 바라보고 안내대로 한다: 연료를 넣고, 뭍이면 띄우고, 탄다. 그다음 섬까지 몬다.
 func sail(boat: Boat, kinds: Array) -> void:
 	for k in 14:
-		if p.driving != null or p.stats.dead:
+		if p.seat.driving != null or p.stats.dead:
 			break
 		if _threat(9.0) != null:
 			await fight()
@@ -571,7 +571,7 @@ func sail(boat: Boat, kinds: Array) -> void:
 		if p.get_focused() == boat:
 			await act("interact")
 			await wait(50)
-	if p.driving == null:
+	if p.seat.driving == null:
 		say("!! 배에 못 탐")
 		await shot("boat_no_board")
 		return
@@ -583,7 +583,7 @@ func sail(boat: Boat, kinds: Array) -> void:
 	var i := 1
 	var sec := 0.0
 	var slow := 0.0
-	while sec < 420.0 and p.driving != null and i < way.size():
+	while sec < 420.0 and p.seat.driving != null and i < way.size():
 		var to := Vector3(way[i].x, 0, way[i].y)
 		if flat(to) < 14.0:
 			i += 1
@@ -610,7 +610,7 @@ func sail(boat: Boat, kinds: Array) -> void:
 		hold("move_forward", boat.drive.v < 0.0)
 		await wait(5)
 	release_all()
-	if p.driving != null:
+	if p.seat.driving != null:
 		await act("interact")
 		await wait(60)
 	var n := PlaceSystem.find(get_tree()).sea_found(cm.gen)

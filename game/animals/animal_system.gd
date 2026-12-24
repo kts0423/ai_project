@@ -146,7 +146,7 @@ func pick_type(biome: String, player: Player, at: Vector3) -> String:
 		var w := float((s["biomes"] as Dictionary).get(biome, 0.0))
 		if w <= 0.0 or float(_wait.get(id, 0.0)) > 0.0 or _wild_count(id) >= int(s["max"]):
 			continue
-		if t["mood"] in ["hunter", "warner"] and WorldTime.day <= int(c["calm_days"]) and Vector2(at.x - player.spawn_position.x, at.z - player.spawn_position.z).length() < float(c["calm_radius"]):
+		if t["mood"] in ["hunter", "warner"] and WorldTime.day <= int(c["calm_days"]) and Vector2(at.x - player.waking.spawn_position.x, at.z - player.waking.spawn_position.z).length() < float(c["calm_radius"]):
 			continue  # 첫날 시작한 곳 둘레에는 맹수가 없다
 		weights[id] = w * (float(s.get("night", 1.0)) if WorldTime.is_night() else 1.0)
 	return TerrainGen.pick_weighted(_rng, weights) if not weights.is_empty() else ""

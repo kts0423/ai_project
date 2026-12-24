@@ -225,7 +225,7 @@ func test_shooting_armored_body_and_head() -> void:
 	await physics_frames(40)
 	var results := []
 	for y: float in [0.8, z.head_bottom_y() + 0.12]:
-		player.set_mag("rifle", 5)
+		player.arms.set_mag("rifle", 5)
 		player.attack_cooldown_left = 0.0
 		var to := Vector3(z.global_position.x, y, z.global_position.z + 0.3) - player.get_eye_position()
 		player.rotation.y = atan2(-to.x, -to.z)
@@ -311,7 +311,7 @@ func test_boss_enrages_once_and_calls_help() -> void:
 func test_boss_head_above_body_capsule_can_be_shot() -> void:
 	player.inventory.add_item("rifle", 1)
 	player.set_equipped("rifle")
-	player.set_mag("rifle", 5)
+	player.arms.set_mag("rifle", 5)
 	var z := _spawn("tyrant", Vector3(0, 0.05, -8))
 	_freeze(z)
 	await physics_frames(5)

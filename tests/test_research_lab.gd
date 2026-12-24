@@ -242,7 +242,7 @@ func test_walk_all_the_way_down_and_up() -> void:
 	if not await _walk(down.slice(0, 3), "지하 1층으로"):
 		return
 	assert_almost(player.global_position.y - float(f["pad_h"]), B1, 0.15, "지하 1층")
-	assert_true(player.is_underground())
+	assert_true(player.senses.is_underground())
 	if not await _walk(down.slice(3), "지하 2층으로"):
 		return
 	assert_almost(player.global_position.y - float(f["pad_h"]), B2, 0.15, "지하 2층")
@@ -280,10 +280,10 @@ func test_zombies_can_walk_between_floors() -> void:
 func test_underground_ignores_weather_and_water() -> void:
 	await _go(0.0, -8.2, B1 + 0.1, 1)
 	WorldTime.set_hour(2.0)
-	assert_almost(player.local_temperature(), 14.0, 0.01, "한밤에도 같은 온도")
+	assert_almost(player.senses.local_temperature(), 14.0, 0.01, "한밤에도 같은 온도")
 	await physics_frames(10)
 	assert_almost(player.water.depth, 0.0, 0.001, "물에 잠기지 않음")
-	assert_true(player.is_sheltered())
+	assert_true(player.senses.is_sheltered())
 	assert_almost(Underground.depth(cm.gen, player.global_position), 1.0, 0.01)
 	assert_almost(Underground.depth(cm.gen, _at(0.0, 0.0, 0.0)), 0.0, 0.01)
 	# 등은 전원을 켜야 들어온다

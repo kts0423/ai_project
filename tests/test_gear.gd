@@ -239,13 +239,13 @@ func test_cold_and_rain() -> void:
 	WorldTime.force_weather("rain")
 	for slot in WornGear.SLOTS:
 		g.take_off(slot)
-	assert_almost(player.wetness(), 1.0, 0.001, "비에 젖음")
+	assert_almost(player.senses.wetness(), 1.0, 0.001, "비에 젖음")
 	_dress(["raincoat"])
-	assert_almost(player.wetness(), 0.2, 0.001)
+	assert_almost(player.senses.wetness(), 0.2, 0.001)
 	_dress(["work_boots", "hard_hat"])
-	assert_almost(player.wetness(), 0.0, 0.001, "비옷·안전모·작업화면 안 젖음")
+	assert_almost(player.senses.wetness(), 0.0, 0.001, "비옷·안전모·작업화면 안 젖음")
 	player.water.wet_left = 5.0
-	assert_almost(player.wetness(), 1.0, 0.001, "물에 빠지면 비옷도 소용없음")
+	assert_almost(player.senses.wetness(), 1.0, 0.001, "물에 빠지면 비옷도 소용없음")
 
 
 func test_heavy_plate_slows() -> void:

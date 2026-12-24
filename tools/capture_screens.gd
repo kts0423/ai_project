@@ -76,7 +76,7 @@ func _game() -> void:
 	WorldTime.time_scale = 0.0
 	world.get_node("EnvironmentController").apply_now()
 	if p.stats.dead:
-		p.respawn_after_death()
+		p.waking.respawn_after_death()
 	await _wait(2.0)
 	await _shot("10_hud")
 	p.stats.health = 34.0
@@ -181,7 +181,7 @@ func _game() -> void:
 	p.apply_damage(9999.0, false, false, "bite")
 	await _wait(2.0)
 	await _shot("21_death")
-	p.respawn_after_death()
+	p.waking.respawn_after_death()
 	await _wait(1.0)
 	EventBus.rescue_arrived.emit({"day": 21, "kills": 143, "raids": 5, "built": 212})
 	await _wait(1.5)

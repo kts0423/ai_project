@@ -267,7 +267,7 @@ func _comfort() -> int:
 func _on_comfort() -> void:
 	if str(current().get("kind", "")) != "comfort":
 		return
-	_player().refresh_comfort()
+	_player().senses.refresh_comfort()
 	_check_state()
 	EventBus.objective_changed.emit()
 

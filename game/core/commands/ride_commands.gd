@@ -250,7 +250,7 @@ func auto_service(bay: StructurePiece, car: Vehicle) -> void:
 func _launch_boat(player: Node, slot: int, id: String) -> Boat:
 	var sys := VehicleSystem.find(get_tree())
 	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
-	if sys == null or cm == null or player.is_mounted():
+	if sys == null or cm == null or player.seat.is_mounted():
 		return null
 	var boat := sys.launch(VehicleDB.boat_of_item(id), player.global_position, player.rotation.y) if cm.gen.island != null else null
 	if boat == null:

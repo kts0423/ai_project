@@ -73,7 +73,7 @@ func _settle_chunks(at: Vector3) -> void:
 
 ## 이 물 위에 배를 띄우고 탄다. dir = 뱃머리 방향(XZ).
 func _start(at: Vector2, dir: Vector2) -> void:
-	player.get_off()
+	player.seat.get_off()
 	var level := cm.gen.water_level(at.x, at.y)
 	await _settle_chunks(Vector3(at.x, level + 0.5, at.y))
 	if boat != null:
@@ -283,7 +283,7 @@ func _islet() -> void:
 			break
 		_toward(c, false, 4.0)
 		await _frame()
-	player.get_off()
+	player.seat.get_off()
 	var land := player.global_position
 	print("  내린 곳 %s 물 깊이 %.2f 배 %s 물에 닿은 점 %d" % [land.round(), cm.gen.water_depth(land.x, land.z), boat.global_position.round(), boat.drive.grounded])
 	ok = await _walk(Vector3(c.x, cm.gen.height(c.x, c.y), c.y) + (f["xform"] as Transform3D).basis * Vector3(0, 0, f["lhalf"].y), 60.0) and ok
@@ -313,9 +313,9 @@ func _rig() -> void:
 	ok = await _sail_to(FacilityGen.to_world(f, Vector2(-8.0, 13.6)), 2.6, 40.0, false, 2.0) and ok
 	player.move_input = Vector2.ZERO
 	for i in 80:
-		player._jump_requested = true
+		player.jump_requested = true
 		await _frame()
-	player.get_off()
+	player.seat.get_off()
 	var local := xf.affine_inverse() * player.global_position
 	print("  내린 곳(시추대 기준) %s" % local)
 	for sc in get_tree().get_nodes_in_group(Creature.GROUP):
@@ -373,9 +373,9 @@ func _big_rig() -> void:
 	ok = await _sail_to(FacilityGen.to_world(f, Vector2(-9.0, 21.4)), 2.6, 40.0, false, 2.0) and ok
 	player.move_input = Vector2.ZERO
 	for i in 60:
-		player._jump_requested = true
+		player.jump_requested = true
 		await _frame()
-	player.get_off()
+	player.seat.get_off()
 	print("  내린 곳(시추대 기준) %s" % (xf.affine_inverse() * player.global_position))
 	for q: Vector3 in [Vector3(-8.0, 13.9, 16.2), Vector3(-5.6, 13.9, 14.2), Vector3(1.6, 18.4, 14.1), Vector3(4.2, 18.4, 10.0), Vector3(4.2, 18.4, -10.0), Vector3(5.3, 18.4, -11.0), Vector3(5.3, 18.4, -14.2), Vector3(-3.2, 23.2, -14.1), Vector3(-3.2, 23.2, -11.0), Vector3(1.4, 23.2, -9.0), Vector3(5.6, 23.2, -0.4), Vector3(13.6, 27.2, -0.2), Vector3(13.6, 27.2, -3.6), Vector3(13.6, 27.2, -5.6)]:
 		if not await _walk(xf * q, 14.0):
@@ -448,7 +448,7 @@ func _cargo_ship() -> void:
 		await _frame()
 	player.move_input = Vector2.ZERO
 	print("  배 뒤에 댐=%s 배 빠르기 %.1f 자리 %s" % [ok, ship.speed.length(), ship.to_local(boat.global_position)])
-	player.get_off()
+	player.seat.get_off()
 	print("  내린 곳(배 기준) %s 탔음=%s" % [ship.to_local(player.global_position), ship.has_aboard(player)])
 	if not ship.has_aboard(player):  # 사다리로
 		player.rotation.y = ship.rotation.y + PI
@@ -524,14 +524,14 @@ func _save() -> void:
 	print("load ", SaveSystem.load_game("sail_check"))
 	for i in 30:
 		await get_tree().physics_frame
-	boat = player.driving as Boat
+	boat = player.seat.driving as Boat
 	if boat == null:
 		print("sail save FAIL: 다시 타지 못함")
 		return
 	print("  불러온 자리 차이 %.2fm, 연료 차이 %.3f, 짐 %d" % [boat.global_position.distance_to(at), boat.fuel - fuel, boat.cargo_count()])
 	await _sail_to(goal, 10.0, 6.0)
 	player.move_input = Vector2.ZERO
-	player.get_off()
+	player.seat.get_off()
 	for i in 240:
 		await _frame()
 	var parked := boat.global_transform
@@ -581,7 +581,7 @@ func _shots() -> void:
 			await _frame()
 		await _shoot(kind)
 	var f := _place("harbor")
-	player.get_off()
+	player.seat.get_off()
 	var at := FacilityGen.to_world(f, Vector2(3.2, 13.6))
 	boat.global_position += (f["xform"] as Transform3D).basis * Vector3(-3.0, 0, 0)
 	await _settle_chunks(Vector3(at.x, cm.gen.island.sea + 1.6, at.y))

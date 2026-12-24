@@ -145,7 +145,7 @@ func board(player: Player, end: float) -> bool:
 	way = end
 	called = ""
 	throttle = 0.0
-	player.riding = self
+	player.seat.riding = self
 	player.velocity = Vector3.ZERO
 	player.global_position = train.seat(way)
 	player.rotation.y = train.global_rotation.y + (0.0 if way > 0.0 else PI)
@@ -157,7 +157,7 @@ func board(player: Player, end: float) -> bool:
 func leave() -> void:
 	if driver == null:
 		return
-	driver.riding = null
+	driver.seat.riding = null
 	driver.velocity = Vector3.ZERO
 	driver.build.refresh_mode()
 	driver = null

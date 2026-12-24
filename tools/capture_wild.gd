@@ -152,7 +152,7 @@ func _ride(sec: float) -> void:
 		last = h.global_position
 		if last.y < cm.gen.height(last.x, last.z) - 0.6:
 			under += 1
-		if player.mount == null:
+		if player.seat.mount == null:
 			print("fell off at ", i / 60.0)
 			break
 	print("ride %.0fm in %.0fs blocked=%.1fs under=%d slow_frames=%d health=%.0f fed=%.0f stamina=%.0f at %s" % [went, sec, blocked / 60.0, under, slow, h.health, h.ride.fed, h.ride.stamina, last.round()])
@@ -195,7 +195,7 @@ func _shot(n: String) -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("%s/wild_%s.png" % [out, n])
 	print("shot ", n)
-	if player.mount != null:
-		player.mount.ride.dismount()
+	if player.seat.mount != null:
+		player.seat.mount.ride.dismount()
 	player.move_input = Vector2.ZERO
 	player.sprint_input = false

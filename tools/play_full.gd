@@ -166,7 +166,7 @@ func _wear_best() -> void:
 ## 밤이 오면 집에서 자고 아침에 다시 나선다(가까울 때만). 집을 떠날 때 배고프면 먹을 것을 딴다.
 func _care() -> void:
 	await super()
-	if _busy or p.stats.dead or p.driving != null:
+	if _busy or p.stats.dead or p.seat.driving != null:
 		return
 	if p.stats.hunger < 40.0 and not FOODS.any(func(id: String) -> bool: return has(id) > 0) and _near_node("berries") != null:
 		_busy = true
@@ -190,12 +190,12 @@ func _care() -> void:
 			if p.stats.health > 65.0 or p.stats.dead or not p.stats.can_regen_health() or _threat(14.0) != null:
 				break
 			await wait(120)
-	if WorldTime.is_night() and WorldTime.hour > 12.0 and (base == Vector3.INF or flat(base) >= 450.0) and not p.is_underground() and not _in_facility() and int(_tried.get("camp%d" % WorldTime.day, 0)) == 0:
+	if WorldTime.is_night() and WorldTime.hour > 12.0 and (base == Vector3.INF or flat(base) >= 450.0) and not p.senses.is_underground() and not _in_facility() and int(_tried.get("camp%d" % WorldTime.day, 0)) == 0:
 		_tried["camp%d" % WorldTime.day] = 1
 		_busy = true
 		await _camp()
 		_busy = false
-	if (WorldTime.is_night() or WorldTime.hour > 19.3) and not machines("bed").is_empty() and base != Vector3.INF and flat(base) < 450.0 and not p.is_underground() and not _in_facility():
+	if (WorldTime.is_night() or WorldTime.hour > 19.3) and not machines("bed").is_empty() and base != Vector3.INF and flat(base) < 450.0 and not p.senses.is_underground() and not _in_facility():
 		_busy = true
 		if await go_far(base, 3.0):
 			for k in 20:
@@ -260,11 +260,11 @@ func _threat(r: float) -> Creature:
 	var best := super(r)
 	if best is Zombie and best.type_id in SLOW and _gun(5.0) == "" and flat(best.global_position) > 3.0:
 		return null  # 느리고 센 것은 총이 없으면 걸어서 지나친다
-	if best == null and not pacifist and p.driving == null and _gun(5.0) == "":
+	if best == null and not pacifist and p.seat.driving == null and _gun(5.0) == "":
 		for a in Animal.everyone:  # 으르렁대는 곰은 비켜 간다
 			if a.is_active() and not a.is_dead() and a.state == Animal.State.WARN and flat(a.global_position) < minf(r, 20.0) + 8.0 and int(_forget.get(a.get_instance_id(), 0)) < Engine.get_physics_frames():
 				return a
-	if pacifist or p.driving != null or best != null and flat(best.global_position) < 5.0:
+	if pacifist or p.seat.driving != null or best != null and flat(best.global_position) < 5.0:
 		return best
 	var bd := 45.0
 	for s in Scientist.everyone:
@@ -279,7 +279,7 @@ func _threat(r: float) -> Creature:
 
 func _gun(d: float) -> String:
 	for id: String in (["rifle", "smg", "pistol", "shotgun"] if d > 11.0 else ["shotgun", "smg", "pistol", "rifle"]):
-		if has(id) > 0 and p.get_mag(id) + has(str(ItemDB.get_gun(id)["ammo"])) > 0 and not (id == "shotgun" and d > 16.0):
+		if has(id) > 0 and p.arms.get_mag(id) + has(str(ItemDB.get_gun(id)["ammo"])) > 0 and not (id == "shotgun" and d > 16.0):
 			return id
 	return ""
 
@@ -336,10 +336,10 @@ func _fight_on() -> void:
 			release_all()
 			await equip(w)
 		if ItemDB.is_gun(w):
-			var idle := maxf(p.attack_cooldown_left, p.reload_left)
+			var idle := maxf(p.attack_cooldown_left, p.arms.reload_left)
 			hold("move_left", idle > 0.2 and t % 240 < 120)
 			hold("move_right", idle > 0.2 and t % 240 >= 120)
-			if p.get_mag(w) == 0 and not p.is_reloading():
+			if p.arms.get_mag(w) == 0 and not p.arms.is_reloading():
 				await act("reload")
 			elif idle <= 0.0:
 				release_all()
@@ -348,8 +348,8 @@ func _fight_on() -> void:
 				count("총알", 1)
 		else:
 			look(foe.global_position + Vector3.UP * 1.2)
-			hold("move_forward", d > float(p.get_weapon_stats()["range"]) - 0.2)
-			if d < float(p.get_weapon_stats()["range"]):
+			hold("move_forward", d > float(p.arms.get_weapon_stats()["range"]) - 0.2)
+			if d < float(p.arms.get_weapon_stats()["range"]):
 				await click()
 		await wait(4)
 		t += 8
@@ -437,7 +437,7 @@ func _find_part(item: String, n: int) -> void:
 			return
 		var f: Dictionary = list[0]
 		_tried[f["id"]] = int(_tried.get(f["id"], 0)) + 1
-		say("== 시설로 %s: 총 %s, 붕대 %d, 입은 것 %s" % [f["name"], GUNS.filter(func(g: String) -> bool: return has(g) > 0).map(func(g: String) -> String: return "%s(%d발)" % [g, p.get_mag(g) + has(str(ItemDB.get_gun(g)["ammo"]))]), has("bandage"), p.gear.to_dict()])
+		say("== 시설로 %s: 총 %s, 붕대 %d, 입은 것 %s" % [f["name"], GUNS.filter(func(g: String) -> bool: return has(g) > 0).map(func(g: String) -> String: return "%s(%d발)" % [g, p.arms.get_mag(g) + has(str(ItemDB.get_gun(g)["ammo"]))]), has("bandage"), p.gear.to_dict()])
 		var d0 := deaths
 		await _ready_to_go()
 		if await travel(f):
@@ -591,7 +591,7 @@ func _ready_to_go() -> void:
 
 ## 먼 길은 아침에 나선다: 늦었으면 집에서 자고, 배를 채우고, 천막 재료를 챙긴다.
 func go_far(to: Vector3, reach: float) -> bool:
-	if _trip or p.driving != null or flat(to) < 250.0 or pacifist:
+	if _trip or p.seat.driving != null or flat(to) < 250.0 or pacifist:
 		return await super(to, reach)
 	_trip = true
 	await _depart()
@@ -803,7 +803,7 @@ func do_cave() -> void:
 				await equip("stone_pickaxe")
 				if not await interact_with(r, r.to_global(r.weak_pos) if r.weak_active else r.global_position + Vector3.UP * 0.9):
 					await interact_with(r)
-				await wait(int(float(p.get_weapon_stats()["cooldown"]) * 60.0) + 2)
+				await wait(int(float(p.arms.get_weapon_stats()["cooldown"]) * 60.0) + 2)
 		say("동굴 %s: 구리 광석 %d, 체력 %d" % [f["kind"], has("copper_ore"), p.stats.health])
 		if not p.stats.dead:
 			await go_level(xf * Vector3(0, 0.1, 8.0), 2.0, 90.0)

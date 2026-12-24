@@ -73,7 +73,7 @@ func _mine(r: ResourceNode) -> bool:
 		_equip("stone_pickaxe")
 		_look(r.to_global(r.weak_pos) if r.weak_active and rng.randf() < 0.6 else r.global_position + Vector3.UP * 0.9, 0.0)
 		GameCommands.gather.request_harvest(player, r)
-		await _ticks(int(60.0 * float(player.get_weapon_stats()["cooldown"])) + 3, "채집")
+		await _ticks(int(60.0 * float(player.arms.get_weapon_stats()["cooldown"])) + 3, "채집")
 		_trim()
 	return false
 
@@ -97,7 +97,7 @@ func _next_box() -> LootContainer:
 func _sees(c: Creature) -> bool:
 	if not super(c):
 		return false
-	if see_all or not player.is_underground():
+	if see_all or not player.senses.is_underground():
 		return true
 	var to := c.global_position + Vector3.UP - player.get_eye_position()
 	var near := 2.5 if c is Zombie and (c as Zombie).cfg.get("silent", false) else 6.0

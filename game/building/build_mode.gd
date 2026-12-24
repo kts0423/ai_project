@@ -100,7 +100,7 @@ func _on_equipped_changed(_id: String) -> void:
 	var p := player()
 	if p == null:
 		return
-	if p.is_mounted():  # 말·차·열차를 모는 동안에는 짓지 않는다
+	if p.seat.is_mounted():  # 말·차·열차를 모는 동안에는 짓지 않는다
 		_set_mode(Mode.OFF)
 		return
 	match ItemDB.get_build_tool(p.equipped_id):
@@ -468,7 +468,7 @@ func _input(event: InputEvent) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	var p := player()
-	if p == null or not p.use_device_input or p.stats.dead or p._ui_blocking:
+	if p == null or not p.use_device_input or p.stats.dead or p.ui_blocking:
 		return
 	var handled := true
 	if event.is_action_pressed("toggle_build"):

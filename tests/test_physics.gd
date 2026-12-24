@@ -254,10 +254,10 @@ func test_pipe_bomb_is_thrown_bounces_and_explodes() -> void:
 	var noises: Array = []
 	var on_noise := func(_pos: Vector3, r: float) -> void: noises.append(r)
 	EventBus.noise_emitted.connect(on_noise)
-	var bomb := p.try_throw()
+	var bomb := p.arms.try_throw()
 	assert_true(bomb != null, "던짐")
 	assert_eq(p.inventory.count_item("pipe_bomb"), 1)
-	assert_true(p.try_throw() == null, "바로 또 던질 수 없음")
+	assert_true(p.arms.try_throw() == null, "바로 또 던질 수 없음")
 	assert_false(p.view_model.weapon.visible, "손을 떠남")
 	var start := bomb.global_position
 	await physics_frames(100)
@@ -295,7 +295,7 @@ func test_wall_shields_from_blast_and_blast_moves_loose_things() -> void:
 	await physics_frames(3)
 	Blast.explode(p, Vector3(0, 0.6, -1.5), {"radius": 5.0, "player_damage": 75.0, "push": 8.0})
 	assert_lt(p.stats.health, hp - 30.0, "가까이는 크게 다침")
-	assert_gt(p._shake, 0.3, "시점이 흔들림")
+	assert_gt(p.sight.shake, 0.3, "시점이 흔들림")
 
 
 # ---------------------------------------------------------------- 버리기

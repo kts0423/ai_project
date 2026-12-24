@@ -23,7 +23,7 @@ func _ready() -> void:
 	add_child(world)
 	player = world.get_node("Player")
 	player.use_device_input = false
-	player.view_bob = false
+	player.sight.view_bob = false
 	bs = world.get_node("BuildingSystem")
 	fs = world.get_node("FactorySystem")
 	hud = world.get_node("HUD")
@@ -61,7 +61,7 @@ func _ready() -> void:
 	# 3) 연구 창(작업대 옆, 첫 목표 문구 함께)
 	player.global_position = Vector3(1.5, 0.1, 11.5)
 	await _frames(5)
-	print("NEAR bench=", fs.has_machine_near("workbench", player.global_position, TechDB.workbench_range), " warmth=", player.warmth())
+	print("NEAR bench=", fs.has_machine_near("workbench", player.global_position, TechDB.workbench_range), " warmth=", player.senses.warmth())
 	# 2b) 인벤토리 칸(아이콘)
 	for it: Array in [["knife", 1], ["pistol", 1], ["pistol_ammo", 18], ["canned_food", 2], ["water_bottle", 3], ["bandage", 4], ["first_aid_kit", 1], ["scrap_metal", 7], ["cloth", 5], ["energy_bar", 2]]:
 		player.inventory.add_item(it[0], it[1])

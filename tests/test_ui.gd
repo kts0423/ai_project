@@ -54,12 +54,12 @@ func test_settings_apply_to_game() -> void:
 	Settings.set_value("mouse_sensitivity", 2.0)
 	assert_almost(player.mouse_sensitivity, Player.BASE_MOUSE_SENSITIVITY * 2.0, 0.000001, "감도 배율")
 	Settings.set_value("view_bob", false)
-	assert_false(player.view_bob, "시점 흔들림 끔")
+	assert_false(player.sight.view_bob, "시점 흔들림 끔")
 	Settings.set_value("max_fps", 30)
 	assert_eq(Engine.max_fps, 30)
 	Settings.reset_to_defaults()
 	assert_eq(Engine.max_fps, 0)
-	assert_true(player.view_bob)
+	assert_true(player.sight.view_bob)
 
 
 func test_settings_panel_controls_change_values() -> void:
@@ -87,7 +87,7 @@ func test_escape_opens_pause_and_freezes_game() -> void:
 	hud._unhandled_input(ev)
 	assert_true(pause.is_open, "Esc로 일시정지 메뉴")
 	assert_true(get_tree().paused, "게임 멈춤")
-	assert_true(player._ui_blocking, "조작 막힘")
+	assert_true(player.ui_blocking, "조작 막힘")
 	var t0 := WorldTime.hour
 	WorldTime.time_scale = 100.0
 	await physics_frames(10)
@@ -96,7 +96,7 @@ func test_escape_opens_pause_and_freezes_game() -> void:
 	pause._unhandled_input(ev)
 	assert_false(pause.is_open, "Esc로 닫힘")
 	assert_false(get_tree().paused)
-	assert_false(player._ui_blocking)
+	assert_false(player.ui_blocking)
 
 
 func test_pause_menu_save_and_settings() -> void:

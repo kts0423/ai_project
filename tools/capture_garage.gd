@@ -227,13 +227,13 @@ func _garage() -> void:
 			var there := v.global_position.z < o.z - 1.4
 			player.move_input = Vector2(0, 0.0 if there else 0.45)
 			if there:
-				player._jump_requested = true
+				player.jump_requested = true
 				if v.linear_velocity.length() < 0.2:
 					break
 			await get_tree().physics_frame
 		if kind == "car_truck":
 			await _shot("garage_seat")
-		player.get_off()
+		player.seat.get_off()
 		await _frames(120)
 		print("[차고] %s 안으로 %.1fm 부딪힘 %d 내린 곳 %s · 차체 %d%% 연료 %.0f 남은 짐 %d · 보관함 돌 %d" % [kind, front.z - v.global_position.z, v.crashes, (player.global_position - o).snapped(Vector3.ONE * 0.1), v.hp_percent(), v.fuel, v.cargo_count(), int(fs.sim.get_machine(box.piece_id).inputs.get("stone", 0))])
 		if kind == "car_truck":
@@ -295,11 +295,11 @@ func _dock() -> void:
 		var far := Vector2(q.x, q.z).length()
 		player.move_input = Vector2(clampf(-q.x * 0.5, -1, 1), 0.35 if far > 6.0 else (0.12 if far > 2.0 else 0.0))
 		if far <= 2.0:
-			player._jump_requested = true
+			player.jump_requested = true
 			if boat.linear_velocity.length() < 0.4:
 				break
 		await get_tree().physics_frame
-	player.get_off()
+	player.seat.get_off()
 	await _frames(60)
 	await _frames(30)
 	print("[선착장] 물 깊이 %.1fm 높이 %.2fm · 배까지 %.1fm 부딪힘 %d · 내린 높이 차 %.2f 바닥 %s" % [cm.gen.water_depth(end.x, end.z), end.y - lv, boat.global_position.distance_to(end), boat.crashes, player.global_position.y - end.y, player.is_on_floor()])
@@ -327,12 +327,12 @@ func _outpost() -> void:
 		(hud.map_screen.view as MapView).finish_now()
 		await _shot("outpost_map")
 		hud.set_map_open(false)
-	player.home_bed = (bs.pieces.values().back() as StructurePiece).piece_id
+	player.waking.home_bed = (bs.pieces.values().back() as StructurePiece).piece_id
 	player.apply_damage(10000.0)
 	await _shot("outpost_wake")
 	for b in hud._wake_box.get_children():
 		if b is Button:
 			print("[일어날 곳] ", b.text)
-	player.respawn_after_death(list["tent"].piece_id)
+	player.waking.respawn_after_death(list["tent"].piece_id)
 	await _frames(40)
 	print("[천막] 일어난 곳 %.1fm 땅 위 %s" % [player.global_position.distance_to(list["tent"].global_position), player.is_on_floor()])

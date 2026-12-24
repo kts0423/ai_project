@@ -17,7 +17,7 @@ var _autosave_left := 300.0
 func _ready() -> void:
 	var start := Vector3(0.0, chunks.gen.height(0.0, 0.0) + 0.1, 0.0)
 	player.global_position = start
-	player.spawn_position = start
+	player.waking.spawn_position = start
 	var t0 := Time.get_ticks_usec()
 	chunks.load_around_now(start, 1)
 	ModelLibrary.preload_zombie_models()  # 첫 좀비가 나올 때 모델 읽기로 멈칫하지 않게

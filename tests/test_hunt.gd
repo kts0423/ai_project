@@ -51,7 +51,7 @@ func _noted(part: String) -> bool:
 func _arm(id: String) -> void:
 	player.inventory.add_item(id, 1)
 	assert_eq(GameCommands.items.request_equip(player, id), "equipped", id)
-	player.set_mag(id, int(ItemDB.get_gun(id)["magazine"]))
+	player.arms.set_mag(id, int(ItemDB.get_gun(id)["magazine"]))
 
 
 func _raise() -> void:
@@ -99,7 +99,7 @@ func test_aiming_centers_gun_narrows_view_and_spread() -> void:
 	assert_almost(player.aiming.amount, 1.0, 0.001)
 	assert_almost(player.aiming.spread_multiplier(rifle, 0.0), 0.2, 0.001, "겨누면 덜 퍼짐")
 	assert_lt(player.camera.fov, wide * 0.75, "조금 당겨 보임")
-	assert_false(player.is_scoped(), "소총에는 조준경이 없음")
+	assert_false(player.sight.is_scoped(), "소총에는 조준경이 없음")
 	player._process(0.016)
 	assert_almost(player.weapon_view.position.x, 0.0, 0.02, "총이 화면 가운데로")
 	player.aiming.held = false
@@ -109,11 +109,11 @@ func test_aiming_centers_gun_narrows_view_and_spread() -> void:
 
 func test_scope_view_zooms_and_slows_look() -> void:
 	_arm("sniper_rifle")
-	var base := player._base_fov
+	var base := player.sight.base_fov
 	await _raise()
-	assert_true(player.is_scoped())
+	assert_true(player.sight.is_scoped())
 	assert_almost(player.camera.fov, GunAim.zoom_fov(base, 6.0), 0.01, "6배")
-	assert_almost(player.look_scale(), 1.0 / 6.0, 0.001, "시점도 6배 천천히")
+	assert_almost(player.sight.look_scale(), 1.0 / 6.0, 0.001, "시점도 6배 천천히")
 	player._process(0.016)
 	assert_false(player.view_model.visible, "조준경을 볼 때는 총이 안 보임")
 	var view := ScopeView.new()
@@ -193,7 +193,7 @@ func test_aim_stops_sprint_and_reload_lowers_gun() -> void:
 	assert_lt(Vector2(player.velocity.x, player.velocity.z).length(), player.walk_speed * 0.7, "천천히 걸음")
 	player.move_input = Vector2.ZERO
 	player.sprint_input = false
-	player.set_mag("rifle", 1)
+	player.arms.set_mag("rifle", 1)
 	assert_true(GameCommands.combat.request_reload(player))
 	await physics_frames(40)
 	assert_almost(player.aiming.amount, 0.0, 0.001, "재장전하는 동안 내림")
@@ -248,7 +248,7 @@ func test_fracture_heals_faster_with_splint_and_not_while_running() -> void:
 
 func test_broken_arm_slows_hands_and_painkillers_ease() -> void:
 	_arm("rifle")
-	player.set_mag("rifle", 0)
+	player.arms.set_mag("rifle", 0)
 	player.inventory.add_item("rifle_ammo", 5)
 	var rifle := ItemDB.get_gun("rifle")
 	var st := player.stats
@@ -256,7 +256,7 @@ func test_broken_arm_slows_hands_and_painkillers_ease() -> void:
 	assert_true(_noted("팔이 부러졌습니다"), str(notes))
 	assert_almost(player.aiming.spread_multiplier(rifle, st.arm_penalty()), GunAim.ARM_SPREAD, 0.001, "더 퍼짐")
 	assert_true(GameCommands.combat.request_reload(player))
-	assert_almost(player.reload_left, float(rifle["reload"]) * 1.7, 0.05, "재장전이 느림")
+	assert_almost(player.arms.reload_left, float(rifle["reload"]) * 1.7, 0.05, "재장전이 느림")
 	assert_true(st.can_start_sprint(), "팔은 달리기와 상관없음")
 	player.inventory.add_item("painkillers", 1)
 	assert_eq(GameCommands.items.request_use_slot(player, _slot("painkillers")), "used")
@@ -273,7 +273,7 @@ func test_broken_arm_slows_hands_and_painkillers_ease() -> void:
 	st.stamina = 100.0
 	var r := player.try_attack()
 	assert_true(r["hit"], "맨손")
-	assert_almost(float(r["damage"]), float(Player.FISTS["damage"]) * 0.65, 0.01)
+	assert_almost(float(r["damage"]), float(PlayerArms.FISTS["damage"]) * 0.65, 0.01)
 	assert_true(z.is_active())
 
 

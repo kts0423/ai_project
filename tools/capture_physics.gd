@@ -161,7 +161,7 @@ func _shot_bomb() -> void:
 	await _wait(5)
 	player.inventory.add_item("pipe_bomb", 1)
 	GameCommands.items.request_equip(player, "pipe_bomb")
-	var b := player.try_throw()
+	var b := player.arms.try_throw()
 	for z in list:
 		z.set_physics_process(true)
 		z.think_left = 99.0
@@ -199,6 +199,6 @@ func _shot_view() -> void:
 		GameCommands.items.request_equip(player, "pipe_bomb")
 	await _wait(40)
 	await _snap("view_bomb")
-	player.try_throw()
+	player.arms.try_throw()
 	await _wait(10)
 	await _snap("view_throw")

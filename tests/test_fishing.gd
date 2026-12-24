@@ -85,7 +85,7 @@ func test_data_is_valid_and_bait_matters() -> void:
 
 func test_cast_bite_and_landing_a_fish() -> void:
 	await _at_pier()
-	var before: int = player.equipped_durability()[0]
+	var before: int = player.arms.equipped_durability()[0]
 	player.inventory.add_item("raw_meat", 2)
 	player.fishing.next_bait(player.inventory)
 	assert_eq(player.fishing.bait, "raw_meat", "가진 미끼로 바꿈")
@@ -99,12 +99,12 @@ func test_cast_bite_and_landing_a_fish() -> void:
 	player.attack_held = false
 	assert_eq(player.inventory.count_item("mackerel"), 1, "잡음 %s" % [notes])
 	assert_eq(player.inventory.count_item("raw_meat"), 1, "미끼 하나를 씀")
-	assert_eq(player.equipped_durability()[0], before - 1, "낚싯대가 닳음")
+	assert_eq(player.arms.equipped_durability()[0], before - 1, "낚싯대가 닳음")
 
 
 func test_pulling_without_rest_snaps_the_line() -> void:
 	await _at_pier()
-	var before: int = player.equipped_durability()[0]
+	var before: int = player.arms.equipped_durability()[0]
 	await _hook({"item": "amberjack", "n": 1, "power": 0.9})
 	player.attack_held = true
 	for i in 60 * 20:
@@ -114,7 +114,7 @@ func test_pulling_without_rest_snaps_the_line() -> void:
 	player.attack_held = false
 	assert_eq(player.inventory.count_item("amberjack"), 0, "놓침")
 	assert_true(notes.any(func(t: String) -> bool: return t.contains("끊어")), "%s" % [notes])
-	assert_eq(player.equipped_durability()[0], before - 4)
+	assert_eq(player.arms.equipped_durability()[0], before - 4)
 
 
 func test_missed_bite_and_changing_item_stop_fishing() -> void:

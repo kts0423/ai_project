@@ -13,8 +13,8 @@ const SLEEP_ZOMBIE_CHASE := 35.0
 
 ## 이 침대를 쓰러진 뒤 일어날 자리로 정한다(놓거나 누울 때).
 func set_home_bed(player: Node, piece: StructurePiece) -> void:
-	if player.home_bed != piece.piece_id:
-		player.home_bed = piece.piece_id
+	if player.waking.home_bed != piece.piece_id:
+		player.waking.home_bed = piece.piece_id
 		EventBus.notification.emit(L.t("이제 쓰러지면 이 천막에서 일어납니다") if piece.is_camp() else L.t("이제 쓰러지면 이 침대에서 일어납니다"))
 
 
@@ -26,7 +26,7 @@ func request_sleep(player: Node, piece: Node) -> Dictionary:
 	if _machine_ok(player, piece) == null or not bool(MachineDB.get_def(piece.type).get("bed", false)):
 		return res
 	set_home_bed(player, piece)
-	player.stats.comfort = _factory().comfort_at(piece.global_position, player.is_sheltered())
+	player.stats.comfort = _factory().comfort_at(piece.global_position, player.senses.is_sheltered())
 	var why := sleep_blocker(player)
 	if not why.is_empty():
 		res["reason"] = why
@@ -50,7 +50,7 @@ func request_sleep(player: Node, piece: Node) -> Dictionary:
 	var fcfg: Dictionary = st.cfg["fatigue"]
 	var fs := _factory()
 	var rd := get_tree().get_first_node_in_group("raid_director") as RaidDirector
-	var fire: float = player.warmth() + float(MachineDB.get_def(piece.type).get("camp", {}).get("warmth_c", 0.0))
+	var fire: float = player.senses.warmth() + float(MachineDB.get_def(piece.type).get("camp", {}).get("warmth_c", 0.0))
 	var max_sec := float(fcfg["sleep_max_sec"])
 	var wake_hp := float(fcfg["wake_health_below"])
 	var start_hp := st.health
@@ -66,7 +66,7 @@ func request_sleep(player: Node, piece: Node) -> Dictionary:
 			fs.advance(SLEEP_STEP)
 		if settlers != null:
 			settlers.skip(SLEEP_STEP)
-		st.sleep_tick(SLEEP_STEP, player.feel(player.local_temperature(), fire))
+		st.sleep_tick(SLEEP_STEP, player.senses.feel(player.senses.local_temperature(), fire))
 		slept += SLEEP_STEP
 		if st.dead:
 			reason = "died"

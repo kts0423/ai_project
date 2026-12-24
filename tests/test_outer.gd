@@ -214,13 +214,13 @@ func test_gate_opens_away_and_trucks_pass() -> void:
 			assert_lt(v.global_position.z, -6.9, "%s: %s 대문을 지남 %s" % [kind, tier, v.global_position])
 			assert_eq(v.crashes, 0, "부딪히지 않음")
 			for i in 240:
-				player._jump_requested = true
+				player.jump_requested = true
 				await get_tree().physics_frame
 				if v.linear_velocity.length() < 0.2:
 					break
 			player.try_attack()
 			assert_false(g.is_open, "안에서 닫음")
-			player.get_off()
+			player.seat.get_off()
 			v.free()
 			await physics_frames(2)
 		bs.destroy(g)

@@ -180,7 +180,7 @@ func request_demolish(player: Node, piece: Node) -> bool:
 func request_toggle_door(player: Node, piece: Node) -> bool:
 	if not _alive(player) or not is_instance_valid(piece) or not piece is StructurePiece or not piece.is_door():
 		return false
-	if player.driving != null:  # 차 안에서는 가까운 차고 문·대문만(request_garage)
+	if player.seat.driving != null:  # 차 안에서는 가까운 차고 문·대문만(request_garage)
 		if not piece.is_drive_door() or garage_ahead(player) != piece:
 			return false
 	elif not _in_reach(player, piece):
@@ -188,7 +188,7 @@ func request_toggle_door(player: Node, piece: Node) -> bool:
 	if piece.is_open and piece.is_hole_blocked():
 		EventBus.notification.emit(L.t("문 밑에 무언가 있어 닫을 수 없습니다") if piece.is_drive_door() else L.t("해치에 누가 있어 닫을 수 없습니다"))
 		return false
-	var who: Vector3 = player.driving.global_position if player.driving != null else player.global_position
+	var who: Vector3 = player.seat.driving.global_position if player.seat.driving != null else player.global_position
 	if not piece.is_open and piece.is_outer_gate() and piece.is_sweep_blocked(piece.swing_from(who)):
 		EventBus.notification.emit(L.t("문이 열릴 자리에 차가 있습니다"))
 		return false
@@ -201,9 +201,9 @@ func request_toggle_door(player: Node, piece: Node) -> bool:
 ## 차를 탄 채 여닫을 수 있는 차고 문이나 대문: GARAGE_REACH 안에서 가장 가까운 것. 없으면 null.
 func garage_ahead(player: Node) -> StructurePiece:
 	var bs := _building_system()
-	if bs == null or player.driving == null:
+	if bs == null or player.seat.driving == null:
 		return null
-	var at: Vector3 = player.driving.global_position
+	var at: Vector3 = player.seat.driving.global_position
 	var best: StructurePiece = null
 	var best_d := GARAGE_REACH
 	for p: StructurePiece in bs.pieces.values():

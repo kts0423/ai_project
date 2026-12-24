@@ -610,8 +610,8 @@ func _hunt(target: Node3D) -> void:
 	if target == self or target == null:
 		return
 	_was_after_player = target is Player
-	if _was_after_player and (target as Player).mount != null:
-		target = (target as Player).mount
+	if _was_after_player and (target as Player).seat.mount != null:
+		target = (target as Player).seat.mount
 	if target != prey:
 		_lost = 0.0
 	prey = target

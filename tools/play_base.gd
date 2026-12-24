@@ -146,7 +146,7 @@ func clear_ground(at: Vector3, r: float) -> void:
 				if not is_instance_valid(n) or not n.can_interact():
 					break
 				await interact_with(n, n.to_global(n.weak_pos) if n.weak_active else Vector3.INF)
-				await wait(int(float(p.get_weapon_stats()["cooldown"]) * 60.0) + 2)
+				await wait(int(float(p.arms.get_weapon_stats()["cooldown"]) * 60.0) + 2)
 	await wait(30)
 
 
@@ -349,16 +349,16 @@ func _my_car() -> Vehicle:
 
 func _get_in(car: Vehicle) -> bool:
 	for k in 6:
-		if p.driving != null:
+		if p.seat.driving != null:
 			return true
 		var s := 1.0 if k % 2 == 0 else -1.0
 		var door := car.global_transform * Vector3((float(car.def["door"][0]) + 0.4) * s, 0, float(car.def["door"][1]))
 		await go_far(door, 0.7)
 		await interact_with(car, car.global_transform * Vector3(0, 0.9, float(car.def["door"][1])))
 		await wait(30)
-	if p.driving == null:
+	if p.seat.driving == null:
 		say("!! 못 탐, 안내 '%s'" % hud.get_prompt_text())
-	return p.driving != null
+	return p.seat.driving != null
 
 
 ## 길을 따라 몰되, 앞 50m 안은 나무·바위·건물을 비켜 가는 길을 다시 찾아 간다.
@@ -374,7 +374,7 @@ func drive_to(car: Vehicle, goal: Vector3, reach: float, limit: float) -> bool:
 	var plan_at := -9.0
 	var last := car.global_position
 	say("몰고 가기: 직선 %.0fm, 길 %d점" % [flat(goal), way.size()])
-	while sec < limit and p.driving != null:
+	while sec < limit and p.seat.driving != null:
 		var at := Vector2(car.global_position.x, car.global_position.z)
 		if at.distance_to(Vector2(goal.x, goal.z)) < reach or car.hp <= 0.0:
 			break
@@ -470,7 +470,7 @@ func park(car: Vehicle, door: StructurePiece) -> void:
 	for turn in 5:
 		# 곧게 들어갈 만큼 물러나며 줄을 맞춘다
 		var sec := 0.0
-		while sec < 14.0 and p.driving != null:
+		while sec < 14.0 and p.seat.driving != null:
 			var rel := car.global_position - y.origin
 			var ahead := rel.dot(out)  # 문에서 바깥으로
 			var back := y.origin + out * (ahead + 5.0) - car.global_position
@@ -487,7 +487,7 @@ func park(car: Vehicle, door: StructurePiece) -> void:
 		say("줄 맞춤 %d: %s, %.1f초" % [turn + 1, _off(car, y.origin, out), sec])
 		await wait(20)
 		sec = 0.0
-		while sec < 25.0 and p.driving != null:
+		while sec < 25.0 and p.seat.driving != null:
 			var ahead := (car.global_position - y.origin).dot(out)
 			var off := (car.global_position - y.origin).dot(out.cross(Vector3.UP))
 			var f := car.global_transform.basis.z
@@ -646,19 +646,19 @@ func try_dock() -> void:
 			if p.get_focused() == boat:
 				await act("interact")
 				await wait(20)
-			if p.driving != null or not is_instance_valid(boat):
+			if p.seat.driving != null or not is_instance_valid(boat):
 				break
 			# 배에 가장 가까운 상판 가장자리로
 			var way := boat.global_position - end
 			var off := Vector3(clampf(way.dot(side), -1.15, 1.15), 0, clampf(way.dot(fwd), -1.15, 1.15))
 			await walk_to(end + side * off.x + fwd * off.z, 0.3)
-		if p.driving == null:
+		if p.seat.driving == null:
 			say("!! 선착장에서 못 탐, 안내 '%s'" % hud.get_prompt_text())
 			await shot("raft_no_board")
 			return
 	else:
 		await sail_out(boat)
-		if p.driving == null:
+		if p.seat.driving == null:
 			return
 	var far := end + fwd * 40.0 + side * 6.0
 	await boat_to(boat, [Vector2(far.x, far.z)] if old == null else _sea_route(Vector2(boat.global_position.x, boat.global_position.z), Vector2(far.x, far.z)), 6.0, 300.0)
@@ -710,7 +710,7 @@ func _dock_spot(from: Vector3) -> Dictionary:
 
 func sail_out(boat: Boat) -> void:
 	for k in 12:
-		if p.driving != null or p.stats.dead:
+		if p.seat.driving != null or p.stats.dead:
 			break
 		if _threat(9.0) != null:
 			await fight()
@@ -725,7 +725,7 @@ func sail_out(boat: Boat) -> void:
 		if p.get_focused() == boat:
 			await act("interact")
 			await wait(50)
-	if p.driving == null:
+	if p.seat.driving == null:
 		say("!! 배에 못 탐, 안내 '%s'" % hud.get_prompt_text())
 		await shot("boat_no_board")
 
@@ -734,7 +734,7 @@ func boat_to(boat: Boat, way: Array, reach: float, limit: float) -> void:
 	var i := 0
 	var sec := 0.0
 	var slow := 0.0
-	while sec < limit and p.driving != null and i < way.size():
+	while sec < limit and p.seat.driving != null and i < way.size():
 		var to: Vector2 = way[i]
 		var last := i == way.size() - 1
 		var d := Vector2(boat.global_position.x, boat.global_position.z).distance_to(to)

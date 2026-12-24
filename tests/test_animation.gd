@@ -108,7 +108,7 @@ func test_screamer_tilts_head_when_screaming() -> void:
 
 
 func test_player_view_bob() -> void:
-	var base_y := player._camera_base.y
+	var base_y := player.camera_base.y
 	player.move_input = Vector2(0, 1)
 	var ys: Array[float] = []
 	for i in 90:
@@ -119,7 +119,7 @@ func test_player_view_bob() -> void:
 	player.move_input = Vector2.ZERO
 	await physics_frames(60)
 	assert_almost(player.camera.position.y, base_y, 0.002, "멈추면 제자리")
-	player.view_bob = false
+	player.sight.view_bob = false
 	player.move_input = Vector2(0, 1)
 	ys.clear()
 	for i in 60:

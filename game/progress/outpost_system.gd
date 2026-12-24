@@ -166,7 +166,7 @@ func map_text() -> String:
 ## 가까이 모인 잠자리는 한곳으로 친다.
 func wake_places(player: Player) -> Array:
 	var bs := _buildings()
-	var home := player.home_bed_piece()
+	var home := player.waking.home_bed_piece()
 	if bs == null or home == null:
 		return []
 	var taken := {}

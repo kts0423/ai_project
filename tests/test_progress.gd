@@ -280,7 +280,7 @@ func test_campfire_burns_cooks_and_warms() -> void:
 	assert_true(mid > 0.0 and mid < 18.0, "멀수록 약함 %s" % mid)
 	assert_eq(fs.warmth_at(fire.global_position + Vector3(6, 0, 0)), 0.0, "반경 밖")
 	assert_eq(fs.warmth_at(fire.global_position + Vector3(1, 5, 0)), 0.0, "높이 차이 큼")
-	assert_gt(player.warmth(), 0.0, "플레이어(2m)가 온기 받음")
+	assert_gt(player.senses.warmth(), 0.0, "플레이어(2m)가 온기 받음")
 	await physics_frames(int(8.5 * 60))
 	assert_eq(int(m.outputs.get("berry_jam", 0)), 1, "8초 뒤 잼 완성")
 	var lines := "\n".join(fs.panel_info(fire.piece_id, player.inventory)["lines"])
@@ -290,7 +290,7 @@ func test_campfire_burns_cooks_and_warms() -> void:
 	assert_false(fs.sim.is_burning(m), "연료 다 탐")
 	assert_false(fire.is_fire_on(), "불 꺼짐")
 	assert_eq(m.status, "no_fuel")
-	assert_eq(player.warmth(), 0.0)
+	assert_eq(player.senses.warmth(), 0.0)
 
 
 func test_campfire_off_switch_stops_fire() -> void:
@@ -325,7 +325,7 @@ func test_campfire_warmth_raises_body_temperature() -> void:
 	await physics_frames(2)
 	fs.sim.insert(fs.sim.get_machine(fire.piece_id), "wood", 5)
 	await physics_frames(10)
-	assert_gt(player.warmth(), 15.0)
+	assert_gt(player.senses.warmth(), 15.0)
 	await physics_frames(600)
 	assert_gt(st.body_temp, steady + 0.1, "모닥불 곁에서 체온 오름 (기온 %.1f°C)" % ambient)
 	WorldTime.hour = keep_hour

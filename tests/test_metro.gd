@@ -204,11 +204,11 @@ func test_walk_from_street_to_platform_and_tunnel() -> void:
 	var space := cm.gen.basement_at(player.global_position)
 	assert_eq(space["facility"]["id"], s["id"])
 	assert_true(cm.gen.in_metro(player.global_position))
-	assert_almost(player.local_temperature(), 14.0, 0.01)
+	assert_almost(player.senses.local_temperature(), 14.0, 0.01)
 	assert_true(await _walk([[20.5, 12.0], [24.4, 12.0], [24.8, 17.6], [38.0, 17.6]], "터널로"), "터널로 걸어 들어감")
 	assert_true(cm.gen.basement_at(player.global_position).has("metro"), "터널 안")
-	assert_almost(player.local_temperature(), 13.0, 0.01)
-	assert_true(player.is_underground())
+	assert_almost(player.senses.local_temperature(), 13.0, 0.01)
+	assert_true(player.senses.is_underground())
 	assert_eq(sp.town_multiplier(), 0.0)
 	# 터널에서 승강장으로 되돌아오기
 	assert_true(await _walk([[24.8, 17.0], [24.4, 12.0], [20.0, 12.0]], "승강장으로 되돌아"), "되돌아옴")
@@ -295,7 +295,7 @@ func test_call_board_and_drive() -> void:
 	assert_eq(sys.fuel, 3.0)
 	player.global_position = sys.train.seat(1.0)
 	assert_true(GameCommands.sites.request_use_train(player, controls))
-	assert_eq(player.riding, sys)
+	assert_eq(player.seat.riding, sys)
 	var t0 := sys.t
 	player.move_input = Vector2(0, 1)
 	await physics_frames(60 * 8)
@@ -313,7 +313,7 @@ func test_call_board_and_drive() -> void:
 	assert_true(sys.v < 0.0 and sys.v >= -5.0, "제동한 뒤 후진 %.1f" % sys.v)
 	player.move_input = Vector2.ZERO
 	assert_true(player.try_interact())
-	assert_true(player.riding == null)
+	assert_true(player.seat.riding == null)
 	await physics_frames(150)
 	assert_eq(sys.v, 0.0, "놓으면 멈춤")
 	assert_true(sys.train.is_inside(player.global_position), "멈춘 뒤에도 열차 안")

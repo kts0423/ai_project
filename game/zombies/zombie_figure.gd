@@ -16,6 +16,12 @@ var _shadow_on := false
 var model_root: Node3D = null
 var model_key := ""
 var armor_mesh: MeshInstance3D = null  # 부서지는 방어판(철갑꾼)
+var walk_phase := 0.0
+var attack_anim := 0.0
+var hit_anim := 0.0
+var scream_anim := 0.0
+var view_dist := 0.0  # 플레이어까지 거리(애니메이션 갱신 빈도용)
+var stagger := 0
 var _oneshot := ""  # 한 번 재생 중인 동작(공격·맞음·죽음). 끝나면 걷기·서기로 돌아간다.
 var _last_attack_anim := 0.0
 var _last_hit_anim := 0.0
@@ -157,18 +163,18 @@ func start_oneshot(action: String) -> void:
 ## 멀리 있거나 서 있는 좀비는 2~4프레임마다 한 번만 갱신한다(좀비마다 갱신 프레임을 엇갈리게 해 부하를 고르게).
 func animate_model(delta: float, move_speed: float, lunge: float) -> void:
 	# 공격·맞음 시작은 매 프레임 확인(갱신을 건너뛰는 프레임에도 놓치지 않게)
-	if me.attack_anim > _last_attack_anim + 0.01:
+	if attack_anim > _last_attack_anim + 0.01:
 		start_oneshot("attack_move" if move_speed > 0.5 else "attack")
-	elif me.hit_anim > _last_hit_anim + 0.01 and not _oneshot.begins_with("attack"):
+	elif hit_anim > _last_hit_anim + 0.01 and not _oneshot.begins_with("attack"):
 		start_oneshot("hit")
-	_last_attack_anim = me.attack_anim
-	_last_hit_anim = me.hit_anim
+	_last_attack_anim = attack_anim
+	_last_hit_anim = hit_anim
 	_anim_accum += delta
 	_anim_tick += 1
-	var every := 1 if me._anim_dist < ANIM_FULL_RATE_DISTANCE else (2 if me._anim_dist < ANIM_HALF_RATE_DISTANCE else 4)
-	if move_speed <= 0.1 and lunge <= 0.0 and me.scream_anim <= 0.0 and _oneshot == "":
+	var every := 1 if view_dist < ANIM_FULL_RATE_DISTANCE else (2 if view_dist < ANIM_HALF_RATE_DISTANCE else 4)
+	if move_speed <= 0.1 and lunge <= 0.0 and scream_anim <= 0.0 and _oneshot == "":
 		every = maxi(every, 4)  # 가만히 서 있으면 움직임이 작아 4프레임마다로 충분
-	if (_anim_tick + me._anim_stagger) % every != 0:
+	if (_anim_tick + stagger) % every != 0:
 		return
 	var dt := _anim_accum
 	_anim_accum = 0.0
@@ -191,9 +197,9 @@ func animate_model(delta: float, move_speed: float, lunge: float) -> void:
 	if me._head_bone >= 0:
 		me._skel.reset_bone_pose(me._head_bone)
 	me._anim.advance(dt)
-	if me._head_bone >= 0 and me.scream_anim > 0.0:
+	if me._head_bone >= 0 and scream_anim > 0.0:
 		var axis := (_parent_basis(me._head_bone).inverse() * (_model_to_skel * Vector3.RIGHT)).normalized()
-		me._skel.set_bone_pose_rotation(me._head_bone, Quaternion(axis, -0.6 * me.scream_anim) * me._skel.get_bone_pose_rotation(me._head_bone))
+		me._skel.set_bone_pose_rotation(me._head_bone, Quaternion(axis, -0.6 * scream_anim) * me._skel.get_bone_pose_rotation(me._head_bone))
 
 
 ## 그림자 켜기·끄기(뼈대 모델만. 도형 몸은 늘 그림자). 바뀔 때만 렌더러에 알린다.
@@ -252,34 +258,34 @@ func flash() -> void:
 
 
 func animate(delta: float, move_speed: float) -> void:
-	me.attack_anim = maxf(0.0, me.attack_anim - delta * 3.5)
-	me.hit_anim = maxf(0.0, me.hit_anim - delta * 5.0)
-	me.scream_anim = maxf(0.0, me.scream_anim - delta * 1.2)
-	me.walk_phase = fmod(me.walk_phase + move_speed * delta * 1.6, TAU)
+	attack_anim = maxf(0.0, attack_anim - delta * 3.5)
+	hit_anim = maxf(0.0, hit_anim - delta * 5.0)
+	scream_anim = maxf(0.0, scream_anim - delta * 1.2)
+	walk_phase = fmod(walk_phase + move_speed * delta * 1.6, TAU)
 	var amp := clampf(move_speed / 2.0, 0.0, 1.0)
-	var s := sin(me.walk_phase * 2.0)
-	var lunge := sin(me.attack_anim * PI) if me.attack_anim > 0.0 else 0.0
-	if me._anim != null and me._anim_dist >= ANIM_FULL_RATE_DISTANCE:
+	var s := sin(walk_phase * 2.0)
+	var lunge := sin(attack_anim * PI) if attack_anim > 0.0 else 0.0
+	if me._anim != null and view_dist >= ANIM_FULL_RATE_DISTANCE:
 		# 뼈대 모델이 있으면 도형 팔·머리는 숨겨져 있다. 멀리서는 계산하지 않는다.
 		animate_model(delta, move_speed, lunge)
 		return
 	var swing := s * 0.3 * amp
 	me._arm_l.transform = me._arm_l_base.translated_local(Vector3(0, 0, -0.3 * lunge)).rotated_local(Vector3.RIGHT, swing + 0.5 * lunge)
 	me._arm_r.transform = me._arm_r_base.translated_local(Vector3(0, 0, -0.3 * lunge)).rotated_local(Vector3.RIGHT, -swing + 0.5 * lunge)
-	me._head.transform = me._head_base.rotated_local(Vector3.RIGHT, 0.6 * me.scream_anim + 0.05 * sin(me.walk_phase * 4.0) * amp)
+	me._head.transform = me._head_base.rotated_local(Vector3.RIGHT, 0.6 * scream_anim + 0.05 * sin(walk_phase * 4.0) * amp)
 	if me._anim != null:
 		# 뼈대 모델은 걷기 흔들림·맞음 젖힘이 애니메이션에 들어 있다
 		animate_model(delta, move_speed, lunge)
 		return
-	me.visual.position.y = absf(sin(me.walk_phase * 2.0)) * 0.06 * amp
-	me.visual.rotation.z = sin(me.walk_phase * 2.0) * 0.07 * amp
-	me.visual.rotation.x = -0.3 * me.hit_anim
+	me.visual.position.y = absf(sin(walk_phase * 2.0)) * 0.06 * amp
+	me.visual.rotation.z = sin(walk_phase * 2.0) * 0.07 * amp
+	me.visual.rotation.x = -0.3 * hit_anim
 
 
 func reset_pose() -> void:
-	me.attack_anim = 0.0
-	me.hit_anim = 0.0
-	me.scream_anim = 0.0
+	attack_anim = 0.0
+	hit_anim = 0.0
+	scream_anim = 0.0
 	me.visual.position = Vector3.ZERO
 	me.visual.rotation.z = 0.0
 	me.visual.rotation.x = 0.0

@@ -73,7 +73,7 @@ func _pt(step: String) -> void:
 	_prof_t = now
 
 
-## data = TerrainGen.build_chunk 결과, states = 저장된 자원 상태 {id: dict}
+## data = ChunkBuilder.build_chunk 결과, states = 저장된 자원 상태 {id: dict}
 ## structures = 이 청크에 걸친 건축물 덩어리(ChunkManager.structure_solids_for, 청크 기준 좌표)
 func setup(data: Dictionary, gen: TerrainGen, states: Dictionary, nav_cfg: NavigationMesh, structures: Array = []) -> void:
 	coord = Vector2i(data["cx"], data["cz"])
@@ -190,7 +190,7 @@ func set_ground_shadow(sun_slope: float) -> void:
 		_ground.cast_shadow = cast
 
 
-## n x n칸 땅의 삼각형 순서(TerrainGen.build_chunk와 같은 감김). 모든 청크가 같다.
+## n x n칸 땅의 삼각형 순서(ChunkBuilder.build_chunk와 같은 감김). 모든 청크가 같다.
 static func _grid_index(n: int) -> PackedInt32Array:
 	if not _grid_indices.has(n):
 		var out := PackedInt32Array()

@@ -3,7 +3,7 @@
 ##   holes = 땅에 뚫는 사각형들 [[x0, z0, x1, z1], …]. levels = 층 [{y 바닥, rooms, doors, stairs}].
 ##   방 = {id, kit(가구 종류, LabRooms), rect, h 천장 높이, wall_h 벽 높이(계단실처럼 위층까지 트인 방), open_top·open_floor 뚫린 곳}.
 ##   방끼리는 변을 맞대고, 방마다 자기 쪽 반 벽을 세운다. 문 [x, z, 너비, (높이)]는 그 변에 걸친 방 모두에 구멍을 낸다.
-## - 땅 구멍: TerrainGen.build_chunk가 땅 메시·충돌·길찾기 면에서 구멍 안쪽만 잘라 낸다(cut). 높이맵 height()는 그대로라
+## - 땅 구멍: ChunkBuilder.build_chunk가 땅 메시·충돌·길찾기 면에서 구멍 안쪽만 잘라 낸다(cut). 높이맵 height()는 그대로라
 ##   "여기가 지하인가"는 높이가 아니라 at()으로 물어야 한다(물·구조·온도·빛이 이걸 쓴다).
 class_name Underground
 extends RefCounted

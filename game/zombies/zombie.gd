@@ -82,18 +82,12 @@ const FUSE_GLOW := Color(1.0, 0.8, 0.1)
 ## 코드 애니메이션(모델 교체 전 임시): 걷기 흔들림·팔 휘젓기, 공격 시 팔 뻗기, 맞으면 뒤로 젖힘, 비명 시 고개 젖힘.
 ## 플레이어에서 ANIM_DISTANCE 밖이면 계산하지 않는다.
 const ANIM_DISTANCE := 45.0
-var walk_phase := 0.0
-var attack_anim := 0.0
-var hit_anim := 0.0
-var scream_anim := 0.0
 var _arm_l_base: Transform3D
 var _arm_r_base: Transform3D
 var _head_base: Transform3D
 var _model_spec: Dictionary = {}  # 모델 설정(걷기·뛰기 기준 속도 포함)
 var _prim_meshes: Array[MeshInstance3D] = []
 var _anim_names: Dictionary = {}  # 동작(idle, walk, run, attack, attack_move, hit, death) -> 모델 안 애니메이션 이름
-var _anim_dist := 0.0  # 플레이어까지 거리(애니메이션 갱신 빈도용)
-var _anim_stagger := 0
 
 func _init() -> void:
 	type_id = "walker"
@@ -110,7 +104,7 @@ func _ready() -> void:
 	_arm_r_base = _arm_r.transform
 	_head_base = _head.transform
 	_default_shape = _shape.shape
-	_anim_stagger = int(get_instance_id() % 4)
+	figure.stagger = int(get_instance_id() % 4)
 	_think_offset = _rng.randf()
 	EventBus.noise_emitted.connect(hear_noise)
 	EventBus.zombie_bash_noise.connect(_on_bash_noise)
@@ -259,7 +253,7 @@ func _blocked_last_hit() -> bool:
 func _on_struck(_amount: float, _source: Node3D) -> void:
 	figure.flash()
 	if not is_boss():  # 보스는 맞아도 움찔하지 않는다
-		hit_anim = 1.0
+		figure.hit_anim = 1.0
 
 
 func _on_wounded(_amount: float, source: Node3D) -> void:
@@ -327,7 +321,7 @@ func _try_scream() -> void:
 		return
 	screams += 1
 	scream_left = float(_special("cooldown", 15.0))
-	scream_anim = 1.0
+	figure.scream_anim = 1.0
 	figure.flash_color(Color(0.9, 0.9, 0.9), 0.4)
 	EventBus.noise_emitted.emit(global_position, float(_special("radius", 40.0)))
 	EventBus.zombie_screamed.emit(global_position, int(_special("calls", 0)), self)
@@ -484,7 +478,7 @@ func _physics_process(delta: float) -> void:
 		velocity.x = 0.0
 		velocity.z = 0.0
 		if dist < ANIM_DISTANCE:
-			_anim_dist = dist
+			figure.view_dist = dist
 			figure.animate(delta, 0.0)
 		if not is_on_floor():
 			velocity.y -= _gravity * delta
@@ -495,7 +489,7 @@ func _physics_process(delta: float) -> void:
 		velocity.x = 0.0
 		velocity.z = 0.0
 		if dist < ANIM_DISTANCE:
-			_anim_dist = dist
+			figure.view_dist = dist
 			figure.animate(delta, 0.0)
 		if not is_on_floor():
 			velocity.y -= _gravity * delta
@@ -542,7 +536,7 @@ func _physics_process(delta: float) -> void:
 				elif attack_left <= 0.0 and reach <= float(cfg["attack_range"]) + 0.3:
 					attack_left = float(cfg["attack_cooldown"])
 					Sfx.play("zombie_attack", global_position + Vector3.UP * 1.5)
-					attack_anim = 1.0
+					figure.attack_anim = 1.0
 					if p.has_method("apply_damage"):
 						p.apply_damage(float(cfg["damage"]) * skills.damage_multiplier(), _rng.randf() < float(cfg["bleed_chance"]), _rng.randf() < float(cfg.get("infect_chance", 0.0)), "bite")
 						if p is Player and cfg.has("toxin"):
@@ -579,7 +573,7 @@ func _physics_process(delta: float) -> void:
 		velocity.x = 0.0
 		velocity.z = 0.0
 	if dist < ANIM_DISTANCE:
-		_anim_dist = dist
+		figure.view_dist = dist
 		figure.animate(delta, speed)
 	if not on_floor:
 		velocity.y -= _gravity * delta
@@ -653,7 +647,7 @@ func _climb_step(delta: float, dist: float) -> void:
 	global_position = global_position.move_toward(climb_path[0], float(spec["speed"]) * delta)
 	velocity = Vector3.ZERO
 	if dist < ANIM_DISTANCE:
-		_anim_dist = dist
+		figure.view_dist = dist
 		figure.animate(delta, float(spec["speed"]))
 	if global_position.distance_to(climb_path[0]) > 0.02:
 		return
@@ -710,7 +704,7 @@ func _update_bash() -> bool:
 		Sfx.play(Sfx.hit_sound_for_tier(bash_target.tier), at + Vector3.UP)
 		Sfx.say("bash", at + Vector3.UP)
 		Fx.burst(BASH_FX.get(bash_target.tier, "chips_wood"), global_position.lerp(at, 0.6) + Vector3.UP)
-		attack_anim = 1.0
+		figure.attack_anim = 1.0
 		bash_target.apply_damage(dmg, global_position + Vector3.UP)
 	return true
 

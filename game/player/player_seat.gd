@@ -56,7 +56,7 @@ func drive(input_dir: Vector2, delta: float) -> void:
 	var car := driving
 	car.drive.throttle = input_dir.y
 	car.drive.steer = input_dir.x
-	car.drive.handbrake = player.jump_requested or (player.use_device_input and not player.ui_blocking and player.Input.is_action_pressed("jump"))
+	car.drive.handbrake = player.jump_requested or (player.use_device_input and not player.ui_blocking and Input.is_action_pressed("jump"))
 	player.jump_requested = false
 	player.is_sprinting = false
 	player.sight.air_time = 0.0

@@ -293,11 +293,11 @@ func _shake_pack() -> void:
 	var left: Array[Animal] = []
 	for a in mind.pack():
 		most = maxi(most, a._company)
-		if a != self and a.state == State.HUNT and a._was_after_player:
+		if a != self and a.state == State.HUNT and a.mind._was_after_player:
 			left.append(a)
 	if left.size() * 2 <= most:
 		for a in left:
-			a.back_off(global_position, PACK_BROKEN_SEC)
+			a.mind.back_off(global_position, PACK_BROKEN_SEC)
 
 
 ## 다 쓰러지면 판정을 실제로 누운 몸통에 맞춘다(옆으로 넘어가 발 자리에서 비껴 있다).

@@ -104,7 +104,7 @@ static func state_text(car: Vehicle) -> String:
 	return " · ".join(out)
 
 
-## 정비대 창의 줄과 단추(FactorySystem.panel_info가 붙인다).
+## 정비대 창의 줄과 단추(FactoryPanel.panel_info가 붙인다).
 static func panel(fs: FactorySystem, m: FactorySim.Machine, lines: PackedStringArray, actions: Array) -> void:
 	var bay := fs.machine_piece(m.id)
 	if bay == null:

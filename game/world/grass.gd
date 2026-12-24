@@ -1,6 +1,6 @@
 ## 풀 장식(그리기 전용: 충돌·길찾기·저장 없음). 마른 풀 사진으로 만든 카드(tools/art/make_grass_atlas.py) CARDS장을 엇갈려 세운
 ## 덤불 메시를 지형 청크마다 TILE m 칸으로 나눈 MultiMesh로 그린다(칸 단위로 화면 밖·먼 곳은 통째로 빠짐).
-## - 배치: 작업 스레드(TerrainGen.build_chunk → place). 지면 메시와 같은 삼각형 높이, 아스팔트·건물 부지·가파른 비탈 제외.
+## - 배치: 작업 스레드(ChunkBuilder.build_chunk → place). 지면 메시와 같은 삼각형 높이, 아스팔트·건물 부지·가파른 비탈 제외.
 ## - 셰이더(grass.gdshader): 바람에 흔들리고, 그리는 거리 끝에서 땅으로 줄어들어 칸이 빠질 때 튀지 않는다. 그림자는 받기만 한다.
 ## - 설정 "grass": 0 끔 / 1 적게 / 2 보통 / 3 많이. 배치 순서를 섞어 두어 앞에서부터 일부만 그리면 고르게 줄어들고, 거리도 단계마다 다르다.
 ## - 플레이어 건축물(토대 등) 밑의 풀은 숨긴다(TerrainChunk.update_grass_cover).
@@ -48,7 +48,7 @@ static var _mesh: ArrayMesh
 static var _material: ShaderMaterial
 
 
-## 청크 하나의 풀(작업 스레드에서 부름). src = TerrainGen.build_chunk의 grass_src:
+## 청크 하나의 풀(작업 스레드에서 부름). src = ChunkBuilder.build_chunk의 grass_src:
 ## hs = 지면 높이 격자((n+1)², 청크 기준), rd = 여유 m칸 포함 격자(gw²)의 도로 중심 거리(비었으면 도로 없음), sites = 건물·마당 부지.
 ## 반환: 칸 배열 [{center(청크 기준), count, buffer(STRIDE씩, 칸 기준 변환), pos(청크 기준)}].
 static func place(gen: TerrainGen, cx: int, cz: int, src: Dictionary) -> Array:
@@ -166,7 +166,7 @@ static func read_transform(buf: PackedFloat32Array, i: int) -> Transform3D:
 	return Transform3D(bs, Vector3(buf[o + 3], buf[o + 7], buf[o + 11]))
 
 
-## 지면 메시(TerrainGen.build_chunk와 같은 삼각형 감김)의 높이, 법선 y, x·z 방향 기울기: Vector4(높이, 법선 y, dy/dx, dy/dz).
+## 지면 메시(ChunkBuilder.build_chunk와 같은 삼각형 감김)의 높이, 법선 y, x·z 방향 기울기: Vector4(높이, 법선 y, dy/dx, dy/dz).
 static func mesh_height_normal(hs: PackedFloat32Array, n: int, cell: float, lx: float, lz: float) -> Vector4:
 	var i := clampi(floori(lx / cell), 0, n - 1)
 	var j := clampi(floori(lz / cell), 0, n - 1)

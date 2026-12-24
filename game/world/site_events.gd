@@ -170,7 +170,7 @@ func _on_box_changed(lc: LootContainer) -> void:
 		now["until"] = minf(float(now["until"]), FacilitySystem.now_days())  # 다 챙겼으면 떠날 때 끝난다
 
 
-## 잠금을 풀기 시작한다(GameCommands.request_unlock_crate).
+## 잠금을 풀기 시작한다(GameCommands.sites.request_unlock_crate).
 func start_unlock() -> bool:
 	if now.is_empty() or float(now["left"]) >= 0.0 or not kind_cfg().has("unlock_sec"):
 		return false

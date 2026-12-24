@@ -163,7 +163,7 @@ func _begin(kind: String, target: Vector3, windup: float, tracks_player: bool) -
 	cast_target = target
 	cast_left = windup
 	_tracks_player = tracks_player
-	zombie.attack_anim = 1.0
+	zombie.figure.attack_anim = 1.0
 	zombie.figure.refresh_look()
 	Sfx.play(str((ranged if kind == "ranged" else slam).get("windup_sound", "zombie_attack")), zombie.global_position + Vector3.UP * CAST_HEIGHT)
 
@@ -282,7 +282,7 @@ func on_hurt() -> void:
 	if enraged or enrage.is_empty() or zombie.health > zombie.max_health * float(enrage.get("at", 0.5)):
 		return
 	enraged = true
-	zombie.scream_anim = 1.0
+	zombie.figure.scream_anim = 1.0
 	zombie.figure.refresh_look()
 	EventBus.zombie_screamed.emit(zombie.global_position, int(enrage.get("calls", 0)), zombie)
 

@@ -166,7 +166,7 @@ func share_prey() -> void:
 		if a != me and a.prey == null and a._shy <= 0.0 and a.state != Animal.State.FLEE:
 			a._angry = maxf(a._angry, me._angry)
 			a._howled = true
-			a._hunt(me._get_player() if _was_after_player else me.prey)
+			a.mind.hunt(me._get_player() if _was_after_player else me.prey)
 
 
 ## 사냥감 정하기. 탄 사람은 말을 노린다.

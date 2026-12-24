@@ -1,4 +1,4 @@
-﻿ZSGame v0.91.0 (Windows 64비트)
+﻿ZSGame v0.92.0 (Windows 64비트)
 
 English: Settings → "Language (언어)" → English. "Auto" follows the Windows language
 (Korean if Windows is Korean, otherwise English).
@@ -7,6 +7,9 @@ English: Settings → "Language (언어)" → English. "Auto" follows the Window
 - run_perf_test.bat을 두 번 누르면 게임이 스스로 여러 곳을 돌며 프레임을 잽니다(약 8분).
   충전기를 꽂고, 끝날 때까지 마우스와 키보드를 만지지 마세요. 그만두려면 Esc.
 - 결과는 같은 폴더의 ZSGame_perf.txt에 쌓입니다. 게임의 저장과 설정은 바뀌지 않습니다.
+
+[v0.92.0에서 바뀐 것]
+- 큰 코드 파일을 맡은 일마다 나눴습니다. 게임 내용과 저장 파일은 v0.91.0과 같습니다.
 
 [v0.91.0에서 바뀐 것]
 - 마을마다 손 펌프가 하나씩 생겼습니다. 끓이지 않아도 되는 깨끗한 물을 마실 수 있습니다(예전 저장의 마을에도 생깁니다).

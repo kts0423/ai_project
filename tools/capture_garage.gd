@@ -1,5 +1,5 @@
 ## 진짜 섬에 차고·선착장·전진 기지를 놓아 보고 차와 배로 드나드는 확인용 캡처(개발용, 게임에 포함 안 됨).
-## 모든 부품을 게임과 같은 배치 판정(BuildingSystem.evaluate)으로 놓는다.
+## 모든 부품을 게임과 같은 배치 판정(PiecePlacer.evaluate)으로 놓는다.
 ## 실행: godot --path . res://tools/capture_garage.tscn -- --out=/경로 [--only=garage,dock,outpost] [--seed=N] [--lang=en]
 extends Node
 

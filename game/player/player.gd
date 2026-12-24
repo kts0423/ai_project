@@ -530,7 +530,7 @@ func drop_held() -> Pickup:
 	return GameCommands.items.request_drop(self, slot, 1) if slot >= 0 else null
 
 
-## 장착 상태 직접 설정(검증은 GameCommands.request_equip에서).
+## 장착 상태 직접 설정(검증은 GameCommands.items.request_equip에서).
 func set_equipped(item_id: String) -> void:
 	if equipped_id == item_id:
 		return

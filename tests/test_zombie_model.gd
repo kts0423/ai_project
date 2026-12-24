@@ -113,7 +113,7 @@ func test_attack_and_hit_play_once_then_return() -> void:
 	assert_eq(lib.get_animation(z._anim_names["attack"]).loop_mode, Animation.LOOP_NONE, "공격은 한 번")
 	await physics_frames(90)
 	assert_true(z._anim.is_playing() and z.figure.current_action() == "idle", "서기 동작이 한 바퀴 뒤에도 계속 재생")
-	z.attack_anim = 1.0
+	z.figure.attack_anim = 1.0
 	await physics_frames(2)
 	assert_eq(z.figure.current_action(), "attack", "공격 동작")
 	var back: bool = await _wait_until(func() -> bool: return z.figure.current_action() == "idle", 3000)
@@ -138,11 +138,11 @@ func test_scream_tilts_head_and_returns() -> void:
 	z.idle_left = 99.0
 	await physics_frames(8)
 	var head0 := z.figure.head_forward()
-	z.scream_anim = 1.0
+	z.figure.scream_anim = 1.0
 	await physics_frames(5)
 	var head1 := z.figure.head_forward()
 	assert_gt(head1.y, head0.y + 0.3, "비명 때 고개를 젖힘(%.2f→%.2f)" % [head0.y, head1.y])
-	await _wait_until(func() -> bool: return z.scream_anim <= 0.0, 3000)
+	await _wait_until(func() -> bool: return z.figure.scream_anim <= 0.0, 3000)
 	await physics_frames(8)
 	assert_lt(absf(z.figure.head_forward().y - head0.y), 0.25, "비명이 끝나면 고개 원위치(%.2f)" % z.figure.head_forward().y)
 

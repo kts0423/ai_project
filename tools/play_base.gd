@@ -847,7 +847,7 @@ func camp_night(tent: StructurePiece, night: int) -> void:
 		if await interact_with(tent):
 			await wait(30)
 			if now() - h > 1.0:
-				say("천막 잠 %d밤: %s → %s, 천막 %.0f/%.0f, 추위 %.1f, 둘레 좀비 %d" % [night + 1, from, WorldTime.format_clock(), tent.hp, hp, p.stats.temperature if "temperature" in p.stats else 0.0, _near_count(40.0)])
+				say("천막 잠 %d밤: %s → %s, 천막 %.0f/%.0f, 추위 %.1f, 둘레 좀비 %d" % [night + 1, from, WorldTime.format_clock(), tent.hp, hp, p.stats.body_temp if "temperature" in p.stats else 0.0, _near_count(40.0)])
 				await wait(400)
 				report("밤 %d" % night)
 				return

@@ -30,7 +30,7 @@ func _world_points(cm: ChunkManager, c: Vector2i, tiles: Array) -> Array:
 	return out
 
 
-## 화면 지면(2m 격자 삼각형, TerrainGen.build_chunk와 같은 감김) 높이를 gen.height로 따로 계산.
+## 화면 지면(2m 격자 삼각형, ChunkBuilder.build_chunk와 같은 감김) 높이를 gen.height로 따로 계산.
 func _mesh_h(g: TerrainGen, x: float, z: float) -> float:
 	var cell := g.chunk_size / g.resolution
 	var i := floorf(x / cell)

@@ -17,7 +17,7 @@ func before_each() -> void:
 	rn = g.roads
 
 
-## 화면에 그려지는 지면 높이(2m 격자 삼각형 보간, TerrainGen.build_chunk와 같은 감김).
+## 화면에 그려지는 지면 높이(2m 격자 삼각형 보간, ChunkBuilder.build_chunk와 같은 감김).
 func _mesh_h(x: float, z: float) -> float:
 	var cell := g.chunk_size / g.resolution
 	var i := floorf(x / cell)

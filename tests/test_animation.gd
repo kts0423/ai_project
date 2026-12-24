@@ -45,9 +45,9 @@ func test_attack_lunges_arms_and_hit_leans_back() -> void:
 	z.face(player.global_position)
 	var min_z := 0.0
 	var t0 := Time.get_ticks_msec()
-	while z.attack_anim <= 0.0 and Time.get_ticks_msec() - t0 < 4000:
+	while z.figure.attack_anim <= 0.0 and Time.get_ticks_msec() - t0 < 4000:
 		await get_tree().physics_frame
-	assert_gt(z.attack_anim, 0.0, "공격하면 팔 뻗기 시작")
+	assert_gt(z.figure.attack_anim, 0.0, "공격하면 팔 뻗기 시작")
 	for i in 10:
 		await get_tree().physics_frame
 		min_z = minf(min_z, z._arm_l.position.z - z._arm_l_base.origin.z)
@@ -83,7 +83,7 @@ func test_far_zombie_not_animated() -> void:
 	var z := spawner.spawn("walker", Vector3(0, 0, -55), 6)
 	z.hear_noise(Vector3(0, 0, -50), 50.0)
 	await physics_frames(30)
-	assert_almost(z.walk_phase, 0.0, 0.0001, "멀면 애니메이션 계산 안 함")
+	assert_almost(z.figure.walk_phase, 0.0, 0.0001, "멀면 애니메이션 계산 안 함")
 	assert_gt(z.global_position.distance_to(Vector3(0, 0, -55)), 0.3, "이동은 함")
 
 

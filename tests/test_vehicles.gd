@@ -169,6 +169,24 @@ func test_every_vehicle_reaches_speed_stops_and_turns() -> void:
 		v.free()
 
 
+## 실제 키 입력으로 몰 때의 손 브레이크(다른 시험은 장치 입력을 끄고 값을 직접 넣는다)
+func test_jump_key_is_the_handbrake() -> void:
+	await _arena()
+	var v := _car()
+	await _get_in(v)
+	player.use_device_input = true
+	Input.action_press("jump")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var held := v.drive.handbrake
+	Input.action_release("jump")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	player.use_device_input = false
+	assert_true(held, "점프 키를 누르는 동안 손 브레이크")
+	assert_false(v.drive.handbrake, "떼면 풀림")
+
+
 func test_leaving_a_fast_car_asks_first() -> void:
 	await _arena()
 	var v := _car("car_pickup", Vector3(0, 0.05, -60))

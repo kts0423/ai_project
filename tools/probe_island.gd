@@ -23,11 +23,11 @@ func _ready() -> void:
 func _probe(g: TerrainGen, out: String) -> void:
 	var m := g.island
 	var t0 := Time.get_ticks_msec()
-	var towns := g.all_towns()
+	var towns := g.atlas.all_towns()
 	var t1 := Time.get_ticks_msec()
-	var sites := g.facilities()
+	var sites := g.atlas.facilities()
 	var t2 := Time.get_ticks_msec()
-	var metro := g.metro()
+	var metro := g.atlas.metro()
 	var land := 0
 	var high := 0
 	var snow := 0

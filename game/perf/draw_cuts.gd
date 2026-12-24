@@ -144,7 +144,7 @@ static func stand(gen: TerrainGen, from: Vector3, spot: String) -> Array:
 	var at := Vector2(from.x, from.z)
 	var look := deg_to_rad(150.0)
 	if spot == "town":
-		var town := gen.first_town()
+		var town := gen.atlas.first_town()
 		var a := gen.roads.point(town["road"], float(town["t0"]) - 14.0)
 		var b := gen.roads.point(town["road"], float(town["t0"]) + 30.0)
 		at = a
@@ -162,7 +162,7 @@ static func stand(gen: TerrainGen, from: Vector3, spot: String) -> Array:
 					at = p
 		look = deg_to_rad(-32.0)
 	elif spot != "field":
-		for s: Dictionary in gen.facilities():
+		for s: Dictionary in gen.atlas.facilities():
 			if s["kind"] == spot:
 				at = FacilityGen.to_world(s, STAND.get(spot, Vector2(0.0, 40.0)))
 				var to := FacilityGen.to_world(s, Vector2.ZERO)

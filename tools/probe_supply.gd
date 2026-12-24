@@ -43,7 +43,7 @@ func _survey(sd: int, radius: float) -> void:
 			var o := gen.chunk_origin(cx, cz)
 			var at := Vector2(o.x + 32.0, o.z + 32.0)
 			var ring := _ring(at.length())
-			for s: Dictionary in gen.sites_for_chunk(cx, cz):
+			for s: Dictionary in gen.atlas.sites_for_chunk(cx, cz):
 				for c: Dictionary in BuildingGen.build(s, gen.bcfg["types"][s["type"]], "p")["containers"]:
 					_count(boxes, ring, c["kind"])
 			for v: Dictionary in TownGen.chunk_extras(gen, cx, cz)["vehicles"]:
@@ -51,9 +51,9 @@ func _survey(sd: int, radius: float) -> void:
 			for n: Dictionary in PlaceGen.chunk_objects(gen, cx, cz, PackedVector2Array()):
 				_count(nodes, "볼거리·길가 " + ring, n["kind"])
 			if at.length() < radius:
-				for n: Dictionary in gen._place_objects(cx, cz, gen.chunk_ctx(cx, cz)):
+				for n: Dictionary in ChunkBuilder.place_objects(gen, cx, cz, gen.chunk_ctx(cx, cz)):
 					_count(nodes, ring, n["kind"])
-	for f: Dictionary in gen.facilities():
+	for f: Dictionary in gen.atlas.facilities():
 		if f["def"].get("safe", false):  # 거점 물건은 뒤지지 않는다
 			continue
 		var p: Vector2 = f["center"]
@@ -66,7 +66,7 @@ func _survey(sd: int, radius: float) -> void:
 				_count(boxes, tag, c["kind"])
 		for v: Array in f["def"]["vehicles"]:
 			_count(boxes, tag, v[0])
-	for f: Dictionary in gen.places():
+	for f: Dictionary in gen.atlas.places():
 		var ring := _ring((f["center"] as Vector2).length())
 		for b: Dictionary in f["def"]["buildings"]:
 			for c: Dictionary in FacilityShapes.build(b["type"], 1, "p", Transform3D())["containers"]:

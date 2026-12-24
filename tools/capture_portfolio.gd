@@ -302,7 +302,7 @@ func _vehicle(kind: String, xf: Transform3D) -> Vehicle:
 
 
 func _place(kind: String, n: int) -> Dictionary:
-	return cm.gen.places().filter(func(e: Dictionary) -> bool: return e["kind"] == kind)[n]
+	return cm.gen.atlas.places().filter(func(e: Dictionary) -> bool: return e["kind"] == kind)[n]
 
 
 ## 물 위로 옮긴다: 땅이 준비될 때까지 자리를 붙든다.
@@ -350,7 +350,7 @@ func _map() -> void:
 	await _hour(10.0)
 	hud.visible = true
 	player.camera.make_current()
-	var f: Dictionary = cm.gen.places().filter(func(e: Dictionary) -> bool: return e["kind"] == "fire_tower")[2]
+	var f: Dictionary = cm.gen.atlas.places().filter(func(e: Dictionary) -> bool: return e["kind"] == "fire_tower")[2]
 	var at: Vector3 = f["xform"] * Vector3(0, 0.2, 5.0)
 	await _go(at)
 	for n: Node in world.find_children("*", "StaticBody3D", true, false):
@@ -373,7 +373,7 @@ func _combat() -> void:
 	hud.visible = true
 	player.camera.make_current()
 	var g := cm.gen
-	var town := g.first_town()
+	var town := g.atlas.first_town()
 	var road: Vector2i = town["road"]
 	var t: float = float(town["t0"]) + 24.0
 	var a := g.roads.point(road, t)
@@ -498,7 +498,7 @@ func _craft() -> void:
 
 
 func _cave(kind: String, n: int) -> Dictionary:
-	return cm.gen.caves().filter(func(e: Dictionary) -> bool: return e["kind"] == kind)[n]
+	return cm.gen.atlas.caves().filter(func(e: Dictionary) -> bool: return e["kind"] == kind)[n]
 
 
 ## 동굴 안의 자리(동굴 기준)로 옮기고 손전등을 켠다.

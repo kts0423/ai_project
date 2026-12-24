@@ -156,7 +156,7 @@ func can_respawn() -> bool:
 func is_built_over() -> bool:
 	var here := Vector2(global_position.x, global_position.z)
 	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
-	if cm != null and cm.gen != null and not cm.gen.basement_at(global_position + Vector3.UP).is_empty():
+	if cm != null and cm.gen != null and not cm.gen.atlas.basement_at(global_position + Vector3.UP).is_empty():
 		return false  # 동굴 속 광맥은 위에 집을 지어도 그대로
 	for s in get_tree().get_nodes_in_group("structures"):
 		var piece := s as StructurePiece

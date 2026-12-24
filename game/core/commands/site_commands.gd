@@ -9,7 +9,7 @@ func request_lookout(player: Node, node: Node) -> int:
 	var places := PlaceSystem.find(get_tree())
 	if not _alive(player) or not is_instance_valid(node) or not node is Lookout or not _in_reach(player, node) or cm == null or places == null:
 		return -1
-	var f := cm.gen.built_site(node.place)
+	var f := cm.gen.atlas.built_site(node.place)
 	if f.is_empty():
 		return -1
 	var n := places.look_around(cm.gen, node.global_position, float(f["def"].get("lookout", 0.0)))

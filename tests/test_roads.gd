@@ -34,7 +34,7 @@ func _mesh_h(x: float, z: float) -> float:
 
 
 func _first_town() -> Dictionary:
-	return g.town(X0, 0)
+	return g.atlas.town(X0, 0)
 
 
 func test_roads_deterministic_and_anchored() -> void:
@@ -48,9 +48,9 @@ func test_roads_deterministic_and_anchored() -> void:
 	var near := rn.roads_near(-150.0, -150.0, 150.0, 150.0, 0.0)
 	assert_true(X0 in near and Z0 in near, "시작 둘레 300m 안에 두 방향 도로: %s" % [near])
 	# 시작 집은 도로 영향 밖
-	var start := g.site_for_chunk(0, -1)
+	var start := g.atlas.site_for_chunk(0, -1)
 	assert_eq(start.get("type"), "house")
-	assert_true(g.site_clear_of_roads(start, float(bcfg["pad_margin"]) + float(bcfg["pad_falloff"])), "시작 집 부지에 도로 영향 없음")
+	assert_true(g.atlas.site_clear_of_roads(start, float(bcfg["pad_margin"]) + float(bcfg["pad_falloff"])), "시작 집 부지에 도로 영향 없음")
 	assert_true(TerrainGen.new(cfg, {}, 1).roads == null, "월드 판 1은 도로 없음")
 
 
@@ -172,16 +172,16 @@ func test_first_town_near_start_faces_road() -> void:
 		var c: Vector2 = lot["center"]
 		var to_road := (rn.point(X0, rn.t_of(X0, c.x, c.y)) - c).normalized()
 		assert_gt(fwd.dot(to_road), 0.95, "%s 앞이 도로 쪽" % lot["key"])
-		assert_true(g.site_clear_of_roads(lot, m), "%s 바닥이 도로 보호 폭 밖" % lot["key"])
+		assert_true(g.atlas.site_clear_of_roads(lot, m), "%s 바닥이 도로 보호 폭 밖" % lot["key"])
 		# 바닥(여유 폭 안)은 평평
-		for p in g.rect_points(lot, m * 0.6):
+		for p in g.atlas.rect_points(lot, m * 0.6):
 			assert_almost(g.height(p.x, p.y), lot["pad_h"], 0.0005, "%s 바닥 평평" % lot["key"])
 		# 다른 필지의 비탈이 이 바닥에 닿지 않음
 		for other: Dictionary in lots:
 			if other == lot:
 				continue
-			for p in g.rect_points(lot, m):
-				assert_gt(g._site_distance(other, p.x, p.y), m + f - 0.02, "%s·%s 비탈이 겹치지 않음" % [lot["key"], other["key"]])
+			for p in g.atlas.rect_points(lot, m):
+				assert_gt(g.site_distance(other, p.x, p.y), m + f - 0.02, "%s·%s 비탈이 겹치지 않음" % [lot["key"], other["key"]])
 	print("    [정보] 첫 마을 필지 %d개 %s, 차량 %d대, 소품 %d개" % [lots.size(), types.keys(), town["vehicles"].size(), town["props"].size()])
 	assert_gt(types.size(), 2, "건물 종류가 섞임")
 
@@ -190,7 +190,7 @@ func test_towns_spread_with_all_lot_types() -> void:
 	var towns := {}
 	var types := {}
 	var tc: Dictionary = cfg["roads"]["town"]
-	for t: Dictionary in g.towns_near(Rect2(-1600, -1600, 3200, 3200)):
+	for t: Dictionary in g.atlas.towns_near(Rect2(-1600, -1600, 3200, 3200)):
 		if towns.has(t["id"]):
 			continue
 		towns[t["id"]] = t
@@ -217,7 +217,7 @@ func test_towns_spread_with_all_lot_types() -> void:
 	for axis in 2:
 		for k in range(-15, 15):
 			for cell in range(-9, 9):
-				var t := g.town(Vector2i(axis, k), cell)
+				var t := g.atlas.town(Vector2i(axis, k), cell)
 				if t.is_empty() or t["id"] == _first_town()["id"]:
 					continue
 				wide += 1
@@ -249,7 +249,7 @@ func test_town_chunks_build_lots_with_unique_ids() -> void:
 	var b: Rect2 = town["bbox"]
 	for cz in range(floori(b.position.y / 64.0), floori(b.end.y / 64.0) + 1):
 		for cx in range(floori(b.position.x / 64.0), floori(b.end.x / 64.0) + 1):
-			var d := g.build_chunk(cx, cz)
+			var d := ChunkBuilder.build_chunk(g, cx, cz)
 			for bd: Dictionary in d["buildings"]:
 				for c: Dictionary in bd["containers"]:
 					assert_false(ids.has(c["id"]), "상자 id 겹치지 않음 %s" % c["id"])
@@ -299,7 +299,7 @@ func test_no_trees_on_roads_and_sites_clear() -> void:
 	var clear := rn.half_width + rn.shoulder + rn.falloff * 0.6 - 0.01
 	for cz in range(-3, 1):
 		for cx in range(-3, 5):
-			var d := g.build_chunk(cx, cz)
+			var d := ChunkBuilder.build_chunk(g, cx, cz)
 			var o := g.chunk_origin(cx, cz)
 			for obj: Dictionary in d["objects"]:
 				var p: Vector3 = o + (obj["pos"] as Vector3)
@@ -307,17 +307,17 @@ func test_no_trees_on_roads_and_sites_clear() -> void:
 				assert_gt(nr["d"], clear, "도로에 나무·바위 없음 (%.1f, %.1f)" % [p.x, p.z])
 	for cz in range(-8, 9):
 		for cx in range(-8, 9):
-			var s := g.random_site(cx, cz)
+			var s := g.atlas.random_site(cx, cz)
 			if s.is_empty() or (cx == 0 and cz == -1):
 				continue
-			assert_true(g.site_clear_of_roads(s, float(bcfg["pad_margin"])), "마을 밖 건물이 도로를 피함 %s" % [Vector2i(cx, cz)])
+			assert_true(g.atlas.site_clear_of_roads(s, float(bcfg["pad_margin"])), "마을 밖 건물이 도로를 피함 %s" % [Vector2i(cx, cz)])
 
 
 func test_area_name_and_town_test() -> void:
 	var mid := rn.point(X0, 170.0)
-	assert_true(g.in_town(mid.x, mid.y + 15.0), "첫 마을 안")
+	assert_true(g.atlas.in_town(mid.x, mid.y + 15.0), "첫 마을 안")
 	assert_eq(g.area_name(mid.x, mid.y), L.t("마을"))
-	assert_false(g.in_town(0.0, 0.0), "시작 지점은 마을 밖")
+	assert_false(g.atlas.in_town(0.0, 0.0), "시작 지점은 마을 밖")
 	assert_eq(g.area_name(0.0, 0.0), g.biome_name(g.biome(0.0, 0.0)))
 
 
@@ -357,7 +357,7 @@ func _load_first_town() -> Dictionary:
 	var cm := ChunkManager.new()
 	add_child(cm)
 	cm.rebuild_world(2)
-	var town := cm.gen.town(X0, 0)
+	var town := cm.gen.atlas.town(X0, 0)
 	var v: Dictionary = town["vehicles"][0]
 	var vp: Vector2 = v["pos"]
 	cm.load_around_now(Vector3(vp.x, 0, vp.y), 1)
@@ -395,7 +395,7 @@ func test_town_scene_has_road_buildings_props_vehicles() -> void:
 		buildings += ch.buildings.size()
 		props += ch.prop_count
 		vehicles += ch.vehicles.size()
-		assert_eq(ch.buildings.size(), cm.gen.sites_for_chunk(c.x, c.y).size(), "청크 %s 건물이 모두 지어짐" % [c])
+		assert_eq(ch.buildings.size(), cm.gen.atlas.sites_for_chunk(c.x, c.y).size(), "청크 %s 건물이 모두 지어짐" % [c])
 		for v in ch.vehicles:
 			assert_false(v._model_meshes.is_empty(), "차량 %s는 모델로 보임" % v.node_id)
 			assert_true(v.is_in_group("no_build"), "차량 위에는 못 지음")
@@ -576,10 +576,10 @@ func test_more_zombies_in_town() -> void:
 
 func test_town_chunk_build_time() -> void:
 	var c := g.chunk_of(Vector3(170, 0, -40))
-	g.build_chunk(c.x, c.y)
+	ChunkBuilder.build_chunk(g, c.x, c.y)
 	var t0 := Time.get_ticks_usec()
 	for i in 3:
-		g.build_chunk(c.x, c.y)
+		ChunkBuilder.build_chunk(g, c.x, c.y)
 	var ms := (Time.get_ticks_usec() - t0) / 3000.0
 	print("    [성능] 마을 청크 1개 생성(GDScript, 클라우드 CPU 1코어): %.1fms" % ms)
 	assert_lt(ms, 400.0)
@@ -593,7 +593,7 @@ func test_chunk_mesh_and_nav_faces_match_height() -> void:
 	var inner := rn.half_width + rn.shoulder + rn.falloff
 	for cz in range(-3, 2):
 		for cx in range(-5, 6):
-			var d := g.build_chunk(cx, cz)
+			var d := ChunkBuilder.build_chunk(g, cx, cz)
 			var o := g.chunk_origin(cx, cz)
 			var v: PackedVector3Array = d["verts"]
 			for i in range(0, v.size(), 13):

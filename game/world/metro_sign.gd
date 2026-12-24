@@ -44,5 +44,5 @@ func refresh() -> void:
 			pixel_size = minf(pixel_size, fit / maxf(f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x, 1.0))
 		return
 	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
-	var s: Dictionary = cm.gen.built_site(facility) if cm != null else {}
+	var s: Dictionary = cm.gen.atlas.built_site(facility) if cm != null else {}
 	text = MetroMap.station_name(s) if not s.is_empty() else ""

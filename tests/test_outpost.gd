@@ -37,7 +37,7 @@ func _go(x: float, z: float) -> void:
 	player = world.get_node("Player")
 	player.use_device_input = false
 	cm = world.get_node("ChunkManager")
-	for other: Dictionary in cm.gen.facilities():
+	for other: Dictionary in cm.gen.atlas.facilities():
 		if other["kind"] == "outpost":
 			f = other
 	var p := _at(x, z, 0.15)
@@ -110,9 +110,9 @@ func test_every_blueprint_is_sold_somewhere() -> void:
 
 func test_new_islands_get_one_outpost_and_old_ones_do_not() -> void:
 	for s: int in [20261217, 1, 2, 3, 77]:
-		var old := TerrainGen.new(cfg, {}, 8, s).facilities()
+		var old := TerrainGen.new(cfg, {}, 8, s).atlas.facilities()
 		var g := TerrainGen.new(cfg, {}, 9, s)
-		var now := g.facilities()
+		var now := g.atlas.facilities()
 		var tag := "시드 %d: " % s
 		assert_eq(now.size(), old.size() + 1, tag + "거점 하나가 늘어남")
 		for i in mini(old.size(), now.size()):

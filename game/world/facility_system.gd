@@ -115,7 +115,7 @@ func _physics_process(delta: float) -> void:
 	var gen := _gen()
 	if player == null or gen == null:
 		return
-	for f: Dictionary in gen.facilities():
+	for f: Dictionary in gen.atlas.facilities():
 		if power(f["id"]) == POWER_STARTING:
 			if DigWork.is_dig(f):
 				DigWork.run(self, f, player, delta)
@@ -125,12 +125,12 @@ func _physics_process(delta: float) -> void:
 	if _left > 0.0:
 		return
 	_left = TICK
-	for f: Dictionary in gen.facilities():
+	for f: Dictionary in gen.atlas.facilities():
 		_check_run_out(f)
 		_keep_garrison(f, player)
-	for s: Dictionary in gen.metro_stations():
+	for s: Dictionary in gen.atlas.metro_stations():
 		_keep_garrison(s, player, STATION_RANGE)
-	for p: Dictionary in gen.places():
+	for p: Dictionary in gen.atlas.places():
 		_keep_garrison(p, player, PLACE_RANGE)
 	for x: Dictionary in ExtraSites.all(get_tree()):
 		_keep_garrison(x, player)
@@ -167,7 +167,7 @@ static func dark_line(f: Dictionary) -> float:
 
 ## 터널과 옆방의 좀비: 플레이어가 지하철 안에 있을 때만 세운다.
 func _keep_tunnel(gen: TerrainGen, player: Player) -> void:
-	var m := gen.metro()
+	var m := gen.atlas.metro()
 	if m == null:
 		return
 	if m.space_at(player.global_position, 4.0).is_empty() and not MetroMap.sees_tracks(gen, player.global_position):
@@ -358,7 +358,7 @@ func grid_on() -> bool:
 func grid_days_left() -> float:
 	var gen := _gen()
 	if gen != null:
-		for f: Dictionary in gen.facilities():
+		for f: Dictionary in gen.atlas.facilities():
 			if bool(power_cfg(f).get("grid", false)) and power(f["id"]) == POWER_ON:
 				return maxf(float(state_of(f["id"])["until"]) - now_days(), 0.0)
 	return 0.0
@@ -367,7 +367,7 @@ func grid_days_left() -> float:
 func facility(id: String) -> Dictionary:
 	var gen := _gen()
 	if gen != null:
-		for f: Dictionary in gen.facilities():
+		for f: Dictionary in gen.atlas.facilities():
 			if f["id"] == id:
 				return f
 	return {}
@@ -547,6 +547,6 @@ func _relink() -> void:
 		var parts := z.post.split("#")
 		if parts.size() == 2:
 			(_posts.get_or_add(parts[0], {}) as Dictionary)[parts[1]] = z
-			for f: Dictionary in _gen().caves() if _gen() != null else []:
+			for f: Dictionary in _gen().atlas.caves() if _gen() != null else []:
 				if f["id"] == parts[0]:
 					z.dark_below = dark_line(f)

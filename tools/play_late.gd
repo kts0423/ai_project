@@ -181,7 +181,7 @@ func walk_to(to: Vector3, reach: float) -> bool:
 
 
 func facility(kind: String) -> Dictionary:
-	for f: Dictionary in cm.gen.facilities():
+	for f: Dictionary in cm.gen.atlas.facilities():
 		if f["kind"] == kind:
 			return f
 	return {}
@@ -372,7 +372,7 @@ func do_settler() -> void:
 ## 가장 가까운, 생존자가 있는 마을(지도와 표지로 찾는 셈).
 func _nearest_survivor() -> Vector3:
 	var out := Vector3.INF
-	for t: Dictionary in cm.gen.all_towns():
+	for t: Dictionary in cm.gen.atlas.all_towns():
 		var s: Dictionary = t.get("survivor", {})
 		if s.is_empty():
 			continue
@@ -531,7 +531,7 @@ func _wreck() -> LootContainer:
 		if best != null:
 			return best
 		var near := Vector3.INF
-		for t: Dictionary in cm.gen.all_towns():
+		for t: Dictionary in cm.gen.atlas.all_towns():
 			var mid := (t["bbox"] as Rect2).get_center()
 			var at := Vector3(mid.x, 0, mid.y)
 			if not skip.has("town%s" % mid) and (near == Vector3.INF or flat(at) < flat(near)):
@@ -647,7 +647,7 @@ func do_sea() -> void:
 			return
 	say("뗏목까지 게임 %.1f시간" % (WorldTime.hour + WorldTime.day * 24.0 - t))
 	var isle := {}
-	for f: Dictionary in cm.gen.places():
+	for f: Dictionary in cm.gen.atlas.places():
 		if f["def"]["where"] == "islet" and (isle.is_empty() or flat(Vector3(f["center"].x, 0, f["center"].y)) < flat(Vector3(isle["center"].x, 0, isle["center"].y))):
 			isle = f
 	var goal := Vector3(isle["center"].x, 0, isle["center"].y)
@@ -919,7 +919,7 @@ func try_trade() -> void:
 
 func do_circuits() -> void:
 	var here := Vector2(p.global_position.x, p.global_position.z)
-	var list: Array = cm.gen.facilities().filter(func(f: Dictionary) -> bool: return f["kind"] != "outpost" and not skip.has(f["id"]))
+	var list: Array = cm.gen.atlas.facilities().filter(func(f: Dictionary) -> bool: return f["kind"] != "outpost" and not skip.has(f["id"]))
 	list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return here.distance_to(a["center"]) < here.distance_to(b["center"]))
 	if list.is_empty():
 		say("!! 남은 시설 없음")
@@ -1193,7 +1193,7 @@ func nodes_of(type: Variant) -> Array:
 func try_metro() -> void:
 	await need({"wood": 30})
 	var here := Vector2(p.global_position.x, p.global_position.z)
-	var st: Array = cm.gen.metro_stations()
+	var st: Array = cm.gen.atlas.metro_stations()
 	st.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return here.distance_to(a["center"]) < here.distance_to(b["center"]))
 	var s: Dictionary = st[0]
 	var xf: Transform3D = s["xform"]

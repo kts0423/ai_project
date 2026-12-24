@@ -102,7 +102,7 @@ func test_old_worlds_have_no_regions() -> void:
 	_each_land(old, func(x: float, z: float) -> void:
 		assert_eq(old.climate(x, z), Vector2.ZERO)
 		assert_true(old.biome(x, z) in ["plains", "forest", "hills", "beach", "snow"])
-		assert_eq((old.ground_point(x, z)[0] as Color).a, 1.0, "갈라진 땅 없음"), 200.0)
+		assert_eq((GroundPaint.ground_point(old, x, z)[0] as Color).a, 1.0, "갈라진 땅 없음"), 200.0)
 	assert_eq(old.heat_at(900.0, -900.0, 0.0), 0.0)
 
 
@@ -123,13 +123,13 @@ func test_regions_do_not_move_the_land() -> void:
 func test_ground_materials() -> void:
 	var g := _gen()
 	var s := _spot(g, ["snowfield"])
-	assert_gt((g.ground_point(s.x, s.y)[1] as Color).a, 0.6, "설원은 눈")
+	assert_gt((GroundPaint.ground_point(g, s.x, s.y)[1] as Color).a, 0.6, "설원은 눈")
 	assert_eq(Footing.on_ground(g, s.x, s.y), "step_snow")
 	var cracked := [0.0]
 	var sandy := [0.0]
 	_each_land(g, func(x: float, z: float) -> void:
 		if g.biome(x, z) == "desert":
-			var p := g.ground_point(x, z)
+			var p := GroundPaint.ground_point(g, x, z)
 			cracked[0] = maxf(cracked[0], 1.0 - (p[0] as Color).a)
 			sandy[0] = maxf(sandy[0], (p[1] as Color).g))
 	assert_gt(cracked[0], 0.6, "갈라진 땅이 드러난 곳")
@@ -145,7 +145,7 @@ func test_plants_match_the_region() -> void:
 		var kinds := {}
 		for dx in range(-1, 2):
 			for dz in range(-1, 2):
-				for o: Dictionary in g.build_chunk(c.x + dx, c.y + dz)["objects"]:
+				for o: Dictionary in ChunkBuilder.build_chunk(g, c.x + dx, c.y + dz)["objects"]:
 					var p := g.chunk_origin(c.x + dx, c.y + dz) + (o["pos"] as Vector3)
 					if g.biome(p.x, p.z) == b and o["kind"] != "barrel":
 						kinds[o["kind"]] = int(kinds.get(o["kind"], 0)) + 1
@@ -166,11 +166,11 @@ func test_palms_stand_near_water() -> void:
 	var palms := 0
 	for dx in range(-1, 2):
 		for dz in range(-1, 2):
-			for o: Dictionary in g.build_chunk(c.x + dx, c.y + dz)["objects"]:
+			for o: Dictionary in ChunkBuilder.build_chunk(g, c.x + dx, c.y + dz)["objects"]:
 				if o["kind"] == "palm":
 					var p := g.chunk_origin(c.x + dx, c.y + dz) + (o["pos"] as Vector3)
 					palms += 1
-					assert_true(g.biome(p.x, p.z) == "palm_beach" or g._near_water(p.x, p.z))
+					assert_true(g.biome(p.x, p.z) == "palm_beach" or ChunkBuilder.near_water(g, p.x, p.z))
 	assert_gt(palms, 0)
 
 
@@ -195,7 +195,7 @@ func test_new_trees_can_be_felled() -> void:
 func test_snow_lies_on_roofs() -> void:
 	var b := DataFiles.load_dict("res://data/buildings.json")
 	var site := {"seed": 5, "center": Vector2.ZERO, "pad_h": 0.0, "yaw": 0.0}
-	for s: Dictionary in _gen().all_towns()[0]["lots"]:
+	for s: Dictionary in _gen().atlas.all_towns()[0]["lots"]:
 		site = s
 		break
 	var plain := BuildingGen.build(site, b["types"]["house"], "a")

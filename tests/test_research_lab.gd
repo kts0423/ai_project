@@ -24,7 +24,7 @@ func after_each() -> void:
 
 
 static func _lab(g: TerrainGen) -> Dictionary:
-	for e: Dictionary in g.facilities():
+	for e: Dictionary in g.atlas.facilities():
 		if e["kind"] == "research_lab":
 			return e
 	return {}
@@ -115,14 +115,14 @@ func test_every_seed_gets_a_lab_and_keeps_older_worlds() -> void:
 		assert_false(lab.is_empty(), tag + "연구시설이 있음")
 		if lab.is_empty():
 			continue
-		assert_eq(g5.facilities().size(), 2, tag + "판 5에는 군사시설과 발전소만")
-		assert_eq(g6.facilities().size(), 3, tag + "판 6은 셋")
+		assert_eq(g5.atlas.facilities().size(), 2, tag + "판 5에는 군사시설과 발전소만")
+		assert_eq(g6.atlas.facilities().size(), 3, tag + "판 6은 셋")
 		for i in 2:
-			assert_eq(g6.facilities()[i]["center"], g5.facilities()[i]["center"], tag + "먼저 있던 시설은 그대로")
-			assert_false((lab["reach_rect"] as Rect2).intersects(g5.facilities()[i]["reach_rect"]), tag + "안 겹침")
+			assert_eq(g6.atlas.facilities()[i]["center"], g5.atlas.facilities()[i]["center"], tag + "먼저 있던 시설은 그대로")
+			assert_false((lab["reach_rect"] as Rect2).intersects(g5.atlas.facilities()[i]["reach_rect"]), tag + "안 겹침")
 		assert_gt(lab["pad_h"], g6.island.sea + 1.0, tag + "물 위")
 		for i in 24:
-			var w: Vector2 = g5.facilities()[0]["center"] + Vector2.from_angle(i) * (20.0 + i * 60.0)
+			var w: Vector2 = g5.atlas.facilities()[0]["center"] + Vector2.from_angle(i) * (20.0 + i * 60.0)
 			if not (lab["reach_rect"] as Rect2).has_point(w):
 				assert_almost(g6.height(w.x, w.y), g5.height(w.x, w.y), 0.0001, tag + "다른 땅은 그대로")
 
@@ -225,9 +225,9 @@ func test_ground_is_cut_only_at_the_hole() -> void:
 	assert_almost(ray.call(-16.0, -14.0, -3.0, -9.0), B1, 0.08, "지하 1층 바닥")
 	assert_almost(ray.call(-3.0, 0.0, -7.5, -14.0), B2, 0.08, "지하 2층 바닥")
 	assert_almost(cm.gen.height(_at(-3.0, -13.5).x, _at(-3.0, -13.5).z), f["pad_h"], 0.05, "높이맵은 그대로")
-	assert_true(cm.gen.basement_at(_at(-3.0, -13.5, 0.0)).is_empty(), "땅 위는 지하가 아님")
-	assert_false(cm.gen.basement_at(_at(-3.0, -2.0, B2 + 1.0)).is_empty())
-	assert_true(cm.gen.basement_at(_at(35.0, 26.0, B2 + 1.0)).is_empty(), "방이 없는 땅속은 지하가 아님")
+	assert_true(cm.gen.atlas.basement_at(_at(-3.0, -13.5, 0.0)).is_empty(), "땅 위는 지하가 아님")
+	assert_false(cm.gen.atlas.basement_at(_at(-3.0, -2.0, B2 + 1.0)).is_empty())
+	assert_true(cm.gen.atlas.basement_at(_at(35.0, 26.0, B2 + 1.0)).is_empty(), "방이 없는 땅속은 지하가 아님")
 
 
 ## 정문 쪽 현관에서 지하 1층, 지하 2층 배양실까지 실제로 걸어 내려가고 다시 올라온다.

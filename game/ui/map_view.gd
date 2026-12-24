@@ -84,9 +84,9 @@ func _paint_job() -> void:
 	if _job_gen == null:
 		_job_gen = _job_make.call()
 	if show_towns:
-		_job_gen.all_towns()  # 처음이면 여기서 계산해 둔다
-		_job_gen.facilities()
-		_job_gen.metro()
+		_job_gen.atlas.all_towns()  # 처음이면 여기서 계산해 둔다
+		_job_gen.atlas.facilities()
+		_job_gen.atlas.metro()
 	_image = paint(_job_gen)
 
 
@@ -105,9 +105,9 @@ func _finish_job() -> void:
 	gen = _job_gen
 	_tex = ImageTexture.create_from_image(_image)
 	if show_towns:
-		_towns = gen.all_towns()
-		_facilities = gen.facilities()
-		_metro = gen.metro()
+		_towns = gen.atlas.all_towns()
+		_facilities = gen.atlas.facilities()
+		_metro = gen.atlas.metro()
 		_zones = gen.zone_names()
 	queue_redraw()
 
@@ -208,7 +208,7 @@ static func paint(g: TerrainGen) -> Image:
 			if h < isl.sea:
 				c = WATER_SHALLOW.lerp(WATER_DEEP, clampf((isl.sea - h) / 9.0, 0.0, 1.0))
 			else:
-				c = g.base_color(x, z)
+				c = GroundPaint.base_color(g, x, z)
 				var light := (h - isl.coarse(x - 10.0, z - 10.0)) * 0.055
 				c = c.lightened(clampf(light, 0.0, 0.35)) if light > 0.0 else c.darkened(clampf(-light, 0.0, 0.5))
 			data[k] = int(clampf(c.r, 0.0, 1.0) * 255.0)

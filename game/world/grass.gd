@@ -93,15 +93,15 @@ static func place(gen: TerrainGen, cx: int, cz: int, src: Dictionary) -> Array:
 						continue
 					var on_site := false
 					for s: Dictionary in sites:
-						if gen._site_distance(s, wx, wz) < SITE_MARGIN:
-							if s.has("clear") and FacilityGen.grass_grows(s, wx, wz, gen.facility_noise(wx, wz)):
+						if gen.site_distance(s, wx, wz) < SITE_MARGIN:
+							if s.has("clear") and FacilityGen.grass_grows(s, wx, wz, gen.atlas.facility_noise(wx, wz)):
 								continue
 							on_site = true
 							break
 					if on_site:
 						continue
 					pts.append(Vector3(lx, hn.x - SINK, lz))
-					var c: Color = DRY_GRASS[b] if DRY_GRASS.has(b) else gen.base_color(wx, wz)
+					var c: Color = DRY_GRASS[b] if DRY_GRASS.has(b) else GroundPaint.base_color(gen, wx, wz)
 					cols.append(Color(c.r * tint, c.g * 0.985 * tint, c.b * 0.95 * tint))
 					build.append(Vector2(WIDENESS.get(b, 1.0), TALLNESS.get(b, 1.0)))
 					lean.append(Vector2(hn.z, hn.w))

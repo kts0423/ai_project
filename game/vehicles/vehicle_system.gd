@@ -59,7 +59,7 @@ static func boat_fits(node: Node3D, kind: String, at: Vector3, yaw: float, skip:
 	var f: Array = d["float"]
 	for off: Vector3 in [Vector3.ZERO, Vector3(f[0], 0, f[1]), Vector3(-f[0], 0, f[1]), Vector3(f[0], 0, f[2]), Vector3(-f[0], 0, f[2])]:
 		var p := at + b * off
-		if g.water_depth(p.x, p.z) < deep or not g.basement_at(p).is_empty():
+		if g.water_depth(p.x, p.z) < deep or not g.atlas.basement_at(p).is_empty():
 			return false
 	var box := BoxShape3D.new()
 	box.size = Vector3(2.7, 1.6, 2.0 * _half_length(d) + 0.5)

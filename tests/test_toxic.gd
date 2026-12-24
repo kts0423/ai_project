@@ -23,7 +23,7 @@ func after_each() -> void:
 
 
 static func _find(g: TerrainGen) -> Dictionary:
-	for e: Dictionary in g.facilities():
+	for e: Dictionary in g.atlas.facilities():
 		if e["kind"] == "chem_plant":
 			return e
 	return {}
@@ -84,9 +84,9 @@ func test_new_islands_get_a_blight_and_nothing_else_moves() -> void:
 		assert_false(c.is_empty(), tag + "화학 공장이 있음")
 		if c.is_empty():
 			continue
-		assert_eq(g.facilities().size(), old.facilities().size() + 1)
-		for i in old.facilities().size():
-			assert_eq(g.facilities()[i]["center"], old.facilities()[i]["center"], tag + "다른 시설은 그 자리")
+		assert_eq(g.atlas.facilities().size(), old.atlas.facilities().size() + 1)
+		for i in old.atlas.facilities().size():
+			assert_eq(g.atlas.facilities()[i]["center"], old.atlas.facilities()[i]["center"], tag + "다른 시설은 그 자리")
 		var z: Dictionary = g.toxic_zones()[0]
 		var at: Vector2 = z["center"]
 		assert_eq(g.biome(at.x, at.y), "deadland", tag + "가운데는 오염된 땅")
@@ -95,7 +95,7 @@ func test_new_islands_get_a_blight_and_nothing_else_moves() -> void:
 		var gate := FacilityGen.to_world(c, Vector2(0, 62))
 		assert_true(g.toxic_at(gate.x, gate.y) < 0.6, tag + "정문 앞은 아직 옅음 %.2f" % g.toxic_at(gate.x, gate.y))
 		assert_almost(g.toxic_at(0.0, 0.0), 0.0, 0.001, tag + "시작점은 맑음")
-		for t: Dictionary in g.all_towns():
+		for t: Dictionary in g.atlas.all_towns():
 			var r: Rect2 = t["bbox"]
 			assert_almost(g.toxic_at(r.get_center().x, r.get_center().y), 0.0, 0.001, tag + "마을은 맑음")
 

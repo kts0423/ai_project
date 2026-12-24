@@ -119,7 +119,7 @@ func is_fresh(site: String) -> bool:
 ## 지도 표시: 다시 찬 큰 시설과, 찾은 적 있는 볼거리.
 func map_markers(gen: TerrainGen, known: Dictionary) -> Array:
 	var out: Array = []
-	for f: Dictionary in gen.facilities() + gen.places().filter(func(p: Dictionary) -> bool: return known.get(p["id"], 0) == PlaceSystem.FOUND):
+	for f: Dictionary in gen.atlas.facilities() + gen.atlas.places().filter(func(p: Dictionary) -> bool: return known.get(p["id"], 0) == PlaceSystem.FOUND):
 		if is_fresh(f["id"]):
 			out.append({"pos": f["center"], "color": FRESH_COLOR, "size": 6.0, "glyph": "+"})
 	return out

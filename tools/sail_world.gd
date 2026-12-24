@@ -156,7 +156,7 @@ func _sail_to(goal: Vector2, near: float, sec: float, avoid := true, top := 99.0
 
 
 func _place(kind: String, n := 0) -> Dictionary:
-	return cm.gen.places().filter(func(f: Dictionary) -> bool: return f["kind"] == kind)[n]
+	return cm.gen.atlas.places().filter(func(f: Dictionary) -> bool: return f["kind"] == kind)[n]
 
 
 ## 포구의 선착장 끝에서 출발한다.
@@ -250,7 +250,7 @@ func _under(road: PathLine, t: float) -> bool:
 func _nearest(kind: String) -> Dictionary:
 	var h := _place("harbor", int(opt.get("n", "0")))["center"] as Vector2
 	var best := {}
-	for f: Dictionary in cm.gen.places():
+	for f: Dictionary in cm.gen.atlas.places():
 		if f["kind"] == kind and (best.is_empty() or h.distance_to(f["center"]) < h.distance_to(best["center"])):
 			best = f
 	return best

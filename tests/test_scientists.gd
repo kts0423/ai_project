@@ -436,9 +436,9 @@ func _open_world() -> ChunkManager:
 func test_every_post_and_patrol_point_is_walkable() -> void:
 	var cm := _open_world()
 	sys.enabled = false
-	var sites: Array = cm.gen.facilities().duplicate()
-	assert_gt(cm.gen.metro_stations().size(), 0.0)
-	sites.append(cm.gen.metro_stations()[0])
+	var sites: Array = cm.gen.atlas.facilities().duplicate()
+	assert_gt(cm.gen.atlas.metro_stations().size(), 0.0)
+	sites.append(cm.gen.atlas.metro_stations()[0])
 	for f: Dictionary in sites:
 		var at := Vector3(f["center"].x, float(f["pad_h"]) + 0.2, f["center"].y)
 		player.global_position = at
@@ -465,7 +465,7 @@ func _post_ok(p: Dictionary) -> bool:
 
 func test_facility_garrison_spawns_and_survives_save() -> void:
 	var cm := _open_world()
-	var f: Dictionary = cm.gen.facilities()[0]
+	var f: Dictionary = cm.gen.atlas.facilities()[0]
 	var w := FacilityGen.to_world(f, Vector2(-20, 20))
 	var at := Vector3(w.x, float(f["pad_h"]) + 0.1, w.y)
 	cm.load_around_now(at, 2)

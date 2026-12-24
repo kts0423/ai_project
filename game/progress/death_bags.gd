@@ -48,7 +48,7 @@ func _resting_place(from: Vector3) -> Vector3:
 	if not hit.is_empty():
 		at = hit["position"]
 	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
-	if cm != null and cm.gen != null and cm.gen.water_depth(at.x, at.z) > 0.0 and cm.gen.basement_at(at).is_empty():
+	if cm != null and cm.gen != null and cm.gen.water_depth(at.x, at.z) > 0.0 and cm.gen.atlas.basement_at(at).is_empty():
 		at.y = maxf(at.y, cm.gen.water_level(at.x, at.z) - 0.12)
 	return at
 

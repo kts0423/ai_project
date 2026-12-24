@@ -40,7 +40,7 @@ func update_now() -> void:
 	if facility == TUNNEL:
 		show = MetroMap.sees_tracks(cm.gen, cam.global_position)
 	else:
-		var f := cm.gen.built_site(facility)
+		var f := cm.gen.atlas.built_site(facility)
 		if f.is_empty():
 			return
 		show = CaveGen.is_seen(f, cam.global_position) if CaveGen.is_cave(f) else is_seen(f, level, cam.global_position)

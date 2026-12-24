@@ -174,12 +174,12 @@ static func _make_lot(g: TerrainGen, town: Dictionary, type: String, side: float
 		"side": side, "t": t, "front": front + m + size.y * 0.5, "road_hw": rn.half_width, "key": id, "id_prefix": id + "_box",
 		"seed": hash([town["seed"], idx]),
 	}
-	if not g.site_clear_of_roads(lot, m):
+	if not g.atlas.site_clear_of_roads(lot, m):
 		return {}
-	if g.island != null and g._river_near(Rect2(center - half, half * 2.0).grow(m + f)):
+	if g.island != null and g.atlas.river_near(Rect2(center - half, half * 2.0).grow(m + f)):
 		return {}
 	var pad_h := g.road_height(center.x, center.y)
-	for q in g.rect_points(lot, 0.0):
+	for q in g.atlas.rect_points(lot, 0.0):
 		if absf(g.natural_height(q.x, q.y) - pad_h) > float(g.bcfg["max_pad_range"]) + 1.0:
 			return {}  # 자연 지형과 너무 달라 절벽처럼 깎이는 자리
 	var cx := floori(center.x / g.chunk_size)
@@ -349,10 +349,10 @@ static func rural_vehicle(g: TerrainGen, road: Vector2i, seg: int) -> Dictionary
 	if rng.randf() >= float(vcfg["rural_chance"]):
 		return {}
 	var t := seg * RURAL_SEGMENT + rng.randf_range(4.0, RURAL_SEGMENT - 4.0)
-	var tw := g.town(road, g.roads.town_cell(road, t))
+	var tw := g.atlas.town(road, g.roads.town_cell(road, t))
 	if not tw.is_empty() and t > float(tw["t0"]) - 30.0 and t < float(tw["t1"]) + 30.0:
 		return {}  # 마을 안 차량은 마을이 정한다
-	for f: Dictionary in g.facilities() + g.places():
+	for f: Dictionary in g.atlas.facilities() + g.atlas.places():
 		if f.get("road") == road and absf(t - float(f["t"])) < 16.0:
 			return {}  # 시설 진입로 앞은 비운다
 	return _vehicle(g, road, t, rng, "v%d_%d_%d" % [road.x, road.y, seg], vcfg["kinds"])
@@ -369,7 +369,7 @@ static func chunk_extras(g: TerrainGen, cx: int, cz: int) -> Dictionary:
 	var world_props: Array = []
 	var survivors: Array = []
 	var pumps: Array = []
-	for t: Dictionary in g.towns_near(rect):
+	for t: Dictionary in g.atlas.towns_near(rect):
 		for v: Dictionary in t["vehicles"]:
 			if _owner(g, v["pos"]) == me:
 				vehicles.append(_place_vehicle(g, v, o))

@@ -100,7 +100,7 @@ func _do_mine() -> PackedStringArray:
 	var cm: ChunkManager = world.get_node("ChunkManager")
 	var player: Player = world.get_node("Player")
 	var sys := FacilitySystem.find(get_tree())
-	for f: Dictionary in cm.gen.facilities():
+	for f: Dictionary in cm.gen.atlas.facilities():
 		if DigWork.is_dig(f):
 			DigWork.add_fuel(sys, f, 30)
 			for p: Vector3 in [Vector3(-36.0, -5.2, 0.0), Vector3(-15.0, 0.5, -16.0), Vector3(-30.0, 5.2, -19.6), Vector3(-24.0, 0.3, 34.0)]:
@@ -121,7 +121,7 @@ func _do_chem() -> PackedStringArray:
 	var player: Player = world.get_node("Player")
 	player.inventory.add_item("gas_mask", 1)
 	GameCommands.items.request_wear(player, player.inventory.first_slot_of("gas_mask"))
-	for f: Dictionary in cm.gen.facilities():
+	for f: Dictionary in cm.gen.atlas.facilities():
 		if f["kind"] == "chem_plant":
 			for p: Vector3 in [Vector3(-9.2, 0.3, 50.0), Vector3(-2.0, 0.3, 26.0), Vector3(-28.0, 0.3, -2.0), Vector3(-16.0, 0.3, -2.5), Vector3(20.0, 0.3, 6.0), Vector3(36.0, 0.3, -28.0), Vector3(50.0, 0.3, -4.0)]:
 				player.global_position = (f["xform"] as Transform3D) * p
@@ -152,7 +152,7 @@ func _do_animals() -> PackedStringArray:
 
 func _do_cave() -> PackedStringArray:
 	var gen: TerrainGen = world.get_node("ChunkManager").gen
-	for p: Dictionary in gen.caves():
+	for p: Dictionary in gen.atlas.caves():
 		if str(p["kind"]).begins_with("cave"):
 			var at := FacilityGen.to_world(p, Vector2.ZERO)
 			var pos := Vector3(at.x, gen.height(at.x, at.y) + 0.3, at.y)

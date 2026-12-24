@@ -158,7 +158,7 @@ func _check_road() -> bool:
 
 
 static func paved(g: TerrainGen, p: Vector3) -> bool:
-	if not g.facility_at(p.x, p.z).is_empty():
+	if not g.atlas.facility_at(p.x, p.z).is_empty():
 		return true
 	if g.roads == null:
 		return false

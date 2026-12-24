@@ -23,7 +23,7 @@ func after_each() -> void:
 
 
 static func _find(g: TerrainGen) -> Dictionary:
-	for e: Dictionary in g.facilities():
+	for e: Dictionary in g.atlas.facilities():
 		if e["kind"] == "strip_mine":
 			return e
 	return {}
@@ -83,13 +83,13 @@ func test_new_islands_get_a_mine_and_nothing_else_moves() -> void:
 		assert_false(c.is_empty(), tag + "노천 광산이 있음")
 		if c.is_empty():
 			continue
-		assert_eq(g.facilities().size(), old.facilities().size() + 1)
-		for i in old.facilities().size():
-			assert_eq(g.facilities()[i]["center"], old.facilities()[i]["center"], tag + "다른 시설은 그 자리")
-			assert_false(FacilityGen.bounds(c, c["lhalf"]).intersects(FacilityGen.bounds(old.facilities()[i], old.facilities()[i]["lhalf"])), tag + "다른 시설과 안 겹침")
+		assert_eq(g.atlas.facilities().size(), old.atlas.facilities().size() + 1)
+		for i in old.atlas.facilities().size():
+			assert_eq(g.atlas.facilities()[i]["center"], old.atlas.facilities()[i]["center"], tag + "다른 시설은 그 자리")
+			assert_false(FacilityGen.bounds(c, c["lhalf"]).intersects(FacilityGen.bounds(old.atlas.facilities()[i], old.atlas.facilities()[i]["lhalf"])), tag + "다른 시설과 안 겹침")
 		if g.climate(c["center"].x, c["center"].y).y >= FacilityGen.DRY_MIN:
 			dry += 1
-		assert_true(g.metro_stations().any(func(m: Dictionary) -> bool: return str(m["id"]).contains("strip_mine")), tag + "지하철역도 생김")
+		assert_true(g.atlas.metro_stations().any(func(m: Dictionary) -> bool: return str(m["id"]).contains("strip_mine")), tag + "지하철역도 생김")
 		# 구덩이: 굴착기·트럭이 선 바닥은 평평하고 물에 잠기지 않는다
 		for e: Dictionary in c["def"]["buildings"]:
 			var y := FacilityGen.stand_y(e)

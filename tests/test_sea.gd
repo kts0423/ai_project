@@ -85,7 +85,7 @@ func test_routes_stay_in_deep_water() -> void:
 		var tag := "시드 %d: " % s
 		var g := TerrainGen.new(DataFiles.load_dict("res://data/world.json")["terrain"], {}, TerrainGen.LATEST_WORLD, s)
 		var avoid: Array = []
-		for p: Dictionary in g.places():
+		for p: Dictionary in g.atlas.places():
 			if str(p["def"].get("where", "")) in ["sea", "islet"]:
 				avoid.append([p["center"], (p["lhalf"] as Vector2).length()])
 		for k in 3:
@@ -139,12 +139,12 @@ func test_world_18_adds_the_big_rig() -> void:
 		var cfg: Dictionary = DataFiles.load_dict("res://data/world.json")["terrain"]
 		var g := TerrainGen.new(cfg, {}, 18, s)
 		var old := {}
-		for f: Dictionary in TerrainGen.new(cfg, {}, 17, s).places():
+		for f: Dictionary in TerrainGen.new(cfg, {}, 17, s).atlas.places():
 			old[f["id"]] = f["center"]
-		var rigs := g.places().filter(func(f: Dictionary) -> bool: return f["kind"] == "sea_platform")
+		var rigs := g.atlas.places().filter(func(f: Dictionary) -> bool: return f["kind"] == "sea_platform")
 		assert_eq(rigs.size(), 1, tag + "하나")
 		assert_false(old.keys().any(func(id: String) -> bool: return id.contains("sea_platform")), tag + "판 17에는 없음")
-		for f: Dictionary in g.places():
+		for f: Dictionary in g.atlas.places():
 			if f["kind"] != "sea_platform":
 				assert_eq(f["center"], old.get(f["id"]), tag + f["id"] + " 그대로")
 		if not rigs.is_empty():
@@ -316,7 +316,7 @@ func test_save_and_load_on_the_moving_ship() -> void:
 
 func test_big_rig_crate_resets() -> void:
 	await _open()
-	var f: Dictionary = cm.gen.places().filter(func(p: Dictionary) -> bool: return p["kind"] == SeaSystem.RIG)[0]
+	var f: Dictionary = cm.gen.atlas.places().filter(func(p: Dictionary) -> bool: return p["kind"] == SeaSystem.RIG)[0]
 	var spot := sea._rig_spot(cm.gen, f["id"])
 	sea._watch_rigs(cm.gen, spot)
 	var h: CrateHold = sea.rigs[f["id"]]

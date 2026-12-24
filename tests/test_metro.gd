@@ -31,7 +31,7 @@ func _start(index := 0) -> void:
 	player.use_device_input = false
 	cm = world.get_node("ChunkManager")
 	sys = world.get_node("Metro")
-	m = cm.gen.metro()
+	m = cm.gen.atlas.metro()
 	s = m.stations[index]
 	sys.ensure_ready()
 
@@ -122,20 +122,20 @@ func test_every_facility_has_a_station_on_one_ring() -> void:
 	assert_gt(TerrainGen.LATEST_WORLD, 6)
 	for seed_v: int in [20261217, 2, 9, 77]:
 		var g := TerrainGen.new(cfg, {}, 7, seed_v)
-		var map := g.metro()
+		var map := g.atlas.metro()
 		assert_true(map != null, "시드 %d 노선" % seed_v)
 		if map == null:
 			continue
 		var ids := map.stations.map(func(e: Dictionary) -> String: return e["facility"])
-		for f: Dictionary in g.facilities():
+		for f: Dictionary in g.atlas.facilities():
 			assert_true(ids.has(f["id"]), "시드 %d %s의 역" % [seed_v, f["id"]])
-		assert_eq(map.stations.size(), g.facilities().size())
+		assert_eq(map.stations.size(), g.atlas.facilities().size())
 		assert_true(map.line.closed, "한 바퀴 도는 노선")
 		for e: Dictionary in map.stations:
 			var want := MetroMap.track_point(e, 0.0)
 			assert_true(map.line.point(e["t"]).distance_to(want) < 0.1, "역 가운데를 지남 %.2f" % map.line.point(e["t"]).distance_to(want))
 			assert_true(absf(map.line.height_at(e["t"]) - MetroMap.track_h(e)) < 0.05, "역의 선로 높이")
-			assert_true(g.facility_at(e["center"].x, e["center"].y).is_empty(), "역은 담장 밖")
+			assert_true(g.atlas.facility_at(e["center"].x, e["center"].y).is_empty(), "역은 담장 밖")
 		for i in range(0, map.line.pts.size(), 3):
 			var p := map.line.pts[i]
 			if map.in_run(i * PathLine.STEP, 1.0):
@@ -144,13 +144,13 @@ func test_every_facility_has_a_station_on_one_ring() -> void:
 
 func test_new_facility_gets_a_station_by_itself() -> void:
 	var g := TerrainGen.new(cfg)
-	var before := g.metro().stations.size()
-	var more: Dictionary = (g.facilities()[0] as Dictionary).duplicate(true)
+	var before := g.atlas.metro().stations.size()
+	var more: Dictionary = (g.atlas.facilities()[0] as Dictionary).duplicate(true)
 	# 시설 목록에 하나를 더하기만 하면(자리는 다른 두 역 사이의 뭍) 역과 노선이 늘어난다
 	var spot := Vector2.INF
-	for t in range(0, int(g.metro().line.length()), 40):
-		var p := g.metro().line.point(t)
-		if g.facilities().all(func(f: Dictionary) -> bool: return (f["center"] as Vector2).distance_to(p) > 230.0):
+	for t in range(0, int(g.atlas.metro().line.length()), 40):
+		var p := g.atlas.metro().line.point(t)
+		if g.atlas.facilities().all(func(f: Dictionary) -> bool: return (f["center"] as Vector2).distance_to(p) > 230.0):
 			spot = p
 			break
 	assert_true(spot != Vector2.INF, "새 시설 자리")
@@ -159,7 +159,7 @@ func test_new_facility_gets_a_station_by_itself() -> void:
 	more["center"] = spot
 	more["pad_h"] = g.height(spot.x, spot.y)
 	more["station"] = MetroMap.make_station(g, more, MetroMap.stand_for(g, more))
-	var list := g.facilities() + [more]
+	var list := g.atlas.facilities() + [more]
 	var map := MetroMap.compute(g, list)
 	assert_eq(map.stations.size(), before + 1)
 	assert_false(map.station("m_extra").is_empty(), "더한 시설의 역")
@@ -167,8 +167,8 @@ func test_new_facility_gets_a_station_by_itself() -> void:
 
 func test_older_worlds_have_no_metro() -> void:
 	var g := TerrainGen.new(cfg, {}, 6)
-	assert_true(g.metro() == null)
-	assert_eq(g.metro_stations().size(), 0)
+	assert_true(g.atlas.metro() == null)
+	assert_eq(g.atlas.metro_stations().size(), 0)
 
 
 func test_data_is_valid() -> void:
@@ -201,12 +201,12 @@ func test_walk_from_street_to_platform_and_tunnel() -> void:
 	if not await _walk([[10.0, 0.2], [15.2, 0.2], [19.3, 3.0], [19.3, 6.5], [7.4, 6.5], [7.5, 10.4]], "승강장으로"):
 		return
 	assert_true(absf(player.global_position.y - float(s["pad_h"]) + 12.0) < 0.15, "승강장 높이")
-	var space := cm.gen.basement_at(player.global_position)
+	var space := cm.gen.atlas.basement_at(player.global_position)
 	assert_eq(space["facility"]["id"], s["id"])
-	assert_true(cm.gen.in_metro(player.global_position))
+	assert_true(cm.gen.atlas.in_metro(player.global_position))
 	assert_almost(player.senses.local_temperature(), 14.0, 0.01)
 	assert_true(await _walk([[20.5, 12.0], [24.4, 12.0], [24.8, 17.6], [38.0, 17.6]], "터널로"), "터널로 걸어 들어감")
-	assert_true(cm.gen.basement_at(player.global_position).has("metro"), "터널 안")
+	assert_true(cm.gen.atlas.basement_at(player.global_position).has("metro"), "터널 안")
 	assert_almost(player.senses.local_temperature(), 13.0, 0.01)
 	assert_true(player.senses.is_underground())
 	assert_eq(sp.town_multiplier(), 0.0)
@@ -388,7 +388,7 @@ func test_grid_power_runs_train_and_lights() -> void:
 	assert_eq(lit.call(), 0)
 	sys.fuel = 0.0
 	assert_false(sys.has_power())
-	for f: Dictionary in cm.gen.facilities():
+	for f: Dictionary in cm.gen.atlas.facilities():
 		if bool(f["def"]["power"].get("grid", false)):
 			fs.state_of(f["id"])["power"] = FacilitySystem.POWER_ON
 			fs.state_of(f["id"])["until"] = FacilitySystem.now_days() + 3.0

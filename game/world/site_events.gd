@@ -105,7 +105,7 @@ func begin(gen: TerrainGen, here: Vector3, kind := "", facility := "") -> bool:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([gen.seed_value, count, "site event"])
 	var spots: Dictionary = cfg()["spots"]
-	var list := gen.facilities().filter(func(f: Dictionary) -> bool:
+	var list := gen.atlas.facilities().filter(func(f: Dictionary) -> bool:
 		return spots.has(f["kind"]) and (f["id"] == facility if not facility.is_empty() else (f["center"] as Vector2).distance_to(Vector2(here.x, here.z)) > float(cfg()["away"])))
 	if list.is_empty():
 		return false

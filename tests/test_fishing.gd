@@ -31,7 +31,7 @@ func _at_pier() -> void:
 	player = world.get_node("Player")
 	player.use_device_input = false
 	cm = world.get_node("ChunkManager")
-	var f: Dictionary = cm.gen.places().filter(func(e: Dictionary) -> bool: return e["kind"] == "harbor")[0]
+	var f: Dictionary = cm.gen.atlas.places().filter(func(e: Dictionary) -> bool: return e["kind"] == "harbor")[0]
 	var at: Vector3 = (f["xform"] as Transform3D) * Vector3(3.2, 0, 15.6)
 	at.y = cm.gen.island.sea + 1.5
 	cm.load_around_now(at, 1)

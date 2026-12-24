@@ -71,7 +71,7 @@ func _physics_process(_delta: float) -> void:
 		# 서 있는 칸이 아직 없으면(순간이동·아주 빠른 이동) 그 자리만 바로 만든다
 		chunks.load_around_now(pos, 0)
 	var ground := chunks.gen.height(pos.x, pos.z)
-	if pos.y < ground - 3.0 and chunks.gen.basement_at(pos).is_empty():
+	if pos.y < ground - 3.0 and chunks.gen.atlas.basement_at(pos).is_empty():
 		player.global_position = Vector3(pos.x, ground + 0.5, pos.z)
 		player.velocity = Vector3.ZERO
 		rescued_count += 1
@@ -141,7 +141,7 @@ func _selfcheck_world() -> String:
 			vehicles += 1
 			if not v._model_meshes.is_empty():
 				vehicle_models += 1
-	var town := chunks.gen.in_town(170.0, -62.0)  # 첫 마을(시작 집 뒤 도로 동쪽) 한가운데
+	var town := chunks.gen.atlas.in_town(170.0, -62.0)  # 첫 마을(시작 집 뒤 도로 동쪽) 한가운데
 	if chunks.gen.roads == null or road_chunks == 0 or vehicle_models != vehicles or not town:
 		return "FAIL(world %d, road chunks %d, vehicles %d/%d, first town %s)" % [chunks.gen.world_version, road_chunks, vehicle_models, vehicles, town]
 	return "OK(world %d, %d road chunks, %d vehicles, %d props)" % [chunks.gen.world_version, road_chunks, vehicles, props]
@@ -149,7 +149,7 @@ func _selfcheck_world() -> String:
 
 ## 큰 시설 점검: 자리가 정해졌고, 건물 조각·상자 모델·병사 좀비 모델이 내보낸 파일에 들어 있는지.
 func _selfcheck_facility() -> String:
-	var list := chunks.gen.facilities()
+	var list := chunks.gen.atlas.facilities()
 	if list.is_empty():
 		return "FAIL(no facility, world %d)" % chunks.gen.world_version
 	var boxes := 0
@@ -168,7 +168,7 @@ func _selfcheck_facility() -> String:
 ## 볼거리 점검: 종류마다 하나 이상 있고, 상자 모델과 발견 소리가 내보낸 파일에 들어 있는지.
 func _selfcheck_places() -> String:
 	var errors := PlaceGen.validate()
-	var list := chunks.gen.places()
+	var list := chunks.gen.atlas.places()
 	var kinds := {}
 	for f: Dictionary in list:
 		kinds[f["kind"]] = true
@@ -179,9 +179,9 @@ func _selfcheck_places() -> String:
 
 ## 지하철 점검: 노선·역이 시설 수만큼 있고, 역·옆방의 상자 모델과 열차 소리가 내보낸 파일에 들어 있는지.
 func _selfcheck_metro() -> String:
-	var map := chunks.gen.metro()
+	var map := chunks.gen.atlas.metro()
 	var ms := MetroSystem.find(get_tree())
-	if map == null or ms == null or not ms.ensure_ready() or map.stations.size() != chunks.gen.facilities().size():
+	if map == null or ms == null or not ms.ensure_ready() or map.stations.size() != chunks.gen.atlas.facilities().size():
 		return "FAIL(no line, world %d)" % chunks.gen.world_version
 	var kinds := {}
 	for i in 2:
@@ -208,7 +208,7 @@ func _selfcheck_scientists() -> String:
 		if not m.is_empty():
 			(m["root"] as Node).free()
 	var posts := 0
-	for f: Dictionary in chunks.gen.facilities() + chunks.gen.metro_stations():
+	for f: Dictionary in chunks.gen.atlas.facilities() + chunks.gen.atlas.metro_stations():
 		posts += (f["def"].get("guards", []) as Array).size()
 	if ScientistSystem.find(get_tree()) == null or posts == 0:
 		errors.append("자리 없음")

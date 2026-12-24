@@ -43,7 +43,7 @@ static func cfg() -> Dictionary:
 ## 이 월드의 노선. 역이 둘보다 적으면 null. sites = 이을 시설들(비우면 월드의 모든 시설).
 static func compute(g: TerrainGen, sites: Array = []) -> MetroMap:
 	var list: Array = []
-	for f: Dictionary in sites if not sites.is_empty() else g.facilities():
+	for f: Dictionary in sites if not sites.is_empty() else g.atlas.facilities():
 		if f.has("station"):
 			list.append(f["station"])
 	if list.size() < 2:
@@ -218,7 +218,7 @@ func _route(g: TerrainGen, lc: Dictionary) -> PackedVector2Array:
 				low = minf(low, isl.land[clampi(j + q.y, 0, isl.n - 1) * isl.n + clampi(i + q.x, 0, isl.n - 1)])
 			roof[j * isl.n + i] = low - height - float(lc["cover"])
 	var always := PackedInt32Array()  # 늘 막힌 칸: 시설 지하실
-	for f: Dictionary in g.facilities():
+	for f: Dictionary in g.atlas.facilities():
 		if not (f["under"] as Dictionary).is_empty():
 			var r: Rect2 = f["under"]["rect"]
 			_cells_in(isl, FacilityGen.bounds(f, r.size * 0.5, r.get_center()).grow(BASEMENT_GAP), always)

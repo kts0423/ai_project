@@ -210,7 +210,7 @@ static func _land_meshes(gen: TerrainGen, trees: Dictionary) -> Array[ArrayMesh]
 			var d := isl.land[k + n if j < n - 1 else k]
 			normals[k] = Vector3(l - r, 2.0 * isl.cell, u - d).normalized()
 			if h > low:
-				var g := gen.ground_point(x, z)
+				var g := GroundPaint.ground_point(gen, x, z)
 				colors[k] = _far_color(g[0], g[1], h).srgb_to_linear()
 				mix[k] = g[1]
 				if h > isl.sea + (0.8 if zoned and gen.biome(x, z) == "palm_beach" else 2.5) and normals[k].y > 0.8:

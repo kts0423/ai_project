@@ -53,9 +53,9 @@ static func compute_all(g: TerrainGen) -> Array:
 	var gap: Dictionary = cfg()["gap"]
 	# 이미 볼 것이 있는 곳 [가운데, 비워 둘 거리]
 	var taken: Array = [[Vector2.ZERO, float(gap["start"])]]
-	for f: Dictionary in g.facilities():
+	for f: Dictionary in g.atlas.facilities():
 		taken.append([f["center"], float(gap["facility"]) + (f["lhalf"] as Vector2).length()])
-	for t: Dictionary in g.all_towns():
+	for t: Dictionary in g.atlas.all_towns():
 		var box: Rect2 = t["bbox"]
 		taken.append([box.get_center(), float(gap["town"]) + box.size.length() * 0.5])
 	var land := _land_points(g)
@@ -236,7 +236,7 @@ static func _cut(g: TerrainGen, spot: Dictionary, def: Dictionary) -> float:
 ## 강과 도로에서 떨어져 있는지(길가 볼거리는 제 앞길만 빼고).
 static func _is_clear(g: TerrainGen, spot: Dictionary, def: Dictionary) -> bool:
 	var half := Vector2(float(def["half"][0]), float(def["half"][1])) + Vector2.ONE * float(def["margin"])
-	if g._river_near(FacilityGen.bounds(spot, half).grow(6.0)):
+	if g.atlas.river_near(FacilityGen.bounds(spot, half).grow(6.0)):
 		return false
 	var need := FacilityGen.road_edge(g.roads) + (0.3 if spot.has("road") else 8.0)
 	for j in 5:
@@ -289,7 +289,7 @@ static func _clear_rects(f: Dictionary) -> Array[Rect2]:
 
 # ---------------------------------------------------------------- 청크에 놓는 자원
 
-## 볼거리에 딸린 자원(광맥·감자 포기)과 길가 드럼통. 형식은 TerrainGen._place_objects와 같다(좌표는 청크 기준).
+## 볼거리에 딸린 자원(광맥·감자 포기)과 길가 드럼통. 형식은 ChunkBuilder.place_objects와 같다(좌표는 청크 기준).
 ## busy = 이 청크에 서 있는 차량·소품·사람의 자리(청크 기준 Vector2).
 static func chunk_objects(g: TerrainGen, cx: int, cz: int, busy: PackedVector2Array) -> Array:
 	var out: Array = []
@@ -297,14 +297,14 @@ static func chunk_objects(g: TerrainGen, cx: int, cz: int, busy: PackedVector2Ar
 		return out
 	var o := g.chunk_origin(cx, cz)
 	var me := Vector2i(cx, cz)
-	for f: Dictionary in g.places_near(Rect2(o.x, o.z, g.chunk_size, g.chunk_size)):
+	for f: Dictionary in g.atlas.places_near(Rect2(o.x, o.z, g.chunk_size, g.chunk_size)):
 		var i := 0
 		for e: Array in f["def"]["nodes"]:
 			i += 1
 			var w := FacilityGen.to_world(f, Vector2(e[1], e[2]))
 			if g.chunk_of_xz(w) == me:
 				out.append(_node("%s_%s%d" % [f["id"], e[0], i], e[0], Vector3(w.x - o.x, g.height(w.x, w.y) - 0.05, w.y - o.z), hash([f["seed"], i]), float(e[3])))
-	for f: Dictionary in g.caves():
+	for f: Dictionary in g.atlas.caves():
 		for e: Array in CaveMesh.chunk_ores(g, f, me, o):
 			out.append(_node(e[4], e[0], e[1], e[3], e[2]))
 	out.append_array(_barrels(g, me, o, busy))
@@ -336,10 +336,10 @@ static func _barrels(g: TerrainGen, me: Vector2i, o: Vector3, busy: PackedVector
 		var at := t + k * rng.randf_range(0.8, 1.3)
 		var w := rn.point(road, at) + rn.normal(road, at) * side * (rn.half_width + 1.5 + rng.randf_range(0.0, 0.7))
 		var local := Vector2(w.x - o.x, w.y - o.z)
-		if g.chunk_of_xz(w) != me or (g.roads as IslandRoads).is_bridge(road, at) or g.in_town(w.x, w.y) or not g.facility_at(w.x, w.y, 14.0).is_empty():
+		if g.chunk_of_xz(w) != me or (g.roads as IslandRoads).is_bridge(road, at) or g.atlas.in_town(w.x, w.y) or not g.atlas.facility_at(w.x, w.y, 14.0).is_empty():
 			continue
 		var clear_of_roads := g.island.roads.near(w.x, w.y).all(func(e: Array) -> bool: return e[1] > rn.half_width + 0.9)  # 갈림길에서 옆 도로 위
-		var free := clear_of_roads and not g.facilities_near(Rect2(w, Vector2.ZERO).grow(1.0)).any(func(f: Dictionary) -> bool: return absf(FacilityGen.to_local(f, w).x) < float(f["driveway"]["half_width"]) + 1.0)
+		var free := clear_of_roads and not g.atlas.facilities_near(Rect2(w, Vector2.ZERO).grow(1.0)).any(func(f: Dictionary) -> bool: return absf(FacilityGen.to_local(f, w).x) < float(f["driveway"]["half_width"]) + 1.0)
 		for b in busy:
 			free = free and b.distance_to(local) > float(bc["clear"])
 		if free:
@@ -363,7 +363,7 @@ static func field_spot(g: TerrainGen, from: Vector2, seed_v: int, range_m: Array
 		if g.height(p.x, p.y) < g.island.sea + 1.2 or not g.island.islet_at(p.x, p.y).is_empty() or g.water_depth(p.x, p.y) > 0.0 or g.slope(p.x, p.y) > 0.3:
 			continue
 		var box := Rect2(p, Vector2.ZERO)
-		if g._river_near(box.grow(4.0)) or g.in_town(p.x, p.y) or not g.built_sites_near(box.grow(20.0)).is_empty() or not g.chunk_ctx(floori(p.x / g.chunk_size), floori(p.y / g.chunk_size))["sites"].is_empty():
+		if g.atlas.river_near(box.grow(4.0)) or g.atlas.in_town(p.x, p.y) or not g.atlas.built_sites_near(box.grow(20.0)).is_empty() or not g.chunk_ctx(floori(p.x / g.chunk_size), floori(p.y / g.chunk_size))["sites"].is_empty():
 			continue
 		if not g.island.roads.near(p.x, p.y).is_empty():
 			continue

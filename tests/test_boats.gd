@@ -70,7 +70,7 @@ func _open() -> void:
 
 
 func _place(kind: String) -> Dictionary:
-	for f: Dictionary in cm.gen.places():
+	for f: Dictionary in cm.gen.atlas.places():
 		if f["kind"] == kind:
 			return f
 	return {}
@@ -347,7 +347,7 @@ func test_harbor_launch_ride_and_reload() -> void:
 
 func test_repaired_harbor_boat_floats_where_you_can_step_aboard() -> void:
 	_open()
-	for f: Dictionary in cm.gen.places():
+	for f: Dictionary in cm.gen.atlas.places():
 		if f["kind"] != "harbor":
 			continue
 		var x: Transform3D = f["xform"]
@@ -417,6 +417,6 @@ func test_bottle_letter_reveals_a_place_at_sea() -> void:
 	player.inventory.add_item("bottle_letter", 1)
 	assert_eq(GameCommands.items.request_use_slot(player, player.inventory.first_slot_of("bottle_letter")), "read")
 	assert_eq(places.known.size(), 1)
-	var f := cm.gen.places().filter(func(e: Dictionary) -> bool: return places.known.has(e["id"]))
+	var f := cm.gen.atlas.places().filter(func(e: Dictionary) -> bool: return places.known.has(e["id"]))
 	assert_true(f[0]["def"]["where"] in ["islet", "sea"], "바다 위의 자리")
 	assert_eq(player.inventory.count_item("bottle_letter"), 0)

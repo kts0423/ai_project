@@ -70,7 +70,7 @@ func test_chunk_draws_models_and_hides_harvested() -> void:
 	var data := {}
 	for cx in range(-3, 4):
 		for cz in range(-3, 4):
-			var d := gen.build_chunk(cx, cz)
+			var d := ChunkBuilder.build_chunk(gen, cx, cz)
 			var trees := 0
 			for o: Dictionary in d["objects"]:
 				trees += 1 if o["kind"] == "tree" else 0

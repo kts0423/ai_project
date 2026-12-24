@@ -44,7 +44,7 @@ func refresh_comfort() -> void:
 ## 서 있는 곳의 기온(°C): 하루 기온·날씨 + 높은 산의 추위 - 찬물.
 func local_temperature() -> float:
 	var g := player.water.gen_of(player)
-	var cellar: Dictionary = g.basement_at(player.global_position) if g != null else {}
+	var cellar: Dictionary = g.atlas.basement_at(player.global_position) if g != null else {}
 	if not cellar.is_empty():  # 지하는 낮밤·날씨와 상관없이 늘 같다
 		return float(cellar["temp_c"])
 	if g == null:
@@ -93,7 +93,7 @@ func _warn_region(c: Vector2) -> void:
 
 func is_underground() -> bool:
 	var g := player.water.gen_of(player)
-	return g != null and not g.basement_at(player.global_position).is_empty()
+	return g != null and not g.atlas.basement_at(player.global_position).is_empty()
 
 
 ## 젖은 정도 0~1: 물에 빠지면 흠뻑, 비는 옷이 막는 만큼 덜 젖는다.

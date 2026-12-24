@@ -13,7 +13,7 @@ static func zone_at(tree: SceneTree, gen: TerrainGen, p: Vector3) -> float:
 	if gen == null:
 		return 0.0
 	var t := gen.toxic_at(p.x, p.z)
-	if t <= 0.0 or not gen.basement_at(p).is_empty():
+	if t <= 0.0 or not gen.atlas.basement_at(p).is_empty():
 		return 0.0
 	return t * (1.0 - cleaned(tree, gen, p))
 

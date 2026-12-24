@@ -458,7 +458,7 @@ func _land_ok() -> bool:
 	# 땅을 뚫고 빠졌으면 다시 올린다(지하 구조물 위는 빼고)
 	var g := cm.gen
 	var p := global_position
-	if g != null and p.y < g.height(p.x, p.z) - 2.5 and g.basement_at(p).is_empty():
+	if g != null and p.y < g.height(p.x, p.z) - 2.5 and g.atlas.basement_at(p).is_empty():
 		place_at(Vector3(p.x, g.height(p.x, p.z) + 0.3, p.z), yaw())
 	return true
 
@@ -503,7 +503,7 @@ func shield(amount: float) -> float:
 
 func water_depth() -> float:
 	var g := gen()
-	if g == null or g.island == null or not g.basement_at(global_position).is_empty():
+	if g == null or g.island == null or not g.atlas.basement_at(global_position).is_empty():
 		return 0.0
 	return maxf(g.water_level(global_position.x, global_position.z) - global_position.y, 0.0)
 
@@ -610,7 +610,7 @@ func recover() -> bool:
 
 func _fits(g: TerrainGen, at: Vector3, y: float) -> bool:
 	var cm := _chunks()
-	if not cm.is_ready_around(at) or (g.island != null and g.water_level(at.x, at.z) > at.y - 0.05) or not g.basement_at(at).is_empty():
+	if not cm.is_ready_around(at) or (g.island != null and g.water_level(at.x, at.z) > at.y - 0.05) or not g.atlas.basement_at(at).is_empty():
 		return false
 	var b := Basis(Vector3.UP, y + PI)
 	for off: Vector3 in [Vector3(1.2, 0, 2.5), Vector3(-1.2, 0, 2.5), Vector3(1.2, 0, -2.5), Vector3(-1.2, 0, -2.5)]:

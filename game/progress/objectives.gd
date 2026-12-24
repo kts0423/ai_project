@@ -207,7 +207,7 @@ func _already_done(o: Dictionary) -> bool:
 			return _count(str(o["item"])) >= int(o["count"])
 		"cave_ore":  # 동굴이 없는 예전 월드에서는 건너뛴다
 			var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
-			return cm == null or cm.gen == null or cm.gen.caves().is_empty() or _count(str(o["item"])) >= int(o["count"])
+			return cm == null or cm.gen == null or cm.gen.atlas.caves().is_empty() or _count(str(o["item"])) >= int(o["count"])
 		"equipped":
 			return p.equipped_id == str(o["item"])
 		"crafted":  # 만든 것(또는 이미 가진 것)이 있으면
@@ -225,7 +225,7 @@ func _already_done(o: Dictionary) -> bool:
 		"places":  # 볼거리가 없는 예전 월드에서는 건너뛴다
 			var ps := PlaceSystem.find(get_tree())
 			var gen := ps.current_gen() if ps != null else null
-			return gen == null or gen.places().is_empty() or _places_found() >= int(o["count"])
+			return gen == null or gen.atlas.places().is_empty() or _places_found() >= int(o["count"])
 		"settlers":
 			var home := SettlerSystem.find(get_tree())
 			return home == null or home.people.size() >= int(o["count"])
@@ -237,7 +237,7 @@ func _already_done(o: Dictionary) -> bool:
 		"sea_places":  # 앞바다 볼거리가 없는 예전 월드에서는 건너뛴다
 			var ps := PlaceSystem.find(get_tree())
 			var gen := ps.current_gen() if ps != null else null
-			return gen == null or not gen.places().any(PlaceSystem.is_at_sea) or ps.sea_found(gen) >= int(o["count"])
+			return gen == null or not gen.atlas.places().any(PlaceSystem.is_at_sea) or ps.sea_found(gen) >= int(o["count"])
 	return false
 
 

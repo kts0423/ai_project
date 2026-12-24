@@ -120,7 +120,7 @@ func open_ground(r: float, near: Vector3, from_m := 14.0, to_m := 80.0) -> Vecto
 			for n: Node3D in get_tree().get_nodes_in_group("no_build"):
 				if Vector2(n.global_position.x - c.x, n.global_position.z - c.z).length() < r + 5.0:
 					bad += 100.0
-			if g.in_town(c.x, c.z) or not g.facility_at(c.x, c.z, 20.0).is_empty():
+			if g.atlas.in_town(c.x, c.z) or not g.atlas.facility_at(c.x, c.z, 20.0).is_empty():
 				bad += 100.0
 			var score := (hi - lo) * 1.0 + bad + m * 0.01
 			if score < low:
@@ -703,7 +703,7 @@ func _dock_spot(from: Vector3) -> Dictionary:
 				var s := a - e * 13.0
 				var far := a + e * 40.0
 				if g.water_depth(s.x, s.y) <= 0.0 and g.height(s.x, s.y) - g.water_level(a.x, a.y) < 1.2 and g.water_depth((s + e * 3.0).x, (s + e * 3.0).y) > 0.0 and g.water_depth(far.x, far.y) > 1.5 \
-						and g.places().all(func(f: Dictionary) -> bool: return s.distance_to(f["center"]) > 45.0) and g.facility_at(s.x, s.y, 20.0).is_empty():
+						and g.atlas.places().all(func(f: Dictionary) -> bool: return s.distance_to(f["center"]) > 45.0) and g.atlas.facility_at(s.x, s.y, 20.0).is_empty():
 					return {"stand": Vector3(s.x, g.height(s.x, s.y), s.y), "dir": Vector3(e.x, 0, e.y)}
 	return {}
 
@@ -771,7 +771,7 @@ func try_camp() -> void:
 	report("재료")
 	var ps := PlaceSystem.find(get_tree())
 	var goal := {}
-	for f: Dictionary in cm.gen.places():
+	for f: Dictionary in cm.gen.atlas.places():
 		var d := Vector2(base.x, base.z).distance_to(f["center"])
 		if d > 350.0 and d < 900.0 and f["def"]["where"] != "islet" and not PlaceSystem.is_at_sea(f) and ps.known.get(f["id"], 0) != PlaceSystem.FOUND and (goal.is_empty() or d < Vector2(base.x, base.z).distance_to(goal["center"])):
 			goal = f

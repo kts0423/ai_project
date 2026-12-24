@@ -83,7 +83,7 @@ func _site(want: float) -> Vector3:
 				hs.append(g.height(q.x, q.y))
 				wet = wet or g.water_depth(q.x, q.y) > 0.0
 			var s := absf(hs.max() - hs.min() - want)
-			if s < best_s and not wet and g.facility_at(p.x, p.y, 40.0).is_empty() and not g.in_town(p.x, p.y):
+			if s < best_s and not wet and g.atlas.facility_at(p.x, p.y, 40.0).is_empty() and not g.atlas.in_town(p.x, p.y):
 				best_s = s
 				best = Vector3(p.x, g.height(p.x, p.y), p.y)
 	print("[자리] %s 높이차 %.1fm에서 %.1f 벗어남" % [best.round(), want, best_s])

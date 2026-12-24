@@ -255,7 +255,7 @@ func _horse_over(i: int, a: float, b: float) -> bool:
 		await _frame()
 	if not done:
 		var q := h.global_position
-		print("  말 자리 %s 길 t=%.0f v=%.1f 물 %.2f 다리위=%s 벽=%s 탐=%s %s" % [q, cm.gen.roads.t_at(Vector2i(2, i), q.x, q.z), h.ride.v, HorseRide.depth_at(cm.gen, q), cm.gen.on_bridge(q), h.get_last_slide_collision().get_collider() if h.get_last_slide_collision() != null else null, player.seat.mount != null, h.ride.stamina])
+		print("  말 자리 %s 길 t=%.0f v=%.1f 물 %.2f 다리위=%s 벽=%s 탐=%s %s" % [q, cm.gen.roads.t_at(Vector2i(2, i), q.x, q.z), h.ride.v, HorseRide.depth_at(cm.gen, q), cm.gen.atlas.on_bridge(q), h.get_last_slide_collision().get_collider() if h.get_last_slide_collision() != null else null, player.seat.mount != null, h.ride.stamina])
 	player.seat.get_off()
 	h.deactivate()
 	return done

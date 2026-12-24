@@ -136,7 +136,7 @@ func _flat_spot(near: Vector2) -> Vector2:
 	for dx in range(-160, 161, 16):
 		for dz in range(-160, 161, 16):
 			var c := near + Vector2(dx, dz)
-			if not cm.gen.facility_at(c.x + 10, c.y + 15, 45.0).is_empty() or not cm.gen.place_at(c.x + 10, c.y + 15, 40.0).is_empty() or not cm.gen.station_at(c.x + 10, c.y + 15, 40.0).is_empty() or cm.gen.in_town(c.x + 10, c.y + 15):
+			if not cm.gen.atlas.facility_at(c.x + 10, c.y + 15, 45.0).is_empty() or not cm.gen.atlas.place_at(c.x + 10, c.y + 15, 40.0).is_empty() or not cm.gen.atlas.station_at(c.x + 10, c.y + 15, 40.0).is_empty() or cm.gen.atlas.in_town(c.x + 10, c.y + 15):
 				continue
 			var lo := INF
 			var hi := -INF
@@ -272,7 +272,7 @@ func _do_stay() -> void:
 
 ## 시설이나 볼거리 하나로 가서 잠시 서 있다가 돌아온다.
 func _do_trip() -> void:
-	var goals: Array = (cm.gen.facilities() + cm.gen.places()).map(func(f: Dictionary) -> Vector2: return f["center"])
+	var goals: Array = (cm.gen.atlas.facilities() + cm.gen.atlas.places()).map(func(f: Dictionary) -> Vector2: return f["center"])
 	goals = goals.filter(func(p: Vector2) -> bool: return p.distance_to(Vector2(base.x, base.z)) < reach)
 	var g: Vector2 = goals[rng.randi() % goals.size()]
 	await _move(g)

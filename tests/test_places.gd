@@ -43,7 +43,7 @@ func _open() -> void:
 
 
 func _kind(kind: String) -> Dictionary:
-	for f: Dictionary in cm.gen.places():
+	for f: Dictionary in cm.gen.atlas.places():
 		if f["kind"] == kind:
 			return f
 	return {}
@@ -67,10 +67,10 @@ func test_places_fill_the_empty_land_without_touching_anything() -> void:
 		var tag := "시드 %d: " % s
 		var g := TerrainGen.new(cfg, {}, 12, s)
 		var old := TerrainGen.new(cfg, {}, 11, s)
-		assert_true(old.places().is_empty(), tag + "판 11 저장에는 없음")
-		assert_eq(g.facilities().size(), old.facilities().size(), tag + "큰 시설은 그대로")
-		assert_eq(g.all_towns().size(), old.all_towns().size(), tag + "마을은 그대로")
-		var list := g.places()
+		assert_true(old.atlas.places().is_empty(), tag + "판 11 저장에는 없음")
+		assert_eq(g.atlas.facilities().size(), old.atlas.facilities().size(), tag + "큰 시설은 그대로")
+		assert_eq(g.atlas.all_towns().size(), old.atlas.all_towns().size(), tag + "마을은 그대로")
+		var list := g.atlas.places()
 		var kinds := {}
 		var ids := {}
 		for f: Dictionary in list:
@@ -84,9 +84,9 @@ func test_places_fill_the_empty_land_without_touching_anything() -> void:
 			var own := FacilityGen.bounds(f, f["lhalf"])
 			for j in range(i + 1, list.size()):
 				assert_gt((f["center"] as Vector2).distance_to(list[j]["center"]), 209.0, tag + "볼거리끼리 떨어짐")
-			for o: Dictionary in g.facilities():
+			for o: Dictionary in g.atlas.facilities():
 				assert_false(own.intersects(o["reach_rect"]), tag + "%s와 %s가 안 겹침" % [f["id"], o["kind"]])
-			for t: Dictionary in g.all_towns():
+			for t: Dictionary in g.atlas.all_towns():
 				assert_false(own.intersects(t["bbox"]), tag + "%s가 마을과 안 겹침" % f["id"])
 			for lx: float in [-1.0, 0.0, 1.0]:
 				for lz: float in [-1.0, 0.0, 1.0]:
@@ -94,7 +94,7 @@ func test_places_fill_the_empty_land_without_touching_anything() -> void:
 					assert_almost(g.height(w.x, w.y), f["pad_h"], 0.12, tag + f["id"] + " 땅이 평평함")
 					assert_lt(g.water_depth(w.x, w.y), 0.01, tag + f["id"] + " 물이 없음")
 		var again := TerrainGen.new(cfg, {}, 12, s)
-		assert_eq(again.places().map(func(f: Dictionary) -> Vector2: return f["center"]), list.map(func(f: Dictionary) -> Vector2: return f["center"]), tag + "같은 시드면 같은 자리")
+		assert_eq(again.atlas.places().map(func(f: Dictionary) -> Vector2: return f["center"]), list.map(func(f: Dictionary) -> Vector2: return f["center"]), tag + "같은 시드면 같은 자리")
 
 
 ## 판 13: 포구·앞바다의 작은 섬·해상 시추대가 더해지고, 판 12의 자리는 그대로다.
@@ -106,7 +106,7 @@ func test_world_13_adds_places_at_sea() -> void:
 		assert_eq(m.islets.size(), int(cfg["island_sea"]["islets"]["count"]), tag + "작은 섬 수")
 		assert_true(TerrainGen.new(cfg, {}, 12, s).island.islets.is_empty(), tag + "판 12에는 없음")
 		var seen := {}
-		for f: Dictionary in g.places():
+		for f: Dictionary in g.atlas.places():
 			seen[f["kind"]] = seen.get(f["kind"], 0) + 1
 			var c: Vector2 = f["center"]
 			var out := Rect2(m.origin, Vector2.ONE * m.n * m.cell).grow(-150.0)
@@ -202,7 +202,7 @@ func test_barrels_stand_beside_roads_and_not_on_them() -> void:
 					for r: Array in g.island.roads.near(w.x, w.z):
 						d = minf(d, r[1])
 					assert_true(d > g.roads.half_width + 0.6 and d < g.roads.half_width + 4.0, "드럼통은 길가에 %.1f" % d)
-					assert_true(g.facility_at(w.x, w.z).is_empty(), "시설 밖")
+					assert_true(g.atlas.facility_at(w.x, w.z).is_empty(), "시설 밖")
 	assert_gt(n, 60, "드럼통 수")
 
 
@@ -229,7 +229,7 @@ func test_visiting_a_place_records_it_on_the_map() -> void:
 	assert_eq(marks[0]["pos"], f["center"])
 	for e: Dictionary in places.tally(cm.gen):
 		assert_eq(e["found"], 1 if e["kind"] == "camp" else 0, e["kind"])
-	assert_true(MapScreen.places_text(places.tally(cm.gen)).contains("1/%d" % cm.gen.places().size()))
+	assert_true(MapScreen.places_text(places.tally(cm.gen)).contains("1/%d" % cm.gen.atlas.places().size()))
 	assert_eq(cm.gen.area_name(f["center"].x, f["center"].y), L.t(f["name"]), "지역 이름")
 
 
@@ -250,7 +250,7 @@ func test_lookout_reveals_places_around_and_compass_points_at_them() -> void:
 	var reach: float = f["def"]["lookout"]
 	var want := 0
 	var here := Vector2(scope.global_position.x, scope.global_position.z)
-	for o: Dictionary in cm.gen.places():
+	for o: Dictionary in cm.gen.atlas.places():
 		if (o["center"] as Vector2).distance_to(here) <= reach and o["id"] != f["id"]:
 			want += 1
 	places.known[f["id"]] = PlaceSystem.FOUND
@@ -356,7 +356,7 @@ func test_objective_counts_found_places() -> void:
 	assert_false(o.is_empty(), "목표가 있음")
 	var step := player.objectives.step
 	assert_true(player.objectives.display_text().contains("0/3"))
-	var list := cm.gen.places()
+	var list := cm.gen.atlas.places()
 	for i in 3:
 		assert_eq(player.objectives.step, step)
 		places._discover(cm.gen, list[i])

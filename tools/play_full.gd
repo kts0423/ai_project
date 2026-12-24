@@ -207,7 +207,7 @@ func _care() -> void:
 
 
 func _in_facility() -> bool:
-	return not cm.gen.facility_at(p.global_position.x, p.global_position.z, 30.0).is_empty()
+	return not cm.gen.atlas.facility_at(p.global_position.x, p.global_position.z, 30.0).is_empty()
 
 
 func _drop_junk() -> void:
@@ -228,7 +228,7 @@ func panel_do(kind: String, item: String) -> bool:
 func drink() -> void:
 	var here := Vector2(p.global_position.x, p.global_position.z)
 	var town := {}
-	for t: Dictionary in cm.gen.all_towns():
+	for t: Dictionary in cm.gen.atlas.all_towns():
 		var w: Dictionary = t.get("pump", {})
 		if not w.is_empty() and (town.is_empty() or here.distance_to(w["pos"]) < here.distance_to(town["pos"])):
 			town = w
@@ -427,7 +427,7 @@ func _find_part(item: String, n: int) -> void:
 			return
 		if p.stats.dead:
 			await _care()
-		var list: Array = cm.gen.facilities().filter(func(f: Dictionary) -> bool: return f["kind"] in PARTS_AT and int(_tried.get(f["id"], 0)) < 2)
+		var list: Array = cm.gen.atlas.facilities().filter(func(f: Dictionary) -> bool: return f["kind"] in PARTS_AT and int(_tried.get(f["id"], 0)) < 2)
 		list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return flat(Vector3(a["center"].x, 0, a["center"].y)) < flat(Vector3(b["center"].x, 0, b["center"].y)))
 		if list.is_empty() or k > 2 or _gun(5.0) == "" and int(_tried.get("buy%d" % WorldTime.day, 0)) == 0:  # 쏠 것이 없으면 사는 쪽이 먼저
 			_tried["buy%d" % WorldTime.day] = 1
@@ -567,7 +567,7 @@ func do_places() -> void:
 	var ps := PlaceSystem.find(get_tree())
 	var here := Vector2(p.global_position.x, p.global_position.z)
 	var best := {}
-	for f: Dictionary in cm.gen.places():
+	for f: Dictionary in cm.gen.atlas.places():
 		if skip.has(f["id"]) or ps.known.get(f["id"], 0) == PlaceSystem.FOUND or PlaceSystem.is_at_sea(f) or f["def"]["where"] == "islet":
 			continue
 		if best.is_empty() or here.distance_to(f["center"]) < here.distance_to(best["center"]):
@@ -733,7 +733,7 @@ func do_outpost() -> void:
 		return
 	await need({"wood": 18, "cloth": 7})
 	var goal := {}
-	for f: Dictionary in cm.gen.places():
+	for f: Dictionary in cm.gen.atlas.places():
 		var d := Vector2(base.x, base.z).distance_to(f["center"])
 		if d > 300.0 and not PlaceSystem.is_at_sea(f) and (goal.is_empty() or d < Vector2(base.x, base.z).distance_to(goal["center"])):
 			goal = f
@@ -774,7 +774,7 @@ func do_cave() -> void:
 	if has("stone_pickaxe") == 0:
 		await need({"wood": 5, "stone": 5})
 		await craft("stone_pickaxe")
-	var list: Array = cm.gen.caves().duplicate()
+	var list: Array = cm.gen.atlas.caves().duplicate()
 	list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return flat(Vector3(a["center"].x, 0, a["center"].y)) < flat(Vector3(b["center"].x, 0, b["center"].y)))
 	for f: Dictionary in list.slice(0, 3):
 		var xf: Transform3D = f["xform"]

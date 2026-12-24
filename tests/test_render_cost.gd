@@ -51,7 +51,7 @@ func test_far_land_sectors_cover_the_island_once() -> void:
 func test_shared_ground_is_the_same_surface() -> void:
 	var gen := _gen()
 	for c: Vector2i in [Vector2i(0, 0), Vector2i(6, -4)]:
-		var d := gen.build_chunk(c.x, c.y)
+		var d := ChunkBuilder.build_chunk(gen, c.x, c.y)
 		var s: Dictionary = d["shared"]
 		var idx := TerrainChunk._grid_index(s["n"])
 		var verts: PackedVector3Array = d["verts"]
@@ -70,12 +70,12 @@ func test_shared_ground_is_the_same_surface() -> void:
 func test_ground_with_a_basement_keeps_its_shadow() -> void:
 	var gen := _gen()
 	var found := false
-	for f: Dictionary in gen.facilities():
+	for f: Dictionary in gen.atlas.facilities():
 		if (f["under"] as Dictionary).is_empty():
 			continue
 		var hole: Rect2 = f["under"]["holes"][0]
 		var c := gen.chunk_of_xz(FacilityGen.to_world(f, hole.get_center()))
-		var d := gen.build_chunk(c.x, c.y)
+		var d := ChunkBuilder.build_chunk(gen, c.x, c.y)
 		assert_true((d["shared"] as Dictionary).is_empty(), "구멍 난 땅은 잘라 낸 삼각형 그대로")
 		assert_true(is_inf(float(d["steepest"])), "지하로 햇빛이 새지 않게 늘 그림자를 던짐")
 		found = true

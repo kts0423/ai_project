@@ -33,7 +33,7 @@ func _ready() -> void:
 	add_child(free_cam)
 	var g := cm.gen
 	var rn := g.roads
-	var town := g.first_town()
+	var town := g.atlas.first_town()
 	var road: Vector2i = town["road"]
 	await _settle()
 	# 1) 시작 지점에서 도로 쪽(집 뒤)
@@ -122,7 +122,7 @@ func _side(rn: RoadNet, road: Vector2i, t: float, d: float) -> Vector3:
 
 func _find_lot(type: String) -> Dictionary:
 	var g := cm.gen
-	for t in g.all_towns():
+	for t in g.atlas.all_towns():
 		for lot: Dictionary in t["lots"]:
 			if lot["type"] == type:
 				return lot

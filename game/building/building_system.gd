@@ -163,7 +163,7 @@ func _water_top(at: Vector3) -> float:
 ## 군사시설 같은 큰 시설의 담장 안과 지하철역 입구에는 짓지 못한다(주둔 좀비·전리품 자리).
 func _in_facility(at: Vector3) -> bool:
 	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager if is_inside_tree() else null
-	return cm != null and cm.gen != null and (not cm.gen.facility_at(at.x, at.z, 3.0).is_empty() or not cm.gen.station_at(at.x, at.z, 2.0).is_empty() or cm.gen.in_metro(at) or not cm.gen.cave_at(at).is_empty())
+	return cm != null and cm.gen != null and (not cm.gen.atlas.facility_at(at.x, at.z, 3.0).is_empty() or not cm.gen.atlas.station_at(at.x, at.z, 2.0).is_empty() or cm.gen.atlas.in_metro(at) or not cm.gen.atlas.cave_at(at).is_empty())
 
 
 ## 기계 자리. 놓을 수 없으면 까닭을 돌려준다.

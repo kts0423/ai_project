@@ -12,8 +12,8 @@ func test_deterministic_height_and_objects() -> void:
 	var b := TerrainGen.new(cfg)
 	for p in [Vector2(123.4, -55.0), Vector2(-300, 410), Vector2(1000, 1000)]:
 		assert_eq(a.height(p.x, p.y), b.height(p.x, p.y))
-	var da := a.build_chunk(3, -2)
-	var db := b.build_chunk(3, -2)
+	var da := ChunkBuilder.build_chunk(a, 3, -2)
+	var db := ChunkBuilder.build_chunk(b, 3, -2)
 	assert_eq(da["objects"], db["objects"], "같은 시드 = 같은 배치")
 	assert_eq(da["verts"], db["verts"])
 
@@ -43,7 +43,7 @@ func test_terrain_has_relief_and_biomes() -> void:
 
 func test_chunk_mesh_matches_height_and_faces_up() -> void:
 	var g := TerrainGen.new(cfg)
-	var d := g.build_chunk(2, 1)
+	var d := ChunkBuilder.build_chunk(g, 2, 1)
 	var verts: PackedVector3Array = d["verts"]
 	var normals: PackedVector3Array = d["normals"]
 	assert_eq(verts.size(), g.resolution * g.resolution * 6)
@@ -63,7 +63,7 @@ func test_objects_inside_chunk_and_on_ground() -> void:
 	var g := TerrainGen.new(cfg)
 	var total := 0
 	for c in [Vector2i(3, 0), Vector2i(-4, 2), Vector2i(1, -5)]:
-		var d := g.build_chunk(c.x, c.y)
+		var d := ChunkBuilder.build_chunk(g, c.x, c.y)
 		var o0 := g.chunk_origin(c.x, c.y)
 		for o: Dictionary in d["objects"]:
 			total += 1
@@ -87,7 +87,7 @@ func test_chunk_build_time() -> void:
 	var g := TerrainGen.new(cfg)
 	var t0 := Time.get_ticks_usec()
 	for i in 4:
-		g.build_chunk(i + 7, 3)
+		ChunkBuilder.build_chunk(g, i + 7, 3)
 	var ms := (Time.get_ticks_usec() - t0) / 4000.0
 	print("    [성능] 청크 1개 생성(GDScript, 클라우드 CPU 1코어): %.1fms" % ms)
 	assert_lt(ms, 2000.0)
@@ -135,7 +135,7 @@ func test_harvest_state_survives_unload_and_save() -> void:
 	var found := false
 	for x in range(-6, 7):
 		for z in range(-6, 7):
-			var d := cm.gen.build_chunk(x, z)
+			var d := ChunkBuilder.build_chunk(cm.gen, x, z)
 			for o: Dictionary in d["objects"]:
 				if o["kind"] == "tree":
 					target = Vector2i(x, z)
@@ -219,7 +219,7 @@ func test_nav_bake_time() -> void:
 	var g := TerrainGen.new(cfg)
 	var cm := ChunkManager.new()
 	add_child(cm)
-	var d := g.build_chunk(5, -5)
+	var d := ChunkBuilder.build_chunk(g, 5, -5)
 	var t0 := Time.get_ticks_usec()
 	var nm := TerrainChunk.bake_nav(d, cm._nav_template, g.chunk_size)
 	var ms := (Time.get_ticks_usec() - t0) / 1000.0

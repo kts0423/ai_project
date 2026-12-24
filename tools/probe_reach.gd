@@ -36,10 +36,10 @@ func _ready() -> void:
 	add_child(cm)
 	for sd in seeds:
 		cm.rebuild_world(world, int(sd))
-		for f: Dictionary in cm.gen.places() if kind.begins_with("places") else []:
+		for f: Dictionary in cm.gen.atlas.places() if kind.begins_with("places") else []:
 			if kind == "places" or kind == "places:" + f["kind"]:
 				await _check(cm, f, "판 %d 시드 %s %s" % [world, sd, f["id"]])
-		for f: Dictionary in cm.gen.facilities():
+		for f: Dictionary in cm.gen.atlas.facilities():
 			if kind == "" or f["kind"] == kind:
 				await _check(cm, f, "판 %d 시드 %s %s" % [world, sd, f["kind"]])
 	get_tree().quit()

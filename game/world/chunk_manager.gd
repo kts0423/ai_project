@@ -111,7 +111,7 @@ func _worker_loop() -> void:
 			continue
 		if not has_job:
 			continue
-		var data := g.build_chunk(c.x, c.y)
+		var data := ChunkBuilder.build_chunk(g, c.x, c.y)
 		# 길찾기 원본(지형·자원·건물 등)도 여기서 만들어 메인 스레드 일을 줄인다(건축물은 완성 때 더함)
 		if split_finish:
 			data["nav_src"] = TerrainChunk.nav_source_base(data)
@@ -146,7 +146,7 @@ func load_around_now(pos: Vector3, radius: int = 1) -> void:
 		for dx in range(-radius, radius + 1):
 			var c := center + Vector2i(dx, dz)
 			if not chunks.has(c):
-				_instantiate(gen.build_chunk(c.x, c.y))
+				_instantiate(ChunkBuilder.build_chunk(gen, c.x, c.y))
 			else:
 				(chunks[c] as TerrainChunk).build_ground_collision()
 				(chunks[c] as TerrainChunk).start_nav_bake()

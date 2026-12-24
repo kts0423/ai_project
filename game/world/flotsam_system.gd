@@ -41,7 +41,7 @@ static func spot(g: TerrainGen, cell: Vector2i, when: int) -> Vector2:
 	if rng.randf() > CHANCE:
 		return Vector2.INF
 	var at := (Vector2(cell) + Vector2(rng.randf_range(0.15, 0.85), rng.randf_range(0.15, 0.85))) * CELL
-	if g.island.river_surface(at.x, at.y) > -INF or g.water_depth(at.x, at.y) < MIN_DEPTH or not g.place_at(at.x, at.y, 4.0).is_empty():
+	if g.island.river_surface(at.x, at.y) > -INF or g.water_depth(at.x, at.y) < MIN_DEPTH or not g.atlas.place_at(at.x, at.y, 4.0).is_empty():
 		return Vector2.INF
 	var edge := Rect2(g.island.origin, Vector2.ONE * g.island.n * g.island.cell).grow(-150.0)
 	return at if edge.has_point(at) else Vector2.INF

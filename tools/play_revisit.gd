@@ -77,7 +77,7 @@ func _look(at: Vector3) -> void:
 
 
 func _f(kind: String) -> Dictionary:
-	for f: Dictionary in cm.gen.facilities():
+	for f: Dictionary in cm.gen.atlas.facilities():
 		if f["kind"] == kind:
 			return f
 	return {}
@@ -141,7 +141,7 @@ func _swarm() -> void:
 
 
 func _vault() -> void:
-	for f: Dictionary in cm.gen.facilities():
+	for f: Dictionary in cm.gen.atlas.facilities():
 		for b: Dictionary in f["def"]["buildings"]:
 			if not SecureShapes.TIERS.has(b["type"]):
 				continue

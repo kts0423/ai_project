@@ -27,7 +27,7 @@ func _ready() -> void:
 func _pick_places(_list: Array) -> Array:
 	var n := {}
 	var out: Array = []
-	for f: Dictionary in cm.gen.caves():
+	for f: Dictionary in cm.gen.atlas.caves():
 		if cave_kind in ["", f["kind"]] and int(n.get(f["kind"], 0)) < each:
 			n[f["kind"]] = int(n.get(f["kind"], 0)) + 1
 			out.append(f)

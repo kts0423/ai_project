@@ -15,7 +15,7 @@ var made: Array = []
 func test_every_town_has_a_clean_water_pump() -> void:
 	var g := TerrainGen.new(DataFiles.load_dict("res://data/world.json")["terrain"], DataFiles.load_dict("res://data/buildings.json"), TerrainGen.LATEST_WORLD, 42)
 	var n := 0
-	for t: Dictionary in g.all_towns():
+	for t: Dictionary in g.atlas.all_towns():
 		if not t["lots"].any(func(l: Dictionary) -> bool: return l["type"] != "yard"):
 			continue
 		var w: Dictionary = t["pump"]
@@ -141,7 +141,7 @@ func test_models_keep_one_pistol_and_have_actions() -> void:
 
 
 func test_first_town_always_has_survivor_on_front_yard() -> void:
-	var town := g.town(X0, 0)
+	var town := g.atlas.town(X0, 0)
 	assert_false(town.is_empty(), "첫 마을")
 	var s: Dictionary = town.get("survivor", {})
 	assert_false(s.is_empty(), "첫 마을에는 언제나 생존자")
@@ -167,7 +167,7 @@ func test_first_town_always_has_survivor_on_front_yard() -> void:
 	assert_gt(rn.distance(X0, sp.x, sp.y), rn.half_width + rn.shoulder, "도로·길가 밖")
 	var face: Vector2 = s["face"]
 	assert_gt(face.normalized().dot((rn.point(X0, float(lot["t"])) - sp).normalized()), 0.95, "도로 쪽을 봄")
-	var again := TerrainGen.new(cfg, {}, 2).town(X0, 0)
+	var again := TerrainGen.new(cfg, {}, 2).atlas.town(X0, 0)
 	assert_eq(again["survivor"], s, "같은 월드 = 같은 자리")
 
 
@@ -180,11 +180,11 @@ func test_survivor_chance_and_town_layout_unchanged() -> void:
 	for axis in 2:
 		for k in range(-8, 9):
 			for cell in range(-8, 9):
-				var t := g.town(Vector2i(axis, k), cell)
+				var t := g.atlas.town(Vector2i(axis, k), cell)
 				if t.is_empty():
 					continue
 				towns += 1
-				var t_off := g_off.town(Vector2i(axis, k), cell)
+				var t_off := g_off.atlas.town(Vector2i(axis, k), cell)
 				assert_eq(t["lots"], t_off["lots"], "생존자 때문에 필지가 바뀌지 않음 " + str(t["id"]))
 				assert_eq(t["props"], t_off["props"], "소품 그대로 " + str(t["id"]))
 				assert_eq(t["vehicles"], t_off["vehicles"], "차량 그대로 " + str(t["id"]))
@@ -202,21 +202,21 @@ func test_survivor_chance_and_town_layout_unchanged() -> void:
 	var cfg_zero := cfg.duplicate(true)
 	cfg_zero["roads"]["town"]["survivor"]["chance"] = 0.0
 	var g_zero := TerrainGen.new(cfg_zero, {}, 2)
-	assert_false(g_zero.town(X0, 0)["survivor"].is_empty(), "첫 마을은 언제나")
+	assert_false(g_zero.atlas.town(X0, 0)["survivor"].is_empty(), "첫 마을은 언제나")
 	var others := 0
 	for k in range(-3, 4):
 		for cell in range(-3, 4):
-			var t := g_zero.town(Vector2i(1, k), cell)
+			var t := g_zero.atlas.town(Vector2i(1, k), cell)
 			if not t.is_empty() and not t["survivor"].is_empty():
 				others += 1
 	assert_eq(others, 0, "확률 0이면 다른 마을엔 없음")
 
 
 func test_chunk_data_carries_survivor_in_owning_chunk() -> void:
-	var s: Dictionary = g.town(X0, 0)["survivor"]
+	var s: Dictionary = g.atlas.town(X0, 0)["survivor"]
 	var sp: Vector2 = s["pos"]
 	var c := g.chunk_of(Vector3(sp.x, 0, sp.y))
-	var data := g.build_chunk(c.x, c.y)
+	var data := ChunkBuilder.build_chunk(g, c.x, c.y)
 	var list: Array = data["survivors"]
 	assert_eq(list.size(), 1, "생존자가 선 청크")
 	var o := g.chunk_origin(c.x, c.y)
@@ -237,9 +237,9 @@ func test_chunk_data_carries_survivor_in_owning_chunk() -> void:
 		if Geometry2D.is_point_in_polygon(Vector2(p.x, p.z), pts) and float(ob["elevation"]) <= p.y and float(ob["elevation"]) + float(ob["height"]) >= p.y + 1.5:
 			covered = true
 	assert_true(covered, "길찾기 장애물")
-	var next := g.build_chunk(c.x + 1, c.y)
+	var next := ChunkBuilder.build_chunk(g, c.x + 1, c.y)
 	assert_true((next["survivors"] as Array).is_empty(), "옆 청크에는 없음(한 번만 세움)")
-	var old := TerrainGen.new(cfg, {}, 1).build_chunk(c.x, c.y)
+	var old := ChunkBuilder.build_chunk(TerrainGen.new(cfg, {}, 1), c.x, c.y)
 	assert_true((old["survivors"] as Array).is_empty(), "도로 없는 예전 월드(판 1)에는 없음")
 
 
@@ -434,7 +434,7 @@ func test_open_world_survivor_state_survives_reload_and_save() -> void:
 	var cm: ChunkManager = world.get_node("ChunkManager")
 	var wp: Player = world.get_node("Player")
 	wp.use_device_input = false
-	var info: Dictionary = cm.gen.first_town()["survivor"]
+	var info: Dictionary = cm.gen.atlas.first_town()["survivor"]
 	var sp: Vector2 = info["pos"]
 	var at := Vector3(sp.x, cm.gen.height(sp.x, sp.y), sp.y)
 	cm.load_around_now(at, 1)

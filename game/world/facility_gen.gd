@@ -112,9 +112,9 @@ static func _ground_range(g: TerrainGen, spot: Dictionary, half: Vector2, h: flo
 static func _is_clear(g: TerrainGen, spot: Dictionary, half: Vector2, pc: Dictionary, others: Array, apart: float) -> bool:
 	var rn := g.roads
 	var box := bounds(spot, half)
-	if g._river_near(box.grow(6.0)):
+	if g.atlas.river_near(box.grow(6.0)):
 		return false
-	for t: Dictionary in g.all_towns():
+	for t: Dictionary in g.atlas.all_towns():
 		if (t["bbox"] as Rect2).grow(float(pc["town_gap"])).intersects(box):
 			return false
 	for o: Dictionary in others:
@@ -274,7 +274,7 @@ static func chunk_parts(g: TerrainGen, cx: int, cz: int) -> Dictionary:
 	var o := g.chunk_origin(cx, cz)
 	var rect := Rect2(o.x, o.z, g.chunk_size, g.chunk_size)
 	var me := Vector2i(cx, cz)
-	for f: Dictionary in g.built_sites_near(rect) + g.caves().filter(func(c: Dictionary) -> bool: return not (c["reach_rect"] as Rect2).intersects(rect)):
+	for f: Dictionary in g.atlas.built_sites_near(rect) + g.atlas.caves().filter(func(c: Dictionary) -> bool: return not (c["reach_rect"] as Rect2).intersects(rect)):
 		var to_chunk := Transform3D(Basis(), -o) * (f["xform"] as Transform3D)
 		var i := 0
 		for b: Dictionary in f["def"]["buildings"]:
@@ -366,7 +366,7 @@ static func stand_y(b: Dictionary) -> float:
 ## 멀리서도 보이는 높은 건물("far": true)들 [{chunk, data, xform(월드)}]. 청크가 내려가 있을 때 먼 풍경이 대신 그린다.
 static func landmarks(g: TerrainGen) -> Array:
 	var out := []
-	for f: Dictionary in g.facilities() + g.places():
+	for f: Dictionary in g.atlas.facilities() + g.atlas.places():
 		var i := 0
 		for b: Dictionary in f["def"]["buildings"]:
 			i += 1

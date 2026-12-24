@@ -59,13 +59,13 @@ func _ready() -> void:
 		await _physics(25)
 		Engine.time_scale = 0.05
 		var r := player.arms.try_shoot()
-		player.arms.muzzle_light_left = 1e9  # 캡처: 불꽃을 찍을 때까지 켜 둔다(소프트웨어 렌더러는 프레임이 길어 0.06초가 금방 지남)
+		player.arms._muzzle_light_left = 1e9  # 캡처: 불꽃을 찍을 때까지 켜 둔다(소프트웨어 렌더러는 프레임이 길어 0.06초가 금방 지남)
 		print("SHOT ", id, " ", r)
 		await _frames(2)
 		var mp := player.arms.get_muzzle_position()
 		print("FLASH ", player.arms.is_muzzle_flash_visible(), " muzzle=", mp, " screen=", player.camera.unproject_position(mp), " behind=", player.camera.is_position_behind(mp), " fx=", Fx.burst_count.get("muzzle", 0))
 		await _shot("wq_fire_%s" % id)
-		player.arms.muzzle_light_left = 0.01
+		player.arms._muzzle_light_left = 0.01
 		Engine.time_scale = 1.0
 		await _physics(30)
 	await _shot("wq_hud")

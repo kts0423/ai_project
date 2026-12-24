@@ -54,7 +54,7 @@ func test_site_names() -> void:
 
 func test_every_site_box_is_known() -> void:
 	var g := TerrainGen.new(DataFiles.load_dict("res://data/world.json")["terrain"], {}, TerrainGen.LATEST_WORLD, 7)
-	for f: Dictionary in g.facilities() + g.places():
+	for f: Dictionary in g.atlas.facilities() + g.atlas.places():
 		var i := 0
 		for b: Dictionary in f["def"]["buildings"]:
 			for c: Dictionary in FacilityShapes.build(b["type"], 1, "%s_b%d_" % [f["id"], i], Transform3D())["containers"]:
@@ -242,7 +242,7 @@ func test_event_picks_far_facility() -> void:
 		assert_true(ev.begin(g, Vector3.ZERO))
 		kinds[ev.now["kind"]] = true
 		assert_gt(Vector2(ev.at().x, ev.at().z).length(), 100.0)
-		var f := g.facility_at(ev.at().x, ev.at().z)
+		var f := g.atlas.facility_at(ev.at().x, ev.at().z)
 		assert_eq(f.get("id", ""), ev.now["facility"])
 		var s: Dictionary = ev.extra_sites()[0]
 		assert_eq(ScientistSystem.make_post(s, 0)["pos"].y if not (s["def"]["guards"] as Array).is_empty() else float(f["pad_h"]), float(f["pad_h"]))

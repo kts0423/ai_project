@@ -365,7 +365,7 @@ func _shore(g: TerrainGen) -> Dictionary:
 			r -= 1.0
 		var p := c + dir * r
 		var d := g.water_depth(p.x + dir.x * 14.0, p.y + dir.y * 14.0)
-		if d > 1.6 and d < 6.0 and g.places().all(func(f: Dictionary) -> bool: return p.distance_to(f["center"]) > 80.0):
+		if d > 1.6 and d < 6.0 and g.atlas.places().all(func(f: Dictionary) -> bool: return p.distance_to(f["center"]) > 80.0):
 			return {"at": p, "dir": dir}
 	return {}
 

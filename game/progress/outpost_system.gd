@@ -124,7 +124,7 @@ func update() -> void:
 		if int(scouted.get(f.piece_id, -1)) >= WorldTime.day:
 			continue
 		scouted[f.piece_id] = WorldTime.day
-		if places == null or gen == null or gen.places().is_empty():
+		if places == null or gen == null or gen.atlas.places().is_empty():
 			continue
 		var found := places.reveal_near(gen, f.global_position, float(MachineDB.get_def(FLAG)["outpost"]["scout"]))
 		if not found.is_empty():

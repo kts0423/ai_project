@@ -33,7 +33,7 @@ func _go(x: float, z: float, lift := 0.1, ring := 1) -> void:
 		player.use_device_input = false
 		cm = world.get_node("ChunkManager")
 		sys = FacilitySystem.find(get_tree())
-		f = cm.gen.facilities()[0]
+		f = cm.gen.atlas.facilities()[0]
 	var p := _at(x, z, lift)
 	cm.load_around_now(p, ring)
 	player.global_position = p
@@ -70,7 +70,7 @@ func test_every_seed_gets_a_flat_reachable_base() -> void:
 	for s: int in [20261217, 1, 3, 77, 4242]:
 		var g := TerrainGen.new(cfg, {}, 4, s)
 		var tag := "시드 %d: " % s
-		var list := g.facilities()
+		var list := g.atlas.facilities()
 		assert_eq(list.size(), 1, tag + "군사시설 하나")
 		if list.is_empty():
 			continue
@@ -79,8 +79,8 @@ func test_every_seed_gets_a_flat_reachable_base() -> void:
 		var half: Vector2 = b["lhalf"]
 		assert_gt(c.length(), 400.0, tag + "시작점에서 떨어져 있음")
 		assert_gt(b["pad_h"], g.island.sea + 1.0, tag + "물 위")
-		assert_eq(TerrainGen.new(cfg, {}, 4, s).facilities()[0]["center"], c, tag + "같은 시드 = 같은 자리")
-		for t: Dictionary in g.all_towns():
+		assert_eq(TerrainGen.new(cfg, {}, 4, s).atlas.facilities()[0]["center"], c, tag + "같은 시드 = 같은 자리")
+		for t: Dictionary in g.atlas.all_towns():
 			assert_false((t["bbox"] as Rect2).intersects(FacilityGen.bounds(b, half)), tag + "마을과 안 겹침")
 		for q: Vector2 in [Vector2.ZERO, half * 0.98, -half * 0.98, Vector2(half.x, -half.y) * 0.98, Vector2(-half.x, half.y) * 0.98]:
 			var w := FacilityGen.to_world(b, q)
@@ -104,12 +104,12 @@ func test_every_seed_gets_a_flat_reachable_base() -> void:
 func test_old_worlds_keep_their_ground() -> void:
 	var g4 := TerrainGen.new(cfg, {}, 4)
 	var g3 := TerrainGen.new(cfg, {}, 3)
-	assert_eq(g3.facilities().size(), 0)
-	assert_eq(TerrainGen.new(cfg, {}, 2).facilities().size(), 0)
-	var b: Dictionary = g4.facilities()[0]
+	assert_eq(g3.atlas.facilities().size(), 0)
+	assert_eq(TerrainGen.new(cfg, {}, 2).atlas.facilities().size(), 0)
+	var b: Dictionary = g4.atlas.facilities()[0]
 	var c: Vector2 = b["center"]
-	assert_true(g3.facility_at(c.x, c.y).is_empty())
-	assert_false(g4.facility_at(c.x, c.y).is_empty())
+	assert_true(g3.atlas.facility_at(c.x, c.y).is_empty())
+	assert_false(g4.atlas.facility_at(c.x, c.y).is_empty())
 	assert_eq(g4.area_name(c.x, c.y), "군사시설", "화면 위 지역 이름")
 	var reach: Rect2 = b["reach_rect"]
 	var changed := 0
@@ -123,13 +123,13 @@ func test_old_worlds_keep_their_ground() -> void:
 				changed += 1
 	assert_gt(changed, 3, "시설 자리는 평평하게 바뀜")
 	var o := g3.chunk_of_xz(c)
-	for part: Dictionary in g3.build_chunk(o.x, o.y).get("town_buildings", []):
+	for part: Dictionary in ChunkBuilder.build_chunk(g3, o.x, o.y).get("town_buildings", []):
 		assert_true(part.get("type") != "command", "판 3 청크에는 시설 건물이 없음")
 
 
 func test_layout_data_is_valid() -> void:
 	var g := TerrainGen.new(cfg)
-	var b: Dictionary = g.facilities()[0]
+	var b: Dictionary = g.atlas.facilities()[0]
 	var def: Dictionary = b["def"]
 	var half: Vector2 = b["lhalf"]
 	var kinds := {}
@@ -173,7 +173,7 @@ func test_layout_data_is_valid() -> void:
 ## 건물·차량·상자는 청크 경계와 상관없이 꼭 한 번씩만 놓인다.
 func test_chunks_split_the_base_without_duplicates() -> void:
 	var g := TerrainGen.new(cfg)
-	var b: Dictionary = g.facilities()[0]
+	var b: Dictionary = g.atlas.facilities()[0]
 	var r: Rect2 = b["reach_rect"]
 	var a := g.chunk_of_xz(r.position)
 	var z := g.chunk_of_xz(r.end)
@@ -422,7 +422,7 @@ func test_map_shows_the_base() -> void:
 	view.set_gen(g)
 	view.finish_now()
 	await process_frames(3)
-	assert_eq(view._facilities.size(), g.facilities().size())
+	assert_eq(view._facilities.size(), g.atlas.facilities().size())
 	assert_eq(str(view._facilities[0]["name"]), "군사시설")
 
 

@@ -294,7 +294,7 @@ func _ready() -> void:
 	cam.fov = 70.0
 	cam.far = 3600.0
 	add_child(cam)
-	for e: Dictionary in cm.gen.places() + cm.gen.facilities():
+	for e: Dictionary in cm.gen.atlas.places() + cm.gen.atlas.facilities():
 		if e["kind"] == kind:
 			f = e
 	if kind == "cargo_ship":
@@ -307,7 +307,7 @@ func _ready() -> void:
 		sys.t = f["t"]
 		sys._put()
 		if running:
-			for e: Dictionary in cm.gen.facilities():
+			for e: Dictionary in cm.gen.atlas.facilities():
 				var fs := FacilitySystem.find(get_tree())
 				if bool(fs.power_cfg(e).get("grid", false)):
 					fs.state_of(e["id"])["power"] = FacilitySystem.POWER_ON
@@ -327,7 +327,7 @@ func _ready() -> void:
 		EventBus.facility_power_changed.emit(f["id"], FacilitySystem.POWER_ON)
 	if kind == "places":  # 볼거리 전부(또는 --only에 적은 종류/보기)를 한 번에
 		for k: String in PLACE_VIEWS:
-			for e: Dictionary in cm.gen.places():
+			for e: Dictionary in cm.gen.atlas.places():
 				if e["kind"] == k:
 					f = e
 			if f.has("cave"):

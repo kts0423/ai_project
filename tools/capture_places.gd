@@ -35,7 +35,7 @@ func _ready() -> void:
 
 func _run() -> void:
 	var places := PlaceSystem.find(get_tree())
-	var f: Dictionary = cm.gen.places().filter(func(e: Dictionary) -> bool: return e["kind"] == "fire_tower")[2]
+	var f: Dictionary = cm.gen.atlas.places().filter(func(e: Dictionary) -> bool: return e["kind"] == "fire_tower")[2]
 	await _go(f["xform"] * Vector3(0, 0.2, 5.0))
 	await _wait(60)
 	var scope: Lookout = null

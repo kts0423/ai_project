@@ -287,7 +287,7 @@ func test_ore_placement_keeps_old_ids() -> void:
 	var by_biome := {}
 	for cx in range(-8, 8):
 		for cz in range(-8, 8):
-			var objs := gen._place_objects(cx, cz, gen.chunk_ctx(cx, cz))
+			var objs := ChunkBuilder.place_objects(gen, cx, cz, gen.chunk_ctx(cx, cz))
 			var seen_ore := false
 			for o: Dictionary in objs:
 				var ore: bool = o["kind"] in ["iron", "sulfur"]

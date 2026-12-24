@@ -159,11 +159,11 @@ static func _row(g: TerrainGen, road: Vector2i, t: float, lf: float, o: Vector3)
 	for a in ACROSS:
 		var p := c + nrm * (a * rn.half_width)
 		var y := g.road_height(p.x, p.y) + lf
-		var shade := 0.92 + g._detail_noise.get_noise_2d(p.x * 0.35, p.y * 0.35) * 0.18
+		var shade := 0.92 + g.detail_noise.get_noise_2d(p.x * 0.35, p.y * 0.35) * 0.18
 		if absf(a) > 0.99:
 			shade *= 0.86
 		var col := Color(0.34 * shade, 0.34 * shade, 0.35 * shade)
-		col = g.road_dust(p.x, p.y, col, absf(a))
+		col = GroundPaint.road_dust(g, p.x, p.y, col, absf(a))
 		row.append({"p": Vector3(p.x - o.x, y, p.y - o.z), "n": Vector3.UP, "c": col, "out": Vector3(nrm.x, 0.0, nrm.y)})
 	return row
 

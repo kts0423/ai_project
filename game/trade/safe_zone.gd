@@ -36,7 +36,7 @@ static func is_hostile(tree: SceneTree) -> bool:
 static func covers(gen: TerrainGen, p: Vector3) -> bool:
 	if gen == null:
 		return false
-	var f := gen.facility_at(p.x, p.z, GROW)
+	var f := gen.atlas.facility_at(p.x, p.z, GROW)
 	return not f.is_empty() and bool(f["def"].get("safe", false)) and p.y > float(f["pad_h"]) - 2.5
 
 

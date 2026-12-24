@@ -222,7 +222,7 @@ func _too_deep(dir: Vector3) -> bool:
 
 static func depth_at(g: TerrainGen, p: Vector3) -> float:
 	var level := g.water_level(p.x, p.z)
-	if level > -INF and g.on_bridge(p):
+	if level > -INF and g.atlas.on_bridge(p):
 		return 0.0
 	return maxf(level - minf(p.y, g.height(p.x, p.z)), 0.0) if level > -INF else 0.0
 

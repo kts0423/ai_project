@@ -26,7 +26,7 @@ func after_each() -> void:
 
 
 static func _plant(g: TerrainGen) -> Dictionary:
-	for e: Dictionary in g.facilities():
+	for e: Dictionary in g.atlas.facilities():
 		if e["kind"] == "power_plant":
 			return e
 	return {}
@@ -104,14 +104,14 @@ func test_every_seed_gets_a_plant_and_keeps_the_base() -> void:
 		assert_false(p.is_empty(), tag + "발전소가 있음")
 		if p.is_empty():
 			continue
-		assert_eq(g4.facilities().size(), 1, tag + "판 4에는 군사시설만")
-		var base: Dictionary = g4.facilities()[0]
-		assert_eq(g5.facilities()[0]["center"], base["center"], tag + "군사시설 자리는 그대로")
+		assert_eq(g4.atlas.facilities().size(), 1, tag + "판 4에는 군사시설만")
+		var base: Dictionary = g4.atlas.facilities()[0]
+		assert_eq(g5.atlas.facilities()[0]["center"], base["center"], tag + "군사시설 자리는 그대로")
 		assert_false((p["reach_rect"] as Rect2).intersects(base["reach_rect"]), tag + "두 시설이 안 겹침")
 		assert_gt(p["pad_h"], g5.island.sea + 1.0, tag + "물 위")
 		assert_gt((p["center"] as Vector2).length(), 400.0, tag + "시작점에서 떨어져 있음")
 		var half: Vector2 = p["lhalf"]
-		for t: Dictionary in g5.all_towns():
+		for t: Dictionary in g5.atlas.all_towns():
 			assert_false((t["bbox"] as Rect2).intersects(FacilityGen.bounds(p, half)), tag + "마을과 안 겹침")
 		for q: Vector2 in [Vector2.ZERO, half * 0.98, -half * 0.98, Vector2(half.x, -half.y) * 0.98]:
 			var w := FacilityGen.to_world(p, q)

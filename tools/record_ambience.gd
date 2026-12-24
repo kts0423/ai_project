@@ -43,9 +43,9 @@ func _ready() -> void:
 		AudioServer.add_bus_effect(AudioServer.get_bus_index(b), r)
 		_recs[b] = r
 	var g := cm.gen
-	var town: Dictionary = g.facilities().filter(func(f: Dictionary) -> bool: return f["kind"] == "city")[0]
-	var lab: Dictionary = g.facilities().filter(func(f: Dictionary) -> bool: return f["kind"] == "research_lab")[0]
-	var cave: Dictionary = g.caves().filter(func(f: Dictionary) -> bool: return f["kind"] == "cave_deep")[0]
+	var town: Dictionary = g.atlas.facilities().filter(func(f: Dictionary) -> bool: return f["kind"] == "city")[0]
+	var lab: Dictionary = g.atlas.facilities().filter(func(f: Dictionary) -> bool: return f["kind"] == "research_lab")[0]
+	var cave: Dictionary = g.atlas.caves().filter(func(f: Dictionary) -> bool: return f["kind"] == "cave_deep")[0]
 	var room: Vector3 = (cave["xform"] as Transform3D) * ((cave["cave"]["rooms"][-1] as Dictionary)["at"] as Vector3)
 	var under: Dictionary = lab["def"]["underground"]["levels"][0]
 	var hall := Underground.to_rect(under["rooms"][0]["rect"]).get_center()
@@ -84,7 +84,7 @@ func _find(ok: Callable, step := 40.0) -> Vector3:
 			var a := TAU * k / 24.0
 			var x := cos(a) * r * step
 			var z := sin(a) * r * step
-			if absf(x) < 2600.0 and absf(z) < 2600.0 and cm.gen.facility_at(x, z, 60.0).is_empty() and not cm.gen.in_town(x, z) and ok.call(x, z):
+			if absf(x) < 2600.0 and absf(z) < 2600.0 and cm.gen.atlas.facility_at(x, z, 60.0).is_empty() and not cm.gen.atlas.in_town(x, z) and ok.call(x, z):
 				return Vector3(x, cm.gen.height(x, z) + 0.3, z)
 	push_error("자리를 못 찾음")
 	return Vector3.ZERO

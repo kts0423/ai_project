@@ -104,7 +104,7 @@ static func read(pl: Node) -> Dictionary:
 	if g == null:
 		return c
 	var at := p.global_position
-	var space := g.basement_at(at)
+	var space := g.atlas.basement_at(at)
 	if not space.is_empty():
 		c["where"] = "cave" if space.has("cave") else ("tunnel" if space.has("metro") or (space["facility"] as Dictionary).has("metro") else "lab")
 		c["mine"] = space.has("cave") and bool(space["facility"]["def"]["cave"].get("timber", false))
@@ -112,10 +112,10 @@ static func read(pl: Node) -> Dictionary:
 	c["biome"] = g.biome(at.x, at.z)
 	if g.island != null:
 		c["sea"] = clampf((-g.island.inland(at.x, at.z) - 15.0) / 60.0, 0.0, 1.0)
-	var f := g.facility_at(at.x, at.z)
+	var f := g.atlas.facility_at(at.x, at.z)
 	if not f.is_empty():
 		c["ruin"] = 0.0 if bool(f["def"].get("safe", false)) else 1.0
-	elif g.in_town(at.x, at.z):
+	elif g.atlas.in_town(at.x, at.z):
 		c["ruin"] = 0.6
 	return c
 

@@ -51,7 +51,7 @@ static func to_rect(a: Array) -> Rect2:
 ## 지하철 터널은 facility가 빈 채로 {metro, t}가 더 있다(MetroMap.space_at). 다른 종류의 지하를 더하려면 여기서 같은 형식으로 돌려주면
 ## 물·구조·온도·빛·소리가 모두 따라온다.
 static func at(g: TerrainGen, p: Vector3, grow := 0.5) -> Dictionary:
-	var m := g.metro()
+	var m := g.atlas.metro()
 	if m != null:
 		var tunnel := m.space_at(p, grow)
 		if not tunnel.is_empty():
@@ -59,7 +59,7 @@ static func at(g: TerrainGen, p: Vector3, grow := 0.5) -> Dictionary:
 	var cave := CaveGen.space_at(g, p, grow)
 	if not cave.is_empty():
 		return cave
-	for f: Dictionary in g.facilities() + g.metro_stations():
+	for f: Dictionary in g.atlas.facilities() + g.atlas.metro_stations():
 		var u: Dictionary = f["under"]
 		if u.is_empty() or p.y > float(f["pad_h"]) - BELOW or p.y < float(f["pad_h"]) + float(u["low"]) - 3.0:
 			continue

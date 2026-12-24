@@ -55,8 +55,8 @@ func _ready() -> void:
 	cm.spread_free = spread
 	get_tree().physics_frame.connect(func() -> void: player.stats.health = 100.0)
 	if through_facility:
-		var f: Dictionary = cm.gen.facilities()[2 if OS.get_cmdline_user_args().has("--lab") else (1 if OS.get_cmdline_user_args().has("--plant") else 0)]
-		for e: Dictionary in cm.gen.facilities():
+		var f: Dictionary = cm.gen.atlas.facilities()[2 if OS.get_cmdline_user_args().has("--lab") else (1 if OS.get_cmdline_user_args().has("--plant") else 0)]
+		for e: Dictionary in cm.gen.atlas.facilities():
 			if OS.get_cmdline_user_args().has("--kind=" + str(e["kind"])):
 				f = e
 		path = [Vector2(0, 210), Vector2(0, 60), Vector2(0, -60), Vector2(0, -210)].map(func(p: Vector2) -> Vector2: return FacilityGen.to_world(f, p))

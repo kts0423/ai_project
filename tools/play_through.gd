@@ -1224,7 +1224,7 @@ func do_places() -> void:
 	var ps := PlaceSystem.find(get_tree())
 	var here := Vector2(p.global_position.x, p.global_position.z)
 	var best := {}
-	for f: Dictionary in cm.gen.places():
+	for f: Dictionary in cm.gen.atlas.places():
 		if skip.has(f["id"]) or ps.known.get(f["id"], 0) == PlaceSystem.FOUND:
 			continue
 		if best.is_empty() or here.distance_to(f["center"]) < here.distance_to(best["center"]):

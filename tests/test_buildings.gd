@@ -23,7 +23,7 @@ func _player(pos: Vector3) -> Player:
 func _start_chunk() -> Dictionary:
 	var cm := ChunkManager.new()
 	add_child(cm)
-	var site: Dictionary = cm.gen.site_for_chunk(START_CHUNK.x, START_CHUNK.y)
+	var site: Dictionary = cm.gen.atlas.site_for_chunk(START_CHUNK.x, START_CHUNK.y)
 	var c: Vector2 = site["center"]
 	cm.load_around_now(Vector3(c.x, 0, c.y), 0)
 	var chunk: TerrainChunk = cm.chunks[START_CHUNK]
@@ -65,7 +65,7 @@ func test_loot_roll_deterministic_and_valid() -> void:
 
 func test_start_house_site_flat_pad() -> void:
 	var g := TerrainGen.new(cfg)
-	var s := g.site_for_chunk(START_CHUNK.x, START_CHUNK.y)
+	var s := g.atlas.site_for_chunk(START_CHUNK.x, START_CHUNK.y)
 	assert_eq(s.get("type"), "house", "시작 지점 앞 집")
 	var c: Vector2 = s["center"]
 	var half: Vector2 = s["half"]
@@ -91,7 +91,7 @@ func test_sites_stay_inside_chunk_and_are_varied() -> void:
 	var count := 0
 	for cz in range(-8, 9):
 		for cx in range(-8, 9):
-			var s := g.random_site(cx, cz)  # 마을 밖 부지(마을 필지는 test_roads가 따로 본다)
+			var s := g.atlas.random_site(cx, cz)  # 마을 밖 부지(마을 필지는 test_roads가 따로 본다)
 			if s.is_empty():
 				continue
 			count += 1
@@ -111,14 +111,14 @@ func test_no_resources_on_building_pad() -> void:
 	var checked := 0
 	for cz in range(-4, 5):
 		for cx in range(-4, 5):
-			var s := g.site_for_chunk(cx, cz)
+			var s := g.atlas.site_for_chunk(cx, cz)
 			if s.is_empty():
 				continue
-			var d := g.build_chunk(cx, cz)
+			var d := ChunkBuilder.build_chunk(g, cx, cz)
 			var o := g.chunk_origin(cx, cz)
 			for obj: Dictionary in d["objects"]:
 				var p: Vector3 = obj["pos"]
-				assert_gt(g._site_distance(s, o.x + p.x, o.z + p.z), float(bcfg["pad_margin"]) + 1.9, "건물 주변에 나무·바위 없음")
+				assert_gt(g.site_distance(s, o.x + p.x, o.z + p.z), float(bcfg["pad_margin"]) + 1.9, "건물 주변에 나무·바위 없음")
 			assert_false(d["building"].is_empty(), "부지가 있으면 건물 데이터도 있음")
 			checked += 1
 	assert_gt(checked, 3)

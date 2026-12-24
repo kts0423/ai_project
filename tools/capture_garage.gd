@@ -151,7 +151,7 @@ func _flat(size: float) -> Vector3:
 				var h := g.height(p.x + (i % 5 - 2) * size * 0.5, p.y + (i / 5 - 2) * size * 0.5)
 				lo = minf(lo, h)
 				hi = maxf(hi, h)
-			if hi - lo < best_s and not g.water_depth(p.x, p.y) > 0.0 and g.facility_at(p.x, p.y, 30.0).is_empty() and not g.in_town(p.x, p.y):
+			if hi - lo < best_s and not g.water_depth(p.x, p.y) > 0.0 and g.atlas.facility_at(p.x, p.y, 30.0).is_empty() and not g.atlas.in_town(p.x, p.y):
 				best_s = hi - lo
 				best = Vector3(p.x, g.height(p.x, p.y), p.y)
 	print("[자리] %s 높이차 %.2fm" % [best.round(), best_s])
@@ -257,7 +257,7 @@ func _shore() -> Array:
 			r -= 1.0
 		var p := c + dir * r
 		var d := g.water_depth(p.x + dir.x * 14.0, p.y + dir.y * 14.0)
-		if d > 1.6 and d < 6.0 and g.places().all(func(f: Dictionary) -> bool: return p.distance_to(f["center"]) > 80.0):
+		if d > 1.6 and d < 6.0 and g.atlas.places().all(func(f: Dictionary) -> bool: return p.distance_to(f["center"]) > 80.0):
 			return [Vector3(p.x, g.height(p.x, p.y), p.y), Vector3(dir.x, 0, dir.y)]
 	return []
 

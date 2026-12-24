@@ -102,7 +102,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _check_water(at: Vector3) -> void:
-	if in_water or _gen == null or at.y >= _gen.water_level(at.x, at.z) or not _gen.basement_at(at).is_empty():
+	if in_water or _gen == null or at.y >= _gen.water_level(at.x, at.z) or not _gen.atlas.basement_at(at).is_empty():
 		return
 	in_water = true
 	velocity *= WATER_SLOW

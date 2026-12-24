@@ -84,11 +84,11 @@ func _ready() -> void:
 	EventBus.scientist_killed.connect(func(t: String, _p: Vector3) -> void: killed["과학자 " + t] = int(killed.get("과학자 " + t, 0)) + 1)
 	var list: Array = []
 	if kind.begins_with("places"):
-		list = cm.gen.places().filter(func(q: Dictionary) -> bool: return kind == "places" or q["kind"] == kind.substr(7))
+		list = cm.gen.atlas.places().filter(func(q: Dictionary) -> bool: return kind == "places" or q["kind"] == kind.substr(7))
 	elif kind == "metro":
-		list = [cm.gen.metro_stations()[posmod(sd, cm.gen.metro_stations().size())]]
+		list = [cm.gen.atlas.metro_stations()[posmod(sd, cm.gen.atlas.metro_stations().size())]]
 	else:
-		list = cm.gen.facilities().filter(func(q: Dictionary) -> bool: return q["kind"] == kind)
+		list = cm.gen.atlas.facilities().filter(func(q: Dictionary) -> bool: return q["kind"] == kind)
 	var seen := {}
 	list = _pick_places(list)
 	for q: Dictionary in list:

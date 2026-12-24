@@ -127,7 +127,7 @@ func _update_detail(here: Vector3) -> void:
 func try_spawn(player: Player) -> int:
 	var c := AnimalDB.spawn_cfg()
 	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
-	if cm == null or cm.gen == null or not cm.gen.basement_at(player.global_position).is_empty() or active().size() >= int(c["max_wild"]):
+	if cm == null or cm.gen == null or not cm.gen.atlas.basement_at(player.global_position).is_empty() or active().size() >= int(c["max_wild"]):
 		return 0
 	var at: Variant = _pick_spot(player, cm)
 	if at == null:
@@ -184,7 +184,7 @@ func _pick_spot(player: Player, cm: ChunkManager) -> Variant:
 
 
 func is_wild_place(gen: TerrainGen, p: Vector3) -> bool:
-	if gen.in_town(p.x, p.z) or not gen.facility_at(p.x, p.z, 25.0).is_empty() or not gen.station_at(p.x, p.z, 15.0).is_empty() or SafeZone.covers(gen, p):
+	if gen.atlas.in_town(p.x, p.z) or not gen.atlas.facility_at(p.x, p.z, 25.0).is_empty() or not gen.atlas.station_at(p.x, p.z, 15.0).is_empty() or SafeZone.covers(gen, p):
 		return false
 	if gen.water_level(p.x, p.z) > p.y:
 		return false

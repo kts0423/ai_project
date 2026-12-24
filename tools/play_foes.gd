@@ -350,7 +350,7 @@ func loot_until(done: Callable, tries_left := 10, want := "") -> void:
 
 
 func _armed_place(at: Vector3) -> bool:
-	var f := cm.gen.facility_at(at.x, at.z, 12.0)
+	var f := cm.gen.atlas.facility_at(at.x, at.z, 12.0)
 	return not f.is_empty() or cm.gen.water_depth(at.x, at.z) > 0.3  # 물 위의 화물도 걸어서는 가지 않는다
 
 
@@ -533,7 +533,7 @@ func now() -> float:
 
 func _nearest_place(kinds: Array) -> Dictionary:
 	var best := {}
-	for f: Dictionary in cm.gen.places():
+	for f: Dictionary in cm.gen.atlas.places():
 		if f["kind"] in kinds and (best.is_empty() or flat(Vector3(f["center"].x, 0, f["center"].y)) < flat(Vector3(best["center"].x, 0, best["center"].y))):
 			best = f
 	return best

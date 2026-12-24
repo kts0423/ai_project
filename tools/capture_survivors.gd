@@ -84,7 +84,7 @@ func _ready() -> void:
 	var row: Array = []
 	var ids := SurvivorDB.characters()
 	# 마을 도로 위(트인 곳)
-	var town := cm.gen.first_town()
+	var town := cm.gen.atlas.first_town()
 	var ap := cm.gen.roads.point(Vector2i(0, 0), float(town["t0"]) + 20.0)
 	var anchor := Vector3(ap.x, cm.gen.height(ap.x, ap.y), ap.y)
 	cm.load_around_now(anchor, 1)
@@ -108,7 +108,7 @@ func _ready() -> void:
 
 func _first_survivor() -> Survivor:
 	var g := cm.gen
-	var town := g.first_town()
+	var town := g.atlas.first_town()
 	var s: Dictionary = town.get("survivor", {})
 	if s.is_empty():
 		return null

@@ -23,7 +23,7 @@ func after_each() -> void:
 
 
 static func _city(g: TerrainGen) -> Dictionary:
-	for e: Dictionary in g.facilities():
+	for e: Dictionary in g.atlas.facilities():
 		if e["kind"] == "city":
 			return e
 	return {}
@@ -86,17 +86,17 @@ func test_new_islands_get_a_city_and_nothing_else_moves() -> void:
 		assert_false(c.is_empty(), tag + "도시가 있음")
 		if c.is_empty():
 			continue
-		assert_eq(g.facilities().size(), old.facilities().size() + 1)
-		for i in old.facilities().size():
-			assert_eq(g.facilities()[i]["center"], old.facilities()[i]["center"], tag + "다른 시설은 그 자리")
-			assert_false((c["reach_rect"] as Rect2).intersects(old.facilities()[i]["reach_rect"]), tag + "안 겹침")
+		assert_eq(g.atlas.facilities().size(), old.atlas.facilities().size() + 1)
+		for i in old.atlas.facilities().size():
+			assert_eq(g.atlas.facilities()[i]["center"], old.atlas.facilities()[i]["center"], tag + "다른 시설은 그 자리")
+			assert_false((c["reach_rect"] as Rect2).intersects(old.atlas.facilities()[i]["reach_rect"]), tag + "안 겹침")
 		var half: Vector2 = c["lhalf"]
-		for t: Dictionary in g.all_towns():
+		for t: Dictionary in g.atlas.all_towns():
 			assert_false((t["bbox"] as Rect2).intersects(FacilityGen.bounds(c, half)), tag + "마을과 안 겹침")
 		for q: Vector2 in [Vector2.ZERO, half * 0.98, -half * 0.98, Vector2(half.x, -half.y) * 0.98]:
 			var w := FacilityGen.to_world(c, q)
 			assert_almost(g.height(w.x, w.y), c["pad_h"], 0.02, tag + "평평한 땅")
-		assert_true(g.metro_stations().any(func(m: Dictionary) -> bool: return str(m["id"]).contains("city")), tag + "지하철역도 생김")
+		assert_true(g.atlas.metro_stations().any(func(m: Dictionary) -> bool: return str(m["id"]).contains("city")), tag + "지하철역도 생김")
 		for i in 16:  # 예전 저장의 땅은 도시 자리만 빼고 같다
 			var w := Vector2.from_angle(i * 1.7) * (80.0 + i * 110.0)
 			if not (c["reach_rect"] as Rect2).has_point(w):
@@ -237,7 +237,7 @@ func test_split_building_keeps_box_state() -> void:
 	await _go(0.0, 60.0)
 	var c := cm.gen.chunk_of(_at(18.5, 24.0))
 	cm.unload_chunk(c) if cm.has_method("unload_chunk") else null
-	var data := cm.gen.build_chunk(c.x, c.y)
+	var data := ChunkBuilder.build_chunk(cm.gen, c.x, c.y)
 	var late: Dictionary = {}
 	for b: Dictionary in data["buildings"]:
 		if b["type"] == "bank":

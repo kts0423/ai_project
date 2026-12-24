@@ -84,7 +84,7 @@ func ensure_ready() -> bool:
 		return false
 	if cm.gen != _gen:
 		_gen = cm.gen
-		map = _gen.metro()
+		map = _gen.atlas.metro()
 		_set_active(map != null)
 	if map == null:
 		return false

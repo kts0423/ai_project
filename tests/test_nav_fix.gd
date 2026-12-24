@@ -54,7 +54,7 @@ func test_known_chunks_fixed_without_holes() -> void:
 	var tmpl := _template()
 	var cell := NavMeshFix.merge_cell()
 	for c: Vector2i in KNOWN:
-		var data := g.build_chunk(c.x, c.y)
+		var data := ChunkBuilder.build_chunk(g, c.x, c.y)
 		var o := g.chunk_origin(c.x, c.y)
 		var raw := TerrainChunk.bake_nav(data, tmpl, g.chunk_size, false)
 		var e0 := NavMeshFix.count_errors(raw, o, cell)
@@ -79,7 +79,7 @@ func test_fast_check_agrees_with_full_count() -> void:
 			list.append(Vector2i(cx, cz))
 	var with_errors := 0
 	for c: Vector2i in list:
-		var raw := TerrainChunk.bake_nav(g.build_chunk(c.x, c.y), tmpl, g.chunk_size, false)
+		var raw := TerrainChunk.bake_nav(ChunkBuilder.build_chunk(g, c.x, c.y), tmpl, g.chunk_size, false)
 		var o := g.chunk_origin(c.x, c.y)
 		var full := NavMeshFix.count_errors(raw, o, cell)
 		assert_eq(NavMeshFix.has_errors(raw, o, cell), full > 0, "빠른 확인 = 전체 계산 %s" % c)

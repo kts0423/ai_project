@@ -23,7 +23,7 @@ func after_each() -> void:
 
 
 static func _find(g: TerrainGen, kind := "industrial") -> Dictionary:
-	for e: Dictionary in g.facilities():
+	for e: Dictionary in g.atlas.facilities():
 		if e["kind"] == kind:
 			return e
 	return {}
@@ -82,13 +82,13 @@ func test_new_islands_get_an_industrial_park_and_nothing_else_moves() -> void:
 		assert_false(c.is_empty(), tag + "산업단지가 있음")
 		if c.is_empty():
 			continue
-		assert_eq(g.facilities().size(), old.facilities().size() + 1)
-		for i in old.facilities().size():
-			assert_eq(g.facilities()[i]["center"], old.facilities()[i]["center"], tag + "다른 시설은 그 자리")
-			assert_false((c["reach_rect"] as Rect2).intersects(old.facilities()[i]["reach_rect"]), tag + "안 겹침")
-		for t: Dictionary in g.all_towns():
+		assert_eq(g.atlas.facilities().size(), old.atlas.facilities().size() + 1)
+		for i in old.atlas.facilities().size():
+			assert_eq(g.atlas.facilities()[i]["center"], old.atlas.facilities()[i]["center"], tag + "다른 시설은 그 자리")
+			assert_false((c["reach_rect"] as Rect2).intersects(old.atlas.facilities()[i]["reach_rect"]), tag + "안 겹침")
+		for t: Dictionary in g.atlas.all_towns():
 			assert_false((t["bbox"] as Rect2).intersects(FacilityGen.bounds(c, c["lhalf"])), tag + "마을과 안 겹침")
-		assert_true(g.metro_stations().any(func(m: Dictionary) -> bool: return str(m["id"]).contains("industrial")), tag + "지하철역도 생김")
+		assert_true(g.atlas.metro_stations().any(func(m: Dictionary) -> bool: return str(m["id"]).contains("industrial")), tag + "지하철역도 생김")
 
 
 func test_layout_data_is_valid() -> void:

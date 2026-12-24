@@ -131,7 +131,7 @@ func refresh() -> void:
 			seen[k] = true
 			list.append({"pos": at, "color": Color(0.45, 0.85, 1.0), "size": 3.0})
 	var places := PlaceSystem.find(get_tree())
-	_found.visible = places != null and view.gen != null and not view.gen.places().is_empty()
+	_found.visible = places != null and view.gen != null and not view.gen.atlas.places().is_empty()
 	if _found.visible:
 		list.append_array(places.map_markers(view.gen))
 		_found.text = L.wrap_words(_found, places_text(places.tally(view.gen)), VIEW_PX)

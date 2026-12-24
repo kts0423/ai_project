@@ -321,7 +321,7 @@ func _remove(d: Dictionary) -> void:
 
 ## 연막탄이 멈춘 자리로 비행기를 부를 수 있는가. 안 되면 까닭 한 줄.
 static func why_not(space: PhysicsDirectSpaceState3D, gen: TerrainGen, at: Vector3) -> String:
-	if gen != null and (not gen.basement_at(at).is_empty() or gen.water_depth(at.x, at.z) > 0.3 and at.y < gen.water_level(at.x, at.z) + 0.5):
+	if gen != null and (not gen.atlas.basement_at(at).is_empty() or gen.water_depth(at.x, at.z) > 0.3 and at.y < gen.water_level(at.x, at.z) + 0.5):
 		return "물이나 땅속에서는 비행기가 연기를 보지 못합니다"
 	var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.3, at + Vector3.UP * 60.0, 1 | 16)
 	if not space.intersect_ray(q).is_empty():

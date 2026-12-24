@@ -113,7 +113,7 @@ func _physics_process(delta: float) -> void:
 
 func _seek(gen: TerrainGen, here: Vector3) -> void:
 	var avoid: Array = []
-	for p: Dictionary in gen.places():
+	for p: Dictionary in gen.atlas.places():
 		if str(p["def"].get("where", "")) in ["sea", "islet"]:
 			avoid.append([p["center"], (p["lhalf"] as Vector2).length()])
 	var isl := gen.island
@@ -239,7 +239,7 @@ func end() -> void:
 # ---------------------------------------------------------------- 대형 시추대
 
 func _rig(gen: TerrainGen, id: String) -> Dictionary:
-	for p: Dictionary in gen.places():
+	for p: Dictionary in gen.atlas.places():
 		if p["id"] == id:
 			return p
 	return {}
@@ -255,7 +255,7 @@ func _rig_spot(gen: TerrainGen, id: String) -> Vector3:
 
 func _watch_rigs(gen: TerrainGen, here: Vector3) -> void:
 	var c: Dictionary = cfg()["platform"]
-	for p: Dictionary in gen.places():
+	for p: Dictionary in gen.atlas.places():
 		if p["kind"] != RIG:
 			continue
 		var id: String = p["id"]

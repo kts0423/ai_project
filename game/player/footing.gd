@@ -43,7 +43,7 @@ static func of(body: Node, g: TerrainGen, at: Vector3) -> String:
 
 ## 땅의 재질(보이는 사진 재질과 같은 비중)로 고른다.
 static func on_ground(g: TerrainGen, x: float, z: float) -> String:
-	var mix: Color = g.ground_point(x, z)[1]  # 숲 바닥, 모래, 흙자갈, 눈
+	var mix: Color = GroundPaint.ground_point(g, x, z)[1]  # 숲 바닥, 모래, 흙자갈, 눈
 	if mix.a > 0.5:
 		return "step_snow"
 	if mix.g > 0.5:

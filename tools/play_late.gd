@@ -1019,6 +1019,14 @@ func eg() -> Endgame:
 	return get_tree().get_first_node_in_group("endgame") as Endgame
 
 
+func before_step(_st: String) -> void:
+	pass
+
+
+func collect_radio_parts() -> void:
+	await loot_until(func() -> bool: return p.inventory.count_item("radio_parts") >= 3, 20, "radio_parts")
+
+
 func finale() -> void:
 	for step in 160:
 		var st := eg().stage()
@@ -1026,13 +1034,14 @@ func finale() -> void:
 		if not shown.has("st_" + st):
 			shown["st_" + st] = true
 			await shot("final_" + st)
-		await _care()
+		if st != "done":
+			await _care()
+			await before_step(st)
 		match st:
 			"parts":
-				await loot_until(func() -> bool: return p.inventory.count_item("radio_parts") >= 3, 20, "radio_parts")
+				await collect_radio_parts()
 			"research":
-				if not await research("radio"):
-					return
+				await research("radio")  # 쓰러져 못 했으면 다음 바퀴에 다시
 			"build":
 				await go_far(base + Vector3(0, 0, 5), 2.0)
 				await put("radio", (machines("generator")[0] as Node3D).global_position + Vector3(-1.5, 0, -3.2) if not machines("generator").is_empty() else side(5, 5))
@@ -1077,7 +1086,7 @@ func finale() -> void:
 					await wait(240)
 					await shot("final_flare")
 			"done":
-				await wait(60)
+				await wait(100)
 				await shot("ending")
 				for l in _find_all(get_tree().root, "Label"):
 					if (l as Label).is_visible_in_tree():

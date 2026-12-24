@@ -129,7 +129,7 @@ func stage() -> String:
 		return STAGE_POWER
 	var p := _player()
 	var researched := p == null or p.tech == null or p.tech.is_unlocked("machines", str(cfg.get("machine", "radio")))
-	var have := _parts_have()
+	var have := _parts_have() + _parts_stored()
 	if have >= parts_needed() and researched:
 		return STAGE_BUILD
 	if have >= parts_needed():
@@ -142,6 +142,18 @@ func _parts_have() -> int:
 	if p == null or p.inventory == null:
 		return 0
 	return p.inventory.count_item(str(cfg.get("parts_item", "radio_parts")))
+
+
+## 보관함에 둔 부품: 모은 것으로 치되, 지을 때는 들고 있어야 한다.
+func _parts_stored() -> int:
+	var fs := _factory()
+	var n := 0
+	if fs != null:
+		var item := str(cfg.get("parts_item", "radio_parts"))
+		for m: FactorySim.Machine in fs.sim.machines.values():
+			if StorageNet.is_store(m):
+				n += int(m.inputs.get(item, 0))
+	return n
 
 
 ## 기다리는 중 시간이 흐르는가(전기가 충분한 무전기가 있고 플레이어가 살아 있음).
@@ -165,10 +177,12 @@ func hud_text() -> String:
 	var head := L.t("최종 목표: ")
 	match stage():
 		STAGE_PARTS:
-			return head + L.t("무전기 부품 모으기 (%d/%d)") % [mini(_parts_have(), parts_needed()), parts_needed()] + "\n" + L.t("마을의 공구함·차량을 뒤지거나 정비공 생존자와 교환")
+			return head + L.t("무전기 부품 모으기 (%d/%d)") % [mini(_parts_have() + _parts_stored(), parts_needed()), parts_needed()] + "\n" + L.t("발전소의 배전함, 군사시설 서류함, 연구시설 금고에 많음(지도에 표시). 안전 거점의 자원 자판기나 정비공 생존자에게서도 구함")
 		STAGE_RESEARCH:
 			return head + L.t("'무전 통신' 연구하기") + "\n" + L.t("정밀 작업대(3단계)에서 연구. 회로 기판은 큰 시설에서 찾음")
 		STAGE_BUILD:
+			if _parts_have() < parts_needed():
+				return head + L.t("무전기 짓기") + "\n" + L.t("보관함에 둔 무전기 부품을 꺼내 들고 지어야 함 (%d/%d)") % [_parts_have(), parts_needed()]
 			return head + L.t("무전기 짓기") + "\n" + InputSetup.fill_keys(L.t("{toggle_build} 건축 → {build_category} 기계 목록 → 무전기"))
 		STAGE_POWER:
 			return head + L.t("무전기에 전기 연결하기") + "\n" + L.t("발전기·태양광 패널과 전선주로 무전기에 %dW 이상") % roundi(_radio_power_need())
@@ -288,8 +302,8 @@ func _on_player_woke() -> void:
 	EventBus.notification.emit(L.t("구조 신호를 잃었습니다. 무리가 흩어졌으니 기지를 손보고 다시 요청하세요(다음에는 %s만 버티면 됨)") % format_time(next_wait()))
 	var fs := _factory()
 	var p := _player()
-	if fs != null and fs.radio_count() == 0 and p != null and _parts_have() < parts_needed():
-		p.inventory.add_item(str(cfg.get("parts_item", "radio_parts")), parts_needed() - _parts_have())
+	if fs != null and fs.radio_count() == 0 and p != null and _parts_have() + _parts_stored() < parts_needed():
+		p.inventory.add_item(str(cfg.get("parts_item", "radio_parts")), parts_needed() - _parts_have() - _parts_stored())
 		EventBus.notification.emit(L.t("부서진 무전기에서 부품을 건졌습니다"))
 	EventBus.objective_changed.emit()
 
@@ -302,7 +316,7 @@ func rescue() -> void:
 	final_stats = stats()
 	var rd := _raids()
 	if rd != null and rd.active:
-		rd.end_raid("rescued")
+		rd.give_up("rescued")
 	if is_instance_valid(_flare):
 		_flare.queue_free()
 	_flare = null

@@ -200,12 +200,14 @@ func on_player_woke() -> void:
 		give_up()
 
 
-## 막아 내지 못한 습격을 끝낸다: 남은 무리는 흩어진다.
-func give_up() -> void:
-	for z in _spawner().get_active():
-		if z.hunting and not z.is_dead():
-			z.deactivate()
-	end_raid("left")
+## 막아 내지 못한 습격을 끝낸다: 남은 무리는 흩어진다. 구조대가 왔을 때도 이렇게 끝나, 엔딩 뒤에 이어서 할 때 무리 한가운데서 시작하지 않는다.
+func give_up(result := "left") -> void:
+	var sp := _spawner()
+	if sp != null:
+		for z in sp.get_active():
+			if z.hunting and not z.is_dead():
+				z.deactivate()
+	end_raid(result)
 
 
 ## 이번 회차에 처음 나오는 특수 좀비·보스를 예고 때 알려 준다(대처법 한 줄).

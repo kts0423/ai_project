@@ -120,7 +120,7 @@ func _run() -> void:
 	await before_goals()
 	var last := ""
 	var tried := 0
-	while p.objectives.active and not p.objectives.is_finished():
+	while p.objectives.active and not p.objectives.is_finished() and not OS.get_cmdline_user_args().has("--finale"):
 		var o := p.objectives.current()
 		var id: String = o["id"]
 		tried = tried + 1 if id == last else 0
@@ -147,7 +147,7 @@ func _run() -> void:
 			if id == "bed" and not from_save:
 				await check_save()
 			await keep_save(id)
-	if p.objectives.is_finished():
+	if p.objectives.is_finished() or OS.get_cmdline_user_args().has("--finale"):  # --finale 남은 목표를 두고 바로 구조 요청으로
 		await finale()
 	await wait(30)
 	await shot("end")
@@ -1169,12 +1169,17 @@ func upgrade(tier: String, count: int) -> void:
 	if p.inventory.count_item("hammer") == 0:
 		await need({"wood": 8, "stone": 2})
 		await craft("hammer")
-	for q: StructurePiece in bs.pieces.values().duplicate():
-		if p.stats.dead or not is_instance_valid(q) or not StructureDB.higher_tiers(q.type, q.tier).has(tier) or q.is_machine() or q.type == "door":
+	for x: Variant in bs.pieces.values():
+		if not is_instance_valid(x):  # 그사이 부서짐
+			continue
+		var q := x as StructurePiece
+		if p.stats.dead or not StructureDB.higher_tiers(q.type, q.tier).has(tier) or q.is_machine() or q.type == "door":
 			continue
 		if p.objectives.current().get("kind", "") != "tier":
 			return
 		await need(StructureDB.cost(q.type, tier))
+		if not is_instance_valid(q):
+			continue
 		await go(base if q.global_position.distance_to(base) < 4.0 else upgrade_spot(q), 0.6)
 		if p.build.mode != BuildMode.Mode.HAMMER:
 			await act("toggle_hammer")

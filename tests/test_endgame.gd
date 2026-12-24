@@ -100,6 +100,40 @@ func test_data_valid_and_parts_can_be_found() -> void:
 	assert_true(trade, "정비공 교환으로도 얻음")
 
 
+## 보관함에 넣어 둔 부품도 모은 것으로 친다. 지을 때는 꺼내라고 알려 준다.
+func test_parts_kept_in_a_chest_count() -> void:
+	player.tech.start_new()
+	var box := bs.place("storage", Transform3D(Basis(), Vector3(4, 0, 4)), 1.0, "", 0, true)
+	await physics_frames(2)
+	player.inventory.add_item("radio_parts", 1)
+	fs.sim.insert(fs.sim.get_machine(box.piece_id), "radio_parts", 1)
+	assert_eq(eg.stage(), Endgame.STAGE_PARTS)
+	assert_true(eg.hud_text().contains("(2/3)"), eg.hud_text())
+	fs.sim.insert(fs.sim.get_machine(box.piece_id), "radio_parts", 1)
+	assert_eq(eg.stage(), Endgame.STAGE_RESEARCH)
+	player.tech.unlocked["radio"] = true
+	assert_eq(eg.stage(), Endgame.STAGE_BUILD)
+	assert_true(eg.hud_text().contains("꺼내") and eg.hud_text().contains("(1/3)"), eg.hud_text())
+	player.inventory.add_item("radio_parts", 2)
+	assert_false(eg.hud_text().contains("꺼내"), eg.hud_text())
+
+
+## 안내 글이 가리키는 곳(배전함·서류함·연구시설 금고)은 마을 공구함보다 부품이 훨씬 잘 나오고, 거점 자판기에서는 고철로 살 수 있다.
+func test_parts_are_where_the_hint_points() -> void:
+	var mean := {}
+	for kind: String in ["toolbox", "electric_cabinet", "file_cabinet", "lab_vault"]:
+		var n := 0
+		for s in 600:
+			for e: Dictionary in LootDB.roll_for_container(kind, s + 1):
+				n += int(e["qty"]) if e["item"] == "radio_parts" else 0
+		mean[kind] = n / 600.0
+	for kind: String in ["electric_cabinet", "file_cabinet", "lab_vault"]:
+		assert_gt(mean[kind], mean["toolbox"] * 3.0, "%s %s" % [kind, mean])
+	var offers: Array = ShopDB.get_shop("resources")["offers"].filter(func(o: Dictionary) -> bool: return (o["get"] as Dictionary).has("radio_parts"))
+	assert_eq(offers.size(), 1, "자원 자판기에서 팖")
+	assert_true((offers[0]["give"] as Dictionary).keys() == ["scrap_metal"], "고철로")
+
+
 func test_stages_follow_progress_and_hud_text() -> void:
 	player.tech.start_new()
 	assert_eq(eg.stage(), Endgame.STAGE_PARTS)
@@ -249,7 +283,8 @@ func test_countdown_pauses_without_power_and_rescue_ends() -> void:
 		assert_eq(int(rescues[0]["day"]), WorldTime.day)
 		assert_gt(int(rescues[0]["kills"]), 0, "쓰러진 좀비 수")
 	assert_false(director.active, "마지막 습격 끝")
-	assert_false(z.hunting, "남은 좀비는 평범하게")
+	assert_false(z.is_active() and z.hunting, "쫓던 무리는 흩어짐")
+	assert_false(z.is_active(), "엔딩 뒤 무리 한가운데서 이어 하지 않게 치움")
 	assert_true(eg._flare == null, "신호탄 치움")
 	assert_eq(eg.hud_text(), "", "끝나면 최종 목표 줄 없음")
 	await physics_frames(20)
@@ -288,6 +323,23 @@ func test_ending_screen_pauses_and_continues() -> void:
 	for part: String in ["구조되었습니다!", "12일째", "345", "막아낸 습격: 4", "지은 건축물: 88"]:
 		assert_true(t.contains(part), "%s 표시: %s" % [part, t])
 	var ev := InputEventAction.new()
+	for a: String in ["release_mouse", "ui_accept"]:
+		ev = InputEventAction.new()
+		ev.action = a
+		ev.pressed = true
+		Input.parse_input_event(ev)
+		await process_frames(2)
+		assert_true(es.is_open, "싸우던 손이 누른 %s에 바로 닫히지 않음" % a)
+	es._hold = 0.05
+	ev = InputEventAction.new()
+	ev.action = "ui_accept"
+	ev.pressed = true
+	Input.parse_input_event(ev)
+	await process_frames(8)
+	assert_true(es.is_open and es._hold > 0.0, "계속 누르고 있으면 손을 멈출 때까지 기다림")
+	es._set_hold(0.0)
+	assert_eq(get_viewport().gui_get_focus_owner(), es._continue, "잠깐 뒤에는 단추를 누를 수 있음")
+	ev = InputEventAction.new()
 	ev.action = "release_mouse"
 	ev.pressed = true
 	Input.parse_input_event(ev)
@@ -350,6 +402,32 @@ func test_rescue_autosaves() -> void:
 	assert_eq(int(st["kills"]), 7)
 	assert_true("자동 저장했습니다" in notes, "자동 저장 알림")
 	SaveSystem.delete_save(SLOT)
+
+
+func test_the_world_goes_on_after_the_ending() -> void:
+	# 엔딩을 본 저장을 불러와도 엔딩이 다시 나오지 않고, 요청은 닫혀 있고, 다음 습격은 그대로 온다
+	var radio := await _powered_radio()
+	assert_true(GameCommands.machines.request_call_rescue(player, radio)["ok"])
+	WorldTime.day = 4
+	eg.rescue()
+	assert_eq(rescues.size(), 1)
+	var data: Dictionary = JSON.parse_string(JSON.stringify(SaveSystem.build_save_data()))
+	eg.reset_state()
+	assert_eq(eg.stage() == Endgame.STAGE_DONE, false)
+	assert_eq(SaveSystem.apply_save_data(data), OK)
+	await physics_frames(20)
+	assert_eq(eg.stage(), Endgame.STAGE_DONE, "구조된 상태가 이어짐")
+	assert_eq(eg.rescued_day, 4)
+	assert_eq(rescues.size(), 1, "불러와도 엔딩이 다시 안 나옴")
+	assert_false(director.active, "끝난 습격이 되살아나지 않음")
+	assert_false(get_tree().paused)
+	director.enabled = true
+	WorldTime.day = director.next_raid_day(5)
+	WorldTime.hour = 21.5
+	await physics_frames(3)
+	assert_true(director.active, "엔딩 뒤에도 습격은 계속 옴")
+	assert_false(director.final_raid)
+	assert_eq(eg.stage(), Endgame.STAGE_DONE)
 
 
 func test_save_load_and_old_save() -> void:

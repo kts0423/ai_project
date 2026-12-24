@@ -362,6 +362,14 @@ func _dig() -> void:
 
 # --- 걷기(층을 가린다) ---
 
+func _path_to(to: Vector3) -> PackedVector3Array:
+	return NavigationServer3D.map_get_path(player.get_world_3d().navigation_map, player.global_position, to, true)
+
+
+func _cover() -> CoverMap:
+	return sci.cover
+
+
 func _go(to: Vector3, reach: float, what: String) -> bool:
 	var stuck := 0.0
 	var best := INF
@@ -390,7 +398,7 @@ func _go(to: Vector3, reach: float, what: String) -> bool:
 		if _path_goal.distance_to(to) > 0.5 or _repath <= 0.0:
 			_repath = 3.0
 			_path_goal = to
-			_path = NavigationServer3D.map_get_path(player.get_world_3d().navigation_map, player.global_position, to, true)
+			_path = _path_to(to)
 			_path_i = 1
 			if not _path.is_empty() and _path[_path.size() - 1].distance_to(to) < 2.5:
 				_good = player.global_position
@@ -514,18 +522,18 @@ func _care() -> void:
 ## 엄폐 자리에 숨는다: 약을 쓰고 재장전하고 숨을 고른 뒤 돌아온다. 숨을 곳이 없으면 false.
 func _hide_from(foe: Creature) -> bool:
 	var eye := foe.global_position + Vector3.UP * 1.5
-	sci.cover.request(player.global_position, 12.0)
+	_cover().request(player.global_position, 12.0)
 	for i in 40:
-		if sci.cover.pending() == 0:
+		if _cover().pending() == 0:
 			break
 		await _ticks(1)
-	var spot := sci.cover.find(player.get_world_3d().direct_space_state, player.global_position, eye, {"radius": 12.0, "keep": [5.0, 45.0]}, rng)
+	var spot := _cover().find(player.get_world_3d().direct_space_state, player.global_position, eye, {"radius": 12.0, "keep": [5.0, 45.0]}, rng)
 	if spot.is_empty():
 		return false
 	var to: Vector3 = spot["pos"]
 	var t := 0.0
 	while t < 4.0 and not player.stats.dead and Vector2(to.x - player.global_position.x, to.z - player.global_position.z).length() > 0.45:
-		var path := NavigationServer3D.map_get_path(player.get_world_3d().navigation_map, player.global_position, to, true)
+		var path := _path_to(to)
 		_look((path[1] if path.size() > 1 else to) + Vector3.UP * 1.5, 0.0)
 		player.move_input = Vector2(0, 1)
 		player.sprint_input = true

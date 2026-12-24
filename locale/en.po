@@ -2356,115 +2356,119 @@ msgstr "Dropped bag"
 msgid "[E] 떨어뜨린 가방 챙기기 (%d칸)"
 msgstr "[E] Take dropped bag (%d stacks)"
 
-#: game/progress/endgame.gd:165
+#: game/progress/endgame.gd:177
 msgid "최종 목표: "
 msgstr "Final goal: "
 
-#: game/progress/endgame.gd:168
+#: game/progress/endgame.gd:180
 msgid "무전기 부품 모으기 (%d/%d)"
 msgstr "Collect radio parts (%d/%d)"
 
-#: game/progress/endgame.gd:168
-msgid "마을의 공구함·차량을 뒤지거나 정비공 생존자와 교환"
-msgstr "Search toolboxes and cars in towns, or trade with a mechanic survivor"
+#: game/progress/endgame.gd:180
+msgid "발전소의 배전함, 군사시설 서류함, 연구시설 금고에 많음(지도에 표시). 안전 거점의 자원 자판기나 정비공 생존자에게서도 구함"
+msgstr "Most are in power plant fuse boxes, military file cabinets and the research lab safe (marked on the map). Also sold by the Outpost's resource vending machine or traded by mechanic survivors"
 
-#: game/progress/endgame.gd:170
+#: game/progress/endgame.gd:182
 msgid "'무전 통신' 연구하기"
 msgstr "Research 'Radio communication'"
 
-#: game/progress/endgame.gd:170
+#: game/progress/endgame.gd:182
 msgid "정밀 작업대(3단계)에서 연구. 회로 기판은 큰 시설에서 찾음"
 msgstr "Research at a precision workbench (level 3). Circuit boards are found in large facilities"
 
-#: game/progress/endgame.gd:172
+#: game/progress/endgame.gd:185
 msgid "무전기 짓기"
 msgstr "Build a radio"
 
-#: game/progress/endgame.gd:172
+#: game/progress/endgame.gd:185
+msgid "보관함에 둔 무전기 부품을 꺼내 들고 지어야 함 (%d/%d)"
+msgstr "Take the radio parts out of storage first; you must be carrying them to build (%d/%d)"
+
+#: game/progress/endgame.gd:186
 msgid "{toggle_build} 건축 → {build_category} 기계 목록 → 무전기"
 msgstr "{toggle_build} build → {build_category} machine list → radio"
 
-#: game/progress/endgame.gd:174
+#: game/progress/endgame.gd:188
 msgid "무전기에 전기 연결하기"
 msgstr "Connect power to the radio"
 
-#: game/progress/endgame.gd:174
+#: game/progress/endgame.gd:188
 msgid "발전기·태양광 패널과 전선주로 무전기에 %dW 이상"
 msgstr "Supply at least %dW with generators or solar panels and power poles"
 
-#: game/progress/endgame.gd:176
+#: game/progress/endgame.gd:190
 msgid "무전기로 구조 요청하기"
 msgstr "Call for rescue on the radio"
 
-#: game/progress/endgame.gd:176
+#: game/progress/endgame.gd:190
 msgid "무전기를 바라보고 {interact} → 구조 요청 보내기. 큰 무리가 몰려오니 벽·포탑·탄약부터 갖출 것"
 msgstr "Look at the radio, press {interact} → Send rescue call. A large horde will come, so prepare walls, turrets and ammo first"
 
-#: game/progress/endgame.gd:178
+#: game/progress/endgame.gd:192
 msgid "구조대 도착까지 버티기 %s"
 msgstr "Hold out until rescue arrives %s"
 
-#: game/progress/endgame.gd:180
+#: game/progress/endgame.gd:194
 msgid "무전기가 부서졌습니다. 다시 지어 전기를 이으세요"
 msgstr "The radio was destroyed. Rebuild it and connect power"
 
-#: game/progress/endgame.gd:182
+#: game/progress/endgame.gd:196
 msgid "무전기에 전기가 끊겨 신호가 멈췄습니다"
 msgstr "The radio lost power and the signal stopped"
 
-#: game/progress/endgame.gd:184
+#: game/progress/endgame.gd:198
 msgid "무전기 전기가 끊기지 않게 지키세요"
 msgstr "Keep the radio powered"
 
-#: game/progress/endgame.gd:198
+#: game/progress/endgame.gd:212
 msgid "구조 완료 (%d일째)"
 msgstr "Rescued (day %d)"
 
-#: game/progress/endgame.gd:200
+#: game/progress/endgame.gd:214
 msgid "구조 신호 송신 중 · 구조대 도착까지 %s"
 msgstr "Sending rescue signal · rescue arrives in %s"
 
-#: game/progress/endgame.gd:202
+#: game/progress/endgame.gd:216
 msgid "전기가 모자라 신호가 멈췄습니다"
 msgstr "Not enough power, the signal stopped"
 
-#: game/progress/endgame.gd:204
+#: game/progress/endgame.gd:218
 msgid "구조를 요청하면 신호를 듣고 좀비 무리가 몰려옵니다. %s 동안 버티세요"
 msgstr "Calling for rescue draws a horde to the signal. Hold out for %s"
 
-#: game/progress/endgame.gd:206
+#: game/progress/endgame.gd:220
 msgid "구조 요청에는 전기 %dW 이상이 필요합니다"
 msgstr "A rescue call needs at least %dW of power"
 
-#: game/progress/endgame.gd:214
+#: game/progress/endgame.gd:228
 msgid "구조 요청 보내기"
 msgstr "Send rescue call"
 
-#: game/progress/endgame.gd:220
+#: game/progress/endgame.gd:234
 msgid "이미 구조되었습니다"
 msgstr "Already rescued"
 
-#: game/progress/endgame.gd:222
+#: game/progress/endgame.gd:236
 msgid "이미 구조를 요청했습니다"
 msgstr "Rescue already called"
 
-#: game/progress/endgame.gd:225
+#: game/progress/endgame.gd:239
 msgid "무전기에 전기가 모자랍니다"
 msgstr "The radio doesn't have enough power"
 
-#: game/progress/endgame.gd:230
+#: game/progress/endgame.gd:244
 msgid "구조 요청을 보냈습니다. 구조대가 %s 뒤에 도착합니다. 신호를 들은 좀비가 몰려옵니다!"
 msgstr "Rescue call sent. Rescue arrives in %s. Zombies heard the signal and are coming!"
 
-#: game/progress/endgame.gd:267
+#: game/progress/endgame.gd:281
 msgid "구조대가 신호를 찾았습니다! 조금만 더 버티세요"
 msgstr "The rescue team found your signal! Hold on a little longer"
 
-#: game/progress/endgame.gd:288
+#: game/progress/endgame.gd:302
 msgid "구조 신호를 잃었습니다. 무리가 흩어졌으니 기지를 손보고 다시 요청하세요(다음에는 %s만 버티면 됨)"
 msgstr "The rescue signal was lost. The horde has scattered, so repair your base and call again (next time you only need to hold for %s)"
 
-#: game/progress/endgame.gd:293
+#: game/progress/endgame.gd:307
 msgid "부서진 무전기에서 부품을 건졌습니다"
 msgstr "You salvaged parts from the broken radio"
 

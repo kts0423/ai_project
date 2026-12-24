@@ -8,7 +8,7 @@ const WEAR := ["pack_small", "pack_hiker", "pack_army", "beanie", "hard_hat", "m
 const GUNS := ["pistol", "smg", "shotgun", "rifle"]
 const SLOW := ["brute", "bloater", "armored"]
 const HEALS := ["first_aid_kit", "bandage", "painkillers"]
-const MELEE := ["saw_bat", "spear", "barbed_bat", "pipe", "fire_axe", "wood_club", "iron_axe", "stone_axe", "knife"]
+const MELEE := ["saw_bat", "spear", "barbed_bat", "pipe", "fire_axe", "wood_club", "iron_axe", "stone_axe", "knife", "iron_pickaxe", "stone_pickaxe"]
 const PARTS_AT := ["power_plant", "military", "research_lab", "city", "industrial"]
 
 var deaths := 0
@@ -28,7 +28,70 @@ func _ready() -> void:
 			for s in a.substr(7).split(",", false):
 				_side[s] = 1
 	EventBus.player_died.connect(func() -> void: deaths += 1)
+	EventBus.rescue_arrived.connect(func(stats: Dictionary) -> void:  # 싸우던 손이 화면을 닫기 전에 남긴다
+		say("== 구조됨: %s, 무전기까지 %.0fm" % [stats, flat((machines("radio")[0] as Node3D).global_position) if not machines("radio").is_empty() else -1.0])
+		await get_tree().process_frame
+		await shot("rescued"))
 	super()
+
+
+## 엔딩까지 본 뒤 --after=날수 만큼 같은 월드에서 더 산다: 저장하고 불러오고, 다음 습격을 맞고, 하던 일을 이어 한다.
+func finale() -> void:
+	await super()
+	var days := 0
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--after="):
+			days = int(a.substr(8))
+	if days == 0 or eg().stage() != "done":
+		return
+	EventBus.rescue_arrived.connect(func(_s: Dictionary) -> void: say("!! 엔딩이 또 나옴"))
+	var wood := 0
+	say("== 엔딩 뒤 %d일째: 멈춤 %s, 화면 %s, 안내 %s" % [WorldTime.day, get_tree().paused, hud.visible, hud.get_objective_text().replace("\n", " | ")])
+	await _reload("엔딩 바로 뒤")
+	var from := WorldTime.day
+	while WorldTime.day < from + days:
+		await _care()
+		await stash()
+		await sleep_night()
+		wood = has("wood")
+		if wood < 150:
+			await gather("wood", wood + 30)
+		else:
+			await go(base + Vector3(0, 0, 5), 2.0)
+			await wait(600)
+		say("== 엔딩 뒤 %d일째 %.1f시: 나무 %d → %d, 쓰러짐 합 %d, 습격 %s, 안내 %s" % [WorldTime.day, WorldTime.hour, wood, has("wood"), deaths, _raid().last_result if not _raid().active else "중", hud.get_objective_text().replace("\n", " | ")])
+	await place_near("foundation")
+	await _reload("엔딩 %d일 뒤" % days)
+	await shot("after_days")
+
+
+func _raid() -> RaidDirector:
+	return get_tree().get_first_node_in_group("raid_director") as RaidDirector
+
+
+## 빠른 저장(F5) → 빠른 불러오기(F9) → 시작 메뉴에서 이어하기까지, 엔딩을 본 상태와 가진 것이 그대로인가.
+func _reload(what: String) -> void:
+	var want := _digest()
+	var day := eg().rescued_day
+	await act("quick_save")
+	await act("quick_load")
+	await wait(30)
+	_compare(what + " 불러오기", want)
+	want = _digest()
+	await act("quick_save")
+	await act("release_mouse")
+	await wait(5)
+	await click_button("시작 메뉴로")
+	await wait(5)
+	await click_button("저장하지 않고 나가기")
+	await wait(30)
+	await click_button("이어하기")
+	await world_up()
+	_bind()
+	await wait(60)
+	_compare(what + " 이어하기", want)
+	var screen := get_tree().get_first_node_in_group("ending_screen") as EndingScreen
+	say("== %s 불러온 뒤: 구조됨 %s(%d일째, 저장 전 %d), 엔딩 화면 %s, 멈춤 %s" % [what, eg().rescued, eg().rescued_day, day, screen.is_open, get_tree().paused])
 
 
 func before_goals() -> void:
@@ -53,7 +116,8 @@ func _brace() -> void:
 		if machines("turret").size() >= (4 if OS.get_cmdline_user_args().has("--supply") else 1) or p.stats.dead:
 			break
 		await put("turret", spot + Vector3([3.4, -3.4, 3.4, -3.4, 4.5, -4.5][k], 0, [3.0, -3.0, -3.0, 3.0, 0.0, 0.0][k]))
-	if machines("generator").size() < 2:  # 무전기 40W + 포탑 15W씩
+	var spare := cost_of("generator")
+	if machines("generator").size() < 2 and (OS.get_cmdline_user_args().has("--supply") or spare.keys().all(func(i: String) -> bool: return has(i) >= int(spare[i]))):  # 무전기 40W + 포탑 15W씩
 		await put("generator", (machines("generator")[0] as Node3D).global_position + Vector3(-3.0, 0, 0))
 	await sleep_night()
 	await feed()
@@ -80,16 +144,27 @@ func has(id: String) -> int:
 
 
 func sleep_night() -> void:
+	if eg().stage() == "wait" or get_tree().paused:  # 구조를 기다리는 동안에는 잘 수 없고, 엔딩 화면이 떠 있으면 finale이 맡는다
+		return
+	var mine := p.waking.home_bed_piece()
+	if WorldTime.is_night() and mine != null and not p.stats.dead and flat(mine.global_position) < 60.0:
+		for off: Vector3 in [Vector3.ZERO, Vector3(1.3, 0, 0), Vector3(-1.3, 0, 0), Vector3(0, 0, 1.3), Vector3(0, 0, -1.3)]:  # 벽이나 가구에 가려 침대가 안 잡히면 다른 쪽에 선다
+			if off != Vector3.ZERO:
+				await go(mine.global_position + mine.global_basis * off, 0.4, 12.0)
+			else:
+				await go(mine.global_position, 1.4, 60.0)
+			if not is_instance_valid(mine) or p.stats.dead or await interact_with(mine):
+				break
 	await super()
 	for k in 40:  # 습격이나 가까운 좀비 때문에 못 잤으면 집을 지키다 다시 눕는다
-		if not WorldTime.is_night() or p.stats.dead or machines("bed").is_empty() or flat(base) > 60.0:
+		if not WorldTime.is_night() or p.stats.dead or machines("bed").is_empty() or p.waking.home_bed_piece() == null or flat(p.waking.home_bed_piece().global_position) > 60.0:
 			break
 		if _threat(12.0) != null:
 			await fight()
 		await wait(200)
 		if k % 3 == 2:
 			await super()
-	if not _busy and not p.stats.dead:
+	if not _busy and not p.stats.dead and not eg().stage() in ["call", "power"]:  # 무전기를 지은 뒤에는 멀리 나가 다치지 않고 바로 전기와 요청으로
 		_busy = true
 		await gear_up()
 		_busy = false
@@ -113,6 +188,25 @@ func gear_up() -> void:
 	await _wear_best()
 	if machines("workbench").is_empty() and machines("workbench_2").is_empty() and machines("workbench_3").is_empty() or base == Vector3.INF or flat(base) > 120.0:
 		return
+	var no_bed := _no_bed() and p.objectives.step > Objectives.index_of("bed")
+	if WorldTime.is_night() and p.objectives.step > Objectives.index_of("bed"):  # 재료를 구하러 나가는 것은 아침에
+		if no_bed:
+			say("침대가 부서져 집에서 아침을 기다림")
+			for k in 320:
+				if not WorldTime.is_night() or p.stats.dead:
+					break
+				if _threat(10.0) != null:
+					await fight()
+				await wait(200)
+		if WorldTime.is_night():
+			return
+	if no_bed:  # 습격에 부서졌으면 다시 놓는다(전진 기지의 침대에서 일어나면 집까지 너무 멀다)
+		await do_bed()
+	if machines("furnace").is_empty() and p.objectives.step > Objectives.index_of("furnace") and not p.stats.dead:
+		say("화로가 부서져 다시 놓음")
+		await need(cost_of("furnace"))
+		if not p.stats.dead:
+			await place_near("furnace")
 	if not MELEE.slice(0, 5).any(func(id: String) -> bool: return has(id) > 0) and p.objectives.step > 9:
 		if has("scrap_metal") < 9:
 			await gather("scrap_metal", 9)
@@ -163,9 +257,35 @@ func _wear_best() -> void:
 			say("입음: %s → %s" % [id, _worn(slot)])
 
 
+## 휘두를 것이 모두 부서졌으면 그 자리에서 창이나 돌도끼를 만든다.
+func _rearm() -> void:
+	if MELEE.slice(0, 8).any(func(id: String) -> bool: return has(id) > 0) or _threat(10.0) != null or int(_tried.get("rearm", 0)) > Engine.get_physics_frames():
+		return
+	_tried["rearm"] = Engine.get_physics_frames() + 3600
+	_busy = true
+	await gather("wood", 5)
+	if p.tech.unlocked.has("weapon_craft") and has("scrap_metal") >= 3:
+		if not p.stats.dead:
+			await craft("spear")
+	else:
+		await gather("stone", 3)
+		if has("wood") >= 4 and has("stone") >= 3 and not p.stats.dead:
+			await craft("stone_axe")
+	_busy = false
+
+
 ## 밤이 오면 집에서 자고 아침에 다시 나선다(가까울 때만). 집을 떠날 때 배고프면 먹을 것을 딴다.
 func _care() -> void:
 	await super()
+	if eg().stage() in ["call", "power"] and p.stats.hunger > 10.0 and p.stats.thirst > 15.0 and not WorldTime.is_night():  # 부르기만 하면 되는데 먹을 것을 찾아 멀리 나가지 않는다
+		return
+	var bed := p.waking.home_bed_piece() if WorldTime.is_night() and not _resting else null
+	if bed != null and flat(bed.global_position) < 40.0 and not p.stats.dead and _threat(14.0) == null:  # 밤에 침대에서 일어났으면 다시 나서지 않고 마저 잔다
+		_resting = true
+		await sleep_night()
+		_resting = false
+	if not _busy and not p.stats.dead and p.objectives.step > Objectives.index_of("axe") and p.seat.driving == null and not _in_facility():
+		await _rearm()
 	if _busy or p.stats.dead or p.seat.driving != null:
 		return
 	if p.stats.hunger < 40.0 and not FOODS.any(func(id: String) -> bool: return has(id) > 0) and _near_node("berries") != null:
@@ -176,7 +296,7 @@ func _care() -> void:
 			await wait(20)
 		count("씀 berries", 3)
 		_busy = false
-	if p.stats.infection > 30.0 and has("antibiotics") == 0 and not WorldTime.is_night() and WorldTime.hour < 17.0 and int(_tried.get("cure%d" % WorldTime.day, 0)) == 0 and not _in_facility():
+	if p.stats.infection > 45.0 and has("antibiotics") == 0 and not WorldTime.is_night() and WorldTime.hour < 17.0 and int(_tried.get("cure%d" % WorldTime.day, 0)) == 0 and not _in_facility():
 		_tried["cure%d" % WorldTime.day] = 1
 		say("감염 %.0f: 항생제를 찾으러" % p.stats.infection)
 		_busy = true
@@ -204,6 +324,12 @@ func _care() -> void:
 				await wait(300)
 			await sleep_night()
 		_busy = false
+
+
+## 집에 내 침대가 없다(부서졌거나 멀리 전진 기지에만 있음).
+func _no_bed() -> bool:
+	var q := p.waking.home_bed_piece()
+	return q == null or q.global_position.distance_to(base) > 40.0
 
 
 func _in_facility() -> bool:
@@ -407,13 +533,18 @@ func _pick_up() -> void:
 
 # ---------------------------------------------------------------- 재료
 
+## 거점을 찾은 뒤에는 모자란 부품을 뒤지러 다니기 전에 자판기부터 간다(하루 한 번).
 func need(c: Dictionary) -> void:
+	if p.objectives.step > Objectives.index_of("outpost") and not _trip:
+		var want := {}
+		for item: String in c:
+			if PRICES.has(item) and has(item) < int(c[item]):
+				want[item] = int(c[item])
+		if not want.is_empty():
+			await _shop(want)
 	for item: String in c:
 		if item in ["circuit", "copper_wire"] and has(item) < int(c[item]):
 			await _find_part(item, int(c[item]))
-		elif item == "gear" and has(item) < int(c[item]) and p.objectives.step > Objectives.index_of("garage") and int(_tried.get("gear%d" % WorldTime.day, 0)) == 0:
-			_tried["gear%d" % WorldTime.day] = 1
-			await _buy_parts(item, int(c[item]))
 		else:
 			await super({item: c[item]})
 
@@ -429,11 +560,10 @@ func _find_part(item: String, n: int) -> void:
 			await _care()
 		var list: Array = cm.gen.atlas.facilities().filter(func(f: Dictionary) -> bool: return f["kind"] in PARTS_AT and int(_tried.get(f["id"], 0)) < 2)
 		list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return flat(Vector3(a["center"].x, 0, a["center"].y)) < flat(Vector3(b["center"].x, 0, b["center"].y)))
-		if list.is_empty() or k > 2 or _gun(5.0) == "" and int(_tried.get("buy%d" % WorldTime.day, 0)) == 0:  # 쏠 것이 없으면 사는 쪽이 먼저
-			_tried["buy%d" % WorldTime.day] = 1
-			await _buy_parts(item, n)
-			if has("scrap_metal") >= 12 and has("pistol") > 0:
-				await buy("ammo", "pistol_ammo", 2)
+		if list.is_empty() or k > 2 or _gun(5.0) == "" or has("bandage") == 0:  # 쏠 것이나 붕대가 없으면 시설에 가지 않고 산다
+			if not await _shop({item: n}):  # 오늘은 이미 다녀왔다: 고철을 모으고 집에서 다음 날을 기다린다
+				await gather("scrap_metal", 90)
+				await _stay_home()
 			return
 		var f: Dictionary = list[0]
 		_tried[f["id"]] = int(_tried.get(f["id"], 0)) + 1
@@ -446,15 +576,74 @@ func _find_part(item: String, n: int) -> void:
 		say("== 시설 %s 끝: %s %d/%d, 쓰러짐 %d" % [f["name"], item, has(item), n, deaths - d0])
 
 
-func _buy_parts(item: String, n: int) -> void:
-	var price := {"circuit": 30, "copper_wire": 9, "gear": 12}.get(item, 30) as int
-	await gear_up()
-	await gather("scrap_metal", mini(price * mini(n - has(item), 2 if item == "circuit" else 8) + 25, 95))
-	if p.stats.dead or has("scrap_metal") < price:
+const PRICES := {"circuit": [30, 1, 2], "copper_wire": [18, 2, 4], "gear": [12, 1, 4], "radio_parts": [50, 1, 2], "metal_plate": [16, 5, 6], "cloth": [14, 10, 4]}  # 고철 값, 한 번에 받는 수, 하루에 파는 횟수
+
+
+## 하루에 한 번, 고철을 모아 거점의 자원 자판기에서 모자란 것을 한꺼번에 산다. want = {물건: 있어야 할 수}. 오늘 다녀왔거나 늦었으면 false.
+func _shop(want: Dictionary) -> bool:
+	var day := "buy%d" % WorldTime.day
+	if int(_tried.get(day, 0)) > 2 or p.stats.dead or WorldTime.is_night() or WorldTime.hour > 14.5:
+		return false
+	_tried[day] = int(_tried.get(day, 0)) + 1
+	if not _no_bed():
+		await gear_up()
+	if _no_bed():
+		want["cloth"] = maxi(int(want.get("cloth", 0)), 8)
+	var cost := 0
+	for item: String in want:
+		var o: Array = PRICES[item]
+		cost += int(o[0]) * mini(int(o[2]), ceili(maxi(0, int(want[item]) - has(item)) / float(o[1])))
+	await gather("scrap_metal", mini(cost + 40, 160))
+	if p.stats.dead or WorldTime.is_night() or WorldTime.hour > 15.5:  # 고철을 모으다 늦었으면 내일 간다
+		return true
+	if not await travel(facility("outpost")):
+		return true
+	_tried[day] = 9  # 가다가 쓰러졌으면 같은 날 다시 나선다
+	await go((facility("outpost")["xform"] as Transform3D) * Vector3.ZERO, 12.0, 60.0)
+	for item: String in want:
+		var n := mini(int(PRICES[item][2]), ceili(maxi(0, int(want[item]) - has(item)) / float(PRICES[item][1])))
+		if n > 0 and has("scrap_metal") >= int(PRICES[item][0]):
+			await buy("resources", item, n)
+	if p.stats.infection > 15.0 and has("antibiotics") == 0 and has("scrap_metal") >= 30:
+		await buy("medicine", "antibiotics", 1)
+		if p.stats.infection > 25.0 and has("antibiotics") > 0:
+			await use_item("antibiotics")
+	if has("cloth") < 6 and has("bandage") < 3 and has("scrap_metal") >= 14:
+		await buy("resources", "cloth", 1)
+	if has("scrap_metal") >= 12 and has("pistol") > 0:
+		await buy("ammo", "pistol_ammo", 2)
+	while has("bandage") < 5 and has("cloth") >= (8 if _no_bed() else 2) and not p.stats.dead:
+		if not await craft("bandage"):
+			break
+	return true
+
+
+func _stay_home() -> void:
+	if p.stats.dead or not await go_far(base, 3.0):
 		return
-	if await travel(facility("outpost")):
-		await go((facility("outpost")["xform"] as Transform3D) * Vector3.ZERO, 12.0, 60.0)
-		await buy("resources", item, n - has(item))
+	for k in 160:
+		if WorldTime.is_night() or p.stats.dead or machines("bed").is_empty():
+			break
+		if _threat(10.0) != null:
+			await fight()
+		await wait(150)
+	await sleep_night()
+
+
+var _resting := false
+
+
+## 최종 단계에서도 앞쪽 목표처럼 짐을 풀고, 밤에는 자고, 장비를 갖춘 뒤 다음 일을 한다.
+func before_step(st: String) -> void:
+	if st in ["wait", "done"] or p.stats.dead:
+		return
+	await stash()
+	await sleep_night()  # 자고 나면 장비도 갖춘다
+
+
+## 안내 글대로: 큰 시설을 뒤지고, 모자라면 고철을 모아 거점 자판기에서 산다.
+func collect_radio_parts() -> void:
+	await _find_part("radio_parts", 3)
 
 
 func _smelt_copper() -> void:
@@ -473,6 +662,43 @@ func _smelt_copper() -> void:
 			return
 		await panel_do("take", "copper_wire")
 		await close()
+
+
+## 가까이 불러온 땅에 철광맥이 없으면 헤매지 말고, 광석을 캐러 가는 길로 광맥 곁에 간다.
+func do_ore_drill() -> void:
+	if _near_node("iron_ore") == null:
+		if base != Vector3.INF and flat(base) > 200.0:
+			await go_far(base, 10.0)
+		await gather("iron_ore", has("iron_ore") + 3)
+	await super()
+
+
+## 차·낚시 목표가 지난 뒤에는 그 부품이 가방을 막지 않게 버린다. 탄이 없는 총도 하나만 남긴다.
+func _keeps(id: String) -> bool:
+	if p.objectives.step > Objectives.index_of("garage") - 2 and id in ["leather", "engine_parts", "car_battery", "car_tire", "fishing_rod", "raft", "charcoal"]:
+		return false
+	if id in ["shotgun", "rifle"] and has(str(ItemDB.get_gun(id)["ammo"])) == 0 and has("pistol") > 0 or id == "shotgun_shell" and has("shotgun") == 0:
+		return false
+	return super(id)
+
+
+## 강화할 철판은 한 장씩이 아니라 한꺼번에 마련한다.
+func do_metal_base() -> void:
+	if p.tech.unlocked.has("metalwork"):
+		await need({"metal_plate": 20})
+	await super()
+
+
+func do_steel_base() -> void:
+	await need({"metal_plate": 40, "scrap_metal": 10})
+	await super()
+
+
+## 철판이 모자라면 가진 광석부터 녹인다.
+func do_bench3() -> void:
+	if has("metal_plate") < 20 and has("iron_ore") >= 8 and not machines("furnace").is_empty():
+		await smelt(mini(20, has("metal_plate") + int(has("iron_ore") / float(CraftingDB.get_recipe("smelt_iron")["inputs"]["iron_ore"]))))
+	await super()
 
 
 func do_circuits() -> void:
@@ -516,7 +742,18 @@ func _room_basis() -> Basis:
 
 
 func do_bed() -> void:
+	for q: StructurePiece in machines("bed"):  # 집에 놓아 둔 침대가 있으면 그것을 내 자리로 삼는다
+		if _no_bed() and q.global_position.distance_to(base) < 40.0 and not p.stats.dead:
+			await go(q.global_position, 1.4, 60.0)
+			say("집의 다른 침대: %s" % ("내 자리로 삼음" if await interact_with(q) and not _no_bed() else "!! 못 씀"))
+			await wait(20)
+	if p.objectives.step > Objectives.index_of("bed") and not _no_bed():
+		return
 	await need(cost_of("bed"))
+	if p.stats.dead or not cost_of("bed").keys().all(func(i: String) -> bool: return has(i) >= int(cost_of("bed")[i])):
+		return
+	if flat(base) > 4.0 and not await go_far(base, 2.5):
+		return
 	for z: float in [0.0, 0.3, -0.3]:
 		if await _set_in("bed", _room_basis(), Vector3(-0.85, 0, z)) != null:
 			await act("toggle_build")
@@ -594,15 +831,15 @@ func go_far(to: Vector3, reach: float) -> bool:
 	if _trip or p.seat.driving != null or flat(to) < 250.0 or pacifist:
 		return await super(to, reach)
 	_trip = true
-	await _depart()
+	await _depart(14.5 if flat(to) < 600.0 else 11.0)
 	await _supply()
 	var ok := not p.stats.dead and await super(to, reach)
 	_trip = false
 	return ok
 
 
-func _depart() -> void:
-	if base != Vector3.INF and flat(base) < 200.0 and not _busy and (WorldTime.hour > 14.5 or WorldTime.is_night()) and not machines("bed").is_empty():
+func _depart(late: float) -> void:
+	if base != Vector3.INF and flat(base) < 200.0 and not _busy and (WorldTime.hour > late or WorldTime.is_night()) and not machines("bed").is_empty():
 		_busy = true
 		if await go(base, 3.0, 90.0):
 			for k in 160:

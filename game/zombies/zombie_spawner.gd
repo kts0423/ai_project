@@ -126,6 +126,10 @@ func _physics_process(delta: float) -> void:
 		if z.is_dead() and z.corpse_left <= 0.0:
 			z.deactivate()
 		elif z.is_active() and not z.is_dead() and player != null and z.global_position.distance_to(player.global_position) > despawn_distance:
+			if z.hunting:  # 멀리 따돌린 습격 무리는 막아 낸 것이 아니라 물러간 것
+				var raid := get_tree().get_first_node_in_group("raid_director") as RaidDirector
+				if raid != null:
+					raid.left_early += 1
 			z.deactivate()
 	if grows_by_day and player != null:
 		_tick_calm(player.global_position, delta)

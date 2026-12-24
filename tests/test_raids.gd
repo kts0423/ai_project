@@ -199,6 +199,22 @@ func test_raid_ends_when_all_killed() -> void:
 	assert_false(director.active, "같은 날 다시 시작 안 함")
 
 
+func test_raiders_left_far_behind_are_not_counted_as_beaten() -> void:
+	_walkers_only()
+	director.enabled = true
+	director.start_raid_now()
+	await physics_frames(4)
+	director.waves_total = director.waves_spawned
+	director.wave_pending = 0
+	assert_gt(_hunters().size(), 0)
+	for z in _hunters():
+		z.global_position = player.global_position + Vector3(spawner.despawn_distance + 20.0, 0, 0)
+	await physics_frames(4)
+	assert_false(director.active)
+	assert_eq(director.last_result, "left", "멀리 따돌린 무리는 막아 낸 것이 아님")
+	assert_eq(_notes_with("막아냈습니다"), 0)
+
+
 func test_raid_ends_at_dawn() -> void:
 	director.enabled = true
 	_walkers_only()

@@ -16,6 +16,7 @@
 				{"give": {"copper_wire": 3}, "get": {"scrap_metal": 15}, "stock": 4},
 				{"give": {"scrap_metal": 12}, "get": {"gear": 1}, "stock": 4},
 				{"give": {"scrap_metal": 30}, "get": {"circuit": 1}, "stock": 2},
+				{"give": {"scrap_metal": 50}, "get": {"radio_parts": 1}, "stock": 2},
 				{"give": {"scrap_metal": 60}, "get": {"saddle": 1}, "stock": 1},
 				{"give": {"scrap_metal": 15}, "get": {"fuel": 10}, "stock": 4}
 			]

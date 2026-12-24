@@ -269,11 +269,17 @@ func _care() -> void:
 			skip.erase("drinking")
 
 
+const KEEP := ["iron_ore", "stone", "leather", "circuit", "copper_wire", "radio_parts", "ammo", "charcoal", "engine_parts", "car_battery", "car_tire", "fuel", "gear", "stone_axe", "stone_pickaxe", "hammer", "building_plan", "fishing_rod", "raft", "spear", "pistol", "pistol_ammo", "rifle", "rifle_ammo", "smg", "shotgun", "shotgun_shell", "antibiotics", "bandage", "first_aid_kit", "painkillers", "water_bottle", "canned_food", "cloth", "scrap_metal", "wood", "metal_plate"]
+
+## 버리지 않는 물건인가.
+func _keeps(id: String) -> bool:
+	return id in KEEP
+
+
 ## 가방이 거의 차면 쓸 데 없는 것부터 버린다(인벤토리 창에서 골라 [Q]).
 func _drop_junk() -> void:
 	if p.inventory.slots.filter(func(x: Variant) -> bool: return x != null).size() < p.inventory.slot_count - 4 or _threat(12.0) != null:
 		return
-	const KEEP := ["iron_ore", "stone", "leather", "circuit", "copper_wire", "radio_parts", "ammo", "charcoal", "engine_parts", "car_battery", "car_tire", "fuel", "gear", "stone_axe", "stone_pickaxe", "hammer", "building_plan", "fishing_rod", "raft", "spear", "pistol", "pistol_ammo", "rifle", "rifle_ammo", "smg", "shotgun", "shotgun_shell", "antibiotics", "bandage", "first_aid_kit", "painkillers", "water_bottle", "canned_food", "cloth", "scrap_metal", "wood", "metal_plate"]
 	var hungry := p.stats.hunger < 75.0
 	var junk := func(i: int) -> bool:
 		var x: Variant = p.inventory.get_slot(i)
@@ -281,7 +287,7 @@ func _drop_junk() -> void:
 			return false
 		if x["id"] in ["stone", "wood"]:  # 너무 많이 든 돌과 나무
 			return range(i).reduce(func(n: int, j: int) -> int: return n + (p.inventory.get_slot(j)["count"] if p.inventory.get_slot(j) != null and p.inventory.get_slot(j)["id"] == x["id"] else 0), 0) >= 200
-		return not x["id"] in KEEP
+		return not _keeps(x["id"])
 	if not range(p.inventory.slot_count).any(junk):
 		return
 	await act("toggle_inventory")

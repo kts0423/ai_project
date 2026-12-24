@@ -91,28 +91,29 @@ func _gen() -> TerrainGen:
 
 
 func _physics_process(delta: float) -> void:
-	var player := get_tree().get_first_node_in_group("player") as Player
-	if player == null:
+	if Players.all().is_empty():
 		return
 	for d: Dictionary in drops:
 		if float(d["t"]) < land_at_sec() + PLANE_LEAVE_SEC:
-			_advance(d, delta, player)
+			_advance(d, delta)
 	_left -= delta
 	if _left > 0.0:
 		return
 	_left = TICK
 	for d: Dictionary in drops.duplicate():
-		var dist := player.global_position.distance_to(ground(d))
+		var dist := Players.distance(ground(d))
 		if is_landed(d) and FacilitySystem.now_days() >= float(d["until"]) and dist > LEAVE:
 			_remove(d)
 			continue
 		_refresh_look(d, dist)
-		if is_landed(d) and not bool(d["waved"]) and dist < float(cfg()["wave_near"]) and not player.stats.dead:
+		if is_landed(d) and not bool(d["waved"]) and dist < float(cfg()["wave_near"]) and not Players.nearest(ground(d)).stats.dead:
 			d["waved"] = SiteEvents.send_wave(get_tree(), ground(d), cfg()["wave"], ground(d)) > 0
 	var gen := _gen()
 	var hours: Array = cfg()["hours"]
-	if gen != null and FacilitySystem.now_days() >= next_at and WorldTime.hour >= float(hours[0]) and WorldTime.hour <= float(hours[1]) and not player.stats.dead:
-		var at := pick_spot(gen, Vector2(player.global_position.x, player.global_position.z))
+	var people := Players.living()
+	if gen != null and FacilitySystem.now_days() >= next_at and WorldTime.hour >= float(hours[0]) and WorldTime.hour <= float(hours[1]) and not people.is_empty():
+		var here := people[count % people.size()].global_position  # 여럿이면 돌아가며 가까이에 떨어뜨린다
+		var at := pick_spot(gen, Vector2(here.x, here.z))
 		if at == Vector2.INF:
 			next_at = FacilitySystem.now_days() + 0.1  # 바다 한가운데 등: 조금 뒤에 다시
 			return
@@ -134,19 +135,18 @@ func call_plane(at: Vector3, called := false) -> Dictionary:
 	count += 1
 	var d := {"n": count, "at": [at.x, at.y, at.z], "heading": fposmod(float(hash([count, "heading"])) * 0.001, TAU), "t": 0.0, "called": called, "waved": false, "until": 0.0, "state": {}}
 	drops.append(d)
-	var player := get_tree().get_first_node_in_group("player") as Node3D
-	if player != null and not called:
-		EventBus.notification.emit(L.t("비행기 소리가 들립니다. %s쪽에 보급품이 떨어집니다") % GuardSystem.compass(at - player.global_position))
+	if not Players.all().is_empty() and not called:
+		Players.tell_all(func(p: Player) -> String: return L.t("비행기 소리가 들립니다. %s쪽에 보급품이 떨어집니다") % GuardSystem.compass(at - p.global_position))
 	else:
-		EventBus.notification.emit(L.t("비행기가 연기를 보고 다가옵니다"))
+		Players.tell_all(func(_p: Player) -> String: return L.t("비행기가 연기를 보고 다가옵니다"))
 	return d
 
 
-func _advance(d: Dictionary, delta: float, player: Player) -> void:
+func _advance(d: Dictionary, delta: float) -> void:
 	var was := height_of(d)
 	d["t"] = float(d["t"]) + delta
 	var h := height_of(d)
-	var here := player.global_position
+	var here := Players.me().global_position if Players.me() != null else ground(d)
 	if was == INF and h < INF:
 		Sfx.play("parachute_open", ground(d) + Vector3.UP * h)
 	if h <= 0.0 and was > 0.0:
@@ -169,7 +169,7 @@ func _land(d: Dictionary) -> void:
 	Sfx.play("crate_land", at)
 	Fx.burst("dust", at + Vector3.UP * 0.2)
 	EventBus.noise_emitted.emit(at, float(cfg()["noise"]))
-	EventBus.notification.emit(L.t("보급품이 땅에 닿았습니다"))
+	Players.tell_all(func(_p: Player) -> String: return L.t("보급품이 땅에 닿았습니다"))
 
 
 # ---------------------------------------------------------------- 모습

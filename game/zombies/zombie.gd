@@ -31,7 +31,6 @@ var think_count := 0
 ## 좀비마다 다른 값(0~1). 여러 마리가 같은 프레임에 판단하지 않게 흩는 데 쓴다.
 var _think_offset := 0.0
 
-var _player: Node3D
 ## 지금 노리는 상대: 플레이어, 또는 더 가까이 보이는 무장 과학자·큰 동물
 var prey: Node3D
 ## 길을 막은 건축물(부수는 중)
@@ -382,10 +381,8 @@ func _model_height() -> float:
 	return float(_model_spec.get("height", 1.8)) * visual.scale.y
 
 
-func _get_player() -> Node3D:
-	if _player == null or not is_instance_valid(_player):
-		_player = get_tree().get_first_node_in_group("player")
-	return _player
+func _notices_person(p: Player) -> bool:
+	return can_see(p)
 
 
 ## 플레이어를 볼 수 있는가(거리·시야각·벽 가림).
@@ -468,7 +465,7 @@ func _physics_process(delta: float) -> void:
 		dist = global_position.distance_to(player.global_position)
 	if not is_instance_valid(prey) or (prey is Creature and not (prey as Creature).is_target()):  # 쫓던 생존자가 멀어져 사라졌을 수 있다
 		prey = null
-	var p := prey if prey != null else player
+	var p: Node3D = prey if prey != null else player
 	var reach := dist if p == player else global_position.distance_to(p.global_position)
 	var busy := skills.enabled and skills.tick(delta, p)
 	if state == State.DEAD:  # 햇빛에 타 쓰러졌다
@@ -498,6 +495,10 @@ func _physics_process(delta: float) -> void:
 	think_left -= delta
 	if think_left <= 0.0:
 		think_left = _think_interval(dist)
+		mind_people()
+		if _player != player:
+			player = _player
+			dist = global_position.distance_to(player.global_position)
 		_choose_prey(player, dist)
 		p = prey if prey != null else player
 		reach = dist if p == player else global_position.distance_to(p.global_position)
@@ -717,7 +718,7 @@ func _choose_prey(player: Node3D, dist: float) -> void:
 		if not s.is_target():
 			continue
 		var d := s.global_position.distance_to(global_position)
-		if d < best and (d < Scientist.CLASH or Scientist.is_watched(global_position, player)) and can_see(s):
+		if d < best and (d < Scientist.CLASH or Scientist.is_watched(global_position)) and can_see(s):
 			best = d
 			prey = s
 

@@ -25,7 +25,7 @@ var made := 0
 var _by_post: Dictionary = {}  # 자리 이름 -> Scientist
 var _pool: Array[Scientist] = []
 var _left := 0.0
-var _player_dead := false
+var _standing := 0  # 서 있는 사람 수
 
 
 func _ready() -> void:
@@ -70,20 +70,22 @@ func _physics_process(delta: float) -> void:
 	if _left > 0.0:
 		return
 	_left = TICK
-	var player := get_tree().get_first_node_in_group("player") as Player
-	if player == null:
+	var spots := Players.spots()
+	if spots.is_empty():
 		return
-	if player.stats.dead and not _player_dead:
+	var people := Players.living()
+	if people.size() < _standing:  # 누가 쓰러졌다: 둘레에 서 있는 사람이 없는 분대는 싸움을 그친다
 		for q: ScientistSquad in squads.values():
-			q.stand_down()
-	_player_dead = player.stats.dead
-	_clean_up(player.global_position)
+			if not people.any(func(p: Player) -> bool: return p.global_position.distance_to(q.last_seen) < SPAWN_RANGE):
+				q.stand_down()
+	_standing = people.size()
+	_clean_up(spots)
 	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
-	if enabled and allowed and cm != null and not player.stats.dead:
-		_fill_posts(cm.gen, player.global_position)
+	if enabled and allowed and cm != null and not people.is_empty():
+		_fill_posts(cm.gen, spots)
 
 
-func _clean_up(here: Vector3) -> void:
+func _clean_up(spots: PackedVector3Array) -> void:
 	for s in _pool:
 		if not s.is_active():
 			continue
@@ -94,7 +96,7 @@ func _clean_up(here: Vector3) -> void:
 				_by_post.erase(key)
 			if s.corpse_left <= 0.0:
 				s.deactivate()
-		elif s.global_position.distance_to(here) > DESPAWN or s.global_position.y < -300.0:
+		elif Players.gap(spots, s.global_position) > DESPAWN or s.global_position.y < -300.0:
 			_by_post.erase(key)
 			s.deactivate()
 	for q: ScientistSquad in squads.values():
@@ -103,11 +105,11 @@ func _clean_up(here: Vector3) -> void:
 
 
 ## 가까운 빈자리에 한 번에 한 명씩 세운다(끊김 방지).
-func _fill_posts(gen: TerrainGen, here: Vector3) -> void:
+func _fill_posts(gen: TerrainGen, spots: PackedVector3Array) -> void:
 	var events := SiteEvents.find(get_tree())
 	for f: Dictionary in gen.atlas.facilities() + gen.atlas.metro_stations() + gen.atlas.places() + ExtraSites.all(get_tree()):
 		var guards: Array = f["def"].get("guards", [])
-		if guards.is_empty() or (events != null and events.is_overrun(f["id"])) or Vector2(here.x, here.z).distance_to(f["center"]) > SPAWN_RANGE + (f["lhalf"] as Vector2).length():
+		if guards.is_empty() or (events != null and events.is_overrun(f["id"])) or Players.flat_gap(spots, f["center"]) > SPAWN_RANGE + (f["lhalf"] as Vector2).length():
 			continue
 		for i in guards.size():
 			var wave := int(guards[i].get("wave", 0))
@@ -117,7 +119,7 @@ func _fill_posts(gen: TerrainGen, here: Vector3) -> void:
 			if _by_post.has(key) or (killed.has(key) and WorldTime.day - int(killed[key]) < int(ScientistDB.get_type(guards[i]["type"]).get("respawn_days", ScientistDB.cfg()["respawn_days"]))):
 				continue
 			var p := make_post(f, i)
-			var d := Vector2(here.x - p["pos"].x, here.z - p["pos"].z).length()
+			var d := Players.flat_gap(spots, Vector2(p["pos"].x, p["pos"].z))
 			if d < (0.0 if wave > 0 or ScientistDB.get_type(guards[i]["type"]).has("ally") else SPAWN_MIN) or d > (SPAWN_RANGE_BELOW if guards[i]["at"].size() > 2 and float(guards[i]["at"][2]) < 0.0 else SPAWN_RANGE):
 				continue
 			if active().size() >= MAX_ALIVE:
@@ -128,7 +130,7 @@ func _fill_posts(gen: TerrainGen, here: Vector3) -> void:
 			killed.erase(key)
 			_by_post[key] = spawn(guards[i]["type"], p, q)
 			if wave > 0:  # 경보를 듣고 나왔으니 이미 싸울 태세다
-				q.last_seen = here
+				q.last_seen = Players.nearest(p["pos"]).global_position
 				_by_post[key].rush_out()
 				if not q.contact:
 					q.begin_search()
@@ -270,7 +272,7 @@ func load_state(d: Dictionary) -> void:
 	squads.clear()
 	killed.clear()
 	cover.cells.clear()
-	_player_dead = false
+	_standing = 0
 	var k: Variant = d.get("killed")
 	if k is Dictionary:
 		for key: String in k:

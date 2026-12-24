@@ -33,7 +33,7 @@ func click(p: Player) -> void:
 			GameCommands.gather.request_cast(p)
 		WAIT, FLY:
 			stop(p)
-			Sfx.play_ui("reel", -4.0)
+			p.hear("reel", -4.0)
 		BITE:
 			state = REEL
 			tension = float(FishingDB.cfg()["reel"]["start"])
@@ -58,7 +58,7 @@ func cast(p: Player, to: Vector3, p_water: String, used_bait: String) -> void:
 		p.get_parent().add_child(_view)
 	_view.show_cast(tip(p), to, _left)
 	p.view_model.play_attack(float(FishingDB.cfg()["cast"]["sec"]))
-	Sfx.play_ui("swing", -4.0)
+	p.hear("swing", -4.0)
 
 
 func stop(p: Player) -> void:
@@ -104,7 +104,7 @@ func update(p: Player, delta: float) -> void:
 		BITE:
 			if _left <= 0.0:
 				GameCommands.gather.lose_bait(p, _used_bait)
-				EventBus.notification.emit(L.t("입질을 놓쳤습니다") if _used_bait.is_empty() else L.t("입질을 놓쳤습니다. 미끼를 빼앗겼습니다"))
+				p.tell(L.t("입질을 놓쳤습니다") if _used_bait.is_empty() else L.t("입질을 놓쳤습니다. 미끼를 빼앗겼습니다"))
 				stop(p)
 				return
 		REEL:
@@ -141,7 +141,7 @@ func _reel(p: Player, delta: float) -> void:
 		_reel_sound -= delta
 		if _reel_sound <= 0.0:
 			_reel_sound = 0.42
-			Sfx.play_ui("reel", -6.0)
+			p.hear("reel", -6.0)
 	else:
 		tension -= float(c["ease"]) * delta
 		var away := at - dir * float(c["run"]) * pull * delta
@@ -157,7 +157,7 @@ func _reel(p: Player, delta: float) -> void:
 		stop(p)
 	elif gap > float(c["max_line"]):
 		GameCommands.gather.lose_bait(p, _used_bait)
-		EventBus.notification.emit(L.t("줄이 다 풀려 놓쳤습니다"))
+		p.tell(L.t("줄이 다 풀려 놓쳤습니다"))
 		stop(p)
 	elif gap < float(c["land"]) or (g != null and FishingDB.water_at(g, at).is_empty() and gap < float(FishingDB.cfg()["cast"]["range"][1]) + 2.0):
 		var got := hooked

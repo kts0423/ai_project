@@ -46,12 +46,13 @@ func _physics_process(delta: float) -> void:
 	if _left > 0.0:
 		return
 	_left = TICK
-	var player := get_tree().get_first_node_in_group("player") as Player
 	var gen := current_gen()
-	if player != null and gen != null:
-		update(gen, player)
+	if gen != null:
+		for p in Players.all():
+			update(gen, p)
 
 
+## player가 선 곳을 본다: 새 볼거리 찾기, 가까운 숨긴 물건 놓기.
 func update(gen: TerrainGen, player: Player) -> void:
 	var here := player.global_position
 	if not gen.atlas.places().is_empty() and gen.atlas.basement_at(here).is_empty():
@@ -63,10 +64,10 @@ func update(gen: TerrainGen, player: Player) -> void:
 		var near := at.distance_to(Vector2(here.x, here.z)) < float(PlaceGen.cfg()["stash"]["spawn"])
 		if near and not _nodes.has(n):
 			_place_stash(gen, n)
-		elif not near and _nodes.has(n):
+		elif not near and _nodes.has(n) and Players.flat_gap(Players.spots(), at) >= float(PlaceGen.cfg()["stash"]["spawn"]):
 			_drop_node(n)
 	for n: int in _nodes.keys():  # 다 꺼낸 빈 상자는 멀어지면 치운다
-		if not stashes.has(n) and (_nodes[n] as Node3D).global_position.distance_to(here) > EMPTY_KEEP:
+		if not stashes.has(n) and Players.distance((_nodes[n] as Node3D).global_position) > EMPTY_KEEP:
 			_drop_node(n)
 
 
@@ -77,9 +78,9 @@ func _drop_node(n: int) -> void:
 
 func _discover(gen: TerrainGen, f: Dictionary) -> void:
 	known[f["id"]] = FOUND
-	EventBus.notification.emit(L.t("발견: %s (볼거리 %d/%d). %s") % [L.t(f["name"]), found_count(), gen.atlas.places().size(), L.t(f["def"]["note"])])
+	Players.tell_all(func(_p: Player) -> String: return L.t("발견: %s (볼거리 %d/%d). %s") % [L.t(f["name"]), found_count(), gen.atlas.places().size(), L.t(f["def"]["note"])])
 	EventBus.place_found.emit(f["id"])
-	Sfx.play_ui("discover")
+	Players.hear_all("discover")
 
 
 func found_count() -> int:

@@ -82,9 +82,8 @@ func _ready() -> void:
 	everyone.append(self)
 	collision_layer = LAYER_BODY
 	collision_mask = LAYER_WORLD | LAYER_STRUCTURE  # 사람끼리는 비켜 지나간 것으로 친다(좁은 집에서 길을 막지 않게)
-	var p := _get_player()
-	if p is PhysicsBody3D:
-		(p as PhysicsBody3D).add_collision_exception_with(self)
+	for p in Players.all():
+		p.add_collision_exception_with(self)
 	_touch = SettlerTouch.new(self)
 	add_child(_touch)
 	_build_model()
@@ -190,7 +189,7 @@ func interact(player: Node) -> void:
 	GameCommands.people.request_settler(player, self)
 
 
-func on_talk() -> void:
+func on_talk(_who: Player = null) -> void:
 	if not who.asleep and not who.is_down() and not who.working and foe == null:
 		_start_oneshot("wave")
 

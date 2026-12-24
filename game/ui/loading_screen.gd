@@ -116,7 +116,7 @@ func _settle(tree: SceneTree) -> void:
 	var mode := cm.process_mode
 	cm.process_mode = Node.PROCESS_MODE_ALWAYS
 	tree.paused = true
-	var want := cm.wanted_chunks(tree.get_first_node_in_group("player").global_position)
+	var want := cm.wanted_chunks(Players.me().global_position)
 	for i in SETTLE_FRAMES:
 		var have := 0
 		for c in want:

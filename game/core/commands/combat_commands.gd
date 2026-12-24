@@ -42,7 +42,7 @@ func request_melee(player: Node) -> Dictionary:
 	push_loose(player, from, to if hit.is_empty() else hit["position"], float(w["damage"]) * Creature.HIT_PUSH)
 	if hit.is_empty():
 		return result
-	provoke(hit["collider"])
+	provoke(player, hit["collider"])
 	var target := ZombieHitbox.owner_of(hit["collider"])
 	if target != null and target.has_method("take_damage"):
 		if target is Creature:
@@ -94,8 +94,8 @@ func request_shoot(player: Node) -> Dictionary:
 		else:
 			result["empty"] = true
 			player.attack_cooldown_left = 0.3
-			Sfx.play_ui("dry_fire")
-			EventBus.notification.emit(L.t("탄약 없음: %s") % ItemDB.get_display_name(player.arms.gun_ammo(id)))
+			player.hear("dry_fire")
+			player.tell(L.t("탄약 없음: %s") % ItemDB.get_display_name(player.arms.gun_ammo(id)))
 		return result
 	player.arms.set_mag(id, player.arms.get_mag(id) - 1)
 	player.attack_cooldown_left = float(g["cooldown"])
@@ -126,7 +126,7 @@ func request_shoot(player: Node) -> Dictionary:
 				per_target[target][3] += dmg
 			per_target[target][0] += dmg
 		else:
-			provoke(hit["collider"])
+			provoke(player, hit["collider"])
 			Fx.burst("impact", hit["position"], hit["normal"])
 	for target: Object in per_target:
 		var e: Array = per_target[target]
@@ -150,12 +150,12 @@ func request_draw(player: Node) -> String:
 		return ""
 	var id: String = player.arms.current_arrow()
 	if id.is_empty():
-		Sfx.play_ui("dry_fire", -4.0)
-		EventBus.notification.emit(L.t("화살 없음: 제작 창에서 만들 수 있습니다"))
+		player.hear("dry_fire", -4.0)
+		player.tell(L.t("화살 없음: 제작 창에서 만들 수 있습니다"))
 		return ""
 	if not player.stats.spend_stamina(float(b["stamina"])):
 		return ""
-	Sfx.play_ui("bow_draw")
+	player.hear("bow_draw")
 	EventBus.noise_emitted.emit(player.global_position, DRAW_NOISE)
 	return id
 
@@ -175,7 +175,7 @@ func request_loose(player: Node, draw: float) -> Arrow:
 	var from := _launch_point(player)
 	var dir := _spread_dir(aim, deg_to_rad(float(b.get("spread_deg", 0.0))) * (1.0 - k))
 	var arrow := Arrow.shoot(player.get_parent(), id, from, dir * float(b["speed"]) * lerpf(0.4, 1.0, k), player, shoot_rng, lerpf(0.3, 1.0, k), float(b.get("headshot", 1.0)))
-	Sfx.play_ui("bow_shot")
+	player.hear("bow_shot")
 	EventBus.noise_emitted.emit(player.global_position, float(b["noise"]))
 	GameCommands.items.wear_equipped(player)
 	return arrow
@@ -191,8 +191,8 @@ func request_switch_arrow(player: Node) -> String:
 	var next: String = have[(have.find(player.arms.current_arrow()) + 1) % have.size()]
 	if next != player.arms.current_arrow():
 		player.arms.set_arrow(next)
-		Sfx.play_ui("pickup", -6.0)
-		EventBus.notification.emit(L.t("쓸 화살: %s") % ItemDB.get_display_name(next))
+		player.hear("pickup", -6.0)
+		player.tell(L.t("쓸 화살: %s") % ItemDB.get_display_name(next))
 	return next
 
 
@@ -229,10 +229,10 @@ func request_reload(player: Node) -> bool:
 		return false
 	var ammo: String = player.arms.gun_ammo(id)
 	if player.inventory.count_item(ammo) <= 0:
-		EventBus.notification.emit(L.t("탄약 없음: %s") % ItemDB.get_display_name(ammo))
+		player.tell(L.t("탄약 없음: %s") % ItemDB.get_display_name(ammo))
 		return false
 	player.arms.start_reload(id, float(g["reload"]) * player.stats.arm_slowdown())
-	Sfx.play_ui(str(g.get("reload_sound", "reload")))
+	player.hear(str(g.get("reload_sound", "reload")))
 	EventBus.noise_emitted.emit(player.global_position, 3.0)
 	return true
 
@@ -283,7 +283,7 @@ func request_switch_bolt(player: Node) -> bool:
 	player.arms.bolt_id = others[0]
 	_give_or_drop(player, {player.arms.loaded_bolt: 1}, player.get_eye_position())
 	player.arms.loaded_bolt = ""
-	EventBus.notification.emit(L.t("쓸 볼트: %s") % ItemDB.get_display_name(player.arms.bolt_id))
+	player.tell(L.t("쓸 볼트: %s") % ItemDB.get_display_name(player.arms.bolt_id))
 	return request_reload(player)
 
 
@@ -302,7 +302,7 @@ func request_hurl(player: Node) -> Arrow:
 	spear.durability = maxi(dur, 1)
 	spear.last_throw = dur <= 0
 	player.inventory.take_from_slot(slot, 1)
-	Sfx.play_ui("spear_throw")
+	player.hear("spear_throw")
 	EventBus.noise_emitted.emit(player.global_position, float(h["noise"]))
 	return spear
 
@@ -317,8 +317,8 @@ func request_fit(player: Node, gun: String, part: String) -> bool:
 		return false
 	var before: String = player.arms.kit.put(gun, GunKit.slot_of(part), part)
 	_after_fit(player, gun, [] if before.is_empty() else [before])
-	Sfx.play_ui("attach_part")
-	EventBus.notification.emit(L.t("%s에 달았습니다: %s") % [ItemDB.get_display_name(gun), ItemDB.get_display_name(part)])
+	player.hear("attach_part")
+	player.tell(L.t("%s에 달았습니다: %s") % [ItemDB.get_display_name(gun), ItemDB.get_display_name(part)])
 	return true
 
 
@@ -328,8 +328,8 @@ func request_unfit(player: Node, gun: String, slot: String) -> bool:
 		return false
 	var part: String = player.arms.kit.put(gun, slot, "")
 	_after_fit(player, gun, [part])
-	Sfx.play_ui("attach_part")
-	EventBus.notification.emit(L.t("뗐습니다: %s") % ItemDB.get_display_name(part))
+	player.hear("attach_part")
+	player.tell(L.t("뗐습니다: %s") % ItemDB.get_display_name(part))
 	return true
 
 
@@ -340,7 +340,7 @@ func _fit_from_bag(player: Node, part: String) -> bool:
 		if s != null and GunKit.fits(s["id"], part) and player.arms.kit.get_part(s["id"], GunKit.slot_of(part)) != part and not guns.has(s["id"]):
 			guns.append(s["id"])
 	if guns.is_empty():
-		EventBus.notification.emit(L.t("이것을 달 수 있는 총이 가방에 없습니다: %s") % ItemDB.get_display_name(part))
+		player.tell(L.t("이것을 달 수 있는 총이 가방에 없습니다: %s") % ItemDB.get_display_name(part))
 		return false
 	var empty := guns.filter(func(g: String) -> bool: return player.arms.kit.get_part(g, GunKit.slot_of(part)).is_empty())
 	var gun: String = player.equipped_id if guns.has(player.equipped_id) else str((empty if not empty.is_empty() else guns)[0])
@@ -351,7 +351,7 @@ func _fit_from_bag(player: Node, part: String) -> bool:
 func keep_parts(player: Node, gun: String) -> void:
 	var off: Array = player.arms.kit.strip(gun)
 	_after_fit(player, gun, off)
-	EventBus.notification.emit(L.t("부착물을 떼어 두었습니다: %s") % ", ".join(off.map(func(id: String) -> String: return ItemDB.get_display_name(id))))
+	player.tell(L.t("부착물을 떼어 두었습니다: %s") % ", ".join(off.map(func(id: String) -> String: return ItemDB.get_display_name(id))))
 
 
 ## 뗀 것을 돌려주고, 작아진 탄창에서 넘치는 탄을 가방으로 옮긴다.
@@ -369,6 +369,6 @@ func _after_fit(player: Node, gun: String, off: Array) -> void:
 
 
 ## 플레이어가 상인·자판기를 때리거나 쐈다(경비를 맞힌 것은 Scientist가 스스로 안다).
-func provoke(collider: Object) -> void:
+func provoke(player: Player, collider: Object) -> void:
 	if collider is Survivor or collider is VendingMachine:
-		collider.on_attacked_by_player()
+		collider.on_attacked_by(player)

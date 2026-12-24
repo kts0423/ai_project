@@ -151,7 +151,7 @@ func _process(_delta: float) -> void:
 	_dirty = false
 	var cm := get_parent() as ChunkManager
 	if cm != null:
-		update_mask(cm.chunks)
+		update_mask(cm.seen_chunks())
 
 
 ## r = 둘레까지 모두 올라온 청크(먼 땅을 버림), g = 올라온 청크(먼 바다를 버리고 먼 땅을 가라앉힘).

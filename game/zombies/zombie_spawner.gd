@@ -28,9 +28,14 @@ var _shadow_left := 0.0
 static var _by_day: Array = []
 static var _from_day: Dictionary = {}
 ## 둘레에서 쓰러뜨린 떠도는 좀비 수: 마을과 대도시처럼 좀비가 몰린 곳에서는 그만큼 한동안 덜 생겨서 싸워 치운 보람이 있다(raids.json wandering.calm). 시간이 지나거나 멀리 가면 풀린다.
-var calmed := 0.0
+## 사람마다 따로 센다: 사람(번호, 이 화면의 사람은 0) -> [수, 세기 시작한 자리]
+var _calms := {}
 static var _calm: Dictionary = {}
-var _calm_at := Vector3.INF
+var calmed: float:  # 이 화면의 사람 둘레에서 쓰러뜨린 수
+	get:
+		return _calm_of(null)[0]
+	set(v):
+		_calm_of(null)[0] = v
 
 ## 지금까지 새로 만든 인스턴스 수(풀링 확인용)
 var instantiated_count := 0
@@ -59,25 +64,41 @@ func get_active() -> Array[Zombie]:
 	return out
 
 
-func current_max() -> int:
-	var dense := town_multiplier()
+func _calm_of(who: Player) -> Array:
+	return _calms.get_or_add(0 if who == null or who.is_local else who.get_instance_id(), [0.0, Vector3.INF])
+
+
+## who의 둘레에 있을 떠도는 좀비 수.
+func current_max(who: Player = Players.me()) -> int:
+	var dense := town_multiplier(who)
 	var full := max_alive * (night_multiplier if WorldTime.is_night() else 1.0) * dense * (day_multiplier(WorldTime.day) if grows_by_day else 1.0)
-	return int(round(full if dense <= 1.0 else maxf(full - calmed, full * float(_calm.get("least", 0.0)))))
+	return int(round(full if dense <= 1.0 else maxf(full - _calm_of(who)[0], full * float(_calm.get("least", 0.0)))))
 
 
 ## 떠도는 좀비가 쓰러질 때마다 센다. 자리를 지키던 것과 습격·장치 소리에 몰려온 것은 빼고.
-func _tick_calm(here: Vector3, delta: float) -> void:
+## fell = 새로 쓰러진 좀비. who의 둘레(내려가는 거리 안)에서 쓰러진 것만 친다. 혼자면 모두 그 사람 것이다.
+func _tick_calm(here: Vector3, delta: float, who: Player = null, fell := _newly_fallen()) -> void:
 	if _calm.is_empty():
 		_calm = DataFiles.load_dict(RaidDirector.PATH)["wandering"]["calm"]
-	calmed = maxf(0.0, calmed - delta / float(_calm["refill_sec"]))
-	if calmed <= 0.0 or here.distance_to(_calm_at) > float(_calm["radius"]):
-		calmed = 0.0
-		_calm_at = here
+	var c := _calm_of(who)
+	c[0] = maxf(0.0, c[0] - delta / float(_calm["refill_sec"]))
+	if c[0] <= 0.0 or here.distance_to(c[1]) > float(_calm["radius"]):
+		c[0] = 0.0
+		c[1] = here
+	for z in fell:
+		if who == null or who.is_local and _calms.size() == 1 or z.global_position.distance_to(here) < despawn_distance:
+			c[0] = minf(c[0] + 1.0, max_alive * 3.0)
+
+
+## 쓰러졌는데 아직 세지 않은 떠도는 좀비.
+func _newly_fallen() -> Array[Zombie]:
+	var out: Array[Zombie] = []
 	for z in _all:
 		if z.is_dead() and not z.counted:
 			z.counted = true
 			if z.post.is_empty() and not z.hunting:
-				calmed = minf(calmed + 1.0, max_alive * 3.0)
+				out.append(z)
+	return out
 
 
 ## 그날의 떠도는 좀비 배율: 표에 적힌 날 사이는 고르게 이어지고, 마지막 날 뒤로는 그대로.
@@ -99,9 +120,8 @@ static func late_types(day: int) -> Array:
 	return _from_day.keys().filter(func(id: String) -> bool: return day < int(_from_day[id]))
 
 
-## 지금 있는 곳의 떠도는 좀비 배율. 마을 안이면 더 많다(물자가 많은 대신 위험). data/world.json roads.town.zombie_multiplier
-func town_multiplier() -> float:
-	var player := get_tree().get_first_node_in_group("player") as Node3D
+## who가 있는 곳의 떠도는 좀비 배율. 마을 안이면 더 많다(물자가 많은 대신 위험). data/world.json roads.town.zombie_multiplier
+func town_multiplier(player: Player = Players.me()) -> float:
 	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
 	if player == null or cm == null or cm.gen.roads == null:
 		return 1.0
@@ -121,29 +141,41 @@ func active_count() -> int:
 
 
 func _physics_process(delta: float) -> void:
-	var player := get_tree().get_first_node_in_group("player") as Node3D
+	var people := Players.all()
+	var spots := Players.spots()
 	for z in _all:
 		if z.is_dead() and z.corpse_left <= 0.0:
 			z.deactivate()
-		elif z.is_active() and not z.is_dead() and player != null and z.global_position.distance_to(player.global_position) > despawn_distance:
+		elif z.is_active() and not z.is_dead() and not spots.is_empty() and Players.gap(spots, z.global_position) > despawn_distance:
 			if z.hunting:  # 멀리 따돌린 습격 무리는 막아 낸 것이 아니라 물러간 것
 				var raid := get_tree().get_first_node_in_group("raid_director") as RaidDirector
 				if raid != null:
 					raid.left_early += 1
 			z.deactivate()
-	if grows_by_day and player != null:
-		_tick_calm(player.global_position, delta)
+	if grows_by_day and not people.is_empty():
+		var fell := _newly_fallen()
+		for p in people:
+			_tick_calm(p.global_position, delta, p, fell)
 	_shadow_left -= delta
-	if _shadow_left <= 0.0 and player != null:
+	if _shadow_left <= 0.0 and Players.me() != null:
 		_shadow_left = SHADOW_UPDATE_SEC
-		update_shadows(player.global_position)
-	if not enabled or player == null:
+		update_shadows(Players.me().global_position)
+	if not enabled or people.is_empty():
 		return
 	_spawn_left -= delta
 	if _spawn_left <= 0.0:
 		_spawn_left = spawn_interval
-		if active_count() < current_max():
-			try_spawn_near(player.global_position)
+		var parties := Players.leaders()
+		for p in parties:  # 떨어져 다니는 무리마다 따로 채운다
+			if (active_count() if parties.size() == 1 else _count_near(p, parties)) < current_max(p):
+				try_spawn_near(p.global_position)
+
+
+## p의 무리에게 더 가까운 좀비 수.
+func _count_near(p: Player, parties: Array[Player]) -> int:
+	return get_active().filter(func(z: Zombie) -> bool:
+		var d := z.global_position.distance_to(p.global_position)
+		return parties.all(func(q: Player) -> bool: return q == p or z.global_position.distance_to(q.global_position) >= d)).size()
 
 
 ## 가까운 shadow_budget마리만 그림자를 켠다(0.25초마다).
@@ -163,7 +195,7 @@ func update_shadows(center: Vector3) -> void:
 		(near[i][1] as Zombie).figure.set_shadow(i < shadow_budget)
 
 
-## 플레이어 주변 고리 영역에서 길찾기 가능한 지점을 골라 생성. 실패하면 null.
+## center 주변 고리 영역에서 길찾기 가능한 지점을 골라 생성. 실패하면 null.
 func try_spawn_near(center: Vector3) -> Zombie:
 	return try_spawn_ring(center, min_distance, max_distance)
 
@@ -184,6 +216,8 @@ func try_spawn_ring(center: Vector3, r_min: float, r_max: float, type := "") -> 
 			continue
 		var d := Vector2(p.x - center.x, p.z - center.z).length()
 		if d < r_min * 0.8 or d > r_max * 1.2:
+			continue
+		if type.is_empty() and Players.all().size() > 1 and Players.distance(p) < r_min * 0.8:  # 다른 사람 코앞에 생기지 않는다
 			continue
 		if cm != null and SafeZone.covers(cm.gen, p):  # 거점 안에서는 생기지 않는다
 			continue
@@ -266,7 +300,7 @@ func save_state() -> Dictionary:
 
 func load_state(d: Dictionary) -> void:
 	despawn_all()
-	calmed = 0.0
+	_calms.clear()
 	for e: Variant in d.get("zombies", []):
 		if typeof(e) != TYPE_DICTIONARY or typeof(e.get("position")) != TYPE_ARRAY or e["position"].size() != 3:
 			continue

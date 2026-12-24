@@ -406,7 +406,7 @@ func watch_machine(delta: float, pl: Node) -> void:
 		_mach_refresh = 0.3
 		if pl != null and _mach_piece != null and is_instance_valid(_mach_piece) and pl.get_eye_position().distance_to(_mach_piece.global_position) > 6.0:
 			close_machine()
-		elif pl != null and _shop != null and is_instance_valid(_shop) and (pl.get_eye_position().distance_to(_shop.global_position) > 6.0 or (_shop.outpost and SafeZone.is_hostile(hud.get_tree()))):
+		elif pl != null and _shop != null and is_instance_valid(_shop) and (pl.get_eye_position().distance_to(_shop.global_position) > 6.0 or (_shop.outpost and SafeZone.is_hostile(pl))):
 			close_machine()
 		else:
 			refresh_machine()

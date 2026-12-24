@@ -149,8 +149,8 @@ static func _physics_material(tier: String) -> PhysicsMaterial:
 
 
 func _near_player(at: Vector3) -> bool:
-	var p := get_tree().get_first_node_in_group("player") as Node3D
-	return p == null or p.global_position.distance_to(at) <= VIEW_RANGE
+	var d := Players.distance(at)
+	return d == INF or d <= VIEW_RANGE
 
 
 func _on_knock(_other: Node, b: LooseChunk) -> void:

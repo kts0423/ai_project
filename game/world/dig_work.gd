@@ -69,16 +69,16 @@ static func running(sys: FacilitySystem, f: Dictionary) -> bool:
 	return sys.power(f["id"]) != FacilitySystem.POWER_OFF
 
 
-## 조작대: 서 있으면 켜고, 돌고 있으면 끈다.
-static func toggle(sys: FacilitySystem, f: Dictionary) -> bool:
+## 조작대: 서 있으면 켜고, 돌고 있으면 끈다. who = 조작한 사람(켤 수 없는 까닭을 볼 사람).
+static func toggle(sys: FacilitySystem, f: Dictionary, who: Player = Players.me()) -> bool:
 	if running(sys, f):
 		stop(sys, f, "halt")
 		return true
 	if fuel(sys, f) <= 0.0:
-		EventBus.notification.emit(L.t("기관실에 연료를 먼저 채워야 합니다"))
+		who.tell(L.t("기관실에 연료를 먼저 채워야 합니다"))
 		return false
 	if bin_count(sys, f) >= int(cfg(f)["bin"]):
-		EventBus.notification.emit(L.t(str(f["def"]["power"]["texts"]["full"])))
+		who.tell(L.t(str(f["def"]["power"]["texts"]["full"])))
 		return false
 	var st := sys.state_of(f["id"])
 	st["power"] = FacilitySystem.POWER_STARTING
@@ -86,7 +86,7 @@ static func toggle(sys: FacilitySystem, f: Dictionary) -> bool:
 	st["dug"] = 0.0
 	st["wave"] = 0
 	sys.changed(f["id"])
-	EventBus.notification.emit(L.t(str(f["def"]["power"]["texts"]["start"])))
+	Players.tell_all(func(_p: Player) -> String: return L.t(str(f["def"]["power"]["texts"]["start"])))
 	return true
 
 
@@ -94,7 +94,7 @@ static func toggle(sys: FacilitySystem, f: Dictionary) -> bool:
 static func stop(sys: FacilitySystem, f: Dictionary, why: String) -> void:
 	sys.state_of(f["id"])["power"] = FacilitySystem.POWER_OFF
 	sys.changed(f["id"])
-	EventBus.notification.emit(L.t(str(f["def"]["power"]["texts"][why])))
+	Players.tell_all(func(_p: Player) -> String: return L.t(str(f["def"]["power"]["texts"][why])))
 
 
 ## 도는 동안 물리 프레임마다.
@@ -123,7 +123,7 @@ static func run(sys: FacilitySystem, f: Dictionary, player: Player, delta: float
 		EventBus.noise_emitted.emit(at, float(pc["noise"]))
 	for t: int in TELL_AT:
 		if before > t and before - burn <= t:
-			EventBus.notification.emit(L.t(str(pc["texts"]["tick"])) % t)
+			Players.tell_all(func(_p: Player) -> String: return L.t(str(pc["texts"]["tick"])) % t)
 	if float(st["fuel"]) <= 0.0:
 		stop(sys, f, "done")
 	elif bin_count(sys, f) >= int(c["bin"]):

@@ -64,10 +64,8 @@ func can_interact() -> bool:
 
 
 func get_interaction_prompt() -> String:
-	var held := ""
-	var p := get_tree().get_first_node_in_group("player") if is_inside_tree() else null
-	if p != null:
-		held = str(p.get("equipped_id"))
+	var p := Players.viewer()
+	var held := p.equipped_id if p != null else ""
 	if not HarvestDB.can_harvest(kind, held):
 		return L.t("%s (남은 양 %d) · 곡괭이가 필요함") % [display_name(), remaining]
 	return L.t("[E] %s %s (남은 양 %d)") % [display_name(), L.t(str(HarvestDB.def(kind)["verb"])), remaining]

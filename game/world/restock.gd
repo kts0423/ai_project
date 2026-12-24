@@ -75,19 +75,19 @@ func _physics_process(delta: float) -> void:
 	if _left > 0.0:
 		return
 	_left = TICK
-	var player := get_tree().get_first_node_in_group("player") as Player
-	if player == null:
+	var spots := Players.spots()
+	if spots.is_empty():
 		return
 	for site: String in sites:
 		var since := float(sites[site]["since"])
-		if since >= 0.0 and FacilitySystem.now_days() - since >= float(rule(site).get("days", INF)) and not _is_near(site, player.global_position):
+		if since >= 0.0 and FacilitySystem.now_days() - since >= float(rule(site).get("days", INF)) and not _is_near(site, spots):
 			refill(site)
 
 
-## 플레이어 가까이에 이 장소의 상자가 있는가(눈앞에서 다시 차지 않게).
-func _is_near(site: String, here: Vector3) -> bool:
+## 누군가의 가까이에 이 장소의 상자가 있는가(눈앞에서 다시 차지 않게).
+func _is_near(site: String, spots: PackedVector3Array) -> bool:
 	for lc: LootContainer in get_tree().get_nodes_in_group("loot_containers"):
-		if site_of(lc.node_id) == site and lc.global_position.distance_to(here) < float(cfg()["away"]):
+		if site_of(lc.node_id) == site and Players.gap(spots, lc.global_position) < float(cfg()["away"]):
 			return true
 	return false
 
@@ -107,7 +107,7 @@ func refill(site: String) -> void:
 		fs.lock_again(site)
 		var title := fs.name_of(site)
 		if not title.is_empty():
-			EventBus.notification.emit(L.t("무전: %s에 물자가 다시 들어왔습니다") % L.t(title))
+			Players.tell_all(func(_p: Player) -> String: return L.t("무전: %s에 물자가 다시 들어왔습니다") % L.t(title))
 	EventBus.vault_changed.emit(site)
 
 

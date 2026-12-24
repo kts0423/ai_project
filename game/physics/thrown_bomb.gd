@@ -7,12 +7,13 @@ const SPARK_SEC := 0.12
 
 var spec: Dictionary = {}
 var fuse_left := 3.0
+var thrower: Player = null
 var bounces := 0
 var _spark_left := 0.0
 var _tip := Vector3.ZERO
 
 
-static func throw(parent: Node, item_id: String, from: Vector3, velocity: Vector3, thrower: PhysicsBody3D = null) -> ThrownBomb:
+static func throw(parent: Node, item_id: String, from: Vector3, velocity: Vector3, by: PhysicsBody3D = null) -> ThrownBomb:
 	var b: ThrownBomb
 	if bool(ItemDB.get_throwable(item_id).get("signal", false)):
 		b = SmokeSignal.new()
@@ -49,8 +50,9 @@ static func throw(parent: Node, item_id: String, from: Vector3, velocity: Vector
 	b.add_child(cs)
 	parent.add_child(b)
 	b.global_position = from
-	if thrower != null:
-		b.add_collision_exception_with(thrower)
+	if by != null:
+		b.add_collision_exception_with(by)
+		b.thrower = by as Player
 	b.linear_velocity = velocity
 	b.angular_velocity = Vector3(randf_range(-9, 9), randf_range(-3, 3), randf_range(-9, 9))
 	b.body_entered.connect(b._on_bounce)

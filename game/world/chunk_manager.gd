@@ -1,10 +1,13 @@
-## 플레이어 주변 청크만 불러오고 먼 청크는 내린다(월드 스트리밍).
+## 사람들 주변 청크만 불러오고 먼 청크는 내린다(월드 스트리밍).
+## 다른 화면의 사람 둘레는 규칙(발밑 땅·길찾기)에 필요한 만큼만(GUEST_RADIUS) 올리고, 이 화면에서 멀면 그리지 않는다.
 ## 지형 계산은 작업 스레드에서 하고, 노드 생성은 프레임당 1개로 제한해 끊김을 줄인다.
 ## 내린 청크의 자원 상태는 메모리에 남기고 저장 파일에도 넣는다.
 class_name ChunkManager
 extends Node3D
 
 const PERSIST_KEY := "chunks"
+
+const GUEST_RADIUS := 2
 
 @export var view_radius := 3
 @export var update_interval := 0.25
@@ -38,6 +41,8 @@ var _sem := Semaphore.new()
 var _thread: Thread
 var _quit := false
 var _left := 0.0
+var _center := Vector2i.ZERO  # 이 화면의 사람이 선 청크
+var _guests: Array[Vector2i] = []  # 다른 화면의 사람들이 선 청크
 var _nav_template: NavigationMesh
 var loaded_count_total := 0
 var unloaded_count_total := 0
@@ -160,12 +165,12 @@ func chunk_at(pos: Vector3) -> TerrainChunk:
 	return chunks.get(gen.chunk_of(pos)) as TerrainChunk
 
 
-func wanted_chunks(pos: Vector3) -> Array[Vector2i]:
+func wanted_chunks(pos: Vector3, radius := view_radius) -> Array[Vector2i]:
 	var center := gen.chunk_of(pos)
 	var out: Array[Vector2i] = []
-	for dz in range(-view_radius, view_radius + 1):
-		for dx in range(-view_radius, view_radius + 1):
-			if dx * dx + dz * dz <= view_radius * view_radius + 1:
+	for dz in range(-radius, radius + 1):
+		for dx in range(-radius, radius + 1):
+			if dx * dx + dz * dz <= radius * radius + 1:
 				out.append(center + Vector2i(dx, dz))
 	out.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return (a - center).length_squared() < (b - center).length_squared())
 	return out
@@ -177,12 +182,12 @@ func _physics_process(delta: float) -> void:
 	_process_grass_dirty()
 	_left -= delta
 	var worked := false
-	var player := get_tree().get_first_node_in_group("player") as Node3D
-	if player != null:
+	var spots := Players.spots()
+	if not spots.is_empty():
 		if _left <= 0.0:
 			_left = update_interval
-			worked = update_streaming(player.global_position) > 0
-			update_grass(player.global_position)
+			worked = update_streaming(spots[0], spots.slice(1)) > 0
+			update_grass(spots[0])
 		worked = _finish_one() or worked
 		_finish_grass()
 	if not worked or _free_queue.size() > FREE_QUEUE_MAX:
@@ -242,9 +247,14 @@ func _chunk_distance(c: Vector2i, pos: Vector3) -> float:
 	return sqrt(dx * dx + dz * dz)
 
 
-## 주변 청크 생성을 맡기고 먼 청크를 내린다. 내린 청크 수를 돌려준다.
-func update_streaming(pos: Vector3) -> int:
+## 주변 청크 생성을 맡기고 먼 청크를 내린다. 내린 청크 수를 돌려준다. others = 다른 화면의 사람들이 선 자리(내 둘레를 다 맡긴 다음 맡긴다).
+func update_streaming(pos: Vector3, others: PackedVector3Array = []) -> int:
 	var wanted := wanted_chunks(pos)
+	_center = gen.chunk_of(pos)
+	_guests.clear()
+	for at in others:
+		_guests.append(gen.chunk_of(at))
+		wanted.append_array(wanted_chunks(at, GUEST_RADIUS))
 	var wanted_set := {}
 	for c in wanted:
 		wanted_set[c] = true
@@ -255,8 +265,6 @@ func update_streaming(pos: Vector3) -> int:
 			_mutex.unlock()
 			_sem.post()
 	# 한 칸 여유(히스테리시스)를 두고 먼 청크를 내린다. 아직 시작 안 한 먼 작업은 취소.
-	var center := gen.chunk_of(pos)
-	var unload_r2 := (view_radius + 1) * (view_radius + 1) + 1
 	_mutex.lock()
 	for i in range(_queue.size() - 1, -1, -1):
 		if not wanted_set.has(_queue[i]):
@@ -265,13 +273,36 @@ func update_streaming(pos: Vector3) -> int:
 	_mutex.unlock()
 	var removed := 0
 	for c: Vector2i in chunks.keys():
-		if (c - center).length_squared() > unload_r2:
+		if not is_seen(c) and not _is_guest_land(c):
 			var t0 := Time.get_ticks_usec() if TerrainChunk.profile else 0
 			unload(c)
 			removed += 1
 			if TerrainChunk.profile:
 				TerrainChunk.prof_add("TOTAL_unload", Time.get_ticks_usec() - t0)
+		elif chunks[c].visible != is_seen(c):
+			chunks[c].visible = is_seen(c)
+			horizon.mark_dirty()
 	return removed
+
+
+## 이 화면의 사람에게 보이는 청크인가(불러오는 거리에 한 칸 여유를 둔 안쪽).
+func is_seen(c: Vector2i) -> bool:
+	return (c - _center).length_squared() <= (view_radius + 1) * (view_radius + 1) + 1
+
+
+func _is_guest_land(c: Vector2i) -> bool:
+	return _guests.any(func(g: Vector2i) -> bool: return (c - g).length_squared() <= (GUEST_RADIUS + 1) * (GUEST_RADIUS + 1) + 1)
+
+
+## 그리고 있는 청크들(먼 산이 이 자리만 비운다).
+func seen_chunks() -> Dictionary:
+	if _guests.is_empty():
+		return chunks
+	var out := {}
+	for c: Vector2i in chunks:
+		if chunks[c].visible:
+			out[c] = chunks[c]
+	return out
 
 
 ## 청크 마무리 한 가지를 한다. 한 일이 있으면 true.
@@ -335,6 +366,8 @@ func _instantiate(data: Dictionary, defer_collision := false) -> TerrainChunk:
 	add_child(chunk)
 	chunk._pt("enter_tree")
 	chunks[c] = chunk
+	if not _guests.is_empty():
+		chunk.visible = is_seen(c)
 	for r in chunk.resources:
 		r.hide_if_built_over()
 		if regrown.has(r.node_id) and r.is_built_over():

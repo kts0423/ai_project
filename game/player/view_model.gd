@@ -48,6 +48,7 @@ const RELOAD_LEFT := [[0.0, "grip"], [0.16, "mag"], [0.28, "mag"], [0.46, "pouch
 
 @onready var weapon: MeshInstance3D = $WeaponView
 
+var unseen := false  # 다른 화면의 사람의 손: 아무도 보지 않으므로 만들지 않는다
 var item_id := ""
 var bob := Vector3.ZERO
 var arms: Dictionary = {}  # "right"/"left" -> MeshInstance3D
@@ -79,6 +80,8 @@ var _thrown := false  # 던진 직후: 손이 비었다가 다음 것을 꺼낸�
 
 
 func _ready() -> void:
+	set_process(not unseen)
+	visible = not unseen
 	_box_mesh = weapon.mesh
 	weapon.layers = NEAR_LAYER
 	for side: String in ["right", "left"]:
@@ -116,7 +119,7 @@ func is_idle() -> bool:
 
 ## 입은 장갑과 소매를 손에 보인다. 빈 Dictionary = 맨팔에 걷은 소매.
 func set_look(look: Dictionary) -> void:
-	if look == _look:
+	if unseen or look == _look:
 		return
 	_look = look
 	_dress_arms()
@@ -131,6 +134,8 @@ func _dress_arms() -> void:
 ## 든 물건 바꾸기. 빈 문자열 = 맨손. draw = 아래에서 꺼내 드는 동작.
 func show_item(id: String, draw := true) -> void:
 	item_id = id
+	if unseen:
+		return
 	_swing = -1.0
 	_kick = 0.0
 	_reload = -1.0

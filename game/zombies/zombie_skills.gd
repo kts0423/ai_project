@@ -215,11 +215,12 @@ func _slam(p: Node3D) -> void:
 	Fx.burst("debris", at)
 	Fx.burst("dust", at)
 	var cfg := zombie.cfg
-	if AreaHit.damage_player(p, center, radius, float(cfg["damage"]), "slam", zombie.roll(float(cfg["bleed_chance"])), zombie.roll(float(cfg.get("infect_chance", 0.0)))):
-		var away := p.global_position - zombie.global_position
-		away.y = 0.0
-		if p.has_method("push"):
-			p.push((away.normalized() + Vector3.UP * KNOCKBACK_UP) * float(slam.get("knockback", 0.0)))
+	for who: Node3D in Players.all() if p is Player else [p]:  # 사람을 노렸으면 곁의 사람도 함께 맞는다
+		if AreaHit.damage_player(who, center, radius, float(cfg["damage"]), "slam", zombie.roll(float(cfg["bleed_chance"])), zombie.roll(float(cfg.get("infect_chance", 0.0)))):
+			var away := who.global_position - zombie.global_position
+			away.y = 0.0
+			if who.has_method("push"):
+				who.push((away.normalized() + Vector3.UP * KNOCKBACK_UP) * float(slam.get("knockback", 0.0)))
 	if AreaHit.damage_structures(zombie.get_world_3d().direct_space_state, center, radius, float(slam.get("structure_damage", 0.0))) > 0:
 		EventBus.zombie_bash_noise.emit(zombie.global_position, SLAM_NOISE, zombie.last_known_pos, zombie)
 

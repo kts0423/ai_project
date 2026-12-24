@@ -46,9 +46,9 @@ static func dose_share(gear: WornGear, c: Dictionary) -> float:
 func _enter(p: Player) -> void:
 	if _clean_for > QUIET_SEC:
 		if p.gear.filter_left() > 0:
-			EventBus.notification.emit(L.t("독한 공기입니다. 방독면 필터가 닳습니다"))
+			p.tell(L.t("독한 공기입니다. 방독면 필터가 닳습니다"))
 		else:
-			EventBus.notification.emit(L.t("독한 공기입니다! 방독면 없이 오래 있으면 중독됩니다"))
+			p.tell(L.t("독한 공기입니다! 방독면 없이 오래 있으면 중독됩니다"))
 	_clean_for = 0.0
 
 
@@ -61,15 +61,15 @@ func _breathe_filter(p: Player, used: float) -> void:
 		_told_low = false
 	elif not _told_low and before > 0:
 		_told_low = true
-		Sfx.play_ui("filter_low")
-		EventBus.notification.emit(L.t("방독면 필터가 거의 다 됐습니다"))
+		p.hear("filter_low")
+		p.tell(L.t("방독면 필터가 거의 다 됐습니다"))
 	if now <= 0 and before > 0 and not GameCommands.items.request_change_filter(p, true):
-		Sfx.play_ui("filter_low")
-		EventBus.notification.emit(L.t("방독면 필터가 다 됐습니다!"))
+		p.hear("filter_low")
+		p.tell(L.t("방독면 필터가 다 됐습니다!"))
 	_breath_left -= used / maxf(air, 0.2)
 	if _breath_left <= 0.0:
 		_breath_left = BREATH_SEC * (0.6 if p.is_sprinting else 1.0)
-		Sfx.play_ui("mask_breath")
+		p.hear("mask_breath")
 
 
 func _cough(p: Player, delta: float) -> void:

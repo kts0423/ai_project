@@ -41,15 +41,15 @@ func request_use_slot(player: Node, slot: int) -> String:
 	if not effects.is_empty():
 		if not player.stats.apply_effects(effects):
 			if effects.has("splint"):
-				EventBus.notification.emit(L.t("부러진 곳이 없습니다"))
+				player.tell(L.t("부러진 곳이 없습니다"))
 			return ""
 		player.inventory.slots[slot]["count"] -= 1
 		if player.inventory.slots[slot]["count"] <= 0:
 			player.inventory.slots[slot] = null
 		player.inventory.changed.emit()
-		EventBus.notification.emit(L.t("%s 사용") % ItemDB.get_display_name(id))
+		player.tell(L.t("%s 사용") % ItemDB.get_display_name(id))
 		if player.stats.last_upset:
-			EventBus.notification.emit(L.t("배탈이 났습니다. 날고기와 날생선은 모닥불에 구워 드세요") if id in ["raw_meat", "small_fish", "trout", "mackerel", "amberjack"] else L.t("배탈이 났습니다. 빗물은 모닥불에 끓여 마시세요"))
+			player.tell(L.t("배탈이 났습니다. 날고기와 날생선은 모닥불에 구워 드세요") if id in ["raw_meat", "small_fish", "trout", "mackerel", "amberjack"] else L.t("배탈이 났습니다. 빗물은 모닥불에 끓여 마시세요"))
 		return "used"
 	if not ItemDB.get_wear(id).is_empty():
 		return "worn" if request_wear(player, slot) else ""
@@ -62,13 +62,13 @@ func request_use_slot(player: Node, slot: int) -> String:
 func _open_paint(player: Node, slot: int) -> bool:
 	var left: Array = player.tech.unknown_paints()
 	if left.is_empty():
-		EventBus.notification.emit(L.t("이미 모든 색을 압니다"))
+		player.tell(L.t("이미 모든 색을 압니다"))
 		return false
 	var id: String = left.pick_random()
 	player.inventory.take_from_slot(slot, 1)
 	player.tech.paints[id] = true
-	EventBus.notification.emit(L.t("새 색을 배웠습니다: %s (페인트 붓으로 칠하기)") % DecorDB.color_name(id))
-	Sfx.play_ui("craft_done")
+	player.tell(L.t("새 색을 배웠습니다: %s (페인트 붓으로 칠하기)") % DecorDB.color_name(id))
+	player.hear("craft_done")
 	return true
 
 
@@ -77,20 +77,20 @@ func _read_stash_note(player: Node, slot: int) -> bool:
 	var places := PlaceSystem.find(get_tree())
 	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
 	if places == null or cm == null or cm.gen.island == null:
-		EventBus.notification.emit(L.t("이 월드에는 지도가 없습니다(새 게임의 섬에서 쓸 수 있음)"))
+		player.tell(L.t("이 월드에는 지도가 없습니다(새 게임의 섬에서 쓸 수 있음)"))
 		return false
 	if not places.can_read():
-		EventBus.notification.emit(L.t("이미 찾고 있는 숨긴 물건이 %d곳입니다. 지도의 ×부터 찾아보세요") % places.stashes.size())
+		player.tell(L.t("이미 찾고 있는 숨긴 물건이 %d곳입니다. 지도의 ×부터 찾아보세요") % places.stashes.size())
 		return false
 	var from := Vector2(player.global_position.x, player.global_position.z)
 	var at := places.read_note(cm.gen, from)
 	if at == Vector2.INF:
-		EventBus.notification.emit(L.t("쪽지의 그림이 이 근처와 맞지 않습니다. 다른 곳에서 다시 보세요"))
+		player.tell(L.t("쪽지의 그림이 이 근처와 맞지 않습니다. 다른 곳에서 다시 보세요"))
 		return false
 	player.inventory.take_from_slot(slot, 1)
 	var to := at - from
-	EventBus.notification.emit(L.t("숨긴 물건: %s쪽 약 %dm, 지도에 × 표시") % [GuardSystem.compass(Vector3(to.x, 0, to.y)), roundi(to.length() / 10.0) * 10])
-	Sfx.play_ui("discover")
+	player.tell(L.t("숨긴 물건: %s쪽 약 %dm, 지도에 × 표시") % [GuardSystem.compass(Vector3(to.x, 0, to.y)), roundi(to.length() / 10.0) * 10])
+	player.hear("discover")
 	return true
 
 
@@ -99,7 +99,7 @@ func _read_letter(player: Node, slot: int) -> bool:
 	var places := PlaceSystem.find(get_tree())
 	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
 	if places == null or cm == null or cm.gen.island == null:
-		EventBus.notification.emit(L.t("이 월드에는 지도가 없습니다(새 게임의 섬에서 쓸 수 있음)"))
+		player.tell(L.t("이 월드에는 지도가 없습니다(새 게임의 섬에서 쓸 수 있음)"))
 		return false
 	var from := Vector2(player.global_position.x, player.global_position.z)
 	var f := places.reveal_sea(cm.gen, from)
@@ -107,8 +107,8 @@ func _read_letter(player: Node, slot: int) -> bool:
 		return _read_stash_note(player, slot)
 	player.inventory.take_from_slot(slot, 1)
 	var to: Vector2 = f["center"] - from
-	EventBus.notification.emit(L.t("편지에 적힌 바다 위의 자리: %s쪽 약 %dm, 지도에 ? 표시") % [GuardSystem.compass(Vector3(to.x, 0, to.y)), roundi(to.length() / 10.0) * 10])
-	Sfx.play_ui("discover")
+	player.tell(L.t("편지에 적힌 바다 위의 자리: %s쪽 약 %dm, 지도에 ? 표시") % [GuardSystem.compass(Vector3(to.x, 0, to.y)), roundi(to.length() / 10.0) * 10])
+	player.hear("discover")
 	return true
 
 
@@ -116,7 +116,7 @@ func _read_letter(player: Node, slot: int) -> bool:
 func _learn_blueprint(player: Node, slot: int, id: String) -> bool:
 	var recipe := BlueprintDB.recipe_of(id)
 	if not player.tech.can_learn(recipe):
-		EventBus.notification.emit(L.t("이미 아는 제작법입니다: %s") % CraftingDB.get_display_name(recipe))
+		player.tell(L.t("이미 아는 제작법입니다: %s") % CraftingDB.get_display_name(recipe))
 		return false
 	player.inventory.take_from_slot(slot, 1)
 	GameCommands.craft.finish_learning(player, recipe)
@@ -132,7 +132,7 @@ func request_wear(player: Node, slot: int) -> bool:
 	if WornGear.slot_of(s["id"]) == "back":
 		var keep := inv.used_slots() - (1 if player.gear.worn_id("back").is_empty() else 0)
 		if keep > player.inventory_slots + int(ItemDB.get_wear(s["id"]).get("slots", 0)):
-			EventBus.notification.emit(L.t("가방에 든 것이 많아 이 배낭으로 바꿀 수 없습니다"))
+			player.tell(L.t("가방에 든 것이 많아 이 배낭으로 바꿀 수 없습니다"))
 			return false
 	inv.slots[slot] = null
 	var before: Dictionary = player.gear.put_on(s)
@@ -142,8 +142,8 @@ func request_wear(player: Node, slot: int) -> bool:
 		else:
 			inv.add_item(before["id"], 1, [before["dur"]])
 	inv.changed.emit()
-	Sfx.play_ui("gear_metal" if bool(ItemDB.get_wear(s["id"]).get("hard", false)) else "gear_cloth")
-	EventBus.notification.emit(L.t("%s 입음") % ItemDB.get_display_name(s["id"]))
+	player.hear("gear_metal" if bool(ItemDB.get_wear(s["id"]).get("hard", false)) else "gear_cloth")
+	player.tell(L.t("%s 입음") % ItemDB.get_display_name(s["id"]))
 	return true
 
 
@@ -153,15 +153,15 @@ func request_take_off(player: Node, gear_slot: String) -> bool:
 		return false
 	var id: String = player.gear.worn_id(gear_slot)
 	if player.inventory.room_for(id) <= 0:
-		EventBus.notification.emit(L.t("인벤토리에 자리가 없어 벗을 수 없습니다"))
+		player.tell(L.t("인벤토리에 자리가 없어 벗을 수 없습니다"))
 		return false
 	if player.inventory.used_slots() + 1 > player.inventory.slot_count - int(ItemDB.get_wear(id).get("slots", 0)):
-		EventBus.notification.emit(L.t("가방에 든 것이 많아 배낭을 벗을 수 없습니다"))
+		player.tell(L.t("가방에 든 것이 많아 배낭을 벗을 수 없습니다"))
 		return false
 	var item: Dictionary = player.gear.take_off(gear_slot)
 	player.inventory.add_item(id, 1, [item["dur"]])
-	Sfx.play_ui("gear_metal" if bool(ItemDB.get_wear(id).get("hard", false)) else "gear_cloth")
-	EventBus.notification.emit(L.t("%s 벗음") % ItemDB.get_display_name(id))
+	player.hear("gear_metal" if bool(ItemDB.get_wear(id).get("hard", false)) else "gear_cloth")
+	player.tell(L.t("%s 벗음") % ItemDB.get_display_name(id))
 	return true
 
 
@@ -176,7 +176,7 @@ func request_split_slot(player: Node, from: int, qty: int, to := -1) -> int:
 		return -1
 	var at: int = player.inventory.split_slot(from, qty, to)
 	if at < 0 and to < 0:
-		EventBus.notification.emit(L.t("나누어 놓을 빈칸이 없습니다"))
+		player.tell(L.t("나누어 놓을 빈칸이 없습니다"))
 	return at
 
 
@@ -188,17 +188,17 @@ func request_change_filter(player: Node, auto := false) -> bool:
 	var worn: String = player.gear.worn_id("face")
 	if not WornGear.is_filter(worn):
 		if not auto:
-			EventBus.notification.emit(L.t("방독면을 먼저 쓰세요"))
+			player.tell(L.t("방독면을 먼저 쓰세요"))
 		return false
 	if player.gear.condition("face") > 0.97:
-		EventBus.notification.emit(L.t("필터가 아직 새것입니다"))
+		player.tell(L.t("필터가 아직 새것입니다"))
 		return false
 	if player.inventory.count_item(FILTER_ITEM) < 1:
 		return false
 	player.inventory.remove_item(FILTER_ITEM, 1)
 	player.gear.refill_filter()
-	Sfx.play_ui("filter_swap")
-	EventBus.notification.emit(L.t("새 필터로 갈았습니다 (남은 필터 %d개)") % player.inventory.count_item(FILTER_ITEM))
+	player.hear("filter_swap")
+	player.tell(L.t("새 필터로 갈았습니다 (남은 필터 %d개)") % player.inventory.count_item(FILTER_ITEM))
 	return true
 
 
@@ -212,21 +212,21 @@ func _use_repair_kit(player: Node, slot: int, ratio: float) -> String:
 		if not worn.is_empty():
 			player.inventory.take_from_slot(slot, 1)
 			var ratio_now: float = player.gear.repair(worn, ratio)
-			Sfx.play_ui("craft_done")
-			EventBus.notification.emit(L.t("%s 수리 (내구도 %d%%)") % [ItemDB.get_display_name(player.gear.worn_id(worn)), roundi(100.0 * ratio_now)])
+			player.hear("craft_done")
+			player.tell(L.t("%s 수리 (내구도 %d%%)") % [ItemDB.get_display_name(player.gear.worn_id(worn)), roundi(100.0 * ratio_now)])
 			return "used"
 		if ws < 0:
-			EventBus.notification.emit(L.t("고칠 무기나 도구를 손에 드세요"))
+			player.tell(L.t("고칠 무기나 도구를 손에 드세요"))
 		else:
-			EventBus.notification.emit(L.t("이미 멀쩡합니다: %s") % ItemDB.get_display_name(eq))
+			player.tell(L.t("이미 멀쩡합니다: %s") % ItemDB.get_display_name(eq))
 		return ""
 	player.inventory.slots[slot]["count"] -= 1
 	if player.inventory.slots[slot]["count"] <= 0:
 		player.inventory.slots[slot] = null
 	var now := mini(mx, cur + ceili(mx * ratio))
 	player.inventory.set_durability(ws, now)  # changed 신호도 여기서
-	Sfx.play_ui("craft_done")
-	EventBus.notification.emit(L.t("%s 수리 (내구도 %d%%)") % [ItemDB.get_display_name(eq), roundi(100.0 * now / mx)])
+	player.hear("craft_done")
+	player.tell(L.t("%s 수리 (내구도 %d%%)") % [ItemDB.get_display_name(eq), roundi(100.0 * now / mx)])
 	return "used"
 
 
@@ -244,12 +244,12 @@ func wear_equipped(player: Node, amount := 1) -> bool:
 	if after <= 0:
 		player.inventory.slots[slot] = null
 		player.inventory.changed.emit()  # 마지막 하나였으면 Player가 맨손으로 바꾼다
-		Sfx.play_ui("break", -4.0)
-		EventBus.notification.emit(L.josa(L.t("%s이(가) 부서졌습니다") % ItemDB.get_display_name(id)))
+		player.hear("break", -4.0)
+		player.tell(L.josa(L.t("%s이(가) 부서졌습니다") % ItemDB.get_display_name(id)))
 		return true
 	player.inventory.set_durability(slot, after)
 	if before * 5 > mx and after * 5 <= mx:
-		EventBus.notification.emit(L.t("%s 내구도가 얼마 남지 않았습니다 (%d%%). 수리 도구로 고치세요") % [ItemDB.get_display_name(id), roundi(100.0 * after / mx)])
+		player.tell(L.t("%s 내구도가 얼마 남지 않았습니다 (%d%%). 수리 도구로 고치세요") % [ItemDB.get_display_name(id), roundi(100.0 * after / mx)])
 	return false
 
 
@@ -263,14 +263,14 @@ func request_equip(player: Node, item_id: String) -> String:
 		return ""
 	if item_id.is_empty() or player.equipped_id == item_id:
 		player.set_equipped("")
-		EventBus.notification.emit(L.t("맨손"))
+		player.tell(L.t("맨손"))
 		return "unequipped"
 	if player.inventory.count_item(item_id) <= 0:
 		return ""
 	if not can_equip(item_id):
 		return ""
 	player.set_equipped(item_id)
-	EventBus.notification.emit(L.t("%s 장착") % ItemDB.get_display_name(item_id))
+	player.tell(L.t("%s 장착") % ItemDB.get_display_name(item_id))
 	return "equipped"
 
 
@@ -294,7 +294,7 @@ func request_drop(player: Node, slot: int, qty := -1) -> Pickup:
 	var from: Vector3 = eye + Vector3.DOWN * 0.3
 	if not AreaHit.is_covered(player.get_world_3d().direct_space_state, from, from + aim * 0.6):
 		from += aim * 0.4
-	Sfx.play_ui("swing", -6.0)
+	player.hear("swing", -6.0)
 	return root.toss(id, n, from, (aim + Vector3.UP * 0.35).normalized() * DROP_SPEED + player.velocity * 0.7, dur)
 
 

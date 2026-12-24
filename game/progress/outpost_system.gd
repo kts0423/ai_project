@@ -128,7 +128,7 @@ func update() -> void:
 			continue
 		var found := places.reveal_near(gen, f.global_position, float(MachineDB.get_def(FLAG)["outpost"]["scout"]))
 		if not found.is_empty():
-			EventBus.notification.emit(L.t("%s: 가까운 볼거리 하나를 알아내 지도에 표시했습니다") % name_of(f))
+			Players.tell_all(func(_p: Player) -> String: return L.t("%s: 가까운 볼거리 하나를 알아내 지도에 표시했습니다") % name_of(f))
 	for id: int in scouted.keys():
 		if not alive.has(id):
 			scouted.erase(id)

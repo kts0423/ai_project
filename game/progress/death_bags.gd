@@ -17,7 +17,7 @@ var _bags: Array[DropBag] = []
 func _ready() -> void:
 	add_to_group(GROUP)
 	add_to_group("persist")
-	EventBus.player_died.connect(_on_player_died)
+	EventBus.person_died.connect(_on_person_died)
 
 
 static func find(tree: SceneTree) -> DeathBags:
@@ -28,11 +28,8 @@ func bags() -> Array[DropBag]:
 	return _bags
 
 
-func _on_player_died() -> void:
+func _on_person_died(player: Player) -> void:
 	if not drop_on_death:
-		return
-	var player := get_tree().get_first_node_in_group("player") as Player
-	if player == null:
 		return
 	for gun: String in player.arms.kit.fitted.keys():  # 총에 단 것도 함께 가방에 남는다
 		GameCommands.combat.keep_parts(player, gun)

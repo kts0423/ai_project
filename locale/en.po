@@ -8,23 +8,23 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: game/animals/animal.gd:325
+#: game/animals/animal.gd:324
 msgid "[E] %s 해체하기 · 칼을 들면 더 많이 얻음"
 msgstr "[E] Butcher %s · a knife yields more"
 
-#: game/animals/animal.gd:326
+#: game/animals/animal.gd:325
 msgid "[E] %s 해체하기"
 msgstr "[E] Butcher %s"
 
-#: game/animals/animal.gd:328
+#: game/animals/animal.gd:327
 msgid "[E] 말 타기 · 지구력 %d%% · 배부름 %d%%"
 msgstr "[E] Ride horse · stamina %d%% · fed %d%%"
 
-#: game/animals/animal.gd:330
+#: game/animals/animal.gd:329
 msgid "[E] 말에 안장 얹기"
 msgstr "[E] Saddle the horse"
 
-#: game/animals/animal.gd:331
+#: game/animals/animal.gd:330
 msgid "말 · 안장이 있어야 탈 수 있음"
 msgstr "Horse · needs a saddle to ride"
 
@@ -32,7 +32,7 @@ msgstr "Horse · needs a saddle to ride"
 msgid "말에서 떨어졌습니다"
 msgstr "You were thrown from the horse"
 
-#: game/animals/horse_ride.gd:206
+#: game/animals/horse_ride.gd:207
 msgid "말이 지쳤습니다. 천천히 가면 숨을 고릅니다"
 msgstr "The horse is worn out. Slow down to let it recover"
 
@@ -52,211 +52,211 @@ msgstr "Machines"
 msgid "외곽"
 msgstr "Perimeter"
 
-#: game/building/build_mode.gd:155
+#: game/building/build_mode.gd:159
 msgid "%s이(가) 없습니다. 제작 창(%s)에서 만드세요: %s"
 msgstr "You don't have a %s. Craft one in the crafting window (%s): %s"
 
-#: game/building/build_mode.gd:221
+#: game/building/build_mode.gd:225
 msgid "강화할 건축물을 바라보세요"
 msgstr "Look at a structure to upgrade"
 
-#: game/building/build_mode.gd:224
+#: game/building/build_mode.gd:228
 msgid "버튼을 떼거나 좌클릭으로 선택 · 가운데에서 떼면 닫기"
 msgstr "Release or left-click to select · release in the center to close"
 
-#: game/building/build_mode.gd:236
+#: game/building/build_mode.gd:240
 msgid "연구 필요: "
 msgstr "Research needed: "
 
-#: game/building/build_mode.gd:238
+#: game/building/build_mode.gd:242
 msgid "%s 고르기"
 msgstr "Choose: %s"
 
-#: game/building/build_mode.gd:239
+#: game/building/build_mode.gd:243
 msgid "%s 또는 휠: %s 목록 · 버튼을 떼거나 좌클릭으로 선택"
 msgstr "%s or wheel: %s list · release or left-click to select"
 
-#: game/building/build_mode.gd:255
+#: game/building/build_mode.gd:259
 msgid "%s의 겉면을 바꿉니다"
 msgstr "Change the finish of the %s"
 
-#: game/building/build_mode.gd:256
+#: game/building/build_mode.gd:260
 msgid "겉면 고르기"
 msgstr "Choose a finish"
 
-#: game/building/build_mode.gd:256
+#: game/building/build_mode.gd:260
 msgid "%s 또는 휠: 색 목록 · 버튼을 떼거나 좌클릭으로 선택"
 msgstr "%s or wheel: color list · release or left-click to choose"
 
-#: game/building/build_mode.gd:261
+#: game/building/build_mode.gd:265
 msgid "칠을 벗겨 원래대로 돌립니다"
 msgstr "Strips the paint back to the original"
 
-#: game/building/build_mode.gd:262
+#: game/building/build_mode.gd:266
 msgid "탐험에서 페인트 통을 찾아 열면 배웁니다"
 msgstr "Find and open paint cans while exploring to learn this"
 
-#: game/building/build_mode.gd:263
+#: game/building/build_mode.gd:267
 msgid "색 고르기"
 msgstr "Choose a color"
 
-#: game/building/build_mode.gd:264
+#: game/building/build_mode.gd:268
 msgid "%s 또는 휠: 겉면 목록 · 버튼을 떼거나 좌클릭으로 선택"
 msgstr "%s or wheel: finish list · release or left-click to choose"
 
-#: game/building/build_mode.gd:327
+#: game/building/build_mode.gd:331
 msgid "이어진 같은 종류 모두"
 msgstr "all connected of the same kind"
 
-#: game/building/build_mode.gd:327
+#: game/building/build_mode.gd:331
 msgid "하나씩"
 msgstr "one at a time"
 
-#: game/building/build_mode.gd:328
+#: game/building/build_mode.gd:332
 msgid "칠할 색: %s · %s"
 msgstr "Paint color: %s · %s"
 
-#: game/building/build_mode.gd:330
+#: game/building/build_mode.gd:334
 msgid "칠할 건축물이나 가구를 바라보세요"
 msgstr "Look at a structure or furniture to paint"
 
-#: game/building/build_mode.gd:333
+#: game/building/build_mode.gd:337
 msgid "지금: %s"
 msgstr "Now: %s"
 
-#: game/building/build_mode.gd:334
+#: game/building/build_mode.gd:338
 msgid "좌클릭 칠하기 · 우클릭 색·겉면 고르기 · %s 하나씩/이어진 것 모두"
 msgstr "Left-click paint · Right-click colors and finishes · %s one/all connected"
 
-#: game/building/build_mode.gd:351
+#: game/building/build_mode.gd:355
 msgid "%s 등급으로 강화"
 msgstr "Upgrade to %s"
 
-#: game/building/build_mode.gd:352
+#: game/building/build_mode.gd:356
 msgid "내구도 %d"
 msgstr "Durability %d"
 
-#: game/building/build_mode.gd:355
+#: game/building/build_mode.gd:359
 msgid "수리"
 msgstr "Repair"
 
-#: game/building/build_mode.gd:356
+#: game/building/build_mode.gd:360
 msgid "내구도 %d/%d"
 msgstr "Durability %d/%d"
 
-#: game/building/build_mode.gd:357
+#: game/building/build_mode.gd:361
 msgid "수리할 필요가 없습니다"
 msgstr "No repair needed"
 
-#: game/building/build_mode.gd:359
+#: game/building/build_mode.gd:363
 msgid "회전"
 msgstr "Rotate"
 
-#: game/building/build_mode.gd:359
+#: game/building/build_mode.gd:363
 msgid "놓인 방향을 바꿉니다"
 msgstr "Changes which way it faces"
 
-#: game/building/build_mode.gd:361
+#: game/building/build_mode.gd:365
 msgid "철거"
 msgstr "Demolish"
 
-#: game/building/build_mode.gd:362
+#: game/building/build_mode.gd:366
 msgid "돌려받음: %s"
 msgstr "You get back: %s"
 
-#: game/building/build_mode.gd:362
+#: game/building/build_mode.gd:366
 msgid "돌려받는 재료 없음"
 msgstr "No materials returned"
 
-#: game/building/build_mode.gd:371
+#: game/building/build_mode.gd:375
 msgid "색은 페인트 붓으로 칠합니다"
 msgstr "Use a paint brush to change its color"
 
-#: game/building/build_mode.gd:374
+#: game/building/build_mode.gd:378
 msgid "그림 고르기"
 msgstr "Choose a picture"
 
-#: game/building/build_mode.gd:374
+#: game/building/build_mode.gd:378
 msgid "좌클릭으로 선택 · 우클릭으로 닫기"
 msgstr "Left click to select · right click to close"
 
-#: game/building/build_mode.gd:566
+#: game/building/build_mode.gd:570
 msgid "연구 필요"
 msgstr "Research needed"
 
-#: game/building/build_mode.gd:576
+#: game/building/build_mode.gd:580
 msgid "출발 기계를 바라보세요"
 msgstr "Look at a source machine"
 
-#: game/building/build_mode.gd:581
+#: game/building/build_mode.gd:585
 msgid "%s에서는 꺼낼 것이 없습니다"
 msgstr "Nothing can be taken out of %s"
 
-#: game/building/build_mode.gd:585
+#: game/building/build_mode.gd:589
 msgid "출발: %s → 도착 기계를 바라보고 좌클릭 (%s 취소)"
 msgstr "From: %s → look at the target machine and left-click (%s cancels)"
 
-#: game/building/build_mode.gd:685
+#: game/building/build_mode.gd:689
 msgid "출발 기계를 바라보고 좌클릭"
 msgstr "Look at a source machine and left-click"
 
-#: game/building/build_mode.gd:689
+#: game/building/build_mode.gd:693
 msgid "도착 기계를 바라보세요"
 msgstr "Look at a target machine"
 
-#: game/building/build_mode.gd:746
+#: game/building/build_mode.gd:750
 msgid "%s 내구도 %d/%d"
 msgstr "%s durability %d/%d"
 
-#: game/building/build_mode.gd:748
+#: game/building/build_mode.gd:752
 msgid " · 안정도 %d%%"
 msgstr " · stability %d%%"
 
-#: game/building/build_mode.gd:762
+#: game/building/build_mode.gd:766
 msgid "(잠김)"
 msgstr " (locked)"
 
-#: game/building/build_mode.gd:766
+#: game/building/build_mode.gd:770
 msgid "%s에서 → "
 msgstr "from %s → "
 
-#: game/building/build_mode.gd:769
+#: game/building/build_mode.gd:773
 msgid "연결 가능"
 msgstr "Can connect"
 
-#: game/building/build_mode.gd:771
+#: game/building/build_mode.gd:775
 msgid "출발 기계(채굴기·제작기·보관함)를 바라보고 좌클릭"
 msgstr "Look at a source machine (miner, crafter, storage) and left-click"
 
-#: game/building/build_mode.gd:777
+#: game/building/build_mode.gd:781
 msgid "놓을 수 있음"
 msgstr "Can place"
 
-#: game/building/build_mode.gd:785
+#: game/building/build_mode.gd:789
 msgid "좌클릭 놓기 · 우클릭 부품 고르기 · 휠 앞뒤 부품 · %s 회전 · %s 목록 바꾸기 · %s 넣기"
 msgstr "Left click: place · Right click: choose · Wheel: next/previous · %s rotate · %s change list · %s put away"
 
-#: game/building/build_mode.gd:793
+#: game/building/build_mode.gd:797
 msgid "컨베이어 · %s 철거"
 msgstr "Conveyor · %s demolish"
 
-#: game/building/build_mode.gd:799
+#: game/building/build_mode.gd:803
 msgid "%s %s 강화(%s)"
 msgstr "%s upgrade to %s (%s)"
 
-#: game/building/build_mode.gd:802
+#: game/building/build_mode.gd:806
 msgid "좌클릭 수리(%s)"
 msgstr "left-click repair (%s)"
 
-#: game/building/build_mode.gd:803
+#: game/building/build_mode.gd:807
 msgid "%s 철거"
 msgstr "%s demolish"
 
-#: game/building/build_mode.gd:806
+#: game/building/build_mode.gd:810
 msgid "건축물을 바라보세요"
 msgstr "Look at a structure"
 
-#: game/building/build_mode.gd:807
+#: game/building/build_mode.gd:811
 msgid "우클릭 강화·회전·철거 메뉴 · %s 넣기"
 msgstr "right-click upgrade/rotate/demolish menu · %s put away"
 
@@ -2144,11 +2144,11 @@ msgstr "Other"
 msgid "%s 외 %d"
 msgstr "%s +%d more"
 
-#: game/npc/survivor.gd:133
+#: game/npc/survivor.gd:132
 msgid "[E] 거래: %s"
 msgstr "[E] Trade: %s"
 
-#: game/npc/survivor.gd:145
+#: game/npc/survivor.gd:144
 msgid "생존자 %s을(를) 만났습니다"
 msgstr "Met survivor %s"
 
@@ -2216,39 +2216,39 @@ msgstr "Sight"
 msgid "탄창"
 msgstr "Mag"
 
-#: game/player/player.gd:112
+#: game/player/player.gd:131
 msgid "부러진 다리가 다 나았습니다"
 msgstr "Your broken leg has healed"
 
-#: game/player/player.gd:112
+#: game/player/player.gd:131
 msgid "부러진 팔이 다 나았습니다"
 msgstr "Your broken arm has healed"
 
-#: game/player/player.gd:549
+#: game/player/player.gd:614
 msgid "곧 어두워집니다. 침대에서 자면 아침이 됩니다. 손전등은 '무기 제작' 연구 뒤 만들 수 있습니다"
 msgstr "It will be dark soon. Sleep in a bed to skip to morning. Research 'Weapon crafting' to make a flashlight"
 
-#: game/player/player.gd:577
+#: game/player/player.gd:645
 msgid "피가 납니다. 붕대를 감으면 바로 멎습니다 (제작 창에서 천 조각 2개로 만듦)"
 msgstr "You are bleeding. A bandage stops it at once (craft one from 2 cloth)"
 
-#: game/player/player.gd:579
+#: game/player/player.gd:647
 msgid "물렸습니다! 감염됐습니다. 항생제를 구하세요"
 msgstr "You were bitten and infected! Find antibiotics"
 
-#: game/player/player.gd:585
+#: game/player/player.gd:653
 msgid "다리가 부러졌습니다! 부목을 대세요 (느려지고 달릴 수 없음)"
 msgstr "Your leg is broken! Apply a splint (slower, can't sprint)"
 
-#: game/player/player.gd:585
+#: game/player/player.gd:653
 msgid "팔이 부러졌습니다! 부목을 대세요 (조준이 흔들리고 손이 느려짐)"
 msgstr "Your arm is broken! Apply a splint (shaky aim, slower hands)"
 
-#: game/player/player.gd:593
+#: game/player/player.gd:661
 msgid "%s: 거의 망가졌습니다. 수리 도구로 고치세요"
 msgstr "%s: almost ruined. Fix it with a repair kit"
 
-#: game/player/player.gd:596
+#: game/player/player.gd:664
 msgid "%s: 부서졌습니다"
 msgstr "%s: broke apart"
 
@@ -2256,19 +2256,19 @@ msgstr "%s: broke apart"
 msgid "달리는 중입니다. 뛰어내리려면 한 번 더 누르세요"
 msgstr "Still moving. Press again to jump out"
 
-#: game/player/player_senses.gd:80
+#: game/player/player_senses.gd:83
 msgid "목이 마릅니다. 마을의 손 펌프나 강에서 {interact}로 물을 마실 수 있습니다. 마을과 강은 지도({toggle_map})에 보입니다"
 msgstr "You are getting thirsty. Press {interact} at a town hand pump or a river to drink. Towns and rivers are on the map ({toggle_map})"
 
-#: game/player/player_senses.gd:81
+#: game/player/player_senses.gd:84
 msgid "배가 고픕니다. 굶으면 다친 몸이 낫지 않으니 산딸기 덤불이나 찬장을 찾고, 짐승을 잡아 모닥불에 구워 드세요"
 msgstr "You are getting hungry, and wounds will not heal while you starve. Look for berry bushes and cupboards, or hunt an animal and cook it on a campfire"
 
-#: game/player/player_senses.gd:90
+#: game/player/player_senses.gd:93
 msgid "눈 지대입니다. 따뜻한 옷과 모닥불 없이 오래 머물면 몸이 얼어붙습니다"
 msgstr "Snowlands. Without warm clothes and a fire you will freeze if you stay long"
 
-#: game/player/player_senses.gd:91
+#: game/player/player_senses.gd:94
 msgid "마른 땅입니다. 낮에는 뜨거우니 물을 챙기고, 그늘에서 쉬며 두꺼운 옷은 벗으세요"
 msgstr "Drylands. Days are scorching: carry water, rest in the shade and take off heavy clothes"
 
@@ -2316,27 +2316,27 @@ msgstr "Caught in the excavator wheel"
 msgid "큰 상처를 입었습니다"
 msgstr "You died of your wounds"
 
-#: game/player/player_waking.gd:86
+#: game/player/player_waking.gd:87
 msgid "피를 너무 많이 흘렸습니다"
 msgstr "You bled to death"
 
-#: game/player/player_waking.gd:88
+#: game/player/player_waking.gd:89
 msgid "추위에 얼어붙었습니다"
 msgstr "You froze to death"
 
-#: game/player/player_waking.gd:90
+#: game/player/player_waking.gd:91
 msgid "더위를 이기지 못했습니다"
 msgstr "The heat got the better of you"
 
-#: game/player/player_waking.gd:92
+#: game/player/player_waking.gd:93
 msgid "목이 말라 쓰러졌습니다"
 msgstr "You died of thirst"
 
-#: game/player/player_waking.gd:94
+#: game/player/player_waking.gd:95
 msgid "굶주려 쓰러졌습니다"
 msgstr "You starved to death"
 
-#: game/player/player_waking.gd:96
+#: game/player/player_waking.gd:97
 msgid "감염을 이기지 못했습니다"
 msgstr "The infection took you"
 
@@ -2348,7 +2348,7 @@ msgstr "Seawater is too salty to drink"
 msgid "[E] 강물 마시기"
 msgstr "[E] Drink river water"
 
-#: game/progress/death_bags.gd:83
+#: game/progress/death_bags.gd:80
 msgid "떨어뜨린 가방"
 msgstr "Dropped bag"
 
@@ -2356,135 +2356,135 @@ msgstr "Dropped bag"
 msgid "[E] 떨어뜨린 가방 챙기기 (%d칸)"
 msgstr "[E] Take dropped bag (%d stacks)"
 
-#: game/progress/endgame.gd:177
+#: game/progress/endgame.gd:179
 msgid "최종 목표: "
 msgstr "Final goal: "
 
-#: game/progress/endgame.gd:180
+#: game/progress/endgame.gd:182
 msgid "무전기 부품 모으기 (%d/%d)"
 msgstr "Collect radio parts (%d/%d)"
 
-#: game/progress/endgame.gd:180
+#: game/progress/endgame.gd:182
 msgid "발전소의 배전함, 군사시설 서류함, 연구시설 금고에 많음(지도에 표시). 안전 거점의 자원 자판기나 정비공 생존자에게서도 구함"
 msgstr "Most are in power plant fuse boxes, military file cabinets and the research lab safe (marked on the map). Also sold by the Outpost's resource vending machine or traded by mechanic survivors"
 
-#: game/progress/endgame.gd:182
+#: game/progress/endgame.gd:184
 msgid "'무전 통신' 연구하기"
 msgstr "Research 'Radio communication'"
 
-#: game/progress/endgame.gd:182
+#: game/progress/endgame.gd:184
 msgid "정밀 작업대(3단계)에서 연구. 회로 기판은 큰 시설에서 찾음"
 msgstr "Research at a precision workbench (level 3). Circuit boards are found in large facilities"
 
-#: game/progress/endgame.gd:185
+#: game/progress/endgame.gd:187
 msgid "무전기 짓기"
 msgstr "Build a radio"
 
-#: game/progress/endgame.gd:185
+#: game/progress/endgame.gd:187
 msgid "보관함에 둔 무전기 부품을 꺼내 들고 지어야 함 (%d/%d)"
 msgstr "Take the radio parts out of storage first; you must be carrying them to build (%d/%d)"
 
-#: game/progress/endgame.gd:186
+#: game/progress/endgame.gd:188
 msgid "{toggle_build} 건축 → {build_category} 기계 목록 → 무전기"
 msgstr "{toggle_build} build → {build_category} machine list → radio"
 
-#: game/progress/endgame.gd:188
+#: game/progress/endgame.gd:190
 msgid "무전기에 전기 연결하기"
 msgstr "Connect power to the radio"
 
-#: game/progress/endgame.gd:188
+#: game/progress/endgame.gd:190
 msgid "발전기·태양광 패널과 전선주로 무전기에 %dW 이상"
 msgstr "Supply at least %dW with generators or solar panels and power poles"
 
-#: game/progress/endgame.gd:190
+#: game/progress/endgame.gd:192
 msgid "무전기로 구조 요청하기"
 msgstr "Call for rescue on the radio"
 
-#: game/progress/endgame.gd:190
+#: game/progress/endgame.gd:192
 msgid "무전기를 바라보고 {interact} → 구조 요청 보내기. 큰 무리가 몰려오니 벽·포탑·탄약부터 갖출 것"
 msgstr "Look at the radio, press {interact} → Send rescue call. A large horde will come, so prepare walls, turrets and ammo first"
 
-#: game/progress/endgame.gd:192
+#: game/progress/endgame.gd:194
 msgid "구조대 도착까지 버티기 %s"
 msgstr "Hold out until rescue arrives %s"
 
-#: game/progress/endgame.gd:194
+#: game/progress/endgame.gd:196
 msgid "무전기가 부서졌습니다. 다시 지어 전기를 이으세요"
 msgstr "The radio was destroyed. Rebuild it and connect power"
 
-#: game/progress/endgame.gd:196
+#: game/progress/endgame.gd:198
 msgid "무전기에 전기가 끊겨 신호가 멈췄습니다"
 msgstr "The radio lost power and the signal stopped"
 
-#: game/progress/endgame.gd:198
+#: game/progress/endgame.gd:200
 msgid "무전기 전기가 끊기지 않게 지키세요"
 msgstr "Keep the radio powered"
 
-#: game/progress/endgame.gd:212
+#: game/progress/endgame.gd:214
 msgid "구조 완료 (%d일째)"
 msgstr "Rescued (day %d)"
 
-#: game/progress/endgame.gd:214
+#: game/progress/endgame.gd:216
 msgid "구조 신호 송신 중 · 구조대 도착까지 %s"
 msgstr "Sending rescue signal · rescue arrives in %s"
 
-#: game/progress/endgame.gd:216
+#: game/progress/endgame.gd:218
 msgid "전기가 모자라 신호가 멈췄습니다"
 msgstr "Not enough power, the signal stopped"
 
-#: game/progress/endgame.gd:218
+#: game/progress/endgame.gd:220
 msgid "구조를 요청하면 신호를 듣고 좀비 무리가 몰려옵니다. %s 동안 버티세요"
 msgstr "Calling for rescue draws a horde to the signal. Hold out for %s"
 
-#: game/progress/endgame.gd:220
+#: game/progress/endgame.gd:222
 msgid "구조 요청에는 전기 %dW 이상이 필요합니다"
 msgstr "A rescue call needs at least %dW of power"
 
-#: game/progress/endgame.gd:228
+#: game/progress/endgame.gd:230
 msgid "구조 요청 보내기"
 msgstr "Send rescue call"
 
-#: game/progress/endgame.gd:234
+#: game/progress/endgame.gd:236
 msgid "이미 구조되었습니다"
 msgstr "Already rescued"
 
-#: game/progress/endgame.gd:236
+#: game/progress/endgame.gd:238
 msgid "이미 구조를 요청했습니다"
 msgstr "Rescue already called"
 
-#: game/progress/endgame.gd:239
+#: game/progress/endgame.gd:241
 msgid "무전기에 전기가 모자랍니다"
 msgstr "The radio doesn't have enough power"
 
-#: game/progress/endgame.gd:244
+#: game/progress/endgame.gd:246
 msgid "구조 요청을 보냈습니다. 구조대가 %s 뒤에 도착합니다. 신호를 들은 좀비가 몰려옵니다!"
 msgstr "Rescue call sent. Rescue arrives in %s. Zombies heard the signal and are coming!"
 
-#: game/progress/endgame.gd:281
+#: game/progress/endgame.gd:283
 msgid "구조대가 신호를 찾았습니다! 조금만 더 버티세요"
 msgstr "The rescue team found your signal! Hold on a little longer"
 
-#: game/progress/endgame.gd:302
+#: game/progress/endgame.gd:304
 msgid "구조 신호를 잃었습니다. 무리가 흩어졌으니 기지를 손보고 다시 요청하세요(다음에는 %s만 버티면 됨)"
 msgstr "The rescue signal was lost. The horde has scattered, so repair your base and call again (next time you only need to hold for %s)"
 
-#: game/progress/endgame.gd:307
+#: game/progress/endgame.gd:308
 msgid "부서진 무전기에서 부품을 건졌습니다"
 msgstr "You salvaged parts from the broken radio"
 
-#: game/progress/objectives.gd:92
+#: game/progress/objectives.gd:94
 msgid "목표 완료! 이제 자유롭게 살아남으세요"
 msgstr "Goals complete! Now survive however you like"
 
-#: game/progress/objectives.gd:106
+#: game/progress/objectives.gd:108
 msgid "(건너뛰어도 됨. 다음: %s)"
 msgstr "(Optional. Next: %s)"
 
-#: game/progress/objectives.gd:319
+#: game/progress/objectives.gd:321
 msgid "목표 완료: %s"
 msgstr "Goal complete: %s"
 
-#: game/progress/objectives.gd:324
+#: game/progress/objectives.gd:326
 msgid "기지 발전: '%s' 완료"
 msgstr "Base growth: '%s' complete"
 
@@ -2708,87 +2708,87 @@ msgstr "Really send back (press again)"
 msgid "마을로 돌려보내기"
 msgstr "Send back to town"
 
-#: game/settlers/settler_system.gd:106
+#: game/settlers/settler_system.gd:101
 msgid "조금 더 친해져야 함 (교환 %d/%d번)"
 msgstr "Get to know them better (%d/%d trades)"
 
-#: game/settlers/settler_system.gd:108
+#: game/settlers/settler_system.gd:103
 msgid "기지에는 %d명까지 함께 살 수 있음"
 msgstr "Up to %d people can live at the base"
 
-#: game/settlers/settler_system.gd:110
+#: game/settlers/settler_system.gd:105
 msgid "기지에 내 침대 말고 빈 침대가 하나 더 필요함"
 msgstr "The base needs a free bed besides yours"
 
-#: game/settlers/settler_system.gd:112
+#: game/settlers/settler_system.gd:107
 msgid "빈 침대에서 %dm 안에 음식을 넣은 보관함이 필요함"
 msgstr "Needs storage with food within %d m of the free bed"
 
-#: game/settlers/settler_system.gd:134
+#: game/settlers/settler_system.gd:129
 msgid "%s: 기지로 갈게. %d분쯤 뒤에 보자"
 msgstr "%s: I'll head to your base. See you in about %d min"
 
-#: game/settlers/settler_system.gd:150
+#: game/settlers/settler_system.gd:145
 msgid "%s: 신세 졌어. 마을에서 또 보자"
 msgstr "%s: Thanks for everything. See you in town"
 
-#: game/settlers/settler_system.gd:432
+#: game/settlers/settler_system.gd:426
 msgid "%s이(가) 다시 일어났습니다"
 msgstr "%s is back on their feet"
 
-#: game/settlers/settler_system.gd:439
+#: game/settlers/settler_system.gd:433
 msgid "잘 침대가 없음"
 msgstr "No bed to sleep in"
 
-#: game/settlers/settler_system.gd:440
+#: game/settlers/settler_system.gd:434
 msgid "%s의 침대가 없어져 일을 멈췄습니다. 빈 침대를 놓아 주세요"
 msgstr "%s has lost their bed and stopped working. Please place a free bed"
 
-#: game/settlers/settler_system.gd:489
+#: game/settlers/settler_system.gd:483
 msgid "%s이(가) 기지에 도착했습니다. 말을 걸어 일을 맡기세요"
 msgstr "%s has arrived at the base. Talk to them to assign a job"
 
-#: game/settlers/settler_system.gd:498
+#: game/settlers/settler_system.gd:492
 msgid "%s이(가) 쓰러졌습니다! 침대에서 한동안 쉬어야 합니다"
 msgstr "%s was knocked down! They need to rest in bed for a while"
 
-#: game/settlers/settler_system.gd:508
+#: game/settlers/settler_system.gd:502
 msgid "%s 어제 한 일: %s"
 msgstr "%s did yesterday: %s"
 
-#: game/settlers/settler_system.gd:511
+#: game/settlers/settler_system.gd:505
 msgid "%s이(가) 배고파합니다. 보관함에 음식을 넣어 주세요"
 msgstr "%s is hungry. Put food in storage"
 
-#: game/settlers/settler_system.gd:517
+#: game/settlers/settler_system.gd:511
 msgid "수리 %d곳"
 msgstr "%d repairs"
 
-#: game/settlers/settler_system.gd:524
+#: game/settlers/settler_system.gd:518
 msgid "기지로 오는 중"
 msgstr "On the way to the base"
 
-#: game/settlers/settler_system.gd:528
+#: game/settlers/settler_system.gd:522
 msgid "위험을 피하는 중"
 msgstr "Hiding from danger"
 
-#: game/settlers/settler_system.gd:530
+#: game/settlers/settler_system.gd:524
 msgid "좀비와 싸우는 중"
 msgstr "Fighting zombies"
 
-#: game/settlers/settler_system.gd:532
+#: game/settlers/settler_system.gd:526
 msgid "자는 중"
 msgstr "Sleeping"
 
-#: game/settlers/settler_system.gd:537
+#: game/settlers/settler_system.gd:531
 msgid "밥 먹는 중"
 msgstr "Eating"
 
-#: game/settlers/settler_system.gd:539
+#: game/settlers/settler_system.gd:533
 msgid "보관함에 넣는 중"
 msgstr "Storing items"
 
-#: game/settlers/settler_system.gd:540
+#: game/settlers/settler_system.gd:534
 msgid "일하는 중: %s"
 msgstr "Working: %s"
 
@@ -2896,23 +2896,23 @@ msgstr "You have nothing to recycle"
 msgid "클릭/Enter: 하나 뜯기 · Shift와 함께: 5개"
 msgstr "Click/Enter: recycle one · with Shift: 5"
 
-#: game/trade/safe_zone.gd:47
+#: game/trade/safe_zone.gd:64
 msgid "적대 상태가 풀렸습니다. 거점에서 다시 거래할 수 있습니다"
 msgstr "You are no longer hostile. The outpost will trade with you again"
 
-#: game/trade/safe_zone.gd:56
+#: game/trade/safe_zone.gd:76
 msgid "안전 구역에 들어왔습니다. 경비나 상인을 공격하면 쫓겨납니다"
 msgstr "You entered a safe zone. Attack a guard or trader and you will be driven out"
 
-#: game/trade/safe_zone.gd:63
+#: game/trade/safe_zone.gd:85
 msgid "적대 상태: %d분 동안 경비가 공격하고 거래할 수 없습니다"
 msgstr "Hostile: guards will shoot and no one will trade for %d minutes"
 
-#: game/trade/safe_zone.gd:72
+#: game/trade/safe_zone.gd:94
 msgid "적대 상태 %d:%02d"
 msgstr "Hostile %d:%02d"
 
-#: game/trade/safe_zone.gd:73
+#: game/trade/safe_zone.gd:95
 msgid "안전 구역"
 msgstr "Safe zone"
 
@@ -3080,39 +3080,39 @@ msgstr "All synthesized for this game."
 msgid "라이선스 원문"
 msgstr "License texts"
 
-#: game/ui/ending_screen.gd:48
+#: game/ui/ending_screen.gd:52
 msgid "계속 살아남기"
 msgstr "Keep surviving"
 
-#: game/ui/ending_screen.gd:50
+#: game/ui/ending_screen.gd:54
 msgid "시작 메뉴로"
 msgstr "Main menu"
 
-#: game/ui/ending_screen.gd:71
+#: game/ui/ending_screen.gd:76
 msgid "구조되었습니다!"
 msgstr "Rescued!"
 
-#: game/ui/ending_screen.gd:73
+#: game/ui/ending_screen.gd:78
 msgid "%d일째, 무전을 듣고 온 구조대와 함께 살아남았습니다."
 msgstr "On day %d, the rescue team answered your call and you made it out alive."
 
-#: game/ui/ending_screen.gd:75
+#: game/ui/ending_screen.gd:80
 msgid "쓰러진 좀비: %d"
 msgstr "Zombies down: %d"
 
-#: game/ui/ending_screen.gd:76
+#: game/ui/ending_screen.gd:81
 msgid "막아낸 습격: %d"
 msgstr "Raids held off: %d"
 
-#: game/ui/ending_screen.gd:77
+#: game/ui/ending_screen.gd:82
 msgid "지은 건축물: %d"
 msgstr "Structures built: %d"
 
-#: game/ui/ending_screen.gd:78
+#: game/ui/ending_screen.gd:83
 msgid "플레이 시간: %s"
 msgstr "Time played: %s"
 
-#: game/ui/ending_screen.gd:80
+#: game/ui/ending_screen.gd:85
 msgid "계속하면 같은 세계에서 자유롭게 살아남을 수 있습니다."
 msgstr "Continue to keep surviving freely in the same world."
 
@@ -4292,27 +4292,27 @@ msgstr "Service on return: turn off"
 msgid "돌아오면 저절로 손보기: 켜기"
 msgstr "Service on return: turn on"
 
-#: game/vehicles/vehicle.gd:188
+#: game/vehicles/vehicle.gd:189
 msgid "[E] %s 끌어내기"
 msgstr "[E] Pull out %s"
 
-#: game/vehicles/vehicle.gd:194
+#: game/vehicles/vehicle.gd:195
 msgid "연료 %d/%d · 차체 %d%%"
 msgstr "Fuel %d/%d · Body %d%%"
 
-#: game/vehicles/vehicle.gd:196
+#: game/vehicles/vehicle.gd:197
 msgid "[E] 보닛: 연료 넣고 철판으로 고치기 (%s)"
 msgstr "[E] Hood: refuel and patch with metal plates (%s)"
 
-#: game/vehicles/vehicle.gd:299
+#: game/vehicles/vehicle.gd:305
 msgid "차가 망가졌습니다. 보닛에서 철판으로 고치세요"
 msgstr "The vehicle is wrecked. Patch it with metal plates at the hood"
 
-#: game/vehicles/vehicle.gd:301
+#: game/vehicles/vehicle.gd:307
 msgid "엔진이 물에 잠겼습니다"
 msgstr "The engine is flooded"
 
-#: game/vehicles/vehicle.gd:303
+#: game/vehicles/vehicle.gd:309
 msgid "연료가 없습니다. 보닛에서 연료를 넣으세요"
 msgstr "Out of fuel. Refuel at the hood"
 
@@ -4452,11 +4452,11 @@ msgstr "[E] Repair the emergency generator (1 %s)"
 msgid "잠긴 셔터: 비상 발전기를 돌려야 열립니다"
 msgstr "Locked shutter: run the emergency generator to open it"
 
-#: game/world/facility_system.gd:315
+#: game/world/facility_system.gd:319
 msgid "[E] 백신 꺼내기 (%d개)"
 msgstr "[E] Take vaccine (%d)"
 
-#: game/world/facility_system.gd:437
+#: game/world/facility_system.gd:441
 msgid "새로운 위협 — %s: %s"
 msgstr "New threat — %s: %s"
 
@@ -4516,7 +4516,7 @@ msgstr "%s Station"
 msgid "승강장"
 msgstr "Platform"
 
-#: game/world/metro_system.gd:195
+#: game/world/metro_system.gd:194
 msgid "열차 연료가 떨어졌습니다"
 msgstr "The train is out of fuel"
 
@@ -4564,19 +4564,19 @@ msgstr "[E] Pick up %s x%d"
 msgid "주유소"
 msgstr "Gas station"
 
-#: game/world/place_system.gd:80
+#: game/world/place_system.gd:81
 msgid "발견: %s (볼거리 %d/%d). %s"
 msgstr "Discovered: %s (places %d/%d). %s"
 
-#: game/world/place_system.gd:160
+#: game/world/place_system.gd:161
 msgid "숨긴 물건"
 msgstr "Stash"
 
-#: game/world/resource_node.gd:72
+#: game/world/resource_node.gd:70
 msgid "%s (남은 양 %d) · 곡괭이가 필요함"
 msgstr "%s (%d left) · needs a pickaxe"
 
-#: game/world/resource_node.gd:73
+#: game/world/resource_node.gd:71
 msgid "[E] %s %s (남은 양 %d)"
 msgstr "[E] %s: %s (%d left)"
 
@@ -4588,27 +4588,27 @@ msgstr "Radio: new supplies have arrived at the %s"
 msgid "포구"
 msgstr "HARBOR"
 
-#: game/world/sea_system.gd:148
+#: game/world/sea_system.gd:143
 msgid "무전: 화물선이 섬으로 옵니다. 곧 %s쪽 앞바다에 멈춥니다"
 msgstr "Radio: a cargo ship is heading for the island. It will soon stop offshore to the %s"
 
-#: game/world/sea_system.gd:173
+#: game/world/sea_system.gd:168
 msgid "화물선이 섬을 떠나려 합니다. 배에서 내리면 출발합니다"
 msgstr "The cargo ship is ready to leave. It will sail once you are off"
 
-#: game/world/sea_system.gd:194
+#: game/world/sea_system.gd:189
 msgid "화물선이 멈췄습니다. %d초 뒤에 다시 떠납니다"
 msgstr "The cargo ship has stopped. It sails again in %d seconds"
 
-#: game/world/sea_system.gd:284
+#: game/world/sea_system.gd:279
 msgid "%d초 뒤 떠남"
 msgstr "Leaves in %d s"
 
-#: game/world/secure_door.gd:175
+#: game/world/secure_door.gd:174
 msgid "[E] 안에서 문 열기"
 msgstr "[E] Open the door from inside"
 
-#: game/world/secure_door.gd:176
+#: game/world/secure_door.gd:175
 msgid "[E] %s 열기 (%s 1장)"
 msgstr "[E] Open %s (1 %s)"
 
@@ -4624,59 +4624,59 @@ msgstr "[E] Drink from the pump"
 msgid "%d일차 %02d:%02d"
 msgstr "Day %d %02d:%02d"
 
-#: game/zombies/raid_director.gd:144
+#: game/zombies/raid_director.gd:150
 msgid "오늘 밤 %d시에 습격이 옵니다(%d번째). 기지를 준비하세요"
 msgstr "A raid is coming tonight at %d:00 (raid %d). Prepare your base"
 
-#: game/zombies/raid_director.gd:191
+#: game/zombies/raid_director.gd:197
 msgid "습격 시작! 웨이브 %d개, 웨이브마다 %d마리"
 msgstr "Raid started! %d waves, %d zombies per wave"
 
-#: game/zombies/raid_director.gd:234
+#: game/zombies/raid_director.gd:242
 msgid "웨이브 %d/%d: %d마리가 몰려옵니다"
 msgstr "Wave %d/%d: %d zombies incoming"
 
-#: game/zombies/raid_director.gd:265
+#: game/zombies/raid_director.gd:273
 msgid "땅이 울립니다. %s이 나타났습니다!"
 msgstr "The ground shakes. A %s has appeared!"
 
-#: game/zombies/raid_director.gd:328
+#: game/zombies/raid_director.gd:336
 msgid "습격을 모두 막아냈습니다!"
 msgstr "You held off the whole raid!"
 
-#: game/zombies/raid_director.gd:330
+#: game/zombies/raid_director.gd:338
 msgid "날이 밝아 습격이 끝났습니다"
 msgstr "Dawn has come and the raid is over"
 
-#: game/zombies/raid_director.gd:332
+#: game/zombies/raid_director.gd:340
 msgid "습격 무리가 물러갔습니다"
 msgstr "The raiding horde has retreated"
 
-#: game/zombies/raid_director.gd:344
+#: game/zombies/raid_director.gd:352
 msgid "구조 신호를 들은 무리가 습격에 합류합니다! 웨이브 %d개 추가"
 msgstr "A horde heard the signal and joins the raid! %d more waves"
 
-#: game/zombies/raid_director.gd:363
+#: game/zombies/raid_director.gd:371
 msgid "구조 신호를 듣고 좀비 무리가 몰려옵니다! 웨이브 %d개, 웨이브마다 %d마리"
 msgstr "A horde heard the rescue signal! %d waves, %d zombies per wave"
 
-#: game/zombies/raid_director.gd:422
+#: game/zombies/raid_director.gd:430
 msgid "멀리서 무리 지은 좀비 소리가 들립니다"
 msgstr "You hear a horde of zombies in the distance"
 
-#: game/zombies/raid_director.gd:432
-msgid "건축물"
-msgstr "Structure"
-
-#: game/zombies/raid_director.gd:433
+#: game/zombies/raid_director.gd:440
 msgid "기지가 공격받고 있습니다: %s"
 msgstr "Your base is under attack: %s"
 
-#: game/zombies/raid_director.gd:439
+#: game/zombies/raid_director.gd:440
+msgid "건축물"
+msgstr "Structure"
+
+#: game/zombies/raid_director.gd:446
 msgid "  · 습격 웨이브 %d/%d · 남은 습격 좀비 %d"
 msgstr "  · raid wave %d/%d · raid zombies left %d"
 
-#: game/zombies/raid_director.gd:441
+#: game/zombies/raid_director.gd:448
 msgid "  · 오늘 밤 습격"
 msgstr "  · raid tonight"
 

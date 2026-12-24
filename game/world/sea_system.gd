@@ -66,10 +66,6 @@ func _gen() -> TerrainGen:
 	return cm.gen if cm != null else null
 
 
-func _player() -> Player:
-	return get_tree().get_first_node_in_group("player") as Player
-
-
 func site_id() -> String:
 	return "x_ship%d" % int(voyage.get("n", 0))
 
@@ -86,11 +82,11 @@ func extra_sites() -> Array:
 
 func _physics_process(delta: float) -> void:
 	var gen := _gen()
-	var player := _player()
-	if gen == null or gen.island == null or player == null:
+	var spots := Players.spots()
+	if gen == null or gen.island == null or spots.is_empty():
 		return
 	if not voyage.is_empty():
-		_sail(gen, player, delta)
+		_sail(gen, delta)
 	for id: String in rigs:
 		(rigs[id] as CrateHold).run(get_tree(), _rig_spot(gen, id), delta)
 	_left -= delta
@@ -103,10 +99,10 @@ func _physics_process(delta: float) -> void:
 			launch(_found[0])
 		else:
 			next_at = FacilitySystem.now_days() + 0.1
-	_watch_rigs(gen, player.global_position)
+	_watch_rigs(gen, spots)
 	var hours: Array = cfg()["ship"]["hours"]
 	if voyage.is_empty() and _task < 0 and FacilitySystem.now_days() >= next_at and WorldTime.hour >= float(hours[0]) and WorldTime.hour <= float(hours[1]):
-		_seek(gen, player.global_position)
+		_seek(gen, spots[count % spots.size()])  # 여럿이면 돌아가며 가까운 앞바다로
 
 
 # ---------------------------------------------------------------- 화물선
@@ -142,11 +138,10 @@ func launch(r: ShipRoute, t := 0.0) -> void:
 	hold = CrateHold.new(site_id(), cfg()["ship"]["crate"])
 	next_at = FacilitySystem.now_days() + float(cfg()["ship"]["every_days"])
 	_seen_day = -1.0
-	var player := _player()
-	if player != null and not route.stops.is_empty():
-		var p := route.point(route.stops[0])
-		EventBus.notification.emit(L.t("무전: 화물선이 섬으로 옵니다. 곧 %s쪽 앞바다에 멈춥니다") % GuardSystem.compass(Vector3(p.x, 0, p.y) - player.global_position))
-		Sfx.play_ui("radio_alert")
+	if not Players.all().is_empty() and not route.stops.is_empty():
+		var at := route.point(route.stops[0])
+		Players.tell_all(func(p: Player) -> String: return L.t("무전: 화물선이 섬으로 옵니다. 곧 %s쪽 앞바다에 멈춥니다") % GuardSystem.compass(Vector3(at.x, 0, at.y) - p.global_position))
+		Players.hear_all("radio_alert")
 
 
 ## 배가 지금 있는 자리.
@@ -154,7 +149,7 @@ func ship_pose(gen: TerrainGen) -> Transform3D:
 	return route.pose(route.when(float(voyage["t"]))["s"], gen.island.sea)
 
 
-func _sail(gen: TerrainGen, player: Player, delta: float) -> void:
+func _sail(gen: TerrainGen, delta: float) -> void:
 	var today := FacilitySystem.now_days()
 	var step := delta
 	if _seen_day >= 0.0:
@@ -163,19 +158,19 @@ func _sail(gen: TerrainGen, player: Player, delta: float) -> void:
 			step = jumped
 	_seen_day = today
 	var before := route.when(float(voyage["t"]))
-	var aboard := ship != null and ship.has_aboard(player) and not player.stats.dead
+	var aboard := ship != null and Players.living().any(ship.has_aboard)
 	var last := route.stops.size() - 1
 	if int(before["stop"]) == last and float(before["left"]) <= maxf(step, 0.1) and (aboard or (hold.is_running() and ship != null)):
 		step = 0.0  # 누가 타고 있으면 떠나지 않는다
 		if not _warned:
 			_warned = true
 			ship.horn()
-			EventBus.notification.emit(L.t("화물선이 섬을 떠나려 합니다. 배에서 내리면 출발합니다"))
+			Players.tell_all(func(_p: Player) -> String: return L.t("화물선이 섬을 떠나려 합니다. 배에서 내리면 출발합니다"))
 	voyage["t"] = float(voyage["t"]) + step
 	var info := route.when(float(voyage["t"]))
 	var leaving := int(info["legs"]) > last and int(info["stop"]) < 0
 	var pose := route.pose(info["s"], gen.island.sea)
-	var dist := player.global_position.distance_to(pose.origin)
+	var dist := Players.distance(pose.origin)
 	if ship == null and dist < BUILD:
 		_raise(pose)
 	elif ship != null and dist > DROP and not aboard:
@@ -191,7 +186,7 @@ func _sail(gen: TerrainGen, player: Player, delta: float) -> void:
 		if ship != null:
 			ship.horn()
 		if int(info["stop"]) >= 0:
-			EventBus.notification.emit(L.t("화물선이 멈췄습니다. %d초 뒤에 다시 떠납니다") % int(info["left"]))
+			Players.tell_all(func(_p: Player) -> String: return L.t("화물선이 멈췄습니다. %d초 뒤에 다시 떠납니다") % int(info["left"]))
 	if float(voyage["t"]) >= route.total_sec() and not aboard:
 		end()
 
@@ -253,7 +248,7 @@ func _rig_spot(gen: TerrainGen, id: String) -> Vector3:
 	return Vector3(w.x, float(f["pad_h"]) + RigShapes.CRATE.y, w.y)
 
 
-func _watch_rigs(gen: TerrainGen, here: Vector3) -> void:
+func _watch_rigs(gen: TerrainGen, spots: PackedVector3Array) -> void:
 	var c: Dictionary = cfg()["platform"]
 	for p: Dictionary in gen.atlas.places():
 		if p["kind"] != RIG:
@@ -262,7 +257,7 @@ func _watch_rigs(gen: TerrainGen, here: Vector3) -> void:
 		if not rigs.has(id):
 			rigs[id] = CrateHold.new(id, c["crate"])
 		var h: CrateHold = rigs[id]
-		var d := here.distance_to(_rig_spot(gen, id))
+		var d := Players.gap(spots, _rig_spot(gen, id))
 		if h.opened_at >= 0.0 and FacilitySystem.now_days() - h.opened_at >= float(c["again_days"]) and d > float(c["away"]):
 			h.reset()
 		if d < float(c["near"]) and not is_instance_valid(h.crate):

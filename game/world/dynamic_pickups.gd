@@ -60,14 +60,14 @@ func _physics_process(delta: float) -> void:
 	if _stuck_left > 0.0:
 		return
 	_stuck_left = STUCK_CHECK_SEC
-	var player := get_tree().get_first_node_in_group("player") as Node3D
-	if player == null:
+	var spots := Players.spots()
+	if spots.is_empty():
 		return
 	for p: Pickup in get_children():
 		if p.quantity <= 0:  # 다 주운 것
 			p.queue_free()
 			continue
-		var d := p.global_position.distance_to(player.global_position)
+		var d := Players.gap(spots, p.global_position)
 		if p.stuck and d < STUCK_CHECK_RANGE and not p.is_held_fast():
 			p.throw_with(Vector3.ZERO)
 		elif p.left_sec >= 0.0 and d > LOOT_FAR:

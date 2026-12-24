@@ -13,7 +13,8 @@ func _burn_out() -> void:
 	var gen := cm.gen if cm != null else null
 	var why := AirDrops.why_not(get_world_3d().direct_space_state, gen, global_position) if sys != null else "여기서는 비행기를 부를 수 없습니다"
 	if not why.is_empty():
-		EventBus.notification.emit(L.t(why))
+		if is_instance_valid(thrower):
+			thrower.tell_with(func(_p: Player) -> String: return L.t(why))
 		var root := get_tree().get_first_node_in_group("dynamic_pickups_root")
 		if root != null:
 			root.toss(item_id, 1, global_position + Vector3.UP * 0.1, Vector3.ZERO)

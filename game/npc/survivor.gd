@@ -38,7 +38,6 @@ var _scan := 0.0
 var _flash_left := 0.0
 var _flash: OmniLight3D
 var _greet_ready := true
-var _player: Node3D = null
 
 
 ## 청크가 만들 때 부른다(트리에 넣기 전).
@@ -137,12 +136,12 @@ func interact(player: Node) -> void:
 	GameCommands.people.request_talk(player, self)
 
 
-## 말을 걸었다: 처음이면 알림, 손을 흔든다.
-func on_talk() -> void:
+## who가 말을 걸었다: 처음이면 알림, 손을 흔든다.
+func on_talk(who: Player = Players.me()) -> void:
 	counter.restock_if_new_day()
 	if not bool(state.get("met", false)):
 		state["met"] = true
-		EventBus.notification.emit(L.josa(L.t("생존자 %s을(를) 만났습니다") % display_name()))
+		who.tell(L.josa(L.t("생존자 %s을(를) 만났습니다") % display_name()))
 	_play_oneshot("wave")
 
 
@@ -175,18 +174,18 @@ func panel_info(inv: Inventory) -> Dictionary:
 
 
 ## 플레이어에게 맞았다: 쓰러지지는 않지만 거점에서는 경비가 나선다.
-func on_attacked_by_player() -> void:
+func on_attacked_by(who: Player) -> void:
 	_play_oneshot("no")
 	if outpost:
 		var z := SafeZone.find(get_tree())
 		if z != null:
-			z.offend()
+			z.offend(who)
 
 
 # --- 움직임·방어 ---
 
 func _physics_process(delta: float) -> void:
-	var p := _get_player()
+	var p := Players.nearest(global_position)
 	var cam_d := 1e9
 	var vp := get_viewport()
 	var cam := vp.get_camera_3d() if vp != null else null
@@ -275,12 +274,6 @@ func _shoot(z: Zombie, aim: Vector3, def: Dictionary) -> void:
 		_flash.visible = true
 		_flash_left = FLASH_SEC
 	EventBus.noise_emitted.emit(global_position, float(def.get("noise", 25.0)))
-
-
-func _get_player() -> Node3D:
-	if _player == null or not is_instance_valid(_player):
-		_player = get_tree().get_first_node_in_group("player") as Node3D
-	return _player
 
 
 func _play(action: String, blend := 0.2) -> bool:

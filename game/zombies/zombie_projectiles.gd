@@ -35,7 +35,6 @@ var _shots: Array[Shot] = []
 var _pools: Array[Pool] = []
 var _tick_left := 0.0
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
-var _player: Node3D
 static var _materials: Dictionary = {}
 static var _meshes: Dictionary = {}
 
@@ -95,7 +94,7 @@ func _physics_process(delta: float) -> void:
 	var tick := _tick_left <= 0.0
 	if tick:
 		_tick_left = POOL_TICK_SEC
-	var dps := 0.0
+	var burnt := {}  # 웅덩이에 선 사람 -> 초당 피해. 겹친 웅덩이는 센 것 하나만
 	for p in _pools:
 		if p.left <= 0.0:
 			continue
@@ -104,10 +103,12 @@ func _physics_process(delta: float) -> void:
 		p.node.visible = p.left > 0.0
 		if p.left < POOL_FADE_SEC and p.left > 0.0:  # 마르면서 줄어든다
 			p.node.global_transform = p.base.scaled_local(Vector3.ONE * maxf(p.left / POOL_FADE_SEC, 0.05))
-		if tick and _stands_in(p):
-			dps = maxf(dps, p.dps)  # 겹친 웅덩이는 센 것 하나만
-	if dps > 0.0:
-		_get_player().apply_damage(dps * POOL_TICK_SEC, false, false, "acid_pool")
+		for who in Players.all() if tick else []:
+			if _stands_in(p, who):
+				burnt[who] = maxf(burnt.get(who, 0.0), p.dps)
+	for who: Player in burnt:
+		if burnt[who] > 0.0:
+			who.apply_damage(burnt[who] * POOL_TICK_SEC, false, false, "acid_pool")
 	if not busy:
 		set_physics_process(false)
 
@@ -144,10 +145,11 @@ func _impact(s: Shot, hit: Dictionary) -> void:
 	Fx.burst("debris" if rock else "acid", at, normal)
 	if rock:
 		Fx.burst("dust", at, normal)
-	if hit["collider"] == _get_player():
-		_get_player().apply_damage(float(spec.get("damage", 10.0)), false, false, "rock" if rock else "acid")  # 바로 맞으면 거리와 상관없이 온전히
-	else:
-		AreaHit.damage_player(_get_player(), at, radius, float(spec.get("damage", 10.0)), "rock" if rock else "acid")
+	for who in Players.all():
+		if hit["collider"] == who:
+			who.apply_damage(float(spec.get("damage", 10.0)), false, false, "rock" if rock else "acid")  # 바로 맞으면 거리와 상관없이 온전히
+		else:
+			AreaHit.damage_player(who, at, radius, float(spec.get("damage", 10.0)), "rock" if rock else "acid")
 	AreaHit.damage_structures(get_world_3d().direct_space_state, at, radius, float(spec.get("structure_damage", 0.0)))
 	if spec.has("pool"):
 		_spill(at, spec["pool"])
@@ -169,9 +171,8 @@ func _spill(at: Vector3, spec: Dictionary) -> void:
 	p.node.visible = true
 
 
-func _stands_in(p: Pool) -> bool:
-	var pl := _get_player()
-	if pl == null or p.left <= 0.0:
+func _stands_in(p: Pool, pl: Player) -> bool:
+	if p.left <= 0.0:
 		return false
 	var to := pl.global_position - p.node.global_position
 	return absf(to.y) <= POOL_REACH_UP and Vector2(to.x, to.z).length() <= p.radius
@@ -253,9 +254,3 @@ static func _material(c: Color, glow: float) -> StandardMaterial3D:
 			m.emission_energy_multiplier = glow
 		_materials[key] = m
 	return _materials[key]
-
-
-func _get_player() -> Node3D:
-	if _player == null or not is_instance_valid(_player):
-		_player = get_tree().get_first_node_in_group("player") as Node3D
-	return _player

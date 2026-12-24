@@ -318,7 +318,7 @@ func test_big_rig_crate_resets() -> void:
 	await _open()
 	var f: Dictionary = cm.gen.atlas.places().filter(func(p: Dictionary) -> bool: return p["kind"] == SeaSystem.RIG)[0]
 	var spot := sea._rig_spot(cm.gen, f["id"])
-	sea._watch_rigs(cm.gen, spot)
+	sea._watch_rigs(cm.gen, [spot])
 	var h: CrateHold = sea.rigs[f["id"]]
 	assert_true(is_instance_valid(h.crate) and h.crate.is_locked(), "헬기장에 잠긴 상자")
 	h.start_unlock()
@@ -327,8 +327,8 @@ func test_big_rig_crate_resets() -> void:
 	assert_eq(h.left, 0.0, "열림")
 	assert_eq(CrateHold.waves_called(f["id"]), 2, "두 번 부름")
 	WorldTime.day += 5
-	sea._watch_rigs(cm.gen, spot)
+	sea._watch_rigs(cm.gen, [spot])
 	assert_eq(h.left, 0.0, "곁에 있으면 그대로")
-	sea._watch_rigs(cm.gen, spot + Vector3(200, 0, 0))
+	sea._watch_rigs(cm.gen, [spot + Vector3(200, 0, 0)])
 	assert_eq(h.left, -1.0, "떠나 있으면 다시 잠긴 새 상자")
 	assert_eq(CrateHold.waves_called(f["id"]), 0)

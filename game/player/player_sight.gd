@@ -42,7 +42,7 @@ func update_footsteps(delta: float) -> void:
 			_stroke_left -= delta
 			if _stroke_left <= 0.0:
 				_stroke_left = 0.7 if player.is_sprinting else 1.05
-				Sfx.play_ui("swim", 1.0 if player.is_sprinting else -2.0)
+				player.hear("swim", 1.0 if player.is_sprinting else -2.0)
 		return
 	if player.ladder.on:
 		air_time = 0.0
@@ -51,7 +51,7 @@ func update_footsteps(delta: float) -> void:
 		air_time += delta
 		return
 	if air_time > LAND_SOUND_AIR_SEC:
-		Sfx.play_ui(Footing.sound(player), 4.0)
+		player.hear(Footing.sound(player), 4.0)
 		footsteps += 1
 	air_time = 0.0
 	var hv := Vector2(player.velocity.x, player.velocity.z).length()
@@ -61,7 +61,7 @@ func update_footsteps(delta: float) -> void:
 	var stride := STRIDE_SPRINT if player.is_sprinting else STRIDE_WALK
 	if _step_dist >= stride:
 		_step_dist -= stride
-		Sfx.play_ui(Footing.sound(player), 3.0 if player.is_sprinting else (-9.0 if player.is_crouching else 0.0))
+		player.hear(Footing.sound(player), 3.0 if player.is_sprinting else (-9.0 if player.is_crouching else 0.0))
 		footsteps += 1
 
 

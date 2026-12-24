@@ -88,7 +88,7 @@ func shoot(aim: Vector3, spread: float, p: Player = null) -> bool:
 	var space := me.get_world_3d().direct_space_state
 	var straight := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, aim, SHOT_MASK, [me.get_rid()]))
 	var in_line := ZombieHitbox.owner_of(straight.get("collider"))
-	if in_line is Scientist or (me.is_ally() and (in_line is Survivor or (in_line is Player and me.is_peaceful()))):
+	if in_line is Scientist or (me.is_ally() and (in_line is Survivor or (in_line is Player and me.is_peaceful(in_line)))):
 		return false
 	me.mag -= 1
 	me.shots += 1
@@ -124,11 +124,11 @@ func _scatter(dir: Vector3, spread: float) -> Vector3:
 func _land(hit: Dictionary, dir: Vector3, dist: float) -> void:
 	var dmg := float(me.gun["damage"]) * lerpf(1.0, 0.6, clampf((dist - float(me.gun["far"])) / float(me.gun["far"]), 0.0, 1.0))
 	var target := ZombieHitbox.owner_of(hit["collider"])
-	if target is Player and me.is_peaceful():
+	if target is Player and me.is_peaceful(target):
 		return  # 좀비를 쏘다 빗나간 총알이 손님을 다치게 하지는 않는다
 	if target is Player:
 		me.hits_on_player += 1
-		EventBus.player_shot_from.emit(me.global_position)
+		(target as Player).on_screen(EventBus.player_shot_from, me.global_position)
 		(target as Player).apply_damage(dmg, me._rng.randf() < 0.12, false, "bullet")
 	elif target is Creature:
 		(target as Creature).note_hit(hit["position"], dir * dmg * Creature.HIT_PUSH)

@@ -22,11 +22,11 @@ func request_pickup(player: Node, pickup: Node) -> int:
 	var leftover: int = player.inventory.add_item(id, qty, [pickup.durability] if pickup.durability > 0 else [])
 	var picked := qty - leftover
 	if picked <= 0:
-		EventBus.notification.emit(L.t("인벤토리가 가득 찼습니다"))
+		player.tell(L.t("인벤토리가 가득 찼습니다"))
 		return 0
 	pickup.set_remaining(leftover)
-	EventBus.item_picked_up.emit(id, picked)
-	EventBus.notification.emit(L.t("%s x%d 획득") % [ItemDB.get_display_name(id), picked])
+	player.on_screen(EventBus.item_picked_up, id, picked)
+	player.tell(L.t("%s x%d 획득") % [ItemDB.get_display_name(id), picked])
 	EventBus.noise_emitted.emit(pickup.global_position, 2.0)
 	return picked
 
@@ -41,13 +41,13 @@ func request_harvest(player: Node, node: Node) -> int:
 		return 0
 	var tool: String = player.equipped_id
 	if not HarvestDB.can_harvest(res.kind, tool):
-		EventBus.notification.emit(L.t("%s: 곡괭이가 있어야 캘 수 있습니다") % res.display_name())
+		player.tell(L.t("%s: 곡괭이가 있어야 캘 수 있습니다") % res.display_name())
 		return 0
 	if player.inventory.room_for(res.item_id) <= 0:
-		EventBus.notification.emit(L.t("인벤토리가 가득 찼습니다"))
+		player.tell(L.t("인벤토리가 가득 찼습니다"))
 		return 0
 	if not player.stats.spend_stamina(HARVEST_STAMINA):
-		EventBus.notification.emit(L.t("스태미나가 부족합니다"))
+		player.tell(L.t("스태미나가 부족합니다"))
 		return 0
 	var def := HarvestDB.def(res.kind)
 	var eye: Vector3 = player.get_eye_position()
@@ -62,8 +62,8 @@ func request_harvest(player: Node, node: Node) -> int:
 	Sfx.play("hit_weak" if on_weak else str(def.get("sound", "hit_wood")), at)
 	Fx.burst(str(def.get("fx", "chips_wood")), at, (eye - at).normalized())
 	res.take_yield(got, away.normalized() if away.length() > 0.05 else player.get_aim_direction())
-	EventBus.item_picked_up.emit(res.item_id, got)
-	EventBus.harvested.emit(res.item_id, got, on_weak)
+	player.on_screen(EventBus.item_picked_up, res.item_id, got)
+	player.on_screen(EventBus.harvested, res.item_id, got, on_weak)
 	if res.remaining > 0:
 		res.refresh_weak(eye, on_weak)
 	else:
@@ -79,7 +79,7 @@ func request_butcher(player: Node, animal: Animal) -> Dictionary:
 	if not _alive(player) or not is_instance_valid(animal) or not animal.is_dead() or not animal.is_active() or not _in_reach(player, animal.hitbox()):
 		return {}
 	if not player.stats.spend_stamina(float(AnimalDB.cfg()["butcher"]["stamina"])):
-		EventBus.notification.emit(L.t("스태미나가 부족합니다"))
+		player.tell(L.t("스태미나가 부족합니다"))
 		return {}
 	var tool: String = player.equipped_id
 	var at := animal.global_position + Vector3.UP * 0.35
@@ -90,8 +90,8 @@ func request_butcher(player: Node, animal: Animal) -> Dictionary:
 		if left > 0 and root != null:
 			root.toss(id, left, at + Vector3.UP * 0.4, Vector3(randf_range(-1, 1), 2.0, randf_range(-1, 1)))
 		if got[id] > left:
-			EventBus.item_picked_up.emit(id, got[id] - left)
-			EventBus.harvested.emit(id, got[id] - left, false)
+			player.on_screen(EventBus.item_picked_up, id, got[id] - left)
+			player.on_screen(EventBus.harvested, id, got[id] - left, false)
 	if (AnimalDB.cfg()["butcher"]["tools"] as Dictionary).has(tool) and tool != "":
 		GameCommands.items.wear_equipped(player)
 	Sfx.play("butcher", at)
@@ -106,12 +106,12 @@ func _finish_harvest(player: Node, res: ResourceNode, def: Dictionary, at: Vecto
 		var n := int(def["finish"][id])
 		var got: int = n - player.inventory.add_item(id, n)
 		if got > 0:
-			EventBus.item_picked_up.emit(id, got)
-			EventBus.harvested.emit(id, got, false)
+			player.on_screen(EventBus.item_picked_up, id, got)
+			player.on_screen(EventBus.harvested, id, got, false)
 	for id: String in def.get("chance", {}):  # 운이 좋으면 더 나오는 것(드럼통)
 		if _harvest_rng.randf() < float(def["chance"][id]) and player.inventory.add_item(id, 1) == 0:
-			EventBus.item_picked_up.emit(id, 1)
-			EventBus.harvested.emit(id, 1, false)
+			player.on_screen(EventBus.item_picked_up, id, 1)
+			player.on_screen(EventBus.harvested, id, 1, false)
 	if int(def.get("stages", 0)) > 0:
 		Sfx.play("ore_break", at)
 		Fx.burst("debris", res.global_position + Vector3.UP * 0.4)
@@ -143,19 +143,19 @@ func request_loot(player: Node, container: Node) -> int:
 		if got > 0:
 			total += got
 			got_parts.append("%s x%d" % [ItemDB.get_display_name(id), got])
-			EventBus.item_picked_up.emit(id, got)
+			player.on_screen(EventBus.item_picked_up, id, got)
 		if leftover > 0:
 			left.append({"item": id, "qty": leftover})
 	container.set_items(left)
-	EventBus.container_looted.emit()
+	player.on_screen(EventBus.container_looted)
 	var cname: String = container.display_name()
 	if total > 0:
-		EventBus.notification.emit(L.t("%s: %s 획득") % [cname, ", ".join(got_parts)])
+		player.tell(L.t("%s: %s 획득") % [cname, ", ".join(got_parts)])
 	elif left.is_empty():
-		EventBus.notification.emit(L.t("%s: 비어 있음") % cname)
+		player.tell(L.t("%s: 비어 있음") % cname)
 	if not left.is_empty():
 		var names := left.map(func(e: Dictionary) -> String: return "%s x%d" % [ItemDB.get_display_name(e["item"]), int(e["qty"])])
-		EventBus.notification.emit(L.t("인벤토리가 가득 차 남긴 것: %s") % ", ".join(names))
+		player.tell(L.t("인벤토리가 가득 차 남긴 것: %s") % ", ".join(names))
 	EventBus.noise_emitted.emit(container.global_position, LOOT_NOISE)
 	return total
 
@@ -168,7 +168,7 @@ func request_cast(player: Player) -> bool:
 		return false
 	var spot := cast_spot(player)
 	if spot.is_empty():
-		EventBus.notification.emit(L.t("물에 던지세요. 너무 얕거나 막힌 곳에는 던질 수 없습니다"))
+		player.tell(L.t("물에 던지세요. 너무 얕거나 막힌 곳에는 던질 수 없습니다"))
 		return false
 	player.attack_cooldown_left = 0.4
 	player.fishing.cast(player, spot["at"], spot["water"], player.fishing.current_bait(player.inventory))
@@ -207,8 +207,8 @@ func lose_bait(player: Player, bait: String) -> void:
 ## 줄이 끊어짐: 미끼를 잃고 낚싯대가 더 닳는다.
 func break_line(player: Player, bait: String) -> void:
 	lose_bait(player, bait)
-	Sfx.play_ui("line_snap")
-	EventBus.notification.emit(L.t("줄이 끊어졌습니다. 줄이 붉어지면 잠깐 놓으세요"))
+	player.hear("line_snap")
+	player.tell(L.t("줄이 끊어졌습니다. 줄이 붉어지면 잠깐 놓으세요"))
 	GameCommands.items.wear_equipped(player, 4)
 
 
@@ -218,9 +218,9 @@ func request_land_fish(player: Player, got: Dictionary, bait: String) -> bool:
 		return false
 	lose_bait(player, bait)
 	var id: String = got["item"]
-	EventBus.notification.emit((L.t("낚았습니다: %s") if float(got["power"]) > 0.0 else L.t("건져 올렸습니다: %s")) % "%s x%d" % [ItemDB.get_display_name(id), int(got["n"])])
+	player.tell((L.t("낚았습니다: %s") if float(got["power"]) > 0.0 else L.t("건져 올렸습니다: %s")) % "%s x%d" % [ItemDB.get_display_name(id), int(got["n"])])
 	_give_or_drop(player, {id: int(got["n"])}, player.global_position + Vector3.UP * 0.6)
-	Sfx.play_ui("fish_land")
+	player.hear("fish_land")
 	EventBus.noise_emitted.emit(player.global_position, 6.0)
 	GameCommands.items.wear_equipped(player)
 	return true
@@ -232,9 +232,9 @@ func request_drink_river(player: Node) -> bool:
 		return false
 	if not player.stats.apply_effects(player.stats.cfg.get("river_water", {})):
 		return false
-	Sfx.play_ui("drink")
+	player.hear("drink")
 	if player.stats.last_upset:
-		EventBus.notification.emit(L.t("배탈이 났습니다. 강물은 급할 때만 마시세요"))
+		player.tell(L.t("배탈이 났습니다. 강물은 급할 때만 마시세요"))
 	return true
 
 
@@ -246,7 +246,7 @@ func request_drink_pump(player: Node, pump: Node) -> bool:
 		return false
 	(pump as WaterPump).pump()
 	Sfx.play("pour_water", pump.global_position)
-	Sfx.play_ui("drink")
+	player.hear("drink")
 	return true
 
 
@@ -265,10 +265,10 @@ func request_take_bag(player: Node, bag: Node) -> int:
 	bag.items = left
 	Sfx.play("bag_open", bag.global_position)
 	if left.is_empty():
-		EventBus.notification.emit(L.t("떨어뜨린 물건을 모두 되찾았습니다"))
+		player.tell(L.t("떨어뜨린 물건을 모두 되찾았습니다"))
 		DeathBags.find(get_tree()).remove(bag)
 	else:
-		EventBus.notification.emit(L.t("가방이 가득 차 %d칸을 남겼습니다") % left.size())
+		player.tell(L.t("가방이 가득 차 %d칸을 남겼습니다") % left.size())
 	return got
 
 

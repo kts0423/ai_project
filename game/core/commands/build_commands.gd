@@ -26,13 +26,13 @@ func request_place(player: Node, type: String, aim: Dictionary, rot_steps := 0) 
 	var ev := bs.placer.evaluate(type, aim, player.global_position, player.rotation.y, rot_steps)
 	if not ev["ok"]:
 		out["reason"] = ev["reason"]
-		EventBus.notification.emit(ev["reason"])
+		player.tell(ev["reason"])
 		return out
 	var tier := StructureDB.first_tier(type)
 	var c := StructureDB.cost(type, tier)
 	if not _has_all(player, c):
 		out["reason"] = L.t("재료 부족: %s") % lack_text(player, c)
-		EventBus.notification.emit(out["reason"])
+		player.tell(out["reason"])
 		return out
 	_take_all(player, c)
 	out["piece"] = bs.place(type, ev["xform"], ev["depth"], tier, 0, bool(ev.get("grounded", false)))
@@ -63,19 +63,19 @@ func request_upgrade(player: Node, piece: Node, tier := "") -> bool:
 		return false
 	var nt := tier if not tier.is_empty() else StructureDB.next_tier(piece.type, piece.tier)
 	if not StructureDB.higher_tiers(piece.type, piece.tier).has(nt):
-		EventBus.notification.emit(L.t("더 강화할 수 없습니다"))
+		player.tell(L.t("더 강화할 수 없습니다"))
 		return false
 	if not GameCommands.craft.tech_ok(player, "tiers", nt):
 		return false
 	var c := StructureDB.cost(piece.type, nt)
 	if not _has_all(player, c):
-		EventBus.notification.emit(L.t("재료 부족: %s") % lack_text(player, c))
+		player.tell(L.t("재료 부족: %s") % lack_text(player, c))
 		return false
 	_take_all(player, c)
 	piece.set_tier(nt)
 	_building_system().settle_on(piece)
 	Sfx.play(Sfx.hit_sound_for_tier(nt), piece.global_position + Vector3.UP)
-	EventBus.notification.emit(L.josa(L.t("%s(으)로 강화") % piece.display_name()))
+	player.tell(L.josa(L.t("%s(으)로 강화") % piece.display_name()))
 	EventBus.structure_upgraded.emit(piece)
 	EventBus.noise_emitted.emit(player.global_position, BUILD_NOISE)
 	return true
@@ -86,7 +86,7 @@ func request_rotate(player: Node, piece: Node) -> bool:
 	if not _piece_ok(player, piece):
 		return false
 	if not _building_system().rotate_piece(piece):
-		EventBus.notification.emit(L.t("이 부품은 돌릴 수 없습니다"))
+		player.tell(L.t("이 부품은 돌릴 수 없습니다"))
 		return false
 	Sfx.play("build_place", piece.global_position)
 	EventBus.noise_emitted.emit(player.global_position, BUILD_NOISE)
@@ -109,7 +109,7 @@ func request_paint(player: Node, piece: Node, color: Variant, finish: Variant = 
 	if why.is_empty() and color is String and not color.is_empty() and not (DecorDB.has_color(color) and player.tech.knows_paint(color)):
 		why = L.t("모르는 색입니다. 페인트 통을 찾아 여세요")
 	if not why.is_empty():
-		EventBus.notification.emit(why)
+		player.tell(why)
 		return 0
 	var list: Array[StructurePiece] = [piece]
 	if area:
@@ -127,7 +127,7 @@ func request_paint(player: Node, piece: Node, color: Variant, finish: Variant = 
 	if n > 0:
 		Sfx.play("brush", piece.global_position + Vector3.UP)
 		if n > 1:
-			EventBus.notification.emit(L.t("%d개를 꾸몄습니다") % n)
+			player.tell(L.t("%d개를 꾸몄습니다") % n)
 	return n
 
 
@@ -145,15 +145,15 @@ func request_repair(player: Node, piece: Node) -> bool:
 		return false
 	var c := _building_system().repair_cost(piece)
 	if c.is_empty():
-		EventBus.notification.emit(L.t("수리할 필요가 없습니다"))
+		player.tell(L.t("수리할 필요가 없습니다"))
 		return false
 	if not _has_all(player, c):
-		EventBus.notification.emit(L.t("재료 부족: %s") % lack_text(player, c))
+		player.tell(L.t("재료 부족: %s") % lack_text(player, c))
 		return false
 	_take_all(player, c)
 	piece.repair_full()
 	Sfx.play("build_place", piece.global_position)
-	EventBus.notification.emit(L.t("%s 수리 완료") % piece.display_name())
+	player.tell(L.t("%s 수리 완료") % piece.display_name())
 	EventBus.noise_emitted.emit(player.global_position, BUILD_NOISE)
 	return true
 
@@ -173,7 +173,7 @@ func request_demolish(player: Node, piece: Node) -> bool:
 		wear = fs.sim.last_removed_wear
 	_give_or_drop(player, back, piece.global_position + Vector3.UP * 0.5, wear)
 	var fell := bs.destroy(piece)
-	EventBus.notification.emit(L.t("%s 철거%s") % [pname, (L.t(" (받침 잃은 %d개 붕괴)") % fell) if fell > 0 else ""])
+	player.tell(L.t("%s 철거%s") % [pname, (L.t(" (받침 잃은 %d개 붕괴)") % fell) if fell > 0 else ""])
 	return true
 
 
@@ -186,11 +186,11 @@ func request_toggle_door(player: Node, piece: Node) -> bool:
 	elif not _in_reach(player, piece):
 		return false
 	if piece.is_open and piece.is_hole_blocked():
-		EventBus.notification.emit(L.t("문 밑에 무언가 있어 닫을 수 없습니다") if piece.is_drive_door() else L.t("해치에 누가 있어 닫을 수 없습니다"))
+		player.tell(L.t("문 밑에 무언가 있어 닫을 수 없습니다") if piece.is_drive_door() else L.t("해치에 누가 있어 닫을 수 없습니다"))
 		return false
 	var who: Vector3 = player.seat.driving.global_position if player.seat.driving != null else player.global_position
 	if not piece.is_open and piece.is_outer_gate() and piece.is_sweep_blocked(piece.swing_from(who)):
-		EventBus.notification.emit(L.t("문이 열릴 자리에 차가 있습니다"))
+		player.tell(L.t("문이 열릴 자리에 차가 있습니다"))
 		return false
 	piece.set_open(not piece.is_open, who)
 	EventBus.noise_emitted.emit(piece.global_position, 3.0)

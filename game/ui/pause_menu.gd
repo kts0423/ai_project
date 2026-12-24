@@ -111,7 +111,7 @@ func _refresh_info() -> void:
 
 
 func _dead() -> bool:
-	var p := get_tree().get_first_node_in_group("player") as Player
+	var p := Players.me()
 	return p != null and p.stats.dead
 
 

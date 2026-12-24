@@ -29,6 +29,7 @@ var boss_pending := 0
 ## 최종 습격: 회차와 상관없이 모든 종류가 나온다
 var final_raid := false
 const SPAWN_FAILS_MAX := 60
+var _turn := 0  # 돌아가며 찾아갈 차례
 var _spawn_fails := 0
 var wave_left := 0.0
 var spawned_total := 0
@@ -126,8 +127,13 @@ func _spawner() -> ZombieSpawner:
 	return get_tree().get_first_node_in_group("zombie_spawner") as ZombieSpawner
 
 
-func _player() -> Node3D:
-	return get_tree().get_first_node_in_group("player") as Node3D
+## 무리가 찾아갈 사람: 살아 있는 사람에게 돌아가며 간다(혼자면 늘 그 사람). 모두 쓰러졌으면 쓰러진 사람, 아무도 없으면 null.
+func _next_person() -> Player:
+	var list := Players.living()
+	if list.is_empty():
+		return Players.nearest(Vector3.ZERO)
+	_turn += 1
+	return list[_turn % list.size()]
 
 
 func _physics_process(delta: float) -> void:
@@ -141,7 +147,7 @@ func _physics_process(delta: float) -> void:
 		if hour >= float(rc.get("warning_hour", 17.0)) and warned_day != day:
 			warned_day = day
 			EventBus.raid_state_changed.emit("warning")
-			EventBus.notification.emit(L.t("오늘 밤 %d시에 습격이 옵니다(%d번째). 기지를 준비하세요") % [int(rc.get("start_hour", 21.0)), raid_index(day)])
+			Players.tell_all(func(_p: Player) -> String: return L.t("오늘 밤 %d시에 습격이 옵니다(%d번째). 기지를 준비하세요") % [int(rc.get("start_hour", 21.0)), raid_index(day)])
 			_announce_new_types(raid_index(day))
 		if hour >= float(rc.get("start_hour", 21.0)):
 			start_raid()
@@ -188,15 +194,15 @@ func start_raid() -> void:
 	night_raid = WorldTime.is_night()
 	last_result = ""
 	EventBus.raid_state_changed.emit("started")
-	EventBus.notification.emit(L.t("습격 시작! 웨이브 %d개, 웨이브마다 %d마리") % [waves_total, wave_size])
+	Players.tell_all(func(_p: Player) -> String: return L.t("습격 시작! 웨이브 %d개, 웨이브마다 %d마리") % [waves_total, wave_size])
 
 
-## 플레이어가 쓰러졌다 일어났다. 거듭 쓰러지면 막을 힘이 없는 것이니 습격을 끝낸다.
+## 누가 쓰러졌다 일어났다. 거듭 쓰러지면(사람 수만큼 너그럽게) 막을 힘이 없는 것이니 습격을 끝낸다.
 func on_player_woke() -> void:
 	if not active or final_raid:
 		return
 	woke += 1
-	if woke >= GIVE_UP:
+	if woke >= GIVE_UP * maxi(1, Players.all().size()):
 		give_up()
 
 
@@ -218,13 +224,13 @@ func _announce_new_types(k: int) -> void:
 		first[str(rc["boss"]["type"])] = int(rc["boss"].get("from_raid", 1))
 	for t: String in first:
 		if int(first[t]) == k:
-			EventBus.notification.emit(L.t("새로운 위협 — %s: %s") % [ZombieDB.display_name(t), L.t(str(ZombieDB.get_type(t).get("hint", "")))])
+			Players.tell_all(func(_p: Player) -> String: return L.t("새로운 위협 — %s: %s") % [ZombieDB.display_name(t), L.t(str(ZombieDB.get_type(t).get("hint", "")))])
 
 
 ## 웨이브 하나를 시작한다: 만들 수를 정해 두면 프레임마다 한 마리씩 나온다. 정한 수.
 func _begin_wave() -> int:
 	waves_spawned += 1
-	if _spawner() == null or _player() == null:
+	if _spawner() == null or Players.all().is_empty():
 		wave_pending = 0
 		return 0
 	_spawn_fails = 0
@@ -233,7 +239,7 @@ func _begin_wave() -> int:
 		boss_pending += 1
 	wave_pending = maxi(wave_pending, boss_pending)  # 좀비가 가득해도 보스는 나온다
 	EventBus.raid_state_changed.emit("wave")
-	EventBus.notification.emit(L.t("웨이브 %d/%d: %d마리가 몰려옵니다") % [waves_spawned, waves_total, wave_pending])
+	Players.tell_all(func(_p: Player) -> String: return L.t("웨이브 %d/%d: %d마리가 몰려옵니다") % [waves_spawned, waves_total, wave_pending])
 	return wave_pending
 
 
@@ -241,7 +247,7 @@ func _begin_wave() -> int:
 ## 자리를 못 찾으면 다음 프레임에 다시 해 보고, 한 웨이브에서 SPAWN_FAILS_MAX번 실패하면 나머지를 포기한다.
 func _spawn_raider() -> bool:
 	var sp := _spawner()
-	var p := _player()
+	var p := _next_person()
 	if sp == null or p == null:
 		wave_pending = 0
 		return false
@@ -264,7 +270,7 @@ func _spawn_raider() -> bool:
 		boss_pending -= 1
 		z.scale_health(boss_health_multiplier(k))
 		Sfx.play("boss_roar", z.global_position)
-		EventBus.notification.emit(L.t("땅이 울립니다. %s이 나타났습니다!") % ZombieDB.display_name(type))
+		Players.tell_all(func(_p: Player) -> String: return L.t("땅이 울립니다. %s이 나타났습니다!") % ZombieDB.display_name(type))
 	return true
 
 
@@ -327,11 +333,11 @@ func end_raid(result: String) -> void:
 			z.hunting = false
 	EventBus.raid_state_changed.emit("ended")
 	if result == "survived":
-		EventBus.notification.emit(L.t("습격을 모두 막아냈습니다!"))
+		Players.tell_all(func(_p: Player) -> String: return L.t("습격을 모두 막아냈습니다!"))
 	elif result == "dawn":
-		EventBus.notification.emit(L.t("날이 밝아 습격이 끝났습니다"))
+		Players.tell_all(func(_p: Player) -> String: return L.t("날이 밝아 습격이 끝났습니다"))
 	else:
-		EventBus.notification.emit(L.t("습격 무리가 물러갔습니다"))
+		Players.tell_all(func(_p: Player) -> String: return L.t("습격 무리가 물러갔습니다"))
 
 
 ## 최종 목표의 마지막 습격(구조 신호를 들은 무리): 웨이브 수·크기를 정해서 지금 시작한다.
@@ -343,7 +349,7 @@ func start_final_raid(waves: int, size: int, with_boss: Array = []) -> void:
 			boss_waves.append(waves_total + int(w))
 		waves_total += maxi(0, waves)
 		wave_size = maxi(wave_size, size)
-		EventBus.notification.emit(L.t("구조 신호를 들은 무리가 습격에 합류합니다! 웨이브 %d개 추가") % waves)
+		Players.tell_all(func(_p: Player) -> String: return L.t("구조 신호를 들은 무리가 습격에 합류합니다! 웨이브 %d개 추가") % waves)
 		return
 	active = true
 	raid_day = WorldTime.day
@@ -362,7 +368,7 @@ func start_final_raid(waves: int, size: int, with_boss: Array = []) -> void:
 	night_raid = false
 	last_result = ""
 	EventBus.raid_state_changed.emit("started")
-	EventBus.notification.emit(L.t("구조 신호를 듣고 좀비 무리가 몰려옵니다! 웨이브 %d개, 웨이브마다 %d마리") % [waves_total, wave_size])
+	Players.tell_all(func(_p: Player) -> String: return L.t("구조 신호를 듣고 좀비 무리가 몰려옵니다! 웨이브 %d개, 웨이브마다 %d마리") % [waves_total, wave_size])
 
 
 ## 시험·디버그용: 지금 습격 시작(F7, DevMode가 켜졌을 때만). 이미 진행 중이면 무시.
@@ -402,7 +408,7 @@ func _update_roaming(delta: float, day: int) -> void:
 ## 떠도는 무리: 멀리서 생겨 플레이어 근처의 한 지점을 향해 지나간다(보면 쫓아옴). 생성한 수.
 func spawn_roaming_horde() -> int:
 	var sp := _spawner()
-	var p := _player()
+	var p := _next_person()
 	if sp == null or p == null:
 		return 0
 	var rc := roam_cfg()
@@ -421,7 +427,7 @@ func spawn_roaming_horde() -> int:
 		n += 1
 	roams_spawned += 1
 	if n > 0:
-		EventBus.notification.emit(L.t("멀리서 무리 지은 좀비 소리가 들립니다"))
+		Players.tell_near(p.global_position, func(_p: Player) -> String: return L.t("멀리서 무리 지은 좀비 소리가 들립니다"))
 	return n
 
 
@@ -431,8 +437,7 @@ func _on_structure_damaged(piece: Node, _amount: float) -> void:
 	if _attack_notice_left > 0.0 or not is_instance_valid(piece):
 		return
 	_attack_notice_left = ATTACK_NOTICE_SEC
-	var pname: String = piece.display_name() if piece.has_method("display_name") else L.t("건축물")
-	EventBus.notification.emit(L.t("기지가 공격받고 있습니다: %s") % pname)
+	Players.tell_all(func(_p: Player) -> String: return L.t("기지가 공격받고 있습니다: %s") % (piece.display_name() if piece.has_method("display_name") else L.t("건축물")))
 
 
 ## HUD 시계 줄에 붙일 문구.

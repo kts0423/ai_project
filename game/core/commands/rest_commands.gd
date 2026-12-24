@@ -15,7 +15,7 @@ const SLEEP_ZOMBIE_CHASE := 35.0
 func set_home_bed(player: Node, piece: StructurePiece) -> void:
 	if player.waking.home_bed != piece.piece_id:
 		player.waking.home_bed = piece.piece_id
-		EventBus.notification.emit(L.t("이제 쓰러지면 이 천막에서 일어납니다") if piece.is_camp() else L.t("이제 쓰러지면 이 침대에서 일어납니다"))
+		player.tell(L.t("이제 쓰러지면 이 천막에서 일어납니다") if piece.is_camp() else L.t("이제 쓰러지면 이 침대에서 일어납니다"))
 
 
 ## 침대에서 잔다: 피로가 다 풀리고 밤이 지날 때까지(최대 sleep_max_sec) 시간을 건너뛴다. 그동안 기계도 돌아가고,
@@ -32,19 +32,19 @@ func request_sleep(player: Node, piece: Node) -> Dictionary:
 		res["reason"] = why
 		match why:
 			"not_tired":
-				EventBus.notification.emit(L.t("아직 졸리지 않습니다 (피로 %d%%)") % roundi(player.stats.fatigue))
+				player.tell(L.t("아직 졸리지 않습니다 (피로 %d%%)") % roundi(player.stats.fatigue))
 			"raid":
-				EventBus.notification.emit(L.t("습격 중에는 잘 수 없습니다"))
+				player.tell(L.t("습격 중에는 잘 수 없습니다"))
 			"rescue":
-				EventBus.notification.emit(L.t("구조를 기다리는 동안에는 잘 수 없습니다"))
+				player.tell(L.t("구조를 기다리는 동안에는 잘 수 없습니다"))
 			"zombies":
-				EventBus.notification.emit(L.t("근처에 좀비가 있어 잘 수 없습니다"))
+				player.tell(L.t("근처에 좀비가 있어 잘 수 없습니다"))
 			"air":
-				EventBus.notification.emit(L.t("공기가 독해 잘 수 없습니다"))
+				player.tell(L.t("공기가 독해 잘 수 없습니다"))
 			"animals":
-				EventBus.notification.emit(L.t("사나운 짐승이 가까이 있어 잘 수 없습니다"))
+				player.tell(L.t("사나운 짐승이 가까이 있어 잘 수 없습니다"))
 			"scientists":
-				EventBus.notification.emit(L.t("무장 과학자들이 찾고 있어 잘 수 없습니다"))
+				player.tell(L.t("무장 과학자들이 찾고 있어 잘 수 없습니다"))
 		return res
 	var st: SurvivalStats = player.stats
 	var fcfg: Dictionary = st.cfg["fatigue"]
@@ -87,14 +87,14 @@ func request_sleep(player: Node, piece: Node) -> Dictionary:
 	res = {"slept": true, "hours": hours, "reason": reason}
 	match reason:
 		"rested":
-			EventBus.notification.emit(L.t("%.1f시간 잤습니다. 개운합니다") % hours)
+			player.tell(L.t("%.1f시간 잤습니다. 개운합니다") % hours)
 		"max":
-			EventBus.notification.emit(L.t("%.1f시간 잤습니다") % hours)
+			player.tell(L.t("%.1f시간 잤습니다") % hours)
 		"raid":
-			EventBus.notification.emit(L.t("습격이 다가와 잠에서 깼습니다 (%.1f시간)") % hours)
+			player.tell(L.t("습격이 다가와 잠에서 깼습니다 (%.1f시간)") % hours)
 		"hurt":
-			EventBus.notification.emit(L.t("몸이 좋지 않아 잠에서 깼습니다 (%.1f시간)") % hours)
-	EventBus.player_slept.emit(hours, reason)
+			player.tell(L.t("몸이 좋지 않아 잠에서 깼습니다 (%.1f시간)") % hours)
+	player.on_screen(EventBus.player_slept, hours, reason)
 	return res
 
 

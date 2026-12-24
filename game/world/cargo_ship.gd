@@ -23,7 +23,7 @@ var towed: Array[Vehicle] = []
 var speed := Vector3.ZERO
 var _region: RID
 var _nav_ready := false
-var _was_aboard := false
+var _was_aboard: Array[Player] = []
 var _hum: AudioStreamPlayer3D
 
 
@@ -103,15 +103,15 @@ func has_aboard(p: Player) -> bool:
 ## 배를 옮기고 위에 있는 것을 함께 옮긴다. last = 섬을 아주 떠나는 길(대어 놓은 배와 가방은 두고 간다).
 func move_to(to: Transform3D, delta: float, last := false) -> void:
 	var from := global_transform
-	var player := get_tree().get_first_node_in_group("player") as Player
-	var aboard := has_aboard(player)
+	var aboard := Players.all().filter(has_aboard)
 	var was := speed
 	speed = (to.origin - from.origin) / maxf(delta, 0.0001)
 	if speed.length() > 40.0:  # 잠자는 동안 멀리 간 것
 		speed = Vector3.ZERO
 	_sound(delta)
-	if _was_aboard and not aboard and player != null and not player.seat.is_mounted():
-		player.velocity += was  # 뛰어내리면 배의 빠르기를 지닌다
+	for p in _was_aboard:
+		if is_instance_valid(p) and not aboard.has(p) and not p.seat.is_mounted():
+			p.velocity += was  # 뛰어내리면 배의 빠르기를 지닌다
 	_was_aboard = aboard
 	if to.is_equal_approx(from):
 		towed.clear()
@@ -123,10 +123,10 @@ func move_to(to: Transform3D, delta: float, last := false) -> void:
 	var d := to * from.affine_inverse()
 	var riders := _riders(last)
 	global_transform = to
-	if aboard:
-		player.global_position = d * player.global_position
-		player.rotation.y += d.basis.get_euler().y
-		player.velocity = d.basis * player.velocity
+	for p: Player in aboard:
+		p.global_position = d * p.global_position
+		p.rotation.y += d.basis.get_euler().y
+		p.velocity = d.basis * p.velocity
 	for n: Node3D in riders:
 		if n is Creature:
 			(n as Creature).carry(d)

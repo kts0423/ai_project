@@ -1,4 +1,4 @@
-﻿ZSGame v0.92.2 (Windows 64비트)
+﻿ZSGame v0.93.0 (Windows 64비트)
 
 English: Settings → "Language (언어)" → English. "Auto" follows the Windows language
 (Korean if Windows is Korean, otherwise English).
@@ -7,6 +7,9 @@ English: Settings → "Language (언어)" → English. "Auto" follows the Window
 - run_perf_test.bat을 두 번 누르면 게임이 스스로 여러 곳을 돌며 프레임을 잽니다(약 8분).
   충전기를 꽂고, 끝날 때까지 마우스와 키보드를 만지지 마세요. 그만두려면 Esc.
 - 결과는 같은 폴더의 ZSGame_perf.txt에 쌓입니다. 게임의 저장과 설정은 바뀌지 않습니다.
+
+[v0.93.0에서 바뀐 것]
+- 나중에 여러 사람이 함께 할 수 있도록 안쪽 구조를 바꿨습니다. 아직 함께 하는 기능은 없고, 혼자 하는 게임과 저장 파일은 v0.92.2와 같습니다.
 
 [v0.92.2에서 바뀐 것]
 - 구조 요청에 쓸 무전기 부품을 어디서 찾는지 안내가 바르게 나옵니다. 발전소의 배전함, 군사시설 서류함, 연구시설 금고에 많고, 안전 거점의 자원 자판기에서도 하루 2개까지 고철로 살 수 있습니다.

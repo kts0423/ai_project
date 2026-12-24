@@ -108,18 +108,17 @@ func _put() -> void:
 func _physics_process(delta: float) -> void:
 	if not ensure_ready():
 		return
-	var player := get_tree().get_first_node_in_group("player") as Player
 	var before := train.global_transform
 	if driver != null:
 		_drive(delta)
 	elif not called.is_empty():
-		_come(player, delta)
+		_come(delta)
 	else:
 		v = move_toward(v, 0.0, float(cfg()["brake"]) * delta)
 	if v != 0.0:
 		t += v * delta
 		_put()
-		_hit_things(player, delta)
+		_hit_things(delta)
 		_noise_left -= delta
 		if _noise_left <= 0.0 and absf(v) > 2.0:
 			_noise_left = NOISE_SEC
@@ -192,7 +191,7 @@ func _burn(meters: float) -> void:
 	var had := fuel > 0.0
 	fuel = maxf(fuel - meters / float(cfg()["meters_per_fuel"]), 0.0)
 	if had and fuel <= 0.0 and driver != null:
-		EventBus.notification.emit(L.t("열차 연료가 떨어졌습니다"))
+		driver.tell_with(func(_p: Player) -> String: return L.t("열차 연료가 떨어졌습니다"))
 
 
 ## 탄 사람을 조작대 자리에 붙이고, 굽은 길에서는 보는 방향도 함께 돌린다.
@@ -257,11 +256,12 @@ func call_to(id: String) -> bool:
 	return true
 
 
-func _come(player: Player, delta: float) -> void:
+func _come(delta: float) -> void:
 	var c := cfg()
 	var gap := map.along(t, float(map.station(called)["t"]))
 	var top := float(c["call_speed"])
-	if player != null and player.global_position.distance_to(train.global_position) > FAR:
+	var watcher := Players.distance(train.global_position)
+	if watcher < INF and watcher > FAR:
 		top = FAR_SPEED
 	var want := minf(top, sqrt(2.0 * float(c["brake"]) * 0.7 * absf(gap)))
 	var go := signf(gap)
@@ -276,7 +276,7 @@ func _come(player: Player, delta: float) -> void:
 
 # ---------------------------------------------------------------- 부딪힘
 
-func _hit_things(player: Player, delta: float) -> void:
+func _hit_things(delta: float) -> void:
 	for k: Variant in _hits.keys():
 		_hits[k] -= delta
 		if _hits[k] <= 0.0:
@@ -295,12 +295,13 @@ func _hit_things(player: Player, delta: float) -> void:
 		z.take_damage(float(c["ram"]) * absf(v), driver, 1.0)
 		Sfx.play("boss_slam", z.global_position, -6.0)
 		v *= 0.93 if z.is_dead() else 0.45
-	if player == null or player == driver or player.stats.dead or _hits.has("player") or not _in_front(player.global_position):
-		return
-	_hits["player"] = HIT_WAIT
-	Sfx.play("boss_slam", player.global_position, -4.0)
-	player.push((dir + train.global_transform.basis.x * signf(_side(player.global_position))) * absf(v) * 0.8)
-	player.apply_damage(minf(float(c["ram"]) * absf(v) * 0.5, 90.0))
+	for p in Players.living():
+		if p == driver or _hits.has(p.get_instance_id()) or not _in_front(p.global_position):
+			continue
+		_hits[p.get_instance_id()] = HIT_WAIT
+		Sfx.play("boss_slam", p.global_position, -4.0)
+		p.push((dir + train.global_transform.basis.x * signf(_side(p.global_position))) * absf(v) * 0.8)
+		p.apply_damage(minf(float(c["ram"]) * absf(v) * 0.5, 90.0))
 
 
 func _side(p: Vector3) -> float:

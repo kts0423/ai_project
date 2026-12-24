@@ -111,30 +111,30 @@ func power(id: String) -> String:
 
 
 func _physics_process(delta: float) -> void:
-	var player := get_tree().get_first_node_in_group("player") as Player
 	var gen := _gen()
-	if player == null or gen == null:
+	var spots := Players.spots()
+	if spots.is_empty() or gen == null:
 		return
 	for f: Dictionary in gen.atlas.facilities():
 		if power(f["id"]) == POWER_STARTING:
 			if DigWork.is_dig(f):
-				DigWork.run(self, f, player, delta)
+				DigWork.run(self, f, Players.nearest(generator_position(f)), delta)
 			else:
-				_run_startup(f, player, delta)
+				_run_startup(f, Players.nearest(generator_position(f)), delta)
 	_left -= delta
 	if _left > 0.0:
 		return
 	_left = TICK
 	for f: Dictionary in gen.atlas.facilities():
 		_check_run_out(f)
-		_keep_garrison(f, player)
+		_keep_garrison(f, spots)
 	for s: Dictionary in gen.atlas.metro_stations():
-		_keep_garrison(s, player, STATION_RANGE)
+		_keep_garrison(s, spots, STATION_RANGE)
 	for p: Dictionary in gen.atlas.places():
-		_keep_garrison(p, player, PLACE_RANGE)
+		_keep_garrison(p, spots, PLACE_RANGE)
 	for x: Dictionary in ExtraSites.all(get_tree()):
-		_keep_garrison(x, player)
-	_keep_tunnel(gen, player)
+		_keep_garrison(x, spots)
+	_keep_tunnel(gen, spots)
 
 
 func _gen() -> TerrainGen:
@@ -148,16 +148,16 @@ func _spawner() -> ZombieSpawner:
 
 # ---------------------------------------------------------------- 주둔 좀비
 
-func _keep_garrison(f: Dictionary, player: Player, reach := SPAWN_RANGE) -> void:
-	var here := Vector2(player.global_position.x, player.global_position.z)
-	if here.distance_to(f["center"]) > reach + (f["lhalf"] as Vector2).length():
+## spots = 사람들이 선 자리. 누구 하나라도 가까우면 세운다.
+func _keep_garrison(f: Dictionary, spots: PackedVector3Array, reach := SPAWN_RANGE) -> void:
+	if Players.flat_gap(spots, f["center"]) > reach + (f["lhalf"] as Vector2).length():
 		_note_losses(f["id"])
 		return
 	var list: Array = []
 	for r: Array in f.get("residents", f["def"].get("residents", [])):
 		var at := FacilityGen.to_world(f, Vector2(r[1], r[2]))
 		list.append([r[0], Vector3(at.x, float(f["pad_h"]) + (float(r[3]) if r.size() > 3 else 0.0), at.y)])  # 넷째 값 = 지하 높이
-	_keep_posts(f["id"], list, here, dark_line(f))
+	_keep_posts(f["id"], list, spots, dark_line(f))
 
 
 ## 이 높이보다 아래면 낮에도 어둡다(동굴만. 연구시설과 지하철은 전등이 있다).
@@ -165,15 +165,19 @@ static func dark_line(f: Dictionary) -> float:
 	return float(f["pad_h"]) - Underground.BELOW if f.has("cave") else -INF
 
 
-## 터널과 옆방의 좀비: 플레이어가 지하철 안에 있을 때만 세운다.
-func _keep_tunnel(gen: TerrainGen, player: Player) -> void:
+## 터널과 옆방의 좀비: 지하철 안에 사람이 있을 때만 세운다.
+func _keep_tunnel(gen: TerrainGen, spots: PackedVector3Array) -> void:
 	var m := gen.atlas.metro()
 	if m == null:
 		return
-	if m.space_at(player.global_position, 4.0).is_empty() and not MetroMap.sees_tracks(gen, player.global_position):
+	var inside: PackedVector3Array = []
+	for p in spots:
+		if not m.space_at(p, 4.0).is_empty() or MetroMap.sees_tracks(gen, p):
+			inside.append(p)
+	if inside.is_empty():
 		_note_losses(TUNNEL_ID)
 		return
-	_keep_posts(TUNNEL_ID, m.posts, Vector2(player.global_position.x, player.global_position.z))
+	_keep_posts(TUNNEL_ID, m.posts, inside)
 
 
 ## 죽었거나 내려간 좀비의 자리를 정리한다.
@@ -190,7 +194,7 @@ func _note_losses(id: String) -> Dictionary:
 
 
 ## list = [[종류, 자리(월드)], …]. 가까운 빈자리에 하나씩 세운다.
-func _keep_posts(id: String, list: Array, here: Vector2, dark := -INF) -> void:
+func _keep_posts(id: String, list: Array, spots: PackedVector3Array, dark := -INF) -> void:
 	var sp := _spawner()
 	if sp == null or not sp.enabled:
 		return
@@ -204,7 +208,7 @@ func _keep_posts(id: String, list: Array, here: Vector2, dark := -INF) -> void:
 			if WorldTime.day - int(killed[k]) < RESPAWN_DAYS:
 				continue
 		var p: Vector3 = list[i][1]
-		var d := here.distance_to(Vector2(p.x, p.z))
+		var d := Players.flat_gap(spots, Vector2(p.x, p.z))
 		if d > SPAWN_RANGE or d < SPAWN_MIN:
 			continue
 		var chunk := (get_tree().get_first_node_in_group("chunk_manager") as ChunkManager).chunk_at(p)
@@ -258,7 +262,7 @@ func start_generator(id: String) -> bool:
 	_siren_left = 0.0
 	_told = -1
 	EventBus.facility_power_changed.emit(id, POWER_STARTING)
-	EventBus.notification.emit(L.t(str(power_cfg(f)["texts"]["start"])) % int(st["left"]))
+	Players.tell_all(func(_p: Player) -> String: return L.t(str(power_cfg(f)["texts"]["start"])) % int(st["left"]))
 	return true
 
 
@@ -330,7 +334,7 @@ func do_step(id: String, step: String) -> void:
 	EventBus.facility_power_changed.emit(id, power(id))
 	var done := str(_step_def(id, step).get("done", ""))
 	if not done.is_empty():
-		EventBus.notification.emit(L.t(done))
+		Players.tell_all(func(_p: Player) -> String: return L.t(done))
 
 
 ## 지금(일 단위, 시각 포함).
@@ -346,7 +350,7 @@ func _check_run_out(f: Dictionary) -> void:
 	st["power"] = POWER_OFF
 	_drop_steps(f)
 	EventBus.facility_power_changed.emit(f["id"], POWER_OFF)
-	EventBus.notification.emit(L.t(str(power_cfg(f)["texts"]["end"])))
+	Players.tell_all(func(_p: Player) -> String: return L.t(str(power_cfg(f)["texts"]["end"])))
 
 
 ## 섬 전력망에 전기가 들어오는지(발전소가 도는지).
@@ -393,7 +397,7 @@ func _run_startup(f: Dictionary, player: Player, delta: float) -> void:
 	if player.stats.dead or player.global_position.distance_to(at) > float(pc["leave_distance"]):
 		st["power"] = POWER_OFF
 		EventBus.facility_power_changed.emit(id, POWER_OFF)
-		EventBus.notification.emit(L.t(str(pc["texts"]["stop"])))
+		Players.tell_all(func(_p: Player) -> String: return L.t(str(pc["texts"]["stop"])))
 		return
 	var total := float(pc["seconds"])
 	var before := total - float(st["left"])
@@ -410,7 +414,7 @@ func _run_startup(f: Dictionary, player: Player, delta: float) -> void:
 	var sec := ceili(float(st["left"]))
 	if sec != _told and sec > 0 and (sec % 15 == 0 or sec == 5):
 		_told = sec
-		EventBus.notification.emit(L.t(str(pc["texts"]["tick"])) % sec)
+		Players.tell_all(func(_p: Player) -> String: return L.t(str(pc["texts"]["tick"])) % sec)
 	if float(st["left"]) <= 0.0:
 		st["power"] = POWER_ON
 		st["left"] = 0.0
@@ -420,7 +424,7 @@ func _run_startup(f: Dictionary, player: Player, delta: float) -> void:
 		if pc.has("run_days"):
 			st["until"] = now_days() + float(pc["run_days"])
 		EventBus.facility_power_changed.emit(id, POWER_ON)
-		EventBus.notification.emit(L.t(str(pc["texts"]["done"])))
+		Players.tell_all(func(_p: Player) -> String: return L.t(str(pc["texts"]["done"])))
 
 
 ## 시설 상태가 바뀌었다고 장치·조명·소리에 알린다.
@@ -434,7 +438,7 @@ func send_wave(f: Dictionary, at: Vector3, types: Dictionary, player: Player) ->
 		return
 	for t: String in power_cfg(f).get("announce", []):
 		if types.has(t):
-			EventBus.notification.emit(L.t("새로운 위협 — %s: %s") % [ZombieDB.display_name(t), L.t(str(ZombieDB.get_type(t).get("hint", "")))])
+			Players.tell_all(func(_p: Player) -> String: return L.t("새로운 위협 — %s: %s") % [ZombieDB.display_name(t), L.t(str(ZombieDB.get_type(t).get("hint", "")))])
 	var gates := wave_gates(f, player.global_position)
 	var n := 0
 	for t: String in types:

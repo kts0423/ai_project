@@ -106,7 +106,7 @@ func _on_parked(node: Node) -> void:
 		return
 	var bay := ServiceBay.bay_for(fs, car)
 	if bay != null:
-		GameCommands.rides.auto_service(bay, car)
+		GameCommands.rides.auto_service(car.last_driver if is_instance_valid(car.last_driver) else Players.nearest(car.global_position), bay, car)
 
 
 ## 버려진 차를 고칠 수 있는 차로 바꾼다(부품은 남아 있던 것만).
@@ -178,6 +178,6 @@ func load_state(d: Dictionary) -> void:
 
 ## 탄 채로 저장했으면 모두 불러온 다음 다시 태운다.
 func _reboard(v: Vehicle) -> void:
-	var player := get_tree().get_first_node_in_group("player") as Player
+	var player := Players.me()
 	if player != null and is_instance_valid(v) and player.global_position.distance_to(v.global_position) < 6.0:
 		v.board(player)

@@ -65,7 +65,7 @@ func interact(player: Node) -> void:
 	GameCommands.people.request_talk(player, self)
 
 
-func on_talk() -> void:
+func on_talk(_who: Player = null) -> void:
 	counter.restock_if_new_day()
 
 
@@ -85,10 +85,10 @@ func panel_info(inv: Inventory) -> Dictionary:
 	return {"title": display_name(), "note": "", "actions": counter.rows(inv)}
 
 
-func on_attacked_by_player() -> void:
+func on_attacked_by(who: Player) -> void:
 	var z := SafeZone.find(get_tree())
 	if outpost and z != null:
-		z.offend()
+		z.offend(who)
 
 
 # ---------------------------------------------------------------- 모습

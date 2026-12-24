@@ -64,7 +64,7 @@ func _in_bag(p: Player, slot: String) -> String:
 
 
 func _press(slot: String) -> void:
-	var p := get_tree().get_first_node_in_group("player") as Player
+	var p := Players.me()
 	if p == null or gun.is_empty():
 		return
 	if p.arms.kit.get_part(gun, slot).is_empty():

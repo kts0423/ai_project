@@ -246,7 +246,7 @@ func _move_falling(delta: float) -> void:
 			var v: ParticleProcessMaterial = p.process_material
 			p.global_position -= Vector3(v.direction.x, 0, v.direction.z) * v.initial_velocity_min * p.lifetime * 0.45
 		if look_up:
-			var pl := get_tree().get_first_node_in_group("player") as Player
+			var pl := Players.me()
 			var near := ROOF_CLEAR if pl != null and pl.is_inside_tree() and pl.senses.is_sheltered() else (1.6 if p == sand else 0.5)
 			var m: StandardMaterial3D = (p.draw_pass_1 as QuadMesh).material
 			m.distance_fade_min_distance = near

@@ -57,7 +57,8 @@ func respawn_after_death(bed_id := 0) -> void:
 	respawn()
 	player.global_position = bed.wake_spot() if bed != null and bed.is_bed() else wake_point()
 	_clear_waking_place()
-	EventBus.player_respawned.emit()
+	player.on_screen(EventBus.player_respawned)
+	EventBus.person_woke.emit(player)
 
 
 ## 깨어나는 자리에 있던 떠도는 좀비와 짐승이 일어나자마자 다시 쓰러뜨리는 일이 되풀이되지 않게 물린다.

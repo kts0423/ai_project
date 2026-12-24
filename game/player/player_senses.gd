@@ -11,6 +11,8 @@ const NEED_LOW := 30.0
 const NEED_OK := 45.0
 var _needs_told: Array = []
 var _ground_wait := 0.0
+var lit := 1.0  ## 과학자에게 보이는 정도(어둠·손전등)와 그것을 잰 프레임(Scientist.light_on)
+var lit_at := -1000
 var regions_met: Array = []  ## 들어서 본 기후 지역("cold"·"dry")
 
 
@@ -38,7 +40,7 @@ func refresh_comfort() -> void:
 	var before := player.stats.is_home()
 	player.stats.comfort = fs.comfort_at(player.global_position, is_sheltered()) if fs != null and not player.seat.is_mounted() else 0.0
 	if player.stats.is_home() and not before:
-		EventBus.came_home.emit(player.stats.comfort)
+		player.on_screen(EventBus.came_home, player.stats.comfort)
 
 
 ## 서 있는 곳의 기온(°C): 하루 기온·날씨 + 높은 산의 추위 - 찬물.
@@ -63,7 +65,8 @@ func update_ground(delta: float) -> void:
 	_ground_wait = GROUND_SCAN_SEC
 	_warn_needs()
 	var g := player.water.gen_of(player)
-	WorldTime.ground = g.falls_as(player.global_position.x, player.global_position.z) if g != null else "rain"
+	if player.is_local:  # 날씨가 보이는 모습은 이 화면의 사람이 선 땅을 따른다
+		WorldTime.ground = g.falls_as(player.global_position.x, player.global_position.z) if g != null else "rain"
 	if g != null and g.has_climate():
 		_warn_region(g.climate(player.global_position.x, player.global_position.z))
 
@@ -77,7 +80,7 @@ func _warn_needs() -> void:
 			_needs_told.erase(need[0])
 		elif need[1] < NEED_LOW and not _needs_told.has(need[0]):
 			_needs_told.append(need[0])
-			EventBus.notification.emit(InputSetup.fill_keys(L.t("목이 마릅니다. 마을의 손 펌프나 강에서 {interact}로 물을 마실 수 있습니다. 마을과 강은 지도({toggle_map})에 보입니다"))
+			player.tell(InputSetup.fill_keys(L.t("목이 마릅니다. 마을의 손 펌프나 강에서 {interact}로 물을 마실 수 있습니다. 마을과 강은 지도({toggle_map})에 보입니다"))
 				if need[0] == "thirst" else L.t("배가 고픕니다. 굶으면 다친 몸이 낫지 않으니 산딸기 덤불이나 찬장을 찾고, 짐승을 잡아 모닥불에 구워 드세요"))
 
 
@@ -87,7 +90,7 @@ func _warn_region(c: Vector2) -> void:
 	if id.is_empty() or regions_met.has(id):
 		return
 	regions_met.append(id)
-	EventBus.notification.emit(L.t("눈 지대입니다. 따뜻한 옷과 모닥불 없이 오래 머물면 몸이 얼어붙습니다") if id == "cold"
+	player.tell(L.t("눈 지대입니다. 따뜻한 옷과 모닥불 없이 오래 머물면 몸이 얼어붙습니다") if id == "cold"
 		else L.t("마른 땅입니다. 낮에는 뜨거우니 물을 챙기고, 그늘에서 쉬며 두꺼운 옷은 벗으세요"))
 
 

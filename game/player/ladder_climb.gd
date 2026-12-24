@@ -49,7 +49,7 @@ func update(player: Player, input: Vector2, delta: float) -> bool:
 	_moved += absf(speed) * delta
 	if _moved >= RUNG:
 		_moved = 0.0
-		Sfx.play_ui("step", -3.0)
+		player.hear("step", -3.0)
 	return true
 
 

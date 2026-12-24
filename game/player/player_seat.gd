@@ -172,7 +172,7 @@ func step_out() -> void:
 	var now := Time.get_ticks_msec()
 	if driving.linear_velocity.length() > Vehicle.EXIT_SAFE_SPEED and now - _jump_asked > JUMP_CONFIRM_MS:
 		_jump_asked = now
-		EventBus.notification.emit(L.t("달리는 중입니다. 뛰어내리려면 한 번 더 누르세요"))
+		player.tell(L.t("달리는 중입니다. 뛰어내리려면 한 번 더 누르세요"))
 		return
 	_jump_asked = -JUMP_CONFIRM_MS
 	driving.leave()

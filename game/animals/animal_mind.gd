@@ -63,7 +63,7 @@ func think(player: Player, dt: float) -> void:
 		return
 	match str(me.cfg["mood"]):
 		"timid":
-			_watch_timid(player)
+			_watch_timid()
 		"steady":
 			_watch_steady()
 		"hunter":
@@ -79,8 +79,8 @@ func _calm_down() -> void:
 	me._rest(me._rng.randf_range(2.0, 6.0))
 
 
-func _watch_timid(player: Player) -> void:
-	if player != null and not player.stats.dead:
+func _watch_timid() -> void:
+	for player in Players.living():
 		var r := float(me.cfg["sight"]) * (0.45 if player.is_crouching else (1.4 if player.is_sprinting else 1.0))
 		if player.global_position.distance_to(me.global_position) < r:
 			flee(player.global_position, 2.5)
@@ -253,7 +253,7 @@ func _think_warner(player: Player, dt: float) -> void:
 
 func _chase(dt: float) -> void:
 	# 탔던 사람이 내리면 말 대신 그 사람을, 올라타면 말을 노린다
-	var p := me._get_player() as Player
+	var p := me._get_player()
 	if _was_after_player and _alive(p):
 		hunt(p)
 	if not _alive(me.prey):

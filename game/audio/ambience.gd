@@ -232,7 +232,7 @@ func update(delta: float, instant := false) -> void:
 	_read_left -= delta
 	if instant or _read_left <= 0.0 or here.is_empty():
 		_read_left = READ_SEC
-		settle(read(get_tree().get_first_node_in_group("player")))
+		settle(read(Players.me()))
 	for id: String in _goal:
 		_fade(players[id], _goal[id] if Sfx.enabled else OFF_DB, delta, instant)
 	_set_indoors(1.0 if here["roof"] or here["where"] != "outside" else 0.0, delta, instant)  # 굴로 들어가며 줄어드는 바깥 소리도 먹먹하게

@@ -23,8 +23,7 @@ static func explode(at_node: Node3D, center: Vector3, spec: Dictionary, skip: Cr
 		var mid := z.global_position + Vector3.UP * 0.9
 		if center.distance_to(mid) <= r and not (bool(spec.get("cover", false)) and AreaHit.is_covered(space, center, mid)):
 			victims.append(z)
-	var p := tree.get_first_node_in_group("player") as Node3D
-	if p != null:
+	for p: Node3D in tree.get_nodes_in_group(Players.GROUP):
 		AreaHit.damage_player(p, center, r, float(spec.get("player_damage", 0.0)), "blast")
 		if p is Player:
 			(p as Player).sight.feel_blast(center, r)

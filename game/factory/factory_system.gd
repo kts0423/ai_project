@@ -354,7 +354,7 @@ func doors_near(m: FactorySim.Machine) -> Array:
 ## 전기가 들어온 장치 곁의 문: 사람이 다가오면 열고, 멀어지고 close_after초 뒤 닫는다.
 ## 다가온 순간과 떠난 순간에만 움직이므로, 곁에 선 채 손으로 닫으면 그대로 닫혀 있다.
 func _update_doors(dt: float) -> void:
-	var player := get_tree().get_first_node_in_group("player") as Player
+	var people := Players.living()
 	for id: int in doors:
 		var m: FactorySim.Machine = sim.machines.get(id)
 		if m == null or m.status != "watching":
@@ -364,7 +364,7 @@ func _update_doors(dt: float) -> void:
 			var door := machine_piece(door_id)
 			if door == null:
 				continue
-			var near := player != null and not player.stats.dead and _is_near_door(player.global_position, door.closest_point(player.global_position), GARAGE_SENSE if door.is_drive_door() and player.seat.driving != null else float(spec["sense"]))
+			var near := people.any(func(p: Player) -> bool: return _is_near_door(p.global_position, door.closest_point(p.global_position), GARAGE_SENSE if door.is_drive_door() and p.seat.driving != null else float(spec["sense"])))
 			if near:
 				if not door_near.has(door_id):
 					_move_door(door, true)
@@ -383,7 +383,7 @@ static func _is_near_door(who: Vector3, door: Vector3, sense: float) -> bool:
 func _move_door(door: StructurePiece, open: bool) -> void:
 	if door.is_open == open:
 		return
-	var player := get_tree().get_first_node_in_group("player") as Node3D
+	var player := Players.nearest(door.global_position)
 	var who: Variant = player.global_position if player != null else null
 	if open and door.is_outer_gate() and who != null and door.is_sweep_blocked(door.swing_from(who)):
 		return

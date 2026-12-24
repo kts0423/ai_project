@@ -86,13 +86,13 @@ func _process(delta: float) -> void:
 		_grind()
 
 
-## 바퀴에 닿은 플레이어와 좀비를 다치게 한다.
+## 바퀴에 닿은 사람과 좀비를 다치게 한다.
 func _grind() -> void:
-	var player := get_tree().get_first_node_in_group("player") as Player
-	if player != null and not player.stats.dead and touches(player.global_position):
-		player.apply_damage(HURT, true, false, "wheel")
+	for p in Players.living():
+		if touches(p.global_position):
+			p.apply_damage(HURT, true, false, "wheel")
 	var sp := get_tree().get_first_node_in_group("zombie_spawner") as ZombieSpawner
-	if sp == null or player == null or player.global_position.distance_to(global_position) > 90.0:
+	if sp == null or Players.distance(global_position) > 90.0:
 		return
 	for z: Zombie in sp.get_active():
 		if not z.is_dead() and touches(z.global_position):

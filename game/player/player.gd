@@ -3,6 +3,11 @@
 class_name Player
 extends CharacterBody3D
 
+## 다른 화면의 사람(is_local = false)에게 갈 소식: 글, 소리, 화면 신호(EventBus의 신호 이름과 값). 통신이 받아 그 사람에게 보낸다.
+signal told(text: String)
+signal heard(sound: String, db: float)
+signal screened(what: StringName, args: Array)
+
 const PERSIST_KEY := "player"
 const FALL_RESPAWN_Y := -50.0
 const DUSK_HOUR := 18
@@ -42,6 +47,10 @@ var stick_speed := BASE_STICK_SPEED
 
 ## false면 키보드·마우스를 읽지 않고 아래 값만 쓴다(테스트, 원격 입력용).
 @export var use_device_input := true
+## 이 컴퓨터의 화면을 보는 사람인가. false면 규칙만 받는 몸이다: 카메라·손·HUD·저장이 없고, 소식은 위의 신호로 나간다(Players.add_body).
+var is_local := true
+## 다른 화면의 사람이 읽는 언어("" = 이 컴퓨터와 같음). 이 몸을 계산하는 동안 만드는 글은 이 언어로 쓴다.
+var lang := ""
 var move_input := Vector2.ZERO
 var sprint_input := false
 var crouch_input := false
@@ -99,9 +108,19 @@ var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 
 var camera_base: Vector3
 
 
+func _enter_tree() -> void:
+	if is_local:
+		return
+	($Head/Camera3D as Camera3D).current = false  # 이 화면의 카메라를 빼앗지 않게
+	($Head/Camera3D/ViewModel as ViewModel).unseen = true
+
+
 func _ready() -> void:
-	add_to_group("player")
-	add_to_group("persist")
+	add_to_group(Players.GROUP)
+	if is_local:
+		add_to_group(Players.MINE)
+		add_to_group("persist")
+	set_process(is_local)
 	waking.spawn_position = global_position
 	inventory = Inventory.new(inventory_slots, ItemDB)
 	inventory.reserved = Inventory.HOTBAR_SLOTS
@@ -109,10 +128,14 @@ func _ready() -> void:
 	stats = SurvivalStats.new()
 	stats.died.connect(_on_died)
 	stats.injured.connect(_on_injured)
-	stats.healed.connect(func(part: String) -> void: EventBus.notification.emit(L.t("부러진 다리가 다 나았습니다") if part == "leg" else L.t("부러진 팔이 다 나았습니다")))
+	stats.healed.connect(func(part: String) -> void: tell(L.t("부러진 다리가 다 나았습니다") if part == "leg" else L.t("부러진 팔이 다 나았습니다")))
 	gear.changed.connect(_on_gear_changed)
 	interact_ray.add_exception(self)
-	EventBus.ui_blocking_changed.connect(func(b: bool) -> void: ui_blocking = b)
+	for s in SettlerBody.everyone:  # 기지 사람과는 서로 비켜 지나간다
+		add_collision_exception_with(s)
+	if is_local:
+		EventBus.ui_blocking_changed.connect(func(b: bool) -> void: ui_blocking = b)
+		Settings.changed.connect(apply_settings)
 	build = BuildMode.new()
 	build.name = "BuildMode"
 	add_child(build)
@@ -123,7 +146,6 @@ func _ready() -> void:
 	$CollisionShape3D.shape = _body
 	head.position.y = EYE_STAND
 	camera_base = camera.position
-	Settings.changed.connect(apply_settings)
 	apply_settings()
 	flashlight = Flashlight.new(self)
 	WorldTime.hour_changed.connect(_on_hour_changed)
@@ -131,6 +153,44 @@ func _ready() -> void:
 	arms.make_muzzle()
 	view_model.show_item(equipped_id, false)
 
+
+# ---------------------------------------------------------------- 이 사람에게 알리기
+
+## 이 사람의 화면에 글을 띄운다.
+func tell(text: String) -> void:
+	if is_local:
+		EventBus.notification.emit(text)
+	else:
+		told.emit(text)
+
+
+## 이 사람의 몸 밖(세상·시설·동료)에서 알릴 때: say(이 사람) = 볼 글. 이 사람의 언어로 쓴다.
+func tell_with(say: Callable) -> void:
+	tell(in_words(say.bind(self)))
+
+
+## work를 하는 동안 만드는 글을 이 사람의 언어로 쓴다.
+func in_words(work: Callable) -> Variant:
+	return work.call() if lang.is_empty() else L.read_as(lang, work)
+
+
+## 이 사람에게만 들리는 소리(자리 없는 소리).
+func hear(sound: String, db := 0.0) -> void:
+	if is_local:
+		Sfx.play_ui(sound, db)
+	else:
+		heard.emit(sound, db)
+
+
+## 이 사람의 화면에 보일 일(창 열기, 탄 수, 바라보는 것의 이름): EventBus의 신호를 이 사람에게만 낸다.
+func on_screen(what: Signal, ...args: Array) -> void:
+	if is_local:
+		what.emit.callv(args)
+	else:
+		screened.emit(what.get_name(), args)
+
+
+# ---------------------------------------------------------------- 매 프레임
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not use_device_input:
@@ -159,7 +219,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		GameCommands.machines.request_open_machine(self, get_focused())
 	elif event.is_action_pressed("reload") and FishingDB.is_rod(equipped_id):
 		fishing.next_bait(inventory)
-		Sfx.play_ui("ui_click", -4.0)
+		hear("ui_click", -4.0)
 	elif event.is_action_pressed("reload") and not build.active:
 		if ItemDB.get_bow(equipped_id).is_empty():
 			if not GameCommands.combat.request_reload(self):
@@ -189,6 +249,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	in_words(_live.bind(delta))
+
+
+func _live(delta: float) -> void:
 	senses.update_ground(delta)
 	var input_dir := move_input
 	var sprint_wanted := sprint_input
@@ -237,7 +301,7 @@ func _physics_process(delta: float) -> void:
 		return
 	match water.update(self, delta):
 		"enter":
-			Sfx.play_ui("splash", clampf(-velocity.y - 4.0, -4.0, 5.0))
+			hear("splash", clampf(-velocity.y - 4.0, -4.0, 5.0))
 	if ladder.update(self, input_dir, delta):
 		velocity.y = ladder.speed
 		if jump_requested:
@@ -337,7 +401,7 @@ func _land(speed: float) -> void:
 	if dmg <= 0.0:
 		return
 	apply_damage(dmg, false, false, "fall")
-	Sfx.play_ui("break", -4.0)
+	hear("break", -4.0)
 	sight.shake = maxf(sight.shake, 0.4)
 	velocity.x *= 0.3
 	velocity.z *= 0.3
@@ -520,7 +584,7 @@ func try_attack() -> Dictionary:
 	var result := GameCommands.combat.request_melee(self)
 	if result.get("attacked", false):
 		view_model.play_attack(float(arms.get_weapon_stats()["cooldown"]))
-		Sfx.play_ui("swing")
+		hear("swing")
 	return result
 
 
@@ -540,20 +604,24 @@ func set_equipped(item_id: String) -> void:
 	equipped_id = item_id
 	view_model.fitted = arms.kit.parts_of(item_id)
 	view_model.show_item(item_id)
-	EventBus.equipped_changed.emit(equipped_id)
+	build.follow_hand()
+	on_screen(EventBus.equipped_changed, equipped_id)
 
 
 ## 첫날 해 질 녘에 한 번, 손전등이 없으면 밤을 넘기는 법을 알린다.
 func _on_hour_changed(hour: int) -> void:
 	if hour == DUSK_HOUR and WorldTime.day == 1 and not stats.dead and not flashlight.owned():
-		EventBus.notification.emit(L.t("곧 어두워집니다. 침대에서 자면 아침이 됩니다. 손전등은 '무기 제작' 연구 뒤 만들 수 있습니다"))
+		tell_with(func(_me: Player) -> String: return L.t("곧 어두워집니다. 침대에서 자면 아침이 됩니다. 손전등은 '무기 제작' 연구 뒤 만들 수 있습니다"))
 
 
 ## 받은 피해 처리. bleed = 출혈, infect = 감염(물림) 유발 여부(확률 판정은 공격자 쪽).
 ## hit = 맞은 방식(survival.json armor.hits). 비어 있으면 입은 것이 막지 못한다.
 func apply_damage(amount: float, bleed := false, infect := false, hit := "") -> void:
-	if stats.dead:
-		return
+	if not stats.dead:
+		in_words(_take_hit.bind(amount, bleed, infect, hit))
+
+
+func _take_hit(amount: float, bleed: bool, infect: bool, hit: String) -> void:
 	if seat.in_cab() and hit in ["bite", "bullet", "blast"]:  # 차가 먼저 맞는다. 문이 닫혀 있어 물리거나 피가 나지 않는다
 		amount = seat.driving.shield(amount)
 		if seat.driving.hp > 0.0:
@@ -572,28 +640,28 @@ func apply_damage(amount: float, bleed := false, infect := false, hit := "") -> 
 	stats.take_damage(amount, bleed, infect)
 	_last_hit = ""
 	stats.try_injure(hit, amount)
-	EventBus.player_damaged.emit(amount)
+	on_screen(EventBus.player_damaged, amount)
 	if stats.bleeding and not was_bleeding and not stats.dead and inventory.count_item("bandage") == 0:
-		EventBus.notification.emit(L.t("피가 납니다. 붕대를 감으면 바로 멎습니다 (제작 창에서 천 조각 2개로 만듦)"))
+		tell(L.t("피가 납니다. 붕대를 감으면 바로 멎습니다 (제작 창에서 천 조각 2개로 만듦)"))
 	if infect and not was_infected and stats.is_infected() and not stats.dead:
-		EventBus.notification.emit(L.t("물렸습니다! 감염됐습니다. 항생제를 구하세요"))
+		tell(L.t("물렸습니다! 감염됐습니다. 항생제를 구하세요"))
 
 
 func _on_injured(part: String) -> void:
-	Sfx.play_ui("bone_crack")
+	hear("bone_crack")
 	sight.shake = maxf(sight.shake, 0.5)
-	EventBus.notification.emit(L.t("다리가 부러졌습니다! 부목을 대세요 (느려지고 달릴 수 없음)") if part == "leg" else L.t("팔이 부러졌습니다! 부목을 대세요 (조준이 흔들리고 손이 느려짐)"))
+	tell(L.t("다리가 부러졌습니다! 부목을 대세요 (느려지고 달릴 수 없음)") if part == "leg" else L.t("팔이 부러졌습니다! 부목을 대세요 (조준이 흔들리고 손이 느려짐)"))
 
 
 ## 막은 소리와 닳음 알림.
 func _feel_block(res: Dictionary) -> void:
 	if res["blocked"] >= BLOCK_SOUND_MIN:
-		Sfx.play_ui("armor_hit" if res["hard"] else "cloth_hit")
+		hear("armor_hit" if res["hard"] else "cloth_hit")
 	for id: String in res["worn_out"]:
-		EventBus.notification.emit(L.t("%s: 거의 망가졌습니다. 수리 도구로 고치세요") % ItemDB.get_display_name(id))
+		tell(L.t("%s: 거의 망가졌습니다. 수리 도구로 고치세요") % ItemDB.get_display_name(id))
 	for id: String in res["broken"]:
-		Sfx.play_ui("armor_break", -4.0)
-		EventBus.notification.emit(L.t("%s: 부서졌습니다") % ItemDB.get_display_name(id))
+		hear("armor_break", -4.0)
+		tell(L.t("%s: 부서졌습니다") % ItemDB.get_display_name(id))
 
 
 ## 강한 공격에 밀려난다(속도를 더한다. 땅에서는 금방 멈춘다).
@@ -613,7 +681,8 @@ func _on_died() -> void:
 		seat.get_off()
 	is_sprinting = false
 	arms.cancel_reload()
-	EventBus.player_died.emit()
+	on_screen(EventBus.player_died)
+	EventBus.person_died.emit(self)
 
 
 func _on_inventory_changed() -> void:
@@ -622,7 +691,7 @@ func _on_inventory_changed() -> void:
 	for gun: String in arms.kit.fitted.keys():
 		if inventory.count_item(gun) == 0:
 			GameCommands.combat.keep_parts(self, gun)
-	EventBus.inventory_changed.emit(inventory)
+	on_screen(EventBus.inventory_changed, inventory)
 
 
 func _on_gear_changed() -> void:
@@ -631,7 +700,7 @@ func _on_gear_changed() -> void:
 		var root := get_tree().get_first_node_in_group("dynamic_pickups_root")
 		if root != null:
 			root.toss(s["id"], int(s["count"]), get_eye_position(), Vector3.UP, int(s.get("dur", -1)))
-	EventBus.gear_changed.emit(gear)
+	on_screen(EventBus.gear_changed, gear)
 
 
 ## 물에 낮게 뜬 배는 선착장에서 가운데를 보면 손 닿는 거리보다 멀다. 조금 더 멀리까지 본다.
@@ -658,11 +727,11 @@ func update_focus() -> void:
 	if target == null and free and seat.driving == null and not water.swimming and water.look(self, get_eye_position(), get_aim_direction()):
 		target = water
 	# 같은 대상이라도 문구가 바뀌면 다시 알린다(남은 양, 바꿔 든 도구)
-	var text: String = target.get_interaction_prompt() if target != null else ""
+	var text := Players.prompt_for(self, target) if target != null else ""
 	if target != get_focused() or text != _focus_text:
 		_focused = target
 		_focus_text = text
-		EventBus.interaction_focus_changed.emit(text)
+		on_screen(EventBus.interaction_focus_changed, text)
 
 
 # --- 저장 ---

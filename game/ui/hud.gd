@@ -545,7 +545,7 @@ func update_ui_blocking() -> void:
 
 
 func player() -> Node:
-	return get_tree().get_first_node_in_group("player")
+	return Players.me()
 
 
 func _on_recipe_activated(index: int) -> void:

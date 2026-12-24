@@ -182,12 +182,12 @@ func _notify(fs: FactorySystem, m: FactorySim.Machine) -> void:
 		var s := fs.sim.get_machine(id)
 		if s != null and s.network == net.id and int(_found[id]["count"]) > int(best.get("count", 0)):
 			best = _found[id]
-	var player := fs.get_tree().get_first_node_in_group("player") as Node3D
-	if best.is_empty() or player == null:
+	if best.is_empty() or Players.all().is_empty():
 		return
 	_notice_left = NOTICE_SEC
-	var to: Vector3 = best["pos"] - player.global_position
-	EventBus.notification.emit(L.t("경보: %s쪽 %dm에 좀비 %d") % [compass(to), roundi(Vector2(to.x, to.z).length()), int(best["count"])])
+	Players.tell_all(func(p: Player) -> String:
+		var to: Vector3 = best["pos"] - p.global_position
+		return L.t("경보: %s쪽 %dm에 좀비 %d") % [compass(to), roundi(Vector2(to.x, to.z).length()), int(best["count"])])
 
 
 ## 방향 이름(-Z가 북쪽).

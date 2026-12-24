@@ -140,8 +140,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _player_near() -> bool:
-	var pl := get_tree().get_first_node_in_group("player") as Node3D
-	return pl != null and pl.global_position.distance_to(global_position) < HOLD
+	return Players.distance(global_position) < HOLD
 
 
 func _apply() -> void:
@@ -170,7 +169,7 @@ func card() -> String:
 
 
 func get_interaction_prompt() -> String:
-	var pl := get_tree().get_first_node_in_group("player") as Player
+	var pl := Players.viewer()
 	if pl != null and is_inside(pl.get_eye_position()):
 		return L.t("[E] 안에서 문 열기")
 	return L.t("[E] %s 열기 (%s 1장)") % [L.t(str(tier_cfg(tier)["name"])), ItemDB.get_display_name(card())]

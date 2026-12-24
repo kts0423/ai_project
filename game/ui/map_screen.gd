@@ -73,7 +73,7 @@ func available() -> bool:
 func open() -> void:
 	view.set_gen(_gen())
 	visible = true
-	var pl := get_tree().get_first_node_in_group("player") as Player
+	var pl := Players.me()
 	if pl != null:  # 확대해 둔 채로 다시 열면 내가 있는 곳부터
 		view.focus = Vector2(pl.global_position.x, pl.global_position.z)
 	refresh()
@@ -96,7 +96,7 @@ func _on_view_input(event: InputEvent) -> void:
 
 ## 누른 자리에 표식을 찍는다. 있던 표식을 누르면 지운다.
 func _toggle_pin(at: Vector2) -> void:
-	var pl := get_tree().get_first_node_in_group("player") as Player
+	var pl := Players.me()
 	if pl == null:
 		return
 	Sfx.play_ui("ui_click")
@@ -121,7 +121,7 @@ func _input(event: InputEvent) -> void:
 func refresh() -> void:
 	_title.text = L.t("섬 지도")
 	_keys.text = L.t("휠 확대 · 끌어서 이동 · 우클릭 표식 · %s·Esc 닫기") % InputSetup.first_key("toggle_map")
-	var pl := get_tree().get_first_node_in_group("player") as Player
+	var pl := Players.me()
 	var list: Array = []
 	var seen: Dictionary = {}
 	for n in get_tree().get_nodes_in_group("structures"):

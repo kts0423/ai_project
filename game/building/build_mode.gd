@@ -75,7 +75,10 @@ func _ready() -> void:
 	menu.name = "RadialMenu"
 	layer.add_child(menu)
 	menu.picked.connect(_on_picked)
-	EventBus.equipped_changed.connect(_on_equipped_changed)
+	if not player().is_local:  # 다른 화면의 사람: 든 도구만 따라간다. 미리보기와 메뉴는 그 사람의 화면에서 돈다
+		for part: String in ["process", "physics_process", "process_input", "process_unhandled_input"]:
+			call("set_" + part, false)
+		return
 	EventBus.ui_blocking_changed.connect(func(b: bool) -> void:
 		if b:
 			menu.close())
@@ -96,7 +99,8 @@ func player() -> Player:
 
 # ---------------------------------------------------------------- 도구 들기
 
-func _on_equipped_changed(_id: String) -> void:
+## 든 물건이 바뀌었다(Player.set_equipped).
+func follow_hand() -> void:
 	var p := player()
 	if p == null:
 		return
@@ -118,7 +122,7 @@ func _on_equipped_changed(_id: String) -> void:
 ## 말이나 열차에 타고 내릴 때: 든 도구에 맞게 다시 맞춘다.
 func refresh_mode() -> void:
 	if _holds_tool():
-		_on_equipped_changed("")
+		follow_hand()
 
 
 func _holds_tool() -> bool:
@@ -152,7 +156,7 @@ func toggle_tool(tool: String) -> bool:
 		return false
 	if p.inventory.count_item(id) <= 0:
 		var c: Dictionary = CraftingDB.get_recipe(id).get("inputs", {})
-		EventBus.notification.emit(L.josa(L.t("%s이(가) 없습니다. 제작 창(%s)에서 만드세요: %s") % [ItemDB.get_display_name(id), _k("toggle_crafting"), StructureDB.cost_text(c)]))
+		player().tell(L.josa(L.t("%s이(가) 없습니다. 제작 창(%s)에서 만드세요: %s") % [ItemDB.get_display_name(id), _k("toggle_crafting"), StructureDB.cost_text(c)]))
 		return false
 	return GameCommands.items.request_equip(p, id) == "equipped"
 
@@ -218,7 +222,7 @@ func open_menu() -> bool:
 		return true
 	if mode == Mode.HAMMER:
 		if target_piece == null or not is_instance_valid(target_piece):
-			EventBus.notification.emit(L.t("강화할 건축물을 바라보세요"))
+			player().tell(L.t("강화할 건축물을 바라보세요"))
 			return false
 		_menu_piece = target_piece
 		menu.open(_piece_line(_menu_piece), _hammer_items(_menu_piece), "", L.t("버튼을 떼거나 좌클릭으로 선택 · 가운데에서 떼면 닫기"))
@@ -538,7 +542,7 @@ func hammer_hit() -> bool:
 		return false
 	_hammer_wait = HAMMER_COOLDOWN
 	player().view_model.play_attack(HAMMER_COOLDOWN)
-	Sfx.play_ui("swing")
+	player().hear("swing")
 	if target_piece == null or not is_instance_valid(target_piece):
 		return false
 	return GameCommands.build.request_repair(player(), target_piece)
@@ -564,7 +568,7 @@ func place_now() -> Dictionary:
 		return _conveyor_click(p, aim)
 	var res := GameCommands.build.request_place(p, selected_type(), aim, rot_steps)
 	if not res["ok"] and str(res["reason"]) == L.t("연구 필요"):
-		EventBus.notification.emit(L.t("연구 필요: ") + lock_reason(selected_type()))
+		player().tell(L.t("연구 필요: ") + lock_reason(selected_type()))
 	return res
 
 
@@ -573,16 +577,16 @@ func _conveyor_click(p: Player, aim: Dictionary) -> Dictionary:
 	if link_from == null or not is_instance_valid(link_from):
 		link_from = null
 		if target == null:
-			EventBus.notification.emit(L.t("출발 기계를 바라보세요"))
+			player().tell(L.t("출발 기계를 바라보세요"))
 			return {"ok": false, "reason": L.t("출발 기계를 바라보세요")}
 		var fs := _factory()
 		var m: FactorySim.Machine = fs.sim.get_machine(target.piece_id) if fs != null else null
 		if m == null or not fs.sim.can_offer(m):
 			var why := L.t("%s에서는 꺼낼 것이 없습니다") % target.display_name()
-			EventBus.notification.emit(why)
+			player().tell(why)
 			return {"ok": false, "reason": why}
 		link_from = target
-		EventBus.notification.emit(L.t("출발: %s → 도착 기계를 바라보고 좌클릭 (%s 취소)") % [target.display_name(), _k("rotate_piece")])
+		player().tell(L.t("출발: %s → 도착 기계를 바라보고 좌클릭 (%s 취소)") % [target.display_name(), _k("rotate_piece")])
 		return {"ok": true, "reason": "", "started": true}
 	var res := GameCommands.machines.request_link(p, link_from, target)
 	if res["ok"]:

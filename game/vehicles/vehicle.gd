@@ -21,6 +21,7 @@ var fuel := 0.0
 var hp := 0.0
 var hold := FactorySim.Machine.new()  # 짐칸. 보관함과 같은 규칙으로 넣고 뺀다
 var driver: Player = null
+var last_driver: Player = null  # 마지막으로 몬 사람(세운 뒤 정비대가 알릴 사람)
 var wheels: Array[Dictionary] = []  # {x, z, r, mesh, steer}
 var drive: VehicleDrive
 var view := VehicleView.new()
@@ -183,7 +184,7 @@ func zone_for(player: Node) -> String:
 
 
 func get_interaction_prompt() -> String:
-	var player := get_tree().get_first_node_in_group("player") as Player
+	var player := Players.viewer()
 	if is_stranded():
 		return L.t("[E] %s 끌어내기") % display_name()
 	var zone := zone_for(player) if player != null else "door"
@@ -284,13 +285,18 @@ func board(p: Player) -> bool:
 	if can_run():
 		_board_sound()
 	else:
-		EventBus.notification.emit(why_not())
+		_tell_why()
 	_start_engine_sound()
 	return true
 
 
 func _board_sound() -> void:
-	Sfx.play_ui("car_start")
+	driver.hear("car_start")
+
+
+## 달릴 수 없는 까닭을 모는 사람에게 알린다.
+func _tell_why() -> void:
+	driver.tell_with(func(_p: Player) -> String: return why_not())
 
 
 ## 시동이 안 걸리는 까닭("" = 달릴 수 있음).
@@ -381,7 +387,8 @@ func toggle_lights() -> void:
 	if int(parts.get("car_battery", 0)) <= 0:
 		return
 	lights_on = not lights_on
-	Sfx.play_ui("ui_click", -4.0)
+	if driver != null:
+		driver.hear("ui_click", -4.0)
 	refresh_look()
 
 
@@ -489,7 +496,7 @@ func hurt(amount: float) -> void:
 		Sfx.play("break", global_position + Vector3.UP)
 		Fx.burst("smoke", global_transform * Vector3(0, 1.1, float(def["lights"][2]) - 0.6))
 		if driver != null:
-			EventBus.notification.emit(why_not())
+			_tell_why()
 
 
 ## 탄 사람이 맞을 피해를 차가 대신 받는다. 사람에게 남는 피해.
@@ -513,7 +520,7 @@ func _check_water() -> void:
 	var was := stalled
 	stalled = d > float(def["wade"])
 	if stalled and not was and driver != null:
-		EventBus.notification.emit(why_not())
+		_tell_why()
 	if d > 0.25:
 		linear_velocity *= 1.0 - minf(d, 1.5) * 0.02
 	if d > FLOOD_DEPTH and driver != null:
@@ -526,8 +533,9 @@ func _burn(delta: float) -> void:
 	fuel -= absf(drive.v) * delta / float(def["meters_per_fuel"]) + delta / float(VehicleDB.cfg()["idle_fuel_sec"])
 	if fuel <= 0.0:
 		fuel = 0.0
-		Sfx.play_ui("car_stop")
-		EventBus.notification.emit(why_not())
+		if driver != null:
+			driver.hear("car_stop")
+			_tell_why()
 
 
 ## 앞에 있는 좀비·동물을 친다. 차도 조금 상하고 느려진다.

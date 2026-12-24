@@ -186,7 +186,7 @@ func test_residents_stand_inside_and_can_reach_the_mouth() -> void:
 	var sp: ZombieSpawner = world.get_node("ZombieSpawner")
 	sp.enabled = true
 	var posts: Array = f["cave"]["posts"]
-	FacilitySystem.find(get_tree())._keep_garrison(f, player)
+	FacilitySystem.find(get_tree())._keep_garrison(f, Players.spots())
 	await physics_frames(90)
 	var found := 0
 	for e: Array in posts:

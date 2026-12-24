@@ -71,8 +71,6 @@ var _shape: CollisionShape3D
 
 ## 지금 서 있는 과학자들(좀비가 먹잇감을 고를 때 훑는다)
 static var everyone: Array[Scientist] = []
-static var _light_at := -1000
-static var _light := 1.0
 
 
 func _init() -> void:
@@ -194,9 +192,13 @@ func is_ally() -> bool:
 	return bool(cfg.get("ally", false))
 
 
-## 플레이어를 건드리지 않는 경비(플레이어가 적대 상태가 아닐 때)
-func is_peaceful() -> bool:
-	return is_ally() and not SafeZone.is_hostile(get_tree())
+## 이 사람을 건드리지 않는 경비(적대 상태가 아닐 때)
+func is_peaceful(p := _get_player()) -> bool:
+	return is_ally() and not SafeZone.is_hostile(p)
+
+
+func _notices_person(p: Player) -> bool:
+	return not is_peaceful(p) and can_see(p)
 
 
 func is_fixed() -> bool:
@@ -333,11 +335,13 @@ func _physics_process(delta: float) -> void:
 		_call_left -= delta
 		if _call_left < 0.0 and squad.contact:
 			engage()
-	var p := _get_player() as Player
+	var p := _get_player()
 	_think_left -= delta
 	if _think_left <= 0.0:
 		var dt := _think_every(p)
 		_think_left += dt
+		mind_people()
+		p = _get_player()
 		_sense(p, dt)
 	act_time += delta
 	if not tactics.fight_zombie(delta):
@@ -415,16 +419,17 @@ func get_eye_position() -> Vector3:
 ## 서 있는 곳이 어두우면 덜 보이고, 어두운 데서 손전등을 켜면 오히려 눈에 띈다.
 static func light_on(p: Player) -> float:
 	var now := Engine.get_physics_frames()
-	if absi(now - _light_at) < 15:
-		return _light
-	_light_at = now
-	_light = 1.0
+	var s := p.senses
+	if absi(now - s.lit_at) < 15:
+		return s.lit
+	s.lit_at = now
+	s.lit = 1.0
 	if WorldTime.is_night() or p.senses.is_underground():
 		if p.flashlight.on:
-			_light = float(ScientistDB.senses("torch_sight"))
+			s.lit = float(ScientistDB.senses("torch_sight"))
 		elif not LightMap.is_lit(p.get_tree(), p.global_position):
-			_light = float(ScientistDB.senses("dark_sight"))
-	return _light
+			s.lit = float(ScientistDB.senses("dark_sight"))
+	return s.lit
 
 
 func sight_range(p: Player) -> float:
@@ -516,8 +521,8 @@ func hear(pos: Vector3, radius: float) -> void:
 
 ## 플레이어가 볼 만한 거리인가. 멀면 좀비와 과학자가 서로 바로 곁에 올 때만 싸운다
 ## (플레이어가 오기도 전에 시설이 비어 버리지 않게).
-static func is_watched(at: Vector3, p: Node3D) -> bool:
-	return p != null and p.global_position.distance_to(at) < WATCHED
+static func is_watched(at: Vector3) -> bool:
+	return Players.distance(at) < WATCHED
 
 
 # ---------------------------------------------------------------- 평소·살피기·수색
@@ -615,8 +620,8 @@ func _on_wounded(_amount: float, source: Node3D) -> void:
 	if source is Player:
 		var zone := SafeZone.find(get_tree()) if is_ally() else null
 		if zone != null:
-			zone.offend()
-		if is_peaceful():
+			zone.offend(source)
+		if is_peaceful(source):
 			return
 		var d := source.global_position.distance_to(global_position)
 		var blur := Vector3(_rng.randf_range(-1, 1), 0, _rng.randf_range(-1, 1)) * d * 0.06

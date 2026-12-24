@@ -305,7 +305,7 @@ func test_smoke_needs_open_sky() -> void:
 	var roof := FacilityNodes.solid(Vector3(20, 0.3, 20), Vector3(0, 4, 0), 1)
 	arena.add_child(roof)
 	await physics_frames(2)
-	var s := ThrownBomb.throw(arena, "signal_smoke", Vector3(0, 0.5, 0), Vector3.ZERO)
+	var s := ThrownBomb.throw(arena, "signal_smoke", Vector3(0, 0.5, 0), Vector3.ZERO, player)
 	s.fuse_left = 0.05
 	await physics_frames(10)
 	assert_true(ad.drops.is_empty())

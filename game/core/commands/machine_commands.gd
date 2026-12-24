@@ -6,7 +6,7 @@ extends CommandGroup
 func request_open_machine(player: Node, piece: Node) -> bool:
 	if _machine_ok(player, piece) == null:
 		return false
-	EventBus.machine_opened.emit(piece)
+	player.on_screen(EventBus.machine_opened, piece)
 	return true
 
 
@@ -23,9 +23,9 @@ func request_machine_insert(player: Node, piece: Node, item: String, qty := -1) 
 		var sound := Garden.insert_sound(m, item)
 		if not sound.is_empty():
 			Sfx.play(sound, m.pos + Vector3.UP * 0.5)
-		EventBus.notification.emit(L.t("%s x%d 넣음") % [ItemDB.get_display_name(item), n])
+		player.tell(L.t("%s x%d 넣음") % [ItemDB.get_display_name(item), n])
 	elif want > 0:
-		EventBus.notification.emit(L.t("넣을 수 없습니다(가득 참 또는 받지 않음)"))
+		player.tell(L.t("넣을 수 없습니다(가득 참 또는 받지 않음)"))
 	return n
 
 
@@ -41,7 +41,7 @@ func request_machine_insert_all(player: Node, piece: Node) -> int:
 		if n > 0:
 			player.inventory.remove_item(item, n)
 			kinds += 1
-	EventBus.notification.emit(L.t("%d종 넣음") % kinds if kinds > 0 else L.t("넣을 수 없습니다(가득 참 또는 받지 않음)"))
+	player.tell(L.t("%d종 넣음") % kinds if kinds > 0 else L.t("넣을 수 없습니다(가득 참 또는 받지 않음)"))
 	return kinds
 
 
@@ -59,11 +59,11 @@ func request_put_away(player: Node, piece: Node) -> Dictionary:
 	if stores.is_empty():
 		return r
 	if r["kinds"] > 0:
-		EventBus.notification.emit(L.t("보관함 %d곳에 %d종을 나눠 넣었습니다") % [r["stores"], r["kinds"]])
+		player.tell(L.t("보관함 %d곳에 %d종을 나눠 넣었습니다") % [r["stores"], r["kinds"]])
 	if r["left"] > 0:
-		EventBus.notification.emit(L.t("%d종은 넣을 곳이 없습니다. 보관함에 맡을 갈래를 정하거나 하나를 먼저 넣어 두세요") % r["left"])
+		player.tell(L.t("%d종은 넣을 곳이 없습니다. 보관함에 맡을 갈래를 정하거나 하나를 먼저 넣어 두세요") % r["left"])
 	elif r["kinds"] == 0:
-		EventBus.notification.emit(L.t("나눠 넣을 물건이 없습니다"))
+		player.tell(L.t("나눠 넣을 물건이 없습니다"))
 	return r
 
 
@@ -73,7 +73,7 @@ func request_tidy(player: Node, piece: Node) -> int:
 	if stores.is_empty():
 		return 0
 	var n := StorageNet.tidy(_factory().sim, stores)
-	EventBus.notification.emit(L.t("보관함 %d곳을 정리했습니다(옮긴 물건 %d개)") % [stores.size(), n] if n > 0 else L.t("이미 정리되어 있습니다"))
+	player.tell(L.t("보관함 %d곳을 정리했습니다(옮긴 물건 %d개)") % [stores.size(), n] if n > 0 else L.t("이미 정리되어 있습니다"))
 	return n
 
 
@@ -102,7 +102,7 @@ func request_take_around(player: Node, piece: Node, item: String, qty := -1) -> 
 		if n > 0:
 			player.inventory.add_item(item, n, sim.last_taken_wear)
 			got += n
-	EventBus.notification.emit(L.t("%s x%d 꺼냄") % [ItemDB.get_display_name(item), got] if got > 0 else L.t("인벤토리가 가득 찼습니다"))
+	player.tell(L.t("%s x%d 꺼냄") % [ItemDB.get_display_name(item), got] if got > 0 else L.t("인벤토리가 가득 찼습니다"))
 	return got
 
 
@@ -123,9 +123,9 @@ func request_machine_take(player: Node, piece: Node, item: String, qty := -1) ->
 		if m.def.has("garden") and not CropDB.of_item(item).is_empty():
 			Sfx.play("harvest_crop", m.pos + Vector3.UP * 0.5)
 	if n > 0:
-		EventBus.notification.emit(L.t("%s x%d 꺼냄") % [ItemDB.get_display_name(item), n])
+		player.tell(L.t("%s x%d 꺼냄") % [ItemDB.get_display_name(item), n])
 	else:
-		EventBus.notification.emit(L.t("인벤토리가 가득 찼습니다"))
+		player.tell(L.t("인벤토리가 가득 찼습니다"))
 	return n
 
 
@@ -136,13 +136,13 @@ func request_machine_recipe(player: Node, piece: Node, recipe_id: String) -> boo
 	if m.def.has("garden"):
 		if not _factory().sim.set_recipe(m, recipe_id):
 			return false
-		EventBus.notification.emit(L.t("다음에 심기: %s") % CropDB.crop_name(recipe_id))
+		player.tell(L.t("다음에 심기: %s") % CropDB.crop_name(recipe_id))
 		return true
 	if not GameCommands.craft.tech_ok(player, "recipes", recipe_id):
 		return false
 	if not _factory().sim.set_recipe(m, recipe_id):
 		return false
-	EventBus.notification.emit(L.t("제작법: %s") % CraftingDB.get_display_name(recipe_id))
+	player.tell(L.t("제작법: %s") % CraftingDB.get_display_name(recipe_id))
 	return true
 
 
@@ -207,7 +207,7 @@ func request_machine_toggle(player: Node, piece: Node) -> bool:
 	if m.def.has("control") or m.def.has("splitter"):
 		_factory().looks.touch_looks()
 		Sfx.play("switch_on" if m.enabled else "switch_off", piece.global_position + Vector3.UP)
-	EventBus.notification.emit("%s %s" % [MachineDB.machine_name(m.type), L.t("켬") if m.enabled else L.t("끔")])
+	player.tell("%s %s" % [MachineDB.machine_name(m.type), L.t("켬") if m.enabled else L.t("끔")])
 	return true
 
 
@@ -221,7 +221,7 @@ func request_call_rescue(player: Node, piece: Node) -> Dictionary:
 		return {"ok": false, "reason": L.t("지금은 구조를 요청할 수 없습니다")}
 	var r := eg.call_rescue(piece)
 	if not r["ok"]:
-		EventBus.notification.emit(str(r["reason"]))
+		player.tell(str(r["reason"]))
 	return r
 
 
@@ -247,19 +247,19 @@ func request_link(player: Node, from: Node, to: Node) -> Dictionary:
 	var ev := fs.evaluate_link(from, to)
 	if not ev["ok"]:
 		out["reason"] = ev["reason"]
-		EventBus.notification.emit(ev["reason"])
+		player.tell(ev["reason"])
 		return out
 	var c: Dictionary = ev["cost"]
 	if not _has_all(player, c):
 		out["reason"] = L.t("재료 부족: %s") % lack_text(player, c)
-		EventBus.notification.emit(out["reason"])
+		player.tell(out["reason"])
 		return out
 	_take_all(player, c)
 	out["link_id"] = fs.create_link(from, to)
 	out["ok"] = true
 	Sfx.play("build_place", to.global_position)
 	EventBus.structure_built.emit(StructureDB.CONVEYOR)
-	EventBus.notification.emit(L.t("컨베이어 연결: %s → %s (%.1fm)") % [from.display_name(), to.display_name(), ev["length"]])
+	player.tell(L.t("컨베이어 연결: %s → %s (%.1fm)") % [from.display_name(), to.display_name(), ev["length"]])
 	EventBus.noise_emitted.emit(player.global_position, BUILD_NOISE)
 	return out
 
@@ -283,5 +283,5 @@ func request_unlink(player: Node, link_id: int) -> bool:
 			back[k] = n
 	FactorySim._merge(back, fs.remove_link(link_id))
 	_give_or_drop(player, back, mid + Vector3.UP * 0.3, fs.sim.last_removed_wear)
-	EventBus.notification.emit(L.t("컨베이어 철거"))
+	player.tell(L.t("컨베이어 철거"))
 	return true

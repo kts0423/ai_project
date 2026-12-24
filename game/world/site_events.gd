@@ -80,16 +80,16 @@ func _physics_process(delta: float) -> void:
 	if _left > 0.0:
 		return
 	_left = TICK
-	var player := get_tree().get_first_node_in_group("player") as Player
 	var gen := _gen()
-	if player == null or gen == null:
+	var spots := Players.spots()
+	if spots.is_empty() or gen == null:
 		return
 	var today := FacilitySystem.now_days()
 	if now.is_empty():
 		if today >= next_at:
-			begin(gen, player.global_position)
+			begin(gen, spots[0])
 		return
-	var d := player.global_position.distance_to(at())
+	var d := Players.gap(spots, at())
 	if _box == null and k_box() != "" and d < NEAR:
 		_place_box()
 	if today >= float(now["until"]) and d > LEAVE and float(now["left"]) <= 0.0:
@@ -106,7 +106,7 @@ func begin(gen: TerrainGen, here: Vector3, kind := "", facility := "") -> bool:
 	rng.seed = hash([gen.seed_value, count, "site event"])
 	var spots: Dictionary = cfg()["spots"]
 	var list := gen.atlas.facilities().filter(func(f: Dictionary) -> bool:
-		return spots.has(f["kind"]) and (f["id"] == facility if not facility.is_empty() else (f["center"] as Vector2).distance_to(Vector2(here.x, here.z)) > float(cfg()["away"])))
+		return spots.has(f["kind"]) and (f["id"] == facility if not facility.is_empty() else (f["center"] as Vector2).distance_to(Vector2(here.x, here.z)) > float(cfg()["away"]) and Players.all().all(func(p: Player) -> bool: return p.is_local or (f["center"] as Vector2).distance_to(Vector2(p.global_position.x, p.global_position.z)) > float(cfg()["away"]))))
 	if list.is_empty():
 		return false
 	var f: Dictionary = list[rng.randi() % list.size()]
@@ -122,8 +122,8 @@ func begin(gen: TerrainGen, here: Vector3, kind := "", facility := "") -> bool:
 	var w := FacilityGen.to_world(f, Vector2(spot[0], spot[1]))
 	count += 1
 	now = {"kind": kind, "facility": f["id"], "at": [w.x, float(f["pad_h"]), w.y], "until": FacilitySystem.now_days() + float(cfg()["last_days"]), "left": -1.0, "state": {}}
-	EventBus.notification.emit(L.t(str(kind_cfg()["text"])) % L.t(f["name"]))
-	Sfx.play_ui("radio_alert")
+	Players.tell_all(func(_p: Player) -> String: return L.t(str(kind_cfg()["text"])) % L.t(f["name"]))
+	Players.hear_all("radio_alert")
 	EventBus.vault_changed.emit(f["id"])
 	return true
 
@@ -176,7 +176,7 @@ func start_unlock() -> bool:
 		return false
 	now["left"] = float(kind_cfg()["unlock_sec"])
 	_alarm = 0.0
-	EventBus.notification.emit(L.t("잠금을 푸는 데 %d초가 걸립니다. 버티세요!") % int(now["left"]))
+	Players.tell_all(func(_p: Player) -> String: return L.t("잠금을 푸는 데 %d초가 걸립니다. 버티세요!") % int(now["left"]))
 	return true
 
 
@@ -189,7 +189,7 @@ func _run_lock(delta: float) -> void:
 	var after := total - float(now["left"])
 	if _box is LockedCrate:
 		(_box as LockedCrate).unlock_left = float(now["left"])
-	var player := get_tree().get_first_node_in_group("player") as Player
+	var player := Players.nearest(at())
 	_alarm -= delta
 	if _alarm <= 0.0:
 		_alarm = ALARM_EVERY
@@ -203,7 +203,7 @@ func _run_lock(delta: float) -> void:
 			send_wave(get_tree(), at(), w[1], player.global_position)
 	if float(now["left"]) <= 0.0:
 		Sfx.play("card_ok", at() + Vector3.UP)
-		EventBus.notification.emit(L.t("잠금이 풀렸습니다"))
+		Players.tell_all(func(_p: Player) -> String: return L.t("잠금이 풀렸습니다"))
 
 
 ## 둘레에서 좀비가 몰려온다.

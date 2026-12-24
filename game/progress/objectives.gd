@@ -54,6 +54,8 @@ static func validate() -> PackedStringArray:
 
 
 func _ready() -> void:
+	if _player() != null and not _player().is_local:  # 다른 화면의 사람의 목표는 그 사람의 컴퓨터가 센다
+		return
 	EventBus.inventory_changed.connect(func(_inv: Variant) -> void: _check_state())
 	EventBus.equipped_changed.connect(func(_id: String) -> void: _check_state())
 	EventBus.item_crafted.connect(func(r: String) -> void: _on_event("crafted", r))
@@ -316,13 +318,13 @@ func _finish_step() -> void:
 
 
 func _advance() -> void:
-	EventBus.notification.emit(L.t("목표 완료: %s") % L.t(current()["text"]))
+	_player().tell(L.t("목표 완료: %s") % L.t(current()["text"]))
 	var before := chapter_at(step)
 	step += 1
 	way_on = ""
 	if step == int(before["from"]) + int(before["count"]):
-		EventBus.notification.emit(L.t("기지 발전: '%s' 완료") % L.t(before["name"]))
-	Sfx.play_ui("craft_done")
+		_player().tell(L.t("기지 발전: '%s' 완료") % L.t(before["name"]))
+	_player().hear("craft_done")
 	EventBus.objective_changed.emit()
 
 

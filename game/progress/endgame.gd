@@ -51,7 +51,7 @@ func _ready() -> void:
 	EventBus.zombie_killed.connect(func(_t: String, _p: Vector3) -> void: kills += 1)
 	EventBus.structure_built.connect(func(_t: String) -> void: built += 1)
 	EventBus.raid_state_changed.connect(_on_raid_state)
-	EventBus.player_respawned.connect(_on_player_woke)
+	EventBus.person_woke.connect(_on_player_woke)
 
 
 ## 데이터 확인(빈 배열이면 정상): 아이템·기술·기계·건축 비용·얻을 곳이 실제로 이어지는지.
@@ -104,8 +104,9 @@ func next_wait() -> float:
 	return again_sec if again_sec > 0.0 else wait_sec()
 
 
+## 할 일을 보여 줄 사람(이 화면).
 func _player() -> Player:
-	return get_tree().get_first_node_in_group("player") as Player
+	return Players.me()
 
 
 func _factory() -> FactorySystem:
@@ -138,10 +139,11 @@ func stage() -> String:
 
 
 func _parts_have() -> int:
-	var p := _player()
-	if p == null or p.inventory == null:
-		return 0
-	return p.inventory.count_item(str(cfg.get("parts_item", "radio_parts")))
+	var n := 0
+	for p in Players.all():
+		if p.inventory != null:
+			n += p.inventory.count_item(str(cfg.get("parts_item", "radio_parts")))
+	return n
 
 
 ## 보관함에 둔 부품: 모은 것으로 치되, 지을 때는 들고 있어야 한다.
@@ -241,8 +243,8 @@ func call_rescue(radio: Node) -> Dictionary:
 	woke = 0
 	called_day = WorldTime.day
 	left = next_wait()
-	EventBus.notification.emit(L.t("구조 요청을 보냈습니다. 구조대가 %s 뒤에 도착합니다. 신호를 들은 좀비가 몰려옵니다!") % format_time(left))
-	Sfx.play_ui("craft_done")
+	Players.tell_all(func(_p: Player) -> String: return L.t("구조 요청을 보냈습니다. 구조대가 %s 뒤에 도착합니다. 신호를 들은 좀비가 몰려옵니다!") % format_time(left))
+	Players.hear_all("craft_done")
 	_start_final_raid()
 	EventBus.objective_changed.emit()
 	return {"ok": true, "reason": ""}
@@ -278,16 +280,16 @@ func _show_flare() -> void:
 		return
 	var at: Vector3 = (radios[0] as Node3D).global_position
 	_flare = Fx.signal_flare(get_tree().current_scene if get_tree().current_scene != null else self, at + Vector3(1.2, 0, 0))
-	EventBus.notification.emit(L.t("구조대가 신호를 찾았습니다! 조금만 더 버티세요"))
+	Players.tell_all(func(_p: Player) -> String: return L.t("구조대가 신호를 찾았습니다! 조금만 더 버티세요"))
 
 
 ## 버티는 동안 쓰러졌다 일어났다. LOSE_AFTER번이면 신호를 잃고 무리가 흩어진다: 되풀이해 쓰러지기만 하는 판이 되지 않게,
 ## 기지를 다시 갖춘 뒤 처음부터 요청하게 한다. 부서진 무전기에서는 부품을 건진다.
-func _on_player_woke() -> void:
+func _on_player_woke(who: Player) -> void:
 	if not called or rescued:
 		return
 	woke += 1
-	if woke < LOSE_AFTER:
+	if woke < LOSE_AFTER * maxi(1, Players.all().size()):
 		return
 	called = false
 	again_sec = maxf(wait_sec() * 0.25, (next_wait() + left) * 0.5)
@@ -299,12 +301,11 @@ func _on_player_woke() -> void:
 	var rd := _raids()
 	if rd != null and rd.active:
 		rd.give_up()
-	EventBus.notification.emit(L.t("구조 신호를 잃었습니다. 무리가 흩어졌으니 기지를 손보고 다시 요청하세요(다음에는 %s만 버티면 됨)") % format_time(next_wait()))
+	Players.tell_all(func(_p: Player) -> String: return L.t("구조 신호를 잃었습니다. 무리가 흩어졌으니 기지를 손보고 다시 요청하세요(다음에는 %s만 버티면 됨)") % format_time(next_wait()))
 	var fs := _factory()
-	var p := _player()
-	if fs != null and fs.radio_count() == 0 and p != null and _parts_have() + _parts_stored() < parts_needed():
-		p.inventory.add_item(str(cfg.get("parts_item", "radio_parts")), parts_needed() - _parts_have() - _parts_stored())
-		EventBus.notification.emit(L.t("부서진 무전기에서 부품을 건졌습니다"))
+	if fs != null and fs.radio_count() == 0 and _parts_have() + _parts_stored() < parts_needed():
+		who.inventory.add_item(str(cfg.get("parts_item", "radio_parts")), parts_needed() - _parts_have() - _parts_stored())
+		who.tell(L.t("부서진 무전기에서 부품을 건졌습니다"))
 	EventBus.objective_changed.emit()
 
 

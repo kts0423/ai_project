@@ -26,7 +26,6 @@ var taken: Dictionary = {}  # 아직 못 준 자투리 양
 ## 시험·점검용
 var bites := 0
 
-var _player: Node3D
 var _hitbox: AnimalBody
 var _shapes: Array[CollisionShape3D] = []
 var _rider_shape: CollisionShape3D
@@ -319,7 +318,7 @@ func can_interact() -> bool:
 
 func get_interaction_prompt() -> String:
 	var name := AnimalDB.display_name(type_id)
-	var p := _get_player()
+	var p := Players.viewer()
 	if is_dead():
 		if p != null and AnimalDB.butcher_share(str(p.get("equipped_id"))) < 0.99:
 			return L.t("[E] %s 해체하기 · 칼을 들면 더 많이 얻음") % name
@@ -410,14 +409,12 @@ func hear(pos: Vector3, radius: float) -> void:
 
 # ---------------------------------------------------------------- 매 프레임
 
-func _get_player() -> Node3D:
-	if _player == null or not is_instance_valid(_player):
-		_player = get_tree().get_first_node_in_group("player")
-	return _player
+func _notices_person(p: Player) -> bool:
+	return not mind._off_limits(p.global_position) and mind.notices(p, p.global_position.distance_to(global_position))
 
 
 func _physics_process(delta: float) -> void:
-	var player := _get_player() as Player
+	var player := _get_player()
 	_dist = global_position.distance_to(player.global_position) if player != null else 1e9
 	if state == State.DEAD:
 		corpse_left -= delta
@@ -462,7 +459,8 @@ func _physics_process(delta: float) -> void:
 	if _think_left <= 0.0:
 		var every := mind.think_interval() * _rng.randf_range(0.85, 1.15)
 		_think_left = every
-		mind.think(player, every)
+		mind_people()
+		mind.think(_get_player(), every)
 	_act(delta)
 
 

@@ -242,13 +242,15 @@ static func _shared_by_design(a: String, b: String) -> bool:
 
 ## 첫 번째 키보드 키 이름(안내 문구용). 없으면 "?".
 static func first_key(action: String) -> String:
+	if L.is_abroad():
+		return "{%s}" % action
 	var c := codes(action)
 	return code_name(c[0]) if not c.is_empty() else "?"
 
 
 ## 안내 문구의 {액션} 자리에 지금 키 이름을 넣는다(예: "{interact}" → "E").
 static func fill_keys(text: String) -> String:
-	if not text.contains("{"):
+	if L.is_abroad() or not text.contains("{"):
 		return text
 	var out := text
 	for a: String in DEFAULT_KEYS:

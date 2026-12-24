@@ -34,7 +34,7 @@ func start_unlock() -> bool:
 		return false
 	left = float(cfg["unlock_sec"])
 	_alarm = 0.0
-	EventBus.notification.emit(L.t("잠금을 푸는 데 %d초가 걸립니다. 버티세요!") % int(left))
+	Players.tell_all(func(_p: Player) -> String: return L.t("잠금을 푸는 데 %d초가 걸립니다. 버티세요!") % int(left))
 	return true
 
 
@@ -55,7 +55,7 @@ func run(tree: SceneTree, at: Vector3, delta: float) -> void:
 		_alarm = ALARM_EVERY
 		Sfx.play("klaxon", at + Vector3.UP * 1.5)
 		EventBus.noise_emitted.emit(at, float(cfg["noise"]))
-		var player := tree.get_first_node_in_group("player") as Player
+		var player := Players.nearest(at)
 		var sc := ScientistSystem.find(tree)
 		var q: ScientistSquad = sc.squads.get(site) if sc != null else null
 		if q != null and not q.contact and player != null and player.global_position.distance_to(at) < 70.0:
@@ -63,7 +63,7 @@ func run(tree: SceneTree, at: Vector3, delta: float) -> void:
 	if left <= 0.0:
 		opened_at = FacilitySystem.now_days()
 		Sfx.play("card_ok", at + Vector3.UP)
-		EventBus.notification.emit(L.t("잠금이 풀렸습니다"))
+		Players.tell_all(func(_p: Player) -> String: return L.t("잠금이 풀렸습니다"))
 
 
 func _note_calls(tell: bool) -> void:
@@ -75,7 +75,7 @@ func _note_calls(tell: bool) -> void:
 		return
 	called[site] = n
 	if tell:
-		EventBus.notification.emit(L.t("경보를 듣고 지원 병력이 나옵니다"))
+		Players.tell_all(func(_p: Player) -> String: return L.t("경보를 듣고 지원 병력이 나옵니다"))
 	EventBus.facility_power_changed.emit(site, "")  # 닫힌 방의 셔터
 
 

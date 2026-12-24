@@ -22,6 +22,7 @@ var type_id := ""
 var cfg: Dictionary = {}
 var health := 1.0
 var max_health := 1.0
+const STAY_WITH := 0.8  # 다른 사람이 보던 사람보다 이 배율보다 가까워야 그쪽으로 바꾼다
 var corpse_left := 0.0
 ## 감전: 남은 시간 동안 그 자리에 굳는다
 var stun_left := 0.0
@@ -36,6 +37,7 @@ var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 
 var _anim: AnimationPlayer = null
 var _skel: Skeleton3D = null
 var _head_bone := -1
+var _player: Player  # 지금 신경 쓰는 사람(mind_people)
 var _arrow_nodes: Array[Node3D] = []
 var _stall_time := 0.0
 ## 마지막으로 맞은 곳과 충격(N·s). 쓰러질 때 몸이 그쪽으로 넘어간다.
@@ -114,8 +116,40 @@ func _model_height() -> float:
 	return 1.8
 
 
-func _get_player() -> Node3D:
-	return get_tree().get_first_node_in_group("player") as Node3D
+## 지금 신경 쓰는 사람. 혼자 하는 게임에서는 늘 그 사람이다.
+func _get_player() -> Player:
+	if not is_instance_valid(_player) or not _player.is_inside_tree():
+		_player = Players.nearest(global_position)
+	return _player
+
+
+## 생각할 때마다 누구를 신경 쓸지 다시 정한다: 알아챈 사람 가운데 가장 가까운 사람, 없으면 그냥 가장 가까운 사람.
+## 두 사람 사이에서 자꾸 갈팡질팡하지 않게, 보던 사람보다 뚜렷이 가까울 때만 바꾼다.
+func mind_people() -> void:
+	var list := Players.living()
+	if list.size() < 2:
+		if not list.is_empty():
+			_player = list[0]
+		return
+	var here := global_position
+	list.sort_custom(func(a: Player, b: Player) -> bool: return a.global_position.distance_squared_to(here) < b.global_position.distance_squared_to(here))
+	var pick: Player = null
+	for p in list:
+		if _notices_person(p):
+			pick = p
+			break
+	var noticed := pick != null
+	if not noticed:
+		pick = list[0]
+	var now := _get_player()
+	if now != pick and not now.stats.dead and (not noticed or _notices_person(now)) and pick.global_position.distance_to(here) > now.global_position.distance_to(here) * STAY_WITH:
+		return
+	_player = pick
+
+
+## 이 사람을 알아챘는가(물려받는 쪽이 정한다).
+func _notices_person(_p: Player) -> bool:
+	return false
 
 
 # ---------------------------------------------------------------- 피해
@@ -252,8 +286,7 @@ func _load_arrows(d: Dictionary) -> void:
 
 ## 가까이서 죽으면 물리 몸으로 쓰러진다(멀거나 자리가 없으면 애니메이션).
 func _start_ragdoll() -> bool:
-	var p := _get_player()
-	if _anim == null or p == null or not visible or p.global_position.distance_to(global_position) > Ragdoll.RANGE:
+	if _anim == null or not visible or Players.distance(global_position) > Ragdoll.RANGE:
 		return false
 	_anim.pause()
 	visual.position = Vector3.ZERO

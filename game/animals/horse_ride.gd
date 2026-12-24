@@ -101,7 +101,7 @@ func dismount(thrown := false) -> void:
 	p.seat.on_dismounted(_landing(p), horse.velocity * (0.8 if thrown else 0.4))
 	if thrown and not p.stats.dead:
 		p.apply_damage(float(cfg["throw_damage"]) + absf(v) * 0.8, false, false, "fall")
-		EventBus.notification.emit(L.t("말에서 떨어졌습니다"))
+		p.tell_with(func(_p: Player) -> String: return L.t("말에서 떨어졌습니다"))
 	v = 0.0
 
 
@@ -203,7 +203,8 @@ func _spend(delta: float, fast: bool) -> void:
 		stamina = 0.0
 		if not tired:
 			tired = true
-			EventBus.notification.emit(L.t("말이 지쳤습니다. 천천히 가면 숨을 고릅니다"))
+			if rider != null:
+				rider.tell_with(func(_p: Player) -> String: return L.t("말이 지쳤습니다. 천천히 가면 숨을 고릅니다"))
 	elif stamina > float(cfg["tired"]):
 		tired = false
 	fed = maxf(0.0, fed - absf(v) * delta * float(cfg["hunger_per_100m"]) * (1.5 if fast else 1.0) / 100.0)

@@ -87,7 +87,7 @@ func zone_for(player: Node) -> String:
 
 
 func get_interaction_prompt() -> String:
-	var player := get_tree().get_first_node_in_group("player") as Player
+	var player := Players.viewer()
 	var zone := zone_for(player) if player != null else "door"
 	var state := L.t("선체 %d%%") % hp_percent() if is_row() else L.t("연료 %d/%d · 선체 %d%%") % [ceili(fuel), int(def["tank"]), hp_percent()]
 	if _tipped() and is_stranded():
@@ -125,7 +125,7 @@ func interact(player: Node) -> void:
 # ---------------------------------------------------------------- 타고 내리기
 
 func _board_sound() -> void:
-	Sfx.play_ui("splash" if is_row() else "car_start", -8.0 if is_row() else 0.0)
+	driver.hear("splash" if is_row() else "car_start", -8.0 if is_row() else 0.0)
 
 
 ## 내려설 곳: 둘레의 선착장·바닷가 가운데 가까운 곳, 없으면 배 옆의 물.
@@ -219,7 +219,7 @@ func _turn_back() -> void:
 	apply_central_force(Vector3(dir.x, 0, dir.y) * mass * float(c["push"]) * clampf(over / 40.0, 0.2, 1.5))
 	if not _edge_told and driver != null:
 		_edge_told = true
-		EventBus.notification.emit(L.t("먼바다의 물살이 섬 쪽으로 밀어냅니다. 더 나갈 수 없습니다"))
+		driver.tell_with(func(_p: Player) -> String: return L.t("먼바다의 물살이 섬 쪽으로 밀어냅니다. 더 나갈 수 없습니다"))
 
 
 func _check_wedged(delta: float) -> void:

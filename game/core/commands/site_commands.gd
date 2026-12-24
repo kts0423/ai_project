@@ -14,10 +14,10 @@ func request_lookout(player: Node, node: Node) -> int:
 		return -1
 	var n := places.look_around(cm.gen, node.global_position, float(f["def"].get("lookout", 0.0)))
 	if n > 0:
-		EventBus.notification.emit(L.t("멀리 볼거리 %d곳이 보입니다. 지도에 ?로 표시했습니다") % n)
-		Sfx.play_ui("discover")
+		player.tell(L.t("멀리 볼거리 %d곳이 보입니다. 지도에 ?로 표시했습니다") % n)
+		player.hear("discover")
 	else:
-		EventBus.notification.emit(L.t("둘러보아도 새로 보이는 곳이 없습니다"))
+		player.tell(L.t("둘러보아도 새로 보이는 곳이 없습니다"))
 	return n
 
 
@@ -30,7 +30,7 @@ func request_start_generator(player: Node, gen: Node) -> bool:
 		return false
 	var need := not bool(sys.state_of(gen.facility)["repaired"])
 	if need and player.inventory.count_item(FacilityGenerator.REPAIR_ITEM) < 1:
-		EventBus.notification.emit(L.t("%s가 필요합니다") % ItemDB.get_display_name(FacilityGenerator.REPAIR_ITEM))
+		player.tell(L.t("%s가 필요합니다") % ItemDB.get_display_name(FacilityGenerator.REPAIR_ITEM))
 		return false
 	if not sys.start_generator(gen.facility):
 		return false
@@ -54,13 +54,13 @@ func request_use_device(player: Node, dev: Node) -> bool:
 		return false
 	if dev.kind == "lever":
 		if not sys.missing_steps(dev.facility).is_empty():
-			EventBus.notification.emit(dev.get_interaction_prompt())
+			player.tell(dev.get_interaction_prompt())
 			return false
 		return sys.start_generator(dev.facility)
 	var needs := sys.step_needs(dev.facility, dev.step)
 	for id: String in needs:
 		if player.inventory.count_item(id) < int(needs[id]):
-			EventBus.notification.emit(L.t("%s가 필요합니다") % ("%s %d" % [ItemDB.get_display_name(id), int(needs[id])]))
+			player.tell(L.t("%s가 필요합니다") % ("%s %d" % [ItemDB.get_display_name(id), int(needs[id])]))
 			return false
 	for id: String in needs:
 		player.inventory.remove_item(id, int(needs[id]))
@@ -81,7 +81,7 @@ func request_open_vault(player: Node, door: Node) -> bool:
 	var rs := Restock.find(get_tree())
 	if rs == null or not player.inventory.remove_item(door.card(), 1):
 		Sfx.play("card_deny", at)
-		EventBus.notification.emit(L.t("%s가 필요합니다") % ItemDB.get_display_name(door.card()))
+		player.tell(L.t("%s가 필요합니다") % ItemDB.get_display_name(door.card()))
 		return false
 	Sfx.play("card_ok", at)
 	rs.open_vault(door.facility, door.tier)
@@ -109,7 +109,7 @@ func request_call_train(player: Node, box: Node) -> bool:
 	var need := sys.call_cost(box.station)
 	if need > 0:
 		if player.inventory.count_item(sys.fuel_item()) < need:
-			EventBus.notification.emit(L.t("%s가 필요합니다") % ("%s %d" % [ItemDB.get_display_name(sys.fuel_item()), need]))
+			player.tell(L.t("%s가 필요합니다") % ("%s %d" % [ItemDB.get_display_name(sys.fuel_item()), need]))
 			return false
 		player.inventory.remove_item(sys.fuel_item(), need)
 		sys.fuel += need
@@ -130,7 +130,7 @@ func request_use_train(player: Node, part: Node) -> bool:
 			return true
 	var n: int = mini(sys.room_for_fuel(), player.inventory.count_item(sys.fuel_item()))
 	if n <= 0:
-		EventBus.notification.emit(L.t("%s가 필요합니다") % ItemDB.get_display_name(sys.fuel_item()))
+		player.tell(L.t("%s가 필요합니다") % ItemDB.get_display_name(sys.fuel_item()))
 		return false
 	player.inventory.remove_item(sys.fuel_item(), n)
 	sys.fuel += n
@@ -149,16 +149,16 @@ func _use_dig(player: Node, sys: FacilitySystem, dev: Node) -> bool:
 			var free := DigWork.room(sys, f)
 			var n := mini(mini(player.inventory.count_item(item), int(c["put"])), free)
 			if n <= 0:
-				EventBus.notification.emit(L.t("탱크가 가득 찼습니다") if free <= 0 else L.t("%s가 필요합니다") % ItemDB.get_display_name(item))
+				player.tell(L.t("탱크가 가득 찼습니다") if free <= 0 else L.t("%s가 필요합니다") % ItemDB.get_display_name(item))
 				return false
 			player.inventory.remove_item(item, n)
 			DigWork.add_fuel(sys, f, n)
 			Sfx.play("build_place", at)
 		"picker":
-			EventBus.notification.emit(L.t("캘 광석: %s") % ItemDB.get_display_name(DigWork.pick_next(sys, f)))
+			player.tell(L.t("캘 광석: %s") % ItemDB.get_display_name(DigWork.pick_next(sys, f)))
 			Sfx.play("build_place", at)
 		"lever":
-			if not DigWork.toggle(sys, f):
+			if not DigWork.toggle(sys, f, player):
 				return false
 			Sfx.play("siren" if DigWork.running(sys, f) else "build_place", at)
 		"bunker":
@@ -166,10 +166,10 @@ func _use_dig(player: Node, sys: FacilitySystem, dev: Node) -> bool:
 				return false
 			var got := DigWork.take(sys, f, player.inventory)
 			if got.is_empty():
-				EventBus.notification.emit(L.t("인벤토리가 가득 찼습니다"))
+				player.tell(L.t("인벤토리가 가득 찼습니다"))
 				return false
 			for k: String in got:
-				EventBus.item_picked_up.emit(k, got[k])
+				player.on_screen(EventBus.item_picked_up, k, got[k])
 		_: return false
 	EventBus.noise_emitted.emit(at, BUILD_NOISE)
 	return true
@@ -181,8 +181,8 @@ func _take_yield(player: Node, sys: FacilitySystem, dev: Node) -> bool:
 	var want := sys.yield_left(dev.facility)
 	var got: int = want - player.inventory.add_item(id, want)
 	if got <= 0:
-		EventBus.notification.emit(L.t("인벤토리가 가득 찼습니다"))
+		player.tell(L.t("인벤토리가 가득 찼습니다"))
 		return false
 	sys.take_yield(dev.facility, got)
-	EventBus.item_picked_up.emit(id, got)
+	player.on_screen(EventBus.item_picked_up, id, got)
 	return true

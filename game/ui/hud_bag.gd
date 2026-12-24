@@ -235,7 +235,7 @@ func refresh_inventory() -> void:
 	var keep := inv_list.get_selected_items()
 	inv_list.clear()
 	if last_inventory == null:
-		var p := hud.get_tree().get_first_node_in_group("player")
+		var p := Players.me()
 		if p != null:
 			last_inventory = p.inventory
 	if last_inventory == null:

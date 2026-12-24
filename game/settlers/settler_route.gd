@@ -349,7 +349,8 @@ func mind_doors(all := false) -> void:
 			_opened_doors.erase(p)
 		elif p != me._door and p != me._climb_piece or all:
 			var c := door_center(p)
-			var who_near: Array[Node3D] = [me.sys.player()]
+			var who_near: Array[Node3D] = []
+			who_near.append_array(Players.all())
 			who_near.append_array(SettlerBody.everyone)
 			if all or not who_near.any(func(n: Node3D) -> bool: return n != null and n.global_position.distance_to(c) < DOOR_CLEAR):
 				_opened_doors.erase(p)

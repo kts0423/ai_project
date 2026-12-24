@@ -56,17 +56,17 @@ func _physics_process(delta: float) -> void:
 	if _left > 0.0:
 		return
 	_left = TICK
-	var player := get_tree().get_first_node_in_group("player") as Player
 	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
-	if player != null and cm != null and cm.gen != null and cm.gen.island != null:
-		update(cm.gen, player.global_position)
+	if cm != null and cm.gen != null and cm.gen.island != null:
+		for here in Players.spots():
+			update(cm.gen, here)
 
 
 func update(g: TerrainGen, here: Vector3) -> void:
 	var p := Vector2(here.x, here.z)
 	for key: String in _nodes.keys():
 		var lc: LootContainer = _nodes[key]
-		if Vector2(lc.position.x, lc.position.z).distance_to(p) > FAR:
+		if Vector2(lc.position.x, lc.position.z).distance_to(p) > FAR and Players.all().all(func(q: Player) -> bool: return q.is_local or Vector2(lc.position.x - q.global_position.x, lc.position.z - q.global_position.z).length() > FAR):
 			lc.queue_free()
 			_nodes.erase(key)
 	var when := period()

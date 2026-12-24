@@ -206,7 +206,7 @@ func test_vendors_trade_and_refuse_a_hostile_player() -> void:
 		player.inventory.add_item(item, int(give[item]))
 	hud.desk.shop_panel.rows[0].pressed.emit()
 	assert_eq(player.inventory.count_item("scrap_metal"), int(s.offers()[0]["get"]["scrap_metal"]), "팔고 고철을 받음")
-	GameCommands.combat.provoke(s)
+	GameCommands.combat.provoke(player, s)
 	assert_gt(zone.hostile_left, 299.0)
 	assert_false(GameCommands.people.request_talk(player, s), "적대 상태면 거래 안 함")
 	await process_frames(30)
@@ -215,7 +215,7 @@ func test_vendors_trade_and_refuse_a_hostile_player() -> void:
 	await physics_frames(10)
 	assert_true(GameCommands.people.request_talk(player, s), "풀리면 다시 거래")
 	zone.offend()
-	EventBus.player_died.emit()
+	EventBus.person_died.emit(player)
 	assert_eq(zone.hostile_left, 0.0, "쓰러지면 풀림")
 
 

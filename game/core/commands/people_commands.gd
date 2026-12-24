@@ -10,8 +10,8 @@ func request_talk(player: Node, shop: Node) -> bool:
 	if shop is Recycler:
 		shop.open_for(player.inventory)
 	else:
-		shop.on_talk()
-	EventBus.survivor_opened.emit(shop)
+		shop.on_talk(player)
+	player.on_screen(EventBus.survivor_opened, shop)
 	return true
 
 
@@ -27,11 +27,11 @@ func request_trade(player: Node, shop: Node, index: int, times := 1) -> bool:
 			break
 		done += 1
 	if done == 0:
-		EventBus.notification.emit(L.t("교환할 수 없습니다: %s") % why)
+		player.tell(L.t("교환할 수 없습니다: %s") % why)
 		return false
 	var o: Dictionary = shop.offers()[index]
-	EventBus.notification.emit((L.t("재활용: %s → %s") if shop is Recycler else L.t("교환: %s → %s")) % [TradeCounter.items_text(o["give"], done), TradeCounter.items_text(o["get"], done)])
-	Sfx.play_ui("pickup")
+	player.tell((L.t("재활용: %s → %s") if shop is Recycler else L.t("교환: %s → %s")) % [TradeCounter.items_text(o["give"], done), TradeCounter.items_text(o["get"], done)])
+	player.hear("pickup")
 	return true
 
 
@@ -42,10 +42,10 @@ func request_invite(player: Node, who: Node) -> bool:
 		return false
 	var why := home.invite_block(who)
 	if why != "":
-		EventBus.notification.emit(why)
+		player.tell(why)
 		return false
 	home.invite(who)
-	Sfx.play_ui("craft_done")
+	player.hear("craft_done")
 	EventBus.settlers_changed.emit()
 	return true
 
@@ -54,15 +54,15 @@ func request_invite(player: Node, who: Node) -> bool:
 func request_settler(player: Node, body: Node) -> bool:
 	if not body is SettlerBody or not _shop_ok(player, body):
 		return false
-	body.on_talk()
-	EventBus.settler_opened.emit(body)
+	body.on_talk(player)
+	player.on_screen(EventBus.settler_opened, body)
 	return true
 
 
 func request_settler_job(player: Node, body: Node, job: String) -> bool:
 	if not body is SettlerBody or not _shop_ok(player, body) or not body.sys.set_job(body.who, job):
 		return false
-	EventBus.notification.emit(L.t("%s: 알았어. %s 맡을게") % [body.who.display_name(), SettlerDB.job_name(job)])
+	player.tell(L.t("%s: 알았어. %s 맡을게") % [body.who.display_name(), SettlerDB.job_name(job)])
 	return true
 
 
@@ -80,7 +80,7 @@ func _shop_ok(player: Node, shop: Node) -> bool:
 	var center: Vector3 = (shop as Node3D).global_position + Vector3.UP * 1.0
 	if player.get_eye_position().distance_to(center) > float(SurvivorDB.value("talk_range", 3.5)) + 0.8:
 		return false
-	if shop.outpost and SafeZone.is_hostile(get_tree()):
-		EventBus.notification.emit(L.t("적대 상태라 거래해 주지 않습니다"))
+	if shop.outpost and SafeZone.is_hostile(player):
+		player.tell(L.t("적대 상태라 거래해 주지 않습니다"))
 		return false
 	return true

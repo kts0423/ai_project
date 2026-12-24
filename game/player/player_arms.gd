@@ -44,7 +44,7 @@ func try_throw() -> ThrownBomb:
 	if bomb != null:
 		if player.equipped_id == id:  # 마지막 하나였으면 이미 맨손
 			player.view_model.play_throw(float(ItemDB.get_throwable(id).get("cooldown", 1.1)))
-		Sfx.play_ui("swing")
+		player.hear("swing")
 	return bomb
 
 
@@ -128,7 +128,7 @@ func current_arrow() -> String:
 
 func set_arrow(id: String) -> void:
 	arrow_id = id
-	EventBus.ammo_changed.emit(id)
+	player.on_screen(EventBus.ammo_changed, id)
 
 
 # --- 총 ---
@@ -162,7 +162,7 @@ func refit(gun: String) -> void:
 		cancel_reload()
 		player.view_model.fitted = kit.parts_of(gun)
 		player.view_model.show_item(gun, false)
-	EventBus.ammo_changed.emit(gun)
+	player.on_screen(EventBus.ammo_changed, gun)
 
 
 func get_mag(id: String) -> int:
@@ -171,7 +171,7 @@ func get_mag(id: String) -> int:
 
 func set_mag(id: String, n: int) -> void:
 	gun_mag[id] = maxi(0, n)
-	EventBus.ammo_changed.emit(id)
+	player.on_screen(EventBus.ammo_changed, id)
 
 
 func is_reloading() -> bool:
@@ -182,7 +182,7 @@ func start_reload(id: String, seconds: float) -> void:
 	reloading_id = id
 	reload_left = maxf(seconds, 0.01)
 	reload_time = reload_left
-	EventBus.ammo_changed.emit(id)
+	player.on_screen(EventBus.ammo_changed, id)
 
 
 func cancel_reload() -> void:
@@ -190,7 +190,7 @@ func cancel_reload() -> void:
 	reload_left = 0.0
 	reloading_id = ""
 	if not was.is_empty():
-		EventBus.ammo_changed.emit(was)
+		player.on_screen(EventBus.ammo_changed, was)
 
 
 ## 재장전이 끝났는지와 총구 불꽃을 끌 때를 센다(매 물리 프레임).

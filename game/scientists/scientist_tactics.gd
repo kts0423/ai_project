@@ -18,7 +18,7 @@ func find_zombie() -> void:
 	if me.is_fixed() and not me.is_ally():
 		return
 	var near := float(ScientistDB.senses("zombie_near"))
-	var best := near if (me.state == Scientist.State.COMBAT and me.squad.unseen_for < 3.0) or not Scientist.is_watched(me.global_position, me._get_player()) else float(me.cfg.get("zombie_sight", ScientistDB.senses("zombie_sight")))
+	var best := near if (me.state == Scientist.State.COMBAT and me.squad.unseen_for < 3.0) or not Scientist.is_watched(me.global_position) else float(me.cfg.get("zombie_sight", ScientistDB.senses("zombie_sight")))
 	var eye := me.get_eye_position()
 	for n in me.get_tree().get_nodes_in_group("zombies"):
 		var z := n as Zombie

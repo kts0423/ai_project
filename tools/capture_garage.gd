@@ -243,7 +243,7 @@ func _garage() -> void:
 	await _shot("garage_bay", front + Vector3(2.3, 2.3, -0.4), bay.global_position + Vector3(0.9, 0.8, 0))
 	GameCommands.machines.request_open_machine(player, bay)
 	await _shot("garage_panel")
-	hud.close_machine()
+	hud.desk.close_machine()
 
 
 func _shore() -> Array:
@@ -330,7 +330,7 @@ func _outpost() -> void:
 	player.waking.home_bed = (bs.pieces.values().back() as StructurePiece).piece_id
 	player.apply_damage(10000.0)
 	await _shot("outpost_wake")
-	for b in hud._wake_box.get_children():
+	for b in hud.death._wake_box.get_children():
 		if b is Button:
 			print("[일어날 곳] ", b.text)
 	player.waking.respawn_after_death(list["tent"].piece_id)

@@ -369,14 +369,14 @@ func _do_ui() -> void:
 		await _wait(1.0)
 		hud.set_map_open(false)
 		for m: FactorySim.Machine in fs.sim.machines.values():
-			hud.open_machine(bs.get_piece(m.id))
+			hud.desk.open_machine(bs.get_piece(m.id))
 			await _wait(0.05)
-			hud.close_machine()
+			hud.desk.close_machine()
 		for s in sys.people:
 			if s.body != null:
-				hud.open_settler(s.body)
+				hud.desk.open_settler(s.body)
 				await _wait(0.1)
-				hud._close_settler()
+				hud.desk._close_settler()
 	await _wait(1.0)
 
 

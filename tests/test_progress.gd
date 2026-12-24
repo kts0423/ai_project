@@ -487,7 +487,7 @@ func test_research_panel_in_crafting_window() -> void:
 	assert_true(metal.contains("[먼저 연구: 무기 제작]"), metal)
 	player.tech.start_new()
 	player.objectives.start_new()
-	hud._update_ui_blocking()
+	hud.update_ui_blocking()
 	assert_false(hud._objective_box.visible, "창이 열리면 목표 문구 숨김(겹침 방지)")
 	hud._on_research_activated(1)
 	assert_true(player.tech.has_tech("fire"), "목록에서 연구")

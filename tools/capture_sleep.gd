@@ -52,7 +52,7 @@ func _ready() -> void:
 	player.interact_ray.force_raycast_update()
 	await _frames(5)
 	await _shot("sl_01_bed_hud")
-	print("[sleep] prompt=%s cond=%s equip=%s" % [hud.get_prompt_text(), hud.get_condition_text(), hud._equip_label.text])
+	print("[sleep] prompt=%s cond=%s equip=%s" % [hud.get_prompt_text(), hud.vitals.get_condition_text(), hud._equip_label.text])
 	print("CAPTURE_DONE ", ProjectSettings.globalize_path(out_dir))
 	Sfx.quit_game(0)
 

@@ -503,7 +503,7 @@ func park(car: Vehicle, door: StructurePiece) -> void:
 				shut = not door.is_open
 				say("운전석에서 닫음 %s" % shut)
 			if not door.is_open and ahead < 9.5:
-				hud_seen = hud._vehicle_text(car).replace("\n", " | ")
+				hud_seen = hud.ride._vehicle_text(car).replace("\n", " | ")
 				release_all()
 				await click()
 				await wait(40)
@@ -887,7 +887,7 @@ func fall_and_wake(tent: StructurePiece, which: int) -> void:
 	await shot("wake_choice")
 	var names: Array = []
 	var pick: Button = null
-	for b in hud._wake_box.get_children():
+	for b in hud.death._wake_box.get_children():
 		if b is Button:
 			names.append((b as Button).text)
 			var camp := (b as Button).text.contains(L.t("전진 기지 %s").left(5))

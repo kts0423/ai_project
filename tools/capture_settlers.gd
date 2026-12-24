@@ -268,20 +268,20 @@ func _pictures(o: Vector3) -> void:
 	if seen.size() == 3 and t == 0.0:
 		await _sleep_shot(o)
 		return
-	hud.open_settler(gather.body)
+	hud.desk.open_settler(gather.body)
 	await _frames(6)
 	await _shot("st_04_panel")
-	hud._close_settler()
+	hud.desk._close_settler()
 	var who := Survivor.new()
 	who.setup("cap_town", 77, Vector2(0, 1))
 	world.add_child(who)
 	who.global_position = player.global_position - player.global_transform.basis.z * 2.0
 	who.state["trades"] = 3
 	await _frames(5)
-	hud.open_shop(who)
+	hud.desk.open_shop(who)
 	await _frames(6)
 	await _shot("st_06_invite")
-	hud.close_machine()
+	hud.desk.close_machine()
 	who.queue_free()
 	await _sleep_shot(o)
 

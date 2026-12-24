@@ -182,9 +182,9 @@ func test_recycler_takes_items_apart_and_is_loud() -> void:
 			break
 	assert_true(GameCommands.people.request_talk(player, rc), "창이 열림")
 	assert_true(rc.offers().size() in [2, 3], "뜯을 수 있는 것만 줄로")
-	assert_true(world.get_node("HUD").shop_panel.visible, "거래 창에 나옴")
+	assert_true(world.get_node("HUD").desk.shop_panel.visible, "거래 창에 나옴")
 	await physics_frames(3)
-	for b: Button in world.get_node("HUD").shop_panel.rows:
+	for b: Button in world.get_node("HUD").desk.shop_panel.rows:
 		assert_true((b.get_meta("row") as Control).get_combined_minimum_size().x <= b.size.x, "줄이 창 안에 들어감 %s" % b.size)
 	var heard: Array = []
 	var cb := func(at: Vector3, r: float) -> void: heard.append([at, r])

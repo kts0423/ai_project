@@ -58,10 +58,10 @@ func _ready() -> void:
 	await _shot("gd_01_base")
 	_place(base + Vector3(2.6, 0, 6.4), base + Vector3(1.2, 0, 4.2), -0.2)
 	await _frames(20)
-	hud.open_machine(so)
+	hud.desk.open_machine(so)
 	await _frames(4)
 	await _shot("gd_02_sorter_window")
-	hud.close_machine()
+	hud.desk.close_machine()
 	WorldTime.set_hour(22.5)
 	world.get_node("EnvironmentController").apply_now()
 	var sp := world.get_node("ZombieSpawner") as ZombieSpawner

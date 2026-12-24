@@ -53,10 +53,10 @@ func _ready() -> void:
 	await _frames(5)
 	await _shot("eg_01_radio_call_goal")
 	# 2) 무전기 창
-	hud.open_machine(radio)
+	hud.desk.open_machine(radio)
 	await _frames(5)
 	await _shot("eg_02_radio_window")
-	hud.close_machine()
+	hud.desk.close_machine()
 	# 3) 구조 요청(마지막 습격 시작)
 	(world.get_node("RaidDirector") as RaidDirector).enabled = true
 	var r := GameCommands.machines.request_call_rescue(player, radio)

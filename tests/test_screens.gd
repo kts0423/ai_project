@@ -199,15 +199,15 @@ func test_drag_moves_and_throws_out() -> void:
 	await process_frames(1)
 	var from: int = range(player.inventory.slots.size()).filter(func(i: int) -> bool: return player.inventory.get_slot(i) != null)[0]
 	var d := {"slot": from, "id": "wood"}
-	hud._drop_on_slot(d, 3)
+	hud.bag._drop_on_slot(d, 3)
 	assert_true(from != 3 and player.inventory.get_slot(from) == null and player.inventory.get_slot(3)["count"] == 5)
-	hud._drop_on_slot(d, 4)
+	hud.bag._drop_on_slot(d, 4)
 	assert_true(player.inventory.get_slot(4) == null, "이미 비운 칸은 무시")
-	assert_true(hud._outside.visible)
-	hud._throw_out(3)
+	assert_true(hud.bag.outside.visible)
+	hud.bag._throw_out(3)
 	assert_eq(player.inventory.count_item("wood"), 0, "창 밖으로 끌면 버림")
 	hud.set_inventory_open(false)
-	assert_false(hud._outside.visible, "닫으면 화면을 막지 않음")
+	assert_false(hud.bag.outside.visible, "닫으면 화면을 막지 않음")
 
 
 # ---------------------------------------------------------------- 사망·지도·불러오기
@@ -216,8 +216,8 @@ func test_death_screen_tells_why() -> void:
 	player.apply_damage(9999.0, false, false, "bite")
 	await process_frames(3)
 	assert_eq(player.waking.death_cause(), "물어뜯겨 쓰러졌습니다")
-	assert_true(hud.is_death_screen_visible())
-	var text := "\n".join(PackedStringArray(hud._death_overlay.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)))
+	assert_true(hud.death.is_death_screen_visible())
+	var text := "\n".join(PackedStringArray(hud.death.death_overlay.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)))
 	assert_true(text.contains("물어뜯겨"), text)
 
 

@@ -674,16 +674,16 @@ func test_windows_and_objective() -> void:
 	player.global_position = town.global_position + Vector3(0, 0, 1.5)
 	await physics_frames(2)
 	GameCommands.people.request_talk(player, town)
-	assert_true(hud.shop_panel.invite.visible and hud.shop_panel.invite.disabled, "아직 못 부름")
+	assert_true(hud.desk.shop_panel.invite.visible and hud.desk.shop_panel.invite.disabled, "아직 못 부름")
 	town.state["trades"] = 3
-	hud.refresh_machine()
-	assert_false(hud.shop_panel.invite.disabled)
+	hud.desk.refresh_machine()
+	assert_false(hud.desk.shop_panel.invite.disabled)
 	player.objectives.start_new()
 	for i in Objectives.list().size():
 		if Objectives.list()[i]["id"] == "settler":
 			player.objectives.step = i
 	var step: int = player.objectives.step
-	hud.shop_panel.invite.pressed.emit()
+	hud.desk.shop_panel.invite.pressed.emit()
 	assert_false(hud.machine_open, "부르고 나면 창이 닫힘")
 	assert_eq(sys.people.size(), 1)
 	assert_gt(player.objectives.step, step, "목표를 이룸")
@@ -693,15 +693,15 @@ func test_windows_and_objective() -> void:
 	await physics_frames(30)
 	player.global_position = s.body.global_position + Vector3(0, 0, 1.2)
 	assert_true(GameCommands.people.request_settler(player, s.body))
-	assert_true(hud.settler_panel.visible)
-	hud.settler_panel.jobs["repair"].pressed.emit()
+	assert_true(hud.desk.settler_panel.visible)
+	hud.desk.settler_panel.jobs["repair"].pressed.emit()
 	assert_eq(s.job, "repair")
-	hud.settler_panel.trade_pressed.emit()
-	assert_true(hud.shop_panel.visible and not hud.settler_panel.visible and not hud.shop_panel.invite.visible, "기지에서도 거래")
+	hud.desk.settler_panel.trade_pressed.emit()
+	assert_true(hud.desk.shop_panel.visible and not hud.desk.settler_panel.visible and not hud.desk.shop_panel.invite.visible, "기지에서도 거래")
 	GameCommands.people.request_settler(player, s.body)
-	hud.settler_panel._leave.pressed.emit()
+	hud.desk.settler_panel._leave.pressed.emit()
 	assert_eq(sys.people.size(), 1, "한 번 누르면 묻기만")
-	hud.settler_panel._leave.pressed.emit()
+	hud.desk.settler_panel._leave.pressed.emit()
 	assert_true(sys.people.is_empty() and not hud.machine_open)
 
 

@@ -278,18 +278,18 @@ func _storage() -> void:
 	add_child(hud)
 	await _wait(30)
 	await _save("storage_boxes")
-	hud.open_machine(first)
-	hud.storage_panel.store_list.select(0)
-	hud.storage_panel._show_detail()
+	hud.desk.open_machine(first)
+	hud.desk.storage_panel.store_list.select(0)
+	hud.desk.storage_panel._show_detail()
 	await _wait(5)
 	await _save("storage_window")
-	hud.storage_panel._edit.button_pressed = true
+	hud.desk.storage_panel._edit.button_pressed = true
 	await _wait(5)
 	await _save("storage_groups")
-	hud.storage_panel._edit.button_pressed = false
-	hud.storage_panel.buttons["around"].button_pressed = true
+	hud.desk.storage_panel._edit.button_pressed = false
+	hud.desk.storage_panel.buttons["around"].button_pressed = true
 	await _wait(5)
 	await _save("storage_around")
-	hud.close_machine()
+	hud.desk.close_machine()
 	hud.queue_free()
 	bs.clear_all()

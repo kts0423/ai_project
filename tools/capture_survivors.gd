@@ -60,10 +60,10 @@ func _ready() -> void:
 	player.inventory.add_item("cloth", 8)
 	player.inventory.add_item("canned_food", 3)
 	await _frames(10)
-	(world.get_node("HUD")).refresh_machine()
+	(world.get_node("HUD")).desk.refresh_machine()
 	await _frames(5)
 	await _shot("sv_03_trade_window")
-	(world.get_node("HUD")).close_machine()
+	(world.get_node("HUD")).desk.close_machine()
 	# 4) 좀비가 다가오면 쏜다(옆에서 본 모습)
 	var sp: ZombieSpawner = world.get_node("ZombieSpawner")
 	var zpos := sv.global_position + fwd * 10.0 + side * 4.0

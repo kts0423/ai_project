@@ -344,14 +344,14 @@ func test_trunk_window_moves_items() -> void:
 	await physics_frames(3)
 	assert_true(GameCommands.rides.request_open_trunk(player, v))
 	await get_tree().process_frame
-	assert_true(hud.storage_panel.visible and hud.machine_open, "짐칸 창이 열림")
-	assert_true(hud.storage_panel.buttons["unload"].visible and not hud.storage_panel.buttons["tidy"].visible)
-	hud._on_storage("put", "stone", true)
+	assert_true(hud.desk.storage_panel.visible and hud.machine_open, "짐칸 창이 열림")
+	assert_true(hud.desk.storage_panel.buttons["unload"].visible and not hud.desk.storage_panel.buttons["tidy"].visible)
+	hud.desk._on_storage("put", "stone", true)
 	assert_eq(int(v.hold.inputs.get("stone", 0)), 20, "절반 넣기")
-	hud._on_storage("take", "stone", false)
+	hud.desk._on_storage("take", "stone", false)
 	assert_eq(player.inventory.count_item("stone"), 40, "다시 꺼냄")
-	hud.close_machine()
-	assert_false(hud.storage_panel.visible)
+	hud.desk.close_machine()
+	assert_false(hud.desk.storage_panel.visible)
 
 
 # ---------------------------------------------------------------- 끼임과 저장

@@ -315,11 +315,11 @@ func test_hud_shows_fracture_line() -> void:
 	arena.add_child(hud)
 	player.stats.fracture("leg")
 	hud._process(0.016)
-	assert_true(hud.get_condition_text().contains("다리 골절 (부목 필요)"), hud.get_condition_text())
+	assert_true(hud.vitals.get_condition_text().contains("다리 골절 (부목 필요)"), hud.vitals.get_condition_text())
 	player.stats.splint()
 	player.stats.tick(120.0, false)
 	hud._process(0.016)
-	assert_true(hud.get_condition_text().contains("아무는 중 25%"), hud.get_condition_text())
+	assert_true(hud.vitals.get_condition_text().contains("아무는 중 25%"), hud.vitals.get_condition_text())
 
 
 # --- 야행꾼 ---

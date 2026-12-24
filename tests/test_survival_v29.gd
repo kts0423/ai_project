@@ -527,13 +527,13 @@ func test_hud_shows_conditions_and_durability() -> void:
 	await process_frames(2)
 	assert_true(hud._equip_label.text.contains("내구도 50%"), hud._equip_label.text)
 	hud.set_inventory_open(true)
-	assert_true(hud.get_inventory_lines()[slot].contains("내구도 90/180"), hud.get_inventory_lines()[slot])
+	assert_true(hud.bag.get_inventory_lines()[slot].contains("내구도 90/180"), hud.bag.get_inventory_lines()[slot])
 	hud.set_inventory_open(false)
-	assert_eq(hud.get_condition_text(), "", "아무 일 없으면 안 보임")
+	assert_eq(hud.vitals.get_condition_text(), "", "아무 일 없으면 안 보임")
 	player.stats.infection = 30.0
 	player.stats.fatigue = 90.0
 	await process_frames(2)
-	var t: String = hud.get_condition_text()
+	var t: String = hud.vitals.get_condition_text()
 	assert_true(t.contains("감염 30%") and t.contains("발열"), t)
 	assert_true(t.contains("기진맥진"), t)
-	assert_almost(hud._bars["rest"].value, 10.0, 0.5, "휴식 막대 = 100 - 피로")
+	assert_almost(hud.vitals._bars["rest"].value, 10.0, 0.5, "휴식 막대 = 100 - 피로")

@@ -99,12 +99,12 @@ func _game() -> void:
 	for it: Array in [["wood", 60], ["stone", 40], ["pistol", 1], ["pistol_ammo", 30], ["bandage", 3], ["canned_food", 2], ["cloth", 12]]:
 		p.inventory.add_item(it[0], it[1])
 	hud.set_inventory_open(true)
-	hud._inv_list.select(1)
-	hud._refresh_inv_detail()
+	hud.bag.inv_list.select(1)
+	hud.bag._refresh_inv_detail()
 	await _wait(0.4)
 	await _shot("12_inventory")
-	hud._inv_list.select(p.inventory.first_slot_of("wood"))
-	hud._ask_split()
+	hud.bag.inv_list.select(p.inventory.first_slot_of("wood"))
+	hud.bag.ask_split()
 	await _wait(0.4)
 	await _shot("12_split")
 	hud.set_crafting_open(true)
@@ -142,7 +142,7 @@ func _game() -> void:
 			seen["17_research"] = true
 			p.global_position = piece.global_position + Vector3(0, 0.5, 1.6)
 			await _wait(0.2)
-			hud.open_machine(piece)
+			hud.desk.open_machine(piece)
 			await _wait(0.4)
 			await _shot("17_research")
 			var known: Dictionary = p.tech.unlocked.duplicate()
@@ -161,10 +161,10 @@ func _game() -> void:
 			continue
 		seen[kind] = true
 		p.global_position = piece.global_position + Vector3(0, 0.5, 1.6)
-		hud.open_machine(piece)
+		hud.desk.open_machine(piece)
 		await _wait(0.4)
 		await _shot(kind)
-		hud.close_machine()
+		hud.desk.close_machine()
 	var pm: PauseMenu = world.get_node("PauseMenu")
 	pm.open()
 	await _wait(0.3)

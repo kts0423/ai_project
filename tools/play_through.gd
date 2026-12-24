@@ -615,7 +615,7 @@ func use_item(id: String) -> void:
 		await press(KEY_1 + slot)
 		return
 	await act("toggle_inventory")
-	await pick_row(hud._inv_list, func(i: int) -> bool: return i == slot)
+	await pick_row(hud.bag.inv_list, func(i: int) -> bool: return i == slot)
 	await act("toggle_inventory")
 
 
@@ -1258,21 +1258,21 @@ func open_panel(type: String) -> bool:
 
 ## 열린 기계 창에서 kind·물건이 맞는 줄을 두 번 눌러 쓴다.
 func panel_do(kind: String, item: String) -> bool:
-	if hud.storage_panel.visible:  # 보관함 창은 목록 둘과 단추
+	if hud.desk.storage_panel.visible:  # 보관함 창은 목록 둘과 단추
 		if kind == "insert_all":
 			return await click_button("모두 넣기")
-		var list: ItemList = hud.storage_panel.store_list if kind == "take" else hud.storage_panel.bag_list
+		var list: ItemList = hud.desk.storage_panel.store_list if kind == "take" else hud.desk.storage_panel.bag_list
 		for i in list.item_count:
 			if list.get_item_metadata(i) == item:
 				await pick_row(list, item)
 				await wait(4)
 				return true
 		return false
-	for i in hud._mach_actions.size():
-		var a: Dictionary = hud._mach_actions[i]
+	for i in hud.desk._mach_actions.size():
+		var a: Dictionary = hud.desk._mach_actions[i]
 		if a.get("kind", "") == kind and item in [a.get("item", ""), a.get("recipe", "")]:
-			hud._mach_list.ensure_current_is_visible()
-			await pick_row(hud._mach_list, func(j: int) -> bool: return j == i)
+			hud.desk._mach_list.ensure_current_is_visible()
+			await pick_row(hud.desk._mach_list, func(j: int) -> bool: return j == i)
 			await wait(4)
 			return true
 	return false
@@ -1290,7 +1290,7 @@ func smelt(count: int) -> void:
 	await panel_do("insert", "wood")
 	await panel_do("insert", "iron_ore")
 	await shot("furnace_panel")
-	say("화로: " + " / ".join(hud.get_machine_lines()) + " | " + hud._mach_info.text.replace("\n", " | "))
+	say("화로: " + " / ".join(hud.desk.get_machine_lines()) + " | " + hud.desk._mach_info.text.replace("\n", " | "))
 	await press(KEY_ESCAPE)
 	await wait(4)
 	for k in 40:

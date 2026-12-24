@@ -171,9 +171,9 @@ func test_vending_machine_sells_through_the_window() -> void:
 	player.inventory.add_item("scrap_metal", 40)
 	assert_true(player.try_interact(), "바라보고 E")
 	var hud = world.get_node("HUD")
-	assert_true(hud.machine_open and hud.shop_panel.visible, "거래 창 열림")
-	assert_eq(hud.shop_panel.rows.size(), m.offers().size())
-	hud.shop_panel.rows[0].pressed.emit()
+	assert_true(hud.machine_open and hud.desk.shop_panel.visible, "거래 창 열림")
+	assert_eq(hud.desk.shop_panel.rows.size(), m.offers().size())
+	hud.desk.shop_panel.rows[0].pressed.emit()
 	assert_eq([player.inventory.count_item("scrap_metal"), player.inventory.count_item("pistol_ammo"), m.stock_left(0)], [28, 12, 5])
 	assert_true(GameCommands.people.request_trade(player, m, 0, 5), "되는 만큼만")
 	assert_eq([player.inventory.count_item("scrap_metal"), m.stock_left(0)], [4, 3])
@@ -204,7 +204,7 @@ func test_vendors_trade_and_refuse_a_hostile_player() -> void:
 	var give: Dictionary = s.offers()[0]["give"]
 	for item: String in give:
 		player.inventory.add_item(item, int(give[item]))
-	hud.shop_panel.rows[0].pressed.emit()
+	hud.desk.shop_panel.rows[0].pressed.emit()
 	assert_eq(player.inventory.count_item("scrap_metal"), int(s.offers()[0]["get"]["scrap_metal"]), "팔고 고철을 받음")
 	GameCommands.combat.provoke(s)
 	assert_gt(zone.hostile_left, 299.0)

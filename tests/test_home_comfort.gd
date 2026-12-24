@@ -100,12 +100,12 @@ func test_player_feels_home_and_hud() -> void:
 	await physics_frames(40)
 	assert_almost(player.stats.comfort, 20.0, 0.1)
 	await process_frames(2)
-	assert_true(hud._comfort_label.visible and hud._comfort_label.text.contains("아늑함 20"), hud._comfort_label.text)
+	assert_true(hud.vitals._comfort_label.visible and hud.vitals._comfort_label.text.contains("아늑함 20"), hud.vitals._comfort_label.text)
 	player.global_position = Vector3(40, 0.05, 12)
 	await physics_frames(40)
 	await process_frames(2)
 	assert_eq(player.stats.comfort, 0.0)
-	assert_true(hud._comfort_label.text.begins_with("푹 쉼"), hud._comfort_label.text)
+	assert_true(hud.vitals._comfort_label.text.begins_with("푹 쉼"), hud.vitals._comfort_label.text)
 
 
 func test_rug_goes_under_furniture() -> void:

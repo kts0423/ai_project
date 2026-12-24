@@ -106,7 +106,7 @@ func open_at(q: Node3D) -> bool:
 	if not shown.has(k):
 		shown[k] = true
 		await shot("panel_" + k)
-		say("창: " + hud._mach_title.text + " | " + hud._mach_info.text.replace("\n", " | ") + " || " + " / ".join(hud.get_machine_lines()))
+		say("창: " + hud.desk._mach_title.text + " | " + hud.desk._mach_info.text.replace("\n", " | ") + " || " + " / ".join(hud.desk.get_machine_lines()))
 	return true
 
 
@@ -123,10 +123,10 @@ func set_recipe(q: StructurePiece, id: String) -> void:
 	while sim_of(q).recipe != id and n < 80:
 		if await panel_do("recipe", id):
 			break
-		var i: int = hud._mach_actions.find_custom(func(a: Dictionary) -> bool: return a["kind"] == "recipe" or a.get("sub", "") == "recipes")
+		var i: int = hud.desk._mach_actions.find_custom(func(a: Dictionary) -> bool: return a["kind"] == "recipe" or a.get("sub", "") == "recipes")
 		if i < 0:
 			break
-		await pick_row(hud._mach_list, func(j: int) -> bool: return j == i)
+		await pick_row(hud.desk._mach_list, func(j: int) -> bool: return j == i)
 		await wait(3)
 		n += 1
 	say("제작법 %s: %d번 누름%s" % [id, n, "" if sim_of(q).recipe == id else " !! 못 고름(지금 %s)" % sim_of(q).recipe])
@@ -286,7 +286,7 @@ func do_settler() -> void:
 	if who == null:
 		return
 	await shot("survivor_first")
-	say("상인 창: %s | %s" % [hud.shop_panel._title.text, hud.shop_panel.invite.text])
+	say("상인 창: %s | %s" % [hud.desk.shop_panel._title.text, hud.desk.shop_panel.invite.text])
 	await close()
 	var need_trades := int(SettlerDB.num("invite", "trades"))
 	for k in 6:
@@ -304,13 +304,13 @@ func do_settler() -> void:
 		if who == null:
 			return
 		for j in n:
-			await _reveal(hud.shop_panel, pick)
-			await click_at(hud.shop_panel.rows[pick])
+			await _reveal(hud.desk.shop_panel, pick)
+			await click_at(hud.desk.shop_panel.rows[pick])
 			await wait(6)
-		say("교환 %d번 | %s" % [int(who.state.get("trades", 0)), hud.shop_panel.invite.text])
+		say("교환 %d번 | %s" % [int(who.state.get("trades", 0)), hud.desk.shop_panel.invite.text])
 		await shot("survivor_traded")
 		await close()
-	if hud.shop_panel.invite.disabled:
+	if hud.desk.shop_panel.invite.disabled:
 		say("집 준비: 빈 침대 %d, 준비된 침대 %s" % [sys.free_beds().size(), sys.ready_bed()])
 		if sys.free_beds().is_empty():
 			await place_near("bed")
@@ -322,10 +322,10 @@ func do_settler() -> void:
 		who = await _meet(at)
 		if who == null:
 			return
-		say("부르기 전: " + hud.shop_panel.invite.text)
+		say("부르기 전: " + hud.desk.shop_panel.invite.text)
 		await shot("survivor_invite")
-		if not hud.shop_panel.invite.disabled:
-			await click_at(hud.shop_panel.invite)
+		if not hud.desk.shop_panel.invite.disabled:
+			await click_at(hud.desk.shop_panel.invite)
 			await wait(10)
 		if hud.machine_open:
 			await close()
@@ -350,17 +350,17 @@ func do_settler() -> void:
 		await go(s.body.global_position, 1.8, 30.0)
 		await interact_with(s.body._touch, s.body._touch.global_position)
 		await wait(8)
-		if hud.settler_panel.visible:
+		if hud.desk.settler_panel.visible:
 			break
-	if not hud.settler_panel.visible:
+	if not hud.desk.settler_panel.visible:
 		say("!! 식구에게 말을 못 검: %s @%s 안내 '%s'" % [sys.status_text(s), s.pos, hud.get_prompt_text()])
 		await shot("settler_no_talk")
 		return
 	await shot("settler_panel")
 	for job: String in ["gather", "haul", "gather"]:
-		await click_at(hud.settler_panel.jobs[job])
+		await click_at(hud.desk.settler_panel.jobs[job])
 		await wait(8)
-	say("맡긴 일: %s | %s" % [s.job, hud.settler_panel._state.text])
+	say("맡긴 일: %s | %s" % [s.job, hud.desk.settler_panel._state.text])
 	await press(KEY_ESCAPE)
 	await wait(4)
 	for i in 6:
@@ -870,7 +870,7 @@ func buy(shop: String, item: String, n: int) -> void:
 	if not shown.has(shop):
 		shown[shop] = true
 		await shot("shop_" + shop)
-	var sp: ShopPanel = hud.shop_panel
+	var sp: ShopPanel = hud.desk.shop_panel
 	for i in sp.actions.size():
 		if (sp.actions[i]["get"] as Dictionary).has(item):
 			var had := p.inventory.count_item(item)
@@ -911,7 +911,7 @@ func try_trade() -> void:
 		if await interact_with(sv, sv.global_position + Vector3.UP * 1.2):
 			await wait(8)
 			await shot("trader_" + str(sv.name))
-			say("상인 창: %s, 줄 %d" % [hud.shop_panel._title.text, hud.shop_panel.rows.size()])
+			say("상인 창: %s, 줄 %d" % [hud.desk.shop_panel._title.text, hud.desk.shop_panel.rows.size()])
 			await close()
 		else:
 			say("!! 상인에게 말을 못 검: %s, 안내 '%s'" % [sv.name, hud.get_prompt_text()])
@@ -1052,8 +1052,8 @@ func finale() -> void:
 			"call":
 				await keep_save("before_call")
 				if await open_at(machines("radio")[0]):
-					var i: int = hud._mach_actions.find_custom(func(a: Dictionary) -> bool: return a["kind"] == "call_rescue")
-					await pick_row(hud._mach_list, func(j: int) -> bool: return j == i)
+					var i: int = hud.desk._mach_actions.find_custom(func(a: Dictionary) -> bool: return a["kind"] == "call_rescue")
+					await pick_row(hud.desk._mach_list, func(j: int) -> bool: return j == i)
 					await wait(6)
 					await close()
 			"wait":
@@ -1287,8 +1287,8 @@ func try_walk() -> void:
 func try_recipes() -> void:
 	if await open_at(machines("assembler")[0]):
 		await shot("recipes_before")
-		var i: int = hud._mach_actions.find_custom(func(a: Dictionary) -> bool: return a.get("sub", "") == "recipes")
-		await pick_row(hud._mach_list, func(j: int) -> bool: return j == i)
+		var i: int = hud.desk._mach_actions.find_custom(func(a: Dictionary) -> bool: return a.get("sub", "") == "recipes")
+		await pick_row(hud.desk._mach_list, func(j: int) -> bool: return j == i)
 		await wait(6)
 		await shot("recipes_open")
 		await close()

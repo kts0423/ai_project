@@ -57,11 +57,11 @@ func _ready() -> void:
 			await _shot("hand_%s_%s" % [look, held if not held.is_empty() else "fists"], 30)
 		hud.set_inventory_open(true)
 		if look == "bare":
-			hud._inv_list.select(player.inventory.first_slot_of("wood_vest"))
-			hud._refresh_inv_detail()
+			hud.bag.inv_list.select(player.inventory.first_slot_of("wood_vest"))
+			hud.bag._refresh_inv_detail()
 		else:
-			hud.gear_panel.list.select(1)
-			hud._refresh_inv_detail()
+			hud.bag.gear_panel.list.select(1)
+			hud.bag._refresh_inv_detail()
 		await _shot("inv_" + look, 4)
 		hud.set_inventory_open(false)
 	get_tree().quit()

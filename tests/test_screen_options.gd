@@ -43,7 +43,7 @@ func _press_button(at: Node, text: String) -> bool:
 
 
 func _amount_box() -> AmountBox:
-	for c in hud._root.get_children():
+	for c in hud.canvas.get_children():
 		if c is AmountBox and not c.is_queued_for_deletion():
 			return c
 	return null
@@ -103,9 +103,9 @@ func test_everything_fits_at_every_text_size() -> void:
 	for f: float in Settings.UI_SCALES:
 		Settings.set_value("ui_scale", f)
 		await process_frames(3)
-		var view := Rect2(Vector2.ZERO, hud._root.size).grow(0.5)
+		var view := Rect2(Vector2.ZERO, hud.canvas.size).grow(0.5)
 		var checks := {
-			"가방": [func() -> void: hud.set_inventory_open(true), [hud._inv_panel, hud.gear_panel]],
+			"가방": [func() -> void: hud.set_inventory_open(true), [hud.bag.inv_panel, hud.bag.gear_panel]],
 			"제작": [func() -> void: hud.set_crafting_open(true), [hud._craft_panel]],
 			"연구": [func() -> void: hud._craft_panel.show_tab(true), [hud._craft_panel]],
 		}
@@ -116,17 +116,17 @@ func test_everything_fits_at_every_text_size() -> void:
 				assert_true(view.encloses(c.get_global_rect()), "%s %.2f배: %s / %s" % [k, f, c.get_global_rect(), view])
 				assert_gt(c.scale.x * f, minf(f, 1.0) - 0.01, "%s %.2f배: 보통 크기보다 작아지지 않음(%.2f)" % [k, f, c.scale.x])
 			if k == "가방":
-				assert_false(hud._inv_panel.get_global_rect().intersects(hud._bars["health"].get_global_rect()), "%.2f배: 가방이 수치를 안 가림" % f)
-				assert_false(hud._inv_panel.get_global_rect().intersects(hud.gear_panel.get_global_rect()))
+				assert_false(hud.bag.inv_panel.get_global_rect().intersects(hud.vitals._bars["health"].get_global_rect()), "%.2f배: 가방이 수치를 안 가림" % f)
+				assert_false(hud.bag.inv_panel.get_global_rect().intersects(hud.bag.gear_panel.get_global_rect()))
 		hud.set_crafting_open(false)
 		hud.show_notification("알림")
 		await process_frames(3)
 		assert_false((hud._notify_box as Control).get_global_rect().intersects((hud.compass as Control).get_global_rect()), "%.2f배: 알림과 나침반" % f)
 		assert_false((hud._objective_box as Control).get_global_rect().intersects((hud.compass as Control).get_global_rect()), "%.2f배: 목표와 나침반" % f)
-		assert_false((hud._help as Control).get_global_rect().intersects(hud._bars["health"].get_global_rect()), "%.2f배: 조작 안내와 수치" % f)
+		assert_false((hud._help as Control).get_global_rect().intersects(hud.vitals._bars["health"].get_global_rect()), "%.2f배: 조작 안내와 수치" % f)
 		var fit := FitBox.new()
 		fit.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		hud._root.add_child(fit)
+		hud.canvas.add_child(fit)
 		var sp := SettingsPanel.new()
 		fit.add_child(sp)
 		await process_frames(3)
@@ -213,9 +213,9 @@ func test_split_window_in_the_bag() -> void:
 	_empty_bag()
 	player.inventory.slots[6] = {"id": "wood", "count": 30}
 	hud.set_inventory_open(true)
-	hud._inv_list.select(6)
-	hud._refresh_inv_detail()
-	assert_false(hud._split_button.disabled)
+	hud.bag.inv_list.select(6)
+	hud.bag._refresh_inv_detail()
+	assert_false(hud.bag._split_button.disabled)
 	hud._unhandled_input(_key(KEY_R))
 	var box := _amount_box()
 	assert_true(box != null, "R로 나누기 창")
@@ -225,13 +225,13 @@ func test_split_window_in_the_bag() -> void:
 	assert_eq(box.amount, 12, "숫자로 고르기")
 	assert_true(_press_button(box, "빈칸으로 나누기"))
 	assert_eq([player.inventory.get_slot(6)["count"], player.inventory.get_slot(7)["count"]], [18, 12])
-	hud._ask_split()
+	hud.bag.ask_split()
 	assert_true(_press_button(_amount_box(), "이만큼 버리기"))
 	assert_eq(player.inventory.count_item("wood"), 24, "새로 떼어 고른 묶음 12의 절반을 버림")
-	hud._drop_on_slot({"slot": 6, "id": "wood", "qty": 9}, 9)
+	hud.bag._drop_on_slot({"slot": 6, "id": "wood", "qty": 9}, 9)
 	assert_eq(player.inventory.get_slot(9)["count"], 9, "절반 끌기")
-	hud._inv_list.select(6)
-	hud._ask_split()
+	hud.bag.inv_list.select(6)
+	hud.bag.ask_split()
 	hud.set_inventory_open(false)
 	assert_true(_amount_box() == null, "가방을 닫으면 함께 닫힘")
 

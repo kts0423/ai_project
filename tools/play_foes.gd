@@ -290,13 +290,13 @@ func _drop_junk() -> void:
 		var s: Variant = p.inventory.get_slot(i)
 		if out.size() >= 8 or not junk.call(i):
 			continue
-		for row in hud._inv_list.item_count:
+		for row in hud.bag.inv_list.item_count:
 			if row == i:
-				hud._inv_list.ensure_current_is_visible()
-				var r: Rect2 = hud._inv_list.get_item_rect(row)
-				await click_at(hud._inv_list.global_position + r.get_center() - Vector2(0, hud._inv_list.get_v_scroll_bar().value))
+				hud.bag.inv_list.ensure_current_is_visible()
+				var r: Rect2 = hud.bag.inv_list.get_item_rect(row)
+				await click_at(hud.bag.inv_list.global_position + r.get_center() - Vector2(0, hud.bag.inv_list.get_v_scroll_bar().value))
 				await wait(2)
-				if hud._inv_list.get_selected_items() != PackedInt32Array([i]):  # 가려진 칸을 눌렀으면 다른 것을 버리지 않는다
+				if hud.bag.inv_list.get_selected_items() != PackedInt32Array([i]):  # 가려진 칸을 눌렀으면 다른 것을 버리지 않는다
 					break
 				await act("drop_item")
 				out.append(s["id"])

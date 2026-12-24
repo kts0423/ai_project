@@ -66,8 +66,8 @@ func _ready() -> void:
 	for it: Array in [["knife", 1], ["pistol", 1], ["pistol_ammo", 18], ["canned_food", 2], ["water_bottle", 3], ["bandage", 4], ["first_aid_kit", 1], ["scrap_metal", 7], ["cloth", 5], ["energy_bar", 2]]:
 		player.inventory.add_item(it[0], it[1])
 	hud.set_inventory_open(true)
-	hud._inv_list.select(1)
-	hud._inv_list.item_selected.emit(1)
+	hud.bag.inv_list.select(1)
+	hud.bag.inv_list.item_selected.emit(1)
 	await _frames(5)
 	await _shot("pr_02b_inventory")
 	hud.set_inventory_open(false)
@@ -96,7 +96,7 @@ func _ready() -> void:
 	GameCommands.machines.request_open_machine(player, fire)
 	await _frames(10)
 	await _shot("pr_06_campfire_panel")
-	for l in hud.get_machine_lines():
+	for l in hud.desk.get_machine_lines():
 		print("MACHINE ", l)
 	print("CAPTURE_DONE ", ProjectSettings.globalize_path(out_dir))
 	Sfx.quit_game(0)

@@ -70,7 +70,7 @@ func _ready() -> void:
 			p.apply_damage(p.max_hp() * 0.6)
 	_place(base + Vector3(2.4, 0, 4.4), base + Vector3(2.6, 0, 0), -0.1)
 	await _frames(20)
-	hud.open_machine(cab)
+	hud.desk.open_machine(cab)
 	await _frames(4)
 	await _shot("ld_04_cabinet_window")
 	print("CAPTURE_DONE ", ProjectSettings.globalize_path(out_dir))

@@ -307,7 +307,7 @@ func test_call_board_and_drive() -> void:
 	assert_true(sys.train._beams[0].visible and not sys.train._beams[1].visible, "앞 전조등")
 	await get_tree().process_frame
 	var hud: Node = world.get_node("HUD")
-	assert_true(hud._ride_label.visible and hud._ride_label.text.contains("km/h"), hud._ride_label.text)
+	assert_true(hud.ride.ride_label.visible and hud.ride.ride_label.text.contains("km/h"), hud.ride.ride_label.text)
 	player.move_input = Vector2(0, -1)
 	await physics_frames(60 * 5)
 	assert_true(sys.v < 0.0 and sys.v >= -5.0, "제동한 뒤 후진 %.1f" % sys.v)

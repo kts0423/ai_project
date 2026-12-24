@@ -74,7 +74,7 @@ func _ready() -> void:
 	GameCommands.machines.request_open_machine(player, asm)
 	await _frames(10)
 	await _shot("fac_03_machine_panel")
-	world.get_node("HUD").close_machine()
+	world.get_node("HUD").desk.close_machine()
 	# 4) 컨베이어 미리보기
 	player.inventory.add_item("scrap_metal", 20)
 	player.global_position = Vector3(10.5, 0.1, 18.5)

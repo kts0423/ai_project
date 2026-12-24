@@ -355,10 +355,10 @@ func _press(action: String) -> void:
 
 ## 창에서 label로 시작하는 줄을 실행한다.
 func _pick(hud: Node, label: String) -> void:
-	var lines: PackedStringArray = hud.get_machine_lines()
+	var lines: PackedStringArray = hud.desk.get_machine_lines()
 	for i in lines.size():
 		if lines[i].strip_edges().begins_with(label):
-			hud._on_machine_action(i)
+			hud.desk._on_machine_action(i)
 			return
 	assert_true(false, "줄 없음: %s / %s" % [label, lines])
 
@@ -383,8 +383,8 @@ func test_switch_keys_and_window_lists() -> void:
 	_pick(hud, "○ 채굴기")
 	assert_true(sw.targets.has(a.id))
 	_pick(hud, "◂ 돌아가기")
-	assert_eq(hud._sub, "")
-	hud.close_machine()
+	assert_eq(hud.desk._sub, "")
+	hud.desk.close_machine()
 	await physics_frames(3)
 	_press("interact")
 	assert_false(hud.machine_open)
@@ -393,8 +393,8 @@ func test_switch_keys_and_window_lists() -> void:
 	assert_eq(a.status, "cut")
 	_press("reload")
 	assert_true(hud.machine_open, "설정 키로 창")
-	hud.open_machine(fs.machine_piece(ti.id))
+	hud.desk.open_machine(fs.machine_piece(ti.id))
 	_pick(hud, "켜는 때")
 	_pick(hud, "○ 9시")
-	assert_eq([ti.mark_on, hud._sub], [9, ""])
-	hud.close_machine()
+	assert_eq([ti.mark_on, hud.desk._sub], [9, ""])
+	hud.desk.close_machine()

@@ -1,6 +1,6 @@
 ## 어느 스크립트가 프레임마다 CPU를 얼마나 쓰는지(개발용, 게임에 포함 안 됨): 자리마다 스크립트 종류를 하나씩 멈춰 보고
 ## 줄어든 시간을 적는다. 화면 없이 1초 60프레임으로 돈다(그리기 비용은 안 들어감).
-## 실행: godot --headless --path . res://tools/probe_cpu.tscn -- --spot=city --hour=15 [--sec=1.2] [--min=0.05]
+## 실행: godot --headless --path . res://tools/probe_cpu.tscn -- --spot=city --hour=15 [--sec=1.2] [--min=0.05] [--slot=quicksave]
 extends Node
 
 var args := {"spot": "city", "hour": "15", "sec": "1.2", "min": "0.05"}
@@ -22,6 +22,8 @@ func _ready() -> void:
 	Engine.max_fps = 60
 	WorldTime.set_hour(float(args["hour"]))
 	WorldTime.force_weather("clear")
+	if args.has("slot"):  # user://saves에 넣어 둔 저장을 펼치고 그 자리에서 잰다
+		SaveSystem.pending_load_slot = str(args["slot"])
 	world = load("res://game/world/open_world.tscn").instantiate()
 	world.set("autosave_sec", 0.0)
 	add_child(world)
@@ -31,9 +33,10 @@ func _ready() -> void:
 	get_tree().physics_frame.connect(_mark)
 	get_tree().process_frame.connect(_mark)
 	get_tree().physics_frame.connect(func() -> void: player.stats.health = 100.0)
-	var at := DrawCuts.stand(cm.gen, player.global_position, str(args["spot"]))
-	player.global_position = at[0]
-	player.rotation.y = at[1]
+	if not args.has("slot"):
+		var at := DrawCuts.stand(cm.gen, player.global_position, str(args["spot"]))
+		player.global_position = at[0]
+		player.rotation.y = at[1]
 	cm.load_around_now(player.global_position, 1)
 	var calm := 0
 	while calm < 90:

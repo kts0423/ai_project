@@ -143,6 +143,8 @@ func _run(q: Dictionary) -> void:
 	var z := float(FROM_Z.get(name_of, 6.0 if kind == "metro" else (q["lhalf"] as Vector2).y + 22.0))
 	start = (q["xform"] as Transform3D) * Vector3(0, 0, z)
 	start.y = cm.gen.height(start.x, start.z) + 0.2
+	if name_of == "sea_platform":  # 배를 대고 올라온 계단 위
+		start = (q["xform"] as Transform3D) * Vector3(-8.0, 14.1, 16.2)
 	player.stats.reset()
 	_equip_kit()
 	player.spawn_position = start

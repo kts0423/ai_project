@@ -26,6 +26,7 @@ const PERSIST_KEY := "zombies"
 const SHADOW_UPDATE_SEC := 0.25
 var _shadow_left := 0.0
 static var _by_day: Array = []
+static var _from_day: Dictionary = {}
 ## 둘레에서 쓰러뜨린 떠도는 좀비 수: 마을과 대도시처럼 좀비가 몰린 곳에서는 그만큼 한동안 덜 생겨서 싸워 치운 보람이 있다(raids.json wandering.calm). 시간이 지나거나 멀리 가면 풀린다.
 var calmed := 0.0
 static var _calm: Dictionary = {}
@@ -89,6 +90,13 @@ static func day_multiplier(day: int) -> float:
 		var b: Array = _by_day[i]
 		out = lerpf(float(a[1]), float(b[1]), clampf(inverse_lerp(float(a[0]), float(b[0]), float(day)), 0.0, 1.0)) if day > int(a[0]) else out
 	return out
+
+
+## 이날에는 아직 떠돌아다니지 않는 종류(raids.json wandering.from_day). 시설·동굴에 자리 잡은 것과 습격은 상관없다.
+static func late_types(day: int) -> Array:
+	if _from_day.is_empty():
+		_from_day = DataFiles.load_dict(RaidDirector.PATH)["wandering"]["from_day"]
+	return _from_day.keys().filter(func(id: String) -> bool: return day < int(_from_day[id]))
 
 
 ## 지금 있는 곳의 떠도는 좀비 배율. 마을 안이면 더 많다(물자가 많은 대신 위험). data/world.json roads.town.zombie_multiplier
@@ -181,7 +189,7 @@ func try_spawn_ring(center: Vector3, r_min: float, r_max: float, type := "") -> 
 			continue
 		if type.is_empty() and cm != null and _on_islet(cm.gen, p):  # 떠도는 좀비는 앞바다의 작은 섬까지 오지 못한다(섬에 자리 잡은 좀비만 있다)
 			continue
-		return spawn(type if not type.is_empty() else ZombieDB.pick_weighted(_rng, WorldTime.is_night()), p + Vector3.UP * 0.05)
+		return spawn(type if not type.is_empty() else ZombieDB.pick_weighted(_rng, WorldTime.is_night(), late_types(WorldTime.day) if grows_by_day else []), p + Vector3.UP * 0.05)
 	return null
 
 

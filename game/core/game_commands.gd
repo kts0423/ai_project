@@ -728,6 +728,18 @@ func request_drink_river(player: Node) -> bool:
 	return true
 
 
+## 마을 손 펌프의 물을 마신다. 땅속 물이라 배탈이 나지 않는다(효과 = data/survival.json pump_water).
+func request_drink_pump(player: Node, pump: Node) -> bool:
+	if not _alive(player) or not pump is WaterPump or not _in_reach(player, pump) or player.stats.thirst >= player.stats.max_of("thirst") - 1.0:
+		return false
+	if not player.stats.apply_effects(player.stats.cfg.get("pump_water", {})):
+		return false
+	(pump as WaterPump).pump()
+	Sfx.play("pour_water", pump.global_position)
+	Sfx.play_ui("drink")
+	return true
+
+
 ## 큰 시설의 비상 발전기: 처음엔 수리 도구 하나로 고치고 시동을 건다. 고쳐 둔 것은 바로 다시 건다.
 func request_start_generator(player: Node, gen: Node) -> bool:
 	if not _alive(player) or not is_instance_valid(gen) or not gen is FacilityGenerator or not _in_reach(player, gen):

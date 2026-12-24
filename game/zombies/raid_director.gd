@@ -35,6 +35,11 @@ var spawned_total := 0
 ## 시작 뒤 지난 실제 초, 밤에 시작했는지(낮에 시험으로 시작한 습격은 "날이 밝음"으로 끝나지 않는다)
 var elapsed := 0.0
 var night_raid := true
+## 쓰러진 사람을 두고 흩어진 습격 좀비 수(막아 낸 것으로 치지 않는다)
+var left_early := 0
+## 이번 습격에서 쓰러졌다 일어난 수. GIVE_UP번이면 남은 무리도 물러간다(마지막 습격은 빼고)
+const GIVE_UP := 2
+var woke := 0
 ## 떠도는 호드: 그날 밤 정했는지, 남은 시간(초, -1이면 없음)
 var roam_day := 0
 var roam_left := -1.0
@@ -149,7 +154,7 @@ func _physics_process(delta: float) -> void:
 		if wave_pending > 0:
 			_spawn_raider()  # 한 프레임에 한 마리씩(30마리를 한꺼번에 만들면 40ms 넘게 멈췄다)
 		if waves_spawned >= waves_total and wave_pending == 0 and alive_raiders() == 0:
-			end_raid("survived")
+			end_raid("survived" if left_early == 0 else "left")
 		elif night_raid and not WorldTime.is_night() and hour < 12.0:
 			end_raid("dawn")
 		elif elapsed > float(rc.get("max_duration_sec", 600.0)):
@@ -172,6 +177,8 @@ func start_raid() -> void:
 	spawned_total = 0
 	wave_pending = 0
 	final_raid = false
+	left_early = 0
+	woke = 0
 	boss_pending = 0
 	boss_waves.clear()
 	if rc.has("boss") and k >= int(rc["boss"].get("from_raid", 1)):
@@ -182,6 +189,23 @@ func start_raid() -> void:
 	last_result = ""
 	EventBus.raid_state_changed.emit("started")
 	EventBus.notification.emit(L.t("습격 시작! 웨이브 %d개, 웨이브마다 %d마리") % [waves_total, wave_size])
+
+
+## 플레이어가 쓰러졌다 일어났다. 거듭 쓰러지면 막을 힘이 없는 것이니 습격을 끝낸다.
+func on_player_woke() -> void:
+	if not active or final_raid:
+		return
+	woke += 1
+	if woke >= GIVE_UP:
+		give_up()
+
+
+## 막아 내지 못한 습격을 끝낸다: 남은 무리는 흩어진다.
+func give_up() -> void:
+	for z in _spawner().get_active():
+		if z.hunting and not z.is_dead():
+			z.deactivate()
+	end_raid("left")
 
 
 ## 이번 회차에 처음 나오는 특수 좀비·보스를 예고 때 알려 준다(대처법 한 줄).

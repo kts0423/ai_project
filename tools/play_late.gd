@@ -262,6 +262,7 @@ func travel(f: Dictionary, reach := 45.0) -> bool:
 	var from := p.global_position
 	var t := WorldTime.hour + WorldTime.day * 24.0
 	var ok := await go_far(gate, 5.0)
+	ok = ok or not p.stats.dead and flat(gate) < 70.0  # 문 앞에서 싸우다 옆으로 밀려난 것은 온 것으로 친다
 	say("%s: %s (게임 %.1f시간, 직선 %.0fm)" % ["도착" if ok else "!! 못 감", f["name"], WorldTime.hour + WorldTime.day * 24.0 - t, from.distance_to(gate)])
 	await shot("at_" + str(f["kind"]))
 	return ok
@@ -1019,7 +1020,7 @@ func eg() -> Endgame:
 
 
 func finale() -> void:
-	for step in 40:
+	for step in 160:
 		var st := eg().stage()
 		say("최종 단계 %s | %s" % [st, hud.get_objective_text().replace("\n", " | ")])
 		if not shown.has("st_" + st):
@@ -1060,7 +1061,14 @@ func finale() -> void:
 					await fight()
 				if step % 3 == 0:
 					await feed()
-				await wait(900)
+				for k in 30:
+					if p.stats.dead or eg().stage() != "wait":
+						break
+					if _threat(16.0) != null:
+						await fight()
+					elif not machines("radio").is_empty() and flat((machines("radio")[0] as Node3D).global_position) > 5.0:
+						await go((machines("radio")[0] as Node3D).global_position, 3.5, 8.0)
+					await wait(20)
 				if eg()._flare != null and not shown.has("flare"):
 					shown["flare"] = true
 					var f := eg()._flare.global_position

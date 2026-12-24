@@ -383,7 +383,8 @@ func test_final_raid_has_bosses_and_survives_save() -> void:
 	var eg := DataFiles.load_dict(Endgame.PATH)
 	assert_true(Endgame.validate(eg).is_empty(), ", ".join(Endgame.validate(eg)))
 	WorldTime.day = 2
-	var with_boss: Array = eg["final_raid"]["boss_waves"]
+	assert_false((eg["final_raid"]["boss_waves"] as Array).is_empty(), "마지막 습격에는 보스가 있음")
+	var with_boss := [3, 6]  # 나오는 웨이브 번호는 데이터에서 바뀔 수 있어 여기서 정한다
 	director.start_final_raid(6, 4, with_boss)
 	assert_eq(director.boss_waves, [3, 6] as Array[int])
 	var types := {}

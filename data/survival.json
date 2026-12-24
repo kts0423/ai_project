@@ -3,8 +3,8 @@
 	"health": {
 		"max": 100,
 		"regen_per_sec": 0.5,
-		"regen_needs_hunger_above": 50,
-		"regen_needs_thirst_above": 50
+		"regen_needs_hunger_above": 30,
+		"regen_needs_thirst_above": 30
 	},
 	"hunger": {
 		"max": 100,
@@ -33,6 +33,7 @@
 		"damage_per_sec": 1.0,
 		"stops_after_sec": 40
 	},
+	"pump_water": {"thirst": 30},
 	"river_water": {
 		"thirst": 25,
 		"upset": {"chance": 0.35, "hunger": -10, "thirst": -20}
@@ -64,11 +65,12 @@
 		"heat_thirst_multiplier": 1.6
 	},
 	"respawn": {
-		"_comment": "쓰러졌다 깨어날 때의 수치. health는 이 값으로, 나머지는 살아 있을 때 값이 이보다 낮으면 이만큼까지만 채운다(쓰러지는 것이 먹고 쉬는 것보다 이득이 되지 않게). infection은 남는 비율",
+		"_comment": "쓰러졌다 깨어날 때의 수치. health는 이 값으로, 나머지는 살아 있을 때 값이 이보다 낮으면 이만큼까지만 채운다(쓰러지는 것이 먹고 쉬는 것보다 이득이 되지 않게). infection은 남는 비율, infection_top은 그래도 이보다 많이 남지 않음(열이 나는 25 아래라야 일어난 뒤 체력이 회복된다)",
 		"health": 100,
 		"hunger": 35,
 		"thirst": 35,
-		"infection": 0.5
+		"infection": 0.5,
+		"infection_top": 20
 	},
 	"injury": {
 		"_comment": "골절. causes: 맞은 방식 → 방어구가 막은 뒤 피해가 from이면 확률 0, full이면 1. parts: 부러지는 곳의 비중. heal_sec·splint_heal_sec: 다 나을 때까지. *_penalty: 부목·진통제가 있을 때 불편이 남는 비율. leg_*·arm_*: 부러진 채일 때의 배율",
@@ -94,7 +96,7 @@
 		"max": 100,
 		"start": 5,
 		"rebite_add": 8,
-		"growth_per_sec": 0.03,
+		"growth_per_sec": 0.02,
 		"fever_at": 25,
 		"fever_temp_c": 1.8,
 		"stamina_regen_multiplier": 0.7,

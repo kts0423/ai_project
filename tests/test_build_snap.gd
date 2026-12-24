@@ -43,6 +43,35 @@ func _on(piece: StructurePiece, local: Vector3) -> Dictionary:
 	return {"collider": piece, "position": piece.global_transform * local, "normal": Vector3.UP}
 
 
+func test_furniture_slides_off_the_wall() -> void:
+	# 벽에 조금 걸치게 겨눈 침대는 방 안쪽으로 밀려 놓이고, 벽 너머로는 나가지 않는다
+	var f := await _put("foundation", _look(Vector3(0, 1.6, 8), Vector3(0, 0, 0), ground))
+	for k in 4:
+		await physics_frames(2)
+		var xf := f.global_transform * Transform3D(Basis(Vector3.UP, k * PI * 0.5), Vector3(0, 0, -1.5).rotated(Vector3.UP, k * PI * 0.5))
+		bs.place("wall", xf, 1.0, "", 0, false)
+	await physics_frames(3)
+	var ev := _ev("bed", _on(f, Vector3(-1.25, 0, 0)))
+	assert_true(ev["ok"], str(ev["reason"]))
+	var at := f.to_local((ev["xform"] as Transform3D).origin)
+	assert_gt(at.x, -1.0, "방 안쪽")
+	assert_lt(at.x, -0.5, "벽 가까이")
+	# 빈 곳에서는 겨눈 자리 그대로
+	assert_almost((_ev("bed", _on(f, Vector3(0.1, 0, 0)))["xform"] as Transform3D).origin.distance_to(f.to_global(Vector3(0.1, 0, 0))), 0.0, 0.001)
+
+
+func test_rug_goes_under_the_player() -> void:
+	var f := await _put("foundation", _look(Vector3(0, 1.6, 8), Vector3(0, 0, 0), ground))
+	player.global_position = f.global_position + Vector3(0, 0.15, 0)
+	await physics_frames(5)
+	assert_true(_ev("rug", _on(f, Vector3(0.2, 0, 0)))["ok"], "선 자리에 양탄자")
+	for k in 4:
+		bs.place("wall", f.global_transform * Transform3D(Basis(Vector3.UP, k * PI * 0.5), Vector3(0, 0, -1.5).rotated(Vector3.UP, k * PI * 0.5)), 1.0, "", 0, false)
+	await physics_frames(3)
+	assert_true(_ev("rug", _on(f, Vector3(0.5, 0, 0.5)))["ok"], "사람이 서 있어도 벽에서 밀려남")
+	assert_false(_ev("chair", _on(f, Vector3.ZERO))["ok"] and _ev("chair", _on(f, Vector3.ZERO))["xform"].origin.distance_to(f.global_position) < 0.1, "의자는 선 자리에 못 놓음")
+
+
 func test_shapes_are_closed_and_outward() -> void:
 	# 모든 부품의 덩어리: 볼록하고 면이 바깥을 보며, 메시 삼각형 수가 면과 맞는다
 	for t: String in StructureDB.menu:

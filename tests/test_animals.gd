@@ -539,7 +539,7 @@ func test_wild_choice_follows_biome_and_first_day() -> void:
 		sys._wait.clear()
 		seen[sys.pick_type("forest", player, player.spawn_position + Vector3(60, 0, 0))] = true
 	assert_false(seen.has("bear") or seen.has("wolf"), "첫날 시작한 곳 둘레에는 맹수 없음")
-	WorldTime.day = 3
+	WorldTime.day = 4
 	seen.clear()
 	for i in 60:
 		sys._wait.clear()

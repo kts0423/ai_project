@@ -7,7 +7,7 @@
 		"despawn_distance": 130.0,
 		"max_wild": 14,
 		"base_clear": 24.0,
-		"calm_days": 1,
+		"calm_days": 3,
 		"calm_radius": 160.0
 	},
 	"butcher": {
@@ -30,7 +30,7 @@
 		},
 		"wolf": {
 			"name": "늑대", "models": ["wolf"], "size": 1.0, "fur": true,
-			"health": 105, "mass_push": 1.0,
+			"health": 90, "mass_push": 1.0,
 			"body": {"radius": 0.32, "height": 0.9}, "hit": {"radius": 0.27, "length": 1.35, "y": 0.62}, "head_radius": 0.2,
 			"walk_speed": 1.2, "trot_speed": 3.0, "run_speed": 7.0, "turn": 7.0, "walk_ref": 1.05, "trot_ref": 2.7, "run_ref": 7.6, "eye": 0.8,
 			"mood": "hunter", "sight": 26.0, "night_sight": 38.0, "hearing": 0.0, "wander": 16.0, "eat_share": 0.1,
@@ -39,7 +39,7 @@
 			"call": {"sound": "wolf_howl", "hit_at": 0.7},
 			"yield": {"raw_meat": 4, "leather": 3}, "cuts": 4,
 			"sounds": {"idle": "", "angry": "wolf_growl", "hurt": "wolf_yelp", "death": "wolf_yelp"}, "idle_sound_every": [40, 90],
-			"spawn": {"group": [2, 4], "max": 4, "early": [3, 3], "every": 200, "night": 2.0, "biomes": {"forest": 1.0, "plains": 0.35, "hills": 0.7, "snow": 1.0, "taiga": 1.5, "snowfield": 1.0, "scrub": 0.35, "badlands": 0.4}}
+			"spawn": {"group": [2, 4], "max": 4, "early": [6, 2], "every": 200, "night": 2.0, "biomes": {"forest": 1.0, "plains": 0.35, "hills": 0.7, "snow": 1.0, "taiga": 1.5, "snowfield": 1.0, "scrub": 0.35, "badlands": 0.4}}
 		},
 		"bear": {
 			"name": "곰", "models": ["bear"], "size": 1.0, "fur": true,

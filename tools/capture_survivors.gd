@@ -46,6 +46,13 @@ func _ready() -> void:
 	_place(sv.global_position + fwd * 3.0, sv.global_position + Vector3.UP * 1.4, -0.1)
 	await _frames(25)
 	await _shot("sv_02_close_wave")
+	# 2-1) 문 옆의 손 펌프
+	for w: Node3D in get_tree().get_nodes_in_group(WaterPump.GROUP):
+		if w.global_position.distance_to(sv.global_position) < 12.0:
+			_place(w.global_position + w.global_basis.z * 2.1 + w.global_basis.x * 0.9, w.global_position + Vector3.UP * 0.7, -0.35)
+			(w as WaterPump).pump()
+			await _frames(14)
+			await _shot("sv_02_pump")
 	# 3) 교환 창
 	await _frames(90)
 	GameCommands.request_talk(player, sv)

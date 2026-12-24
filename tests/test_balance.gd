@@ -66,6 +66,17 @@ func test_wandering_zombies_grow_with_days() -> void:
 	assert_true(text.contains("grows_by_day = true"), "오픈월드에서 켜짐")
 
 
+func test_first_day_has_no_hard_wanderers() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for night: bool in [false, true]:
+		for i in 400:
+			assert_true(ZombieDB.pick_weighted(rng, night, ZombieSpawner.late_types(1)) in ["walker", "runner"], "첫날")
+	assert_true(ZombieSpawner.late_types(2).is_empty(), "둘째 날부터는 모두")
+	for id: String in DataFiles.load_dict(RaidDirector.PATH)["wandering"]["from_day"]:
+		assert_true(ZombieDB.types().has(id), id)
+
+
 func test_dying_is_not_a_free_meal() -> void:
 	var s := SurvivalStats.new()
 	s.hunger = 4.0
@@ -87,6 +98,7 @@ func test_dying_is_not_a_free_meal() -> void:
 	s.take_damage(1000.0)
 	s.revive()
 	assert_lt(s.infection_drain(), 0.1, "감염으로 쓰러져도 곧바로 다시 죽지 않음")
+	assert_true(s.is_infected() and not s.is_fevered(), "감염은 남지만 열이 내려 체력이 다시 회복됨")
 
 
 ## 건축 등급은 단단해질수록 재료도 더 든다(같은 재료끼리 비교). 철은 광석만으로 올릴 수 있다.

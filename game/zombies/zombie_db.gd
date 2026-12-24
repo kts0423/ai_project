@@ -74,14 +74,15 @@ static func weight(id: String, night: bool) -> float:
 	return float(t["night_weight"] if night and t.has("night_weight") else t.get("spawn_weight", 0))
 
 
-## 비중대로 종류를 고른다.
-static func pick_weighted(rng: RandomNumberGenerator, night := false) -> String:
+## 비중대로 종류를 고른다. late = 아직 나오지 않을 종류(ZombieSpawner.late_types).
+static func pick_weighted(rng: RandomNumberGenerator, night := false, late: Array = []) -> String:
 	var total := 0.0
-	for id: String in types():
+	var ids := types().keys().filter(func(id: String) -> bool: return not late.has(id))
+	for id: String in ids:
 		total += weight(id, night)
 	var r := rng.randf() * total
-	for id: String in types():
+	for id: String in ids:
 		r -= weight(id, night)
 		if r <= 0.0:
 			return id
-	return types().keys()[0]
+	return ids[0]

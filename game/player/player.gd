@@ -124,6 +124,9 @@ var flashlight: Flashlight
 var mount: Animal  ## 타고 있는 말
 var driving: Vehicle  ## 몰고 있는 차나 배
 const GROUND_SCAN_SEC := 0.5
+const NEED_LOW := 30.0
+const NEED_OK := 45.0
+var _needs_told: Array = []
 var _ground_wait := 0.0
 var regions_met: Array = []  ## 들어서 본 기후 지역("cold"·"dry")
 const JUMP_CONFIRM_MS := 2000
@@ -1189,10 +1192,24 @@ func _update_ground(delta: float) -> void:
 	if _ground_wait > 0.0:
 		return
 	_ground_wait = GROUND_SCAN_SEC
+	_warn_needs()
 	var g := water.gen_of(self)
 	WorldTime.ground = g.falls_as(global_position.x, global_position.z) if g != null else "rain"
 	if g != null and g.has_climate():
 		_warn_region(g.climate(global_position.x, global_position.z))
+
+
+## 목이 마르거나 배가 고프기 시작하면(NEED_LOW) 무엇을 하면 되는지 한 번 알려 준다. 채워지면(NEED_OK) 다음에 또 알린다.
+func _warn_needs() -> void:
+	if stats.dead:
+		return
+	for need: Array in [["thirst", stats.thirst], ["hunger", stats.hunger]]:
+		if need[1] > NEED_OK:
+			_needs_told.erase(need[0])
+		elif need[1] < NEED_LOW and not _needs_told.has(need[0]):
+			_needs_told.append(need[0])
+			EventBus.notification.emit(InputSetup.fill_keys(L.t("목이 마릅니다. 마을의 손 펌프나 강에서 {interact}로 물을 마실 수 있습니다. 마을과 강은 지도({toggle_map})에 보입니다"))
+				if need[0] == "thirst" else L.t("배가 고픕니다. 굶으면 다친 몸이 낫지 않으니 산딸기 덤불이나 찬장을 찾고, 짐승을 잡아 모닥불에 구워 드세요"))
 
 
 ## 눈 지대나 마른 땅에 처음 들어서면 무엇을 챙겨야 하는지 한 번 알려 준다.
@@ -1286,14 +1303,18 @@ func respawn_after_death(bed_id := 0) -> void:
 
 
 ## 깨어나는 자리에 있던 떠도는 좀비와 짐승이 일어나자마자 다시 쓰러뜨리는 일이 되풀이되지 않게 물린다.
-## 습격으로 온 좀비는 기지를 노리는 것이므로 그대로 둔다.
+## 습격으로 온 무리도 곁의 것은 흩어진다(침대에서 일어날 때마다 다시 쓰러지던 것). 남은 웨이브는 그대로 오지만 두 번 쓰러지면 습격이 끝난다. 마지막 습격은 곁에서도 물러서지 않고, 세 번 쓰러지면 구조 신호를 잃는다(Endgame).
 func _clear_waking_place() -> void:
 	var raid := get_tree().get_first_node_in_group("raid_director") as RaidDirector
 	var spawner := get_tree().get_first_node_in_group("zombie_spawner") as ZombieSpawner
-	if spawner != null and (raid == null or not raid.active):
+	if spawner != null and (raid == null or not raid.active or not raid.final_raid):
 		for z in spawner.get_active():
 			if not z.is_dead() and z.global_position.distance_to(global_position) < WAKE_CLEAR_ZOMBIES:
+				if z.hunting and raid != null:
+					raid.left_early += 1
 				z.deactivate()
+	if raid != null:
+		raid.on_player_woke()
 	for a: Animal in Animal.everyone.duplicate():
 		if a.global_position.distance_to(global_position) < WAKE_CLEAR_ANIMALS:
 			a.back_off(global_position, WAKE_SHY_SEC)

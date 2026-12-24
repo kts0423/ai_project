@@ -17,6 +17,7 @@ var _forget := {}  # 못 닿는 적을 잠깐 잊는다
 var moving := false
 var trail: Array[Vector3] = []
 var walked := 0.0
+var drink_below := 45.0
 var _fall_at := Vector3.INF
 
 
@@ -118,7 +119,11 @@ func _threat(r: float) -> Creature:
 func _open(c: Creature, d: float) -> bool:
 	if d > 2.6 and int(_forget.get(c.get_instance_id(), 0)) > Engine.get_physics_frames():
 		return false
-	return d < 2.0 or not AreaHit.is_covered(p.get_world_3d().direct_space_state, p.get_eye_position(), c.global_position + Vector3.UP)
+	return d < 2.0 or not _hidden(c, 1.0) or c is Zombie and not _hidden(c, 1.6)  # 창 너머로 머리만 보이기도 한다
+
+
+func _hidden(c: Creature, up: float) -> bool:
+	return AreaHit.is_covered(p.get_world_3d().direct_space_state, p.get_eye_position(), c.global_position + Vector3.UP * up)
 
 
 func _ignore_near(r: float, frames: int) -> void:
@@ -170,7 +175,7 @@ func fight() -> void:
 			await equip(w)
 		var d := flat(foe.global_position)
 		var gun := ItemDB.is_gun(w)
-		var aim := foe.global_position + Vector3.UP * (1.1 if foe is Zombie else 0.55)
+		var aim := foe.global_position + Vector3.UP * (0.55 if not foe is Zombie else 1.6 if _hidden(foe, 1.0) else 1.1)
 		if gun:
 			aim += Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1)) * d * deg_to_rad(AIM_DEG)
 		look(aim)
@@ -254,7 +259,7 @@ func _care() -> void:
 				await use_item(id)
 				count("씀 " + id, 1)
 				break
-	if p.stats.thirst < 45.0:
+	if p.stats.thirst < drink_below:
 		if p.inventory.count_item("water_bottle") > 0:
 			await use_item("water_bottle")
 			count("씀 water_bottle", 1)
@@ -268,18 +273,31 @@ func _care() -> void:
 func _drop_junk() -> void:
 	if p.inventory.slots.filter(func(x: Variant) -> bool: return x != null).size() < p.inventory.slot_count - 4 or _threat(12.0) != null:
 		return
-	const KEEP := ["iron_ore", "stone", "leather", "circuit", "copper_wire", "engine_parts", "car_battery", "car_tire", "fuel", "gear", "stone_axe", "stone_pickaxe", "hammer", "building_plan", "fishing_rod", "raft", "spear", "pistol", "pistol_ammo", "antibiotics", "bandage", "first_aid_kit", "painkillers", "water_bottle", "canned_food", "cloth", "scrap_metal", "wood", "metal_plate"]
+	const KEEP := ["iron_ore", "stone", "leather", "circuit", "copper_wire", "radio_parts", "ammo", "charcoal", "engine_parts", "car_battery", "car_tire", "fuel", "gear", "stone_axe", "stone_pickaxe", "hammer", "building_plan", "fishing_rod", "raft", "spear", "pistol", "pistol_ammo", "rifle", "rifle_ammo", "smg", "shotgun", "shotgun_shell", "antibiotics", "bandage", "first_aid_kit", "painkillers", "water_bottle", "canned_food", "cloth", "scrap_metal", "wood", "metal_plate"]
+	var hungry := p.stats.hunger < 75.0
+	var junk := func(i: int) -> bool:
+		var x: Variant = p.inventory.get_slot(i)
+		if x == null or hungry and x["id"] in FOODS:
+			return false
+		if x["id"] in ["stone", "wood"]:  # 너무 많이 든 돌과 나무
+			return range(i).reduce(func(n: int, j: int) -> int: return n + (p.inventory.get_slot(j)["count"] if p.inventory.get_slot(j) != null and p.inventory.get_slot(j)["id"] == x["id"] else 0), 0) >= 200
+		return not x["id"] in KEEP
+	if not range(p.inventory.slot_count).any(junk):
+		return
 	await act("toggle_inventory")
 	var out: PackedStringArray = []
 	for i in range(p.inventory.slot_count - 1, -1, -1):
 		var s: Variant = p.inventory.get_slot(i)
-		if s == null or s["id"] in KEEP or out.size() >= 8:
+		if out.size() >= 8 or not junk.call(i):
 			continue
 		for row in hud._inv_list.item_count:
 			if row == i:
 				hud._inv_list.ensure_current_is_visible()
 				var r: Rect2 = hud._inv_list.get_item_rect(row)
 				await click_at(hud._inv_list.global_position + r.get_center() - Vector2(0, hud._inv_list.get_v_scroll_bar().value))
+				await wait(2)
+				if hud._inv_list.get_selected_items() != PackedInt32Array([i]):  # 가려진 칸을 눌렀으면 다른 것을 버리지 않는다
+					break
 				await act("drop_item")
 				out.append(s["id"])
 				break

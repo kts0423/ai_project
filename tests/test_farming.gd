@@ -312,9 +312,26 @@ func test_rain_water_upset_and_boiled_safe() -> void:
 	var n := 0
 	for i in 2000:
 		s2.thirst = 10.0
+		s2._upset_rest = 0.0
 		s2.apply_effects(ItemDB.get_use_effects("rain_water"))
 		n += 1 if s2.last_upset else 0
 	assert_true(absf(n / 2000.0 - chance) < 0.04, "배탈 비율 %.3f (기대 %.2f)" % [n / 2000.0, chance])
+
+
+func test_upset_does_not_repeat_right_away() -> void:
+	var s := SurvivalStats.new()
+	var river: Dictionary = s.cfg["river_water"].duplicate(true)
+	river["upset"]["chance"] = 1.0
+	s.thirst = 10.0
+	s.hunger = 40.0
+	for i in 4:
+		s.apply_effects(river)
+	assert_almost(s.hunger, 30.0, 0.01, "거푸 마셔도 한 번만 탈이 남")
+	assert_almost(s.thirst, 90.0, 0.01)
+	s.tick(SurvivalStats.UPSET_REST + 1.0, false)
+	s.thirst = 10.0
+	s.apply_effects(river)
+	assert_true(s.last_upset, "쉰 뒤에는 다시 날 수 있음")
 
 
 func test_campfire_boils_and_bakes() -> void:

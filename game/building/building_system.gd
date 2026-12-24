@@ -105,6 +105,8 @@ func evaluate(type: String, aim: Dictionary, viewer_pos: Vector3, viewer_yaw: fl
 	if not reason.is_empty():
 		res["reason"] = reason
 		return res
+	if cls == "machine" and aim.get("collider") is StructurePiece and not res["grounded"]:
+		res["xform"] = _slide_in(type, res["xform"])
 	var xf: Transform3D = res["xform"]
 	if type != "pier" and (StructureDB.is_grounded(type) or res["grounded"] or cls == "machine") and _too_deep(xf.origin):
 		res["reason"] = L.t("물이 너무 깊습니다")
@@ -203,6 +205,24 @@ func _place_machine(type: String, aim: Dictionary, viewer_yaw: float, rot_steps:
 	res["xform"] = Transform3D(Basis(Vector3.UP, face_yaw), hit)
 	res["grounded"] = true
 	return ""
+
+
+## 방 안에 놓을 때 벽이나 다른 가구에 조금 걸리면, 걸리지 않는 가장 가까운 자리로 밀어 준다. 벽 너머로는 밀지 않는다.
+func _slide_in(type: String, xf: Transform3D) -> Transform3D:
+	if not _overlaps(type, "machine", xf):
+		return xf
+	var space := get_world_3d().direct_space_state
+	var up := Vector3.UP * 0.35
+	for r: float in [0.15, 0.3, 0.45, 0.6]:
+		for k in 8:
+			var to := xf.translated(xf.basis * Vector3(0, 0, r).rotated(Vector3.UP, k * PI * 0.25))
+			if _overlaps(type, "machine", to):
+				continue
+			var ray := PhysicsRayQueryParameters3D.create(xf.origin + up, to.origin + up, 1 | 16)
+			ray.hit_from_inside = true
+			if space.intersect_ray(ray).is_empty():
+				return to
+	return xf
 
 
 ## 외곽 담과 대문: 가까운 담 끝에 이어 붙이고(겨눈 쪽으로 15도씩 꺾임), 없으면 겨눈 땅에 바로 세운다. 높이는 땅에 맞춘다.
@@ -478,6 +498,11 @@ func _overlaps(type: String, cls: String, xf: Transform3D) -> bool:
 		for id: int in pieces:
 			if StructureDB.piece_class(pieces[id].type) == "stairs" and pieces[id].global_position.distance_to(xf.origin) < NEIGHBOR_RADIUS:
 				skip.append(pieces[id].get_rid())
+	var rug := cls == "machine" and bool(MachineDB.get_def(type).get("flat", false))
+	if rug:  # 양탄자는 열린 문 밑으로도 깔린다
+		for p in _near(xf.origin):
+			if StructureDB.piece_class(p.type) == "door":
+				skip.append(p.get_rid())
 	for s: Dictionary in StructureDB.query_solids(type):
 		var cs := PieceShapes.collision_shape(s)
 		var params := PhysicsShapeQueryParameters3D.new()
@@ -486,6 +511,8 @@ func _overlaps(type: String, cls: String, xf: Transform3D) -> bool:
 		params.transform = xf * cs.transform
 		# 가시 울타리·경사로는 경사진 땅에 묻히므로 지형(1층)은 빼고 본다
 		params.collision_mask = QUERY_MASK & ~1 if cls in ["spikes", "ramp"] else QUERY_MASK
+		if rug:
+			params.collision_mask &= ~4  # 양탄자는 선 자리에도 깐다
 		cs.free()
 		if not space.intersect_shape(params, 1).is_empty():
 			return true

@@ -712,7 +712,7 @@ func _physics_process(delta: float) -> void:
 	var dist := 1e9
 	if player != null:
 		dist = global_position.distance_to(player.global_position)
-	if prey is Creature and not (prey as Creature).is_target():
+	if not is_instance_valid(prey) or (prey is Creature and not (prey as Creature).is_target()):  # 쫓던 생존자가 멀어져 사라졌을 수 있다
 		prey = null
 	var p := prey if prey != null else player
 	var reach := dist if p == player else global_position.distance_to(p.global_position)

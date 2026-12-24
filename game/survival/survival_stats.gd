@@ -36,6 +36,9 @@ var fatigue := 0.0
 var immune_left := 0.0
 ## 마지막 apply_effects에서 배탈이 났는가(끓이지 않은 빗물 등, 효과 "upset")
 var last_upset := false
+## 배탈이 난 뒤 이만큼(초)은 다시 나지 않는다: 목말라 거푸 마실 때 허기까지 바닥나지 않게
+const UPSET_REST := 120.0
+var _upset_rest := 0.0
 ## 부러진 곳 {"leg"/"arm": {"left": 나을 때까지 남은 정도 1~0, "splint": 부목을 댔는가}}
 var fractures: Dictionary = {}
 ## 진통제가 듣는 남은 시간(초)
@@ -88,7 +91,7 @@ func revive() -> void:
 	hunger = maxf(kept[0], _c("respawn", "hunger"))
 	thirst = maxf(kept[1], _c("respawn", "thirst"))
 	fatigue = kept[2]
-	infection = kept[3] * _c("respawn", "infection")
+	infection = minf(kept[3] * _c("respawn", "infection"), _c("respawn", "infection_top"))
 	immune_left = kept[4]
 	changed.emit()
 
@@ -126,6 +129,7 @@ func tick(delta: float, sprinting: bool, ambient_c: float = 20.0, wet: float = 0
 	_grow_infection(delta)
 	_absorb_toxin(delta)
 	numb_left = maxf(0.0, numb_left - delta)
+	_upset_rest = maxf(0.0, _upset_rest - delta)
 	if not sprinting:  # 다친 다리로 뛰는 동안에는 낫지 않는다
 		_knit(delta)
 
@@ -558,8 +562,9 @@ func apply_effects(effects: Dictionary) -> bool:
 		body_temp = maxf(_c("temperature", "normal"), body_temp - drink * _c("temperature", "drink_cool"))
 	# 배탈: {chance, hunger, thirst} — chance 확률로 허기·갈증을 잃는다(먹은 효과 뒤에 적용)
 	var up: Variant = effects.get("upset")
-	if applied and typeof(up) == TYPE_DICTIONARY and rng.randf() < float(up.get("chance", 0.0)):
+	if applied and _upset_rest <= 0.0 and typeof(up) == TYPE_DICTIONARY and rng.randf() < float(up.get("chance", 0.0)):
 		last_upset = true
+		_upset_rest = UPSET_REST
 		hunger = clampf(hunger + float(up.get("hunger", 0.0)), 0.0, max_of("hunger"))
 		thirst = clampf(thirst + float(up.get("thirst", 0.0)), 0.0, max_of("thirst"))
 	if health <= 0.0:

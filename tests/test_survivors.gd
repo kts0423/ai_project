@@ -12,6 +12,31 @@ var spawner: ZombieSpawner
 var made: Array = []
 
 
+func test_every_town_has_a_clean_water_pump() -> void:
+	var g := TerrainGen.new(DataFiles.load_dict("res://data/world.json")["terrain"], DataFiles.load_dict("res://data/buildings.json"), TerrainGen.LATEST_WORLD, 42)
+	var n := 0
+	for t: Dictionary in g.all_towns():
+		if not t["lots"].any(func(l: Dictionary) -> bool: return l["type"] != "yard"):
+			continue
+		var w: Dictionary = t["pump"]
+		assert_false(w.is_empty(), "%s 펌프" % t["id"])
+		if not (t["survivor"] as Dictionary).is_empty():
+			assert_gt((w["pos"] as Vector2).distance_to(t["survivor"]["pos"]), 1.4, "생존자와 떨어짐")
+		var cs := g.chunk_size
+		var cx := floori(w["pos"].x / cs)
+		var cz := floori(w["pos"].y / cs)
+		assert_eq(TownGen.chunk_extras(g, cx, cz)["pumps"].size() > 0, true, "청크에 세움")
+		n += 1
+	assert_gt(n, 5)
+	var s := SurvivalStats.new()
+	s.thirst = 20.0
+	for i in 50:
+		s.thirst = 20.0
+		s.apply_effects(s.cfg["pump_water"])
+		assert_false(s.last_upset, "배탈 없음")
+	assert_almost(s.thirst, 50.0, 0.01)
+
+
 func before_each() -> void:
 	cfg = DataFiles.load_dict("res://data/world.json")["terrain"]
 	g = TerrainGen.new(cfg, {}, 2)

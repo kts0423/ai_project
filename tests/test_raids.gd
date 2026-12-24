@@ -450,3 +450,47 @@ func test_zombies_share_material_and_restore_glow() -> void:
 	bl.take_damage(1.0)
 	await physics_frames(12)
 	assert_true(bl.exploded or bl.current_material() == fuse_mat, "맞은 뒤에도 심지 불빛 유지")
+
+
+func test_waking_up_in_a_raid_is_not_a_death_loop() -> void:
+	# 습격 중에 쓰러졌다 일어나면 곁의 무리는 흩어지고, 막아 냈다고 하지 않는다
+	director.start_raid()
+	director.waves_spawned = director.waves_total
+	director.enabled = true
+	var near := spawner.spawn("runner", Vector3(6, 0.1, 0))
+	near.hunting = true
+	player.spawn_position = Vector3(0, 0.2, 0)
+	player.stats.take_damage(999.0)
+	player.respawn_after_death()
+	assert_false(near.is_active(), "곁의 습격 좀비가 흩어짐")
+	await physics_frames(5)
+	assert_false(director.active, "남은 무리가 없으면 습격이 끝남")
+	assert_eq(director.last_result, "left")
+	assert_eq(_notes_with("습격을 모두 막아냈습니다"), 0)
+	director.enabled = false
+	director.start_raid()
+	var far := spawner.spawn("runner", Vector3(45, 0.1, 0))
+	far.hunting = true
+	for k in 2:
+		assert_true(director.active and far.is_active(), "한 번 쓰러져서는 남은 습격이 이어짐")
+		player.stats.take_damage(999.0)
+		player.respawn_after_death()
+	assert_false(director.active or far.is_active(), "한 습격에서 두 번 쓰러지면 모두 물러감")
+	director.start_raid()
+	director.final_raid = true
+	var last := spawner.spawn("runner", Vector3(6, 0.1, 0))
+	last.hunting = true
+	player.stats.take_damage(999.0)
+	player.respawn_after_death()
+	assert_true(last.is_active(), "마지막 습격은 물러서지 않음")
+
+
+func test_zombie_goes_on_when_its_prey_is_gone() -> void:
+	# 쫓던 사람(함께 사는 생존자·과학자)의 몸이 치워져도 멈추지 않고 다시 고른다
+	var z := spawner.spawn("walker", Vector3(8, 0.1, 0))
+	var body := Node3D.new()
+	arena.add_child(body)
+	z.prey = body
+	body.free()
+	await physics_frames(3)
+	assert_true(z.prey == null or is_instance_valid(z.prey), "사라진 것을 붙들고 있지 않음")

@@ -62,6 +62,8 @@ func fit(type: String, want: Vector3, stands: Array, tol := 0.45) -> StructurePi
 				return null
 		for k in 40:
 			var a := k * 2.4
+			if k in [14, 27] and not why.is_empty() and StructureDB.piece_class(type) == "machine":  # 걸리면 돌려 본다
+				await act("rotate_piece")
 			look(want + Vector3(cos(a), 0.4 * sin(a * 1.7), sin(a)) * 0.055 * k)
 			await wait(3)
 			var ev := p.build.last_eval

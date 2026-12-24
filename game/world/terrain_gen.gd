@@ -1194,6 +1194,8 @@ func build_chunk(cx: int, cz: int) -> Dictionary:
 			busy.append(Vector2(e["xform"].origin.x, e["xform"].origin.z))
 		for e: Dictionary in extras["survivors"]:
 			busy.append(Vector2(e["pos"].x, e["pos"].z))
+		for e: Transform3D in extras.get("pumps", []):
+			busy.append(Vector2(e.origin.x, e.origin.z))
 		objects.append_array(PlaceGen.chunk_objects(self, cx, cz, busy))
 	return {
 		"cx": cx, "cz": cz,
@@ -1209,6 +1211,7 @@ func build_chunk(cx: int, cz: int) -> Dictionary:
 		"vehicles": extras["vehicles"],
 		"props": extras["props"],
 		"survivors": extras["survivors"],
+		"pumps": extras.get("pumps", []),
 		"water": WaterMesh.build(self, cx, cz, hs) if island != null else {},
 		# 풀은 플레이어 가까운 청크만 나중에 따로 만든다(ChunkManager 풀 작업) → 그때 쓸 높이·도로 거리 격자
 		"grass_src": {"hs": hs, "rd": rd, "n": n, "cell": cell, "gw": gw, "m": m, "sites": ctx["sites"]},

@@ -267,6 +267,8 @@ func test_mine_save_and_load_inside() -> void:
 	if node == null:
 		return
 	assert_false(node.is_built_over())
+	for e: Dictionary in (node.get_parent() as TerrainChunk)._multimeshes["copper"]:
+		assert_eq((e["mmi"] as MultiMeshInstance3D).get_instance_shader_parameter("roofed"), 1.0, "굴속 광맥에는 눈이 쌓이지 않음")
 	player.inventory.add_item("iron_pickaxe", 1)
 	GameCommands.items.request_equip(player, "iron_pickaxe")
 	assert_gt(GameCommands.gather.request_harvest(player, node), 0)

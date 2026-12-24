@@ -123,7 +123,7 @@ func setup(data: Dictionary, gen: TerrainGen, states: Dictionary, nav_cfg: Navig
 		r.felled.connect(_on_resource_felled)
 		if not by_kind.has(r.kind):
 			by_kind[r.kind] = {}
-		var vi := ModelLibrary.variant_index(r.node_id, ResourceNode.visual_variants(r.kind).size())
+		var vi := ModelLibrary.variant_index(r.node_id, ResourceNode.visual_variants(r.kind).size()) + (ROOFED if o.get("roofed", false) else 0)
 		if not by_kind[r.kind].has(vi):
 			by_kind[r.kind][vi] = []
 		_variant_of[r.node_id] = vi
@@ -260,13 +260,19 @@ func has_pending_collision() -> bool:
 	return not _collision_faces.is_empty()
 
 
+## 동굴 속 광맥은 모양 번호에 이만큼 더해 따로 묶는다(눈이 쌓이지 않게)
+const ROOFED := 1000
+
+
 func _build_multimesh(kind: String, groups: Dictionary) -> void:
 	var variants := ResourceNode.visual_variants(kind)
 	var arr: Array = []
 	for vi: int in groups:
-		var far := ModelLibrary.resource_far(kind, vi)
-		for part: Dictionary in variants[vi]:
+		var far := ModelLibrary.resource_far(kind, vi % ROOFED)
+		for part: Dictionary in variants[vi % ROOFED]:
 			var mmi := _add_multimesh("MM_%s_%d" % [kind, vi], part["mesh"], part.get("material"), groups[vi].size())
+			if vi >= ROOFED:
+				mmi.set_instance_shader_parameter("roofed", 1.0)
 			# 나무는 그루마다 셰이더가 LOD_DISTANCE에서 그림 카드로 바꾼다. 청크 전체가 그보다 멀면 자세한 모양을 통째로 뺀다.
 			mmi.visibility_range_end = 220.0 if far == null else TreeMesh.LOD_DISTANCE + FAR_MARGIN
 			arr.append({"mmi": mmi, "xform": part["xform"], "variant": vi})

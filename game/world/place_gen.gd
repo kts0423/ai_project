@@ -306,7 +306,9 @@ static func chunk_objects(g: TerrainGen, cx: int, cz: int, busy: PackedVector2Ar
 				out.append(_node("%s_%s%d" % [f["id"], e[0], i], e[0], Vector3(w.x - o.x, g.height(w.x, w.y) - 0.05, w.y - o.z), hash([f["seed"], i]), float(e[3])))
 	for f: Dictionary in g.atlas.caves():
 		for e: Array in CaveMesh.chunk_ores(g, f, me, o):
-			out.append(_node(e[4], e[0], e[1], e[3], e[2]))
+			var ore := _node(e[4], e[0], e[1], e[3], e[2])
+			ore["roofed"] = true
+			out.append(ore)
 	out.append_array(_barrels(g, me, o, busy))
 	return out
 

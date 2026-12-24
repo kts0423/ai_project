@@ -1,6 +1,6 @@
 ## README용 화면·움직이는 그림 캡처(개발용, 게임에 포함 안 됨). 실제 섬 위에서 찍고 F3 정보와 조작 안내 줄만 끈다.
-## 화면: godot --path . --resolution 1280x720 res://tools/capture_portfolio.tscn -- --out=/경로 --only=base,yard,home,settlers,garage,craft,ride,drive,boat,fish,map,combat,cave,stalkers,camp [--lang=en]
-## 움직이는 그림(프레임별 jpg, ffmpeg으로 묶음): --fixed-fps 12 --resolution 640x360 ... -- --out=/경로 --clip=ride|drive|boat|chop|build|live|garage|cave
+## 화면: godot --path . --resolution 1280x720 res://tools/capture_portfolio.tscn -- --out=/경로 --only=base,yard,home,settlers,garage,craft,tech,farm,fort,ride,drive,boat,fish,map,combat,cave,stalkers,camp [--lang=en]
+## 움직이는 그림(프레임별 jpg, ffmpeg으로 묶음): --fixed-fps 12 --resolution 640x360 ... -- --out=/경로 --clip=ride|drive|boat|chop|build|live|garage|cave|dig
 extends Node
 
 const SETTLER_FROM := Vector3(3.6, 2.3, 17.6)
@@ -97,6 +97,8 @@ func _ready() -> void:
 			await _clip_garage()
 		"cave":
 			await _clip_cave()
+		"dig":
+			await _clip_dig()
 		_:
 			await _stills()
 	print("CAPTURE_DONE ", ProjectSettings.globalize_path(out_dir))
@@ -110,7 +112,7 @@ func _want(n: String) -> bool:
 # --- 화면 ---
 
 func _stills() -> void:
-	if _want("base") or _want("menu") or _want("yard") or _want("home") or _want("settlers") or _want("garage") or _want("craft"):
+	if _want("base") or _want("menu") or _want("yard") or _want("home") or _want("settlers") or _want("garage") or _want("craft") or _want("fort") or _want("farm") or _want("tech"):
 		await _find_site()
 		for step in _plan():
 			_do(step)
@@ -141,6 +143,12 @@ func _stills() -> void:
 		await _garage()
 	if _want("craft"):
 		await _craft()
+	if _want("tech"):
+		await _tech()
+	if _want("farm"):
+		await _farm()
+	if _want("fort"):
+		await _fort()
 	if _want("cave"):
 		await _cave_mine()
 		await _shot("cave")
@@ -367,7 +375,7 @@ func _map() -> void:
 	hud.call("set_map_open", false)
 
 
-## 마을 길에서 산탄총으로 좀비 여섯과 맞선다.
+## 마을 길에서 부착물을 단 기관단총으로 좀비 여섯과 맞선다.
 func _combat() -> void:
 	await _hour(10.0)
 	hud.visible = true
@@ -381,10 +389,12 @@ func _combat() -> void:
 	var fwd := (b - a).normalized()
 	await _go(Vector3(a.x, 0, a.y))
 	_look_at(Vector3(b.x, g.height(b.x, b.y) + 1.2, b.y))
-	player.inventory.add_item("shotgun", 1)
-	player.inventory.add_item("shotgun_shell", 24)
-	GameCommands.items.request_equip(player, "shotgun")
-	player.arms.set_mag("shotgun", 6)
+	player.inventory.add_item("smg", 1)
+	player.inventory.add_item(ItemDB.get_gun("smg")["ammo"], 60)
+	for e: Array in [["muzzle", "suppressor"], ["sight", "sight_reddot"], ["mag", "mag_extended"]]:
+		player.arms.kit.put("smg", e[0], e[1])
+	GameCommands.items.request_equip(player, "smg")
+	player.arms.set_mag("smg", 30)
 	await _physics(420)  # 알림이 사라질 때까지
 	var kinds: Array[String] = ["walker", "runner", "brute", "walker", "bloater", "walker"]
 	var side := Vector2(-fwd.y, fwd.x)
@@ -495,6 +505,87 @@ func _craft() -> void:
 	await _physics(20)
 	await _shot("craft")
 	hud.call("set_crafting_open", false)
+
+
+## 작업대에서 연 기술 나무(중간까지 연구한 모습).
+func _tech() -> void:
+	await _hour(12.0)
+	hud.visible = true
+	player.visible = true
+	player.camera.make_current()
+	player.tech.start_new()
+	for t: String in ["fire", "mining", "farming", "furnishing", "first_aid", "tailoring", "archery", "weapon_craft", "metalwork", "fortify"]:
+		player.tech.unlock(t)
+	for e: Array in [["wood", 60], ["stone", 40], ["metal_plate", 14], ["cloth", 12], ["scrap_metal", 24], ["gear", 3], ["copper_wire", 2]]:
+		player.inventory.add_item(e[0], e[1])
+	var bench: StructurePiece = placed["workbench_3"]
+	player.global_position = bench.to_global(Vector3(0, 0.1, 1.5))
+	player.velocity = Vector3.ZERO
+	_look_at(bench.global_position + Vector3.UP * 0.8)
+	await _physics(700)  # 알림이 사라질 때까지
+	hud.get("desk").open_machine(bench)
+	hud.call("_refresh_crafting")
+	hud.get("_research_list").select("automation")
+	await _physics(20)
+	await _shot("tech")
+	hud.call("set_crafting_open", false)
+
+
+## 집 옆의 밭: 긴 재배 상자 넷에 다 자란 작물, 물뿌리개와 거름통.
+func _farm() -> void:
+	var i := 0
+	for e: Array in [["corn", 0.92], ["tomato", 0.95], ["cabbage", 0.95], ["carrot", 0.9]]:
+		_do(["planter_long", Vector3(-10.4 + (i % 2) * 4.2, 0, 11.0 - (i / 2) * 3.0), 0, "", "ground", "plot%d" % i])
+		var m := fs.sim.get_machine((placed["plot%d" % i] as StructurePiece).piece_id)
+		m.crop = e[0]
+		m.sown = Garden.beds(m)
+		m.job = true
+		m.fuel_left = 600.0
+		m.progress = float(CropDB.get_crop(e[0])["grow_sec"]) * float(e[1])
+		if e[0] == "tomato":
+			m.outputs = {"tomato": 6}
+		i += 1
+	_do(["sprinkler", Vector3(-8.3, 0, 9.4), 0, "", "ground", "spray"])
+	_do(["compost_bin", Vector3(-4.0, 0, 5.6), 0, "", "ground", "compost"])
+	fs.sim.insert(fs.sim.get_machine((placed["spray"] as StructurePiece).piece_id), "river_water", 10)
+	await _physics(90)
+	await _hour(10.0)
+	await _view(Vector3(-12.4, 2.5, 15.6), Vector3(-5.6, 0.5, 6.4), "farm")
+
+
+## 높은 돌담과 대문을 두른 기지. 담 위에는 철조망, 대문 곁에는 간판.
+func _fort() -> void:
+	var edge := {}
+	for k in 6:
+		edge[Vector2(-3.0 + k * 6.0, 22.0)] = 0.0
+		edge[Vector2(-3.0 + k * 6.0, -8.0)] = 180.0
+	for k in 5:
+		edge[Vector2(30.0, -5.0 + k * 6.0)] = 90.0
+		edge[Vector2(-6.0, -5.0 + k * 6.0)] = -90.0
+	for at: Vector2 in edge:
+		var p := base * Vector3(at.x, 0, at.y)
+		p.y = cm.gen.height(p.x, p.z)
+		var gate := at == Vector2(9.0, 22.0)
+		var w := bs.place("outer_gate" if gate else "outer_wall", Transform3D(base.basis * Basis(Vector3.UP, deg_to_rad(edge[at])), p), 1.2, "wood" if gate else "stone", 0, true)
+		if gate:
+			placed["gate"] = w
+		await _physics(1)
+		var ev := bs.placer.evaluate("wire_top", {"collider": w, "position": w.global_position + Vector3.UP * 2.0, "normal": w.global_basis.z}, w.to_global(Vector3(0, 1.6, 4)), 0.0)
+		if ev["ok"]:
+			bs.place("wire_top", ev["xform"], ev["depth"], "", 0, bool(ev["grounded"]))
+		else:
+			print("배치 실패 wire_top ", ev["reason"])
+	var gate_piece: StructurePiece = placed["gate"]
+	gate_piece.set_open(true, gate_piece.to_global(Vector3(0, 0, 4)))
+	for e: Array in [["sign_large", Vector3(3.2, 0, 24.4), 0], ["sign_post", Vector3(13.4, 0, 24.0), 13]]:
+		var p := base * (e[1] as Vector3)
+		p.y = cm.gen.height(p.x, p.z)
+		bs.place(e[0], Transform3D(base.basis, p), 1.0, "", 0, true).set_mark(e[2])
+	await _physics(30)
+	print("담으로 막힘 ", bs.walled_in(base * Vector3(10, 1, 6)))
+	await _hour(11.0)
+	await _view(Vector3(-3.0, 10.5, 36.0), Vector3(10.0, 0.8, 10.0), "fort")
+	await _view(Vector3(15.5, 2.4, 34.0), Vector3(7.0, 2.6, 14.0), "fort_gate")
 
 
 func _cave(kind: String, n: int) -> Dictionary:
@@ -618,6 +709,28 @@ func _clip_cave() -> void:
 	await _cave_mine()
 	hud.visible = false
 	await _film("cave_b", 24, func(_i: int) -> void: player.try_attack())
+
+
+## 돌아가는 거대 굴착기의 바퀴가 땅을 깎는 모습.
+func _clip_dig() -> void:
+	await _hour(10.0)
+	var f: Dictionary = cm.gen.atlas.facilities().filter(func(e: Dictionary) -> bool: return e["kind"] == "strip_mine")[0]
+	hud.visible = false
+	player.visible = false
+	var at := FacilityGen.to_world(f, Vector2(-36.0, 0.0))
+	await _go(Vector3(at.x, 0, at.y))
+	var sys := FacilitySystem.find(get_tree())
+	for s: Dictionary in sys.power_cfg(f)["steps"]:
+		sys.do_step(f["id"], s["id"])
+	var st := sys.state_of(f["id"])
+	st["power"] = FacilitySystem.POWER_ON
+	st["until"] = 999.0
+	EventBus.facility_power_changed.emit(f["id"], FacilitySystem.POWER_ON)
+	cam.make_current()
+	var to := FacilityGen.to_world(f, Vector2(-50.0, -15.0))
+	cam.look_at_from_position(Vector3(at.x, f["pad_h"] - 5.3, at.y), Vector3(to.x, f["pad_h"] - 0.4, to.y))
+	await _hour(10.0)
+	await _film("dig", 30, func(_i: int) -> void: pass)
 
 
 func _clip_ride() -> void:
@@ -756,9 +869,10 @@ func _find_site() -> void:
 	await _go(base * Vector3(5, 0, 16))
 	player.visible = false
 	hud.visible = false
+	var fort := _want("fort")
 	for r: Node in get_tree().get_nodes_in_group("resource_nodes"):  # 집터의 나무와 바위는 먼저 캔 것으로 친다
 		var p := base.affine_inverse() * (r as Node3D).global_position
-		if p.x > (-24.0 if _want("garage") or clip == "garage" else -13.0) and p.x < 29.0 and p.z > -5.0 and p.z < 30.0:
+		if p.x > (-24.0 if fort or _want("garage") or clip == "garage" else -13.0) and p.x < (35.0 if fort else 29.0) and p.z > (-12.0 if fort else -5.0) and p.z < (52.0 if fort else 30.0):
 			(r as ResourceNode).set_remaining(0)
 
 

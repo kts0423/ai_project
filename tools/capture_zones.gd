@@ -1,11 +1,13 @@
 ## 기후 지역 화면 확인용 캡처(개발용): 바이옴마다 그 바이옴이 넓게 펼쳐진 자리로 가서 찍는다.
-## 실행: godot --path . res://tools/capture_zones.tscn -- --only=snowfield,desert:storm --out=/경로 [--seed=번호] [--hour=10] [--yaw=도] [--water]
+## 실행: godot --path . res://tools/capture_zones.tscn -- --only=snowfield,desert:storm --out=/경로 [--seed=번호] [--hour=10] [--yaw=도] [--clean] [--lang=en]
 ## 이름 뒤에 :날씨 를 붙이면 그 날씨로 찍는다. "바이옴+road"는 길 위에서 찍는다. "map"은 지도.
 extends Node
 
 var out_dir := "user://captures"
 var only: PackedStringArray = []
 var yaw := 200.0
+var clean := false
+var lang := "ko"
 
 
 func _ready() -> void:
@@ -19,10 +21,16 @@ func _ready() -> void:
 			SaveSystem.pending_seed = int(arg.substr(7))
 		elif arg.begins_with("--hour="):
 			hour = float(arg.substr(7))
+		elif arg.begins_with("--lang="):
+			lang = arg.substr(7)
+		elif arg == "--clean":  # 화면 글자와 손을 빼고
+			clean = true
 		elif arg.begins_with("--yaw="):
 			yaw = float(arg.substr(6))
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	Settings.reset_to_defaults()
+	Settings.apply_quality("high")
+	Settings.set_value("language", lang)
 	WorldTime.time_scale = 0.0
 	WorldTime.set_hour(hour)
 	WorldTime.force_weather("clear")
@@ -36,6 +44,8 @@ func _ready() -> void:
 	hud.debug_visible = false
 	hud._debug.visible = false
 	hud._help_left = 0.0
+	(hud as CanvasLayer).visible = not clean
+	player.visible = not clean
 	var g: TerrainGen = (world.get_node("ChunkManager") as ChunkManager).gen
 	for e in only:
 		if e == "map":

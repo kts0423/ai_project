@@ -79,8 +79,11 @@ func _ready() -> void:
 	_grass_level = int(Settings.get_value("grass"))
 	Grass.set_level(_grass_level)
 	Grass.warm_up(self)
-	for kind: String in OreMesh.LOOK:  # 광맥 모양(약 20ms씩)을 걷는 중이 아니라 시작할 때 만들어 둔다
-		ResourceNode.visual_variants(kind)
+	for kind: String in HarvestDB.kinds():  # 나무·광맥 모양과 베어 낸 모양(하나에 최대 20ms)을 걷는 중이 아니라 시작할 때 만들어 둔다
+		for vi in ResourceNode.visual_variants(kind).size():
+			ModelLibrary.resource_far(kind, vi)
+			if HarvestDB.is_tree(kind):
+				ResourceNode.cut_meshes(kind, vi)
 	# 지형 계산 전용 스레드 하나(작업 순서가 예측 가능하고 엔진 작업 풀과 섞이지 않음)
 	_thread = Thread.new()
 	_thread.start(_worker_loop)

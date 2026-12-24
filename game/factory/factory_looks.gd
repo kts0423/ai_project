@@ -30,7 +30,7 @@ func update_lamps() -> void:
 			Sfx.play("timer_ding" if PowerControl.kind(m) == "timer" and m.feeding else "relay_click", m.pos + Vector3.UP)
 		var p := fs.machine_piece(id)
 		if p != null:
-			p.set_lamp(lamp_color(m.status))
+			p.fittings.set_lamp(lamp_color(m.status))
 			if m.type == "generator":
 				_set_hum(p, m.status == "working", "generator", 0.8)
 			elif bool(m.def.get("wind", false)):
@@ -48,7 +48,7 @@ func update_lamps() -> void:
 				fire_on[id] = on
 				var p := fs.machine_piece(id)
 				if p != null:
-					p.set_fire(on)
+					p.fittings.set_fire(on)
 
 
 # --- 전력 기계 모습 ---
@@ -119,7 +119,7 @@ func update_farm_looks() -> void:
 			fs.crops.show_bed(m, p.global_transform)
 			key = m.fuel_left > 0.0
 			if farm_look.get(id) != key:
-				p.set_soil(key)
+				p.fittings.set_soil(key)
 		elif m.def.has("rain"):
 			var cap := maxi(1, int(m.def.get("buffer", FactorySim.DEFAULT_BUFFER)))
 			var fill := float(m.outputs.get(str(m.def["rain"].get("item", "")), 0)) / float(cap)
@@ -127,7 +127,7 @@ func update_farm_looks() -> void:
 			if farm_look.get(id) != key:
 				var p := fs.machine_piece(id)
 				if p != null:
-					p.set_collector_fill(fill)
+					p.fittings.set_collector_fill(fill)
 		if key != null:
 			farm_look[id] = key
 	fs.crops.rebuild()

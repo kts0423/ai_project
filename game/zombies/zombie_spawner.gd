@@ -153,10 +153,10 @@ func update_shadows(center: Vector3) -> void:
 		if d2 <= lim:
 			near.append([d2, z])
 		else:
-			z.set_shadow(false)
+			z.figure.set_shadow(false)
 	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	for i in near.size():
-		(near[i][1] as Zombie).set_shadow(i < shadow_budget)
+		(near[i][1] as Zombie).figure.set_shadow(i < shadow_budget)
 
 
 ## 플레이어 주변 고리 영역에서 길찾기 가능한 지점을 골라 생성. 실패하면 null.

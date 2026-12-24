@@ -388,7 +388,7 @@ func try_wolves() -> void:
 				p.inventory.remove_item("bandage", p.inventory.count_item("bandage"))
 				p.inventory.remove_item("first_aid_kit", p.inventory.count_item("first_aid_kit"))
 				for i in size:
-					sys.spawn("wolf", sys.ground_at(p.global_position + Vector3(-3 + i * 2, 0, 22)), 900 + turn)._hunt(p)
+					sys.spawn("wolf", sys.ground_at(p.global_position + Vector3(-3 + i * 2, 0, 22)), 900 + turn).mind.hunt(p)
 				var worst := 0.0
 				var n := 0
 				while n < 3600 and not p.stats.dead and Animal.everyone.any(func(a: Animal) -> bool: return a.type_id == "wolf" and a.is_active() and not a.is_dead() and a.state == Animal.State.HUNT):

@@ -71,11 +71,11 @@ func _freeze(z: Zombie) -> void:
 ## 플레이어와 좀비 사이(z)에 나무 토대와 벽을 세운다.
 func _wall_at(z: float) -> StructurePiece:
 	var ground: Object = arena.get_child(0).get_child(0)
-	var ev := bs.evaluate("foundation", {"collider": ground, "position": Vector3(0, 0, z), "normal": Vector3.UP}, Vector3(0, 0.3, z + 6), 0.0)
+	var ev := bs.placer.evaluate("foundation", {"collider": ground, "position": Vector3(0, 0, z), "normal": Vector3.UP}, Vector3(0, 0.3, z + 6), 0.0)
 	assert_true(ev["ok"], str(ev.get("reason", "")))
 	var f := bs.place("foundation", ev["xform"], ev["depth"])
 	var aim := {"collider": f, "position": f.global_position + Vector3(0, 0.1, 1.3), "normal": Vector3.UP}
-	var ew := bs.evaluate("wall", aim, f.global_position + Vector3(0, 1.6, 8), 0.0)
+	var ew := bs.placer.evaluate("wall", aim, f.global_position + Vector3(0, 1.6, 8), 0.0)
 	assert_true(ew["ok"], str(ew.get("reason", "")))
 	return bs.place("wall", ew["xform"], ew["depth"])
 
@@ -87,15 +87,15 @@ func test_data_valid_and_ordinary_zombies_have_no_skills() -> void:
 	assert_true(ModelLibrary.validate().is_empty(), ", ".join(ModelLibrary.validate()))
 	for t: String in ["spitter", "armored", "tyrant"]:
 		var z := _spawn(t, Vector3(0, 0.05, -20))
-		assert_true(z.has_model(), "%s 모델" % t)
-		assert_eq(z._attachments.size() > 0, t == "spitter", "%s 장식" % t)
-		assert_eq(z._armor_mesh != null, t == "armored", "%s 방어판" % t)
+		assert_true(z.figure.has_model(), "%s 모델" % t)
+		assert_eq(z.figure.attachments.size() > 0, t == "spitter", "%s 장식" % t)
+		assert_eq(z.figure.armor_mesh != null, t == "armored", "%s 방어판" % t)
 		assert_false(str(z.cfg.get("hint", "")).is_empty(), "%s 대처법" % t)
 		z.deactivate()
 	for t: String in ["walker", "runner", "brute", "screamer", "bloater"]:
 		var z := _spawn(t, Vector3(0, 0.05, -20))
 		assert_false(z.skills.enabled, "%s는 기술 처리를 건너뜀" % t)
-		assert_eq(z._attachments.size(), 0)
+		assert_eq(z.figure.attachments.size(), 0)
 		z.deactivate()
 
 
@@ -111,7 +111,7 @@ func test_pooled_zombie_returns_to_ordinary_body() -> void:
 	assert_almost((w._shape.shape as CapsuleShape3D).height, 1.8, 0.001)
 	assert_almost(w._shape.position.y, 0.9, 0.001)
 	assert_eq(w.collision_mask & 8, 8)
-	assert_true(w._head_hitbox == null and w._attachments.is_empty() and not w.skills.enabled)
+	assert_true(w._head_hitbox == null and w.figure.attachments.is_empty() and not w.skills.enabled)
 	assert_eq(w.max_health, 60.0)
 
 
@@ -205,15 +205,15 @@ func test_armor_breaks_and_plates_disappear() -> void:
 	var z := _spawn("armored", Vector3(0, 0.05, -6))
 	_freeze(z)
 	z.health = 10000.0
-	assert_true(z._armor_mesh.visible)
+	assert_true(z.figure.armor_mesh.visible)
 	var through := z.take_damage(300.0, player)
 	assert_almost(through, 120.0, 0.01, "판이 남은 만큼만 막음(180)")
 	assert_eq(z.skills.armor, 0.0)
-	assert_false(z._armor_mesh.visible, "부서진 판은 사라짐")
+	assert_false(z.figure.armor_mesh.visible, "부서진 판은 사라짐")
 	assert_almost(z.take_damage(50.0, player), 50.0, 0.01, "그 뒤로는 그대로")
 	z.deactivate()
 	var again := _spawn("armored", Vector3(0, 0.05, -6))
-	assert_true(again == z and again._armor_mesh.visible and again.skills.armor == 180.0, "다시 쓰면 새 판")
+	assert_true(again == z and again.figure.armor_mesh.visible and again.skills.armor == 180.0, "다시 쓰면 새 판")
 
 
 func test_shooting_armored_body_and_head() -> void:

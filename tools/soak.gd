@@ -143,7 +143,7 @@ func _flat_spot(near: Vector2) -> Vector2:
 			for i in 5:
 				for k in 5:
 					var h := cm.gen.height(c.x - 8 + i * 13.0, c.y - 8 + k * 13.0)
-					if bs._too_deep(Vector3(c.x - 8 + i * 13.0, h, c.y - 8 + k * 13.0)):
+					if bs.placer.too_deep(Vector3(c.x - 8 + i * 13.0, h, c.y - 8 + k * 13.0)):
 						hi = INF
 					lo = minf(lo, h)
 					hi = maxf(hi, h)
@@ -156,7 +156,7 @@ func _flat_spot(near: Vector2) -> Vector2:
 
 func _big_base(near: Vector2) -> void:
 	var c := _flat_spot(near)
-	if Vector2(c - near).length() < 0.1 and bs._too_deep(Vector3(c.x, cm.gen.height(c.x, c.y), c.y)):
+	if Vector2(c - near).length() < 0.1 and bs.placer.too_deep(Vector3(c.x, cm.gen.height(c.x, c.y), c.y)):
 		print("[문제] 집 지을 땅이 없음: --at을 바꿀 것")
 		get_tree().quit(1)
 		return

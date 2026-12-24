@@ -27,7 +27,7 @@ func _look(from: Vector3, at: Vector3, hit: Object = null, normal := Vector3.UP)
 
 
 func _ev(type: String, aim: Dictionary, viewer := Vector3(0, 0.3, 8), rot := 0) -> Dictionary:
-	return bs.evaluate(type, aim, viewer, 0.0, rot)
+	return bs.placer.evaluate(type, aim, viewer, 0.0, rot)
 
 
 func _put(type: String, aim: Dictionary, viewer := Vector3(0, 0.3, 8), rot := 0) -> StructurePiece:
@@ -137,7 +137,7 @@ func test_foundation_follows_view_and_lifts() -> void:
 	# 하늘을 봐도 MAX_LIFT까지만
 	var high := _ev("foundation", _look(eye, Vector3(0, 6, -4.5)), Vector3.ZERO)
 	assert_true(high["ok"], high["reason"])
-	assert_almost(high["xform"].origin.y, BuildingSystem.MAX_LIFT, 0.001)
+	assert_almost(high["xform"].origin.y, PiecePlacer.MAX_LIFT, 0.001)
 	assert_eq(_ev("wall", _look(eye, Vector3(0, 0, -4), ground))["reason"], "토대·벽·바닥에 붙여야 합니다")
 
 
@@ -293,7 +293,7 @@ func test_roof_sides_close_only_open_ends() -> void:
 	# 맞배: 높은 변끼리 맞댄 자리가 소켓에 있다
 	var b := bs.place("foundation", Transform3D(Basis(), Vector3(0, 0.1, -3.0)), 0.6)
 	await physics_frames(2)
-	var ev := bs.evaluate("roof", _on(b, Vector3(0, 0, 0)), Vector3(0, 0.3, -9), PI)
+	var ev := bs.placer.evaluate("roof", _on(b, Vector3(0, 0, 0)), Vector3(0, 0.3, -9), PI)
 	assert_true(ev["ok"], ev["reason"])
 	assert_gt(ev["xform"].basis.z.dot(Vector3(0, 0, -1)), 0.99, "보는 쪽으로 오르는 방향")
 
@@ -348,7 +348,7 @@ func test_rotate_piece() -> void:
 	assert_gt(w.global_basis.z.dot(Vector3(0, 0, -1)), 0.99, "벽 앞뒤 바뀜")
 	assert_gt(w.stability, 0.9, "받침 그대로")
 	assert_true(GameCommands.build.request_rotate(player, st))
-	assert_almost(absf(BuildingSystem._yaw_of(st.global_basis)), PI * 0.5, 0.01, "계단은 90도")
+	assert_almost(absf(PiecePlacer._yaw_of(st.global_basis)), PI * 0.5, 0.01, "계단은 90도")
 	var f: StructurePiece = bs.pieces[1]
 	assert_false(GameCommands.build.request_rotate(player, f), "토대는 못 돌림")
 
@@ -384,8 +384,8 @@ func test_squares_and_triangles_never_overlap() -> void:
 	await physics_frames(2)
 	# 네모 옆 자리에 살짝 걸치게 띄워 놓으려 해도 막힌다
 	var res := {"xform": Transform3D(Basis(Vector3.UP, 0.4), Vector3(2.4, 0.1, 0))}
-	assert_true(BuildingSystem._is_taken("foundation_tri", "foundation", res["xform"], [f] as Array[StructurePiece]), "겹친 자리")
-	assert_false(BuildingSystem._is_taken("foundation", "foundation", Transform3D(Basis(), Vector3(3, 0.1, 0)), [f] as Array[StructurePiece]), "맞닿은 옆 칸은 빈 자리")
+	assert_true(PiecePlacer._is_taken("foundation_tri", "foundation", res["xform"], [f] as Array[StructurePiece]), "겹친 자리")
+	assert_false(PiecePlacer._is_taken("foundation", "foundation", Transform3D(Basis(), Vector3(3, 0.1, 0)), [f] as Array[StructurePiece]), "맞닿은 옆 칸은 빈 자리")
 
 
 func test_aiming_cost_in_big_base() -> void:

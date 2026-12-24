@@ -280,8 +280,8 @@ func test_walls_and_shutter_stop_the_player() -> void:
 		assert_false(sh.is_open())
 	# 시설 안에는 지을 수 없다
 	var bs := world.get_node("BuildingSystem") as BuildingSystem
-	assert_true(bs._in_facility(_at(0.0, 0.0)))
-	assert_false(bs._in_facility(Vector3.ZERO))
+	assert_true(bs.placer.in_facility(_at(0.0, 0.0)))
+	assert_false(bs.placer.in_facility(Vector3.ZERO))
 
 
 func test_climb_the_watchtower() -> void:

@@ -23,8 +23,8 @@ func test_walking_zombie_sways_and_swings_arms() -> void:
 		await get_tree().physics_frame
 		ys.append(z.visual.position.y)
 		arm_rx.append(z._arm_l.rotation.x)
-	if z.has_model():
-		assert_true(z.current_action() in ["walk", "run"], "뼈대 모델은 걷기·뛰기 동작(흔들림은 애니메이션에 들어 있음): %s" % z.current_action())
+	if z.figure.has_model():
+		assert_true(z.figure.current_action() in ["walk", "run"], "뼈대 모델은 걷기·뛰기 동작(흔들림은 애니메이션에 들어 있음): %s" % z.figure.current_action())
 	else:
 		assert_gt(ys.max() - ys.min(), 0.02, "걸으면 몸이 오르내림")
 	assert_gt(arm_rx.max() - arm_rx.min(), 0.1, "팔을 휘저음(도형 팔 계산)")
@@ -54,8 +54,8 @@ func test_attack_lunges_arms_and_hit_leans_back() -> void:
 	assert_lt(min_z, -0.1, "팔이 앞으로 나감")
 	z.take_damage(1.0)
 	await get_tree().physics_frame
-	if z.has_model():
-		assert_true(z.current_action().begins_with("attack"), "뼈대 모델: 공격 중 맞아도 공격 동작은 끊기지 않음(%s)" % z.current_action())
+	if z.figure.has_model():
+		assert_true(z.figure.current_action().begins_with("attack"), "뼈대 모델: 공격 중 맞아도 공격 동작은 끊기지 않음(%s)" % z.figure.current_action())
 	else:
 		assert_lt(z.visual.rotation.x, -0.1, "맞으면 뒤로 젖힘")
 
@@ -65,8 +65,8 @@ func test_dead_zombie_falls_and_pose_resets_on_reuse() -> void:
 	var z := spawner.spawn("walker", Vector3(0, 0, -5), 4)
 	z.take_damage(9999.0)
 	await physics_frames(40)
-	if z.has_model():
-		assert_eq(z.current_action(), "death", "쓰러지는 동작(뼈대 모델)")
+	if z.figure.has_model():
+		assert_eq(z.figure.current_action(), "death", "쓰러지는 동작(뼈대 모델)")
 	else:
 		assert_almost(z.visual.rotation.x, -PI / 2, 0.05, "쓰러짐")
 	z.deactivate()
@@ -74,8 +74,8 @@ func test_dead_zombie_falls_and_pose_resets_on_reuse() -> void:
 	assert_true(again == z, "풀에서 다시 씀")
 	assert_almost(again.visual.rotation.x, 0.0, 0.001, "다시 쓰면 바로 섬")
 	assert_true(again._arm_r.transform.is_equal_approx(again._arm_r_base))
-	if again.has_model():
-		assert_eq(again.current_action(), "idle", "다시 쓰면 서기 동작")
+	if again.figure.has_model():
+		assert_eq(again.figure.current_action(), "idle", "다시 쓰면 서기 동작")
 	Ragdoll.enabled = true
 
 

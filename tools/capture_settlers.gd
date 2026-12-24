@@ -213,7 +213,7 @@ func _live(sec: float) -> void:
 					print("[위험] %.0f초 %s %s @%s 좀비 %s" % [t, s.job, now, (s.pos - s.home).snapped(Vector3.ONE * 0.1), _nearest(s.pos)])
 				was[k] = now
 			if OS.get_cmdline_user_args().has("--trace") and b._speed > 0.0 and Engine.get_physics_frames() % 30 == 0:
-				print("[자취] %.1f초 %s 늦음 %.0f 문 %s %s" % [t, s.job, b._late, door.is_open if is_instance_valid(door) else "부서짐", b.trace()])
+				print("[자취] %.1f초 %s 늦음 %.0f 문 %s %s" % [t, s.job, b.route.late, door.is_open if is_instance_valid(door) else "부서짐", b.route.trace()])
 			var c: Dictionary = still.get_or_add(k, {"at": s.pos, "for": 0.0})
 			if b._speed == 0.0 or s.pos.distance_to(c["at"]) > 0.4:
 				c["at"] = s.pos
@@ -222,7 +222,7 @@ func _live(sec: float) -> void:
 				c["for"] += get_physics_process_delta_time()
 				if c["for"] > 4.0:
 					c["for"] = -20.0
-					print("[제자리] %.0f초 %s %s 문 %s %s" % [t, s.job, now, door.is_open if is_instance_valid(door) else "부서짐", b.trace()])
+					print("[제자리] %.0f초 %s %s 문 %s %s" % [t, s.job, now, door.is_open if is_instance_valid(door) else "부서짐", b.route.trace()])
 		if t >= next:
 			next += 30.0
 			print("[살기] %.0f초 %.1f시 문%d %s%s" % [t, WorldTime.hour, opened, " | ".join(sys.people.map(func(s: Settler) -> String: return "%s %s %s" % [s.job, sys.status_text(s), (s.pos - s.home).snapped(Vector3.ONE * 0.1)])), " 좀비 %d %s" % [spawner.active_count(), _nearest(player.global_position)] if foes else ""])

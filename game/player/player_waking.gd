@@ -75,7 +75,7 @@ func _clear_waking_place() -> void:
 		raid.on_player_woke()
 	for a: Animal in Animal.everyone.duplicate():
 		if a.global_position.distance_to(player.global_position) < WAKE_CLEAR_ANIMALS:
-			a.back_off(player.global_position, WAKE_SHY_SEC)
+			a.mind.back_off(player.global_position, WAKE_SHY_SEC)
 
 
 ## 쓰러진 까닭 한 줄. 맞아서가 아니면 몸 상태에서 고른다.

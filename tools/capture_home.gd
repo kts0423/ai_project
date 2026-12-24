@@ -135,7 +135,7 @@ func _put_in(type: String, at: Vector3, yaw: float) -> StructurePiece:
 	if hit.is_empty():
 		print("[home] %s: 바닥 없음" % type)
 		return null
-	var ev := bs.evaluate(type, {"collider": hit["collider"], "position": hit["position"], "normal": hit["normal"]}, at + Vector3(0, 1.6, 2.0), yaw)
+	var ev := bs.placer.evaluate(type, {"collider": hit["collider"], "position": hit["position"], "normal": hit["normal"]}, at + Vector3(0, 1.6, 2.0), yaw)
 	if not ev["ok"]:
 		print("[home] %s: %s" % [type, ev["reason"]])
 		return null
@@ -151,7 +151,7 @@ func _put(type: String, at: Vector3, yaw: float) -> StructurePiece:
 	if hit.is_empty():
 		return null
 	var aim := {"collider": hit["collider"], "position": hit["position"], "normal": hit["normal"]}
-	var ev := bs.evaluate(type, aim, hit["position"] + Vector3(0, 1.6, 5.0), yaw)
+	var ev := bs.placer.evaluate(type, aim, hit["position"] + Vector3(0, 1.6, 5.0), yaw)
 	if not ev["ok"]:
 		print("[home] %s: %s" % [type, ev["reason"]])
 		return null

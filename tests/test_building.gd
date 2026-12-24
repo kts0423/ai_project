@@ -22,7 +22,7 @@ func _aim(collider: Object, pos: Vector3, normal := Vector3.UP) -> Dictionary:
 
 
 func _place(type: String, aim: Dictionary, rot := 0) -> StructurePiece:
-	var ev := bs.evaluate(type, aim, player.global_position, player.rotation.y, rot)
+	var ev := bs.placer.evaluate(type, aim, player.global_position, player.rotation.y, rot)
 	if not ev["ok"]:
 		_fail("%s 배치 실패: %s" % [type, ev["reason"]])
 		return null
@@ -99,7 +99,7 @@ func test_wall_on_edge_faces_viewer_and_no_duplicates() -> void:
 	assert_gt(w.global_basis.z.dot(player.global_position - w.global_position), 0.0, "앞면이 보는 사람 쪽")
 	assert_true(w.supporters.has(f.piece_id), "토대가 받침")
 	await physics_frames(2)
-	var again := bs.evaluate("wall", _aim(f, Vector3(0.0, 0.1, 1.2)), player.global_position, 0.0)
+	var again := bs.placer.evaluate("wall", _aim(f, Vector3(0.0, 0.1, 1.2)), player.global_position, 0.0)
 	assert_false(again["ok"], "같은 자리 두 번 불가")
 	assert_eq(again["reason"], "다른 물체와 겹칩니다")
 	# 네 변 모두 벽을 세울 수 있음(모서리끼리 겹침 판정 없음)
@@ -113,7 +113,7 @@ func test_wall_on_edge_faces_viewer_and_no_duplicates() -> void:
 func test_floor_needs_wall_and_reach_limit() -> void:
 	var f := _foundation()
 	await physics_frames(2)
-	var free := bs.evaluate("floor", _aim(ground, Vector3(5, 0, 5)), player.global_position, 0.0)
+	var free := bs.placer.evaluate("floor", _aim(ground, Vector3(5, 0, 5)), player.global_position, 0.0)
 	assert_false(free["ok"], "바닥은 땅에 못 놓음")
 	var w := _place("wall", _aim(f, Vector3(0, 0.1, 1.3)))
 	await physics_frames(2)
@@ -128,7 +128,7 @@ func test_floor_needs_wall_and_reach_limit() -> void:
 	var reached := 1
 	for i in 6:
 		await physics_frames(2)
-		var ev := bs.evaluate("floor", _aim(last, last.global_position + Vector3(1.4, 0, 0)), player.global_position, 0.0)
+		var ev := bs.placer.evaluate("floor", _aim(last, last.global_position + Vector3(1.4, 0, 0)), player.global_position, 0.0)
 		if not ev["ok"]:
 			assert_eq(ev["reason"], "안정도가 너무 낮습니다")
 			break
@@ -237,19 +237,19 @@ func test_foundation_on_uneven_ground() -> void:
 	arena.add_child(step)
 	await physics_frames(2)
 	# 절반은 1.5m 단 위, 절반은 바닥
-	var ev := bs.evaluate("foundation", _aim(ground, Vector3(1.5, 0, 0)), player.global_position, 0.0)
+	var ev := bs.placer.evaluate("foundation", _aim(ground, Vector3(1.5, 0, 0)), player.global_position, 0.0)
 	assert_true(ev["ok"], ev["reason"])
 	assert_almost((ev["xform"] as Transform3D).origin.y, 1.6, 0.01, "높은 쪽 + 0.1")
 	assert_almost(ev["depth"], 2.1, 0.01, "낮은 쪽까지 내려감")
 	var tall := TestHelpers.make_box_body(Vector3(3, 5, 6), Vector3(-7.5, 2.5, 0))
 	arena.add_child(tall)
 	await physics_frames(2)
-	var ev2 := bs.evaluate("foundation", _aim(ground, Vector3(-9.0, 0, 0)), player.global_position, 0.0)
+	var ev2 := bs.placer.evaluate("foundation", _aim(ground, Vector3(-9.0, 0, 0)), player.global_position, 0.0)
 	assert_false(ev2["ok"], "4m 넘게 매달리면 불가")
 
 
 func test_cannot_build_on_player() -> void:
-	var ev := bs.evaluate("foundation", _aim(ground, player.global_position - Vector3(0, 0.3, 0)), player.global_position + Vector3(0, 0, 3), 0.0)
+	var ev := bs.placer.evaluate("foundation", _aim(ground, player.global_position - Vector3(0, 0.3, 0)), player.global_position + Vector3(0, 0, 3), 0.0)
 	assert_false(ev["ok"])
 	assert_eq(ev["reason"], "다른 물체와 겹칩니다")
 

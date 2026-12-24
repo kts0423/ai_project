@@ -882,7 +882,7 @@ func _do(e: Array) -> void:
 	if hit.is_empty():
 		print("바닥 없음 ", e)
 		return
-	var ev := bs.evaluate(type, hit, at + base.basis * Vector3(0, 1.6, 2.0), base.basis.get_euler().y + deg_to_rad(e[2]))
+	var ev := bs.placer.evaluate(type, hit, at + base.basis * Vector3(0, 1.6, 2.0), base.basis.get_euler().y + deg_to_rad(e[2]))
 	if not ev["ok"]:
 		print("배치 실패 ", type, " ", ev["reason"])
 		return
@@ -915,7 +915,7 @@ func _saddle() -> void:
 	var sys: AnimalSystem = world.get_node("Animals")
 	var h := sys.spawn("horse", sys.ground_at(at) + Vector3.UP * 0.1, 0, 7, "horse_a")
 	h.ride.saddled = true
-	h.refresh_model()
+	h.figure.refresh_model()
 	h.rotation.y = atan2(at.x, at.z)
 	h.ride.mount(player)
 	player.rotation.y = h.rotation.y

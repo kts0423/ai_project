@@ -118,7 +118,7 @@ func _update_detail(here: Vector3) -> void:
 		var hairy: bool = a.cfg.get("fur", false) and d < FUR_DISTANCE and fur < FUR_BUDGET
 		if hairy:
 			fur += 1
-		a.set_detail(i < SHADOW_BUDGET and d < SHADOW_DISTANCE, str(Settings.get_value("quality")) if hairy else "")
+		a.figure.set_detail(i < SHADOW_BUDGET and d < SHADOW_DISTANCE, str(Settings.get_value("quality")) if hairy else "")
 
 
 # ---------------------------------------------------------------- 무리 세우기

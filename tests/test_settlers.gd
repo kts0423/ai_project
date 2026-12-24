@@ -472,9 +472,9 @@ func test_body_opens_and_closes_a_door() -> void:
 	s.body.global_position = Vector3(0, 0.1, 7)
 	s.clear_steps()
 	s.steps = [{"at": Vector3(0, 0, -2), "reach": 0.8, "act": "idle", "sec": 5.0, "do": ""}]
-	s.body._walk_to(s.steps[0]["at"], 1.55)
+	s.body.route.walk_to(s.steps[0]["at"], 1.55)
 	s.body._door = door  # 시험장 바닥은 문에서 끊기지 않으므로 고르는 일은 건너뜀
-	s.body._door_left = 20.0
+	s.body.route.door_left = 20.0
 	assert_true((await _until(func() -> bool: return door.is_open, 8.0)) >= 0.0, "문을 엶")
 	assert_true((await _until(func() -> bool: return not door.is_open and s.body.global_position.z < 3.0, 12.0)) >= 0.0, "지나간 뒤 닫음")
 
@@ -558,7 +558,7 @@ func test_worker_fights_one_but_runs_from_many() -> void:
 	for i in 3:
 		spawner.spawn("walker", Vector3(-2 + i * 2, 0.1, 19)).go_investigate(a.pos)
 	assert_true((await _until(func() -> bool: return a.hiding, 6.0)) >= 0.0, "여럿이면 달아남: %s" % sys.status_text(a))
-	assert_true((await _until(func() -> bool: return a.body.is_near(sys.bed_step(a)), 12.0)) >= 0.0, "침대 곁까지")
+	assert_true((await _until(func() -> bool: return a.body.route.is_near(sys.bed_step(a)), 12.0)) >= 0.0, "침대 곁까지")
 	assert_false(a.is_down())
 
 
@@ -593,15 +593,15 @@ func test_path_to_a_rock_is_not_cut() -> void:
 	var s := _settler("gather")
 	await physics_frames(20)
 	var b := s.body
-	b._goal = Vector3(10, 0, 0)
-	b._reach = 1.9
+	b.route.goal = Vector3(10, 0, 0)
+	b.route._reach = 1.9
 	b.nav.path = PackedVector3Array([Vector3.ZERO, Vector3(8.5, 0.5, 0)])
 	b.nav._reaches_target = false
 	b.nav.queued = false
 	b.nav.in_flight = false
-	assert_false(b._is_cut(), "손이 닿는 데서 끝난 길")
-	b._reach = 0.7
-	assert_true(b._is_cut(), "못 미친 길")
+	assert_false(b.route.is_cut(), "손이 닿는 데서 끝난 길")
+	b.route._reach = 0.7
+	assert_true(b.route.is_cut(), "못 미친 길")
 	b.nav.index = 0
 	assert_almost(b.nav.remaining(Vector3.ZERO), 8.51, 0.05)
 
@@ -620,7 +620,7 @@ func test_climbs_spiral_stairs_and_ladder() -> void:
 	for type: String in ["stairs_spiral", "ladder_hatch", "stairs_u"]:
 		var top := 3.0 if type == "ladder_hatch" else 0.0
 		var p := _put(type, Vector3(0, top, 14))
-		var way := SettlerBody.climb_ways(p)[0]
+		var way := SettlerRoute.climb_ways(p)[0]
 		for i in 4:  # 나가는 쪽 바닥
 			_put("floor", Vector3(0, 3, 14) + Vector3(0, 0, 3).rotated(Vector3.UP, i * PI * 0.5))
 		await physics_frames(4)
@@ -767,11 +767,11 @@ func test_an_open_door_leaf_does_not_trap_people() -> void:
 	s.clear_steps()
 	s.steps = [{"at": Vector3(leaf.x + 3.0, 0, leaf.z), "reach": 0.8, "act": "idle", "sec": 5.0, "do": ""}]
 	b.global_position = Vector3(leaf.x - 1.0, 0.1, leaf.z)
-	b._walk_to(s.steps[0]["at"], 1.5)
-	assert_true((await _until(func() -> bool: return b._slipped.has(door), 5.0)) >= 0.0, "문짝에 끼면 비켜 준 것으로 봄")
+	b.route.walk_to(s.steps[0]["at"], 1.5)
+	assert_true((await _until(func() -> bool: return b.route.slipped.has(door), 5.0)) >= 0.0, "문짝에 끼면 비켜 준 것으로 봄")
 	door.set_open(false)
-	b._mind_doors()
-	assert_true(b._slipped.is_empty() and not b.get_collision_exceptions().has(door), "닫히면 다시 막힘")
+	b.route.mind_doors()
+	assert_true(b.route.slipped.is_empty() and not b.get_collision_exceptions().has(door), "닫히면 다시 막힘")
 
 
 ## 침대 곁에 설 곳이 없으면 매 프레임 다시 찾지 않고 1초 뒤에, 둘레가 바뀌면 바로 다시 찾는다(v0.75).

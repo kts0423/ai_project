@@ -233,12 +233,12 @@ func test_reaction_and_spread_are_fair() -> void:
 	_stop_healing()
 	assert_gt(first, 0.9, "보이고 첫 발까지 시간이 있음 %.2f초" % first)
 	s.tracked_for = 0.0
-	var fresh := s.spread_deg(player)
+	var fresh := s.rifle.spread_deg(player)
 	s.tracked_for = 5.0
-	var settled := s.spread_deg(player)
+	var settled := s.rifle.spread_deg(player)
 	assert_gt(fresh, settled * 2.0, "막 겨누면 크게 빗나감")
 	player.velocity = Vector3(5, 0, 0)
-	assert_gt(s.spread_deg(player), settled * 1.4, "움직이면 잘 안 맞음")
+	assert_gt(s.rifle.spread_deg(player), settled * 1.4, "움직이면 잘 안 맞음")
 
 
 func test_never_shoots_through_a_friend() -> void:
@@ -246,10 +246,10 @@ func test_never_shoots_through_a_friend() -> void:
 	var a := _sci("guard", Vector3(0, 0.1, 0), Vector3(0, 0, 20))
 	var b := _sci("heavy", Vector3(0, 0.1, 4), Vector3(0, 0, 20))
 	await physics_frames(3)
-	assert_false(a.shoot(player.global_position + Vector3.UP, 0.0), "동료 뒤에서는 안 쏨")
+	assert_false(a.rifle.shoot(player.global_position + Vector3.UP, 0.0), "동료 뒤에서는 안 쏨")
 	assert_eq(a.shots, 0)
 	assert_eq(b.health, b.max_health)
-	assert_true(b.shoot(player.global_position + Vector3.UP, 0.0, player), "앞이 트이면 쏨")
+	assert_true(b.rifle.shoot(player.global_position + Vector3.UP, 0.0, player), "앞이 트이면 쏨")
 	assert_lt(player.stats.health, 100.0, "맞으면 다침")
 
 
@@ -319,7 +319,7 @@ func test_marksman_glints_before_shot_and_stays_on_tower() -> void:
 	var before := -1.0
 	for i in 60 * 14:
 		await get_tree().physics_frame
-		glint = glint + 1.0 / 60.0 if s.is_glinting() else glint
+		glint = glint + 1.0 / 60.0 if s.figure.is_glinting() else glint
 		if s.shots > 0:
 			before = glint
 			break

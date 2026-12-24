@@ -416,7 +416,7 @@ func test_structure_attack_notice_throttled() -> void:
 	arena.add_child(bs)
 	await physics_frames(3)
 	var ground: Object = arena.get_child(0).get_child(0)
-	var ev := bs.evaluate("foundation", {"collider": ground, "position": Vector3(0, 0, -5), "normal": Vector3.UP}, Vector3(0, 0.3, 3), 0.0)
+	var ev := bs.placer.evaluate("foundation", {"collider": ground, "position": Vector3(0, 0, -5), "normal": Vector3.UP}, Vector3(0, 0.3, 3), 0.0)
 	assert_true(ev["ok"], str(ev.get("reason", "")))
 	if not ev["ok"]:
 		return
@@ -435,21 +435,21 @@ func test_zombies_share_material_and_restore_glow() -> void:
 	var a := spawner.spawn("walker", Vector3(0, 0.05, -30), 61)
 	var b := spawner.spawn("walker", Vector3(3, 0.05, -30), 62)
 	var c := spawner.spawn("runner", Vector3(6, 0.05, -30), 63)
-	assert_true(a.current_material() == b.current_material(), "같은 종류는 재질 공유")
-	assert_false(a.current_material() == c.current_material(), "다른 색은 다른 재질")
-	var plain := a.current_material()
+	assert_true(a.figure.current_material() == b.figure.current_material(), "같은 종류는 재질 공유")
+	assert_false(a.figure.current_material() == c.figure.current_material(), "다른 색은 다른 재질")
+	var plain := a.figure.current_material()
 	a.take_damage(1.0)
-	assert_false(a.current_material() == plain, "맞으면 잠깐 빛남")
-	assert_true(b.current_material() == plain, "다른 좀비는 그대로")
+	assert_false(a.figure.current_material() == plain, "맞으면 잠깐 빛남")
+	assert_true(b.figure.current_material() == plain, "다른 좀비는 그대로")
 	await physics_frames(20)
-	assert_true(a.current_material() == plain, "원래 재질로 돌아옴")
+	assert_true(a.figure.current_material() == plain, "원래 재질로 돌아옴")
 	var bl := spawner.spawn("bloater", Vector3(9, 0.05, -30), 64)
 	bl._light_fuse()
-	var fuse_mat := bl.current_material()
+	var fuse_mat := bl.figure.current_material()
 	assert_true(fuse_mat.emission_enabled, "심지 불빛")
 	bl.take_damage(1.0)
 	await physics_frames(12)
-	assert_true(bl.exploded or bl.current_material() == fuse_mat, "맞은 뒤에도 심지 불빛 유지")
+	assert_true(bl.exploded or bl.figure.current_material() == fuse_mat, "맞은 뒤에도 심지 불빛 유지")
 
 
 func test_waking_up_in_a_raid_is_not_a_death_loop() -> void:

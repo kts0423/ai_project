@@ -164,7 +164,7 @@ func _begin(kind: String, target: Vector3, windup: float, tracks_player: bool) -
 	cast_left = windup
 	_tracks_player = tracks_player
 	zombie.attack_anim = 1.0
-	zombie.refresh_look()
+	zombie.figure.refresh_look()
 	Sfx.play(str((ranged if kind == "ranged" else slam).get("windup_sound", "zombie_attack")), zombie.global_position + Vector3.UP * CAST_HEIGHT)
 
 
@@ -188,7 +188,7 @@ func tick(delta: float, p: Node3D) -> bool:
 	if cast_left <= 0.0:
 		var kind := cast
 		cancel()
-		zombie.refresh_look()
+		zombie.figure.refresh_look()
 		if kind == "ranged":
 			_throw()
 		else:
@@ -261,7 +261,7 @@ func absorb(amount: float, source: Node3D, pierce: float) -> float:
 	armor -= blocked
 	if armor <= 0.0:
 		armor = 0.0
-		zombie.show_armor(false)
+		zombie.figure.show_armor(false)
 		var at := zombie.global_position + Vector3.UP * 1.1
 		Sfx.play("armor_break", at)
 		Fx.burst("chips_metal", at)
@@ -283,7 +283,7 @@ func on_hurt() -> void:
 		return
 	enraged = true
 	zombie.scream_anim = 1.0
-	zombie.refresh_look()
+	zombie.figure.refresh_look()
 	EventBus.zombie_screamed.emit(zombie.global_position, int(enrage.get("calls", 0)), zombie)
 
 
@@ -299,6 +299,6 @@ func save_into(d: Dictionary) -> void:
 func load_from(d: Dictionary) -> void:
 	if not armor_cfg.is_empty():
 		armor = clampf(float(d.get("armor", armor)), 0.0, armor)
-		zombie.show_armor(armor > 0.0)
+		zombie.figure.show_armor(armor > 0.0)
 	enraged = bool(d.get("enraged", false)) and not enrage.is_empty()
-	zombie.refresh_look()
+	zombie.figure.refresh_look()

@@ -273,7 +273,7 @@ func _do_step(p: Array) -> void:
 				var a := TAU * k / 8.0
 				var at := home + Vector3(cos(a), 0, sin(a)) * 2.6
 				at.y = cm.gen.height(at.x, at.z)
-				var ev := bs.evaluate(p[1], {"collider": cm.chunk_at(at), "position": at, "normal": Vector3.UP}, player.global_position, 0.0)
+				var ev := bs.placer.evaluate(p[1], {"collider": cm.chunk_at(at), "position": at, "normal": Vector3.UP}, player.global_position, 0.0)
 				if ev["ok"]:
 					for item: String in c:
 						player.inventory.remove_item(item, int(c[item]))

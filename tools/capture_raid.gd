@@ -75,7 +75,7 @@ func _ready() -> void:
 	await _frames(3)
 	var wall: StructurePiece = null
 	if f != null:
-		var ev := bs.evaluate("wall", {"collider": f, "position": f.global_position + Vector3(0, 0.1, -1.3), "normal": Vector3.UP}, f.global_position + Vector3(0, 0.3, 6), 0.0)
+		var ev := bs.placer.evaluate("wall", {"collider": f, "position": f.global_position + Vector3(0, 0.1, -1.3), "normal": Vector3.UP}, f.global_position + Vector3(0, 0.3, 6), 0.0)
 		if ev["ok"]:
 			wall = bs.place("wall", ev["xform"], ev["depth"])
 	player.global_position = Vector3(-32, 0.4, 4.0)
@@ -156,7 +156,7 @@ func _wait_nav() -> void:
 func _put(type: String, pos: Vector3) -> StructurePiece:
 	var q := PhysicsRayQueryParameters3D.create(Vector3(pos.x, 60, pos.z), Vector3(pos.x, -60, pos.z), 1)
 	var hit := world.get_world_3d().direct_space_state.intersect_ray(q)
-	var ev := bs.evaluate(type, hit, pos + Vector3(0, 0, -6), 0.0)
+	var ev := bs.placer.evaluate(type, hit, pos + Vector3(0, 0, -6), 0.0)
 	if not ev["ok"]:
 		push_warning("%s 실패: %s" % [type, ev["reason"]])
 		return null

@@ -235,7 +235,7 @@ func _horse_over(i: int, a: float, b: float) -> bool:
 	AnimalSystem.allowed = true
 	var h := sys.spawn("horse", player.global_position, 0, 7)
 	h.ride.saddled = true
-	h.refresh_model()
+	h.figure.refresh_model()
 	await _frame()
 	h.ride.mount(player)
 	var done := false

@@ -409,7 +409,7 @@ func skip(dt: float) -> void:
 func end_skip() -> void:
 	for s in people:
 		if s.body != null:
-			s.body.snap_to(s.pos)
+			s.body.route.snap_to(s.pos)
 
 
 func _measure_comfort() -> void:
@@ -455,7 +455,7 @@ func _do_step(s: Settler, dt: float) -> void:
 	var st := s.step()
 	if not s.working:
 		if s.body != null and not _skipping:
-			if not s.body.has_reached(st):
+			if not s.body.route.has_reached(st):
 				return
 		else:
 			var speed := float(SettlerDB.cfg()["walk_speed"])
@@ -555,7 +555,7 @@ func _update_bodies() -> void:
 			b.setup(self, s)
 			add_child(b)
 			s.body = b
-			b.snap_to(s.pos)
+			b.route.snap_to(s.pos)
 		elif s.body != null and (d > see + HOLD or not _land_ready(s.pos)):
 			_drop_body(s)
 

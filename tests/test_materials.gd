@@ -19,7 +19,7 @@ func before_each() -> void:
 
 
 func _place(type: String, aim: Dictionary) -> StructurePiece:
-	var ev := bs.evaluate(type, aim, player.global_position, player.rotation.y, 0)
+	var ev := bs.placer.evaluate(type, aim, player.global_position, player.rotation.y, 0)
 	if not ev["ok"]:
 		_fail("%s 배치 실패: %s" % [type, ev["reason"]])
 		return null

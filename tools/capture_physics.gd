@@ -129,7 +129,7 @@ func _shot_ragdoll() -> void:
 		var z: Zombie = load("res://game/zombies/zombie.tscn").instantiate()
 		add_child(z)
 		z.activate(types[i] if not ZombieDB.get_type(types[i]).is_empty() else "walker", Vector3(-3.6 + i * 1.45, 0.02, -0.5), 11 + i)
-		z.set_shadow(true)
+		z.figure.set_shadow(true)
 		list.append(z)
 	await _wait(20)
 	await _snap("ragdoll_0")

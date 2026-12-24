@@ -41,7 +41,7 @@ func _aim(collider: Object, pos: Vector3) -> Dictionary:
 
 ## 시험 준비용 배치(기술·재료 확인 없이).
 func _machine(type: String, pos: Vector3) -> StructurePiece:
-	var ev := bs.evaluate(type, _aim(ground, pos), Vector3(0, 0.3, 12), 0.0)
+	var ev := bs.placer.evaluate(type, _aim(ground, pos), Vector3(0, 0.3, 12), 0.0)
 	if not ev["ok"]:
 		_fail("%s 배치 실패: %s" % [type, ev["reason"]])
 		return null
@@ -264,7 +264,7 @@ func test_looks_follow_state() -> void:
 	mc.outputs["rain_water"] = 5
 	await physics_frames(int(FactorySystem.FARM_LOOK_SEC * 60.0) + 3)
 	assert_eq(fs.crops.shown(gar.piece_id), {"potato_grown": 6}, "반쯤 자란 감자 여섯 포기")
-	assert_eq((gar.garden_soil.material_override as StandardMaterial3D).albedo_color, StructurePiece.SOIL_WET, "젖은 흙")
+	assert_eq((gar.garden_soil.material_override as StandardMaterial3D).albedo_color, PieceFittings.SOIL_WET, "젖은 흙")
 	assert_almost(col.collector_gauge.scale.y, 0.5, 0.01, "통 절반")
 	assert_true(col.collector_gauge.visible)
 	mg.progress = 700.0
@@ -272,7 +272,7 @@ func test_looks_follow_state() -> void:
 	mg.outputs["potato"] = 4
 	await physics_frames(int(FactorySystem.FARM_LOOK_SEC * 60.0) + 3)
 	assert_eq(fs.crops.shown(gar.piece_id), {"potato_ripe": 6, "potato_tuber": 4}, "다 자란 포기와 거둔 감자")
-	assert_eq((gar.garden_soil.material_override as StandardMaterial3D).albedo_color, StructurePiece.SOIL_DRY, "마른 흙")
+	assert_eq((gar.garden_soil.material_override as StandardMaterial3D).albedo_color, PieceFittings.SOIL_DRY, "마른 흙")
 	assert_eq(FactoryLooks.lamp_color("growing"), FactoryLooks.lamp_color("working"), "자라는 중 = 초록 등")
 	assert_eq(FactoryLooks.lamp_color("collecting"), FactoryLooks.lamp_color("working"), "모으는 중 = 초록 등")
 	assert_true(FactoryLooks.lamp_color("thirsty") != FactoryLooks.lamp_color("working"), "물 부족은 초록 아님")

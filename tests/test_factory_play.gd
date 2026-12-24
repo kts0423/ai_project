@@ -29,7 +29,7 @@ func _aim(collider: Object, pos: Vector3) -> Dictionary:
 
 
 func _eval(type: String, aim: Dictionary, viewer := Vector3(0, 0.3, 12)) -> Dictionary:
-	return bs.evaluate(type, aim, viewer, 0.0)
+	return bs.placer.evaluate(type, aim, viewer, 0.0)
 
 
 func _place(type: String, aim: Dictionary, viewer := Vector3(0, 0.3, 12)) -> StructurePiece:

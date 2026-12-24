@@ -157,7 +157,7 @@ func _aim(collider: Object, pos: Vector3) -> Dictionary:
 
 
 func _machine(type: String, pos: Vector3) -> StructurePiece:
-	var ev := bs.evaluate(type, _aim(ground, pos), Vector3(0, 0.3, 12), 0.0)
+	var ev := bs.placer.evaluate(type, _aim(ground, pos), Vector3(0, 0.3, 12), 0.0)
 	if not ev["ok"]:
 		_fail("%s 배치 실패: %s" % [type, ev["reason"]])
 		return null

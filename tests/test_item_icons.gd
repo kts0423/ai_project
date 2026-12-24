@@ -118,7 +118,7 @@ func test_crafting_and_machine_lists_show_icons() -> void:
 		var out: String = CraftingDB.get_recipe(rid)["outputs"].keys()[0]
 		assert_eq(cl.get_item_icon(i), ItemDB.get_icon(out), "제작 목록 아이콘 = 만들어지는 아이템 " + rid)
 	hud.set_crafting_open(false)
-	var ev := bs.evaluate("campfire", {"collider": ground, "position": Vector3(-2, 0, 9), "normal": Vector3.UP}, Vector3(0, 0.3, 12), 0.0)
+	var ev := bs.placer.evaluate("campfire", {"collider": ground, "position": Vector3(-2, 0, 9), "normal": Vector3.UP}, Vector3(0, 0.3, 12), 0.0)
 	assert_true(ev["ok"], str(ev.get("reason", "")))
 	var piece: StructurePiece = bs.place("campfire", ev["xform"], ev["depth"], "", 0, ev["grounded"])
 	await physics_frames(2)

@@ -105,7 +105,7 @@ func _shot(file: String, from := Vector3.INF, to := Vector3.ZERO) -> void:
 
 func _put(type: String, aim: Dictionary, viewer: Vector3, yaw: float, tier := "") -> StructurePiece:
 	await _frames(2)
-	var ev := bs.evaluate(type, aim, viewer, yaw)
+	var ev := bs.placer.evaluate(type, aim, viewer, yaw)
 	if not ev["ok"]:
 		fails += 1
 		print("[못 놓음] %s@%s: %s %s" % [type, ev["xform"], ev["reason"], _blockers(type, ev["xform"])])
@@ -186,7 +186,7 @@ func _garage() -> void:
 	var front := o + Vector3(0, 0, 1.5)
 	for x in 2:
 		await _frames(1)
-		var ev := bs.evaluate("ramp", _on(deck[Vector2i(x, 0)], Vector3(0, 0, 1.45)), eye, 0.0)
+		var ev := bs.placer.evaluate("ramp", _on(deck[Vector2i(x, 0)], Vector3(0, 0, 1.45)), eye, 0.0)
 		print("[경사로] ", ev["xform"], ev["ok"], " ", ev["reason"], _blockers("ramp", ev["xform"]))
 		if ev["ok"]:
 			bs.place("ramp", ev["xform"], ev["depth"])

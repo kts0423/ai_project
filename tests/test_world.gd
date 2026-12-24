@@ -256,7 +256,7 @@ func test_hud_machine_panel() -> void:
 	var at := player.global_position + Vector3(0, 0, -2.6)
 	var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 5, at + Vector3.DOWN * 5, 1)
 	var hit := world.get_world_3d().direct_space_state.intersect_ray(q)
-	var ev := bs.evaluate("generator", hit, player.global_position, 0.0)
+	var ev := bs.placer.evaluate("generator", hit, player.global_position, 0.0)
 	assert_true(ev["ok"], "발전기 배치: %s" % ev.get("reason", ""))
 	if not ev["ok"]:
 		return

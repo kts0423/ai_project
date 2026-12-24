@@ -428,8 +428,8 @@ func test_no_building_at_station() -> void:
 	_start()
 	await _go(_at(0.0, 6.0, 0.3))
 	var bs: BuildingSystem = world.get_node("BuildingSystem")
-	assert_true(bs._in_facility(_at(0.0, 0.0)))
-	assert_false(bs._in_facility(_at(0.0, 9.0)))
+	assert_true(bs.placer.in_facility(_at(0.0, 0.0)))
+	assert_false(bs.placer.in_facility(_at(0.0, 9.0)))
 	assert_eq(cm.gen.area_name(_at(0, 0).x, _at(0, 0).z), MetroMap.station_name(s))
 
 

@@ -398,7 +398,7 @@ func refresh_sign(id: int) -> void:
 	var m := sim.get_machine(id)
 	var piece := machine_piece(id)
 	if piece != null and StorageNet.is_store(m):
-		piece.set_sign("" if m.keeps.is_empty() else ItemGroups.names_text(m.keeps))
+		piece.fittings.set_sign("" if m.keeps.is_empty() else ItemGroups.names_text(m.keeps))
 
 
 func _notification(what: int) -> void:

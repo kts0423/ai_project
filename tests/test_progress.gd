@@ -43,7 +43,7 @@ func _aim(collider: Object, pos: Vector3) -> Dictionary:
 
 ## 시험 준비용 배치(기술·재료 확인 없이).
 func _machine(type: String, pos: Vector3) -> StructurePiece:
-	var ev := bs.evaluate(type, _aim(ground, pos), Vector3(0, 0.3, 12), 0.0)
+	var ev := bs.placer.evaluate(type, _aim(ground, pos), Vector3(0, 0.3, 12), 0.0)
 	if not ev["ok"]:
 		_fail("%s 배치 실패: %s" % [type, ev["reason"]])
 		return null
@@ -270,11 +270,11 @@ func test_campfire_burns_cooks_and_warms() -> void:
 	assert_eq(GameCommands.machines.request_machine_insert(player, fire, "berries"), 5)
 	await physics_frames(30)
 	assert_eq(m.status, "no_fuel", "연료 없으면 조리 안 함")
-	assert_false(fire.is_fire_on())
+	assert_false(fire.fittings.is_fire_on())
 	assert_eq(GameCommands.machines.request_machine_insert(player, fire, "wood", 1), 1)
 	await physics_frames(10)
 	assert_true(fs.sim.is_burning(m), "불 붙음")
-	assert_true(fire.is_fire_on(), "불 모양 켜짐")
+	assert_true(fire.fittings.is_fire_on(), "불 모양 켜짐")
 	assert_gt(fs.warmth_at(fire.global_position + Vector3(1, 0, 0)), 17.0, "가까우면 최대 온기")
 	var mid := fs.warmth_at(fire.global_position + Vector3(4, 0, 0))
 	assert_true(mid > 0.0 and mid < 18.0, "멀수록 약함 %s" % mid)
@@ -288,7 +288,7 @@ func test_campfire_burns_cooks_and_warms() -> void:
 	# 나무 1개 = 40초. 다 타면 꺼진다
 	await physics_frames(int(33 * 60))
 	assert_false(fs.sim.is_burning(m), "연료 다 탐")
-	assert_false(fire.is_fire_on(), "불 꺼짐")
+	assert_false(fire.fittings.is_fire_on(), "불 꺼짐")
 	assert_eq(m.status, "no_fuel")
 	assert_eq(player.senses.warmth(), 0.0)
 
@@ -303,7 +303,7 @@ func test_campfire_off_switch_stops_fire() -> void:
 	assert_true(GameCommands.machines.request_machine_toggle(player, fire))
 	await physics_frames(5)
 	assert_false(fs.sim.is_burning(m), "끄면 불 꺼짐")
-	assert_false(fire.is_fire_on())
+	assert_false(fire.fittings.is_fire_on())
 	var left := m.fuel_left
 	await physics_frames(60)
 	assert_eq(m.fuel_left, left, "꺼진 동안 연료 안 탐")

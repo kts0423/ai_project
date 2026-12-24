@@ -642,7 +642,7 @@ func _physics_process(_delta: float) -> void:
 	if type.is_empty():
 		_ghost.visible = false
 		return
-	last_eval = bs.evaluate(type, aim, p.global_position, p.rotation.y, rot_steps)
+	last_eval = bs.placer.evaluate(type, aim, p.global_position, p.rotation.y, rot_steps)
 	var need := lock_reason(type)
 	if not need.is_empty():
 		last_eval["ok"] = false

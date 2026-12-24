@@ -126,7 +126,7 @@ func _live(sec: float) -> void:
 func _ride(sec: float) -> void:
 	var h := sys.spawn("horse", sys.ground_at(player.global_position + Vector3(2, 0, 0)) + Vector3.UP * 0.1, 0, 7)
 	h.ride.saddled = true
-	h.refresh_model()
+	h.figure.refresh_model()
 	for i in 10:
 		await get_tree().physics_frame
 	print("mounted ", h.ride.mount(player))
@@ -169,7 +169,7 @@ func _shot(n: String) -> void:
 		(world.get_node("HUD") as CanvasLayer).visible = true
 		var h := sys.spawn("horse", sys.ground_at(here) + Vector3.UP * 0.1, 0, 7, "horse_a")
 		h.ride.saddled = true
-		h.refresh_model()
+		h.figure.refresh_model()
 		h.rotation.y = 0.0
 		h.ride.mount(player)
 		player.move_input = Vector2(0, 1)
@@ -185,7 +185,7 @@ func _shot(n: String) -> void:
 		a._rest_left = 1000.0
 		a._eating = e[0] in ["horse", "chicken"] and int(e[2] * 10.0) % 2 == 0
 		if n == "wolf" and e[2] < 6.0:
-			a._start_oneshot("call")
+			a.figure.start_oneshot("call")
 	for i in 40:
 		await get_tree().physics_frame
 	sys._update_detail(player.global_position)

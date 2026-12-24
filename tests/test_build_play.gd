@@ -21,7 +21,7 @@ func _aim(collider: Object, pos: Vector3) -> Dictionary:
 
 
 func _place(type: String, aim: Dictionary, viewer := Vector3(0, 0.3, 8)) -> StructurePiece:
-	var ev := bs.evaluate(type, aim, viewer, 0.0)
+	var ev := bs.placer.evaluate(type, aim, viewer, 0.0)
 	if not ev["ok"]:
 		_fail("%s 배치 실패: %s" % [type, ev["reason"]])
 		return null
@@ -266,5 +266,5 @@ func test_no_foundation_on_rock_top() -> void:
 			rock = r
 			break
 	# 바위 위를 겨눠도 땅 높이로 판정되고, 바위와 겹치므로 거부
-	var ev := tbs.evaluate("foundation", {"collider": rock, "position": rock.global_position + Vector3(0, 0.8, 0), "normal": Vector3.UP}, rock.global_position + Vector3(0, 0, 6), 0.0)
+	var ev := tbs.placer.evaluate("foundation", {"collider": rock, "position": rock.global_position + Vector3(0, 0.8, 0), "normal": Vector3.UP}, rock.global_position + Vector3(0, 0, 6), 0.0)
 	assert_false(ev["ok"], "바위와 겹치면 불가")

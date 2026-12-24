@@ -16,7 +16,7 @@ func request_horse(player: Node, horse: Animal) -> bool:
 	horse.ride.saddled = true
 	horse.ride.owned = true
 	horse.home = horse.global_position
-	horse.refresh_model()
+	horse.figure.refresh_model()
 	Sfx.play_ui("gear_cloth")
 	EventBus.notification.emit(L.t("안장을 얹었습니다. 이제 탈 수 있습니다"))
 	return true

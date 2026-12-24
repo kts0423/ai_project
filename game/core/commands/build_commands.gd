@@ -23,7 +23,7 @@ func request_place(player: Node, type: String, aim: Dictionary, rot_steps := 0) 
 	if not _place_tech_ok(player, type):
 		out["reason"] = L.t("연구 필요")
 		return out
-	var ev := bs.evaluate(type, aim, player.global_position, player.rotation.y, rot_steps)
+	var ev := bs.placer.evaluate(type, aim, player.global_position, player.rotation.y, rot_steps)
 	if not ev["ok"]:
 		out["reason"] = ev["reason"]
 		EventBus.notification.emit(ev["reason"])

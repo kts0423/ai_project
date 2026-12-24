@@ -126,16 +126,16 @@ func test_groups_saved_with_sign() -> void:
 	var piece := fs.machine_piece(a.id)
 	assert_true(GameCommands.machines.request_store_group(player, piece, "food"))
 	assert_true(GameCommands.machines.request_store_group(player, piece, "medical"))
-	assert_eq(piece._sign.text, "음식, 의료")
+	assert_eq(piece.fittings.board.text, "음식, 의료")
 	assert_true(fs.panel.short_status(a.id).contains("음식"))
 	var st: Dictionary = JSON.parse_string(JSON.stringify(fs.save_state()))
 	GameCommands.machines.request_store_group(player, piece, "food")
 	GameCommands.machines.request_store_group(player, piece, "medical")
-	assert_true(piece._sign == null)
+	assert_true(piece.fittings.board == null)
 	assert_false(FactorySave.machine_state(fs.sim, a).has("keeps"), "안 정한 보관함의 저장은 예전 그대로")
 	fs.load_state(st)
 	assert_eq(fs.sim.get_machine(a.id).keeps, {"food": true, "medical": true})
-	assert_eq(fs.machine_piece(a.id)._sign.text, "음식, 의료")
+	assert_eq(fs.machine_piece(a.id).fittings.board.text, "음식, 의료")
 
 
 func test_sort_bag() -> void:

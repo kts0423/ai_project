@@ -40,8 +40,8 @@ static func _at(x: float, y: float, z: float, b := Basis.IDENTITY) -> Transform3
 
 static func _mat(c: Color, coat: String) -> Material:
 	match coat:
-		"glow": return StructurePiece._flat_mat(c, true)
-		"": return StructurePiece._flat_mat(c)
+		"glow": return PieceFittings._flat_mat(c, true)
+		"": return PieceFittings._flat_mat(c)
 	return SurfaceMaterials.coated(coat, c)
 
 
@@ -122,7 +122,7 @@ static func build(piece: StructurePiece, type: String, sz: Vector3) -> bool:
 	if piece.grounded and not type in ["tent", "outpost_flag"]:  # 경사진 땅에서 바닥 틈이 보이지 않게
 		_show(piece, type + "/foot", func(b: Batch) -> void: _box(b, Vector3(sz.x * 0.94, 0.7, sz.z * 0.94), _at(0, -0.34, 0), DARK))
 	if LAMPS.has(type):
-		piece.add_lamp(LAMPS[type])
+		piece.fittings.add_lamp(LAMPS[type])
 	return true
 
 

@@ -37,7 +37,7 @@ func _note(t: String) -> void:
 
 
 func _put(type: String, pos: Vector3, yaw := 0.0) -> FactorySim.Machine:
-	var ev := bs.evaluate(type, {"collider": ground, "position": pos, "normal": Vector3.UP}, pos + Vector3(0, 0.3, 4), yaw)
+	var ev := bs.placer.evaluate(type, {"collider": ground, "position": pos, "normal": Vector3.UP}, pos + Vector3(0, 0.3, 4), yaw)
 	assert_true(ev["ok"], type + ": " + str(ev["reason"]))
 	return fs.sim.get_machine(bs.place(type, ev["xform"], ev["depth"], "", 0, ev["grounded"]).piece_id)
 

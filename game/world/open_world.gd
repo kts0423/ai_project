@@ -101,7 +101,7 @@ func _selfcheck_art() -> String:
 	errs.append_array(SurfaceMaterials.validate())
 	var zombie_model := false
 	for z in get_tree().get_nodes_in_group("zombies"):  # 풀에 있는 좀비 포함
-		zombie_model = zombie_model or (z as Zombie).has_model()
+		zombie_model = zombie_model or (z as Zombie).figure.has_model()
 	var container_models := 0
 	for lc in get_tree().get_nodes_in_group("loot_containers"):
 		if not (lc as LootContainer)._model_meshes.is_empty():
@@ -222,7 +222,7 @@ func _selfcheck_animals() -> String:
 		return "FAIL(no AnimalSystem)"
 	for id: String in AnimalDB.types():
 		var a := sys.spawn(id, player.global_position + Vector3(0, 0.1, 8))
-		if a.current_action() == "" or not a.is_active():
+		if a.figure.current_action() == "" or not a.is_active():
 			errors.append("모델 %s" % id)
 		a.deactivate()
 	return "OK(%d types)" % AnimalDB.types().size() if errors.is_empty() else "FAIL(%s)" % ", ".join(errors)
@@ -567,13 +567,13 @@ func _selfcheck_build() -> String:
 		var hit := space.intersect_ray(q)
 		if hit.is_empty():
 			continue
-		var ev := bs.evaluate("foundation", hit, base, 0.0)
+		var ev := bs.placer.evaluate("foundation", hit, base, 0.0)
 		if not ev["ok"]:
 			last_reason = String(ev["reason"])
 			continue
 		var f := bs.place("foundation", ev["xform"], ev["depth"])
 		var aim := {"collider": f, "position": f.global_position + Vector3(0, 0.1, -1.3), "normal": Vector3.UP}
-		var ew := bs.evaluate("wall", aim, f.global_position + Vector3(0, 1.6, 8), 0.0)
+		var ew := bs.placer.evaluate("wall", aim, f.global_position + Vector3(0, 1.6, 8), 0.0)
 		if not ew["ok"]:
 			bs.clear_all()
 			return "FAIL(wall: %s)" % ew["reason"]
@@ -604,7 +604,7 @@ func _selfcheck_raid() -> String:
 	var n := rd.spawn_wave()
 	var hunters := rd.alive_raiders()
 	var boss := get_tree().get_first_node_in_group(Zombie.BOSS_GROUP) as Zombie
-	var boss_ok := boss != null and boss.has_model() and boss.hunting and boss.skills.enabled
+	var boss_ok := boss != null and boss.figure.has_model() and boss.hunting and boss.skills.enabled
 	var p := player.global_position + Vector3(0, 0, -30)
 	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p.x, 80, p.z), Vector3(p.x, -80, p.z), 1))
 	var bloater_ok := false
@@ -642,7 +642,7 @@ func _selfcheck_factory() -> String:
 			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p.x, 80, p.z), Vector3(p.x, -80, p.z), 1))
 			if hit.is_empty():
 				continue
-			var ev := bs.evaluate(type, hit, player.global_position, 0.0)
+			var ev := bs.placer.evaluate(type, hit, player.global_position, 0.0)
 			if ev["ok"]:
 				placed[type] = bs.place(type, ev["xform"], ev["depth"], "", 0, ev["grounded"])
 				break

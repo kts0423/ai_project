@@ -133,7 +133,7 @@ func _found(pos: Vector3) -> StructurePiece:
 
 
 func _place_free(type: String, pos: Vector3, yaw: float) -> StructurePiece:
-	var ev := bs.evaluate(type, _ray_down(pos.x, pos.z), pos + Vector3(0, 0, 5), yaw)
+	var ev := bs.placer.evaluate(type, _ray_down(pos.x, pos.z), pos + Vector3(0, 0, 5), yaw)
 	if not ev["ok"]:
 		push_warning("%s 실패: %s" % [type, ev["reason"]])
 		return null
@@ -146,7 +146,7 @@ func _snap(type: String, parent: StructurePiece, hit: Vector3, viewer := Vector3
 
 
 func _eval_place(type: String, aim: Dictionary, viewer: Vector3) -> StructurePiece:
-	var ev := bs.evaluate(type, aim, viewer, 0.0)
+	var ev := bs.placer.evaluate(type, aim, viewer, 0.0)
 	if not ev["ok"]:
 		push_warning("%s 실패: %s" % [type, ev["reason"]])
 		return null

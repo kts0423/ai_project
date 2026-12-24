@@ -70,24 +70,24 @@ func test_garage_frame_needs_two_foundations() -> void:
 	var a := bs.place("foundation", Transform3D(Basis(), Vector3(-1.5, 0.1, -1.5)), 1.0)
 	await physics_frames(2)
 	var aim := {"collider": a, "position": Vector3(-0.3, 0.1, -0.1), "normal": Vector3.UP}
-	var ev := bs.evaluate("garage_frame", aim, Vector3(0, 0, 6), 0.0)
+	var ev := bs.placer.evaluate("garage_frame", aim, Vector3(0, 0, 6), 0.0)
 	assert_false(ev["ok"], "토대 한 칸에는 못 세움")
 	assert_true(str(ev["reason"]).contains("두 칸"), str(ev["reason"]))
 	bs.place("foundation", Transform3D(Basis(), Vector3(1.5, 0.1, -1.5)), 1.0)
 	await physics_frames(2)
-	ev = bs.evaluate("garage_frame", aim, Vector3(0, 0, 6), 0.0)
+	ev = bs.placer.evaluate("garage_frame", aim, Vector3(0, 0, 6), 0.0)
 	assert_true(ev["ok"], str(ev["reason"]))
 	assert_lt((ev["xform"] as Transform3D).origin.distance_to(Vector3(0, 0.1, 0)), 0.01, "두 칸의 가운데")
 	var frame := bs.place("garage_frame", ev["xform"])
 	await physics_frames(2)
-	ev = bs.evaluate("wall", {"collider": a, "position": Vector3(-1.5, 0.1, -0.1), "normal": Vector3.UP}, Vector3(0, 0, 6), 0.0)
+	ev = bs.placer.evaluate("wall", {"collider": a, "position": Vector3(-1.5, 0.1, -0.1), "normal": Vector3.UP}, Vector3(0, 0, 6), 0.0)
 	assert_false(ev["ok"] and (ev["xform"] as Transform3D).origin.distance_to(Vector3(-1.5, 0.1, 0)) < 0.1, "문틀 자리에 벽을 겹쳐 세우지 못함")
-	ev = bs.evaluate("garage_door", {"collider": frame, "position": Vector3(0, 1.0, 0), "normal": Vector3.BACK}, Vector3(0, 0, 6), 0.0)
+	ev = bs.placer.evaluate("garage_door", {"collider": frame, "position": Vector3(0, 1.0, 0), "normal": Vector3.BACK}, Vector3(0, 0, 6), 0.0)
 	assert_true(ev["ok"], "문틀에 문: %s" % ev["reason"])
 	bs.place("wall", Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-3, 0.1, -1.5)))
 	bs.place("wall_half", Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-3, 3.1, -1.5)))
 	await physics_frames(2)
-	ev = bs.evaluate("floor", {"collider": frame, "position": Vector3(-1.5, 4.5, 0.1), "normal": Vector3.BACK}, Vector3(0, 0, 6), 0.0)
+	ev = bs.placer.evaluate("floor", {"collider": frame, "position": Vector3(-1.5, 4.5, 0.1), "normal": Vector3.BACK}, Vector3(0, 0, 6), 0.0)
 	assert_true(ev["ok"], "문틀 위에 지붕 바닥: %s" % ev["reason"])
 	assert_almost((ev["xform"] as Transform3D).origin.y, 4.6, 0.02, "벽과 반벽을 쌓은 높이와 맞음")
 
@@ -390,7 +390,7 @@ func test_pier_reaches_deep_water_and_boat_docks() -> void:
 		else:
 			aim = {"collider": last, "position": last.global_position + dir * 1.45, "normal": Vector3.UP}
 		await physics_frames(2)
-		var ev := bs.evaluate("pier", aim, Vector3(p.x, 0, p.y), yaw)
+		var ev := bs.placer.evaluate("pier", aim, Vector3(p.x, 0, p.y), yaw)
 		assert_true(ev["ok"], "%d번째 칸: %s" % [i + 1, ev["reason"]])
 		if not ev["ok"]:
 			return
@@ -399,7 +399,7 @@ func test_pier_reaches_deep_water_and_boat_docks() -> void:
 	assert_gt(g.water_depth(end.x, end.z), 1.2, "토대를 놓을 수 없는 깊이까지")
 	assert_almost(end.y - g.water_level(end.x, end.z), 0.6, 0.35, "수면 위 높이")
 	await physics_frames(2)
-	var on := bs.evaluate("service_bay", {"collider": last, "position": end, "normal": Vector3.UP}, end, yaw)
+	var on := bs.placer.evaluate("service_bay", {"collider": last, "position": end, "normal": Vector3.UP}, end, yaw)
 	assert_true(on["ok"], "선착장 위에 기계: %s" % on["reason"])
 	var side := Vector3(dir.z, 0, -dir.x)
 	var boat := sys.add_vehicle("boat_motor", Transform3D(Basis(Vector3.UP, atan2(dir.x, dir.z)), end + side * 2.75)) as Boat
@@ -501,7 +501,7 @@ func test_flag_scouts_names_and_saves() -> void:
 	assert_eq(camps.compass_marks(Vector2(here.x + 100.0, here.z)).size(), 1)
 	assert_eq(camps.compass_marks(Vector2(here.x, here.z)).size(), 0, "곁에서는 표시 안 함")
 	await physics_frames(2)
-	var ev := bs.evaluate("outpost_flag", {"collider": world, "position": here + Vector3(-4, 0, 0), "normal": Vector3.UP}, here, 0.0)
+	var ev := bs.placer.evaluate("outpost_flag", {"collider": world, "position": here + Vector3(-4, 0, 0), "normal": Vector3.UP}, here, 0.0)
 	assert_false(ev["ok"], "바로 옆에 또 세우지 못함")
 	assert_true(SaveSystem.save_game(SLOT) == OK)
 	var seen := places.known.duplicate()

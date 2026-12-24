@@ -77,10 +77,10 @@ func _ready() -> void:
 		_drive(walker, 1.0)
 		_drive(runner, 4.5)
 	await _shot("zq_03_actions")
-	print("ACTIONS ", TYPES.map(func(t: String) -> String: return t + "=" + zs[TYPES.find(t)].current_action()))
+	print("ACTIONS ", TYPES.map(func(t: String) -> String: return t + "=" + zs[TYPES.find(t)].figure.current_action()))
 	# 4) 죽음: 걷는 좀비·브루트 쓰러짐
 	zs[4].fuse_left = -1.0
-	zs[4].refresh_look()
+	zs[4].figure.refresh_look()
 	for z in [walker, runner]:
 		z.set_physics_process(true)
 		_freeze_idle(z)
@@ -140,7 +140,7 @@ func _drive(z: Zombie, speed: float) -> void:
 	z.global_position += Vector3(0, 0, speed / float(Engine.physics_ticks_per_second))
 	z.face(z.global_position + Vector3(0, 0, 1))
 	z._anim_dist = 5.0
-	z._animate(1.0 / float(Engine.physics_ticks_per_second), speed)
+	z.figure.animate(1.0 / float(Engine.physics_ticks_per_second), speed)
 
 
 func _h(x: float, z: float) -> float:

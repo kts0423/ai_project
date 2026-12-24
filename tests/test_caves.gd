@@ -172,9 +172,9 @@ func test_dark_cool_and_no_building_inside() -> void:
 	assert_almost(player.senses.local_temperature(), float(f["def"]["cave"]["temp_c"]), 0.01)
 	await physics_frames(10)
 	assert_almost(player.water.depth, 0.0, 0.001, "물에 잠기지 않음")
-	assert_true((world.get_node("BuildingSystem") as BuildingSystem)._in_facility(at), "안에는 못 지음")
+	assert_true((world.get_node("BuildingSystem") as BuildingSystem).placer.in_facility(at), "안에는 못 지음")
 	var top := Vector3(at.x, cm.gen.height(at.x, at.z), at.z)
-	assert_false((world.get_node("BuildingSystem") as BuildingSystem)._in_facility(top), "굴 위의 땅에는 지을 수 있음")
+	assert_false((world.get_node("BuildingSystem") as BuildingSystem).placer.in_facility(top), "굴 위의 땅에는 지을 수 있음")
 	assert_eq((world.get_node("ZombieSpawner") as ZombieSpawner).town_multiplier(), 0.0, "떠도는 좀비는 안 생김")
 
 

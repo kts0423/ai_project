@@ -326,11 +326,11 @@ func test_cannot_build_in_deep_water() -> void:
 	_player_at(Vector3(0, isl.sea, z))
 	var bs := BuildingSystem.new()
 	add_child(bs)
-	assert_true(bs._too_deep(Vector3(0, isl.sea - 1.8, z)), "깊은 바다")
-	assert_false(bs._too_deep(Vector3(0, 0, 0)), "마른 땅")
+	assert_true(bs.placer.too_deep(Vector3(0, isl.sea - 1.8, z)), "깊은 바다")
+	assert_false(bs.placer.too_deep(Vector3(0, 0, 0)), "마른 땅")
 	var br := _bridge()
 	var l := isl.roads.lines[br[0]]
-	assert_false(bs._too_deep(Vector3(l.pts[br[1]].x, l.h[br[1]] + 3.0, l.pts[br[1]].y)), "수면보다 높은 곳은 괜찮음")
+	assert_false(bs.placer.too_deep(Vector3(l.pts[br[1]].x, l.h[br[1]] + 3.0, l.pts[br[1]].y)), "수면보다 높은 곳은 괜찮음")
 
 
 # ---------------------------------------------------------------- 저장·시드·지도

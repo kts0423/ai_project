@@ -68,7 +68,7 @@ func _statue(type: String, pos: Vector3) -> Zombie:
 
 
 func _put(type: String, pos: Vector3) -> FactorySim.Machine:
-	var ev := bs.evaluate(type, {"collider": ground, "position": pos, "normal": Vector3.UP}, pos + Vector3(0, 0.3, 4), 0.0)
+	var ev := bs.placer.evaluate(type, {"collider": ground, "position": pos, "normal": Vector3.UP}, pos + Vector3(0, 0.3, 4), 0.0)
 	assert_true(ev["ok"], type + ": " + str(ev["reason"]))
 	return fs.sim.get_machine(bs.place(type, ev["xform"], ev["depth"], "", 0, ev["grounded"]).piece_id)
 

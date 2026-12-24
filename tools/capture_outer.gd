@@ -196,7 +196,7 @@ func _do_cost() -> void:
 	print("[비용] walled_in %.3fms" % ((Time.get_ticks_usec() - t) / 200000.0))
 	t = Time.get_ticks_usec()
 	for i in 50:
-		bs.evaluate("outer_wall", _hit(at + Vector3(i * 0.1, 0, 0)), at, 0.0)
+		bs.placer.evaluate("outer_wall", _hit(at + Vector3(i * 0.1, 0, 0)), at, 0.0)
 	print("[비용] 놓을 자리 판정 %.3fms" % ((Time.get_ticks_usec() - t) / 50000.0))
 	var gate: StructurePiece = walls.filter(func(p: StructurePiece) -> bool: return p.is_outer_gate())[0]
 	var fc: RefCounted = load("res://tools/frame_cost.gd").new()

@@ -112,7 +112,7 @@ func _roof() -> Vector3:
 
 func _put(type: String, at: Vector3, on: Object, tier := "", viewer := Vector3(0, 1, 30)) -> StructurePiece:
 	await _ticks(2)
-	var ev := bs.evaluate(type, {"collider": on, "position": at, "normal": Vector3.UP}, viewer, 0.0)
+	var ev := bs.placer.evaluate(type, {"collider": on, "position": at, "normal": Vector3.UP}, viewer, 0.0)
 	if not ev["ok"]:
 		print("  놓기 실패 %s %s: %s" % [type, at, ev["reason"]])
 		return null

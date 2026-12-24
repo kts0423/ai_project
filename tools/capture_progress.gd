@@ -43,7 +43,7 @@ func _ready() -> void:
 	fs.sim.insert(fm, "wood", 4)
 	fs.sim.insert(fm, "berries", 5)
 	await _frames(10)
-	print("FIRE burning=", fs.sim.is_burning(fm), " visual=", fire.is_fire_on(), " status=", fm.status)
+	print("FIRE burning=", fs.sim.is_burning(fm), " visual=", fire.fittings.is_fire_on(), " status=", fm.status)
 	# 1) 낮: 작업대·모닥불
 	player.global_position = Vector3(0, 0.1, 13.5)
 	_look_at(Vector3(0, 0.4, 9.2), 0.0)
@@ -105,7 +105,7 @@ func _ready() -> void:
 func _put(type: String, pos: Vector3) -> StructurePiece:
 	var q := PhysicsRayQueryParameters3D.create(Vector3(pos.x, 60, pos.z), Vector3(pos.x, -60, pos.z), 1)
 	var hit := world.get_world_3d().direct_space_state.intersect_ray(q)
-	var ev := bs.evaluate(type, hit, pos + Vector3(0, 0, 6), 0.0)
+	var ev := bs.placer.evaluate(type, hit, pos + Vector3(0, 0, 6), 0.0)
 	if not ev["ok"]:
 		push_warning("%s 실패: %s" % [type, ev["reason"]])
 		return null

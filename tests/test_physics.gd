@@ -212,7 +212,7 @@ func test_ragdoll_limits() -> void:
 	var far := _zombie(Vector3(0, 0, -60))
 	far.take_damage(9999.0, p)
 	assert_true(far.ragdoll == null, "멀면 애니메이션")
-	assert_eq(far.current_action(), "death")
+	assert_eq(far.figure.current_action(), "death")
 	var n := 0
 	for i in Ragdoll.limit() + 3:
 		var z := _zombie(Vector3(i * 1.5 - 9.0, 0.02, -4))

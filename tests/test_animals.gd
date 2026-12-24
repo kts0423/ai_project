@@ -69,7 +69,7 @@ func _face_player(a: Animal) -> void:
 func _horse(at := Vector3(0, 0.1, 0), saddled := true) -> Animal:
 	var h := _animal("horse", at)
 	h.ride.saddled = saddled
-	h.refresh_model()
+	h.figure.refresh_model()
 	h.rotation.y = 0.0
 	h._yaw_to = 0.0
 	return h
@@ -206,7 +206,7 @@ func test_half_a_wolf_pack_down_scares_the_rest() -> void:
 	for i in 4:
 		wolves.append(_animal("wolf", Vector3(-3 + i * 2, 0.1, 0), 7))
 	for w in wolves:
-		w._hunt(player)
+		w.mind.hunt(player)
 	await physics_frames(5)
 	wolves[0].take_damage(1000.0, player)
 	assert_eq(wolves[3].state, Animal.State.HUNT, "하나 쓰러진 것으로는 물러서지 않음")
@@ -284,7 +284,7 @@ func test_bear_warns_first_then_charges() -> void:
 	get_tree().physics_frame.connect(_heal)
 	var b := _animal("bear", Vector3(0, 0.1, 0))
 	_face_player(b)
-	assert_gt(await _until(func() -> bool: return b.current_action() == "call", 3.0), -0.5, "일어서서 경고")
+	assert_gt(await _until(func() -> bool: return b.figure.current_action() == "call", 3.0), -0.5, "일어서서 경고")
 	assert_eq(b.state, Animal.State.WARN)
 	assert_gt(await _until(func() -> bool: return b.state == Animal.State.HUNT, 8.0), 1.0, "머뭇거리면 덤빔")
 	assert_gt(await _until(func() -> bool: return b.bites > 0, 8.0), -0.5, "앞발로 침")
@@ -344,7 +344,7 @@ func test_saddle_then_ride_and_dismount() -> void:
 	player.inventory.add_item("saddle", 1)
 	assert_true(GameCommands.rides.request_horse(player, h), "안장을 얹음")
 	assert_eq(player.inventory.count_item("saddle"), 0)
-	assert_true(h._made_model.ends_with("_saddle"), "안장 있는 모습")
+	assert_true(h.figure.made_model.ends_with("_saddle"), "안장 있는 모습")
 	assert_true(GameCommands.rides.request_horse(player, h), "탐")
 	await physics_frames(5)
 	assert_eq(player.seat.mount, h)
@@ -377,7 +377,7 @@ func test_gallop_drains_stamina_turns_and_jumps() -> void:
 	await physics_frames(240)
 	assert_gt(h.ride.v, 9.5, "전속력")
 	assert_lt(h.ride.stamina, 90.0, "지구력을 씀")
-	assert_eq(h.current_action(), "run")
+	assert_eq(h.figure.current_action(), "run")
 	h.ride.stamina = 0.5
 	await physics_frames(180)
 	assert_true(h.ride.tired, "지침")
@@ -460,7 +460,7 @@ func test_gallop_knocks_down_zombie_and_wolves_bite_the_horse() -> void:
 	assert_gt(await _until(func() -> bool: return z.is_dead() or z.health < z.max_health, 6.0), -0.5, "치임")
 	player.move_input = Vector2.ZERO
 	var w := _animal("wolf", h.global_position + Vector3(4, 0, 4))
-	w._hunt(player)
+	w.mind.hunt(player)
 	assert_eq(w.prey, h, "탄 사람 대신 말을 노림")
 	assert_gt(await _until(func() -> bool: return h.health < h.max_health, 8.0), -0.5, "말을 묾")
 
@@ -550,7 +550,7 @@ func test_wild_choice_follows_biome_and_first_day() -> void:
 func test_waking_up_after_death_is_not_an_ambush() -> void:
 	await _arena()
 	var w := _animal("wolf", Vector3(4, 0.1, 0))
-	w._hunt(player)
+	w.mind.hunt(player)
 	var near := spawner.spawn("walker", Vector3(6, 0.1, 0))
 	var far := spawner.spawn("walker", Vector3(38, 0.1, 0))
 	player.waking.spawn_position = Vector3(0, 0.2, 0)

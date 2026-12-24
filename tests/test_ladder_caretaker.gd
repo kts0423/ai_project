@@ -25,7 +25,7 @@ func before_each() -> void:
 
 ## 토대 하나, 벽 셋, 위에 바닥 틀. 틀을 돌려준다.
 func _room() -> StructurePiece:
-	var ev := bs.evaluate("foundation", {"collider": ground, "position": Vector3.ZERO, "normal": Vector3.UP}, Vector3(0, 0.3, 4), 0.0)
+	var ev := bs.placer.evaluate("foundation", {"collider": ground, "position": Vector3.ZERO, "normal": Vector3.UP}, Vector3(0, 0.3, 4), 0.0)
 	assert_true(ev["ok"], str(ev["reason"]))
 	var f := bs.place("foundation", ev["xform"], ev["depth"], "wood")
 	for i in 3:
@@ -61,17 +61,17 @@ func test_snaps_into_floor_frame_only() -> void:
 	var frame := _room()
 	await physics_frames(2)
 	var eye := Vector3(0, 1.6, 1.0)
-	var ev := bs.evaluate("ladder_hatch", _aim_up(frame.global_position, eye), eye, 0.0)
+	var ev := bs.placer.evaluate("ladder_hatch", _aim_up(frame.global_position, eye), eye, 0.0)
 	assert_true(ev["ok"], str(ev["reason"]))
 	assert_true((ev["xform"] as Transform3D).origin.distance_to(frame.global_position) < 0.01)
 	assert_gt((-(ev["xform"] as Transform3D).basis.z).dot(Vector3.FORWARD), 0.99, "사다리가 보는 쪽에")
-	var turned := bs.evaluate("ladder_hatch", _aim_up(frame.global_position, eye), eye, 0.0, 1)
+	var turned := bs.placer.evaluate("ladder_hatch", _aim_up(frame.global_position, eye), eye, 0.0, 1)
 	assert_true(turned["ok"] and absf((turned["xform"] as Transform3D).basis.z.x) > 0.99, "R로 90도")
 	var h := bs.place("ladder_hatch", ev["xform"], 1.0, "wood")
 	assert_true(h.supporters.has(frame.piece_id))
 	assert_gt(h.stability, 0.1)
 	await physics_frames(2)
-	assert_false(bs.evaluate("ladder_hatch", _aim_up(frame.global_position, eye), eye, 0.0)["ok"], "한 틀에 하나")
+	assert_false(bs.placer.evaluate("ladder_hatch", _aim_up(frame.global_position, eye), eye, 0.0)["ok"], "한 틀에 하나")
 	assert_true(bs.rotate_piece(h), "놓은 뒤에도 돌릴 수 있음")
 	assert_true(bs.pieces.has(h.piece_id))
 	var id := h.piece_id
@@ -193,7 +193,7 @@ func test_zombie_cannot_climb() -> void:
 # --- 기지 관리함 ---
 
 func _cabinet(pos := Vector3(5, 0, 0)) -> StructurePiece:
-	var ev := bs.evaluate("caretaker", {"collider": ground, "position": pos, "normal": Vector3.UP}, pos + Vector3(0, 0.3, 4), 0.0)
+	var ev := bs.placer.evaluate("caretaker", {"collider": ground, "position": pos, "normal": Vector3.UP}, pos + Vector3(0, 0.3, 4), 0.0)
 	return bs.place("caretaker", ev["xform"], ev["depth"], "", 0, ev["grounded"])
 
 

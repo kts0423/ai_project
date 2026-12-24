@@ -91,17 +91,17 @@ func test_planter_two_beds_and_choice() -> void:
 	_grow(sim, g, 541)
 	assert_eq(int(g.outputs["carrot"]), 12)
 	assert_eq([g.crop, g.sown], ["corn", 2])
-	var d: Dictionary = JSON.parse_string(JSON.stringify(sim.machine_state(g)))
+	var d: Dictionary = JSON.parse_string(JSON.stringify(FactorySave.machine_state(sim, g)))
 	var sim2 := FactorySim.new()
 	var g2 := sim2.add_machine(1, "planter_long", Vector3.ZERO)
-	sim2.apply_machine_state(g2, d)
+	FactorySave.apply_machine_state(sim2, g2, d)
 	assert_eq([g2.crop, g2.sown, g2.recipe, g2.job, g2.inputs], [g.crop, g.sown, g.recipe, true, g.inputs])
 
 
 func test_old_save_keeps_its_potatoes() -> void:
 	var sim := FactorySim.new()
 	var g := sim.add_machine(1, "garden", Vector3.ZERO)
-	sim.apply_machine_state(g, {"enabled": true, "inputs": {"potato": 1}, "outputs": {}, "fuel_left": 300.0, "progress": 500.0, "recipe": "", "job": true, "cycles": 0})
+	FactorySave.apply_machine_state(sim, g, {"enabled": true, "inputs": {"potato": 1}, "outputs": {}, "fuel_left": 300.0, "progress": 500.0, "recipe": "", "job": true, "cycles": 0})
 	assert_eq([g.crop, g.sown, g.job], ["potato", 1, true])
 	_run(sim, 221)
 	assert_eq(g.outputs, {"potato": 4})
@@ -192,7 +192,7 @@ func test_compost_makes_fertilizer() -> void:
 	var c2 := sim2.add_machine(1, "compost_bin", Vector3.ZERO)
 	sim.insert(c, "carrot", 3)
 	_run(sim, 10)
-	sim2.apply_machine_state(c2, sim.machine_state(c))
+	FactorySave.apply_machine_state(sim2, c2, FactorySave.machine_state(sim, c))
 	assert_true(c2.job, "삭히던 것 유지")
 	_run(sim2, 112)
 	assert_eq(int(c2.outputs["fertilizer"]), 2)
@@ -278,7 +278,7 @@ func test_lamp_hangs_over_the_planter_indoors() -> void:
 	await physics_frames(3)
 	assert_false(bs.evaluate("grow_lamp", {"collider": box, "position": box.global_position, "normal": Vector3.UP}, Vector3(0, 1, 5), 0.0)["ok"], "겹쳐 달지 않음")
 	var m := fs.sim.get_machine(lamp.piece_id)
-	fs.sim.rebuild_networks()
+	PowerGrid.rebuild_networks(fs.sim)
 	assert_eq(m.serves.size(), 1)
 
 
@@ -320,7 +320,7 @@ func test_player_plants_and_picks() -> void:
 	player.inventory.add_item("cabbage_seeds", 2)
 	assert_eq(GameCommands.machines.request_machine_insert(player, piece, "tomato_seeds"), 2)
 	assert_eq(GameCommands.machines.request_machine_insert(player, piece, "cabbage_seeds"), 2)
-	var info := fs.panel_info(g.id, player.inventory)
+	var info := fs.panel.panel_info(g.id, player.inventory)
 	var picks: Array = info["actions"].filter(func(a: Dictionary) -> bool: return a["kind"] == "recipe")
 	assert_eq(picks.map(func(a: Dictionary) -> String: return a["recipe"]), ["cabbage"], "다른 씨앗이 있으면 고를 수 있음")
 	assert_true(GameCommands.machines.request_machine_recipe(player, piece, "cabbage"))

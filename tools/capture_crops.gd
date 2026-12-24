@@ -140,7 +140,7 @@ func _room() -> void:
 	for hour: Array in [[13.0, "day"], [23.0, "night"]]:
 		WorldTime.set_hour(hour[0])
 		world.get_node("EnvironmentController").apply_now()
-		fs.update_cover()
+		fs.ground.update_cover()
 		_place(BASE + Vector3(1.6, 0.4, 4.1), BASE + Vector3(1.5, 0, -0.7), -0.1)
 		await _settle(30)
 		print("[crops] %s: 상자 %s ×%.2f, 덮임 %s" % [hour[1], box.status, Garden.rate(box), box.covered])

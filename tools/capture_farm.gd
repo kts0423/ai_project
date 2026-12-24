@@ -89,7 +89,7 @@ func _ready() -> void:
 	world.add_child(roof)
 	roof.global_position = col.global_position + Vector3(0, 2.6, 0)
 	await _frames(3)
-	fs.update_cover()
+	fs.ground.update_cover()
 	await _frames(5)
 	hud.desk.open_machine(col)
 	await _frames(5)

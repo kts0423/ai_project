@@ -39,7 +39,7 @@ func _net(sim: FactorySim, types: Array) -> Array:
 	var out: Array = []
 	for i in types.size():
 		out.append(sim.add_machine(i + 1, types[i], Vector3(i * 0.4, 0, 0)))
-	sim.rebuild_networks()
+	PowerGrid.rebuild_networks(sim)
 	return out
 
 
@@ -94,7 +94,7 @@ func test_targets_must_share_the_network() -> void:
 	var sim := FactorySim.new()
 	var m := _net(sim, ["generator", "power_switch", "battery", "storage"])
 	var far := sim.add_machine(9, "drill", Vector3(40, 0, 0))
-	sim.rebuild_networks()
+	PowerGrid.rebuild_networks(sim)
 	assert_false(PowerControl.set_targets(sim, m[1], [far.id], true), "다른 전력망")
 	assert_false(PowerControl.set_targets(sim, m[1], [m[2].id], true), "배터리는 맡길 수 없음")
 	assert_false(PowerControl.set_targets(sim, m[1], [m[3].id], true), "전기와 상관없는 것")
@@ -188,7 +188,7 @@ func test_splitter_feeds_ranks_in_order() -> void:
 	assert_almost(m[2].power, 20.0 / 35.0, 0.001, "분배기가 없으면 고르게 줄어듦")
 	assert_almost(m[3].power, 20.0 / 35.0, 0.001)
 	var sp := sim.add_machine(20, "power_splitter", Vector3(1, 0, 0))
-	sim.rebuild_networks()
+	PowerGrid.rebuild_networks(sim)
 	assert_true(PowerControl.set_rank(sim, sp, [m[2].id], 1))
 	assert_false(PowerControl.set_rank(sim, sp, [m[0].id], 1), "만드는 쪽에는 순위가 없음")
 	assert_false(PowerControl.set_rank(sim, sp, [m[2].id], 4))
@@ -274,9 +274,9 @@ func test_sorter_takes_several_items_and_full_item_does_not_block_input() -> voi
 func test_old_sorter_save_is_read() -> void:
 	var sim := FactorySim.new()
 	var m := _sort_line(sim)
-	sim.apply_link_picks(m["to_a"], {"filter": "stone"})
+	FactorySave.apply_link_picks(sim, m["to_a"], {"filter": "stone"})
 	assert_eq(m["to_a"].picks, {"stone": [0, 0]})
-	sim.apply_link_picks(m["to_rest"], {"picks": {"cloth": [3.0, 9.0], "없는것": [0, 0]}, "held": ["cloth"]})
+	FactorySave.apply_link_picks(sim, m["to_rest"], {"picks": {"cloth": [3.0, 9.0], "없는것": [0, 0]}, "held": ["cloth"]})
 	assert_eq(m["to_rest"].picks, {"cloth": [3, 9]})
 	assert_true(m["to_rest"].held.has("cloth"))
 
@@ -292,19 +292,19 @@ func test_window_commands_look_and_save() -> void:
 	player.global_position = Vector3(0, 0.1, 1.8)
 	await physics_frames(3)
 	assert_false(piece.quick_switch(), "맡긴 것이 없으면 창을 염")
-	var rows := fs.sub_actions(sw.id, "targets", player.inventory)
+	var rows := fs.panel.sub_actions(sw.id, "targets", player.inventory)
 	assert_eq(rows[0]["sub"], "", "돌아가기")
 	var drills: Dictionary = rows.filter(func(r: Dictionary) -> bool: return str(r["label"]).contains("채굴기"))[0]
 	assert_eq(drills["label"], "○ 채굴기 2대")
 	assert_true(GameCommands.machines.request_control_targets(player, piece, drills["ids"], drills["on"]))
-	assert_eq(fs.sub_actions(sw.id, "targets/each", player.inventory)[0]["sub"], "targets")
+	assert_eq(fs.panel.sub_actions(sw.id, "targets/each", player.inventory)[0]["sub"], "targets")
 	assert_true(piece.quick_switch())
 	assert_true(piece.get_interaction_prompt().contains("끄기"), piece.get_interaction_prompt())
 	piece.interact(player)
 	await physics_frames(3)
 	assert_false(sw.enabled)
 	assert_eq([a.status, b.status], ["cut", "cut"])
-	assert_true("\n".join(fs.panel_info(a.id, player.inventory)["lines"]).contains("맡은 장치: 남쪽 3m 전기 스위치 (꺼 둠)"), str(fs.panel_info(a.id, player.inventory)["lines"]))
+	assert_true("\n".join(fs.panel.panel_info(a.id, player.inventory)["lines"]).contains("맡은 장치: 남쪽 3m 전기 스위치 (꺼 둠)"), str(fs.panel.panel_info(a.id, player.inventory)["lines"]))
 	await physics_frames(30)
 	var look := piece.power_look as ControlLook
 	assert_almost(look.levers[0].rotation.x, deg_to_rad(ControlLook.LEVER_OFF), 0.01)
@@ -332,8 +332,8 @@ func test_timer_and_gauge_window_and_hands() -> void:
 	WorldTime.set_hour(18.0)
 	await physics_frames(40)
 	assert_eq(t.status, "no_targets")
-	assert_true("\n".join(fs.panel_info(t.id, player.inventory)["lines"]).contains("18시에 켜고 6시에 끕니다"))
-	var hours := fs.sub_actions(t.id, "on", player.inventory)
+	assert_true("\n".join(fs.panel.panel_info(t.id, player.inventory)["lines"]).contains("18시에 켜고 6시에 끕니다"))
+	var hours := fs.panel.sub_actions(t.id, "on", player.inventory)
 	assert_eq(hours.size(), 1 + 23, "끄는 때(6시)는 빠짐")
 	assert_true(GameCommands.machines.request_control_mark(player, fs.machine_piece(t.id), true, 20))
 	assert_false(GameCommands.machines.request_control_mark(player, fs.machine_piece(t.id), true, 6))

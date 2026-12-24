@@ -256,7 +256,7 @@ func refresh_machine() -> void:
 		var m := fs.sim.get_machine(_mach_piece.piece_id)
 		storage_panel.show_store(L.t("%s  (내구도 %d/%d)") % [_mach_piece.display_name(), roundi(_mach_piece.hp), roundi(_mach_piece.max_hp())], m, StorageNet.near(fs.sim, m.pos), p.inventory)
 		return
-	var info := fs.panel_info(_mach_piece.piece_id, p.inventory if p != null else null, p.tech if p != null else null)
+	var info := fs.panel.panel_info(_mach_piece.piece_id, p.inventory if p != null else null, p.tech if p != null else null)
 	_mach_title.text = L.t("%s  (내구도 %d/%d)") % [info.get("title", ""), roundi(_mach_piece.hp), roundi(_mach_piece.max_hp())]
 	_mach_info.text = L.wrap_words(_mach_info, "\n".join(info.get("lines", PackedStringArray())), Hud.MACHINE_WIDTH - 24.0)
 	_mach_info.visible = _sub in ["", "recipes", "ranks", "ranks/each"]  # 고르는 목록은 넓게 보여 준다
@@ -264,7 +264,7 @@ func refresh_machine() -> void:
 	var keep := sel[0] if not sel.is_empty() else -1
 	_mach_actions = info.get("actions", [])
 	if not _sub.is_empty():
-		_mach_actions = fs.sub_actions(_mach_piece.piece_id, _sub, p.inventory if p != null else null, p.tech if p != null else null)
+		_mach_actions = fs.panel.sub_actions(_mach_piece.piece_id, _sub, p.inventory if p != null else null, p.tech if p != null else null)
 	_mach_list.clear()
 	for a: Dictionary in _mach_actions:
 		_mach_list.add_item(str(a["label"]), ItemDB.get_icon(str(a.get("item", ""))) if a.has("item") else null)

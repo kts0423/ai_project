@@ -320,8 +320,8 @@ func test_grid_box_needs_road_and_plant() -> void:
 	await _go(0.0, 50.0, 0.1, 1)
 	var fac := world.find_children("*", "FactorySystem", true, false)[0] as FactorySystem
 	var road := _at(0.0, float(f["driveway"]["z1"]))
-	assert_true(fac._road_near(road, 25.0), "진입로 끝은 도로 곁")
-	assert_false(fac._road_near(_at(0.0, -40.0), 25.0), "발전소 뒤쪽은 도로에서 멂")
+	assert_true(fac.ground._road_near(road, 25.0), "진입로 끝은 도로 곁")
+	assert_false(fac.ground._road_near(_at(0.0, -40.0), 25.0), "발전소 뒤쪽은 도로에서 멂")
 	assert_eq(FactorySim.STATUS_TEXT.has("no_grid") and FactorySim.STATUS_TEXT.has("no_road"), true)
 	var sim := FactorySim.new()
 	sim.add_machine(1, "grid_box", Vector3.ZERO)
@@ -331,15 +331,15 @@ func test_grid_box_needs_road_and_plant() -> void:
 	sim.grid_on = true
 	sim.tick(1.0)
 	assert_eq(m.status, "no_road")
-	assert_eq(sim.free_output(m, 1.0, 1.0), 0.0)
+	assert_eq(PowerGrid.free_output(sim, m, 1.0, 1.0), 0.0)
 	m.site = 1.0
 	sim.tick(1.0)
 	assert_eq(m.status, "working")
-	assert_eq(sim.free_output(m, 0.0, 0.0), 120.0)
+	assert_eq(PowerGrid.free_output(sim, m, 0.0, 0.0), 120.0)
 	sim.grid_on = false
 	sim.tick(1.0)
 	assert_eq(m.status, "no_grid")
-	assert_eq(sim.free_output(m, 0.0, 0.0), 0.0)
+	assert_eq(PowerGrid.free_output(sim, m, 0.0, 0.0), 0.0)
 	# 열린 월드의 공장은 발전소 상태를 따라간다
 	fac.advance(0.1)
 	assert_false(fac.sim.grid_on)

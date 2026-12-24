@@ -59,7 +59,7 @@ func _ready() -> void:
 	fs.sim.insert(fs.sim.get_machine(gen.piece_id), "wood", 5)
 	fs.create_link(pu, pf)
 	fs.create_link(pf, box)
-	fs.update_cover()
+	fs.ground.update_cover()
 	for i in 1800:
 		fs.advance(1.0 / 15.0)
 	print("[water] pump=%s purifier=%s logger=%s(%.2f) box=%s gen=%s" % [fs.sim.get_machine(pu.piece_id).status, fs.sim.get_machine(pf.piece_id).status, fs.sim.get_machine(lg.piece_id).status, fs.sim.get_machine(lg.piece_id).site, fs.sim.get_machine(box.piece_id).inputs, fs.sim.get_machine(gen.piece_id).inputs])

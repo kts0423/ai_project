@@ -178,7 +178,7 @@ func test_sensor_needs_power_and_same_grid() -> void:
 	_zombie("walker", Vector3(3, 0, 3))
 	await physics_frames(40)
 	assert_eq(s.status, "no_power")
-	assert_true("\n".join(fs.panel_info(s.id, null)["lines"]).contains("공급 0W / 사용 3W (부족 100%)"), str(fs.panel_info(s.id, null)["lines"]))
+	assert_true("\n".join(fs.panel.panel_info(s.id, null)["lines"]).contains("공급 0W / 사용 3W (부족 100%)"), str(fs.panel.panel_info(s.id, null)["lines"]))
 	assert_eq(lone.status, "no_sensor", "다른 전력망의 센서는 모름")
 	var g := _generator(Vector3(2, 0, 0))
 	await physics_frames(30)
@@ -259,11 +259,11 @@ func test_sorter_panel_command_and_save() -> void:
 	var lid := fs.create_link(fs.machine_piece(so.id), fs.machine_piece(box.id))
 	fs.sim.insert(so, "stone", 1)
 	player.global_position = Vector3(0, 0.1, 1.8)
-	var info := fs.panel_info(so.id, player.inventory)
+	var info := fs.panel.panel_info(so.id, player.inventory)
 	assert_true("\n".join(info["lines"]).contains("북쪽 3m 보관함 ← 나머지 모두"), str(info["lines"]))
 	var open: Dictionary = (info["actions"] as Array).filter(func(a: Dictionary) -> bool: return a["kind"] == "sub")[0]
 	assert_eq(open["label"], "북쪽 3m 보관함: 보낼 것 고르기 ▸")
-	var act: Dictionary = fs.sub_actions(so.id, open["sub"], player.inventory).filter(func(a: Dictionary) -> bool: return a.get("pick", "") == "stone")[0]
+	var act: Dictionary = fs.panel.sub_actions(so.id, open["sub"], player.inventory).filter(func(a: Dictionary) -> bool: return a.get("pick", "") == "stone")[0]
 	assert_true(GameCommands.machines.request_sorter_pick(player, fs.machine_piece(so.id), act["link"], act["pick"], act["on"]))
 	assert_eq(fs.sim.links[lid].picks, {"stone": [0, 0]})
 	assert_false(GameCommands.machines.request_sorter_pick(player, fs.machine_piece(box.id), lid, ""), "다른 기계의 컨베이어")

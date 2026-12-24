@@ -136,7 +136,7 @@ func test_radio_status_and_panel() -> void:
 	var radio := _machine("radio", Vector3(0, 0, 2))
 	await physics_frames(2)
 	assert_eq(_status(radio), "no_power")
-	var info := fs.panel_info(radio.piece_id, player.inventory, player.tech)
+	var info := fs.panel.panel_info(radio.piece_id, player.inventory, player.tech)
 	assert_true("\n".join(info["lines"]).contains("36W 이상이 필요"), "\n".join(info["lines"]))
 	for a: Dictionary in info["actions"]:
 		assert_false(a["kind"] == "call_rescue", "전기 없으면 요청 동작 없음")
@@ -155,8 +155,8 @@ func test_radio_status_and_panel() -> void:
 	fs.sim.insert(fs.sim.get_machine(gen.piece_id), "wood", 5)
 	await physics_frames(3)
 	assert_eq(_status(radio), "listening", "발전기 옆이면 수신 대기")
-	assert_eq(FactorySystem.lamp_color("listening"), FactorySystem.lamp_color("working"), "초록 등")
-	info = fs.panel_info(radio.piece_id, player.inventory, player.tech)
+	assert_eq(FactoryLooks.lamp_color("listening"), FactoryLooks.lamp_color("working"), "초록 등")
+	info = fs.panel.panel_info(radio.piece_id, player.inventory, player.tech)
 	var call := false
 	for a: Dictionary in info["actions"]:
 		if a["kind"] == "call_rescue":

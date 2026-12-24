@@ -158,18 +158,18 @@ func test_turret_shoots_zombie_with_power_and_ammo() -> void:
 	var tm := fs.sim.get_machine(tur.piece_id)
 	var z := sp.spawn("walker", Vector3(0, 0.05, -10), 21)
 	await physics_frames(20)
-	assert_eq(fs.shots_fired, 0, "탄약·전력 없으면 안 쏨")
+	assert_eq(fs.turrets.shots_fired, 0, "탄약·전력 없으면 안 쏨")
 	fs.sim.insert(tm, "ammo", 10)
 	await physics_frames(20)
-	assert_eq(fs.shots_fired, 0, "전력 없으면 안 쏨")
+	assert_eq(fs.turrets.shots_fired, 0, "전력 없으면 안 쏨")
 	var shot_sfx0 := int(Sfx.play_count.get("turret_shot", 0))
 	fs.sim.insert(fs.sim.get_machine(gen.piece_id), "wood", 2)
 	var hp0 := z.health
 	assert_true(await _wait_until(func() -> bool: return z.is_dead()), "포탑이 좀비를 쓰러뜨림")
 	assert_lt(z.health, hp0)
 	var used := 10 - int(tm.inputs.get("ammo", 0))
-	assert_eq(used, fs.shots_fired, "한 발에 탄약 1개")
-	assert_eq(int(Sfx.play_count.get("turret_shot", 0)) - shot_sfx0, fs.shots_fired, "쏠 때마다 총소리")
+	assert_eq(used, fs.turrets.shots_fired, "한 발에 탄약 1개")
+	assert_eq(int(Sfx.play_count.get("turret_shot", 0)) - shot_sfx0, fs.turrets.shots_fired, "쏠 때마다 총소리")
 	var dmg := float(MachineDB.get_def("turret")["damage"])
 	assert_eq(used, ceili(float(ZombieDB.get_type("walker")["health"]) / dmg), "워커 체력 / 한 발 피해")
 
@@ -200,10 +200,10 @@ func test_turret_targets_bloater_first() -> void:
 	w.set_physics_process(false)
 	b.set_physics_process(false)
 	await physics_frames(2)
-	assert_eq(fs._find_target(tur, 20.0), b, "더 먼 자폭꾼을 먼저 노림")
+	assert_eq(fs.turrets._find_target(tur, 20.0), b, "더 먼 자폭꾼을 먼저 노림")
 	b.global_position = Vector3(0, 0.05, -19)
 	await physics_frames(2)
-	assert_eq(fs._find_target(tur, 20.0), w, "자폭꾼이 2배보다 멀면 가까운 좀비")
+	assert_eq(fs.turrets._find_target(tur, 20.0), w, "자폭꾼이 2배보다 멀면 가까운 좀비")
 
 
 func test_turret_needs_line_of_sight() -> void:
@@ -220,7 +220,7 @@ func test_turret_needs_line_of_sight() -> void:
 	var z := sp.spawn("walker", Vector3(0, 0.05, -12), 22)
 	z.set_physics_process(false)  # 제자리에 세워 둠
 	await physics_frames(60)
-	assert_eq(fs.shots_fired, 0, "벽 너머는 쏘지 않음")
+	assert_eq(fs.turrets.shots_fired, 0, "벽 너머는 쏘지 않음")
 
 
 func test_machine_commands_insert_take_recipe_toggle() -> void:
@@ -237,7 +237,7 @@ func test_machine_commands_insert_take_recipe_toggle() -> void:
 	assert_eq(GameCommands.machines.request_machine_insert(player, asm, "stone", 2), 2)
 	assert_eq(player.inventory.count_item("stone"), 3)
 	assert_eq(GameCommands.machines.request_machine_insert(player, gen, "wood"), 4)
-	var info := fs.panel_info(asm.piece_id, player.inventory)
+	var info := fs.panel.panel_info(asm.piece_id, player.inventory)
 	var labels: PackedStringArray = []
 	for a: Dictionary in info["actions"]:
 		labels.append(str(a["label"]))

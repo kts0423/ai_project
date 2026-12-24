@@ -288,7 +288,7 @@ static func panel(sim: FactorySim, m: FactorySim.Machine, lines: PackedStringArr
 		var names: PackedStringArray = []
 		for item: String in c["points"]:
 			names.append(ItemDB.get_display_name(item))
-		lines.append(L.t("%s → %s 뒤 %s 1개") % [", ".join(names), FactorySystem._clock(float(c["sec"])), ItemDB.get_display_name(str(c["item"]))])
+		lines.append(L.t("%s → %s 뒤 %s 1개") % [", ".join(names), FactoryPanel._clock(float(c["sec"])), ItemDB.get_display_name(str(c["item"]))])
 		lines.append(L.t("다음 거름까지 모인 양: %d/%d") % [mini(int(_compost_points(m)), int(c["need"])), int(c["need"])])
 
 
@@ -302,7 +302,7 @@ static func _garden_panel(m: FactorySim.Machine, lines: PackedStringArray, actio
 	else:
 		var c := CropDB.get_crop(id)
 		var n := m.sown if m.job else mini(beds(m), int(m.inputs[c["seed"]]))
-		lines.append(L.t("%s %d개를 심으면 %s 뒤 %s %d개") % [ItemDB.get_display_name(str(c["seed"])), n, FactorySystem._clock(float(c["grow_sec"])), CropDB.crop_name(id), harvest_of(id, n, m.fed)])
+		lines.append(L.t("%s %d개를 심으면 %s 뒤 %s %d개") % [ItemDB.get_display_name(str(c["seed"])), n, FactoryPanel._clock(float(c["grow_sec"])), CropDB.crop_name(id), harvest_of(id, n, m.fed)])
 		if m.job:
 			lines.append(L.t("거름: %s") % (L.t("줌(거두는 양 %s배)") % _num(CropDB.cfg()["fertilizer"]["yield"]) if m.fed else L.t("안 줌(%d개 넣으면 거두는 양 %s배)") % [m.sown, _num(CropDB.cfg()["fertilizer"]["yield"])]))
 	var waters: PackedStringArray = []
@@ -310,7 +310,7 @@ static func _garden_panel(m: FactorySim.Machine, lines: PackedStringArray, actio
 	for w: String in m.def["garden"]["water"]:
 		waters.append(ItemDB.get_display_name(w))
 		each = float(m.def["garden"]["water"][w])
-	lines.append(L.t("물기 %s 남음 · 물이 있어야 자람 (%s 중 1개 = %s, 비를 맞으면 가득)") % [FactorySystem._clock(m.fuel_left), ", ".join(waters), FactorySystem._clock(each)])
+	lines.append(L.t("물기 %s 남음 · 물이 있어야 자람 (%s 중 1개 = %s, 비를 맞으면 가득)") % [FactoryPanel._clock(m.fuel_left), ", ".join(waters), FactoryPanel._clock(each)])
 	if m.lit > 0.0:
 		lines.append(L.t("식물 전등 빛으로 자람: 빠르기 %s배") % _num(rate(m)))
 	elif m.covered:

@@ -194,7 +194,7 @@ func request_power_row(player: Node, piece: Node, row: int) -> bool:
 	var opened: bool = m.closed_rows.erase(row)
 	if not opened:
 		m.closed_rows[row] = true
-	_factory().touch_looks()
+	_factory().looks.touch_looks()
 	Sfx.play("switch_on" if opened else "switch_off", piece.global_position + Vector3.UP)
 	return true
 
@@ -205,7 +205,7 @@ func request_machine_toggle(player: Node, piece: Node) -> bool:
 		return false
 	m.enabled = not m.enabled
 	if m.def.has("control") or m.def.has("splitter"):
-		_factory().touch_looks()
+		_factory().looks.touch_looks()
 		Sfx.play("switch_on" if m.enabled else "switch_off", piece.global_position + Vector3.UP)
 	EventBus.notification.emit("%s %s" % [MachineDB.machine_name(m.type), L.t("켬") if m.enabled else L.t("끔")])
 	return true

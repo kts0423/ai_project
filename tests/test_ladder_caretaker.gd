@@ -260,7 +260,7 @@ func test_cabinet_panel_and_save() -> void:
 	fs.advance(1.0)
 	player.inventory.add_item("wood", 10)
 	player.inventory.add_item("pistol", 1)
-	var info := fs.panel_info(cab.piece_id, player.inventory)
+	var info := fs.panel.panel_info(cab.piece_id, player.inventory)
 	var text := "\n".join(info["lines"])
 	assert_true(text.contains("고칠 곳: 1") and text.contains("더 필요한 재료: 나무"), text)
 	var labels := "\n".join((info["actions"] as Array).map(func(a: Dictionary) -> String: return a["label"]))

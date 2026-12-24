@@ -196,7 +196,7 @@ func test_bay_services_and_unloads_by_hand() -> void:
 	fs.sim.insert(box, "metal_plate", 5)
 	fs.sim.insert(box, "fuel", 6)
 	fs.sim.insert(v.hold, "stone", 30)
-	var kinds: Array = fs.panel_info(b[0].piece_id, player.inventory)["actions"].map(func(a: Dictionary) -> String: return a["kind"])
+	var kinds: Array = fs.panel.panel_info(b[0].piece_id, player.inventory)["actions"].map(func(a: Dictionary) -> String: return a["kind"])
 	assert_eq(kinds, ["service", "unload_car", "toggle"], "창의 단추")
 	assert_true(GameCommands.rides.request_bay_service(player, b[0], v))
 	assert_eq([v.hp, v.fuel], [v.max_hp(), 16.0], "보관함의 재료로 손봄")

@@ -101,7 +101,7 @@ func _ready() -> void:
 	_look_at(Vector3(-5.0, 1.0, 24.0), 0.05)
 	player.global_position = Vector3(-2.5, 0.1, 12.0)
 	_look_at(Vector3(-5.5, 1.2, 22.0), 0.05)
-	var shots0 := fs.shots_fired
+	var shots0 := fs.turrets.shots_fired
 	var t0 := Time.get_ticks_msec()
 	var saw_flash := false
 	var tur_piece: StructurePiece = turret
@@ -111,7 +111,7 @@ func _ready() -> void:
 			saw_flash = true
 			break
 	await _shot("fac_05_night_turret")
-	print("TURRET shots=", fs.shots_fired - shots0, " flash_in_shot=", saw_flash, " ammo_left=", fs.sim.get_machine(turret.piece_id).inputs.get("ammo", 0))
+	print("TURRET shots=", fs.turrets.shots_fired - shots0, " flash_in_shot=", saw_flash, " ammo_left=", fs.sim.get_machine(turret.piece_id).inputs.get("ammo", 0))
 	var t1 := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t1 < 40000:
 		var alive := 0
@@ -123,7 +123,7 @@ func _ready() -> void:
 		await get_tree().process_frame
 	for z: Zombie in zs:
 		print("ZOMBIE dead_or_gone=", z.is_dead() or not z.is_active(), " hp=", z.health, " pos=", z.global_position)
-	print("TURRET total shots=", fs.shots_fired - shots0)
+	print("TURRET total shots=", fs.turrets.shots_fired - shots0)
 	await _frames(5)
 	await _shot("fac_06_night_after")
 	print("CAPTURE_DONE ", ProjectSettings.globalize_path(out_dir))

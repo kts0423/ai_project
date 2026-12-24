@@ -63,7 +63,7 @@ func _ready() -> void:
 	world.get_node("EnvironmentController").apply_now()
 	await _frames(5)
 	await _frames(3)
-	print("POWER ", fs.short_status(t1.piece_id) if t1 != null else "no turret")
+	print("POWER ", fs.panel.short_status(t1.piece_id) if t1 != null else "no turret")
 	print("RAID active=", rd.active, " waves=", rd.waves_total, " size=", rd.wave_size, " spawned=", rd.spawned_total)
 	await _physics(900)  # 게임 15초: 다가오는 중
 	_look_at(_crowd_center(), 0.0)
@@ -118,7 +118,7 @@ func _ready() -> void:
 	_look_at(Vector3(0, 1.0, 15), 0.0)
 	await _frames(10)
 	await _shot("raid_05_after")
-	print("RAID_END active=", rd.active, " result=", rd.last_result, " waves_spawned=", rd.waves_spawned, "/", rd.waves_total, " spawned_total=", rd.spawned_total, " turret_shots=", fs.shots_fired, " kills=", kills, " player_hp=", player.stats.health, " removed_by_capture=", script_kills)
+	print("RAID_END active=", rd.active, " result=", rd.last_result, " waves_spawned=", rd.waves_spawned, "/", rd.waves_total, " spawned_total=", rd.spawned_total, " turret_shots=", fs.turrets.shots_fired, " kills=", kills, " player_hp=", player.stats.health, " removed_by_capture=", script_kills)
 	print("CAPTURE_DONE ", ProjectSettings.globalize_path(out_dir))
 	get_tree().quit(0)
 

@@ -86,7 +86,7 @@ func _ready() -> void:
 		made[p.type] = int(made.get(p.type, 0)) + 1
 	print("습격 %s회차%s | %s 기지 %s 포탑 %s 가시 %s | %s | 결과 %s %d초 | 생김 %d 처치 %d(폭군 %d) | 발사 %d 명중 %d 수리 %d | 포탑 발사 %d | 기지 체력 %d%% 부품 %d/%d | 다침 %d 죽음 %d %s" % [
 		opt["raid"], " 최종" if opt["final"] != "" else "", opt["tier"], gun, opt["turrets"], opt["spikes"], plan, rd.last_result, t, rd.spawned_total, _sum(kills), int(kills.get("tyrant", 0)),
-		shots, hits, kits, fs.shots_fired, 100.0 * _hp() / hp0, bs.pieces.size(), n0, hurt.get("합", 0.0), deaths, hurt.get("죽은 시각", "")])
+		shots, hits, kits, fs.turrets.shots_fired, 100.0 * _hp() / hp0, bs.pieces.size(), n0, hurt.get("합", 0.0), deaths, hurt.get("죽은 시각", "")])
 	get_tree().quit()
 
 

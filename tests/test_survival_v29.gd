@@ -475,9 +475,9 @@ func test_storage_keeps_wear() -> void:
 	assert_eq(player.inventory.get_durability(player.inventory.first_slot_of("pipe")), 40, "닳은 것은 닳은 채로 나옴")
 	# 저장·불러오기
 	var m := fs.sim.get_machine(box.piece_id)
-	var st := fs.sim.machine_state(m)
+	var st := FactorySave.machine_state(fs.sim, m)
 	var m2 := FactorySim.new().add_machine(9, "storage", Vector3.ZERO)
-	fs.sim.apply_machine_state(m2, st)
+	FactorySave.apply_machine_state(fs.sim, m2, st)
 	assert_eq(m2.wear.get("pipe", []), [ItemDB.get_max_durability("pipe")], "보관함 저장에 내구도 포함")
 	# 철거하면 내구도째 돌려받음
 	assert_eq(GameCommands.machines.request_machine_insert(player, box, "pipe"), 1)
@@ -498,10 +498,10 @@ func test_conveyor_and_pickup_keep_wear() -> void:
 	var lid := sim.add_link(1, 2, 2.0)
 	sim.tick(0.1, 1.0)
 	assert_eq(sim.links[lid].items.size(), 1, "벨트에 올라감")
-	var ls := sim.link_state(sim.links[lid])
+	var ls := FactorySave.link_state(sim.links[lid])
 	var l2 := FactorySim.Link.new()
 	l2.length = 2.0
-	sim.apply_link_items(l2, ls["items"])
+	FactorySave.apply_link_items(sim, l2, ls["items"])
 	assert_eq(l2.items[0].size(), 3, "벨트 저장에 내구도 포함")
 	for i in 40:
 		sim.tick(0.1, 1.0)

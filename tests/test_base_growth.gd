@@ -114,7 +114,7 @@ func test_ore_drill_follows_vein() -> void:
 	var gen := _put("generator", Vector3(-2.5, 0, 0))
 	fs.sim.get_machine(gen.piece_id).inputs["wood"] = 50
 	await physics_frames(3)
-	fs.update_cover()
+	fs.ground.update_cover()
 	fs.advance(0.1)
 	var m := fs.sim.get_machine(drill.piece_id)
 	assert_eq(m.vein, "sulfur_ore", "곁의 광맥")
@@ -125,11 +125,11 @@ func test_ore_drill_follows_vein() -> void:
 	assert_eq(m.outputs, {"sulfur_ore": 3}, "10초에 하나")
 	node.queue_free()
 	await physics_frames(2)
-	fs.update_cover()
+	fs.ground.update_cover()
 	assert_eq(m.site, 1.0, "뚫어 둔 자리는 광맥이 사라져도 계속")
 	var back := FactorySim.new()
 	var m2 := back.add_machine(1, "ore_drill", Vector3.ZERO)
-	back.apply_machine_state(m2, fs.sim.machine_state(m))
+	FactorySave.apply_machine_state(back, m2, FactorySave.machine_state(fs.sim, m))
 	assert_eq(m2.vein, "sulfur_ore", "저장됨")
 	assert_eq(m2.site, 1.0)
 

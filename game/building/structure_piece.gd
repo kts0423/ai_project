@@ -339,7 +339,7 @@ func get_interaction_prompt() -> String:
 		if is_bed():
 			return L.t("[E] %s · 잠자기") % display_name()
 		var fs := get_tree().get_first_node_in_group("factory_system") if is_inside_tree() else null
-		var st: String = fs.short_status(piece_id) if fs != null else ""
+		var st: String = fs.panel.short_status(piece_id) if fs != null else ""
 		if quick_switch():
 			return L.t("[E] %s %s · [%s] 설정") % [display_name(), L.t("끄기") if fs.sim.machines[piece_id].enabled else L.t("켜기"), InputSetup.first_key("reload")]
 		return "[E] %s%s" % [display_name(), (" · " + st) if not st.is_empty() else ""]

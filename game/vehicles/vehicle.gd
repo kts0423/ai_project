@@ -686,7 +686,7 @@ func save_state() -> Dictionary:
 	var q := global_transform.basis.get_rotation_quaternion()
 	var d := {
 		"kind": kind, "position": [p.x, p.y, p.z], "rotation": [q.x, q.y, q.z, q.w], "parts": parts.duplicate(),
-		"fuel": fuel, "hp": hp, "hold": sim().machine_state(hold), "wreck": wreck_id, "lights": lights_on,
+		"fuel": fuel, "hp": hp, "hold": FactorySave.machine_state(sim(), hold), "wreck": wreck_id, "lights": lights_on,
 	}
 	if driver != null:
 		d["driven"] = true
@@ -704,4 +704,4 @@ func load_state(d: Dictionary) -> void:
 	wreck_id = str(d.get("wreck", ""))
 	lights_on = bool(d.get("lights", false))
 	if d.get("hold") is Dictionary:
-		sim().apply_machine_state(hold, d["hold"])
+		FactorySave.apply_machine_state(sim(), hold, d["hold"])

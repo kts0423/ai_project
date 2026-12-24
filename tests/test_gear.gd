@@ -85,25 +85,25 @@ func _is_loot(id: String) -> bool:
 func test_wear_swap_and_take_off() -> void:
 	var slot := _give("padded_jacket", 50)
 	assert_gt(slot, Inventory.HOTBAR_SLOTS - 1, "가방 칸으로 들어감")
-	assert_eq(GameCommands.request_use_slot(player, slot), "worn")
+	assert_eq(GameCommands.items.request_use_slot(player, slot), "worn")
 	assert_eq(player.gear.get_worn("body"), {"id": "padded_jacket", "dur": 50}, "닳은 정도 그대로")
 	assert_true(player.inventory.is_slot_empty(slot), "인벤토리에서 빠짐")
 	var vest := _give("metal_vest")
-	assert_eq(GameCommands.request_use_slot(player, vest), "worn")
+	assert_eq(GameCommands.items.request_use_slot(player, vest), "worn")
 	assert_eq(player.gear.worn_id("body"), "metal_vest")
 	assert_eq(player.inventory.get_slot(vest)["id"], "padded_jacket", "입고 있던 것은 그 칸으로")
 	assert_eq(player.inventory.get_durability(vest), 50)
-	assert_true(GameCommands.request_take_off(player, "body"))
+	assert_true(GameCommands.items.request_take_off(player, "body"))
 	assert_eq(player.gear.worn_id("body"), "")
 	assert_eq(player.inventory.count_item("metal_vest"), 1)
-	assert_false(GameCommands.request_take_off(player, "body"), "벗을 것이 없음")
+	assert_false(GameCommands.items.request_take_off(player, "body"), "벗을 것이 없음")
 	# 자리가 없으면 벗지 못한다
-	GameCommands.request_wear(player, player.inventory.first_slot_of("metal_vest"))
+	GameCommands.items.request_wear(player, player.inventory.first_slot_of("metal_vest"))
 	player.inventory.add_item("pipe", 24)
-	assert_false(GameCommands.request_take_off(player, "body"))
+	assert_false(GameCommands.items.request_take_off(player, "body"))
 	assert_eq(player.gear.worn_id("body"), "metal_vest", "그대로 입고 있음")
 	assert_true(_noted("자리가 없어"))
-	assert_false(GameCommands.request_wear(player, player.inventory.first_slot_of("pipe")), "입는 물건이 아님")
+	assert_false(GameCommands.items.request_wear(player, player.inventory.first_slot_of("pipe")), "입는 물건이 아님")
 
 
 # --- 막기 ---
@@ -267,19 +267,19 @@ func test_repair_kit_fixes_worn_gear() -> void:
 	player.inventory.add_item("repair_kit", 3)
 	var kit := player.inventory.first_slot_of("repair_kit")
 	var ratio := float(ItemDB.get_use_effects("repair_kit")["repair"])
-	assert_eq(GameCommands.request_use_slot(player, kit), "used", "빈손이면 가장 닳은 방어구")
+	assert_eq(GameCommands.items.request_use_slot(player, kit), "used", "빈손이면 가장 닳은 방어구")
 	assert_eq(player.gear.get_worn("body")["dur"], 100 + ceili(340 * ratio))
 	assert_eq(player.inventory.count_item("repair_kit"), 2)
 	# 손에 든 것이 닳았으면 그것부터
 	player.inventory.add_item("pipe", 1, [20])
-	GameCommands.request_equip(player, "pipe")
-	GameCommands.request_use_slot(player, player.inventory.first_slot_of("repair_kit"))
+	GameCommands.items.request_equip(player, "pipe")
+	GameCommands.items.request_use_slot(player, player.inventory.first_slot_of("repair_kit"))
 	assert_gt(player.inventory.get_durability(player.inventory.first_slot_of("pipe")), 20.0)
 	assert_eq(player.gear.get_worn("feet")["dur"], 150)
 	player.inventory.set_durability(player.inventory.first_slot_of("pipe"), 9999)
 	for slot in WornGear.SLOTS:
 		player.gear.repair(slot, 1.0)
-	assert_eq(GameCommands.request_use_slot(player, player.inventory.first_slot_of("repair_kit")), "", "모두 멀쩡하면 안 씀")
+	assert_eq(GameCommands.items.request_use_slot(player, player.inventory.first_slot_of("repair_kit")), "", "모두 멀쩡하면 안 씀")
 	assert_eq(player.inventory.count_item("repair_kit"), 1)
 
 

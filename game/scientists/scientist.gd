@@ -1052,7 +1052,7 @@ func _die() -> void:
 		_play("death", 0.1)
 	Sfx.play("guard_down", global_position + Vector3.UP * 1.4)
 	EventBus.scientist_killed.emit(type_id, global_position)
-	GameCommands.drop_loot(global_position, cfg.get("loot", []), _rng)
+	GameCommands.gather.drop_loot(global_position, cfg.get("loot", []), _rng)
 	_drop_arrows()
 	# 쓰러지는 것을 본 동료는 때린 쪽을 살핀다(조용한 활이라도 들킨다)
 	var from := global_position - _hit_impulse.normalized() * 8.0 if _hit_impulse.length() > 0.1 else global_position

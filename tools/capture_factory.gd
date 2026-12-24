@@ -71,7 +71,7 @@ func _ready() -> void:
 	player.global_position = Vector3(-1.0, 0.1, 18.8)
 	_look_at(asm.global_position + Vector3(0, 0.8, 0), 0.0)
 	await _frames(5)
-	GameCommands.request_open_machine(player, asm)
+	GameCommands.machines.request_open_machine(player, asm)
 	await _frames(10)
 	await _shot("fac_03_machine_panel")
 	world.get_node("HUD").close_machine()

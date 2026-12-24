@@ -106,7 +106,7 @@ func _on_parked(node: Node) -> void:
 		return
 	var bay := ServiceBay.bay_for(fs, car)
 	if bay != null:
-		GameCommands.auto_service(bay, car)
+		GameCommands.rides.auto_service(bay, car)
 
 
 ## 버려진 차를 고칠 수 있는 차로 바꾼다(부품은 남아 있던 것만).

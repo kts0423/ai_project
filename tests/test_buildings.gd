@@ -245,7 +245,7 @@ func test_loot_search_takes_items_once() -> void:
 	await physics_frames(10)
 	assert_true(target.can_interact())
 	assert_true(target.get_interaction_prompt().contains("뒤지기"))
-	var got := GameCommands.request_loot(p, target)
+	var got := GameCommands.gather.request_loot(p, target)
 	var total := 0
 	for e: Dictionary in expected:
 		total += int(e["qty"])
@@ -253,7 +253,7 @@ func test_loot_search_takes_items_once() -> void:
 	assert_eq(got, total)
 	assert_true(target.is_empty_looted(), "다 비움")
 	assert_false(target.can_interact(), "빈 상자는 상호작용 안 됨")
-	assert_eq(GameCommands.request_loot(p, target), 0, "두 번째는 없음")
+	assert_eq(GameCommands.gather.request_loot(p, target), 0, "두 번째는 없음")
 
 
 func test_loot_leftover_stays_when_inventory_full() -> void:
@@ -270,13 +270,13 @@ func test_loot_leftover_stays_when_inventory_full() -> void:
 	var p := _player(target.global_position + target.global_basis.z * 1.2 + Vector3.UP * 0.1)
 	await physics_frames(10)
 	p.inventory.add_item("stone", ItemDB.get_max_stack("stone") * p.inventory.slots.size())
-	assert_eq(GameCommands.request_loot(p, target), 0, "가득 차면 못 가져감")
+	assert_eq(GameCommands.gather.request_loot(p, target), 0, "가득 차면 못 가져감")
 	assert_true(target.searched, "뒤진 것으로 기록")
 	assert_false(target.items.is_empty(), "물건은 상자에 남음")
 	assert_true(target.can_interact())
 	assert_true(target.get_interaction_prompt().contains("남은 물건"))
 	p.inventory.clear()
-	assert_gt(GameCommands.request_loot(p, target), 0, "비우고 다시 오면 가져감")
+	assert_gt(GameCommands.gather.request_loot(p, target), 0, "비우고 다시 오면 가져감")
 	assert_true(target.is_empty_looted())
 
 
@@ -286,7 +286,7 @@ func test_far_player_cannot_loot() -> void:
 	var target: LootContainer = chunk.containers[0]
 	var p := _player(target.global_position + Vector3(0, 0.1, 12))
 	await physics_frames(5)
-	assert_eq(GameCommands.request_loot(p, target), 0, "멀면 거부")
+	assert_eq(GameCommands.gather.request_loot(p, target), 0, "멀면 거부")
 	assert_false(target.searched, "거부되면 상태 그대로")
 
 

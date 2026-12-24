@@ -45,7 +45,7 @@ func get_interaction_prompt() -> String:
 
 
 func interact(player: Node) -> void:
-	GameCommands.request_pickup(player, self)
+	GameCommands.gather.request_pickup(player, self)
 
 
 ## 남은 수량을 정한다. 0이면 숨기고 충돌을 끈다.

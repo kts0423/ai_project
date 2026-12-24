@@ -47,7 +47,7 @@ func _boat(kind: String, at := Vector3(0, LEVEL, 0), yaw := 0.0) -> Boat:
 func _get_in(v: Boat) -> void:
 	player.global_position = v.global_transform * Vector3(1.7, 0.2, 0)
 	await physics_frames(1)
-	assert_true(GameCommands.request_drive(player, v), "배에 탐")
+	assert_true(GameCommands.rides.request_drive(player, v), "배에 탐")
 
 
 func _hold(input: Vector2, sec: float) -> void:
@@ -95,7 +95,7 @@ func test_data_is_valid() -> void:
 	for kind: String in VehicleDB.boat_kinds():
 		assert_true(VehicleDB.has(kind) and VehicleDB.boat_of_item(VehicleDB.get_def(kind)["kit"]) == kind, kind)
 		assert_false(CraftingDB.get_recipe(VehicleDB.get_def(kind)["kit"]).is_empty(), "만들 수 있음: " + kind)
-		assert_false(GameCommands.can_equip(VehicleDB.get_def(kind)["kit"]), "손에 들지 않고 씀")
+		assert_false(GameCommands.items.can_equip(VehicleDB.get_def(kind)["kit"]), "손에 들지 않고 씀")
 
 
 # ---------------------------------------------------------------- 물 위
@@ -172,7 +172,7 @@ func test_open_boat_lets_you_use_what_you_hold() -> void:
 	player.inventory.add_item("pistol", 1)
 	player.inventory.add_item("pistol_ammo", 20)
 	player.set_equipped("pistol")
-	player.set_mag("pistol", 5) if player.has_method("set_mag") else GameCommands.complete_reload(player, "pistol")
+	player.set_mag("pistol", 5) if player.has_method("set_mag") else GameCommands.combat.complete_reload(player, "pistol")
 	await _get_in(b)
 	assert_false(player.in_cab(), "배는 열려 있음")
 	assert_true(player.try_shoot().get("fired", false), "배에서 쏨")
@@ -247,7 +247,7 @@ func test_beached_boat_is_pushed_back_to_the_water() -> void:
 	player.global_position = b.global_transform * Vector3(1.6, 0.0, -0.3)
 	await physics_frames(1)
 	assert_true(b.get_interaction_prompt().contains("띄우기"), b.get_interaction_prompt())
-	assert_true(GameCommands.request_recover_vehicle(player, b))
+	assert_true(GameCommands.rides.request_recover_vehicle(player, b))
 	await physics_frames(120)
 	assert_almost(b.wet_depth(), float(b.def["draft"]), 0.1, "다시 뜸")
 
@@ -266,8 +266,8 @@ func test_repair_cargo_and_packing_the_raft() -> void:
 	b.interact(player)
 	assert_eq(b.hp, b.max_hp(), "나무로 고침")
 	assert_eq(player.inventory.count_item("wood"), 5, "모자란 만큼만")
-	assert_gt(GameCommands.request_trunk_put(player, b, "wood", 5), 0, "짐을 실음")
-	assert_false(GameCommands.request_pack_boat(player, b), "짐이 있으면 못 거둠")
+	assert_gt(GameCommands.rides.request_trunk_put(player, b, "wood", 5), 0, "짐을 실음")
+	assert_false(GameCommands.rides.request_pack_boat(player, b), "짐이 있으면 못 거둠")
 	b.hold.inputs.clear()
 	b.interact(player)
 	await process_frames(2)
@@ -302,7 +302,7 @@ func test_save_state_round_trip_keeps_boat_cargo_and_damage() -> void:
 	player.inventory.add_item("stone", 30)
 	await physics_frames(1)
 	assert_eq(b.zone_for(player), "trunk", "앞은 짐 상자")
-	GameCommands.request_trunk_put(player, b, "stone", 30)
+	GameCommands.rides.request_trunk_put(player, b, "stone", 30)
 	var d: Dictionary = JSON.parse_string(JSON.stringify(sys.save_state()))
 	var at := b.global_position
 	sys.load_state(d)
@@ -330,7 +330,7 @@ func test_harbor_launch_ride_and_reload() -> void:
 	assert_almost(player.global_position.y, cm.gen.island.sea + 1.4, 0.15, "선착장 끝에 섬")
 	player.rotation.y = (f["xform"] as Transform3D).basis.get_euler().y + PI
 	player.inventory.add_item("raft", 1)
-	assert_eq(GameCommands.request_use_slot(player, player.inventory.first_slot_of("raft")), "launched", "바다 쪽으로 띄움")
+	assert_eq(GameCommands.items.request_use_slot(player, player.inventory.first_slot_of("raft")), "launched", "바다 쪽으로 띄움")
 	assert_eq(player.inventory.count_item("raft"), 0)
 	var b := sys.all()[0] as Boat
 	assert_true(b.board(player))
@@ -415,7 +415,7 @@ func test_bottle_letter_reveals_a_place_at_sea() -> void:
 	_open()
 	var places := PlaceSystem.find(get_tree())
 	player.inventory.add_item("bottle_letter", 1)
-	assert_eq(GameCommands.request_use_slot(player, player.inventory.first_slot_of("bottle_letter")), "read")
+	assert_eq(GameCommands.items.request_use_slot(player, player.inventory.first_slot_of("bottle_letter")), "read")
 	assert_eq(places.known.size(), 1)
 	var f := cm.gen.places().filter(func(e: Dictionary) -> bool: return places.known.has(e["id"]))
 	assert_true(f[0]["def"]["where"] in ["islet", "sea"], "바다 위의 자리")

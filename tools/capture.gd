@@ -47,7 +47,7 @@ func _ready() -> void:
 		z.face(player.global_position)
 		z.set_physics_process(false)
 	player.inventory.add_item("pipe", 1)
-	GameCommands.request_equip(player, "pipe")
+	GameCommands.items.request_equip(player, "pipe")
 	player.stats.health = 64.0
 	player.stats.hunger = 71.0
 	player.stats.thirst = 38.0

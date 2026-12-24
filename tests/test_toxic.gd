@@ -62,7 +62,7 @@ func _device(kind: String) -> FacilityDevice:
 
 func _wear(id: String) -> void:
 	player.inventory.add_item(id, 1)
-	assert_true(GameCommands.request_wear(player, player.inventory.first_slot_of(id)), id + " 입기")
+	assert_true(GameCommands.items.request_wear(player, player.inventory.first_slot_of(id)), id + " 입기")
 
 
 ## 숨을 sec초만큼 쉰다(프레임을 기다리지 않고 규칙만 돌린다).
@@ -140,7 +140,7 @@ func test_bare_breath_poisons_and_clean_air_clears_it() -> void:
 	assert_almost(after, 25.0, 3.0, "맨얼굴 10초")
 	assert_true(player.stats.toxin > 20.0)
 	player.stats.fatigue = 90.0
-	assert_eq(GameCommands.sleep_blocker(player), "air", "독한 공기 속에서는 못 잠")
+	assert_eq(GameCommands.rest.sleep_blocker(player), "air", "독한 공기 속에서는 못 잠")
 	player.global_position = Vector3(0, 60, 0)
 	_breathe(10.0)
 	assert_almost(player.stats.toxin, after - 6.0, 1.5, "맑은 곳에서 천천히 빠짐")
@@ -157,7 +157,7 @@ func test_poison_hurts_blocks_healing_and_antitoxin_cures() -> void:
 		s.tick(0.1, false)
 	assert_true(s.health < hp, "깊은 중독은 체력을 깎음 %.1f → %.1f" % [hp, s.health])
 	player.inventory.add_item("antitoxin", 1)
-	assert_eq(GameCommands.request_use_slot(player, player.inventory.first_slot_of("antitoxin")), "used")
+	assert_eq(GameCommands.items.request_use_slot(player, player.inventory.first_slot_of("antitoxin")), "used")
 	assert_true(s.toxin < 21.0, "해독제로 씻어 냄 %.1f" % s.toxin)
 	var saved := s.to_dict()
 	s.poison(50.0)
@@ -178,7 +178,7 @@ func test_mask_filter_wears_down_swaps_and_runs_out() -> void:
 	player.gear.use_filter(280.0)
 	assert_eq(player.gear.filter_left(), 0)
 	assert_eq(player.gear.worn_id("face"), "gas_mask", "다 돼도 방독면은 남음")
-	assert_eq(GameCommands.request_use_slot(player, player.inventory.first_slot_of("mask_filter")), "used")
+	assert_eq(GameCommands.items.request_use_slot(player, player.inventory.first_slot_of("mask_filter")), "used")
 	assert_eq(player.gear.filter_left(), 300, "새 필터")
 	# 숨 쉬다 다 되면 저절로 간다
 	player.inventory.add_item("mask_filter", 1)
@@ -260,11 +260,11 @@ func test_scrubber_cleans_the_air_for_a_while() -> void:
 		if d == null:
 			return
 		player.global_position = d.global_transform * Vector3(0, 0.05, 1.1)
-		assert_true(GameCommands.request_use_device(player, d), "단계 " + st)
+		assert_true(GameCommands.sites.request_use_device(player, d), "단계 " + st)
 	assert_true(sys.missing_steps(ID).is_empty(), "준비 끝")
 	var lever := _device("lever")
 	player.global_position = lever.global_transform * Vector3(0, 0.05, 1.1)
-	assert_true(GameCommands.request_use_device(player, lever), "정화탑 돌리기")
+	assert_true(GameCommands.sites.request_use_device(player, lever), "정화탑 돌리기")
 	assert_eq(sys.power(ID), FacilitySystem.POWER_STARTING)
 	assert_gt(ToxicAir.at(get_tree(), cm.gen, spot), 0.9, "아직은 독함")
 	for i in 90:

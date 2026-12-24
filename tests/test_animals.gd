@@ -78,7 +78,7 @@ func _horse(at := Vector3(0, 0.1, 0), saddled := true) -> Animal:
 func _mount(h: Animal) -> void:
 	player.global_position = h.global_position + Vector3(-1.3, 0, 0)
 	await physics_frames(2)
-	assert_true(GameCommands.request_horse(player, h), "안장 있는 말에 탐")
+	assert_true(GameCommands.rides.request_horse(player, h), "안장 있는 말에 탐")
 
 
 # ---------------------------------------------------------------- 데이터
@@ -340,12 +340,12 @@ func test_saddle_then_ride_and_dismount() -> void:
 	await _arena([], Vector3(-1.3, 0.1, 0))
 	var h := _horse(Vector3(0, 0.1, 0), false)
 	await physics_frames(3)
-	assert_false(GameCommands.request_horse(player, h), "안장이 없으면 못 탐")
+	assert_false(GameCommands.rides.request_horse(player, h), "안장이 없으면 못 탐")
 	player.inventory.add_item("saddle", 1)
-	assert_true(GameCommands.request_horse(player, h), "안장을 얹음")
+	assert_true(GameCommands.rides.request_horse(player, h), "안장을 얹음")
 	assert_eq(player.inventory.count_item("saddle"), 0)
 	assert_true(h._made_model.ends_with("_saddle"), "안장 있는 모습")
-	assert_true(GameCommands.request_horse(player, h), "탐")
+	assert_true(GameCommands.rides.request_horse(player, h), "탐")
 	await physics_frames(5)
 	assert_eq(player.mount, h)
 	assert_gt(player.get_eye_position().y, 2.0, "눈높이가 높아짐")
@@ -428,7 +428,7 @@ func test_horse_feeds_and_hunger_caps_stamina() -> void:
 	player.global_position = Vector3(-1.3, 0.1, 0)
 	await physics_frames(2)
 	player.inventory.add_item("potato", 1)
-	assert_true(GameCommands.request_feed(player, h, player.inventory.first_slot_of("potato")), "감자를 먹음")
+	assert_true(GameCommands.rides.request_feed(player, h, player.inventory.first_slot_of("potato")), "감자를 먹음")
 	assert_eq(player.inventory.count_item("potato"), 0)
 	assert_gt(h.ride.fed, 35.0)
 	assert_gt(h.ride.stamina, 45.0)

@@ -245,7 +245,7 @@ func test_pipe_bomb_is_thrown_bounces_and_explodes() -> void:
 	await physics_frames(5)
 	assert_true(CraftingDB.get_recipe("pipe_bomb").size() > 0 and ItemDB.is_handy("pipe_bomb"))
 	p.inventory.add_item("pipe_bomb", 2)
-	assert_eq(GameCommands.request_equip(p, "pipe_bomb"), "equipped")
+	assert_eq(GameCommands.items.request_equip(p, "pipe_bomb"), "equipped")
 	p.rotation.y = 0.0
 	var near := _zombie(Vector3(0, 0.02, -4.5))
 	var hidden := _zombie(Vector3(0, 0.02, 30))
@@ -308,8 +308,8 @@ func test_old_loot_and_picked_up_items_are_cleared() -> void:
 	p.add_to_group("player")
 	var rng := RandomNumberGenerator.new()
 	var loot := [{"item": "cloth", "chance": 1.0, "min": 1, "max": 1}]
-	var near: Pickup = GameCommands.drop_loot(Vector3(4, 0, 0), loot, rng)[0]
-	var far: Pickup = GameCommands.drop_loot(Vector3(200, 0, 0), loot, rng)[0]
+	var near: Pickup = GameCommands.gather.drop_loot(Vector3(4, 0, 0), loot, rng)[0]
+	var far: Pickup = GameCommands.gather.drop_loot(Vector3(200, 0, 0), loot, rng)[0]
 	var mine: Pickup = root.spawn("wood", 3, Vector3(200, 0, 5))
 	var taken: Pickup = root.spawn("wood", 3, Vector3(2, 0, 0))
 	taken.set_remaining(0)
@@ -337,7 +337,7 @@ func test_drop_item_flies_rolls_and_keeps_wear() -> void:
 	await physics_frames(5)
 	p.inventory.add_item("wood", 12)
 	var slot := p.inventory.first_slot_of("wood")
-	var d := GameCommands.request_drop(p, slot, 5)
+	var d := GameCommands.items.request_drop(p, slot, 5)
 	assert_true(d != null and d.quantity == 5 and d.is_moving())
 	assert_eq(p.inventory.count_item("wood"), 7)
 	await physics_frames(30)
@@ -352,13 +352,13 @@ func test_drop_item_flies_rolls_and_keeps_wear() -> void:
 	assert_almost(d.global_position.y, d.solid_size().y * 0.5, 0.12, "바닥에 놓임")
 	# 닳은 도구는 닳은 채로
 	p.inventory.add_item("fire_axe", 1, [33])
-	GameCommands.request_equip(p, "fire_axe")
+	GameCommands.items.request_equip(p, "fire_axe")
 	var axe := p.drop_held()
 	assert_eq(axe.durability, 33)
 	assert_eq(p.equipped_id, "", "버리면 맨손")
 	assert_true(axe.get_node("Mesh").get_child_count() > 0, "도끼 모양 그대로")
 	assert_true(p.drop_held() == null, "맨손은 버릴 것이 없음")
-	assert_eq(GameCommands.request_drop(p, 20), null, "빈 칸")
+	assert_eq(GameCommands.items.request_drop(p, 20), null, "빈 칸")
 
 
 func test_item_on_floor_falls_when_floor_is_gone() -> void:
@@ -378,7 +378,7 @@ func test_bullet_pushes_loose_items() -> void:
 	var item: Pickup = root.spawn("cloth", 1, Vector3(0, 0.2, 0))
 	item.throw_with(Vector3.ZERO)
 	await physics_frames(20)
-	GameCommands._push_loose(p, Vector3(0, 0.15, 3), Vector3(0, 0.1, -5), 90.0)
+	GameCommands.combat.push_loose(p, Vector3(0, 0.15, 3), Vector3(0, 0.1, -5), 90.0)
 	await physics_frames(20)
 	assert_lt(item.global_position.z, -0.3, "총알에 밀림")
 

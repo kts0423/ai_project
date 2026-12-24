@@ -113,7 +113,7 @@ func test_climb_up_and_down() -> void:
 	await physics_frames(30)
 	assert_true(player.ladder.on, "떨어지지 않고 사다리를 잡음")
 	assert_true(h.is_hole_blocked())
-	assert_false(GameCommands.request_toggle_door(player, h), "사람이 있으면 닫히지 않음")
+	assert_false(GameCommands.build.request_toggle_door(player, h), "사람이 있으면 닫히지 않음")
 	var fastest := 0.0
 	for i in 80:
 		await physics_frames(1)
@@ -124,7 +124,7 @@ func test_climb_up_and_down() -> void:
 	assert_true(player.is_on_floor())
 	assert_almost(player.global_position.y, top - 3.0, 0.1, "아래층 바닥")
 	assert_almost(player.stats.health, player.stats.max_of("health"), 0.01, "다치지 않음")
-	assert_true(GameCommands.request_toggle_door(player, h), "비면 닫힘")
+	assert_true(GameCommands.build.request_toggle_door(player, h), "비면 닫힘")
 	assert_false(h.is_open)
 
 

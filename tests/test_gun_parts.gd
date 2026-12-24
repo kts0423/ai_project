@@ -14,7 +14,7 @@ func before_each() -> void:
 	player.use_device_input = false
 	_keep(player)
 	player.global_position = Vector3(0, 0.05, 0)
-	GameCommands.shoot_rng.seed = 86
+	GameCommands.combat.shoot_rng.seed = 86
 	noises.clear()
 	EventBus.noise_emitted.connect(_on_noise)
 	await physics_frames(5)
@@ -41,10 +41,10 @@ func _keep(n: Node) -> Node:
 
 func _arm(id: String, parts: Array = []) -> void:
 	player.inventory.add_item(id, 1)
-	GameCommands.request_equip(player, id)
+	GameCommands.items.request_equip(player, id)
 	for p: String in parts:
 		player.inventory.add_item(p, 1)
-		assert_true(GameCommands.request_fit(player, id, p), "%s + %s" % [id, p])
+		assert_true(GameCommands.combat.request_fit(player, id, p), "%s + %s" % [id, p])
 	if ItemDB.is_gun(id):
 		player.set_mag(id, int(player.held_gun()["magazine"]))
 
@@ -101,21 +101,21 @@ func test_every_part_has_mount_model_and_source() -> void:
 func test_suppressor_hushes_and_shortens_reach() -> void:
 	_arm("rifle")
 	var muzzle := ModelLibrary.fitted_muzzle("rifle", [])
-	GameCommands.request_shoot(player)
+	GameCommands.combat.request_shoot(player)
 	assert_almost(noises.max(), 75.0, 0.01)
 	noises.clear()
 	player.attack_cooldown_left = 0.0
 	player.inventory.add_item("suppressor", 1)
-	assert_true(GameCommands.request_fit(player, "rifle", "suppressor"))
+	assert_true(GameCommands.combat.request_fit(player, "rifle", "suppressor"))
 	assert_eq(player.inventory.count_item("suppressor"), 0, "가방에서 총으로")
-	GameCommands.request_shoot(player)
+	GameCommands.combat.request_shoot(player)
 	assert_almost(noises.max(), 24.0, 0.01, "소음기")
 	assert_eq(str(player.held_gun()["sound"]), "rifle_suppressed")
 	assert_true(Sfx.has_sound("rifle_suppressed"))
 	assert_lt(ModelLibrary.fitted_muzzle("rifle", ["suppressor"]).z, muzzle.z - 0.1, "총구가 앞으로")
 	assert_lt(float(player.held_gun()["falloff"][0]), float(ItemDB.get_gun("rifle")["falloff"][0]))
 	assert_eq(float(ItemDB.get_gun("rifle")["noise"]), 75.0, "원래 수치는 그대로")
-	assert_true(GameCommands.request_unfit(player, "rifle", "muzzle"))
+	assert_true(GameCommands.combat.request_unfit(player, "rifle", "muzzle"))
 	assert_eq(player.inventory.count_item("suppressor"), 1)
 	assert_eq(float(player.held_gun()["noise"]), 75.0)
 
@@ -127,26 +127,26 @@ func test_sights_change_aim() -> void:
 	assert_true(player.aiming.shows_dot(player.aim_spec()) and not player.is_scoped())
 	assert_lt(float(player.aim_spec()["spread"]), 0.12)
 	player.inventory.add_item("sight_scope", 1)
-	assert_true(GameCommands.request_fit(player, "rifle", "sight_scope"))
+	assert_true(GameCommands.combat.request_fit(player, "rifle", "sight_scope"))
 	assert_eq(player.inventory.count_item("sight_reddot"), 1, "있던 것은 가방으로")
 	await physics_frames(40)
 	assert_true(player.is_scoped() and not player.aiming.shows_dot(player.aim_spec()))
 	assert_almost(player.camera.fov, GunAim.zoom_fov(player._base_fov, 3.0), 0.5)
-	assert_false(GameCommands.request_fit(player, "rifle", "sight_scope"), "가방에 없으면 달 수 없음")
+	assert_false(GameCommands.combat.request_fit(player, "rifle", "sight_scope"), "가방에 없으면 달 수 없음")
 	player.inventory.add_item("sight_scope", 1)
-	assert_false(GameCommands.request_fit(player, "pistol", "sight_scope"), "맞지 않는 총")
+	assert_false(GameCommands.combat.request_fit(player, "pistol", "sight_scope"), "맞지 않는 총")
 
 
 func test_big_magazine_and_leftover_rounds() -> void:
 	_arm("pistol", ["mag_extended"])
 	player.set_mag("pistol", 0)
 	player.inventory.add_item("pistol_ammo", 40)
-	assert_true(GameCommands.request_reload(player))
+	assert_true(GameCommands.combat.request_reload(player))
 	assert_almost(player.reload_left, 1.5 * 1.15, 0.03)
 	await physics_frames(120)
 	assert_eq(player.get_mag("pistol"), 18)
 	assert_eq(player.inventory.count_item("pistol_ammo"), 22)
-	assert_true(GameCommands.request_unfit(player, "pistol", "mag"))
+	assert_true(GameCommands.combat.request_unfit(player, "pistol", "mag"))
 	assert_eq(player.get_mag("pistol"), 12)
 	assert_eq(player.inventory.count_item("pistol_ammo"), 28, "넘친 탄은 가방으로")
 
@@ -155,9 +155,9 @@ func test_parts_stay_when_gun_leaves() -> void:
 	_arm("smg", ["suppressor", "sight_reddot", "mag_extended"])
 	assert_eq(player.get_mag("smg"), 45)
 	player.inventory.add_item("smg", 1)
-	GameCommands.request_drop(player, player.inventory.first_slot_of("smg"))
+	GameCommands.items.request_drop(player, player.inventory.first_slot_of("smg"))
 	assert_eq(player.kit.parts_of("smg").size(), 3, "한 자루가 남아 있으면 그대로")
-	GameCommands.request_drop(player, player.inventory.first_slot_of("smg"))
+	GameCommands.items.request_drop(player, player.inventory.first_slot_of("smg"))
 	assert_eq(player.kit.fitted, {})
 	for id: String in ["suppressor", "sight_reddot", "mag_extended"]:
 		assert_eq(player.inventory.count_item(id), 1, id)
@@ -169,20 +169,20 @@ func test_full_bag_drops_parts_on_ground() -> void:
 	_arm("pistol", ["suppressor"])
 	while player.inventory.used_slots() < player.inventory.slot_count:
 		player.inventory.add_item("pipe", 1)
-	assert_true(GameCommands.request_unfit(player, "pistol", "muzzle"))
+	assert_true(GameCommands.combat.request_unfit(player, "pistol", "muzzle"))
 	assert_eq(_pickups("suppressor").size(), 1, "자리가 없으면 바닥에")
 
 
 func test_use_from_bag_and_swap() -> void:
 	player.inventory.add_item("suppressor", 1)
-	assert_eq(GameCommands.request_use_slot(player, player.inventory.first_slot_of("suppressor")), "", "총이 없으면 그대로")
+	assert_eq(GameCommands.items.request_use_slot(player, player.inventory.first_slot_of("suppressor")), "", "총이 없으면 그대로")
 	assert_eq(player.inventory.count_item("suppressor"), 1)
 	player.inventory.add_item("pistol", 1)
 	_arm("rifle")
-	assert_eq(GameCommands.request_use_slot(player, player.inventory.first_slot_of("suppressor")), "fitted")
+	assert_eq(GameCommands.items.request_use_slot(player, player.inventory.first_slot_of("suppressor")), "fitted")
 	assert_eq(player.kit.get_part("rifle", "muzzle"), "suppressor", "든 총에 먼저")
 	player.inventory.add_item("suppressor", 1)
-	GameCommands.request_use_slot(player, player.inventory.first_slot_of("suppressor"))
+	GameCommands.items.request_use_slot(player, player.inventory.first_slot_of("suppressor"))
 	assert_eq(player.kit.get_part("pistol", "muzzle"), "suppressor", "다음은 빈 총에")
 
 
@@ -239,7 +239,7 @@ func test_damage_falls_with_distance() -> void:
 		for i in 12:  # 먼 곳에서는 퍼져서 빗나가기도 한다
 			player.attack_cooldown_left = 0.0
 			player.set_mag("pistol", 12)
-			var shot := GameCommands.request_shoot(player)
+			var shot := GameCommands.combat.request_shoot(player)
 			if shot["hits"] > 0 and shot["headshots"] == 0:
 				got = float(shot["damage"])
 				break
@@ -287,12 +287,12 @@ func test_crossbow_swaps_bolts() -> void:
 	_arm("crossbow")
 	player.set_mag("crossbow", 0)
 	player.inventory.add_item("bolt_wood", 2)
-	GameCommands.request_reload(player)
+	GameCommands.combat.request_reload(player)
 	await physics_frames(165)
 	assert_eq(player.loaded_bolt, "bolt_wood")
-	assert_false(GameCommands.request_switch_bolt(player), "다른 볼트가 없음")
+	assert_false(GameCommands.combat.request_switch_bolt(player), "다른 볼트가 없음")
 	player.inventory.add_item("bolt_iron", 3)
-	assert_true(GameCommands.request_switch_bolt(player))
+	assert_true(GameCommands.combat.request_switch_bolt(player))
 	assert_eq(player.inventory.count_item("bolt_wood"), 2, "들어 있던 것은 돌아옴")
 	await physics_frames(165)
 	assert_eq(player.loaded_bolt, "bolt_iron")
@@ -331,7 +331,7 @@ func test_spear_stabs_or_flies() -> void:
 	drops.load_state(JSON.parse_string(JSON.stringify(drops.save_state())))
 	await physics_frames(2)
 	assert_true(_pickups("spear")[0].stuck and _pickups("spear")[0].durability == 106, "저장해도 박힌 채")
-	GameCommands.request_pickup(player, _pickups("spear")[0])
+	GameCommands.gather.request_pickup(player, _pickups("spear")[0])
 
 
 func test_spear_lodges_and_returns_with_wear() -> void:
@@ -342,7 +342,7 @@ func test_spear_lodges_and_returns_with_wear() -> void:
 	_aim_at(Vector3(0, 1.1, -7))
 	player.aiming.amount = 1.0
 	var hp := z.health
-	assert_true(GameCommands.request_hurl(player) != null)
+	assert_true(GameCommands.combat.request_hurl(player) != null)
 	await physics_frames(30)
 	assert_gt(hp - z.health, 50.0)
 	assert_eq(z.lodged, {"spear": 1})
@@ -360,7 +360,7 @@ func test_worn_out_spear_breaks_on_hit() -> void:
 	_arm("spear")
 	player.inventory.set_durability(player.inventory.first_slot_of("spear"), 3)
 	player.head.rotation.x = -0.6
-	assert_true(GameCommands.request_hurl(player) != null)
+	assert_true(GameCommands.combat.request_hurl(player) != null)
 	await physics_frames(40)
 	assert_eq(_pickups("spear").size() + _flying().size(), 0, "부서져 없어짐")
 

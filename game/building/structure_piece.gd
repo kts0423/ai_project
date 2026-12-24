@@ -359,19 +359,19 @@ func get_interaction_prompt() -> String:
 
 func interact(player: Node) -> void:
 	if is_bed():
-		GameCommands.request_sleep(player, self)
+		GameCommands.rest.request_sleep(player, self)
 		return
 	if quick_switch():
-		GameCommands.request_machine_toggle(player, self)
+		GameCommands.machines.request_machine_toggle(player, self)
 		return
 	if is_machine():
-		GameCommands.request_open_machine(player, self)
+		GameCommands.machines.request_open_machine(player, self)
 		return
 	if OuterShapes.is_sign(type):
 		if player is Player:
 			(player as Player).build.open_sign_menu(self)
 		return
-	GameCommands.request_toggle_door(player, gate() if type == "garage_frame" else self)
+	GameCommands.build.request_toggle_door(player, gate() if type == "garage_frame" else self)
 
 
 ## 기계를 맡긴 전기 스위치인가. 그러면 창을 열지 않고 바로 켜고 끈다(창은 설정 키로).

@@ -157,7 +157,7 @@ func _do_ui() -> void:
 		player.tech.unlocked[t] = true
 	for e: Array in [["building_plan", 1], ["wood", 150], ["stone", 60], ["metal_plate", 3], ["scrap_metal", 8]]:
 		player.inventory.add_item(e[0], e[1])
-	GameCommands.request_equip(player, "building_plan")
+	GameCommands.items.request_equip(player, "building_plan")
 	var bm := player.build
 	bm.select_type("outer_wall")
 	var w := await _put("outer_wall", _hit(at + Vector3(-3, 0, -5)), at, 0.0)

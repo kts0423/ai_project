@@ -254,7 +254,7 @@ func test_door_opens_for_player_and_closes() -> void:
 	player.global_position = door.global_position + Vector3(0, 0.1, -1.8)
 	await physics_frames(30)
 	assert_false(door.is_open)
-	assert_true(GameCommands.request_toggle_door(player, door), "손으로는 열림")
+	assert_true(GameCommands.build.request_toggle_door(player, door), "손으로는 열림")
 	assert_true(door.is_open)
 
 

@@ -204,7 +204,7 @@ func test_spikes_upgrade_to_metal() -> void:
 	var dmg0 := spikes.spike_damage()
 	assert_eq(StructureDB.next_tier("spikes", "wood"), "metal", "나무 → 철")
 	player.inventory.add_item("metal_plate", 3)
-	assert_true(GameCommands.request_upgrade(player, spikes), "철로 강화")
+	assert_true(GameCommands.build.request_upgrade(player, spikes), "철로 강화")
 	assert_eq(spikes.tier, "metal")
 	assert_eq(player.inventory.count_item("metal_plate"), 0, "철판 3개 사용")
 	assert_gt(spikes.max_hp(), hp0 * 4.0, "철 가시는 훨씬 튼튼")

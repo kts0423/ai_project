@@ -93,7 +93,7 @@ func _ready() -> void:
 	player.global_position = Vector3(-1.5, 0.1, 12.0)
 	_look_at(fire.global_position, 0.0)
 	await _frames(5)
-	GameCommands.request_open_machine(player, fire)
+	GameCommands.machines.request_open_machine(player, fire)
 	await _frames(10)
 	await _shot("pr_06_campfire_panel")
 	for l in hud.get_machine_lines():

@@ -235,18 +235,18 @@ func _unhandled_input(event: InputEvent) -> void:
 		cancel_draw()
 	elif event.is_action_pressed("reload") and driving != null and (driving.wedged or in_cab()):
 		if driving.wedged:
-			GameCommands.request_recover_vehicle(self, driving)
+			GameCommands.rides.request_recover_vehicle(self, driving)
 	elif event.is_action_pressed("reload") and not build.active and get_focused() is StructurePiece and (get_focused() as StructurePiece).quick_switch():
-		GameCommands.request_open_machine(self, get_focused())
+		GameCommands.machines.request_open_machine(self, get_focused())
 	elif event.is_action_pressed("reload") and FishingDB.is_rod(equipped_id):
 		fishing.next_bait(inventory)
 		Sfx.play_ui("ui_click", -4.0)
 	elif event.is_action_pressed("reload") and not build.active:
 		if ItemDB.get_bow(equipped_id).is_empty():
-			if not GameCommands.request_reload(self):
-				GameCommands.request_switch_bolt(self)
+			if not GameCommands.combat.request_reload(self):
+				GameCommands.combat.request_switch_bolt(self)
 		else:
-			GameCommands.request_switch_arrow(self)
+			GameCommands.combat.request_switch_arrow(self)
 	elif event.is_action_pressed("drop_item"):
 		drop_held()
 	elif (event.is_action_pressed("crouch_toggle") and not build.active) or (not _hold_crouch and event.is_action_pressed("crouch")):
@@ -265,7 +265,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	else:
 		for i in Inventory.HOTBAR_SLOTS:
 			if event.is_action_pressed("hotbar_%d" % (i + 1)):
-				GameCommands.request_use_slot(self, i)
+				GameCommands.items.request_use_slot(self, i)
 				return
 
 
@@ -310,7 +310,7 @@ func _physics_process(delta: float) -> void:
 		if reload_left <= 0.0:
 			var id := reloading_id
 			cancel_reload()
-			GameCommands.complete_reload(self, id)
+			GameCommands.combat.complete_reload(self, id)
 	if _muzzle_light_left > 0.0:
 		_muzzle_light_left -= delta
 		if _muzzle_light_left <= 0.0:
@@ -569,7 +569,7 @@ func butcher(animal: Animal) -> bool:
 	if not ItemDB.is_gun(equipped_id):
 		view_model.play_attack(cooldown)
 	var before := animal.cuts_left
-	GameCommands.request_butcher(self, animal)
+	GameCommands.gather.request_butcher(self, animal)
 	return animal.cuts_left < before
 
 
@@ -759,8 +759,8 @@ func cycle_hotbar(dir: int) -> void:
 	for k in Inventory.HOTBAR_SLOTS:
 		cur = posmod(cur + dir, Inventory.HOTBAR_SLOTS)
 		var s: Variant = inventory.get_slot(cur)
-		if s != null and s["id"] != equipped_id and GameCommands.can_equip(s["id"]):
-			GameCommands.request_equip(self, s["id"])
+		if s != null and s["id"] != equipped_id and GameCommands.items.can_equip(s["id"]):
+			GameCommands.items.request_equip(self, s["id"])
 			return
 
 
@@ -803,9 +803,9 @@ func _step_out() -> void:
 ## 공격 버튼: 총이면 사격(결과는 request_shoot), 아니면 근접 공격(결과 Dictionary(attacked, hit, target, damage)).
 func try_attack() -> Dictionary:
 	if in_cab():
-		var gate := GameCommands.garage_ahead(self)
+		var gate := GameCommands.build.garage_ahead(self)
 		if gate != null:
-			GameCommands.request_toggle_door(self, gate)
+			GameCommands.build.request_toggle_door(self, gate)
 		else:
 			driving.honk()
 		return {"attacked": false, "hit": false}
@@ -825,7 +825,7 @@ func try_attack() -> Dictionary:
 		return {"attacked": try_throw() != null, "hit": false}
 	if aiming.held and not ItemDB.get_hurl(equipped_id).is_empty():  # 창을 들어 올렸으면 던진다(덜 올렸으면 아직)
 		return {"attacked": try_hurl() != null, "hit": false}
-	var result := GameCommands.request_melee(self)
+	var result := GameCommands.combat.request_melee(self)
 	if result.get("attacked", false):
 		view_model.play_attack(float(get_weapon_stats()["cooldown"]))
 		Sfx.play_ui("swing")
@@ -843,7 +843,7 @@ func can_auto_fire() -> bool:
 ## 든 것을 던진다(사제 폭탄).
 func try_throw() -> ThrownBomb:
 	var id := equipped_id
-	var bomb := GameCommands.request_throw(self)
+	var bomb := GameCommands.combat.request_throw(self)
 	if bomb != null:
 		if equipped_id == id:  # 마지막 하나였으면 이미 맨손
 			view_model.play_throw(float(ItemDB.get_throwable(id).get("cooldown", 1.1)))
@@ -856,7 +856,7 @@ func try_hurl() -> Arrow:
 	if aiming.amount < GunAim.HURL_AT:
 		return null
 	var id := equipped_id
-	var spear := GameCommands.request_hurl(self)
+	var spear := GameCommands.combat.request_hurl(self)
 	if spear != null:
 		aiming.drop()
 		if equipped_id == id:  # 하나뿐이었으면 이미 맨손
@@ -867,13 +867,13 @@ func try_hurl() -> Arrow:
 ## 든 물건 하나를 버린다. 맨손이면 아무 일도 없다.
 func drop_held() -> Pickup:
 	var slot := inventory.first_slot_of(equipped_id) if not equipped_id.is_empty() else -1
-	return GameCommands.request_drop(self, slot, 1) if slot >= 0 else null
+	return GameCommands.items.request_drop(self, slot, 1) if slot >= 0 else null
 
 
 func try_shoot() -> Dictionary:
 	if water.swimming or in_cab():
 		return {"fired": false}
-	var result := GameCommands.request_shoot(self)
+	var result := GameCommands.combat.request_shoot(self)
 	if result.get("fired", false):
 		var recoil := float(held_gun().get("recoil", 0.06))
 		view_model.play_recoil(recoil)
@@ -900,7 +900,7 @@ func _update_bow(delta: float) -> void:
 		if bow_draw >= 1.0 and not stats.spend_stamina(float(b.get("hold_stamina", 0.0)) * delta):
 			cancel_draw()
 	elif not _draw_blocked and attack_cooldown_left <= 0.0:
-		drawing = not GameCommands.request_draw(self).is_empty()
+		drawing = not GameCommands.combat.request_draw(self).is_empty()
 		_draw_blocked = not drawing
 
 
@@ -930,7 +930,7 @@ func look_scale() -> float:
 
 ## 당긴 만큼의 힘으로 쏜다. 날아가는 화살(덜 당겼으면 null).
 func loose_arrow() -> Arrow:
-	var shot := GameCommands.request_loose(self, bow_draw)
+	var shot := GameCommands.combat.request_loose(self, bow_draw)
 	drawing = false
 	bow_draw = 0.0
 	if shot != null and not ItemDB.get_bow(equipped_id).is_empty():  # 마지막 내구도로 쏘면 활이 부서진다
@@ -1066,7 +1066,7 @@ func swing_at(node: ResourceNode) -> int:
 	attack_cooldown_left = cooldown
 	if not ItemDB.is_gun(equipped_id):
 		view_model.play_attack(cooldown)
-	return GameCommands.request_harvest(self, node)
+	return GameCommands.gather.request_harvest(self, node)
 
 
 ## 장착 상태 직접 설정(검증은 GameCommands.request_equip에서).
@@ -1354,7 +1354,7 @@ func _on_inventory_changed() -> void:
 		set_equipped("")
 	for gun: String in kit.fitted.keys():
 		if inventory.count_item(gun) == 0:
-			GameCommands.keep_parts(self, gun)
+			GameCommands.combat.keep_parts(self, gun)
 	EventBus.inventory_changed.emit(inventory)
 
 

@@ -62,7 +62,7 @@ func get_interaction_prompt() -> String:
 
 
 func interact(player: Node) -> void:
-	GameCommands.request_talk(player, self)
+	GameCommands.people.request_talk(player, self)
 
 
 func on_talk() -> void:

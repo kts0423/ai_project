@@ -55,7 +55,7 @@ func _ready() -> void:
 			await _shot("sv_02_pump")
 	# 3) 교환 창
 	await _frames(90)
-	GameCommands.request_talk(player, sv)
+	GameCommands.people.request_talk(player, sv)
 	player.inventory.add_item("scrap_metal", 10)
 	player.inventory.add_item("cloth", 8)
 	player.inventory.add_item("canned_food", 3)

@@ -177,7 +177,7 @@ func get_interaction_prompt() -> String:
 
 
 func interact(player: Node) -> void:
-	GameCommands.request_open_vault(player, self)
+	GameCommands.sites.request_open_vault(player, self)
 
 
 func closest_point(p: Vector3) -> Vector3:

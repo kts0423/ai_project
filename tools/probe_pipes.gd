@@ -120,7 +120,7 @@ func _do_chem() -> PackedStringArray:
 	var cm: ChunkManager = world.get_node("ChunkManager")
 	var player: Player = world.get_node("Player")
 	player.inventory.add_item("gas_mask", 1)
-	GameCommands.request_wear(player, player.inventory.first_slot_of("gas_mask"))
+	GameCommands.items.request_wear(player, player.inventory.first_slot_of("gas_mask"))
 	for f: Dictionary in cm.gen.facilities():
 		if f["kind"] == "chem_plant":
 			for p: Vector3 in [Vector3(-9.2, 0.3, 50.0), Vector3(-2.0, 0.3, 26.0), Vector3(-28.0, 0.3, -2.0), Vector3(-16.0, 0.3, -2.5), Vector3(20.0, 0.3, 6.0), Vector3(36.0, 0.3, -28.0), Vector3(50.0, 0.3, -4.0)]:

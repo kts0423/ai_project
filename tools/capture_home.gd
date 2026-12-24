@@ -118,7 +118,7 @@ func _home() -> void:
 	print("[home] 아늑함=%.0f 푹쉼=%.0f 온기=%.0f 지붕=%s" % [player.stats.comfort, player.stats.rested, fs.warmth_at(player.global_position), player.stats.is_home()])
 	await _shot("hm_02_home")
 	if bed != null:
-		GameCommands.set_home_bed(player, bed)
+		GameCommands.rest.set_home_bed(player, bed)
 		player.respawn_after_death()
 		await _frames(60)
 		print("[home] 침대에서 일어난 자리 차이=%s 바닥에 섬=%s" % [player.global_position - bed.global_position, player.is_on_floor()])

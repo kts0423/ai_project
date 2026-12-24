@@ -101,4 +101,4 @@ func get_interaction_prompt() -> String:
 
 func interact(player: Node) -> void:
 	if not _drink_salt:
-		GameCommands.request_drink_river(player)
+		GameCommands.gather.request_drink_river(player)

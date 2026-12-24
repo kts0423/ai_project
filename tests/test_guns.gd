@@ -17,7 +17,7 @@ func before_each() -> void:
 	notes = []
 	EventBus.noise_emitted.connect(_on_noise)
 	EventBus.notification.connect(_on_note)
-	GameCommands.shoot_rng.seed = 4242
+	GameCommands.combat.shoot_rng.seed = 4242
 	await physics_frames(10)
 
 
@@ -37,7 +37,7 @@ func _on_note(text: String) -> void:
 ## 총을 들려 주고 탄창을 채운다.
 func _arm(id: String, mag := -1, spare := 0) -> void:
 	player.inventory.add_item(id, 1)
-	assert_eq(GameCommands.request_equip(player, id), "equipped", "%s 장착" % id)
+	assert_eq(GameCommands.items.request_equip(player, id), "equipped", "%s 장착" % id)
 	player.set_mag(id, int(ItemDB.get_gun(id)["magazine"]) if mag < 0 else mag)
 	if spare > 0:
 		player.inventory.add_item(str(ItemDB.get_gun(id)["ammo"]), spare)
@@ -185,9 +185,9 @@ func test_wall_blocks_bullets() -> void:
 
 func test_reload_moves_ammo_after_delay() -> void:
 	_arm("pistol", 3, 20)
-	assert_true(GameCommands.request_reload(player))
+	assert_true(GameCommands.combat.request_reload(player))
 	assert_true(player.is_reloading())
-	assert_false(GameCommands.request_reload(player), "재장전 중 다시 안 됨")
+	assert_false(GameCommands.combat.request_reload(player), "재장전 중 다시 안 됨")
 	player.attack_cooldown_left = 0.0
 	assert_false(player.try_shoot()["fired"], "재장전 중 사격 안 됨(탄창에 남은 탄이 있어도)")
 	assert_eq(player.get_mag("pistol"), 3)
@@ -197,17 +197,17 @@ func test_reload_moves_ammo_after_delay() -> void:
 	assert_false(player.is_reloading())
 	assert_eq(player.get_mag("pistol"), 12)
 	assert_eq(player.inventory.count_item("pistol_ammo"), 11, "인벤토리에서 모자란 9발만 이동")
-	assert_false(GameCommands.request_reload(player), "가득 차면 재장전 안 함")
+	assert_false(GameCommands.combat.request_reload(player), "가득 차면 재장전 안 함")
 
 
 func test_partial_reload_and_dry_fire() -> void:
 	_arm("pistol", 0, 5)
-	assert_true(GameCommands.request_reload(player))
+	assert_true(GameCommands.combat.request_reload(player))
 	await physics_frames(100)
 	assert_eq(player.get_mag("pistol"), 5, "있는 만큼만")
 	assert_eq(player.inventory.count_item("pistol_ammo"), 0)
 	player.set_mag("pistol", 0)
-	assert_false(GameCommands.request_reload(player), "탄약 없음")
+	assert_false(GameCommands.combat.request_reload(player), "탄약 없음")
 	var r := player.try_shoot()
 	assert_true(r["empty"], "빈 탄창 + 탄약 없음")
 	assert_false(r["fired"])
@@ -225,11 +225,11 @@ func test_empty_trigger_starts_reload() -> void:
 func test_switching_weapon_cancels_reload() -> void:
 	_arm("pistol", 0, 20)
 	player.inventory.add_item("pipe", 1)
-	assert_true(GameCommands.request_reload(player))
-	GameCommands.request_equip(player, "pipe")
+	assert_true(GameCommands.combat.request_reload(player))
+	GameCommands.items.request_equip(player, "pipe")
 	assert_false(player.is_reloading(), "무기 바꾸면 취소")
 	await physics_frames(100)
-	GameCommands.request_equip(player, "pistol")
+	GameCommands.items.request_equip(player, "pistol")
 	assert_eq(player.get_mag("pistol"), 0, "탄이 옮겨지지 않음")
 	assert_eq(player.inventory.count_item("pistol_ammo"), 20)
 
@@ -247,7 +247,7 @@ func test_gunshot_attracts_distant_zombie() -> void:
 
 func test_melee_swing_noise_does_not_reach_far_zombie() -> void:
 	player.inventory.add_item("fire_axe", 1)
-	GameCommands.request_equip(player, "fire_axe")
+	GameCommands.items.request_equip(player, "fire_axe")
 	var far := spawner.spawn("walker", Vector3(0, 0, 32), 5)
 	far.face(far.global_position + Vector3(0, 0, 1))
 	await physics_frames(5)
@@ -258,7 +258,7 @@ func test_melee_swing_noise_does_not_reach_far_zombie() -> void:
 func test_new_melee_weapons() -> void:
 	for id in ["knife", "barbed_bat", "fire_axe"]:
 		player.inventory.add_item(id, 1)
-		GameCommands.request_equip(player, id)
+		GameCommands.items.request_equip(player, id)
 		var w := ItemDB.get_weapon(id)
 		var z := spawner.spawn("brute", Vector3(0, 0, -1.4), 3)
 		await physics_frames(3)
@@ -305,7 +305,7 @@ func test_held_gun_pose_and_recoil_return() -> void:
 	await process_frames(30)
 	assert_true(player.weapon_view.transform.is_equal_approx(rest), "제자리로 %s vs %s" % [player.weapon_view.transform, rest])
 	player.inventory.add_item("knife", 1)
-	GameCommands.request_equip(player, "knife")
+	GameCommands.items.request_equip(player, "knife")
 	await process_frames(30)
 	assert_true(player.weapon_view.transform.is_equal_approx(ModelLibrary.held_view("knife")), "바꿔 든 무기의 자세")
 
@@ -318,7 +318,7 @@ func test_hud_shows_magazine_and_reload() -> void:
 	var text: String = hud._equip_label.text
 	assert_true(text.contains("권총") and text.contains("11/12") and text.contains("예비 24"), text)
 	player.set_mag("pistol", 0)
-	GameCommands.request_reload(player)
+	GameCommands.combat.request_reload(player)
 	assert_true(hud._equip_label.text.contains("재장전 중"), hud._equip_label.text)
 	await physics_frames(100)
 	assert_true(hud._equip_label.text.contains("12/12") and hud._equip_label.text.contains("예비 12"), hud._equip_label.text)

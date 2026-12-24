@@ -462,13 +462,13 @@ func _view(n: String, v: Array) -> void:
 			player.inventory.add_item(id, 2)
 		for r: Node in get_tree().get_nodes_in_group("no_build"):
 			if r is Recycler and r.global_position.distance_to(player.global_position) < 4.0:
-				GameCommands.request_talk(player, r)
+				GameCommands.people.request_talk(player, r)
 	if n == "shop":  # 거래 창이 열린 모습
 		(world.get_node("HUD") as CanvasLayer).visible = true
 		player.inventory.add_item("scrap_metal", 130)
 		var near := get_tree().get_nodes_in_group(VendingMachine.GROUP)
 		near.sort_custom(func(a: Node3D, b: Node3D) -> bool: return a.global_position.distance_to(player.global_position) < b.global_position.distance_to(player.global_position))
-		GameCommands.request_talk(player, near[0])
+		GameCommands.people.request_talk(player, near[0])
 	get_viewport().disable_3d = false
 	for i in 6:
 		await get_tree().process_frame

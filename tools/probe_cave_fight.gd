@@ -72,7 +72,7 @@ func _mine(r: ResourceNode) -> bool:
 				return false
 		_equip("stone_pickaxe")
 		_look(r.to_global(r.weak_pos) if r.weak_active and rng.randf() < 0.6 else r.global_position + Vector3.UP * 0.9, 0.0)
-		GameCommands.request_harvest(player, r)
+		GameCommands.gather.request_harvest(player, r)
 		await _ticks(int(60.0 * float(player.get_weapon_stats()["cooldown"])) + 3, "채집")
 		_trim()
 	return false

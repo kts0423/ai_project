@@ -67,7 +67,7 @@ func _use(kind: String) -> bool:
 		return false
 	player.global_position = d.global_transform * Vector3(0, 0.05, 1.1)
 	player.velocity = Vector3.ZERO
-	return GameCommands.request_use_device(player, d)
+	return GameCommands.sites.request_use_device(player, d)
 
 
 # ---------------------------------------------------------------- 자리와 자료

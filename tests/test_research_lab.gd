@@ -78,7 +78,7 @@ func _use(kind: String) -> bool:
 	var low := float(f["pad_h"]) + (B1 if p.y > float(f["pad_h"]) - 8.0 else B2)
 	player.global_position = Vector3(p.x, low + 0.05, p.z)
 	player.velocity = Vector3.ZERO
-	return GameCommands.request_use_device(player, d)
+	return GameCommands.sites.request_use_device(player, d)
 
 
 ## 시설 기준 점들을 차례로 걸어서 지난다. 못 가면 어디서 막혔는지 알린다.

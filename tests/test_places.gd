@@ -244,7 +244,7 @@ func test_lookout_reveals_places_around_and_compass_points_at_them() -> void:
 	assert_true(scope != null, "쌍안경이 있음")
 	if scope == null:
 		return
-	assert_eq(GameCommands.request_lookout(player, scope), -1, "땅에서는 손이 안 닿음")
+	assert_eq(GameCommands.sites.request_lookout(player, scope), -1, "땅에서는 손이 안 닿음")
 	assert_gt(scope.global_position.y - f["pad_h"], 9.0, "높은 곳에 있음")
 	player.global_position = scope.global_position + scope.global_basis * Vector3(0, 0.05, -0.8)
 	var reach: float = f["def"]["lookout"]
@@ -255,8 +255,8 @@ func test_lookout_reveals_places_around_and_compass_points_at_them() -> void:
 			want += 1
 	places.known[f["id"]] = PlaceSystem.FOUND
 	assert_gt(want, 0)
-	assert_eq(GameCommands.request_lookout(player, scope), want, "둘레의 볼거리가 드러남")
-	assert_eq(GameCommands.request_lookout(player, scope), 0, "다시 보면 새로 없음")
+	assert_eq(GameCommands.sites.request_lookout(player, scope), want, "둘레의 볼거리가 드러남")
+	assert_eq(GameCommands.sites.request_lookout(player, scope), 0, "다시 보면 새로 없음")
 	assert_eq(places.map_markers(cm.gen).filter(func(m: Dictionary) -> bool: return m.get("glyph", "") == "?").size(), want)
 	assert_eq(places.found_count(), 1, "본 것만으로는 발견이 아님")
 	for m: Dictionary in places.compass_marks(cm.gen, here):
@@ -276,16 +276,16 @@ func test_note_leads_to_a_buried_box() -> void:
 	for i in player.inventory.slots.size():
 		if player.inventory.slots[i] != null and player.inventory.slots[i]["id"] == "stash_note":
 			slot = i
-	assert_eq(GameCommands.request_use_slot(player, slot), "read")
+	assert_eq(GameCommands.items.request_use_slot(player, slot), "read")
 	assert_eq(player.inventory.count_item("stash_note"), 4, "한 장 씀")
 	assert_eq(places.stashes.size(), 1)
 	var at: Vector2 = places.stashes[0]["at"]
 	assert_true(at.length() > 170.0 and at.length() < 630.0, "거리 %.0f" % at.length())
 	assert_lt(cm.gen.water_depth(at.x, at.y), 0.01, "물속이 아님")
 	assert_true(places.map_markers(cm.gen).any(func(m: Dictionary) -> bool: return m["pos"] == at and m["glyph"] == "×"))
-	GameCommands.request_use_slot(player, slot)
-	GameCommands.request_use_slot(player, slot)
-	assert_eq(GameCommands.request_use_slot(player, slot), "", "한꺼번에 셋까지")
+	GameCommands.items.request_use_slot(player, slot)
+	GameCommands.items.request_use_slot(player, slot)
+	assert_eq(GameCommands.items.request_use_slot(player, slot), "", "한꺼번에 셋까지")
 	assert_eq(player.inventory.count_item("stash_note"), 2, "못 읽으면 쪽지는 그대로")
 
 	await _go(Vector3(at.x + 1.2, cm.gen.height(at.x, at.y) + 0.3, at.y))
@@ -298,7 +298,7 @@ func test_note_leads_to_a_buried_box() -> void:
 	box.ensure_rolled()
 	assert_true(box.items.any(func(e: Dictionary) -> bool: return e["item"] == "scrap_metal" and e["qty"] >= 15), "고철은 늘 들어 있음")
 	assert_eq(places.stashes.size(), 3, "다 꺼내기 전에는 표시가 남음")
-	assert_gt(GameCommands.request_loot(player, box), 15)
+	assert_gt(GameCommands.gather.request_loot(player, box), 15)
 	assert_true(box.items.is_empty(), "다 꺼냄")
 	assert_eq(places.stashes.size(), 2, "다 꺼내면 표시가 사라짐")
 	assert_eq(places.dug, 1)
@@ -321,7 +321,7 @@ func test_barrel_breaks_by_hand_and_gives_scrap() -> void:
 	player.global_position = barrel.global_position + Vector3(0.9, 0.1, 0)
 	var hits := 0
 	while barrel.can_interact() and hits < 20:
-		GameCommands.request_harvest(player, barrel)
+		GameCommands.gather.request_harvest(player, barrel)
 		hits += 1
 	assert_eq(hits, 3, "맨손으로 세 번")
 	assert_eq(player.inventory.count_item("scrap_metal"), 4, "고철 넷")
@@ -396,4 +396,4 @@ func test_climb_to_the_binoculars() -> void:
 		assert_true(scope != null and scope.global_position.distance_to(player.global_position) < 4.5, kind + ": 쌍안경이 가까움")
 		if scope != null:
 			player.global_position = scope.global_position + (player.global_position - scope.global_position).limit_length(1.0)
-			assert_true(GameCommands.request_lookout(player, scope) >= 0, kind + ": 둘러봄")
+			assert_true(GameCommands.sites.request_lookout(player, scope) >= 0, kind + ": 둘러봄")

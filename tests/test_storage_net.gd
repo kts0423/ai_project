@@ -52,7 +52,7 @@ func test_put_away_goes_to_the_right_box() -> void:
 	var far := _box(60, {"cloth": 5})
 	player.inventory.slots[0] = {"id": "berries", "count": 3}
 	_bag({"stone": 20, "canned_food": 4, "knife": 1, "cloth": 6, "berries": 2})
-	var r := GameCommands.request_put_away(player, fs.machine_piece(plain.id))
+	var r := GameCommands.machines.request_put_away(player, fs.machine_piece(plain.id))
 	assert_eq(r, {"kinds": 3, "stores": 3, "left": 1})
 	assert_eq([plain.inputs, food.inputs, guns.inputs], [{"stone": 25}, {"canned_food": 4}, {"knife": 1}])
 	assert_eq(guns.wear, {"knife": [7]}, "닳은 정도 그대로")
@@ -64,7 +64,7 @@ func test_put_away_overflows_to_next_box() -> void:
 	var a := _box(0, {"wood": 290}, ["material"])
 	var b := _box(2, {}, ["material"])
 	_bag({"wood": 50})
-	GameCommands.request_put_away(player, fs.machine_piece(a.id))
+	GameCommands.machines.request_put_away(player, fs.machine_piece(a.id))
 	assert_eq([a.inputs["wood"], b.inputs["wood"]], [300, 40])
 
 
@@ -74,14 +74,14 @@ func test_tidy_gathers_and_settles() -> void:
 	var food := _box(4, {"wood": 7, "cloth": 2}, ["food"])
 	b.wear = {"knife": [3]}
 	var before := StorageNet.totals(StorageNet.near(fs.sim, a.pos))
-	assert_gt(GameCommands.request_tidy(player, fs.machine_piece(a.id)), 0)
+	assert_gt(GameCommands.machines.request_tidy(player, fs.machine_piece(a.id)), 0)
 	assert_eq(food.inputs, {"canned_food": 3}, "맡은 갈래만 남음")
 	assert_eq(b.inputs["stone"], 55, "많이 든 곳으로 모음")
 	assert_false(a.inputs.has("stone"))
 	assert_eq(a.inputs["wood"], 17)
 	assert_eq(b.wear, {"knife": [3]})
 	assert_eq(StorageNet.totals(StorageNet.near(fs.sim, a.pos)), before, "없어지거나 늘지 않음")
-	assert_eq(GameCommands.request_tidy(player, fs.machine_piece(a.id)), 0, "두 번째는 옮길 것 없음")
+	assert_eq(GameCommands.machines.request_tidy(player, fs.machine_piece(a.id)), 0, "두 번째는 옮길 것 없음")
 
 
 func test_tidy_random_keeps_everything() -> void:
@@ -110,27 +110,27 @@ func test_tidy_random_keeps_everything() -> void:
 func test_take_around_and_reach() -> void:
 	var a := _box(0, {"wood": 30})
 	var b := _box(8, {"wood": 50})
-	assert_eq(GameCommands.request_take_around(player, fs.machine_piece(a.id), "wood", 60), 60)
+	assert_eq(GameCommands.machines.request_take_around(player, fs.machine_piece(a.id), "wood", 60), 60)
 	assert_eq(int(a.inputs.get("wood", 0)) + int(b.inputs.get("wood", 0)), 20)
-	assert_eq(GameCommands.request_take_around(player, fs.machine_piece(b.id), "wood"), 0, "손이 닿는 보관함에서만")
+	assert_eq(GameCommands.machines.request_take_around(player, fs.machine_piece(b.id), "wood"), 0, "손이 닿는 보관함에서만")
 
 
 func test_caretaker_is_not_a_store() -> void:
 	var c := _box(0, {}, [], "caretaker")
 	assert_false(StorageNet.is_store(c))
-	assert_false(GameCommands.request_store_group(player, fs.machine_piece(c.id), "food"))
+	assert_false(GameCommands.machines.request_store_group(player, fs.machine_piece(c.id), "food"))
 
 
 func test_groups_saved_with_sign() -> void:
 	var a := _box(0)
 	var piece := fs.machine_piece(a.id)
-	assert_true(GameCommands.request_store_group(player, piece, "food"))
-	assert_true(GameCommands.request_store_group(player, piece, "medical"))
+	assert_true(GameCommands.machines.request_store_group(player, piece, "food"))
+	assert_true(GameCommands.machines.request_store_group(player, piece, "medical"))
 	assert_eq(piece._sign.text, "음식, 의료")
 	assert_true(fs.short_status(a.id).contains("음식"))
 	var st: Dictionary = JSON.parse_string(JSON.stringify(fs.save_state()))
-	GameCommands.request_store_group(player, piece, "food")
-	GameCommands.request_store_group(player, piece, "medical")
+	GameCommands.machines.request_store_group(player, piece, "food")
+	GameCommands.machines.request_store_group(player, piece, "medical")
 	assert_true(piece._sign == null)
 	assert_false(fs.sim.machine_state(a).has("keeps"), "안 정한 보관함의 저장은 예전 그대로")
 	fs.load_state(st)
@@ -148,7 +148,7 @@ func test_sort_bag() -> void:
 			inv.slots[6 + i] = {"id": put[i][0], "count": put[i][1]}
 			if put[i].size() > 2:
 				inv.slots[6 + i]["dur"] = put[i][2]
-	GameCommands.request_sort_bag(player)
+	GameCommands.items.request_sort_bag(player)
 	var got: Array = []
 	for i in range(6, inv.slot_count):
 		if inv.slots[i] != null:

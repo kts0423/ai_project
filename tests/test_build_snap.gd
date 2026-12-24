@@ -275,7 +275,7 @@ func test_double_door_opens_both_leaves() -> void:
 	var space := bs.get_world_3d().direct_space_state
 	for x: float in [-0.7, 0.7]:
 		assert_false(space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, 1.2, 4), Vector3(x, 1.2, 0), 16)).is_empty(), "닫힘")
-	assert_true(GameCommands.request_toggle_door(player, d))
+	assert_true(GameCommands.build.request_toggle_door(player, d))
 	await physics_frames(2)
 	for x: float in [-0.7, 0.7]:
 		assert_true(space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, 1.2, 4), Vector3(x, 1.2, 0), 16)).is_empty(), "열림")
@@ -344,13 +344,13 @@ func test_rotate_piece() -> void:
 	var st := bs.place("stairs_l", Transform3D(Basis(), Vector3(0, 0.1, 0)))
 	player.global_position = Vector3(0, 0.1, 5)
 	await physics_frames(2)
-	assert_true(GameCommands.request_rotate(player, w))
+	assert_true(GameCommands.build.request_rotate(player, w))
 	assert_gt(w.global_basis.z.dot(Vector3(0, 0, -1)), 0.99, "벽 앞뒤 바뀜")
 	assert_gt(w.stability, 0.9, "받침 그대로")
-	assert_true(GameCommands.request_rotate(player, st))
+	assert_true(GameCommands.build.request_rotate(player, st))
 	assert_almost(absf(BuildingSystem._yaw_of(st.global_basis)), PI * 0.5, 0.01, "계단은 90도")
 	var f: StructurePiece = bs.pieces[1]
-	assert_false(GameCommands.request_rotate(player, f), "토대는 못 돌림")
+	assert_false(GameCommands.build.request_rotate(player, f), "토대는 못 돌림")
 
 
 func test_nav_sees_triangles_as_triangles() -> void:

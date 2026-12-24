@@ -108,7 +108,7 @@ func _cargo() -> void:
 			return
 		await _go(ev.at() + Vector3(0, 0, 1.6), ev.at())
 		var before := world.get_node("ZombieSpawner").active_count() as int
-		var ok := ev._box != null and GameCommands.request_unlock_crate(pl, ev._box)
+		var ok := ev._box != null and GameCommands.sites.request_unlock_crate(pl, ev._box)
 		var most := 0
 		for i in 71:
 			await _wait(1.0)
@@ -122,7 +122,7 @@ func _cargo() -> void:
 				break
 		if kind == "military":
 			await _go(ev.at() + Vector3(0, 0, 1.6), ev.at())
-			print("RV open looted=%d zombies %d→%d" % [GameCommands.request_loot(pl, ev._box), before, most])
+			print("RV open looted=%d zombies %d→%d" % [GameCommands.gather.request_loot(pl, ev._box), before, most])
 		print("RV cargo %s guards=%d/4 unlock=%s ground=%.2f" % [kind, g, ok, cm.gen.height(ev.at().x, ev.at().z) - ev.at().y])
 		(world.get_node("ZombieSpawner") as ZombieSpawner).despawn_all()
 
@@ -157,11 +157,11 @@ func _vault() -> void:
 			for d: SecureDoor in get_tree().get_nodes_in_group(SecureDoor.GROUP):
 				if d.facility == f["id"]:
 					door = d
-			var refused := not GameCommands.request_open_vault(pl, door)
+			var refused := not GameCommands.sites.request_open_vault(pl, door)
 			pl.inventory.add_item(door.card(), 1)
 			await _wait(0.2)
 			var aimed: Variant = pl.get_focused()
-			var opened := GameCommands.request_open_vault(pl, door)
+			var opened := GameCommands.sites.request_open_vault(pl, door)
 			await _wait(2.0)
 			# 걸어 들어가 본다
 			await _go(spot.call(0.0, 5.0), spot.call(0.0, 0.0) + Vector3.UP * 1.5)
@@ -212,7 +212,7 @@ func _drop() -> void:
 	await _go(at + Vector3(0, 0.3, 2.0), at + Vector3.UP * 0.6)
 	await _shot("crate")
 	await _wait(0.5)
-	print("RV drop aimed=%s looted=%d zombies=%d" % [str(pl.get_focused()), GameCommands.request_loot(pl, ad._looks[1]["box"]), world.get_node("ZombieSpawner").active_count()])
+	print("RV drop aimed=%s looted=%d zombies=%d" % [str(pl.get_focused()), GameCommands.gather.request_loot(pl, ad._looks[1]["box"]), world.get_node("ZombieSpawner").active_count()])
 
 
 func _restock() -> void:
@@ -277,7 +277,7 @@ func _ui() -> void:
 	var bag := DeathBags.find(get_tree()).bags()[0]
 	await _go(bag.global_position + Vector3(0, 0, 1.4), bag.global_position)
 	await _shot("bag_drop")
-	print("RV bag aimed=%s got=%d left=%d" % [str(pl.get_focused()), GameCommands.request_take_bag(pl, bag), DeathBags.find(get_tree()).bags().size()])
+	print("RV bag aimed=%s got=%d left=%d" % [str(pl.get_focused()), GameCommands.gather.request_take_bag(pl, bag), DeathBags.find(get_tree()).bags().size()])
 	var layer := CanvasLayer.new()
 	layer.layer = 50
 	add_child(layer)

@@ -203,15 +203,15 @@ func hp_percent() -> int:
 
 func interact(player: Node) -> void:
 	if is_stranded():
-		GameCommands.request_recover_vehicle(player, self)
+		GameCommands.rides.request_recover_vehicle(player, self)
 		return
 	var zone := zone_for(player)
 	if zone == "trunk":
-		GameCommands.request_open_trunk(player, self)
+		GameCommands.rides.request_open_trunk(player, self)
 	elif zone == "hood" or not is_complete():
-		GameCommands.request_service_vehicle(player, self)
+		GameCommands.rides.request_service_vehicle(player, self)
 	else:
-		GameCommands.request_drive(player, self)
+		GameCommands.rides.request_drive(player, self)
 
 
 ## 큰 물체라 손은 가장 가까운 겉면까지의 거리로 본다.

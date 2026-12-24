@@ -230,7 +230,7 @@ func test_shooting_armored_body_and_head() -> void:
 		var to := Vector3(z.global_position.x, y, z.global_position.z + 0.3) - player.get_eye_position()
 		player.rotation.y = atan2(-to.x, -to.z)
 		player.head.rotation.x = atan2(to.y, Vector2(to.x, to.z).length())
-		results.append(GameCommands.request_shoot(player))
+		results.append(GameCommands.combat.request_shoot(player))
 	assert_eq(results[0]["hits"], 1)
 	assert_almost(results[0]["damage"], 15.0, 0.5, "몸통: 75 중 20%")
 	assert_eq(results[1]["headshots"], 1, str(results[1]))
@@ -317,14 +317,14 @@ func test_boss_head_above_body_capsule_can_be_shot() -> void:
 	await physics_frames(5)
 	var to := z.global_position + Vector3(0, 2.4, 0) - player.get_eye_position()  # 몸 캡슐(2.15m) 위
 	player.head.rotation.x = atan2(to.y, Vector2(to.x, to.z).length())
-	var r := GameCommands.request_shoot(player)
+	var r := GameCommands.combat.request_shoot(player)
 	assert_eq(r["hits"], 1, "머리 판정에 맞음")
 	assert_eq(r["headshots"], 1)
 	assert_almost(z.health, 1600.0 - 187.5, 0.5)
 	z.take_damage(1e5, player)
 	await physics_frames(2)
 	player.attack_cooldown_left = 0.0
-	assert_eq(GameCommands.request_shoot(player)["hits"], 0, "죽은 뒤에는 안 맞음")
+	assert_eq(GameCommands.combat.request_shoot(player)["hits"], 0, "죽은 뒤에는 안 맞음")
 
 
 # --- 습격 배치 ---

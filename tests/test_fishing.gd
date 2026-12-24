@@ -45,7 +45,7 @@ func _at_pier() -> void:
 	player.head.rotation.x = -0.15
 	await physics_frames(20)
 	player.inventory.add_item("fishing_rod", 1)
-	assert_true(GameCommands.can_equip("fishing_rod"))
+	assert_true(GameCommands.items.can_equip("fishing_rod"))
 	player.set_equipped("fishing_rod")
 	player.fishing.rng.seed = 5
 	await physics_frames(2)

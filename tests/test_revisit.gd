@@ -145,10 +145,10 @@ func test_door_takes_right_card() -> void:
 	player.global_position = Vector3(0, 0, -0.6)
 	await physics_frames(2)
 	player.inventory.add_item("keycard_guard", 1)
-	assert_false(GameCommands.request_open_vault(player, d))
+	assert_false(GameCommands.sites.request_open_vault(player, d))
 	assert_true(_noted("관리 출입 카드"))
 	player.inventory.add_item("keycard_admin", 1)
-	assert_true(GameCommands.request_open_vault(player, d))
+	assert_true(GameCommands.sites.request_open_vault(player, d))
 	assert_eq(player.inventory.count_item("keycard_admin"), 0, "한 장 씀")
 	assert_eq(player.inventory.count_item("keycard_guard"), 1)
 	await physics_frames(120)
@@ -167,7 +167,7 @@ func test_door_opens_from_inside() -> void:
 	var d := _door("control")
 	player.global_position = Vector3(0, 0, -3.4)
 	await physics_frames(2)
-	assert_true(GameCommands.request_open_vault(player, d))
+	assert_true(GameCommands.sites.request_open_vault(player, d))
 	await physics_frames(120)
 	assert_true(d.is_open())
 
@@ -208,12 +208,12 @@ func test_locked_crate() -> void:
 	assert_true(b.is_locked())
 	b.interact(player)
 	assert_eq(float(ev.now["left"]), 70.0)
-	assert_eq(GameCommands.request_loot(player, b), 0, "잠긴 동안은 못 꺼냄")
+	assert_eq(GameCommands.gather.request_loot(player, b), 0, "잠긴 동안은 못 꺼냄")
 	for i in 70:
 		ev._run_lock(1.0)
 	assert_false(b.is_locked())
 	assert_true(_noted("잠금이 풀렸습니다"))
-	assert_gt(float(GameCommands.request_loot(player, b)), 0.0)
+	assert_gt(float(GameCommands.gather.request_loot(player, b)), 0.0)
 	var data: Dictionary = JSON.parse_string(JSON.stringify(ev.save_state()))
 	ev.load_state(data)
 	assert_eq(ev.now["kind"], "cargo")
@@ -271,7 +271,7 @@ func test_drop_timeline() -> void:
 	assert_eq(ad.map_markers().size(), 1)
 	player.global_position = Vector3(5, 0, 7)
 	await physics_frames(2)
-	assert_gt(float(GameCommands.request_loot(player, box)), 0.0)
+	assert_gt(float(GameCommands.gather.request_loot(player, box)), 0.0)
 	var data: Dictionary = JSON.parse_string(JSON.stringify(ad.save_state()))
 	ad.load_state(data)
 	assert_eq(ad.drops.size(), 1)
@@ -288,7 +288,7 @@ func test_smoke_calls_plane() -> void:
 	ad.next_at = 999.0
 	player.inventory.add_item("signal_smoke", 1)
 	player.set_equipped("signal_smoke")
-	var s := GameCommands.request_throw(player) as SmokeSignal
+	var s := GameCommands.combat.request_throw(player) as SmokeSignal
 	assert_true(s != null)
 	assert_eq(player.inventory.count_item("signal_smoke"), 0)
 	s.fuse_left = 0.05
@@ -318,25 +318,25 @@ func test_packs_add_slots() -> void:
 	var inv := player.inventory
 	assert_eq(inv.slot_count, 24)
 	inv.add_item("pack_hiker", 1)
-	assert_true(GameCommands.request_wear(player, inv.first_slot_of("pack_hiker")))
+	assert_true(GameCommands.items.request_wear(player, inv.first_slot_of("pack_hiker")))
 	assert_eq(inv.slot_count, 36)
 	assert_eq(inv.count_item("pack_hiker"), 0)
 	for i in 35:
 		inv.slots[i] = {"id": "wood", "count": 1}
 	inv.slots[35] = {"id": "pack_army", "count": 1, "dur": 100}
-	assert_true(GameCommands.request_wear(player, 35), "가득 차도 더 큰 것으로 바꿔 멤")
+	assert_true(GameCommands.items.request_wear(player, 35), "가득 차도 더 큰 것으로 바꿔 멤")
 	assert_eq(inv.slot_count, 42)
 	assert_eq(inv.count_item("pack_hiker"), 1)
-	assert_false(GameCommands.request_take_off(player, "back"), "넘치면 못 벗음")
+	assert_false(GameCommands.items.request_take_off(player, "back"), "넘치면 못 벗음")
 	inv.slots[36] = {"id": "stone", "count": 1}
 	inv.slots[37] = {"id": "stone", "count": 1}
-	assert_false(GameCommands.request_wear(player, inv.first_slot_of("pack_hiker")), "더 작은 것으로도 못 바꿈")
+	assert_false(GameCommands.items.request_wear(player, inv.first_slot_of("pack_hiker")), "더 작은 것으로도 못 바꿈")
 	inv.slots[36] = null
 	inv.slots[37] = null
 	for i in range(10, 35):
 		inv.slots[i] = null
 	inv.slots[40] = {"id": "stone", "count": 7}
-	assert_true(GameCommands.request_take_off(player, "back"))
+	assert_true(GameCommands.items.request_take_off(player, "back"))
 	assert_eq(inv.slot_count, 24)
 	assert_eq(inv.count_item("stone"), 7, "뒤 칸의 물건은 앞으로 옮겨 감")
 	assert_eq(inv.count_item("wood"), 10)
@@ -392,7 +392,7 @@ func test_drop_and_take_back() -> void:
 	player.respawn_after_death()
 	player.global_position = bag.position + Vector3(0, 0, 1)
 	await physics_frames(2)
-	assert_eq(GameCommands.request_take_bag(player, bag), 2)
+	assert_eq(GameCommands.gather.request_take_bag(player, bag), 2)
 	assert_eq(player.inventory.count_item("wood"), 5)
 	assert_eq(player.inventory.get_durability(player.inventory.first_slot_of("knife")), 7)
 	assert_true(db.bags().is_empty())
@@ -406,7 +406,7 @@ func test_bag_keeps_what_does_not_fit() -> void:
 	for i in 20:
 		player.inventory.slots[i] = {"id": "wood", "count": 1}
 	await physics_frames(2)
-	assert_eq(GameCommands.request_take_bag(player, bag), 4)
+	assert_eq(GameCommands.gather.request_take_bag(player, bag), 4)
 	assert_eq(bag.items.size(), 20)
 	assert_eq(db.bags().size(), 1)
 

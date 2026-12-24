@@ -68,7 +68,7 @@ func _press(slot: String) -> void:
 	if p == null or gun.is_empty():
 		return
 	if p.kit.get_part(gun, slot).is_empty():
-		GameCommands.request_fit(p, gun, _in_bag(p, slot))
+		GameCommands.combat.request_fit(p, gun, _in_bag(p, slot))
 	else:
-		GameCommands.request_unfit(p, gun, slot)
+		GameCommands.combat.request_unfit(p, gun, slot)
 	show_for(p, gun)

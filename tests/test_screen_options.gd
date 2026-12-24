@@ -191,21 +191,21 @@ func test_split_keeps_every_item() -> void:
 	_empty_bag()
 	var inv := player.inventory
 	inv.slots[7] = {"id": "wood", "count": 10}
-	assert_eq(GameCommands.request_split_slot(player, 7, 4), Inventory.HOTBAR_SLOTS, "빠른 칸 말고 가방 첫 빈칸")
+	assert_eq(GameCommands.items.request_split_slot(player, 7, 4), Inventory.HOTBAR_SLOTS, "빠른 칸 말고 가방 첫 빈칸")
 	assert_eq([inv.get_slot(7)["count"], inv.get_slot(6)["count"]], [6, 4])
-	assert_eq(GameCommands.request_split_slot(player, 7, 2, 6), 6, "같은 물건 위에는 더함")
+	assert_eq(GameCommands.items.request_split_slot(player, 7, 2, 6), 6, "같은 물건 위에는 더함")
 	assert_eq([inv.get_slot(7)["count"], inv.get_slot(6)["count"]], [4, 6])
 	for bad: Array in [[7, 4, -1], [7, 0, -1], [7, 2, 7], [7, 2, 999], [3, 1, -1]]:
-		assert_eq(GameCommands.request_split_slot(player, bad[0], bad[1], bad[2]), -1, str(bad))
+		assert_eq(GameCommands.items.request_split_slot(player, bad[0], bad[1], bad[2]), -1, str(bad))
 	inv.slots[8] = {"id": "stone", "count": 3}
-	assert_eq(GameCommands.request_split_slot(player, 7, 2, 8), -1, "다른 물건 위에는 못 놓음")
+	assert_eq(GameCommands.items.request_split_slot(player, 7, 2, 8), -1, "다른 물건 위에는 못 놓음")
 	inv.slots[6]["count"] = ItemDB.get_max_stack("wood") - 1
-	GameCommands.request_split_slot(player, 7, 3, 6)
+	GameCommands.items.request_split_slot(player, 7, 3, 6)
 	assert_eq(inv.get_slot(7)["count"], 3, "묶음 한도까지만")
 	for i in inv.slot_count:
 		if inv.slots[i] == null:
 			inv.slots[i] = {"id": "stone", "count": 1}
-	assert_eq(GameCommands.request_split_slot(player, 7, 1), -1, "빈칸 없음")
+	assert_eq(GameCommands.items.request_split_slot(player, 7, 1), -1, "빈칸 없음")
 	assert_eq(inv.get_slot(7)["count"], 3)
 
 

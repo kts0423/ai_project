@@ -132,7 +132,7 @@ func _hit_solid(hit: Dictionary) -> void:
 	var what: Object = hit["collider"]
 	var pos: Vector3 = hit["position"]
 	if shooter is Player and is_instance_valid(shooter):
-		GameCommands.provoke(what)
+		GameCommands.combat.provoke(what)
 	Sfx.play("arrow_hit", pos)
 	Fx.burst("impact", pos, hit["normal"])
 	EventBus.noise_emitted.emit(pos, IMPACT_NOISE)

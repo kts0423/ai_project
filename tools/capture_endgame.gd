@@ -59,7 +59,7 @@ func _ready() -> void:
 	hud.close_machine()
 	# 3) 구조 요청(마지막 습격 시작)
 	(world.get_node("RaidDirector") as RaidDirector).enabled = true
-	var r := GameCommands.request_call_rescue(player, radio)
+	var r := GameCommands.machines.request_call_rescue(player, radio)
 	print("[endgame] call=%s" % [r])
 	await _frames(8)
 	await _shot("eg_03_rescue_called")

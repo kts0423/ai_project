@@ -40,7 +40,7 @@ func get_interaction_prompt() -> String:
 
 
 func interact(player: Node) -> void:
-	GameCommands.request_talk(player, self)
+	GameCommands.people.request_talk(player, self)
 
 
 ## 창을 열 때: 가진 것 가운데 뜯을 수 있는 것을 줄로 세운다(닫을 때까지 줄은 그대로).

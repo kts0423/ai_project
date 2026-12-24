@@ -265,7 +265,7 @@ func _build() -> void:
 		if _player() != null:
 			Sfx.play_ui("ui_click")
 			_inv_list.deselect_all()
-			GameCommands.request_sort_bag(_player()))
+			GameCommands.items.request_sort_bag(_player()))
 	head.add_child(sort)
 	# 칸 격자(6열): 칸마다 아이콘과 개수, 고른 칸의 이름은 아래 줄에
 	_inv_list = ItemList.new()
@@ -554,7 +554,7 @@ func _vehicle_text(car: Vehicle) -> String:
 		return _boat_text(car, top)
 	if car.wedged:
 		top += "\n" + L.t("[%s] 끼인 차 끌어내기") % InputSetup.first_key("reload")
-	var gate := GameCommands.garage_ahead(_player())
+	var gate := GameCommands.build.garage_ahead(_player())
 	var keys := [InputSetup.first_key("move_forward"), InputSetup.first_key("move_back"), InputSetup.first_key("jump"), InputSetup.first_key("toggle_light"), InputSetup.first_key("interact")]
 	if gate != null:  # 이때 좌클릭은 경적이 아니라 문이다
 		top += "\n" + (L.t("[좌클릭] 대문 %s") if gate.is_outer_gate() else L.t("[좌클릭] 차고 문 %s")) % (L.t("닫기") if gate.is_open else L.t("열기"))
@@ -920,15 +920,15 @@ func _on_trunk(p: Player, kind: String, item: String, half: bool, amount := -1) 
 	Sfx.play_ui("ui_click")
 	match kind:
 		"take":
-			GameCommands.request_trunk_take(p, _trunk, item, ceili(storage_panel.held_count(item) * 0.5) if half else amount)
+			GameCommands.rides.request_trunk_take(p, _trunk, item, ceili(storage_panel.held_count(item) * 0.5) if half else amount)
 		"put":
-			GameCommands.request_trunk_put(p, _trunk, item, ceili(p.inventory.count_item(item) * 0.5) if half else amount)
+			GameCommands.rides.request_trunk_put(p, _trunk, item, ceili(p.inventory.count_item(item) * 0.5) if half else amount)
 		"put_all":
-			GameCommands.request_trunk_put_all(p, _trunk)
+			GameCommands.rides.request_trunk_put_all(p, _trunk)
 		"unload":
-			GameCommands.request_unload(p, _trunk)
+			GameCommands.rides.request_unload(p, _trunk)
 		"sort_bag":
-			GameCommands.request_sort_bag(p)
+			GameCommands.items.request_sort_bag(p)
 	refresh_machine()
 
 
@@ -983,17 +983,17 @@ func _close_settler() -> void:
 func _on_settler_job(job: String) -> void:
 	if is_instance_valid(_settler):
 		Sfx.play_ui("ui_click")
-		GameCommands.request_settler_job(_player(), _settler, job)
+		GameCommands.people.request_settler_job(_player(), _settler, job)
 	refresh_machine()
 
 
 func _on_settler_leave() -> void:
-	if is_instance_valid(_settler) and GameCommands.request_settler_leave(_player(), _settler):
+	if is_instance_valid(_settler) and GameCommands.people.request_settler_leave(_player(), _settler):
 		close_machine()
 
 
 func _on_invite() -> void:
-	if is_instance_valid(_shop) and GameCommands.request_invite(_player(), _shop):
+	if is_instance_valid(_shop) and GameCommands.people.request_invite(_player(), _shop):
 		close_machine()
 
 
@@ -1085,23 +1085,23 @@ func _on_storage(kind: String, item: String, half: bool, amount := -1) -> void:
 			if half:
 				qty = ceili(storage_panel.held_count(item) * 0.5)
 			if storage_panel.around:
-				GameCommands.request_take_around(p, _mach_piece, item, qty)
+				GameCommands.machines.request_take_around(p, _mach_piece, item, qty)
 			else:
-				GameCommands.request_machine_take(p, _mach_piece, item, qty)
+				GameCommands.machines.request_machine_take(p, _mach_piece, item, qty)
 		"put":
 			if half:
 				qty = ceili(p.inventory.count_item(item) * 0.5)
-			GameCommands.request_machine_insert(p, _mach_piece, item, qty)
+			GameCommands.machines.request_machine_insert(p, _mach_piece, item, qty)
 		"put_all":
-			GameCommands.request_machine_insert_all(p, _mach_piece)
+			GameCommands.machines.request_machine_insert_all(p, _mach_piece)
 		"put_away":
-			GameCommands.request_put_away(p, _mach_piece)
+			GameCommands.machines.request_put_away(p, _mach_piece)
 		"tidy":
-			GameCommands.request_tidy(p, _mach_piece)
+			GameCommands.machines.request_tidy(p, _mach_piece)
 		"group":
-			GameCommands.request_store_group(p, _mach_piece, item)
+			GameCommands.machines.request_store_group(p, _mach_piece, item)
 		"sort_bag":
-			GameCommands.request_sort_bag(p)
+			GameCommands.items.request_sort_bag(p)
 	refresh_machine()
 
 
@@ -1117,7 +1117,7 @@ func _on_trade(index: int, times: int) -> void:
 	if p == null or _shop == null or not is_instance_valid(_shop):
 		return
 	Sfx.play_ui("ui_click")
-	GameCommands.request_trade(p, _shop, index, times)
+	GameCommands.people.request_trade(p, _shop, index, times)
 	refresh_machine()
 
 
@@ -1137,38 +1137,38 @@ func _on_machine_action(index: int) -> void:
 	Sfx.play_ui("ui_click")
 	match str(a.get("kind", "")):
 		"insert":
-			GameCommands.request_machine_insert(p, _mach_piece, str(a["item"]))
+			GameCommands.machines.request_machine_insert(p, _mach_piece, str(a["item"]))
 		"insert_all":
-			GameCommands.request_machine_insert_all(p, _mach_piece)
+			GameCommands.machines.request_machine_insert_all(p, _mach_piece)
 		"take":
-			GameCommands.request_machine_take(p, _mach_piece, str(a["item"]))
+			GameCommands.machines.request_machine_take(p, _mach_piece, str(a["item"]))
 		"recipe":
-			GameCommands.request_machine_recipe(p, _mach_piece, str(a["recipe"]))
+			GameCommands.machines.request_machine_recipe(p, _mach_piece, str(a["recipe"]))
 			_show_sub("")
 		"sub":
 			_show_sub(str(a["sub"]))
 		"pick":
-			GameCommands.request_sorter_pick(p, _mach_piece, int(a["link"]), str(a["pick"]), bool(a["on"]))
+			GameCommands.machines.request_sorter_pick(p, _mach_piece, int(a["link"]), str(a["pick"]), bool(a["on"]))
 		"limit":
-			if GameCommands.request_sorter_limit(p, _mach_piece, int(a["link"]), str(a["pick"]), int(a["least"]), int(a["most"])):
+			if GameCommands.machines.request_sorter_limit(p, _mach_piece, int(a["link"]), str(a["pick"]), int(a["least"]), int(a["most"])):
 				_show_sub(_sub.get_slice("/", 0))
 		"target":
-			GameCommands.request_control_targets(p, _mach_piece, a["ids"], bool(a["on"]))
+			GameCommands.machines.request_control_targets(p, _mach_piece, a["ids"], bool(a["on"]))
 		"mark":
-			if GameCommands.request_control_mark(p, _mach_piece, bool(a["turns_on"]), int(a["value"])):
+			if GameCommands.machines.request_control_mark(p, _mach_piece, bool(a["turns_on"]), int(a["value"])):
 				_show_sub("")
 		"rank":
-			GameCommands.request_power_rank(p, _mach_piece, a["ids"], int(a["rank"]))
+			GameCommands.machines.request_power_rank(p, _mach_piece, a["ids"], int(a["rank"]))
 		"row":
-			GameCommands.request_power_row(p, _mach_piece, int(a["row"]))
+			GameCommands.machines.request_power_row(p, _mach_piece, int(a["row"]))
 		"toggle":
-			GameCommands.request_machine_toggle(p, _mach_piece)
+			GameCommands.machines.request_machine_toggle(p, _mach_piece)
 		"service":
-			GameCommands.request_bay_service(p, _mach_piece, a["car"])
+			GameCommands.rides.request_bay_service(p, _mach_piece, a["car"])
 		"unload_car":
-			GameCommands.request_bay_unload(p, _mach_piece, a["car"])
+			GameCommands.rides.request_bay_unload(p, _mach_piece, a["car"])
 		"call_rescue":
-			GameCommands.request_call_rescue(p, _mach_piece)
+			GameCommands.machines.request_call_rescue(p, _mach_piece)
 	refresh_machine()
 
 
@@ -1185,7 +1185,7 @@ func _player() -> Node:
 func _on_inventory_activated(index: int) -> void:
 	var p := _player()
 	if p != null:
-		GameCommands.request_use_slot(p, index)
+		GameCommands.items.request_use_slot(p, index)
 		_refresh_inventory()
 
 
@@ -1195,7 +1195,7 @@ func _move_to_hotbar(event: InputEvent) -> bool:
 		if not event.is_action_pressed("hotbar_%d" % (i + 1)):
 			continue
 		var sel := _inv_list.get_selected_items()
-		if not sel.is_empty() and GameCommands.request_move_slot(_player(), sel[0], i):
+		if not sel.is_empty() and GameCommands.items.request_move_slot(_player(), sel[0], i):
 			_inv_list.select(i)
 			_refresh_inv_detail()
 		return true
@@ -1242,12 +1242,12 @@ func _drop_on_slot(d: Dictionary, to: int) -> void:
 		return
 	var there: Variant = _last_inventory.get_slot(to)
 	if there != null and GunKit.fits(there["id"], d["id"]):  # 부착물을 총 위에 끌어 놓으면 단다
-		GameCommands.request_fit(_player(), there["id"], d["id"])
+		GameCommands.combat.request_fit(_player(), there["id"], d["id"])
 		_inv_list.select(to)
 		_refresh_inv_detail()
 		return
 	var qty := int(d.get("qty", -1))
-	if GameCommands.request_split_slot(_player(), int(d["slot"]), qty, to) >= 0 if qty > 0 else GameCommands.request_move_slot(_player(), int(d["slot"]), to):
+	if GameCommands.items.request_split_slot(_player(), int(d["slot"]), qty, to) >= 0 if qty > 0 else GameCommands.items.request_move_slot(_player(), int(d["slot"]), to):
 		Sfx.play_ui("ui_click", -6.0)
 		_inv_list.select(to)
 		_refresh_inv_detail()
@@ -1260,7 +1260,7 @@ func _wear_dropped(_at: Vector2, d: Dictionary) -> void:
 
 func _throw_out(slot: int, qty := -1) -> void:
 	if _player() != null:
-		GameCommands.request_drop(_player(), slot, qty)
+		GameCommands.items.request_drop(_player(), slot, qty)
 
 
 ## 고른 묶음을 몇 개로 나눌지 묻는다. 그 수만큼 빈칸으로 떼거나 버린다.
@@ -1272,7 +1272,7 @@ func _ask_split() -> void:
 	var from := {"slot": sel[0], "id": s["id"]}
 	AmountBox.ask(_root, L.t("%s 나누기") % ItemDB.get_display_name(s["id"]), ItemDB.get_icon(s["id"]), int(s["count"]) - 1, ceili(int(s["count"]) * 0.5), [
 		["빈칸으로 나누기", func(n: int) -> void:
-			var at := GameCommands.request_split_slot(_player(), from["slot"], n) if _still_there(from) else -1
+			var at := GameCommands.items.request_split_slot(_player(), from["slot"], n) if _still_there(from) else -1
 			if at >= 0:
 				_inv_list.select(at)
 				_refresh_inv_detail(), "PrimaryButton"],
@@ -1285,7 +1285,7 @@ func _ask_split() -> void:
 func _drop_selected(one := false) -> void:
 	var sel := _inv_list.get_selected_items()
 	if not sel.is_empty() and _player() != null:
-		GameCommands.request_drop(_player(), sel[0], 1 if one else -1)
+		GameCommands.items.request_drop(_player(), sel[0], 1 if one else -1)
 		_refresh_inv_detail()
 
 
@@ -1295,7 +1295,7 @@ func _on_recipe_activated(index: int) -> void:
 
 func _on_craft(recipe: String, times: int) -> void:
 	if _player() != null and not recipe.is_empty():
-		GameCommands.request_craft(_player(), recipe, times)
+		GameCommands.craft.request_craft(_player(), recipe, times)
 		_refresh_crafting()
 
 
@@ -1319,11 +1319,11 @@ func _on_research(id: String) -> void:
 	if p == null or id.is_empty():
 		return
 	if id == CraftPanel.GROW_BENCH:
-		GameCommands.request_upgrade_bench(p)
+		GameCommands.craft.request_upgrade_bench(p)
 	elif id.begins_with(CraftPanel.ANALYZE):
-		GameCommands.request_analyze(p, id.trim_prefix(CraftPanel.ANALYZE))
+		GameCommands.craft.request_analyze(p, id.trim_prefix(CraftPanel.ANALYZE))
 	else:
-		GameCommands.request_research(p, id)
+		GameCommands.craft.request_research(p, id)
 	_craft_panel.sort_rows(_bench())
 	_refresh_crafting()
 
@@ -1640,7 +1640,7 @@ func _refresh_gear() -> void:
 ## 입은 것을 벗어 인벤토리로.
 func _on_take_off(slot: String) -> void:
 	if _player() != null:
-		GameCommands.request_take_off(_player(), slot)
+		GameCommands.items.request_take_off(_player(), slot)
 		_refresh_gear()
 
 
@@ -1669,14 +1669,14 @@ func _refresh_inv_detail() -> void:
 	_inv_detail.text = "%s  x%d" % [ItemDB.get_display_name(id), s["count"]]
 	if s.has("dur"):
 		_inv_detail.text += L.t("  내구도 %d/%d") % [int(s["dur"]), ItemDB.get_max_durability(id)]
-	var facts := L.t("읽으면(더블클릭) 숨긴 물건의 자리가 지도에 표시됩니다") if id == GameCommands.STASH_NOTE else ItemFacts.describe(id, (_player() as Player).kit.stats(id) if _player() is Player else {})
+	var facts := L.t("읽으면(더블클릭) 숨긴 물건의 자리가 지도에 표시됩니다") if id == ItemCommands.STASH_NOTE else ItemFacts.describe(id, (_player() as Player).kit.stats(id) if _player() is Player else {})
 	if not facts.is_empty():
 		_inv_detail.text += "\n" + facts
 
 
 static func _usable(id: String) -> bool:
 	return ItemDB.is_handy(id) or not ItemDB.get_wear(id).is_empty() or not ItemDB.get_part(id).is_empty() or not BlueprintDB.recipe_of(id).is_empty() or not VehicleDB.boat_of_item(id).is_empty() \
-		or id in [GameCommands.STASH_NOTE, GameCommands.BOTTLE_LETTER, DecorDB.PAINT_CAN, Flashlight.ITEM]
+		or id in [ItemCommands.STASH_NOTE, ItemCommands.BOTTLE_LETTER, DecorDB.PAINT_CAN, Flashlight.ITEM]
 
 
 static func _use_word(id: String) -> String:
@@ -1684,7 +1684,7 @@ static func _use_word(id: String) -> String:
 		return L.t("입기")
 	if not ItemDB.get_part(id).is_empty():
 		return L.t("총에 달기")
-	return L.t("손에 들기") if not id.is_empty() and GameCommands.can_equip(id) else L.t("사용")
+	return L.t("손에 들기") if not id.is_empty() and GameCommands.items.can_equip(id) else L.t("사용")
 
 
 ## 인벤토리 칸 그림: 어두운 칸 테두리 위에 아이템 아이콘(없는 아이템은 아이템 색 네모).

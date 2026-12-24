@@ -307,7 +307,7 @@ func test_drink_river_but_not_sea() -> void:
 	assert_true(pl.try_interact())
 	assert_true(pl.stats.thirst > 30.0, "갈증이 풀림(배탈이 나도 조금은)")
 	pl.stats.thirst = 100.0
-	assert_false(GameCommands.request_drink_river(pl), "목마르지 않으면 안 마심")
+	assert_false(GameCommands.gather.request_drink_river(pl), "목마르지 않으면 안 마심")
 	# 바다
 	var z := 100.0
 	while g.height(0, z) > isl.sea + 0.1:

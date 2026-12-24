@@ -26,7 +26,7 @@ func before_each() -> void:
 	fs = FactorySystem.new()
 	arena.add_child(fs)
 	player.stats.rng.seed = 4343
-	GameCommands.shoot_rng.seed = 4343
+	GameCommands.combat.shoot_rng.seed = 4343
 	notes = PackedStringArray()
 	EventBus.notification.connect(_note)
 	await physics_frames(10)
@@ -50,7 +50,7 @@ func _noted(part: String) -> bool:
 
 func _arm(id: String) -> void:
 	player.inventory.add_item(id, 1)
-	assert_eq(GameCommands.request_equip(player, id), "equipped", id)
+	assert_eq(GameCommands.items.request_equip(player, id), "equipped", id)
 	player.set_mag(id, int(ItemDB.get_gun(id)["magazine"]))
 
 
@@ -194,7 +194,7 @@ func test_aim_stops_sprint_and_reload_lowers_gun() -> void:
 	player.move_input = Vector2.ZERO
 	player.sprint_input = false
 	player.set_mag("rifle", 1)
-	assert_true(GameCommands.request_reload(player))
+	assert_true(GameCommands.combat.request_reload(player))
 	await physics_frames(40)
 	assert_almost(player.aiming.amount, 0.0, 0.001, "재장전하는 동안 내림")
 
@@ -213,9 +213,9 @@ func test_hard_fall_breaks_leg_and_splint_helps() -> void:
 	assert_almost(st.speed_multiplier(), 0.55, 0.001)
 	assert_almost(st.jump_multiplier(), 0.6, 0.001)
 	player.inventory.add_item("splint", 2)
-	assert_eq(GameCommands.request_use_slot(player, _slot("splint")), "used")
+	assert_eq(GameCommands.items.request_use_slot(player, _slot("splint")), "used")
 	assert_almost(st.speed_multiplier(), 1.0 - 0.45 * 0.4, 0.001, "부목을 대면 덜 느림")
-	assert_eq(GameCommands.request_use_slot(player, _slot("splint")), "", "이미 댔으면 안 씀")
+	assert_eq(GameCommands.items.request_use_slot(player, _slot("splint")), "", "이미 댔으면 안 씀")
 	assert_eq(player.inventory.count_item("splint"), 1)
 	assert_true(_noted("부러진 곳이 없습니다"))
 
@@ -255,11 +255,11 @@ func test_broken_arm_slows_hands_and_painkillers_ease() -> void:
 	st.fracture("arm")
 	assert_true(_noted("팔이 부러졌습니다"), str(notes))
 	assert_almost(player.aiming.spread_multiplier(rifle, st.arm_penalty()), GunAim.ARM_SPREAD, 0.001, "더 퍼짐")
-	assert_true(GameCommands.request_reload(player))
+	assert_true(GameCommands.combat.request_reload(player))
 	assert_almost(player.reload_left, float(rifle["reload"]) * 1.7, 0.05, "재장전이 느림")
 	assert_true(st.can_start_sprint(), "팔은 달리기와 상관없음")
 	player.inventory.add_item("painkillers", 1)
-	assert_eq(GameCommands.request_use_slot(player, _slot("painkillers")), "used")
+	assert_eq(GameCommands.items.request_use_slot(player, _slot("painkillers")), "used")
 	assert_almost(st.arm_penalty(), 0.25, 0.001, "진통제")
 	st.fracture("leg")
 	assert_true(st.can_start_sprint(), "진통제를 먹으면 부러진 다리로도 뜀")

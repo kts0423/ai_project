@@ -134,7 +134,7 @@ func get_interaction_prompt() -> String:
 
 
 func interact(player: Node) -> void:
-	GameCommands.request_talk(player, self)
+	GameCommands.people.request_talk(player, self)
 
 
 ## 말을 걸었다: 처음이면 알림, 손을 흔든다.

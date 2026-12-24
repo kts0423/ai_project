@@ -22,6 +22,6 @@ func get_interaction_prompt() -> String:
 
 func interact(player: Node) -> void:
 	if is_locked():
-		GameCommands.request_unlock_crate(player, self)
+		GameCommands.sites.request_unlock_crate(player, self)
 	else:
 		super(player)

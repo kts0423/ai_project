@@ -111,7 +111,7 @@ func _equip_kit() -> void:
 	player.gear.from_dict({})
 	for id: String in KITS[kit]["wear"]:
 		player.inventory.add_item(id, 1)
-		GameCommands.request_wear(player, player.inventory.first_slot_of(id))
+		GameCommands.items.request_wear(player, player.inventory.first_slot_of(id))
 	for id: String in KITS[kit]:
 		if id != "wear":
 			player.inventory.add_item(id, int(KITS[kit][id]))
@@ -121,7 +121,7 @@ func _equip_kit() -> void:
 		player.inventory.add_item("stone_pickaxe", 1)
 	if kind == "chem_plant" and masked:
 		player.inventory.add_item("gas_mask", 1)
-		GameCommands.request_wear(player, player.inventory.first_slot_of("gas_mask"))
+		GameCommands.items.request_wear(player, player.inventory.first_slot_of("gas_mask"))
 		player.inventory.add_item("mask_filter", 3)
 		player.inventory.add_item("antitoxin", 2)
 	for i in 2:
@@ -227,7 +227,7 @@ func _loot_until(goal: int) -> void:
 		if await _go(stand, 1.5, "이동") or await _reach(c.global_position, 1.4 + maxf(c.size.x, c.size.z) * 0.4, c.kind):
 			await _ticks(int(SEARCH_SEC * 60), "뒤지기")
 			if is_instance_valid(c) and not player.stats.dead:
-				GameCommands.request_loot(player, c)
+				GameCommands.gather.request_loot(player, c)
 				looted += 1
 				_trim()
 
@@ -308,7 +308,7 @@ func _power() -> void:
 		where_now = "장치 " + (str(left[0]["id"]) if not left.is_empty() else "시동")
 		if not await _go(dev.global_position + dev.global_basis.z * 1.2, 1.3, "이동") and not await _reach(dev.global_position, 1.9, where_now):
 			continue
-		var ok: bool = GameCommands.request_start_generator(player, dev) if dev is FacilityGenerator else GameCommands.request_use_device(player, dev)
+		var ok: bool = GameCommands.sites.request_start_generator(player, dev) if dev is FacilityGenerator else GameCommands.sites.request_use_device(player, dev)
 		_say("%s %s" % [where_now, ok])
 		if not ok:
 			await _ticks(30)
@@ -344,7 +344,7 @@ func _dig() -> void:
 				player.inventory.take_from_slot(player.inventory.slots.size() - 1, 999)
 				player.inventory.add_item("fuel", 10)
 			if await _go(dev.global_position + dev.global_basis.z * 1.1, 1.0, "이동") or await _reach(dev.global_position, 1.9, where_now):
-				done = GameCommands.request_use_device(player, dev)
+				done = GameCommands.sites.request_use_device(player, dev)
 				_say("%s %s 연료 %d" % [where_now, done, player.inventory.count_item("fuel")])
 		if kind_of == "lever" and done:
 			where_now = "굴착"
@@ -538,7 +538,7 @@ func _hide_from(foe: Creature) -> bool:
 	while t < 12.0 and not player.stats.dead:
 		var g := player.equipped_id
 		if ItemDB.is_gun(g) and player.get_mag(g) < int(ItemDB.get_gun(g)["magazine"]) and not player.is_reloading():
-			GameCommands.request_reload(player)
+			GameCommands.combat.request_reload(player)
 		_heal(80.0)
 		var near := super_threat(7.0)
 		if near != null:
@@ -670,7 +670,7 @@ func _fight(foe: Creature) -> void:
 		var got := false
 		for n in get_tree().get_first_node_in_group("dynamic_pickups_root").get_children():
 			if n is Pickup and (n as Pickup).can_interact() and n.global_position.distance_to(player.get_eye_position()) < 3.4:
-				GameCommands.request_pickup(player, n)
+				GameCommands.gather.request_pickup(player, n)
 				got = true
 		if not got:
 			break

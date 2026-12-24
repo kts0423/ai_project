@@ -225,7 +225,7 @@ func get_interaction_prompt() -> String:
 
 
 func interact(player: Node) -> void:
-	GameCommands.request_settler(player, self)
+	GameCommands.people.request_settler(player, self)
 
 
 func on_talk() -> void:

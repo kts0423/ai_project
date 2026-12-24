@@ -148,13 +148,13 @@ func toggle_tool(tool: String) -> bool:
 	var p := player()
 	var id := ItemDB.find_build_tool(tool)
 	if p.equipped_id == id:
-		GameCommands.request_equip(p, _last_weapon if p.inventory.count_item(_last_weapon) > 0 else "")
+		GameCommands.items.request_equip(p, _last_weapon if p.inventory.count_item(_last_weapon) > 0 else "")
 		return false
 	if p.inventory.count_item(id) <= 0:
 		var c: Dictionary = CraftingDB.get_recipe(id).get("inputs", {})
 		EventBus.notification.emit(L.josa(L.t("%s이(가) 없습니다. 제작 창(%s)에서 만드세요: %s") % [ItemDB.get_display_name(id), _k("toggle_crafting"), StructureDB.cost_text(c)]))
 		return false
-	return GameCommands.request_equip(p, id) == "equipped"
+	return GameCommands.items.request_equip(p, id) == "equipped"
 
 
 # ---------------------------------------------------------------- 부품 고르기
@@ -300,7 +300,7 @@ func brush_hit() -> bool:
 	player().view_model.play_attack(HAMMER_COOLDOWN)
 	if target_piece == null or not is_instance_valid(target_piece):
 		return false
-	return GameCommands.request_paint(player(), target_piece, brush_color, null, brush_area) > 0
+	return GameCommands.build.request_paint(player(), target_piece, brush_color, null, brush_area) > 0
 
 
 func _brush_picked(id: String) -> void:
@@ -308,7 +308,7 @@ func _brush_picked(id: String) -> void:
 		brush_color = id.trim_prefix("color:")
 		changed.emit()
 	elif _menu_piece != null and is_instance_valid(_menu_piece):
-		GameCommands.request_paint(player(), _menu_piece, null, id.trim_prefix("finish:"), brush_area)
+		GameCommands.build.request_paint(player(), _menu_piece, null, id.trim_prefix("finish:"), brush_area)
 
 
 func _brush_input(event: InputEvent) -> bool:
@@ -329,7 +329,7 @@ func _brush_lines() -> PackedStringArray:
 	if target_piece == null or not is_instance_valid(target_piece):
 		out.append(L.t("칠할 건축물이나 가구를 바라보세요"))
 	else:
-		var why := GameCommands.paint_block(target_piece)
+		var why := GameCommands.build.paint_block(target_piece)
 		out.append("%s · %s" % [target_piece.display_name(), why if not why.is_empty() else L.t("지금: %s") % _decor_text(target_piece)])
 	out.append(L.t("좌클릭 칠하기 · 우클릭 색·겉면 고르기 · %s 하나씩/이어진 것 모두") % _k("rotate_piece"))
 	return out
@@ -396,7 +396,7 @@ static func icon(name: String) -> Texture2D:
 func _on_picked(id: String) -> void:
 	if id.begins_with("mark:"):
 		if is_instance_valid(_sign):
-			GameCommands.request_set_mark(player(), _sign, int(id.trim_prefix("mark:")))
+			GameCommands.build.request_set_mark(player(), _sign, int(id.trim_prefix("mark:")))
 		return
 	if mode == Mode.PLAN:
 		select_type(id)
@@ -413,15 +413,15 @@ func _hammer_action(id: String, piece: StructurePiece) -> bool:
 	var p := player()
 	var ok := false
 	if id.begins_with("tier:"):
-		ok = GameCommands.request_upgrade(p, piece, id.trim_prefix("tier:"))
+		ok = GameCommands.build.request_upgrade(p, piece, id.trim_prefix("tier:"))
 	else:
 		match id:
 			"repair":
-				ok = GameCommands.request_repair(p, piece)
+				ok = GameCommands.build.request_repair(p, piece)
 			"rotate":
-				ok = GameCommands.request_rotate(p, piece)
+				ok = GameCommands.build.request_rotate(p, piece)
 			"demolish":
-				ok = GameCommands.request_demolish(p, piece)
+				ok = GameCommands.build.request_demolish(p, piece)
 				if ok:
 					target_piece = null
 	if ok:
@@ -523,7 +523,7 @@ func _hammer_input(event: InputEvent) -> bool:
 			_hammer_action("rotate", target_piece)
 	elif event.is_action_pressed("demolish_piece"):
 		if target_link > 0:
-			GameCommands.request_unlink(player(), target_link)
+			GameCommands.machines.request_unlink(player(), target_link)
 			target_link = 0
 		elif target_piece != null:
 			_hammer_action("demolish", target_piece)
@@ -541,7 +541,7 @@ func hammer_hit() -> bool:
 	Sfx.play_ui("swing")
 	if target_piece == null or not is_instance_valid(target_piece):
 		return false
-	return GameCommands.request_repair(player(), target_piece)
+	return GameCommands.build.request_repair(player(), target_piece)
 
 
 func _process(delta: float) -> void:
@@ -562,7 +562,7 @@ func place_now() -> Dictionary:
 	var aim := aim_hit()
 	if selected_type() == StructureDB.CONVEYOR:
 		return _conveyor_click(p, aim)
-	var res := GameCommands.request_place(p, selected_type(), aim, rot_steps)
+	var res := GameCommands.build.request_place(p, selected_type(), aim, rot_steps)
 	if not res["ok"] and str(res["reason"]) == L.t("연구 필요"):
 		EventBus.notification.emit(L.t("연구 필요: ") + lock_reason(selected_type()))
 	return res
@@ -584,7 +584,7 @@ func _conveyor_click(p: Player, aim: Dictionary) -> Dictionary:
 		link_from = target
 		EventBus.notification.emit(L.t("출발: %s → 도착 기계를 바라보고 좌클릭 (%s 취소)") % [target.display_name(), _k("rotate_piece")])
 		return {"ok": true, "reason": "", "started": true}
-	var res := GameCommands.request_link(p, link_from, target)
+	var res := GameCommands.machines.request_link(p, link_from, target)
 	if res["ok"]:
 		link_from = null
 	return res

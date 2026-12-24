@@ -1,0 +1,86 @@
+## 사람과 하는 일: 말 걸기·거래·기지로 부르기·맡은 일.
+class_name PeopleCommands
+extends CommandGroup
+
+
+## 상인·생존자·자판기와 거래 시작(손이 닿는 거리에서만): 거래 창을 연다.
+func request_talk(player: Node, shop: Node) -> bool:
+	if not _shop_ok(player, shop):
+		return false
+	if shop is Recycler:
+		shop.open_for(player.inventory)
+	else:
+		shop.on_talk()
+	EventBus.survivor_opened.emit(shop)
+	return true
+
+
+## 교환 index를 times번까지. 한 번이라도 바꿨으면 true.
+func request_trade(player: Node, shop: Node, index: int, times := 1) -> bool:
+	if not _shop_ok(player, shop):
+		return false
+	var done := 0
+	var why := ""
+	while done < times:
+		why = shop.trade(player.inventory, index)
+		if why != "":
+			break
+		done += 1
+	if done == 0:
+		EventBus.notification.emit(L.t("교환할 수 없습니다: %s") % why)
+		return false
+	var o: Dictionary = shop.offers()[index]
+	EventBus.notification.emit((L.t("재활용: %s → %s") if shop is Recycler else L.t("교환: %s → %s")) % [TradeCounter.items_text(o["give"], done), TradeCounter.items_text(o["get"], done)])
+	Sfx.play_ui("pickup")
+	return true
+
+
+## 마을 생존자를 기지로 부른다.
+func request_invite(player: Node, who: Node) -> bool:
+	var home := SettlerSystem.find(get_tree())
+	if home == null or not who is Survivor or who.outpost or not who.visible or not _shop_ok(player, who):
+		return false
+	var why := home.invite_block(who)
+	if why != "":
+		EventBus.notification.emit(why)
+		return false
+	home.invite(who)
+	Sfx.play_ui("craft_done")
+	EventBus.settlers_changed.emit()
+	return true
+
+
+## 기지에 사는 생존자에게 말을 건다: 일 맡기는 창을 연다.
+func request_settler(player: Node, body: Node) -> bool:
+	if not body is SettlerBody or not _shop_ok(player, body):
+		return false
+	body.on_talk()
+	EventBus.settler_opened.emit(body)
+	return true
+
+
+func request_settler_job(player: Node, body: Node, job: String) -> bool:
+	if not body is SettlerBody or not _shop_ok(player, body) or not body.sys.set_job(body.who, job):
+		return false
+	EventBus.notification.emit(L.t("%s: 알았어. %s 맡을게") % [body.who.display_name(), SettlerDB.job_name(job)])
+	return true
+
+
+func request_settler_leave(player: Node, body: Node) -> bool:
+	if not body is SettlerBody or not _shop_ok(player, body):
+		return false
+	body.sys.dismiss(body.who)
+	EventBus.settlers_changed.emit()
+	return true
+
+
+func _shop_ok(player: Node, shop: Node) -> bool:
+	if player == null or not is_instance_valid(shop) or not (shop is Survivor or shop is SettlerBody or shop is VendingMachine or shop is Recycler) or not shop.is_inside_tree():
+		return false
+	var center: Vector3 = (shop as Node3D).global_position + Vector3.UP * 1.0
+	if player.get_eye_position().distance_to(center) > float(SurvivorDB.value("talk_range", 3.5)) + 0.8:
+		return false
+	if shop.outpost and SafeZone.is_hostile(get_tree()):
+		EventBus.notification.emit(L.t("적대 상태라 거래해 주지 않습니다"))
+		return false
+	return true

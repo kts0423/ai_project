@@ -60,7 +60,7 @@ func get_interaction_prompt() -> String:
 
 
 func interact(player: Node) -> void:
-	GameCommands.request_call_train(player, self)
+	GameCommands.sites.request_call_train(player, self)
 
 
 func closest_point(p: Vector3) -> Vector3:

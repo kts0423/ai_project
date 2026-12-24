@@ -324,15 +324,15 @@ func test_generator_opens_the_armory() -> void:
 	assert_true(gen.can_interact())
 	while player.inventory.count_item("repair_kit") > 0:
 		player.inventory.remove_item("repair_kit", 1)
-	assert_false(GameCommands.request_start_generator(player, gen), "수리 도구가 있어야 함")
+	assert_false(GameCommands.sites.request_start_generator(player, gen), "수리 도구가 있어야 함")
 	assert_eq(sys.power(ID), FacilitySystem.POWER_OFF)
 	player.inventory.add_item("repair_kit", 1)
 	sp.enabled = true
 	var before := sp.active_count()
-	assert_true(GameCommands.request_start_generator(player, gen))
+	assert_true(GameCommands.sites.request_start_generator(player, gen))
 	assert_eq(player.inventory.count_item("repair_kit"), 0, "수리 도구를 씀")
 	assert_eq(sys.power(ID), FacilitySystem.POWER_STARTING)
-	assert_false(GameCommands.request_start_generator(player, gen), "두 번 걸리지 않음")
+	assert_false(GameCommands.sites.request_start_generator(player, gen), "두 번 걸리지 않음")
 	assert_false(gen.can_interact())
 	for i in 100:
 		player.stats.health = 100.0
@@ -347,7 +347,7 @@ func test_generator_opens_the_armory() -> void:
 	player.global_position = here
 	player.velocity = Vector3.ZERO
 	await physics_frames(2)
-	assert_true(GameCommands.request_start_generator(player, gen), "다시 걸기")
+	assert_true(GameCommands.sites.request_start_generator(player, gen), "다시 걸기")
 	for z in sp.get_active():
 		z.deactivate()
 	sys.state_of(ID)["left"] = 0.2

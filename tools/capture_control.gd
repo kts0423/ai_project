@@ -77,9 +77,9 @@ func _ready() -> void:
 		_place(base + Vector3(-0.4, 0, 3.6), base, -0.1)
 		await _frames(20)
 		await _shot("ct_07_night_on")
-		GameCommands.request_machine_toggle(player, p["sw"])
+		GameCommands.machines.request_machine_toggle(player, p["sw"])
 		_place(base + Vector3(-1.5, 0, 1.5), base + Vector3(-1.5, 0, 0), -0.1)
-		GameCommands.request_machine_toggle(player, p["sw"]) if m.call("sw").enabled else null
+		GameCommands.machines.request_machine_toggle(player, p["sw"]) if m.call("sw").enabled else null
 		_place(base + Vector3(-0.4, 0, 3.6), base, -0.1)
 		await _frames(20)
 		await _shot("ct_08_night_switch_off")

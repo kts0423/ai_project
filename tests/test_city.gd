@@ -71,7 +71,7 @@ func _use(kind: String) -> bool:
 		return false
 	player.global_position = d.global_transform * Vector3(0, 0.05, 1.1)
 	player.velocity = Vector3.ZERO
-	return GameCommands.request_use_device(player, d)
+	return GameCommands.sites.request_use_device(player, d)
 
 
 # ---------------------------------------------------------------- 자리와 자료
@@ -275,7 +275,7 @@ func test_checkpoint_generator_does_not_run_the_drill() -> void:
 	player.inventory.add_item("repair_kit", 1)
 	player.global_position = gen.global_transform * Vector3(0, 0.05, 1.3)
 	await physics_frames(2)
-	assert_false(GameCommands.request_start_generator(player, gen))
+	assert_false(GameCommands.sites.request_start_generator(player, gen))
 	assert_eq(sys.power(ID), FacilitySystem.POWER_OFF)
 	assert_eq(player.inventory.count_item("repair_kit"), 1, "수리 도구를 헛되이 쓰지 않음")
 	assert_true(sys.runs_on_generator("f_military"), "군사시설은 발전기로 돎")

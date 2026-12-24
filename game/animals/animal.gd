@@ -388,7 +388,7 @@ func interact(player: Node) -> void:
 	if is_dead():
 		player.butcher(self)
 	else:
-		GameCommands.request_horse(player, self)
+		GameCommands.rides.request_horse(player, self)
 
 
 ## 한 번 자른 몫 {아이템: 개수}. share = 도구에 따른 비율. 자투리는 다음 번에 더한다.

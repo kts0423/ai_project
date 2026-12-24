@@ -18,7 +18,7 @@ func before_each() -> void:
 	notes = []
 	EventBus.noise_emitted.connect(_on_noise)
 	EventBus.notification.connect(_on_note)
-	GameCommands.shoot_rng.seed = 2424
+	GameCommands.combat.shoot_rng.seed = 2424
 	await physics_frames(10)
 
 
@@ -39,7 +39,7 @@ func _on_note(text: String) -> void:
 
 func _arm(id: String, mag := -1, spare := 0) -> void:
 	player.inventory.add_item(id, 1)
-	assert_eq(GameCommands.request_equip(player, id), "equipped", "%s 장착" % id)
+	assert_eq(GameCommands.items.request_equip(player, id), "equipped", "%s 장착" % id)
 	if ItemDB.is_gun(id):
 		player.set_mag(id, int(ItemDB.get_gun(id)["magazine"]) if mag < 0 else mag)
 		if spare > 0:
@@ -264,7 +264,7 @@ func test_spear_reaches_farther_than_bat() -> void:
 	player.head.rotation.x = -0.25
 	for id in ["barbed_bat", "spear"]:
 		player.inventory.add_item(id, 1)
-		GameCommands.request_equip(player, id)
+		GameCommands.items.request_equip(player, id)
 		player.attack_cooldown_left = 0.0
 		player.stats.stamina = 100.0
 		var r := player.try_attack()
@@ -284,7 +284,7 @@ func test_saw_bat_hits_harder_and_is_crafted_from_barbed_bat() -> void:
 	assert_eq(inv.count_item("saw_bat"), 1)
 	assert_eq(inv.count_item("barbed_bat"), 0, "몽둥이를 써서 만듦")
 	assert_eq(inv.count_item("scrap_metal"), 0)
-	GameCommands.request_equip(player, "saw_bat")
+	GameCommands.items.request_equip(player, "saw_bat")
 	var z := spawner.spawn("brute", Vector3(0, 0, -1.4), 3)
 	await physics_frames(3)
 	player.attack_cooldown_left = 0.0

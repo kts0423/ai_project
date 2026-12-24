@@ -211,8 +211,8 @@ func test_crate_calls_reinforcements_and_opens() -> void:
 	await _aboard(-5.0, ShipShapes.CRATE + Vector3(0, 0, -1.6))
 	var crate := sea.hold.crate
 	assert_true(crate.is_locked(), "잠겨 있음")
-	assert_true(GameCommands.request_unlock_crate(player, crate), "잠금 풀기 시작")
-	assert_false(GameCommands.request_unlock_crate(player, crate), "두 번은 안 됨")
+	assert_true(GameCommands.sites.request_unlock_crate(player, crate), "잠금 풀기 시작")
+	assert_false(GameCommands.sites.request_unlock_crate(player, crate), "두 번은 안 됨")
 	var shutter: CrewShutter = ship.find_children("*", "CrewShutter", true, false)[0] if not ship.find_children("*", "CrewShutter", true, false).is_empty() else null
 	assert_true(shutter != null and not shutter.is_open(), "대기실은 닫혀 있음")
 	var came := {}
@@ -231,7 +231,7 @@ func test_crate_calls_reinforcements_and_opens() -> void:
 	assert_eq(came.size(), 4, "지원 병력 넷이 나옴")
 	assert_true(out, "대기실 밖으로 나옴")
 	assert_false(crate.is_locked(), "시간이 지나면 열림")
-	GameCommands.request_loot(player, crate)
+	GameCommands.gather.request_loot(player, crate)
 	assert_true(crate.searched, "상자를 뒤짐")
 
 

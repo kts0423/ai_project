@@ -47,13 +47,13 @@ func test_bench_levels_gate_research() -> void:
 	var id := bench.piece_id
 	assert_eq(fs.bench_level(player.global_position), 1)
 	_give(TechDB.get_tech("electric")["cost"])
-	assert_false(GameCommands.request_research(player, "electric"), "1단계로는 전기 설비 연구 불가")
+	assert_false(GameCommands.craft.request_research(player, "electric"), "1단계로는 전기 설비 연구 불가")
 	assert_true(str(notes[-1]).contains("2단계 작업대"), str(notes))
-	assert_false(GameCommands.request_upgrade_bench(player), "부품 없음")
+	assert_false(GameCommands.craft.request_upgrade_bench(player), "부품 없음")
 	assert_eq(bs.pieces[id].type, "workbench")
 	_give(MachineDB.next_stage("workbench")["cost"])
 	bench.apply_damage(bench.max_hp() * 0.5)
-	assert_true(GameCommands.request_upgrade_bench(player), str(notes))
+	assert_true(GameCommands.craft.request_upgrade_bench(player), str(notes))
 	assert_eq(player.inventory.count_item("gear"), 0, "부품이 쓰임")
 	var grown: StructurePiece = bs.pieces[id]
 	assert_eq(grown.type, "workbench_2", "같은 번호로 그 자리에서")
@@ -62,11 +62,11 @@ func test_bench_levels_gate_research() -> void:
 	assert_eq(fs.sim.machines.size(), 1, "공장 계산에도 하나만")
 	assert_eq(fs.bench_level(player.global_position), 2)
 	_give(TechDB.get_tech("electric")["cost"])
-	assert_true(GameCommands.request_research(player, "electric"), str(notes))
+	assert_true(GameCommands.craft.request_research(player, "electric"), str(notes))
 	_give(MachineDB.next_stage("workbench_2")["cost"])
-	assert_true(GameCommands.request_upgrade_bench(player), str(notes))
+	assert_true(GameCommands.craft.request_upgrade_bench(player), str(notes))
 	assert_eq(fs.bench_level(player.global_position), 3)
-	assert_false(GameCommands.request_upgrade_bench(player), "끝 단계")
+	assert_false(GameCommands.craft.request_upgrade_bench(player), "끝 단계")
 	# 저장·불러오기
 	var d := bs.save_state()
 	bs.load_state(d)
@@ -212,7 +212,7 @@ func test_wake_up_at_own_bed() -> void:
 	assert_eq(player.home_bed_piece(), b, "정하지 않았으면 가장 나중 침대")
 	player.global_position = Vector3(20, 0.05, 2)
 	await physics_frames(2)
-	GameCommands.request_sleep(player, a)  # 졸리지 않아도 집으로는 정해진다
+	GameCommands.rest.request_sleep(player, a)  # 졸리지 않아도 집으로는 정해진다
 	assert_true(notes.has("이제 쓰러지면 이 침대에서 일어납니다"), str(notes))
 	player.global_position = Vector3(0, 0.05, 12)
 	player.stats.take_damage(9999.0)

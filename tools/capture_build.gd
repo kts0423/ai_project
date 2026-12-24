@@ -56,7 +56,7 @@ func _ready() -> void:
 		_snap("floor", w, w.global_position + Vector3(0, 3.0, 0) + (outside - w.global_position).normalized() * 0.8)
 	for i in walls.size():
 		if i % 2 == 0:
-			GameCommands.request_upgrade(player, walls[i]) if player.global_position.distance_to(walls[i].global_position) < 7 else walls[i].set_tier("stone")
+			GameCommands.build.request_upgrade(player, walls[i]) if player.global_position.distance_to(walls[i].global_position) < 7 else walls[i].set_tier("stone")
 	walls[2].set_tier("metal")
 	walls[3].set_tier("metal")
 	door.set_tier("metal")

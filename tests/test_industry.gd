@@ -67,7 +67,7 @@ func _use(kind: String) -> bool:
 		return false
 	player.global_position = d.global_transform * Vector3(0, 0.05, 1.1)
 	player.velocity = Vector3.ZERO
-	return GameCommands.request_use_device(player, d)
+	return GameCommands.sites.request_use_device(player, d)
 
 
 # ---------------------------------------------------------------- 자리와 자료
@@ -180,7 +180,7 @@ func test_recycler_takes_items_apart_and_is_loud() -> void:
 		if RecycleDB.yields(id, "plant").size() > 3:
 			inv.add_item(id, 1)
 			break
-	assert_true(GameCommands.request_talk(player, rc), "창이 열림")
+	assert_true(GameCommands.people.request_talk(player, rc), "창이 열림")
 	assert_true(rc.offers().size() in [2, 3], "뜯을 수 있는 것만 줄로")
 	assert_true(world.get_node("HUD").shop_panel.visible, "거래 창에 나옴")
 	await physics_frames(3)
@@ -189,15 +189,15 @@ func test_recycler_takes_items_apart_and_is_loud() -> void:
 	var heard: Array = []
 	var cb := func(at: Vector3, r: float) -> void: heard.append([at, r])
 	EventBus.noise_emitted.connect(cb)
-	assert_true(GameCommands.request_trade(player, rc, 0))
+	assert_true(GameCommands.people.request_trade(player, rc, 0))
 	EventBus.noise_emitted.disconnect(cb)
 	assert_true(heard.any(func(h: Array) -> bool: return is_equal_approx(h[1], float(RecycleDB.cfg()["noise"]))), "소리가 남")
 	assert_eq(inv.count_item("knife"), 1)
 	assert_eq(inv.count_item("metal_plate"), 1)
-	assert_true(GameCommands.request_trade(player, rc, 0))
-	assert_false(GameCommands.request_trade(player, rc, 0), "다 뜯으면 거절")
+	assert_true(GameCommands.people.request_trade(player, rc, 0))
+	assert_false(GameCommands.people.request_trade(player, rc, 0), "다 뜯으면 거절")
 	assert_eq(rc.panel_info(inv)["actions"].size(), rc.offers().size(), "열려 있는 동안 줄은 그대로")
-	assert_true(GameCommands.request_trade(player, rc, 1))
+	assert_true(GameCommands.people.request_trade(player, rc, 1))
 	assert_eq(inv.count_item("scrap_metal"), 5)
 	# 가방이 차 있으면 물건을 잃지 않는다
 	inv.add_item("knife", 1)

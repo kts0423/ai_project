@@ -154,8 +154,8 @@ func test_equip_label_stays_on_screen() -> void:
 	Settings.set_value("language", "en")
 	player.inventory.add_item("shotgun", 1)
 	player.inventory.add_item("shotgun_shell", 24)
-	GameCommands.request_equip(player, "shotgun")
-	GameCommands.request_reload(player)
+	GameCommands.items.request_equip(player, "shotgun")
+	GameCommands.combat.request_reload(player)
 	hud.refresh_equip_label()
 	await get_tree().process_frame
 	var r: Rect2 = hud._equip_label.get_global_rect()

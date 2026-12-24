@@ -160,7 +160,7 @@ func _shot_bomb() -> void:
 	_look(Vector3(2.5, 2.4, 8.5), Vector3(0, 1.2, -2))
 	await _wait(5)
 	player.inventory.add_item("pipe_bomb", 1)
-	GameCommands.request_equip(player, "pipe_bomb")
+	GameCommands.items.request_equip(player, "pipe_bomb")
 	var b := player.try_throw()
 	for z in list:
 		z.set_physics_process(true)
@@ -196,7 +196,7 @@ func _shot_view() -> void:
 	player.rotation.y = 0.0
 	player.inventory.add_item("pipe_bomb", 3)
 	if player.equipped_id != "pipe_bomb":
-		GameCommands.request_equip(player, "pipe_bomb")
+		GameCommands.items.request_equip(player, "pipe_bomb")
 	await _wait(40)
 	await _snap("view_bomb")
 	player.try_throw()

@@ -50,10 +50,10 @@ func test_gameplay_triggers_effects() -> void:
 	await physics_frames(3)
 	player.inventory.add_item("wood", 20)
 	var dust0 := _count("dust")
-	var res := GameCommands.request_place(player, "foundation", {"collider": ground, "position": Vector3(4, 0, -4), "normal": Vector3.UP})
+	var res := GameCommands.build.request_place(player, "foundation", {"collider": ground, "position": Vector3(4, 0, -4), "normal": Vector3.UP})
 	assert_true(res["ok"])
 	assert_eq(_count("dust"), dust0 + 1, "지으면 먼지")
 	var deb0 := _count("debris")
 	if res["ok"]:
-		GameCommands.request_demolish(player, res["piece"])
+		GameCommands.build.request_demolish(player, res["piece"])
 	assert_eq(_count("debris"), deb0 + 1, "부수면 파편")

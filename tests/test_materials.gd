@@ -80,9 +80,9 @@ func test_structure_texture_follows_tier_and_damage() -> void:
 	assert_true(_tex_path(f).contains("weathered_brown_planks"), "나무 = 판자 텍스처")
 	player.inventory.add_item("stone", 30)
 	player.inventory.add_item("metal_plate", 4)
-	assert_true(GameCommands.request_upgrade(player, w))
+	assert_true(GameCommands.build.request_upgrade(player, w))
 	assert_true(_tex_path(w).contains("rustic_stone_wall"), "돌 = 돌벽 텍스처")
-	assert_true(GameCommands.request_upgrade(player, w))
+	assert_true(GameCommands.build.request_upgrade(player, w))
 	assert_true(_tex_path(w).contains("rusty_metal_sheet"), "철 = 철판 텍스처")
 	var before := (w._meshes[0].get_active_material(0) as StandardMaterial3D).albedo_color.v
 	w.apply_damage(w.max_hp() * 0.6)

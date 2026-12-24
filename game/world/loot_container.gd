@@ -108,9 +108,9 @@ func get_interaction_prompt() -> String:
 
 func interact(player: Node) -> void:
 	if is_fixable():
-		GameCommands.request_fix_wreck(player, self)
+		GameCommands.rides.request_fix_wreck(player, self)
 	else:
-		GameCommands.request_loot(player, self)
+		GameCommands.gather.request_loot(player, self)
 
 
 ## 처음 뒤질 때 한 번만 내용물을 정한다.

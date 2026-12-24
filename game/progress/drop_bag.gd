@@ -33,4 +33,4 @@ func get_interaction_prompt() -> String:
 
 
 func interact(player: Node) -> void:
-	GameCommands.request_take_bag(player, self)
+	GameCommands.gather.request_take_bag(player, self)

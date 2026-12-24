@@ -88,14 +88,14 @@ func test_no_building_while_riding() -> void:
 	var p := _player_arena()
 	await physics_frames(3)
 	p.inventory.add_item("building_plan", 1)
-	GameCommands.request_equip(p, "building_plan")
+	GameCommands.items.request_equip(p, "building_plan")
 	assert_true(p.build.active, "설계도를 들면 건축")
 	var sys := AnimalSystem.new()
 	sys.enabled = false
 	p.get_parent().add_child(sys)
 	var h := sys.spawn("horse", p.global_position + Vector3(1.3, 0, 0), 0, 1000)
 	h.ride.saddled = true
-	assert_true(GameCommands.request_horse(p, h), "말에 탐")
+	assert_true(GameCommands.rides.request_horse(p, h), "말에 탐")
 	assert_false(p.build.active, "타면 건축이 꺼짐")
 	h.ride.dismount()
 	assert_true(p.build.active, "내리면 다시 켜짐")
@@ -117,7 +117,7 @@ func test_lack_text_lists_only_what_is_missing() -> void:
 	var p := _player_arena()
 	p.inventory.add_item("wood", 30)
 	p.inventory.add_item("gear", 1)
-	assert_eq(GameCommands._lack_text(p, {"wood": 20, "gear": 4}), "%s 1/4" % ItemDB.get_display_name("gear"))
+	assert_eq(GameCommands.craft.lack_text(p, {"wood": 20, "gear": 4}), "%s 1/4" % ItemDB.get_display_name("gear"))
 
 
 func test_train_stopping_distance() -> void:

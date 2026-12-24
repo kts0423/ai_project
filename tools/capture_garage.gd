@@ -222,7 +222,7 @@ func _garage() -> void:
 		await _frames(20)
 		v.board(player)
 		for i in 420:
-			if not door.is_open and GameCommands.garage_ahead(player) == door:
+			if not door.is_open and GameCommands.build.garage_ahead(player) == door:
 				player.try_attack()
 			var there := v.global_position.z < o.z - 1.4
 			player.move_input = Vector2(0, 0.0 if there else 0.45)
@@ -241,7 +241,7 @@ func _garage() -> void:
 			v.free()
 	_look(bay.global_position + Vector3(0.6, 1.6, 2.1), bay.global_position + Vector3.UP)
 	await _shot("garage_bay", front + Vector3(2.3, 2.3, -0.4), bay.global_position + Vector3(0.9, 0.8, 0))
-	GameCommands.request_open_machine(player, bay)
+	GameCommands.machines.request_open_machine(player, bay)
 	await _shot("garage_panel")
 	hud.close_machine()
 

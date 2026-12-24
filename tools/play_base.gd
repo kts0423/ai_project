@@ -851,7 +851,7 @@ func camp_night(tent: StructurePiece, night: int) -> void:
 				await wait(400)
 				report("밤 %d" % night)
 				return
-		say("못 잠 %d: %s, 막는 것 '%s', 안내 '%s'" % [k, from, GameCommands.sleep_blocker(p), hud.get_prompt_text()])
+		say("못 잠 %d: %s, 막는 것 '%s', 안내 '%s'" % [k, from, GameCommands.rest.sleep_blocker(p), hud.get_prompt_text()])
 		await wait(240)
 	report("밤 %d(못 잠)" % night)
 

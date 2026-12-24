@@ -147,13 +147,13 @@ func test_build_and_craft_sounds() -> void:
 	player.inventory.add_item("wood", 60)
 	var place0 := _count("build_place")
 	var aim := {"collider": ground, "position": Vector3(0, 0, -4), "normal": Vector3.UP}
-	var res := GameCommands.request_place(player, "foundation", aim)
+	var res := GameCommands.build.request_place(player, "foundation", aim)
 	assert_true(res["ok"], str(res.get("reason", "")))
 	assert_eq(_count("build_place"), place0 + 1, "놓는 소리")
 	if not res["ok"]:
 		return
 	var break0 := _count("break")
-	assert_true(GameCommands.request_demolish(player, res["piece"]))
+	assert_true(GameCommands.build.request_demolish(player, res["piece"]))
 	assert_eq(_count("break"), break0 + 1, "부서지는 소리")
 	var craft0 := _count("craft_done")
 	var rid := ""
@@ -162,7 +162,7 @@ func test_build_and_craft_sounds() -> void:
 			rid = r
 			break
 	assert_false(rid.is_empty(), "나무로 만들 수 있는 제작법")
-	assert_true(GameCommands.request_craft(player, rid))
+	assert_true(GameCommands.craft.request_craft(player, rid))
 	assert_eq(_count("craft_done"), craft0 + 1, "제작 완료 소리")
 
 

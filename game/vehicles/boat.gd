@@ -107,19 +107,19 @@ func get_interaction_prompt() -> String:
 
 func interact(player: Node) -> void:
 	if _tipped() and is_stranded():
-		GameCommands.request_recover_vehicle(player, self)
+		GameCommands.rides.request_recover_vehicle(player, self)
 		return
 	var zone := zone_for(player)
 	if zone == "trunk":
-		GameCommands.request_open_trunk(player, self)
+		GameCommands.rides.request_open_trunk(player, self)
 	elif zone == "hood" and is_row() and hp >= max_hp() and cargo_count() == 0:
-		GameCommands.request_pack_boat(player, self)
+		GameCommands.rides.request_pack_boat(player, self)
 	elif zone == "hood" or not is_complete():
-		GameCommands.request_service_vehicle(player, self)
+		GameCommands.rides.request_service_vehicle(player, self)
 	elif is_stranded():
-		GameCommands.request_recover_vehicle(player, self)
+		GameCommands.rides.request_recover_vehicle(player, self)
 	else:
-		GameCommands.request_drive(player, self)
+		GameCommands.rides.request_drive(player, self)
 
 
 # ---------------------------------------------------------------- 타고 내리기

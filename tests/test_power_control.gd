@@ -296,7 +296,7 @@ func test_window_commands_look_and_save() -> void:
 	assert_eq(rows[0]["sub"], "", "돌아가기")
 	var drills: Dictionary = rows.filter(func(r: Dictionary) -> bool: return str(r["label"]).contains("채굴기"))[0]
 	assert_eq(drills["label"], "○ 채굴기 2대")
-	assert_true(GameCommands.request_control_targets(player, piece, drills["ids"], drills["on"]))
+	assert_true(GameCommands.machines.request_control_targets(player, piece, drills["ids"], drills["on"]))
 	assert_eq(fs.sub_actions(sw.id, "targets/each", player.inventory)[0]["sub"], "targets")
 	assert_true(piece.quick_switch())
 	assert_true(piece.get_interaction_prompt().contains("끄기"), piece.get_interaction_prompt())
@@ -308,11 +308,11 @@ func test_window_commands_look_and_save() -> void:
 	await physics_frames(30)
 	var look := piece.power_look as ControlLook
 	assert_almost(look.levers[0].rotation.x, deg_to_rad(ControlLook.LEVER_OFF), 0.01)
-	assert_true(GameCommands.request_power_rank(player, fs.machine_piece(sp.id), [b.id], 3))
-	assert_true(GameCommands.request_power_row(player, fs.machine_piece(sp.id), 1))
-	assert_false(GameCommands.request_power_row(player, piece, 1), "분배기만")
+	assert_true(GameCommands.machines.request_power_rank(player, fs.machine_piece(sp.id), [b.id], 3))
+	assert_true(GameCommands.machines.request_power_row(player, fs.machine_piece(sp.id), 1))
+	assert_false(GameCommands.machines.request_power_row(player, piece, 1), "분배기만")
 	player.global_position = Vector3(20, 0.1, 20)
-	assert_false(GameCommands.request_control_targets(player, piece, [a.id], false), "멀면 안 됨")
+	assert_false(GameCommands.machines.request_control_targets(player, piece, [a.id], false), "멀면 안 됨")
 	var data: Dictionary = JSON.parse_string(JSON.stringify(fs.save_state()))
 	fs.load_state(data)
 	await physics_frames(3)
@@ -335,8 +335,8 @@ func test_timer_and_gauge_window_and_hands() -> void:
 	assert_true("\n".join(fs.panel_info(t.id, player.inventory)["lines"]).contains("18시에 켜고 6시에 끕니다"))
 	var hours := fs.sub_actions(t.id, "on", player.inventory)
 	assert_eq(hours.size(), 1 + 23, "끄는 때(6시)는 빠짐")
-	assert_true(GameCommands.request_control_mark(player, fs.machine_piece(t.id), true, 20))
-	assert_false(GameCommands.request_control_mark(player, fs.machine_piece(t.id), true, 6))
+	assert_true(GameCommands.machines.request_control_mark(player, fs.machine_piece(t.id), true, 20))
+	assert_false(GameCommands.machines.request_control_mark(player, fs.machine_piece(t.id), true, 6))
 	var tl := fs.machine_piece(t.id).power_look as ControlLook
 	assert_almost(fposmod(tl.hand.rotation.z, TAU), TAU * 0.75, 0.05, "18시 = 한 바퀴의 4분의 3")
 	var gl := fs.machine_piece(g.id).power_look as ControlLook

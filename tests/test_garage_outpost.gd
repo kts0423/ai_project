@@ -103,8 +103,8 @@ func test_every_car_drives_in_and_out() -> void:
 		var v := _car(kind, Vector3(0, 0.1, 9), PI)  # 앞이 -Z
 		player.global_position = v.global_transform * Vector3(1.9, 0, 0)
 		await physics_frames(2)
-		assert_true(GameCommands.request_drive(player, v), kind)
-		assert_true(GameCommands.garage_ahead(player) == g[1], "가까운 차고 문을 앎")
+		assert_true(GameCommands.rides.request_drive(player, v), kind)
+		assert_true(GameCommands.build.garage_ahead(player) == g[1], "가까운 차고 문을 앎")
 		assert_false(g[1].is_open)
 		player.try_attack()
 		assert_true(g[1].is_open, "차 안에서 좌클릭으로 엶")
@@ -144,7 +144,7 @@ func test_every_car_climbs_the_ramps() -> void:
 		var v := _car(kind, Vector3(0, 0.1, 10), PI)
 		player.global_position = v.global_transform * Vector3(1.9, 0, 0)
 		await physics_frames(2)
-		assert_true(GameCommands.request_drive(player, v), kind)
+		assert_true(GameCommands.rides.request_drive(player, v), kind)
 		for i in 420:
 			player.move_input = Vector2(0, 0.5)
 			await get_tree().physics_frame
@@ -166,7 +166,7 @@ func test_garage_door_does_not_close_on_a_car() -> void:
 	player.global_position = Vector3(2.2, 0.2, 1.2)
 	await physics_frames(3)
 	assert_true(g[1].is_hole_blocked())
-	assert_false(GameCommands.request_toggle_door(player, g[1]), "차 위로 닫지 않음")
+	assert_false(GameCommands.build.request_toggle_door(player, g[1]), "차 위로 닫지 않음")
 	assert_true(g[1].is_open)
 	assert_true(g[0].can_interact() and g[0].get_interaction_prompt().contains("닫기"), "열린 문은 문틀을 보고 닫음")
 	sys.all()[0].free()
@@ -192,20 +192,20 @@ func test_bay_services_and_unloads_by_hand() -> void:
 	v.hp = v.max_hp() - 90.0
 	player.global_position = Vector3(4, 0.1, -1.6)
 	await physics_frames(2)
-	assert_false(GameCommands.request_bay_service(player, b[0], v), "재료가 없으면 그대로")
+	assert_false(GameCommands.rides.request_bay_service(player, b[0], v), "재료가 없으면 그대로")
 	fs.sim.insert(box, "metal_plate", 5)
 	fs.sim.insert(box, "fuel", 6)
 	fs.sim.insert(v.hold, "stone", 30)
 	var kinds: Array = fs.panel_info(b[0].piece_id, player.inventory)["actions"].map(func(a: Dictionary) -> String: return a["kind"])
 	assert_eq(kinds, ["service", "unload_car", "toggle"], "창의 단추")
-	assert_true(GameCommands.request_bay_service(player, b[0], v))
+	assert_true(GameCommands.rides.request_bay_service(player, b[0], v))
 	assert_eq([v.hp, v.fuel], [v.max_hp(), 16.0], "보관함의 재료로 손봄")
 	assert_eq([int(box.inputs.get("metal_plate", 0)), int(box.inputs.get("fuel", 0))], [3, 0], "쓴 만큼만 줄어듦")
-	assert_eq(int(GameCommands.request_bay_unload(player, b[0], v)["moved"]), 30)
+	assert_eq(int(GameCommands.rides.request_bay_unload(player, b[0], v)["moved"]), 30)
 	assert_eq(int(box.inputs.get("stone", 0)), 30)
 	player.global_position = Vector3(4, 0.1, -14)
 	await physics_frames(2)
-	assert_eq(int(GameCommands.request_bay_unload(player, b[0], v)["moved"]), 0, "멀면 못 씀")
+	assert_eq(int(GameCommands.rides.request_bay_unload(player, b[0], v)["moved"]), 0, "멀면 못 씀")
 
 
 func test_bay_tends_a_car_that_comes_home() -> void:
@@ -219,7 +219,7 @@ func test_bay_tends_a_car_that_comes_home() -> void:
 	fs.sim.insert(v.hold, "fuel", 7)
 	player.global_position = v.global_transform * Vector3(1.7, 0, 0)
 	await physics_frames(2)
-	assert_true(GameCommands.request_drive(player, v))
+	assert_true(GameCommands.rides.request_drive(player, v))
 	await physics_frames(20)
 	assert_eq(v.cargo_count(), 37, "타고 있는 동안은 그대로")
 	v.leave()
@@ -312,7 +312,7 @@ func test_tent_sleeps_but_is_not_a_settler_bed() -> void:
 	player.global_position = Vector3(0, 0.1, -1.8)
 	player.stats.fatigue = 60.0
 	await physics_frames(2)
-	assert_true(GameCommands.request_sleep(player, tent)["slept"], "천막에서 잠")
+	assert_true(GameCommands.rest.request_sleep(player, tent)["slept"], "천막에서 잠")
 	assert_eq(player.home_bed, tent.piece_id)
 
 
@@ -408,7 +408,7 @@ func test_pier_reaches_deep_water_and_boat_docks() -> void:
 	boat.global_position.y = g.water_level(end.x, end.z) - float(boat.def["draft"])
 	player.global_position = end + Vector3.UP * 0.1 + side * 0.9
 	await physics_frames(10)
-	assert_true(GameCommands.request_drive(player, boat), "선착장에서 바로 탐")
+	assert_true(GameCommands.rides.request_drive(player, boat), "선착장에서 바로 탐")
 	await physics_frames(60)
 	assert_eq(boat.crashes, 0, "대어 둔 배가 부딪혀 상하지 않음")
 	player.get_off()

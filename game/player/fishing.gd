@@ -30,7 +30,7 @@ func active() -> bool:
 func click(p: Player) -> void:
 	match state:
 		IDLE:
-			GameCommands.request_cast(p)
+			GameCommands.gather.request_cast(p)
 		WAIT, FLY:
 			stop(p)
 			Sfx.play_ui("reel", -4.0)
@@ -103,7 +103,7 @@ func update(p: Player, delta: float) -> void:
 				Fx.burst("splash", at)
 		BITE:
 			if _left <= 0.0:
-				GameCommands.lose_bait(p, _used_bait)
+				GameCommands.gather.lose_bait(p, _used_bait)
 				EventBus.notification.emit(L.t("입질을 놓쳤습니다") if _used_bait.is_empty() else L.t("입질을 놓쳤습니다. 미끼를 빼앗겼습니다"))
 				stop(p)
 				return
@@ -153,16 +153,16 @@ func _reel(p: Player, delta: float) -> void:
 		at.y = g.water_level(at.x, at.z)
 	line = eye.distance_to(at)
 	if tension >= 1.0:
-		GameCommands.break_line(p, _used_bait)
+		GameCommands.gather.break_line(p, _used_bait)
 		stop(p)
 	elif gap > float(c["max_line"]):
-		GameCommands.lose_bait(p, _used_bait)
+		GameCommands.gather.lose_bait(p, _used_bait)
 		EventBus.notification.emit(L.t("줄이 다 풀려 놓쳤습니다"))
 		stop(p)
 	elif gap < float(c["land"]) or (g != null and FishingDB.water_at(g, at).is_empty() and gap < float(FishingDB.cfg()["cast"]["range"][1]) + 2.0):
 		var got := hooked
 		stop(p)
-		GameCommands.request_land_fish(p, got, _used_bait)
+		GameCommands.gather.request_land_fish(p, got, _used_bait)
 
 
 ## 다음 미끼(가진 것만). 고른 미끼.

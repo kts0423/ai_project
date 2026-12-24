@@ -49,7 +49,7 @@ func test_cooldown_blocks_spam() -> void:
 
 func test_weapon_damage_and_range() -> void:
 	player.inventory.add_item("pipe", 1)
-	GameCommands.request_equip(player, "pipe")
+	GameCommands.items.request_equip(player, "pipe")
 	var z := _zombie_at(2.0)
 	await physics_frames(3)
 	var r := player.try_attack()
@@ -61,7 +61,7 @@ func test_kill_with_weapon_drops_loot_maybe() -> void:
 	var dyn: Node3D = load("res://game/world/dynamic_pickups.gd").new()
 	arena.add_child(dyn)
 	player.inventory.add_item("pipe", 1)
-	GameCommands.request_equip(player, "pipe")
+	GameCommands.items.request_equip(player, "pipe")
 	var kills := 0
 	for i in 10:
 		var z := _zombie_at(1.5)

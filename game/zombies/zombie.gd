@@ -616,7 +616,7 @@ func _die() -> void:
 		var tw := create_tween()
 		tw.tween_property(visual, "rotation:x", -PI / 2, 0.35)
 	EventBus.zombie_killed.emit(type_id, global_position)
-	GameCommands.drop_loot(global_position, cfg.get("loot", []), _rng)
+	GameCommands.gather.drop_loot(global_position, cfg.get("loot", []), _rng)
 	_drop_arrows()
 
 

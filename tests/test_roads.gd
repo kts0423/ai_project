@@ -466,7 +466,7 @@ func test_vehicle_loot_reach_and_dark_when_empty() -> void:
 	assert_true(lc.get_interaction_prompt().contains(lc.display_name()))
 	var expected := LootDB.roll_for_container(lc.kind, lc.loot_seed)
 	var before := lc._model_meshes[0].material_override
-	var got := GameCommands.request_loot(p, lc)
+	var got := GameCommands.gather.request_loot(p, lc)
 	var total := 0
 	for e: Dictionary in expected:
 		total += int(e["qty"])
@@ -481,7 +481,7 @@ func test_vehicle_loot_reach_and_dark_when_empty() -> void:
 	add_child(p2)
 	await physics_frames(5)
 	lc.load_state({})
-	assert_eq(GameCommands.request_loot(p2, lc), 0, "멀면 거부")
+	assert_eq(GameCommands.gather.request_loot(p2, lc), 0, "멀면 거부")
 	# 저장·다시 올리기 후에도 상태 유지
 	lc.ensure_rolled()
 	lc.set_items([])

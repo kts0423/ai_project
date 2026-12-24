@@ -153,7 +153,7 @@ func _menus() -> void:
 	player.inventory.add_item("hammer", 1)
 	player.inventory.add_item("wood", 120)
 	player.inventory.add_item("stone", 20)
-	GameCommands.request_equip(player, "building_plan")
+	GameCommands.items.request_equip(player, "building_plan")
 	player.head.rotation.x = -0.22
 	player.global_position = Vector3(-14, 0.1, 15)
 	player.rotation.y = 0.0
@@ -168,7 +168,7 @@ func _menus() -> void:
 	player.build.menu.point_at(StructureDB.home_menu.find("workbench"))
 	await _save("menu_machines")
 	player.build.menu.close()
-	GameCommands.request_equip(player, "hammer")
+	GameCommands.items.request_equip(player, "hammer")
 	if bs.pieces.is_empty():
 		_house(Vector3(-14, 0, 0), "wood")
 	player.global_position = Vector3(-18.5, 0.1, 6.5)
@@ -237,7 +237,7 @@ func _decor() -> void:
 	add_child(hud)
 	player.inventory.add_item("paint_brush", 1)
 	player.tech.start_new()
-	GameCommands.request_equip(player, "paint_brush")
+	GameCommands.items.request_equip(player, "paint_brush")
 	await _wait(30)
 	await _save("decor_brush")
 	player.build.open_menu()

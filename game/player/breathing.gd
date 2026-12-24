@@ -63,7 +63,7 @@ func _breathe_filter(p: Player, used: float) -> void:
 		_told_low = true
 		Sfx.play_ui("filter_low")
 		EventBus.notification.emit(L.t("방독면 필터가 거의 다 됐습니다"))
-	if now <= 0 and before > 0 and not GameCommands.request_change_filter(p, true):
+	if now <= 0 and before > 0 and not GameCommands.items.request_change_filter(p, true):
 		Sfx.play_ui("filter_low")
 		EventBus.notification.emit(L.t("방독면 필터가 다 됐습니다!"))
 	_breath_left -= used / maxf(air, 0.2)

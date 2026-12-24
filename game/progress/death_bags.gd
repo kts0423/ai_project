@@ -35,7 +35,7 @@ func _on_player_died() -> void:
 	if player == null:
 		return
 	for gun: String in player.kit.fitted.keys():  # 총에 단 것도 함께 가방에 남는다
-		GameCommands.keep_parts(player, gun)
+		GameCommands.combat.keep_parts(player, gun)
 	if not player.inventory.is_empty():
 		drop(player.inventory, _resting_place(player.global_position))
 

@@ -358,7 +358,7 @@ func _map() -> void:
 			player.global_position = n.global_position + (f["xform"] as Transform3D).basis * Vector3(0, 0.05, 1.0)
 			player.rotation.y = f["yaw"]
 			await _physics(20)
-			GameCommands.request_lookout(player, n)
+			GameCommands.sites.request_lookout(player, n)
 	await _physics(900)  # 알림이 사라질 때까지
 	hud.call("set_map_open", true)
 	hud.get("map_screen").view.finish_now()
@@ -383,7 +383,7 @@ func _combat() -> void:
 	_look_at(Vector3(b.x, g.height(b.x, b.y) + 1.2, b.y))
 	player.inventory.add_item("shotgun", 1)
 	player.inventory.add_item("shotgun_shell", 24)
-	GameCommands.request_equip(player, "shotgun")
+	GameCommands.items.request_equip(player, "shotgun")
 	player.set_mag("shotgun", 6)
 	await _physics(420)  # 알림이 사라질 때까지
 	var kinds: Array[String] = ["walker", "runner", "brute", "walker", "bloater", "walker"]
@@ -439,7 +439,7 @@ func _park_outside(back: float) -> void:
 
 func _garage_step() -> void:
 	var door: StructurePiece = placed["garage_door"]
-	if not door.is_open and GameCommands.garage_ahead(player) == door:
+	if not door.is_open and GameCommands.build.garage_ahead(player) == door:
 		player.try_attack()
 	var z := (base.affine_inverse() * ride.global_position).z
 	player.move_input = Vector2(0, 0.42 if z > 2.6 else 0.0)
@@ -528,7 +528,7 @@ func _cave_mine() -> void:
 	var out := ((room["at"] as Vector3) - (ore[1] as Vector3)).slide(Vector3.UP).normalized()
 	await _go_cave(f, (ore[1] as Vector3) + out * 2.1)
 	player.inventory.add_item("iron_pickaxe", 1)
-	GameCommands.request_equip(player, "iron_pickaxe")
+	GameCommands.items.request_equip(player, "iron_pickaxe")
 	_look_at(xf * ((ore[1] as Vector3) + Vector3.UP * 0.55))
 	await _physics(420)
 	for i in 40:  # 두 번 내려쳐 약점이 드러난 모습
@@ -548,7 +548,7 @@ func _cave_fight() -> void:
 	await _go_cave(f, (room["at"] as Vector3) + d * float(room["r"]) * 0.95)
 	player.inventory.add_item("pistol", 1)
 	player.inventory.add_item("pistol_ammo", 24)
-	GameCommands.request_equip(player, "pistol")
+	GameCommands.items.request_equip(player, "pistol")
 	player.set_mag("pistol", 9)
 	_look_at(xf * ((room["at"] as Vector3) + Vector3.UP * 1.1))
 	await _physics(420)
@@ -652,7 +652,7 @@ func _clip_chop() -> void:
 	hud.visible = true
 	player.camera.make_current()
 	player.inventory.add_item("fire_axe", 1)
-	GameCommands.request_equip(player, "fire_axe")
+	GameCommands.items.request_equip(player, "fire_axe")
 	await _go(_open_ground("forest", 0))
 	var tree: ResourceNode = null
 	for n: Node in get_tree().get_nodes_in_group("resource_nodes"):

@@ -328,7 +328,7 @@ func _wild(sec: float) -> void:
 				jams += 1
 				side = -side
 				back = 80
-		if car.wedged and GameCommands.request_recover_vehicle(player, car):
+		if car.wedged and GameCommands.rides.request_recover_vehicle(player, car):
 			recovered += 1
 		await _frame()
 	print("  막혔다 빠짐 %d, 끌어내기 %d" % [jams, recovered])
@@ -402,7 +402,7 @@ func _water() -> void:
 		await _frame()
 	print("  갇힘=%s 굳음=%s" % [car.is_stranded(), car.freeze])
 	player.global_position = car.global_position + Vector3(2.0, 1.0, 0)
-	print("  끌어내기 ", GameCommands.request_recover_vehicle(player, car))
+	print("  끌어내기 ", GameCommands.rides.request_recover_vehicle(player, car))
 	for i in 200:
 		await _frame()
 	print("water %s 깊이 %.2f 기움 %.2f 자리 %s" % ["OK" if car.water_depth() <= 0.05 else "FAIL", car.water_depth(), car.global_transform.basis.y.y, car.global_position.round()])

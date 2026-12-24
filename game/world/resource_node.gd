@@ -77,7 +77,7 @@ func interact(player: Node) -> void:
 	if is_strike() and player.has_method("swing_at"):
 		player.swing_at(self)
 	else:
-		GameCommands.request_harvest(player, self)
+		GameCommands.gather.request_harvest(player, self)
 
 
 ## n만큼 캔다. dir = 다 베었을 때 쓰러질 방향.

@@ -264,9 +264,9 @@ func test_sorter_panel_command_and_save() -> void:
 	var open: Dictionary = (info["actions"] as Array).filter(func(a: Dictionary) -> bool: return a["kind"] == "sub")[0]
 	assert_eq(open["label"], "북쪽 3m 보관함: 보낼 것 고르기 ▸")
 	var act: Dictionary = fs.sub_actions(so.id, open["sub"], player.inventory).filter(func(a: Dictionary) -> bool: return a.get("pick", "") == "stone")[0]
-	assert_true(GameCommands.request_sorter_pick(player, fs.machine_piece(so.id), act["link"], act["pick"], act["on"]))
+	assert_true(GameCommands.machines.request_sorter_pick(player, fs.machine_piece(so.id), act["link"], act["pick"], act["on"]))
 	assert_eq(fs.sim.links[lid].picks, {"stone": [0, 0]})
-	assert_false(GameCommands.request_sorter_pick(player, fs.machine_piece(box.id), lid, ""), "다른 기계의 컨베이어")
+	assert_false(GameCommands.machines.request_sorter_pick(player, fs.machine_piece(box.id), lid, ""), "다른 기계의 컨베이어")
 	var data: Dictionary = JSON.parse_string(JSON.stringify(fs.save_state()))
 	fs.load_state(data)
 	assert_eq(fs.sim.links[lid].picks, {"stone": [0, 0]})

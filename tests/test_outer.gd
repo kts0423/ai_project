@@ -141,26 +141,26 @@ func test_player_builds_upgrades_and_refits_what_hangs() -> void:
 	player.inventory.add_item("scrap_metal", 10)
 	player.global_position = Vector3(0, 0.1, 4)
 	await physics_frames(2)
-	var wall: StructurePiece = GameCommands.request_place(player, "outer_wall", _aim(Vector3.ZERO))["piece"]
+	var wall: StructurePiece = GameCommands.build.request_place(player, "outer_wall", _aim(Vector3.ZERO))["piece"]
 	assert_true(wall != null)
 	assert_eq(player.inventory.count_item("wood"), 150)
 	await physics_frames(2)
 	var face := {"collider": wall, "position": wall.to_global(Vector3(1.0, 1.6, 0.24)), "normal": wall.global_basis.z}
-	var wire: StructurePiece = GameCommands.request_place(player, "wire_top", face)["piece"]
+	var wire: StructurePiece = GameCommands.build.request_place(player, "wire_top", face)["piece"]
 	assert_true(wire != null and bs.wire_on(wall) == wire)
-	assert_false(GameCommands.request_place(player, "wire_top", face)["ok"], "한 줄만")
-	var board: StructurePiece = GameCommands.request_place(player, "sign_wall", face)["piece"]
+	assert_false(GameCommands.build.request_place(player, "wire_top", face)["ok"], "한 줄만")
+	var board: StructurePiece = GameCommands.build.request_place(player, "sign_wall", face)["piece"]
 	assert_true(board != null)
 	assert_eq(board.supporters, [wall.piece_id])
 	var before := wall.to_local(board.global_position).z
-	assert_true(GameCommands.request_upgrade(player, wall, "stone"))
+	assert_true(GameCommands.build.request_upgrade(player, wall, "stone"))
 	assert_eq(wire.roof_sides, 1, "돌담 높이에 맞춤")
 	assert_gt(wall.to_local(board.global_position).z, before + 0.1, "두꺼워진 겉면으로 옮김")
 	assert_eq(bs.find_supporters("sign_wall", board.global_transform), [wall.piece_id], "여전히 걸려 있음")
-	assert_true(GameCommands.request_set_mark(player, board, 5))
-	assert_false(GameCommands.request_set_mark(player, board, 24), "없는 그림")
-	assert_eq(GameCommands.request_paint(player, board, "white"), 1, "간판은 칠함")
-	assert_eq(GameCommands.request_paint(player, wall, "white"), 0, "담은 못 칠함")
+	assert_true(GameCommands.build.request_set_mark(player, board, 5))
+	assert_false(GameCommands.build.request_set_mark(player, board, 24), "없는 그림")
+	assert_eq(GameCommands.build.request_paint(player, board, "white"), 1, "간판은 칠함")
+	assert_eq(GameCommands.build.request_paint(player, wall, "white"), 0, "담은 못 칠함")
 	# 저장하고 되살리기
 	var d := bs.save_state()
 	bs.load_state(d)
@@ -201,8 +201,8 @@ func test_gate_opens_away_and_trucks_pass() -> void:
 			v.refresh_look()
 			player.global_position = v.global_transform * Vector3(1.9, 0, 0)
 			await physics_frames(2)
-			assert_true(GameCommands.request_drive(player, v), kind)
-			assert_true(GameCommands.garage_ahead(player) == g)
+			assert_true(GameCommands.rides.request_drive(player, v), kind)
+			assert_true(GameCommands.build.garage_ahead(player) == g)
 			player.try_attack()
 			assert_true(g.is_open and g.swing == 1, "차에서 먼 쪽으로 열림")
 			for i in 900:
@@ -233,11 +233,11 @@ func test_gate_does_not_hit_a_parked_car() -> void:
 	var v := sys.add_vehicle("car_pickup", Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0.1, -3.4)))
 	player.global_position = Vector3(0, 0.1, 2)
 	await physics_frames(4)
-	assert_false(GameCommands.request_toggle_door(player, g), "문짝이 돌 자리에 차가 있음")
+	assert_false(GameCommands.build.request_toggle_door(player, g), "문짝이 돌 자리에 차가 있음")
 	assert_false(g.is_open)
 	v.free()
 	await physics_frames(2)
-	assert_true(GameCommands.request_toggle_door(player, g))
+	assert_true(GameCommands.build.request_toggle_door(player, g))
 	assert_true(g.is_open)
 
 

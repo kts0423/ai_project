@@ -268,8 +268,8 @@ func test_mine_save_and_load_inside() -> void:
 		return
 	assert_false(node.is_built_over())
 	player.inventory.add_item("iron_pickaxe", 1)
-	GameCommands.request_equip(player, "iron_pickaxe")
-	assert_gt(GameCommands.request_harvest(player, node), 0)
+	GameCommands.items.request_equip(player, "iron_pickaxe")
+	assert_gt(GameCommands.gather.request_harvest(player, node), 0)
 	assert_gt(player.inventory.count_item("copper_ore"), 0)
 	var left := node.remaining
 	var here := player.global_position

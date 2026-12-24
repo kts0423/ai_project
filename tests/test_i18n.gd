@@ -297,7 +297,7 @@ func test_english_game_screens_have_no_hangul() -> void:
 	player.inventory.add_item("wood", 12)
 	player.inventory.add_item("pistol", 1)
 	player.inventory.add_item("pistol_ammo", 10)
-	GameCommands.request_equip(player, "pistol")
+	GameCommands.items.request_equip(player, "pistol")
 	hud.set_inventory_open(true)
 	_texts(hud, texts)
 	hud.set_inventory_open(false)
@@ -327,18 +327,18 @@ func test_english_game_screens_have_no_hangul() -> void:
 			texts.append(player.build.menu.center_text())
 	player.build.set_active(false)
 	# 알림: 재료 부족·작업대 없음·먼 곳·사용·장착
-	GameCommands.request_craft(player, "first_aid_kit")
-	GameCommands.request_craft(player, "bandage")
-	GameCommands.request_research(player, "fire")
-	GameCommands.request_place(player, "foundation", _aim(ground, Vector3(0, 0, -25)))
+	GameCommands.craft.request_craft(player, "first_aid_kit")
+	GameCommands.craft.request_craft(player, "bandage")
+	GameCommands.craft.request_research(player, "fire")
+	GameCommands.build.request_place(player, "foundation", _aim(ground, Vector3(0, 0, -25)))
 	player.inventory.add_item("bandage", 1)
 	for i in player.inventory.slot_count:
 		var slot: Variant = player.inventory.get_slot(i)
 		if slot != null and slot["id"] == "bandage":
 			player.stats.bleeding = true
-			GameCommands.request_use_slot(player, i)
+			GameCommands.items.request_use_slot(player, i)
 			break
-	GameCommands.request_equip(player, "")
+	GameCommands.items.request_equip(player, "")
 	texts.append_array(notes)
 	assert_gt(notes.size(), 3, "알림 %s" % [notes])
 	# 상호작용 안내

@@ -48,4 +48,4 @@ func get_interaction_prompt() -> String:
 
 
 func interact(player: Node) -> void:
-	GameCommands.request_lookout(player, self)
+	GameCommands.sites.request_lookout(player, self)

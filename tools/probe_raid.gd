@@ -58,7 +58,7 @@ func _ready() -> void:
 		player.inventory.add_item(gun, 1)
 		player.inventory.add_item("repair_kit", 5)
 		player.inventory.add_item("iron_arrow" if gun == "bow" else str(ItemDB.get_gun(gun)["ammo"]), int(opt["ammo"]))
-		GameCommands.request_equip(player, gun)
+		GameCommands.items.request_equip(player, gun)
 	var hp0 := _hp()
 	var n0 := bs.pieces.size()
 	WorldTime.set_hour(21.1)
@@ -251,7 +251,7 @@ func _fight(gun: String) -> void:
 		return
 	var slot := player.inventory.first_slot_of(gun)
 	if slot >= 0 and player.inventory.get_durability(slot) < 12 and player.inventory.count_item("repair_kit") > 0:  # 부서지기 전에 고친다
-		GameCommands.request_use_slot(player, player.inventory.first_slot_of("repair_kit"))
+		GameCommands.items.request_use_slot(player, player.inventory.first_slot_of("repair_kit"))
 		kits += 1
 		await _ticks(90)
 	var r := player.try_attack()

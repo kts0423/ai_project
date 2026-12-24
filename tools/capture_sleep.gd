@@ -44,7 +44,7 @@ func _ready() -> void:
 		Sfx.quit_game(1)
 		return
 	player.inventory.add_item("pipe", 1, [61])
-	GameCommands.request_equip(player, "pipe")
+	GameCommands.items.request_equip(player, "pipe")
 	player.stats.infection = 31.0
 	player.stats.fatigue = 72.0
 	_place(base + Vector3(-0.4, 0, 3.0), base + Vector3(0, 0.3, 0), -0.42)  # 지은 사람 쪽(발치)에서

@@ -293,7 +293,7 @@ func _islet() -> void:
 	for i in 30:
 		await _frame()
 	if boat.is_stranded():
-		print("  물에 띄우기 ", GameCommands.request_recover_vehicle(player, boat))
+		print("  물에 띄우기 ", GameCommands.rides.request_recover_vehicle(player, boat))
 		for i in 90:
 			await _frame()
 		player.global_position = boat.global_transform * Vector3(1.7, 0.6, 0)
@@ -394,7 +394,7 @@ func _rig_fight(f: Dictionary, xf: Transform3D) -> void:
 	var hits := [0]
 	EventBus.player_damaged.connect(func(_a: Variant = null) -> void: hits[0] += 1)
 	var h: CrateHold = SeaSystem.find(get_tree()).rigs[f["id"]]
-	print("  상자 풀기 ", GameCommands.request_unlock_crate(player, h.crate))
+	print("  상자 풀기 ", GameCommands.sites.request_unlock_crate(player, h.crate))
 	var last := {}
 	var top := {}
 	for i in 60 * 70:

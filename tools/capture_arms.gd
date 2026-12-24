@@ -41,7 +41,7 @@ func _ready() -> void:
 func _hold(id: String, parts: Array) -> void:
 	player.set_equipped("")
 	for p: String in parts:
-		GameCommands.request_fit(player, id, p)
+		GameCommands.combat.request_fit(player, id, p)
 	player.set_equipped(id)
 	player.set_mag(id, int(player.held_gun()["magazine"]))
 
@@ -73,7 +73,7 @@ func _do_aim() -> void:
 	player.aiming.held = true
 	await _wait(50)
 	await _shot("arm_rifle_dot")
-	GameCommands.request_fit(player, "rifle", "sight_scope")
+	GameCommands.combat.request_fit(player, "rifle", "sight_scope")
 	await _wait(50)
 	await _shot("arm_rifle_scope")
 	player.loaded_bolt = "bolt_iron"
@@ -115,7 +115,7 @@ func _do_spear() -> void:
 	_look(z.global_position + Vector3.UP * 1.2)
 	player.set_equipped("spear")
 	player.aiming.amount = 1.0
-	print("HURL ", GameCommands.request_hurl(player))
+	print("HURL ", GameCommands.combat.request_hurl(player))
 	await _wait(30)
 	player.loaded_bolt = "bolt_iron"
 	_hold("crossbow", [])
@@ -140,7 +140,7 @@ func _do_spear() -> void:
 	player.set_equipped("spear")
 	player.attack_cooldown_left = 0.0
 	player.stats.stamina = 100.0
-	GameCommands.request_hurl(player)
+	GameCommands.combat.request_hurl(player)
 	await _wait(40)
 	print("GROUND ", drops.get_children().filter(func(p: Pickup) -> bool: return p.stuck).size())
 	var at: Vector3 = drops.get_children().filter(func(p: Pickup) -> bool: return p.stuck)[0].global_position

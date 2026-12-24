@@ -272,7 +272,7 @@ func get_interaction_prompt() -> String:
 
 
 func interact(player: Node) -> void:
-	GameCommands.request_use_device(player, self)
+	GameCommands.sites.request_use_device(player, self)
 
 
 func closest_point(p: Vector3) -> Vector3:

@@ -62,19 +62,19 @@ func test_paint_and_finish_change_only_the_face() -> void:
 	var w := _wall(0)
 	var plain := _main(w)
 	var trim := w._meshes[0].get_surface_override_material(1)
-	assert_eq(GameCommands.request_paint(player, w, "white"), 1)
+	assert_eq(GameCommands.build.request_paint(player, w, "white"), 1)
 	assert_eq(w.color, "white")
 	assert_false(_main(w) == plain)
 	assert_true(w._meshes[0].get_surface_override_material(1) == trim, "테두리는 등급 그대로")
-	assert_eq(GameCommands.request_paint(player, w, "white"), 0, "같은 색이면 바뀐 것 없음")
-	assert_eq(GameCommands.request_paint(player, w, null, "plaster"), 1)
+	assert_eq(GameCommands.build.request_paint(player, w, "white"), 0, "같은 색이면 바뀐 것 없음")
+	assert_eq(GameCommands.build.request_paint(player, w, null, "plaster"), 1)
 	assert_eq(w.color, "white", "겉면만 바꾸면 색은 그대로")
 	var w2 := _wall(3)
 	w2.set_decor("plaster", "white")
 	assert_true(_main(w) == _main(w2), "같은 꾸밈은 재질 하나를 함께 씀(그리기 부담)")
 	assert_true(w._meshes[0].mesh == w2._meshes[0].mesh)
-	assert_eq(GameCommands.request_paint(player, w, null, "corrugated"), 0, "나무에는 골판이 없음")
-	assert_eq(GameCommands.request_paint(player, w, "", ""), 1)
+	assert_eq(GameCommands.build.request_paint(player, w, null, "corrugated"), 0, "나무에는 골판이 없음")
+	assert_eq(GameCommands.build.request_paint(player, w, "", ""), 1)
 	assert_true(_main(w) == plain, "벗기면 처음 재질로")
 
 
@@ -90,20 +90,20 @@ func test_finish_drops_when_upgraded_tier_lacks_it() -> void:
 
 
 func test_wooden_door_can_be_painted() -> void:
-	assert_eq(GameCommands.request_paint(player, _wall(0, "wood", "door"), "white"), 1)
+	assert_eq(GameCommands.build.request_paint(player, _wall(0, "wood", "door"), "white"), 1)
 
 
 func test_cannot_paint_twig_or_generator() -> void:
-	assert_eq(GameCommands.request_paint(player, _wall(0, "twig"), "white"), 0)
+	assert_eq(GameCommands.build.request_paint(player, _wall(0, "twig"), "white"), 0)
 	var gen := bs.place("generator", Transform3D(Basis(), Vector3(0, 0, 3)), 1.0, "", 0, true)
-	assert_eq(GameCommands.request_paint(player, gen, "white"), 0)
+	assert_eq(GameCommands.build.request_paint(player, gen, "white"), 0)
 
 
 func test_area_paints_connected_same_kind() -> void:
 	var walls: Array = [_wall(0), _wall(3), _wall(6)]
 	var far := _wall(15)
 	var floor_piece := _wall(0, "wood", "floor")
-	assert_eq(GameCommands.request_paint(player, walls[0], "white", null, true), 3)
+	assert_eq(GameCommands.build.request_paint(player, walls[0], "white", null, true), 3)
 	assert_eq(far.color, "", "떨어진 벽은 그대로")
 	assert_eq(floor_piece.color, "", "다른 종류는 그대로")
 
@@ -114,12 +114,12 @@ func test_furniture_paint_shares_baked_mesh() -> void:
 		var b := bs.place(type, Transform3D(Basis(), Vector3(2, 0, 3)), 1.0, "", 0, true)
 		var look := a.get_node_or_null("HomeLook") as MeshInstance3D
 		var before: Variant = look.mesh if look != null else a._paint_part.material_override
-		assert_eq(GameCommands.request_paint(player, a, "olive"), 1, type)
+		assert_eq(GameCommands.build.request_paint(player, a, "olive"), 1, type)
 		b.set_decor("", "olive")
 		var after: Variant = look.mesh if look != null else a._paint_part.material_override
 		assert_false(after == before, "색이 바뀜 " + type)
 		assert_true(after == ((b.get_node("HomeLook") as MeshInstance3D).mesh if look != null else b._paint_part.material_override), "같은 색은 함께 씀 " + type)
-		GameCommands.request_paint(player, a, "")
+		GameCommands.build.request_paint(player, a, "")
 		assert_true((look.mesh if look != null else a._paint_part.material_override) == before, "벗기면 처음 모습 " + type)
 		bs.destroy(a)
 		bs.destroy(b)
@@ -148,17 +148,17 @@ func test_save_keeps_decor_and_old_save_loads() -> void:
 func test_paint_can_teaches_a_new_color() -> void:
 	player.tech.start_new()
 	var w := _wall(0)
-	assert_eq(GameCommands.request_paint(player, w, "red"), 0, "모르는 색")
+	assert_eq(GameCommands.build.request_paint(player, w, "red"), 0, "모르는 색")
 	var unknown := player.tech.unknown_paints().size()
 	assert_eq(unknown, DecorDB.color_ids().size() - DecorDB.start_colors().size())
 	player.inventory.add_item("paint_can", 5)
 	player.inventory.add_item("paint_can", 5)
 	for i in unknown:
-		assert_eq(GameCommands.request_use_slot(player, player.inventory.first_slot_of("paint_can")), "paint")
+		assert_eq(GameCommands.items.request_use_slot(player, player.inventory.first_slot_of("paint_can")), "paint")
 	assert_eq(player.tech.unknown_paints().size(), 0, "통마다 새 색")
-	assert_eq(GameCommands.request_use_slot(player, player.inventory.first_slot_of("paint_can")), "", "다 알면 쓰지 않음")
+	assert_eq(GameCommands.items.request_use_slot(player, player.inventory.first_slot_of("paint_can")), "", "다 알면 쓰지 않음")
 	assert_eq(player.inventory.count_item("paint_can"), 10 - unknown)
-	assert_eq(GameCommands.request_paint(player, w, "red"), 1)
+	assert_eq(GameCommands.build.request_paint(player, w, "red"), 1)
 	var t := TechState.new()
 	t.from_dict(JSON.parse_string(JSON.stringify(player.tech.to_dict())))
 	assert_true(t.knows_paint("red"))
@@ -173,7 +173,7 @@ func test_brush_tool_flow() -> void:
 	player.global_position = Vector3(0, 0.05, 5)
 	player.rotation.y = 0.0
 	player.inventory.add_item("paint_brush", 1)
-	assert_eq(GameCommands.request_equip(player, "paint_brush"), "equipped")
+	assert_eq(GameCommands.items.request_equip(player, "paint_brush"), "equipped")
 	assert_eq(bm.mode, BuildMode.Mode.BRUSH)
 	await physics_frames(3)
 	assert_true(bm.target_piece == w)

@@ -353,7 +353,7 @@ func _do_sleep() -> void:
 	await _wait(1.0)
 	player.stats.fatigue = 90.0
 	_spawner().despawn_all()
-	print("[오래] 잠 ", GameCommands.request_sleep(player, bed))
+	print("[오래] 잠 ", GameCommands.rest.request_sleep(player, bed))
 	await _wait(10.0)
 
 

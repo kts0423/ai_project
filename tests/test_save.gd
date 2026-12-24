@@ -22,7 +22,7 @@ func after_each() -> void:
 func _take(pid: String) -> int:
 	var pk: Pickup = world.get_node("Pickups/" + pid)
 	player.global_position = pk.global_position + Vector3(0, -0.25, 1.2)
-	return GameCommands.request_pickup(player, pk)
+	return GameCommands.gather.request_pickup(player, pk)
 
 
 func test_round_trip_restores_player_and_world() -> void:
@@ -111,7 +111,7 @@ func test_phase2_state_round_trip() -> void:
 	player.stats.hunger = 33.0
 	player.stats.bleeding = true
 	player.inventory.add_item("pipe", 1)
-	GameCommands.request_equip(player, "pipe")
+	GameCommands.items.request_equip(player, "pipe")
 	var tree: ResourceNode = world.get_node("Resources/tree_1")
 	tree.take_yield(5)
 	var scrap: ResourceNode = world.get_node("Resources/scrap_1")
@@ -127,7 +127,7 @@ func test_phase2_state_round_trip() -> void:
 	assert_eq(SaveSystem.save_game(SLOT), OK)
 
 	player.stats.reset()
-	GameCommands.request_equip(player, "")
+	GameCommands.items.request_equip(player, "")
 	tree.set_remaining(tree.capacity)
 	scrap.set_remaining(scrap.capacity)
 	sp.despawn_all()

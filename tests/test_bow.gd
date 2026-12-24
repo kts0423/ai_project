@@ -15,8 +15,8 @@ func before_each() -> void:
 	player.global_position = Vector3(0, 0.05, 0)
 	player.inventory.add_item("bow", 1)
 	player.inventory.add_item("stone_arrow", 10)
-	GameCommands.request_equip(player, "bow")
-	GameCommands.shoot_rng.seed = 5
+	GameCommands.items.request_equip(player, "bow")
+	GameCommands.combat.shoot_rng.seed = 5
 	await physics_frames(5)
 
 
@@ -69,8 +69,8 @@ func _aim_at(p: Vector3) -> void:
 
 func test_data_recipes_and_tech() -> void:
 	assert_eq(ItemDB.load_errors, PackedStringArray())
-	assert_true(ItemDB.is_handy("bow") and GameCommands.can_equip("bow"))
-	assert_false(ItemDB.is_handy("stone_arrow") or GameCommands.can_equip("stone_arrow"))
+	assert_true(ItemDB.is_handy("bow") and GameCommands.items.can_equip("bow"))
+	assert_false(ItemDB.is_handy("stone_arrow") or GameCommands.items.can_equip("stone_arrow"))
 	for id in ["bow", "stone_arrow", "iron_arrow"]:
 		assert_eq(TechDB.unlocked_by("recipes", id), "archery")
 		assert_true(CraftingDB.is_hand_recipe(id), id)
@@ -136,12 +136,12 @@ func test_short_draw_cancel_and_no_arrows() -> void:
 	player.attack_held = true
 	await physics_frames(5)
 	assert_true(player.drawing, "뗐다 누르면 다시")
-	GameCommands.request_equip(player, "bow")  # 손에서 내려놓기
+	GameCommands.items.request_equip(player, "bow")  # 손에서 내려놓기
 	await physics_frames(2)
 	assert_false(player.drawing)
 	assert_eq(_arrows().size(), 0)
 	player.attack_held = false
-	GameCommands.request_equip(player, "bow")
+	GameCommands.items.request_equip(player, "bow")
 	player.inventory.remove_item("stone_arrow", 10)
 	await physics_frames(2)
 	assert_true(await _draw_and_loose() == null)
@@ -290,10 +290,10 @@ func test_iron_arrow_pierces_armor() -> void:
 
 
 func test_switch_arrow_and_save() -> void:
-	assert_eq(GameCommands.request_switch_arrow(player), "stone_arrow", "한 종류뿐이면 그대로")
+	assert_eq(GameCommands.combat.request_switch_arrow(player), "stone_arrow", "한 종류뿐이면 그대로")
 	player.inventory.add_item("iron_arrow", 1)
 	assert_eq(player.current_arrow(), "stone_arrow")
-	assert_eq(GameCommands.request_switch_arrow(player), "iron_arrow")
+	assert_eq(GameCommands.combat.request_switch_arrow(player), "iron_arrow")
 	assert_eq(player.current_arrow(), "iron_arrow")
 	var data: Dictionary = JSON.parse_string(JSON.stringify(player.save_state()))
 	await _draw_and_loose()
@@ -319,7 +319,7 @@ func test_bow_shape_and_view() -> void:
 	await get_tree().process_frame
 	assert_false(vm.arms["right"].visible, "화살이 없으면 왼손만")
 	assert_false(vm.bow.arrow.visible)
-	GameCommands.request_equip(player, "bow")
+	GameCommands.items.request_equip(player, "bow")
 	assert_true(vm.bow == null)
 
 

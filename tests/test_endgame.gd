@@ -111,15 +111,15 @@ func test_stages_follow_progress_and_hud_text() -> void:
 	# 무전기는 '무전 통신'을 연구해야 지을 수 있음
 	player.inventory.add_item("metal_plate", 30)
 	player.inventory.add_item("scrap_metal", 30)
-	var r := GameCommands.request_place(player, "radio", _aim(Vector3(0, 0, 2)))
+	var r := GameCommands.build.request_place(player, "radio", _aim(Vector3(0, 0, 2)))
 	assert_false(r["ok"], "연구 전에는 못 지음")
 	_machine("workbench_3", Vector3(-2.5, 0, 6))
 	await physics_frames(2)
 	for t: String in ["weapon_craft", "metalwork", "electric"]:
 		player.tech.unlock(t)
-	assert_true(GameCommands.request_research(player, "radio"), "무전 통신 연구 %s" % [notes])
+	assert_true(GameCommands.craft.request_research(player, "radio"), "무전 통신 연구 %s" % [notes])
 	assert_eq(eg.stage(), Endgame.STAGE_BUILD)
-	r = GameCommands.request_place(player, "radio", _aim(Vector3(0, 0, 2)))
+	r = GameCommands.build.request_place(player, "radio", _aim(Vector3(0, 0, 2)))
 	assert_true(r["ok"], r["reason"])
 	assert_eq(player.inventory.count_item("radio_parts"), 0, "부품 3개를 씀")
 	await physics_frames(2)
@@ -167,7 +167,7 @@ func test_radio_status_and_panel() -> void:
 func test_call_needs_power_then_starts_final_raid() -> void:
 	var radio := _machine("radio", Vector3(0, 0, 2))
 	await physics_frames(2)
-	var r := GameCommands.request_call_rescue(player, radio)
+	var r := GameCommands.machines.request_call_rescue(player, radio)
 	assert_false(r["ok"], "전기 없으면 요청 안 됨")
 	assert_false(eg.called)
 	assert_false(director.active)
@@ -176,12 +176,12 @@ func test_call_needs_power_then_starts_final_raid() -> void:
 	await physics_frames(3)
 	player.global_position = Vector3(0, 0.1, 60)
 	await physics_frames(2)
-	assert_false(GameCommands.request_call_rescue(player, radio)["ok"], "멀리서는 안 됨")
+	assert_false(GameCommands.machines.request_call_rescue(player, radio)["ok"], "멀리서는 안 됨")
 	player.global_position = Vector3(0, 0.1, 4.5)
 	await physics_frames(2)
 	director.enabled = true  # 실제 월드처럼 웨이브를 내보냄(4일째 낮: 정규 습격 날 아님)
 	WorldTime.day = 4
-	r = GameCommands.request_call_rescue(player, radio)
+	r = GameCommands.machines.request_call_rescue(player, radio)
 	assert_true(r["ok"], r["reason"])
 	assert_true(eg.called)
 	assert_almost(eg.left, eg.wait_sec(), 0.001)
@@ -190,7 +190,7 @@ func test_call_needs_power_then_starts_final_raid() -> void:
 	assert_false(director.night_raid, "날이 밝아도 끝나지 않음")
 	assert_eq(director.waves_total, int(fr["waves"]))
 	assert_eq(director.wave_size, int(fr["size_base"]) + 3 * int(fr["size_per_day"]), "날마다 커짐")
-	assert_false(GameCommands.request_call_rescue(player, radio)["ok"], "두 번 요청 안 됨")
+	assert_false(GameCommands.machines.request_call_rescue(player, radio)["ok"], "두 번 요청 안 됨")
 	assert_eq(eg.stage(), Endgame.STAGE_WAIT)
 	await physics_frames(3)
 	assert_gt(director.waves_spawned, 0, "첫 웨이브")
@@ -208,7 +208,7 @@ func test_final_raid_joins_running_raid() -> void:
 
 func test_countdown_pauses_without_power_and_rescue_ends() -> void:
 	var radio := await _powered_radio()
-	assert_true(GameCommands.request_call_rescue(player, radio)["ok"])
+	assert_true(GameCommands.machines.request_call_rescue(player, radio)["ok"])
 	for z in spawner.get_active():
 		z.take_damage(9999.0)
 	eg.left = 70.0
@@ -264,7 +264,7 @@ func test_stats_count_kills_raids_and_builds() -> void:
 	assert_eq(eg.kills, k0 + 2)
 	var b0 := eg.built
 	player.inventory.add_item("wood", 40)
-	var r := GameCommands.request_place(player, "storage", _aim(Vector3(-3, 0, 4)))
+	var r := GameCommands.build.request_place(player, "storage", _aim(Vector3(-3, 0, 4)))
 	assert_true(r["ok"], r["reason"])
 	assert_eq(eg.built, b0 + 1, "플레이어가 지은 건축물")
 	director.start_raid_now()
@@ -313,7 +313,7 @@ func test_hud_final_goal_line() -> void:
 	assert_true(hud.get_objective_text().begins_with("최종 목표: 무전기 부품 모으기"), hud.get_objective_text())
 	player.objectives.active = false
 	var radio := await _powered_radio()
-	assert_true(GameCommands.request_call_rescue(player, radio)["ok"])
+	assert_true(GameCommands.machines.request_call_rescue(player, radio)["ok"])
 	await physics_frames(5)
 	# 긴 알림(구조 요청)은 왼쪽 위 칸 안에서 줄바꿈 → 가운데 위 목표 줄과 겹치지 않음
 	var box: Control = hud._notify_box
@@ -340,7 +340,7 @@ func test_rescue_autosaves() -> void:
 	assert_true(fresh.autosave_on_rescue, "기본은 구조되면 저장")
 	fresh.free()
 	var radio := await _powered_radio()
-	assert_true(GameCommands.request_call_rescue(player, radio)["ok"])
+	assert_true(GameCommands.machines.request_call_rescue(player, radio)["ok"])
 	eg.kills = 7
 	eg.rescue()
 	assert_true(SaveSystem.has_save(SLOT), "구조되면 저장")
@@ -354,7 +354,7 @@ func test_rescue_autosaves() -> void:
 
 func test_save_load_and_old_save() -> void:
 	var radio := await _powered_radio()
-	assert_true(GameCommands.request_call_rescue(player, radio)["ok"])
+	assert_true(GameCommands.machines.request_call_rescue(player, radio)["ok"])
 	eg.left = 123.0
 	eg.kills = 9
 	var d := eg.save_state()
@@ -379,7 +379,7 @@ func test_save_load_and_old_save() -> void:
 func test_falling_again_and_again_loses_the_signal() -> void:
 	# 마지막 습격에서 밀리면 되풀이해 쓰러지기만 하지 않고, 신호를 잃은 뒤 다시 요청할 수 있다
 	var radio := await _powered_radio()
-	assert_true(GameCommands.request_call_rescue(player, radio)["ok"])
+	assert_true(GameCommands.machines.request_call_rescue(player, radio)["ok"])
 	var z := spawner.spawn("walker", Vector3(30, 0.05, 30), 7)
 	z.hunting = true
 	eg.left = eg.wait_sec() * 0.6
@@ -390,7 +390,7 @@ func test_falling_again_and_again_loses_the_signal() -> void:
 	assert_false(eg.called or director.active, "신호를 잃고 무리가 흩어짐")
 	assert_false(z.is_active(), "남은 무리도 물러감")
 	assert_eq(eg.stage(), Endgame.STAGE_CALL, "무전기가 멀쩡하면 바로 다시 요청할 수 있음")
-	assert_true(GameCommands.request_call_rescue(player, radio)["ok"], "다시 요청")
+	assert_true(GameCommands.machines.request_call_rescue(player, radio)["ok"], "다시 요청")
 	assert_almost(eg.left, eg.wait_sec() * 0.8, 0.5, "버틴 시간의 절반은 인정")
 	# 무전기가 부서졌으면 다시 지을 부품을 건진다
 	bs.destroy(radio)

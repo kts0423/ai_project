@@ -285,6 +285,9 @@ func test_every_request_asks_first() -> void:
 			if code[i].begins_with("func request_"):
 				n += 1
 				var id := code[i].trim_prefix("func ").get_slice("(", 0)
+				if NetAsks.GUESSED.has(StringName(id)):  # 제 화면에서 먼저 하고 맞힌 것을 알린다
+					assert_true(NetAsks.TABLE.has(StringName(id)), id)
+					continue
 				var args := code[i].get_slice("(", 1).get_slice(")", 0).split(", ")
 				var names := Array(args).map(func(a: String) -> String: return a.get_slice(":", 0).strip_edges())
 				assert_eq(code[i + 1].strip_edges(), 'if Net.body.asks(%s, &"%s", [%s]):' % [names[0], id, ", ".join(names.slice(1))], id)

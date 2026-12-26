@@ -48,10 +48,13 @@ func refresh_look() -> void:
 
 ## 종류에 맞는 뼈대 모델을 붙인다(풀에서 다른 종류로 다시 쓰면 모델을 바꾼다). 모델이 없으면 도형 몸.
 ## 도형 팔·머리 노드는 숨긴 채 가까이(ANIM_FULL_RATE_DISTANCE)에서만 계산한다(도형 모드와 같은 시험이 돌도록).
-func ensure_model(pick := 0) -> void:
+## model = 정해진 모습의 번호(방장의 월드와 같은 모습으로 세울 때).
+func ensure_model(pick := 0, model := -1) -> void:
 	var variant := absi(hash(pick)) if pick != 0 else me.get_index()
-	var kept := ModelLibrary.zombie_models(me.type_id).find(model_key)
-	if kept >= 0 and me._anim != null:  # 풀에서 같은 종류로 다시 쓰면 모습도 그대로(모델을 새로 만들지 않는다)
+	var kept := model_index()
+	if model >= 0:
+		variant = model
+	elif kept >= 0 and me._anim != null:  # 풀에서 같은 종류로 다시 쓰면 모습도 그대로(모델을 새로 만들지 않는다)
 		variant = kept
 	var ms := ModelLibrary.zombie_model_spec(me.type_id, variant)
 	var key := str(ms.get("key", ""))
@@ -61,6 +64,11 @@ func ensure_model(pick := 0) -> void:
 	_swap_model(ms, key, variant)
 	if me._anim != null:
 		attachments.assign(ModelLibrary.attach_zombie_parts(me.type_id, model_root, me._meshes[0], me._skel))
+
+
+## 지금 모습의 번호(없으면 -1).
+func model_index() -> int:
+	return ModelLibrary.zombie_models(me.type_id).find(model_key)
 
 
 ## 방어판 모양을 보이거나 숨긴다(부서지면 떨어져 나간다).

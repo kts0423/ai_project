@@ -6,6 +6,8 @@ extends RefCounted
 
 ## 규칙(부활, 되돌리기)이 몸을 옮겼다: 손님에게 새 자리를 알려야 한다.
 signal placed
+## 세게 맞아 밀렸다: 이동은 손님이 하므로 손님에게 알린다.
+signal pushed(by: Vector3)
 
 const RUN_MAX := 8.5  # m/s. 가장 빠른 달리기(5.5)에 음식·물건의 힘을 넉넉히 더한 값
 const RUN_SAVED := 13.0  # 소식이 끊겼다 한꺼번에 와도 받아 주는 거리(m)

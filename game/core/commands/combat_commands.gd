@@ -17,36 +17,48 @@ var shoot_rng := RandomNumberGenerator.new()
 const ARROW_FROM := 0.35  # 눈앞 이만큼에서 화살이 나간다(벽에 붙어 서면 눈에서)
 const DRAW_NOISE := 2.0
 
+# --- 손님의 말(NetClaim)로 하는 공격 ---
+
+## 손님의 간격은 손님 화면이 센다. 소식이 몰려와 이만큼까지 앞당겨 보여도 받되, 밀린 시간은 다음 간격에 얹는다(초).
+const DEBT := 0.6
+const RELOAD_EARLY := 0.6  # 손님 화면에서 먼저 끝난 재장전
+
 
 ## 근접 공격. 쿨다운·스태미나 검사 후 조준 방향으로 광선 판정. 나무·바위·광맥을 맞히면 캔다(harvested = 얻은 개수).
-func request_melee(player: Node) -> Dictionary:
-	if Net.body.asks(player, &"request_melee", []):
-		return {"attacked": false, "hit": false, "target": null, "damage": 0.0, "harvested": 0}
+## 손님은 제 화면에서 먼저 휘두르고, 맞힌 것을 claim으로 방장에게 알린다(총·활·던지기도 같다).
+func request_melee(player: Node, claim: NetClaim = null) -> Dictionary:
 	var result := {"attacked": false, "hit": false, "target": null, "damage": 0.0, "harvested": 0}
-	if not _alive(player) or player.attack_cooldown_left > 0.0:
+	if not _alive(player) or not _may_act(player, claim):
 		return result
 	var w: Dictionary = player.arms.get_weapon_stats()
 	var from: Vector3 = player.get_eye_position()
 	var to: Vector3 = from + player.get_aim_direction() * float(w["range"])
-	var q := PhysicsRayQueryParameters3D.create(from, to, LAYER_WORLD | LAYER_ZOMBIE | LAYER_STRUCTURE | ZombieHitbox.LAYER, player.own_rids())
-	var hit: Dictionary = player.get_world_3d().direct_space_state.intersect_ray(q)
-	var node := hit.get("collider") as ResourceNode
+	var mine := NetClaim.here(player) if player.mirror else null
+	var hit := {}
+	if claim != null:
+		var said := claim.accepted(player, float(w["range"]), 1)
+		hit = said[0] if not said.is_empty() else {}
+	else:
+		hit = _ray(player, from, to, mine)
+	var node := hit.get("collider") as ResourceNode if claim == null else null
 	if node != null and node.is_strike():  # 스태미나는 채집 쪽 값으로 쓴다
 		player.attack_cooldown_left = float(w["cooldown"])
 		result["attacked"] = true
 		result["harvested"] = GameCommands.gather.request_harvest(player, node)
 		return result
-	if not player.stats.spend_stamina(float(w["stamina"])):
+	if not _spend(player, float(w["stamina"]), claim):
 		return result
-	player.attack_cooldown_left = float(w["cooldown"])
+	player.attack_cooldown_left += float(w["cooldown"])
 	result["attacked"] = true
+	if mine != null:
+		Net.body.guess(player, &"request_melee", [mine])
 	EventBus.noise_emitted.emit(player.global_position, float(w["noise"]))
 	push_loose(player, from, to if hit.is_empty() else hit["position"], float(w["damage"]) * Creature.HIT_PUSH)
 	if hit.is_empty():
 		return result
 	provoke(player, hit["collider"])
-	var target := ZombieHitbox.owner_of(hit["collider"])
-	if target != null and target.has_method("take_damage"):
+	var target: Object = hit["target"]
+	if target != null:
 		if target is Creature:
 			(target as Creature).note_hit(hit["position"], player.get_aim_direction() * float(w["damage"]) * Creature.HIT_PUSH)
 		var dmg: float = target.take_damage(float(w["damage"]) * player.stats.arm_strength(), player)
@@ -59,24 +71,35 @@ func request_melee(player: Node) -> Dictionary:
 
 
 ## 든 물건(사제 폭탄)을 던진다. 몸이 움직이던 속도가 더해진다. 던졌으면 그 몸체.
-func request_throw(player: Node) -> ThrownBomb:
-	if Net.body.asks(player, &"request_throw", []):
-		return null
-	if not _alive(player) or player.attack_cooldown_left > 0.0:
+func request_throw(player: Node, claim: NetClaim = null) -> ThrownBomb:
+	if not _alive(player) or not _may_act(player, claim):
 		return null
 	var id: String = player.equipped_id
 	var t := ItemDB.get_throwable(id)
 	if t.is_empty() or player.inventory.count_item(id) <= 0:
 		return null
-	if not player.stats.spend_stamina(float(t.get("stamina", 8.0))):
+	if t.get("signal", false) and (player.mirror or claim != null):
+		Net.body.not_yet(player)
 		return null
-	player.attack_cooldown_left = float(t.get("cooldown", 1.1))
+	if not _spend(player, float(t.get("stamina", 8.0)), claim):
+		return null
+	player.attack_cooldown_left += float(t.get("cooldown", 1.1))
 	var eye: Vector3 = player.get_eye_position()
 	var dir: Vector3 = (player.get_aim_direction() + Vector3.UP * THROW_UP).normalized()
 	var from := eye + dir * 0.45
 	if AreaHit.is_covered(player.get_world_3d().direct_space_state, eye, from):  # 벽에 붙어 서면 손앞에서 떨어뜨린다
 		from = eye
-	var bomb := ThrownBomb.throw(player.get_parent(), id, from, dir * float(t.get("speed", 14.0)) + player.velocity * 0.7, player)
+	var velocity: Vector3 = dir * float(t.get("speed", 14.0)) + player.velocity * 0.7
+	if claim != null:
+		var said: Variant = claim.flight(player, float(t.get("speed", 14.0)) + FASTEST_LEGS)
+		from = said[0] if said != null else from
+		velocity = said[1] if said != null else velocity
+	var bomb := ThrownBomb.throw(player.get_parent(), id, from, velocity, player)
+	bomb.only_shown = player.mirror
+	if player.mirror:
+		_guess_flight(player, &"request_throw", [], from, velocity, func() -> void: player.inventory.remove_item(id, 1))
+	else:
+		Net.fight.bomb(id, from, velocity, Net.asking)
 	player.inventory.remove_item(id, 1)
 	return bomb
 
@@ -84,15 +107,17 @@ func request_throw(player: Node) -> ThrownBomb:
 ## 사격. 결과: fired(쐈는지), hits(맞힌 좀비 수), damage(준 피해 합), headshots(머리 맞힌 탄 수),
 ## empty(탄약이 아예 없음), reloading(탄창이 비어 재장전 시작).
 ## 벽·지형·나무에 막히고, 피해는 좀비에게만 준다. 총소리는 멀리까지 들려 좀비를 끌어모은다.
-func request_shoot(player: Node) -> Dictionary:
-	if Net.body.asks(player, &"request_shoot", []):
-		return {"fired": false, "hits": 0, "damage": 0.0, "headshots": 0, "empty": false, "reloading": false}
+func request_shoot(player: Node, claim: NetClaim = null) -> Dictionary:
 	var result := {"fired": false, "hits": 0, "damage": 0.0, "headshots": 0, "empty": false, "reloading": false}
 	if not _alive(player):
 		return result
 	var id: String = player.equipped_id
 	var g: Dictionary = player.arms.kit.stats(id)
-	if g.is_empty() or player.attack_cooldown_left > 0.0 or player.arms.is_reloading():
+	if claim != null and player.arms.is_reloading() and player.arms.reload_left <= RELOAD_EARLY:
+		player.arms.finish_reload()
+	if g.is_empty() or not _may_act(player, claim) or player.arms.is_reloading():
+		return result
+	if player.arms.get_mag(id) <= 0 and claim != null:
 		return result
 	if player.arms.get_mag(id) <= 0:
 		if request_reload(player):
@@ -104,36 +129,42 @@ func request_shoot(player: Node) -> Dictionary:
 			player.tell(L.t("탄약 없음: %s") % ItemDB.get_display_name(player.arms.gun_ammo(id)))
 		return result
 	player.arms.set_mag(id, player.arms.get_mag(id) - 1)
-	player.attack_cooldown_left = float(g["cooldown"])
+	player.attack_cooldown_left += float(g["cooldown"])
 	result["fired"] = true
 	var from: Vector3 = player.get_eye_position()
 	var aim: Vector3 = player.get_aim_direction()
-	var space: PhysicsDirectSpaceState3D = player.get_world_3d().direct_space_state
 	var spread := deg_to_rad(float(g.get("spread_deg", 0.0))) * float(player.aiming.spread_multiplier(g, player.stats.arm_penalty()))
 	if g.has("bolts"):
-		_shoot_bolt(player, g, _spread_dir(aim, spread))
+		_shoot_bolt(player, g, _spread_dir(aim, spread), claim)
 		return result
+	var mine := NetClaim.here(player) if player.mirror else null
+	var shots: Array = []  # 탄마다 맞은 것
+	if claim != null:
+		shots = claim.accepted(player, float(g["range"]), int(g.get("pellets", 1)))
+	else:
+		for i in int(g.get("pellets", 1)):
+			shots.append(_ray(player, from, from + _spread_dir(aim, spread) * float(g["range"]), mine, float(g["damage"]) * Creature.HIT_PUSH))
+	if mine != null:
+		Net.body.guess(player, &"request_shoot", [mine], func() -> void: player.arms.set_mag(id, player.arms.get_mag(id) - 1))
 	var per_target := {}  # 맞은 몸 -> [피해 합, 처음 맞은 곳, 법선, 그중 머리에 맞은 피해]
-	for i in int(g.get("pellets", 1)):
-		var dir := _spread_dir(aim, spread)
-		var q := PhysicsRayQueryParameters3D.create(from, from + dir * float(g["range"]), LAYER_WORLD | LAYER_ZOMBIE | LAYER_STRUCTURE | ZombieHitbox.LAYER, player.own_rids())
-		var hit := space.intersect_ray(q)
-		push_loose(player, from, q.to if hit.is_empty() else hit["position"], float(g["damage"]) * Creature.HIT_PUSH)
+	for hit: Dictionary in shots:
 		if hit.is_empty():
 			continue
-		var target := ZombieHitbox.owner_of(hit["collider"])
-		if target != null and target.has_method("take_damage") and target.has_method("is_head_hit"):
+		if claim != null:
+			push_loose(player, from, hit["position"], float(g["damage"]) * Creature.HIT_PUSH)
+		var target: Object = hit["target"]
+		if target != null:
 			var dmg := float(g["damage"]) * GunKit.reach_ratio(g, from.distance_to(hit["position"]))
 			if not per_target.has(target):
 				per_target[target] = [0.0, hit["position"], hit["normal"], 0.0]
-			if target.is_head_hit(hit["position"]):
+			if hit["head"]:
 				dmg *= float(g.get("headshot", 1.0))
 				result["headshots"] += 1
 				per_target[target][3] += dmg
 			per_target[target][0] += dmg
 		else:
 			provoke(player, hit["collider"])
-			Fx.burst("impact", hit["position"], hit["normal"])
+			Net.world.burst("impact", hit["position"], hit["normal"], Net.asking)
 	for target: Object in per_target:
 		var e: Array = per_target[target]
 		result["hits"] += 1
@@ -141,7 +172,7 @@ func request_shoot(player: Node) -> Dictionary:
 			(target as Creature).note_hit(e[1], aim * minf(e[0], GUN_PUSH_MAX) * Creature.HIT_PUSH)
 		result["damage"] += target.take_damage(e[0], player, e[3])
 		target.hit_fx(e[1], e[2])
-	Sfx.play(str(g.get("sound", "turret_shot")), from)
+	_gun_sound(player, str(g.get("sound", "turret_shot")), from)
 	EventBus.noise_emitted.emit(player.global_position, float(g["noise"]))
 	GameCommands.items.wear_equipped(player)
 	return result
@@ -149,8 +180,6 @@ func request_shoot(player: Node) -> Dictionary:
 
 ## 활을 당기기 시작해도 되는가: 화살과 스태미나가 있어야 한다. 쓸 화살 id, 안 되면 "".
 func request_draw(player: Node) -> String:
-	if Net.body.asks(player, &"request_draw", []):
-		return ""
 	if not _alive(player) or player.attack_cooldown_left > 0.0:
 		return ""
 	var b := ItemDB.get_bow(player.equipped_id)
@@ -165,26 +194,27 @@ func request_draw(player: Node) -> String:
 		return ""
 	player.hear("bow_draw")
 	EventBus.noise_emitted.emit(player.global_position, DRAW_NOISE)
+	if player.mirror:
+		Net.body.guess(player, &"request_draw", [])
 	return id
 
 
 ## 당긴 활을 놓는다. draw = 당긴 정도(0~1): 약하게 당기면 느리고 약하고 덜 정확하다. 날아가는 화살, 못 쏘면 null.
-func request_loose(player: Node, draw: float) -> Arrow:
-	if Net.body.asks(player, &"request_loose", [draw]):
-		return null
-	if not _alive(player):
+func request_loose(player: Node, draw: float, claim: NetClaim = null) -> Arrow:
+	if not _alive(player) or claim != null and not _may_act(player, claim):
 		return null
 	var b := ItemDB.get_bow(player.equipped_id)
 	var id: String = player.arms.current_arrow()
 	if b.is_empty() or id.is_empty() or draw < float(b["min_draw"]):
 		return null
-	player.attack_cooldown_left = float(b["cooldown"])
+	player.attack_cooldown_left += float(b["cooldown"])
 	player.inventory.remove_item(id, 1)
 	var k := clampf(draw, 0.0, 1.0)
 	var aim: Vector3 = player.get_aim_direction()
 	var from := _launch_point(player)
 	var dir := _spread_dir(aim, deg_to_rad(float(b.get("spread_deg", 0.0))) * (1.0 - k))
-	var arrow := Arrow.shoot(player.get_parent(), id, from, dir * float(b["speed"]) * lerpf(0.4, 1.0, k), player, shoot_rng, lerpf(0.3, 1.0, k), float(b.get("headshot", 1.0)))
+	var take := func() -> void: player.inventory.remove_item(id, 1)
+	var arrow := _send(player, &"request_loose", [draw], claim, id, from, dir * float(b["speed"]) * lerpf(0.4, 1.0, k), lerpf(0.3, 1.0, k), float(b.get("headshot", 1.0)), take)
 	player.hear("bow_shot")
 	EventBus.noise_emitted.emit(player.global_position, float(b["noise"]))
 	GameCommands.items.wear_equipped(player)
@@ -206,6 +236,75 @@ func request_switch_arrow(player: Node) -> String:
 		player.hear("pickup", -6.0)
 		player.tell(L.t("쓸 화살: %s") % ItemDB.get_display_name(next))
 	return next
+
+
+# --- 손님과 방장이 같은 길을 가게 하는 것 ---
+
+const FASTEST_LEGS := 8.0  # 던지는 몸이 더하는 가장 큰 빠르기
+
+func _may_act(player: Node, claim: NetClaim) -> bool:
+	return player.attack_cooldown_left <= (0.0 if claim == null else DEBT)
+
+
+## 손님의 힘은 손님 화면이 먼저 안다. 방장이 아는 것과 조금 달라도 이미 휘두른 것을 물리지 않는다.
+func _spend(player: Node, amount: float, claim: NetClaim) -> bool:
+	return player.stats.spend_stamina(amount if claim == null else minf(amount, player.stats.stamina))
+
+
+## from에서 to까지 처음 맞은 것에 target(다칠 수 있는 것, 없으면 null)과 head를 더한 것. mine이 있으면 거기에도 적는다.
+func _ray(player: Node, from: Vector3, to: Vector3, mine: NetClaim, push := 0.0) -> Dictionary:
+	var hit: Dictionary = player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, LAYER_WORLD | LAYER_ZOMBIE | LAYER_STRUCTURE | ZombieHitbox.LAYER, player.own_rids()))
+	if push > 0.0:
+		push_loose(player, from, to if hit.is_empty() else hit["position"], push)
+	if hit.is_empty():
+		return hit
+	var target := ZombieHitbox.owner_of(hit["collider"])
+	hit["target"] = target if target != null and target.has_method("take_damage") and target.has_method("is_head_hit") else null
+	hit["head"] = hit["target"] != null and hit["target"].is_head_hit(hit["position"])
+	if mine != null:
+		mine.add(hit["position"], hit["normal"], hit["target"] as Creature, hit["head"])
+	return hit
+
+
+## 화살·볼트·창을 날린다. 손님의 화면에서는 보이는 것만 날고 맞힌 것을 방장에게 알리며(Arrow.Part), 방장은 그 말을 기다리는 것을 날린다.
+func _send(player: Node, what: StringName, args: Array, claim: NetClaim, id: String, from: Vector3, velocity: Vector3, power: float, headshot: float, take: Callable) -> Arrow:
+	if claim != null:
+		var said: Variant = claim.flight(player, velocity.length() + (FASTEST_LEGS if what == &"request_hurl" else 0.0))
+		from = said[0] if said != null else from
+		velocity = said[1] if said != null else velocity
+	var arrow := Arrow.shoot(player.get_parent(), id, from, velocity, player, shoot_rng, power, headshot)
+	if player.mirror:
+		arrow.part = Arrow.Part.GUESS
+		arrow.number = _guess_flight(player, what, args, from, velocity, take)
+		return arrow
+	if claim != null:
+		arrow.part = Arrow.Part.WAIT
+		arrow.asker = Net.asking
+		Net.asking.flights[Net.asking.asked] = arrow
+	Net.fight.arrow(id, from, velocity, Net.asking)
+	return arrow
+
+
+func _guess_flight(player: Node, what: StringName, args: Array, from: Vector3, velocity: Vector3, take: Callable) -> int:
+	var mine := NetClaim.here(player)
+	mine.from = from
+	mine.velocity = velocity
+	return Net.body.guess(player, what, args + [mine], take)
+
+
+## 손님이 쏜 화살이 손님의 화면에서 적에게 맞았다. number = 쏠 때의 부탁 번호.
+func request_arrow_hit(_player: Node, number: int, claim: NetClaim) -> void:
+	if Net.asking == null:
+		return
+	var arrow: Variant = Net.asking.flights.get(number)
+	if is_instance_valid(arrow) and claim.hits.size() == 1:
+		(arrow as Arrow).told_hit(claim)
+
+
+## 총소리. 다른 사람이 쏜 소리는 그 사람의 모습(PersonView)이 낸다.
+func _gun_sound(player: Player, sound: String, at: Vector3) -> void:
+	if player.is_local:
+		Sfx.play(sound, at)
 
 
 ## 총알·휘두르기가 지나간 길에 있는 조각·시체·바닥 물건을 민다(막지는 않는다).
@@ -233,8 +332,6 @@ func _spread_dir(aim: Vector3, spread: float) -> Vector3:
 
 ## 재장전 시작. 시작했으면 true(탄창이 가득 찼거나 탄약이 없으면 false). 끝나는 처리는 complete_reload.
 func request_reload(player: Node) -> bool:
-	if Net.body.asks(player, &"request_reload", []):
-		return false
 	if not _alive(player) or player.arms.is_reloading():
 		return false
 	var id: String = player.equipped_id
@@ -248,11 +345,20 @@ func request_reload(player: Node) -> bool:
 	player.arms.start_reload(id, float(g["reload"]) * player.stats.arm_slowdown())
 	player.hear(str(g.get("reload_sound", "reload")))
 	EventBus.noise_emitted.emit(player.global_position, 3.0)
+	if player.mirror:
+		Net.body.guess(player, &"request_reload", [])
 	return true
 
 
 ## 재장전 시간이 다 되면 Player가 부른다: 인벤토리 탄약을 탄창으로 옮긴다. 옮긴 수.
 func complete_reload(player: Node, id: String) -> int:
+	var n := _load_mag(player, id)
+	if n > 0 and player.mirror:
+		Net.body.guess_reload(player, _load_mag.bind(player, id))
+	return n
+
+
+func _load_mag(player: Node, id: String) -> int:
 	var g: Dictionary = player.arms.kit.stats(id)
 	if g.is_empty() or not _alive(player) or player.equipped_id != id:
 		return 0
@@ -269,11 +375,15 @@ func complete_reload(player: Node, id: String) -> int:
 
 # --- 석궁·던지는 창 ---
 
-func _shoot_bolt(player: Node, g: Dictionary, dir: Vector3) -> void:
+func _shoot_bolt(player: Node, g: Dictionary, dir: Vector3, claim: NetClaim) -> void:
 	var id: String = player.arms.loaded_bolt if not player.arms.loaded_bolt.is_empty() else str(g["ammo"])
 	player.arms.loaded_bolt = ""
-	Arrow.shoot(player.get_parent(), id, _launch_point(player), dir * float(g["speed"]), player, shoot_rng, 1.0, float(g.get("headshot", 1.0)))
-	Sfx.play(str(g["sound"]), player.get_eye_position())
+	var gun: String = player.equipped_id
+	var take := func() -> void:
+		player.arms.loaded_bolt = ""
+		player.arms.set_mag(gun, 0)
+	_send(player, &"request_shoot", [], claim, id, _launch_point(player), dir * float(g["speed"]), 1.0, float(g.get("headshot", 1.0)), take)
+	_gun_sound(player, str(g["sound"]), player.get_eye_position())
 	EventBus.noise_emitted.emit(player.global_position, float(g["noise"]))
 	GameCommands.items.wear_equipped(player)
 
@@ -304,19 +414,21 @@ func request_switch_bolt(player: Node) -> bool:
 
 
 ## 든 창을 던진다. 맞으면 닳고, 박히거나 떨어져 다시 주울 수 있다. 날아가는 창, 못 던지면 null.
-func request_hurl(player: Node) -> Arrow:
-	if Net.body.asks(player, &"request_hurl", []):
-		return null
-	if not _alive(player) or player.attack_cooldown_left > 0.0:
+func request_hurl(player: Node, claim: NetClaim = null) -> Arrow:
+	if not _alive(player) or not _may_act(player, claim):
 		return null
 	var id: String = player.equipped_id
 	var h := ItemDB.get_hurl(id)
 	var slot: int = player.inventory.first_slot_of(id)
-	if h.is_empty() or slot < 0 or not player.stats.spend_stamina(float(h["stamina"])):
+	if h.is_empty() or slot < 0 or not _spend(player, float(h["stamina"]), claim):
 		return null
-	player.attack_cooldown_left = float(h["cooldown"])
+	player.attack_cooldown_left += float(h["cooldown"])
 	var dur: int = player.inventory.get_durability(slot) - int(h["wear"])
-	var spear := Arrow.shoot(player.get_parent(), id, _launch_point(player), player.get_aim_direction() * float(h["speed"]) * player.stats.arm_strength() + player.velocity * 0.5, player, shoot_rng, player.stats.arm_strength(), float(h["headshot"]))
+	var take := func() -> void:
+		var i: int = player.inventory.first_slot_of(id)
+		if i >= 0:
+			player.inventory.take_from_slot(i, 1)
+	var spear := _send(player, &"request_hurl", [], claim, id, _launch_point(player), player.get_aim_direction() * float(h["speed"]) * player.stats.arm_strength() + player.velocity * 0.5, player.stats.arm_strength(), float(h["headshot"]), take)
 	spear.durability = maxi(dur, 1)
 	spear.last_throw = dur <= 0
 	player.inventory.take_from_slot(slot, 1)
@@ -392,5 +504,7 @@ func _after_fit(player: Node, gun: String, off: Array) -> void:
 
 ## 플레이어가 상인·자판기를 때리거나 쐈다(경비를 맞힌 것은 Scientist가 스스로 안다).
 func provoke(player: Player, collider: Object) -> void:
+	if player.mirror:
+		return
 	if collider is Survivor or collider is VendingMachine:
 		collider.on_attacked_by(player)

@@ -86,6 +86,14 @@ func place(to_turn: int, at: Vector3, yaw: float) -> void:
 		player.velocity = Vector3.ZERO
 
 
+## 세게 맞아 밀려남.
+@rpc("authority", "call_remote", "reliable", 0)
+func shove(by: Vector3) -> void:
+	var player := _mirror()
+	if player != null and by.is_finite():
+		player.velocity += by.limit_length(30.0)
+
+
 func landed(speed: float) -> void:
 	if net.role == NetSession.Role.GUEST and net.in_world:
 		_landed.rpc_id(1, speed)

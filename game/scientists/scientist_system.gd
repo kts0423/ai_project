@@ -59,6 +59,8 @@ func at_post(key: String) -> Scientist:
 
 
 func _physics_process(delta: float) -> void:
+	if Net.is_guest():  # 누가 어디에 설지는 방장이 정한다
+		return
 	if cover.pending() > 0:
 		cover.step(get_world_3d().direct_space_state)
 	for q: ScientistSquad in squads.values():
@@ -195,6 +197,8 @@ func spawn(type_id: String, p: Dictionary, q: ScientistSquad, seed_value := 0) -
 
 ## 소리를 모두에게 전한다. 자기들이 낸 총소리와 좀비 소리에는 놀라지 않는다.
 func _on_noise(pos: Vector3, radius: float) -> void:
+	if Net.is_guest():
+		return
 	var list := active()
 	if list.is_empty():
 		return

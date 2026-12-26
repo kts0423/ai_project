@@ -8,8 +8,8 @@ const MAX_PUSHED := 96
 
 
 ## spec: radius, player_damage, zombie_damage, structure_damage, push(가운데에서 미는 속도 m/s), noise.
-## 맞은 좀비 수를 돌려준다. skip = 피해를 주지 않을 좀비(스스로 터진 것).
-static func explode(at_node: Node3D, center: Vector3, spec: Dictionary, skip: Creature = null) -> int:
+## 맞은 좀비 수를 돌려준다. skip = 피해를 주지 않을 좀비(스스로 터진 것), by = 던진 사람(함께 하는 다른 사람은 다치지 않는다).
+static func explode(at_node: Node3D, center: Vector3, spec: Dictionary, skip: Creature = null, by: Player = null) -> int:
 	var tree := at_node.get_tree()
 	var space := at_node.get_world_3d().direct_space_state
 	var r := float(spec.get("radius", 4.0))
@@ -24,24 +24,30 @@ static func explode(at_node: Node3D, center: Vector3, spec: Dictionary, skip: Cr
 		if center.distance_to(mid) <= r and not (bool(spec.get("cover", false)) and AreaHit.is_covered(space, center, mid)):
 			victims.append(z)
 	for p: Node3D in tree.get_nodes_in_group(Players.GROUP):
-		AreaHit.damage_player(p, center, r, float(spec.get("player_damage", 0.0)), "blast")
-		if p is Player:
-			(p as Player).sight.feel_blast(center, r)
+		if by == null or p == by:
+			AreaHit.damage_player(p, center, r, float(spec.get("player_damage", 0.0)), "blast")
 	AreaHit.damage_structures(space, center, r, float(spec.get("structure_damage", 0.0)))
-	push_bodies(space, center, r * 1.3, push)  # 이번 폭발로 쓰러질 좀비는 아래에서 따로 민다
+	show(at_node, center, r, push)  # 이번 폭발로 쓰러질 좀비는 아래에서 따로 민다
+	Net.fight.blast(center, r, push)
 	for z in victims:
 		var to := z.global_position + Vector3.UP * 0.9 - center
 		var f := AreaHit.falloff(to.length(), r)
 		z.note_hit(z.global_position + Vector3.UP * 0.9, throw_dir(to) * push * f * Ragdoll.MASS)
 		z.take_damage(float(spec.get("zombie_damage", 0.0)) * f)
 	EventBus.noise_emitted.emit(center, float(spec.get("noise", 22.0)))
-	Sfx.play("explosion", center)
-	Fx.burst("explosion", center)
-	Fx.burst("smoke", center)
-	Fx.burst("embers", center)
-	Fx.burst("dust", center)
-	flash(at_node.get_parent() if at_node.get_parent() != null else at_node, center, r)
 	return victims.size()
+
+
+## 폭발의 모습과 소리, 밀려나는 조각들. 다치거나 부서지는 것은 없다.
+static func show(at_node: Node3D, center: Vector3, r: float, push: float) -> void:
+	push_bodies(at_node.get_world_3d().direct_space_state, center, r * 1.3, push)
+	var me := Players.me()
+	if me != null:
+		me.sight.feel_blast(center, r)
+	Sfx.play("explosion", center)
+	for kind: String in ["explosion", "smoke", "embers", "dust"]:
+		Fx.burst(kind, center)
+	flash(at_node.get_parent() if at_node.get_parent() != null else at_node, center, r)
 
 
 static func throw_dir(to: Vector3) -> Vector3:

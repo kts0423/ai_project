@@ -67,7 +67,7 @@ func report(by: Scientist, pos: Vector3, vel := Vector3.ZERO) -> void:
 	search_left = 0.0
 	search_points.clear()
 	cover.request(by.global_position, 18.0)
-	Sfx.play("radio_alert", by.global_position + Vector3.UP * 1.5)
+	Net.world.sound("radio_alert", by.global_position + Vector3.UP * 1.5)
 	for m in alive():
 		if m != by and m.global_position.distance_to(by.global_position) <= ScientistDB.squad("call_range"):
 			m.hear_call(ScientistDB.squad("call_sec") * _rng.randf_range(0.6, 1.5))
@@ -240,7 +240,7 @@ func end_search() -> void:
 		if m.state == Scientist.State.SEARCH:
 			if not told:
 				told = true
-				Sfx.play("radio_calm", m.global_position + Vector3.UP * 1.5)
+				Net.world.sound("radio_calm", m.global_position + Vector3.UP * 1.5)
 			m.go_back()
 
 

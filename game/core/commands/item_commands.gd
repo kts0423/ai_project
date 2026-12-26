@@ -245,6 +245,8 @@ func _use_repair_kit(player: Node, slot: int, ratio: float) -> String:
 ## 손에 든 무기·도구를 amount만큼 닳게 한다. 0이 되면 부서져 없어진다(같은 물건이 더 있으면 그것을 든다). 부서졌으면 true.
 func wear_equipped(player: Node, amount := 1) -> bool:
 	var id: String = player.equipped_id
+	if player.mirror:  # 닳는 것은 방장이 센다
+		return false
 	if id.is_empty() or not ItemDB.has_durability(id):
 		return false
 	var slot: int = player.inventory.first_slot_of(id)

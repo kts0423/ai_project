@@ -9,6 +9,7 @@ var spec: Dictionary = {}
 var fuse_left := 3.0
 var thrower: Player = null
 var bounces := 0
+var only_shown := false  # 손님의 화면: 심지가 타면 사라지고, 터지는 것은 방장이 알린다
 var _spark_left := 0.0
 var _tip := Vector3.ZERO
 
@@ -75,11 +76,14 @@ func _physics_process(delta: float) -> void:
 		Fx.burst("muzzle", global_transform * _tip)
 	if fuse_left <= 0.0:
 		set_physics_process(false)
-		_burn_out()
+		if only_shown:
+			queue_free()
+		else:
+			_burn_out()
 
 
 ## 심지가 다 탔을 때.
 func _burn_out() -> void:
 	collision_layer = 0  # 자기 폭발에 밀리지 않게
-	Blast.explode(self, global_position + Vector3.UP * 0.15, spec)
+	Blast.explode(self, global_position + Vector3.UP * 0.15, spec, null, thrower if is_instance_valid(thrower) else null)
 	queue_free()

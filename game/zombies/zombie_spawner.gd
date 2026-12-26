@@ -141,6 +141,9 @@ func active_count() -> int:
 
 
 func _physics_process(delta: float) -> void:
+	if Net.is_guest():  # 누가 언제 나타날지는 방장이 정한다
+		_tick_shadows(delta)
+		return
 	var people := Players.all()
 	var spots := Players.spots()
 	for z in _all:
@@ -156,10 +159,7 @@ func _physics_process(delta: float) -> void:
 		var fell := _newly_fallen()
 		for p in people:
 			_tick_calm(p.global_position, delta, p, fell)
-	_shadow_left -= delta
-	if _shadow_left <= 0.0 and Players.me() != null:
-		_shadow_left = SHADOW_UPDATE_SEC
-		update_shadows(Players.me().global_position)
+	_tick_shadows(delta)
 	if not enabled or people.is_empty():
 		return
 	_spawn_left -= delta
@@ -169,6 +169,13 @@ func _physics_process(delta: float) -> void:
 		for p in parties:  # 떨어져 다니는 무리마다 따로 채운다
 			if (active_count() if parties.size() == 1 else _count_near(p, parties)) < current_max(p):
 				try_spawn_near(p.global_position)
+
+
+func _tick_shadows(delta: float) -> void:
+	_shadow_left -= delta
+	if _shadow_left <= 0.0 and Players.me() != null:
+		_shadow_left = SHADOW_UPDATE_SEC
+		update_shadows(Players.me().global_position)
 
 
 ## p의 무리에게 더 가까운 좀비 수.
@@ -264,7 +271,7 @@ func _on_scream(pos: Vector3, calls: int, source: Node) -> void:
 
 
 ## 종류와 위치를 지정해 생성(재사용 우선).
-func spawn(type_id: String, pos: Vector3, seed_value: int = 0) -> Zombie:
+func spawn(type_id: String, pos: Vector3, seed_value: int = 0, model := -1) -> Zombie:
 	var z: Zombie = null
 	for c in _all:
 		if not c.is_active():
@@ -277,7 +284,7 @@ func spawn(type_id: String, pos: Vector3, seed_value: int = 0) -> Zombie:
 		add_child(z)
 		_all.append(z)
 		instantiated_count += 1
-	z.activate(type_id, pos, seed_value if seed_value != 0 else _rng.randi())
+	z.activate(type_id, pos, seed_value if seed_value != 0 else _rng.randi(), model)
 	return z
 
 

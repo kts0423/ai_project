@@ -5,6 +5,7 @@ extends RefCounted
 var me: Animal
 
 const ANIM_DISTANCE := 90.0
+const STEEP := 0.6  # 가장 크게 기우는 각도(라디안)
 var _model: Node3D
 var _mesh: MeshInstance3D
 var made_model := ""
@@ -64,8 +65,12 @@ func tilt(delta: float) -> void:
 	var want := 0.0
 	if me.is_on_floor() and me._dist < ANIM_DISTANCE:
 		var n := me.get_floor_normal()
-		want = clampf(atan2(me.global_transform.basis.z.dot(n), n.y), -0.6, 0.6)
+		want = clampf(atan2(me.global_transform.basis.z.dot(n), n.y), -STEEP, STEEP)
 	me._pitch = lerpf(me._pitch, want, 1.0 - exp(-9.0 * delta))
+	lean()
+
+
+func lean() -> void:
 	me.visual.rotation.x = me._pitch
 	me.visual.position.y = -absf(tan(me._pitch)) * float(me.cfg["body"].get("front", 0.0))
 

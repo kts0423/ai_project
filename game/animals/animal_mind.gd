@@ -312,4 +312,4 @@ func call_out() -> void:
 		return
 	me._oneshot = ""
 	me.figure.start_oneshot("call")
-	Sfx.play(str(me.cfg["call"]["sound"]), me.global_position + Vector3.UP)
+	Net.world.sound(str(me.cfg["call"]["sound"]), me.global_position + Vector3.UP)

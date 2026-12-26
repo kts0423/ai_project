@@ -2,6 +2,7 @@
 class_name ScientistRifle
 extends RefCounted
 
+static var shown := 0  ## 이 화면에서 난 총소리의 수(점검용)
 var me: Scientist
 
 const SHOT_MASK := Creature.LAYER_WORLD | Scientist.LAYER_PLAYER | Creature.LAYER_BODY | Creature.LAYER_STRUCTURE | ZombieHitbox.LAYER
@@ -67,7 +68,7 @@ func spread_deg(p: Player) -> float:
 func start_reload() -> void:
 	if me.reload_left <= 0.0 and me.mag < int(me.gun["magazine"]):
 		me.reload_left = float(me.gun["reload"])
-		Sfx.play("reload", me.global_position + Vector3.UP)
+		Net.world.sound("reload", me.global_position + Vector3.UP)
 
 
 func tick_gun(delta: float) -> void:
@@ -102,14 +103,22 @@ func shoot(aim: Vector3, spread: float, p: Player = null) -> bool:
 	if p != null and hit.get("collider") != p:
 		var head := p.get_eye_position()
 		if Geometry3D.get_closest_point_to_segment(head, from, to).distance_to(head) < NEAR_MISS:
-			Sfx.play("bullet_whiz", head)
+			Net.world.sound("bullet_whiz", head)
+	show_shot(to)
+	Net.foes.shot(me, to)
+	EventBus.noise_emitted.emit(me.global_position, float(me.gun["noise"]))
+	return true
+
+
+## 총소리와 불꽃, 탄이 지나간 줄.
+func show_shot(to: Vector3) -> void:
+	shown += 1
+	var from := me.get_eye_position()
 	Sfx.play(str(me.gun["sound"]), from)
 	Fx.tracer(from + me.global_transform.basis * Vector3(0.1, -0.12, -0.8), to)
 	if me._flash != null:
 		me._flash.visible = true
 		_flash_left = FLASH_SEC
-	EventBus.noise_emitted.emit(me.global_position, float(me.gun["noise"]))
-	return true
 
 
 func _scatter(dir: Vector3, spread: float) -> Vector3:
@@ -135,4 +144,4 @@ func _land(hit: Dictionary, dir: Vector3, dist: float) -> void:
 		(target as Creature).take_damage(dmg * 1.6, me)  # 좀비는 급소를 겨눈다
 		(target as Creature).hit_fx(hit["position"], hit["normal"])
 	else:
-		Fx.burst("impact", hit["position"], hit["normal"])
+		Net.world.burst("impact", hit["position"], hit["normal"])

@@ -11,6 +11,8 @@ const BAG := "bag"  # 쓰러진 자리의 가방 -> 자리
 const PUMP := "pump"  # 마을 펌프 -> 자리
 const AIM := "aim"  # 건축 시선 -> [눈, 방향, 선 자리, 몸 방향]
 const NUMBERS := "numbers"  # 정수 목록
+const CLAIM := "claim"  # 맞혔다는 말(NetClaim)
+const CREATURE := "creature"  # 적·짐승 -> NetFoes의 번호
 const WORD := "word"  # 글 또는 없음(null)
 
 const MOST_NUMBERS := 512
@@ -22,7 +24,9 @@ const TABLE := {
 	&"request_move_slot": [&"items", TYPE_INT, TYPE_INT], &"request_split_slot": [&"items", TYPE_INT, TYPE_INT, TYPE_INT],
 	&"request_change_filter": [&"items", TYPE_BOOL], &"request_equip": [&"items", TYPE_STRING], &"request_sort_bag": [&"items"], &"request_drop": [&"items", TYPE_INT, TYPE_INT],
 	&"request_fit": [&"combat", TYPE_STRING, TYPE_STRING], &"request_unfit": [&"combat", TYPE_STRING, TYPE_STRING],
-	&"request_pickup": [&"gather", PICKUP], &"request_harvest": [&"gather", THING], &"request_loot": [&"gather", THING],
+	&"request_melee": [&"combat", CLAIM], &"request_shoot": [&"combat", CLAIM], &"request_reload": [&"combat"], &"request_draw": [&"combat"], &"request_loose": [&"combat", TYPE_FLOAT, CLAIM],
+	&"request_hurl": [&"combat", CLAIM], &"request_throw": [&"combat", CLAIM], &"request_arrow_hit": [&"combat", TYPE_INT, CLAIM], &"request_switch_arrow": [&"combat"], &"request_switch_bolt": [&"combat"],
+	&"request_pickup": [&"gather", PICKUP], &"request_butcher": [&"gather", CREATURE], &"request_harvest": [&"gather", THING], &"request_loot": [&"gather", THING],
 	&"lose_bait": [&"gather", TYPE_STRING], &"break_line": [&"gather", TYPE_STRING], &"request_drink_river": [&"gather"], &"request_drink_pump": [&"gather", PUMP], &"request_take_bag": [&"gather", BAG],
 	&"request_craft": [&"craft", TYPE_STRING, TYPE_INT], &"request_analyze": [&"craft", TYPE_STRING], &"request_research": [&"craft", TYPE_STRING], &"request_upgrade_bench": [&"craft"],
 	&"request_place": [&"build", TYPE_STRING, AIM, TYPE_INT], &"request_upgrade": [&"build", PIECE, TYPE_STRING], &"request_rotate": [&"build", PIECE],
@@ -35,6 +39,8 @@ const TABLE := {
 	&"request_sorter_limit": [&"machines", PIECE, TYPE_INT, TYPE_STRING, TYPE_INT, TYPE_INT], &"request_control_targets": [&"machines", PIECE, NUMBERS, TYPE_BOOL],
 	&"request_control_mark": [&"machines", PIECE, TYPE_BOOL, TYPE_INT], &"request_power_rank": [&"machines", PIECE, NUMBERS, TYPE_INT], &"request_power_row": [&"machines", PIECE, TYPE_INT],
 	&"request_machine_toggle": [&"machines", PIECE], &"request_link": [&"machines", PIECE, PIECE], &"request_unlink": [&"machines", TYPE_INT]}
+## 손님의 화면이 방장의 답을 기다리지 않고 먼저 하는 일(NetBody.guess): 방장이 하는 동안 나는 소리와 알림은 그 손님에게 다시 보내지 않는다
+const GUESSED := [&"request_melee", &"request_shoot", &"request_reload", &"request_draw", &"request_loose", &"request_hurl", &"request_throw", &"request_arrow_hit"]
 ## 방장이 손님에게 막을 수 있는 일(방의 "손님도 철거")
 const TEARS_DOWN := [&"request_demolish", &"request_unlink"]
 
@@ -67,6 +73,10 @@ static func _tag(kind: Variant, v: Variant) -> Variant:
 			return (v as Pickup).pickup_id if v is Pickup else null
 		BAG, PUMP:
 			return (v as Node3D).global_position if v is DropBag or v is WaterPump else null
+		CLAIM:
+			return (v as NetClaim).words() if v is NetClaim else null
+		CREATURE:
+			return (v as Creature).net_id if v is Creature and (v as Creature).net_id != 0 else null
 		AIM:
 			return [v["from"], v["dir"], v["stand"], v["yaw"]] if v is Dictionary and v.has_all(["from", "dir", "stand", "yaw"]) else null
 	return v
@@ -117,6 +127,10 @@ static func _find(kind: String, v: Variant, body: Player) -> Variant:
 		PIECE:
 			var bs := tree.get_first_node_in_group("building_system") as BuildingSystem
 			return bs.get_piece(v) if v is int and bs != null else null
+		CLAIM:
+			return NetClaim.read(v)
+		CREATURE:
+			return Net.foes.body_of(v) if v is int else null
 		THING:
 			var cm := tree.get_first_node_in_group("chunk_manager") as ChunkManager
 			return cm.find_thing(v) if v is String and cm != null else null

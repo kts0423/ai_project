@@ -96,6 +96,8 @@ func _ready() -> void:
 # ---------------------------------------------------------------- 세우기·내리기
 
 func activate(p_type: String, p_post: Dictionary, p_squad: ScientistSquad, seed_value := 0) -> void:
+	net_id = 0
+	puppet = null
 	type_id = p_type
 	cfg = ScientistDB.get_type(p_type)
 	gun = cfg["gun"]
@@ -140,6 +142,8 @@ func deactivate() -> void:
 	if squad != null:
 		squad.give_turn(self)
 		squad.members.erase(self)
+	net_id = 0
+	puppet = null
 	_drop_ragdoll()
 	_clear_arrows()
 	nav.reset()
@@ -324,6 +328,9 @@ func _physics_process(delta: float) -> void:
 			move_and_slide()
 		return
 	rifle.tick_gun(delta)
+	if puppet != null:
+		puppet.follow(delta)
+		return
 	_speed = 0.0
 	_direct = false
 	_face = Vector3.INF
@@ -632,6 +639,7 @@ func _on_wounded(_amount: float, source: Node3D) -> void:
 
 
 func _die() -> void:
+	Net.foes.fell(self)
 	_set_state(State.DEAD)
 	everyone.erase(self)
 	squad.give_turn(self)
@@ -644,6 +652,9 @@ func _die() -> void:
 		figure.play("death", 0.1)
 	Sfx.play("guard_down", global_position + Vector3.UP * 1.4)
 	EventBus.scientist_killed.emit(type_id, global_position)
+	if puppet != null:
+		corpse_left = INF  # 방장이 거둘 때까지
+		return
 	GameCommands.gather.drop_loot(global_position, cfg.get("loot", []), _rng)
 	_drop_arrows()
 	# 쓰러지는 것을 본 동료는 때린 쪽을 살핀다(조용한 활이라도 들킨다)
@@ -651,6 +662,27 @@ func _die() -> void:
 	for m in squad.alive():
 		if m != self and m.global_position.distance_to(global_position) < 16.0 and not AreaHit.is_covered(get_world_3d().direct_space_state, m.get_eye_position(), global_position + Vector3.UP):
 			m.suspect(from)
+
+
+# ---------------------------------------------------------------- 손님의 화면
+
+## 방장이 손님에게 알려 줄 모습: 하는 일 3비트, 웅크림, 조준경 반짝임.
+func look_bits() -> int:
+	return int(state) | (8 if crouched else 0) | (16 if figure.is_glinting() else 0)
+
+
+func show_as(look: int, _lean: int, pace: float, delta: float) -> void:
+	state = mini(look & 7, State.RETURN) as State
+	crouched = look & 8 != 0
+	_aim_time += delta
+	figure.show_glint(look & 16 != 0)
+	figure.animate(delta, pace)
+	figure.footsteps(delta, pace)
+
+
+func show_act(_kind: int) -> void:
+	if figure.play("hit", 0.08):
+		_oneshot = "hit"
 
 
 # ---------------------------------------------------------------- 저장

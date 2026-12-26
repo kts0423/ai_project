@@ -9,6 +9,8 @@ extends Node
 const PATH := "res://data/raids.json"
 const PERSIST_KEY := "raids"
 const ATTACK_NOTICE_SEC := 12.0
+const TOGETHER := 120.0  # 이 안에 모인 사람들은 한 무리로 친다
+const PER_PERSON := 0.5  # 함께 있는 사람 하나마다 웨이브가 이만큼 커진다
 const FINAL_RAID_INDEX := 999  # 회차 제한 없음
 
 ## 꺼 두면 습격·떠도는 호드가 저절로 생기지 않는다(시험 월드 기본값).
@@ -30,6 +32,8 @@ var boss_pending := 0
 var final_raid := false
 const SPAWN_FAILS_MAX := 60
 var _turn := 0  # 돌아가며 찾아갈 차례
+var _band: Array[Player] = []  # 이번 습격이 찾아가는 사람들
+var _shown_left := 0  # 손님의 화면: 방장이 알려 준 남은 습격 좀비
 var _spawn_fails := 0
 var wave_left := 0.0
 var spawned_total := 0
@@ -130,10 +134,30 @@ func _spawner() -> ZombieSpawner:
 ## 무리가 찾아갈 사람: 살아 있는 사람에게 돌아가며 간다(혼자면 늘 그 사람). 모두 쓰러졌으면 쓰러진 사람, 아무도 없으면 null.
 func _next_person() -> Player:
 	var list := Players.living()
+	if active:
+		var band := list.filter(func(p: Player) -> bool: return _band.has(p))
+		list = band if not band.is_empty() else list
 	if list.is_empty():
 		return Players.nearest(Vector3.ZERO)
 	_turn += 1
 	return list[_turn % list.size()]
+
+
+## 습격이 찾아갈 사람들: 서로 가까이 있는 가장 큰 무리. 크기가 같으면 지은 것이 더 많은 곳.
+func _gather_band() -> void:
+	_band.clear()
+	var best := -1.0
+	var bs := get_tree().get_first_node_in_group("building_system") as BuildingSystem
+	for p in Players.living():
+		var here := Players.living().filter(func(o: Player) -> bool: return o.global_position.distance_to(p.global_position) <= TOGETHER)
+		var built := bs.pieces.values().filter(func(b: StructurePiece) -> bool: return b.global_position.distance_to(p.global_position) < 40.0).size() if bs != null and Players.living().size() > 1 else 0
+		if here.size() + minf(built, 9999.0) * 0.00001 > best:
+			best = here.size() + minf(built, 9999.0) * 0.00001
+			_band.assign(here)
+
+
+func _for_people(size: int) -> int:
+	return roundi(size * (1.0 + PER_PERSON * maxi(0, _band.size() - 1)))
 
 
 func _physics_process(delta: float) -> void:
@@ -178,7 +202,8 @@ func start_raid() -> void:
 	raid_day = WorldTime.day
 	warned_day = WorldTime.day
 	waves_total = mini(int(rc.get("waves_base", 2)) + (k - 1) * int(rc.get("waves_per_raid", 1)), int(rc.get("waves_max", 6)))
-	wave_size = mini(int(rc.get("wave_size_base", 6)) + (k - 1) * int(rc.get("wave_size_per_raid", 3)), int(rc.get("wave_size_max", 30)))
+	_gather_band()
+	wave_size = _for_people(mini(int(rc.get("wave_size_base", 6)) + (k - 1) * int(rc.get("wave_size_per_raid", 3)), int(rc.get("wave_size_max", 30))))
 	waves_spawned = 0
 	spawned_total = 0
 	wave_pending = 0
@@ -269,7 +294,7 @@ func _spawn_raider() -> bool:
 	if boss_pending > 0:
 		boss_pending -= 1
 		z.scale_health(boss_health_multiplier(k))
-		Sfx.play("boss_roar", z.global_position)
+		Net.world.sound("boss_roar", z.global_position)
 		Players.tell_all(func(_p: Player) -> String: return L.t("땅이 울립니다. %s이 나타났습니다!") % ZombieDB.display_name(type))
 	return true
 
@@ -344,6 +369,8 @@ func end_raid(result: String) -> void:
 ## 이미 습격 중이면 남은 웨이브에 더한다. 날이 밝아도 끝나지 않는다. with_boss = 보스가 나올 웨이브 번호들(이 무리 안에서 1부터).
 func start_final_raid(waves: int, size: int, with_boss: Array = []) -> void:
 	final_raid = true
+	_gather_band()
+	size = _for_people(size)
 	if active:
 		for w: Variant in with_boss:
 			boss_waves.append(waves_total + int(w))
@@ -443,10 +470,36 @@ func _on_structure_damaged(piece: Node, _amount: float) -> void:
 ## HUD 시계 줄에 붙일 문구.
 func hud_text() -> String:
 	if active:
-		return L.t("  · 습격 웨이브 %d/%d · 남은 습격 좀비 %d") % [waves_spawned, waves_total, alive_raiders()]
+		return L.t("  · 습격 웨이브 %d/%d · 남은 습격 좀비 %d") % [waves_spawned, waves_total, _shown_left if Net.is_guest() else alive_raiders()]
 	if warned_day == WorldTime.day and is_raid_day(WorldTime.day) and raid_day != WorldTime.day:
 		return L.t("  · 오늘 밤 습격")
 	return ""
+
+
+# --- 함께 하기(NetFight) ---
+
+## 손님에게 알릴 진행: [습격 중, 몇 번째 웨이브, 모두 몇 웨이브, 예고한 날, 습격한 날, 남은 습격 좀비].
+func short_state() -> Array:
+	return [active, waves_spawned, waves_total, warned_day, raid_day, alive_raiders() if active else 0]
+
+
+## 손님의 화면: 방장이 알려 준 대로. 나팔 소리와 음악이 같은 신호로 나온다.
+func follow(s: Array) -> void:
+	var step := ""
+	if s[0] != active:
+		step = "started" if s[0] else "ended"
+	elif s[0] and s[1] > waves_spawned:
+		step = "wave"
+	elif s[3] > warned_day and not s[0]:
+		step = "warning"
+	active = s[0]
+	waves_spawned = s[1]
+	waves_total = s[2]
+	warned_day = s[3]
+	raid_day = s[4]
+	_shown_left = s[5]
+	if step != "":
+		EventBus.raid_state_changed.emit(step)
 
 
 # --- 저장 ---

@@ -32,10 +32,7 @@ func update_turrets(delta: float) -> void:
 		var st: Dictionary = aimed[id]
 		st["cool"] = maxf(0.0, float(st["cool"]) - delta)
 		st["scan"] = float(st["scan"]) - delta
-		if float(st["flash"]) > 0.0:
-			st["flash"] = float(st["flash"]) - delta
-			if float(st["flash"]) <= 0.0 and piece.muzzle_flash != null:
-				piece.muzzle_flash.visible = false
+		_fade(st, piece, delta)
 		if not fs.sim.turret_ready(m):
 			st["target"] = null
 			continue
@@ -58,12 +55,41 @@ func update_turrets(delta: float) -> void:
 			st["cool"] = fs.sim.turret_interval(m)
 			shots_fired += 1
 			Sfx.play("turret_shot", piece.turret_head.global_position)
+			Net.fight.turret(piece, aim)
 			z.take_damage(float(m.def.get("damage", 15.0)), piece)
 			z.hit_fx(aim, (piece.turret_head.global_position - aim).normalized(), false)
 			if piece.muzzle_flash != null:
 				piece.muzzle_flash.visible = true
 				st["flash"] = FLASH_SEC
 			EventBus.noise_emitted.emit(piece.global_position, float(m.def.get("noise", 12.0)))
+
+
+func _fade(st: Dictionary, piece: StructurePiece, delta: float) -> void:
+	if float(st["flash"]) > 0.0:
+		st["flash"] = float(st["flash"]) - delta
+		if float(st["flash"]) <= 0.0 and piece.muzzle_flash != null:
+			piece.muzzle_flash.visible = false
+
+
+## 손님의 화면: 방장의 포탑이 aim을 쐈다.
+func show_shot(piece: StructurePiece, aim: Vector3) -> void:
+	if piece.turret_head == null:
+		return
+	_aim_head(piece, aim)
+	Sfx.play("turret_shot", piece.turret_head.global_position)
+	if piece.muzzle_flash != null:
+		piece.muzzle_flash.visible = true
+		aimed[piece.piece_id] = {"cool": 0.0, "scan": 0.0, "target": null, "flash": FLASH_SEC}
+
+
+## 손님의 화면: 보인 불꽃을 끈다.
+func fade_flashes(delta: float) -> void:
+	for id: int in aimed.keys():
+		var piece := fs.machine_piece(id)
+		if piece == null:
+			aimed.erase(id)
+		else:
+			_fade(aimed[id], piece, delta)
 
 
 func _find_target(piece: StructurePiece, range_m: float) -> Creature:

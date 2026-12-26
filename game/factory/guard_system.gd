@@ -142,10 +142,10 @@ func _shock(fs: FactorySystem, m: FactorySim.Machine, zombies: Array[Zombie]) ->
 		shocks += 1
 		var spec: Dictionary = m.def["fence"]
 		z.shock(float(spec["damage"]) * m.power, float(spec["stun"]))
-		Fx.burst("spark", z.global_position.lerp(piece.global_transform * Vector3(at.x, 0, 0), 0.5) + Vector3.UP * 0.9)
+		Net.world.burst("spark", z.global_position.lerp(piece.global_transform * Vector3(at.x, 0, 0), 0.5) + Vector3.UP * 0.9)
 	if hit:
 		_cool[m.id] = float(m.def["fence"]["every"])
-		Sfx.play("zap", m.pos + Vector3.UP * 0.8)
+		Net.world.sound("zap", m.pos + Vector3.UP * 0.8)
 
 
 func _sound(fs: FactorySystem, m: FactorySim.Machine, dt: float) -> void:
@@ -161,7 +161,7 @@ func _sound(fs: FactorySystem, m: FactorySim.Machine, dt: float) -> void:
 		r["n"] = int(r["n"]) + 1
 		r["left"] = RING_SEC if int(r["n"]) < RINGS else REMIND_SEC
 		var at := m.pos + Vector3.UP * MachineDB.size_of(m.type).y
-		Sfx.play("siren", at)
+		Net.world.sound("siren", at)
 		EventBus.noise_emitted.emit(at, float(m.def["alarm"]["noise"]))
 
 

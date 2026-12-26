@@ -63,9 +63,14 @@ func _physics_process(delta: float) -> void:
 	_detail_left -= delta
 	if _detail_left <= 0.0:
 		_detail_left = DETAIL_SEC
+		if Net.is_guest():  # 누가 언제 나타날지는 방장이 정한다
+			_update_detail(spots[0])
+			return
 		_clean_up(spots)
 		_update_detail(spots[0])
 		_bring_back(spots)
+	if Net.is_guest():
+		return
 	var parties := Players.leaders().filter(func(p: Player) -> bool: return not p.stats.dead)
 	if not (enabled and allowed) or parties.is_empty():
 		return
@@ -269,7 +274,7 @@ func is_off_limits(p: Vector3) -> bool:
 
 
 func _on_noise(pos: Vector3, radius: float) -> void:
-	if radius < 18.0:
+	if radius < 18.0 or Net.is_guest():
 		return
 	for a in active():
 		a.hear(pos, radius)

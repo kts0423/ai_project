@@ -8,23 +8,23 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: game/animals/animal.gd:324
+#: game/animals/animal.gd:329
 msgid "[E] %s 해체하기 · 칼을 들면 더 많이 얻음"
 msgstr "[E] Butcher %s · a knife yields more"
 
-#: game/animals/animal.gd:325
+#: game/animals/animal.gd:330
 msgid "[E] %s 해체하기"
 msgstr "[E] Butcher %s"
 
-#: game/animals/animal.gd:327
+#: game/animals/animal.gd:332
 msgid "[E] 말 타기 · 지구력 %d%% · 배부름 %d%%"
 msgstr "[E] Ride horse · stamina %d%% · fed %d%%"
 
-#: game/animals/animal.gd:329
+#: game/animals/animal.gd:334
 msgid "[E] 말에 안장 얹기"
 msgstr "[E] Saddle the horse"
 
-#: game/animals/animal.gd:330
+#: game/animals/animal.gd:335
 msgid "말 · 안장이 있어야 탈 수 있음"
 msgstr "Horse · needs a saddle to ride"
 
@@ -632,35 +632,35 @@ msgstr "Someone is in the hatch, so it can't close"
 msgid "문이 열릴 자리에 차가 있습니다"
 msgstr "A vehicle is in the way of the gate"
 
-#: game/core/commands/combat_commands.gd:104
+#: game/core/commands/combat_commands.gd:129
 msgid "탄약 없음: %s"
 msgstr "Out of ammo: %s"
 
-#: game/core/commands/combat_commands.gd:162
+#: game/core/commands/combat_commands.gd:191
 msgid "화살 없음: 제작 창에서 만들 수 있습니다"
 msgstr "No arrows: craft some in the crafting window"
 
-#: game/core/commands/combat_commands.gd:207
+#: game/core/commands/combat_commands.gd:237
 msgid "쓸 화살: %s"
 msgstr "Arrow in use: %s"
 
-#: game/core/commands/combat_commands.gd:302
+#: game/core/commands/combat_commands.gd:412
 msgid "쓸 볼트: %s"
 msgstr "Bolt selected: %s"
 
-#: game/core/commands/combat_commands.gd:341
+#: game/core/commands/combat_commands.gd:453
 msgid "%s에 달았습니다: %s"
 msgstr "Fitted to %s: %s"
 
-#: game/core/commands/combat_commands.gd:354
+#: game/core/commands/combat_commands.gd:466
 msgid "뗐습니다: %s"
 msgstr "Removed: %s"
 
-#: game/core/commands/combat_commands.gd:365
+#: game/core/commands/combat_commands.gd:477
 msgid "이것을 달 수 있는 총이 가방에 없습니다: %s"
 msgstr "No weapon in your bag takes this: %s"
 
-#: game/core/commands/combat_commands.gd:376
+#: game/core/commands/combat_commands.gd:488
 msgid "부착물을 떼어 두었습니다: %s"
 msgstr "Attachments kept: %s"
 
@@ -864,19 +864,19 @@ msgstr "Hold the weapon or tool you want to repair"
 msgid "이미 멀쩡합니다: %s"
 msgstr "Already in good condition: %s"
 
-#: game/core/commands/item_commands.gd:260
+#: game/core/commands/item_commands.gd:262
 msgid "%s이(가) 부서졌습니다"
 msgstr "%s broke"
 
-#: game/core/commands/item_commands.gd:264
+#: game/core/commands/item_commands.gd:266
 msgid "%s 내구도가 얼마 남지 않았습니다 (%d%%). 수리 도구로 고치세요"
 msgstr "%s is almost broken (%d%%). Use a repair kit"
 
-#: game/core/commands/item_commands.gd:280
+#: game/core/commands/item_commands.gd:282
 msgid "맨손"
 msgstr "Bare hands"
 
-#: game/core/commands/item_commands.gd:287
+#: game/core/commands/item_commands.gd:289
 msgid "%s 장착"
 msgstr "Equipped %s"
 
@@ -2152,43 +2152,43 @@ msgstr "Other"
 msgid "%s 외 %d"
 msgstr "%s +%d more"
 
-#: game/net/net_body.gd:154
-msgid "손님은 아직 할 수 없는 일입니다. 싸우기는 다음 판에서, 탈것과 시설은 그다음 판에서 열립니다"
-msgstr "Guests can't do this yet. Fighting arrives in the next version, vehicles and facilities in the one after"
+#: game/net/net_body.gd:177
+msgid "손님은 아직 할 수 없는 일입니다. 탈것과 시설 장치는 다음 판에서 열립니다"
+msgstr "Guests cannot do this yet. Vehicles and facility devices open up in the next version"
 
-#: game/net/net_body.gd:168
+#: game/net/net_body.gd:220
 msgid "손님은 아직 이 물건을 쓸 수 없습니다"
 msgstr "Guests cannot use this item yet"
 
-#: game/net/net_body.gd:171
+#: game/net/net_body.gd:223
 msgid "방장이 손님의 철거를 막아 두었습니다"
 msgstr "The host doesn't let guests demolish"
 
-#: game/net/net_session.gd:137
+#: game/net/net_session.gd:140
 msgid "생존자"
 msgstr "Survivor"
 
-#: game/net/net_session.gd:150
+#: game/net/net_session.gd:153
 msgid "지금은 방을 열 수 없습니다"
 msgstr "You cannot open a room right now"
 
-#: game/net/net_session.gd:163
+#: game/net/net_session.gd:166
 msgid "방을 열지 못했습니다 (UDP 포트 %d번이 이미 쓰이고 있음)"
 msgstr "Could not open the room (UDP port %d is already in use)"
 
-#: game/net/net_session.gd:173
+#: game/net/net_session.gd:176
 msgid "%s의 섬"
 msgstr "%s's island"
 
-#: game/net/net_session.gd:408
+#: game/net/net_session.gd:425
 msgid "%s님이(가) 들어왔습니다"
 msgstr "%s joined"
 
-#: game/net/net_session.gd:469
+#: game/net/net_session.gd:486
 msgid "%s님이(가) 나갔습니다"
 msgstr "%s left"
 
-#: game/net/net_session.gd:623
+#: game/net/net_session.gd:641
 msgid "방 '%s'을(를) 열었습니다. Esc 메뉴의 '함께 하기'에서 주소를 볼 수 있습니다"
 msgstr "Room '%s' is open. See its address under 'Play together' in the Esc menu"
 
@@ -2328,31 +2328,31 @@ msgstr "Your broken leg has healed"
 msgid "부러진 팔이 다 나았습니다"
 msgstr "Your broken arm has healed"
 
-#: game/player/player.gd:635
+#: game/player/player.gd:630
 msgid "곧 어두워집니다. 침대에서 자면 아침이 됩니다. 손전등은 '무기 제작' 연구 뒤 만들 수 있습니다"
 msgstr "It will be dark soon. Sleep in a bed to skip to morning. Research 'Weapon crafting' to make a flashlight"
 
-#: game/player/player.gd:668
+#: game/player/player.gd:663
 msgid "피가 납니다. 붕대를 감으면 바로 멎습니다 (제작 창에서 천 조각 2개로 만듦)"
 msgstr "You are bleeding. A bandage stops it at once (craft one from 2 cloth)"
 
-#: game/player/player.gd:670
+#: game/player/player.gd:665
 msgid "물렸습니다! 감염됐습니다. 항생제를 구하세요"
 msgstr "You were bitten and infected! Find antibiotics"
 
-#: game/player/player.gd:676
+#: game/player/player.gd:671
 msgid "다리가 부러졌습니다! 부목을 대세요 (느려지고 달릴 수 없음)"
 msgstr "Your leg is broken! Apply a splint (slower, can't sprint)"
 
-#: game/player/player.gd:676
+#: game/player/player.gd:671
 msgid "팔이 부러졌습니다! 부목을 대세요 (조준이 흔들리고 손이 느려짐)"
 msgstr "Your arm is broken! Apply a splint (shaky aim, slower hands)"
 
-#: game/player/player.gd:684
+#: game/player/player.gd:679
 msgid "%s: 거의 망가졌습니다. 수리 도구로 고치세요"
 msgstr "%s: almost ruined. Fix it with a repair kit"
 
-#: game/player/player.gd:687
+#: game/player/player.gd:682
 msgid "%s: 부서졌습니다"
 msgstr "%s: broke apart"
 
@@ -4944,59 +4944,59 @@ msgstr "[E] Drink from the pump"
 msgid "%d일차 %02d:%02d"
 msgstr "Day %d %02d:%02d"
 
-#: game/zombies/raid_director.gd:150
+#: game/zombies/raid_director.gd:174
 msgid "오늘 밤 %d시에 습격이 옵니다(%d번째). 기지를 준비하세요"
 msgstr "A raid is coming tonight at %d:00 (raid %d). Prepare your base"
 
-#: game/zombies/raid_director.gd:197
+#: game/zombies/raid_director.gd:222
 msgid "습격 시작! 웨이브 %d개, 웨이브마다 %d마리"
 msgstr "Raid started! %d waves, %d zombies per wave"
 
-#: game/zombies/raid_director.gd:242
+#: game/zombies/raid_director.gd:267
 msgid "웨이브 %d/%d: %d마리가 몰려옵니다"
 msgstr "Wave %d/%d: %d zombies incoming"
 
-#: game/zombies/raid_director.gd:273
+#: game/zombies/raid_director.gd:298
 msgid "땅이 울립니다. %s이 나타났습니다!"
 msgstr "The ground shakes. A %s has appeared!"
 
-#: game/zombies/raid_director.gd:336
+#: game/zombies/raid_director.gd:361
 msgid "습격을 모두 막아냈습니다!"
 msgstr "You held off the whole raid!"
 
-#: game/zombies/raid_director.gd:338
+#: game/zombies/raid_director.gd:363
 msgid "날이 밝아 습격이 끝났습니다"
 msgstr "Dawn has come and the raid is over"
 
-#: game/zombies/raid_director.gd:340
+#: game/zombies/raid_director.gd:365
 msgid "습격 무리가 물러갔습니다"
 msgstr "The raiding horde has retreated"
 
-#: game/zombies/raid_director.gd:352
+#: game/zombies/raid_director.gd:379
 msgid "구조 신호를 들은 무리가 습격에 합류합니다! 웨이브 %d개 추가"
 msgstr "A horde heard the signal and joins the raid! %d more waves"
 
-#: game/zombies/raid_director.gd:371
+#: game/zombies/raid_director.gd:398
 msgid "구조 신호를 듣고 좀비 무리가 몰려옵니다! 웨이브 %d개, 웨이브마다 %d마리"
 msgstr "A horde heard the rescue signal! %d waves, %d zombies per wave"
 
-#: game/zombies/raid_director.gd:430
+#: game/zombies/raid_director.gd:457
 msgid "멀리서 무리 지은 좀비 소리가 들립니다"
 msgstr "You hear a horde of zombies in the distance"
 
-#: game/zombies/raid_director.gd:440
+#: game/zombies/raid_director.gd:467
 msgid "기지가 공격받고 있습니다: %s"
 msgstr "Your base is under attack: %s"
 
-#: game/zombies/raid_director.gd:440
+#: game/zombies/raid_director.gd:467
 msgid "건축물"
 msgstr "Structure"
 
-#: game/zombies/raid_director.gd:446
+#: game/zombies/raid_director.gd:473
 msgid "  · 습격 웨이브 %d/%d · 남은 습격 좀비 %d"
 msgstr "  · raid wave %d/%d · raid zombies left %d"
 
-#: game/zombies/raid_director.gd:448
+#: game/zombies/raid_director.gd:475
 msgid "  · 오늘 밤 습격"
 msgstr "  · raid tonight"
 

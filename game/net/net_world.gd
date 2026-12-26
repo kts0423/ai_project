@@ -176,14 +176,15 @@ func look_around(at: Vector3) -> void:
 # ---------------------------------------------------------------- 방장: 소리와 조각
 
 ## 월드에서 난 소리를 이 화면에서 내고, 들릴 만한 손님에게도 보낸다.
-func sound(id: String, at: Vector3, db := 0.0) -> void:
+## besides = 이미 제 화면에서 먼저 낸 사람(쏜 손님).
+func sound(id: String, at: Vector3, db := 0.0, besides: NetPerson = null) -> void:
 	Sfx.play(id, at, db)
-	_to_near(at, float(Sfx.sound_cfg(id).get("max_distance", 30.0)), _sound, [id, at, db])
+	_to_near(at, float(Sfx.sound_cfg(id).get("max_distance", 30.0)), _sound, [id, at, db], besides)
 
 
-func burst(kind: String, at: Vector3, normal := Vector3.UP) -> void:
+func burst(kind: String, at: Vector3, normal := Vector3.UP, besides: NetPerson = null) -> void:
 	Fx.burst(kind, at, normal)
-	_to_near(at, BURST_RANGE, _burst, [kind, at, normal])
+	_to_near(at, BURST_RANGE, _burst, [kind, at, normal], besides)
 
 
 ## 나무가 dir 쪽으로 쓰러지기 시작했다(남은 양은 상태로 따로 간다).
@@ -191,11 +192,11 @@ func tree_felled(key: String, at: Vector3, dir: Vector3) -> void:
 	_to_near(at, 160.0, _felled, [key, dir])
 
 
-func _to_near(at: Vector3, reach: float, what: Callable, args: Array) -> void:
+func _to_near(at: Vector3, reach: float, what: Callable, args: Array, besides: NetPerson = null) -> void:
 	if net.role != NetSession.Role.HOST or net.people.size() < 2:
 		return
 	for p in net.guests():
-		if p.body.global_position.distance_to(at) <= reach:
+		if p != besides and p.body.global_position.distance_to(at) <= reach:
 			_to(p, what, args)
 
 

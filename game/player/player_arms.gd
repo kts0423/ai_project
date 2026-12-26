@@ -11,6 +11,7 @@ var gun_mag: Dictionary = {}
 ## 재장전 남은 시간(0 = 재장전 중 아님)과 재장전 중인 총
 var reload_left := 0.0
 var reloading_id := ""
+var reloads := 0  ## 끝낸 재장전의 수(손님과 방장이 견준다)
 var kit := GunKit.new()  ## 총에 단 부착물
 var bolt_id := ""  # 석궁에 다음에 넣을 볼트로 고른 것(없으면 가진 것 가운데 처음)
 var loaded_bolt := ""  # 석궁에 장전된 볼트(gun_mag이 1일 때)
@@ -194,14 +195,19 @@ func cancel_reload() -> void:
 		player.on_screen(EventBus.ammo_changed, was)
 
 
+func finish_reload() -> void:
+	var id := reloading_id
+	cancel_reload()
+	reloads += 1
+	GameCommands.combat.complete_reload(player, id)
+
+
 ## 재장전이 끝났는지와 총구 불꽃을 끌 때를 센다(매 물리 프레임).
 func update_timers(delta: float) -> void:
 	if reload_left > 0.0:
 		reload_left -= delta
 		if reload_left <= 0.0:
-			var id := reloading_id
-			cancel_reload()
-			GameCommands.combat.complete_reload(player, id)
+			finish_reload()
 	if _muzzle_light_left > 0.0:
 		_muzzle_light_left -= delta
 		if _muzzle_light_left <= 0.0:
@@ -268,14 +274,6 @@ func is_muzzle_flash_visible() -> bool:
 func get_weapon_stats() -> Dictionary:
 	var w := ItemDB.get_weapon(player.equipped_id) if not player.equipped_id.is_empty() else {}
 	return w if not w.is_empty() else FISTS
-
-
-## 휘두르면 맞을, 캐는 대상. 없으면 null.
-func swing_target() -> ResourceNode:
-	var from := player.get_eye_position()
-	var q := PhysicsRayQueryParameters3D.create(from, from + player.get_aim_direction() * float(get_weapon_stats()["range"]), CommandGroup.LAYER_WORLD | CommandGroup.LAYER_STRUCTURE, player.own_rids())
-	var node := player.get_world_3d().direct_space_state.intersect_ray(q).get("collider") as ResourceNode
-	return node if node != null and node.is_strike() else null
 
 
 ## 나무·바위·광맥을 휘둘러 캔다(E). 왼쪽 클릭으로 맞힌 것과 같고, 든 도구의 간격을 따른다.

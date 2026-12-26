@@ -112,7 +112,9 @@ func _ready() -> void:
 
 
 ## 스포너가 호출: 종류를 정하고 위치에 세운다(재사용 포함).
-func activate(p_type: String, pos: Vector3, seed_value: int = 0) -> void:
+func activate(p_type: String, pos: Vector3, seed_value: int = 0, model := -1) -> void:
+	net_id = 0
+	puppet = null
 	type_id = p_type
 	cfg = ZombieDB.get_type(p_type)
 	if cfg.is_empty():
@@ -126,7 +128,7 @@ func activate(p_type: String, pos: Vector3, seed_value: int = 0) -> void:
 	home = pos
 	velocity = Vector3.ZERO
 	visual.rotation = Vector3.ZERO
-	figure.ensure_model(seed_value)
+	figure.ensure_model(seed_value, model)
 	figure.reset_pose()
 	visual.scale = figure.base_visual_scale()
 	_base_color = Color.from_string(str(cfg.get("color", "#5d7a4a")), Color.DARK_OLIVE_GREEN)
@@ -164,6 +166,8 @@ func activate(p_type: String, pos: Vector3, seed_value: int = 0) -> void:
 
 
 func deactivate() -> void:
+	net_id = 0
+	puppet = null
 	post = ""
 	_clear_arrows()
 	_drop_ragdoll()
@@ -281,7 +285,7 @@ func _fallback_head_y() -> float:
 
 
 func hear_noise(pos: Vector3, radius: float) -> void:
-	if state in [State.DEAD, State.INACTIVE, State.CHASE, State.ATTACK]:
+	if puppet != null or state in [State.DEAD, State.INACTIVE, State.CHASE, State.ATTACK]:
 		return
 	if global_position.distance_to(pos) <= radius * float(cfg.get("hearing_multiplier", 1.0)) * WorldTime.zombie_hearing_multiplier():
 		# 소리 하나에 수십 마리가 같은 프레임에 판단하지 않게 최대 0.1초로 나눈다(그동안은 소리 난 곳으로 걷는다)
@@ -332,7 +336,7 @@ func _light_fuse() -> void:
 		return
 	fuse_left = float(_special("fuse", 0.8))
 	figure.set_look(FUSE_GLOW)
-	Sfx.play("fuse", global_position + Vector3.UP)
+	Net.world.sound("fuse", global_position + Vector3.UP)
 
 
 ## 폭발: 주변 플레이어·건축물·좀비에게 거리에 따라 줄어드는 피해.
@@ -348,6 +352,7 @@ func explode() -> void:
 
 
 func _die() -> void:
+	Net.foes.fell(self)
 	_leave_boss_group()
 	skills.cancel()
 	if _head_hitbox != null:
@@ -360,7 +365,7 @@ func _die() -> void:
 	collision_layer = 0
 	corpse_left = CORPSE_SEC
 	# 자폭꾼은 쓰러질 때도 터진다(멀리서 쏘아 맞히면 안전)
-	if special_kind() == "explode" and not exploded:
+	if special_kind() == "explode" and not exploded and puppet == null:
 		explode()
 	elif special_kind() == "gas" and is_inside_tree():  # 오염체는 쓰러지며 독가스를 내뿜는다
 		GasCloud.release(get_parent(), global_position, cfg["special"])
@@ -373,6 +378,9 @@ func _die() -> void:
 		var tw := create_tween()
 		tw.tween_property(visual, "rotation:x", -PI / 2, 0.35)
 	EventBus.zombie_killed.emit(type_id, global_position)
+	if puppet != null:
+		corpse_left = INF  # 방장이 거둘 때까지
+		return
 	GameCommands.gather.drop_loot(global_position, cfg.get("loot", []), _rng)
 	_drop_arrows()
 
@@ -443,13 +451,12 @@ func _physics_process(delta: float) -> void:
 			velocity.y -= _gravity * delta
 			move_and_slide()
 		return
+	if puppet != null:
+		puppet.follow(delta)
+		return
 	if scream_left > 0.0:
 		scream_left -= delta
-	groan_left -= delta
-	if groan_left <= 0.0:
-		groan_left = _rng.randf_range(GROAN_MIN_SEC, GROAN_MAX_SEC)
-		if not cfg.get("silent", false):
-			Sfx.play("groan", global_position + Vector3.UP * 1.5)
+	_groan(delta)
 	if fuse_left >= 0.0:
 		fuse_left -= delta
 		# 심지가 타는 동안 부풀었다 줄었다 한다
@@ -536,7 +543,7 @@ func _physics_process(delta: float) -> void:
 					skills.start_slam(p.global_position)
 				elif attack_left <= 0.0 and reach <= float(cfg["attack_range"]) + 0.3:
 					attack_left = float(cfg["attack_cooldown"])
-					Sfx.play("zombie_attack", global_position + Vector3.UP * 1.5)
+					Net.world.sound("zombie_attack", global_position + Vector3.UP * 1.5)
 					figure.attack_anim = 1.0
 					if p.has_method("apply_damage"):
 						p.apply_damage(float(cfg["damage"]) * skills.damage_multiplier(), _rng.randf() < float(cfg["bleed_chance"]), _rng.randf() < float(cfg.get("infect_chance", 0.0)), "bite")
@@ -586,6 +593,60 @@ func _physics_process(delta: float) -> void:
 		return
 	if speed > 0.0 and state in [State.CHASE, State.INVESTIGATE]:
 		_check_blocked(speed, delta)
+
+
+func _groan(delta: float) -> void:
+	groan_left -= delta
+	if groan_left <= 0.0:
+		groan_left = _rng.randf_range(GROAN_MIN_SEC, GROAN_MAX_SEC)
+		if not cfg.get("silent", false):
+			Sfx.play("groan", global_position + Vector3.UP * 1.5)
+
+
+# ---------------------------------------------------------------- 손님의 화면
+
+const LOOKS := [NO_GLOW, ZombieSkills.SPIT_GLOW, ZombieSkills.SLAM_GLOW, ZombieSkills.RAGE_GLOW, FUSE_GLOW]
+
+
+## 방장이 손님에게 알려 줄 모습: 하는 일 3비트, 몸의 빛 3비트, 방어판, 습격 무리인지.
+func look_bits() -> int:
+	var glow := LOOKS.find(FUSE_GLOW if fuse_left >= 0.0 and not exploded else skills.glow())
+	return int(state) | maxi(glow, 0) << 3 | (64 if skills.armor > 0.0 else 0) | (128 if hunting else 0)
+
+
+func show_as(look: int, lean: int, pace: float, delta: float) -> void:
+	state = mini(look & 7, State.ATTACK) as State
+	hunting = look & 128 != 0
+	health = max_health * maxf(lean, 1.0) / 255.0
+	var glow: Color = LOOKS[mini(look >> 3 & 7, LOOKS.size() - 1)]
+	if glow != puppet.glow:
+		puppet.glow = glow
+		skills.enraged = skills.enraged or glow == ZombieSkills.RAGE_GLOW
+		figure.set_look(glow)
+	var plated := look & 64 != 0
+	if plated != (skills.armor > 0.0):
+		figure.show_armor(plated)
+	skills.armor = 1e9 if plated else 0.0  # 앞에서 맞으면 쇳소리가 나게
+	_groan(delta)
+	if glow == FUSE_GLOW:
+		visual.scale = figure.base_visual_scale() * (1.0 + 0.08 * sin(Time.get_ticks_msec() * 0.04))
+	var dist := Players.distance(global_position)
+	if dist < ANIM_DISTANCE:
+		figure.view_dist = dist
+		figure.animate(delta, pace)
+
+
+func show_act(kind: int) -> void:
+	match kind:
+		FoePose.ATTACK:
+			figure.attack_anim = 1.0
+		FoePose.HIT:
+			figure.flash()
+			if not is_boss():
+				figure.hit_anim = 1.0
+		FoePose.CALL:
+			figure.scream_anim = 1.0
+			Sfx.play("boss_roar" if is_boss() else "scream", global_position)
 
 
 func _keep_pushing(delta: float) -> bool:
@@ -664,8 +725,8 @@ func _climb_step(delta: float, dist: float) -> void:
 	climb_path = PackedVector3Array()
 	climb_falls += 1
 	stun_left = float(spec["stun"])
-	Sfx.play("wire_snag", wire.global_position)
-	Fx.burst("blood", global_position + Vector3.UP)
+	Net.world.sound("wire_snag", wire.global_position)
+	Net.world.burst("blood", global_position + Vector3.UP)
 	wire.apply_damage(float(spec["wire_wear"]), global_position)
 	take_damage(float(spec["wire_damage"]))
 
@@ -702,9 +763,9 @@ func _update_bash() -> bool:
 		bash_hits += 1
 		var dmg := float(cfg["damage"]) * float(cfg.get("structure_damage_multiplier", 1.0))
 		EventBus.zombie_bash_noise.emit(global_position, BASH_NOISE, last_known_pos, self)
-		Sfx.play(Sfx.hit_sound_for_tier(bash_target.tier), at + Vector3.UP)
+		Net.world.sound(Sfx.hit_sound_for_tier(bash_target.tier), at + Vector3.UP)
 		Sfx.say("bash", at + Vector3.UP)
-		Fx.burst(BASH_FX.get(bash_target.tier, "chips_wood"), global_position.lerp(at, 0.6) + Vector3.UP)
+		Net.world.burst(BASH_FX.get(bash_target.tier, "chips_wood"), global_position.lerp(at, 0.6) + Vector3.UP)
 		figure.attack_anim = 1.0
 		bash_target.apply_damage(dmg, global_position + Vector3.UP)
 	return true

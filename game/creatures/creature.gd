@@ -29,6 +29,10 @@ var stun_left := 0.0
 var lodged: Dictionary = {}  # 몸에 박힌 화살·창 id -> 수
 var _lodged_wear: Dictionary = {}  # 박힌 창 id -> [남은 내구도, …]
 var ragdoll: Ragdoll = null
+## 함께 하기: 통신에서 부르는 번호(0 = 아직 없음, NetFoes가 정한다)
+var net_id := 0
+## 손님의 월드에서 방장이 알려 준 대로만 움직이는 몸이면 그것을 맡은 쪽. 스스로 생각하거나 다치지 않는다.
+var puppet: FoePuppet = null
 ## 길 따라가기. 길 계산은 작업 스레드에서 한다(PathJobs).
 var nav := PathFollower.new(self)
 var visual: Node3D
@@ -107,6 +111,22 @@ func _die() -> void:
 	pass
 
 
+## 손님의 화면에서: 방장이 알려 준 모습(FoePose.look·lean)으로 보인다. pace = 지금 걷는 빠르기.
+func show_as(_look: int, _lean: int, _pace: float, _delta: float) -> void:
+	pass
+
+
+## 손님의 화면에서: 공격·움찔함 같은 동작을 한 번 보인다(FoePose.ATTACK…).
+func show_act(_kind: int) -> void:
+	pass
+
+
+## 손님의 화면에서: 쓰러진다. laid = 들어왔을 때 이미 쓰러져 있던 것.
+func fall_as_told(_laid: bool) -> void:
+	health = 0.0
+	_die()
+
+
 ## 뼈대 모델이 없을 때 머리 아래쪽 높이(월드).
 func _fallback_head_y() -> float:
 	return global_position.y + 1.45
@@ -177,6 +197,12 @@ func take_damage(amount: float, source: Node3D = null, pierce := 0.0) -> float:
 		var push := global_position - source.global_position
 		push.y = 0.0
 		note_hit(global_position + Vector3.UP * 1.1, push.normalized() * amount * HIT_PUSH)
+	if puppet != null:  # 맞은 티만 낸다. 얼마나 다쳤는지는 방장이 정한다
+		_absorb(amount, source, pierce)
+		puppet.struck()
+		_on_struck(amount, source)
+		_hit_impulse = Vector3.ZERO
+		return 0.0
 	amount = _absorb(amount, source, pierce)
 	health -= amount
 	_on_struck(amount, source)
@@ -192,8 +218,8 @@ func take_damage(amount: float, source: Node3D = null, pierce := 0.0) -> float:
 func hit_fx(pos: Vector3, normal: Vector3, sound := true) -> void:
 	var hard := _blocked_last_hit()
 	if sound:
-		Sfx.play("hit_metal" if hard else "hit_flesh", pos)
-	Fx.burst("chips_metal" if hard else "blood", pos, normal)
+		Net.world.sound("hit_metal" if hard else "hit_flesh", pos, 0.0, Net.asking)
+	Net.world.burst("chips_metal" if hard else "blood", pos, normal, Net.asking)
 
 
 ## 총알이 머리에 맞았는지: 맞은 높이가 목(머리 뼈 시작점) 위면 머리. 뼈대 모델이 없으면 기본 모양의 머리 구 아래쪽 기준.
@@ -214,6 +240,12 @@ func lodge_arrow(id: String, tip: Transform3D, dur := -1) -> void:
 	lodged[id] = int(lodged.get(id, 0)) + 1
 	if dur > 0:
 		_lodged_wear[id] = _lodged_wear.get(id, []) + [dur]
+	Net.foes.lodged(self, id, tip)
+	show_lodged(id, tip)
+
+
+## 박힌 화살의 모습.
+func show_lodged(id: String, tip: Transform3D) -> void:
 	if _arrow_nodes.size() >= MAX_ARROWS_SEEN:
 		return
 	var holder: Node3D = visual

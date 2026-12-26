@@ -8,6 +8,7 @@ var _heard: Array[String] = []
 var _said: Array = []
 var _marks: Array = []
 var _refused := ""
+var _awake := true
 var _ended := ""  # 시작 메뉴가 보여 주고 지우므로 따로 적어 둔다
 
 
@@ -453,6 +454,8 @@ func do_act(group: String, what: String, args: Array) -> String:
 			a = Net.chunks().find_thing(a["thing"])
 		elif a is Dictionary and a.has("pickup"):
 			a = get_tree().get_first_node_in_group("dynamic_pickups_root").find(a["pickup"])
+		elif a is Dictionary and a.has("foe"):
+			a = _foe_of(int(a["foe"]))
 		elif a is Dictionary and a.has("bag"):
 			a = DeathBags.find(get_tree()).bags()[int(a["bag"])]
 		elif a is Dictionary and a.has("aim"):
@@ -569,6 +572,195 @@ func do_bot(until: String, sec: float) -> Dictionary:
 	bot.queue_free()
 	Players.me().use_device_input = false
 	return out
+
+
+# ---------------------------------------------------------------- 싸우기
+
+## 방장: 적들이 살아 움직이게 한다. 저절로 생기지는 않고 점검에 부른 것만 있다. on이 아니면 부른 것은 굳은 채 서 있는다.
+func do_awake(on: bool) -> bool:
+	_awake = on
+	for n in ["ZombieSpawner", "Animals", "Scientists"]:
+		get_tree().current_scene.get_node(n).process_mode = Node.PROCESS_MODE_INHERIT
+	(get_tree().current_scene.get_node("ZombieSpawner") as ZombieSpawner).enabled = false
+	(get_tree().current_scene.get_node("Animals") as AnimalSystem).enabled = false
+	return true
+
+
+## 방장: 적 하나를 세운다.
+func do_foe(kind: String, type: String, at: Array) -> bool:
+	var pos := Players.me().global_position + Vector3(at[0], at[1], at[2])
+	var hit := Players.me().get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(pos + Vector3.UP * 20.0, pos + Vector3.DOWN * 30.0, 1 | 16))
+	pos = hit["position"] if not hit.is_empty() else pos
+	var c: Creature = null
+	match kind:
+		"zombie":
+			c = (get_tree().current_scene.get_node("ZombieSpawner") as ZombieSpawner).spawn(type, pos, 7)
+		"animal":
+			c = (get_tree().current_scene.get_node("Animals") as AnimalSystem).spawn(type, pos)
+		"scientist":
+			var sys := ScientistSystem.find(get_tree())
+			c = sys.spawn(type, {"key": "", "pos": pos, "yaw": PI, "fixed": true, "patrol": []}, ScientistSquad.new("점검", sys.cover))
+	if not _awake:
+		c.stun_left = 1e6
+	return true
+
+
+func do_clear_foes() -> bool:
+	(get_tree().current_scene.get_node("ZombieSpawner") as ZombieSpawner).despawn_all()
+	for c in get_tree().get_nodes_in_group(Creature.GROUP):
+		if c is Animal or c is Scientist:
+			c.call("deactivate")
+	return true
+
+
+func _foe_of(id: int) -> Creature:
+	return Net.foes.body_of(id)
+
+
+## 이 화면에 있는 적들 {번호: {type, at, hp, dead, stuck}}
+func do_foes() -> Dictionary:
+	var out := {}
+	for id: int in (Net.foes.shown if Net.is_guest() else Net.foes.notes):
+		var c := _foe_of(id)
+		if c != null:
+			out[str(id)] = {"type": c.type_id, "at": _v(c.global_position), "hp": snappedf(c.health / c.max_health, 0.01), "dead": c.is_dead(), "stuck": c._arrow_nodes.size(), "action": String(c._anim.current_animation) if c._anim != null else ""}
+	return out
+
+
+func _aim_at(c: Creature, head: bool) -> void:
+	var to := c.global_position + Vector3.UP * c.aim_height()
+	if head and c._skel != null and c._head_bone >= 0:
+		to = (c._skel.global_transform * c._skel.get_bone_global_pose(c._head_bone)).origin + Vector3.UP * 0.09
+	do_look_at(_exact(to))
+
+
+static func _exact(v: Vector3) -> Array:
+	return [v.x, v.y, v.z]
+
+
+## 겨누고 공격 단추를 한 번 누른다(활이면 끝까지 당겼다 놓는다). 결과의 hit·hits.
+func do_attack(id: int, head: bool, up := 0.0) -> Dictionary:
+	var me := Players.me()
+	var c := _foe_of(id)
+	if c == null:
+		return {"none": true}
+	_aim_at(c, head)
+	me.head.rotation.x += up
+	if not ItemDB.get_bow(me.equipped_id).is_empty():
+		me.attack_held = true
+		await _wait(2.5)
+		_aim_at(c, head)
+		me.head.rotation.x += up
+		me.attack_held = false
+		await _wait(0.1)
+		return {}
+	while me.attack_cooldown_left > 0.0 or me.arms.is_reloading():
+		await get_tree().physics_frame
+	_aim_at(c, head)
+	me.head.rotation.x += up
+	var r := me.try_attack()
+	return {"fired": r.get("fired", r.get("attacked", false)), "hits": int(r.get("hits", int(r.get("hit", false)))), "head": r.get("headshots", 0), "reloading": r.get("reloading", false)}
+
+
+## 바라보는 쪽으로 활을 한 번 쏜다.
+func do_shoot_ahead() -> bool:
+	Players.me().attack_held = true
+	await _wait(2.5)
+	Players.me().attack_held = false
+	return true
+
+
+## 이 화면에서 본 과학자의 총소리.
+func do_shots_seen() -> int:
+	return ScientistRifle.shown
+
+
+func do_heal(seat: int) -> bool:
+	var s := (Players.me() if seat == Net.my_seat else (Net.people[seat] as NetPerson).body).stats
+	s.health = 100.0
+	s.bleeding = false
+	return true
+
+
+func do_blasts() -> Array:
+	return [Net.fight.blasts, _v(Net.fight.last_blast)]
+
+
+func do_arms() -> Dictionary:
+	var me := Players.me()
+	return {"mag": me.arms.gun_mag.duplicate(), "bag": _bag(me), "reloading": me.arms.is_reloading()}
+
+
+## 방장이 아는 seat번의 탄창과 가방.
+func do_arms_of(seat: int) -> Dictionary:
+	var b := (Net.people[seat] as NetPerson).body
+	return {"mag": b.arms.gun_mag.duplicate(), "bag": _bag(b), "reloading": b.arms.is_reloading()}
+
+
+## 습격을 sec초까지 막는 봇: 가장 가까운 적을 겨눠 쏘고, 비면 갈아 끼우고, 다치면 붕대를 감고, 붙으면 물러난다.
+func do_defend(sec: float) -> Dictionary:
+	var me := Players.me()
+	var rd := get_tree().get_first_node_in_group("raid_director") as RaidDirector
+	var out := {"shots": 0, "hits": 0, "seen": 0, "lowest": 100.0, "deaths": 0}
+	var t0 := Time.get_ticks_msec()
+	var began := false
+	var healed_at := -10000
+	while Time.get_ticks_msec() - t0 < sec * 1000.0 and not (began and not rd.active):
+		await get_tree().physics_frame
+		began = began or rd.active
+		out["lowest"] = minf(out["lowest"], me.stats.health)
+		if me.stats.dead:
+			out["deaths"] += 1
+			await _wait(1.0)
+			me.waking.respawn_after_death()
+			await _wait(1.5)
+			continue
+		var best: Creature = null
+		var n := 0
+		for node in get_tree().get_nodes_in_group("zombies"):
+			var z := node as Creature
+			if z.is_active() and not z.is_dead():
+				n += 1
+				if best == null or z.global_position.distance_to(me.global_position) < best.global_position.distance_to(me.global_position):
+					best = z
+		out["seen"] = maxi(out["seen"], n)
+		me.move_input = Vector2.ZERO
+		if me.stats.health < 60.0 and Time.get_ticks_msec() - healed_at > 3000 and me.inventory.count_item("bandage") > 0:
+			healed_at = Time.get_ticks_msec()
+			do_use("bandage")
+		if best == null:
+			continue
+		var far := best.global_position.distance_to(me.global_position)
+		_aim_at(best, far < 15.0)
+		if far < 9.0:
+			me.move_input = Vector2(0, -1)
+		if far < 40.0 and me.attack_cooldown_left <= 0.0 and not me.arms.is_reloading():
+			var r := me.try_attack()
+			if r.get("fired", false):
+				out["shots"] += 1
+				out["hits"] += int(r["hits"])
+	me.move_input = Vector2.ZERO
+	out["sec"] = (Time.get_ticks_msec() - t0) / 1000
+	out["result"] = rd.last_result
+	out["active"] = rd.active
+	out["hud"] = rd.hud_text()
+	return out
+
+
+## 방장: day일째 밤의 습격을 지금 시작한다.
+func do_raid(day: int) -> Array:
+	var rd := get_tree().get_first_node_in_group("raid_director") as RaidDirector
+	do_awake(true)
+	WorldTime.day = day
+	WorldTime.set_hour(21.5)
+	rd.process_mode = Node.PROCESS_MODE_INHERIT
+	rd.start_raid_now()
+	return [rd.waves_total, rd.wave_size]
+
+
+func do_raid_state() -> Dictionary:
+	var rd := get_tree().get_first_node_in_group("raid_director") as RaidDirector
+	return {"active": rd.active, "wave": rd.waves_spawned, "of": rd.waves_total, "hud": rd.hud_text(), "result": rd.last_result, "made": rd.spawned_total, "alive": rd.alive_raiders(), "sent": Net.foes.sent_bytes, "believed": NetClaim.believed, "doubted": NetClaim.doubted}
 
 
 func do_wait(sec: float) -> bool:

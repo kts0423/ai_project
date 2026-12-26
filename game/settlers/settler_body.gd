@@ -31,6 +31,7 @@ var _flash_left := 0.0
 var _speed := 0.0
 var _face := Vector3.INF
 var _oneshot := ""
+var _oneshot_until := 0  # 이 동작이 끝나는 때(ms). 멀리 있어 뼈대를 움직이지 않을 때도 손님에게 바르게 알리려고
 var _phase := 0.0
 var _scan_left := 0.0
 var _alarm := 0.0
@@ -114,8 +115,7 @@ func _build_model() -> void:
 	_anim = m["player"]
 	_skel = m["skeleton"]
 	_head_bone = _skel.find_bone("Head")
-	_box = FacilityNodes.box_mesh(Vector3(0.38, 0.28, 0.3), Vector3(0, 1.08, -0.42), SurfaceMaterials.get_material("planks"))
-	_box.visible = false
+	_box = carry_box()
 	visual.add_child(_box)
 	_flash = OmniLight3D.new()
 	_flash.light_color = Color(1.0, 0.8, 0.45)
@@ -315,7 +315,7 @@ func _fight(_delta: float) -> void:
 		if _cool <= 0.0:
 			_cool = float(d["melee_cooldown"])
 			_start_oneshot("swing")
-			Sfx.play("swing", global_position + Vector3.UP * 1.3)
+			Net.world.sound("swing", global_position + Vector3.UP * 1.3, 0.0)
 			var from := (global_position - foe.global_position).normalized()
 			foe.take_damage(float(d["melee_damage"]), self)
 			foe.hit_fx(foe.global_position + Vector3.UP * 1.2, from)
@@ -327,7 +327,7 @@ func _shoot(g: Dictionary) -> void:
 	shots += 1
 	var muzzle := global_position + Vector3.UP * EYE
 	var aim := foe.global_position + Vector3.UP * foe.aim_height()
-	Sfx.play("pistol_shot", muzzle)
+	Net.world.sound("pistol_shot", muzzle, 0.0)
 	foe.take_damage(float(g["damage"]), self)
 	foe.hit_fx(aim, (muzzle - aim).normalized(), false)
 	_flash.visible = true
@@ -411,6 +411,7 @@ func _start_oneshot(action: String) -> void:
 	if _anim == null:
 		return
 	_oneshot = action
+	_oneshot_until = Time.get_ticks_msec() + roundi(_anim.get_animation(ANIMS[action]).length * 1000.0)
 	_anim.stop(true)
 	_anim.speed_scale = 1.0
 	_anim.play(ANIMS[action], 0.12)
@@ -473,25 +474,64 @@ func _beat(pose: String) -> void:
 		return
 	var now := _anim.current_animation_position / maxf(_anim.current_animation_length, 0.01)
 	if _phase < HIT_AT[pose] and now >= HIT_AT[pose]:
-		var stone := str(who.step().get("tool", "")).contains("pickaxe")
-		var at := global_position - global_transform.basis.z * 1.1 + Vector3.UP * 1.0
-		Sfx.play("hit_stone" if stone else "hit_wood", at)
-		Fx.burst("chips_stone" if stone else "chips_wood", at, global_transform.basis.z)
+		beat_fx(global_transform, str(who.step().get("tool", "")))
 	_phase = now
 
 
-func _show_in_hand(pose: String) -> void:
-	var item := ""
+## from에 선 사람이 도구로 앞을 친 소리와 부스러기.
+static func beat_fx(from: Transform3D, tool: String) -> void:
+	var stone := tool.contains("pickaxe")
+	var at := from.origin - from.basis.z * 1.1 + Vector3.UP * 1.0
+	Sfx.play("hit_stone" if stone else "hit_wood", at)
+	Fx.burst("chips_stone" if stone else "chips_wood", at, from.basis.z)
+
+
+## 이 동작을 할 때 손에 드는 것.
+func _tool_for(pose: String) -> String:
 	if pose in ["chop", "hammer"]:
-		item = str(who.step().get("tool", ""))
-	elif pose in ["aim", "aim_walk"]:
-		item = "pistol"
+		return str(who.step().get("tool", ""))
+	return "pistol" if pose in ["aim", "aim_walk"] else ""
+
+
+func _show_in_hand(pose: String) -> void:
+	var item := _tool_for(pose)
 	if item != "" and not _held.has(item):
 		_held[item] = People.give(_skel, item, "pistol" if item == "pistol" else "tool")
 	for id: String in _held:
 		if _held[id] != null:
 			(_held[id] as Node3D).visible = id == item
 	_box.visible = pose == "carry"
+
+
+## 안고 나르는 나무 상자.
+static func carry_box() -> MeshInstance3D:
+	var b := FacilityNodes.box_mesh(Vector3(0.38, 0.28, 0.3), Vector3(0, 1.08, -0.42), SurfaceMaterials.get_material("planks"))
+	b.visible = false
+	return b
+
+
+# ---------------------------------------------------------------- 함께 하기(NetFoes)
+
+func _shown() -> String:
+	return _oneshot if _oneshot != "" and Time.get_ticks_msec() < _oneshot_until else _pose(_speed)
+
+
+## 손님에게 알릴 모습: ANIMS의 몇 번째 동작인지.
+func look_bits() -> int:
+	return maxi(0, ANIMS.keys().find(_shown()))
+
+
+func in_hand_now() -> String:
+	return _tool_for(_shown())
+
+
+## 침대에 누운 모습으로 보이고 있는가.
+func is_lying() -> bool:
+	return _shown() == "lie" and sys.piece(who.bed_id) != null
+
+
+func lying_yaw() -> float:
+	return sys.piece(who.bed_id).global_rotation.y
 
 
 ## 누울 때는 몸을 침대 위로 눕힌다(충돌 몸은 침대 곁에 그대로).

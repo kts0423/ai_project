@@ -43,13 +43,19 @@ func _ready() -> void:
 	set_physics_process(false)
 
 
-## from에서 target에 떨어지도록 던진다. 자리가 모두 찼으면 던지지 않는다.
-func launch(from: Vector3, target: Vector3, spec: Dictionary) -> bool:
+## from에서 target에 떨어지도록 던진다. 던진 속도, 자리가 모두 차서 던지지 않았으면 0.
+func launch(from: Vector3, target: Vector3, spec: Dictionary) -> Vector3:
+	var v := arc_velocity(from, target, float(spec.get("speed", 15.0)), _gravity)
+	return v if send(from, v, spec) else Vector3.ZERO
+
+
+## 이 속도로 던진다(손님의 화면은 방장이 알려 준 대로).
+func send(from: Vector3, velocity: Vector3, spec: Dictionary) -> bool:
 	var s := _free_shot()
 	if s == null:
 		return false
 	s.spec = spec
-	s.velocity = arc_velocity(from, target, float(spec.get("speed", 15.0)), _gravity)
+	s.velocity = velocity
 	s.left = MAX_FLIGHT_SEC
 	var rock := str(spec.get("kind", "acid")) == "rock"
 	s.node.mesh = _mesh("rock" if rock else "acid")

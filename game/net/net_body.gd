@@ -9,10 +9,16 @@ const SCREENED := [&"player_damaged", &"player_died", &"player_respawned", &"pla
 const THINGS := [&"inventory_changed", &"equipped_changed", &"gear_changed", &"ammo_changed"]
 ## 손님이 해도 방의 목표가 나아가는 일(EventBus의 신호 -> 목표의 종류)
 const SHARED := {&"container_looted": "looted", &"item_crafted": "crafted", &"tech_unlocked": "researched"}
+const THINGS_EVERY := 0.15  # 가방은 이보다 자주 보내지 않는다
+const THINGS_GUESSED := 0.4  # 손님 화면이 먼저 셈한 것(쏜 탄)은 더 천천히
+const RELOAD_TRUST := 1.5  # 내 화면에서 끝난 재장전을 방장이 이만큼 지나도 모르면 없던 일이다
 const EARLY := 0.12  # 손님이 휘두른 간격이 통신 때문에 이만큼까지 짧게 보여도 받아 준다(초)
 
 var clock_left := 0.0
 var progress_changed := false
+var guessed := false  ## 방장: 지금 하는 부탁이 손님 화면에서 먼저 한 일인가
+var _asked := 0  # 손님: 부탁한 수(방장은 NetPerson.asked로 센다)
+var _guesses: Array = []  # 손님: 아직 방장의 답에 들어 있지 않은 일 [부탁 번호, 재장전 번호, 언제까지, 다시 하기]
 var _body_left := 0.0
 var _not_yet_at := -10.0
 var _have := -1  # 손님에게 마지막으로 알린, 목표 물건을 모은 수
@@ -35,9 +41,11 @@ func tick(delta: float) -> void:
 	for p in net.guests():
 		if _body_left <= 0.0:
 			_send_body(p)
-		if p.things_changed:
+		p.things_wait -= delta
+		if p.things_changed and p.things_wait <= 0.0:
 			p.things_changed = false
-			_to(p, _things, [p.body.things_state()])
+			p.things_wait = THINGS_EVERY
+			_to(p, _things, [p.body.things_state(), p.asked, p.body.arms.reloads])
 	if _body_left <= 0.0:
 		_body_left = BODY_EVERY
 		if Players.me() != null:
@@ -86,9 +94,18 @@ func _body(stats: Dictionary, comfort: float, hit: String) -> void:
 
 
 @rpc("authority", "call_remote", "reliable", 0)
-func _things(d: Dictionary) -> void:
-	if _mirror() != null:
-		_mirror().show_things(d)
+func _things(d: Dictionary, handled: int, reloads: int) -> void:
+	var player := _mirror()
+	if player == null:
+		return
+	player.show_things(d)
+	# 방장이 아직 모르는, 내가 먼저 한 일을 그 위에 다시 한다
+	_guesses = _guesses.filter(func(g: Array) -> bool: return g[0] > handled or (g[1] > reloads and _now() < g[2]))
+	player.arms.reloads = maxi(reloads, 0)
+	for g: Array in _guesses:
+		(g[3] as Callable).call()
+		if g[1] > 0:
+			player.arms.reloads = g[1]
 
 
 @rpc("authority", "call_remote", "reliable", 0)
@@ -146,20 +163,55 @@ func asks(player: Node, what: StringName, args: Array) -> bool:
 		return true
 	var words: Variant = NetAsks.pack(what, args) if NetAsks.TABLE.has(what) else null
 	if words != null:
-		_ask.rpc_id(1, String(what), words, player.rotation.y, player.head.rotation.x)
+		_send_ask(player, what, words)
 		if what == &"request_open_machine":  # 창은 이 화면의 것이다
 			EventBus.machine_opened.emit(args[0])
-	elif _now() - _not_yet_at > 3.0:
-		_not_yet_at = _now()
-		(player as Player).tell(L.t("손님은 아직 할 수 없는 일입니다. 싸우기는 다음 판에서, 탈것과 시설은 그다음 판에서 열립니다"))
+	else:
+		not_yet(player)
 	return true
+
+
+func not_yet(player: Player) -> void:
+	if _now() - _not_yet_at > 3.0 or not player.mirror:
+		_not_yet_at = _now()
+		player.tell_with(func(_p: Player) -> String: return L.t("손님은 아직 할 수 없는 일입니다. 탈것과 시설 장치는 다음 판에서 열립니다"))
+
+
+func _send_ask(player: Player, what: StringName, words: Array) -> void:
+	_asked += 1
+	_ask.rpc_id(1, String(what), words, player.rotation.y, player.head.rotation.x)
+
+
+## 손님: 내 화면에서 먼저 한 일을 방장에게 부탁한다. redo = 방장의 답이 오기 전에 가방 소식을 받으면 다시 할 셈(쓴 탄을 빼기). 부탁 번호를 돌려준다.
+func guess(player: Player, what: StringName, args: Array, redo := Callable()) -> int:
+	if net.role != NetSession.Role.GUEST:
+		return 0
+	_send_ask(player, what, NetAsks.pack(what, args))
+	if redo.is_valid():
+		_guesses.append([_asked, 0, 0.0, redo])
+	return _asked
+
+
+## 손님: 재장전이 내 화면에서 끝났다. 방장의 것도 거의 같은 때 끝난다.
+func guess_reload(player: Player, redo: Callable) -> void:
+	_guesses.append([0, player.arms.reloads, _now() + RELOAD_TRUST, redo])
+
+
+func clear() -> void:
+	_asked = 0
+	_guesses.clear()
+	guessed = false
 
 
 ## yaw·pitch = 부탁한 순간에 바라보던 쪽. 움직임 소식은 따로 오므로 조준이 어긋나지 않게 함께 받는다.
 @rpc("any_peer", "call_remote", "reliable", 0)
 func _ask(what: String, words: Array, yaw: float, pitch: float) -> void:
 	var p := _sender()
-	if p == null or not p.here or not p.asks.spend(_now()) or not NetAsks.TABLE.has(StringName(what)) or not is_finite(yaw) or not is_finite(pitch):
+	if p == null:
+		return
+	p.asked += 1
+	p.things_changed = true
+	if not p.here or not p.asks.spend(_now()) or not NetAsks.TABLE.has(StringName(what)) or not is_finite(yaw) or not is_finite(pitch):
 		return
 	var args: Variant = NetAsks.unpack(StringName(what), words, p.body)
 	if args == null:
@@ -173,11 +225,15 @@ func _ask(what: String, words: Array, yaw: float, pitch: float) -> void:
 	if not p.body.stats.dead:
 		p.body.rotation.y = wrapf(yaw, -PI, PI)
 		p.body.head.rotation.x = clampf(pitch, -Player.PITCH_LIMIT, Player.PITCH_LIMIT)
-	if what == "request_harvest" and not _may_swing(p.body, args[0]):
+	if what == "request_harvest" and not _may_swing(p.body, args[0]) or what == "request_butcher" and not _may_wait(p.body, float(AnimalDB.cfg()["butcher"]["cooldown"])):
 		return
 	var group: StringName = NetAsks.TABLE[StringName(what)][0]
+	net.asking = p
+	guessed = NetAsks.GUESSED.has(StringName(what))
 	p.body.in_words(func() -> Variant: return GameCommands.get(group).callv(what, [p.body] + args))
-	p.things_changed = true
+	p.things_wait = THINGS_GUESSED if guessed and p.things_wait <= 0.0 else p.things_wait
+	net.asking = null
+	guessed = false
 	if group == &"machines":
 		net.world.look_around(p.body.global_position)
 	elif what == "request_use_slot":
@@ -188,9 +244,13 @@ func _ask(what: String, words: Array, yaw: float, pitch: float) -> void:
 func _may_swing(body: Player, node: Node) -> bool:
 	if not node is ResourceNode or not (node as ResourceNode).is_strike():
 		return true
+	return _may_wait(body, float(body.arms.get_weapon_stats()["cooldown"]))
+
+
+func _may_wait(body: Player, cooldown: float) -> bool:
 	if body.attack_cooldown_left > EARLY:
 		return false
-	body.attack_cooldown_left += float(body.arms.get_weapon_stats()["cooldown"])
+	body.attack_cooldown_left += cooldown
 	return true
 
 

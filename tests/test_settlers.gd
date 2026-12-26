@@ -791,3 +791,25 @@ func test_blocked_bed_side_is_not_searched_every_frame() -> void:
 	assert_eq(sys.bed_step(s)["at"], at)
 	EventBus.structure_nav_changed.emit(Rect2(0, 0, 1, 1))
 	assert_true(sys._stand.is_empty(), "둘레가 바뀌면 바로 다시 찾음")
+
+
+## 함께 하기: 손님에게 알리는 모습. 자는 사람은 침대 위에 누운 자리로 간다.
+func test_settler_is_told_to_guests() -> void:
+	await _base({}, true)
+	var s := _settler("wood")
+	s.pos = Vector3(1, 0, 1)
+	for i in 120:
+		if is_instance_valid(s.body):
+			break
+		await get_tree().physics_frame
+	s.body.net_id = 9
+	var note := NetFoes.Note.new(s.body)
+	note.take(100)
+	assert_eq([note.card()["kind"], note.card()["model"]], [NetFoes.Kind.SETTLER, "lis"])
+	assert_lt(note.pose.at.distance_to(s.body.global_position), 0.05)
+	s.body.set_physics_process(false)
+	s.asleep = true
+	s.body._place_visual("lie")
+	note.take(200)
+	assert_eq(SettlerBody.ANIMS.keys()[note.pose.look], "lie")
+	assert_lt(note.pose.at.distance_to(s.body.visual.global_position), 0.05)

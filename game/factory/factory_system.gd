@@ -326,6 +326,8 @@ func _physics_process(delta: float) -> void:
 		if _door_left <= 0.0:
 			_update_doors(DOOR_SCAN_SEC)
 			_door_left = DOOR_SCAN_SEC
+	else:
+		turrets.fade_flashes(delta)
 	looks.update_lamps()
 	looks.farm_look_left -= delta
 	if looks.farm_look_left <= 0.0:

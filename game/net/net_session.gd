@@ -20,10 +20,10 @@ const LOAD_WAIT := 150.0  # 섬을 만드는 데 이보다 오래 걸리면 내�
 const PART_BYTES := 24000
 const MOST_BYTES := 48_000_000  # 풀었을 때 섬 상태의 가장 큰 크기
 const LANGS := ["ko", "en"]
-## 손님에게 보내지 않는 저장 칸: 움직이는 것들은 아직 손님 화면에 없고(v0.96), 손님 자신의 칸은 따로 넣는다
+## 손님에게 보내지 않는 저장 칸: 움직이는 것들은 NetFoes가 따로 알리고, 손님 자신의 칸은 따로 넣는다
 const NOT_SENT := ["player", "zombies", "animals", "scientists", "settlers"]
 ## 손님의 월드에서는 쉬는 것들: 무엇이 언제 어디에 나타날지는 방장이 정한다
-const HOST_ONLY := ["ZombieSpawner", "Scientists", "Animals", "RaidDirector", "Restock", "SiteEvents", "AirDrops", "Flotsam", "Endgame", "Settlers"]
+const HOST_ONLY := ["RaidDirector", "Restock", "SiteEvents", "AirDrops", "Flotsam", "Endgame", "Settlers"]
 
 var role := Role.SOLO
 var people: Dictionary = {}  ## 자리 -> NetPerson(나 포함, 0 = 방장)
@@ -34,6 +34,9 @@ var motion := NetMotion.new(self, "Motion")
 var body := NetBody.new(self, "Body")
 var talk := NetTalk.new(self, "Talk")
 var world := NetWorld.new(self, "World")
+var foes := NetFoes.new(self, "Foes")
+var fight := NetFight.new(self, "Fight")
+var asking: NetPerson = null  ## 방장: 지금 이 손님의 부탁을 하는 중(제 화면에서 먼저 본 소리와 피를 다시 보내지 않게)
 var room: Dictionary = {}  ## 연 방·들어간 방 {name, max, port, lock}
 var router: Dictionary = {}  ## 공유기 포트를 연 결과(NetLink.open_router). 하지 않았으면 {}, 하는 중이면 {state: "asking"}
 var pending_room: Dictionary = {}  ## 월드가 열리면 바로 열 방
@@ -64,7 +67,7 @@ var _lag_left := 0.0
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	beacon.name = "Beacon"
-	for part: Node in [beacon, motion, body, talk, world]:
+	for part: Node in [beacon, motion, body, talk, world, foes, fight]:
 		add_child(part)
 	var api := multiplayer as SceneMultiplayer
 	api.server_relay = false
@@ -284,8 +287,17 @@ func _forget_peer(id: int) -> void:
 
 # ---------------------------------------------------------------- 손님이 들어옴 (방장)
 
+## 문을 지난 것을 양쪽이 모두 안 뒤에 섬을 보낸다. 방장만 알 때 보내면, 문을 지났다는 소식을 잃어버려 다시 받는 동안
+## 다른 줄로 먼저 도착한 섬 조각을 손님이 버린다.
 func _on_peer_in(id: int) -> void:
-	if role != Role.HOST:
+	if role == Role.GUEST and id == 1:
+		_inside.rpc_id(1)
+
+
+@rpc("any_peer", "call_remote", "reliable", 0)
+func _inside() -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if role != Role.HOST or not _waiting.has(id):
 		return
 	var a: Dictionary = _waiting.get(id, {})
 	_waiting.erase(id)
@@ -334,7 +346,7 @@ func _give_body(p: NetPerson) -> void:
 	var host := Players.me()
 	var it := Players.add_body(host.get_parent(), "Guest%d" % p.seat, _beside(host), p.lang)
 	p.body = it
-	it.unnoticed = true
+	it.unnoticed = true  # 섬을 만드는 동안은 적이 건드리지 않는다(_arrived)
 	it.waking.spawn_position = host.waking.spawn_position
 	var state := book.state_of(p.key)
 	if not state.is_empty():
@@ -345,9 +357,12 @@ func _give_body(p: NetPerson) -> void:
 	it.objectives.active = false
 	it.post = GuestBody.new(it)
 	it.told.connect(func(text: String) -> void: to(p, body.show_text, [text]))
-	it.heard.connect(func(sound: String, db: float) -> void: to(p, body.play_sound, [sound, db]))
+	it.heard.connect(func(sound: String, db: float) -> void:
+		if asking != p or not body.guessed:
+			to(p, body.play_sound, [sound, db]))
 	it.screened.connect(body.on_screened.bind(p))
 	it.post.placed.connect(func() -> void: to(p, motion.place, [it.post.turn, it.global_position, it.rotation.y]))
+	it.post.pushed.connect(func(by: Vector3) -> void: to(p, motion.shove, [by]))
 
 
 ## who 곁의 빈 자리. 탈것이나 물 위처럼 설 곳이 없으면 일어날 곳(침대).
@@ -400,9 +415,11 @@ func _arrived() -> void:
 	if p == null or p.here:
 		return
 	p.here = true
+	p.body.unnoticed = false
 	_link.set_pace(p.peer, false)
 	to(p, motion.place, [p.body.post.turn, p.body.global_position, p.body.rotation.y])
 	p.things_changed = true
+	fight.welcome(p)
 	body.clock_left = 0.0
 	_roster_changed()
 	_announce(func() -> String: return L.josa(L.t("%s님이(가) 들어왔습니다") % p.name), p)
@@ -606,7 +623,8 @@ func unpack_island(world: Node) -> void:
 		var node := world.get_node_or_null(n)
 		if node != null:
 			node.process_mode = Node.PROCESS_MODE_DISABLED
-	(world.get_node("ZombieSpawner") as ZombieSpawner).enabled = false
+	for n: String in ["ZombieSpawner", "Animals", "Scientists"]:
+		world.get_node(n).set("enabled", false)
 	var ok := SaveSystem.apply_save_data(SaveSystem.pending_island) == OK
 	SaveSystem.pending_island = {}
 	EventBus.game_loaded.emit("", ok)
@@ -725,6 +743,9 @@ func _clean() -> void:
 	_waiting.clear()
 	_parts.clear()
 	_meta = {}
+	body.clear()
+	foes.clear()
+	fight.clear()
 	welcome = {}
 	router = {}
 	if _link != null:
@@ -785,7 +806,7 @@ func _process(delta: float) -> void:
 			return
 	if role == Role.HOST:
 		_tend(delta)
-	for part: NetPart in [body, motion, talk, world]:
+	for part: NetPart in [body, motion, talk, world, foes, fight]:
 		part.tick(delta)
 
 

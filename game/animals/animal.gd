@@ -74,6 +74,8 @@ func _ready() -> void:
 # ---------------------------------------------------------------- 세우기·내리기
 
 func activate(p_type: String, pos: Vector3, p_herd := 0, seed_value := 0, p_model := "") -> void:
+	net_id = 0
+	puppet = null
 	var fresh := type_id != p_type
 	type_id = p_type
 	cfg = AnimalDB.get_type(p_type)
@@ -129,6 +131,8 @@ func activate(p_type: String, pos: Vector3, p_herd := 0, seed_value := 0, p_mode
 func deactivate() -> void:
 	if ride != null:
 		ride.dismount()
+	net_id = 0
+	puppet = null
 	_clear_arrows()
 	nav.reset()
 	prey = null
@@ -264,6 +268,7 @@ func _hit_dir() -> Vector3:
 
 
 func _die() -> void:
+	Net.foes.fell(self)
 	if ride != null:
 		ride.dismount(true)
 	_voice("death")
@@ -274,7 +279,7 @@ func _die() -> void:
 	_hitbox.set_layers(false, true)
 	everyone.erase(self)
 	_shake_pack()
-	corpse_left = float(AnimalDB.cfg()["butcher"]["corpse_sec"])
+	corpse_left = float(AnimalDB.cfg()["butcher"]["corpse_sec"]) if puppet == null else INF  # 손님의 화면에서는 방장이 거둘 때까지
 	_hitbox.position = Vector3(0, float(cfg["hit"]["radius"]) * 1.2, 0)
 	_laid = false
 	_bite_left = -1.0
@@ -359,7 +364,7 @@ func cut(share: float) -> Dictionary:
 func nibble() -> void:
 	_rest(4.0)
 	_eating = true
-	Sfx.play("horse_snort", global_position + Vector3.UP * 1.5)
+	Net.world.sound("horse_snort", global_position + Vector3.UP * 1.5)
 
 
 func on_ridden(on: bool) -> void:
@@ -423,6 +428,9 @@ func _physics_process(delta: float) -> void:
 		figure.animate(delta, 0.0)
 		if not _laid and (_anim == null or not _anim.is_playing()):
 			_lay_hitbox()
+		return
+	if puppet != null:
+		puppet.follow(delta)
 		return
 	_state_time += delta
 	_attack_left = maxf(0.0, _attack_left - delta)
@@ -578,7 +586,7 @@ func _attack(delta: float) -> void:
 		_bite_left = float(a["at"])
 		_oneshot = ""
 		figure.start_oneshot("attack")
-		Sfx.play(str(a["sound"]), global_position + Vector3.UP * float(cfg["eye"]))
+		Net.world.sound(str(a["sound"]), global_position + Vector3.UP * float(cfg["eye"]))
 
 
 ## 무리가 한 사람을 한꺼번에 물지 않는다: attack.together마리까지만 붙고, 나머지는 둘레를 돌며 차례를 기다린다.
@@ -633,17 +641,48 @@ func _next_voice() -> float:
 func _voice(kind: String) -> void:
 	var s := str((cfg["sounds"] as Dictionary).get(kind, ""))
 	if s != "" and _dist < 90.0:
-		Sfx.play(s, global_position + Vector3.UP * float(cfg["eye"]))
+		Net.world.sound(s, global_position + Vector3.UP * float(cfg["eye"]))
 
 
 func _footsteps(delta: float, pace: float) -> void:
-	if type_id != "horse" or not is_on_floor() or pace < 0.3 or _dist > 60.0:
+	if type_id != "horse" or not (is_on_floor() or puppet != null) or pace < 0.3 or _dist > 60.0:
 		return
 	_step_dist += pace * delta
 	var stride := 0.75 if pace < 2.6 else (1.25 if pace < 6.5 else 2.4)
 	if _step_dist >= stride:
 		_step_dist = fmod(_step_dist, stride)
 		Sfx.play("hoof" if pace < 6.5 else "hoof_gallop", global_position, 0.0 if pace > 2.6 else -5.0)
+
+
+# ---------------------------------------------------------------- 손님의 화면
+
+## 방장이 손님에게 알려 줄 모습: 하는 일 3비트, 풀을 뜯는지, 안장. 비탈에 기운 정도는 따로(lean).
+func look_bits() -> int:
+	return int(state) | (8 if _eating else 0) | (16 if ride != null and ride.saddled else 0)
+
+
+func show_as(look: int, lean: int, pace: float, delta: float) -> void:
+	state = mini(look & 7, State.RIDDEN) as State
+	_eating = look & 8 != 0
+	if ride != null and ride.saddled != (look & 16 != 0):
+		ride.saddled = not ride.saddled
+		figure.refresh_model()
+	_pitch = lerpf(_pitch, (lean - 128) / 127.0 * AnimalFigure.STEEP, 1.0 - exp(-9.0 * delta))
+	figure.lean()
+	_footsteps(delta, pace)
+	figure.animate(delta, pace)
+
+
+func show_act(kind: int) -> void:
+	_oneshot = ""
+	figure.start_oneshot({FoePose.ATTACK: "attack", FoePose.HIT: "hit", FoePose.CALL: "call"}.get(kind, "hit"))
+
+
+func fall_as_told(laid: bool) -> void:
+	super(laid)
+	if laid and _anim != null:
+		_anim.advance(10.0)
+		_lay_hitbox()
 
 
 # ---------------------------------------------------------------- 저장

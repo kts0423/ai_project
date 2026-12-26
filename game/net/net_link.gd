@@ -4,7 +4,7 @@ class_name NetLink
 extends RefCounted
 
 const PORT := 28760
-const CHANNELS := 3  # 0 = 소식과 몸 상태, 1 = 움직임, 2 = 섬 상태
+const CHANNELS := 5  # 0 = 소식과 몸 상태, 1 = 사람의 움직임, 2 = 섬 상태, 3 = 적의 움직임, 4 = 적의 소식
 ## 응답이 없을 때 끊긴 것으로 보는 시간(ms): 섬을 만드는 동안은 화면이 몇 초 멈추므로 넉넉히, 함께 걷는 동안은 짧게
 const PATIENCE_LOADING := Vector2i(30000, 60000)
 const PATIENCE_PLAYING := Vector2i(8000, 14000)

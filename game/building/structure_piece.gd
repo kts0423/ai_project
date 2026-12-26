@@ -538,7 +538,7 @@ func _physics_process(delta: float) -> void:
 		set_physics_process(false)
 		return
 	_tick_left -= delta
-	if _tick_left > 0.0:
+	if _tick_left > 0.0 or Net.is_guest():
 		return
 	var def := StructureDB.piece_def(type)
 	_tick_left = float(def.get("interval", 0.5))

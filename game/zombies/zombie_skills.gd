@@ -126,7 +126,7 @@ func think(p: Node3D, dist: float, sees: bool) -> void:
 	if not lunge.is_empty() and sees and not lit and lunge_left <= 0.0 and dist <= float(lunge["range"]) and dist >= float(lunge.get("min_range", 0.0)):
 		lunge_time = float(lunge["time"])
 		lunge_left = float(lunge["cooldown"])
-		Sfx.play(str(lunge.get("sound", "zombie_attack")), zombie.global_position + Vector3.UP * CAST_HEIGHT)
+		Net.world.sound(str(lunge.get("sound", "zombie_attack")), zombie.global_position + Vector3.UP * CAST_HEIGHT)
 	if ranged.is_empty() or dist > float(ranged["range"]):
 		return
 	var aim := p.global_position + Vector3.UP * AreaHit.PLAYER_CENTER
@@ -165,7 +165,7 @@ func _begin(kind: String, target: Vector3, windup: float, tracks_player: bool) -
 	_tracks_player = tracks_player
 	zombie.figure.attack_anim = 1.0
 	zombie.figure.refresh_look()
-	Sfx.play(str((ranged if kind == "ranged" else slam).get("windup_sound", "zombie_attack")), zombie.global_position + Vector3.UP * CAST_HEIGHT)
+	Net.world.sound(str((ranged if kind == "ranged" else slam).get("windup_sound", "zombie_attack")), zombie.global_position + Vector3.UP * CAST_HEIGHT)
 
 
 ## 매 물리 프레임. 준비 중이면 true(좀비는 그 자리에 선다).
@@ -203,7 +203,7 @@ func _throw() -> void:
 		return
 	var size := zombie.visual.scale.y
 	var from := zombie.global_position + Vector3.UP * CAST_HEIGHT * size - zombie.global_transform.basis.z * 0.6
-	projectiles.launch(from, cast_target, ranged)
+	Net.fight.spit(zombie, from, projectiles.launch(from, cast_target, ranged))
 
 
 func _slam(p: Node3D) -> void:
@@ -211,9 +211,9 @@ func _slam(p: Node3D) -> void:
 	var at := zombie.global_position - zombie.global_transform.basis.z * SLAM_FORWARD
 	var center := at + Vector3.UP * SLAM_HEIGHT
 	var radius := float(slam.get("radius", 3.0))
-	Sfx.play(str(slam.get("sound", "explosion")), center)
-	Fx.burst("debris", at)
-	Fx.burst("dust", at)
+	Net.world.sound(str(slam.get("sound", "explosion")), center)
+	Net.world.burst("debris", at)
+	Net.world.burst("dust", at)
 	var cfg := zombie.cfg
 	for who: Node3D in Players.all() if p is Player else [p]:  # 사람을 노렸으면 곁의 사람도 함께 맞는다
 		if AreaHit.damage_player(who, center, radius, float(cfg["damage"]), "slam", zombie.roll(float(cfg["bleed_chance"])), zombie.roll(float(cfg.get("infect_chance", 0.0)))):
@@ -238,7 +238,7 @@ func _feel_light(delta: float) -> void:
 	_burn_left -= delta
 	if _burn_left <= 0.0:
 		_burn_left = BURN_STEP
-		Fx.burst("smoulder", zombie.global_position + Vector3.UP * 1.3)
+		Net.world.burst("smoulder", zombie.global_position + Vector3.UP * 1.3)
 		zombie.take_damage(float(light["burn_per_sec"]) * BURN_STEP)
 
 
@@ -264,9 +264,9 @@ func absorb(amount: float, source: Node3D, pierce: float) -> float:
 		armor = 0.0
 		zombie.figure.show_armor(false)
 		var at := zombie.global_position + Vector3.UP * 1.1
-		Sfx.play("armor_break", at)
-		Fx.burst("chips_metal", at)
-		Fx.burst("debris", at)
+		Net.world.sound("armor_break", at)
+		Net.world.burst("chips_metal", at)
+		Net.world.burst("debris", at)
 	return amount - blocked
 
 

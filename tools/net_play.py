@@ -174,12 +174,13 @@ def visit(host, guest):
 def walk(who_sees, who_walks, seat):
     """who_walks가 뛰는 것을 who_sees가 본다."""
     before = who_walks("state")["me"]["at"]
+    # 잃어버린 묶음이 이어지면 한 프레임에 10여 cm를 따라잡는다(지연 100ms·유실 3%에서 9~19m/s로 잼)
     who_walks.send("walk", 1.2, 3.0, True)
     seen = who_sees("watch", seat, 3.8)
     end = who_walks._answer(who_walks.n, 20)
     far = math.dist(before, end)
     check(f"{who_walks.name}이(가) 뛰는 것이 보임", far > 8 and near(seen["at"], end, 0.35), {"간 거리": round(far, 1), **seen})
-    check("끊기지 않고 부드럽게", seen["fastest"] < 14 and abs(seen["far"] - far) < 1.5, seen["fastest"])
+    check("끊기지 않고 부드럽게", seen["fastest"] < (14 if ARGS.loss == 0 else 22) and abs(seen["far"] - far) < 1.5, seen["fastest"])
 
 
 def rules(host, guest):
@@ -204,9 +205,9 @@ def rules(host, guest):
     time.sleep(1.5)
     g, h = guest("state"), host("state")
     check("방장의 규칙이 옮긴 자리를 손님이 따름", near(g["me"]["at"], person(h, 1)["body"], 0.5) and math.dist(g["me"]["at"], at) > 2, (at, g["me"]["at"]))
-    guest("ask", "combat", "request_melee", [])
+    guest("ask", "rides", "request_drive", [None])
     time.sleep(0.5)
-    check("때리기는 아직 막혀 있음", any("다음 판" in t for t in guest("state")["heard"]))
+    check("탈것은 아직 막혀 있음", any("다음 판" in t for t in guest("state")["heard"]))
     host("hurt", 1, 500.0)
     time.sleep(1.0)
     check("쓰러짐", guest("state")["me"]["dead"])
@@ -337,6 +338,202 @@ def dig(host, guest):
     host("put", 1, [base[0] + 1.5, base[1] + 0.3, base[2]])
     time.sleep(0.5)
     same(host, guest, "캐고 줍기")
+
+
+def foe(g, i):
+    return g("foes").get(str(i))
+
+
+def new_foe(host, guest, kind, kind_type, at):
+    """적 하나를 세우고 양쪽에 보일 때까지 기다린다. 번호를 돌려준다."""
+    before = set(host("foes")) | set(guest("foes"))
+    host("foe", kind, kind_type, at)
+    new = until(lambda: [i for i in guest("foes") if i not in before], bool)
+    return new[0] if new else None
+
+
+def kill(host, guest, i, tries, head=False, up=0.0):
+    """손님이 쓰러질 때까지 때린다. [때린 수, 맞힌 수]"""
+    hits = shots = 0
+    while shots < tries and not (foe(host, i) or {"dead": True})["dead"]:
+        r = guest("attack", int(i), head, up)
+        if r.get("none"):
+            break
+        shots += 1
+        hits += r.get("hits", 0) > 0
+        time.sleep(0.05 + ARGS.lag / 1000)
+    return shots, hits
+
+
+def fight(host, guest):
+    """손님이 적을 보고, 총·근접·활·폭탄으로 쓰러뜨리고, 물리고, 쓰러져 가방을 남긴다."""
+    base = host("state")["me"]["at"]
+    host("clear_foes")
+    host("awake", False)
+    host("hour", 12.0, "clear")
+    host("put", 1, [base[0] + 1.5, base[1] + 0.3, base[2]])
+    for item, k in {"pistol": 1, "pistol_ammo": 60, "bow": 1, "stone_arrow": 12, "pipe_bomb": 3, "stone_axe": 1, "bandage": 6}.items():
+        host("give", 1, item, k)
+    time.sleep(1.0)
+    z = new_foe(host, guest, "zombie", "walker", [0, 0, -7])
+    h, g = foe(host, z), foe(guest, z)
+    check("세운 좀비가 같은 자리에 보임", z and g["type"] == "walker" and near(h["at"], g["at"], 0.1), (h, g))
+    guest("act", "items", "request_equip", ["pistol"])
+    until(lambda: guest("state")["me"]["held"], lambda x: x == "pistol")
+    guest("attack", int(z), False)  # 빈 탄창이면 갈아 끼운다
+    until(lambda: guest("arms"), lambda a: not a["reloading"])
+    full = guest("arms")["mag"].get("pistol", 0)
+    shots, hits = kill(host, guest, z, 12)
+    end = until(lambda: foe(guest, z), lambda f: f is None or f["dead"])
+    check("총으로 쓰러뜨리고 양쪽에서 쓰러짐", foe(host, z)["dead"] and end["dead"] and hits == shots, (shots, hits, end))
+    time.sleep(0.8)
+    a, b = guest("arms"), host("arms_of", 1)
+    check("쓴 탄이 양쪽에 같음", a["mag"] == b["mag"] and a["bag"] == b["bag"] and full - a["mag"]["pistol"] == shots, (full, a["mag"], b["mag"], a["bag"]))
+    z = new_foe(host, guest, "zombie", "walker", [2, 0, -9])
+    guest("attack", int(z), True)
+    time.sleep(0.5)
+    check("머리를 맞히면 크게 다침", foe(host, z)["hp"] < 0.5 and foe(host, z)["dead"] == foe(guest, z)["dead"], (foe(host, z), foe(guest, z)))
+    host("clear_foes")
+    # 연달아 쏘고 갈아 끼우는 동안 셈이 어긋나지 않는다
+    z = new_foe(host, guest, "zombie", "tyrant", [0, 0, -12])
+    for i in range(25):
+        guest("attack", int(z), False)
+    time.sleep(1.5)
+    a, b = guest("arms"), host("arms_of", 1)
+    check("연달아 쏘고 갈아 끼워도 셈이 같음", a["mag"] == b["mag"] and a["bag"] == b["bag"], (a, b))
+    check("다친 정도가 양쪽에 같음", abs(foe(host, z)["hp"] - foe(guest, z)["hp"]) < 0.02 and foe(host, z)["hp"] < 1.0, (foe(host, z), foe(guest, z)))
+    host("clear_foes")
+    until(lambda: guest("foes"), lambda f: not f)
+    check("사라진 적은 손님 화면에서도 사라짐", guest("foes") == {})
+    # 활
+    guest("act", "items", "request_equip", ["bow"])
+    until(lambda: guest("state")["me"]["held"], lambda x: x == "bow")
+    z = new_foe(host, guest, "zombie", "walker", [0, 0, -7])
+    arrows = bag(guest)["stone_arrow"]
+    guest("attack", int(z), False, 0.01)
+    f = until(lambda: foe(host, z), lambda f: f["hp"] < 1.0, 3)
+    time.sleep(0.5)
+    check("화살이 맞아 다치고 하나 줄어듦", f["hp"] < 1.0 and bag(guest)["stone_arrow"] == arrows - 1 == bag_of(host, 1)["stone_arrow"], (f, foe(guest, z), arrows, bag(guest).get("stone_arrow")))
+    check("박힌 화살이 양쪽에 같음", foe(host, z)["stuck"] == foe(guest, z)["stuck"], (foe(host, z)["stuck"], foe(guest, z)["stuck"]))
+    n = len(host("pickups"))
+    guest("look_at", [base[0] + 1.5, base[1] - 0.5, base[2] + 6])
+    guest("shoot_ahead")
+    p = until(lambda: guest("pickups"), lambda l: len(l) > n, 4)
+    time.sleep(0.4)
+    check("빗나간 화살은 박히거나 부러지고 양쪽이 같음", len(guest("pickups")) == len(host("pickups")), (n, len(p)))
+    host("clear_foes")
+    # 폭탄
+    guest("act", "items", "request_equip", ["pipe_bomb"])
+    until(lambda: guest("state")["me"]["held"], lambda x: x == "pipe_bomb")
+    z = new_foe(host, guest, "zombie", "walker", [0, 0, -9])
+    was = host("state")["me"]["health"]
+    guest("attack", int(z), False, -0.2)
+    f = until(lambda: foe(host, z) or {"hp": 0}, lambda f: f["hp"] < 1.0, 6)
+    time.sleep(0.6)
+    check("던진 폭탄이 터져 좀비가 다침", f["hp"] < 1.0 and bag(guest).get("pipe_bomb") == 2 == bag_of(host, 1).get("pipe_bomb") and guest("blasts")[0] == 1, (f, bag(guest).get("pipe_bomb"), guest("blasts")))
+    check("함께 하는 사람은 다치지 않음", host("state")["me"]["health"] >= was - 1, (was, host("state")["me"]["health"]))
+    host("clear_foes")
+    # 근접: 다가오는 좀비를 때린다. 물리면 다치고, 쓰러지면 가방이 남는다
+    guest("act", "items", "request_equip", ["stone_axe"])
+    until(lambda: guest("state")["me"]["held"], lambda x: x == "stone_axe")
+    host("put", 0, [base[0], base[1] + 0.3, base[2] + 25])
+    host("awake", True)
+    z = new_foe(host, guest, "zombie", "walker", [1.5, 0, -31])
+    close = until(lambda: (guest("state")["me"]["at"], foe(guest, z)["at"]), lambda p: near(*p, 2.0), 20)
+    check("좀비가 손님을 노리고 다가옴", near(*close, 2.0), close)
+    gap = max(math.dist(foe(host, z)["at"], foe(guest, z)["at"]) for i in range(5))
+    check("다가오는 좀비의 자리가 양쪽에서 비슷함", gap < 1.5, round(gap, 2))
+    until(lambda: guest("state")["me"]["health"], lambda x: x < 99, 10)
+    check("물려서 다침", guest("state")["me"]["health"] < 99, guest("state")["me"]["health"])
+    shots, hits = kill(host, guest, z, 20)
+    check("도끼로 쓰러뜨림", foe(host, z)["dead"] and hits >= 2, (shots, hits))
+    host("drop_on_death")
+    z = new_foe(host, guest, "zombie", "walker", [1.5, 0, -29])
+    host("hurt", 1, guest("state")["me"]["health"] - 3)
+    dead = until(lambda: guest("state")["me"]["dead"], bool, 20)
+    bags = until(lambda: guest("bags"), bool)
+    check("좀비에게 쓰러지고 가방이 양쪽에 남음", dead and len(bags) == 1 and bags == host("bags"), (dead, bags))
+    host("clear_foes")
+    guest("wake")
+    time.sleep(1.0)
+    others(host, guest, base)
+    host("put", 0, base)
+    time.sleep(1.0)
+    same(host, guest, "싸우기")
+
+
+def others(host, guest, base):
+    """짐승과 과학자: 쓰러뜨리고 해체하고, 총에 맞는다."""
+    host("put", 0, base)
+    host("put", 1, [base[0] + 1.5, base[1] + 0.3, base[2]])
+    for item, k in {"pistol": 1, "pistol_ammo": 60, "stone_axe": 1}.items():
+        host("give", 1, item, k)
+    time.sleep(1.0)
+    guest("act", "items", "request_equip", ["pistol"])
+    until(lambda: guest("state")["me"]["held"], lambda x: x == "pistol")
+    host("awake", False)
+    z = new_foe(host, guest, "animal", "wolf", [1.5, 0, -7])
+    kill(host, guest, z, 20)
+    f = until(lambda: foe(guest, z), lambda f: f["dead"])
+    check("늑대를 쏘아 양쪽에서 쓰러짐", f["dead"] and foe(host, z)["dead"], (f, foe(host, z)))
+    at = foe(host, z)["at"]
+    host("put", 1, [at[0] + 1.3, at[1] + 0.3, at[2]])
+    guest("act", "items", "request_equip", ["stone_axe"])
+    until(lambda: guest("state")["me"]["held"], lambda x: x == "stone_axe")
+    time.sleep(1.5)
+    for i in range(12):
+        guest("act", "gather", "request_butcher", [{"foe": z}])
+        time.sleep(1.2)
+        if not foe(guest, z):
+            break
+    b = bag(guest)
+    check("손님이 해체해서 고기를 얻고 시체가 양쪽에서 사라짐", b.get("raw_meat", 0) > 0 and not foe(guest, z) and not foe(host, z), (b, foe(guest, z)))
+    host("clear_foes")
+    host("awake", True)
+    host("put", 1, [base[0] + 1.5, base[1] + 0.3, base[2]])
+    host("put", 0, [base[0], base[1] + 0.3, base[2] + 40])
+    time.sleep(1.0)
+    guest("act", "items", "request_equip", ["pistol"])
+    was = guest("state")["me"]["health"]
+    s = new_foe(host, guest, "scientist", ARGS.scientist, [1.5, 0, -58])
+    hurt = until(lambda: guest("state")["me"]["health"], lambda x: x < was - 1, 15)
+    check("과학자가 손님을 쏘아 맞힘", hurt < was - 1 and guest("shots_seen") > 0, (was, hurt, guest("shots_seen"), foe(host, s)))
+    host("heal", 1)
+    shots, hits = kill(host, guest, s, 40)
+    check("손님이 과학자를 쓰러뜨림", (foe(host, s) or {"dead": True})["dead"], (shots, hits, foe(host, s)))
+    host("clear_foes")
+    host("put", 0, base)
+    time.sleep(1.0)
+
+
+def raid(host, guest):
+    """두 봇이 습격 하나를 함께 막는다."""
+    base = host("state")["me"]["at"]
+    for seat in (0, 1):
+        for item, k in {"rifle": 1, "rifle_ammo": 200, "bandage": 20}.items():
+            host("give", seat, item, k)
+    host("put", 1, [base[0] + 3, base[1] + 0.3, base[2]])
+    time.sleep(1.0)
+    for g in (host, guest):
+        g("act", "items", "request_equip", ["rifle"])
+    until(lambda: guest("state")["me"]["held"], lambda x: x == "rifle")
+    t0, sent = time.time(), host("raid_state")["sent"]
+    plan = host("raid", ARGS.day)
+    time.sleep(0.5)
+    a, b = host("raid_state"), guest("raid_state")
+    check("습격이 양쪽에서 시작됨", a["active"] and b["active"] and b["of"] == a["of"], (plan, a, b))
+    guest.send("defend", 330.0)
+    h = host("defend", 330.0, limit=345)
+    g = guest._answer(guest.n, 345)
+    a = host("raid_state")
+    check("두 사람이 습격을 막아 냄", h["result"] == "survived" and not a["active"] and not g["active"], (h, g, a))
+    check("손님도 맞혀서 막음", g["hits"] > 5 and g["seen"] > 3, g)
+    print("  손님이 맞혔다는 말: 받아들임 %d, 받지 않음 %s" % (a["believed"], a["doubted"]))
+    print("  적 소식 %.1f KB/s, 나온 좀비 %d" % ((a["sent"] - sent) / 1024 / (time.time() - t0), a["made"]))
+    time.sleep(1.5)
+    x, y = guest("arms"), host("arms_of", 1)
+    check("끝난 뒤 탄과 가방이 양쪽에 같음", x["mag"] == y["mag"] and x["bag"] == y["bag"], (x, y))
+    same(host, guest, "습격 뒤")
 
 
 def slot(g, i):
@@ -621,7 +818,7 @@ def screens(host, guest):
     shot(guest, "11_ended")
 
 
-SCENES = {"door": door, "visit": visit, "rules": rules, "dig": dig, "build": build, "works": works, "cost": cost, "home": home, "again": again, "cut": cut, "screens": screens}
+SCENES = {"door": door, "visit": visit, "rules": rules, "dig": dig, "build": build, "works": works, "fight": fight, "raid": raid, "cost": cost, "home": home, "again": again, "cut": cut, "screens": screens}
 ROOM = {"name": "시험 섬", "max": 3, "password": "열려라", "port": 28760}
 VERSION = next(l.split('"')[1] for l in open(os.path.join(ROOT, "project.godot")) if l.startswith("config/version"))
 
@@ -635,6 +832,8 @@ if __name__ == "__main__":
     ap.add_argument("--shots", default="", help="화면을 찍을 폴더(DISPLAY가 있어야 함)")
     ap.add_argument("--lang", default="ko")
     ap.add_argument("--displays", default="", help="방장과 손님의 창을 띄울 곳 둘(:81,:82). home 장면에 쓴다")
+    ap.add_argument("--day", type=int, default=5, help="raid 장면에서 막을 습격의 날(5일마다 한 번)")
+    ap.add_argument("--scientist", default="guard")
     ap.add_argument("--minutes", type=float, default=15)
     ap.add_argument("only", nargs="*")
     ARGS = ap.parse_args()
@@ -655,7 +854,7 @@ if __name__ == "__main__":
         games[1]("name", "손님", "matt")
         check("섬과 방 열기", games[0]("start", "", ARGS.seed, ROOM))
         for name, scene in SCENES.items():
-            if name in ARGS.only or not ARGS.only and name not in ("screens", "home", "cost"):
+            if name in ARGS.only or not ARGS.only and name not in ("screens", "home", "raid", "cost"):
                 print(name + ": " + scene.__doc__, flush=True)
                 games = list(scene(*games) or games)
     finally:

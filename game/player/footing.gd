@@ -22,6 +22,17 @@ static func sound(p: Player) -> String:
 	return of(hit["collider"], p.water.gen_of(p), p.global_position)
 
 
+## 다른 사람의 모습(PersonView)처럼 몸이 없는 것의 발밑.
+static func under(node: Node3D) -> String:
+	var g := (node.get_tree().get_first_node_in_group("chunk_manager") as ChunkManager).gen
+	var at := node.global_position
+	if at.y < g.water_level(at.x, at.z) - 0.12:
+		return "wade"
+	var from := at + Vector3.UP * 0.3
+	var hit := node.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * (REACH + 0.3), MASK))
+	return of(hit["collider"], g, at) if not hit.is_empty() else "step"
+
+
 static func of(body: Node, g: TerrainGen, at: Vector3) -> String:
 	if body is StructurePiece:
 		return BY_TIER.get((body as StructurePiece).tier, "step")

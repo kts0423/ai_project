@@ -38,6 +38,7 @@ var desk := HudDesk.new(self)  ## 기계·보관함·거래·식구 창
 var vitals := HudVitals.new(self)  ## 오른쪽 아래 몸 상태
 var death := HudDeath.new(self)  ## 쓰러졌을 때의 화면
 var ride := HudRide.new(self)  ## 모는 동안의 글
+var talk := HudTalk.new(self)  ## 함께 하는 동안의 채팅과 위치 표시
 var _prompt: Label
 var _notify_box: VBoxContainer
 var _dot := Panel.new()  # 붉은 점 조준기의 점
@@ -261,6 +262,7 @@ func _build() -> void:
 	death.build_death(root)
 	place(captions, Vector2(0, 1), Rect2(16, -330, 260, 160))
 	root.add_child(captions)
+	root.add_child(talk)
 	root.resized.connect(_fit_screen)
 	for p: Control in [bag.inv_panel, bag.gear_panel, _craft_panel, desk.storage_panel, desk.shop_panel, desk.settler_panel, desk.mach_panel]:
 		p.z_index = 5  # 글자를 크게 하면 창이 시계·나침반 자리까지 온다
@@ -334,6 +336,8 @@ func _fit_screen() -> void:
 	place(ride.ride_label, Vector2(0.5, 1), Rect2(-half, -230, half * 2.0, 100))
 	half = minf(600.0, middle) * 0.5
 	place(ride.fish_bar, Vector2(0.5, 1), Rect2(-half, -300, half * 2.0, 60))
+	talk.custom_minimum_size.x = minf(HudTalk.WIDTH, w * 0.5 - 236.0 - 16.0)
+	place(talk, Vector2(0, 1), Rect2(16, -160, talk.custom_minimum_size.x, 146))
 	half = 440.0 if w >= 1200.0 else middle * 0.5
 	place(_help, Vector2(0.5, 1), Rect2(-half, -190, half * 2.0, 80))
 	refresh_help()
@@ -421,7 +425,9 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("quick_save"):
+	if not is_covered() and talk.take(event):
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("quick_save"):
 		SaveSystem.save_game("quicksave")
 	elif event.is_action_pressed("quick_load"):
 		SaveSystem.load_game("quicksave")
@@ -529,8 +535,13 @@ func set_crafting_open(open: bool, at_research := false) -> void:
 	update_ui_blocking()
 
 
+## 화면 가운데를 덮는 창이 열려 있는가.
+func is_covered() -> bool:
+	return inventory_open or crafting_open or machine_open or map_open
+
+
 func update_ui_blocking() -> void:
-	var blocking := inventory_open or crafting_open or machine_open or map_open
+	var blocking := is_covered() or talk.typing
 	_prompt.visible = not blocking
 	_objective_box.visible = not blocking and not _objective_text.is_empty()  # 창과 겹치지 않게
 	captions.visible = not blocking
@@ -540,7 +551,7 @@ func update_ui_blocking() -> void:
 				(c as AmountBox).close()
 	_fit_panels()
 	if DisplayServer.get_name() != "headless":
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if blocking else Input.MOUSE_MODE_CAPTURED
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if is_covered() else Input.MOUSE_MODE_CAPTURED
 	EventBus.ui_blocking_changed.emit(blocking)
 
 
@@ -792,7 +803,7 @@ func _process(delta: float) -> void:
 	var menu_open := bm != null and bm.menu_open()
 	_build_label.visible = bm != null and bm.active and not menu_open
 	# 원형 메뉴는 화면 가운데를 다 쓴다: 겹치는 안내와 빠른 칸은 비켜 준다
-	var blocked := inventory_open or crafting_open or machine_open or map_open
+	var blocked := is_covered()
 	_prompt.visible = not blocked and not menu_open and not death.death_overlay.visible
 	_objective_box.visible = not blocked and not menu_open and not death.death_overlay.visible and not _objective_text.is_empty()
 	_objective_box.offset_top = 210.0 if debug_visible else 16.0
@@ -824,7 +835,7 @@ func _process(delta: float) -> void:
 			var here := (pl as Player).global_position
 			var camps := OutpostSystem.find(get_tree())
 			var at := Vector2(here.x, here.z)
-			compass.set_marks(places.compass_marks(places.current_gen(), at) + MapScreen.event_marks(get_tree(), at) + (camps.compass_marks(at) if camps != null else []) + ([PlaceSystem._mark(at, (pl as Player).map_pin, MapScreen.PIN_GLYPH, MapScreen.PIN_COLOR)] if (pl as Player).has_map_pin() else []))
+			compass.set_marks(places.compass_marks(places.current_gen(), at) + MapScreen.event_marks(get_tree(), at) + talk.compass_marks(at) + (camps.compass_marks(at) if camps != null else []) + ([PlaceSystem._mark(at, (pl as Player).map_pin, MapScreen.PIN_GLYPH, MapScreen.PIN_COLOR)] if (pl as Player).has_map_pin() else []))
 		vitals.tint(vitals.zone_label, Color("ff7a5c") if zone != null and zone.hostile_left > 0.0 else Color("9fe08a"))
 		# 최종 목표 남은 시간·부품 수
 		var eg := get_tree().get_first_node_in_group(Endgame.GROUP) as Endgame

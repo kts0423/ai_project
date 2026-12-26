@@ -5,6 +5,8 @@ extends CommandGroup
 
 ## 상인·생존자·자판기와 거래 시작(손이 닿는 거리에서만): 거래 창을 연다.
 func request_talk(player: Node, shop: Node) -> bool:
+	if Net.body.asks(player, &"request_talk", [shop]):
+		return false
 	if not _shop_ok(player, shop):
 		return false
 	if shop is Recycler:
@@ -17,6 +19,8 @@ func request_talk(player: Node, shop: Node) -> bool:
 
 ## 교환 index를 times번까지. 한 번이라도 바꿨으면 true.
 func request_trade(player: Node, shop: Node, index: int, times := 1) -> bool:
+	if Net.body.asks(player, &"request_trade", [shop, index, times]):
+		return false
 	if not _shop_ok(player, shop):
 		return false
 	var done := 0
@@ -37,6 +41,8 @@ func request_trade(player: Node, shop: Node, index: int, times := 1) -> bool:
 
 ## 마을 생존자를 기지로 부른다.
 func request_invite(player: Node, who: Node) -> bool:
+	if Net.body.asks(player, &"request_invite", [who]):
+		return false
 	var home := SettlerSystem.find(get_tree())
 	if home == null or not who is Survivor or who.outpost or not who.visible or not _shop_ok(player, who):
 		return false
@@ -52,6 +58,8 @@ func request_invite(player: Node, who: Node) -> bool:
 
 ## 기지에 사는 생존자에게 말을 건다: 일 맡기는 창을 연다.
 func request_settler(player: Node, body: Node) -> bool:
+	if Net.body.asks(player, &"request_settler", [body]):
+		return false
 	if not body is SettlerBody or not _shop_ok(player, body):
 		return false
 	body.on_talk(player)
@@ -60,6 +68,8 @@ func request_settler(player: Node, body: Node) -> bool:
 
 
 func request_settler_job(player: Node, body: Node, job: String) -> bool:
+	if Net.body.asks(player, &"request_settler_job", [body, job]):
+		return false
 	if not body is SettlerBody or not _shop_ok(player, body) or not body.sys.set_job(body.who, job):
 		return false
 	player.tell(L.t("%s: 알았어. %s 맡을게") % [body.who.display_name(), SettlerDB.job_name(job)])
@@ -67,6 +77,8 @@ func request_settler_job(player: Node, body: Node, job: String) -> bool:
 
 
 func request_settler_leave(player: Node, body: Node) -> bool:
+	if Net.body.asks(player, &"request_settler_leave", [body]):
+		return false
 	if not body is SettlerBody or not _shop_ok(player, body):
 		return false
 	body.sys.dismiss(body.who)

@@ -202,7 +202,7 @@ func on_player_woke() -> void:
 	if not active or final_raid:
 		return
 	woke += 1
-	if woke >= GIVE_UP * maxi(1, Players.all().size()):
+	if woke >= GIVE_UP * Players.party():
 		give_up()
 
 

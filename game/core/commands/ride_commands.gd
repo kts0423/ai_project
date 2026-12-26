@@ -5,6 +5,8 @@ extends CommandGroup
 
 ## 말: 안장이 있으면 타고, 없으면 가진 안장을 얹는다.
 func request_horse(player: Node, horse: Animal) -> bool:
+	if Net.body.asks(player, &"request_horse", [horse]):
+		return false
 	if not _alive(player) or horse.ride == null or horse.is_dead() or not _in_reach(player, horse.hitbox()):
 		return false
 	if horse.ride.saddled:
@@ -24,6 +26,8 @@ func request_horse(player: Node, horse: Animal) -> bool:
 
 ## slot 칸의 먹이를 말에게 하나 준다.
 func request_feed(player: Node, horse: Animal, slot: int) -> bool:
+	if Net.body.asks(player, &"request_feed", [horse, slot]):
+		return false
 	var s: Variant = player.inventory.get_slot(slot) if _alive(player) else null
 	if s == null or horse.ride == null or horse.is_dead() or not _in_reach(player, horse.hitbox()):
 		return false
@@ -43,6 +47,8 @@ func request_feed(player: Node, horse: Animal, slot: int) -> bool:
 
 ## 버려진 차에 가진 부품을 달기 시작한다. 달 것이 하나도 없으면 무엇이 필요한지 알려 준다.
 func request_fix_wreck(player: Node, wreck: Node) -> Vehicle:
+	if Net.body.asks(player, &"request_fix_wreck", [wreck]):
+		return null
 	if not _alive(player) or not is_instance_valid(wreck) or not wreck.can_interact() or not wreck.is_fixable() or not _in_reach(player, wreck):
 		return null
 	var sys := VehicleSystem.find(get_tree())
@@ -61,6 +67,8 @@ func request_fix_wreck(player: Node, wreck: Node) -> Vehicle:
 
 ## 보닛을 열어 가진 부품·연료·철판을 넣는다. 쓴 것이 있으면 true.
 func request_service_vehicle(player: Node, car: Vehicle) -> bool:
+	if Net.body.asks(player, &"request_service_vehicle", [car]):
+		return false
 	if not _alive(player) or car.driver != null or not _in_reach(player, car):
 		return false
 	return _service(player, car)
@@ -92,11 +100,15 @@ func _service(player: Node, car: Vehicle) -> bool:
 
 
 func request_drive(player: Node, car: Vehicle) -> bool:
+	if Net.body.asks(player, &"request_drive", [car]):
+		return false
 	return _alive(player) and _in_reach(player, car) and car.board(player)
 
 
 ## 끼이거나 뒤집히거나 물에 빠진 차를 가까운 평평한 땅으로 옮긴다.
 func request_recover_vehicle(player: Node, car: Vehicle) -> bool:
+	if Net.body.asks(player, &"request_recover_vehicle", [car]):
+		return false
 	if not _alive(player) or not (car.is_stranded() or (car.driver == player and car.wedged)):
 		return false
 	if car.driver == null and not _in_reach(player, car):
@@ -110,6 +122,8 @@ func request_recover_vehicle(player: Node, car: Vehicle) -> bool:
 
 
 func request_open_trunk(player: Node, car: Vehicle) -> bool:
+	if Net.body.asks(player, &"request_open_trunk", [car]):
+		return false
 	if not _trunk_ok(player, car):
 		return false
 	player.on_screen(EventBus.trunk_opened, car)
@@ -122,6 +136,8 @@ func _trunk_ok(player: Node, car: Vehicle) -> bool:
 
 ## 가방 → 짐칸. 넣은 개수.
 func request_trunk_put(player: Node, car: Vehicle, item: String, qty := -1) -> int:
+	if Net.body.asks(player, &"request_trunk_put", [car, item, qty]):
+		return 0
 	if not _trunk_ok(player, car):
 		return 0
 	var have: int = player.inventory.count_item(item)
@@ -137,6 +153,8 @@ func request_trunk_put(player: Node, car: Vehicle, item: String, qty := -1) -> i
 
 ## 빠른 칸을 뺀 가방의 물건을 모두 짐칸에. 넣은 종류 수.
 func request_trunk_put_all(player: Node, car: Vehicle) -> int:
+	if Net.body.asks(player, &"request_trunk_put_all", [car]):
+		return 0
 	if not _trunk_ok(player, car):
 		return 0
 	var kinds := 0
@@ -153,6 +171,8 @@ func request_trunk_put_all(player: Node, car: Vehicle) -> int:
 
 ## 짐칸 → 가방. 꺼낸 개수.
 func request_trunk_take(player: Node, car: Vehicle, item: String, qty := -1) -> int:
+	if Net.body.asks(player, &"request_trunk_take", [car, item, qty]):
+		return 0
 	if not _trunk_ok(player, car):
 		return 0
 	var want: int = player.inventory.room_for(item)
@@ -169,6 +189,8 @@ func request_trunk_take(player: Node, car: Vehicle, item: String, qty := -1) -> 
 
 ## 짐칸의 짐을 차 둘레 보관함으로 한 번에 내린다: 제자리부터, 없으면 갈래를 정하지 않은 보관함. {moved, stores, left}
 func request_unload(player: Node, car: Vehicle) -> Dictionary:
+	if Net.body.asks(player, &"request_unload", [car]):
+		return {"moved": 0, "stores": 0, "left": 0}
 	var r := {"moved": 0, "stores": 0, "left": 0}
 	if not _trunk_ok(player, car):
 		return r
@@ -191,6 +213,8 @@ func _bay_ok(player: Node, bay: Node, car: Variant) -> bool:
 
 ## 정비대 곁의 차를 보관함의 재료로 손본다. 쓴 것이 있으면 true.
 func request_bay_service(player: Node, bay: Node, car: Variant) -> bool:
+	if Net.body.asks(player, &"request_bay_service", [bay, car]):
+		return false
 	if not _bay_ok(player, bay, car):
 		return false
 	var sim := _factory().sim
@@ -209,6 +233,8 @@ func _serviced(player: Node, bay: Node3D, car: Vehicle, used: Dictionary) -> voi
 
 
 func request_bay_unload(player: Node, bay: Node, car: Variant) -> Dictionary:
+	if Net.body.asks(player, &"request_bay_unload", [bay, car]):
+		return {"moved": 0, "stores": 0, "left": 0}
 	if not _bay_ok(player, bay, car):
 		return {"moved": 0, "stores": 0, "left": 0}
 	var sim := _factory().sim
@@ -264,6 +290,8 @@ func _launch_boat(player: Node, slot: int, id: String) -> Boat:
 
 ## 빈 뗏목을 거두어 가방에 넣는다.
 func request_pack_boat(player: Node, boat: Boat) -> bool:
+	if Net.body.asks(player, &"request_pack_boat", [boat]):
+		return false
 	if not _alive(player) or not is_instance_valid(boat) or boat.driver != null or not boat.is_row() or boat.cargo_count() > 0 or boat.hp < boat.max_hp() or not _in_reach(player, boat):
 		return false
 	if player.inventory.add_item(boat.def["kit"], 1) > 0:

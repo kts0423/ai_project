@@ -12,6 +12,8 @@ const DROP_SPEED := 3.2
 ## 인벤토리 칸의 아이템 사용: 소비 아이템이면 먹고, 입는 것이면 입고, 무기·도구면 장착/해제.
 ## 결과: "used", "worn", "equipped", "unequipped", "" (실패)
 func request_use_slot(player: Node, slot: int) -> String:
+	if Net.body.asks(player, &"request_use_slot", [slot]):
+		return ""
 	if not _alive(player):
 		return ""
 	var s: Variant = player.inventory.get_slot(slot)
@@ -125,6 +127,8 @@ func _learn_blueprint(player: Node, slot: int, id: String) -> bool:
 
 ## 인벤토리 칸의 옷·방어구를 입는다. 그 부위에 입고 있던 것은 그 칸으로 돌아온다.
 func request_wear(player: Node, slot: int) -> bool:
+	if Net.body.asks(player, &"request_wear", [slot]):
+		return false
 	var s: Variant = player.inventory.get_slot(slot) if _alive(player) else null
 	if s == null or WornGear.slot_of(s["id"]).is_empty():
 		return false
@@ -149,6 +153,8 @@ func request_wear(player: Node, slot: int) -> bool:
 
 ## 입은 것을 벗어 인벤토리에 넣는다. 자리가 없으면 벗지 못한다.
 func request_take_off(player: Node, gear_slot: String) -> bool:
+	if Net.body.asks(player, &"request_take_off", [gear_slot]):
+		return false
 	if not _alive(player) or player.gear.worn_id(gear_slot).is_empty():
 		return false
 	var id: String = player.gear.worn_id(gear_slot)
@@ -167,11 +173,15 @@ func request_take_off(player: Node, gear_slot: String) -> bool:
 
 ## 인벤토리 칸 옮기기(빠른 칸 정리). 같은 물건이면 합치고 다르면 맞바꾼다.
 func request_move_slot(player: Node, from: int, to: int) -> bool:
+	if Net.body.asks(player, &"request_move_slot", [from, to]):
+		return false
 	return _alive(player) and player.inventory.move_slot(from, to)
 
 
 ## 묶음에서 qty개를 떼어 다른 칸에 놓는다(to = -1이면 빈칸). 놓은 칸 번호, 못 했으면 -1.
 func request_split_slot(player: Node, from: int, qty: int, to := -1) -> int:
+	if Net.body.asks(player, &"request_split_slot", [from, qty, to]):
+		return -1
 	if not _alive(player):
 		return -1
 	var at: int = player.inventory.split_slot(from, qty, to)
@@ -183,6 +193,8 @@ func request_split_slot(player: Node, from: int, qty: int, to := -1) -> int:
 ## 수리 도구: 손에 든 무기·도구의 내구도를 최대치의 ratio만큼 되살린다. 든 것이 멀쩡하면 입은 것 가운데 가장 닳은 것을 고친다.
 ## 쓰고 있는 방독면의 필터를 가방의 새것으로 간다. auto = 필터가 다 돼 저절로 가는 것(갈 것이 없어도 조용히 실패).
 func request_change_filter(player: Node, auto := false) -> bool:
+	if Net.body.asks(player, &"request_change_filter", [auto]):
+		return false
 	if not _alive(player):
 		return false
 	var worn: String = player.gear.worn_id("face")
@@ -259,6 +271,8 @@ func can_equip(item_id: String) -> bool:
 
 
 func request_equip(player: Node, item_id: String) -> String:
+	if Net.body.asks(player, &"request_equip", [item_id]):
+		return ""
 	if not _alive(player):
 		return ""
 	if item_id.is_empty() or player.equipped_id == item_id:
@@ -276,6 +290,8 @@ func request_equip(player: Node, item_id: String) -> String:
 
 ## slot 칸의 물건을 qty개(-1 = 전부) 앞으로 던져 버린다. 버린 물건.
 func request_drop(player: Node, slot: int, qty := -1) -> Pickup:
+	if Net.body.asks(player, &"request_drop", [slot, qty]):
+		return null
 	if not _alive(player):
 		return null
 	var inv: Inventory = player.inventory
@@ -300,5 +316,7 @@ func request_drop(player: Node, slot: int, qty := -1) -> Pickup:
 
 ## 가방 정리: 빠른 칸은 두고 나머지를 합쳐 갈래 순서로 늘어놓는다.
 func request_sort_bag(player: Node) -> void:
+	if Net.body.asks(player, &"request_sort_bag", []):
+		return
 	if _alive(player):
 		player.inventory.sort_bag(Inventory.HOTBAR_SLOTS)

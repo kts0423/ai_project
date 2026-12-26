@@ -5,6 +5,8 @@ extends CommandGroup
 
 ## 감시탑·등대의 쌍안경으로 둘러본다. 새로 드러난 볼거리 수(-1 = 못 함).
 func request_lookout(player: Node, node: Node) -> int:
+	if Net.body.asks(player, &"request_lookout", [node]):
+		return 0
 	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
 	var places := PlaceSystem.find(get_tree())
 	if not _alive(player) or not is_instance_valid(node) or not node is Lookout or not _in_reach(player, node) or cm == null or places == null:
@@ -23,6 +25,8 @@ func request_lookout(player: Node, node: Node) -> int:
 
 ## 큰 시설의 비상 발전기: 처음엔 수리 도구 하나로 고치고 시동을 건다. 고쳐 둔 것은 바로 다시 건다.
 func request_start_generator(player: Node, gen: Node) -> bool:
+	if Net.body.asks(player, &"request_start_generator", [gen]):
+		return false
 	if not _alive(player) or not is_instance_valid(gen) or not gen is FacilityGenerator or not _in_reach(player, gen):
 		return false
 	var sys := FacilitySystem.find(get_tree())
@@ -41,6 +45,8 @@ func request_start_generator(player: Node, gen: Node) -> bool:
 
 ## 발전소 조작 장치: 투입구는 필요한 물건을 넣고, 밸브는 열고, 조작대는 준비가 끝났으면 시동을 건다.
 func request_use_device(player: Node, dev: Node) -> bool:
+	if Net.body.asks(player, &"request_use_device", [dev]):
+		return false
 	if not _alive(player) or not is_instance_valid(dev) or not dev is FacilityDevice or not _in_reach(player, dev):
 		return false
 	var sys := FacilitySystem.find(get_tree())
@@ -72,6 +78,8 @@ func request_use_device(player: Node, dev: Node) -> bool:
 
 ## 보안 창고 문: 등급에 맞는 카드 한 장을 쓰고 연다. 안쪽에서는 카드 없이 열린다.
 func request_open_vault(player: Node, door: Node) -> bool:
+	if Net.body.asks(player, &"request_open_vault", [door]):
+		return false
 	if not _alive(player) or not is_instance_valid(door) or not door is SecureDoor or not door.can_interact() or not _in_reach(player, door):
 		return false
 	var at: Vector3 = door.global_position + Vector3.UP * 1.4
@@ -91,6 +99,8 @@ func request_open_vault(player: Node, door: Node) -> bool:
 
 ## 시설 사건·화물선·대형 시추대의 잠긴 상자: 잠금을 풀기 시작한다. 경보가 울린다.
 func request_unlock_crate(player: Node, crate: Node) -> bool:
+	if Net.body.asks(player, &"request_unlock_crate", [crate]):
+		return false
 	if not _alive(player) or not is_instance_valid(crate) or not crate is LockedCrate or not crate.is_locked() or not _in_reach(player, crate):
 		return false
 	if crate.keeper != null:
@@ -101,6 +111,8 @@ func request_unlock_crate(player: Node, crate: Node) -> bool:
 
 ## 승강장 호출기: 열차를 부른다. 열차에 실린 숯이 모자라면 그만큼 넣는다.
 func request_call_train(player: Node, box: Node) -> bool:
+	if Net.body.asks(player, &"request_call_train", [box]):
+		return false
 	if not _alive(player) or not is_instance_valid(box) or not box is MetroCall or not _in_reach(player, box):
 		return false
 	var sys := MetroSystem.find(get_tree())
@@ -118,6 +130,8 @@ func request_call_train(player: Node, box: Node) -> bool:
 
 ## 열차: 조작대를 잡거나, 화구에 숯을 넣거나, 선로에서 올라탄다.
 func request_use_train(player: Node, part: Node) -> bool:
+	if Net.body.asks(player, &"request_use_train", [part]):
+		return false
 	if not _alive(player) or not is_instance_valid(part) or not part is MetroTrainPart or not part.can_interact() or not _in_reach(player, part):
 		return false
 	var sys := MetroSystem.find(get_tree())

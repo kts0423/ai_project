@@ -132,7 +132,13 @@ func tick(delta: float, sprinting: bool, ambient_c: float = 20.0, wet: float = 0
 	_upset_rest = maxf(0.0, _upset_rest - delta)
 	if not sprinting:  # 다친 다리로 뛰는 동안에는 낫지 않는다
 		_knit(delta)
+	tick_stamina(delta, sprinting)
+	_health_step(delta)
+	changed.emit()
 
+
+## 스태미나만. 남의 방에 온 사람은 이것만 스스로 셈한다(달리기·점프가 늦지 않게).
+func tick_stamina(delta: float, sprinting: bool) -> void:
 	if sprinting:
 		stamina = maxf(0.0, stamina - _c("stamina", "sprint_cost_per_sec") * delta)
 		_stamina_regen_wait = _c("stamina", "regen_delay_sec")
@@ -157,8 +163,6 @@ func tick(delta: float, sprinting: bool, ambient_c: float = 20.0, wet: float = 0
 		elif is_tired():
 			regen *= _c("fatigue", "tired_stamina_regen_multiplier")
 		stamina = minf(max_of("stamina"), stamina + regen * delta)
-	_health_step(delta)
-	changed.emit()
 
 
 func _digest(delta: float) -> void:

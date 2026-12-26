@@ -35,7 +35,9 @@ func _ready() -> void:
 		SaveSystem.pending_new_game = false
 		SaveSystem.begin_run()
 		start_new_game()
-	if not SaveSystem.pending_load_slot.is_empty():
+	if not SaveSystem.pending_island.is_empty():
+		Net.unpack_island.call_deferred(self)
+	elif not SaveSystem.pending_load_slot.is_empty():
 		var slot := SaveSystem.pending_load_slot
 		SaveSystem.pending_load_slot = ""
 		SaveSystem.load_game.call_deferred(slot)
@@ -49,10 +51,14 @@ func _apply_settings() -> void:
 		sun.shadow_enabled = bool(Settings.get_value("shadows"))
 
 
+func _exit_tree() -> void:
+	Net.world_gone()
+
+
 ## 자동 저장: 실제 시간 AUTOSAVE_SEC마다, 살아 있고 창이 열려 있지 않을 때.
 func _process(delta: float) -> void:
 	SaveSystem.play_sec += delta
-	if autosave_sec <= 0.0 or player.stats.dead:
+	if autosave_sec <= 0.0 or player.stats.dead or Net.is_guest():
 		return
 	_autosave_left -= delta
 	if _autosave_left <= 0.0:

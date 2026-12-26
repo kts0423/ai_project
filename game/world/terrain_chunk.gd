@@ -231,7 +231,6 @@ func start_nav_bake() -> void:
 	var nm: NavigationMesh = _pending_bake[0]
 	var src: NavigationMeshSourceGeometryData3D = _pending_bake[1]
 	_pending_bake = []
-	baking_meshes.append(nm)
 	NavigationServer3D.bake_from_source_geometry_data_async(nm, src, _on_nav_baked.bind(nm))
 
 
@@ -748,12 +747,7 @@ static func _flat_material(c: Color) -> StandardMaterial3D:
 	return _mat_cache[key]
 
 
-## 굽는 중인 길찾기 메시(종료 때 끝날 때까지 기다리기 위해 전역으로 추적)
-static var baking_meshes: Array[NavigationMesh] = []
-
-
 func _on_nav_baked(nm: NavigationMesh) -> void:
-	baking_meshes.erase(nm)
 	# 내려서 트리에서 빠진 청크(지우기 대기 중)는 마무리하지 않는다
 	if not is_instance_valid(self) or is_queued_for_deletion() or not is_inside_tree():
 		return
@@ -785,12 +779,10 @@ func rebake_nav(structures: Array) -> void:
 	nav_rebaking = true
 	var nm: NavigationMesh = _nav_cfg.duplicate()
 	var src := nav_source(_nav_data, nm, float(get_meta("chunk_size", 64.0)), structures)
-	baking_meshes.append(nm)
 	NavigationServer3D.bake_from_source_geometry_data_async(nm, src, _on_nav_rebaked.bind(nm))
 
 
 func _on_nav_rebaked(nm: NavigationMesh) -> void:
-	baking_meshes.erase(nm)
 	# 내려서 트리에서 빠진 청크(지우기 대기 중)는 마무리하지 않는다
 	if not is_instance_valid(self) or is_queued_for_deletion() or not is_inside_tree():
 		return
@@ -821,21 +813,6 @@ func is_nav_on_map() -> bool:
 	var rp := NavigationServer3D.region_get_closest_point(nav_region.get_rid(), probe)
 	var mp := NavigationServer3D.map_get_closest_point(get_world_3d().navigation_map, rp)
 	return mp.distance_to(rp) < 0.05
-
-
-## 끝나지 않은 굽기를 기다린다(종료·테스트 정리용). 기다린 시간(ms)을 돌려준다.
-static func wait_all_bakes(timeout_ms := 5000) -> int:
-	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < timeout_ms:
-		var busy := false
-		for nm in baking_meshes:
-			if NavigationServer3D.is_baking_navigation_mesh(nm):
-				busy = true
-				break
-		if not busy:
-			break
-		OS.delay_msec(2)
-	return Time.get_ticks_msec() - t0
 
 
 ## 건축 장애물을 실제 상자보다 넓히는 폭(m). 좀비 몸 반지름(0.35)보다 조금 크게(길이 모서리를 스치면 걸려서 부수기 시작함).

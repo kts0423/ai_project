@@ -286,10 +286,10 @@ func _show_flare() -> void:
 ## 버티는 동안 쓰러졌다 일어났다. LOSE_AFTER번이면 신호를 잃고 무리가 흩어진다: 되풀이해 쓰러지기만 하는 판이 되지 않게,
 ## 기지를 다시 갖춘 뒤 처음부터 요청하게 한다. 부서진 무전기에서는 부품을 건진다.
 func _on_player_woke(who: Player) -> void:
-	if not called or rescued:
+	if not called or rescued or who.unnoticed:
 		return
 	woke += 1
-	if woke < LOSE_AFTER * maxi(1, Players.all().size()):
+	if woke < LOSE_AFTER * Players.party():
 		return
 	called = false
 	again_sec = maxf(wait_sec() * 0.25, (next_wait() + left) * 0.5)

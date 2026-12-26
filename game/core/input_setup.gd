@@ -36,6 +36,8 @@ const DEFAULT_KEYS := {
 	"hotbar_6": [KEY_6],
 	"build_category": [KEY_T],
 	"debug_raid": [KEY_F7],
+	"chat": [KEY_ENTER, KEY_KP_ENTER],
+	"mark_spot": [KEY_Z],
 }
 
 const DEFAULT_MOUSE := {
@@ -94,6 +96,7 @@ const REBINDABLE := [
 	["toggle_map", "지도"], ["toggle_light", "손전등 켜기·끄기"],
 	["build_category", "설계도: 건축·살림·기계 목록"], ["rotate_piece", "건축: 회전"], ["upgrade_piece", "망치: 강화"],
 	["repair_piece", "망치: 수리"], ["demolish_piece", "망치: 철거"], ["quick_save", "빠른 저장"], ["quick_load", "빠른 불러오기"],
+	["chat", "함께 하기: 채팅"], ["mark_spot", "함께 하기: 위치 표시"],
 ]
 
 ## 키 대신 고를 수 있는 마우스 단추: 저장하는 수(음수) -> 이름. 왼쪽·오른쪽 클릭은 공격·겨누기로 고정.

@@ -227,6 +227,7 @@ func shutdown() -> void:
 
 ## 소리를 정리하고 잠시(실제 시간 0.2초) 기다린 뒤 게임을 끝낸다.
 func quit_game(code := 0) -> void:
+	Net.leave()
 	shutdown()
 	var until := Time.get_ticks_msec() + 200
 	while Time.get_ticks_msec() < until:

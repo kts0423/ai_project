@@ -110,7 +110,6 @@ func test_chunk_draws_models_and_hides_harvested() -> void:
 	assert_almost(shape.radius, 0.4 * tree.size_scale, 0.001, "충돌 반지름이 크기 배율을 따름")
 	tree.take_yield(tree.remaining)
 	assert_lt(chunk.part_transform(tree, entries[0]).basis.get_scale().y, 0.001, "다 베면 숨김")
-	TerrainChunk.wait_all_bakes()
 
 
 func test_held_axe_model_and_fallback_bar() -> void:

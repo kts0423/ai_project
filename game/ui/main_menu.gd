@@ -10,6 +10,7 @@ var settings: SettingsPanel
 var saves: SavesPanel
 var credits: CreditsPanel
 var new_game: NewGamePanel
+var together: TogetherPanel
 var _menu: VBoxContainer
 var _side: Control  # 제목과 메뉴 줄
 var _continue_info: Label
@@ -49,11 +50,15 @@ func _ready() -> void:
 	new_game = NewGamePanel.new()
 	new_game.visible = false
 	new_game.started.connect(start_new_game)
-	for p: Control in [settings, saves, credits, new_game]:
+	together = TogetherPanel.new()
+	together.host_requested.connect(_host)
+	for p: Control in _panels():
 		p.connect("closed", show_menu)
 		center.add_child(p)
 	Settings.language_changed.connect(_on_language_changed)
 	show_menu()
+	if not Net.ended.is_empty():
+		_tell_ended.call_deferred()
 
 
 func _build_menu() -> void:
@@ -90,6 +95,7 @@ func _build_menu() -> void:
 	_menu.add_child(pad)
 	_button("새 게임", _on_new_game)
 	_load_button = _button("불러오기", open_saves)
+	_button("함께 하기", _on_together)
 	_button("설정", _on_settings)
 	_button("제작 정보", _on_credits)
 	_button("종료", func() -> void: Sfx.quit_game())
@@ -114,8 +120,12 @@ func _button(msgid: String, cb: Callable) -> Button:
 	return b
 
 
+func _panels() -> Array[Control]:
+	return [settings, saves, credits, new_game, together]
+
+
 func show_menu() -> void:
-	for p: Control in [settings, saves, credits, new_game]:
+	for p: Control in _panels():
 		p.visible = false
 	_side.visible = true
 	_refresh_continue_text()
@@ -134,7 +144,7 @@ func _refresh_continue_text() -> void:
 
 ## 설정에서 언어를 바꾸면 메뉴 글자를 다시 쓴다(설정 화면은 스스로 다시 씀).
 func _on_language_changed() -> void:
-	for p: Control in [_side, new_game, saves, credits]:
+	for p: Control in [_side, new_game, saves, credits, together]:
 		L.retranslate(p)
 	_refresh_continue_text()
 
@@ -165,6 +175,30 @@ func start_new_game(island_seed: int) -> void:
 	SaveSystem.pending_seed = island_seed
 	SaveSystem.pending_drop_on_death = new_game.drop_on_death()
 	LoadingScreen.enter_world(get_tree())
+
+
+func _on_together() -> void:
+	_open(together)
+	together.open()
+
+
+## 저장한 섬(또는 새 섬)을 열고 바로 방을 만든다.
+func _host(slot: String, room: Dictionary) -> void:
+	Net.pending_room = room
+	if slot.is_empty():
+		start_new_game(-1)
+	else:
+		_load(slot)
+
+
+## 함께 하던 방이 끝나서 여기로 왔으면 까닭을 알린다.
+func _tell_ended() -> void:
+	var why := Net.ended
+	Net.ended = ""
+	var again := [["다시 들어가기", func() -> void:
+		_open(together)
+		together.open_again(Net.last_visit), "PrimaryButton"]] if why != "kicked" else []
+	ConfirmBox.ask(self, "방에서 나왔습니다", RoomDoor.reason_text(why), again, "닫기")
 
 
 func open_saves() -> void:

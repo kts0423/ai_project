@@ -4,6 +4,8 @@ extends CommandGroup
 
 
 func request_open_machine(player: Node, piece: Node) -> bool:
+	if Net.body.asks(player, &"request_open_machine", [piece]):
+		return false
 	if _machine_ok(player, piece) == null:
 		return false
 	player.on_screen(EventBus.machine_opened, piece)
@@ -12,6 +14,8 @@ func request_open_machine(player: Node, piece: Node) -> bool:
 
 ## 플레이어 → 기계. 넣은 개수.
 func request_machine_insert(player: Node, piece: Node, item: String, qty := -1) -> int:
+	if Net.body.asks(player, &"request_machine_insert", [piece, item, qty]):
+		return 0
 	var m := _machine_ok(player, piece)
 	if m == null:
 		return 0
@@ -31,6 +35,8 @@ func request_machine_insert(player: Node, piece: Node, item: String, qty := -1) 
 
 ## 빠른 칸을 뺀 가방의 물건을 보관함에 모두 넣는다(빠른 칸에도 있는 종류는 남김). 넣은 종류 수.
 func request_machine_insert_all(player: Node, piece: Node) -> int:
+	if Net.body.asks(player, &"request_machine_insert_all", [piece]):
+		return 0
 	var m := _machine_ok(player, piece)
 	if m == null:
 		return 0
@@ -54,6 +60,8 @@ func _stores_around(player: Node, piece: Node) -> Array[FactorySim.Machine]:
 
 ## 가방의 물건을 둘레 보관함의 제자리로 나눠 넣는다(빠른 칸 물건은 남김). StorageNet.put_away의 결과.
 func request_put_away(player: Node, piece: Node) -> Dictionary:
+	if Net.body.asks(player, &"request_put_away", [piece]):
+		return {"kinds": 0, "stores": 0, "left": 0}
 	var stores := _stores_around(player, piece)
 	var r := StorageNet.put_away(_factory().sim, stores, player.inventory) if not stores.is_empty() else {"kinds": 0, "stores": 0, "left": 0}
 	if stores.is_empty():
@@ -69,6 +77,8 @@ func request_put_away(player: Node, piece: Node) -> Dictionary:
 
 ## 둘레 보관함끼리 물건을 제자리로 옮긴다. 옮긴 개수.
 func request_tidy(player: Node, piece: Node) -> int:
+	if Net.body.asks(player, &"request_tidy", [piece]):
+		return 0
 	var stores := _stores_around(player, piece)
 	if stores.is_empty():
 		return 0
@@ -79,6 +89,8 @@ func request_tidy(player: Node, piece: Node) -> int:
 
 ## 보관함이 맡을 갈래를 켜고 끈다(정리할 때만 쓰고, 손이나 컨베이어로 넣는 것은 막지 않는다).
 func request_store_group(player: Node, piece: Node, group: String) -> bool:
+	if Net.body.asks(player, &"request_store_group", [piece, group]):
+		return false
 	var m := _machine_ok(player, piece)
 	if not StorageNet.is_store(m) or not ItemGroups.IDS.has(group):
 		return false
@@ -90,6 +102,8 @@ func request_store_group(player: Node, piece: Node, group: String) -> bool:
 
 ## 둘레 보관함 어디에 있든 꺼낸다(모아 보기). piece는 손이 닿는 보관함. 꺼낸 개수.
 func request_take_around(player: Node, piece: Node, item: String, qty := -1) -> int:
+	if Net.body.asks(player, &"request_take_around", [piece, item, qty]):
+		return 0
 	var sim := _factory().sim if _factory() != null else null
 	var got := 0
 	for m in _stores_around(player, piece):
@@ -108,6 +122,8 @@ func request_take_around(player: Node, piece: Node, item: String, qty := -1) -> 
 
 ## 기계 → 플레이어. 꺼낸 개수(인벤토리가 차면 나머지는 기계에 남음).
 func request_machine_take(player: Node, piece: Node, item: String, qty := -1) -> int:
+	if Net.body.asks(player, &"request_machine_take", [piece, item, qty]):
+		return 0
 	var m := _machine_ok(player, piece)
 	if m == null:
 		return 0
@@ -130,6 +146,8 @@ func request_machine_take(player: Node, piece: Node, item: String, qty := -1) ->
 
 
 func request_machine_recipe(player: Node, piece: Node, recipe_id: String) -> bool:
+	if Net.body.asks(player, &"request_machine_recipe", [piece, recipe_id]):
+		return false
 	var m := _machine_ok(player, piece)
 	if m == null:
 		return false
@@ -155,24 +173,32 @@ func _link_from(player: Node, piece: Node, link_id: int) -> FactorySim.Link:
 
 ## 자원 분류기에서 나가는 컨베이어에 아이템을 맡기거나 뺀다("" = 모두 빼고 나머지를 보냄).
 func request_sorter_pick(player: Node, piece: Node, link_id: int, item: String, on := true) -> bool:
+	if Net.body.asks(player, &"request_sorter_pick", [piece, link_id, item, on]):
+		return false
 	var l := _link_from(player, piece, link_id)
 	return l != null and _factory().sim.set_pick(l, item, on)
 
 
 ## 맡긴 아이템을 most개까지만 채우고 least개로 줄면 다시 채운다(most 0 = 제한 없음).
 func request_sorter_limit(player: Node, piece: Node, link_id: int, item: String, least: int, most: int) -> bool:
+	if Net.body.asks(player, &"request_sorter_limit", [piece, link_id, item, least, most]):
+		return false
 	var l := _link_from(player, piece, link_id)
 	return l != null and _factory().sim.set_limit(l, item, least, most)
 
 
 ## 스위치·타이머·배터리 계기에 같은 전력망의 기계를 맡기거나 뺀다.
 func request_control_targets(player: Node, piece: Node, ids: Array, on: bool) -> bool:
+	if Net.body.asks(player, &"request_control_targets", [piece, ids, on]):
+		return false
 	var m := _machine_ok(player, piece)
 	return m != null and PowerControl.set_targets(_factory().sim, m, ids, on)
 
 
 ## 타이머의 시각, 배터리 계기의 양을 정한다(turns_on이면 켜는 쪽).
 func request_control_mark(player: Node, piece: Node, turns_on: bool, value: int) -> bool:
+	if Net.body.asks(player, &"request_control_mark", [piece, turns_on, value]):
+		return false
 	var m := _machine_ok(player, piece)
 	if m == null or not PowerControl.set_mark(m, turns_on, value):
 		return false
@@ -182,12 +208,16 @@ func request_control_mark(player: Node, piece: Node, turns_on: bool, value: int)
 
 ## 전력 분배기로 기계가 전기를 받는 순위(1~3)를 정한다.
 func request_power_rank(player: Node, piece: Node, ids: Array, rank: int) -> bool:
+	if Net.body.asks(player, &"request_power_rank", [piece, ids, rank]):
+		return false
 	var m := _machine_ok(player, piece)
 	return m != null and PowerControl.set_rank(_factory().sim, m, ids, rank)
 
 
 ## 전력 분배기의 순위 하나를 통째로 끄거나 다시 켠다.
 func request_power_row(player: Node, piece: Node, row: int) -> bool:
+	if Net.body.asks(player, &"request_power_row", [piece, row]):
+		return false
 	var m := _machine_ok(player, piece)
 	if m == null or not m.def.has("splitter") or row < 1 or row > PowerControl.RANKS:
 		return false
@@ -200,6 +230,8 @@ func request_power_row(player: Node, piece: Node, row: int) -> bool:
 
 
 func request_machine_toggle(player: Node, piece: Node) -> bool:
+	if Net.body.asks(player, &"request_machine_toggle", [piece]):
+		return false
 	var m := _machine_ok(player, piece)
 	if m == null:
 		return false
@@ -213,6 +245,8 @@ func request_machine_toggle(player: Node, piece: Node) -> bool:
 
 ## 무전기로 구조 요청(최종 목표). 결과 {ok, reason}
 func request_call_rescue(player: Node, piece: Node) -> Dictionary:
+	if Net.body.asks(player, &"request_call_rescue", [piece]):
+		return {"ok": false, "reason": ""}
 	var m := _machine_ok(player, piece)
 	if m == null or not bool(m.def.get("radio", false)):
 		return {"ok": false, "reason": L.t("무전기를 바라보세요")}
@@ -227,6 +261,8 @@ func request_call_rescue(player: Node, piece: Node) -> Dictionary:
 
 ## 컨베이어 설치: from 기계에서 to 기계로. 결과 {ok, reason, link_id}
 func request_link(player: Node, from: Node, to: Node) -> Dictionary:
+	if Net.body.asks(player, &"request_link", [from, to]):
+		return {"ok": false, "reason": "", "link_id": 0}
 	var out := {"ok": false, "reason": "", "link_id": 0}
 	var fs := _factory()
 	if not _alive(player) or fs == null:
@@ -266,6 +302,8 @@ func request_link(player: Node, from: Node, to: Node) -> Dictionary:
 
 ## 컨베이어 철거: 재료 절반과 위에 있던 물건을 돌려받는다.
 func request_unlink(player: Node, link_id: int) -> bool:
+	if Net.body.asks(player, &"request_unlink", [link_id]):
+		return false
 	var fs := _factory()
 	if not _alive(player) or fs == null:
 		return false

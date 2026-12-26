@@ -22,6 +22,8 @@ func set_home_bed(player: Node, piece: StructurePiece) -> void:
 ## 허기·갈증은 천천히 줄고 감염은 그대로 진행한다. 습격 시각이 되거나 몸이 나빠지면 깬다.
 ## 결과: slept(잤는지), hours(잔 게임 시간), reason(rested·max·raid·hurt·died 또는 못 잔 이유).
 func request_sleep(player: Node, piece: Node) -> Dictionary:
+	if Net.body.asks(player, &"request_sleep", [piece]):
+		return {"slept": false, "hours": 0.0, "reason": ""}
 	var res := {"slept": false, "hours": 0.0, "reason": ""}
 	if _machine_ok(player, piece) == null or not bool(MachineDB.get_def(piece.type).get("bed", false)):
 		return res

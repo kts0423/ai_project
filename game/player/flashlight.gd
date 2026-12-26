@@ -57,7 +57,7 @@ func toggle() -> bool:
 
 func switch(lit: bool) -> void:
 	on = lit
-	visible = lit
+	visible = lit and player.is_local  # 다른 사람의 빛은 그 사람의 모습(PersonView)이 비춘다
 	_aim = Basis.from_euler(player.camera.global_rotation) if lit and player.is_inside_tree() else _aim
 
 

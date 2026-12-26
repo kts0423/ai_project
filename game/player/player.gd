@@ -51,6 +51,13 @@ var stick_speed := BASE_STICK_SPEED
 var is_local := true
 ## 다른 화면의 사람이 읽는 언어("" = 이 컴퓨터와 같음). 이 몸을 계산하는 동안 만드는 글은 이 언어로 쓴다.
 var lang := ""
+## 이 화면의 사람이 남의 방에 와 있음: 이동과 시점만 스스로 하고, 몸 상태와 가방은 방장이 알려 준 것을 보여 준다(NetSession).
+var mirror := false
+## 다른 컴퓨터가 움직이는 몸이면 그 움직임을 받는 쪽(방장의 월드에만 있음).
+var post: GuestBody = null
+## 세상이 아직 알아채지 못하는 사람: 좀비·짐승·과학자가 노리지 않고 다치지 않는다(떨어짐·허기·추위는 그대로).
+var unnoticed := false
+var acts := 0  ## 휘두르거나 쏜 횟수(다른 화면에 그 동작을 보이려고 셈)
 var move_input := Vector2.ZERO
 var sprint_input := false
 var crouch_input := false
@@ -253,6 +260,9 @@ func _physics_process(delta: float) -> void:
 
 
 func _live(delta: float) -> void:
+	if post != null:
+		post.live(delta)
+		return
 	senses.update_ground(delta)
 	var input_dir := move_input
 	var sprint_wanted := sprint_input
@@ -360,9 +370,12 @@ func _live(delta: float) -> void:
 	sight.update_view_bob(delta)
 
 	var moving := Vector2(velocity.x, velocity.z).length() > 0.5
-	var wet := senses.wetness()
-	senses.update_comfort(delta)
-	stats.tick(delta, is_sprinting and moving, senses.felt_temperature(wet), wet)
+	if mirror:
+		stats.tick_stamina(delta, is_sprinting and moving)
+	else:
+		var wet := senses.wetness()
+		senses.update_comfort(delta)
+		stats.tick(delta, is_sprinting and moving, senses.felt_temperature(wet), wet)
 
 	if global_position.y < FALL_RESPAWN_Y:
 		waking.respawn()
@@ -397,6 +410,8 @@ func _land(speed: float) -> void:
 	if speed < 2.0:
 		return
 	sight.land_dip = minf(LAND_DIP_MAX, speed * 0.018)
+	if mirror:
+		Net.motion.landed(speed)
 	var dmg := fall_damage(speed - minf(water.depth, 1.5) * 6.0)
 	if dmg <= 0.0:
 		return
@@ -583,6 +598,7 @@ func try_attack() -> Dictionary:
 		return {"attacked": arms.try_hurl() != null, "hit": false}
 	var result := GameCommands.combat.request_melee(self)
 	if result.get("attacked", false):
+		acts += 1
 		view_model.play_attack(float(arms.get_weapon_stats()["cooldown"]))
 		hear("swing")
 	return result
@@ -610,13 +626,15 @@ func set_equipped(item_id: String) -> void:
 
 ## 첫날 해 질 녘에 한 번, 손전등이 없으면 밤을 넘기는 법을 알린다.
 func _on_hour_changed(hour: int) -> void:
-	if hour == DUSK_HOUR and WorldTime.day == 1 and not stats.dead and not flashlight.owned():
+	if not mirror and hour == DUSK_HOUR and WorldTime.day == 1 and not stats.dead and not flashlight.owned():
 		tell_with(func(_me: Player) -> String: return L.t("곧 어두워집니다. 침대에서 자면 아침이 됩니다. 손전등은 '무기 제작' 연구 뒤 만들 수 있습니다"))
 
 
 ## 받은 피해 처리. bleed = 출혈, infect = 감염(물림) 유발 여부(확률 판정은 공격자 쪽).
 ## hit = 맞은 방식(survival.json armor.hits). 비어 있으면 입은 것이 막지 못한다.
 func apply_damage(amount: float, bleed := false, infect := false, hit := "") -> void:
+	if mirror or (unnoticed and hit != "fall"):
+		return
 	if not stats.dead:
 		in_words(_take_hit.bind(amount, bleed, infect, hit))
 
@@ -741,26 +759,18 @@ func get_persist_key() -> String:
 
 func save_state() -> Dictionary:
 	var p := global_position
-	return {
+	return things_state().merged({
 		"position": [p.x, p.y, p.z],
 		"yaw": rotation.y,
 		"pitch": head.rotation.x,
-		"inventory": inventory.to_dict(),
 		"stats": stats.to_dict(),
-		"gear": gear.to_dict(),
-		"equipped": equipped_id,
-		"gun_mag": arms.gun_mag.duplicate(),
-		"gun_parts": arms.kit.to_dict(),
-		"bolt": [arms.bolt_id, arms.loaded_bolt],
-		"arrow": arms.arrow_id,
 		"light": flashlight.on,
 		"tech": tech.to_dict(),
 		"objectives": objectives.to_dict(),
 		"build_tools": true,
-		"home_bed": waking.home_bed,
 		"regions_met": senses.regions_met.duplicate(),
 		"map_pin": [map_pin.x, map_pin.y] if has_map_pin() else [],
-	}
+	})
 
 
 func load_state(data: Dictionary) -> void:
@@ -771,9 +781,53 @@ func load_state(data: Dictionary) -> void:
 	rotation.y = float(data.get("yaw", rotation.y))
 	head.rotation.x = clampf(float(data.get("pitch", 0.0)), -PITCH_LIMIT, PITCH_LIMIT)
 	velocity = Vector3.ZERO
+	if typeof(data.get("stats")) == TYPE_DICTIONARY:
+		stats.from_dict(data["stats"])
+	else:
+		stats.reset()
 	objectives.active = false  # 아래에서 물건을 되돌리는 동안 하던 판의 목표가 이루어진 것으로 치지 않게
-	waking.home_bed = int(data.get("home_bed", 0))
 	senses.regions_met = (data.get("regions_met", []) as Array).duplicate()
+	_load_things(data)
+	tech.from_dict(data.get("tech"))  # 없으면(예전 세이브) 모두 해금
+	objectives.from_dict(data.get("objectives"))  # 없으면 안내 없음
+	var pin: Variant = data.get("map_pin", [])
+	map_pin = Vector2(float(pin[0]), float(pin[1])) if typeof(pin) == TYPE_ARRAY and pin.size() == 2 else Vector2.INF
+	flashlight.switch(bool(data.get("light", false)) and flashlight.owned())
+	if not data.has("build_tools"):
+		# v0.32까지는 건축에 도구가 필요 없었다: 예전 저장에는 설계도와 망치를 넣어 준다
+		for tool: String in ["plan", "hammer"]:
+			var tool_id := ItemDB.find_build_tool(tool)
+			if inventory.count_item(tool_id) == 0:
+				inventory.add_item(tool_id, 1)
+	arms.cancel_reload()
+	var eq := str(data.get("equipped", ""))
+	set_equipped(eq if inventory.count_item(eq) > 0 else "")
+	update_focus()
+
+
+## 가방·입은 것·든 것(저장과 같은 모양). 방장이 손님에게 바뀔 때마다 보낸다.
+func things_state() -> Dictionary:
+	return {
+		"inventory": inventory.to_dict(),
+		"gear": gear.to_dict(),
+		"equipped": equipped_id,
+		"gun_mag": arms.gun_mag.duplicate(),
+		"gun_parts": arms.kit.to_dict(),
+		"bolt": [arms.bolt_id, arms.loaded_bolt],
+		"arrow": arms.arrow_id,
+		"home_bed": waking.home_bed,
+	}
+
+
+## 방장이 알려 준 가방을 그대로 보인다.
+func show_things(data: Dictionary) -> void:
+	_load_things(data)
+	var eq := str(data.get("equipped", ""))
+	set_equipped(eq if inventory.count_item(eq) > 0 else "")
+
+
+func _load_things(data: Dictionary) -> void:
+	waking.home_bed = int(data.get("home_bed", 0))
 	inventory.slots.fill(null)
 	arms.kit.from_dict(null)  # 아래에서 가방이 바뀌는 동안 하던 판의 부착물이 섞이지 않게
 	gear.from_dict(data.get("gear"))  # 없으면(예전 세이브) 아무것도 안 입음. 멘 배낭이 가방 칸 수를 정하므로 가방보다 먼저
@@ -781,12 +835,6 @@ func load_state(data: Dictionary) -> void:
 		var dropped := inventory.from_dict(data["inventory"])
 		if dropped > 0:
 			push_warning("세이브의 아이템 %d건을 복원하지 못함(정의 없음 또는 한도 초과)" % dropped)
-	if typeof(data.get("stats")) == TYPE_DICTIONARY:
-		stats.from_dict(data["stats"])
-	else:
-		stats.reset()
-	tech.from_dict(data.get("tech"))  # 없으면(예전 세이브) 모두 해금
-	objectives.from_dict(data.get("objectives"))  # 없으면 안내 없음
 	arms.kit.from_dict(data.get("gun_parts"))
 	for gun: String in arms.kit.fitted.keys():
 		if inventory.count_item(gun) == 0:
@@ -802,16 +850,3 @@ func load_state(data: Dictionary) -> void:
 	var bolts: Variant = data.get("bolt")
 	arms.bolt_id = str(bolts[0]) if bolts is Array and (bolts as Array).size() == 2 else ""
 	arms.loaded_bolt = str(bolts[1]) if bolts is Array and (bolts as Array).size() == 2 and not ItemDB.get_arrow(str(bolts[1])).is_empty() else ""
-	var pin: Variant = data.get("map_pin", [])
-	map_pin = Vector2(float(pin[0]), float(pin[1])) if typeof(pin) == TYPE_ARRAY and pin.size() == 2 else Vector2.INF
-	flashlight.switch(bool(data.get("light", false)) and flashlight.owned())
-	if not data.has("build_tools"):
-		# v0.32까지는 건축에 도구가 필요 없었다: 예전 저장에는 설계도와 망치를 넣어 준다
-		for tool: String in ["plan", "hammer"]:
-			var tool_id := ItemDB.find_build_tool(tool)
-			if inventory.count_item(tool_id) == 0:
-				inventory.add_item(tool_id, 1)
-	arms.cancel_reload()
-	var eq := str(data.get("equipped", ""))
-	set_equipped(eq if inventory.count_item(eq) > 0 else "")
-	update_focus()

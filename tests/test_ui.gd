@@ -106,7 +106,7 @@ func test_pause_menu_save_and_settings() -> void:
 	save_btn.pressed.emit()
 	assert_true(SaveSystem.has_save(SaveSystem.QUICK_SLOT), "메뉴에서 저장")
 	assert_true(pause._info.text.contains("빠른 저장"), pause._info.text)
-	var settings_btn: Button = pause._menu.get_child(4)
+	var settings_btn: Button = pause._menu.get_child(5)
 	settings_btn.pressed.emit()
 	assert_true(pause.settings.visible, "설정 열림")
 	assert_false(pause._menu.visible)

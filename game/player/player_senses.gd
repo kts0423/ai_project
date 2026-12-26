@@ -63,11 +63,12 @@ func update_ground(delta: float) -> void:
 	if _ground_wait > 0.0:
 		return
 	_ground_wait = GROUND_SCAN_SEC
-	_warn_needs()
+	if not player.mirror:
+		_warn_needs()
 	var g := player.water.gen_of(player)
 	if player.is_local:  # 날씨가 보이는 모습은 이 화면의 사람이 선 땅을 따른다
 		WorldTime.ground = g.falls_as(player.global_position.x, player.global_position.z) if g != null else "rain"
-	if g != null and g.has_climate():
+	if g != null and g.has_climate() and not player.mirror:
 		_warn_region(g.climate(player.global_position.x, player.global_position.z))
 
 

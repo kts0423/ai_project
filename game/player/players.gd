@@ -29,11 +29,17 @@ static func all() -> Array[Player]:
 	return out
 
 
+## 살아 있고 세상이 알아채는 사람들.
 static func living() -> Array[Player]:
-	return all().filter(func(p: Player) -> bool: return not p.stats.dead)
+	return all().filter(func(p: Player) -> bool: return not p.stats.dead and not p.unnoticed)
 
 
-## pos에서 가장 가까운 살아 있는 사람. 모두 쓰러졌으면 가장 가까운 쓰러진 사람, 아무도 없으면 null.
+## 위험을 함께 겪는 사람 수(여럿이면 습격과 마지막 버티기가 그만큼 너그럽다). 적어도 1.
+static func party() -> int:
+	return maxi(1, all().filter(func(p: Player) -> bool: return not p.unnoticed).size())
+
+
+## pos에서 가장 가까운 살아 있는 사람(세상이 알아채는 사람을 앞세운다). 모두 쓰러졌으면 가장 가까운 쓰러진 사람, 아무도 없으면 null.
 static func nearest(pos: Vector3) -> Player:
 	var best: Player = null
 	var best_d := INF
@@ -41,7 +47,7 @@ static func nearest(pos: Vector3) -> Player:
 		var p := n as Player
 		if p == null:
 			continue
-		var d := p.global_position.distance_squared_to(pos) + (1e12 if p.stats.dead else 0.0)
+		var d := p.global_position.distance_squared_to(pos) + (1e12 if p.stats.dead else 0.0) + (4e12 if p.unnoticed else 0.0)
 		if d < best_d:
 			best = p
 			best_d = d

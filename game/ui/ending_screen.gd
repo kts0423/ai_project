@@ -91,7 +91,7 @@ func open(stats: Dictionary) -> void:
 	_fill(stats)
 	is_open = true
 	_root.visible = true
-	get_tree().paused = true
+	Net.hold(true)
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_set_hold(HOLD_SEC)

@@ -66,6 +66,7 @@ func try_shoot() -> Dictionary:
 		return {"fired": false}
 	var result := GameCommands.combat.request_shoot(player)
 	if result.get("fired", false):
+		player.acts += 1
 		var recoil := float(held_gun().get("recoil", 0.06))
 		player.view_model.play_recoil(recoil)
 		player.aiming.kick(recoil)

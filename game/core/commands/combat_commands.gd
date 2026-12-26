@@ -20,6 +20,8 @@ const DRAW_NOISE := 2.0
 
 ## 근접 공격. 쿨다운·스태미나 검사 후 조준 방향으로 광선 판정. 나무·바위·광맥을 맞히면 캔다(harvested = 얻은 개수).
 func request_melee(player: Node) -> Dictionary:
+	if Net.body.asks(player, &"request_melee", []):
+		return {"attacked": false, "hit": false, "target": null, "damage": 0.0, "harvested": 0}
 	var result := {"attacked": false, "hit": false, "target": null, "damage": 0.0, "harvested": 0}
 	if not _alive(player) or player.attack_cooldown_left > 0.0:
 		return result
@@ -58,6 +60,8 @@ func request_melee(player: Node) -> Dictionary:
 
 ## 든 물건(사제 폭탄)을 던진다. 몸이 움직이던 속도가 더해진다. 던졌으면 그 몸체.
 func request_throw(player: Node) -> ThrownBomb:
+	if Net.body.asks(player, &"request_throw", []):
+		return null
 	if not _alive(player) or player.attack_cooldown_left > 0.0:
 		return null
 	var id: String = player.equipped_id
@@ -81,6 +85,8 @@ func request_throw(player: Node) -> ThrownBomb:
 ## empty(탄약이 아예 없음), reloading(탄창이 비어 재장전 시작).
 ## 벽·지형·나무에 막히고, 피해는 좀비에게만 준다. 총소리는 멀리까지 들려 좀비를 끌어모은다.
 func request_shoot(player: Node) -> Dictionary:
+	if Net.body.asks(player, &"request_shoot", []):
+		return {"fired": false, "hits": 0, "damage": 0.0, "headshots": 0, "empty": false, "reloading": false}
 	var result := {"fired": false, "hits": 0, "damage": 0.0, "headshots": 0, "empty": false, "reloading": false}
 	if not _alive(player):
 		return result
@@ -143,6 +149,8 @@ func request_shoot(player: Node) -> Dictionary:
 
 ## 활을 당기기 시작해도 되는가: 화살과 스태미나가 있어야 한다. 쓸 화살 id, 안 되면 "".
 func request_draw(player: Node) -> String:
+	if Net.body.asks(player, &"request_draw", []):
+		return ""
 	if not _alive(player) or player.attack_cooldown_left > 0.0:
 		return ""
 	var b := ItemDB.get_bow(player.equipped_id)
@@ -162,6 +170,8 @@ func request_draw(player: Node) -> String:
 
 ## 당긴 활을 놓는다. draw = 당긴 정도(0~1): 약하게 당기면 느리고 약하고 덜 정확하다. 날아가는 화살, 못 쏘면 null.
 func request_loose(player: Node, draw: float) -> Arrow:
+	if Net.body.asks(player, &"request_loose", [draw]):
+		return null
 	if not _alive(player):
 		return null
 	var b := ItemDB.get_bow(player.equipped_id)
@@ -183,6 +193,8 @@ func request_loose(player: Node, draw: float) -> Arrow:
 
 ## 가진 화살 가운데 다음 종류를 쓴다. 바뀐 화살 id(하나뿐이면 그대로).
 func request_switch_arrow(player: Node) -> String:
+	if Net.body.asks(player, &"request_switch_arrow", []):
+		return ""
 	if not _alive(player):
 		return ""
 	var have: Array = player.arms.usable_arrows()
@@ -221,6 +233,8 @@ func _spread_dir(aim: Vector3, spread: float) -> Vector3:
 
 ## 재장전 시작. 시작했으면 true(탄창이 가득 찼거나 탄약이 없으면 false). 끝나는 처리는 complete_reload.
 func request_reload(player: Node) -> bool:
+	if Net.body.asks(player, &"request_reload", []):
+		return false
 	if not _alive(player) or player.arms.is_reloading():
 		return false
 	var id: String = player.equipped_id
@@ -273,6 +287,8 @@ func _launch_point(player: Node) -> Vector3:
 
 ## 장전된 석궁의 볼트를 다른 종류로 바꾼다: 든 것을 가방에 돌려놓고 새로 당긴다. 시작했으면 true.
 func request_switch_bolt(player: Node) -> bool:
+	if Net.body.asks(player, &"request_switch_bolt", []):
+		return false
 	var id: String = player.equipped_id
 	if not _alive(player) or player.arms.is_reloading() or player.arms.get_mag(id) <= 0 or not ItemDB.get_gun(id).has("bolts"):
 		return false
@@ -289,6 +305,8 @@ func request_switch_bolt(player: Node) -> bool:
 
 ## 든 창을 던진다. 맞으면 닳고, 박히거나 떨어져 다시 주울 수 있다. 날아가는 창, 못 던지면 null.
 func request_hurl(player: Node) -> Arrow:
+	if Net.body.asks(player, &"request_hurl", []):
+		return null
 	if not _alive(player) or player.attack_cooldown_left > 0.0:
 		return null
 	var id: String = player.equipped_id
@@ -311,6 +329,8 @@ func request_hurl(player: Node) -> Arrow:
 
 ## 가방의 부착물을 총에 단다. 그 자리에 있던 것은 가방으로 돌아온다. 달았으면 true.
 func request_fit(player: Node, gun: String, part: String) -> bool:
+	if Net.body.asks(player, &"request_fit", [gun, part]):
+		return false
 	if not _alive(player) or not GunKit.fits(gun, part) or player.inventory.count_item(gun) <= 0:
 		return false
 	if player.arms.kit.get_part(gun, GunKit.slot_of(part)) == part or not player.inventory.remove_item(part, 1):
@@ -324,6 +344,8 @@ func request_fit(player: Node, gun: String, part: String) -> bool:
 
 ## 총에서 떼어 가방에 넣는다. 뗐으면 true.
 func request_unfit(player: Node, gun: String, slot: String) -> bool:
+	if Net.body.asks(player, &"request_unfit", [gun, slot]):
+		return false
 	if not _alive(player) or player.arms.kit.get_part(gun, slot).is_empty():
 		return false
 	var part: String = player.arms.kit.put(gun, slot, "")

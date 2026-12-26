@@ -12,6 +12,8 @@ func finish_learning(player: Node, recipe: String) -> void:
 
 ## 작업대에서 물건 하나를 뜯어보고 제작법을 배운다(물건과 고철이 든다).
 func request_analyze(player: Node, recipe: String) -> bool:
+	if Net.body.asks(player, &"request_analyze", [recipe]):
+		return false
 	if not _alive(player):
 		return false
 	if not player.tech.can_learn(recipe):
@@ -32,6 +34,8 @@ func request_analyze(player: Node, recipe: String) -> bool:
 
 ## times번까지 이어서 만든다(재료나 칸이 떨어지면 거기까지). 하나도 못 만들면 까닭을 알리고 false.
 func request_craft(player: Node, recipe_id: String, times := 1) -> bool:
+	if Net.body.asks(player, &"request_craft", [recipe_id, times]):
+		return false
 	if not _alive(player):
 		return false
 	if not CraftingDB.is_hand_recipe(recipe_id):
@@ -70,6 +74,8 @@ func tech_ok(player: Node, kind: String, id: String) -> bool:
 
 ## 기술 연구: 선행 기술·작업대 근처·재료를 확인하고 재료를 써서 해금한다.
 func request_research(player: Node, tech_id: String) -> bool:
+	if Net.body.asks(player, &"request_research", [tech_id]):
+		return false
 	if not _alive(player):
 		return false
 	var block: String = player.tech.research_block(tech_id)
@@ -98,6 +104,8 @@ func request_research(player: Node, tech_id: String) -> bool:
 
 ## 가까운 작업대를 그 자리에서 다음 단계로 키운다(탐험에서 찾은 부품이 든다).
 func request_upgrade_bench(player: Node) -> bool:
+	if Net.body.asks(player, &"request_upgrade_bench", []):
+		return false
 	var fs := _factory()
 	if not _alive(player) or fs == null:
 		return false

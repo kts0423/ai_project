@@ -12,6 +12,8 @@ func _place_tech_ok(player: Node, type: String) -> bool:
 
 ## 부품 배치(항상 첫 등급으로). aim = 플레이어 시선 레이캐스트 결과 + 시선(from, dir). 결과 {ok, reason, piece}
 func request_place(player: Node, type: String, aim: Dictionary, rot_steps := 0) -> Dictionary:
+	if Net.body.asks(player, &"request_place", [type, aim, rot_steps]):
+		return {"ok": false, "reason": "", "piece": null}
 	var out := {"ok": false, "reason": "", "piece": null}
 	var bs := _building_system()
 	if not _alive(player) or bs == null:
@@ -59,6 +61,8 @@ func _piece_ok(player: Node, piece: Node) -> bool:
 
 ## 등급 올리기(잔가지→나무→돌→철→강철). tier를 비우면 바로 다음 등급, 정하면 중간을 건너뛰고 그 등급으로.
 func request_upgrade(player: Node, piece: Node, tier := "") -> bool:
+	if Net.body.asks(player, &"request_upgrade", [piece, tier]):
+		return false
 	if not _piece_ok(player, piece):
 		return false
 	var nt := tier if not tier.is_empty() else StructureDB.next_tier(piece.type, piece.tier)
@@ -83,6 +87,8 @@ func request_upgrade(player: Node, piece: Node, tier := "") -> bool:
 
 ## 놓인 부품 돌리기(벽 앞뒤, 계단·지붕 방향). 재료는 들지 않는다.
 func request_rotate(player: Node, piece: Node) -> bool:
+	if Net.body.asks(player, &"request_rotate", [piece]):
+		return false
 	if not _piece_ok(player, piece):
 		return false
 	if not _building_system().rotate_piece(piece):
@@ -103,6 +109,8 @@ func paint_block(piece: StructurePiece) -> String:
 ## 페인트 붓: 색("" = 원래 색)이나 겉면("" = 등급 기본)을 바꾼다. null이면 그대로 둔다. 재료는 들지 않는다.
 ## area면 이어진 같은 종류를 모두. 바뀐 부품 수.
 func request_paint(player: Node, piece: Node, color: Variant, finish: Variant = null, area := false) -> int:
+	if Net.body.asks(player, &"request_paint", [piece, color, finish, area]):
+		return 0
 	if not _piece_ok(player, piece):
 		return 0
 	var why := paint_block(piece)
@@ -133,6 +141,8 @@ func request_paint(player: Node, piece: Node, color: Variant, finish: Variant = 
 
 ## 간판·액자의 그림 고르기. 재료는 들지 않는다.
 func request_set_mark(player: Node, piece: Node, mark: int) -> bool:
+	if Net.body.asks(player, &"request_set_mark", [piece, mark]):
+		return false
 	if not _piece_ok(player, piece) or mark < 0 or mark >= OuterShapes.marks_for(piece.type).size() or piece.mark == mark:
 		return false
 	piece.set_mark(mark)
@@ -141,6 +151,8 @@ func request_set_mark(player: Node, piece: Node, mark: int) -> bool:
 
 
 func request_repair(player: Node, piece: Node) -> bool:
+	if Net.body.asks(player, &"request_repair", [piece]):
+		return false
 	if not _piece_ok(player, piece):
 		return false
 	var c := _building_system().repair_cost(piece)
@@ -160,6 +172,8 @@ func request_repair(player: Node, piece: Node) -> bool:
 
 ## 철거: 현재 내구도 비율만큼 재료 일부를 돌려받는다. 받치던 부품은 무너진다.
 func request_demolish(player: Node, piece: Node) -> bool:
+	if Net.body.asks(player, &"request_demolish", [piece]):
+		return false
 	if not _piece_ok(player, piece):
 		return false
 	var bs := _building_system()
@@ -178,6 +192,8 @@ func request_demolish(player: Node, piece: Node) -> bool:
 
 
 func request_toggle_door(player: Node, piece: Node) -> bool:
+	if Net.body.asks(player, &"request_toggle_door", [piece]):
+		return false
 	if not _alive(player) or not is_instance_valid(piece) or not piece is StructurePiece or not piece.is_door():
 		return false
 	if player.seat.driving != null:  # 차 안에서는 가까운 차고 문·대문만(request_garage)

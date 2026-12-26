@@ -152,6 +152,8 @@ func refresh() -> void:
 	_camps.visible = not _camps.text.is_empty()
 	if camps != null:
 		list.append_array(camps.map_markers())
+	list.append_array(Net.motion.map_markers())
+	list.append_array(SpotMark.map_markers(get_tree()))
 	if pl != null:
 		var home := Vector2(pl.waking.wake_point().x, pl.waking.wake_point().z)
 		list.append({"pos": home, "color": Color(0.6, 1.0, 0.6), "size": 4.0, "label": L.t("되살아나는 곳")})

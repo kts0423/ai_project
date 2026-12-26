@@ -29,7 +29,7 @@ func bags() -> Array[DropBag]:
 
 
 func _on_person_died(player: Player) -> void:
-	if not drop_on_death:
+	if player.unnoticed or not drop_on_death:
 		return
 	for gun: String in player.arms.kit.fitted.keys():  # 총에 단 것도 함께 가방에 남는다
 		GameCommands.combat.keep_parts(player, gun)

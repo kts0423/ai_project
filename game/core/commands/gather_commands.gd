@@ -11,6 +11,8 @@ var _harvest_rng := RandomNumberGenerator.new()
 
 ## 줍기 요청. 실제로 주운 개수를 돌려준다(0 = 거부 또는 가득 참).
 func request_pickup(player: Node, pickup: Node) -> int:
+	if Net.body.asks(player, &"request_pickup", [pickup]):
+		return 0
 	if not _alive(player) or not is_instance_valid(pickup):
 		return 0
 	if not pickup.can_interact() or not _in_reach(player, pickup):
@@ -34,6 +36,8 @@ func request_pickup(player: Node, pickup: Node) -> int:
 ## 채집 요청. 얻은 주된 자원 개수를 돌려준다. 도구 힘·약점은 HarvestDB·ResourceNode 규칙.
 ## 휘둘러 캐는 대상(나무·바위·광맥)은 바라보는 곳이 약점 표시면 더 얻고, 다 베면 플레이어 반대쪽으로 쓰러진다.
 func request_harvest(player: Node, node: Node) -> int:
+	if Net.body.asks(player, &"request_harvest", [node]):
+		return 0
 	if not _alive(player) or not is_instance_valid(node) or not node is ResourceNode:
 		return 0
 	var res := node as ResourceNode
@@ -76,6 +80,8 @@ func request_harvest(player: Node, node: Node) -> int:
 
 ## 시체를 한 번 자른다. 얻은 것 {아이템: 개수}. 인벤토리에 다 안 들어가면 곁에 떨어뜨린다.
 func request_butcher(player: Node, animal: Animal) -> Dictionary:
+	if Net.body.asks(player, &"request_butcher", [animal]):
+		return {}
 	if not _alive(player) or not is_instance_valid(animal) or not animal.is_dead() or not animal.is_active() or not _in_reach(player, animal.hitbox()):
 		return {}
 	if not player.stats.spend_stamina(float(AnimalDB.cfg()["butcher"]["stamina"])):
@@ -127,6 +133,8 @@ func _harvest_point(player: Node, res: ResourceNode) -> Vector3:
 
 ## 파밍 상자 뒤지기: 처음이면 내용물을 정하고, 들어가는 만큼 가져온다. 가져온 총 개수를 돌려준다.
 func request_loot(player: Node, container: Node) -> int:
+	if Net.body.asks(player, &"request_loot", [container]):
+		return 0
 	if not _alive(player) or not is_instance_valid(container):
 		return 0
 	if not container.can_interact() or (container is LootContainer and container.is_locked()) or not _in_reach(player, container):
@@ -164,6 +172,8 @@ func request_loot(player: Node, container: Node) -> int:
 
 ## 바라보는 물에 찌를 던진다. 던졌으면 true.
 func request_cast(player: Player) -> bool:
+	if Net.body.asks(player, &"request_cast", []):
+		return false
 	if not _alive(player) or not FishingDB.is_rod(player.equipped_id) or player.fishing.active() or player.water.swimming or player.attack_cooldown_left > 0.0:
 		return false
 	var spot := cast_spot(player)
@@ -214,6 +224,8 @@ func break_line(player: Player, bait: String) -> void:
 
 ## 끌어온 것을 챙긴다. 가방이 가득 차면 발밑에 놓인다.
 func request_land_fish(player: Player, got: Dictionary, bait: String) -> bool:
+	if Net.body.asks(player, &"request_land_fish", [got, bait]):
+		return false
 	if not _alive(player) or got.is_empty() or not ItemDB.has_item(str(got.get("item", ""))):
 		return false
 	lose_bait(player, bait)
@@ -228,6 +240,8 @@ func request_land_fish(player: Player, got: Dictionary, bait: String) -> bool:
 
 ## 강물을 그 자리에서 마신다. 끓이지 않은 물이라 배탈이 날 수 있다(효과 = data/survival.json river_water).
 func request_drink_river(player: Node) -> bool:
+	if Net.body.asks(player, &"request_drink_river", []):
+		return false
 	if not _alive(player) or player.stats.thirst >= player.stats.max_of("thirst") - 1.0:
 		return false
 	if not player.stats.apply_effects(player.stats.cfg.get("river_water", {})):
@@ -240,6 +254,8 @@ func request_drink_river(player: Node) -> bool:
 
 ## 마을 손 펌프의 물을 마신다. 땅속 물이라 배탈이 나지 않는다(효과 = data/survival.json pump_water).
 func request_drink_pump(player: Node, pump: Node) -> bool:
+	if Net.body.asks(player, &"request_drink_pump", [pump]):
+		return false
 	if not _alive(player) or not pump is WaterPump or not _in_reach(player, pump) or player.stats.thirst >= player.stats.max_of("thirst") - 1.0:
 		return false
 	if not player.stats.apply_effects(player.stats.cfg.get("pump_water", {})):
@@ -252,6 +268,8 @@ func request_drink_pump(player: Node, pump: Node) -> bool:
 
 ## 쓰러진 자리에 남은 가방: 들어가는 만큼 돌려받는다. 돌려받은 칸 수.
 func request_take_bag(player: Node, bag: Node) -> int:
+	if Net.body.asks(player, &"request_take_bag", [bag]):
+		return 0
 	if not _alive(player) or not is_instance_valid(bag) or not bag is DropBag or not bag.can_interact() or not _in_reach(player, bag):
 		return 0
 	var left: Array = []

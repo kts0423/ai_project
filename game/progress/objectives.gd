@@ -159,6 +159,11 @@ func _player() -> Player:
 	return get_parent() as Player
 
 
+## 남의 방에 와 있으면 방장이 센 것을 보여 주기만 한다.
+func _is_shown_only() -> bool:
+	return _player() != null and _player().mirror
+
+
 func _count(item: String) -> int:
 	var p := _player()
 	return p.inventory.count_item(item) if p != null and p.inventory != null else 0
@@ -166,6 +171,8 @@ func _count(item: String) -> int:
 
 ## 지금 상태로 이미 이루어진 목표를 확인하고 넘어간다(순서보다 먼저 해 둔 것도 인정).
 func _check_state() -> void:
+	if _is_shown_only():
+		return
 	var guard := 0
 	while active and guard < 60:
 		guard += 1
@@ -283,7 +290,7 @@ func _on_upgraded(_piece: Node) -> void:
 
 func _on_event(kind: String, value: String) -> void:
 	var o := current()
-	if o.is_empty():
+	if o.is_empty() or _is_shown_only():
 		return
 	if o.get("side", false):  # 곁가지를 두고 다음 목표를 먼저 이룬 것인가
 		if _event_does(o, kind, value):

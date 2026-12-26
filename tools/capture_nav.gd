@@ -83,7 +83,6 @@ func _ready() -> void:
 	f.store_string(JSON.stringify({"center": [C.x, C.z], "polys": polys, "boxes": boxes, "paths": paths}))
 	f.close()
 	print("capture_nav: %d polys, %d boxes, paths %s" % [polys.size(), boxes.size(), paths.map(func(p: Dictionary) -> bool: return p["reached"])])
-	TerrainChunk.wait_all_bakes()
 	get_tree().quit()
 
 

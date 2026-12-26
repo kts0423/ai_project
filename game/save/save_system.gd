@@ -18,6 +18,8 @@ var pending_new_game := false
 ## 새 게임의 규칙: 쓰러지면 가방의 물건을 그 자리에 떨어뜨린다(DeathBags)
 var pending_drop_on_death := false
 var pending_seed := -1
+## 남의 방에 들어가는 중: 방장이 보낸 섬 상태. 다음에 열리는 월드가 이것을 펼친다
+var pending_island: Dictionary = {}
 ## 지금 하는 판의 이름표. 새 게임마다 새로 정해지고 저장에 적혀, 다른 판의 자동 저장을 덮어쓰지 않게 가린다.
 var run_id := ""
 ## 이 판에서 지금까지 논 시간(초). 월드가 돌아가는 동안 늘어난다.
@@ -42,7 +44,7 @@ func build_save_data() -> Dictionary:
 				push_error("SaveSystem: 중복 저장 키 '%s'" % key)
 				continue
 			nodes[key] = n.save_state()
-	return {
+	var out := {
 		"game": GAME_ID,
 		"version": SAVE_VERSION,
 		"engine": Engine.get_version_info()["string"],
@@ -51,9 +53,16 @@ func build_save_data() -> Dictionary:
 		"play_sec": roundi(play_sec),
 		"nodes": nodes,
 	}
+	var guests := Net.guests_state()
+	if not guests.is_empty():
+		out["guests"] = guests
+	return out
 
 
 func save_game(slot: String = "quicksave", auto := false) -> Error:
+	if Net.is_guest():
+		EventBus.notification.emit(L.t("이 섬은 방장의 게임에 저장됩니다"))
+		return ERR_UNAVAILABLE
 	_keep_other_run(slot)
 	var err := _write_atomic(get_save_path(slot), JSON.stringify(build_save_data(), "\t"))
 	EventBus.game_saved.emit(slot, err == OK)
@@ -68,6 +77,7 @@ func save_game(slot: String = "quicksave", auto := false) -> Error:
 func begin_run() -> void:
 	run_id = "%d-%d" % [int(Time.get_unix_time_from_system()), randi() % 100000]
 	play_sec = 0.0
+	Net.book.load_pages(null)
 
 
 ## 자동·빠른 저장이 다른 판의 저장을 덮어쓰려 하면 그 저장을 "보관" 칸으로 옮겨 둔다.
@@ -181,6 +191,9 @@ func latest_slot() -> String:
 
 
 func load_game(slot: String = "quicksave") -> Error:
+	if Net.is_shared():  # 함께 있는 사람들의 섬이 갑자기 바뀌지 않게
+		EventBus.notification.emit(L.t("함께 하는 중에는 불러올 수 없습니다"))
+		return ERR_UNAVAILABLE
 	var err := _load(slot)
 	EventBus.game_loaded.emit(slot, err == OK)
 	var msg := L.t("불러왔습니다")
@@ -221,6 +234,7 @@ func apply_save_data(data: Dictionary) -> Error:
 				n.reset_state()  # 이 항목이 생기기 전 저장: 지금 세션의 기록을 남기지 않는다
 	run_id = str(migrated.get("run", ""))
 	play_sec = float(migrated.get("play_sec", 0.0))
+	Net.book.load_pages(migrated.get("guests"))
 	return OK
 
 
@@ -288,11 +302,18 @@ func _write_atomic(path: String, text: String) -> Error:
 func take_start_world() -> Array[int]:
 	var out: Array[int] = [0, pending_seed if pending_new_game else -1]
 	pending_seed = -1
+	if not pending_island.is_empty():
+		return _world_of(pending_island, out)
 	if pending_load_slot.is_empty() or not FileAccess.file_exists(get_save_path(pending_load_slot)):
 		return out
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(get_save_path(pending_load_slot)))
+	return _world_of(data, out)
+
+
+## 저장 묶음에 적힌 월드 [판, 시드]. 없으면 fallback.
+static func _world_of(data: Variant, fallback: Array[int]) -> Array[int]:
 	var nodes: Variant = data.get("nodes") if typeof(data) == TYPE_DICTIONARY else null
 	var world: Variant = nodes.get(ChunkManager.PERSIST_KEY) if typeof(nodes) == TYPE_DICTIONARY else null
 	if typeof(world) == TYPE_DICTIONARY and world.has("world"):
 		return [int(world["world"]), int(world.get("seed", -1))]
-	return out
+	return fallback

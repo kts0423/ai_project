@@ -22,6 +22,8 @@ func _init(p: Player) -> void:
 
 
 func respawn() -> void:
+	if player.mirror:  # 방장이 자리를 정해 준다
+		return
 	player.seat.get_off()
 	player.global_position = spawn_position
 	player.velocity = Vector3.ZERO
@@ -51,6 +53,9 @@ func wake_point() -> Vector3:
 ## 사망 후 부활: 침대(없으면 시작 위치)에서 지친 채로 깨어난다(SurvivalStats.revive). 인벤토리는 유지(Phase 2 기준, 이후 규칙 결정).
 ## bed_id = 고른 잠자리의 건축물 번호(0 = 마지막으로 잔 곳).
 func respawn_after_death(bed_id := 0) -> void:
+	if player.mirror:
+		Net.body.ask_wake(bed_id)
+		return
 	var bs := player.get_tree().get_first_node_in_group("building_system") as BuildingSystem
 	var bed := bs.get_piece(bed_id) if bs != null and bed_id > 0 else null
 	player.stats.revive()

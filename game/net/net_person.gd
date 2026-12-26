@@ -1,0 +1,54 @@
+## 방에 있는 한 사람. 방장은 모두의 몸(body)을 가지고, 손님은 남의 모습(view)만 가진다.
+class_name NetPerson
+extends RefCounted
+
+const COLORS := [Color("ffd166"), Color("6ec6ff"), Color("9be564"), Color("ff9ad5")]  # 자리마다 하나
+
+var seat := 0  ## 0 = 방장
+var name := ""
+var look := ""
+var here := false  ## 월드에 들어와 있음(섬을 만드는 중이면 false)
+var lag := -1
+var track := PoseTrack.new()
+var view: PersonView = null
+var shown: PersonPose = null  ## 지금 보이는 모습
+# 아래는 방장만 안다
+var peer := 0
+var key := ""
+var lang := ""
+var body: Player = null
+var since := 0.0
+var printed := false  ## 섬 지문을 보냈음
+var things_changed := false
+var words := Allowance.new(5.0, 1.0)
+var marks := Allowance.new(4.0, 1.0)
+var asks := Allowance.new(40.0, 20.0)
+
+
+## 한꺼번에 most번, 그 뒤로는 1초에 per_sec번까지.
+class Allowance:
+	var _most: float
+	var _per_sec: float
+	var _left: float
+	var _at := 0.0
+
+	func _init(most: float, per_sec: float) -> void:
+		_most = most
+		_per_sec = per_sec
+		_left = most
+
+	func spend(now: float) -> bool:
+		_left = minf(_most, _left + (now - _at) * _per_sec)
+		_at = now
+		if _left < 1.0:
+			return false
+		_left -= 1.0
+		return true
+
+
+func color() -> Color:
+	return COLORS[seat % COLORS.size()]
+
+
+func about() -> Dictionary:
+	return {"seat": seat, "name": name, "look": look, "here": here, "lag": lag}

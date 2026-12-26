@@ -139,7 +139,8 @@ func _exit_tree() -> void:
 	if _thread != null and _thread.is_started():
 		_thread.wait_to_finish()
 	_pending.clear()
-	TerrainChunk.wait_all_bakes()
+	# 길찾기 굽기는 기다리지 않는다. 노드를 건드리지 않고, 결과를 받을 청크가 없으면 엔진이 버리며, 프로그램이 꺼질 때는 엔진이 기다린다.
+	# (다 됐다는 표시는 메인 스레드의 다음 프레임에야 지워지므로 여기서 기다리면 제한 시간을 늘 다 채운다)
 	free_pending_now()
 
 

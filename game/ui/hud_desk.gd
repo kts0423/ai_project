@@ -371,12 +371,12 @@ func _on_machine_action(index: int) -> void:
 		"pick":
 			GameCommands.machines.request_sorter_pick(p, _mach_piece, int(a["link"]), str(a["pick"]), bool(a["on"]))
 		"limit":
-			if GameCommands.machines.request_sorter_limit(p, _mach_piece, int(a["link"]), str(a["pick"]), int(a["least"]), int(a["most"])):
+			if GameCommands.machines.request_sorter_limit(p, _mach_piece, int(a["link"]), str(a["pick"]), int(a["least"]), int(a["most"])) or p.mirror:
 				_show_sub(_sub.get_slice("/", 0))
 		"target":
 			GameCommands.machines.request_control_targets(p, _mach_piece, a["ids"], bool(a["on"]))
 		"mark":
-			if GameCommands.machines.request_control_mark(p, _mach_piece, bool(a["turns_on"]), int(a["value"])):
+			if GameCommands.machines.request_control_mark(p, _mach_piece, bool(a["turns_on"]), int(a["value"])) or p.mirror:
 				_show_sub("")
 		"rank":
 			GameCommands.machines.request_power_rank(p, _mach_piece, a["ids"], int(a["rank"]))

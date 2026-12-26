@@ -67,12 +67,14 @@ func _add(items: Array, at: Vector3, yaw: float) -> DropBag:
 	b.rotation.y = yaw
 	add_child(b)
 	_bags.append(b)
+	Net.world.note(NetWorld.BAGS, 0)
 	return b
 
 
 func remove(b: DropBag) -> void:
 	_bags.erase(b)
 	b.queue_free()
+	Net.world.note(NetWorld.BAGS, 0)
 
 
 func map_markers() -> Array:

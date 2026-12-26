@@ -19,9 +19,9 @@ class Game:
         shutil.rmtree(self.dir, ignore_errors=True)
         os.makedirs(self.dir)
         self.log = open(os.path.join(home, "log.txt"), "a")
-        self.p = subprocess.Popen([ARGS.godot, *(["--audio-driver", "Dummy", "--resolution", "1280x720"] if ARGS.shots else ["--headless"]),
-                                   "--path", ROOT, "res://tools/net_play.tscn", "--", "--dir=" + self.dir, "--lang=" + ARGS.lang],
-                                  stdout=self.log, stderr=subprocess.STDOUT, env=dict(os.environ, XDG_DATA_HOME=home))
+        self.p = subprocess.Popen([ARGS.godot, *(["--audio-driver", "Dummy", "--resolution", "1280x720"] if ARGS.shots or ARGS.displays else ["--headless"]),
+                                   "--path", ROOT, "res://tools/net_play.tscn", "--", "--dir=" + self.dir, "--lang=" + ARGS.lang, *(["--no-draw"] if ARGS.displays else [])],
+                                  stdout=self.log, stderr=subprocess.STDOUT, env=dict(os.environ, XDG_DATA_HOME=home, **({"DISPLAY": ARGS.displays[name]} if ARGS.displays else {})))
         self._answer(0, 60)
 
     def _answer(self, n, limit):
@@ -204,12 +204,9 @@ def rules(host, guest):
     time.sleep(1.5)
     g, h = guest("state"), host("state")
     check("방장의 규칙이 옮긴 자리를 손님이 따름", near(g["me"]["at"], person(h, 1)["body"], 0.5) and math.dist(g["me"]["at"], at) > 2, (at, g["me"]["at"]))
-    before = h["me"]["pieces"]
-    guest("give", 1, "wood", 0)
-    guest("ask", "build", "request_place", ["foundation", {}, 0])
     guest("ask", "combat", "request_melee", [])
     time.sleep(0.5)
-    check("짓기와 때리기는 아직 막혀 있음", host("state")["me"]["pieces"] == before and any("다음 판" in t for t in guest("state")["heard"]))
+    check("때리기는 아직 막혀 있음", any("다음 판" in t for t in guest("state")["heard"]))
     host("hurt", 1, 500.0)
     time.sleep(1.0)
     check("쓰러짐", guest("state")["me"]["dead"])
@@ -218,6 +215,294 @@ def rules(host, guest):
     g, h = guest("state"), host("state")
     check("다시 일어남", not g["me"]["dead"] and near(g["me"]["at"], person(h, 1)["body"], 0.6), g["me"]["at"])
     check("그 뒤에도 걸을 수 있음", math.dist(g["me"]["at"], guest("walk", 2.5, 1.5, False)) > 1.0)
+    host("give", 0, "cloth", 7)
+    host("drop_on_death")
+    host("hurt", 0, 500.0)
+    bags = until(lambda: guest("bags"), bool)
+    check("방장이 쓰러진 자리의 가방이 양쪽에", len(bags) == 1 and bags == host("bags"), (bags, host("bags")))
+    host("wake")
+    if bags:
+        time.sleep(1.0)
+        beside(host, guest, bags[0]["at"], 1.0)
+        guest("look_at", bags[0]["at"])
+        guest("act", "gather", "request_take_bag", [{"bag": 0}])
+        until(lambda: guest("bags"), lambda l: not l)
+        now = until(lambda: bag(guest), lambda b: b.get("cloth", 0) >= 7)
+        check("손님이 그 가방을 챙김", now.get("cloth", 0) >= 7 and guest("bags") == host("bags") == [], (now, guest("bags")))
+
+
+def same(host, guest, what, limit=6.0):
+    """양쪽 월드의 지문이 같아질 때까지 잠깐 기다려 본다. 통째로 다시 받아서 같아진 것은 틀린 것으로 친다."""
+    end = time.time() + limit
+    while True:
+        h, g = host("prints"), guest("prints")
+        bad = [k for k in h["prints"] if h["prints"][k] != g["prints"][k]]
+        if not bad or time.time() > end:
+            break
+        time.sleep(0.3)
+    more = {k: v for k, v in h["sizes"].items() if v}
+    for k in bad:
+        a, b = set(host("lines", k)), set(guest("lines", k))
+        more[k] = {"방장만": sorted(a - b)[:4], "손님만": sorted(b - a)[:4]}
+    check("양쪽 월드가 같음: " + what, not bad and g["healed"] == 0, (more, "다시 받음 %d" % g["healed"]))
+
+
+def until(ask, ok, limit=5.0):
+    """ok가 참이 될 때까지 다시 묻는다. 마지막 대답을 돌려준다."""
+    end = time.time() + limit
+    while True:
+        a = ask()
+        if ok(a) or time.time() > end:
+            return a
+        time.sleep(0.1)
+
+
+def beside(host, guest, at, d=1.6):
+    """손님을 이 자리 곁에 세운다."""
+    host("put", 1, [at[0] + d, at[1] + 0.3, at[2]])
+    until(lambda: guest("state")["me"]["at"], lambda a: near(a, [at[0] + d, at[1], at[2]], 1.5))
+
+
+def bag(guest):
+    return guest("state")["me"]["bag"]
+
+
+def dig(host, guest):
+    """손님이 캐고, 줍고, 버리고, 상자를 뒤지고, 만들고, 연구한다."""
+    base = host("state")["me"]["at"]
+    tree = guest("near", "resource_nodes", "tree")
+    beside(host, guest, tree["at"])
+    guest("ask", "items", "request_equip", ["stone_axe"])
+    until(lambda: guest("state")["me"]["held"], lambda h: h == "stone_axe")
+    wood = bag(guest).get("wood", 0)
+    left = tree["left"]
+    for i in range(3):
+        t = guest("thing", tree["key"])
+        guest("look_at", t["weak"] or [tree["at"][0], tree["at"][1] + 1.2, tree["at"][2]])
+        guest("act", "gather", "request_harvest", [{"thing": tree["key"]}])
+        time.sleep(1.1)
+    got = bag(guest).get("wood", 0) - wood
+    h, g = host("thing", tree["key"]), guest("thing", tree["key"])
+    check("나무를 세 번 베어 얻음", got >= 9 and h["left"] == g["left"] == left - got, (got, h, g))
+    check("약점 표시가 같은 자리에", h["weak"] and g["weak"] and near(h["weak"], g["weak"], 0.05), (h["weak"], g["weak"]))
+    for i in range(25):  # 한꺼번에 쏟아낸 요청은 도끼의 간격이 막는다
+        guest("act", "gather", "request_harvest", [{"thing": tree["key"]}])
+    time.sleep(0.5)
+    check("도끼보다 빨리 캘 수 없음", bag(guest).get("wood", 0) - wood - got <= 24, bag(guest).get("wood", 0) - wood - got)
+    for i in range(30):
+        if not (guest("thing", tree["key"]) or {}).get("can"):
+            break
+        guest("act", "gather", "request_harvest", [{"thing": tree["key"]}])
+        time.sleep(0.9)
+    check("다 벤 나무는 양쪽에서 사라짐", not host("thing", tree["key"])["can"] and not guest("thing", tree["key"])["can"])
+    n = bag(guest).get("wood", 0)
+    guest("act", "items", "request_drop", [next(i for i in range(40) if slot(guest, i) == "wood"), 3])
+    on_ground = until(lambda: guest("pickups"), lambda l: any(p["item"] == "wood" for p in l))
+    check("버린 나무가 양쪽 바닥에", len(on_ground) == len(host("pickups")) >= 1 and bag(guest)["wood"] == n - 3, (on_ground, host("pickups")))
+    time.sleep(1.5)
+    mine = next(p for p in guest("pickups") if p["item"] == "wood")
+    host("put", 0, [mine["at"][0] + 1, mine["at"][1] + 0.3, mine["at"][2]])
+    host("look_at", mine["at"])
+    host("act", "gather", "request_pickup", [{"pickup": mine["id"]}])
+    time.sleep(0.6)
+    check("방장이 주우면 손님 바닥에서도 사라짐", not any(p["id"] == mine["id"] for p in guest("pickups")) and bag(host).get("wood", 0) >= 3, guest("pickups"))
+    host("put", 0, base)
+    box = guest("near", "loot_containers", "")
+    if box:
+        beside(host, guest, box["at"], 1.0)
+        time.sleep(0.5)
+        before = bag(guest)
+        guest("look_at", box["at"])
+        guest("act", "gather", "request_loot", [{"thing": box["key"]}])
+        until(lambda: guest("thing", box["key"]) or {}, lambda b: not b.get("can", True), 3)
+        h, g = host("thing", box["key"]), guest("thing", box["key"])
+        check("상자는 먼저 연 사람의 것", h == g and not h["can"], (h, g, {k: v for k, v in bag(guest).items() if before.get(k) != v}))
+    for item, k in {"wood": 60, "stone": 40, "scrap_metal": 60, "cloth": 10}.items():
+        host("give", 1, item, k)
+    time.sleep(0.5)
+    guest("act", "craft", "request_craft", ["building_plan", 1])
+    guest("act", "craft", "request_craft", ["stone_pickaxe", 1])
+    b = until(lambda: bag(guest), lambda b: "stone_pickaxe" in b and "building_plan" in b)
+    check("손님이 만듦", "stone_pickaxe" in b and "building_plan" in b and b["wood"] == bag_of(host, 1)["wood"], b)
+    rock = guest("near", "resource_nodes", "rock")
+    if rock:
+        beside(host, guest, rock["at"], 2.0)
+        guest("look_at", [rock["at"][0], rock["at"][1] + 0.4, rock["at"][2]])
+        stone = bag(guest).get("stone", 0)
+        guest("act", "items", "request_equip", ["stone_pickaxe"])
+        time.sleep(0.8)
+        guest("act", "gather", "request_harvest", [{"thing": rock["key"]}])
+        time.sleep(0.8)
+        check("바위를 캠", bag(guest).get("stone", 0) > stone and guest("thing", rock["key"])["left"] == host("thing", rock["key"])["left"] < 30, bag(guest).get("stone", 0) - stone)
+    host("put", 1, [base[0] + 1.5, base[1] + 0.3, base[2]])
+    time.sleep(0.5)
+    same(host, guest, "캐고 줍기")
+
+
+def slot(g, i):
+    return g("slot", i)
+
+
+def bag_of(host, seat):
+    return person(host("state"), seat)["bag"]
+
+
+def build(host, guest):
+    """손님이 짓고, 문을 열고, 보관함에 넣고, 강화하고, 칠하고, 철거한다. 방장은 철거를 막을 수 있다."""
+    for item, k in {"wood": 200, "stone": 100, "hammer": 1, "building_plan": 1}.items():
+        host("give", 1, item, k)
+    host("know", ["build_basics"])
+    time.sleep(0.6)
+    was = {p["id"] for p in guest("pieces")}
+    here = guest("state")["me"]["at"]
+
+    def put_down(kind, spots):
+        """바라보며 놓을 수 있는 곳을 찾아 놓는다. 새로 생긴 것을 돌려준다."""
+        have = {p["id"] for p in guest("pieces")}
+        for at in spots:
+            guest("act", "build", "request_place", [kind, {"aim": at}, 0])
+            new = until(lambda: [p for p in guest("pieces") if p["id"] not in have], bool, 0.6 + ARGS.lag / 500)
+            if new:
+                return new[0]
+        return None
+
+    around = [[here[0] + math.cos(a / 16 * math.tau) * 4, here[1] - 0.2, here[2] + math.sin(a / 16 * math.tau) * 4] for a in range(16)]
+    base = put_down("foundation", around)
+    check("손님이 토대를 놓음", base and any(p["id"] == base["id"] for p in host("pieces")), base or guest("state")["heard"])
+    if not base:
+        return
+    c = base["at"]
+    top = c[1] + 0.35
+    host("put", 1, [c[0], c[1] + 0.6, c[2]])
+    time.sleep(0.8)
+    sides = [[c[0] + dx * 1.45, top, c[2] + dz * 1.45] for dx, dz in ((0, -1), (1, 0), (0, 1), (-1, 0))]
+    walls = [put_down("wall", [sides[0]]), put_down("wall", [sides[1]])]
+    frame = put_down("doorway", [sides[2]])
+    door = put_down("door", [sides[2], [sides[2][0], sides[2][1] + 1, sides[2][2]]])
+    check("벽 둘과 문틀과 문", all(walls) and frame and door, [w and w["type"] for w in [*walls, frame, door]])
+    if door:
+        guest("look_at", [door["at"][0], door["at"][1] + 1, door["at"][2]])
+        guest("act", "build", "request_toggle_door", [{"piece": door["id"]}])
+        o = until(lambda: piece(guest, door["id"]), lambda p: p["open"])
+        check("손님이 연 문이 양쪽에 열림", o["open"] and piece(host, door["id"])["open"], o)
+    host("put", 0, [c[0] + 0.8, c[1] + 0.6, c[2] + 0.8])
+    box = put_down("storage", [[c[0] - 0.6, top, c[2] - 0.5], [c[0] + 0.6, top, c[2] - 0.5]])
+    check("보관함을 놓음", bool(box), box or guest("state")["heard"])
+    if box:
+        guest("act", "machines", "request_machine_insert", [{"piece": box["id"]}, "wood", 30])
+        m = until(lambda: guest("machine", box["id"]), lambda m: m.get("out", {}).get("wood") == 30 or m.get("in", {}).get("wood") == 30)
+        check("넣은 나무가 양쪽 보관함에", m == host("machine", box["id"]) and "30" in json.dumps(m), m)
+        host("act", "machines", "request_machine_take", [{"piece": box["id"]}, "wood", 10])
+        m = until(lambda: guest("machine", box["id"]), lambda m: "20" in json.dumps(m))
+        check("방장이 꺼낸 것이 손님 보관함에", m == host("machine", box["id"]) and "20" in json.dumps(m), m)
+        # 둘이 같은 순간에 꺼내도 늘어나지 않는다
+        total = bag(guest).get("wood", 0) + bag(host).get("wood", 0) + 20
+        guest.send("act", "machines", "request_machine_take", [{"piece": box["id"]}, "wood", 20])
+        host("act", "machines", "request_machine_take", [{"piece": box["id"]}, "wood", 20])
+        guest._answer(guest.n, 10)
+        time.sleep(1.0)
+        now = bag(guest).get("wood", 0) + bag(host).get("wood", 0) + sum(sum(host("machine", box["id"])[k].values()) for k in ("in", "out", "keeps") if isinstance(host("machine", box["id"])[k], dict))
+        check("동시에 꺼내도 물건 수가 그대로", now == total, (total, now))
+    if walls[0]:
+        guest("act", "build", "request_upgrade", [{"piece": walls[0]["id"]}, "wood"])
+        w = until(lambda: piece(guest, walls[0]["id"]), lambda p: p["tier"] == "wood")
+        check("강화가 양쪽에", w["tier"] == "wood" == piece(host, walls[0]["id"])["tier"], w)
+        guest("act", "build", "request_paint", [{"piece": walls[0]["id"]}, "white", None, False])
+        time.sleep(0.6)
+        check("칠한 색이 양쪽에", piece(guest, walls[0]["id"])["color"] == piece(host, walls[0]["id"])["color"], piece(guest, walls[0]["id"])["color"])
+    same(host, guest, "짓기")
+    if walls[1]:
+        host("setting", "guests_tear_down", False)
+        guest("state")
+        guest("act", "build", "request_demolish", [{"piece": walls[1]["id"]}])
+        time.sleep(0.8)
+        check("방장이 막으면 손님은 철거할 수 없음", piece(guest, walls[1]["id"]) and any("철거" in t for t in guest("state")["heard"]))
+        host("setting", "guests_tear_down", True)
+        guest("act", "build", "request_demolish", [{"piece": walls[1]["id"]}])
+        gone = until(lambda: piece(guest, walls[1]["id"]), lambda p: p is None)
+        check("풀면 철거할 수 있고 양쪽에서 사라짐", gone is None and piece(host, walls[1]["id"]) is None)
+    # 받치던 토대가 부서지면 위의 것도 양쪽에서 함께 무너진다
+    host("break_piece", base["id"])
+    until(lambda: guest("pieces"), lambda l: not any(p["id"] == base["id"] for p in l))
+    time.sleep(1.5)
+    check("토대가 부서지면 위의 것도 양쪽에서 무너짐", {p["id"] for p in guest("pieces")} == {p["id"] for p in host("pieces")} == was, (len(guest("pieces")), len(was)))
+    same(host, guest, "무너진 뒤")
+
+
+def works(host, guest):
+    """손님이 화로와 컨베이어로 만든 것이 양쪽에 같고, 방장이 정신없이 바꾸는 동안 들어와도 같고, 어긋나면 알아채 고친다."""
+    host("know_all")
+    for item, k in {"wood": 200, "stone": 200, "metal_plate": 60, "scrap_metal": 60, "gear": 20, "charcoal": 20, "hammer": 1, "building_plan": 1}.items():
+        host("give", 1, item, k)
+    time.sleep(0.8)
+    me = guest("state")["me"]["at"]
+    ids = {}
+    for kind, dx in (("storage", -1.8), ("furnace", 0.0), ("storage", 1.8)):
+        have = {p["id"] for p in guest("pieces")}
+        guest("act", "build", "request_place", [kind, {"aim": [me[0] + dx, me[1], me[2] - 2.6]}, 0])
+        new = until(lambda: [p for p in guest("pieces") if p["id"] not in have], bool, 2)
+        ids[len(ids)] = new[0]["id"] if new else None
+    check("보관함, 화로, 보관함", all(ids.values()), (ids, guest("state")["heard"]))
+    a, f, b = ids.values()
+    guest("act", "machines", "request_link", [{"piece": f}, {"piece": b}])
+    guest("act", "machines", "request_link", [{"piece": a}, {"piece": f}])
+    links = until(lambda: guest("links"), lambda l: len(l) == 2)
+    check("컨베이어가 양쪽에", len(links) == 2 and links == host("links"), (links, guest("state")["heard"]))
+    guest("act", "machines", "request_machine_insert", [{"piece": f}, "wood", 10])
+    guest("act", "machines", "request_machine_insert", [{"piece": a}, "scrap_metal", 20])
+    got = until(lambda: guest("machine", b), lambda m: sum(m["in"].values()) >= 2, 40)
+    h = host("machine", b)
+    check("고철이 컨베이어를 타고 판이 되어 양쪽 보관함에", sum(got["in"].values()) >= 2 and abs(sum(h["in"].values()) - sum(got["in"].values())) <= 1, (got["in"], h["in"], guest("machine", f), guest("machine", a)))
+    guest("act", "machines", "request_machine_toggle", [{"piece": f}])
+    time.sleep(1.0)
+    check("끈 것이 양쪽에", guest("machine", f)["on"] == host("machine", f)["on"] == False)
+    guest("act", "machines", "request_unlink", [links[0]])
+    time.sleep(0.8)
+    check("걷은 컨베이어가 양쪽에서", guest("links") == host("links") == links[1:], (guest("links"), host("links")))
+    same(host, guest, "기계", 8)
+    t0 = time.time()
+    n = host("busy", 6.0, me)
+    same(host, guest, "%d번 바꾼 뒤" % n, 8)
+    guest("menu")
+    host.send("busy", 25.0, me)
+    r = guest("join", ARGS.at, "열려라")
+    n = host._answer(host.n, 60)
+    check("바뀌는 도중에 들어감", r["in"], r)
+    same(host, guest, "들어오는 동안 %d번 바꾼 뒤" % n, 10)
+    for i, kind in enumerate(("pieces", "things", "pickups")):
+        if i == 2:
+            time.sleep(21)  # 통째로 다시 받는 것은 연달아 두 번까지, 그 뒤로는 20초에 한 번
+        guest("spoil", kind)
+        host("compare", kind)
+        healed = until(lambda: guest("prints"), lambda p: p["healed"] > i and p["prints"][kind] == host("prints")["prints"][kind], 6)
+        check("어긋난 %s을(를) 알아채고 고침" % kind, healed["healed"] == i + 1 and healed["prints"][kind] == host("prints")["prints"][kind], healed["healed"])
+
+
+def cost(host, guest):
+    """큰 기지에서 지문과 살피기에 드는 시간."""
+    me = host("state")["me"]["at"]
+    host("big_base", 1500, 300, me)
+    t0 = time.time()
+    until(lambda: guest("prints"), lambda p: p["prints"]["machines"] == host("prints")["prints"]["machines"] and p["prints"]["pieces"] == host("prints")["prints"]["pieces"], 60)
+    check("한꺼번에 생긴 1800개가 손님에게", True, "%.1f초" % (time.time() - t0))
+    same(host, guest, "큰 기지", 10)
+    print("  값", host("cost"))
+
+
+def home(host, guest):
+    """봇 둘이 실제 입력으로 나무 줍기부터 보관함까지 짓는다(--displays가 있어야 함. 10분 넘게 걸린다)."""
+    if guest("state")["role"] != 2:
+        check("들어감", guest("join", ARGS.at, "열려라")["in"])
+    n = {"host": host.send("bot", "bed", ARGS.minutes * 60.0), "guest": guest.send("bot", "bed", ARGS.minutes * 60.0)}
+    h, g = host._answer(n["host"], ARGS.minutes * 60 + 240), guest._answer(n["guest"], 300)
+    check("보관함까지 지음", h["goal"] == g["goal"] == "bed", (h, g))
+    kinds = sorted(p["type"] for p in host("pieces"))
+    check("집이 섬", {"foundation", "wall", "doorway", "door", "storage", "workbench"} <= set(kinds), kinds)
+    same(host, guest, "봇 둘이 지은 뒤")
+
+
+def piece(g, i):
+    return next((p for p in g("pieces") if p["id"] == i), None)
 
 
 def again(host, guest):
@@ -336,7 +621,7 @@ def screens(host, guest):
     shot(guest, "11_ended")
 
 
-SCENES = {"door": door, "visit": visit, "rules": rules, "again": again, "cut": cut, "screens": screens}
+SCENES = {"door": door, "visit": visit, "rules": rules, "dig": dig, "build": build, "works": works, "cost": cost, "home": home, "again": again, "cut": cut, "screens": screens}
 ROOM = {"name": "시험 섬", "max": 3, "password": "열려라", "port": 28760}
 VERSION = next(l.split('"')[1] for l in open(os.path.join(ROOT, "project.godot")) if l.startswith("config/version"))
 
@@ -349,9 +634,12 @@ if __name__ == "__main__":
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--shots", default="", help="화면을 찍을 폴더(DISPLAY가 있어야 함)")
     ap.add_argument("--lang", default="ko")
+    ap.add_argument("--displays", default="", help="방장과 손님의 창을 띄울 곳 둘(:81,:82). home 장면에 쓴다")
+    ap.add_argument("--minutes", type=float, default=15)
     ap.add_argument("only", nargs="*")
     ARGS = ap.parse_args()
     ROOM["port"] = ARGS.port
+    ARGS.displays = dict(zip(["방장", "손님"], ARGS.displays.split(","))) if ARGS.displays else {}
     ARGS.at = f"127.0.0.1:{ARGS.port}"
     if ARGS.lag or ARGS.loss:
         relay = Lag(ARGS.port + 500, ARGS.port, ARGS.lag, ARGS.loss)
@@ -367,7 +655,7 @@ if __name__ == "__main__":
         games[1]("name", "손님", "matt")
         check("섬과 방 열기", games[0]("start", "", ARGS.seed, ROOM))
         for name, scene in SCENES.items():
-            if name in ARGS.only or not ARGS.only and name != "screens":
+            if name in ARGS.only or not ARGS.only and name not in ("screens", "home", "cost"):
                 print(name + ": " + scene.__doc__, flush=True)
                 games = list(scene(*games) or games)
     finally:

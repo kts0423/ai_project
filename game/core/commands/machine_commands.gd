@@ -26,7 +26,7 @@ func request_machine_insert(player: Node, piece: Node, item: String, qty := -1) 
 		player.inventory.remove_item(item, n)
 		var sound := Garden.insert_sound(m, item)
 		if not sound.is_empty():
-			Sfx.play(sound, m.pos + Vector3.UP * 0.5)
+			Net.world.sound(sound, m.pos + Vector3.UP * 0.5)
 		player.tell(L.t("%s x%d 넣음") % [ItemDB.get_display_name(item), n])
 	elif want > 0:
 		player.tell(L.t("넣을 수 없습니다(가득 참 또는 받지 않음)"))
@@ -137,7 +137,7 @@ func request_machine_take(player: Node, piece: Node, item: String, qty := -1) ->
 	if n > 0:
 		player.inventory.add_item(item, n, fs.sim.last_taken_wear)
 		if m.def.has("garden") and not CropDB.of_item(item).is_empty():
-			Sfx.play("harvest_crop", m.pos + Vector3.UP * 0.5)
+			Net.world.sound("harvest_crop", m.pos + Vector3.UP * 0.5)
 	if n > 0:
 		player.tell(L.t("%s x%d 꺼냄") % [ItemDB.get_display_name(item), n])
 	else:
@@ -202,7 +202,7 @@ func request_control_mark(player: Node, piece: Node, turns_on: bool, value: int)
 	var m := _machine_ok(player, piece)
 	if m == null or not PowerControl.set_mark(m, turns_on, value):
 		return false
-	Sfx.play("timer_dial", piece.global_position + Vector3.UP)
+	Net.world.sound("timer_dial", piece.global_position + Vector3.UP)
 	return true
 
 
@@ -225,7 +225,7 @@ func request_power_row(player: Node, piece: Node, row: int) -> bool:
 	if not opened:
 		m.closed_rows[row] = true
 	_factory().looks.touch_looks()
-	Sfx.play("switch_on" if opened else "switch_off", piece.global_position + Vector3.UP)
+	Net.world.sound("switch_on" if opened else "switch_off", piece.global_position + Vector3.UP)
 	return true
 
 
@@ -238,7 +238,7 @@ func request_machine_toggle(player: Node, piece: Node) -> bool:
 	m.enabled = not m.enabled
 	if m.def.has("control") or m.def.has("splitter"):
 		_factory().looks.touch_looks()
-		Sfx.play("switch_on" if m.enabled else "switch_off", piece.global_position + Vector3.UP)
+		Net.world.sound("switch_on" if m.enabled else "switch_off", piece.global_position + Vector3.UP)
 	player.tell("%s %s" % [MachineDB.machine_name(m.type), L.t("켬") if m.enabled else L.t("끔")])
 	return true
 
@@ -293,7 +293,7 @@ func request_link(player: Node, from: Node, to: Node) -> Dictionary:
 	_take_all(player, c)
 	out["link_id"] = fs.create_link(from, to)
 	out["ok"] = true
-	Sfx.play("build_place", to.global_position)
+	Net.world.sound("build_place", to.global_position)
 	EventBus.structure_built.emit(StructureDB.CONVEYOR)
 	player.tell(L.t("컨베이어 연결: %s → %s (%.1fm)") % [from.display_name(), to.display_name(), ev["length"]])
 	EventBus.noise_emitted.emit(player.global_position, BUILD_NOISE)

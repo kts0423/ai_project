@@ -120,6 +120,7 @@ func setup(data: Dictionary, gen: TerrainGen, states: Dictionary, nav_cfg: Navig
 		add_child(r)
 		resources.append(r)
 		r.remaining_changed.connect(_on_resource_changed)
+		r.weak_moved.connect(_tell_changed)
 		r.felled.connect(_on_resource_felled)
 		if not by_kind.has(r.kind):
 			by_kind[r.kind] = {}
@@ -308,6 +309,24 @@ func _on_resource_changed(r: ResourceNode) -> void:
 		if e["variant"] == vi:
 			e["mmi"].multimesh.set_instance_transform(idx, part_transform(r, e))
 	_update_stump(r)
+	_tell_changed(r)
+
+
+## 함께 하는 사람들에게 이 자원이나 상자가 바뀌었음을 알린다(청크를 올리며 저장된 상태를 넣는 동안은 빼고).
+func _tell_changed(n: Node) -> void:
+	if is_node_ready():
+		Net.world.note(NetWorld.THINGS, ChunkManager.thing_key(coord, n.get("node_id")))
+
+
+## 이 청크의 자원이나 파밍 상자. 없으면 null.
+func thing(id: String) -> Node:
+	for r in resources:
+		if r.node_id == id:
+			return r
+	for c in containers:
+		if c.node_id == id:
+			return c
+	return null
 
 
 ## 자원 하나의 모양 조각(MultiMesh 항목 e)이 그려질 변환. 다 쓴 자원은 크기 0(숨김), 바위·광맥은 캘수록 작아진다.
@@ -340,6 +359,7 @@ func _update_stump(r: ResourceNode) -> void:
 func _on_resource_felled(r: ResourceNode, dir: Vector3) -> void:
 	var base: Transform3D = _base_xforms[r.node_id]
 	var at := to_global(base * Vector3(0, ResourceNode.STUMP_HEIGHT, 0))
+	Net.world.tree_felled(ChunkManager.thing_key(coord, r.node_id), at, dir)
 	FallingTree.spawn(self, ResourceNode.cut_meshes(r.kind, _variant_of[r.node_id])["top"], at, base.basis, dir)
 
 
@@ -350,7 +370,10 @@ func _build_building(b: Dictionary, states: Dictionary) -> void:
 	buildings.append(bnode)
 	if building == null:
 		building = bnode
-	containers.append_array(raise_building(bnode, b, states))
+	var boxes := raise_building(bnode, b, states)
+	for lc in boxes:
+		lc.contents_changed.connect(_tell_changed)
+	containers.append_array(boxes)
 
 
 ## 건물 하나를 bnode에 채운다: 충돌 상자, 재질별로 합친 메시 하나, 파밍 상자, 장치. 놓은 파밍 상자들을 돌려준다(화물선도 같이 씀).
@@ -717,6 +740,7 @@ func _build_vehicles(list: Array, states: Dictionary) -> void:
 		lc.add_to_group("no_build")
 		if states.has(lc.node_id):
 			lc.preset_state(states[lc.node_id])
+		lc.contents_changed.connect(_tell_changed)
 		add_child(lc)
 		containers.append(lc)
 		vehicles.append(lc)

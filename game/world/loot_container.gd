@@ -133,7 +133,7 @@ func _restock() -> Restock:
 ## 뒤진 뒤에 장소가 다시 찼으면 안 뒤진 상자로 되돌린다.
 func apply_restock() -> void:
 	var rs := _restock()
-	if not searched or rs == null:
+	if not searched or rs == null or Net.is_guest():
 		return
 	if rs.is_refilled(node_id, kind, round_no):
 		searched = false

@@ -14,6 +14,7 @@ var _room_box := VBoxContainer.new()
 var _room_title := Label.new()
 var _where := VBoxContainer.new()
 var _router := Label.new()
+var _tear := CheckBox.new()
 var _back: Button
 var _dialogs: Control
 
@@ -43,6 +44,9 @@ func _init() -> void:
 	_router.add_theme_font_size_override("font_size", 15)
 	_router.add_theme_color_override("font_color", UiTheme.SOFT)
 	_room_box.add_child(_router)
+	L.set_text(_tear, "손님도 지은 것을 철거할 수 있게")
+	_tear.toggled.connect(func(on: bool) -> void: Settings.set_value("guests_tear_down", on, true))
+	_room_box.add_child(_tear)
 	people_box.add_theme_constant_override("separation", 4)
 	_room_box.add_child(people_box)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -96,6 +100,8 @@ func refresh() -> void:
 	_clear(_where)
 	_where.visible = Net.is_host()
 	_router.visible = Net.is_host()
+	_tear.visible = Net.is_host()
+	_tear.set_pressed_no_signal(NetSession.guests_tear_down())
 	if Net.is_host():
 		var port := int(Net.room["port"])
 		for a in NetLink.home_addresses():

@@ -23,7 +23,7 @@ const LANGS := ["ko", "en"]
 ## 손님에게 보내지 않는 저장 칸: 움직이는 것들은 아직 손님 화면에 없고(v0.96), 손님 자신의 칸은 따로 넣는다
 const NOT_SENT := ["player", "zombies", "animals", "scientists", "settlers"]
 ## 손님의 월드에서는 쉬는 것들: 무엇이 언제 어디에 나타날지는 방장이 정한다
-const HOST_ONLY := ["ZombieSpawner", "Scientists", "Animals", "RaidDirector", "Restock", "SiteEvents", "AirDrops", "Endgame", "Settlers"]
+const HOST_ONLY := ["ZombieSpawner", "Scientists", "Animals", "RaidDirector", "Restock", "SiteEvents", "AirDrops", "Flotsam", "Endgame", "Settlers"]
 
 var role := Role.SOLO
 var people: Dictionary = {}  ## 자리 -> NetPerson(나 포함, 0 = 방장)
@@ -33,6 +33,7 @@ var beacon := RoomBeacon.new()
 var motion := NetMotion.new(self, "Motion")
 var body := NetBody.new(self, "Body")
 var talk := NetTalk.new(self, "Talk")
+var world := NetWorld.new(self, "World")
 var room: Dictionary = {}  ## 연 방·들어간 방 {name, max, port, lock}
 var router: Dictionary = {}  ## 공유기 포트를 연 결과(NetLink.open_router). 하지 않았으면 {}, 하는 중이면 {state: "asking"}
 var pending_room: Dictionary = {}  ## 월드가 열리면 바로 열 방
@@ -63,7 +64,7 @@ var _lag_left := 0.0
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	beacon.name = "Beacon"
-	for part: Node in [beacon, motion, body, talk]:
+	for part: Node in [beacon, motion, body, talk, world]:
 		add_child(part)
 	var api := multiplayer as SceneMultiplayer
 	api.server_relay = false
@@ -377,6 +378,7 @@ func _beside(who: Player) -> Vector3:
 func _send_island(p: NetPerson) -> void:
 	_take_print()
 	var data := SaveSystem.build_save_data()
+	p.owed.clear()  # 여기까지는 이 묶음에 들어 있다
 	data.erase("guests")  # 다른 손님의 가방과 열쇠는 방장만 가진다
 	for k: String in NOT_SENT:
 		(data["nodes"] as Dictionary).erase(k)
@@ -471,6 +473,11 @@ func _remove(p: NetPerson) -> void:
 func kick(seat: int) -> void:
 	if role == Role.HOST and seat != 0 and people.has(seat):
 		_send_off(people[seat], "kicked")
+
+
+## 손님도 지은 것을 허물 수 있는가(방장이 정한다).
+static func guests_tear_down() -> bool:
+	return bool(Settings.get_value("guests_tear_down"))
 
 
 func _send_off(p: NetPerson, why: String) -> void:
@@ -778,7 +785,7 @@ func _process(delta: float) -> void:
 			return
 	if role == Role.HOST:
 		_tend(delta)
-	for part: NetPart in [body, motion, talk]:
+	for part: NetPart in [body, motion, talk, world]:
 		part.tick(delta)
 
 

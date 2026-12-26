@@ -180,83 +180,83 @@ msgstr "Choose a picture"
 msgid "좌클릭으로 선택 · 우클릭으로 닫기"
 msgstr "Left click to select · right click to close"
 
-#: game/building/build_mode.gd:570
+#: game/building/build_mode.gd:571
 msgid "연구 필요"
 msgstr "Research needed"
 
-#: game/building/build_mode.gd:580
+#: game/building/build_mode.gd:583
 msgid "출발 기계를 바라보세요"
 msgstr "Look at a source machine"
 
-#: game/building/build_mode.gd:585
+#: game/building/build_mode.gd:588
 msgid "%s에서는 꺼낼 것이 없습니다"
 msgstr "Nothing can be taken out of %s"
 
-#: game/building/build_mode.gd:589
+#: game/building/build_mode.gd:592
 msgid "출발: %s → 도착 기계를 바라보고 좌클릭 (%s 취소)"
 msgstr "From: %s → look at the target machine and left-click (%s cancels)"
 
-#: game/building/build_mode.gd:689
+#: game/building/build_mode.gd:695
 msgid "출발 기계를 바라보고 좌클릭"
 msgstr "Look at a source machine and left-click"
 
-#: game/building/build_mode.gd:693
+#: game/building/build_mode.gd:699
 msgid "도착 기계를 바라보세요"
 msgstr "Look at a target machine"
 
-#: game/building/build_mode.gd:750
+#: game/building/build_mode.gd:756
 msgid "%s 내구도 %d/%d"
 msgstr "%s durability %d/%d"
 
-#: game/building/build_mode.gd:752
+#: game/building/build_mode.gd:758
 msgid " · 안정도 %d%%"
 msgstr " · stability %d%%"
 
-#: game/building/build_mode.gd:766
+#: game/building/build_mode.gd:772
 msgid "(잠김)"
 msgstr " (locked)"
 
-#: game/building/build_mode.gd:770
+#: game/building/build_mode.gd:776
 msgid "%s에서 → "
 msgstr "from %s → "
 
-#: game/building/build_mode.gd:773
+#: game/building/build_mode.gd:779
 msgid "연결 가능"
 msgstr "Can connect"
 
-#: game/building/build_mode.gd:775
+#: game/building/build_mode.gd:781
 msgid "출발 기계(채굴기·제작기·보관함)를 바라보고 좌클릭"
 msgstr "Look at a source machine (miner, crafter, storage) and left-click"
 
-#: game/building/build_mode.gd:781
+#: game/building/build_mode.gd:787
 msgid "놓을 수 있음"
 msgstr "Can place"
 
-#: game/building/build_mode.gd:789
+#: game/building/build_mode.gd:795
 msgid "좌클릭 놓기 · 우클릭 부품 고르기 · 휠 앞뒤 부품 · %s 회전 · %s 목록 바꾸기 · %s 넣기"
 msgstr "Left click: place · Right click: choose · Wheel: next/previous · %s rotate · %s change list · %s put away"
 
-#: game/building/build_mode.gd:797
+#: game/building/build_mode.gd:803
 msgid "컨베이어 · %s 철거"
 msgstr "Conveyor · %s demolish"
 
-#: game/building/build_mode.gd:803
+#: game/building/build_mode.gd:809
 msgid "%s %s 강화(%s)"
 msgstr "%s upgrade to %s (%s)"
 
-#: game/building/build_mode.gd:806
+#: game/building/build_mode.gd:812
 msgid "좌클릭 수리(%s)"
 msgstr "left-click repair (%s)"
 
-#: game/building/build_mode.gd:807
+#: game/building/build_mode.gd:813
 msgid "%s 철거"
 msgstr "%s demolish"
 
-#: game/building/build_mode.gd:810
+#: game/building/build_mode.gd:816
 msgid "건축물을 바라보세요"
 msgstr "Look at a structure"
 
-#: game/building/build_mode.gd:811
+#: game/building/build_mode.gd:817
 msgid "우클릭 강화·회전·철거 메뉴 · %s 넣기"
 msgstr "right-click upgrade/rotate/demolish menu · %s put away"
 
@@ -520,51 +520,51 @@ msgstr "Conveyor"
 msgid " · 아늑함 +%d"
 msgstr " · comfort +%d"
 
-#: game/building/structure_piece.gd:337
+#: game/building/structure_piece.gd:349
 msgid "[E] %s · 제작·연구"
 msgstr "[E] %s · craft/research"
 
-#: game/building/structure_piece.gd:339
+#: game/building/structure_piece.gd:351
 msgid "[E] %s · 잠자기"
 msgstr "[E] %s · Sleep"
 
-#: game/building/structure_piece.gd:343
+#: game/building/structure_piece.gd:355
 msgid "[E] %s %s · [%s] 설정"
 msgstr "[E] %s: %s · [%s] Settings"
 
-#: game/building/structure_piece.gd:343
+#: game/building/structure_piece.gd:355
 msgid "끄기"
 msgstr "Turn off"
 
-#: game/building/structure_piece.gd:343
+#: game/building/structure_piece.gd:355
 msgid "켜기"
 msgstr "Turn on"
 
-#: game/building/structure_piece.gd:349
+#: game/building/structure_piece.gd:361
 msgid "[E] %s · 그림 고르기"
 msgstr "[E] %s · Choose picture"
 
-#: game/building/structure_piece.gd:353
+#: game/building/structure_piece.gd:365
 msgid "[E] 대문 %s"
 msgstr "[E] %s gate"
 
-#: game/building/structure_piece.gd:353
+#: game/building/structure_piece.gd:365
 msgid "닫기"
 msgstr "Close"
 
-#: game/building/structure_piece.gd:353
+#: game/building/structure_piece.gd:365
 msgid "열기"
 msgstr "Open"
 
-#: game/building/structure_piece.gd:355
+#: game/building/structure_piece.gd:367
 msgid "[E] 차고 문 %s"
 msgstr "[E] %s garage door"
 
-#: game/building/structure_piece.gd:356
+#: game/building/structure_piece.gd:368
 msgid "[E] 해치 %s"
 msgstr "[E] %s hatch"
 
-#: game/building/structure_piece.gd:356
+#: game/building/structure_piece.gd:368
 msgid "[E] 문 %s"
 msgstr "[E] %s door"
 
@@ -748,27 +748,27 @@ msgstr "Inventory full, left behind: %s"
 msgid "물에 던지세요. 너무 얕거나 막힌 곳에는 던질 수 없습니다"
 msgstr "Cast into water. It can't be too shallow or blocked"
 
-#: game/core/commands/gather_commands.gd:221
+#: game/core/commands/gather_commands.gd:225
 msgid "줄이 끊어졌습니다. 줄이 붉어지면 잠깐 놓으세요"
 msgstr "The line snapped. Ease off when the line turns red"
 
-#: game/core/commands/gather_commands.gd:233
+#: game/core/commands/gather_commands.gd:237
 msgid "낚았습니다: %s"
 msgstr "Caught: %s"
 
-#: game/core/commands/gather_commands.gd:233
+#: game/core/commands/gather_commands.gd:237
 msgid "건져 올렸습니다: %s"
 msgstr "Pulled up: %s"
 
-#: game/core/commands/gather_commands.gd:251
+#: game/core/commands/gather_commands.gd:255
 msgid "배탈이 났습니다. 강물은 급할 때만 마시세요"
 msgstr "You feel sick. Drink river water only in an emergency"
 
-#: game/core/commands/gather_commands.gd:286
+#: game/core/commands/gather_commands.gd:291
 msgid "떨어뜨린 물건을 모두 되찾았습니다"
 msgstr "You got all your dropped items back"
 
-#: game/core/commands/gather_commands.gd:289
+#: game/core/commands/gather_commands.gd:294
 msgid "가방이 가득 차 %d칸을 남겼습니다"
 msgstr "Your bag is full. %d stacks were left behind"
 
@@ -1868,11 +1868,11 @@ msgstr "%s can't accept items"
 msgid "이미 연결되어 있습니다"
 msgstr "Already connected"
 
-#: game/factory/factory_system.gd:220
+#: game/factory/factory_system.gd:221
 msgid "너무 깁니다(최대 %dm)"
 msgstr "Too long (max %dm)"
 
-#: game/factory/factory_system.gd:224
+#: game/factory/factory_system.gd:225
 msgid "중간이 막혔습니다"
 msgstr "Path is blocked"
 
@@ -2152,39 +2152,43 @@ msgstr "Other"
 msgid "%s 외 %d"
 msgstr "%s +%d more"
 
-#: game/net/net_body.gd:126
-msgid "손님은 아직 둘러보기만 할 수 있습니다. 캐기·짓기·싸우기는 다음 판에서 열립니다"
-msgstr "Guests can only look around for now. Gathering, building and fighting arrive in a later version"
+#: game/net/net_body.gd:154
+msgid "손님은 아직 할 수 없는 일입니다. 싸우기는 다음 판에서, 탈것과 시설은 그다음 판에서 열립니다"
+msgstr "Guests can't do this yet. Fighting arrives in the next version, vehicles and facilities in the one after"
 
-#: game/net/net_body.gd:142
+#: game/net/net_body.gd:168
 msgid "손님은 아직 이 물건을 쓸 수 없습니다"
 msgstr "Guests cannot use this item yet"
 
-#: game/net/net_session.gd:135
+#: game/net/net_body.gd:171
+msgid "방장이 손님의 철거를 막아 두었습니다"
+msgstr "The host doesn't let guests demolish"
+
+#: game/net/net_session.gd:137
 msgid "생존자"
 msgstr "Survivor"
 
-#: game/net/net_session.gd:148
+#: game/net/net_session.gd:150
 msgid "지금은 방을 열 수 없습니다"
 msgstr "You cannot open a room right now"
 
-#: game/net/net_session.gd:161
+#: game/net/net_session.gd:163
 msgid "방을 열지 못했습니다 (UDP 포트 %d번이 이미 쓰이고 있음)"
 msgstr "Could not open the room (UDP port %d is already in use)"
 
-#: game/net/net_session.gd:171
+#: game/net/net_session.gd:173
 msgid "%s의 섬"
 msgstr "%s's island"
 
-#: game/net/net_session.gd:392
+#: game/net/net_session.gd:408
 msgid "%s님이(가) 들어왔습니다"
 msgstr "%s joined"
 
-#: game/net/net_session.gd:453
+#: game/net/net_session.gd:469
 msgid "%s님이(가) 나갔습니다"
 msgstr "%s left"
 
-#: game/net/net_session.gd:602
+#: game/net/net_session.gd:623
 msgid "방 '%s'을(를) 열었습니다. Esc 메뉴의 '함께 하기'에서 주소를 볼 수 있습니다"
 msgstr "Room '%s' is open. See its address under 'Play together' in the Esc menu"
 
@@ -2272,31 +2276,31 @@ msgstr "Your mask filter is almost spent"
 msgid "방독면 필터가 다 됐습니다!"
 msgstr "Your mask filter is spent!"
 
-#: game/player/fishing.gd:107
+#: game/player/fishing.gd:109
 msgid "입질을 놓쳤습니다"
 msgstr "You missed the bite"
 
-#: game/player/fishing.gd:107
+#: game/player/fishing.gd:109
 msgid "입질을 놓쳤습니다. 미끼를 빼앗겼습니다"
 msgstr "You missed the bite. The bait is gone"
 
-#: game/player/fishing.gd:160
+#: game/player/fishing.gd:162
 msgid "줄이 다 풀려 놓쳤습니다"
 msgstr "The line ran out and it got away"
 
-#: game/player/fishing.gd:192
+#: game/player/fishing.gd:194
 msgid "[좌클릭] 던지기 · [%s] 미끼: %s"
 msgstr "[LMB] Cast · [%s] Bait: %s"
 
-#: game/player/fishing.gd:194
+#: game/player/fishing.gd:196
 msgid "찌가 물속으로 쑥 들어가면 [좌클릭]"
 msgstr "[LMB] when the float goes under"
 
-#: game/player/fishing.gd:196
+#: game/player/fishing.gd:198
 msgid "입질! [좌클릭]"
 msgstr "A bite! [LMB]"
 
-#: game/player/fishing.gd:197
+#: game/player/fishing.gd:199
 msgid "[좌클릭] 누르고 있으면 감기 · 줄이 붉어지면 놓기 (%dm)"
 msgstr "Hold [LMB] to reel · Let go when the line turns red (%dm)"
 
@@ -2324,31 +2328,31 @@ msgstr "Your broken leg has healed"
 msgid "부러진 팔이 다 나았습니다"
 msgstr "Your broken arm has healed"
 
-#: game/player/player.gd:630
+#: game/player/player.gd:635
 msgid "곧 어두워집니다. 침대에서 자면 아침이 됩니다. 손전등은 '무기 제작' 연구 뒤 만들 수 있습니다"
 msgstr "It will be dark soon. Sleep in a bed to skip to morning. Research 'Weapon crafting' to make a flashlight"
 
-#: game/player/player.gd:663
+#: game/player/player.gd:668
 msgid "피가 납니다. 붕대를 감으면 바로 멎습니다 (제작 창에서 천 조각 2개로 만듦)"
 msgstr "You are bleeding. A bandage stops it at once (craft one from 2 cloth)"
 
-#: game/player/player.gd:665
+#: game/player/player.gd:670
 msgid "물렸습니다! 감염됐습니다. 항생제를 구하세요"
 msgstr "You were bitten and infected! Find antibiotics"
 
-#: game/player/player.gd:671
+#: game/player/player.gd:676
 msgid "다리가 부러졌습니다! 부목을 대세요 (느려지고 달릴 수 없음)"
 msgstr "Your leg is broken! Apply a splint (slower, can't sprint)"
 
-#: game/player/player.gd:671
+#: game/player/player.gd:676
 msgid "팔이 부러졌습니다! 부목을 대세요 (조준이 흔들리고 손이 느려짐)"
 msgstr "Your arm is broken! Apply a splint (shaky aim, slower hands)"
 
-#: game/player/player.gd:679
+#: game/player/player.gd:684
 msgid "%s: 거의 망가졌습니다. 수리 도구로 고치세요"
 msgstr "%s: almost ruined. Fix it with a repair kit"
 
-#: game/player/player.gd:682
+#: game/player/player.gd:687
 msgid "%s: 부서졌습니다"
 msgstr "%s: broke apart"
 
@@ -2448,7 +2452,7 @@ msgstr "Seawater is too salty to drink"
 msgid "[E] 강물 마시기"
 msgstr "[E] Drink river water"
 
-#: game/progress/death_bags.gd:80
+#: game/progress/death_bags.gd:82
 msgid "떨어뜨린 가방"
 msgstr "Dropped bag"
 
@@ -2572,19 +2576,19 @@ msgstr "The rescue signal was lost. The horde has scattered, so repair your base
 msgid "부서진 무전기에서 부품을 건졌습니다"
 msgstr "You salvaged parts from the broken radio"
 
-#: game/progress/objectives.gd:94
+#: game/progress/objectives.gd:95
 msgid "목표 완료! 이제 자유롭게 살아남으세요"
 msgstr "Goals complete! Now survive however you like"
 
-#: game/progress/objectives.gd:108
+#: game/progress/objectives.gd:109
 msgid "(건너뛰어도 됨. 다음: %s)"
 msgstr "(Optional. Next: %s)"
 
-#: game/progress/objectives.gd:328
+#: game/progress/objectives.gd:356
 msgid "목표 완료: %s"
 msgstr "Goal complete: %s"
 
-#: game/progress/objectives.gd:333
+#: game/progress/objectives.gd:361
 msgid "기지 발전: '%s' 완료"
 msgstr "Base growth: '%s' complete"
 
@@ -3908,79 +3912,83 @@ msgstr "Empty: anyone can join"
 msgid "%d명까지"
 msgstr "Up to %d"
 
-#: game/ui/room_panel.gd:31
+#: game/ui/room_panel.gd:32
 msgid "지금 하는 섬을 방으로 열면 다른 사람이 들어올 수 있습니다. 손님의 몸과 가방도 이 섬의 저장에 함께 남습니다."
 msgstr "Open this island as a room so others can join. Guests' bodies and bags are kept in this island's save."
 
-#: game/ui/room_panel.gd:33
+#: game/ui/room_panel.gd:34
 msgid "방 열기"
 msgstr "Open room"
 
-#: game/ui/room_panel.gd:54
+#: game/ui/room_panel.gd:47
+msgid "손님도 지은 것을 철거할 수 있게"
+msgstr "Let guests demolish structures"
+
+#: game/ui/room_panel.gd:58
 msgid "방 닫기"
 msgstr "Close room"
 
-#: game/ui/room_panel.gd:102
+#: game/ui/room_panel.gd:108
 msgid "같은 공유기"
 msgstr "Same router"
 
-#: game/ui/room_panel.gd:104
+#: game/ui/room_panel.gd:110
 msgid "인터넷"
 msgstr "Internet"
 
-#: game/ui/room_panel.gd:126
+#: game/ui/room_panel.gd:132
 msgid "같은 공유기를 쓰는 사람은 시작 메뉴의 '함께 하기'에서 이 방이 저절로 보입니다"
 msgstr "People on the same router see this room under 'Play together' in the main menu"
 
-#: game/ui/room_panel.gd:128
+#: game/ui/room_panel.gd:134
 msgid "공유기에 물어보는 중…"
 msgstr "Asking the router…"
 
-#: game/ui/room_panel.gd:130
+#: game/ui/room_panel.gd:136
 msgid "공유기를 열었습니다. 인터넷 주소를 알려 주면 멀리서도 들어올 수 있습니다. 방을 닫으면 도로 닫힙니다"
 msgstr "The router is open. Share the internet address so people far away can join. It closes again with the room"
 
-#: game/ui/room_panel.gd:132
+#: game/ui/room_panel.gd:138
 msgid "공유기가 거절했습니다. 멀리서 들어오려면 공유기 설정에서 UDP %d번을 이 컴퓨터로 보내야 합니다"
 msgstr "The router refused. For people far away, forward UDP port %d to this computer in the router settings"
 
-#: game/ui/room_panel.gd:134
+#: game/ui/room_panel.gd:140
 msgid "공유기 밖에 통신사의 공유기가 하나 더 있어 인터넷에서는 들어올 수 없습니다. 같은 공유기에서는 됩니다"
 msgstr "Your provider has another router in front of yours, so nobody can join over the internet. The same router still works"
 
-#: game/ui/room_panel.gd:135
+#: game/ui/room_panel.gd:141
 msgid "공유기가 자동 열기를 받지 않습니다. 멀리서 들어오려면 공유기 설정에서 UDP %d번을 이 컴퓨터로 보내야 합니다"
 msgstr "The router does not support automatic opening. For people far away, forward UDP port %d to this computer in the router settings"
 
-#: game/ui/room_panel.gd:150
+#: game/ui/room_panel.gd:156
 msgid "복사"
 msgstr "Copy"
 
-#: game/ui/room_panel.gd:162
+#: game/ui/room_panel.gd:168
 msgid " (방장)"
 msgstr " (host)"
 
-#: game/ui/room_panel.gd:162
+#: game/ui/room_panel.gd:168
 msgid " (나)"
 msgstr " (you)"
 
-#: game/ui/room_panel.gd:166
+#: game/ui/room_panel.gd:172
 msgid "섬을 만드는 중"
 msgstr "Building the island"
 
-#: game/ui/room_panel.gd:170
+#: game/ui/room_panel.gd:176
 msgid "내보내기"
 msgstr "Remove"
 
-#: game/ui/room_panel.gd:171
+#: game/ui/room_panel.gd:177
 msgid "이 사람을 내보낼까요?"
 msgstr "Remove this player?"
 
-#: game/ui/room_panel.gd:184
+#: game/ui/room_panel.gd:190
 msgid "방을 닫을까요?"
 msgstr "Close the room?"
 
-#: game/ui/room_panel.gd:184
+#: game/ui/room_panel.gd:190
 msgid "함께 있는 사람들은 시작 메뉴로 나갑니다. 그 사람들의 가방은 이 섬에 남아 다음에 이어집니다."
 msgstr "Everyone else goes back to the main menu. Their bags stay with this island for next time."
 
@@ -4884,11 +4892,11 @@ msgstr "Discovered: %s (places %d/%d). %s"
 msgid "숨긴 물건"
 msgstr "Stash"
 
-#: game/world/resource_node.gd:70
+#: game/world/resource_node.gd:72
 msgid "%s (남은 양 %d) · 곡괭이가 필요함"
 msgstr "%s (%d left) · needs a pickaxe"
 
-#: game/world/resource_node.gd:71
+#: game/world/resource_node.gd:73
 msgid "[E] %s %s (남은 양 %d)"
 msgstr "[E] %s: %s (%d left)"
 

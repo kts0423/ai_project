@@ -66,6 +66,7 @@ func settle_on(host: StructurePiece) -> void:
 			var gap := PiecePlacer._face_gap(host, p.global_position, z, 1.2)
 			if gap != INF and absf(gap) > 0.01:
 				p.global_position += z * gap
+				p.tell_changed()
 
 
 ## at이 외곽 담으로 둘러싸였는가(24방향 가운데 적어도 23방향이 80m 안에서 담에 막힘).
@@ -148,12 +149,8 @@ func place(type: String, xf: Transform3D, depth := 1.0, tier := "", p_id := 0, g
 	piece.destroyed.connect(_on_piece_destroyed)
 	_link(piece)
 	recompute_stability(false)
-	_refresh_roof_sides(piece)
-	for host_id in piece.supporters:
-		settle_on(pieces[host_id])
-	piece_placed.emit(piece)
-	if not piece.nav_solids().is_empty():  # 벽에 걸린 것은 길과 상관없다
-		EventBus.structure_nav_changed.emit(piece.nav_rect())
+	_settle_new(piece)
+	piece.tell_changed()
 	return piece
 
 
@@ -238,9 +235,9 @@ func _on_piece_destroyed(piece: StructurePiece) -> void:
 func destroy(piece: StructurePiece, from: Variant = null, power := 1.6) -> int:
 	if piece == null or not pieces.has(piece.piece_id):
 		return 0
-	Sfx.play("break", piece.global_position + Vector3.UP * 0.5)
-	Fx.burst("debris", piece.global_position + Vector3.UP * 0.8)
-	Fx.burst("dust", piece.global_position + Vector3.UP * 0.3)
+	Net.world.sound("break", piece.global_position + Vector3.UP * 0.5)
+	Net.world.burst("debris", piece.global_position + Vector3.UP * 0.8)
+	Net.world.burst("dust", piece.global_position + Vector3.UP * 0.3)
 	debris.shatter_piece(piece, from, power)
 	_remove(piece, false)
 	return recompute_stability(true).size()
@@ -251,6 +248,7 @@ func _remove(piece: StructurePiece, collapsed: bool) -> void:
 	if not pieces.has(id):
 		return
 	pieces.erase(id)
+	Net.world.note(NetWorld.PIECES, id, NetWorld.FELL if collapsed else NetWorld.BROKEN)
 	for other_id: int in pieces:
 		pieces[other_id].supporters.erase(id)
 	var area := piece.nav_rect()
@@ -273,6 +271,7 @@ func swap_machine(piece: StructurePiece, type: String) -> StructurePiece:
 	_remove(piece, false)
 	var out := place(type, xf, 1.0, "", id, on_ground)
 	out.hp = out.max_hp() * frac
+	out.tell_changed()
 	return out
 
 
@@ -313,6 +312,7 @@ func rotate_piece(piece: StructurePiece) -> bool:
 	match StructureDB.piece_class(piece.type):
 		"outer":
 			piece.global_transform = piece.global_transform * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
+			piece.tell_changed()
 			EventBus.structure_nav_changed.emit(piece.nav_rect())
 			return true
 		"wall":
@@ -338,6 +338,7 @@ func rotate_piece(piece: StructurePiece) -> bool:
 		for other_id: int in pieces:
 			pieces[other_id].supporters.erase(piece.piece_id)
 		_link(piece)
+		piece.tell_changed()
 		recompute_stability(true)
 		_refresh_roof_sides(piece)
 		EventBus.structure_nav_changed.emit(piece.nav_rect())
@@ -393,6 +394,67 @@ func save_state() -> Dictionary:
 	return {"next_id": next_id, "pieces": list}
 
 
+## 저장된 상태로 부품 하나를 세운다. 읽을 수 없거나 그 번호가 이미 있으면 null.
+func _raise(e: Variant) -> StructurePiece:
+	if not _is_piece_state(e) or pieces.has(int(e["id"])):
+		return null
+	var id := int(e["id"])
+	var piece := StructurePiece.new()
+	piece.setup(id, str(e["type"]), str(e["tier"]), float(e.get("depth", 1.0)))
+	piece.transform = StructurePiece.xform_from_state(e)
+	piece.hp = clampf(float(e.get("hp", piece.max_hp())), 1.0, piece.max_hp())
+	piece.is_open = bool(e.get("open", false))
+	piece.grounded = bool(e.get("grounded", false))
+	piece.set_decor(str(e.get("finish", "")), str(e.get("color", "")))
+	piece.set_mark(int(e.get("mark", 0)))
+	piece.swing = -1 if int(e.get("swing", 1)) < 0 else 1
+	add_child(piece)
+	pieces[id] = piece
+	piece.destroyed.connect(_on_piece_destroyed)
+	next_id = maxi(next_id, id + 1)
+	return piece
+
+
+static func _is_piece_state(e: Variant) -> bool:
+	return e is Dictionary and int(e.get("id", 0)) > 0 and StructureDB.has_piece(str(e.get("type", ""))) and StructureDB.tiers_for(str(e["type"])).has(str(e.get("tier", "")))
+
+
+## 손님: 방장이 보낸 것을 따른다 {번호: 상태, 또는 없어진 까닭(NetWorld)}. 무너질지는 방장이 이미 정했으므로 여기서는 셈하지 않는다.
+func follow(part: Dictionary) -> void:
+	for id: Variant in part:
+		var piece := get_piece(int(id))
+		var e: Variant = part[id]
+		if e is int:
+			if piece != null:
+				if e == NetWorld.FELL:
+					debris.drop_piece(piece)
+				else:
+					debris.shatter_piece(piece, null, 1.6)
+				_remove(piece, e == NetWorld.FELL)
+		elif _is_piece_state(e) and int(e["id"]) == int(id):
+			if piece != null and piece.type == str(e["type"]):
+				piece.follow(e)
+				settle_on(piece)
+				_refresh_roof_sides(piece)
+				continue
+			if piece != null:
+				_remove(piece, false)
+			var made := _raise(e)
+			_link(made)
+			_settle_new(made)
+	recompute_stability(false)
+
+
+## 막 세워 이웃과 이은 부품: 지붕 옆 막이와 걸린 것을 맞추고 알린다.
+func _settle_new(piece: StructurePiece) -> void:
+	_refresh_roof_sides(piece)
+	for host_id in piece.supporters:
+		settle_on(pieces[host_id])
+	piece_placed.emit(piece)
+	if not piece.nav_solids().is_empty():  # 벽에 걸린 것은 길과 상관없다
+		EventBus.structure_nav_changed.emit(piece.nav_rect())
+
+
 func load_state(d: Dictionary) -> void:
 	clear_all()
 	next_id = maxi(1, int(d.get("next_id", 1)))
@@ -400,26 +462,7 @@ func load_state(d: Dictionary) -> void:
 	if typeof(list) != TYPE_ARRAY:
 		return
 	for e: Variant in list:
-		if typeof(e) != TYPE_DICTIONARY:
-			continue
-		var type := str(e.get("type", ""))
-		var tier := str(e.get("tier", ""))
-		var id := int(e.get("id", 0))
-		if not StructureDB.has_piece(type) or not StructureDB.tiers_for(type).has(tier) or id <= 0 or pieces.has(id):
-			continue
-		var piece := StructurePiece.new()
-		piece.setup(id, type, tier, float(e.get("depth", 1.0)))
-		piece.transform = StructurePiece.xform_from_state(e)
-		piece.hp = clampf(float(e.get("hp", piece.max_hp())), 1.0, piece.max_hp())
-		piece.is_open = bool(e.get("open", false))
-		piece.grounded = bool(e.get("grounded", false))
-		piece.set_decor(str(e.get("finish", "")), str(e.get("color", "")))
-		piece.set_mark(int(e.get("mark", 0)))
-		piece.swing = -1 if int(e.get("swing", 1)) < 0 else 1
-		add_child(piece)
-		pieces[id] = piece
-		piece.destroyed.connect(_on_piece_destroyed)
-		next_id = maxi(next_id, id + 1)
+		_raise(e)
 	for id: int in pieces:
 		pieces[id].supporters = find_supporters(pieces[id].type, pieces[id].global_transform)
 	for p: StructurePiece in pieces.values():

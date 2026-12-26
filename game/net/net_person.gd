@@ -23,6 +23,9 @@ var things_changed := false
 var words := Allowance.new(5.0, 1.0)
 var marks := Allowance.new(4.0, 1.0)
 var asks := Allowance.new(40.0, 20.0)
+var catches := Allowance.new(2.0, 0.25)
+var repairs := Allowance.new(2.0, 0.05)
+var owed: Dictionary = {}  ## 아직 알리지 않은 월드의 변화 {갈래: {이름: 어떻게}}(NetWorld)
 
 
 ## 한꺼번에 most번, 그 뒤로는 1초에 per_sec번까지.

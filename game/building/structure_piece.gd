@@ -235,7 +235,14 @@ func is_machine() -> bool:
 	return StructureDB.piece_class(type) == "machine"
 
 
+## 함께 하는 사람들에게 알릴 것이 바뀌었다(등급·내구도·문·꾸미기·자리).
+func tell_changed() -> void:
+	if is_inside_tree():
+		Net.world.note(NetWorld.PIECES, piece_id)
+
+
 func set_tier(new_tier: String) -> void:
+	tell_changed()
 	var frac := hp / max_hp() if max_hp() > 0.0 else 1.0
 	tier = new_tier
 	if not DecorDB.has_finish(finish, tier):
@@ -255,6 +262,7 @@ func set_decor(p_finish: String, p_color: String) -> void:
 	color = p_color if DecorDB.has_color(p_color) and DecorDB.can_paint(self) else ""
 	if not is_node_ready():
 		return
+	tell_changed()
 	if is_machine():
 		_paint_machine()
 	_update_look()
@@ -268,19 +276,22 @@ func _paint_machine() -> void:
 
 
 func repair_full() -> void:
+	tell_changed()
 	hp = max_hp()
 	_update_look()
 
 
 func repair_by(amount: float) -> void:
+	tell_changed()
 	hp = minf(max_hp(), hp + amount)
 	_update_look()
 
 
 ## 피해를 받는다. 0이 되면 BuildingSystem이 부순다(destroyed 신호).
 func apply_damage(amount: float, from: Variant = null) -> void:
-	if hp <= 0.0 or amount <= 0.0:
+	if hp <= 0.0 or amount <= 0.0 or Net.is_guest():
 		return
+	tell_changed()
 	hit_from = from
 	hp = maxf(0.0, hp - amount)
 	_update_look()
@@ -321,6 +332,7 @@ func _update_look() -> void:
 ## 간판·액자의 그림을 바꾼다.
 func set_mark(m: int) -> void:
 	mark = clampi(m, 0, maxi(OuterShapes.marks_for(type).size() - 1, 0))
+	tell_changed()
 	if is_node_ready():
 		_update_look()
 
@@ -411,6 +423,7 @@ func is_bed() -> bool:
 
 ## from = 여는 사람의 자리. 대문은 그 사람에게서 먼 쪽으로 열린다(차 앞을 치지 않게).
 func set_open(open: bool, from: Variant = null) -> void:
+	tell_changed()
 	var before := nav_rect()
 	if open and not is_open and from is Vector3:
 		swing = swing_from(from)
@@ -541,6 +554,27 @@ func _physics_process(delta: float) -> void:
 func spike_damage() -> float:
 	var def := StructureDB.piece_def(type)
 	return float(def.get("damage_by_tier", {}).get(tier, def.get("damage", 10.0)))
+
+
+## 손님: 방장이 보낸 상태(save_state)를 따른다. 종류는 같다.
+func follow(d: Dictionary) -> void:
+	var xf := xform_from_state(d)
+	if not xf.is_equal_approx(global_transform):
+		var before := nav_rect()
+		global_transform = xf
+		EventBus.structure_nav_changed.emit(before.merge(nav_rect()))
+	if str(d["tier"]) != tier:
+		set_tier(str(d["tier"]))
+	hp = clampf(float(d.get("hp", hp)), 0.1, max_hp())
+	if str(d.get("finish", "")) != finish or str(d.get("color", "")) != color:
+		set_decor(str(d.get("finish", "")), str(d.get("color", "")))
+	else:
+		_update_look()
+	if int(d.get("mark", 0)) != mark:
+		set_mark(int(d.get("mark", 0)))
+	swing = -1 if int(d.get("swing", 1)) < 0 else 1
+	if bool(d.get("open", false)) != is_open:
+		set_open(not is_open)
 
 
 # --- 저장 ---

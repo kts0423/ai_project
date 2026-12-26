@@ -63,8 +63,8 @@ func request_harvest(player: Node, node: Node) -> int:
 	away.y = 0.0
 	if ItemDB.get_tool(tool).has(str(def.get("skill", ""))):
 		GameCommands.items.wear_equipped(player)  # 도구로 캐면 도구가 닳는다
-	Sfx.play("hit_weak" if on_weak else str(def.get("sound", "hit_wood")), at)
-	Fx.burst(str(def.get("fx", "chips_wood")), at, (eye - at).normalized())
+	Net.world.sound("hit_weak" if on_weak else str(def.get("sound", "hit_wood")), at)
+	Net.world.burst(str(def.get("fx", "chips_wood")), at, (eye - at).normalized())
 	res.take_yield(got, away.normalized() if away.length() > 0.05 else player.get_aim_direction())
 	player.on_screen(EventBus.item_picked_up, res.item_id, got)
 	player.on_screen(EventBus.harvested, res.item_id, got, on_weak)
@@ -100,8 +100,8 @@ func request_butcher(player: Node, animal: Animal) -> Dictionary:
 			player.on_screen(EventBus.harvested, id, got[id] - left, false)
 	if (AnimalDB.cfg()["butcher"]["tools"] as Dictionary).has(tool) and tool != "":
 		GameCommands.items.wear_equipped(player)
-	Sfx.play("butcher", at)
-	Fx.burst("blood", at, Vector3.UP)
+	Net.world.sound("butcher", at)
+	Net.world.burst("blood", at, Vector3.UP)
 	EventBus.noise_emitted.emit(at, LOOT_NOISE)
 	return got
 
@@ -119,8 +119,8 @@ func _finish_harvest(player: Node, res: ResourceNode, def: Dictionary, at: Vecto
 			player.on_screen(EventBus.item_picked_up, id, 1)
 			player.on_screen(EventBus.harvested, id, 1, false)
 	if int(def.get("stages", 0)) > 0:
-		Sfx.play("ore_break", at)
-		Fx.burst("debris", res.global_position + Vector3.UP * 0.4)
+		Net.world.sound("ore_break", at)
+		Net.world.burst("debris", res.global_position + Vector3.UP * 0.4)
 
 
 ## 바라보는 곳의 겉면(효과를 낼 자리). 조준선이 비껴가면 자원의 가슴 높이.
@@ -210,12 +210,16 @@ func cast_spot(player: Player) -> Dictionary:
 
 
 func lose_bait(player: Player, bait: String) -> void:
+	if Net.body.asks(player, &"lose_bait", [bait]):
+		return
 	if not bait.is_empty():
 		player.inventory.remove_item(bait, 1)
 
 
 ## 줄이 끊어짐: 미끼를 잃고 낚싯대가 더 닳는다.
 func break_line(player: Player, bait: String) -> void:
+	if Net.body.asks(player, &"break_line", [bait]):
+		return
 	lose_bait(player, bait)
 	player.hear("line_snap")
 	player.tell(L.t("줄이 끊어졌습니다. 줄이 붉어지면 잠깐 놓으세요"))
@@ -261,7 +265,7 @@ func request_drink_pump(player: Node, pump: Node) -> bool:
 	if not player.stats.apply_effects(player.stats.cfg.get("pump_water", {})):
 		return false
 	(pump as WaterPump).pump()
-	Sfx.play("pour_water", pump.global_position)
+	Net.world.sound("pour_water", pump.global_position)
 	player.hear("drink")
 	return true
 
@@ -281,7 +285,8 @@ func request_take_bag(player: Node, bag: Node) -> int:
 			left.append(rest)
 	var got: int = bag.items.size() - left.size()
 	bag.items = left
-	Sfx.play("bag_open", bag.global_position)
+	Net.world.note(NetWorld.BAGS, 0)
+	Net.world.sound("bag_open", bag.global_position)
 	if left.is_empty():
 		player.tell(L.t("떨어뜨린 물건을 모두 되찾았습니다"))
 		DeathBags.find(get_tree()).remove(bag)

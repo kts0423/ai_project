@@ -12,6 +12,7 @@ const PATIENCE_PLAYING := Vector2i(8000, 14000)
 ## 상대에게 안부를 물으면 그 값이 몇 초로 부풀어, 들어온 직후에 잃어버린 소식이 한참 뒤에 간다. 그래서 그동안은 묻지 않는다.
 const PING_LOADING := 120000
 const PING_PLAYING := 250
+const THROTTLE_EVERY := 5000  # ms. ENet의 기본값
 const UPNP_WAIT_MS := 2500
 
 var peer := ENetMultiplayerPeer.new()
@@ -33,6 +34,9 @@ func set_pace(id: int, loading: bool) -> void:
 		var wait := PATIENCE_LOADING if loading else PATIENCE_PLAYING
 		p.set_timeout(0, wait.x, wait.y)
 		p.ping_interval(PING_LOADING if loading else PING_PLAYING)
+		# ENet은 답이 늦어지면 움직임 소식을 스스로 버린다. 왕복 시간이 들쭉날쭉한 길에서는 거의 다 버려 상대가 몇 초씩 멈춰 보였다.
+		# 한 사람의 움직임은 초당 1KB 안팎이라 막을 까닭이 없다.
+		p.throttle_configure(THROTTLE_EVERY, ENetPacketPeer.PACKET_THROTTLE_SCALE, 0)
 
 
 ## 오가는 데 걸리는 시간(ms). 모르면 -1.

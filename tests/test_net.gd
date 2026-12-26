@@ -289,8 +289,10 @@ func test_every_request_asks_first() -> void:
 				var names := Array(args).map(func(a: String) -> String: return a.get_slice(":", 0).strip_edges())
 				assert_eq(code[i + 1].strip_edges(), 'if Net.body.asks(%s, &"%s", [%s]):' % [names[0], id, ", ".join(names.slice(1))], id)
 	assert_gt(n, 80)
-	for id: StringName in NetBody.OWN_REQUESTS:
-		assert_true(GameCommands.items.has_method(id), id)
+	for id: StringName in NetAsks.TABLE:
+		var group: Node = GameCommands.get(NetAsks.TABLE[id][0])
+		assert_true(group.has_method(id), id)
+		assert_eq(group.get_method_argument_count(id), NetAsks.TABLE[id].size(), "%s: 사람 + 값의 수" % id)
 
 
 ## 손님이 엉뚱한 값을 보내도 가방의 물건이 늘거나 사라지지 않는다.
@@ -300,10 +302,10 @@ func test_odd_values_do_not_harm_the_bag() -> void:
 	guest.inventory.add_item("bandage", 5)
 	guest.inventory.add_item("stone_axe", 1)
 	var numbers := [-9999999999, -1, 0, 3, 999, 9999999999]
-	for id: StringName in NetBody.OWN_REQUESTS:
-		if id == &"request_use_slot":
+	for id: StringName in NetAsks.TABLE:
+		if id == &"request_use_slot" or NetAsks.TABLE[id][0] != &"items":
 			continue
-		var shape: Array = NetBody.OWN_REQUESTS[id]
+		var shape: Array = NetAsks.TABLE[id].slice(1)
 		for a: int in numbers:
 			for b: int in numbers:
 				var args: Array = []

@@ -16,6 +16,10 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--dir="):
 			dir = a.trim_prefix("--dir=")
+		elif a == "--no-draw":  # 창은 입력을 받는 데만 쓴다
+			RenderingServer.render_loop_enabled = false
+			get_viewport().disable_3d = true
+			Engine.max_fps = 60
 	EventBus.notification.connect(func(t: String) -> void: _heard.append(t))
 	Net.refused.connect(func(why: String) -> void: _refused = why)
 	Net.talk.said.connect(func(who: String, text: String, _c: Color) -> void: _said.append([who, text]))
@@ -151,8 +155,12 @@ func do_watch(seat: int, sec: float) -> Dictionary:
 	var fastest := 0.0
 	var last := Time.get_ticks_usec()
 	var still := 0
+	var gate := INF  # ENet이 움직임 소식을 흘려보내는 정도(32 = 모두, 0 = 모두 버림)
 	while Time.get_ticks_msec() - t0 < sec * 1000.0:
 		await get_tree().process_frame
+		var way := Net._link._packet_peer(1 if Net.is_guest() else (Net.people[seat] as NetPerson).peer)
+		if way != null:
+			gate = minf(gate, way.get_statistic(ENetPacketPeer.PEER_PACKET_THROTTLE))
 		var p: NetPerson = Net.people.get(seat)
 		if p == null or not is_instance_valid(p.view):
 			continue
@@ -166,7 +174,7 @@ func do_watch(seat: int, sec: float) -> Dictionary:
 			fastest = maxf(fastest, d / maxf(dt, 0.008))
 			still += int(d < 0.0005)
 		was = now
-	return {"far": snappedf(far, 0.01), "most": snappedf(most, 0.001), "fastest": snappedf(fastest, 0.1), "still": still, "at": _v(was) if was != Vector3.INF else null}
+	return {"far": snappedf(far, 0.01), "most": snappedf(most, 0.001), "fastest": snappedf(fastest, 0.1), "still": still, "gate": gate, "at": _v(was) if was != Vector3.INF else null}
 
 
 func do_give(seat: int, item: String, n: int) -> int:
@@ -323,6 +331,244 @@ func do_shot(path: String) -> bool:
 func do_version(v: String) -> bool:
 	ProjectSettings.set_setting("application/config/version", v)
 	return true
+
+
+# ---------------------------------------------------------------- 캐고 짓기
+
+func _bs() -> BuildingSystem:
+	return get_tree().current_scene.get_node("BuildingSystem") as BuildingSystem
+
+
+func _fs() -> FactorySystem:
+	return get_tree().get_first_node_in_group("factory_system") as FactorySystem
+
+
+## 이 게임의 월드 지문과, 다시 받은 횟수, 아직 못 보낸 것의 수.
+func do_prints() -> Dictionary:
+	var out := {"healed": Net.world.healed, "owed": 0, "prints": {}, "sizes": {}, "goal": Players.me().objectives.current().get("id", "")}
+	for kind: String in NetWorld.ORDER:
+		out["prints"][kind] = str(Net.world.print_of(kind))
+		out["sizes"][kind] = Net.world.lines_of(kind).size()
+	for p in Net.guests():
+		for kind: String in p.owed:
+			out["owed"] += (p.owed[kind] as Dictionary).size()
+	return out
+
+
+func do_lines(kind: String) -> Array:
+	return Net.world.lines_of(kind)
+
+
+## 방장: seat번 몸을 이 자리로 옮긴다(걸어가는 시간을 아낀다. 손님은 방장이 옮긴 자리를 따른다).
+func do_put(seat: int, at: Array) -> bool:
+	var p := Players.me() if seat == Net.my_seat else (Net.people[seat] as NetPerson).body
+	p.global_position = Vector3(at[0], at[1], at[2])
+	p.velocity = Vector3.ZERO
+	return true
+
+
+func _near(group: String, kind: String) -> Node3D:
+	var best: Node3D = null
+	for n: Node3D in get_tree().get_nodes_in_group(group):
+		if (kind.is_empty() or n.get("kind") == kind) and n.call("can_interact") and NetAsks.key_of(n) != null and absf(n.global_position.y - Players.me().global_position.y) < 5.0:
+			if best == null or n.global_position.distance_to(Players.me().global_position) < best.global_position.distance_to(Players.me().global_position):
+				best = n
+	return best
+
+
+## 가장 가까운 자원(resource_nodes)이나 상자(loot_containers): {key, at, kind, left}
+func do_near(group: String, kind: String) -> Variant:
+	var n := _near(group, kind)
+	return do_thing(NetAsks.key_of(n)) if n != null else null
+
+
+func do_thing(key: String) -> Variant:
+	var n := Net.chunks().find_thing(key)
+	if n == null:
+		return null
+	return {"key": key, "at": _v(n.global_position), "kind": n.get("kind"), "left": n.get("remaining") if n is ResourceNode else n.get("items"), "can": n.call("can_interact"),
+		"weak": _v(n.to_global(n.weak_pos)) if n is ResourceNode and n.weak_active else null}
+
+
+## 쓰러지면 가방을 남기는 규칙(새 게임에서 고르는 것)을 켠다.
+func do_drop_on_death() -> bool:
+	DeathBags.find(get_tree()).drop_on_death = true
+	return true
+
+
+func do_bags() -> Array:
+	return DeathBags.find(get_tree()).bags().map(func(b: DropBag) -> Dictionary: return {"at": _v(b.global_position), "n": b.items.size()})
+
+
+func do_slot(i: int) -> String:
+	var s: Variant = Players.me().inventory.get_slot(i) if i < Players.me().inventory.slot_count else null
+	return s["id"] if s != null else ""
+
+
+func do_know(techs: Array) -> bool:
+	for t: String in techs:
+		if TechDB.has_tech(t):
+			Players.me().tech.unlock(t)
+	return true
+
+
+func do_setting(what: String, v: Variant) -> bool:
+	Settings.set_value(what, v)
+	return true
+
+
+func do_break_piece(id: int) -> bool:
+	_bs().get_piece(id).apply_damage(1e6)
+	return true
+
+
+func do_pieces() -> Array:
+	return _bs().pieces.values().map(func(p: StructurePiece) -> Dictionary:
+		return {"id": p.piece_id, "type": p.type, "tier": p.tier, "hp": p.hp, "open": p.is_open, "color": p.color, "at": _v(p.global_position)})
+
+
+func do_pickups() -> Array:
+	return get_tree().get_first_node_in_group("dynamic_pickups_root").get_children().filter(func(p: Pickup) -> bool: return p.quantity > 0).map(func(p: Pickup) -> Dictionary:
+		return {"id": p.pickup_id, "item": p.item_id, "n": p.quantity, "at": _v(p.global_position)})
+
+
+func do_machine(id: int) -> Dictionary:
+	var m := _fs().sim.get_machine(id)
+	return {"in": m.inputs, "out": m.outputs, "keeps": m.keeps, "on": m.enabled, "recipe": m.recipe, "power": m.powered if "powered" in m else null} if m != null else {}
+
+
+func do_links() -> Array:
+	return _fs().sim.links.keys()
+
+
+## 값 속의 이름표를 이 월드의 물건으로 바꿔 요청한다: {"piece": 번호}, {"thing": 이름}, {"pickup": 번호}, {"aim": 바라볼 자리}
+func do_act(group: String, what: String, args: Array) -> String:
+	var out: Array = []
+	for a: Variant in args:
+		if a is float and a == floorf(a):
+			a = int(a)
+		elif a is Dictionary and a.has("piece"):
+			a = _bs().get_piece(int(a["piece"]))
+		elif a is Dictionary and a.has("thing"):
+			a = Net.chunks().find_thing(a["thing"])
+		elif a is Dictionary and a.has("pickup"):
+			a = get_tree().get_first_node_in_group("dynamic_pickups_root").find(a["pickup"])
+		elif a is Dictionary and a.has("bag"):
+			a = DeathBags.find(get_tree()).bags()[int(a["bag"])]
+		elif a is Dictionary and a.has("aim"):
+			do_look_at(a["aim"])
+			a = Players.me().build.aim_hit()
+		out.append(a)
+	return str((GameCommands.get(group) as Node).callv(what, [Players.me()] + out))
+
+
+## 방장: sec초 동안 둘레의 것을 쉬지 않고 바꾼다(그동안 손님이 들어오거나 지켜본다). 바꾼 횟수.
+func do_busy(sec: float, around: Array) -> int:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var at := Vector3(around[0], around[1], around[2])
+	var made := {}
+	var n := 0
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < sec * 1000.0:
+		await _wait(0.04)
+		n += 1
+		var mine := _bs().pieces.values().filter(func(q: StructurePiece) -> bool: return made.has(q.piece_id))
+		match rng.randi() % 7:
+			0, 1:
+				var spot := at + Vector3(rng.randi_range(-6, 6) * 3, 4.0 + rng.randi_range(0, 2) * 3, rng.randi_range(-6, 6) * 3)
+				var type: String = ["foundation", "wall", "doorway", "door", "storage"][rng.randi() % 5]
+				if not mine.any(func(q: StructurePiece) -> bool: return q.global_position.distance_to(spot) < 1.0):
+					made[_bs().place(type, Transform3D(Basis.IDENTITY, spot), 0.5, "", 0, true).piece_id] = true
+			2:
+				if mine.size() > 20:
+					_bs().destroy(mine[rng.randi() % mine.size()])
+			3:
+				if not mine.is_empty():
+					var q: StructurePiece = mine[rng.randi() % mine.size()]
+					q.set_open(not q.is_open)
+					q.apply_damage(5.0)
+			4:
+				if not mine.is_empty():
+					var m := _fs().sim.get_machine(mine[rng.randi() % mine.size()].piece_id)
+					if m != null:
+						m.inputs["wood"] = rng.randi_range(1, 90)
+			5:
+				get_tree().get_first_node_in_group("dynamic_pickups_root").toss("wood", rng.randi_range(1, 9), at + Vector3(rng.randf_range(-5, 5), 2, rng.randf_range(-5, 5)), Vector3.ZERO)
+			6:
+				var tree := _near("resource_nodes", "") as ResourceNode
+				if tree != null:
+					tree.take_yield(3, Vector3.RIGHT)
+	return n
+
+
+## 손님: 월드 하나를 몰래 어긋나게 한다. 지문이 알아채야 한다.
+func do_spoil(kind: String) -> bool:
+	match kind:
+		NetWorld.PIECES:
+			(_bs().pieces.values()[0] as StructurePiece).hp -= 9.0
+		NetWorld.THINGS:
+			(_near("resource_nodes", "tree") as ResourceNode).set_remaining(1)
+		NetWorld.PICKUPS:
+			get_tree().get_first_node_in_group("dynamic_pickups_root").spawn("stone", 2, Players.me().global_position)
+		_:
+			return false
+	return true
+
+
+## 방장: 이 갈래의 지문을 바로 보낸다.
+func do_compare(kind: String) -> bool:
+	Net.world._check_next = NetWorld.ORDER.find(kind)
+	Net.world._check_left = 0.0
+	return true
+
+
+func do_know_all() -> bool:
+	for t: String in TechDB.techs.keys():
+		Players.me().tech.unlock(t)
+	return true
+
+
+## 방장: 갈래마다 지문 하나를 내는 데 걸리는 시간(ms)과 줄 수, 기계를 살피는 데 프레임마다 드는 시간.
+func do_cost() -> Dictionary:
+	var out := {}
+	for kind: String in NetWorld.ORDER:
+		var t0 := Time.get_ticks_usec()
+		for i in 5:
+			Net.world.print_of(kind)
+		out[kind] = [Net.world.lines_of(kind).size(), snappedf((Time.get_ticks_usec() - t0) / 5000.0, 0.01)]
+	var most := 0
+	var all := 0
+	for i in 200:
+		var t0 := Time.get_ticks_usec()
+		Net.world.tick(1.0 / 60.0)
+		most = maxi(most, Time.get_ticks_usec() - t0)
+		all += Time.get_ticks_usec() - t0
+	out["tick"] = [snappedf(all / 200000.0, 0.001), snappedf(most / 1000.0, 0.01)]
+	return out
+
+
+## 방장: 건축물 n개와 도는 기계 m개짜리 큰 기지를 한꺼번에 세운다.
+func do_big_base(n: int, m: int, around: Array) -> int:
+	var at := Vector3(around[0], around[1] + 12.0, around[2])
+	for i in n:
+		_bs().place(["foundation", "wall", "floor"][i % 3], Transform3D(Basis.IDENTITY, at + Vector3(i % 30, (i / 900) * 3, (i / 30) % 30) * 3.0), 0.5, "", 0, true)
+	for i in m:
+		var q := _bs().place("storage", Transform3D(Basis.IDENTITY, at + Vector3(i % 20, -3, i / 20) * 2.0), 0.5, "", 0, true)
+		_fs().sim.get_machine(q.piece_id).inputs = {"wood": 10 + i, "stone": 5}
+	return _bs().pieces.size()
+
+
+## 실제 입력으로 목표를 따라가는 봇(net_bot.gd). 창이 있어야 한다(화면은 그리지 않는다).
+func do_bot(until: String, sec: float) -> Dictionary:
+	Players.me().use_device_input = true
+	var bot: Node = load("res://tools/net_bot.gd").new()
+	bot.until = until
+	add_child(bot)
+	var out: Dictionary = await bot.play(sec)
+	bot.queue_free()
+	Players.me().use_device_input = false
+	return out
 
 
 func do_wait(sec: float) -> bool:

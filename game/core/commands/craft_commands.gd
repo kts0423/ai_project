@@ -122,7 +122,7 @@ func request_upgrade_bench(player: Node) -> bool:
 		return false
 	_take_all(player, nxt["cost"])
 	var made := fs.building().swap_machine(bench, str(nxt["type"]))
-	Sfx.play("build_place", made.global_position)
+	Net.world.sound("build_place", made.global_position)
 	player.tell(L.t("작업대를 키웠습니다: %s") % made.display_name())
 	EventBus.noise_emitted.emit(player.global_position, BUILD_NOISE)
 	EventBus.structure_built.emit(made.type)

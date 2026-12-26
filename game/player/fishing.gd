@@ -10,6 +10,7 @@ var bait := ""  # 고른 미끼("" = 없음)
 var hooked: Dictionary = {}  # 물린 것(fishing.json catch 항목)
 var water := ""
 var at := Vector3.ZERO  # 찌 자리
+var cast_at := Vector3.ZERO  # 던진 자리
 var line := 0.0  # 풀린 줄(m)
 var tension := 0.0  # 1이면 끊어짐
 var surging := false
@@ -46,6 +47,7 @@ func click(p: Player) -> void:
 ## 찌를 던진다(GameCommands가 물을 확인한 뒤 부름).
 func cast(p: Player, to: Vector3, p_water: String, used_bait: String) -> void:
 	at = to
+	cast_at = to
 	water = p_water
 	_used_bait = used_bait
 	state = FLY

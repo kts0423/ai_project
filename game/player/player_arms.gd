@@ -270,6 +270,14 @@ func get_weapon_stats() -> Dictionary:
 	return w if not w.is_empty() else FISTS
 
 
+## 휘두르면 맞을, 캐는 대상. 없으면 null.
+func swing_target() -> ResourceNode:
+	var from := player.get_eye_position()
+	var q := PhysicsRayQueryParameters3D.create(from, from + player.get_aim_direction() * float(get_weapon_stats()["range"]), CommandGroup.LAYER_WORLD | CommandGroup.LAYER_STRUCTURE, player.own_rids())
+	var node := player.get_world_3d().direct_space_state.intersect_ray(q).get("collider") as ResourceNode
+	return node if node != null and node.is_strike() else null
+
+
 ## 나무·바위·광맥을 휘둘러 캔다(E). 왼쪽 클릭으로 맞힌 것과 같고, 든 도구의 간격을 따른다.
 func swing_at(node: ResourceNode) -> int:
 	if player.stats.dead or player.attack_cooldown_left > 0.0:
@@ -277,6 +285,7 @@ func swing_at(node: ResourceNode) -> int:
 	var cooldown := float(get_weapon_stats()["cooldown"])
 	player.attack_cooldown_left = cooldown
 	if not ItemDB.is_gun(player.equipped_id):
+		player.acts += 1
 		player.view_model.play_attack(cooldown)
 	return GameCommands.gather.request_harvest(player, node)
 

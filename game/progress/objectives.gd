@@ -16,6 +16,7 @@ static var _list: Array = []
 var active := false
 var step := 0
 var way_on := ""  # 곁가지 목표를 지나가게 해 주는 목표 id
+var shown_count := 0  ## 남의 방에서: 방장이 센, 지금 목표의 물건을 모은 수
 
 
 static func index_of(id: String) -> int:
@@ -164,9 +165,36 @@ func _is_shown_only() -> bool:
 	return _player() != null and _player().mirror
 
 
+## 함께 하는 사람들의 가방을 모두 센다: 목표는 방의 것이다.
 func _count(item: String) -> int:
 	var p := _player()
-	return p.inventory.count_item(item) if p != null and p.inventory != null else 0
+	if p == null or p.inventory == null:
+		return 0
+	if _is_shown_only():
+		return shown_count
+	var n := 0
+	for q in _together(p):
+		n += q.inventory.count_item(item)
+	return n
+
+
+static func _together(p: Player) -> Array[Player]:
+	var me: Array[Player] = [p]
+	return Players.all() if Net.is_host() and p.is_local else me
+
+
+## 지금 목표의 물건을 모은 수(모으는 목표가 아니면 0).
+func gathered() -> int:
+	return _count(str(current()["item"])) if str(current().get("kind", "")) in ["have_item", "cave_ore"] else 0
+
+
+## 방장: 손님이 한 일을 목표에 넣는다.
+func count_in(kind: String, value: String) -> void:
+	_on_event(kind, value)
+
+
+func recheck() -> void:
+	_check_state()
 
 
 ## 지금 상태로 이미 이루어진 목표를 확인하고 넘어간다(순서보다 먼저 해 둔 것도 인정).
@@ -218,7 +246,7 @@ func _already_done(o: Dictionary) -> bool:
 			var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
 			return cm == null or cm.gen == null or cm.gen.atlas.caves().is_empty() or _count(str(o["item"])) >= int(o["count"])
 		"equipped":
-			return p.equipped_id == str(o["item"])
+			return _together(p).any(func(q: Player) -> bool: return q.equipped_id == str(o["item"]))
 		"crafted":  # 만든 것(또는 이미 가진 것)이 있으면
 			for item: String in CraftingDB.get_recipe(str(o["recipe"])).get("outputs", {}):
 				if _count(item) > 0 or p.equipped_id == item:

@@ -51,9 +51,16 @@ func interact(player: Node) -> void:
 ## 남은 수량을 정한다. 0이면 숨기고 충돌을 끈다.
 func set_remaining(q: int) -> void:
 	quantity = maxi(0, q)
+	tell_changed()
 	var active := quantity > 0
 	visible = active
 	collision_layer = INTERACT_LAYER if active else 0
+
+
+## 함께 하는 사람들에게 알릴 것이 바뀌었다(생김·주움·던져짐·멈춤).
+func tell_changed() -> void:
+	if get_parent() != null and get_parent().is_in_group("dynamic_pickups_root"):
+		Net.world.note(NetWorld.PICKUPS, pickup_id)
 
 
 # ---------------------------------------------------------------- 겉모습
@@ -167,11 +174,13 @@ func throw_with(velocity: Vector3, spin := Vector3.ZERO) -> void:
 		global_position += global_basis.z * _length * 0.5
 		_place_look(Vector3.ZERO)
 	toss = ItemToss.start(self, velocity, spin)
+	tell_changed()
 
 
 func stop_toss() -> void:
 	if toss != null and is_instance_valid(toss):
 		toss.queue_free()
+		tell_changed()
 	toss = null
 
 

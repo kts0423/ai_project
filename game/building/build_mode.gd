@@ -428,7 +428,7 @@ func _hammer_action(id: String, piece: StructurePiece) -> bool:
 				ok = GameCommands.build.request_demolish(p, piece)
 				if ok:
 					target_piece = null
-	if ok:
+	if ok or p.mirror:  # 손님은 방장의 답을 기다리지 않고 휘두른다
 		p.view_model.play_attack(HAMMER_COOLDOWN)
 	return ok
 
@@ -566,6 +566,9 @@ func place_now() -> Dictionary:
 	var aim := aim_hit()
 	if selected_type() == StructureDB.CONVEYOR:
 		return _conveyor_click(p, aim)
+	if p.mirror and not lock_reason(selected_type()).is_empty():
+		p.tell(L.t("연구 필요: ") + lock_reason(selected_type()))
+		return {"ok": false, "reason": L.t("연구 필요")}
 	var res := GameCommands.build.request_place(p, selected_type(), aim, rot_steps)
 	if not res["ok"] and str(res["reason"]) == L.t("연구 필요"):
 		player().tell(L.t("연구 필요: ") + lock_reason(selected_type()))
@@ -588,8 +591,9 @@ func _conveyor_click(p: Player, aim: Dictionary) -> Dictionary:
 		link_from = target
 		player().tell(L.t("출발: %s → 도착 기계를 바라보고 좌클릭 (%s 취소)") % [target.display_name(), _k("rotate_piece")])
 		return {"ok": true, "reason": "", "started": true}
+	var fits: bool = p.mirror and _factory().evaluate_link(link_from, target)["ok"]
 	var res := GameCommands.machines.request_link(p, link_from, target)
-	if res["ok"]:
+	if res["ok"] or fits:
 		link_from = null
 	return res
 
@@ -612,8 +616,10 @@ func _buildings() -> BuildingSystem:
 ## 카메라 시선 레이캐스트(지형·건물·구조물). 맞은 것이 없어도 시선(from, dir)은 담는다.
 func aim_hit(mask := AIM_MASK) -> Dictionary:
 	var p := player()
-	var from := p.get_eye_position()
-	var dir := p.get_aim_direction()
+	return look(p, p.get_eye_position(), p.get_aim_direction(), mask).merged({"stand": p.global_position, "yaw": p.rotation.y})
+
+
+static func look(p: Player, from: Vector3, dir: Vector3, mask := AIM_MASK) -> Dictionary:
 	var q := PhysicsRayQueryParameters3D.create(from, from + dir * REACH, mask, [p.get_rid()])
 	var out := p.get_world_3d().direct_space_state.intersect_ray(q)
 	out["from"] = from

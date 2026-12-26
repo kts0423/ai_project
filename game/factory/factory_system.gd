@@ -93,7 +93,8 @@ func _on_piece_removed(id: int, _collapsed: bool) -> void:
 		return
 	var pos: Vector3 = _last_pos.get(id, global_position)
 	var contents := detach_machine(id)
-	_drop(contents, pos + Vector3.UP * 0.5, sim.last_removed_wear)
+	if not Net.is_guest():  # 손님의 월드에는 방장이 떨어뜨린 것이 따로 온다
+		_drop(contents, pos + Vector3.UP * 0.5, sim.last_removed_wear)
 
 
 ## 기계를 계산에서 빼고 안의 물건(붙은 컨베이어 위 물건 포함)을 돌려준다.
@@ -236,6 +237,7 @@ func create_link(from: StructurePiece, to: StructurePiece, p_id := 0) -> int:
 	v.setup(lid, ends[0], ends[1], sim.spacing)
 	add_child(v)
 	_views[lid] = v
+	Net.world.note(NetWorld.LINKS, lid)
 	return lid
 
 
@@ -251,6 +253,7 @@ func _remove_view(lid: int) -> void:
 	if v != null:
 		v.queue_free()
 		_views.erase(lid)
+		Net.world.note(NetWorld.LINKS, lid)
 
 
 func link_view(lid: int) -> ConveyorView:
@@ -292,7 +295,7 @@ func advance(dt: float) -> void:
 	sim.hour = WorldTime.hour
 	sim.tick(dt, solar_now(), rain_now(), wind_now())
 	_elapsed += dt
-	if bs != null:
+	if bs != null and not Net.is_guest():
 		for id: int in sim.machines:
 			if (sim.machines[id] as FactorySim.Machine).def.has("caretaker"):
 				Caretaker.run(sim.machines[id], dt, bs, _since_hit)
@@ -316,12 +319,13 @@ func _physics_process(delta: float) -> void:
 		ground.sky_left = SKY_CHECK_SEC
 		ground.update_cover()
 	advance(delta)
-	turrets.update_turrets(delta)
-	guards.update(self, delta)
-	_door_left -= delta
-	if _door_left <= 0.0:
-		_update_doors(DOOR_SCAN_SEC)
-		_door_left = DOOR_SCAN_SEC
+	if not Net.is_guest():  # 문을 여닫고 쏘고 울리는 것은 방장이 정한다
+		turrets.update_turrets(delta)
+		guards.update(self, delta)
+		_door_left -= delta
+		if _door_left <= 0.0:
+			_update_doors(DOOR_SCAN_SEC)
+			_door_left = DOOR_SCAN_SEC
 	looks.update_lamps()
 	looks.farm_look_left -= delta
 	if looks.farm_look_left <= 0.0:
@@ -389,7 +393,7 @@ func _move_door(door: StructurePiece, open: bool) -> void:
 		return
 	door.set_open(open, who)
 	EventBus.noise_emitted.emit(door.global_position, 3.0)
-	Sfx.play(door.door_sound(), door.global_position + Vector3.UP)
+	Net.world.sound(door.door_sound(), door.global_position + Vector3.UP)
 	looks.power_look_left = 0.0
 
 
@@ -439,17 +443,46 @@ func load_state(d: Dictionary) -> void:
 	var ls: Variant = d.get("links", [])
 	if typeof(ls) == TYPE_ARRAY:
 		for e: Variant in ls:
-			if typeof(e) != TYPE_DICTIONARY:
-				continue
-			var a := machine_piece(int(e.get("from", 0)))
-			var b := machine_piece(int(e.get("to", 0)))
-			if a == null or b == null or not sim.link_problem(a.piece_id, b.piece_id).is_empty():
-				continue
-			var lid := create_link(a, b, int(e.get("id", 0)))
-			FactorySave.apply_link_items(sim, sim.links[lid], e.get("items", []))
-			FactorySave.apply_link_picks(sim, sim.links[lid], e)
+			_lay_link(e)
 	sim.next_link_id = maxi(sim.next_link_id, int(d.get("next_link_id", 1)))
 	looks.wires_dirty = true
+
+
+func _lay_link(e: Variant) -> void:
+	if typeof(e) != TYPE_DICTIONARY:
+		return
+	var a := machine_piece(int(e.get("from", 0)))
+	var b := machine_piece(int(e.get("to", 0)))
+	if a == null or b == null or not sim.link_problem(a.piece_id, b.piece_id).is_empty():
+		return
+	var lid := create_link(a, b, int(e.get("id", 0)))
+	FactorySave.apply_link_items(sim, sim.links[lid], e.get("items", []))
+	FactorySave.apply_link_picks(sim, sim.links[lid], e)
+
+
+# --- 함께 하기: 손님은 방장이 보낸 것을 따른다 ---
+
+func follow_machines(part: Dictionary) -> void:
+	for id: Variant in part:
+		var m := sim.get_machine(int(id))
+		if m != null and part[id] is Dictionary:
+			var kept := m.keeps
+			FactorySave.apply_machine_state(sim, m, part[id])
+			if m.keeps != kept:
+				refresh_sign(m.id)
+
+
+func follow_links(part: Dictionary) -> void:
+	for id: Variant in part:
+		var e: Variant = part[id]
+		var l: FactorySim.Link = sim.links.get(int(id))
+		if l != null and e is Dictionary and l.from_id == int(e.get("from", 0)) and l.to_id == int(e.get("to", 0)) and l.picks == e.get("picks", {}):
+			FactorySave.apply_link_items(sim, l, e.get("items", []))
+			FactorySave.apply_link_picks(sim, l, e)
+			continue
+		if l != null:
+			remove_link(int(id))
+		_lay_link(e)
 
 
 ## 이 위치가 켜진 전등이나 타는 불 곁인가(밤에만 다니는 좀비가 싫어하는 밝은 자리).

@@ -6,6 +6,8 @@ extends StaticBody3D
 signal remaining_changed(node: ResourceNode)
 ## 다 베어 쓰러진다(dir = 쓰러질 방향, 수평 단위 벡터). 불러오기로 비게 될 때는 나오지 않는다.
 signal felled(node: ResourceNode, dir: Vector3)
+## 약점 표시가 생기거나 옮겨졌다.
+signal weak_moved(node: ResourceNode)
 
 @export var node_id := ""
 @export_enum("tree", "rock", "iron", "sulfur", "iron_rich", "copper", "scrap", "bush", "barrel", "potato_plant", "tree_snow", "palm", "dead_tree", "cactus", "dry_bush") var kind := "tree"
@@ -127,7 +129,7 @@ func _physics_process(delta: float) -> void:
 
 ## 다시 생기는 시간을 seconds만큼 보낸다(잠·청크가 내려가 있던 시간 포함).
 func skip_time(seconds: float) -> void:
-	if remaining > 0:
+	if remaining > 0 or Net.is_guest():  # 손님의 월드에서는 방장이 알려 줄 때 다시 생긴다
 		return
 	respawn_left -= seconds
 	if respawn_left > 0.0:
@@ -165,7 +167,7 @@ func is_built_over() -> bool:
 
 ## 새 판에서 생긴 종류가 예전 저장의 건물과 겹치면 숨긴다.
 func hide_if_built_over() -> void:
-	if remaining > 0 and bool(HarvestDB.def(kind).get("new_in", false)) and is_built_over():
+	if remaining > 0 and bool(HarvestDB.def(kind).get("new_in", false)) and not Net.is_guest() and is_built_over():
 		set_remaining(0)
 		respawn_left = respawn_seconds
 
@@ -224,9 +226,16 @@ func refresh_weak(eye: Vector3, moved: bool) -> void:
 		if not weak_active or (s["pos"] as Vector3).distance_to(weak_pos) > 0.3:
 			best = s
 			break
-	weak_pos = best["pos"]
-	weak_normal = best["normal"]
+	show_weak(best["pos"], best["normal"])
+	weak_moved.emit(self)
+
+
+## 이 자리를 약점으로 표시한다.
+func show_weak(pos: Vector3, normal: Vector3) -> void:
+	weak_pos = pos
+	weak_normal = normal
 	weak_active = true
+	_weak_left = HarvestDB.weak("forget_sec")
 	set_physics_process(true)
 	_show_weak_mark()
 

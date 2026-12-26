@@ -266,6 +266,11 @@ func wait(n: int) -> void:
 		await get_tree().physics_frame
 
 
+## 한 일의 결과가 나타날 때까지.
+func settle() -> void:
+	await wait(5)
+
+
 func press(code: Key, down_frames := 3, shift := false) -> void:
 	_key(code, true, shift)
 	await wait(down_frames)
@@ -396,6 +401,7 @@ func _find_type(n: Node, type: String) -> Node:
 
 ## 목록에서 이 metadata(또는 글)를 가진 줄을 휠로 찾아 더블클릭한다.
 func pick_row(list: ItemList, want: Variant) -> bool:
+	list.force_update_list_size()  # 그리지 않는 동안에는 줄의 자리가 예전 것이다
 	for i in list.item_count:
 		var hit: bool = list.get_item_metadata(i) == want if typeof(want) != TYPE_CALLABLE else (want as Callable).call(i)
 		if not hit:
@@ -692,7 +698,8 @@ func gather(item: String, count: int) -> void:
 				await interact_with(node, node.to_global(node.weak_pos))
 			else:
 				await interact_with(node)
-			await wait(int(float(p.arms.get_weapon_stats()["cooldown"]) * 60.0) + 2)
+			await wait(int(float(p.arms.get_weapon_stats()["cooldown"]) * 60.0) - 3)
+			await settle()
 			if p.inventory.count_item(item) == had:
 				dry += 1
 				await wait(60)
@@ -729,7 +736,7 @@ func craft(recipe: String) -> bool:
 	await act("toggle_crafting")
 	var before := p.inventory.count_item(recipe)
 	var ok := await pick_row(hud._craft_list, recipe)
-	await wait(5)
+	await settle()
 	await act("toggle_crafting")
 	if not ok or p.inventory.count_item(recipe) <= before:
 		say("!! 제작 실패: " + recipe)
@@ -872,7 +879,7 @@ func place(type: String, at: Vector3, stand := Vector3.INF) -> bool:
 		say("놓을 수 없음 %s: %s" % [type, p.build.last_eval.get("reason", "")])
 		return false
 	await click()
-	await wait(5)
+	await settle()
 	var ok := bs.pieces.size() > before
 	if not ok:
 		say("!! 놓기 실패: %s | %s" % [type, " / ".join(p.build.status_lines())])
@@ -901,7 +908,7 @@ func _place_near(type: String, dist: float, airy: bool) -> bool:
 			if p.build.last_eval.get("ok", false):
 				var before := bs.pieces.size()
 				await click()
-				await wait(5)
+				await settle()
 				if bs.pieces.size() > before:
 					return true
 	say("!! 둘레에 놓을 자리 없음: %s (%s)" % [type, p.build.last_eval.get("reason", "")])
@@ -950,7 +957,7 @@ func research(id: String) -> bool:
 		skip["research_shot"] = true
 		await shot("research")
 	await pick_tech(id)
-	await wait(5)
+	await settle()
 	await act("toggle_crafting")
 	if not p.tech.unlocked.has(id):
 		say("!! 연구 실패: " + id)
@@ -983,7 +990,7 @@ func do_shelter() -> void:
 			if p.build.last_eval.get("ok", false):
 				var before := bs.pieces.size()
 				await click()
-				await wait(5)
+				await settle()
 				if bs.pieces.size() > before:
 					base = (bs.pieces.values().back() as StructurePiece).global_position
 					break

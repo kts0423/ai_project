@@ -596,6 +596,11 @@ func try_attack() -> Dictionary:
 		return {"attacked": arms.try_throw() != null, "hit": false}
 	if aiming.held and not ItemDB.get_hurl(equipped_id).is_empty():  # 창을 들어 올렸으면 던진다(덜 올렸으면 아직)
 		return {"attacked": arms.try_hurl() != null, "hit": false}
+	if mirror and arms.swing_target() != null:  # 손님: 캐기는 방장에게 부탁하고, 때리기는 아직 막혀 있다
+		if attack_cooldown_left > 0.0:
+			return {"attacked": false, "hit": false}
+		hear("swing")
+		return {"attacked": true, "hit": false, "harvested": arms.swing_at(arms.swing_target())}
 	var result := GameCommands.combat.request_melee(self)
 	if result.get("attacked", false):
 		acts += 1

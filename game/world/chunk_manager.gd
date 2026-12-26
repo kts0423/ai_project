@@ -144,7 +144,7 @@ func _exit_tree() -> void:
 	free_pending_now()
 
 
-func key(c: Vector2i) -> String:
+static func key(c: Vector2i) -> String:
 	return "%d,%d" % [c.x, c.y]
 
 
@@ -371,9 +371,12 @@ func _instantiate(data: Dictionary, defer_collision := false) -> TerrainChunk:
 		chunk.visible = is_seen(c)
 	for r in chunk.resources:
 		r.hide_if_built_over()
-		if regrown.has(r.node_id) and r.is_built_over():
+		if regrown.has(r.node_id) and not Net.is_guest() and r.is_built_over():
 			r.set_remaining(0)
 			r.respawn_left = float(HarvestDB.cfg()["respawn_retry"])
+	for lc in chunk.containers:  # 내려가 있던 사이에 다시 찬 상자
+		if not lc.is_changed() and states.get(key(c), {}).has(lc.node_id):
+			Net.world.note(NetWorld.THINGS, thing_key(c, lc.node_id))
 	loaded_count_total += 1
 	horizon.mark_dirty()
 	return chunk
@@ -382,7 +385,7 @@ func _instantiate(data: Dictionary, defer_collision := false) -> TerrainChunk:
 ## 내려가 있던 시간만큼 그 청크 자원의 다시 생기는 시간을 보낸다. 다 지난 것은 저장 상태에서 지우고(= 새것) 그 id들을 돌려준다.
 func _catch_up(k: String) -> PackedStringArray:
 	var regrown: PackedStringArray = []
-	if not states.has(k):
+	if not states.has(k) or Net.is_guest():
 		_left_at.erase(k)
 		return regrown
 	var passed := clock - float(_left_at.get(k, clock))
@@ -397,6 +400,7 @@ func _catch_up(k: String) -> PackedStringArray:
 			if float(e["respawn_left"]) <= 0.0:
 				st.erase(id)
 				regrown.append(id)
+				Net.world.note(NetWorld.THINGS, k + "/" + id)
 	if st.is_empty():
 		states.erase(k)
 	return regrown
@@ -506,6 +510,69 @@ func load_state(d: Dictionary) -> void:
 				r.set_remaining(r.capacity)
 		for lc: LootContainer in chunks[c].containers:
 			lc.load_state(st.get(lc.node_id, {}))
+
+
+# ---------------------------------------------------------------- 함께 하기: 자원과 상자 하나하나
+
+## 청크에 놓인 것의 이름표 "청크x,청크z/번호".
+static func thing_key(c: Vector2i, id: String) -> String:
+	return "%s/%s" % [key(c), id]
+
+
+static func _chunk_in(name_tag: String) -> Vector2i:
+	var c := name_tag.get_slice("/", 0).split_floats(",")
+	return Vector2i(int(c[0]), int(c[1])) if c.size() == 2 else Vector2i(1 << 30, 0)
+
+
+## 이름표의 자원이나 상자. 그 청크가 올라와 있지 않으면 null.
+func find_thing(name_tag: String) -> Node:
+	var chunk: TerrainChunk = chunks.get(_chunk_in(name_tag))
+	return chunk.thing(name_tag.get_slice("/", 1)) if chunk != null else null
+
+
+## 지금 상태(저장 형식에 약점 자리를 더한 것). 처음 그대로면 null.
+func thing_state(name_tag: String) -> Variant:
+	var n := find_thing(name_tag)
+	if n == null:
+		return states.get(name_tag.get_slice("/", 0), {}).get(name_tag.get_slice("/", 1))
+	var out: Variant = n.call("save_state") if n.call("is_changed") else null
+	if n is ResourceNode and (n as ResourceNode).weak_active:
+		out = n.call("save_state").merged({"untouched": out == null})
+		out["weak"] = [n.get("weak_pos"), n.get("weak_normal")]
+	return out
+
+
+## 손님: 방장이 보낸 상태들을 따른다. 올라오지 않은 청크의 것은 적어 두었다가 올라올 때 쓴다.
+func follow(part: Dictionary) -> void:
+	for name_tag: Variant in part:
+		if not name_tag is String or not (name_tag as String).contains("/"):
+			continue
+		var st: Variant = part[name_tag]
+		var k: String = name_tag.get_slice("/", 0)
+		var id: String = name_tag.get_slice("/", 1)
+		if st is Dictionary and not bool(st.get("untouched", false)):
+			(states.get_or_add(k, {}) as Dictionary)[id] = st
+		elif states.has(k):
+			(states[k] as Dictionary).erase(id)
+			if states[k].is_empty():
+				states.erase(k)
+		var n := find_thing(name_tag)
+		if n == null:
+			continue
+		n.call("load_state", st if st is Dictionary else {})
+		if n is ResourceNode and (n as ResourceNode).remaining > 0 and st is Dictionary and st.get("weak") is Array and st["weak"].size() == 2 and st["weak"][0] is Vector3 and st["weak"][1] is Vector3:
+			(n as ResourceNode).show_weak(st["weak"][0], st["weak"][1])
+
+
+## 바뀐 자원과 상자 모두를 한 줄씩(양쪽 월드 견주기).
+func things_print() -> Array:
+	var all: Dictionary = save_state()["states"]
+	var out: Array = []
+	for k: String in all:
+		for id: String in all[k]:
+			var e: Dictionary = all[k][id]
+			out.append("%s/%s %d %s" % [k, id, int(e.get("remaining", -1)), " ".join((e.get("items", []) as Array).map(func(i: Dictionary) -> String: return "%s:%d" % [i["item"], int(i["qty"])]))])
+	return out
 
 
 ## 월드 판을 바꿔 지형 생성기를 새로 만들고, 올라와 있던 청크를 모두 내린다(상태는 불러온 저장이 대신함).

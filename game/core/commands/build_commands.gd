@@ -10,7 +10,7 @@ func _place_tech_ok(player: Node, type: String) -> bool:
 	return GameCommands.craft.tech_ok(player, "machines" if StructureDB.machine_menu.has(type) else "pieces", type)
 
 
-## 부품 배치(항상 첫 등급으로). aim = 플레이어 시선 레이캐스트 결과 + 시선(from, dir). 결과 {ok, reason, piece}
+## 부품 배치(항상 첫 등급으로). aim = 플레이어 시선 레이캐스트 결과 + 시선(from, dir)과 그때 선 자리(stand)·몸 방향(yaw). 결과 {ok, reason, piece}
 func request_place(player: Node, type: String, aim: Dictionary, rot_steps := 0) -> Dictionary:
 	if Net.body.asks(player, &"request_place", [type, aim, rot_steps]):
 		return {"ok": false, "reason": "", "piece": null}
@@ -25,7 +25,7 @@ func request_place(player: Node, type: String, aim: Dictionary, rot_steps := 0) 
 	if not _place_tech_ok(player, type):
 		out["reason"] = L.t("연구 필요")
 		return out
-	var ev := bs.placer.evaluate(type, aim, player.global_position, player.rotation.y, rot_steps)
+	var ev := bs.placer.evaluate(type, aim, aim.get("stand", player.global_position), aim.get("yaw", player.rotation.y), rot_steps)
 	if not ev["ok"]:
 		out["reason"] = ev["reason"]
 		player.tell(ev["reason"])
@@ -39,8 +39,8 @@ func request_place(player: Node, type: String, aim: Dictionary, rot_steps := 0) 
 	_take_all(player, c)
 	out["piece"] = bs.place(type, ev["xform"], ev["depth"], tier, 0, bool(ev.get("grounded", false)))
 	if out["piece"] != null:
-		Sfx.play("build_place", out["piece"].global_position)
-		Fx.burst("dust", out["piece"].global_position + Vector3.UP * 0.2)
+		Net.world.sound("build_place", out["piece"].global_position)
+		Net.world.burst("dust", out["piece"].global_position + Vector3.UP * 0.2)
 		if out["piece"].is_bed():
 			GameCommands.rest.set_home_bed(player, out["piece"])
 		EventBus.structure_built.emit(type)
@@ -78,7 +78,7 @@ func request_upgrade(player: Node, piece: Node, tier := "") -> bool:
 	_take_all(player, c)
 	piece.set_tier(nt)
 	_building_system().settle_on(piece)
-	Sfx.play(Sfx.hit_sound_for_tier(nt), piece.global_position + Vector3.UP)
+	Net.world.sound(Sfx.hit_sound_for_tier(nt), piece.global_position + Vector3.UP)
 	player.tell(L.josa(L.t("%s(으)로 강화") % piece.display_name()))
 	EventBus.structure_upgraded.emit(piece)
 	EventBus.noise_emitted.emit(player.global_position, BUILD_NOISE)
@@ -94,7 +94,7 @@ func request_rotate(player: Node, piece: Node) -> bool:
 	if not _building_system().rotate_piece(piece):
 		player.tell(L.t("이 부품은 돌릴 수 없습니다"))
 		return false
-	Sfx.play("build_place", piece.global_position)
+	Net.world.sound("build_place", piece.global_position)
 	EventBus.noise_emitted.emit(player.global_position, BUILD_NOISE)
 	return true
 
@@ -133,7 +133,7 @@ func request_paint(player: Node, piece: Node, color: Variant, finish: Variant = 
 		p.set_decor(f, c)
 		n += 1
 	if n > 0:
-		Sfx.play("brush", piece.global_position + Vector3.UP)
+		Net.world.sound("brush", piece.global_position + Vector3.UP)
 		if n > 1:
 			player.tell(L.t("%d개를 꾸몄습니다") % n)
 	return n
@@ -146,7 +146,7 @@ func request_set_mark(player: Node, piece: Node, mark: int) -> bool:
 	if not _piece_ok(player, piece) or mark < 0 or mark >= OuterShapes.marks_for(piece.type).size() or piece.mark == mark:
 		return false
 	piece.set_mark(mark)
-	Sfx.play("brush", piece.global_position)
+	Net.world.sound("brush", piece.global_position)
 	return true
 
 
@@ -164,7 +164,7 @@ func request_repair(player: Node, piece: Node) -> bool:
 		return false
 	_take_all(player, c)
 	piece.repair_full()
-	Sfx.play("build_place", piece.global_position)
+	Net.world.sound("build_place", piece.global_position)
 	player.tell(L.t("%s 수리 완료") % piece.display_name())
 	EventBus.noise_emitted.emit(player.global_position, BUILD_NOISE)
 	return true
@@ -210,7 +210,7 @@ func request_toggle_door(player: Node, piece: Node) -> bool:
 		return false
 	piece.set_open(not piece.is_open, who)
 	EventBus.noise_emitted.emit(piece.global_position, 3.0)
-	Sfx.play(piece.door_sound(), piece.global_position + Vector3.UP)
+	Net.world.sound(piece.door_sound(), piece.global_position + Vector3.UP)
 	return true
 
 

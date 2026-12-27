@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""지면 사진 재질 6장을 세로로 이어 붙여 Texture2DArray 원본 두 장(색·법선+높이)을 만든다.
+"""지면 사진 재질 7장을 세로로 이어 붙여 Texture2DArray 원본 두 장(색·법선+높이)을 만든다.
 
 원본은 Poly Haven(CC0) 1k diffuse / nor_gl / displacement. 장부: docs/licenses/asset_ledger.csv
 색은 장마다 평균으로 나눠 저장한다(평균 = GAIN). 실제 색은 바이옴 색이 정하고, 사진은 무늬만 준다.
@@ -22,6 +22,7 @@ LAYERS = [
     ("forest_ground_04", 0.6, 0.9),    # 3 흙·자갈
     ("rock_face_03", 0.3, 0.7),        # 4 바위
     ("snow_02", 0.8, 0.5),             # 5 눈
+    ("mud_cracked_dry_03", 0.6, 0.6),  # 6 갈라진 마른 땅
 ]
 
 

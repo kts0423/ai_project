@@ -1,6 +1,6 @@
 ## 총 겨누기: 오른쪽 버튼을 누르고 있으면 총을 눈앞으로 올려 덜 퍼지게 쏜다. 조준경이 달린 총은 크게 확대해 본다.
 ## 조준경은 숨과 손떨림으로 흔들리고, 달리기 버튼으로 숨을 참으면(스태미나) 거의 멎는다. 팔이 부러지면 더 흔들린다.
-## 총마다 다른 값은 data/items.json gun.aim {zoom, time, spread, scope, sway_deg}.
+## 총마다 다른 값은 data/items.json gun.aim {zoom, time, spread, scope, sway_deg, dot}. 부착물이 바꾼 값은 GunKit.stats. 창은 hurl.aim(들어 올려 던질 자세).
 class_name GunAim
 extends RefCounted
 
@@ -13,6 +13,8 @@ const ARM_SWAY := 3.0
 const ARM_SPREAD := 2.2
 const ARM_SHAKE_DEG := 0.35  # 팔을 다치면 조준경이 없는 총도 이만큼 떨린다
 const KICK_SEC := 0.45
+const HURL_AT := 0.6  # 창을 이만큼 들어 올리면 던질 수 있다
+const DOT_AT := 0.8  # 이만큼 올리면 조준기의 붉은 점이 보인다
 
 ## 겨누려고 버튼을 누르고 있는가(사람 입력 또는 시험)
 var held := false
@@ -36,9 +38,8 @@ static func spec(gun: Dictionary) -> Dictionary:
 
 ## 매 물리 프레임. arm = 팔 부상으로 불편한 정도(0~1).
 func update(p: Player, delta: float) -> void:
-	var gun := ItemDB.get_gun(p.equipped_id)
-	var s := spec(gun)
-	var up := held and not s.is_empty() and not p.stats.dead and not p.build.active and not p.water.swimming and not p.is_reloading()
+	var s := p.arms.aim_spec()
+	var up := held and not s.is_empty() and not p.stats.dead and not p.build.active and not p.water.swimming and not p.arms.is_reloading()
 	amount = move_toward(amount, 1.0 if up else 0.0, delta / maxf(float(s.get("time", 0.2)), 0.05))
 	_kick = maxf(0.0, _kick - delta / KICK_SEC)
 	_hold(p, s, delta)
@@ -69,6 +70,11 @@ func _hold(p: Player, s: Dictionary, delta: float) -> void:
 ## 지금 조준경을 들여다보고 있는가.
 func is_scoped(s: Dictionary) -> bool:
 	return amount >= SCOPE_AT and bool(s.get("scope", false))
+
+
+## 붉은 점 조준기로 겨누고 있는가.
+func shows_dot(s: Dictionary) -> bool:
+	return amount >= DOT_AT and bool(s.get("dot", false))
 
 
 ## 탄이 퍼지는 각도에 곱할 값.

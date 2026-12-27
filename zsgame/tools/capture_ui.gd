@@ -83,7 +83,7 @@ func _ready() -> void:
 	player.inventory.add_item("wood", 40)
 	var q := PhysicsRayQueryParameters3D.create(base + Vector3(4.5, 20, -1), base + Vector3(4.5, -20, -1), 1)
 	var hit := world.get_world_3d().direct_space_state.intersect_ray(q)
-	var res := GameCommands.request_place(player, "foundation", hit)
+	var res := GameCommands.build.request_place(player, "foundation", hit)
 	print("PLACE ", res.get("ok"), " ", res.get("reason"))
 	player.rotation.y = atan2(-4.5, 1.0)
 	await _frames(4)

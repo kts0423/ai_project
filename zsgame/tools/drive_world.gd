@@ -75,7 +75,7 @@ func _start(i: int, t: float, dir := 1.0) -> void:
 	var l := _line(i)
 	var p := l.point(t)
 	var at := Vector3(p.x, l.height_at(t) + 0.25, p.y)
-	player.get_off()
+	player.seat.get_off()
 	await _go(at)
 	if car != null:
 		car.free()
@@ -235,7 +235,7 @@ func _horse_over(i: int, a: float, b: float) -> bool:
 	AnimalSystem.allowed = true
 	var h := sys.spawn("horse", player.global_position, 0, 7)
 	h.ride.saddled = true
-	h.refresh_model()
+	h.figure.refresh_model()
 	await _frame()
 	h.ride.mount(player)
 	var done := false
@@ -255,8 +255,8 @@ func _horse_over(i: int, a: float, b: float) -> bool:
 		await _frame()
 	if not done:
 		var q := h.global_position
-		print("  말 자리 %s 길 t=%.0f v=%.1f 물 %.2f 다리위=%s 벽=%s 탐=%s %s" % [q, cm.gen.roads.t_at(Vector2i(2, i), q.x, q.z), h.ride.v, HorseRide.depth_at(cm.gen, q), cm.gen.on_bridge(q), h.get_last_slide_collision().get_collider() if h.get_last_slide_collision() != null else null, player.mount != null, h.ride.stamina])
-	player.get_off()
+		print("  말 자리 %s 길 t=%.0f v=%.1f 물 %.2f 다리위=%s 벽=%s 탐=%s %s" % [q, cm.gen.roads.t_at(Vector2i(2, i), q.x, q.z), h.ride.v, HorseRide.depth_at(cm.gen, q), cm.gen.atlas.on_bridge(q), h.get_last_slide_collision().get_collider() if h.get_last_slide_collision() != null else null, player.seat.mount != null, h.ride.stamina])
+	player.seat.get_off()
 	h.deactivate()
 	return done
 
@@ -297,7 +297,7 @@ func _wild(sec: float) -> void:
 		if g.biome(at.x, at.z) == opt.get("biome", "plains") and g.water_depth(at.x, at.z) <= 0.0 and absf(g.height(at.x + 4, at.z) - at.y) < 0.5 and absf(g.height(at.x, at.z + 4) - at.y) < 0.5:
 			break
 	await _start(0, 0.0)
-	player.get_off()
+	player.seat.get_off()
 	await _go(at)
 	car.place_at(at + Vector3.UP * 0.4, 0.0)
 	await get_tree().physics_frame
@@ -328,7 +328,7 @@ func _wild(sec: float) -> void:
 				jams += 1
 				side = -side
 				back = 80
-		if car.wedged and GameCommands.request_recover_vehicle(player, car):
+		if car.wedged and GameCommands.rides.request_recover_vehicle(player, car):
 			recovered += 1
 		await _frame()
 	print("  막혔다 빠짐 %d, 끌어내기 %d" % [jams, recovered])
@@ -349,18 +349,18 @@ func _save() -> void:
 	print("load ", SaveSystem.load_game("drive_check"))
 	for i in 30:
 		await get_tree().physics_frame
-	car = player.driving
+	car = player.seat.driving
 	if car == null:
 		print("save FAIL: 다시 타지 못함")
 		return
 	print("  불러온 자리 차이 %.2fm, 연료 차이 %.3f, 짐 %d" % [car.global_position.distance_to(at), car.fuel - fuel, car.cargo_count()])
 	var ok := await _follow(0, 0.0, 1.0, 8.0)
 	player.move_input = Vector2.ZERO
-	player._jump_requested = true
+	player.jump_requested = true
 	for i in 200:
-		player._jump_requested = true
+		player.jump_requested = true
 		await _frame()
-	player.get_off()
+	player.seat.get_off()
 	for i in 120:
 		await _frame()
 	var parked := car.global_transform
@@ -397,12 +397,12 @@ func _water() -> void:
 	for i in 180:
 		await _frame()
 	print("water 깊이 %.2f 잠김=%s 탄 채=%s 플레이어 %s" % [car.water_depth(), car.stalled, car.driver != null, player.global_position.round()])
-	player.get_off()
+	player.seat.get_off()
 	for i in 240:
 		await _frame()
 	print("  갇힘=%s 굳음=%s" % [car.is_stranded(), car.freeze])
 	player.global_position = car.global_position + Vector3(2.0, 1.0, 0)
-	print("  끌어내기 ", GameCommands.request_recover_vehicle(player, car))
+	print("  끌어내기 ", GameCommands.rides.request_recover_vehicle(player, car))
 	for i in 200:
 		await _frame()
 	print("water %s 깊이 %.2f 기움 %.2f 자리 %s" % ["OK" if car.water_depth() <= 0.05 else "FAIL", car.water_depth(), car.global_transform.basis.y.y, car.global_position.round()])

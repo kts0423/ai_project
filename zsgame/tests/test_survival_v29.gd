@@ -50,7 +50,7 @@ func _noted(part: String) -> bool:
 
 
 func _place(type: String, pos: Vector3) -> StructurePiece:
-	var ev := bs.evaluate(type, {"collider": ground, "position": pos, "normal": Vector3.UP}, pos + Vector3(0, 0.3, 4), 0.0)
+	var ev := bs.placer.evaluate(type, {"collider": ground, "position": pos, "normal": Vector3.UP}, pos + Vector3(0, 0.3, 4), 0.0)
 	if not ev["ok"]:
 		_fail("%s 배치 실패: %s" % [type, ev["reason"]])
 		return null
@@ -59,7 +59,7 @@ func _place(type: String, pos: Vector3) -> StructurePiece:
 
 func _arm(id: String) -> int:
 	player.inventory.add_item(id, 1)
-	GameCommands.request_equip(player, id)
+	GameCommands.items.request_equip(player, id)
 	return player.inventory.first_slot_of(id)
 
 
@@ -156,10 +156,10 @@ func test_infection_progress_and_cure() -> void:
 func test_antibiotics_from_inventory() -> void:
 	player.inventory.add_item("antibiotics", 2)
 	var slot := player.inventory.first_slot_of("antibiotics")
-	assert_eq(GameCommands.request_use_slot(player, slot), "", "감염 없으면 안 먹음")
+	assert_eq(GameCommands.items.request_use_slot(player, slot), "", "감염 없으면 안 먹음")
 	assert_eq(player.inventory.count_item("antibiotics"), 2)
 	player.stats.infect()
-	assert_eq(GameCommands.request_use_slot(player, slot), "used")
+	assert_eq(GameCommands.items.request_use_slot(player, slot), "used")
 	assert_eq(player.inventory.count_item("antibiotics"), 1)
 	assert_false(player.stats.is_infected())
 
@@ -256,7 +256,7 @@ func test_sleep_on_bed_skips_time() -> void:
 	var h0 := st.hunger
 	var t0 := st.thirst
 	var fc: Dictionary = st.cfg["fatigue"]
-	var r := GameCommands.request_sleep(player, bed)
+	var r := GameCommands.rest.request_sleep(player, bed)
 	assert_true(r["slept"])
 	assert_eq(r["reason"], "rested")
 	var sec := 90.0 / float(fc["sleep_recover_per_sec"])
@@ -278,14 +278,14 @@ func test_sleep_lasts_until_morning() -> void:
 	WorldTime.day = 1
 	WorldTime.set_hour(21.0)
 	player.stats.fatigue = 50.0  # 네 시간이면 다 풀린다
-	var r := GameCommands.request_sleep(player, bed)
+	var r := GameCommands.rest.request_sleep(player, bed)
 	assert_eq(r["reason"], "rested")
 	assert_false(WorldTime.is_night(), "한밤중에 깨우지 않음")
 	assert_almost(WorldTime.hour, float(WorldTime.cfg["time"]["night_end_hour"]), 0.1, "날이 밝자마자 깸")
 	assert_eq(WorldTime.day, 2)
 	WorldTime.set_hour(2.0)
 	player.stats.fatigue = 5.0
-	assert_true(GameCommands.request_sleep(player, bed)["slept"], "졸리지 않아도 밤은 넘길 수 있음")
+	assert_true(GameCommands.rest.request_sleep(player, bed)["slept"], "졸리지 않아도 밤은 넘길 수 있음")
 	assert_false(WorldTime.is_night())
 
 
@@ -295,14 +295,14 @@ func test_sleep_refused() -> void:
 	WorldTime.set_hour(12.0)
 	var h0 := WorldTime.hour
 	player.stats.fatigue = 10.0
-	var r := GameCommands.request_sleep(player, bed)
+	var r := GameCommands.rest.request_sleep(player, bed)
 	assert_false(r["slept"])
 	assert_eq(r["reason"], "not_tired")
 	assert_true(_noted("졸리지"))
 	player.stats.fatigue = 70.0
 	spawner.spawn("walker", Vector3(8, 0, 0), 3)
 	await physics_frames(2)
-	r = GameCommands.request_sleep(player, bed)
+	r = GameCommands.rest.request_sleep(player, bed)
 	assert_eq(r["reason"], "zombies", "좀비가 가까우면 못 잠")
 	spawner.despawn_all()
 	await physics_frames(2)
@@ -310,13 +310,13 @@ func test_sleep_refused() -> void:
 	rd.enabled = false
 	arena.add_child(rd)
 	rd.active = true
-	r = GameCommands.request_sleep(player, bed)
+	r = GameCommands.rest.request_sleep(player, bed)
 	assert_eq(r["reason"], "raid", "습격 중엔 못 잠")
 	rd.active = false
 	assert_almost(WorldTime.hour, h0, 0.01, "못 자면 시간이 안 감")
 	player.global_position = Vector3(0, 0.3, 12)
 	await physics_frames(2)
-	r = GameCommands.request_sleep(player, bed)
+	r = GameCommands.rest.request_sleep(player, bed)
 	assert_false(r["slept"], "멀면 못 잠")
 	assert_almost(player.stats.fatigue, 70.0, 0.1, "못 자면 피로 그대로")
 
@@ -333,7 +333,7 @@ func test_sleep_wakes_for_raid_and_hurt() -> void:
 	var start_h := float(rd.raid_cfg().get("start_hour", 21.0))
 	WorldTime.set_hour(start_h - 1.0)
 	player.stats.fatigue = 100.0
-	var r := GameCommands.request_sleep(player, bed)
+	var r := GameCommands.rest.request_sleep(player, bed)
 	rd.enabled = false
 	assert_eq(r["reason"], "raid", "습격 시각에 깸")
 	assert_almost(float(r["hours"]), 1.0, 0.05)
@@ -344,7 +344,7 @@ func test_sleep_wakes_for_raid_and_hurt() -> void:
 	player.stats.fatigue = 100.0
 	player.stats.health = 40.0
 	player.stats.bleeding = true
-	r = GameCommands.request_sleep(player, bed)
+	r = GameCommands.rest.request_sleep(player, bed)
 	assert_eq(r["reason"], "hurt")
 	assert_false(player.stats.dead, "죽기 전에 깸")
 	assert_lt(player.stats.health, float(player.stats.cfg["fatigue"]["wake_health_below"]))
@@ -392,7 +392,7 @@ func test_melee_hit_wears_weapon_and_breaks() -> void:
 	assert_true(_noted("부서졌습니다"))
 	assert_eq(player.inventory.count_item("pipe"), 1)
 	assert_eq(player.equipped_id, "pipe", "남은 파이프를 듦")
-	assert_eq(player.equipped_durability(), [77, mx])
+	assert_eq(player.arms.equipped_durability(), [77, mx])
 	player.inventory.set_durability(player.inventory.first_slot_of("pipe"), 1)
 	player.stats.stamina = 100.0
 	await physics_frames(50)
@@ -403,12 +403,12 @@ func test_melee_hit_wears_weapon_and_breaks() -> void:
 
 func test_gun_and_tool_wear() -> void:
 	var slot := _arm("pistol")
-	player.set_mag("pistol", 3)
-	assert_true(player.try_shoot()["fired"])
+	player.arms.set_mag("pistol", 3)
+	assert_true(player.arms.try_shoot()["fired"])
 	assert_eq(player.inventory.get_durability(slot), ItemDB.get_max_durability("pistol") - 1, "한 발에 1")
 	player.attack_cooldown_left = 0.0
-	player.set_mag("pistol", 0)
-	player.try_shoot()
+	player.arms.set_mag("pistol", 0)
+	player.arms.try_shoot()
 	assert_eq(player.inventory.get_durability(slot), ItemDB.get_max_durability("pistol") - 1, "헛방은 안 닳음")
 	var axe := _arm("fire_axe")
 	var n := ResourceNode.new()
@@ -417,27 +417,27 @@ func test_gun_and_tool_wear() -> void:
 	n.position = Vector3(0, 0, -1.3)
 	arena.add_child(n)
 	await physics_frames(3)
-	assert_gt(GameCommands.request_harvest(player, n), 0)
+	assert_gt(GameCommands.gather.request_harvest(player, n), 0)
 	assert_eq(player.inventory.get_durability(axe), ItemDB.get_max_durability("fire_axe") - 1, "도구로 캐면 1 닳음")
-	GameCommands.request_equip(player, "")
+	GameCommands.items.request_equip(player, "")
 	player.stats.stamina = 100.0
-	assert_gt(GameCommands.request_harvest(player, n), 0)
+	assert_gt(GameCommands.gather.request_harvest(player, n), 0)
 	assert_eq(player.inventory.get_durability(axe), ItemDB.get_max_durability("fire_axe") - 1, "맨손 채집은 도구와 무관")
 
 
 func test_repair_kit() -> void:
 	player.inventory.add_item("repair_kit", 2)
 	var kit := player.inventory.first_slot_of("repair_kit")
-	assert_eq(GameCommands.request_use_slot(player, kit), "", "든 무기가 없으면 안 씀")
+	assert_eq(GameCommands.items.request_use_slot(player, kit), "", "든 무기가 없으면 안 씀")
 	var slot := _arm("pipe")
-	assert_eq(GameCommands.request_use_slot(player, kit), "", "멀쩡하면 안 씀")
+	assert_eq(GameCommands.items.request_use_slot(player, kit), "", "멀쩡하면 안 씀")
 	assert_eq(player.inventory.count_item("repair_kit"), 2)
 	var mx := ItemDB.get_max_durability("pipe")
 	player.inventory.set_durability(slot, 20)
-	assert_eq(GameCommands.request_use_slot(player, kit), "used")
+	assert_eq(GameCommands.items.request_use_slot(player, kit), "used")
 	assert_eq(player.inventory.get_durability(slot), 20 + ceili(mx * 0.5), "최대치의 절반 회복")
 	assert_eq(player.inventory.count_item("repair_kit"), 1)
-	assert_eq(GameCommands.request_use_slot(player, player.inventory.first_slot_of("repair_kit")), "used")
+	assert_eq(GameCommands.items.request_use_slot(player, player.inventory.first_slot_of("repair_kit")), "used")
 	assert_eq(player.inventory.get_durability(slot), mx, "최대치를 넘지 않음")
 	assert_true(CraftingDB.get_recipe("repair_kit").get("outputs", {}).has("repair_kit"))
 
@@ -469,19 +469,19 @@ func test_storage_keeps_wear() -> void:
 	await physics_frames(2)
 	player.inventory.add_item("pipe", 1, [40])
 	player.inventory.add_item("pipe", 1)
-	assert_eq(GameCommands.request_machine_insert(player, box, "pipe"), 2)
+	assert_eq(GameCommands.machines.request_machine_insert(player, box, "pipe"), 2)
 	assert_eq(player.inventory.count_item("pipe"), 0)
-	assert_eq(GameCommands.request_machine_take(player, box, "pipe", 1), 1)
+	assert_eq(GameCommands.machines.request_machine_take(player, box, "pipe", 1), 1)
 	assert_eq(player.inventory.get_durability(player.inventory.first_slot_of("pipe")), 40, "닳은 것은 닳은 채로 나옴")
 	# 저장·불러오기
 	var m := fs.sim.get_machine(box.piece_id)
-	var st := fs.sim.machine_state(m)
+	var st := FactorySave.machine_state(fs.sim, m)
 	var m2 := FactorySim.new().add_machine(9, "storage", Vector3.ZERO)
-	fs.sim.apply_machine_state(m2, st)
+	FactorySave.apply_machine_state(fs.sim, m2, st)
 	assert_eq(m2.wear.get("pipe", []), [ItemDB.get_max_durability("pipe")], "보관함 저장에 내구도 포함")
 	# 철거하면 내구도째 돌려받음
-	assert_eq(GameCommands.request_machine_insert(player, box, "pipe"), 1)
-	assert_true(GameCommands.request_demolish(player, box))
+	assert_eq(GameCommands.machines.request_machine_insert(player, box, "pipe"), 1)
+	assert_true(GameCommands.build.request_demolish(player, box))
 	var durs: Array = []
 	for i in player.inventory.slot_count:
 		if player.inventory.get_slot(i) != null and player.inventory.get_slot(i)["id"] == "pipe":
@@ -498,10 +498,10 @@ func test_conveyor_and_pickup_keep_wear() -> void:
 	var lid := sim.add_link(1, 2, 2.0)
 	sim.tick(0.1, 1.0)
 	assert_eq(sim.links[lid].items.size(), 1, "벨트에 올라감")
-	var ls := sim.link_state(sim.links[lid])
+	var ls := FactorySave.link_state(sim.links[lid])
 	var l2 := FactorySim.Link.new()
 	l2.length = 2.0
-	sim.apply_link_items(l2, ls["items"])
+	FactorySave.apply_link_items(sim, l2, ls["items"])
 	assert_eq(l2.items[0].size(), 3, "벨트 저장에 내구도 포함")
 	for i in 40:
 		sim.tick(0.1, 1.0)
@@ -515,7 +515,7 @@ func test_conveyor_and_pickup_keep_wear() -> void:
 	var sv: Dictionary = dp.save_state()
 	assert_eq(int(sv["pickups"][0].get("dur", -1)), 21, "바닥 물건 저장에 내구도 포함")
 	await physics_frames(2)
-	assert_eq(GameCommands.request_pickup(player, p), 1)
+	assert_eq(GameCommands.gather.request_pickup(player, p), 1)
 	assert_eq(player.inventory.get_durability(player.inventory.first_slot_of("knife")), 21)
 
 
@@ -527,13 +527,13 @@ func test_hud_shows_conditions_and_durability() -> void:
 	await process_frames(2)
 	assert_true(hud._equip_label.text.contains("내구도 50%"), hud._equip_label.text)
 	hud.set_inventory_open(true)
-	assert_true(hud.get_inventory_lines()[slot].contains("내구도 90/180"), hud.get_inventory_lines()[slot])
+	assert_true(hud.bag.get_inventory_lines()[slot].contains("내구도 90/180"), hud.bag.get_inventory_lines()[slot])
 	hud.set_inventory_open(false)
-	assert_eq(hud.get_condition_text(), "", "아무 일 없으면 안 보임")
+	assert_eq(hud.vitals.get_condition_text(), "", "아무 일 없으면 안 보임")
 	player.stats.infection = 30.0
 	player.stats.fatigue = 90.0
 	await process_frames(2)
-	var t: String = hud.get_condition_text()
+	var t: String = hud.vitals.get_condition_text()
 	assert_true(t.contains("감염 30%") and t.contains("발열"), t)
 	assert_true(t.contains("기진맥진"), t)
-	assert_almost(hud._bars["rest"].value, 10.0, 0.5, "휴식 막대 = 100 - 피로")
+	assert_almost(hud.vitals._bars["rest"].value, 10.0, 0.5, "휴식 막대 = 100 - 피로")

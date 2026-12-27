@@ -6,32 +6,39 @@ var _cancel: Button
 var _back: Control
 
 
-## choices = [[글, 하는 일, 모양 이름(선택)] …]. 취소 단추는 저절로 붙는다.
-static func ask(parent: Control, heading: String, body: String, choices: Array) -> ConfirmBox:
+## choices = [[글, 하는 일, 모양 이름(선택)] …]. 그만두는 단추(cancel)는 저절로 붙는다.
+static func ask(parent: Control, heading: String, body: String, choices: Array, cancel := "취소") -> ConfirmBox:
 	var c := ConfirmBox.new()
 	c._build(heading, body, choices)
 	c._back = parent.get_viewport().gui_get_focus_owner() if parent.is_inside_tree() else null
 	parent.add_child(c)
+	L.set_text(c._cancel, cancel)
 	c._cancel.grab_focus()
 	return c
 
 
-func _build(heading: String, body: String, choices: Array) -> void:
+## 어두운 덮개와 제목이 있는 판. 내용을 넣을 상자를 돌려준다.
+func _frame(heading: String, wide: float) -> VBoxContainer:
 	name = "ConfirmBox"
 	color = Color(0, 0, 0, 0.6)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	z_index = 50
-	var center := CenterContainer.new()
+	var center := FitBox.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 	var panel := PanelContainer.new()
 	center.add_child(panel)
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 14)
-	vb.custom_minimum_size.x = 460
+	vb.custom_minimum_size.x = wide
 	panel.add_child(vb)
 	vb.add_child(UiTheme.title(heading, 21))
+	return vb
+
+
+func _build(heading: String, body: String, choices: Array) -> void:
+	var vb := _frame(heading, 460)
 	var text := Label.new()
 	text.text = body
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

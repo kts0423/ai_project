@@ -1,6 +1,6 @@
 ## README용 화면·움직이는 그림 캡처(개발용, 게임에 포함 안 됨). 실제 섬 위에서 찍고 F3 정보와 조작 안내 줄만 끈다.
-## 화면: godot --path . --resolution 1280x720 res://tools/capture_portfolio.tscn -- --out=/경로 --only=base,yard,home,settlers,garage,craft,ride,drive,boat,fish,map,combat,cave,stalkers,camp [--lang=en]
-## 움직이는 그림(프레임별 jpg, ffmpeg으로 묶음): --fixed-fps 12 --resolution 640x360 ... -- --out=/경로 --clip=ride|drive|boat|chop|build|live|garage|cave
+## 화면: godot --path . --resolution 1280x720 res://tools/capture_portfolio.tscn -- --out=/경로 --only=base,yard,home,settlers,garage,craft,tech,farm,fort,ride,drive,boat,fish,map,combat,cave,stalkers,camp [--lang=en]
+## 움직이는 그림(프레임별 jpg, ffmpeg으로 묶음): --fixed-fps 12 --resolution 640x360 ... -- --out=/경로 --clip=ride|drive|boat|chop|build|live|garage|cave|dig
 extends Node
 
 const SETTLER_FROM := Vector3(3.6, 2.3, 17.6)
@@ -97,6 +97,8 @@ func _ready() -> void:
 			await _clip_garage()
 		"cave":
 			await _clip_cave()
+		"dig":
+			await _clip_dig()
 		_:
 			await _stills()
 	print("CAPTURE_DONE ", ProjectSettings.globalize_path(out_dir))
@@ -110,7 +112,7 @@ func _want(n: String) -> bool:
 # --- 화면 ---
 
 func _stills() -> void:
-	if _want("base") or _want("menu") or _want("yard") or _want("home") or _want("settlers") or _want("garage") or _want("craft"):
+	if _want("base") or _want("menu") or _want("yard") or _want("home") or _want("settlers") or _want("garage") or _want("craft") or _want("fort") or _want("farm") or _want("tech"):
 		await _find_site()
 		for step in _plan():
 			_do(step)
@@ -141,6 +143,12 @@ func _stills() -> void:
 		await _garage()
 	if _want("craft"):
 		await _craft()
+	if _want("tech"):
+		await _tech()
+	if _want("farm"):
+		await _farm()
+	if _want("fort"):
+		await _fort()
 	if _want("cave"):
 		await _cave_mine()
 		await _shot("cave")
@@ -153,7 +161,7 @@ func _stills() -> void:
 		await _saddle()
 		await _physics(120)
 		await _shot("ride")
-		player.mount.ride.dismount()
+		player.seat.mount.ride.dismount()
 		player.move_input = Vector2.ZERO
 		player.sprint_input = false
 	if _want("drive"):
@@ -163,14 +171,14 @@ func _stills() -> void:
 			await _steer_frame()
 		print("달린 자리 ", road_at, " 속도 ", snappedf(ride.drive.v, 0.1), " 부딪힘 ", ride.crashes)
 		await _shot("drive%s" % ("_%d_%d" % [road_no, road_at] if OS.get_cmdline_user_args().has("--try") else ""))
-		player.get_off()
+		player.seat.get_off()
 	if _want("boat"):
 		await _hour(9.5)
 		await _start_boat()
 		for i in 520:
 			await _sail_frame()
 		await _shot("boat")
-		player.get_off()
+		player.seat.get_off()
 	if _want("fish"):
 		await _fish()
 	if _want("map"):
@@ -208,7 +216,7 @@ func _move_in() -> void:
 	var store := fs.sim.get_machine((placed["store2"] as StructurePiece).piece_id)
 	for item: Array in [["potato", 16], ["wood", 60], ["raw_meat", 12], ["rain_water", 14], ["river_water", 10], ["pistol_ammo", 60]]:
 		fs.sim.insert(store, item[0], item[1])
-	player.home_bed = (placed["bed"] as StructurePiece).piece_id
+	player.waking.home_bed = (placed["bed"] as StructurePiece).piece_id
 	var sys: SettlerSystem = world.get_node("Settlers")
 	var who := [["farm", "medic", "lis"], ["cook", "trader", "matt"], ["gather", "mechanic", "shaun"]]
 	for k in who.size():
@@ -302,7 +310,7 @@ func _vehicle(kind: String, xf: Transform3D) -> Vehicle:
 
 
 func _place(kind: String, n: int) -> Dictionary:
-	return cm.gen.places().filter(func(e: Dictionary) -> bool: return e["kind"] == kind)[n]
+	return cm.gen.atlas.places().filter(func(e: Dictionary) -> bool: return e["kind"] == kind)[n]
 
 
 ## 물 위로 옮긴다: 땅이 준비될 때까지 자리를 붙든다.
@@ -350,7 +358,7 @@ func _map() -> void:
 	await _hour(10.0)
 	hud.visible = true
 	player.camera.make_current()
-	var f: Dictionary = cm.gen.places().filter(func(e: Dictionary) -> bool: return e["kind"] == "fire_tower")[2]
+	var f: Dictionary = cm.gen.atlas.places().filter(func(e: Dictionary) -> bool: return e["kind"] == "fire_tower")[2]
 	var at: Vector3 = f["xform"] * Vector3(0, 0.2, 5.0)
 	await _go(at)
 	for n: Node in world.find_children("*", "StaticBody3D", true, false):
@@ -358,7 +366,7 @@ func _map() -> void:
 			player.global_position = n.global_position + (f["xform"] as Transform3D).basis * Vector3(0, 0.05, 1.0)
 			player.rotation.y = f["yaw"]
 			await _physics(20)
-			GameCommands.request_lookout(player, n)
+			GameCommands.sites.request_lookout(player, n)
 	await _physics(900)  # 알림이 사라질 때까지
 	hud.call("set_map_open", true)
 	hud.get("map_screen").view.finish_now()
@@ -367,13 +375,13 @@ func _map() -> void:
 	hud.call("set_map_open", false)
 
 
-## 마을 길에서 산탄총으로 좀비 여섯과 맞선다.
+## 마을 길에서 부착물을 단 기관단총으로 좀비 여섯과 맞선다.
 func _combat() -> void:
 	await _hour(10.0)
 	hud.visible = true
 	player.camera.make_current()
 	var g := cm.gen
-	var town := g.first_town()
+	var town := g.atlas.first_town()
 	var road: Vector2i = town["road"]
 	var t: float = float(town["t0"]) + 24.0
 	var a := g.roads.point(road, t)
@@ -381,10 +389,12 @@ func _combat() -> void:
 	var fwd := (b - a).normalized()
 	await _go(Vector3(a.x, 0, a.y))
 	_look_at(Vector3(b.x, g.height(b.x, b.y) + 1.2, b.y))
-	player.inventory.add_item("shotgun", 1)
-	player.inventory.add_item("shotgun_shell", 24)
-	GameCommands.request_equip(player, "shotgun")
-	player.set_mag("shotgun", 6)
+	player.inventory.add_item("smg", 1)
+	player.inventory.add_item(ItemDB.get_gun("smg")["ammo"], 60)
+	for e: Array in [["muzzle", "suppressor"], ["sight", "sight_reddot"], ["mag", "mag_extended"]]:
+		player.arms.kit.put("smg", e[0], e[1])
+	GameCommands.items.request_equip(player, "smg")
+	player.arms.set_mag("smg", 30)
 	await _physics(420)  # 알림이 사라질 때까지
 	var kinds: Array[String] = ["walker", "runner", "brute", "walker", "bloater", "walker"]
 	var side := Vector2(-fwd.y, fwd.x)
@@ -439,12 +449,12 @@ func _park_outside(back: float) -> void:
 
 func _garage_step() -> void:
 	var door: StructurePiece = placed["garage_door"]
-	if not door.is_open and GameCommands.garage_ahead(player) == door:
+	if not door.is_open and GameCommands.build.garage_ahead(player) == door:
 		player.try_attack()
 	var z := (base.affine_inverse() * ride.global_position).z
 	player.move_input = Vector2(0, 0.42 if z > 2.6 else 0.0)
 	if z <= 2.6:
-		player._jump_requested = true
+		player.jump_requested = true
 	await get_tree().physics_frame
 
 
@@ -459,7 +469,7 @@ func _garage() -> void:
 	var z := (base.affine_inverse() * ride.global_position).z
 	print("차고 앞 ", snappedf(z, 0.1), " 문 ", (placed["garage_door"] as StructurePiece).is_open, " 부딪힘 ", ride.crashes)
 	await _view(GARAGE_FROM, GARAGE_TO, "garage", 1)
-	player.get_off()
+	player.seat.get_off()
 
 
 func _clip_garage() -> void:
@@ -497,8 +507,89 @@ func _craft() -> void:
 	hud.call("set_crafting_open", false)
 
 
+## 작업대에서 연 기술 나무(중간까지 연구한 모습).
+func _tech() -> void:
+	await _hour(12.0)
+	hud.visible = true
+	player.visible = true
+	player.camera.make_current()
+	player.tech.start_new()
+	for t: String in ["fire", "mining", "farming", "furnishing", "first_aid", "tailoring", "archery", "weapon_craft", "metalwork", "fortify"]:
+		player.tech.unlock(t)
+	for e: Array in [["wood", 60], ["stone", 40], ["metal_plate", 14], ["cloth", 12], ["scrap_metal", 24], ["gear", 3], ["copper_wire", 2]]:
+		player.inventory.add_item(e[0], e[1])
+	var bench: StructurePiece = placed["workbench_3"]
+	player.global_position = bench.to_global(Vector3(0, 0.1, 1.5))
+	player.velocity = Vector3.ZERO
+	_look_at(bench.global_position + Vector3.UP * 0.8)
+	await _physics(700)  # 알림이 사라질 때까지
+	hud.get("desk").open_machine(bench)
+	hud.call("_refresh_crafting")
+	hud.get("_research_list").select("automation")
+	await _physics(20)
+	await _shot("tech")
+	hud.call("set_crafting_open", false)
+
+
+## 집 옆의 밭: 긴 재배 상자 넷에 다 자란 작물, 물뿌리개와 거름통.
+func _farm() -> void:
+	var i := 0
+	for e: Array in [["corn", 0.92], ["tomato", 0.95], ["cabbage", 0.95], ["carrot", 0.9]]:
+		_do(["planter_long", Vector3(-10.4 + (i % 2) * 4.2, 0, 11.0 - (i / 2) * 3.0), 0, "", "ground", "plot%d" % i])
+		var m := fs.sim.get_machine((placed["plot%d" % i] as StructurePiece).piece_id)
+		m.crop = e[0]
+		m.sown = Garden.beds(m)
+		m.job = true
+		m.fuel_left = 600.0
+		m.progress = float(CropDB.get_crop(e[0])["grow_sec"]) * float(e[1])
+		if e[0] == "tomato":
+			m.outputs = {"tomato": 6}
+		i += 1
+	_do(["sprinkler", Vector3(-8.3, 0, 9.4), 0, "", "ground", "spray"])
+	_do(["compost_bin", Vector3(-4.0, 0, 5.6), 0, "", "ground", "compost"])
+	fs.sim.insert(fs.sim.get_machine((placed["spray"] as StructurePiece).piece_id), "river_water", 10)
+	await _physics(90)
+	await _hour(10.0)
+	await _view(Vector3(-12.4, 2.5, 15.6), Vector3(-5.6, 0.5, 6.4), "farm")
+
+
+## 높은 돌담과 대문을 두른 기지. 담 위에는 철조망, 대문 곁에는 간판.
+func _fort() -> void:
+	var edge := {}
+	for k in 6:
+		edge[Vector2(-3.0 + k * 6.0, 22.0)] = 0.0
+		edge[Vector2(-3.0 + k * 6.0, -8.0)] = 180.0
+	for k in 5:
+		edge[Vector2(30.0, -5.0 + k * 6.0)] = 90.0
+		edge[Vector2(-6.0, -5.0 + k * 6.0)] = -90.0
+	for at: Vector2 in edge:
+		var p := base * Vector3(at.x, 0, at.y)
+		p.y = cm.gen.height(p.x, p.z)
+		var gate := at == Vector2(9.0, 22.0)
+		var w := bs.place("outer_gate" if gate else "outer_wall", Transform3D(base.basis * Basis(Vector3.UP, deg_to_rad(edge[at])), p), 1.2, "wood" if gate else "stone", 0, true)
+		if gate:
+			placed["gate"] = w
+		await _physics(1)
+		var ev := bs.placer.evaluate("wire_top", {"collider": w, "position": w.global_position + Vector3.UP * 2.0, "normal": w.global_basis.z}, w.to_global(Vector3(0, 1.6, 4)), 0.0)
+		if ev["ok"]:
+			bs.place("wire_top", ev["xform"], ev["depth"], "", 0, bool(ev["grounded"]))
+		else:
+			print("배치 실패 wire_top ", ev["reason"])
+	var gate_piece: StructurePiece = placed["gate"]
+	gate_piece.set_open(true, gate_piece.to_global(Vector3(0, 0, 4)))
+	for e: Array in [["sign_large", Vector3(3.2, 0, 24.4), 0], ["sign_post", Vector3(13.4, 0, 24.0), 13]]:
+		var p := base * (e[1] as Vector3)
+		p.y = cm.gen.height(p.x, p.z)
+		bs.place(e[0], Transform3D(base.basis, p), 1.0, "", 0, true).set_mark(e[2])
+	await _physics(30)
+	print("담으로 막힘 ", bs.walled_in(base * Vector3(10, 1, 6)))
+	await _hour(11.0)
+	await _view(Vector3(-3.0, 10.5, 36.0), Vector3(10.0, 0.8, 10.0), "fort")
+	await _view(Vector3(15.5, 2.4, 34.0), Vector3(7.0, 2.6, 14.0), "fort_gate")
+
+
 func _cave(kind: String, n: int) -> Dictionary:
-	return cm.gen.caves().filter(func(e: Dictionary) -> bool: return e["kind"] == kind)[n]
+	return cm.gen.atlas.caves().filter(func(e: Dictionary) -> bool: return e["kind"] == kind)[n]
 
 
 ## 동굴 안의 자리(동굴 기준)로 옮기고 손전등을 켠다.
@@ -528,7 +619,7 @@ func _cave_mine() -> void:
 	var out := ((room["at"] as Vector3) - (ore[1] as Vector3)).slide(Vector3.UP).normalized()
 	await _go_cave(f, (ore[1] as Vector3) + out * 2.1)
 	player.inventory.add_item("iron_pickaxe", 1)
-	GameCommands.request_equip(player, "iron_pickaxe")
+	GameCommands.items.request_equip(player, "iron_pickaxe")
 	_look_at(xf * ((ore[1] as Vector3) + Vector3.UP * 0.55))
 	await _physics(420)
 	for i in 40:  # 두 번 내려쳐 약점이 드러난 모습
@@ -548,8 +639,8 @@ func _cave_fight() -> void:
 	await _go_cave(f, (room["at"] as Vector3) + d * float(room["r"]) * 0.95)
 	player.inventory.add_item("pistol", 1)
 	player.inventory.add_item("pistol_ammo", 24)
-	GameCommands.request_equip(player, "pistol")
-	player.set_mag("pistol", 9)
+	GameCommands.items.request_equip(player, "pistol")
+	player.arms.set_mag("pistol", 9)
 	_look_at(xf * ((room["at"] as Vector3) + Vector3.UP * 1.1))
 	await _physics(420)
 	sp.despawn_all()
@@ -620,6 +711,28 @@ func _clip_cave() -> void:
 	await _film("cave_b", 24, func(_i: int) -> void: player.try_attack())
 
 
+## 돌아가는 거대 굴착기의 바퀴가 땅을 깎는 모습.
+func _clip_dig() -> void:
+	await _hour(10.0)
+	var f: Dictionary = cm.gen.atlas.facilities().filter(func(e: Dictionary) -> bool: return e["kind"] == "strip_mine")[0]
+	hud.visible = false
+	player.visible = false
+	var at := FacilityGen.to_world(f, Vector2(-36.0, 0.0))
+	await _go(Vector3(at.x, 0, at.y))
+	var sys := FacilitySystem.find(get_tree())
+	for s: Dictionary in sys.power_cfg(f)["steps"]:
+		sys.do_step(f["id"], s["id"])
+	var st := sys.state_of(f["id"])
+	st["power"] = FacilitySystem.POWER_ON
+	st["until"] = 999.0
+	EventBus.facility_power_changed.emit(f["id"], FacilitySystem.POWER_ON)
+	cam.make_current()
+	var to := FacilityGen.to_world(f, Vector2(-50.0, -15.0))
+	cam.look_at_from_position(Vector3(at.x, f["pad_h"] - 5.3, at.y), Vector3(to.x, f["pad_h"] - 0.4, to.y))
+	await _hour(10.0)
+	await _film("dig", 30, func(_i: int) -> void: pass)
+
+
 func _clip_ride() -> void:
 	await _hour(9.0)
 	await _saddle()
@@ -652,7 +765,7 @@ func _clip_chop() -> void:
 	hud.visible = true
 	player.camera.make_current()
 	player.inventory.add_item("fire_axe", 1)
-	GameCommands.request_equip(player, "fire_axe")
+	GameCommands.items.request_equip(player, "fire_axe")
 	await _go(_open_ground("forest", 0))
 	var tree: ResourceNode = null
 	for n: Node in get_tree().get_nodes_in_group("resource_nodes"):
@@ -756,9 +869,10 @@ func _find_site() -> void:
 	await _go(base * Vector3(5, 0, 16))
 	player.visible = false
 	hud.visible = false
+	var fort := _want("fort")
 	for r: Node in get_tree().get_nodes_in_group("resource_nodes"):  # 집터의 나무와 바위는 먼저 캔 것으로 친다
 		var p := base.affine_inverse() * (r as Node3D).global_position
-		if p.x > (-24.0 if _want("garage") or clip == "garage" else -13.0) and p.x < 29.0 and p.z > -5.0 and p.z < 30.0:
+		if p.x > (-24.0 if fort or _want("garage") or clip == "garage" else -13.0) and p.x < (35.0 if fort else 29.0) and p.z > (-12.0 if fort else -5.0) and p.z < (52.0 if fort else 30.0):
 			(r as ResourceNode).set_remaining(0)
 
 
@@ -882,7 +996,7 @@ func _do(e: Array) -> void:
 	if hit.is_empty():
 		print("바닥 없음 ", e)
 		return
-	var ev := bs.evaluate(type, hit, at + base.basis * Vector3(0, 1.6, 2.0), base.basis.get_euler().y + deg_to_rad(e[2]))
+	var ev := bs.placer.evaluate(type, hit, at + base.basis * Vector3(0, 1.6, 2.0), base.basis.get_euler().y + deg_to_rad(e[2]))
 	if not ev["ok"]:
 		print("배치 실패 ", type, " ", ev["reason"])
 		return
@@ -915,7 +1029,7 @@ func _saddle() -> void:
 	var sys: AnimalSystem = world.get_node("Animals")
 	var h := sys.spawn("horse", sys.ground_at(at) + Vector3.UP * 0.1, 0, 7, "horse_a")
 	h.ride.saddled = true
-	h.refresh_model()
+	h.figure.refresh_model()
 	h.rotation.y = atan2(at.x, at.z)
 	h.ride.mount(player)
 	player.rotation.y = h.rotation.y

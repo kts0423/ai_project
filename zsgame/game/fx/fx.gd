@@ -17,6 +17,7 @@ const KINDS := {
 	"spark": {"amount": 14, "lifetime": 0.28, "color": Color(0.62, 0.82, 1.0), "speed": [2.0, 6.0], "spread": 180.0, "gravity": -6.0, "size": 0.035, "unshaded": true},
 	"leaves": {"amount": 10, "lifetime": 0.9, "color": Color(0.24, 0.38, 0.2), "speed": [0.8, 2.0], "spread": 80.0, "gravity": -2.0, "size": 0.06},
 	"dust": {"amount": 16, "lifetime": 1.3, "color": Color(0.62, 0.57, 0.5, 0.34), "speed": [0.6, 2.2], "spread": 85.0, "gravity": 0.15, "size": 0.9, "soft": true, "damping": 1.6},
+	"snow_puff": {"amount": 14, "lifetime": 1.1, "color": Color(0.93, 0.96, 1.0, 0.5), "speed": [0.8, 2.6], "spread": 70.0, "gravity": -1.6, "size": 0.55, "soft": true, "damping": 1.6},
 	"debris": {"amount": 24, "lifetime": 1.0, "color": Color(0.45, 0.4, 0.35), "speed": [2.0, 5.0], "spread": 70.0, "gravity": -9.8, "size": 0.12},
 	"explosion": {"amount": 34, "lifetime": 0.55, "color": Color(1.0, 0.62, 0.2, 0.95), "speed": [2.0, 9.0], "spread": 180.0, "gravity": 3.0, "size": 1.7, "unshaded": true, "soft": true, "damping": 9.0, "fire": true},
 	"embers": {"amount": 36, "lifetime": 1.1, "color": Color(1.0, 0.66, 0.25), "speed": [5.0, 15.0], "spread": 80.0, "gravity": -9.8, "size": 0.05, "unshaded": true},

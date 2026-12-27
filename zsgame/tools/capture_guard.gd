@@ -52,16 +52,16 @@ func _ready() -> void:
 	fs.create_link(so, boxes[2])
 	fs.sim.insert(fs.sim.get_machine(boxes[0].piece_id), "scrap_metal", 60)
 	fs.sim.insert(fs.sim.get_machine(boxes[0].piece_id), "stone", 60)
-	fs.sim.set_filter(fs.sim.links[to_a], "scrap_metal")
+	fs.sim.set_pick(fs.sim.links[to_a], "scrap_metal")
 	_place(base + Vector3(0.4, 0, 12.5), base + Vector3(0.2, 0, 3.0), -0.06)
 	await _settle(40)
 	await _shot("gd_01_base")
 	_place(base + Vector3(2.6, 0, 6.4), base + Vector3(1.2, 0, 4.2), -0.2)
 	await _frames(20)
-	hud.open_machine(so)
+	hud.desk.open_machine(so)
 	await _frames(4)
 	await _shot("gd_02_sorter_window")
-	hud.close_machine()
+	hud.desk.close_machine()
 	WorldTime.set_hour(22.5)
 	world.get_node("EnvironmentController").apply_now()
 	var sp := world.get_node("ZombieSpawner") as ZombieSpawner
@@ -87,7 +87,7 @@ func _put(type: String, at: Vector3, yaw: float) -> StructurePiece:
 	if hit.is_empty():
 		return null
 	var aim := {"collider": hit["collider"], "position": hit["position"], "normal": hit["normal"]}
-	var ev := bs.evaluate(type, aim, hit["position"] + Vector3(0, 1.6, 5.0), yaw)
+	var ev := bs.placer.evaluate(type, aim, hit["position"] + Vector3(0, 1.6, 5.0), yaw)
 	if not ev["ok"]:
 		print("[guard] %s: %s" % [type, ev["reason"]])
 		return null

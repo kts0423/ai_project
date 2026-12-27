@@ -18,7 +18,7 @@ func before_each() -> void:
 	notes = []
 	EventBus.noise_emitted.connect(_on_noise)
 	EventBus.notification.connect(_on_note)
-	GameCommands.shoot_rng.seed = 2424
+	GameCommands.combat.shoot_rng.seed = 2424
 	await physics_frames(10)
 
 
@@ -39,9 +39,9 @@ func _on_note(text: String) -> void:
 
 func _arm(id: String, mag := -1, spare := 0) -> void:
 	player.inventory.add_item(id, 1)
-	assert_eq(GameCommands.request_equip(player, id), "equipped", "%s 장착" % id)
+	assert_eq(GameCommands.items.request_equip(player, id), "equipped", "%s 장착" % id)
 	if ItemDB.is_gun(id):
-		player.set_mag(id, int(ItemDB.get_gun(id)["magazine"]) if mag < 0 else mag)
+		player.arms.set_mag(id, int(ItemDB.get_gun(id)["magazine"]) if mag < 0 else mag)
 		if spare > 0:
 			player.inventory.add_item(str(ItemDB.get_gun(id)["ammo"]), spare)
 
@@ -133,12 +133,12 @@ func test_rifle_body_shot_kills_walker_and_is_slow() -> void:
 	assert_eq(r["hits"], 1)
 	assert_eq(r["headshots"], 0, "몸통")
 	assert_true(z.is_dead(), "워커(60)는 몸통 한 발")
-	assert_eq(player.get_mag("rifle"), 4)
+	assert_eq(player.arms.get_mag("rifle"), 4)
 	assert_true(noises.has(75.0), "소총 소리 75m: %s" % [noises])
 	await physics_frames(36)
-	assert_false(player.try_shoot()["fired"], "0.6초 뒤에는 아직(1.2초 간격)")
+	assert_false(player.arms.try_shoot()["fired"], "0.6초 뒤에는 아직(1.2초 간격)")
 	await physics_frames(40)
-	assert_true(player.try_shoot()["fired"], "1.2초 뒤 다시")
+	assert_true(player.arms.try_shoot()["fired"], "1.2초 뒤 다시")
 
 
 func test_rifle_headshot_multiplier() -> void:
@@ -146,7 +146,7 @@ func test_rifle_headshot_multiplier() -> void:
 	var z := _zombie("brute", 10.0)
 	await physics_frames(3)
 	_aim_at_height(10.0, z.head_bottom_y() + 0.15)
-	var r := player.try_shoot()
+	var r := player.arms.try_shoot()
 	assert_eq(r["headshots"], 1, "머리")
 	assert_almost(r["damage"], 75.0 * 2.5, 0.01, "머리 2.5배")
 	assert_almost(z.health, 200.0 - 187.5, 0.01)
@@ -159,12 +159,12 @@ func test_smg_fires_while_held_and_stops_on_release() -> void:
 	_aim_at_height(6.0, 0.8)
 	player.attack_held = true
 	await physics_frames(60)
-	var fired := 30 - player.get_mag("smg")
+	var fired := 30 - player.arms.get_mag("smg")
 	assert_true(fired >= 8 and fired <= 11, "1초에 약 10발(0.1초 간격): %d" % fired)
 	player.attack_held = false
-	var left := player.get_mag("smg")
+	var left := player.arms.get_mag("smg")
 	await physics_frames(30)
-	assert_eq(player.get_mag("smg"), left, "떼면 멈춤")
+	assert_eq(player.arms.get_mag("smg"), left, "떼면 멈춤")
 
 
 func test_held_trigger_does_not_auto_fire_single_shot_guns() -> void:
@@ -173,12 +173,12 @@ func test_held_trigger_does_not_auto_fire_single_shot_guns() -> void:
 	await physics_frames(3)
 	player.attack_held = true
 	await physics_frames(60)
-	assert_eq(player.get_mag("pistol"), 12, "권총은 누르고 있어도 연사 안 함")
+	assert_eq(player.arms.get_mag("pistol"), 12, "권총은 누르고 있어도 연사 안 함")
 	player.attack_held = false
 	_arm("rifle")
 	player.attack_held = true
 	await physics_frames(90)
-	assert_eq(player.get_mag("rifle"), 5, "소총도 연사 안 함")
+	assert_eq(player.arms.get_mag("rifle"), 5, "소총도 연사 안 함")
 
 
 func test_smg_empties_reloads_and_keeps_firing() -> void:
@@ -188,11 +188,11 @@ func test_smg_empties_reloads_and_keeps_firing() -> void:
 	_aim_at_height(6.0, 0.8)
 	player.attack_held = true
 	await physics_frames(30)
-	assert_true(player.is_reloading(), "탄창이 비면 자동 재장전")
-	assert_eq(player.get_mag("smg"), 0)
+	assert_true(player.arms.is_reloading(), "탄창이 비면 자동 재장전")
+	assert_eq(player.arms.get_mag("smg"), 0)
 	await physics_frames(150)
-	assert_false(player.is_reloading(), "2.2초 뒤 재장전 끝")
-	var mag := player.get_mag("smg")
+	assert_false(player.arms.is_reloading(), "2.2초 뒤 재장전 끝")
+	var mag := player.arms.get_mag("smg")
 	assert_true(mag > 0 and mag < 30, "재장전 후 계속 쏨: 탄창 %d" % mag)
 	assert_eq(player.inventory.count_item("pistol_ammo"), 10, "모자란 30발만 옮김")
 
@@ -201,7 +201,7 @@ func test_smg_without_ammo_does_not_spam() -> void:
 	_arm("smg", 0, 0)
 	player.attack_held = true
 	await physics_frames(60)
-	assert_false(player.is_reloading())
+	assert_false(player.arms.is_reloading())
 	var empty_notes := notes.filter(func(n: String) -> bool: return n.contains("탄약 없음"))
 	assert_eq(empty_notes.size(), 0, "탄약이 아예 없으면 누르고 있어도 알림·헛방을 되풀이하지 않음")
 	player.attack_held = false
@@ -212,12 +212,12 @@ func test_held_fire_stops_when_dead_or_building() -> void:
 	player.build.active = true
 	player.attack_held = true
 	await physics_frames(30)
-	assert_eq(player.get_mag("smg"), 30, "건축 모드에서는 안 쏨")
+	assert_eq(player.arms.get_mag("smg"), 30, "건축 모드에서는 안 쏨")
 	player.build.active = false
 	player.stats.health = 0.0
 	player.stats.dead = true
 	await physics_frames(30)
-	assert_eq(player.get_mag("smg"), 30, "죽으면 안 쏨")
+	assert_eq(player.arms.get_mag("smg"), 30, "죽으면 안 쏨")
 	player.stats.dead = false
 	player.stats.health = 100.0
 
@@ -234,7 +234,7 @@ func test_gamepad_trigger_hold_fires_smg() -> void:
 	Input.parse_input_event(ev)
 	Input.flush_buffered_events()
 	await physics_frames(45)
-	var fired := 30 - player.get_mag("smg")
+	var fired := 30 - player.arms.get_mag("smg")
 	assert_gt(fired, 4, "오른쪽 트리거를 누르고 있으면 연사: %d발" % fired)
 	ev = InputEventJoypadMotion.new()
 	ev.axis = JOY_AXIS_TRIGGER_RIGHT
@@ -242,9 +242,9 @@ func test_gamepad_trigger_hold_fires_smg() -> void:
 	Input.parse_input_event(ev)
 	Input.flush_buffered_events()
 	await physics_frames(2)
-	var left := player.get_mag("smg")
+	var left := player.arms.get_mag("smg")
 	await physics_frames(30)
-	assert_eq(player.get_mag("smg"), left, "떼면 멈춤")
+	assert_eq(player.arms.get_mag("smg"), left, "떼면 멈춤")
 	assert_false(player.attack_held)
 
 
@@ -255,7 +255,7 @@ func test_action_held_without_game_press_does_not_fire() -> void:
 	Input.action_press("attack")
 	await physics_frames(30)
 	Input.action_release("attack")
-	assert_eq(player.get_mag("smg"), 30, "게임에서 받은 누름이 없으면 안 쏨")
+	assert_eq(player.arms.get_mag("smg"), 30, "게임에서 받은 누름이 없으면 안 쏨")
 
 
 func test_spear_reaches_farther_than_bat() -> void:
@@ -264,7 +264,7 @@ func test_spear_reaches_farther_than_bat() -> void:
 	player.head.rotation.x = -0.25
 	for id in ["barbed_bat", "spear"]:
 		player.inventory.add_item(id, 1)
-		GameCommands.request_equip(player, id)
+		GameCommands.items.request_equip(player, id)
 		player.attack_cooldown_left = 0.0
 		player.stats.stamina = 100.0
 		var r := player.try_attack()
@@ -284,7 +284,7 @@ func test_saw_bat_hits_harder_and_is_crafted_from_barbed_bat() -> void:
 	assert_eq(inv.count_item("saw_bat"), 1)
 	assert_eq(inv.count_item("barbed_bat"), 0, "몽둥이를 써서 만듦")
 	assert_eq(inv.count_item("scrap_metal"), 0)
-	GameCommands.request_equip(player, "saw_bat")
+	GameCommands.items.request_equip(player, "saw_bat")
 	var z := spawner.spawn("brute", Vector3(0, 0, -1.4), 3)
 	await physics_frames(3)
 	player.attack_cooldown_left = 0.0
@@ -302,11 +302,11 @@ func test_saw_bat_hits_harder_and_is_crafted_from_barbed_bat() -> void:
 func test_new_guns_keep_magazine_in_save() -> void:
 	_arm("smg", 17)
 	player.inventory.add_item("rifle", 1)
-	player.set_mag("rifle", 3)
+	player.arms.set_mag("rifle", 3)
 	var data := player.save_state()
-	player.set_mag("smg", 0)
-	player.set_mag("rifle", 0)
+	player.arms.set_mag("smg", 0)
+	player.arms.set_mag("rifle", 0)
 	player.load_state(data)
 	assert_eq(player.equipped_id, "smg")
-	assert_eq(player.get_mag("smg"), 17)
-	assert_eq(player.get_mag("rifle"), 3)
+	assert_eq(player.arms.get_mag("smg"), 17)
+	assert_eq(player.arms.get_mag("rifle"), 3)

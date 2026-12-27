@@ -40,7 +40,7 @@ func _base(items := {}, bodies := false, walls: Array = []) -> void:
 	town.position = Vector3(20, 0, 15)
 	arena.add_child(town)
 	var own := _put("bed", Vector3(-6, 0, 0))
-	player.home_bed = own.piece_id
+	player.waking.home_bed = own.piece_id
 	bed = _put("bed", Vector3.ZERO)
 	store = fs.sim.get_machine(_put("storage", Vector3(4, 0, 0)).piece_id)
 	for id: String in items:
@@ -133,17 +133,17 @@ func test_invite_needs_friendship_a_bed_and_food() -> void:
 		player.inventory.clear()
 		for item: String in town.offers()[0]["give"]:
 			player.inventory.add_item(item, int(town.offers()[0]["give"][item]))
-		assert_true(GameCommands.request_trade(player, town, 0), "교환")
+		assert_true(GameCommands.people.request_trade(player, town, 0), "교환")
 	assert_true(sys.invite_block(town).contains("음식"), sys.invite_block(town))
-	assert_false(GameCommands.request_invite(player, town), "음식이 없으면 안 옴")
+	assert_false(GameCommands.people.request_invite(player, town), "음식이 없으면 안 옴")
 	fs.sim.insert(store, "canned_food", 4)
 	bs.destroy(bed)
 	assert_true(sys.invite_block(town).contains("침대"), "내 침대뿐이면 안 옴")
 	bed = _put("bed", Vector3.ZERO)
 	assert_eq(town.panel_info(player.inventory)["invite"], "", "이제 부를 수 있음")
-	assert_true(GameCommands.request_invite(player, town))
+	assert_true(GameCommands.people.request_invite(player, town))
 	assert_false(town.visible, "마을 자리에서 떠남")
-	assert_false(GameCommands.request_talk(player, town) and town.collision_layer != 0, "떠난 자리에는 말을 걸 수 없음")
+	assert_false(GameCommands.people.request_talk(player, town) and town.collision_layer != 0, "떠난 자리에는 말을 걸 수 없음")
 	var s := sys.people[0]
 	assert_false(s.is_here(), "걸어오는 중")
 	_pass(SettlerDB.num("invite", "travel_min") + 1.0)
@@ -167,7 +167,7 @@ func test_dismiss_returns_home_and_leaves_goods() -> void:
 func test_player_taking_the_bed_moves_the_settler() -> void:
 	await _base({"canned_food": 5})
 	var s := _settler("haul")
-	player.home_bed = bed.piece_id
+	player.waking.home_bed = bed.piece_id
 	_pass(1.0)
 	assert_true(s.bed_id != bed.piece_id, "플레이어 침대는 쓰지 않음")
 	assert_gt(s.bed_id, 0, "비게 된 침대로 옮김")
@@ -189,6 +189,27 @@ func test_farmer_keeps_a_garden_going() -> void:
 	var planted := int(g.job)
 	var made := int(s.tally["potato"]) + int(g.outputs.get("potato", 0))
 	assert_eq(_all("potato"), 5 + made - int(made / 4.0) - planted, "감자는 심은 만큼만 줄어듦")
+
+
+func test_farmer_sows_seeds_feeds_and_fills_the_tank() -> void:
+	await _base({"carrot_seeds": 2, "tomato_seeds": 2, "carrot": 40, "fertilizer": 2, "rain_water": 20})
+	var g := _machine("planter_long", Vector3(0, 0, 6))
+	var w := _machine("sprinkler", Vector3(3, 0, 6))
+	var c := _machine("compost_bin", Vector3(-3, 0, 6))
+	var s := _settler("farm")
+	WorldTime.set_hour(8.0)
+	_pass(200.0)
+	assert_eq([g.crop, g.sown, g.fed], ["tomato", 2, true], "모자란 작물부터, 거름도 줌: " + sys.status_text(s))
+	assert_gt(int(w.inputs.get("rain_water", 0)), 3, "물뿌리개 물통을 채움")
+	assert_true(c.job or not c.outputs.is_empty() or _have("fertilizer") > 0, "남는 당근으로 거름을 만듦")
+
+
+func test_cook_mixes_ingredients() -> void:
+	await _base({"raw_meat": 3, "potato": 9, "carrot": 8, "wood": 30})
+	var p := _machine("pot_tripod", Vector3(0, 0, 6))
+	var s := _settler("cook")
+	_pass(200.0)
+	assert_eq([p.recipe, _have("meat_stew"), _have("potato"), _have("carrot")], ["meat_stew", 3, 6, 5], sys.status_text(s))
 
 
 func test_farmer_empties_the_rain_collector() -> void:
@@ -388,7 +409,7 @@ func test_player_sleep_moves_their_time_too() -> void:
 	_settler("haul")
 	player.global_position = Vector3(-6, 0.1, 2)
 	player.stats.fatigue = 60.0
-	var r := GameCommands.request_sleep(player, bs.get_piece(player.home_bed))
+	var r := GameCommands.rest.request_sleep(player, bs.get_piece(player.waking.home_bed))
 	assert_true(r["slept"], str(r))
 	assert_true(_have("stone") >= 30, str(_have("stone")))
 
@@ -451,9 +472,9 @@ func test_body_opens_and_closes_a_door() -> void:
 	s.body.global_position = Vector3(0, 0.1, 7)
 	s.clear_steps()
 	s.steps = [{"at": Vector3(0, 0, -2), "reach": 0.8, "act": "idle", "sec": 5.0, "do": ""}]
-	s.body._walk_to(s.steps[0]["at"], 1.55)
+	s.body.route.walk_to(s.steps[0]["at"], 1.55)
 	s.body._door = door  # 시험장 바닥은 문에서 끊기지 않으므로 고르는 일은 건너뜀
-	s.body._door_left = 20.0
+	s.body.route.door_left = 20.0
 	assert_true((await _until(func() -> bool: return door.is_open, 8.0)) >= 0.0, "문을 엶")
 	assert_true((await _until(func() -> bool: return not door.is_open and s.body.global_position.z < 3.0, 12.0)) >= 0.0, "지나간 뒤 닫음")
 
@@ -537,7 +558,7 @@ func test_worker_fights_one_but_runs_from_many() -> void:
 	for i in 3:
 		spawner.spawn("walker", Vector3(-2 + i * 2, 0.1, 19)).go_investigate(a.pos)
 	assert_true((await _until(func() -> bool: return a.hiding, 6.0)) >= 0.0, "여럿이면 달아남: %s" % sys.status_text(a))
-	assert_true((await _until(func() -> bool: return a.body.is_near(sys.bed_step(a)), 12.0)) >= 0.0, "침대 곁까지")
+	assert_true((await _until(func() -> bool: return a.body.route.is_near(sys.bed_step(a)), 12.0)) >= 0.0, "침대 곁까지")
 	assert_false(a.is_down())
 
 
@@ -572,15 +593,15 @@ func test_path_to_a_rock_is_not_cut() -> void:
 	var s := _settler("gather")
 	await physics_frames(20)
 	var b := s.body
-	b._goal = Vector3(10, 0, 0)
-	b._reach = 1.9
+	b.route.goal = Vector3(10, 0, 0)
+	b.route._reach = 1.9
 	b.nav.path = PackedVector3Array([Vector3.ZERO, Vector3(8.5, 0.5, 0)])
 	b.nav._reaches_target = false
 	b.nav.queued = false
 	b.nav.in_flight = false
-	assert_false(b._is_cut(), "손이 닿는 데서 끝난 길")
-	b._reach = 0.7
-	assert_true(b._is_cut(), "못 미친 길")
+	assert_false(b.route.is_cut(), "손이 닿는 데서 끝난 길")
+	b.route._reach = 0.7
+	assert_true(b.route.is_cut(), "못 미친 길")
 	b.nav.index = 0
 	assert_almost(b.nav.remaining(Vector3.ZERO), 8.51, 0.05)
 
@@ -599,7 +620,7 @@ func test_climbs_spiral_stairs_and_ladder() -> void:
 	for type: String in ["stairs_spiral", "ladder_hatch", "stairs_u"]:
 		var top := 3.0 if type == "ladder_hatch" else 0.0
 		var p := _put(type, Vector3(0, top, 14))
-		var way := SettlerBody.climb_ways(p)[0]
+		var way := SettlerRoute.climb_ways(p)[0]
 		for i in 4:  # 나가는 쪽 바닥
 			_put("floor", Vector3(0, 3, 14) + Vector3(0, 0, 3).rotated(Vector3.UP, i * PI * 0.5))
 		await physics_frames(4)
@@ -652,35 +673,36 @@ func test_windows_and_objective() -> void:
 	arena.add_child(hud)
 	player.global_position = town.global_position + Vector3(0, 0, 1.5)
 	await physics_frames(2)
-	GameCommands.request_talk(player, town)
-	assert_true(hud.shop_panel.invite.visible and hud.shop_panel.invite.disabled, "아직 못 부름")
+	GameCommands.people.request_talk(player, town)
+	assert_true(hud.desk.shop_panel.invite.visible and hud.desk.shop_panel.invites["farm"].disabled, "아직 못 부름")
 	town.state["trades"] = 3
-	hud.refresh_machine()
-	assert_false(hud.shop_panel.invite.disabled)
+	hud.desk.refresh_machine()
+	assert_false(hud.desk.shop_panel.invites["farm"].disabled)
 	player.objectives.start_new()
 	for i in Objectives.list().size():
 		if Objectives.list()[i]["id"] == "settler":
 			player.objectives.step = i
 	var step: int = player.objectives.step
-	hud.shop_panel.invite.pressed.emit()
+	hud.desk.shop_panel.invites["farm"].pressed.emit()
 	assert_false(hud.machine_open, "부르고 나면 창이 닫힘")
 	assert_eq(sys.people.size(), 1)
+	assert_eq(sys.people[0].job, "farm", "고른 일을 맡고 옴")
 	assert_gt(player.objectives.step, step, "목표를 이룸")
 	var s := sys.people[0]
 	s.arrive_left = 0.01
 	player.global_position = Vector3(1, 0.1, 3)
 	await physics_frames(30)
 	player.global_position = s.body.global_position + Vector3(0, 0, 1.2)
-	assert_true(GameCommands.request_settler(player, s.body))
-	assert_true(hud.settler_panel.visible)
-	hud.settler_panel.jobs["repair"].pressed.emit()
+	assert_true(GameCommands.people.request_settler(player, s.body))
+	assert_true(hud.desk.settler_panel.visible)
+	hud.desk.settler_panel.jobs["repair"].pressed.emit()
 	assert_eq(s.job, "repair")
-	hud.settler_panel.trade_pressed.emit()
-	assert_true(hud.shop_panel.visible and not hud.settler_panel.visible and not hud.shop_panel.invite.visible, "기지에서도 거래")
-	GameCommands.request_settler(player, s.body)
-	hud.settler_panel._leave.pressed.emit()
+	hud.desk.settler_panel.trade_pressed.emit()
+	assert_true(hud.desk.shop_panel.visible and not hud.desk.settler_panel.visible and not hud.desk.shop_panel.invite.visible, "기지에서도 거래")
+	GameCommands.people.request_settler(player, s.body)
+	hud.desk.settler_panel._leave.pressed.emit()
 	assert_eq(sys.people.size(), 1, "한 번 누르면 묻기만")
-	hud.settler_panel._leave.pressed.emit()
+	hud.desk.settler_panel._leave.pressed.emit()
 	assert_true(sys.people.is_empty() and not hud.machine_open)
 
 
@@ -746,11 +768,11 @@ func test_an_open_door_leaf_does_not_trap_people() -> void:
 	s.clear_steps()
 	s.steps = [{"at": Vector3(leaf.x + 3.0, 0, leaf.z), "reach": 0.8, "act": "idle", "sec": 5.0, "do": ""}]
 	b.global_position = Vector3(leaf.x - 1.0, 0.1, leaf.z)
-	b._walk_to(s.steps[0]["at"], 1.5)
-	assert_true((await _until(func() -> bool: return b._slipped.has(door), 5.0)) >= 0.0, "문짝에 끼면 비켜 준 것으로 봄")
+	b.route.walk_to(s.steps[0]["at"], 1.5)
+	assert_true((await _until(func() -> bool: return b.route.slipped.has(door), 5.0)) >= 0.0, "문짝에 끼면 비켜 준 것으로 봄")
 	door.set_open(false)
-	b._mind_doors()
-	assert_true(b._slipped.is_empty() and not b.get_collision_exceptions().has(door), "닫히면 다시 막힘")
+	b.route.mind_doors()
+	assert_true(b.route.slipped.is_empty() and not b.get_collision_exceptions().has(door), "닫히면 다시 막힘")
 
 
 ## 침대 곁에 설 곳이 없으면 매 프레임 다시 찾지 않고 1초 뒤에, 둘레가 바뀌면 바로 다시 찾는다(v0.75).
@@ -770,3 +792,25 @@ func test_blocked_bed_side_is_not_searched_every_frame() -> void:
 	assert_eq(sys.bed_step(s)["at"], at)
 	EventBus.structure_nav_changed.emit(Rect2(0, 0, 1, 1))
 	assert_true(sys._stand.is_empty(), "둘레가 바뀌면 바로 다시 찾음")
+
+
+## 함께 하기: 손님에게 알리는 모습. 자는 사람은 침대 위에 누운 자리로 간다.
+func test_settler_is_told_to_guests() -> void:
+	await _base({}, true)
+	var s := _settler("wood")
+	s.pos = Vector3(1, 0, 1)
+	for i in 120:
+		if is_instance_valid(s.body):
+			break
+		await get_tree().physics_frame
+	s.body.net_id = 9
+	var note := NetFoes.Note.new(s.body)
+	note.take(100)
+	assert_eq([note.card()["kind"], note.card()["model"]], [NetFoes.Kind.SETTLER, "lis"])
+	assert_lt(note.pose.at.distance_to(s.body.global_position), 0.05)
+	s.body.set_physics_process(false)
+	s.asleep = true
+	s.body._place_visual("lie")
+	note.take(200)
+	assert_eq(SettlerBody.ANIMS.keys()[note.pose.look], "lie")
+	assert_lt(note.pose.at.distance_to(s.body.visual.global_position), 0.05)

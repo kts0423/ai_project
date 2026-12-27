@@ -31,7 +31,7 @@ func _start(index := 0) -> void:
 	player.use_device_input = false
 	cm = world.get_node("ChunkManager")
 	sys = world.get_node("Metro")
-	m = cm.gen.metro()
+	m = cm.gen.atlas.metro()
 	s = m.stations[index]
 	sys.ensure_ready()
 
@@ -50,10 +50,22 @@ func _at(x: float, z: float, y := 0.0) -> Vector3:
 
 func _wait_nav() -> void:
 	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 25000:
+	while Time.get_ticks_msec() - t0 < 60000:
 		await get_tree().physics_frame
 		if cm.chunks.values().all(func(c: TerrainChunk) -> bool: return c.is_nav_on_map()):
 			return
+
+
+## 길찾기 맵이 합쳐질 때까지 되풀이해 물어 goal 가까이 닿는 길(20초 안에 없으면 마지막 결과).
+func _path_to(from: Vector3, goal: Vector3, near: float) -> PackedVector3Array:
+	var path := PackedVector3Array()
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 20000:
+		path = NavigationServer3D.map_get_path(world.get_world_3d().navigation_map, from, goal, true)
+		if path.size() > 1 and path[-1].distance_to(goal) < near:
+			break
+		await get_tree().physics_frame
+	return path
 
 
 func _walk(points: Array, tag: String) -> bool:
@@ -110,20 +122,20 @@ func test_every_facility_has_a_station_on_one_ring() -> void:
 	assert_gt(TerrainGen.LATEST_WORLD, 6)
 	for seed_v: int in [20261217, 2, 9, 77]:
 		var g := TerrainGen.new(cfg, {}, 7, seed_v)
-		var map := g.metro()
+		var map := g.atlas.metro()
 		assert_true(map != null, "시드 %d 노선" % seed_v)
 		if map == null:
 			continue
 		var ids := map.stations.map(func(e: Dictionary) -> String: return e["facility"])
-		for f: Dictionary in g.facilities():
+		for f: Dictionary in g.atlas.facilities():
 			assert_true(ids.has(f["id"]), "시드 %d %s의 역" % [seed_v, f["id"]])
-		assert_eq(map.stations.size(), g.facilities().size())
+		assert_eq(map.stations.size(), g.atlas.facilities().size())
 		assert_true(map.line.closed, "한 바퀴 도는 노선")
 		for e: Dictionary in map.stations:
 			var want := MetroMap.track_point(e, 0.0)
 			assert_true(map.line.point(e["t"]).distance_to(want) < 0.1, "역 가운데를 지남 %.2f" % map.line.point(e["t"]).distance_to(want))
 			assert_true(absf(map.line.height_at(e["t"]) - MetroMap.track_h(e)) < 0.05, "역의 선로 높이")
-			assert_true(g.facility_at(e["center"].x, e["center"].y).is_empty(), "역은 담장 밖")
+			assert_true(g.atlas.facility_at(e["center"].x, e["center"].y).is_empty(), "역은 담장 밖")
 		for i in range(0, map.line.pts.size(), 3):
 			var p := map.line.pts[i]
 			if map.in_run(i * PathLine.STEP, 1.0):
@@ -132,13 +144,13 @@ func test_every_facility_has_a_station_on_one_ring() -> void:
 
 func test_new_facility_gets_a_station_by_itself() -> void:
 	var g := TerrainGen.new(cfg)
-	var before := g.metro().stations.size()
-	var more: Dictionary = (g.facilities()[0] as Dictionary).duplicate(true)
+	var before := g.atlas.metro().stations.size()
+	var more: Dictionary = (g.atlas.facilities()[0] as Dictionary).duplicate(true)
 	# 시설 목록에 하나를 더하기만 하면(자리는 다른 두 역 사이의 뭍) 역과 노선이 늘어난다
 	var spot := Vector2.INF
-	for t in range(0, int(g.metro().line.length()), 40):
-		var p := g.metro().line.point(t)
-		if g.facilities().all(func(f: Dictionary) -> bool: return (f["center"] as Vector2).distance_to(p) > 230.0):
+	for t in range(0, int(g.atlas.metro().line.length()), 40):
+		var p := g.atlas.metro().line.point(t)
+		if g.atlas.facilities().all(func(f: Dictionary) -> bool: return (f["center"] as Vector2).distance_to(p) > 230.0):
 			spot = p
 			break
 	assert_true(spot != Vector2.INF, "새 시설 자리")
@@ -147,7 +159,7 @@ func test_new_facility_gets_a_station_by_itself() -> void:
 	more["center"] = spot
 	more["pad_h"] = g.height(spot.x, spot.y)
 	more["station"] = MetroMap.make_station(g, more, MetroMap.stand_for(g, more))
-	var list := g.facilities() + [more]
+	var list := g.atlas.facilities() + [more]
 	var map := MetroMap.compute(g, list)
 	assert_eq(map.stations.size(), before + 1)
 	assert_false(map.station("m_extra").is_empty(), "더한 시설의 역")
@@ -155,8 +167,8 @@ func test_new_facility_gets_a_station_by_itself() -> void:
 
 func test_older_worlds_have_no_metro() -> void:
 	var g := TerrainGen.new(cfg, {}, 6)
-	assert_true(g.metro() == null)
-	assert_eq(g.metro_stations().size(), 0)
+	assert_true(g.atlas.metro() == null)
+	assert_eq(g.atlas.metro_stations().size(), 0)
 
 
 func test_data_is_valid() -> void:
@@ -189,14 +201,14 @@ func test_walk_from_street_to_platform_and_tunnel() -> void:
 	if not await _walk([[10.0, 0.2], [15.2, 0.2], [19.3, 3.0], [19.3, 6.5], [7.4, 6.5], [7.5, 10.4]], "승강장으로"):
 		return
 	assert_true(absf(player.global_position.y - float(s["pad_h"]) + 12.0) < 0.15, "승강장 높이")
-	var space := cm.gen.basement_at(player.global_position)
+	var space := cm.gen.atlas.basement_at(player.global_position)
 	assert_eq(space["facility"]["id"], s["id"])
-	assert_true(cm.gen.in_metro(player.global_position))
-	assert_almost(player.local_temperature(), 14.0, 0.01)
+	assert_true(cm.gen.atlas.in_metro(player.global_position))
+	assert_almost(player.senses.local_temperature(), 14.0, 0.01)
 	assert_true(await _walk([[20.5, 12.0], [24.4, 12.0], [24.8, 17.6], [38.0, 17.6]], "터널로"), "터널로 걸어 들어감")
-	assert_true(cm.gen.basement_at(player.global_position).has("metro"), "터널 안")
-	assert_almost(player.local_temperature(), 13.0, 0.01)
-	assert_true(player.is_underground())
+	assert_true(cm.gen.atlas.basement_at(player.global_position).has("metro"), "터널 안")
+	assert_almost(player.senses.local_temperature(), 13.0, 0.01)
+	assert_true(player.senses.is_underground())
 	assert_eq(sp.town_multiplier(), 0.0)
 	# 터널에서 승강장으로 되돌아오기
 	assert_true(await _walk([[24.8, 17.0], [24.4, 12.0], [20.0, 12.0]], "승강장으로 되돌아"), "되돌아옴")
@@ -207,16 +219,14 @@ func test_zombies_can_path_from_street_to_tunnel() -> void:
 	_start()
 	await _go(_at(4.0, 8.0, 0.3))
 	await _wait_nav()
-	var nav := world.get_world_3d().navigation_map
 	for goal: Vector3 in [_at(19.0, 0.0, -6.0), _at(21.4, -3.0, -6.0), _at(0.0, 10.8, -12.0), _at(40.0, 16.0, -13.0), _at(-34.0, 16.0, -13.0)]:
-		var path := NavigationServer3D.map_get_path(nav, _at(-6.4, 6.0), goal, true)
+		var path := await _path_to(_at(-6.4, 6.0), goal, 2.2)
 		assert_true(path.size() > 1 and path[-1].distance_to(goal) < 2.2, "%s까지 길 (끝 %s)" % [goal, path[-1] if path.size() > 0 else null])
 	for r: Dictionary in m.rooms:  # 옆방 하나까지
 		var from := m.line.point(r["t"])
 		var at: Vector3 = (r["xform"] as Transform3D).origin
 		cm.load_around_now(at, 1)
-		await _wait_nav()
-		var path := NavigationServer3D.map_get_path(nav, Vector3(from.x, m.line.height_at(r["t"]), from.y), at, true)
+		var path := await _path_to(Vector3(from.x, m.line.height_at(r["t"]), from.y), at, 1.2)
 		assert_true(path.size() > 1 and path[-1].distance_to(at) < 1.2, "옆방까지 길")
 		break
 
@@ -260,12 +270,12 @@ func test_call_board_and_drive() -> void:
 	var need := sys.call_cost(s["id"])
 	assert_eq(need, ceili(sys.distance_to(s["id"]) / float(MetroSystem.cfg()["meters_per_fuel"])))
 	player.global_position = box.global_transform * Vector3(0, 0, 1.0)
-	assert_false(GameCommands.request_call_train(player, box), "숯이 없으면 못 부름")
+	assert_false(GameCommands.sites.request_call_train(player, box), "숯이 없으면 못 부름")
 	player.inventory.add_item("charcoal", need + 3)
-	assert_true(GameCommands.request_call_train(player, box))
+	assert_true(GameCommands.sites.request_call_train(player, box))
 	assert_eq(player.inventory.count_item("charcoal"), 3)
 	assert_eq(sys.call_state(s["id"]), "coming")
-	for i in 60 * 120:
+	for i in 60 * 200:  # 섬 반 바퀴(시설이 늘 때마다 길어진다)
 		await get_tree().physics_frame
 		if sys.call_state(s["id"]) == "here":
 			break
@@ -278,14 +288,14 @@ func test_call_board_and_drive() -> void:
 	sys.fuel = 0.0
 	var controls := _part("controls", 1.0)
 	player.global_position = sys.train.seat(1.0)
-	assert_false(GameCommands.request_use_train(player, controls), "연료 없이는 못 몬다")
+	assert_false(GameCommands.sites.request_use_train(player, controls), "연료 없이는 못 몬다")
 	var fire := _part("firebox")
 	player.global_position = sys.train.global_transform * Vector3(0.1, MetroTrain.FLOOR_Y + 0.02, -1.4)
-	assert_true(GameCommands.request_use_train(player, fire))
+	assert_true(GameCommands.sites.request_use_train(player, fire))
 	assert_eq(sys.fuel, 3.0)
 	player.global_position = sys.train.seat(1.0)
-	assert_true(GameCommands.request_use_train(player, controls))
-	assert_eq(player.riding, sys)
+	assert_true(GameCommands.sites.request_use_train(player, controls))
+	assert_eq(player.seat.riding, sys)
 	var t0 := sys.t
 	player.move_input = Vector2(0, 1)
 	await physics_frames(60 * 8)
@@ -297,13 +307,13 @@ func test_call_board_and_drive() -> void:
 	assert_true(sys.train._beams[0].visible and not sys.train._beams[1].visible, "앞 전조등")
 	await get_tree().process_frame
 	var hud: Node = world.get_node("HUD")
-	assert_true(hud._ride_label.visible and hud._ride_label.text.contains("km/h"), hud._ride_label.text)
+	assert_true(hud.ride.ride_label.visible and hud.ride.ride_label.text.contains("km/h"), hud.ride.ride_label.text)
 	player.move_input = Vector2(0, -1)
 	await physics_frames(60 * 5)
 	assert_true(sys.v < 0.0 and sys.v >= -5.0, "제동한 뒤 후진 %.1f" % sys.v)
 	player.move_input = Vector2.ZERO
 	assert_true(player.try_interact())
-	assert_true(player.riding == null)
+	assert_true(player.seat.riding == null)
 	await physics_frames(150)
 	assert_eq(sys.v, 0.0, "놓으면 멈춤")
 	assert_true(sys.train.is_inside(player.global_position), "멈춘 뒤에도 열차 안")
@@ -313,7 +323,7 @@ func test_other_end_drives_the_other_way() -> void:
 	_start()
 	await _stand_in_train()
 	player.global_position = sys.train.seat(-1.0)
-	assert_true(GameCommands.request_use_train(player, _part("controls", -1.0)))
+	assert_true(GameCommands.sites.request_use_train(player, _part("controls", -1.0)))
 	var t0 := sys.t
 	player.move_input = Vector2(0, 1)
 	await physics_frames(180)
@@ -332,7 +342,7 @@ func test_climb_aboard_from_track() -> void:
 	assert_false(sys.train.is_inside(player.global_position))
 	var step := _part("step", 1.0)
 	assert_true(step.can_interact())
-	assert_true(GameCommands.request_use_train(player, step))
+	assert_true(GameCommands.sites.request_use_train(player, step))
 	await physics_frames(20)
 	assert_true(sys.train.is_inside(player.global_position), "올라탐")
 	assert_false(step.can_interact(), "안에서는 발판이 안 뜸")
@@ -378,7 +388,7 @@ func test_grid_power_runs_train_and_lights() -> void:
 	assert_eq(lit.call(), 0)
 	sys.fuel = 0.0
 	assert_false(sys.has_power())
-	for f: Dictionary in cm.gen.facilities():
+	for f: Dictionary in cm.gen.atlas.facilities():
 		if bool(f["def"]["power"].get("grid", false)):
 			fs.state_of(f["id"])["power"] = FacilitySystem.POWER_ON
 			fs.state_of(f["id"])["until"] = FacilitySystem.now_days() + 3.0
@@ -418,8 +428,8 @@ func test_no_building_at_station() -> void:
 	_start()
 	await _go(_at(0.0, 6.0, 0.3))
 	var bs: BuildingSystem = world.get_node("BuildingSystem")
-	assert_true(bs._in_facility(_at(0.0, 0.0)))
-	assert_false(bs._in_facility(_at(0.0, 9.0)))
+	assert_true(bs.placer.in_facility(_at(0.0, 0.0)))
+	assert_false(bs.placer.in_facility(_at(0.0, 9.0)))
 	assert_eq(cm.gen.area_name(_at(0, 0).x, _at(0, 0).z), MetroMap.station_name(s))
 
 

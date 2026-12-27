@@ -6,6 +6,8 @@ render_mode cull_back, world_vertex_coords;
 
 uniform sampler2D bark : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D bark_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec3 tint = vec3(1.0);
+uniform float saturation = 1.0;
 
 void vertex() {
 	vec3 root = MODEL_MATRIX[3].xyz;
@@ -16,7 +18,8 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = texture(bark, UV).rgb * COLOR.rgb * 0.8;
+	vec3 c = texture(bark, UV).rgb;
+	ALBEDO = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, saturation) * tint * COLOR.rgb * 0.8;
 	NORMAL_MAP = texture(bark_normal, UV).rgb;
 	NORMAL_MAP_DEPTH = 1.2;
 	ROUGHNESS = 0.95;

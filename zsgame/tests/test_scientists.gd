@@ -233,12 +233,12 @@ func test_reaction_and_spread_are_fair() -> void:
 	_stop_healing()
 	assert_gt(first, 0.9, "보이고 첫 발까지 시간이 있음 %.2f초" % first)
 	s.tracked_for = 0.0
-	var fresh := s.spread_deg(player)
+	var fresh := s.rifle.spread_deg(player)
 	s.tracked_for = 5.0
-	var settled := s.spread_deg(player)
+	var settled := s.rifle.spread_deg(player)
 	assert_gt(fresh, settled * 2.0, "막 겨누면 크게 빗나감")
 	player.velocity = Vector3(5, 0, 0)
-	assert_gt(s.spread_deg(player), settled * 1.4, "움직이면 잘 안 맞음")
+	assert_gt(s.rifle.spread_deg(player), settled * 1.4, "움직이면 잘 안 맞음")
 
 
 func test_never_shoots_through_a_friend() -> void:
@@ -246,10 +246,10 @@ func test_never_shoots_through_a_friend() -> void:
 	var a := _sci("guard", Vector3(0, 0.1, 0), Vector3(0, 0, 20))
 	var b := _sci("heavy", Vector3(0, 0.1, 4), Vector3(0, 0, 20))
 	await physics_frames(3)
-	assert_false(a.shoot(player.global_position + Vector3.UP, 0.0), "동료 뒤에서는 안 쏨")
+	assert_false(a.rifle.shoot(player.global_position + Vector3.UP, 0.0), "동료 뒤에서는 안 쏨")
 	assert_eq(a.shots, 0)
 	assert_eq(b.health, b.max_health)
-	assert_true(b.shoot(player.global_position + Vector3.UP, 0.0, player), "앞이 트이면 쏨")
+	assert_true(b.rifle.shoot(player.global_position + Vector3.UP, 0.0, player), "앞이 트이면 쏨")
 	assert_lt(player.stats.health, 100.0, "맞으면 다침")
 
 
@@ -319,7 +319,7 @@ func test_marksman_glints_before_shot_and_stays_on_tower() -> void:
 	var before := -1.0
 	for i in 60 * 14:
 		await get_tree().physics_frame
-		glint = glint + 1.0 / 60.0 if s.is_glinting() else glint
+		glint = glint + 1.0 / 60.0 if s.figure.is_glinting() else glint
 		if s.shots > 0:
 			before = glint
 			break
@@ -365,13 +365,13 @@ func test_player_gun_blast_and_turret_code_hit_scientists() -> void:
 	await physics_frames(3)
 	player.inventory.add_item("rifle", 1)
 	player.set_equipped("rifle")
-	player.set_mag("rifle", 5)
+	player.arms.set_mag("rifle", 5)
 	var at := s.global_position + Vector3.UP * 0.8  # 배(머리 뼈가 1.03m라 총알이 퍼져도 닿지 않게)
 	at -= player.get_eye_position()
 	player.rotation.y = atan2(-at.x, -at.z)
 	player.head.rotation.x = asin(at.normalized().y)
 	player.camera.force_update_transform()
-	var res := GameCommands.request_shoot(player)
+	var res := GameCommands.combat.request_shoot(player)
 	assert_eq(res["hits"], 1, "총에 맞음")
 	assert_lt(s.health, s.max_health)
 	assert_eq(s.state, Scientist.State.COMBAT, "맞으면 싸움")
@@ -386,9 +386,9 @@ func test_cannot_sleep_while_hunted_and_hit_arc_points_at_shooter() -> void:
 	WorldTime.set_hour(23.0)
 	await physics_frames(5)
 	player.stats.fatigue = 90.0
-	assert_eq(GameCommands.sleep_blocker(player), "", "평소에는 잘 수 있음")
+	assert_eq(GameCommands.rest.sleep_blocker(player), "", "평소에는 잘 수 있음")
 	s.engage()
-	assert_eq(GameCommands.sleep_blocker(player), "scientists", "쫓기는 중에는 못 잠")
+	assert_eq(GameCommands.rest.sleep_blocker(player), "scientists", "쫓기는 중에는 못 잠")
 	var view := Transform3D(Basis(Vector3.UP, 0.0), Vector3.ZERO)
 	assert_almost(HitDirection.angle_to(view, Vector3(0, 0, -5)), 0.0, 0.01, "앞")
 	assert_almost(HitDirection.angle_to(view, Vector3(5, 0, 0)), PI / 2, 0.01, "오른쪽")
@@ -436,9 +436,9 @@ func _open_world() -> ChunkManager:
 func test_every_post_and_patrol_point_is_walkable() -> void:
 	var cm := _open_world()
 	sys.enabled = false
-	var sites: Array = cm.gen.facilities().duplicate()
-	assert_gt(cm.gen.metro_stations().size(), 0.0)
-	sites.append(cm.gen.metro_stations()[0])
+	var sites: Array = cm.gen.atlas.facilities().duplicate()
+	assert_gt(cm.gen.atlas.metro_stations().size(), 0.0)
+	sites.append(cm.gen.atlas.metro_stations()[0])
 	for f: Dictionary in sites:
 		var at := Vector3(f["center"].x, float(f["pad_h"]) + 0.2, f["center"].y)
 		player.global_position = at
@@ -465,7 +465,7 @@ func _post_ok(p: Dictionary) -> bool:
 
 func test_facility_garrison_spawns_and_survives_save() -> void:
 	var cm := _open_world()
-	var f: Dictionary = cm.gen.facilities()[0]
+	var f: Dictionary = cm.gen.atlas.facilities()[0]
 	var w := FacilityGen.to_world(f, Vector2(-20, 20))
 	var at := Vector3(w.x, float(f["pad_h"]) + 0.1, w.y)
 	cm.load_around_now(at, 2)

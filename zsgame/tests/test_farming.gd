@@ -41,7 +41,7 @@ func _aim(collider: Object, pos: Vector3) -> Dictionary:
 
 ## 시험 준비용 배치(기술·재료 확인 없이).
 func _machine(type: String, pos: Vector3) -> StructurePiece:
-	var ev := bs.evaluate(type, _aim(ground, pos), Vector3(0, 0.3, 12), 0.0)
+	var ev := bs.placer.evaluate(type, _aim(ground, pos), Vector3(0, 0.3, 12), 0.0)
 	if not ev["ok"]:
 		_fail("%s 배치 실패: %s" % [type, ev["reason"]])
 		return null
@@ -208,8 +208,8 @@ func test_state_roundtrip() -> void:
 	var sim2 := FactorySim.new()
 	var g2 := sim2.add_machine(1, "garden", Vector3.ZERO)
 	var c2 := sim2.add_machine(2, "rain_collector", Vector3(3, 0, 0))
-	sim2.apply_machine_state(g2, sim.machine_state(g))
-	sim2.apply_machine_state(c2, sim.machine_state(c))
+	FactorySave.apply_machine_state(sim2, g2, FactorySave.machine_state(sim, g))
+	FactorySave.apply_machine_state(sim2, c2, FactorySave.machine_state(sim, c))
 	assert_true(g2.job, "심어 둔 상태 유지(제작법 없는 기계)")
 	assert_almost(g2.progress, g.progress, 0.001)
 	assert_almost(g2.fuel_left, g.fuel_left, 0.001, "물기 유지")
@@ -233,14 +233,14 @@ func test_cover_ray_and_live_weather() -> void:
 	var roof := TestHelpers.make_box_body(Vector3(3, 0.2, 3), Vector3(-3, 3.0, 4), 16)
 	arena.add_child(roof)
 	await physics_frames(2)
-	fs.update_cover()
+	fs.ground.update_cover()
 	await physics_frames(2)
 	assert_true(mc.covered, "지붕 아래")
 	assert_false(mg.covered, "다른 자리 텃밭은 열려 있음")
 	assert_eq(mc.status, "covered")
 	roof.queue_free()
 	await physics_frames(2)
-	fs.update_cover()
+	fs.ground.update_cover()
 	assert_false(mc.covered, "지붕을 치우면 다시 비를 받음")
 	WorldTime.force_weather("clear")
 	await physics_frames(3)
@@ -251,33 +251,31 @@ func test_looks_follow_state() -> void:
 	var col := _machine("rain_collector", Vector3(-3, 0, 4))
 	var gar := _machine("garden", Vector3(3, 0, 4))
 	await physics_frames(3)
-	assert_true(gar.garden_plants != null, "텃밭 작물 노드")
 	assert_true(col.collector_gauge != null, "빗물 받이 눈금")
-	assert_false(gar.garden_plants.visible, "심기 전에는 작물 없음")
+	assert_eq(fs.crops.shown(gar.piece_id), {}, "심기 전에는 작물 없음")
 	assert_false(col.collector_gauge.visible, "빈 통은 눈금 없음")
 	var mg := fs.sim.get_machine(gar.piece_id)
 	var mc := fs.sim.get_machine(col.piece_id)
 	mg.job = true
+	mg.crop = "potato"
+	mg.sown = 1
 	mg.progress = 360.0
 	mg.fuel_left = 100.0
 	mc.outputs["rain_water"] = 5
 	await physics_frames(int(FactorySystem.FARM_LOOK_SEC * 60.0) + 3)
-	assert_true(gar.garden_plants.visible, "심으면 작물이 보임")
-	var plant: Node3D = gar.garden_plants.get_child(0)
-	assert_almost(plant.scale.x, lerpf(0.25, 1.0, 0.5), 0.03, "반쯤 자람")
-	assert_eq((gar.garden_soil.material_override as StandardMaterial3D).albedo_color, StructurePiece.SOIL_WET, "젖은 흙")
+	assert_eq(fs.crops.shown(gar.piece_id), {"potato_grown": 6}, "반쯤 자란 감자 여섯 포기")
+	assert_eq((gar.garden_soil.material_override as StandardMaterial3D).albedo_color, PieceFittings.SOIL_WET, "젖은 흙")
 	assert_almost(col.collector_gauge.scale.y, 0.5, 0.01, "통 절반")
 	assert_true(col.collector_gauge.visible)
 	mg.progress = 700.0
 	mg.fuel_left = 0.0
 	mg.outputs["potato"] = 4
 	await physics_frames(int(FactorySystem.FARM_LOOK_SEC * 60.0) + 3)
-	assert_gt(plant.scale.x, 0.95, "다 자람")
-	assert_eq((gar.garden_soil.material_override as StandardMaterial3D).albedo_color, StructurePiece.SOIL_DRY, "마른 흙")
-	assert_true(gar.garden_harvest.visible, "거둘 감자가 보임")
-	assert_eq(FactorySystem.lamp_color("growing"), FactorySystem.lamp_color("working"), "자라는 중 = 초록 등")
-	assert_eq(FactorySystem.lamp_color("collecting"), FactorySystem.lamp_color("working"), "모으는 중 = 초록 등")
-	assert_true(FactorySystem.lamp_color("thirsty") != FactorySystem.lamp_color("working"), "물 부족은 초록 아님")
+	assert_eq(fs.crops.shown(gar.piece_id), {"potato_ripe": 6, "potato_tuber": 4}, "다 자란 포기와 거둔 감자")
+	assert_eq((gar.garden_soil.material_override as StandardMaterial3D).albedo_color, PieceFittings.SOIL_DRY, "마른 흙")
+	assert_eq(FactoryLooks.lamp_color("growing"), FactoryLooks.lamp_color("working"), "자라는 중 = 초록 등")
+	assert_eq(FactoryLooks.lamp_color("collecting"), FactoryLooks.lamp_color("working"), "모으는 중 = 초록 등")
+	assert_true(FactoryLooks.lamp_color("thirsty") != FactoryLooks.lamp_color("working"), "물 부족은 초록 아님")
 
 
 func test_rain_water_upset_and_boiled_safe() -> void:
@@ -288,12 +286,12 @@ func test_rain_water_upset_and_boiled_safe() -> void:
 	player.inventory.add_item("rain_water", 2)
 	player.inventory.add_item("boiled_water", 1)
 	st.rng.seed = _seed_for(false, chance)
-	assert_eq(GameCommands.request_use_slot(player, 0), "used")
+	assert_eq(GameCommands.items.request_use_slot(player, 0), "used")
 	assert_almost(st.thirst, 70.0, 0.01, "배탈 없이 갈증 +40")
 	assert_false(notes.has("배탈이 났습니다. 빗물은 모닥불에 끓여 마시세요"))
 	st.thirst = 30.0
 	st.rng.seed = _seed_for(true, chance)
-	assert_eq(GameCommands.request_use_slot(player, 0), "used")
+	assert_eq(GameCommands.items.request_use_slot(player, 0), "used")
 	assert_true(st.last_upset)
 	assert_almost(st.thirst, 45.0, 0.01, "배탈: 갈증 +40 -25")
 	assert_almost(st.hunger, 70.0, 0.01, "배탈: 허기 -10")
@@ -306,7 +304,7 @@ func test_rain_water_upset_and_boiled_safe() -> void:
 		var s: Variant = player.inventory.get_slot(i)
 		if s != null and s["id"] == "boiled_water":
 			slot = i
-	assert_eq(GameCommands.request_use_slot(player, slot), "used")
+	assert_eq(GameCommands.items.request_use_slot(player, slot), "used")
 	assert_false(st.last_upset, "끓인 물은 배탈 없음")
 	assert_almost(st.thirst, 70.0, 0.01)
 	var s2 := SurvivalStats.new()
@@ -314,9 +312,26 @@ func test_rain_water_upset_and_boiled_safe() -> void:
 	var n := 0
 	for i in 2000:
 		s2.thirst = 10.0
+		s2._upset_rest = 0.0
 		s2.apply_effects(ItemDB.get_use_effects("rain_water"))
 		n += 1 if s2.last_upset else 0
 	assert_true(absf(n / 2000.0 - chance) < 0.04, "배탈 비율 %.3f (기대 %.2f)" % [n / 2000.0, chance])
+
+
+func test_upset_does_not_repeat_right_away() -> void:
+	var s := SurvivalStats.new()
+	var river: Dictionary = s.cfg["river_water"].duplicate(true)
+	river["upset"]["chance"] = 1.0
+	s.thirst = 10.0
+	s.hunger = 40.0
+	for i in 4:
+		s.apply_effects(river)
+	assert_almost(s.hunger, 30.0, 0.01, "거푸 마셔도 한 번만 탈이 남")
+	assert_almost(s.thirst, 90.0, 0.01)
+	s.tick(SurvivalStats.UPSET_REST + 1.0, false)
+	s.thirst = 10.0
+	s.apply_effects(river)
+	assert_true(s.last_upset, "쉰 뒤에는 다시 날 수 있음")
 
 
 func test_campfire_boils_and_bakes() -> void:
@@ -341,17 +356,20 @@ func test_panels_and_tech_lock() -> void:
 	await physics_frames(3)
 	player.inventory.add_item("potato", 2)
 	player.inventory.add_item("rain_water", 1)
-	var info := fs.panel_info(gar.piece_id, player.inventory)
+	var info := fs.panel.panel_info(gar.piece_id, player.inventory)
 	var text := "\n".join(info["lines"])
-	assert_true(text.contains("상태: 씨감자 없음"), text)
-	assert_true(text.contains("감자 1개를 심으면 12:00 뒤 감자 4개"), text)
+	assert_true(text.contains("상태: 씨앗 없음"), text)
+	assert_true(text.contains("심을 수 있는 것: 감자, 당근 씨앗"), text)
 	assert_true(text.contains("물기 0:00 남음"), text)
 	var labels: Array = []
 	for a: Dictionary in info["actions"]:
 		labels.append(str(a["label"]))
 	assert_true(labels.has("넣기 ▶ 감자 (가진 것 2)"), str(labels))
 	assert_true(labels.has("넣기 ▶ 빗물 (가진 것 1)"), str(labels))
-	var cinfo := fs.panel_info(col.piece_id, player.inventory)
+	fs.sim.insert(fs.sim.get_machine(gar.piece_id), "potato", 1)
+	text = "\n".join(fs.panel.panel_info(gar.piece_id, player.inventory)["lines"])
+	assert_true(text.contains("감자 1개를 심으면 12:00 뒤 감자 4개"), text)
+	var cinfo := fs.panel.panel_info(col.piece_id, player.inventory)
 	var ctext := "\n".join(cinfo["lines"])
 	assert_true(ctext.contains("상태: 비 기다림"), ctext)
 	assert_true(ctext.contains("비가 오는 동안 40초마다 빗물 1개"), ctext)
@@ -363,14 +381,14 @@ func test_panels_and_tech_lock() -> void:
 	player.inventory.add_item("stone", 10)
 	player.inventory.add_item("scrap_metal", 5)
 	player.inventory.add_item("cloth", 4)
-	var r := GameCommands.request_place(player, "garden", _aim(ground, Vector3(-2, 0, 9)))
+	var r := GameCommands.build.request_place(player, "garden", _aim(ground, Vector3(-2, 0, 9)))
 	assert_false(r["ok"], "연구 전에는 텃밭을 못 지음")
 	assert_eq(str(r["reason"]), "연구 필요")
 	assert_eq(player.tech.lock_reason("machines", "garden"), "농사와 물")
 	assert_eq(player.tech.lock_reason("machines", "rain_collector"), "농사와 물")
 	player.tech.unlock("fire")
 	player.tech.unlock("farming")
-	r = GameCommands.request_place(player, "garden", _aim(ground, Vector3(-2, 0, 9)))
+	r = GameCommands.build.request_place(player, "garden", _aim(ground, Vector3(-2, 0, 9)))
 	assert_true(r["ok"], "연구 뒤 텃밭 짓기: %s" % r["reason"])
-	r = GameCommands.request_place(player, "rain_collector", _aim(ground, Vector3(2, 0, 9)))
+	r = GameCommands.build.request_place(player, "rain_collector", _aim(ground, Vector3(2, 0, 9)))
 	assert_true(r["ok"], "빗물 받이 짓기: %s" % r["reason"])

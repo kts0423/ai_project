@@ -78,30 +78,30 @@ func test_inventory_grid_shows_icons_and_counts() -> void:
 	player.inventory.add_item("bandage", 1)
 	player.inventory.add_item("knife", 1)
 	hud.set_inventory_open(true)
-	var list: ItemList = hud._inv_list
+	var list: ItemList = hud.bag.inv_list
 	assert_eq(list.max_columns, 6, "6칸씩 격자")
 	assert_eq(list.icon_mode, ItemList.ICON_MODE_TOP)
 	assert_eq(list.item_count, player.inventory.slot_count)
-	assert_eq(list.get_item_icon(0), hud.slot_texture("wood"), "나무 칸 그림")
-	assert_true(list.get_item_icon(0) != hud.slot_texture(""), "빈 칸과 다름")
+	assert_eq(list.get_item_icon(0), hud.bag.slot_texture("wood"), "나무 칸 그림")
+	assert_true(list.get_item_icon(0) != hud.bag.slot_texture(""), "빈 칸과 다름")
 	assert_eq(list.get_item_text(0), "x12", "개수")
 	assert_eq(list.get_item_text(1).strip_edges(), "", "1개는 개수 안 씀")
 	assert_eq(list.get_item_text(2), "100%", "무기·도구는 개수 대신 내구도")
-	assert_eq(list.get_item_icon(5), hud.slot_texture(""), "빈 칸도 칸 그림")
+	assert_eq(list.get_item_icon(5), hud.bag.slot_texture(""), "빈 칸도 칸 그림")
 	assert_true(list.get_item_tooltip(0).contains("나무") and list.get_item_tooltip(0).contains("x12"), list.get_item_tooltip(0))
 	assert_false(list.is_item_tooltip_enabled(5), "빈 칸은 말풍선 없음")
 	# 칸 그림 = 테두리 + 아이템 아이콘(가운데 픽셀이 빈 칸과 다름)
-	var a: Image = hud.slot_texture("wood").get_image()
-	var e: Image = hud.slot_texture("").get_image()
+	var a: Image = hud.bag.slot_texture("wood").get_image()
+	var e: Image = hud.bag.slot_texture("").get_image()
 	assert_eq(a.get_size(), Vector2i(56, 56))
 	assert_true(a.get_pixel(28, 28) != e.get_pixel(28, 28), "칸 가운데에 아이콘")
-	assert_eq(hud._inv_detail.text, "", "고르기 전엔 이름 없음")
+	assert_eq(hud.bag._inv_detail.text, "", "고르기 전엔 이름 없음")
 	list.select(0)
 	list.item_selected.emit(0)
-	assert_true(hud._inv_detail.text.begins_with("나무  x12"), "고른 칸 이름")
+	assert_true(hud.bag._inv_detail.text.begins_with("나무  x12"), "고른 칸 이름")
 	player.inventory.add_item("wood", 3)
 	assert_eq(list.get_item_text(0), "x15", "열린 채로 갱신")
-	assert_true(hud._inv_detail.text.begins_with("나무  x15"), "고른 칸 유지")
+	assert_true(hud.bag._inv_detail.text.begins_with("나무  x15"), "고른 칸 유지")
 	assert_eq(ItemDB.get_icon_image("wood").get_size(), Vector2i(64, 64), "칸 그림을 만들어도 원래 아이콘은 그대로")
 	hud.set_inventory_open(false)
 
@@ -118,20 +118,20 @@ func test_crafting_and_machine_lists_show_icons() -> void:
 		var out: String = CraftingDB.get_recipe(rid)["outputs"].keys()[0]
 		assert_eq(cl.get_item_icon(i), ItemDB.get_icon(out), "제작 목록 아이콘 = 만들어지는 아이템 " + rid)
 	hud.set_crafting_open(false)
-	var ev := bs.evaluate("campfire", {"collider": ground, "position": Vector3(-2, 0, 9), "normal": Vector3.UP}, Vector3(0, 0.3, 12), 0.0)
+	var ev := bs.placer.evaluate("campfire", {"collider": ground, "position": Vector3(-2, 0, 9), "normal": Vector3.UP}, Vector3(0, 0.3, 12), 0.0)
 	assert_true(ev["ok"], str(ev.get("reason", "")))
 	var piece: StructurePiece = bs.place("campfire", ev["xform"], ev["depth"], "", 0, ev["grounded"])
 	await physics_frames(2)
 	player.inventory.add_item("wood", 4)
-	hud.open_machine(piece)
-	var ml: ItemList = hud._mach_list
+	hud.desk.open_machine(piece)
+	var ml: ItemList = hud.desk._mach_list
 	var with_item := 0
 	for i in ml.item_count:
-		var a: Dictionary = hud._mach_actions[i]
+		var a: Dictionary = hud.desk._mach_actions[i]
 		if a.has("item"):
 			with_item += 1
 			assert_eq(ml.get_item_icon(i), ItemDB.get_icon(str(a["item"])), str(a["label"]))
 		else:
 			assert_true(ml.get_item_icon(i) == null, "아이템 없는 동작은 아이콘 없음: " + str(a["label"]))
 	assert_gt(with_item, 0, "넣기 동작에 아이콘")
-	hud.close_machine()
+	hud.desk.close_machine()

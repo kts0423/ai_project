@@ -3,12 +3,16 @@ class_name EndingScreen
 extends CanvasLayer
 
 const MAIN_MENU := "res://game/ui/main_menu.tscn"
+## 싸우던 손이 누르던 단추(Space·클릭·패드 A)에 엔딩이 보이자마자 닫히지 않게, 열리고 이만큼은 입력을 받지 않는다.
+const HOLD_SEC := 1.2
 
 var is_open := false
 var _root: Control
 var _title: Label
 var _body: Label
 var _continue: Button
+var _buttons: Array[Button] = []
+var _hold := 0.0
 var _last: Dictionary = {}
 
 
@@ -26,7 +30,7 @@ func _ready() -> void:
 	_root.add_child(dim)
 	var frame := PanelContainer.new()
 	frame.add_theme_stylebox_override("panel", UiTheme.box(Color(UiTheme.PANEL, 0.72), 4, Vector2(48, 32), UiTheme.EDGE, 1))
-	var center := CenterContainer.new()
+	var center := FitBox.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(center)
 	var box := VBoxContainer.new()
@@ -64,6 +68,7 @@ func _button(parent: Node, msgid: String, cb: Callable) -> Button:
 		Sfx.play_ui("ui_click")
 		cb.call())
 	parent.add_child(b)
+	_buttons.append(b)
 	return b
 
 
@@ -86,11 +91,26 @@ func open(stats: Dictionary) -> void:
 	_fill(stats)
 	is_open = true
 	_root.visible = true
-	get_tree().paused = true
+	Net.hold(true)
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	_continue.grab_focus()
+	_set_hold(HOLD_SEC)
 	EventBus.ui_blocking_changed.emit(true)
+
+
+func _set_hold(sec: float) -> void:
+	_hold = sec
+	for b in _buttons:
+		b.disabled = sec > 0.0
+	if sec <= 0.0:
+		_continue.grab_focus()
+
+
+func _process(delta: float) -> void:
+	if is_open and _hold > 0.0:
+		_hold -= delta
+		if _hold <= 0.0:
+			_set_hold(0.0)
 
 
 func close() -> void:
@@ -117,6 +137,11 @@ func get_text() -> String:
 ## 열려 있는 동안 Esc·B는 "계속"으로(일시정지 메뉴가 겹쳐 열리지 않게).
 func _input(event: InputEvent) -> void:
 	if not is_open:
+		return
+	if _hold > 0.0:
+		if event.is_pressed():  # 아직 싸우듯 누르고 있으면 손을 멈출 때까지 조금 더 기다린다
+			_hold = maxf(_hold, HOLD_SEC * 0.5)
+		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("release_mouse") or event.is_action_pressed("ui_cancel"):
 		close()

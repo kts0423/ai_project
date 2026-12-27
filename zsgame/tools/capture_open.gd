@@ -26,7 +26,7 @@ func _ready() -> void:
 	await _settle()
 	await _shot("ow_01_start")
 	# 시작 집 문 앞 → 안
-	var site: Dictionary = cm.gen.site_for_chunk(0, -1)
+	var site: Dictionary = cm.gen.atlas.site_for_chunk(0, -1)
 	var c: Vector2 = site["center"]
 	_place(Vector3(c.x + 1.5, site["pad_h"], c.y + 7.5), Vector3(c.x, site["pad_h"] + 1.2, c.y), -0.05)
 	await _settle(30)
@@ -51,7 +51,7 @@ func _ready() -> void:
 			for cx in range(-r, r + 1):
 				if maxi(absi(cx), absi(cz)) != r:
 					continue
-				var s := cm.gen.site_for_chunk(cx, cz)
+				var s := cm.gen.atlas.site_for_chunk(cx, cz)
 				if not s.is_empty() and not found.has(s["type"]):
 					found[s["type"]] = s
 				var o := cm.gen.chunk_origin(cx, cz) + Vector3(32, 0, 32)

@@ -59,10 +59,10 @@ func _ready() -> void:
 	_place(base + Vector3(2.4, 0, 4.0), base + Vector3(3.0, 0.2, 0), -0.15)
 	await _frames(20)
 	for e: Array in [[bat, "pw_02_battery_window"], [tur, "pw_03_turbine_window"]]:
-		hud.open_machine(e[0])
+		hud.desk.open_machine(e[0])
 		await _frames(4)
 		await _shot(e[1])
-		hud.close_machine()
+		hud.desk.close_machine()
 	WorldTime.set_hour(23.0)
 	world.get_node("EnvironmentController").apply_now()
 	_place(base + Vector3(-0.4, 0, 3.9), base + Vector3(0.0, 0.2, 0), -0.02)
@@ -84,7 +84,7 @@ func _put(type: String, at: Vector3, yaw: float) -> StructurePiece:
 	if hit.is_empty():
 		return null
 	var aim := {"collider": hit["collider"], "position": hit["position"], "normal": hit["normal"]}
-	var ev := bs.evaluate(type, aim, hit["position"] + Vector3(0, 1.6, 5.0), yaw)
+	var ev := bs.placer.evaluate(type, aim, hit["position"] + Vector3(0, 1.6, 5.0), yaw)
 	if not ev["ok"]:
 		print("[power] %s: %s" % [type, ev["reason"]])
 		return null

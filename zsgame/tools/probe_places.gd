@@ -19,10 +19,10 @@ func _ready() -> void:
 
 func _survey(sd: int, full: bool) -> void:
 	var gen := TerrainGen.new(DataFiles.load_dict("res://data/world.json")["terrain"], DataFiles.load_dict("res://data/buildings.json"), TerrainGen.LATEST_WORLD, sd)
-	gen.all_towns()
-	gen.facilities()
+	gen.atlas.all_towns()
+	gen.atlas.facilities()
 	var t0 := Time.get_ticks_usec()
-	var list := gen.places()
+	var list := gen.atlas.places()
 	var ms := (Time.get_ticks_usec() - t0) / 1000.0
 	var n := {}
 	for f: Dictionary in list:
@@ -30,9 +30,9 @@ func _survey(sd: int, full: bool) -> void:
 		if full:
 			print("  %s (%d, %d) 높이 %.1f 방향 %d도" % [f["id"], f["center"].x, f["center"].y, f["pad_h"], rad_to_deg(f["yaw"])])
 	var old := PackedVector2Array()
-	for t: Dictionary in gen.all_towns():
+	for t: Dictionary in gen.atlas.all_towns():
 		old.append((t["bbox"] as Rect2).get_center())
-	for f: Dictionary in gen.facilities():
+	for f: Dictionary in gen.atlas.facilities():
 		old.append(f["center"])
 	var all := old.duplicate()
 	for f: Dictionary in list:

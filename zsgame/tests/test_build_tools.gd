@@ -110,7 +110,7 @@ func test_tool_keys_and_missing_tool() -> void:
 	assert_true(notes[-1].contains("건축 설계도") and notes[-1].contains("나무 5"), "만드는 법: " + notes[-1])
 	_give_tools()
 	player.inventory.add_item("knife", 1)
-	GameCommands.request_equip(player, "knife")
+	GameCommands.items.request_equip(player, "knife")
 	await _key(KEY_B)
 	assert_eq(player.equipped_id, "building_plan")
 	assert_eq(bm.mode, BuildMode.Mode.PLAN)
@@ -121,7 +121,7 @@ func test_tool_keys_and_missing_tool() -> void:
 	assert_eq(player.equipped_id, "knife", "넣으면 전에 들던 칼로")
 	assert_false(bm.active)
 	# 인벤토리에서 골라 들어도 같다
-	assert_eq(GameCommands.request_equip(player, "building_plan"), "equipped")
+	assert_eq(GameCommands.items.request_equip(player, "building_plan"), "equipped")
 	assert_true(bm.active)
 	player.inventory.remove_item("building_plan", 1)
 	assert_false(bm.active, "설계도가 없어지면 꺼짐")
@@ -129,7 +129,7 @@ func test_tool_keys_and_missing_tool() -> void:
 
 func test_hold_and_release_picks_a_block() -> void:
 	_give_tools()
-	GameCommands.request_equip(player, "building_plan")
+	GameCommands.items.request_equip(player, "building_plan")
 	var yaw := player.rotation.y
 	await _pad("LT", true)
 	assert_true(bm.menu_open(), "누르면 열림")
@@ -149,7 +149,7 @@ func test_hold_and_release_picks_a_block() -> void:
 
 func test_quick_tap_keeps_menu_and_click_picks() -> void:
 	_give_tools()
-	GameCommands.request_equip(player, "building_plan")
+	GameCommands.items.request_equip(player, "building_plan")
 	await _pad("LT", true)
 	await _pad("LT", false)
 	assert_true(bm.menu_open(), "짧게 누르면 열린 채")
@@ -173,6 +173,8 @@ func test_quick_tap_keeps_menu_and_click_picks() -> void:
 	await _pad("RT", false)
 	assert_true(bm.menu_open(), "잠긴 항목은 고를 수 없음")
 	await _key(KEY_T)
+	assert_eq(bm.menu.items.size(), StructureDB.outer_menu.size(), "외곽 목록")
+	await _key(KEY_T)
 	await _key(KEY_T)
 	bm.menu.point_at(StructureDB.home_menu.find("workbench"))
 	assert_true(bm.menu.choose())
@@ -193,7 +195,7 @@ func test_plan_places_twig_and_hammer_upgrades() -> void:
 	_give_tools()
 	player.inventory.add_item("wood", 40)
 	player.inventory.add_item("stone", 60)
-	GameCommands.request_equip(player, "building_plan")
+	GameCommands.items.request_equip(player, "building_plan")
 	bm.select_type("foundation")
 	player.head.rotation.x = -0.42
 	await physics_frames(3)
@@ -204,7 +206,7 @@ func test_plan_places_twig_and_hammer_upgrades() -> void:
 	assert_eq(f.tier, "twig")
 	assert_eq(player.inventory.count_item("wood"), 35)
 	# 망치로 바라보고 우클릭: 나무를 건너뛰고 돌로
-	GameCommands.request_equip(player, "hammer")
+	GameCommands.items.request_equip(player, "hammer")
 	await physics_frames(3)
 	assert_eq(bm.target_piece, f, "바라보는 부품")
 	assert_true(bm._ghost.visible, "대상 덧칠")
@@ -235,7 +237,7 @@ func test_plan_places_twig_and_hammer_upgrades() -> void:
 
 func test_hammer_menu_for_walls_doors_machines() -> void:
 	_give_tools()
-	GameCommands.request_equip(player, "hammer")
+	GameCommands.items.request_equip(player, "hammer")
 	bs.place("foundation", Transform3D(Basis(), Vector3(0, 0.1, -3)), 0.6)
 	var w := bs.place("wall", Transform3D(Basis(), Vector3(0, 0.1, -1.5)))
 	await physics_frames(3)
@@ -257,7 +259,7 @@ func test_hammer_menu_for_walls_doors_machines() -> void:
 func test_icons_exist_for_every_entry() -> void:
 	var tool: GDScript = load("res://tools/gen_build_icons.gd")
 	var names: PackedStringArray = tool.names()
-	assert_eq(names.size(), StructureDB.menu.size() + StructureDB.machine_menu.size() + 4 + 3)
+	assert_eq(names.size(), StructureDB.menu.size() + StructureDB.machine_menu.size() + StructureDB.outer_menu.size() + 2 + 4 + 3)
 	for n in names:
 		assert_true(BuildMode.icon(n) != null, "아이콘 없음: " + n)
 	for f in DirAccess.get_files_at("res://assets/icons/pieces"):

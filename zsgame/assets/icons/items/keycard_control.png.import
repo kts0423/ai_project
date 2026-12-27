@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://c26t1thlw3fur"
+path="res://.godot/imported/keycard_control.png-4b0288419f750ff10e564a3cf8d97e40.image"
+
+[deps]
+
+source_file="res://assets/icons/items/keycard_control.png"
+dest_files=["res://.godot/imported/keycard_control.png-4b0288419f750ff10e564a3cf8d97e40.image"]
+
+[params]
+

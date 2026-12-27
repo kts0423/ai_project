@@ -42,10 +42,10 @@ func _sys() -> MetroSystem:
 
 func can_interact() -> bool:
 	var sys := _sys()
-	if sys == null or sys.driver != null:
+	if sys == null or sys.is_driven():
 		return false
 	if kind == "step":  # 승강장이나 열차 안에서는 필요 없다
-		var p := get_tree().get_first_node_in_group("player") as Node3D
+		var p := Players.viewer()
 		return p != null and p.global_position.y < sys.train.global_position.y + MetroTrain.FLOOR_Y - 0.3
 	return kind != "firebox" or sys.room_for_fuel() > 0
 
@@ -63,7 +63,7 @@ func get_interaction_prompt() -> String:
 
 
 func interact(player: Node) -> void:
-	GameCommands.request_use_train(player, self)
+	GameCommands.sites.request_use_train(player, self)
 
 
 func closest_point(p: Vector3) -> Vector3:

@@ -70,7 +70,7 @@ func test_chunk_draws_models_and_hides_harvested() -> void:
 	var data := {}
 	for cx in range(-3, 4):
 		for cz in range(-3, 4):
-			var d := gen.build_chunk(cx, cz)
+			var d := ChunkBuilder.build_chunk(gen, cx, cz)
 			var trees := 0
 			for o: Dictionary in d["objects"]:
 				trees += 1 if o["kind"] == "tree" else 0
@@ -110,7 +110,6 @@ func test_chunk_draws_models_and_hides_harvested() -> void:
 	assert_almost(shape.radius, 0.4 * tree.size_scale, 0.001, "충돌 반지름이 크기 배율을 따름")
 	tree.take_yield(tree.remaining)
 	assert_lt(chunk.part_transform(tree, entries[0]).basis.get_scale().y, 0.001, "다 베면 숨김")
-	TerrainChunk.wait_all_bakes()
 
 
 func test_held_axe_model_and_fallback_bar() -> void:
@@ -213,7 +212,9 @@ func test_horizon_trees_stand_on_land() -> void:
 	var gen := TerrainGen.new(cfg)
 	var trees := {}
 	Horizon._land_meshes(gen, trees)
-	var kinds := ModelLibrary.resource_variants("tree").size()
+	var kinds := 0
+	for k: String in TreeMesh.FAR_KINDS:
+		kinds += ModelLibrary.resource_variants(k).size()
 	var total := 0
 	for key: Vector2i in trees:
 		var buf: PackedFloat32Array = trees[key]

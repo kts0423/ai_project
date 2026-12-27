@@ -63,7 +63,7 @@ func _ready() -> void:
 	world.get_node("EnvironmentController").apply_now()
 	await _frames(5)
 	await _frames(3)
-	print("POWER ", fs.short_status(t1.piece_id) if t1 != null else "no turret")
+	print("POWER ", fs.panel.short_status(t1.piece_id) if t1 != null else "no turret")
 	print("RAID active=", rd.active, " waves=", rd.waves_total, " size=", rd.wave_size, " spawned=", rd.spawned_total)
 	await _physics(900)  # 게임 15초: 다가오는 중
 	_look_at(_crowd_center(), 0.0)
@@ -75,7 +75,7 @@ func _ready() -> void:
 	await _frames(3)
 	var wall: StructurePiece = null
 	if f != null:
-		var ev := bs.evaluate("wall", {"collider": f, "position": f.global_position + Vector3(0, 0.1, -1.3), "normal": Vector3.UP}, f.global_position + Vector3(0, 0.3, 6), 0.0)
+		var ev := bs.placer.evaluate("wall", {"collider": f, "position": f.global_position + Vector3(0, 0.1, -1.3), "normal": Vector3.UP}, f.global_position + Vector3(0, 0.3, 6), 0.0)
 		if ev["ok"]:
 			wall = bs.place("wall", ev["xform"], ev["depth"])
 	player.global_position = Vector3(-32, 0.4, 4.0)
@@ -118,7 +118,7 @@ func _ready() -> void:
 	_look_at(Vector3(0, 1.0, 15), 0.0)
 	await _frames(10)
 	await _shot("raid_05_after")
-	print("RAID_END active=", rd.active, " result=", rd.last_result, " waves_spawned=", rd.waves_spawned, "/", rd.waves_total, " spawned_total=", rd.spawned_total, " turret_shots=", fs.shots_fired, " kills=", kills, " player_hp=", player.stats.health, " removed_by_capture=", script_kills)
+	print("RAID_END active=", rd.active, " result=", rd.last_result, " waves_spawned=", rd.waves_spawned, "/", rd.waves_total, " spawned_total=", rd.spawned_total, " turret_shots=", fs.turrets.shots_fired, " kills=", kills, " player_hp=", player.stats.health, " removed_by_capture=", script_kills)
 	print("CAPTURE_DONE ", ProjectSettings.globalize_path(out_dir))
 	get_tree().quit(0)
 
@@ -156,7 +156,7 @@ func _wait_nav() -> void:
 func _put(type: String, pos: Vector3) -> StructurePiece:
 	var q := PhysicsRayQueryParameters3D.create(Vector3(pos.x, 60, pos.z), Vector3(pos.x, -60, pos.z), 1)
 	var hit := world.get_world_3d().direct_space_state.intersect_ray(q)
-	var ev := bs.evaluate(type, hit, pos + Vector3(0, 0, -6), 0.0)
+	var ev := bs.placer.evaluate(type, hit, pos + Vector3(0, 0, -6), 0.0)
 	if not ev["ok"]:
 		push_warning("%s 실패: %s" % [type, ev["reason"]])
 		return null

@@ -19,7 +19,7 @@ static func is_rod(item: String) -> bool:
 
 ## 이 자리의 물: "river" 강, "coast" 얕은 바다, "deep" 깊은 바다. 낚을 수 없으면 "".
 static func water_at(g: TerrainGen, p: Vector3) -> String:
-	if g == null or g.island == null or not g.basement_at(p).is_empty():
+	if g == null or g.island == null or not g.atlas.basement_at(p).is_empty():
 		return ""
 	var d := g.water_depth(p.x, p.z)
 	if d < float(cfg()["cast"]["depth"]):

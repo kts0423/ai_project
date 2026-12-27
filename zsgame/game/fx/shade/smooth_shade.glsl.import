@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://clh1hyxx4re0j"
+path="res://.godot/imported/smooth_shade.glsl-b9338f090c753495c46ccbac5f504ea3.res"
+
+[deps]
+
+source_file="res://game/fx/shade/smooth_shade.glsl"
+dest_files=["res://.godot/imported/smooth_shade.glsl-b9338f090c753495c46ccbac5f504ea3.res"]
+
+[params]
+

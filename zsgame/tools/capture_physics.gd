@@ -129,7 +129,7 @@ func _shot_ragdoll() -> void:
 		var z: Zombie = load("res://game/zombies/zombie.tscn").instantiate()
 		add_child(z)
 		z.activate(types[i] if not ZombieDB.get_type(types[i]).is_empty() else "walker", Vector3(-3.6 + i * 1.45, 0.02, -0.5), 11 + i)
-		z.set_shadow(true)
+		z.figure.set_shadow(true)
 		list.append(z)
 	await _wait(20)
 	await _snap("ragdoll_0")
@@ -160,8 +160,8 @@ func _shot_bomb() -> void:
 	_look(Vector3(2.5, 2.4, 8.5), Vector3(0, 1.2, -2))
 	await _wait(5)
 	player.inventory.add_item("pipe_bomb", 1)
-	GameCommands.request_equip(player, "pipe_bomb")
-	var b := player.try_throw()
+	GameCommands.items.request_equip(player, "pipe_bomb")
+	var b := player.arms.try_throw()
 	for z in list:
 		z.set_physics_process(true)
 		z.think_left = 99.0
@@ -196,9 +196,9 @@ func _shot_view() -> void:
 	player.rotation.y = 0.0
 	player.inventory.add_item("pipe_bomb", 3)
 	if player.equipped_id != "pipe_bomb":
-		GameCommands.request_equip(player, "pipe_bomb")
+		GameCommands.items.request_equip(player, "pipe_bomb")
 	await _wait(40)
 	await _snap("view_bomb")
-	player.try_throw()
+	player.arms.try_throw()
 	await _wait(10)
 	await _snap("view_throw")

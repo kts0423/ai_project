@@ -75,9 +75,9 @@ func test_every_seed_makes_a_usable_island() -> void:
 			for i in range(1, l.h.size()):
 				worst = maxf(worst, absf(l.h[i] - l.h[i - 1]) / PathLine.STEP)
 			assert_lt(worst, 0.16, tag + "도로 기울기")
-		assert_true(gs.in_town(170.0, -62.0), tag + "첫 마을은 시작 집 뒤 동쪽")
-		assert_gt((gs.first_town()["lots"] as Array).size(), 7, tag + "첫 마을 필지")
-		assert_gt(gs.all_towns().size(), 4, tag + "마을 수")
+		assert_true(gs.atlas.in_town(170.0, -62.0), tag + "첫 마을은 시작 집 뒤 동쪽")
+		assert_gt((gs.atlas.first_town()["lots"] as Array).size(), 7, tag + "첫 마을 필지")
+		assert_gt(gs.atlas.all_towns().size(), 4, tag + "마을 수")
 
 
 ## 판 8: 한 변 4.5km 지도의 큰 섬. 시작 구역은 그대로이고 도로·마을·시설이 넓게 퍼진다.
@@ -97,15 +97,15 @@ func test_large_island_fills_the_new_map() -> void:
 		assert_eq(edge, 0, tag + "지도 끝은 모두 바다")
 		assert_almost(gs.height(0, 0), 0.0, 0.001, tag + "시작점은 평지")
 		assert_lt(gs.height(0, 260), m.sea, tag + "남쪽은 바다")
-		assert_true(gs.in_town(170.0, -62.0), tag + "첫 마을 자리는 그대로")
+		assert_true(gs.atlas.in_town(170.0, -62.0), tag + "첫 마을 자리는 그대로")
 		assert_gt(m.roads.lines[0].length(), 9000.0, tag + "해안 일주 도로")
-		assert_gt(gs.all_towns().size(), 11, tag + "마을 수")
-		var list := gs.facilities()
+		assert_gt(gs.atlas.all_towns().size(), 11, tag + "마을 수")
+		var list := gs.atlas.facilities()
 		assert_eq(list.size(), 3, tag + "시설")
 		for i in list.size():
 			for j in i:
 				assert_gt((list[i]["center"] as Vector2).distance_to(list[j]["center"]), 600.0, tag + "시설끼리 떨어짐")
-		assert_true(gs.metro() != null, tag + "지하철")
+		assert_true(gs.atlas.metro() != null, tag + "지하철")
 
 
 ## 예전 판의 저장은 예전 섬 그대로: 기지 밑의 땅이 바뀌면 안 된다(v0.52에서 잰 높이).
@@ -138,7 +138,7 @@ func test_chunk_grid_matches_point_height_and_neighbours() -> void:
 		var p := isl.roads.lines[li].pts[0]
 		list.append(g.chunk_of(Vector3(p.x, 0, p.y)))
 	for c: Vector2i in list:
-		var d := g.build_chunk(c.x, c.y)
+		var d := ChunkBuilder.build_chunk(g, c.x, c.y)
 		var o := g.chunk_origin(c.x, c.y)
 		var hs: PackedFloat32Array = d["grass_src"]["hs"]
 		var worst := 0.0
@@ -146,7 +146,7 @@ func test_chunk_grid_matches_point_height_and_neighbours() -> void:
 			for i in range(0, 33, 2):
 				worst = maxf(worst, absf(hs[j * 33 + i] - g.height(o.x + i * 2.0, o.z + j * 2.0)))
 		assert_lt(worst, 0.002, "%s 격자 = 점" % c)
-		var right: PackedFloat32Array = g.build_chunk(c.x + 1, c.y)["grass_src"]["hs"]
+		var right: PackedFloat32Array = ChunkBuilder.build_chunk(g, c.x + 1, c.y)["grass_src"]["hs"]
 		var gap := 0.0
 		for j in 33:
 			gap = maxf(gap, absf(hs[j * 33 + 32] - right[j * 33]))
@@ -185,7 +185,7 @@ func test_bridge_clears_water_and_carries_the_player() -> void:
 	add_child(cm)
 	cm.load_around_now(Vector3(p.x, 0, p.y), 1)
 	var c := cm.gen.chunk_of(Vector3(p.x, 0, p.y))
-	var data := g.build_chunk(c.x, c.y)
+	var data := ChunkBuilder.build_chunk(g, c.x, c.y)
 	assert_gt((data["road"]["rails"] as Array).size(), 0, "난간")
 	var pl: Player = load(TestHelpers.PLAYER_SCENE).instantiate()
 	pl.use_device_input = false
@@ -215,7 +215,7 @@ func test_more_ore_in_mountains() -> void:
 			if k == "":
 				continue
 			chunks[k] += 1
-			for o: Dictionary in g._place_objects(cx, cz, g.chunk_ctx(cx, cz)):
+			for o: Dictionary in ChunkBuilder.place_objects(g, cx, cz, g.chunk_ctx(cx, cz)):
 				ore[k] += 1 if o["kind"] in ["iron", "sulfur"] else 0
 	assert_gt(chunks["high"], 15, "산 청크 수")
 	assert_gt(float(ore["high"]) / chunks["high"], 3.0 * ore["low"] / chunks["low"], "청크당 광맥: 산 %.1f / 평지 %.1f" % [float(ore["high"]) / chunks["high"], float(ore["low"]) / chunks["low"]])
@@ -234,7 +234,7 @@ func test_water_levels_and_objects_stay_dry() -> void:
 	var seen := 0
 	for dz in range(-1, 2):
 		for dx in range(-1, 2):
-			var d := g.build_chunk(c.x + dx, c.y + dz)
+			var d := ChunkBuilder.build_chunk(g, c.x + dx, c.y + dz)
 			var o := g.chunk_origin(c.x + dx, c.y + dz)
 			for ob: Dictionary in d["objects"]:
 				seen += 1
@@ -244,11 +244,11 @@ func test_water_levels_and_objects_stay_dry() -> void:
 
 func test_deep_water_is_not_walkable_for_zombies() -> void:
 	var c := Vector2i(0, 4)  # 남쪽 바다
-	var d := g.build_chunk(c.x, c.y)
+	var d := ChunkBuilder.build_chunk(g, c.x, c.y)
 	assert_gt((d["water"]["verts"] as PackedVector3Array).size(), 0, "바다 면")
 	for v: Vector3 in d["nav_faces"]:
-		assert_gt(v.y, isl.sea - TerrainGen.WADE_DEPTH - 0.01, "깊은 물속은 길찾기에서 빠짐")
-	assert_eq((g.build_chunk(0, 12)["nav_faces"] as PackedVector3Array).size(), 0, "먼바다에는 걸을 곳이 없음")
+		assert_gt(v.y, isl.sea - ChunkBuilder.WADE_DEPTH - 0.01, "깊은 물속은 길찾기에서 빠짐")
+	assert_eq((ChunkBuilder.build_chunk(g, 0, 12)["nav_faces"] as PackedVector3Array).size(), 0, "먼바다에는 걸을 곳이 없음")
 
 
 func _player_at(at: Vector3) -> Player:
@@ -272,7 +272,7 @@ func test_player_floats_swims_and_walks_out() -> void:
 	assert_almost(pl.water.depth, WaterSense.FLOAT_DEPTH, 0.12, "수면에 떠 있음")
 	assert_gt(pl.get_eye_position().y, isl.sea, "눈은 물 밖")
 	assert_false(pl.try_attack()["attacked"], "헤엄치며 휘두를 수 없음")
-	assert_lt(pl.local_temperature(), WorldTime.ambient_temperature() - 5.0, "찬물")
+	assert_lt(pl.senses.local_temperature(), WorldTime.ambient_temperature() - 5.0, "찬물")
 	# 북쪽(육지)으로 헤엄쳐 걸어 나온다
 	pl.rotation.y = 0.0
 	pl.move_input = Vector2(0, 1)
@@ -307,7 +307,7 @@ func test_drink_river_but_not_sea() -> void:
 	assert_true(pl.try_interact())
 	assert_true(pl.stats.thirst > 30.0, "갈증이 풀림(배탈이 나도 조금은)")
 	pl.stats.thirst = 100.0
-	assert_false(GameCommands.request_drink_river(pl), "목마르지 않으면 안 마심")
+	assert_false(GameCommands.gather.request_drink_river(pl), "목마르지 않으면 안 마심")
 	# 바다
 	var z := 100.0
 	while g.height(0, z) > isl.sea + 0.1:
@@ -326,11 +326,11 @@ func test_cannot_build_in_deep_water() -> void:
 	_player_at(Vector3(0, isl.sea, z))
 	var bs := BuildingSystem.new()
 	add_child(bs)
-	assert_true(bs._too_deep(Vector3(0, isl.sea - 1.8, z)), "깊은 바다")
-	assert_false(bs._too_deep(Vector3(0, 0, 0)), "마른 땅")
+	assert_true(bs.placer.too_deep(Vector3(0, isl.sea - 1.8, z)), "깊은 바다")
+	assert_false(bs.placer.too_deep(Vector3(0, 0, 0)), "마른 땅")
 	var br := _bridge()
 	var l := isl.roads.lines[br[0]]
-	assert_false(bs._too_deep(Vector3(l.pts[br[1]].x, l.h[br[1]] + 3.0, l.pts[br[1]].y)), "수면보다 높은 곳은 괜찮음")
+	assert_false(bs.placer.too_deep(Vector3(l.pts[br[1]].x, l.h[br[1]] + 3.0, l.pts[br[1]].y)), "수면보다 높은 곳은 괜찮음")
 
 
 # ---------------------------------------------------------------- 저장·시드·지도

@@ -3,7 +3,7 @@
 ##   holes = 땅에 뚫는 사각형들 [[x0, z0, x1, z1], …]. levels = 층 [{y 바닥, rooms, doors, stairs}].
 ##   방 = {id, kit(가구 종류, LabRooms), rect, h 천장 높이, wall_h 벽 높이(계단실처럼 위층까지 트인 방), open_top·open_floor 뚫린 곳}.
 ##   방끼리는 변을 맞대고, 방마다 자기 쪽 반 벽을 세운다. 문 [x, z, 너비, (높이)]는 그 변에 걸친 방 모두에 구멍을 낸다.
-## - 땅 구멍: TerrainGen.build_chunk가 땅 메시·충돌·길찾기 면에서 구멍 안쪽만 잘라 낸다(cut). 높이맵 height()는 그대로라
+## - 땅 구멍: ChunkBuilder.build_chunk가 땅 메시·충돌·길찾기 면에서 구멍 안쪽만 잘라 낸다(cut). 높이맵 height()는 그대로라
 ##   "여기가 지하인가"는 높이가 아니라 at()으로 물어야 한다(물·구조·온도·빛이 이걸 쓴다).
 class_name Underground
 extends RefCounted
@@ -51,7 +51,7 @@ static func to_rect(a: Array) -> Rect2:
 ## 지하철 터널은 facility가 빈 채로 {metro, t}가 더 있다(MetroMap.space_at). 다른 종류의 지하를 더하려면 여기서 같은 형식으로 돌려주면
 ## 물·구조·온도·빛·소리가 모두 따라온다.
 static func at(g: TerrainGen, p: Vector3, grow := 0.5) -> Dictionary:
-	var m := g.metro()
+	var m := g.atlas.metro()
 	if m != null:
 		var tunnel := m.space_at(p, grow)
 		if not tunnel.is_empty():
@@ -59,7 +59,7 @@ static func at(g: TerrainGen, p: Vector3, grow := 0.5) -> Dictionary:
 	var cave := CaveGen.space_at(g, p, grow)
 	if not cave.is_empty():
 		return cave
-	for f: Dictionary in g.facilities() + g.metro_stations():
+	for f: Dictionary in g.atlas.facilities() + g.atlas.metro_stations():
 		var u: Dictionary = f["under"]
 		if u.is_empty() or p.y > float(f["pad_h"]) - BELOW or p.y < float(f["pad_h"]) + float(u["low"]) - 3.0:
 			continue

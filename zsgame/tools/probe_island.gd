@@ -23,11 +23,11 @@ func _ready() -> void:
 func _probe(g: TerrainGen, out: String) -> void:
 	var m := g.island
 	var t0 := Time.get_ticks_msec()
-	var towns := g.all_towns()
+	var towns := g.atlas.all_towns()
 	var t1 := Time.get_ticks_msec()
-	var sites := g.facilities()
+	var sites := g.atlas.facilities()
 	var t2 := Time.get_ticks_msec()
-	var metro := g.metro()
+	var metro := g.atlas.metro()
 	var land := 0
 	var high := 0
 	var snow := 0
@@ -49,8 +49,21 @@ func _probe(g: TerrainGen, out: String) -> void:
 		g.seed_value, land * km, 100.0 * high / land, 100.0 * snow / land, top, box, m.rivers.lines.size(), m.roads.lines.size(), road / 1000.0,
 		m.roads.lines[0].length() / 1000.0, towns.size(), sites.size(), metro.line.length() / 1000.0 if metro != null else 0.0,
 		m.build_ms, t1 - t0, t2 - t1, metro.build_ms if metro != null else 0.0])
+	var share := {}
+	var all := 0
+	for i in range(0, m.n, 4):
+		for j in range(0, m.n, 4):
+			var p := m.origin + Vector2(i, j) * m.cell
+			if m.coarse(p.x, p.y) > m.sea:
+				var b := g.biome(p.x, p.y)
+				share[b] = int(share.get(b, 0)) + 1
+				all += 1
+	var said := PackedStringArray()
+	for b: String in share:
+		said.append("%s %.1f%%" % [b, 100.0 * share[b] / all])
+	print("    바이옴 ", ", ".join(said), " | 이름 ", g.zone_names())
 	for f: Dictionary in sites:
-		print("    %s %s 시작점에서 %.0fm" % [f["id"], (f["center"] as Vector2).round(), (f["center"] as Vector2).length()])
+		print("    %s %s 시작점에서 %.0fm %s" % [f["id"], (f["center"] as Vector2).round(), (f["center"] as Vector2).length(), g.biome(f["center"].x, f["center"].y)])
 	if out == "":
 		return
 	var img := MapView.paint(g)

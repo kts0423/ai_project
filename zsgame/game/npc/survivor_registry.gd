@@ -48,3 +48,21 @@ func load_state(d: Dictionary) -> void:
 		(n as Survivor).reload_state()
 	for n in get_tree().get_nodes_in_group(VendingMachine.GROUP):
 		(n as VendingMachine).reload_state()
+
+
+# ---------------------------------------------------------------- 함께 하기(NetSites)
+
+func net_parts() -> Dictionary:
+	return states
+
+
+func follow(key: String, d: Variant, _at: float) -> void:
+	if not d is Dictionary:
+		return
+	var mine: Dictionary = states.get_or_add(key, {})  # 서 있는 사람과 같은 객체라 내용만 바꾼다
+	mine.clear()
+	mine.merge((d as Dictionary).duplicate(true))
+	for n in get_tree().get_nodes_in_group(Survivor.GROUP) + get_tree().get_nodes_in_group(VendingMachine.GROUP):
+		if n.get("key") == key:
+			n.call("reload_state")
+	EventBus.settlers_changed.emit()

@@ -6,9 +6,11 @@ extends StaticBody3D
 signal remaining_changed(node: ResourceNode)
 ## 다 베어 쓰러진다(dir = 쓰러질 방향, 수평 단위 벡터). 불러오기로 비게 될 때는 나오지 않는다.
 signal felled(node: ResourceNode, dir: Vector3)
+## 약점 표시가 생기거나 옮겨졌다.
+signal weak_moved(node: ResourceNode)
 
 @export var node_id := ""
-@export_enum("tree", "rock", "iron", "sulfur", "iron_rich", "copper", "scrap", "bush", "barrel", "potato_plant") var kind := "tree"
+@export_enum("tree", "rock", "iron", "sulfur", "iron_rich", "copper", "scrap", "bush", "barrel", "potato_plant", "tree_snow", "palm", "dead_tree", "cactus", "dry_bush") var kind := "tree"
 ## true면 모양을 스스로 만들지 않는다(청크가 MultiMesh로 한꺼번에 그림).
 @export var external_visual := false
 ## 크기 배율(청크가 모양과 같은 배율을 줘서 충돌 크기가 보이는 크기와 맞게 한다).
@@ -64,20 +66,18 @@ func can_interact() -> bool:
 
 
 func get_interaction_prompt() -> String:
-	var held := ""
-	var p := get_tree().get_first_node_in_group("player") if is_inside_tree() else null
-	if p != null:
-		held = str(p.get("equipped_id"))
+	var p := Players.viewer()
+	var held := p.equipped_id if p != null else ""
 	if not HarvestDB.can_harvest(kind, held):
 		return L.t("%s (남은 양 %d) · 곡괭이가 필요함") % [display_name(), remaining]
 	return L.t("[E] %s %s (남은 양 %d)") % [display_name(), L.t(str(HarvestDB.def(kind)["verb"])), remaining]
 
 
 func interact(player: Node) -> void:
-	if is_strike() and player.has_method("swing_at"):
-		player.swing_at(self)
+	if is_strike() and player is Player:
+		player.arms.swing_at(self)
 	else:
-		GameCommands.request_harvest(player, self)
+		GameCommands.gather.request_harvest(player, self)
 
 
 ## n만큼 캔다. dir = 다 베었을 때 쓰러질 방향.
@@ -129,7 +129,7 @@ func _physics_process(delta: float) -> void:
 
 ## 다시 생기는 시간을 seconds만큼 보낸다(잠·청크가 내려가 있던 시간 포함).
 func skip_time(seconds: float) -> void:
-	if remaining > 0:
+	if remaining > 0 or Net.is_guest():  # 손님의 월드에서는 방장이 알려 줄 때 다시 생긴다
 		return
 	respawn_left -= seconds
 	if respawn_left > 0.0:
@@ -156,7 +156,7 @@ func can_respawn() -> bool:
 func is_built_over() -> bool:
 	var here := Vector2(global_position.x, global_position.z)
 	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
-	if cm != null and cm.gen != null and not cm.gen.basement_at(global_position + Vector3.UP).is_empty():
+	if cm != null and cm.gen != null and not cm.gen.atlas.basement_at(global_position + Vector3.UP).is_empty():
 		return false  # 동굴 속 광맥은 위에 집을 지어도 그대로
 	for s in get_tree().get_nodes_in_group("structures"):
 		var piece := s as StructurePiece
@@ -167,7 +167,7 @@ func is_built_over() -> bool:
 
 ## 새 판에서 생긴 종류가 예전 저장의 건물과 겹치면 숨긴다.
 func hide_if_built_over() -> void:
-	if remaining > 0 and bool(HarvestDB.def(kind).get("new_in", false)) and is_built_over():
+	if remaining > 0 and bool(HarvestDB.def(kind).get("new_in", false)) and not Net.is_guest() and is_built_over():
 		set_remaining(0)
 		respawn_left = respawn_seconds
 
@@ -226,9 +226,16 @@ func refresh_weak(eye: Vector3, moved: bool) -> void:
 		if not weak_active or (s["pos"] as Vector3).distance_to(weak_pos) > 0.3:
 			best = s
 			break
-	weak_pos = best["pos"]
-	weak_normal = best["normal"]
+	show_weak(best["pos"], best["normal"])
+	weak_moved.emit(self)
+
+
+## 이 자리를 약점으로 표시한다.
+func show_weak(pos: Vector3, normal: Vector3) -> void:
+	weak_pos = pos
+	weak_normal = normal
 	weak_active = true
+	_weak_left = HarvestDB.weak("forget_sec")
 	set_physics_process(true)
 	_show_weak_mark()
 
@@ -247,14 +254,14 @@ func surface_toward(a: float, h: float, elev: float) -> Dictionary:
 	var out := Vector3(sin(a), 0, cos(a))
 	var target := Vector3(0, h, 0)
 	var from := target + out * 2.5
-	if kind != "tree":
+	if not HarvestDB.is_tree(kind):
 		target = Vector3(0, 0.3, 0) * size_scale * stage_scale()
 		from = target + (out * cos(elev) + Vector3.UP * sin(elev)) * 3.0
 	var variants := visual_variants(kind)
 	var scl := size_scale * stage_scale()
 	var best := {}
 	for part: Dictionary in variants[ModelLibrary.variant_index(node_id, variants.size())]:
-		if part.get("leaf", false) and kind == "tree":  # 도끼는 줄기에 맞는다
+		if part.get("leaf", false) and HarvestDB.is_tree(kind):  # 도끼는 줄기에 맞는다
 			continue
 		var xf := Transform3D(Basis().scaled(Vector3.ONE * scl), Vector3.ZERO) * (part["xform"] as Transform3D)
 		var inv := xf.affine_inverse()
@@ -265,7 +272,7 @@ func surface_toward(a: float, h: float, elev: float) -> Dictionary:
 		if best.is_empty() or pos.distance_to(from) < (best["pos"] as Vector3).distance_to(from):
 			best = {"pos": pos, "normal": (inv.basis.transposed() * (hit["normal"] as Vector3)).normalized()}
 	if best.is_empty():
-		var r := (0.25 if kind == "tree" else 0.7) * scl
+		var r := (0.25 if HarvestDB.is_tree(kind) else 0.7) * scl
 		best = {"pos": target + (from - target).normalized() * r, "normal": (from - target).normalized()}
 	if (best["normal"] as Vector3).dot(from - target) < 0.0:
 		best["normal"] = -(best["normal"] as Vector3)
@@ -284,12 +291,12 @@ static func _tri_mesh(mesh: Mesh) -> TriangleMesh:
 func _show_weak_mark() -> void:
 	if _weak_mark == null:
 		_weak_mark = MeshInstance3D.new()
-		_weak_mark.mesh = _mark_mesh(kind == "tree")
+		_weak_mark.mesh = _mark_mesh(HarvestDB.is_tree(kind))
 		_weak_mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(_weak_mark)
 	var n := weak_normal
 	var up := Vector3.UP if absf(n.y) < 0.95 else Vector3.FORWARD
-	_weak_mark.transform = Transform3D(Basis.looking_at(-n, up), weak_pos + n * (0.012 if kind == "tree" else 0.045))  # 광맥은 울퉁불퉁해서 조금 띄운다
+	_weak_mark.transform = Transform3D(Basis.looking_at(-n, up), weak_pos + n * (0.012 if HarvestDB.is_tree(kind) else 0.045))  # 광맥은 울퉁불퉁해서 조금 띄운다
 
 
 static var _marks: Dictionary = {}
@@ -337,9 +344,9 @@ func _build_shape() -> void:
 	add_child(col)
 	_shape_col = col
 	match kind:
-		"tree":
+		"tree", "tree_snow", "palm", "dead_tree", "cactus":
 			var shape := CylinderShape3D.new()
-			shape.radius = 0.4 * size_scale
+			shape.radius = (0.4 if kind in ["tree", "tree_snow"] else 0.28) * size_scale
 			shape.height = 4.0
 			col.shape = shape
 			col.position.y = 2.0
@@ -351,7 +358,7 @@ func _build_shape() -> void:
 			shape.size = Vector3(1.4, 0.7, 1.0)
 			col.shape = shape
 			col.position.y = 0.35
-		"bush":
+		"bush", "dry_bush":
 			var shape := SphereShape3D.new()
 			shape.radius = 0.6
 			col.shape = shape
@@ -380,7 +387,7 @@ func _build_shape() -> void:
 
 ## 바위·광맥의 충돌 공을 남은 양에 맞는 크기로.
 func _apply_stage_shape() -> void:
-	if _shape_col == null or not _shape_col.shape is SphereShape3D or kind == "bush":
+	if _shape_col == null or not _shape_col.shape is SphereShape3D or kind in ["bush", "dry_bush"]:
 		return
 	var s := size_scale * stage_scale()
 	(_shape_col.shape as SphereShape3D).radius = 0.8 * s

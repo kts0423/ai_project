@@ -31,7 +31,7 @@ func _open(kind: String) -> void:
 	player = world.get_node("Player")
 	player.use_device_input = false
 	cm = world.get_node("ChunkManager")
-	for e: Dictionary in cm.gen.caves():
+	for e: Dictionary in cm.gen.atlas.caves():
 		if e["kind"] == kind:
 			f = e
 
@@ -83,7 +83,7 @@ func test_every_new_island_has_caves_deep_enough_in_the_ground() -> void:
 	for s: int in SEEDS:
 		var g := TerrainGen.new(cfg, {}, 14, s)
 		var seen := {}
-		for c: Dictionary in g.caves():
+		for c: Dictionary in g.atlas.caves():
 			var tag := "시드 %d %s: " % [s, c["id"]]
 			seen[c["kind"]] = seen.get(c["kind"], 0) + 1
 			var cave: Dictionary = c["cave"]
@@ -91,9 +91,9 @@ func test_every_new_island_has_caves_deep_enough_in_the_ground() -> void:
 				var w := (c["xform"] as Transform3D) * (r["at"] as Vector3)
 				assert_gt(g.height(w.x, w.z) - (w.y + float(r["h"])), 1.0, tag + "방 위에 흙이 남음")
 				assert_gt(g.height(w.x, w.z), g.island.sea, tag + "바다 밑이 아님")
-				assert_false(g.basement_at(w + Vector3.UP).is_empty(), tag + "방은 지하")
-				assert_true(g.basement_at(Vector3(w.x, g.height(w.x, w.z) + 1.0, w.z)).is_empty(), tag + "그 위의 땅은 지하가 아님")
-				assert_true(g.in_metro(w) == false, tag + "지하철과 떨어짐")
+				assert_false(g.atlas.basement_at(w + Vector3.UP).is_empty(), tag + "방은 지하")
+				assert_true(g.atlas.basement_at(Vector3(w.x, g.height(w.x, w.z) + 1.0, w.z)).is_empty(), tag + "그 위의 땅은 지하가 아님")
+				assert_true(g.atlas.in_metro(w) == false, tag + "지하철과 떨어짐")
 			for sg: Dictionary in cave["segs"]:
 				var run: float = sg["len"] - sg["ra"] - sg["rb"]
 				assert_true(absf(sg["b"].y - sg["a"].y) <= run * (CaveGen.MAX_SLOPE + 0.01), tag + "걸을 수 있는 비탈")
@@ -107,9 +107,9 @@ func test_every_new_island_has_caves_deep_enough_in_the_ground() -> void:
 		for kind: String in ["cave_small", "cave_mine", "cave_deep"]:
 			assert_eq(seen.get(kind, 0), int(PlaceGen.kinds()[kind]["count"]), "시드 %d: %s" % [s, kind])
 		var old := TerrainGen.new(cfg, {}, 13, s)
-		assert_true(old.caves().is_empty() and not old.places().any(CaveGen.is_cave), "판 13에는 없음")
+		assert_true(old.atlas.caves().is_empty() and not old.atlas.places().any(CaveGen.is_cave), "판 13에는 없음")
 		var again := TerrainGen.new(cfg, {}, 14, s)
-		assert_eq(str(again.caves()[0]["cave"]), str(g.caves()[0]["cave"]), "같은 시드면 같은 굴")
+		assert_eq(str(again.atlas.caves()[0]["cave"]), str(g.atlas.caves()[0]["cave"]), "같은 시드면 같은 굴")
 
 
 ## 굴 안 어디서 보아도 벽이 막고 있고(앞면만), 하늘은 입구로만 보인다.
@@ -117,7 +117,7 @@ func test_walls_have_no_gaps() -> void:
 	var g := TerrainGen.new(cfg, {}, 14, 1)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3
-	for c: Dictionary in g.caves().slice(0, 4):
+	for c: Dictionary in g.atlas.caves().slice(0, 4):
 		var m := CaveMesh.build(c["cave"])
 		var tm := TriangleMesh.new()
 		tm.create_from_faces((m["verts"] as PackedVector3Array).slice(0, m["solid"]))
@@ -147,17 +147,17 @@ func test_walk_through_every_room_and_back_out() -> void:
 	_open("cave_mine")
 	await _go(_at(Vector3(0, 0.2, 7.0)))
 	await _wait_nav()
-	assert_false(player.is_underground(), "입구 앞은 땅 위")
+	assert_false(player.senses.is_underground(), "입구 앞은 땅 위")
 	var rooms: Array = f["cave"]["rooms"]
 	for i in rooms.size():
 		if not await _walk_to(_at(rooms[i]["at"]), "방 %d" % i):
 			return
 		assert_almost(player.global_position.y, _at(rooms[i]["at"]).y, 0.35, "방 %d 바닥에 섬" % i)
-	assert_true(player.is_underground(), "안은 지하")
-	assert_true(player.is_sheltered())
-	assert_eq(cm.gen.cave_at(player.global_position).get("id", ""), f["id"])
+	assert_true(player.senses.is_underground(), "안은 지하")
+	assert_true(player.senses.is_sheltered())
+	assert_eq(cm.gen.atlas.cave_at(player.global_position).get("id", ""), f["id"])
 	if await _walk_to(_at(Vector3(0, 0, 7.0)), "나오기"):
-		assert_false(player.is_underground(), "다시 땅 위")
+		assert_false(player.senses.is_underground(), "다시 땅 위")
 	assert_eq(world.rescued_count, 0, "땅 위로 끌려가지 않음")
 	assert_true(player.stats.health >= 99.0, "걷다가 다치지 않음")
 
@@ -169,12 +169,12 @@ func test_dark_cool_and_no_building_inside() -> void:
 	await _go(at + Vector3.UP * 0.2)
 	WorldTime.set_hour(13.0)
 	assert_almost(Underground.depth(cm.gen, player.global_position), 1.0, 0.01, "한낮에도 어두움")
-	assert_almost(player.local_temperature(), float(f["def"]["cave"]["temp_c"]), 0.01)
+	assert_almost(player.senses.local_temperature(), float(f["def"]["cave"]["temp_c"]), 0.01)
 	await physics_frames(10)
 	assert_almost(player.water.depth, 0.0, 0.001, "물에 잠기지 않음")
-	assert_true((world.get_node("BuildingSystem") as BuildingSystem)._in_facility(at), "안에는 못 지음")
+	assert_true((world.get_node("BuildingSystem") as BuildingSystem).placer.in_facility(at), "안에는 못 지음")
 	var top := Vector3(at.x, cm.gen.height(at.x, at.z), at.z)
-	assert_false((world.get_node("BuildingSystem") as BuildingSystem)._in_facility(top), "굴 위의 땅에는 지을 수 있음")
+	assert_false((world.get_node("BuildingSystem") as BuildingSystem).placer.in_facility(top), "굴 위의 땅에는 지을 수 있음")
 	assert_eq((world.get_node("ZombieSpawner") as ZombieSpawner).town_multiplier(), 0.0, "떠도는 좀비는 안 생김")
 
 
@@ -186,7 +186,7 @@ func test_residents_stand_inside_and_can_reach_the_mouth() -> void:
 	var sp: ZombieSpawner = world.get_node("ZombieSpawner")
 	sp.enabled = true
 	var posts: Array = f["cave"]["posts"]
-	FacilitySystem.find(get_tree())._keep_garrison(f, player)
+	FacilitySystem.find(get_tree())._keep_garrison(f, Players.spots())
 	await physics_frames(90)
 	var found := 0
 	for e: Array in posts:
@@ -221,7 +221,7 @@ func test_path_crosses_chunk_borders_both_ways() -> void:
 	cm = ChunkManager.new()
 	world.add_child(cm)
 	cm.rebuild_world(14, 7)
-	for e: Dictionary in cm.gen.caves():
+	for e: Dictionary in cm.gen.atlas.caves():
 		if e["id"] == "p_cave_mine1":
 			f = e
 	cm.load_around_now(_at(Vector3(-20, 0, -40)), 1)
@@ -267,9 +267,11 @@ func test_mine_save_and_load_inside() -> void:
 	if node == null:
 		return
 	assert_false(node.is_built_over())
+	for e: Dictionary in (node.get_parent() as TerrainChunk)._multimeshes["copper"]:
+		assert_eq((e["mmi"] as MultiMeshInstance3D).get_instance_shader_parameter("roofed"), 1.0, "굴속 광맥에는 눈이 쌓이지 않음")
 	player.inventory.add_item("iron_pickaxe", 1)
-	GameCommands.request_equip(player, "iron_pickaxe")
-	assert_gt(GameCommands.request_harvest(player, node), 0)
+	GameCommands.items.request_equip(player, "iron_pickaxe")
+	assert_gt(GameCommands.gather.request_harvest(player, node), 0)
 	assert_gt(player.inventory.count_item("copper_ore"), 0)
 	var left := node.remaining
 	var here := player.global_position
@@ -279,7 +281,7 @@ func test_mine_save_and_load_inside() -> void:
 	assert_eq(SaveSystem.load_game(SLOT), OK)
 	await physics_frames(60)
 	assert_lt(player.global_position.distance_to(here), 0.6, "캐던 자리에서 깨어남")
-	assert_true(player.is_on_floor() and player.is_underground(), "굴 바닥에 섬")
+	assert_true(player.is_on_floor() and player.senses.is_underground(), "굴 바닥에 섬")
 	assert_eq(world.rescued_count, 0)
 	assert_gt(player.inventory.count_item("copper_ore"), 0)
 	var again := _ore_near(at)

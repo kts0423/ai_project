@@ -16,6 +16,7 @@
 				{"give": {"copper_wire": 3}, "get": {"scrap_metal": 15}, "stock": 4},
 				{"give": {"scrap_metal": 12}, "get": {"gear": 1}, "stock": 4},
 				{"give": {"scrap_metal": 30}, "get": {"circuit": 1}, "stock": 2},
+				{"give": {"scrap_metal": 50}, "get": {"radio_parts": 1}, "stock": 2},
 				{"give": {"scrap_metal": 60}, "get": {"saddle": 1}, "stock": 1},
 				{"give": {"scrap_metal": 15}, "get": {"fuel": 10}, "stock": 4}
 			]
@@ -29,7 +30,9 @@
 				{"give": {"scrap_metal": 10}, "get": {"splint": 1}, "stock": 4},
 				{"give": {"scrap_metal": 9}, "get": {"painkillers": 1}, "stock": 5},
 				{"give": {"scrap_metal": 24}, "get": {"first_aid_kit": 1}, "stock": 3},
-				{"give": {"scrap_metal": 30}, "get": {"antibiotics": 1}, "stock": 3}
+				{"give": {"scrap_metal": 30}, "get": {"antibiotics": 1}, "stock": 3},
+				{"give": {"scrap_metal": 16}, "get": {"antitoxin": 1}, "stock": 3},
+				{"give": {"scrap_metal": 14}, "get": {"mask_filter": 1}, "stock": 4}
 			]
 		},
 		"ammo": {
@@ -41,6 +44,7 @@
 				{"give": {"scrap_metal": 14}, "get": {"shotgun_shell": 6}, "stock": 5},
 				{"give": {"scrap_metal": 16}, "get": {"rifle_ammo": 8}, "stock": 5},
 				{"give": {"scrap_metal": 9}, "get": {"iron_arrow": 5}, "stock": 5},
+				{"give": {"scrap_metal": 11}, "get": {"bolt_iron": 5}, "stock": 5},
 				{"give": {"scrap_metal": 16}, "get": {"gunpowder": 10}, "stock": 4}
 			]
 		},
@@ -52,13 +56,21 @@
 				{"give": {"scrap_metal": 14}, "get": {"repair_kit": 1}, "stock": 4},
 				{"give": {"scrap_metal": 25}, "get": {"paint_can": 1}, "stock": 2},
 				{"give": {"scrap_metal": 30}, "get": {"flashlight": 1}, "stock": 1},
+				{"give": {"scrap_metal": 60}, "get": {"pack_small": 1}, "stock": 1},
+				{"give": {"scrap_metal": 120}, "get": {"keycard_guard": 1}, "stock": 1},
+				{"give": {"scrap_metal": 300}, "get": {"signal_smoke": 1}, "stock": 1},
 				{"give": {"scrap_metal": 40}, "get": {"iron_axe": 1}, "stock": 1},
 				{"give": {"scrap_metal": 45}, "get": {"iron_pickaxe": 1}, "stock": 1},
 				{"give": {"scrap_metal": 25}, "get": {"raincoat": 1}, "stock": 1},
 				{"give": {"scrap_metal": 25}, "get": {"hard_hat": 1}, "stock": 1},
 				{"give": {"scrap_metal": 35}, "get": {"car_tire": 1}, "stock": 2},
 				{"give": {"scrap_metal": 45}, "get": {"engine_parts": 1}, "stock": 1},
-				{"give": {"scrap_metal": 50}, "get": {"car_battery": 1}, "stock": 1}
+				{"give": {"scrap_metal": 50}, "get": {"car_battery": 1}, "stock": 1},
+				{"give": {"scrap_metal": 90}, "get": {"crossbow": 1}, "stock": 1},
+				{"give": {"scrap_metal": 80}, "get": {"mag_extended": 1}, "stock": 1},
+				{"give": {"scrap_metal": 90}, "get": {"sight_reddot": 1}, "stock": 1},
+				{"give": {"scrap_metal": 110}, "get": {"suppressor": 1}, "stock": 1},
+				{"give": {"scrap_metal": 130}, "get": {"sight_scope": 1}, "stock": 1}
 			]
 		},
 		"blueprints": {

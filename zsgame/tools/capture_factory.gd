@@ -71,10 +71,10 @@ func _ready() -> void:
 	player.global_position = Vector3(-1.0, 0.1, 18.8)
 	_look_at(asm.global_position + Vector3(0, 0.8, 0), 0.0)
 	await _frames(5)
-	GameCommands.request_open_machine(player, asm)
+	GameCommands.machines.request_open_machine(player, asm)
 	await _frames(10)
 	await _shot("fac_03_machine_panel")
-	world.get_node("HUD").close_machine()
+	world.get_node("HUD").desk.close_machine()
 	# 4) 컨베이어 미리보기
 	player.inventory.add_item("scrap_metal", 20)
 	player.global_position = Vector3(10.5, 0.1, 18.5)
@@ -101,7 +101,7 @@ func _ready() -> void:
 	_look_at(Vector3(-5.0, 1.0, 24.0), 0.05)
 	player.global_position = Vector3(-2.5, 0.1, 12.0)
 	_look_at(Vector3(-5.5, 1.2, 22.0), 0.05)
-	var shots0 := fs.shots_fired
+	var shots0 := fs.turrets.shots_fired
 	var t0 := Time.get_ticks_msec()
 	var saw_flash := false
 	var tur_piece: StructurePiece = turret
@@ -111,7 +111,7 @@ func _ready() -> void:
 			saw_flash = true
 			break
 	await _shot("fac_05_night_turret")
-	print("TURRET shots=", fs.shots_fired - shots0, " flash_in_shot=", saw_flash, " ammo_left=", fs.sim.get_machine(turret.piece_id).inputs.get("ammo", 0))
+	print("TURRET shots=", fs.turrets.shots_fired - shots0, " flash_in_shot=", saw_flash, " ammo_left=", fs.sim.get_machine(turret.piece_id).inputs.get("ammo", 0))
 	var t1 := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t1 < 40000:
 		var alive := 0
@@ -123,7 +123,7 @@ func _ready() -> void:
 		await get_tree().process_frame
 	for z: Zombie in zs:
 		print("ZOMBIE dead_or_gone=", z.is_dead() or not z.is_active(), " hp=", z.health, " pos=", z.global_position)
-	print("TURRET total shots=", fs.shots_fired - shots0)
+	print("TURRET total shots=", fs.turrets.shots_fired - shots0)
 	await _frames(5)
 	await _shot("fac_06_night_after")
 	print("CAPTURE_DONE ", ProjectSettings.globalize_path(out_dir))
@@ -142,7 +142,7 @@ func _report() -> void:
 func _put(type: String, pos: Vector3) -> StructurePiece:
 	var q := PhysicsRayQueryParameters3D.create(Vector3(pos.x, 60, pos.z), Vector3(pos.x, -60, pos.z), 1)
 	var hit := world.get_world_3d().direct_space_state.intersect_ray(q)
-	var ev := bs.evaluate(type, hit, pos + Vector3(0, 0, -6), 0.0)
+	var ev := bs.placer.evaluate(type, hit, pos + Vector3(0, 0, -6), 0.0)
 	if not ev["ok"]:
 		push_warning("%s 실패: %s" % [type, ev["reason"]])
 		return null

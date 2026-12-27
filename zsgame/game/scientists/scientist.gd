@@ -12,19 +12,15 @@ const EYE_STAND := 1.5
 const EYE_CROUCH := 0.95
 const CHEST := 1.05
 const LAYER_PLAYER := 4
-const SHOT_MASK := LAYER_WORLD | LAYER_PLAYER | LAYER_BODY | LAYER_STRUCTURE | ZombieHitbox.LAYER
 const TURN_SPEED := 7.0
 const CORPSE_SEC := 14.0
 const WATCHED := 45.0
 const CLASH := 7.0  # 플레이어가 멀 때 좀비가 과학자에게 덤비는 거리
 const ARRIVE := 0.6
-const AIM_SEC := 0.35  # 내다본 뒤 첫 발까지 적어도 이만큼
-const NEAR_MISS := 1.3  # 총알이 머리에서 이 안으로 지나가면 휙 소리
-const ANIM_DISTANCE := 75.0
-const SHADOW_DISTANCE := 22.0
-const FLASH_SEC := 0.05
-const STRIDE := 1.9
 
+var rifle := ScientistRifle.new(self)  ## 총 쏘기
+var tactics := ScientistTactics.new(self)  ## 싸우는 법
+var figure := ScientistFigure.new(self)  ## 모델과 동작
 var state := State.INACTIVE
 var act := Act.NONE
 var act_time := 0.0
@@ -42,7 +38,7 @@ var awareness := 0.0
 var sees_player := false
 ## 이어서 보고 있는 시간(조준이 안정될수록 정확하다)
 var tracked_for := 0.0
-var foe: Zombie = null
+var foe: Creature = null  ## 플레이어 말고 지금 상대하는 것(좀비, 플레이어의 동료)
 var walks_to_noise := false
 ## 시험·점검용
 var shots := 0
@@ -56,14 +52,11 @@ var _face := Vector3.INF
 var _wait := 0.0
 var _call_left := -1.0
 var _aim_time := 0.0
-var _burst_left := 0
 var _cool := 0.0
-var _blind := false
 var _bursts := 0
 var _misses := 0
 var _exposed_for := 0.0
 var _side_to := Vector3.INF  # 숨을 곳이 없을 때 옆으로 디딜 자리
-var _side_at := 0.0
 var _path_checked := false
 var _avoid: Array = []  # 길이 너무 멀어 버린 자리
 var _suspect_pos := Vector3.ZERO
@@ -72,23 +65,12 @@ var _look_yaw := 0.0
 var _patrol_i := 0
 var _search_point: Variant = null
 var _aim_at := Vector3.ZERO  # 마지막으로 보인 부위(눈 또는 가슴)
-var _anims: Dictionary = {}
 var _oneshot := ""
-var _model_type := ""
-var _model: Node3D = null
-var _mesh: MeshInstance3D = null
 var _flash: OmniLight3D = null
-var _glint: MeshInstance3D = null
-var _flash_left := 0.0
-var _step_dist := 0.0
-var _anim_accum := 0.0
-var _anim_tick := 0
 var _shape: CollisionShape3D
 
 ## 지금 서 있는 과학자들(좀비가 먹잇감을 고를 때 훑는다)
 static var everyone: Array[Scientist] = []
-static var _light_at := -1000
-static var _light := 1.0
 
 
 func _init() -> void:
@@ -114,6 +96,8 @@ func _ready() -> void:
 # ---------------------------------------------------------------- 세우기·내리기
 
 func activate(p_type: String, p_post: Dictionary, p_squad: ScientistSquad, seed_value := 0) -> void:
+	net_id = 0
+	puppet = null
 	type_id = p_type
 	cfg = ScientistDB.get_type(p_type)
 	gun = cfg["gun"]
@@ -125,7 +109,7 @@ func activate(p_type: String, p_post: Dictionary, p_squad: ScientistSquad, seed_
 	max_health = float(cfg["health"])
 	health = max_health
 	mag = int(gun["magazine"])
-	global_position = post["pos"]
+	global_position = post.get("spawn", post["pos"])
 	rotation.y = float(post.get("yaw", 0.0))
 	velocity = Vector3.ZERO
 	awareness = 0.0
@@ -148,7 +132,8 @@ func activate(p_type: String, p_post: Dictionary, p_squad: ScientistSquad, seed_
 	_drop_ragdoll()
 	_clear_arrows()
 	nav.reset()
-	_ensure_model()
+	nav.deck = p_squad.cover.deck
+	figure.ensure_model()
 	_set_enabled(true)
 	_set_state(State.POST)
 
@@ -157,11 +142,40 @@ func deactivate() -> void:
 	if squad != null:
 		squad.give_turn(self)
 		squad.members.erase(self)
+	net_id = 0
+	puppet = null
 	_drop_ragdoll()
 	_clear_arrows()
 	nav.reset()
 	state = State.INACTIVE
 	_set_enabled(false)
+
+
+## 배와 함께: 외워 둔 자리들도 배를 따라간다.
+func carry(d: Transform3D) -> void:
+	super(d)
+	var turn := d.basis.get_euler().y
+	_goal = d * _goal
+	_suspect_pos = d * _suspect_pos
+	_aim_at = d * _aim_at
+	_look_yaw += turn
+	if _side_to != Vector3.INF:
+		_side_to = d * _side_to
+	if _search_point != null:
+		_search_point = d * (_search_point as Vector3)
+	_avoid = _avoid.map(func(p: Vector3) -> Vector3: return d * p)
+	if not spot.is_empty():
+		spot["pos"] = d * (spot["pos"] as Vector3)
+		if spot.has("peek"):
+			spot["peek"] = d * (spot["peek"] as Vector3)
+	post["pos"] = d * (post["pos"] as Vector3)
+	post["yaw"] = float(post["yaw"]) + turn
+	post["patrol"] = (post["patrol"] as Array).map(func(p: Vector3) -> Vector3: return d * p)
+
+
+## 배 위에서는 물리 몸이 갑판에서 미끄러지므로 쓰러지는 동작으로 대신한다.
+func _start_ragdoll() -> bool:
+	return false if nav.deck != null else super()
 
 
 func is_active() -> bool:
@@ -182,9 +196,13 @@ func is_ally() -> bool:
 	return bool(cfg.get("ally", false))
 
 
-## 플레이어를 건드리지 않는 경비(플레이어가 적대 상태가 아닐 때)
-func is_peaceful() -> bool:
-	return is_ally() and not SafeZone.is_hostile(get_tree())
+## 이 사람을 건드리지 않는 경비(적대 상태가 아닐 때)
+func is_peaceful(p := _get_player()) -> bool:
+	return is_ally() and not SafeZone.is_hostile(p)
+
+
+func _notices_person(p: Player) -> bool:
+	return not is_peaceful(p) and can_see(p)
 
 
 func is_fixed() -> bool:
@@ -205,62 +223,8 @@ func _exit_tree() -> void:
 	everyone.erase(self)
 
 
-func _ensure_model() -> void:
-	if _model_type == type_id and _model != null:
-		_skel.reset_bone_poses()
-		_anim.stop()
-		_play("idle", 0.0)
-		return
-	if _model != null:
-		visual.remove_child(_model)
-		_model.free()
-	_model = null
-	var m := ModelLibrary.make_scientist_model(type_id)
-	if m.is_empty():
-		return
-	_model_type = type_id
-	_model = m["root"]
-	visual.add_child(_model)
-	_mesh = m["mesh"]
-	_anim = m["player"]
-	_anims = m["anims"]
-	_skel = m["skeleton"]
-	_head_bone = _skel.find_bone(str(ScientistDB.cfg()["model"]["head_bone"]))
-	_flash = OmniLight3D.new()
-	_flash.light_color = Color(1.0, 0.8, 0.45)
-	_flash.light_energy = 3.0
-	_flash.omni_range = 5.0
-	_flash.visible = false
-	add_child(_flash)
-	_flash.position = Vector3(0.1, 1.35, -0.8)
-	_glint = null
-	if cfg.has("glint"):
-		_glint = MeshInstance3D.new()
-		var q := QuadMesh.new()
-		q.size = Vector2(0.7, 0.7)
-		var mat := StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		mat.albedo_color = Color(0.75, 0.9, 1.0)
-		mat.albedo_texture = Fx.soft_dot()
-		mat.disable_fog = true
-		q.material = mat
-		_glint.mesh = q
-		_glint.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_glint.position = Vector3(0.1, 1.45, -0.6)
-		_glint.visible = false
-		add_child(_glint)
-	_play("idle", 0.0)
-
-
 func _model_height() -> float:
 	return float(ScientistDB.cfg()["model"]["height"])
-
-
-func has_model() -> bool:
-	return _anim != null
 
 
 # ---------------------------------------------------------------- 상태 바꾸기
@@ -274,7 +238,7 @@ func _set_state(s: State) -> void:
 		crouched = false
 		if squad != null:
 			squad.give_turn(self)
-	_show_glint(false)
+	figure.show_glint(false)
 
 
 func _set_act(a: Act, wait := 0.0) -> void:
@@ -284,7 +248,7 @@ func _set_act(a: Act, wait := 0.0) -> void:
 	_aim_time = 0.0
 	_exposed_for = 0.0
 	if a != Act.PEEK:
-		_show_glint(false)
+		figure.show_glint(false)
 
 
 ## 교전에 들어간다.
@@ -299,6 +263,14 @@ func engage() -> void:
 	_avoid.clear()
 	_set_act(Act.NONE, _rng.randf_range(0.15, 0.5))
 	squad.cover.request(global_position, 15.0)
+
+
+## 지원 병력: 나온 방에 숨지 않고 먼저 맡은 자리까지 달려 나간다.
+func rush_out() -> void:
+	engage()
+	spot = {"pos": post["pos"], "open": true}
+	_path_checked = true
+	_set_act(Act.MOVE)
 
 
 ## 동료의 무전: sec 뒤에 알아듣고 함께 싸운다.
@@ -355,7 +327,10 @@ func _physics_process(delta: float) -> void:
 			velocity.y -= _gravity * delta
 			move_and_slide()
 		return
-	_tick_gun(delta)
+	rifle.tick_gun(delta)
+	if puppet != null:
+		puppet.follow(delta)
+		return
 	_speed = 0.0
 	_direct = false
 	_face = Vector3.INF
@@ -367,21 +342,23 @@ func _physics_process(delta: float) -> void:
 		_call_left -= delta
 		if _call_left < 0.0 and squad.contact:
 			engage()
-	var p := _get_player() as Player
+	var p := _get_player()
 	_think_left -= delta
 	if _think_left <= 0.0:
 		var dt := _think_every(p)
 		_think_left += dt
+		mind_people()
+		p = _get_player()
 		_sense(p, dt)
 	act_time += delta
-	if not _fight_zombie(delta):
+	if not tactics.fight_zombie(delta):
 		match state:
 			State.POST:
 				_stand_post(delta)
 			State.SUSPECT:
 				_check_noise(delta)
 			State.COMBAT:
-				_fight(p, delta)
+				tactics.fight(p, delta)
 			State.SEARCH:
 				_search(delta)
 			State.RETURN:
@@ -416,8 +393,8 @@ func _move(delta: float) -> void:
 	if look.length() > 0.05:
 		rotation.y = rotate_toward(rotation.y, atan2(-look.x, -look.z), TURN_SPEED * delta)
 	var moving := _speed if dir != Vector3.ZERO else 0.0
-	_animate(delta, moving)
-	_footsteps(delta, moving)
+	figure.animate(delta, moving)
+	figure.footsteps(delta, moving)
 	if not is_on_floor():
 		velocity.y -= _gravity * delta
 	elif moving == 0.0 and velocity.y <= 0.0:
@@ -449,16 +426,17 @@ func get_eye_position() -> Vector3:
 ## 서 있는 곳이 어두우면 덜 보이고, 어두운 데서 손전등을 켜면 오히려 눈에 띈다.
 static func light_on(p: Player) -> float:
 	var now := Engine.get_physics_frames()
-	if absi(now - _light_at) < 15:
-		return _light
-	_light_at = now
-	_light = 1.0
-	if WorldTime.is_night() or p.is_underground():
+	var s := p.senses
+	if absi(now - s.lit_at) < 15:
+		return s.lit
+	s.lit_at = now
+	s.lit = 1.0
+	if WorldTime.is_night() or p.senses.is_underground():
 		if p.flashlight.on:
-			_light = float(ScientistDB.senses("torch_sight"))
+			s.lit = float(ScientistDB.senses("torch_sight"))
 		elif not LightMap.is_lit(p.get_tree(), p.global_position):
-			_light = float(ScientistDB.senses("dark_sight"))
-	return _light
+			s.lit = float(ScientistDB.senses("dark_sight"))
+	return s.lit
 
 
 func sight_range(p: Player) -> float:
@@ -491,7 +469,7 @@ func _off_axis(pos: Vector3) -> float:
 
 
 func _sense(p: Player, dt: float) -> void:
-	_find_zombie()
+	tactics.find_zombie()
 	if is_peaceful():
 		_ignore_player()
 		return
@@ -550,28 +528,8 @@ func hear(pos: Vector3, radius: float) -> void:
 
 ## 플레이어가 볼 만한 거리인가. 멀면 좀비와 과학자가 서로 바로 곁에 올 때만 싸운다
 ## (플레이어가 오기도 전에 시설이 비어 버리지 않게).
-static func is_watched(at: Vector3, p: Node3D) -> bool:
-	return p != null and p.global_position.distance_to(at) < WATCHED
-
-
-## 곁의 좀비: 가까우면 등 뒤라도 알고, 멀면 보여야 한다. 망루에 있으면 상관하지 않는다.
-func _find_zombie() -> void:
-	foe = null
-	if is_fixed() and not is_ally():
-		return
-	var near := float(ScientistDB.senses("zombie_near"))
-	var best := near if (state == State.COMBAT and squad.unseen_for < 3.0) or not is_watched(global_position, _get_player()) else float(cfg.get("zombie_sight", ScientistDB.senses("zombie_sight")))
-	var eye := get_eye_position()
-	for n in get_tree().get_nodes_in_group("zombies"):
-		var z := n as Zombie
-		if z == null or not z.is_active() or z.is_dead():
-			continue
-		var d := z.global_position.distance_to(global_position)
-		if d >= best or (d > near and _off_axis(z.global_position) > float(cfg["fov_deg"]) * 0.5):
-			continue
-		if not AreaHit.is_covered(get_world_3d().direct_space_state, eye, z.global_position + Vector3.UP * CHEST):
-			best = d
-			foe = z
+static func is_watched(at: Vector3) -> bool:
+	return Players.distance(at) < WATCHED
 
 
 # ---------------------------------------------------------------- 평소·살피기·수색
@@ -644,329 +602,6 @@ func _search(delta: float) -> void:
 		_look_left = _rng.randf_range(0.9, 1.8)
 
 
-# ---------------------------------------------------------------- 교전
-
-func _fight(p: Player, delta: float) -> void:
-	_face = squad.last_seen
-	var dist := global_position.distance_to(squad.last_seen)
-	match act:
-		Act.NONE:
-			_sidestep()
-			if act_time >= _wait:
-				_choose_spot(dist)
-		Act.MOVE:
-			crouched = false
-			_face = Vector3.INF
-			_go(spot["pos"], float(cfg["run_speed"]))
-			if _arrived(spot["pos"]) and spot.get("open", false):
-				spot = {}
-				_set_act(Act.HOLD)
-			elif _arrived(spot["pos"]):
-				_set_act(Act.HIDE, _rng.randf_range(0.2, 0.7))
-			elif not _path_checked and nav.has_path() and not nav.in_flight and not nav.queued:
-				_path_checked = true
-				if _path_length() > global_position.distance_to(spot["pos"]) * 2.2 + 8.0:  # 벽 너머라 한참 돌아야 한다
-					_avoid.append(spot["pos"])
-					leave_spot()
-			elif act_time > 9.0 or (sees_player and dist < 5.0):
-				spot = {}
-				_set_act(Act.HOLD)
-		Act.HIDE:
-			_hide(p, delta)
-		Act.PEEK:
-			_peek(delta)
-		Act.FIRE:
-			_fire_at_player(p, delta)
-		Act.HOLD:
-			crouched = false
-			_sidestep()
-			if mag <= 0:
-				start_reload()
-				_set_act(Act.NONE, 0.2)
-			elif sees_player and tracked_for >= AIM_SEC and squad.take_turn(self):
-				_start_burst(false)
-			elif act_time > 2.0:
-				_set_act(Act.NONE)
-		Act.ADVANCE:
-			crouched = false
-			if mag <= 0:
-				start_reload()
-			_go(squad.last_seen, float(cfg["walk_speed"]) * 1.5)
-			if sees_player:
-				_face = squad.last_seen
-				if reload_left <= 0.0 and tracked_for >= AIM_SEC and squad.take_turn(self):
-					_start_burst(false)
-			if act == Act.ADVANCE and (dist < float(cfg["keep"][0]) or act_time > 5.0):
-				_set_act(Act.HOLD)
-
-
-func _choose_spot(dist: float) -> void:
-	if is_fixed():
-		spot = {"pos": post["pos"], "peek": post["pos"], "low": true}
-		_set_act(Act.HIDE, _rng.randf_range(0.2, 0.8))
-		return
-	var keep: Array = cfg["keep"]
-	if cfg.has("push") and dist > float(keep[0]) and reload_left <= 0.0 and mag > 0 and _rng.randf() < 0.45:
-		_set_act(Act.ADVANCE)
-		return
-	var opts := {"radius": 15.0, "keep": keep, "avoid": squad.taken_spots(self) + _avoid}
-	if squad.flanker == self:
-		if squad.flank_angle(self, global_position) < ScientistDB.squad("flank_deg") * 0.75 and _go_flanking(opts):
-			return
-		opts["from_dir"] = squad.front_dir(self)
-		opts["min_deg"] = ScientistDB.squad("flank_deg")
-	elif squad.unseen_for > 2.5:  # 안 보이면 거리를 좁힌다
-		opts["keep"] = [float(keep[0]) * 0.7, maxf(float(keep[0]), dist * 0.7)]
-	squad.cover.request(global_position, float(opts["radius"]))
-	var found := squad.cover.find(get_world_3d().direct_space_state, global_position, squad.threat_eye(), opts, _rng)
-	if not found.is_empty():
-		spot = found
-		_path_checked = false
-		_set_act(Act.MOVE)
-	elif squad.cover.pending() > 0 and not sees_player:
-		_set_act(Act.NONE, 0.25)  # 아직 둘레를 재는 중
-	elif dist > float(gun["far"]) or not sees_player:
-		_set_act(Act.ADVANCE)
-	else:
-		_set_act(Act.HOLD)
-
-
-## 숨을 곳이 없을 때 그냥 서 있지 않고 옆으로 조금씩 움직인다.
-func _sidestep() -> void:
-	if not sees_player or is_fixed():
-		return
-	if _side_to == Vector3.INF or _at(_side_to) or act_time - _side_at > 1.2 or act_time < _side_at:
-		_side_at = act_time
-		var to := squad.last_seen - global_position
-		to.y = 0.0
-		var side := to.normalized().cross(Vector3.UP) * (1.0 if _rng.randf() < 0.5 else -1.0)
-		var on_nav: Variant = squad.cover.snap(global_position + side * _rng.randf_range(1.0, 1.8), 0.4)
-		_side_to = on_nav if on_nav != null else Vector3.INF
-	if _side_to != Vector3.INF:
-		_step_to(_side_to)
-
-
-## 옆으로 돌 자리를 정하고 달린다. 갈 곳이 없으면 false.
-func _go_flanking(opts: Dictionary) -> bool:
-	var points := squad.flank_points(self)
-	if points.is_empty():
-		return false
-	var near := opts.merged({"radius": ScientistSquad.FLANK_AREA}, true)
-	for p in points:
-		squad.cover.request(p, ScientistSquad.FLANK_AREA)
-		var found := squad.cover.find(get_world_3d().direct_space_state, p, squad.threat_eye(), near, _rng)
-		if not found.is_empty() and squad.flank_angle(self, found["pos"]) > ScientistDB.squad("flank_deg") * 0.75:
-			spot = found
-			break
-	if spot.is_empty():
-		spot = {"pos": points[0], "open": true}
-	_path_checked = false
-	_set_act(Act.MOVE)
-	return true
-
-
-func _path_length() -> float:
-	var sum := 0.0
-	for i in range(nav.index, nav.path.size() - 1):
-		sum += nav.path[i].distance_to(nav.path[i + 1])
-	return sum
-
-
-func _hide(p: Player, delta: float) -> void:
-	crouched = true
-	if not _at(spot["pos"]):  # 내다보던 자리에서 돌아온다
-		_step_to(spot["pos"])
-	if reload_left <= 0.0 and mag < int(gun["burst"][1]):
-		start_reload()
-	# 옆으로 돌아온 플레이어에게 드러났으면 자리를 옮긴다
-	if sees_player and p != null and not is_fixed() and _at(spot["pos"]) and not AreaHit.is_covered(get_world_3d().direct_space_state, p.get_eye_position(), global_position + Vector3.UP * CoverMap.LOW):
-		_exposed_for += delta
-		if _exposed_for > 0.45:
-			leave_spot()
-			return
-	if reload_left <= 0.0 and act_time >= _wait and squad.take_turn(self):
-		_set_act(Act.PEEK)
-
-
-func _peek(delta: float) -> void:
-	crouched = false
-	if not _at(spot["peek"]):
-		_step_to(spot["peek"])
-		if act_time < 1.5:
-			return
-	_aim_time += delta
-	var need := maxf(AIM_SEC, float(cfg.get("glint", 0.0)))
-	_show_glint(sees_player and cfg.has("glint"))
-	if sees_player and _aim_time >= need:
-		_start_burst(false)
-	elif not sees_player and _aim_time > need + 0.9:
-		if squad.unseen_for < 3.0 and not cfg.has("glint") and _rng.randf() < 0.5:
-			_start_burst(true)  # 숨은 자리에 견제 사격
-			return
-		_misses += 1
-		squad.give_turn(self)
-		if _misses >= 2:
-			leave_spot()
-			if is_fixed():
-				_misses = 0
-				_set_act(Act.HIDE, _rng.randf_range(1.0, 2.0))
-		else:
-			_set_act(Act.HIDE, _rng.randf_range(0.6, 1.4))
-
-
-func _at(pos: Vector3) -> bool:
-	return Vector2(pos.x - global_position.x, pos.z - global_position.z).length() < 0.25
-
-
-func _step_to(pos: Vector3) -> void:
-	_goal = pos
-	_direct = true
-	_speed = 2.4
-
-
-func _start_burst(blind: bool) -> void:
-	_blind = blind
-	_burst_left = _rng.randi_range(int(gun["burst"][0]), int(gun["burst"][1]))
-	_set_act(Act.FIRE)
-
-
-func _fire_at_player(p: Player, _delta: float) -> void:
-	crouched = false
-	if _burst_left <= 0 or mag <= 0 or p == null or p.stats.dead or act_time > 4.0:
-		_end_burst()
-		return
-	if _cool > 0.0 or _off_axis(squad.last_seen) > 12.0:
-		return
-	if not sees_player and not _blind:
-		_end_burst()
-		return
-	var aim := squad.last_seen + Vector3.UP * CHEST if not sees_player else _aim_at
-	_burst_left -= 1
-	if not shoot(aim, spread_deg(p), p):
-		_end_burst()  # 동료가 사선에 있다
-
-
-func _end_burst() -> void:
-	squad.give_turn(self)
-	_bursts += 1
-	var rest := _rng.randf_range(float(gun["rest"][0]), float(gun["rest"][1]))
-	if spot.is_empty():
-		_set_act(Act.NONE, rest * 0.6)
-	elif _bursts >= 3 and not is_fixed():
-		leave_spot()  # 같은 자리에서 계속 쏘지 않는다
-	else:
-		_set_act(Act.HIDE, rest)
-
-
-## 지금 쏘면 얼마나 퍼지는지(도): 막 겨눴을 때, 표적이 빠를 때, 걸으며 쏠 때, 어두울 때 커진다.
-func spread_deg(p: Player) -> float:
-	var s := float(gun["spread_deg"])
-	s *= lerpf(ScientistDB.aim("unsettled"), 1.0, clampf(tracked_for / ScientistDB.aim("settle_sec"), 0.0, 1.0))
-	s *= 1.0 + Vector2(p.velocity.x, p.velocity.z).length() * ScientistDB.aim("per_speed")
-	if _speed > 0.0:
-		s *= ScientistDB.aim("moving")
-	if light_on(p) < 0.9:
-		s *= ScientistDB.aim("dark")
-	return s
-
-
-# ---------------------------------------------------------------- 총
-
-func start_reload() -> void:
-	if reload_left <= 0.0 and mag < int(gun["magazine"]):
-		reload_left = float(gun["reload"])
-		Sfx.play("reload", global_position + Vector3.UP)
-
-
-func _tick_gun(delta: float) -> void:
-	_cool = maxf(0.0, _cool - delta)
-	if reload_left > 0.0:
-		reload_left -= delta
-		if reload_left <= 0.0:
-			mag = int(gun["magazine"])
-	if _flash_left > 0.0:
-		_flash_left -= delta
-		if _flash_left <= 0.0 and _flash != null:
-			_flash.visible = false
-
-
-## 한 발 쏜다. 동료가 사선에 있으면 쏘지 않고 false.
-func shoot(aim: Vector3, spread: float, p: Player = null) -> bool:
-	var from := get_eye_position()
-	var space := get_world_3d().direct_space_state
-	var straight := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, aim, SHOT_MASK, [get_rid()]))
-	var in_line := ZombieHitbox.owner_of(straight.get("collider"))
-	if in_line is Scientist or (is_ally() and (in_line is Survivor or (in_line is Player and is_peaceful()))):
-		return false
-	mag -= 1
-	shots += 1
-	_cool = float(gun["interval"])
-	var dir := _scatter((aim - from).normalized(), deg_to_rad(spread))
-	var to := from + dir * float(gun["range"])
-	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, SHOT_MASK, [get_rid()]))
-	if not hit.is_empty():
-		to = hit["position"]
-		_land(hit, dir, from.distance_to(to))
-	if p != null and hit.get("collider") != p:
-		var head := p.get_eye_position()
-		if Geometry3D.get_closest_point_to_segment(head, from, to).distance_to(head) < NEAR_MISS:
-			Sfx.play("bullet_whiz", head)
-	Sfx.play(str(gun["sound"]), from)
-	Fx.tracer(from + global_transform.basis * Vector3(0.1, -0.12, -0.8), to)
-	if _flash != null:
-		_flash.visible = true
-		_flash_left = FLASH_SEC
-	EventBus.noise_emitted.emit(global_position, float(gun["noise"]))
-	return true
-
-
-func _scatter(dir: Vector3, spread: float) -> Vector3:
-	var side := dir.cross(Vector3.UP)
-	side = side.normalized() if side.length() > 0.01 else Vector3.RIGHT
-	var up := side.cross(dir)
-	var a := _rng.randf() * TAU
-	var r := tan(spread) * sqrt(_rng.randf())
-	return (dir + side * cos(a) * r + up * sin(a) * r).normalized()
-
-
-func _land(hit: Dictionary, dir: Vector3, dist: float) -> void:
-	var dmg := float(gun["damage"]) * lerpf(1.0, 0.6, clampf((dist - float(gun["far"])) / float(gun["far"]), 0.0, 1.0))
-	var target := ZombieHitbox.owner_of(hit["collider"])
-	if target is Player and is_peaceful():
-		return  # 좀비를 쏘다 빗나간 총알이 손님을 다치게 하지는 않는다
-	if target is Player:
-		hits_on_player += 1
-		EventBus.player_shot_from.emit(global_position)
-		(target as Player).apply_damage(dmg, _rng.randf() < 0.12, false, "bullet")
-	elif target is Creature:
-		(target as Creature).note_hit(hit["position"], dir * dmg * HIT_PUSH)
-		(target as Creature).take_damage(dmg * 1.6, self)  # 좀비는 급소를 겨눈다
-		(target as Creature).hit_fx(hit["position"], hit["normal"])
-	else:
-		Fx.burst("impact", hit["position"], hit["normal"])
-
-
-## 좀비가 곁에 있으면 먼저 처리한다(물러서며 쏨). 했으면 true.
-func _fight_zombie(_delta: float) -> bool:
-	if foe == null or not is_instance_valid(foe) or not foe.is_active() or foe.is_dead():
-		foe = null
-		return false
-	crouched = false
-	_face = foe.global_position
-	var away := global_position - foe.global_position
-	away.y = 0.0
-	if away.length() < 4.0 and not is_fixed():
-		_goal = global_position + away.normalized() * 2.0
-		_direct = true
-		_speed = 1.8
-	if mag <= 0:
-		start_reload()
-	elif reload_left <= 0.0 and _cool <= 0.0 and _off_axis(foe.global_position) < 10.0:
-		shoot(foe.global_position + Vector3.UP * CHEST, float(gun["spread_deg"]) * 1.2)
-		_cool = maxf(_cool, 0.22)
-	return true
-
-
 # ---------------------------------------------------------------- 맞기·죽기
 
 func body_radius() -> float:
@@ -984,16 +619,20 @@ func _absorb(amount: float, _source: Node3D, pierce: float) -> float:
 
 
 func _on_struck(_amount: float, _source: Node3D) -> void:
-	if act != Act.FIRE and _oneshot == "" and _play("hit", 0.08):
+	if act != Act.FIRE and _oneshot == "" and figure.play("hit", 0.08):
 		_oneshot = "hit"
 
 
 func _on_wounded(_amount: float, source: Node3D) -> void:
+	if source is SettlerBody and not is_ally():
+		squad.report(self, source.global_position)
+		engage()
+		return
 	if source is Player:
 		var zone := SafeZone.find(get_tree()) if is_ally() else null
 		if zone != null:
-			zone.offend()
-		if is_peaceful():
+			zone.offend(source)
+		if is_peaceful(source):
 			return
 		var d := source.global_position.distance_to(global_position)
 		var blur := Vector3(_rng.randf_range(-1, 1), 0, _rng.randf_range(-1, 1)) * d * 0.06
@@ -1004,6 +643,7 @@ func _on_wounded(_amount: float, source: Node3D) -> void:
 
 
 func _die() -> void:
+	Net.foes.fell(self)
 	_set_state(State.DEAD)
 	everyone.erase(self)
 	squad.give_turn(self)
@@ -1013,10 +653,13 @@ func _die() -> void:
 	if _flash != null:
 		_flash.visible = false
 	if not _start_ragdoll() and _anim != null:
-		_play("death", 0.1)
+		figure.play("death", 0.1)
 	Sfx.play("guard_down", global_position + Vector3.UP * 1.4)
 	EventBus.scientist_killed.emit(type_id, global_position)
-	GameCommands.drop_loot(global_position, cfg.get("loot", []), _rng)
+	if puppet != null:
+		corpse_left = INF  # 방장이 거둘 때까지
+		return
+	GameCommands.gather.drop_loot(global_position, cfg.get("loot", []), _rng)
 	_drop_arrows()
 	# 쓰러지는 것을 본 동료는 때린 쪽을 살핀다(조용한 활이라도 들킨다)
 	var from := global_position - _hit_impulse.normalized() * 8.0 if _hit_impulse.length() > 0.1 else global_position
@@ -1025,65 +668,25 @@ func _die() -> void:
 			m.suspect(from)
 
 
-# ---------------------------------------------------------------- 모습
+# ---------------------------------------------------------------- 손님의 화면
 
-func _show_glint(on: bool) -> void:
-	if _glint != null:
-		_glint.visible = on
-		if on:
-			_glint.scale = Vector3.ONE * (0.7 + 0.5 * absf(sin(_aim_time * 9.0)))
+## 방장이 손님에게 알려 줄 모습: 하는 일 3비트, 웅크림, 조준경 반짝임.
+func look_bits() -> int:
+	return int(state) | (8 if crouched else 0) | (16 if figure.is_glinting() else 0)
 
 
-func is_glinting() -> bool:
-	return _glint != null and _glint.visible
+func show_as(look: int, _lean: int, pace: float, delta: float) -> void:
+	state = mini(look & 7, State.RETURN) as State
+	crouched = look & 8 != 0
+	_aim_time += delta
+	figure.show_glint(look & 16 != 0)
+	figure.animate(delta, pace)
+	figure.footsteps(delta, pace)
 
 
-func _play(action: String, blend := 0.18) -> bool:
-	if _anim == null or not _anims.has(action):
-		return false
-	if String(_anim.current_animation) != str(_anims[action]) or not _anim.is_playing():
-		_anim.play(_anims[action], blend)
-	return true
-
-
-## 멀리 있으면 몇 프레임에 한 번만 뼈대를 움직인다.
-func _animate(delta: float, speed: float) -> void:
-	if _anim == null:
-		return
-	var cam := get_viewport().get_camera_3d()
-	var far := cam.global_position.distance_to(global_position) if cam != null else 0.0
-	_anim_accum += delta
-	_anim_tick += 1
-	if far > ANIM_DISTANCE or (_anim_tick + int(get_instance_id() % 4)) % (1 if far < 18.0 else (2 if far < 40.0 else 4)) != 0:
-		return
-	var dt := _anim_accum
-	_anim_accum = 0.0
-	_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if far < SHADOW_DISTANCE else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	if _oneshot != "":
-		if _anim.is_playing():
-			_anim.advance(dt)
-			return
-		_oneshot = ""
-	var m: Dictionary = ScientistDB.cfg()["model"]
-	_anim.speed_scale = 1.0
-	if speed > 2.6:
-		_play("run")
-		_anim.speed_scale = clampf(speed / float(m["run_ref"]), 0.7, 1.5)
-	elif speed > 0.1:
-		_play("walk")
-		_anim.speed_scale = clampf(speed / float(m["walk_ref"]), 0.7, 1.8)
-	elif crouched:
-		_play("crouch")
-	else:
-		_play("idle")
-	_anim.advance(dt)
-
-
-func _footsteps(delta: float, speed: float) -> void:
-	_step_dist += speed * delta
-	if _step_dist >= STRIDE:
-		_step_dist = 0.0
-		Sfx.play("step", global_position, 2.0 if speed > 2.6 else -3.0)
+func show_act(_kind: int) -> void:
+	if figure.play("hit", 0.08):
+		_oneshot = "hit"
 
 
 # ---------------------------------------------------------------- 저장
@@ -1091,8 +694,7 @@ func _footsteps(delta: float, speed: float) -> void:
 func save_state() -> Dictionary:
 	var p := global_position
 	var d := {"type": type_id, "post": post["key"], "position": [p.x, p.y, p.z], "yaw": rotation.y, "health": health, "mag": mag}
-	if not lodged.is_empty():
-		d["arrows"] = lodged.duplicate()
+	_save_arrows(d)
 	return d
 
 
@@ -1103,10 +705,6 @@ func load_state(d: Dictionary) -> void:
 	rotation.y = float(d.get("yaw", 0.0))
 	health = clampf(float(d.get("health", max_health)), 1.0, max_health)
 	mag = clampi(int(d.get("mag", mag)), 0, int(gun["magazine"]))
-	var arrows: Variant = d.get("arrows")
-	if arrows is Dictionary:
-		for id: String in arrows:
-			if not ItemDB.get_arrow(id).is_empty():
-				lodged[id] = maxi(0, int(arrows[id]))
+	_load_arrows(d)
 	if not is_fixed() and not _arrived(post["pos"]):
 		_set_state(State.RETURN)

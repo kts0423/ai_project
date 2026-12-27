@@ -167,7 +167,7 @@ static func _fits(g: TerrainGen, spot: Dictionary, out: Dictionary) -> bool:
 			var d := Vector3(sin(TAU * k / 8.0), 0, cos(TAU * k / 8.0)) * float(r["r"]) * 0.7
 			checks.append([(r["at"] as Vector3) + d, float(r["h"]) * 0.8, r["r"] * 0.3])
 		checks.append([r["at"], r["h"], r["r"]])
-	var m := g.metro()
+	var m := g.atlas.metro()
 	for e: Array in checks:
 		var p: Vector3 = e[0]
 		var w := FacilityGen.to_world(spot, Vector2(p.x, p.z))
@@ -181,7 +181,7 @@ static func _fits(g: TerrainGen, spot: Dictionary, out: Dictionary) -> bool:
 			top = minf(top, g.road_height(w.x, w.y))
 		if top < g.island.sea + 0.6 or top - (pad + p.y + float(e[1])) < COVER:
 			return false
-		if g._river_near(Rect2(w, Vector2.ZERO).grow(float(e[2]))):
+		if g.atlas.river_near(Rect2(w, Vector2.ZERO).grow(float(e[2]))):
 			return false
 		if m != null:
 			for q: Array in m.index.near(w.x, w.y):
@@ -353,7 +353,7 @@ static func inside(c: Dictionary, p: Vector3, grow := 0.5) -> bool:
 
 ## 월드 점이 동굴 안이면 지하 공간(Underground.at 형식), 아니면 {}.
 static func space_at(g: TerrainGen, p: Vector3, grow := 0.5) -> Dictionary:
-	for f: Dictionary in g.caves():
+	for f: Dictionary in g.atlas.caves():
 		var y := p.y - float(f["pad_h"])
 		if y > -Underground.BELOW or y < float(f["cave"]["low"]) - 3.0:
 			continue

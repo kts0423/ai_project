@@ -73,7 +73,7 @@ func _pt(step: String) -> void:
 	_prof_t = now
 
 
-## data = TerrainGen.build_chunk 결과, states = 저장된 자원 상태 {id: dict}
+## data = ChunkBuilder.build_chunk 결과, states = 저장된 자원 상태 {id: dict}
 ## structures = 이 청크에 걸친 건축물 덩어리(ChunkManager.structure_solids_for, 청크 기준 좌표)
 func setup(data: Dictionary, gen: TerrainGen, states: Dictionary, nav_cfg: NavigationMesh, structures: Array = []) -> void:
 	coord = Vector2i(data["cx"], data["cz"])
@@ -120,10 +120,11 @@ func setup(data: Dictionary, gen: TerrainGen, states: Dictionary, nav_cfg: Navig
 		add_child(r)
 		resources.append(r)
 		r.remaining_changed.connect(_on_resource_changed)
+		r.weak_moved.connect(_tell_changed)
 		r.felled.connect(_on_resource_felled)
 		if not by_kind.has(r.kind):
 			by_kind[r.kind] = {}
-		var vi := ModelLibrary.variant_index(r.node_id, ResourceNode.visual_variants(r.kind).size())
+		var vi := ModelLibrary.variant_index(r.node_id, ResourceNode.visual_variants(r.kind).size()) + (ROOFED if o.get("roofed", false) else 0)
 		if not by_kind[r.kind].has(vi):
 			by_kind[r.kind][vi] = []
 		_variant_of[r.node_id] = vi
@@ -156,10 +157,14 @@ func setup(data: Dictionary, gen: TerrainGen, states: Dictionary, nav_cfg: Navig
 	grass_src = data.get("grass_src", {})
 	_build_vehicles(data.get("vehicles", []), states)
 	_build_survivors(data.get("survivors", []))
+	for xf: Transform3D in data.get("pumps", []):
+		var pump := WaterPump.new()
+		pump.transform = xf
+		add_child(pump)
 	_pt("vehicles_survivors")
 	# 길찾기 메시는 비동기로 굽고, 다 구운 뒤에 지역 노드를 만든다(_on_nav_baked).
 	_nav_cfg = nav_cfg
-	for k in ["cx", "cz", "nav_faces", "nav_edge", "road", "objects", "building", "buildings", "vehicles", "props", "survivors"]:
+	for k in ["cx", "cz", "nav_faces", "nav_edge", "road", "objects", "building", "buildings", "vehicles", "props", "survivors", "pumps"]:
 		if data.has(k):
 			_nav_data[k] = data[k]
 	var nm: NavigationMesh = nav_cfg.duplicate()
@@ -186,7 +191,7 @@ func set_ground_shadow(sun_slope: float) -> void:
 		_ground.cast_shadow = cast
 
 
-## n x n칸 땅의 삼각형 순서(TerrainGen.build_chunk와 같은 감김). 모든 청크가 같다.
+## n x n칸 땅의 삼각형 순서(ChunkBuilder.build_chunk와 같은 감김). 모든 청크가 같다.
 static func _grid_index(n: int) -> PackedInt32Array:
 	if not _grid_indices.has(n):
 		var out := PackedInt32Array()
@@ -227,7 +232,6 @@ func start_nav_bake() -> void:
 	var nm: NavigationMesh = _pending_bake[0]
 	var src: NavigationMeshSourceGeometryData3D = _pending_bake[1]
 	_pending_bake = []
-	baking_meshes.append(nm)
 	NavigationServer3D.bake_from_source_geometry_data_async(nm, src, _on_nav_baked.bind(nm))
 
 
@@ -256,13 +260,19 @@ func has_pending_collision() -> bool:
 	return not _collision_faces.is_empty()
 
 
+## 동굴 속 광맥은 모양 번호에 이만큼 더해 따로 묶는다(눈이 쌓이지 않게)
+const ROOFED := 1000
+
+
 func _build_multimesh(kind: String, groups: Dictionary) -> void:
 	var variants := ResourceNode.visual_variants(kind)
 	var arr: Array = []
 	for vi: int in groups:
-		var far := ModelLibrary.resource_far(kind, vi)
-		for part: Dictionary in variants[vi]:
+		var far := ModelLibrary.resource_far(kind, vi % ROOFED)
+		for part: Dictionary in variants[vi % ROOFED]:
 			var mmi := _add_multimesh("MM_%s_%d" % [kind, vi], part["mesh"], part.get("material"), groups[vi].size())
+			if vi >= ROOFED:
+				mmi.set_instance_shader_parameter("roofed", 1.0)
 			# 나무는 그루마다 셰이더가 LOD_DISTANCE에서 그림 카드로 바꾼다. 청크 전체가 그보다 멀면 자세한 모양을 통째로 뺀다.
 			mmi.visibility_range_end = 220.0 if far == null else TreeMesh.LOD_DISTANCE + FAR_MARGIN
 			arr.append({"mmi": mmi, "xform": part["xform"], "variant": vi})
@@ -299,6 +309,24 @@ func _on_resource_changed(r: ResourceNode) -> void:
 		if e["variant"] == vi:
 			e["mmi"].multimesh.set_instance_transform(idx, part_transform(r, e))
 	_update_stump(r)
+	_tell_changed(r)
+
+
+## 함께 하는 사람들에게 이 자원이나 상자가 바뀌었음을 알린다(청크를 올리며 저장된 상태를 넣는 동안은 빼고).
+func _tell_changed(n: Node) -> void:
+	if is_node_ready():
+		Net.world.note(NetWorld.THINGS, ChunkManager.thing_key(coord, n.get("node_id")))
+
+
+## 이 청크의 자원이나 파밍 상자. 없으면 null.
+func thing(id: String) -> Node:
+	for r in resources:
+		if r.node_id == id:
+			return r
+	for c in containers:
+		if c.node_id == id:
+			return c
+	return null
 
 
 ## 자원 하나의 모양 조각(MultiMesh 항목 e)이 그려질 변환. 다 쓴 자원은 크기 0(숨김), 바위·광맥은 캘수록 작아진다.
@@ -331,19 +359,28 @@ func _update_stump(r: ResourceNode) -> void:
 func _on_resource_felled(r: ResourceNode, dir: Vector3) -> void:
 	var base: Transform3D = _base_xforms[r.node_id]
 	var at := to_global(base * Vector3(0, ResourceNode.STUMP_HEIGHT, 0))
+	Net.world.tree_felled(ChunkManager.thing_key(coord, r.node_id), at, dir)
 	FallingTree.spawn(self, ResourceNode.cut_meshes(r.kind, _variant_of[r.node_id])["top"], at, base.basis, dir)
 
 
-## 건물: 충돌 상자, 재질별로 합친 메시 하나, 파밍 상자.
 func _build_building(b: Dictionary, states: Dictionary) -> void:
 	var bnode := Node3D.new()
 	bnode.name = "Building_%s" % b["type"] if buildings.is_empty() else "Building_%s_%d" % [b["type"], buildings.size()]
-	bnode.transform = b["xform"]
-	bnode.set_meta("building_type", b["type"])
 	add_child(bnode)
 	buildings.append(bnode)
 	if building == null:
 		building = bnode
+	var boxes := raise_building(bnode, b, states)
+	for lc in boxes:
+		lc.contents_changed.connect(_tell_changed)
+	containers.append_array(boxes)
+
+
+## 건물 하나를 bnode에 채운다: 충돌 상자, 재질별로 합친 메시 하나, 파밍 상자, 장치. 놓은 파밍 상자들을 돌려준다(화물선도 같이 씀).
+static func raise_building(bnode: Node3D, b: Dictionary, states: Dictionary) -> Array[LootContainer]:
+	var boxes: Array[LootContainer] = []
+	bnode.transform = b["xform"]
+	bnode.set_meta("building_type", b["type"])
 	var body := StaticBody3D.new()
 	body.name = "Body"
 	body.collision_layer = 1
@@ -391,9 +428,10 @@ func _build_building(b: Dictionary, states: Dictionary) -> void:
 		if states.has(lc.node_id):
 			lc.preset_state(states[lc.node_id])
 		bnode.add_child(lc)
-		containers.append(lc)
+		boxes.append(lc)
 	for n: Dictionary in b.get("nodes", []):  # 큰 시설: 고정 사다리·발전기·셔터·경고등·지하 조명
 		bnode.add_child(FacilityNodes.make(n))
+	return boxes
 
 
 ## 건물 데이터의 재질별 면을 메시 하나로(먼 풍경의 이정표도 같이 씀).
@@ -702,6 +740,7 @@ func _build_vehicles(list: Array, states: Dictionary) -> void:
 		lc.add_to_group("no_build")
 		if states.has(lc.node_id):
 			lc.preset_state(states[lc.node_id])
+		lc.contents_changed.connect(_tell_changed)
 		add_child(lc)
 		containers.append(lc)
 		vehicles.append(lc)
@@ -732,12 +771,7 @@ static func _flat_material(c: Color) -> StandardMaterial3D:
 	return _mat_cache[key]
 
 
-## 굽는 중인 길찾기 메시(종료 때 끝날 때까지 기다리기 위해 전역으로 추적)
-static var baking_meshes: Array[NavigationMesh] = []
-
-
 func _on_nav_baked(nm: NavigationMesh) -> void:
-	baking_meshes.erase(nm)
 	# 내려서 트리에서 빠진 청크(지우기 대기 중)는 마무리하지 않는다
 	if not is_instance_valid(self) or is_queued_for_deletion() or not is_inside_tree():
 		return
@@ -769,12 +803,10 @@ func rebake_nav(structures: Array) -> void:
 	nav_rebaking = true
 	var nm: NavigationMesh = _nav_cfg.duplicate()
 	var src := nav_source(_nav_data, nm, float(get_meta("chunk_size", 64.0)), structures)
-	baking_meshes.append(nm)
 	NavigationServer3D.bake_from_source_geometry_data_async(nm, src, _on_nav_rebaked.bind(nm))
 
 
 func _on_nav_rebaked(nm: NavigationMesh) -> void:
-	baking_meshes.erase(nm)
 	# 내려서 트리에서 빠진 청크(지우기 대기 중)는 마무리하지 않는다
 	if not is_instance_valid(self) or is_queued_for_deletion() or not is_inside_tree():
 		return
@@ -805,21 +837,6 @@ func is_nav_on_map() -> bool:
 	var rp := NavigationServer3D.region_get_closest_point(nav_region.get_rid(), probe)
 	var mp := NavigationServer3D.map_get_closest_point(get_world_3d().navigation_map, rp)
 	return mp.distance_to(rp) < 0.05
-
-
-## 끝나지 않은 굽기를 기다린다(종료·테스트 정리용). 기다린 시간(ms)을 돌려준다.
-static func wait_all_bakes(timeout_ms := 5000) -> int:
-	var t0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < timeout_ms:
-		var busy := false
-		for nm in baking_meshes:
-			if NavigationServer3D.is_baking_navigation_mesh(nm):
-				busy = true
-				break
-		if not busy:
-			break
-		OS.delay_msec(2)
-	return Time.get_ticks_msec() - t0
 
 
 ## 건축 장애물을 실제 상자보다 넓히는 폭(m). 좀비 몸 반지름(0.35)보다 조금 크게(길이 모서리를 스치면 걸려서 부수기 시작함).
@@ -887,6 +904,8 @@ static func nav_source_base(data: Dictionary) -> NavigationMeshSourceGeometryDat
 	# 생존자 자리도 좀비가 돌아가게
 	for sv: Dictionary in data.get("survivors", []):
 		_add_box_obstruction(src, Transform3D(Basis(), sv["pos"]), Vector3(0.7, 1.8, 0.7), Vector3(0, 0.9, 0))
+	for xf: Transform3D in data.get("pumps", []):
+		_add_box_obstruction(src, xf, WaterPump.SIZE, Vector3(0, WaterPump.SIZE.y * 0.5, 0))
 	return src
 
 

@@ -6,5 +6,5 @@
 	"machine": "radio",
 	"wait_sec": 360.0,
 	"flare_sec": 60.0,
-	"final_raid": {"waves": 6, "size_base": 10, "size_per_day": 1, "size_max": 26, "boss_waves": [3, 6]}
+	"final_raid": {"waves": 5, "size_base": 8, "size_per_day": 1, "size_max": 14, "boss_waves": [5]}
 }

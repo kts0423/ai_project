@@ -29,6 +29,11 @@ var rescued := false
 ## 구조대 도착까지 남은 초(요청 뒤에만 의미)
 var left := 0.0
 var called_day := 0
+## 이번 요청 뒤 쓰러졌다 일어난 수
+const LOSE_AFTER := 3
+var woke := 0
+## 신호를 잃은 뒤 다시 요청할 때 버틸 초(0이면 처음 그대로): 버틴 시간의 절반은 인정하되 처음의 4분의 1보다 짧아지지 않는다
+var again_sec := 0.0
 var rescued_day := 0
 var kills := 0
 var raids_survived := 0
@@ -37,15 +42,17 @@ var built := 0
 var final_stats: Dictionary = {}
 
 var _flare: Node3D = null
+var _told := {}  # 손님: 방장이 아는 것 {sending, have}
 
 
 func _ready() -> void:
 	add_to_group(GROUP)
 	add_to_group("persist")
 	cfg = DataFiles.load_dict(PATH)
-	EventBus.zombie_killed.connect(func(_t: String, _p: Vector3) -> void: kills += 1)
-	EventBus.structure_built.connect(func(_t: String) -> void: built += 1)
+	EventBus.zombie_killed.connect(func(_t: String, _p: Vector3) -> void: kills += int(not Net.is_guest()))
+	EventBus.structure_built.connect(func(_t: String) -> void: built += int(not Net.is_guest()))
 	EventBus.raid_state_changed.connect(_on_raid_state)
+	EventBus.person_woke.connect(_on_player_woke)
 
 
 ## 데이터 확인(빈 배열이면 정상): 아이템·기술·기계·건축 비용·얻을 곳이 실제로 이어지는지.
@@ -93,8 +100,14 @@ func wait_sec() -> float:
 	return float(cfg.get("wait_sec", 360.0))
 
 
+## 지금 구조를 요청하면 버틸 초.
+func next_wait() -> float:
+	return again_sec if again_sec > 0.0 else wait_sec()
+
+
+## 할 일을 보여 줄 사람(이 화면).
 func _player() -> Player:
-	return get_tree().get_first_node_in_group("player") as Player
+	return Players.me()
 
 
 func _factory() -> FactorySystem:
@@ -117,8 +130,8 @@ func stage() -> String:
 	if fs != null and fs.radio_count() > 0:
 		return STAGE_POWER
 	var p := _player()
-	var researched := p == null or p.tech == null or p.tech.is_unlocked("machines", str(cfg.get("machine", "radio")))
-	var have := _parts_have()
+	var researched := p == null or p.tech == null or _knows_radio()
+	var have := _parts_have() + _parts_stored()
 	if have >= parts_needed() and researched:
 		return STAGE_BUILD
 	if have >= parts_needed():
@@ -126,19 +139,42 @@ func stage() -> String:
 	return STAGE_PARTS
 
 
+## 누구든 무전기를 지을 줄 아는가.
+func _knows_radio() -> bool:
+	if Net.is_guest() and bool(_told.get("knows", false)):
+		return true
+	return Players.all().any(func(q: Player) -> bool: return q.tech.is_unlocked("machines", str(cfg.get("machine", "radio"))))
+
+
 func _parts_have() -> int:
-	var p := _player()
-	if p == null or p.inventory == null:
-		return 0
-	return p.inventory.count_item(str(cfg.get("parts_item", "radio_parts")))
+	if Net.is_guest():
+		return int(_told.get("have", 0))
+	var n := 0
+	for p in Players.all():
+		if p.inventory != null:
+			n += p.inventory.count_item(str(cfg.get("parts_item", "radio_parts")))
+	return n
 
 
-## 기다리는 중 시간이 흐르는가(전기가 충분한 무전기가 있고 플레이어가 살아 있음).
+## 보관함에 둔 부품: 모은 것으로 치되, 지을 때는 들고 있어야 한다.
+func _parts_stored() -> int:
+	var fs := _factory()
+	var n := 0
+	if fs != null:
+		var item := str(cfg.get("parts_item", "radio_parts"))
+		for m: FactorySim.Machine in fs.sim.machines.values():
+			if StorageNet.is_store(m):
+				n += int(m.inputs.get(item, 0))
+	return n
+
+
+## 기다리는 중 시간이 흐르는가(전기가 충분한 무전기가 있고 한 사람이라도 살아 있음).
 func is_transmitting() -> bool:
 	if not called or rescued:
 		return false
-	var p := _player()
-	if p == null or p.stats == null or p.stats.dead:
+	if Net.is_guest():
+		return bool(_told.get("sending", false))
+	if Players.living().is_empty():
 		return false
 	var fs := _factory()
 	return fs != null and not fs.listening_radios().is_empty()
@@ -154,18 +190,22 @@ func hud_text() -> String:
 	var head := L.t("최종 목표: ")
 	match stage():
 		STAGE_PARTS:
-			return head + L.t("무전기 부품 모으기 (%d/%d)") % [mini(_parts_have(), parts_needed()), parts_needed()] + "\n" + L.t("마을의 공구함·차량을 뒤지거나 정비공 생존자와 교환")
+			return head + L.t("무전기 부품 모으기 (%d/%d)") % [mini(_parts_have() + _parts_stored(), parts_needed()), parts_needed()] + "\n" + L.t("발전소의 배전함, 군사시설 서류함, 연구시설 금고에 많음(지도에 표시). 안전 거점의 자원 자판기나 정비공 생존자에게서도 구함")
 		STAGE_RESEARCH:
 			return head + L.t("'무전 통신' 연구하기") + "\n" + L.t("정밀 작업대(3단계)에서 연구. 회로 기판은 큰 시설에서 찾음")
 		STAGE_BUILD:
+			if _parts_have() < parts_needed():
+				return head + L.t("무전기 짓기") + "\n" + L.t("보관함에 둔 무전기 부품을 꺼내 들고 지어야 함 (%d/%d)") % [_parts_have(), parts_needed()]
 			return head + L.t("무전기 짓기") + "\n" + InputSetup.fill_keys(L.t("{toggle_build} 건축 → {build_category} 기계 목록 → 무전기"))
 		STAGE_POWER:
 			return head + L.t("무전기에 전기 연결하기") + "\n" + L.t("발전기·태양광 패널과 전선주로 무전기에 %dW 이상") % roundi(_radio_power_need())
 		STAGE_CALL:
-			return head + L.t("무전기로 구조 요청하기") + "\n" + InputSetup.fill_keys(L.t("무전기를 바라보고 {interact} → 구조 요청 보내기"))
+			return head + L.t("무전기로 구조 요청하기") + "\n" + InputSetup.fill_keys(L.t("무전기를 바라보고 {interact} → 구조 요청 보내기. 큰 무리가 몰려오니 벽·포탑·탄약부터 갖출 것"))
 		STAGE_WAIT:
 			var line := head + L.t("구조대 도착까지 버티기 %s") % format_time(left)
-			if not is_transmitting():
+			if _factory() != null and _factory().radio_count() == 0:
+				line += "\n" + L.t("무전기가 부서졌습니다. 다시 지어 전기를 이으세요")
+			elif not is_transmitting():
 				line += "\n" + L.t("무전기에 전기가 끊겨 신호가 멈췄습니다")
 			else:
 				line += "\n" + L.t("무전기 전기가 끊기지 않게 지키세요")
@@ -188,7 +228,7 @@ func radio_lines(listening: bool) -> PackedStringArray:
 		if not listening:
 			out.append(L.t("전기가 모자라 신호가 멈췄습니다"))
 	elif listening:
-		out.append(L.t("구조를 요청하면 신호를 듣고 좀비 무리가 몰려옵니다. %s 동안 버티세요") % format_time(wait_sec()))
+		out.append(L.t("구조를 요청하면 신호를 듣고 좀비 무리가 몰려옵니다. %s 동안 버티세요") % format_time(next_wait()))
 	else:
 		out.append(L.t("구조 요청에는 전기 %dW 이상이 필요합니다") % roundi(_radio_power_need()))
 	return out
@@ -211,10 +251,11 @@ func call_rescue(radio: Node) -> Dictionary:
 	if fs == null or not fs.listening_radios().has(radio):
 		return {"ok": false, "reason": L.t("무전기에 전기가 모자랍니다")}
 	called = true
+	woke = 0
 	called_day = WorldTime.day
-	left = wait_sec()
-	EventBus.notification.emit(L.t("구조 요청을 보냈습니다. 구조대가 %s 뒤에 도착합니다. 신호를 들은 좀비가 몰려옵니다!") % format_time(left))
-	Sfx.play_ui("craft_done")
+	left = next_wait()
+	Players.tell_all(func(_p: Player) -> String: return L.t("구조 요청을 보냈습니다. 구조대가 %s 뒤에 도착합니다. 신호를 들은 좀비가 몰려옵니다!") % format_time(left))
+	Players.hear_all("craft_done")
 	_start_final_raid()
 	EventBus.objective_changed.emit()
 	return {"ok": true, "reason": ""}
@@ -233,7 +274,7 @@ func _physics_process(delta: float) -> void:
 	if not called or rescued:
 		return
 	if is_transmitting():
-		left -= delta
+		left = maxf(left - delta, 0.1) if Net.is_guest() else left - delta
 		var flare_at := float(cfg.get("flare_sec", 60.0))
 		if left <= flare_at and _flare == null:
 			_show_flare()
@@ -250,7 +291,39 @@ func _show_flare() -> void:
 		return
 	var at: Vector3 = (radios[0] as Node3D).global_position
 	_flare = Fx.signal_flare(get_tree().current_scene if get_tree().current_scene != null else self, at + Vector3(1.2, 0, 0))
-	EventBus.notification.emit(L.t("구조대가 신호를 찾았습니다! 조금만 더 버티세요"))
+	if Net.is_guest():
+		return
+	Players.tell_all(func(_p: Player) -> String: return L.t("구조대가 신호를 찾았습니다! 조금만 더 버티세요"))
+
+
+func _put_out() -> void:
+	if is_instance_valid(_flare):
+		_flare.queue_free()
+	_flare = null
+
+
+## 버티는 동안 쓰러졌다 일어났다. LOSE_AFTER번이면 신호를 잃고 무리가 흩어진다: 되풀이해 쓰러지기만 하는 판이 되지 않게,
+## 기지를 다시 갖춘 뒤 처음부터 요청하게 한다. 부서진 무전기에서는 부품을 건진다.
+func _on_player_woke(who: Player) -> void:
+	if not called or rescued or who.unnoticed or Net.is_guest():
+		return
+	woke += 1
+	if woke < LOSE_AFTER * Players.party():
+		return
+	called = false
+	again_sec = maxf(wait_sec() * 0.25, (next_wait() + left) * 0.5)
+	left = 0.0
+	woke = 0
+	_put_out()
+	var rd := _raids()
+	if rd != null and rd.active:
+		rd.give_up()
+	Players.tell_all(func(_p: Player) -> String: return L.t("구조 신호를 잃었습니다. 무리가 흩어졌으니 기지를 손보고 다시 요청하세요(다음에는 %s만 버티면 됨)") % format_time(next_wait()))
+	var fs := _factory()
+	if fs != null and fs.radio_count() == 0 and _parts_have() + _parts_stored() < parts_needed():
+		who.inventory.add_item(str(cfg.get("parts_item", "radio_parts")), parts_needed() - _parts_have() - _parts_stored())
+		who.tell(L.t("부서진 무전기에서 부품을 건졌습니다"))
+	EventBus.objective_changed.emit()
 
 
 func rescue() -> void:
@@ -261,10 +334,8 @@ func rescue() -> void:
 	final_stats = stats()
 	var rd := _raids()
 	if rd != null and rd.active:
-		rd.end_raid("rescued")
-	if is_instance_valid(_flare):
-		_flare.queue_free()
-	_flare = null
+		rd.give_up("rescued")
+	_put_out()
 	EventBus.objective_changed.emit()
 	EventBus.rescue_arrived.emit(final_stats)
 	if autosave_on_rescue:
@@ -291,7 +362,7 @@ func get_persist_key() -> String:
 
 
 func save_state() -> Dictionary:
-	return {"called": called, "rescued": rescued, "left": left, "called_day": called_day, "rescued_day": rescued_day,
+	return {"called": called, "rescued": rescued, "left": left, "called_day": called_day, "rescued_day": rescued_day, "woke": woke, "again_sec": again_sec,
 		"kills": kills, "raids_survived": raids_survived, "built": built}
 
 
@@ -300,17 +371,44 @@ func load_state(d: Dictionary) -> void:
 	rescued = bool(d.get("rescued", false))
 	left = clampf(float(d.get("left", 0.0)), 0.0, wait_sec())
 	called_day = int(d.get("called_day", 0))
+	woke = maxi(0, int(d.get("woke", 0)))
+	again_sec = clampf(float(d.get("again_sec", 0.0)), 0.0, wait_sec())
 	rescued_day = int(d.get("rescued_day", 0))
 	kills = maxi(0, int(d.get("kills", 0)))
 	raids_survived = maxi(0, int(d.get("raids_survived", 0)))
 	built = maxi(0, int(d.get("built", 0)))
 	final_stats = stats() if rescued else {}
-	if is_instance_valid(_flare):
-		_flare.queue_free()
-	_flare = null
+	_put_out()
 	EventBus.objective_changed.emit()
 
 
 ## 이 항목이 없는 예전 저장: 처음 상태로.
 func reset_state() -> void:
 	load_state({})
+
+
+# ---------------------------------------------------------------- 함께 하기(NetSites)
+
+func net_parts() -> Dictionary:
+	return {"call": {"called": called, "rescued": rescued, "left": left, "called_day": called_day, "woke": woke, "again_sec": again_sec, "rescued_day": rescued_day, "sending": is_transmitting(), "have": _parts_have(), "knows": _knows_radio()},
+		"count": [kills, raids_survived, built]}
+
+
+func follow(what: String, d: Variant, _at: float) -> void:
+	if what == "count" and d is Array and (d as Array).size() == 3:
+		kills = int(d[0])
+		raids_survived = int(d[1])
+		built = int(d[2])
+	elif what == "call" and d is Dictionary:
+		var was := stage()
+		for k: String in ["called", "rescued"]:
+			set(k, bool(d.get(k, false)))
+		for k: String in ["left", "again_sec"]:
+			set(k, maxf(float(d.get(k, 0.0)), 0.0))
+		for k: String in ["called_day", "woke", "rescued_day"]:
+			set(k, int(d.get(k, 0)))
+		_told = {"sending": bool(d.get("sending", false)), "have": int(d.get("have", 0)), "knows": bool(d.get("knows", false))}
+		if not called or rescued:
+			_put_out()
+		if stage() != was:
+			EventBus.objective_changed.emit()

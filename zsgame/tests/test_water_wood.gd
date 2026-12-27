@@ -22,7 +22,7 @@ func before_each() -> void:
 
 
 func _put(type: String, pos: Vector3) -> FactorySim.Machine:
-	var ev := bs.evaluate(type, {"collider": ground, "position": pos, "normal": Vector3.UP}, pos + Vector3(0, 0.3, 4), 0.0)
+	var ev := bs.placer.evaluate(type, {"collider": ground, "position": pos, "normal": Vector3.UP}, pos + Vector3(0, 0.3, 4), 0.0)
 	assert_true(ev["ok"], type + ": " + str(ev["reason"]))
 	return fs.sim.get_machine(bs.place(type, ev["xform"], ev["depth"], "", 0, ev["grounded"]).piece_id)
 
@@ -53,7 +53,7 @@ func test_logger_speed_follows_standing_trees() -> void:
 	var m := _put("logger", Vector3.ZERO)
 	var g := _put("generator", Vector3(3, 0, 0))
 	fs.sim.insert(g, "wood", 50)
-	fs.update_cover()
+	fs.ground.update_cover()
 	await physics_frames(3)
 	assert_eq(m.status, "no_tree")
 	assert_almost(fs.sim.network_of(m).demand, 0.0, 0.01, "나무가 없으면 전기도 안 씀")
@@ -63,7 +63,7 @@ func test_logger_speed_follows_standing_trees() -> void:
 	_tree(90, Vector3(-16, 0, 0))  # 너무 멂
 	_tree(91, Vector3(0, 0, -6), "rock")
 	await physics_frames(2)
-	fs.update_cover()
+	fs.ground.update_cover()
 	assert_almost(m.site, 0.5, 0.001, "나무 네 그루 = 절반")
 	fs.advance(0.1)
 	assert_eq(m.status, "working")
@@ -71,16 +71,16 @@ func test_logger_speed_follows_standing_trees() -> void:
 		fs.advance(1.0)
 	assert_eq(int(m.outputs.get("wood", 0)), 2, "12초에 하나")
 	assert_true(trees.all(func(t: ResourceNode) -> bool: return t.remaining == t.capacity), "나무는 그대로")
-	var lines := "\n".join(fs.panel_info(m.id, null)["lines"])
+	var lines := "\n".join(fs.panel.panel_info(m.id, null)["lines"])
 	assert_true(lines.contains("나무: 4그루") and lines.contains("12.0초"), lines)
 	trees[0].set_remaining(0)
 	trees[1].set_remaining(0)
-	fs.update_cover()
+	fs.ground.update_cover()
 	assert_almost(m.site, 0.25, 0.001, "플레이어가 베어 낸 나무는 세지 않음")
 	for i in 10:
 		_tree(10 + i, Vector3(-5.0 + i, 0, 9))
 	await physics_frames(2)
-	fs.update_cover()
+	fs.ground.update_cover()
 	assert_almost(m.site, 1.0, 0.001, "여덟 그루부터 최대")
 
 
@@ -89,7 +89,7 @@ func test_logger_site_is_saved() -> void:
 	_tree(1, Vector3(5, 0, 0))
 	_tree(2, Vector3(-5, 0, 0))
 	await physics_frames(2)
-	fs.update_cover()
+	fs.ground.update_cover()
 	var data: Dictionary = JSON.parse_string(JSON.stringify(fs.save_state()))
 	fs.load_state(data)
 	assert_almost(fs.sim.get_machine(m.id).site, 0.25, 0.001)
@@ -141,12 +141,12 @@ func test_pump_works_only_by_a_river() -> void:
 	var side: Vector2 = line.tan[k].orthogonal()
 	var bank: Vector2 = at + side * (line.half_w[k] + 2.0)
 	var by := func(p: Vector2) -> Vector3: return Vector3(p.x, cm.gen.height(p.x, p.y), p.y)
-	assert_true(fs._river_near(by.call(bank), 5.0), "강가")
-	assert_false(fs._river_near(by.call(at + side * (line.half_w[k] + 40.0)), 5.0), "강에서 40m")
+	assert_true(fs.ground._river_near(by.call(bank), 5.0), "강가")
+	assert_false(fs.ground._river_near(by.call(at + side * (line.half_w[k] + 40.0)), 5.0), "강에서 40m")
 	var z := 100.0
 	while cm.gen.height(0, z) > isl.sea + 0.1:
 		z += 0.5
-	assert_false(fs._river_near(by.call(Vector2(0, z)), 5.0), "바닷가")
+	assert_false(fs.ground._river_near(by.call(Vector2(0, z)), 5.0), "바닷가")
 	var sim := FactorySim.new()
 	var g := sim.add_machine(1, "generator", Vector3.ZERO)
 	sim.insert(g, "wood", 20)

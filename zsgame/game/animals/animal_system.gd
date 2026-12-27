@@ -57,48 +57,54 @@ func owned_horses() -> Array[Vector3]:
 
 
 func _physics_process(delta: float) -> void:
-	var player := get_tree().get_first_node_in_group("player") as Player
-	if player == null:
+	var spots := Players.spots()
+	if spots.is_empty():
 		return
-	var here := player.global_position
 	_detail_left -= delta
 	if _detail_left <= 0.0:
 		_detail_left = DETAIL_SEC
-		_clean_up(here)
-		_update_detail(here)
-		_bring_back(here)
-	if not (enabled and allowed) or player.stats.dead:
+		if Net.is_guest():  # 누가 언제 나타날지는 방장이 정한다
+			_update_detail(spots[0])
+			return
+		_clean_up(spots)
+		_update_detail(spots[0])
+		_bring_back(spots)
+	if Net.is_guest():
+		return
+	var parties := Players.leaders().filter(func(p: Player) -> bool: return not p.stats.dead)
+	if not (enabled and allowed) or parties.is_empty():
 		return
 	for id: String in _wait.keys():
 		_wait[id] -= delta
 	_left -= delta
 	if _left <= 0.0:
 		_left = float(AnimalDB.spawn_cfg()["interval"])
-		try_spawn(player)
+		for p: Player in parties:
+			try_spawn(p)
 
 
-func _clean_up(here: Vector3) -> void:
+func _clean_up(spots: PackedVector3Array) -> void:
 	var far := float(AnimalDB.spawn_cfg()["despawn_distance"])
 	for a in _pool:
 		if not a.is_active():
 			continue
 		if a.is_dead():
-			if a.corpse_left <= 0.0 or a.global_position.distance_to(here) > far:
+			if a.corpse_left <= 0.0 or Players.gap(spots, a.global_position) > far:
 				a.deactivate()
 		elif a.is_ridden():
 			continue
-		elif a.global_position.distance_to(here) > far or a.global_position.y < -300.0:
+		elif Players.gap(spots, a.global_position) > far or a.global_position.y < -300.0:
 			if a.ride != null and a.ride.owned:
 				stable.append(a.save_state())
 			a.deactivate()
 
 
 ## 두고 온 말 곁으로 돌아가면 다시 세운다(땅이 준비된 뒤).
-func _bring_back(here: Vector3) -> void:
+func _bring_back(spots: PackedVector3Array) -> void:
 	for i in stable.size():
 		var d: Dictionary = stable[i]
 		var at := _pos_of(d)
-		if at.distance_to(here) < HOLD_RANGE and _land_ready(at):
+		if Players.gap(spots, at) < HOLD_RANGE and _land_ready(at):
 			stable.remove_at(i)
 			_restore(d)
 			return
@@ -118,7 +124,7 @@ func _update_detail(here: Vector3) -> void:
 		var hairy: bool = a.cfg.get("fur", false) and d < FUR_DISTANCE and fur < FUR_BUDGET
 		if hairy:
 			fur += 1
-		a.set_detail(i < SHADOW_BUDGET and d < SHADOW_DISTANCE, str(Settings.get_value("quality")) if hairy else "")
+		a.figure.set_detail(i < SHADOW_BUDGET and d < SHADOW_DISTANCE, str(Settings.get_value("quality")) if hairy else "")
 
 
 # ---------------------------------------------------------------- 무리 세우기
@@ -127,13 +133,20 @@ func _update_detail(here: Vector3) -> void:
 func try_spawn(player: Player) -> int:
 	var c := AnimalDB.spawn_cfg()
 	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
-	if cm == null or cm.gen == null or not cm.gen.basement_at(player.global_position).is_empty() or active().size() >= int(c["max_wild"]):
+	if cm == null or cm.gen == null or not cm.gen.atlas.basement_at(player.global_position).is_empty() or _near(active(), player.global_position).size() >= int(c["max_wild"]):
 		return 0
 	var at: Variant = _pick_spot(player, cm)
 	if at == null:
 		return 0
 	var type := pick_type(cm.gen.biome((at as Vector3).x, (at as Vector3).z), player, at)
 	return spawn_group(type, at) if type != "" else 0
+
+
+## 여럿이 떨어져 다니면 그 둘레의 짐승만 센다(한 무리면 모두).
+func _near(list: Array[Animal], at: Vector3) -> Array[Animal]:
+	if Players.leaders().size() < 2:
+		return list
+	return list.filter(func(a: Animal) -> bool: return a.global_position.distance_to(at) < float(AnimalDB.spawn_cfg()["despawn_distance"]))
 
 
 ## 이 땅에 나올 수 있는 종류 가운데 하나("" = 없음).
@@ -144,17 +157,18 @@ func pick_type(biome: String, player: Player, at: Vector3) -> String:
 		var t := AnimalDB.get_type(id)
 		var s: Dictionary = t["spawn"]
 		var w := float((s["biomes"] as Dictionary).get(biome, 0.0))
-		if w <= 0.0 or float(_wait.get(id, 0.0)) > 0.0 or _wild_count(id) >= int(s["max"]):
+		if w <= 0.0 or float(_wait.get(id, 0.0)) > 0.0 or _wild_count(id, at) >= int(s["max"]):
 			continue
-		if t["mood"] in ["hunter", "warner"] and WorldTime.day <= int(c["calm_days"]) and Vector2(at.x - player.spawn_position.x, at.z - player.spawn_position.z).length() < float(c["calm_radius"]):
+		if t["mood"] in ["hunter", "warner"] and WorldTime.day <= int(c["calm_days"]) and Vector2(at.x - player.waking.spawn_position.x, at.z - player.waking.spawn_position.z).length() < float(c["calm_radius"]):
 			continue  # 첫날 시작한 곳 둘레에는 맹수가 없다
 		weights[id] = w * (float(s.get("night", 1.0)) if WorldTime.is_night() else 1.0)
 	return TerrainGen.pick_weighted(_rng, weights) if not weights.is_empty() else ""
 
 
-func _wild_count(type: String) -> int:
+## at 둘레에 이미 있는 이 종류의 수.
+func _wild_count(type: String, at: Vector3) -> int:
 	var n := 0
-	for a in active(type):
+	for a in _near(active(type), at):
 		if a.ride == null or not a.ride.owned:
 			n += 1
 	return n
@@ -174,7 +188,7 @@ func _pick_spot(player: Player, cm: ChunkManager) -> Variant:
 		var on := ground_at(p)
 		if Vector2(on.x - p.x, on.z - p.z).length() > 4.0 or absf(on.y - cm.gen.height(on.x, on.z)) > 1.5:
 			continue
-		if on.distance_to(here) < float(c["min_distance"]) * 0.85 or not is_wild_place(cm.gen, on):
+		if Players.distance(on) < float(c["min_distance"]) * 0.85 or not is_wild_place(cm.gen, on):
 			continue
 		var to := on - here
 		if r < 68.0 and to.normalized().dot(player.get_aim_direction()) > 0.4 and not AreaHit.is_covered(get_world_3d().direct_space_state, player.get_eye_position(), on + Vector3.UP):
@@ -184,7 +198,7 @@ func _pick_spot(player: Player, cm: ChunkManager) -> Variant:
 
 
 func is_wild_place(gen: TerrainGen, p: Vector3) -> bool:
-	if gen.in_town(p.x, p.z) or not gen.facility_at(p.x, p.z, 25.0).is_empty() or not gen.station_at(p.x, p.z, 15.0).is_empty() or SafeZone.covers(gen, p):
+	if gen.atlas.in_town(p.x, p.z) or not gen.atlas.facility_at(p.x, p.z, 25.0).is_empty() or not gen.atlas.station_at(p.x, p.z, 15.0).is_empty() or SafeZone.covers(gen, p):
 		return false
 	if gen.water_level(p.x, p.z) > p.y:
 		return false
@@ -197,9 +211,9 @@ func is_wild_place(gen: TerrainGen, p: Vector3) -> bool:
 
 func spawn_group(type: String, at: Vector3) -> int:
 	var s: Dictionary = AnimalDB.get_type(type)["spawn"]
-	var n := mini(_rng.randi_range(int(s["group"][0]), int(s["group"][1])), int(s["max"]) - _wild_count(type))
+	var n := mini(_rng.randi_range(int(s["group"][0]), int(s["group"][1])), int(s["max"]) - _wild_count(type, at))
 	if type == "wolf" and WorldTime.is_night():
-		n = mini(maxi(n, 3), int(s["max"]) - _wild_count(type))
+		n = mini(maxi(n, 3), int(s["max"]) - _wild_count(type, at))
 	if s.has("early") and WorldTime.day <= int(s["early"][0]):  # 창 하나로 다니는 첫 며칠에는 작은 무리만
 		n = mini(n, int(s["early"][1]))
 	_wait[type] = float(s["every"]) * _rng.randf_range(0.7, 1.3)
@@ -260,7 +274,7 @@ func is_off_limits(p: Vector3) -> bool:
 
 
 func _on_noise(pos: Vector3, radius: float) -> void:
-	if radius < 18.0:
+	if radius < 18.0 or Net.is_guest():
 		return
 	for a in active():
 		a.hear(pos, radius)
@@ -327,6 +341,6 @@ func _restore(d: Dictionary) -> Animal:
 
 ## 탄 채로 저장했으면 모두 불러온 다음 다시 태운다.
 func _remount(horse: Animal) -> void:
-	var player := get_tree().get_first_node_in_group("player") as Player
+	var player := Players.me()
 	if player != null and horse.is_active() and not horse.is_dead() and player.global_position.distance_to(horse.global_position) < 4.0:
 		horse.ride.mount(player)

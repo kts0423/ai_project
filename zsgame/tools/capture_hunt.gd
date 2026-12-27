@@ -44,7 +44,7 @@ func _ready() -> void:
 	player.inventory.add_item("sniper_rifle", 1)
 	player.inventory.add_item("rifle_ammo", 12)
 	player.set_equipped("sniper_rifle")
-	player.set_mag("sniper_rifle", 4)
+	player.arms.set_mag("sniper_rifle", 4)
 	await _frames(30)
 	await _shot("ht_01_hip")
 	player.aiming.held = true
@@ -92,7 +92,7 @@ func _put(type: String, at: Vector3, yaw: float) -> StructurePiece:
 	if hit.is_empty():
 		return null
 	var aim := {"collider": hit["collider"], "position": hit["position"], "normal": hit["normal"]}
-	var ev := bs.evaluate(type, aim, hit["position"] + Vector3(0, 1.6, 5.0), yaw)
+	var ev := bs.placer.evaluate(type, aim, hit["position"] + Vector3(0, 1.6, 5.0), yaw)
 	if not ev["ok"]:
 		print("[guard] %s: %s" % [type, ev["reason"]])
 		return null

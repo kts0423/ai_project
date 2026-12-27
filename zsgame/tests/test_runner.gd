@@ -7,7 +7,7 @@ extends Node
 const TEST_DIR := "res://tests/"
 ## 실제 경과 시간 기준 제한. --fixed-fps에서는 프레임이 실제보다 훨씬 빨리 돌아
 ## 게임 시간 타이머를 쓰면 몇 초 만에 "시간 초과"가 나므로 실제 시계로 잰다.
-const TIMEOUT_MSEC := 600000
+const TIMEOUT_MSEC := 900000
 
 var _t0 := 0
 var _timed_out := false

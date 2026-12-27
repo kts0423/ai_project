@@ -1,7 +1,7 @@
 ## 적이 있는 탐험 측정(개발용): 봇이 그 시점에 갖출 만한 장비로 큰 시설·지하철·볼거리를 들어가 뒤지고 장치까지 돌린다.
 ## 좀비·짐승·과학자는 모두 켜 두고(습격만 끔) 쓰러진 횟수·누구에게 다쳤는지·쓴 약과 탄약·뒤진 상자를 적는다.
 ## 봇의 솜씨: 보고 0.35초 뒤에 쏘고 조준이 aim_deg만큼 흔들린다. cover = 엄폐해서 내다보고 쏘고 숨어서 치료(사람에 가까움), plain = 서서 쏘기만(아래쪽 기준선).
-## 인자: --kind=시설|metro|places|places:종류 --gear=early|mid|iron|mil --style=cover|plain --seed= --aim= --hour= --stops=뒤질 상자 수 --minutes= --log
+## 인자: --kind=시설|metro|places|places:종류 --gear=early|mid|iron|mil --style=cover|plain --seed= --aim= --hour= --stops=뒤질 상자 수 --minutes= --log --mates=함께 가는 전투 동료 수(0~2)
 extends "res://tools/probe_days.gd"
 
 const KITS := {
@@ -13,8 +13,8 @@ const KITS := {
 	"mil": {"rifle": 1, "rifle_ammo": 40, "smg": 1, "pistol_ammo": 180, "spear": 1, "bandage": 6, "first_aid_kit": 5, "pipe_bomb": 2,
 		"wear": ["combat_helmet", "ballistic_vest", "metal_bracers", "metal_leg_guards", "combat_boots"]},
 }
-const NEEDS := {"repair_kit": 1, "charcoal": 35, "lab_keycard": 1, "tissue_sample": 4, "metal_plate": 4, "copper_wire": 3, "iron_ore": 40}
-const FROM_Z := {"military": 58.0, "power_plant": 64.0, "research_lab": 56.0, "city": 96.0, "industrial": 76.0}
+const NEEDS := {"repair_kit": 1, "charcoal": 35, "cloth": 5, "lab_keycard": 1, "tissue_sample": 4, "metal_plate": 4, "copper_wire": 3, "iron_ore": 40}
+const FROM_Z := {"military": 58.0, "power_plant": 64.0, "research_lab": 56.0, "city": 96.0, "industrial": 76.0, "strip_mine": 70.0, "chem_plant": 68.0}
 const MAX_DEATHS := 4
 
 var kind := "military"
@@ -22,6 +22,12 @@ var kit := "iron"
 var cover_style := true
 var stops := 10
 var minutes := 14.0
+var mates := 0
+var mate_falls := 0
+var mate_shots := 0
+var mate_dealt := 0.0
+var masked := true  # 오염 지대에 방독면과 필터를 갖추고 간다(--mask=0이면 맨얼굴)
+var most_toxin := 0.0
 var f: Dictionary
 var start: Vector3
 var sci: ScientistSystem
@@ -54,6 +60,8 @@ func _ready() -> void:
 			"hour": hour = float(v)
 			"stops": stops = int(v)
 			"minutes": minutes = float(v)
+			"mask": masked = v != "0"
+			"mates": mates = int(v)
 			"log": verbose = true
 	rng.seed = sd
 	seed(sd)
@@ -81,11 +89,11 @@ func _ready() -> void:
 	EventBus.scientist_killed.connect(func(t: String, _p: Vector3) -> void: killed["과학자 " + t] = int(killed.get("과학자 " + t, 0)) + 1)
 	var list: Array = []
 	if kind.begins_with("places"):
-		list = cm.gen.places().filter(func(q: Dictionary) -> bool: return kind == "places" or q["kind"] == kind.substr(7))
+		list = cm.gen.atlas.places().filter(func(q: Dictionary) -> bool: return kind == "places" or q["kind"] == kind.substr(7))
 	elif kind == "metro":
-		list = [cm.gen.metro_stations()[posmod(sd, cm.gen.metro_stations().size())]]
+		list = [cm.gen.atlas.metro_stations()[posmod(sd, cm.gen.atlas.metro_stations().size())]]
 	else:
-		list = cm.gen.facilities().filter(func(q: Dictionary) -> bool: return q["kind"] == kind)
+		list = cm.gen.atlas.facilities().filter(func(q: Dictionary) -> bool: return q["kind"] == kind)
 	var seen := {}
 	list = _pick_places(list)
 	for q: Dictionary in list:
@@ -108,14 +116,19 @@ func _equip_kit() -> void:
 	player.gear.from_dict({})
 	for id: String in KITS[kit]["wear"]:
 		player.inventory.add_item(id, 1)
-		GameCommands.request_wear(player, player.inventory.first_slot_of(id))
+		GameCommands.items.request_wear(player, player.inventory.first_slot_of(id))
 	for id: String in KITS[kit]:
 		if id != "wear":
 			player.inventory.add_item(id, int(KITS[kit][id]))
 	for id: String in player.inventory.slots.filter(func(s: Variant) -> bool: return s != null and ItemDB.is_gun(s["id"])).map(func(s: Dictionary) -> String: return s["id"]):
-		player.set_mag(id, int(ItemDB.get_gun(id)["magazine"]))
+		player.arms.set_mag(id, int(ItemDB.get_gun(id)["magazine"]))
 	if not KITS[kit].has("stone_pickaxe"):
 		player.inventory.add_item("stone_pickaxe", 1)
+	if kind == "chem_plant" and masked:
+		player.inventory.add_item("gas_mask", 1)
+		GameCommands.items.request_wear(player, player.inventory.first_slot_of("gas_mask"))
+		player.inventory.add_item("mask_filter", 3)
+		player.inventory.add_item("antitoxin", 2)
 	for i in 2:
 		player.inventory.add_item("energy_bar", 1)
 		player.inventory.add_item("water_bottle", 1)
@@ -135,9 +148,11 @@ func _run(q: Dictionary) -> void:
 	var z := float(FROM_Z.get(name_of, 6.0 if kind == "metro" else (q["lhalf"] as Vector2).y + 22.0))
 	start = (q["xform"] as Transform3D) * Vector3(0, 0, z)
 	start.y = cm.gen.height(start.x, start.z) + 0.2
+	if name_of == "sea_platform":  # 배를 대고 올라온 계단 위
+		start = (q["xform"] as Transform3D) * Vector3(-8.0, 14.1, 16.2)
 	player.stats.reset()
 	_equip_kit()
-	player.spawn_position = start
+	player.waking.spawn_position = start
 	player.global_position = start
 	player.velocity = Vector3.ZERO
 	cm.load_around_now(start, 2)
@@ -147,17 +162,83 @@ func _run(q: Dictionary) -> void:
 			break
 	player.global_position = start
 	player.stats.reset()
+	_bring_mates()
 	begun = Engine.get_physics_frames()
 	await _tour()
 	var gone: bool = falls.size() >= MAX_DEATHS
 	var ran := ""
 	if q.has("def") and not (q["def"].get("power", {}) as Dictionary).is_empty():
 		ran = " | 장치 " + ("성공" if sys.has_run(q["id"]) or sys.power(q["id"]) == FacilitySystem.POWER_ON else "못 돌림(%s)" % ", ".join(sys.missing_steps(q["id"]).map(func(s: Dictionary) -> String: return s["id"])))
+	if kind == "chem_plant":
+		ran += " | 중독 최고 %d, 남은 필터 %d개+%d초" % [most_toxin, player.inventory.count_item("mask_filter"), player.gear.filter_left()]
 	print("%s 시드 %d %s %s | %.1f분 | 쓰러짐 %d%s %s | 상자 %d 못 감 %s%s | 다침 %d %s | 씀 %s | 처치 %s | 남은 약 %d 탄 %s" % [
 		name_of, cm.gen.seed_value, kit, "엄폐" if cover_style else "서서", _min(), falls.size(), " 포기" if gone else "", falls, looted, missed, ran,
 		hurt.values().reduce(func(a: float, b: float) -> float: return a + b, 0.0), hurt, used, killed,
 		player.inventory.count_item("bandage") + player.inventory.count_item("first_aid_kit"),
 		["rifle_ammo", "shotgun_shell", "pistol_ammo"].map(func(i: String) -> int: return player.inventory.count_item(i))])
+	if mates > 0:
+		_count_mates()
+		print("  동료 시드 %d %d명 | 쓰러짐 %d | 쏨 %d | 준 피해 %d | 남은 짐 %s" % [cm.gen.seed_value, mates, mate_falls, mate_shots, mate_dealt, _crew().people.map(func(s: Settler) -> Dictionary: return s.bag.inputs)])
+
+
+# --- 동료 ---
+
+func _crew() -> SettlerSystem:
+	return world.get_node("Settlers")
+
+
+func _bring_mates() -> void:
+	var home := _crew()
+	for i in mates:
+		var bed: StructurePiece = home.buildings().place("bed", Transform3D(Basis(), start + Vector3(4.0 + i * 2.0, 0.1, 4.0)), 1.0, "", 0, true)
+		var s := Settler.new()
+		s.key = "mate_%d" % i
+		s.character = "lis"
+		s.role = "trader"
+		s.job = "escort"
+		s.health = SettlerDB.num("health", "max")
+		s.fed = 400.0
+		home._give_bed(s, bed)
+		s.pos = start + Vector3(1.5 + i, 0, 1.0)
+		home.people.append(s)
+		for it: Array in [["rifle", 1], ["rifle_ammo", 60], ["spear", 1], ["bandage", 6], ["canned_food", 3]]:
+			home.sim().insert(s.pack(), it[0], it[1])
+		SettlerCrew.give_order(home, s, player, "follow")
+
+
+var _mate_was := {}
+var _minding := false
+
+
+## 몸이 새로 생기면 셈이 0부터라, 늘어난 만큼만 더한다.
+func _count_mates() -> void:
+	for s in _crew().people:
+		if s.body == null:
+			continue
+		var w: Dictionary = _mate_was.get_or_add(s.key, {"body": s.body, "shots": 0, "dealt": 0.0, "down": false})
+		if w["body"] != s.body:
+			w.merge({"body": s.body, "shots": 0, "dealt": 0.0}, true)
+		mate_shots += s.body.shots - int(w["shots"])
+		mate_dealt += s.body.dealt - float(w["dealt"])
+		if s.is_fallen() and not w["down"]:
+			mate_falls += 1
+			_say("동료 쓰러짐")
+		w.merge({"shots": s.body.shots, "dealt": s.body.dealt, "down": s.is_fallen()}, true)
+
+
+## 곁에 적이 없으면 쓰러진 동료에게 가서 붕대로 일으킨다.
+func _mind_mates() -> void:
+	_count_mates()
+	if _minding:
+		return
+	_minding = true
+	for s in _crew().people:
+		if s.is_fallen() and s.body != null and not player.stats.dead and _threat(20.0) == null and s.pos.distance_to(player.global_position) < 40.0:
+			if await _go(s.pos, 1.6, "이동"):
+				await _ticks(120, "일으키기")
+				if is_instance_valid(s.body):
+					_say("동료 일으킴 %s" % GameCommands.people.request_revive(player, s.body))
+	_minding = false
 
 
 func _min() -> float:
@@ -180,7 +261,7 @@ func _revive() -> bool:
 	falls.append("%.1f분 %s@%s(%s)" % [_min(), last_hit, Vector3i((f["xform"] as Transform3D).affine_inverse() * player.global_position), where_now])
 	_say("쓰러짐 " + last_hit)
 	await _ticks(300)
-	player.respawn_after_death()
+	player.waking.respawn_after_death()
 	player.crouch_input = false
 	player.global_position = start
 	_path_goal = Vector3.INF
@@ -196,7 +277,15 @@ func _tour() -> void:
 		for p: Vector3 in [Vector3(-6.0, 0, 0), Vector3(11, -6, 0), Vector3(3.4, -12, 10.4)]:
 			await _reach((f["xform"] as Transform3D) * p, 1.2, "역 %s" % p)
 			_say("역 %s" % p)
-	while looted < stops and not _over():
+	await _loot_until(stops)
+	if f.has("def") and not (f["def"].get("power", {}) as Dictionary).is_empty():
+		await _power()
+		if kind == "chem_plant" and sys.has_step(f["id"], "breaker"):  # 셔터가 열린 약품 보관실
+			await _loot_until(looted + 6)
+
+
+func _loot_until(goal: int) -> void:
+	while looted < goal and not _over():
 		await _revive()
 		var c := _next_box()
 		if c == null:
@@ -207,11 +296,9 @@ func _tour() -> void:
 		if await _go(stand, 1.5, "이동") or await _reach(c.global_position, 1.4 + maxf(c.size.x, c.size.z) * 0.4, c.kind):
 			await _ticks(int(SEARCH_SEC * 60), "뒤지기")
 			if is_instance_valid(c) and not player.stats.dead:
-				GameCommands.request_loot(player, c)
+				GameCommands.gather.request_loot(player, c)
 				looted += 1
 				_trim()
-	if f.has("def") and not (f["def"].get("power", {}) as Dictionary).is_empty():
-		await _power()
 
 
 ## 줍다가 찬 가방: 싸움에 쓰는 것만 남긴다(재기 위한 것이라 나머지는 버린다). 상자에서 나온 약과 탄약은 쓴다.
@@ -252,6 +339,8 @@ func _next_box() -> LootContainer:
 			continue
 		if l.y < -4.0 and kind != "metro" and not sys.has_step(f["id"], "breaker"):
 			continue
+		if kind == "chem_plant" and Rect2(-22.2, -5.8, 9.2, 6.8).has_point(Vector2(l.x, l.z)) and l.y < 3.0 and not sys.has_step(f["id"], "breaker"):  # 잠긴 약품 보관실
+			continue
 		var d := c.global_position.distance_to(player.global_position) + absf(c.global_position.y - player.global_position.y) * 4.0
 		if d < bd:
 			bd = d
@@ -262,6 +351,9 @@ func _next_box() -> LootContainer:
 ## 준비를 차례로 마치고 장치를 돌린 뒤 끝날 때까지 버틴다.
 func _power() -> void:
 	where_now = "장치"
+	if DigWork.is_dig(f):
+		await _dig()
+		return
 	for id: String in NEEDS:
 		player.inventory.add_item(id, NEEDS[id])
 	for k in 14:
@@ -285,7 +377,7 @@ func _power() -> void:
 		where_now = "장치 " + (str(left[0]["id"]) if not left.is_empty() else "시동")
 		if not await _go(dev.global_position + dev.global_basis.z * 1.2, 1.3, "이동") and not await _reach(dev.global_position, 1.9, where_now):
 			continue
-		var ok: bool = GameCommands.request_start_generator(player, dev) if dev is FacilityGenerator else GameCommands.request_use_device(player, dev)
+		var ok: bool = GameCommands.sites.request_start_generator(player, dev) if dev is FacilityGenerator else GameCommands.sites.request_use_device(player, dev)
 		_say("%s %s" % [where_now, ok])
 		if not ok:
 			await _ticks(30)
@@ -301,7 +393,51 @@ func _power() -> void:
 			_say("버티기 끝 %s" % sys.power(f["id"]))
 
 
+## 거대 굴착기: 기관실에 연료 15개를 넣고 운전실에서 돌린 뒤, 연료가 떨어질 때까지 버티고 저장통에서 꺼낸다.
+func _dig() -> void:
+	for kind_of: String in ["fueler", "fueler", "lever", "bunker"]:
+		var done := false
+		for k in 6:
+			if _over() or done:
+				break
+			await _revive()
+			var dev: Node3D = null
+			for n: Node in world.find_children("*", "", true, false):
+				if n is FacilityDevice and n.facility == f["id"] and n.kind == kind_of:
+					dev = n
+			if dev == null:
+				await _go(sys.generator_position(f), 20.0, "이동")
+				continue
+			where_now = "장치 " + kind_of
+			if kind_of == "fueler" and player.inventory.count_item("fuel") < 10:  # 싸우는 동안 봇이 가방을 비우므로 그때그때 든다
+				player.inventory.take_from_slot(player.inventory.slots.size() - 1, 999)
+				player.inventory.add_item("fuel", 10)
+			if await _go(dev.global_position + dev.global_basis.z * 1.1, 1.0, "이동") or await _reach(dev.global_position, 1.9, where_now):
+				done = GameCommands.sites.request_use_device(player, dev)
+				_say("%s %s 연료 %d" % [where_now, done, player.inventory.count_item("fuel")])
+		if kind_of == "lever" and done:
+			where_now = "굴착"
+			var most := 0
+			while DigWork.running(sys, f) and not player.stats.dead:
+				most = maxi(most, sp.active_count())
+				await _care()
+				var foe := _threat(26.0)
+				if foe != null:
+					await _fight(foe)
+				else:
+					await _ticks(10)
+			_say("굴착 끝: 저장통 %s 남은 연료 %.1f 물결 %d 좀비 최대 %d" % [DigWork.bin(sys, f), DigWork.fuel(sys, f), sys.state_of(f["id"])["wave"], most])
+
+
 # --- 걷기(층을 가린다) ---
+
+func _path_to(to: Vector3) -> PackedVector3Array:
+	return NavigationServer3D.map_get_path(player.get_world_3d().navigation_map, player.global_position, to, true)
+
+
+func _cover() -> CoverMap:
+	return sci.cover
+
 
 func _go(to: Vector3, reach: float, what: String) -> bool:
 	var stuck := 0.0
@@ -331,7 +467,7 @@ func _go(to: Vector3, reach: float, what: String) -> bool:
 		if _path_goal.distance_to(to) > 0.5 or _repath <= 0.0:
 			_repath = 3.0
 			_path_goal = to
-			_path = NavigationServer3D.map_get_path(player.get_world_3d().navigation_map, player.global_position, to, true)
+			_path = _path_to(to)
 			_path_i = 1
 			if not _path.is_empty() and _path[_path.size() - 1].distance_to(to) < 2.5:
 				_good = player.global_position
@@ -410,7 +546,7 @@ func _threat(r: float) -> Creature:
 func _gun_for(d: float) -> String:
 	var order: Array = ["rifle", "smg", "pistol", "shotgun"] if d > 11.0 else ["shotgun", "smg", "pistol", "rifle"]
 	for id: String in order:
-		if player.inventory.count_item(id) > 0 and (player.get_mag(id) > 0 or player.inventory.count_item(str(ItemDB.get_gun(id)["ammo"])) > 0):
+		if player.inventory.count_item(id) > 0 and (player.arms.get_mag(id) > 0 or player.inventory.count_item(str(ItemDB.get_gun(id)["ammo"])) > 0):
 			if id == "shotgun" and d > 16.0:
 				continue
 			return id
@@ -441,6 +577,11 @@ func _care() -> void:
 	var s := player.stats
 	if s.dead:
 		return
+	if mates > 0:
+		await _mind_mates()
+	most_toxin = maxf(most_toxin, s.toxin)
+	if s.toxin > 40.0:
+		_use(["antitoxin"])
 	if s.bleeding or s.health < 60.0:
 		_heal(70.0)
 	if s.hunger < 40.0:
@@ -452,18 +593,18 @@ func _care() -> void:
 ## 엄폐 자리에 숨는다: 약을 쓰고 재장전하고 숨을 고른 뒤 돌아온다. 숨을 곳이 없으면 false.
 func _hide_from(foe: Creature) -> bool:
 	var eye := foe.global_position + Vector3.UP * 1.5
-	sci.cover.request(player.global_position, 12.0)
+	_cover().request(player.global_position, 12.0)
 	for i in 40:
-		if sci.cover.pending() == 0:
+		if _cover().pending() == 0:
 			break
 		await _ticks(1)
-	var spot := sci.cover.find(player.get_world_3d().direct_space_state, player.global_position, eye, {"radius": 12.0, "keep": [5.0, 45.0]}, rng)
+	var spot := _cover().find(player.get_world_3d().direct_space_state, player.global_position, eye, {"radius": 12.0, "keep": [5.0, 45.0]}, rng)
 	if spot.is_empty():
 		return false
 	var to: Vector3 = spot["pos"]
 	var t := 0.0
 	while t < 4.0 and not player.stats.dead and Vector2(to.x - player.global_position.x, to.z - player.global_position.z).length() > 0.45:
-		var path := NavigationServer3D.map_get_path(player.get_world_3d().navigation_map, player.global_position, to, true)
+		var path := _path_to(to)
 		_look((path[1] if path.size() > 1 else to) + Vector3.UP * 1.5, 0.0)
 		player.move_input = Vector2(0, 1)
 		player.sprint_input = true
@@ -475,15 +616,15 @@ func _hide_from(foe: Creature) -> bool:
 	t = 0.0
 	while t < 12.0 and not player.stats.dead:
 		var g := player.equipped_id
-		if ItemDB.is_gun(g) and player.get_mag(g) < int(ItemDB.get_gun(g)["magazine"]) and not player.is_reloading():
-			GameCommands.request_reload(player)
+		if ItemDB.is_gun(g) and player.arms.get_mag(g) < int(ItemDB.get_gun(g)["magazine"]) and not player.arms.is_reloading():
+			GameCommands.combat.request_reload(player)
 		_heal(80.0)
 		var near := super_threat(7.0)
 		if near != null:
 			break
-		if player.stats.health > 75.0 and not player.is_reloading() and t > 1.5:
+		if player.stats.health > 75.0 and not player.arms.is_reloading() and t > 1.5:
 			break
-		if t > 4.0 and not player.is_reloading() and player.inventory.count_item("bandage") + player.inventory.count_item("first_aid_kit") == 0:
+		if t > 4.0 and not player.arms.is_reloading() and player.inventory.count_item("bandage") + player.inventory.count_item("first_aid_kit") == 0:
 			break
 		await _ticks(30, "숨기")
 		t += 0.5
@@ -555,7 +696,7 @@ func _fight(foe: Creature) -> void:
 		if shooter and d > 35.0 and t > 8.0:  # 멀어서 맞히지 못하면 멈춰 있지 않고 갈 길을 간다
 			_ignore[foe.get_instance_id()] = Engine.get_physics_frames() + 480
 			break
-		if cover_style and shooter and d > 5.0 and t > no_cover and (player.stats.health < 50.0 or hp_in - player.stats.health > 28.0 or player.is_reloading() or (gun and player.get_mag(w) == 0)):
+		if cover_style and shooter and d > 5.0 and t > no_cover and (player.stats.health < 50.0 or hp_in - player.stats.health > 28.0 or player.arms.is_reloading() or (gun and player.arms.get_mag(w) == 0)):
 			player.aiming.held = false
 			if await _hide_from(foe):
 				hp_in = player.stats.health
@@ -574,9 +715,9 @@ func _fight(foe: Creature) -> void:
 			_aim_at(foe, steady)
 			steady += 0.1
 			# 총 쏘는 적 앞에서는 다음 발까지 옆으로 움직이고 쏘기 직전에 멈춘다
-			var idle := maxf(player.attack_cooldown_left, player.reload_left)
+			var idle := maxf(player.attack_cooldown_left, player.arms.reload_left)
 			player.move_input = Vector2(0, -1) if d < 4.0 and not shooter else (Vector2(1.0 if fmod(t, 2.4) < 1.2 else -1.0, 0) if shooter and idle > 0.25 else Vector2.ZERO)
-			if player.attack_cooldown_left <= 0.0 and not player.is_reloading():
+			if player.attack_cooldown_left <= 0.0 and not player.arms.is_reloading():
 				await _ticks(5, "싸움")
 				if is_instance_valid(foe) and not foe.is_dead():
 					_aim_at(foe, steady)
@@ -585,7 +726,7 @@ func _fight(foe: Creature) -> void:
 					used[ammo] = int(used.get(ammo, 0)) + 1
 		else:
 			_look(foe.global_position + Vector3.UP * 1.0, 0.0)
-			var stat := player.get_weapon_stats()
+			var stat := player.arms.get_weapon_stats()
 			if player.stats.stamina < float(stat["stamina"]):
 				player.move_input = Vector2(0, -1)
 			elif d < float(stat["range"]) + 0.2:
@@ -608,7 +749,7 @@ func _fight(foe: Creature) -> void:
 		var got := false
 		for n in get_tree().get_first_node_in_group("dynamic_pickups_root").get_children():
 			if n is Pickup and (n as Pickup).can_interact() and n.global_position.distance_to(player.get_eye_position()) < 3.4:
-				GameCommands.request_pickup(player, n)
+				GameCommands.gather.request_pickup(player, n)
 				got = true
 		if not got:
 			break

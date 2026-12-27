@@ -19,6 +19,7 @@ func setup(spec: Dictionary) -> void:
 func _ready() -> void:
 	name = "Generator"
 	add_to_group("no_build")
+	add_to_group(NetAsks.SITE_PARTS)
 	collision_layer = 1 | 2
 	collision_mask = 0
 	var cs := CollisionShape3D.new()
@@ -89,7 +90,7 @@ const REPAIR_ITEM := "repair_kit"
 
 
 func interact(player: Node) -> void:
-	GameCommands.request_start_generator(player, self)
+	GameCommands.sites.request_start_generator(player, self)
 
 
 func closest_point(p: Vector3) -> Vector3:

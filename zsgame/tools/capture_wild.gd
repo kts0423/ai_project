@@ -126,7 +126,7 @@ func _live(sec: float) -> void:
 func _ride(sec: float) -> void:
 	var h := sys.spawn("horse", sys.ground_at(player.global_position + Vector3(2, 0, 0)) + Vector3.UP * 0.1, 0, 7)
 	h.ride.saddled = true
-	h.refresh_model()
+	h.figure.refresh_model()
 	for i in 10:
 		await get_tree().physics_frame
 	print("mounted ", h.ride.mount(player))
@@ -152,7 +152,7 @@ func _ride(sec: float) -> void:
 		last = h.global_position
 		if last.y < cm.gen.height(last.x, last.z) - 0.6:
 			under += 1
-		if player.mount == null:
+		if player.seat.mount == null:
 			print("fell off at ", i / 60.0)
 			break
 	print("ride %.0fm in %.0fs blocked=%.1fs under=%d slow_frames=%d health=%.0f fed=%.0f stamina=%.0f at %s" % [went, sec, blocked / 60.0, under, slow, h.health, h.ride.fed, h.ride.stamina, last.round()])
@@ -169,7 +169,7 @@ func _shot(n: String) -> void:
 		(world.get_node("HUD") as CanvasLayer).visible = true
 		var h := sys.spawn("horse", sys.ground_at(here) + Vector3.UP * 0.1, 0, 7, "horse_a")
 		h.ride.saddled = true
-		h.refresh_model()
+		h.figure.refresh_model()
 		h.rotation.y = 0.0
 		h.ride.mount(player)
 		player.move_input = Vector2(0, 1)
@@ -185,7 +185,7 @@ func _shot(n: String) -> void:
 		a._rest_left = 1000.0
 		a._eating = e[0] in ["horse", "chicken"] and int(e[2] * 10.0) % 2 == 0
 		if n == "wolf" and e[2] < 6.0:
-			a._start_oneshot("call")
+			a.figure.start_oneshot("call")
 	for i in 40:
 		await get_tree().physics_frame
 	sys._update_detail(player.global_position)
@@ -195,7 +195,7 @@ func _shot(n: String) -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("%s/wild_%s.png" % [out, n])
 	print("shot ", n)
-	if player.mount != null:
-		player.mount.ride.dismount()
+	if player.seat.mount != null:
+		player.seat.mount.ride.dismount()
 	player.move_input = Vector2.ZERO
 	player.sprint_input = false

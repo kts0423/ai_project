@@ -62,10 +62,10 @@ func get_interaction_prompt() -> String:
 
 
 func interact(player: Node) -> void:
-	GameCommands.request_talk(player, self)
+	GameCommands.people.request_talk(player, self)
 
 
-func on_talk() -> void:
+func on_talk(_who: Player = null) -> void:
 	counter.restock_if_new_day()
 
 
@@ -76,7 +76,7 @@ func stock_left(i: int) -> int:
 func trade(inv: Inventory, i: int) -> String:
 	var why := counter.trade(inv, i)
 	if why == "":
-		Sfx.play("vend_drop", global_position + Vector3.UP * 0.5)
+		Net.world.sound("vend_drop", global_position + Vector3.UP * 0.5)
 	return why
 
 
@@ -85,10 +85,10 @@ func panel_info(inv: Inventory) -> Dictionary:
 	return {"title": display_name(), "note": "", "actions": counter.rows(inv)}
 
 
-func on_attacked_by_player() -> void:
+func on_attacked_by(who: Player) -> void:
 	var z := SafeZone.find(get_tree())
 	if outpost and z != null:
-		z.offend()
+		z.offend(who)
 
 
 # ---------------------------------------------------------------- 모습

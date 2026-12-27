@@ -3,6 +3,7 @@
 ## - 비상 발전기(군사시설): 수리 도구로 고쳐 시동을 걸면 정해진 시간 동안 사이렌이 울리며 좀비가 몰려온다. 버티면 무기고 셔터가 열린다(계속 열려 있음).
 ## - 발전소: 준비(연료·밸브)를 마치고 시동을 걸어 버티면 며칠 동안 돈다(run_days). 도는 동안 섬의 가로등이 모두 켜지고 전력 인입함이 전기를 낸다.
 ## - 산업단지: 원료를 넣고 송풍 밸브를 열어 고로를 돌리면 철판이 쏟아진다(yield). 대도시: 은행 금고에 드릴을 달아 버티면 문이 열린다.
+## - 노천 광산: 거대 굴착기는 정해진 시간 없이 연료가 있는 동안 돈다(DigWork).
 ## - 연구시설: 카드로 문을 열고(준비 "keep" = 다시 멈춰도 남음) 비상 전원을 켠 뒤, 시료를 넣고 배양을 버티면 백신이 나온다(yield).
 class_name FacilitySystem
 extends Node
@@ -110,25 +111,33 @@ func power(id: String) -> String:
 
 
 func _physics_process(delta: float) -> void:
-	var player := get_tree().get_first_node_in_group("player") as Player
 	var gen := _gen()
-	if player == null or gen == null:
+	var spots := Players.spots()
+	if spots.is_empty() or gen == null:
 		return
-	for f: Dictionary in gen.facilities():
+	if Net.is_guest():
+		_count_down(delta)
+		return
+	for f: Dictionary in gen.atlas.facilities():
 		if power(f["id"]) == POWER_STARTING:
-			_run_startup(f, player, delta)
+			if DigWork.is_dig(f):
+				DigWork.run(self, f, Players.nearest(generator_position(f)), delta)
+			else:
+				_run_startup(f, Players.nearest(generator_position(f)), delta)
 	_left -= delta
 	if _left > 0.0:
 		return
 	_left = TICK
-	for f: Dictionary in gen.facilities():
+	for f: Dictionary in gen.atlas.facilities():
 		_check_run_out(f)
-		_keep_garrison(f, player)
-	for s: Dictionary in gen.metro_stations():
-		_keep_garrison(s, player, STATION_RANGE)
-	for p: Dictionary in gen.places():
-		_keep_garrison(p, player, PLACE_RANGE)
-	_keep_tunnel(gen, player)
+		_keep_garrison(f, spots)
+	for s: Dictionary in gen.atlas.metro_stations():
+		_keep_garrison(s, spots, STATION_RANGE)
+	for p: Dictionary in gen.atlas.places():
+		_keep_garrison(p, spots, PLACE_RANGE)
+	for x: Dictionary in ExtraSites.all(get_tree()):
+		_keep_garrison(x, spots)
+	_keep_tunnel(gen, spots)
 
 
 func _gen() -> TerrainGen:
@@ -142,16 +151,28 @@ func _spawner() -> ZombieSpawner:
 
 # ---------------------------------------------------------------- 주둔 좀비
 
-func _keep_garrison(f: Dictionary, player: Player, reach := SPAWN_RANGE) -> void:
-	var here := Vector2(player.global_position.x, player.global_position.z)
-	if here.distance_to(f["center"]) > reach + (f["lhalf"] as Vector2).length():
+## spots = 사람들이 선 자리. 누구 하나라도 가까우면 세운다.
+func _keep_garrison(f: Dictionary, spots: PackedVector3Array, reach := SPAWN_RANGE) -> void:
+	if Players.flat_gap(spots, f["center"]) > reach + (f["lhalf"] as Vector2).length():
 		_note_losses(f["id"])
 		return
 	var list: Array = []
 	for r: Array in f.get("residents", f["def"].get("residents", [])):
 		var at := FacilityGen.to_world(f, Vector2(r[1], r[2]))
 		list.append([r[0], Vector3(at.x, float(f["pad_h"]) + (float(r[3]) if r.size() > 3 else 0.0), at.y)])  # 넷째 값 = 지하 높이
-	_keep_posts(f["id"], list, here, dark_line(f))
+	_keep_posts(f["id"], list + _more_posts(list, f), spots, dark_line(f))
+
+
+## 여럿이 함께 오면 자리마다 고르게 몇 마리를 더 세운다. 셋째 값 = 곁에 설 원래 자리의 번호. 보스 자리는 늘리지 않는다.
+static func _more_posts(list: Array, f: Dictionary) -> Array:
+	var people := PartyScale.near(Vector3(f["center"].x, float(f["pad_h"]), f["center"].y), SPAWN_RANGE + (f["lhalf"] as Vector2).length())
+	var common := range(list.size()).filter(func(i: int) -> bool: return not bool(ZombieDB.get_type(str(list[i][0])).get("boss", false)))
+	var n := mini(common.size(), roundi(common.size() * (PartyScale.of("garrison", people) - 1.0)))
+	var out: Array = []
+	for j in n:
+		var i: int = common[j * common.size() / n]
+		out.append([list[i][0], (list[i][1] as Vector3) + Vector3(1.3, 0, 0).rotated(Vector3.UP, i * 2.4), i])
+	return out
 
 
 ## 이 높이보다 아래면 낮에도 어둡다(동굴만. 연구시설과 지하철은 전등이 있다).
@@ -159,15 +180,19 @@ static func dark_line(f: Dictionary) -> float:
 	return float(f["pad_h"]) - Underground.BELOW if f.has("cave") else -INF
 
 
-## 터널과 옆방의 좀비: 플레이어가 지하철 안에 있을 때만 세운다.
-func _keep_tunnel(gen: TerrainGen, player: Player) -> void:
-	var m := gen.metro()
+## 터널과 옆방의 좀비: 지하철 안에 사람이 있을 때만 세운다.
+func _keep_tunnel(gen: TerrainGen, spots: PackedVector3Array) -> void:
+	var m := gen.atlas.metro()
 	if m == null:
 		return
-	if m.space_at(player.global_position, 4.0).is_empty() and not MetroMap.sees_tracks(gen, player.global_position):
+	var inside: PackedVector3Array = []
+	for p in spots:
+		if not m.space_at(p, 4.0).is_empty() or MetroMap.sees_tracks(gen, p):
+			inside.append(p)
+	if inside.is_empty():
 		_note_losses(TUNNEL_ID)
 		return
-	_keep_posts(TUNNEL_ID, m.posts, Vector2(player.global_position.x, player.global_position.z))
+	_keep_posts(TUNNEL_ID, m.posts, inside)
 
 
 ## 죽었거나 내려간 좀비의 자리를 정리한다.
@@ -183,8 +208,8 @@ func _note_losses(id: String) -> Dictionary:
 	return posts
 
 
-## list = [[종류, 자리(월드)], …]. 가까운 빈자리에 하나씩 세운다.
-func _keep_posts(id: String, list: Array, here: Vector2, dark := -INF) -> void:
+## list = [[종류, 자리(월드), (더 세우는 자리면) 원래 자리의 번호], …]. 가까운 빈자리에 하나씩 세운다.
+func _keep_posts(id: String, list: Array, spots: PackedVector3Array, dark := -INF) -> void:
 	var sp := _spawner()
 	if sp == null or not sp.enabled:
 		return
@@ -192,13 +217,17 @@ func _keep_posts(id: String, list: Array, here: Vector2, dark := -INF) -> void:
 	var killed: Dictionary = state_of(id)["killed"]
 	for i in list.size():
 		var k := str(i)
+		if list[i].size() > 2:  # 함께 온 사람 수만큼 더 세우는 자리: 원래 자리가 이미 비워졌으면 세우지 않는다
+			k = "%d+" % int(list[i][2])
+			if killed.has(str(list[i][2])):
+				continue
 		if posts.has(k):
 			continue
 		if killed.has(k):
 			if WorldTime.day - int(killed[k]) < RESPAWN_DAYS:
 				continue
 		var p: Vector3 = list[i][1]
-		var d := here.distance_to(Vector2(p.x, p.z))
+		var d := Players.flat_gap(spots, Vector2(p.x, p.z))
 		if d > SPAWN_RANGE or d < SPAWN_MIN:
 			continue
 		var chunk := (get_tree().get_first_node_in_group("chunk_manager") as ChunkManager).chunk_at(p)
@@ -234,7 +263,7 @@ func power_cfg(f: Dictionary) -> Dictionary:
 
 ## 비상 발전기가 이 시설의 장치인가. 대도시 검문소의 발전기처럼 다른 장치(은행 드릴)로 도는 곳에서는 장식일 뿐이다.
 func runs_on_generator(id: String) -> bool:
-	var f := _facility(id)
+	var f := facility(id)
 	return not f.is_empty() and str(power_cfg(f).get("at", "generator")) == "generator" and (power_cfg(f).get("steps", []) as Array).is_empty()
 
 
@@ -243,8 +272,8 @@ func start_generator(id: String) -> bool:
 	var st := state_of(id)
 	if st["power"] != POWER_OFF:
 		return false
-	var f := _facility(id)
-	if f.is_empty():
+	var f := facility(id)
+	if f.is_empty() or DigWork.is_dig(f):
 		return false
 	st["power"] = POWER_STARTING
 	st["repaired"] = true
@@ -252,13 +281,13 @@ func start_generator(id: String) -> bool:
 	_siren_left = 0.0
 	_told = -1
 	EventBus.facility_power_changed.emit(id, POWER_STARTING)
-	EventBus.notification.emit(L.t(str(power_cfg(f)["texts"]["start"])) % int(st["left"]))
+	Players.tell_all(func(_p: Player) -> String: return L.t(str(power_cfg(f)["texts"]["start"])) % int(st["left"]))
 	return true
 
 
 ## 아직 안 한 준비 [{id, name, needs}].
 func missing_steps(id: String) -> Array:
-	var f := _facility(id)
+	var f := facility(id)
 	if f.is_empty():
 		return []
 	return (power_cfg(f).get("steps", []) as Array).filter(func(s: Dictionary) -> bool: return not has_step(id, s["id"]))
@@ -269,7 +298,7 @@ func has_step(id: String, step: String) -> bool:
 
 
 func _step_def(id: String, step: String) -> Dictionary:
-	var f := _facility(id)
+	var f := facility(id)
 	if not f.is_empty():
 		for s: Dictionary in power_cfg(f).get("steps", []):
 			if s["id"] == step:
@@ -288,7 +317,7 @@ func step_name(id: String, step: String) -> String:
 
 ## 조작대에 뜨는 글.
 func lever_text(id: String) -> String:
-	var f := _facility(id)
+	var f := facility(id)
 	return str(power_cfg(f)["texts"].get("lever", "")) if not f.is_empty() else ""
 
 
@@ -299,13 +328,13 @@ func yield_left(id: String) -> int:
 
 ## 결과물 아이템. 없는 시설이면 "".
 func yield_item(id: String) -> String:
-	var f := _facility(id)
+	var f := facility(id)
 	return str(power_cfg(f).get("yield", {}).get("item", "")) if not f.is_empty() else ""
 
 
 ## 결과물 통에 뜨는 글(%d = 남은 수).
 func yield_text(id: String) -> String:
-	var f := _facility(id)
+	var f := facility(id)
 	return str(power_cfg(f).get("yield", {}).get("text", "[E] 백신 꺼내기 (%d개)")) if not f.is_empty() else ""
 
 
@@ -324,7 +353,7 @@ func do_step(id: String, step: String) -> void:
 	EventBus.facility_power_changed.emit(id, power(id))
 	var done := str(_step_def(id, step).get("done", ""))
 	if not done.is_empty():
-		EventBus.notification.emit(L.t(done))
+		Players.tell_all(func(_p: Player) -> String: return L.t(done))
 
 
 ## 지금(일 단위, 시각 포함).
@@ -338,11 +367,9 @@ func _check_run_out(f: Dictionary) -> void:
 	if st["power"] != POWER_ON or not power_cfg(f).has("run_days") or now_days() < float(st["until"]):
 		return
 	st["power"] = POWER_OFF
-	for s: Dictionary in power_cfg(f).get("steps", []):
-		if not bool(s.get("keep", false)):
-			(st["steps"] as Dictionary).erase(s["id"])
+	_drop_steps(f)
 	EventBus.facility_power_changed.emit(f["id"], POWER_OFF)
-	EventBus.notification.emit(L.t(str(power_cfg(f)["texts"]["end"])))
+	Players.tell_all(func(_p: Player) -> String: return L.t(str(power_cfg(f)["texts"]["end"])))
 
 
 ## 섬 전력망에 전기가 들어오는지(발전소가 도는지).
@@ -354,16 +381,16 @@ func grid_on() -> bool:
 func grid_days_left() -> float:
 	var gen := _gen()
 	if gen != null:
-		for f: Dictionary in gen.facilities():
+		for f: Dictionary in gen.atlas.facilities():
 			if bool(power_cfg(f).get("grid", false)) and power(f["id"]) == POWER_ON:
 				return maxf(float(state_of(f["id"])["until"]) - now_days(), 0.0)
 	return 0.0
 
 
-func _facility(id: String) -> Dictionary:
+func facility(id: String) -> Dictionary:
 	var gen := _gen()
 	if gen != null:
-		for f: Dictionary in gen.facilities():
+		for f: Dictionary in gen.atlas.facilities():
 			if f["id"] == id:
 				return f
 	return {}
@@ -389,7 +416,7 @@ func _run_startup(f: Dictionary, player: Player, delta: float) -> void:
 	if player.stats.dead or player.global_position.distance_to(at) > float(pc["leave_distance"]):
 		st["power"] = POWER_OFF
 		EventBus.facility_power_changed.emit(id, POWER_OFF)
-		EventBus.notification.emit(L.t(str(pc["texts"]["stop"])))
+		Players.tell_all(func(_p: Player) -> String: return L.t(str(pc["texts"]["stop"])))
 		return
 	var total := float(pc["seconds"])
 	var before := total - float(st["left"])
@@ -397,16 +424,16 @@ func _run_startup(f: Dictionary, player: Player, delta: float) -> void:
 	var after := total - float(st["left"])
 	for w: Array in pc["waves"]:  # [초, {종류: 수}]
 		if float(w[0]) >= before and float(w[0]) < after:
-			_send_wave(f, at, w[1], player)
+			send_wave(f, at, w[1], player)
 	_siren_left -= delta
 	if _siren_left <= 0.0:
 		_siren_left = 4.0
-		Sfx.play("siren", at + Vector3.UP * 3.0)
+		Net.world.sound("siren", at + Vector3.UP * 3.0)
 		EventBus.noise_emitted.emit(at, float(pc["noise"]))
 	var sec := ceili(float(st["left"]))
 	if sec != _told and sec > 0 and (sec % 15 == 0 or sec == 5):
 		_told = sec
-		EventBus.notification.emit(L.t(str(pc["texts"]["tick"])) % sec)
+		Players.tell_all(func(_p: Player) -> String: return L.t(str(pc["texts"]["tick"])) % sec)
 	if float(st["left"]) <= 0.0:
 		st["power"] = POWER_ON
 		st["left"] = 0.0
@@ -416,16 +443,21 @@ func _run_startup(f: Dictionary, player: Player, delta: float) -> void:
 		if pc.has("run_days"):
 			st["until"] = now_days() + float(pc["run_days"])
 		EventBus.facility_power_changed.emit(id, POWER_ON)
-		EventBus.notification.emit(L.t(str(pc["texts"]["done"])))
+		Players.tell_all(func(_p: Player) -> String: return L.t(str(pc["texts"]["done"])))
 
 
-func _send_wave(f: Dictionary, at: Vector3, types: Dictionary, player: Player) -> void:
+## 시설 상태가 바뀌었다고 장치·조명·소리에 알린다.
+func changed(id: String) -> void:
+	EventBus.facility_power_changed.emit(id, power(id))
+
+
+func send_wave(f: Dictionary, at: Vector3, types: Dictionary, player: Player) -> void:
 	var sp := _spawner()
 	if sp == null:
 		return
 	for t: String in power_cfg(f).get("announce", []):
 		if types.has(t):
-			EventBus.notification.emit(L.t("새로운 위협 — %s: %s") % [ZombieDB.display_name(t), L.t(str(ZombieDB.get_type(t).get("hint", "")))])
+			Players.tell_all(func(_p: Player) -> String: return L.t("새로운 위협 — %s: %s") % [ZombieDB.display_name(t), L.t(str(ZombieDB.get_type(t).get("hint", "")))])
 	var gates := wave_gates(f, player.global_position)
 	var n := 0
 	for t: String in types:
@@ -453,6 +485,37 @@ func wave_gates(f: Dictionary, player_pos: Vector3) -> Array[Vector3]:
 	return far if not far.is_empty() else all.slice(0, 1)
 
 
+# ---------------------------------------------------------------- 다시 채움·사건
+
+## 상자가 다시 찰 때(Restock): 버티기로 열어 둔 문을 도로 잠근다. 며칠씩 도는 장치가 지금 돌고 있으면 그대로 둔다.
+func lock_again(id: String) -> void:
+	var f := facility(id)
+	var st := state_of(id)
+	if f.is_empty() or st["power"] == POWER_STARTING or (st["power"] == POWER_ON and power_cfg(f).has("run_days")):
+		return
+	st["power"] = POWER_OFF
+	st["ran"] = false
+	_drop_steps(f)
+	EventBus.facility_power_changed.emit(id, POWER_OFF)
+
+
+func _drop_steps(f: Dictionary) -> void:
+	for s: Dictionary in power_cfg(f).get("steps", []):
+		if not bool(s.get("keep", false)):
+			(state_of(f["id"])["steps"] as Dictionary).erase(s["id"])
+
+
+func name_of(id: String) -> String:
+	return str(facility(id).get("name", ""))
+
+
+## 사라진 장소(ExtraSites)의 기록을 지운다.
+func forget(id: String) -> void:
+	_note_losses(id)
+	states.erase(id)
+	_posts.erase(id)
+
+
 # ---------------------------------------------------------------- 저장
 
 func get_persist_key() -> String:
@@ -477,24 +540,65 @@ func load_state(d: Dictionary) -> void:
 			var e: Variant = s[id]
 			if typeof(e) != TYPE_DICTIONARY:
 				continue
-			var st := state_of(id)
-			st["power"] = str(e.get("power", POWER_OFF)) if str(e.get("power", "")) in [POWER_OFF, POWER_STARTING, POWER_ON] else POWER_OFF
-			st["left"] = maxf(float(e.get("left", 0.0)), 0.0)
-			st["repaired"] = bool(e.get("repaired", false))
-			st["until"] = float(e.get("until", 0.0))
-			st["yield"] = maxi(int(e.get("yield", 0)), 0)
-			st["ran"] = bool(e.get("ran", st["power"] == POWER_ON))
-			if typeof(e.get("steps")) == TYPE_DICTIONARY:
-				for k: String in e["steps"]:
-					st["steps"][k] = bool(e["steps"][k])
-			if typeof(e.get("killed")) == TYPE_DICTIONARY:
-				for k: String in e["killed"]:
-					st["killed"][k] = int(e["killed"][k])
+			_read(state_of(id), e)
 	_relink.call_deferred()
 	for id: String in states:
 		EventBus.facility_power_changed.emit(id, power(id))
 	if states.is_empty():
 		EventBus.facility_power_changed.emit("", POWER_OFF)
+
+
+func _read(st: Dictionary, e: Dictionary) -> void:
+	st["power"] = str(e.get("power", POWER_OFF)) if str(e.get("power", "")) in [POWER_OFF, POWER_STARTING, POWER_ON] else POWER_OFF
+	st["left"] = maxf(float(e.get("left", 0.0)), 0.0)
+	st["repaired"] = bool(e.get("repaired", false))
+	st["until"] = float(e.get("until", 0.0))
+	st["yield"] = maxi(int(e.get("yield", 0)), 0)
+	st["ran"] = bool(e.get("ran", st["power"] == POWER_ON))
+	DigWork.load_into(st, e)
+	if typeof(e.get("steps")) == TYPE_DICTIONARY:
+		for k: String in e["steps"]:
+			st["steps"][k] = bool(e["steps"][k])
+	if typeof(e.get("killed")) == TYPE_DICTIONARY:
+		for k: String in e["killed"]:
+			st["killed"][k] = int(e["killed"][k])
+
+
+# ---------------------------------------------------------------- 함께 하기(NetSites)
+
+## 손대지 않은 시설은 빼고. 좀비 자리(killed)는 방장만 안다. 굴착기가 도는 동안의 연료와 광석은 흐르는 것(flow)으로.
+func net_parts() -> Dictionary:
+	var out := {}
+	for id: String in states:
+		var d: Dictionary = (states[id] as Dictionary).duplicate(true)
+		d.erase("killed")
+		if d["power"] == POWER_OFF and not d["repaired"] and not d["ran"] and d["steps"].is_empty() and d["yield"] == 0 and float(d.get("fuel", 0.0)) == 0.0 and str(d.get("pick", "")).is_empty():
+			continue
+		if d["power"] == POWER_STARTING and d.has("fuel"):
+			d["flow"] = {"fuel": d["fuel"], "bin": d.get("bin", {}), "dug": d.get("dug", 0.0)}
+			for k: String in ["fuel", "bin", "dug"]:
+				d.erase(k)
+		out[id] = d
+	return out
+
+
+func follow(id: String, d: Variant, _at: float) -> void:
+	states.erase(id)
+	if d is Dictionary:
+		_read(state_of(id), (d as Dictionary).merged(d["flow"]) if d.get("flow") is Dictionary else d)
+	EventBus.facility_power_changed.emit(id, power(id))
+
+
+## 손님의 화면: 남은 시간과 연료를 세기만 한다. 다 되었다는 것은 방장이 알린다.
+func _count_down(delta: float) -> void:
+	for id: String in states:
+		if power(id) != POWER_STARTING:
+			continue
+		var f := facility(id)
+		if DigWork.is_dig(f):
+			DigWork.burn(self, f, minf(delta, maxf(DigWork.seconds_left(self, f) - 0.5, 0.0)))
+		else:
+			states[id]["left"] = maxf(float(states[id]["left"]) - delta, minf(float(states[id]["left"]), 0.1))
 
 
 ## 저장에서 되살아난 주둔 좀비를 다시 제자리와 잇는다(두 번 세우지 않게).
@@ -506,6 +610,6 @@ func _relink() -> void:
 		var parts := z.post.split("#")
 		if parts.size() == 2:
 			(_posts.get_or_add(parts[0], {}) as Dictionary)[parts[1]] = z
-			for f: Dictionary in _gen().caves() if _gen() != null else []:
+			for f: Dictionary in _gen().atlas.caves() if _gen() != null else []:
 				if f["id"] == parts[0]:
 					z.dark_below = dark_line(f)

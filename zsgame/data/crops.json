@@ -1,0 +1,14 @@
+{
+	"_comment": "작물과 농사 규칙. seed를 심어 grow_sec초(낮의 바깥 기준) 자라면 item을 yield개 거둔다. 씨앗이 따로 있는 작물은 심은 씨앗이 흙에 다시 남고, 감자는 거둔 것을 심는다. models: 자람 정도(0~1)에 닿으면 바뀌는 모양. rate: 자라는 빠르기 배율(shade 지붕 아래, cold 눈 덮인 산의 바깥. 식물 전등은 machines.json grow_light.rate). fertilizer: 한 자리에 하나, 거두는 양 배율. sprinkler는 물 하나로 손으로 줄 때의 thrift배만큼 적신다.",
+	"fertilizer": {"item": "fertilizer", "yield": 1.5},
+	"rate": {"shade": 0.25, "cold": 0.4},
+	"thrift": 1.5,
+	"stages": [0.0, 0.3, 0.75],
+	"crops": {
+		"potato": {"seed": "potato", "item": "potato", "yield": 4, "grow_sec": 720.0, "models": ["sprout", "potato_grown", "potato_ripe"], "pile": "potato_tuber"},
+		"carrot": {"seed": "carrot_seeds", "item": "carrot", "yield": 4, "grow_sec": 540.0, "models": ["sprout", "carrot_grown", "carrot_ripe"], "pile": "carrot"},
+		"tomato": {"seed": "tomato_seeds", "item": "tomato", "yield": 6, "grow_sec": 840.0, "models": ["sprout", "tomato_grown", "tomato_ripe"], "pile": "tomato"},
+		"corn": {"seed": "corn_seeds", "item": "corn", "yield": 4, "grow_sec": 960.0, "models": ["sprout", "corn_grown", "corn_ripe"], "pile": "corn"},
+		"cabbage": {"seed": "cabbage_seeds", "item": "cabbage", "yield": 3, "grow_sec": 1080.0, "models": ["sprout", "cabbage_grown", "cabbage_ripe"], "pile": "cabbage"}
+	}
+}

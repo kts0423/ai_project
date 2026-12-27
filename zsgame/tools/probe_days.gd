@@ -70,7 +70,7 @@ func _ready() -> void:
 	world.start_new_game()
 	world.get_node("RaidDirector").enabled = false
 	home = Vector3(HOME.x, cm.gen.height(HOME.x, HOME.z), HOME.z)
-	player.spawn_position = home + Vector3.UP * 0.2
+	player.waking.spawn_position = home + Vector3.UP * 0.2
 	_new_day()
 	EventBus.item_picked_up.connect(func(id: String, n: int) -> void: _add("얻음", id, n))
 	EventBus.zombie_killed.connect(func(t: String, _p: Vector3) -> void: _add("처치", t, 1))
@@ -85,7 +85,7 @@ func _ready() -> void:
 	while WorldTime.day <= days:
 		if player.stats.dead:
 			await _ticks(120)
-			player.respawn_after_death()
+			player.waking.respawn_after_death()
 			_path_goal = Vector3.INF
 			await _ticks(10)
 		if WorldTime.day != _day:
@@ -259,9 +259,9 @@ func _do_step(p: Array) -> void:
 	var ok := false
 	match p[0]:
 		"craft":
-			ok = GameCommands.request_craft(player, p[1])
+			ok = GameCommands.craft.request_craft(player, p[1])
 		"research":
-			ok = GameCommands.request_research(player, p[1])
+			ok = GameCommands.craft.request_research(player, p[1])
 		"smelt":  # 화로가 스스로 하는 일(철광석 2 → 철판 1). 기다리는 동안 다른 일을 하므로 시간은 세지 않는다
 			player.inventory.remove_item("iron_ore", 40)
 			player.inventory.remove_item("wood", 40)
@@ -273,7 +273,7 @@ func _do_step(p: Array) -> void:
 				var a := TAU * k / 8.0
 				var at := home + Vector3(cos(a), 0, sin(a)) * 2.6
 				at.y = cm.gen.height(at.x, at.z)
-				var ev := bs.evaluate(p[1], {"collider": cm.chunk_at(at), "position": at, "normal": Vector3.UP}, player.global_position, 0.0)
+				var ev := bs.placer.evaluate(p[1], {"collider": cm.chunk_at(at), "position": at, "normal": Vector3.UP}, player.global_position, 0.0)
 				if ev["ok"]:
 					for item: String in c:
 						player.inventory.remove_item(item, int(c[item]))
@@ -336,7 +336,7 @@ func _harvest(kind: String) -> bool:
 		if HarvestDB.can_harvest(kind, "stone_pickaxe") and _have("wood") >= 5 and _have("stone") >= 5:  # 닳아 없어진 곡괭이를 다시 만든다
 			_pull("wood", 5)
 			_pull("stone", 5)
-			GameCommands.request_craft(player, "stone_pickaxe")
+			GameCommands.craft.request_craft(player, "stone_pickaxe")
 		return false
 	var best: ResourceNode = null
 	var bd := INF
@@ -361,9 +361,9 @@ func _harvest(kind: String) -> bool:
 		if not is_instance_valid(best) or not best.can_interact() or _threat(9.0) != null or player.stats.dead or _full():
 			break
 		_look(best.to_global(best.weak_pos) if best.weak_active and rng.randf() < 0.6 else best.global_position + Vector3.UP * 0.9, 0.0)
-		var g := GameCommands.request_harvest(player, best)
+		var g := GameCommands.gather.request_harvest(player, best)
 		got += g
-		await _ticks(int(60.0 * float(player.get_weapon_stats()["cooldown"])) + 3, "채집")
+		await _ticks(int(60.0 * float(player.arms.get_weapon_stats()["cooldown"])) + 3, "채집")
 		if g == 0 and player.stats.stamina > 10.0:
 			tries[id] = 9
 			break
@@ -389,7 +389,7 @@ func _loot() -> bool:
 		return true
 	await _ticks(int(SEARCH_SEC * 60), "뒤지기")
 	if is_instance_valid(best):
-		GameCommands.request_loot(player, best)
+		GameCommands.gather.request_loot(player, best)
 		tries[best.node_id] = 9
 		_add("횟수", "상자", 1)
 	return true
@@ -400,7 +400,7 @@ func _loot() -> bool:
 func _use(ids: Array) -> bool:
 	for id: String in ids:
 		var i := player.inventory.first_slot_of(id)
-		if i >= 0 and GameCommands.request_use_slot(player, i) == "used":
+		if i >= 0 and GameCommands.items.request_use_slot(player, i) == "used":
 			_add("씀", id, 1)
 			return true
 	return false
@@ -411,7 +411,7 @@ func _care() -> void:
 	if s.dead:
 		return
 	if player.inventory.count_item("bandage") < 3 and _have("cloth") >= 2 and (s.bleeding or player.inventory.count_item("cloth") >= 2):
-		if player.inventory.count_item("cloth") >= 2 and GameCommands.request_craft(player, "bandage"):
+		if player.inventory.count_item("cloth") >= 2 and GameCommands.craft.request_craft(player, "bandage"):
 			_add("횟수", "붕대 제작", 1)
 	if s.bleeding and not _use(["bandage", "first_aid_kit"]):
 		_add("횟수", "붕대 없이 출혈", 1)
@@ -433,7 +433,7 @@ func _care() -> void:
 			await _river()
 	for slot: String in ["body"]:
 		if player.inventory.count_item("padded_jacket") > 0 and player.gear.is_empty():
-			GameCommands.request_wear(player, player.inventory.first_slot_of("padded_jacket"))
+			GameCommands.items.request_wear(player, player.inventory.first_slot_of("padded_jacket"))
 
 
 func _any_in_stash(ids: Array) -> bool:
@@ -453,7 +453,7 @@ func _river() -> void:
 					_add("횟수", "강물 %dm" % r, 1)
 					for i in 8:
 						if player.stats.thirst < 85.0:
-							GameCommands.request_drink_river(player)
+							GameCommands.gather.request_drink_river(player)
 						await _ticks(40, "물 찾기")
 				return
 
@@ -469,7 +469,7 @@ func _sleep() -> void:
 	var bed := _bed()
 	if not await _go(bed.global_position, 2.4, "이동"):
 		return
-	var r := GameCommands.request_sleep(player, bed)
+	var r := GameCommands.rest.request_sleep(player, bed)
 	if r["slept"]:
 		_add("횟수", "잠 시간", r["hours"])
 	else:
@@ -559,13 +559,13 @@ func _threat(r: float) -> Creature:
 
 func _equip(id: String) -> void:
 	if player.equipped_id != id and id != "":
-		GameCommands.request_equip(player, id)
+		GameCommands.items.request_equip(player, id)
 
 
 func _weapon() -> String:
 	for id: String in GUNS:
 		var g := ItemDB.get_gun(id)
-		if player.inventory.count_item(id) > 0 and (player.get_mag(id) > 0 or player.inventory.count_item(str(g["ammo"])) > 0):
+		if player.inventory.count_item(id) > 0 and (player.arms.get_mag(id) > 0 or player.inventory.count_item(str(g["ammo"])) > 0):
 			return id
 	for id: String in MELEE:
 		if player.inventory.count_item(id) > 0:
@@ -584,7 +584,7 @@ func _fight(foe: Creature) -> void:
 		var w := _weapon()
 		if w == "":
 			if player.equipped_id != "":
-				GameCommands.request_equip(player, player.equipped_id)
+				GameCommands.items.request_equip(player, player.equipped_id)
 		else:
 			_equip(w)
 		var other := _threat(3.0)
@@ -597,17 +597,17 @@ func _fight(foe: Creature) -> void:
 		var gun := ItemDB.is_gun(w)
 		_look(foe.global_position + Vector3.UP * (1.1 if foe is Zombie else 0.6), aim_deg if gun else 0.0)
 		player.move_input = Vector2.ZERO
-		var tired: bool = not gun and player.stats.stamina < float(player.get_weapon_stats()["stamina"])
+		var tired: bool = not gun and player.stats.stamina < float(player.arms.get_weapon_stats()["stamina"])
 		if gun:
 			if d < 3.5:
 				player.move_input = Vector2(0, -1)
-			var had := player.get_mag(w)
+			var had := player.arms.get_mag(w)
 			if d < 18.0:
 				player.try_attack()
-			if player.get_mag(w) < had:
+			if player.arms.get_mag(w) < had:
 				_add("씀", str(ItemDB.get_gun(w)["ammo"]), 1)
 		else:
-			var reach := float(player.get_weapon_stats()["range"])
+			var reach := float(player.arms.get_weapon_stats()["range"])
 			if tired:
 				player.move_input = Vector2(0, -1)
 			elif d < reach + 0.2:
@@ -626,5 +626,5 @@ func _fight(foe: Creature) -> void:
 	if root != null and not player.stats.dead:
 		for n in root.get_children():
 			if n is Pickup and (n as Pickup).can_interact() and n.global_position.distance_to(player.get_eye_position()) < 3.4:
-				GameCommands.request_pickup(player, n)
+				GameCommands.gather.request_pickup(player, n)
 				await _ticks(12, "줍기")

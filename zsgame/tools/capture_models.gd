@@ -55,7 +55,6 @@ func _ready() -> void:
 	var spacing := 2.6 * model_scale
 	for i in files.size():
 		var inst: Node3D = (load(dir + files[i]) as PackedScene).instantiate()
-		for mi: MeshInstance3D in inst.find_children("*", "MeshInstance3D", true, false):
 		inst.scale = Vector3.ONE * model_scale
 		inst.rotation_degrees.y = model_yaw
 		var row := i / cols

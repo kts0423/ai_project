@@ -6,11 +6,14 @@ signal started(island_seed: int)
 signal closed
 
 const MAX_SEED := 99999999
+const RULES: Array[String] = ["지니고 일어남", "쓰러진 자리에 떨어뜨림 (되찾을 수 있음)"]
 const PREVIEW_PX := 480.0
 ## 숫자를 치는 동안에는 이만큼(초) 쉬었을 때만 미리보기를 다시 그린다(섬 계산이 0.5초 안팎이라 작업 스레드에서 함)
 const TYPE_DELAY := 0.45
 
 var seed_edit := LineEdit.new()
+## 쓰러졌을 때 물건: 0 = 지니고 일어남, 1 = 쓰러진 자리에 떨어뜨림
+var death_rule := OptionButton.new()
 var view := MapView.new()
 var _cfg: Dictionary = DataFiles.load_dict("res://data/world.json")["terrain"]
 var _seed := 0
@@ -49,6 +52,15 @@ func _init() -> void:
 	seed_edit.text_submitted.connect(func(_t: String) -> void: _on_start())
 	row.add_child(seed_edit)
 	row.add_child(_button("무작위", _on_random, 110))
+	var rule := Label.new()
+	L.set_text(rule, "쓰러졌을 때 가방의 물건")
+	box.add_child(rule)
+	death_rule.custom_minimum_size.y = 36
+	death_rule.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	for i in RULES.size():
+		death_rule.add_item("", i)
+	death_rule.item_selected.connect(func(_i: int) -> void: Sfx.play_ui("ui_click"))
+	box.add_child(death_rule)
 	var row2 := HBoxContainer.new()
 	row2.add_theme_constant_override("separation", 12)
 	box.add_child(row2)
@@ -72,8 +84,14 @@ func _button(msgid: String, cb: Callable, width: float) -> Button:
 
 func open() -> void:
 	visible = true
+	for i in RULES.size():  # 언어를 바꿨을 수 있다
+		death_rule.set_item_text(i, L.t(RULES[i]))
 	_preview()
 	_start_button.grab_focus()
+
+
+func drop_on_death() -> bool:
+	return death_rule.selected == 1
 
 
 func get_seed() -> int:

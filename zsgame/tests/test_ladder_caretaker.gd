@@ -25,7 +25,7 @@ func before_each() -> void:
 
 ## 토대 하나, 벽 셋, 위에 바닥 틀. 틀을 돌려준다.
 func _room() -> StructurePiece:
-	var ev := bs.evaluate("foundation", {"collider": ground, "position": Vector3.ZERO, "normal": Vector3.UP}, Vector3(0, 0.3, 4), 0.0)
+	var ev := bs.placer.evaluate("foundation", {"collider": ground, "position": Vector3.ZERO, "normal": Vector3.UP}, Vector3(0, 0.3, 4), 0.0)
 	assert_true(ev["ok"], str(ev["reason"]))
 	var f := bs.place("foundation", ev["xform"], ev["depth"], "wood")
 	for i in 3:
@@ -61,17 +61,17 @@ func test_snaps_into_floor_frame_only() -> void:
 	var frame := _room()
 	await physics_frames(2)
 	var eye := Vector3(0, 1.6, 1.0)
-	var ev := bs.evaluate("ladder_hatch", _aim_up(frame.global_position, eye), eye, 0.0)
+	var ev := bs.placer.evaluate("ladder_hatch", _aim_up(frame.global_position, eye), eye, 0.0)
 	assert_true(ev["ok"], str(ev["reason"]))
 	assert_true((ev["xform"] as Transform3D).origin.distance_to(frame.global_position) < 0.01)
 	assert_gt((-(ev["xform"] as Transform3D).basis.z).dot(Vector3.FORWARD), 0.99, "사다리가 보는 쪽에")
-	var turned := bs.evaluate("ladder_hatch", _aim_up(frame.global_position, eye), eye, 0.0, 1)
+	var turned := bs.placer.evaluate("ladder_hatch", _aim_up(frame.global_position, eye), eye, 0.0, 1)
 	assert_true(turned["ok"] and absf((turned["xform"] as Transform3D).basis.z.x) > 0.99, "R로 90도")
 	var h := bs.place("ladder_hatch", ev["xform"], 1.0, "wood")
 	assert_true(h.supporters.has(frame.piece_id))
 	assert_gt(h.stability, 0.1)
 	await physics_frames(2)
-	assert_false(bs.evaluate("ladder_hatch", _aim_up(frame.global_position, eye), eye, 0.0)["ok"], "한 틀에 하나")
+	assert_false(bs.placer.evaluate("ladder_hatch", _aim_up(frame.global_position, eye), eye, 0.0)["ok"], "한 틀에 하나")
 	assert_true(bs.rotate_piece(h), "놓은 뒤에도 돌릴 수 있음")
 	assert_true(bs.pieces.has(h.piece_id))
 	var id := h.piece_id
@@ -113,7 +113,7 @@ func test_climb_up_and_down() -> void:
 	await physics_frames(30)
 	assert_true(player.ladder.on, "떨어지지 않고 사다리를 잡음")
 	assert_true(h.is_hole_blocked())
-	assert_false(GameCommands.request_toggle_door(player, h), "사람이 있으면 닫히지 않음")
+	assert_false(GameCommands.build.request_toggle_door(player, h), "사람이 있으면 닫히지 않음")
 	var fastest := 0.0
 	for i in 80:
 		await physics_frames(1)
@@ -124,7 +124,7 @@ func test_climb_up_and_down() -> void:
 	assert_true(player.is_on_floor())
 	assert_almost(player.global_position.y, top - 3.0, 0.1, "아래층 바닥")
 	assert_almost(player.stats.health, player.stats.max_of("health"), 0.01, "다치지 않음")
-	assert_true(GameCommands.request_toggle_door(player, h), "비면 닫힘")
+	assert_true(GameCommands.build.request_toggle_door(player, h), "비면 닫힘")
 	assert_false(h.is_open)
 
 
@@ -193,7 +193,7 @@ func test_zombie_cannot_climb() -> void:
 # --- 기지 관리함 ---
 
 func _cabinet(pos := Vector3(5, 0, 0)) -> StructurePiece:
-	var ev := bs.evaluate("caretaker", {"collider": ground, "position": pos, "normal": Vector3.UP}, pos + Vector3(0, 0.3, 4), 0.0)
+	var ev := bs.placer.evaluate("caretaker", {"collider": ground, "position": pos, "normal": Vector3.UP}, pos + Vector3(0, 0.3, 4), 0.0)
 	return bs.place("caretaker", ev["xform"], ev["depth"], "", 0, ev["grounded"])
 
 
@@ -260,7 +260,7 @@ func test_cabinet_panel_and_save() -> void:
 	fs.advance(1.0)
 	player.inventory.add_item("wood", 10)
 	player.inventory.add_item("pistol", 1)
-	var info := fs.panel_info(cab.piece_id, player.inventory)
+	var info := fs.panel.panel_info(cab.piece_id, player.inventory)
 	var text := "\n".join(info["lines"])
 	assert_true(text.contains("고칠 곳: 1") and text.contains("더 필요한 재료: 나무"), text)
 	var labels := "\n".join((info["actions"] as Array).map(func(a: Dictionary) -> String: return a["label"]))

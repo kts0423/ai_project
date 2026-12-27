@@ -10,6 +10,10 @@ const DATA_PATH := "res://data/facilities.json"
 const STEP := 20.0
 
 
+## "마른 땅" 시설이 서는 가장 약한 마름
+const DRY_MIN := 0.4
+
+
 ## 이 월드의 시설 전부. 종류마다 한 곳(자리가 없으면 조건을 늦춰 다시 찾는다).
 static func compute_all(g: TerrainGen, defs: Dictionary) -> Array:
 	var out: Array = []
@@ -17,24 +21,28 @@ static func compute_all(g: TerrainGen, defs: Dictionary) -> Array:
 		if kind.begins_with("_") or g.world_version < int(defs[kind]["since_world"]):
 			continue
 		var def: Dictionary = defs[kind]
-		for relax: float in [1.0, 1.5, 2.5]:
-			var spot := _find_spot(g, def, out, relax)
+		var spot := {}
+		for zoned: bool in ([true, false] if def["place"].has("zone") else [false]):  # 바라는 지역에 자리가 없으면 어디든
+			for relax: float in [1.0, 1.5, 2.5]:
+				spot = _find_spot(g, def, out, relax, zoned)
+				if not spot.is_empty():
+					break
 			if not spot.is_empty():
 				out.append(_facility(g, kind, def, spot))
 				break
 	return out
 
 
-static func _find_spot(g: TerrainGen, def: Dictionary, others: Array, relax: float) -> Dictionary:
+static func _find_spot(g: TerrainGen, def: Dictionary, others: Array, relax: float, zoned := false) -> Dictionary:
 	var rn := g.roads as IslandRoads
 	var pc: Dictionary = def["place"]
 	var lhalf := Vector2(float(def["half"][0]), float(def["half"][1]))
 	var m := float(def["margin"])
-	var max_cut := float(pc["max_cut"]) * relax
+	var max_cut := float(pc["max_cut"]) * (minf(relax, 1.6) if zoned else relax)
 	var max_grade := float(pc["max_grade"]) * relax
 	var near := float(pc["start_dist"][0]) / relax
 	var far := float(pc["start_dist"][1]) * relax * float(g.island.cfg["facility"][0])  # 큰 섬에서는 더 멀리까지
-	var apart := maxf(float(pc.get("apart", g.island.cfg["facility"][1])) / relax, 200.0)
+	var apart := maxf(float(pc.get("apart", g.island.cfg["facility"][1])) / relax, float(pc.get("apart_min", 200.0)))
 	var front := road_edge(rn) + float(def["gap"]) + m + lhalf.y
 	var best := {}
 	var best_score := INF
@@ -55,6 +63,8 @@ static func _find_spot(g: TerrainGen, def: Dictionary, others: Array, relax: flo
 					var d := center.length()
 					if d < near or d > far:
 						continue
+					if h < g.island.sea + float(pc.get("min_level", 0.0)) or not _in_zone(g, center, str(pc.get("zone", "")), zoned):
+						continue
 					var spot := {"road": road, "t": t, "center": center, "yaw": atan2(-nrm.x, -nrm.y), "pad_h": h, "side": side}
 					var cut := _ground_range(g, spot, lhalf + Vector2(m, m), h, max_cut)
 					if cut < 0.0:
@@ -65,6 +75,16 @@ static func _find_spot(g: TerrainGen, def: Dictionary, others: Array, relax: flo
 						best = spot
 			t += STEP
 	return best
+
+
+## 바라는 지역(zone)에 드는 자리인가: dry 마른 땅, mild 온화한 땅. 그 지역에 못 놓을 때(zoned 거짓)도 눈 지대는 피한다.
+static func _in_zone(g: TerrainGen, p: Vector2, zone: String, zoned: bool) -> bool:
+	if zone.is_empty():
+		return true
+	var cl := g.climate(p.x, p.y)
+	if not zoned:
+		return cl.x <= 0.5
+	return cl.y >= DRY_MIN if zone == "dry" else maxf(cl.x, cl.y) < 0.2
 
 
 ## 도로 가운데에서 길가 보호 폭 끝까지(m): 이 안의 땅은 시설이 바꾸지 않는다.
@@ -92,9 +112,9 @@ static func _ground_range(g: TerrainGen, spot: Dictionary, half: Vector2, h: flo
 static func _is_clear(g: TerrainGen, spot: Dictionary, half: Vector2, pc: Dictionary, others: Array, apart: float) -> bool:
 	var rn := g.roads
 	var box := bounds(spot, half)
-	if g._river_near(box.grow(6.0)):
+	if g.atlas.river_near(box.grow(6.0)):
 		return false
-	for t: Dictionary in g.all_towns():
+	for t: Dictionary in g.atlas.all_towns():
 		if (t["bbox"] as Rect2).grow(float(pc["town_gap"])).intersects(box):
 			return false
 	for o: Dictionary in others:
@@ -164,6 +184,14 @@ static func _facility(g: TerrainGen, kind: String, def: Dictionary, spot: Dictio
 		_pad(f, f["id"] + "_pad", Vector2.ZERO, lhalf, m, float(def["falloff"])),
 		_pad(f, f["id"] + "_way", Vector2(0, (z0 + z1) * 0.5), Vector2(float(def["driveway"]), (z1 - z0) * 0.5), 0.8, 6.0),
 	]
+	var n := 0
+	for p: Dictionary in def.get("pits", []):  # 파낸 구덩이(뒤의 것이 앞의 것 안에 더 깊이)
+		n += 1
+		var r: Array = p["rect"]
+		var pit := _pad(f, "%s_pit%d" % [f["id"], n], Vector2(r[0] + r[2], r[1] + r[3]) * 0.5, Vector2(r[2] - r[0], r[3] - r[1]) * 0.5, 0.0, float(p["falloff"]))
+		pit["pad_h"] = float(f["pad_h"]) - float(p["depth"])
+		pit["ground"] = Color.from_string(str(p["ground"]), Color.GRAY)
+		f["sites"].append(pit)
 	if g.world_version >= int(MetroMap.cfg()["since_world"]):  # 정문 앞 지하철역 입구 자리
 		var at := MetroMap.stand_for(g, f)
 		var sh: Array = MetroMap.cfg()["station"]["half"]
@@ -205,8 +233,8 @@ static func _clear_rects(f: Dictionary) -> Array[Rect2]:
 const SIZES := {
 	"gas_shop": Vector2(5.9, 3.9), "gas_canopy": Vector2(9.8, 4.8), "farm_barn": Vector2(9.4, 4.7), "farm_field": Vector2(7.2, 6.2), "fire_tower": Vector2(4.6, 3.2), "lighthouse": Vector2(3.2, 3.2), "keeper_hut": Vector2(3.4, 3.0),
 	"quarry_works": Vector2(8.4, 4.2), "quarry_face": Vector2(7.6, 3.4), "crash_front": Vector2(8.2, 8.0), "crash_tail": Vector2(6.8, 4.8), "camp_site": Vector2(5.8, 5.0), "shipwreck": Vector2(9.8, 5.6), "relay_hut": Vector2(3.5, 2.9),
-	"boat_house": Vector2(4.3, 3.6), "fish_pier": Vector2(1.6, 10.1), "smuggler_hut": Vector2(3.8, 3.2), "smuggler_cargo": Vector2(3.4, 2.4), "castaway_camp": Vector2(5.4, 5.2), "sea_rig": Vector2(14.3, 11.8),
-	"guardhouse": Vector2(2.0, 1.9), "barracks": Vector2(9.4, 4.5), "armory": Vector2(5.8, 4.3), "command": Vector2(6.8, 5.8),
+	"boat_house": Vector2(4.3, 3.6), "fish_pier": Vector2(1.6, 10.1), "smuggler_hut": Vector2(3.8, 3.2), "smuggler_cargo": Vector2(3.4, 2.4), "castaway_camp": Vector2(5.4, 5.2), "sea_rig": Vector2(14.3, 11.8), "sea_platform": Vector2(22.0, 19.0),
+	"secure_guard": Vector2(3.6, 3.2), "secure_admin": Vector2(3.6, 3.2), "secure_control": Vector2(3.6, 3.2), "guardhouse": Vector2(2.0, 1.9), "barracks": Vector2(9.4, 4.5), "armory": Vector2(5.8, 4.3), "command": Vector2(6.8, 5.8),
 	"motor_pool": Vector2(9.4, 5.8), "med_tent": Vector2(3.8, 3.8), "generator": Vector2(2.8, 2.2), "radio_mast": Vector2(1.3, 1.3), "tower": Vector2(2.2, 2.2),
 	"turbine_hall": Vector2(13.4, 6.9), "boiler_house": Vector2(6.7, 6.7), "chimney": Vector2(3.0, 3.0), "cooling_tower": Vector2(10.4, 10.4), "coal_yard": Vector2(9.0, 12.0),
 	"control_room": Vector2(6.1, 4.6), "substation": Vector2(9.0, 5.8), "fuel_tanks": Vector2(3.6, 6.9), "workshop": Vector2(5.9, 4.1), "pylon": Vector2(2.1, 2.1),
@@ -216,6 +244,9 @@ const SIZES := {
 	"bank": Vector2(10.9, 11.4), "garage": Vector2(15.2, 12.2), "market_hall": Vector2(9.4, 7.9), "construction": Vector2(9.2, 7.7), "tower_crane": Vector2(2.3, 2.3),
 	"foundry": Vector2(14.4, 8.4), "blast_furnace": Vector2(11.6, 8.9), "warehouse": Vector2(13.4, 8.6), "silos": Vector2(14.2, 3.2), "tank_farm": Vector2(18.6, 7.8),
 	"container_yard": Vector2(15.6, 13.2), "rail_yard": Vector2(33.4, 3.6), "plant_office": Vector2(9.4, 6.6), "recycle_shed": Vector2(5.9, 4.4), "recycle_stand": Vector2(3.0, 2.2),
+	"excavator": Vector2(41.2, 42.4), "ore_hopper": Vector2(5.2, 4.2), "crusher": Vector2(17.0, 21.6), "haul_truck": Vector2(5.6, 3.2), "spoil_row": Vector2(9.2, 3.2), "mine_office": Vector2(13.6, 3.8),
+	"reactor_hall": Vector2(15.4, 9.5), "scrubber": Vector2(8.6, 7.2), "leak_sphere": Vector2(11.0, 7.0), "distill": Vector2(6.8, 4.4), "pipe_rack": Vector2(12.2, 1.8), "sludge_pit": Vector2(7.8, 5.2),
+	"decon_post": Vector2(2.6, 3.6), "chem_drums": Vector2(2.0, 2.0), "hazard_sign": Vector2(1.2, 0.4),
 	"tower_a": Vector2(9.4, 11.3), "tower_b": Vector2(7.9, 9.8), "tower_c": Vector2(12.4, 8.3), "fountain": Vector2(7.4, 7.4), "bus_stop": Vector2(2.2, 1.0),
 }
 
@@ -243,7 +274,7 @@ static func chunk_parts(g: TerrainGen, cx: int, cz: int) -> Dictionary:
 	var o := g.chunk_origin(cx, cz)
 	var rect := Rect2(o.x, o.z, g.chunk_size, g.chunk_size)
 	var me := Vector2i(cx, cz)
-	for f: Dictionary in g.built_sites_near(rect) + g.caves().filter(func(c: Dictionary) -> bool: return not (c["reach_rect"] as Rect2).intersects(rect)):
+	for f: Dictionary in g.atlas.built_sites_near(rect) + g.atlas.caves().filter(func(c: Dictionary) -> bool: return not (c["reach_rect"] as Rect2).intersects(rect)):
 		var to_chunk := Transform3D(Basis(), -o) * (f["xform"] as Transform3D)
 		var i := 0
 		for b: Dictionary in f["def"]["buildings"]:
@@ -253,9 +284,11 @@ static func chunk_parts(g: TerrainGen, cx: int, cz: int) -> Dictionary:
 			var size: Vector2 = SIZES[b["type"]]
 			if not mine and not bounds(f, Vector2.ONE * size.length(), at).intersects(rect.grow(NAV_EDGE)):
 				continue
-			var xf := to_chunk * Transform3D(Basis(Vector3.UP, deg_to_rad(float(b["yaw_deg"]))), Vector3(at.x, 0, at.y))
+			var xf := to_chunk * Transform3D(Basis(Vector3.UP, deg_to_rad(float(b["yaw_deg"]))), Vector3(at.x, stand_y(b), at.y))
 			var data := FacilityShapes.build_shared(b["type"], hash([f["seed"], i]), "%s_b%d_" % [f["id"], i], xf)
 			data["far"] = b.get("far", false)
+			if not b.get("devices", true):  # 다른 시설의 건물을 빌려 쓰며 장치는 뺄 때
+				data["nodes"] = data["nodes"].filter(func(n: Dictionary) -> bool: return n["kind"] != "device")
 			if f["def"].get("safe", false):  # 거점 물건은 뒤지지 않는다
 				data["containers"] = []
 			for n: Dictionary in data["nodes"]:
@@ -325,17 +358,22 @@ static func _add_near(to: PackedVector3Array, faces: PackedVector3Array, side: f
 		to.append(c)
 
 
+## 건물이 선 높이(시설 땅 기준). 구덩이 바닥에 선 굴착기처럼 "y"를 적은 것만 0이 아니다.
+static func stand_y(b: Dictionary) -> float:
+	return float(b.get("y", 0.0))
+
+
 ## 멀리서도 보이는 높은 건물("far": true)들 [{chunk, data, xform(월드)}]. 청크가 내려가 있을 때 먼 풍경이 대신 그린다.
 static func landmarks(g: TerrainGen) -> Array:
 	var out := []
-	for f: Dictionary in g.facilities() + g.places():
+	for f: Dictionary in g.atlas.facilities() + g.atlas.places():
 		var i := 0
 		for b: Dictionary in f["def"]["buildings"]:
 			i += 1
 			if not b.get("far", false):
 				continue
 			var at := Vector2(b["pos"][0], b["pos"][1])
-			var xf := (f["xform"] as Transform3D) * Transform3D(Basis(Vector3.UP, deg_to_rad(float(b["yaw_deg"]))), Vector3(at.x, 0, at.y))
+			var xf := (f["xform"] as Transform3D) * Transform3D(Basis(Vector3.UP, deg_to_rad(float(b["yaw_deg"]))), Vector3(at.x, stand_y(b), at.y))
 			var data := FacilityShapes.build_shared(b["type"], hash([f["seed"], i]), "%s_b%d_" % [f["id"], i], xf)
 			for n: Dictionary in data["nodes"]:
 				n["facility"] = f["id"]

@@ -59,7 +59,7 @@ func _ready() -> void:
 	fs.sim.insert(fs.sim.get_machine(gen.piece_id), "wood", 5)
 	fs.create_link(pu, pf)
 	fs.create_link(pf, box)
-	fs.update_cover()
+	fs.ground.update_cover()
 	for i in 1800:
 		fs.advance(1.0 / 15.0)
 	print("[water] pump=%s purifier=%s logger=%s(%.2f) box=%s gen=%s" % [fs.sim.get_machine(pu.piece_id).status, fs.sim.get_machine(pf.piece_id).status, fs.sim.get_machine(lg.piece_id).status, fs.sim.get_machine(lg.piece_id).site, fs.sim.get_machine(box.piece_id).inputs, fs.sim.get_machine(gen.piece_id).inputs])
@@ -68,13 +68,13 @@ func _ready() -> void:
 	await _shot("ww_01_riverside")
 	_place(at.call(8.0, 2.2), at.call(6.5, 0.0), -0.1)
 	await _frames(10)
-	hud.open_machine(pf)
+	hud.desk.open_machine(pf)
 	await _frames(4)
 	await _shot("ww_02_purifier_window")
-	hud.close_machine()
+	hud.desk.close_machine()
 	_place(lg.global_position + Vector3(-1.5, 0, -5.0), lg.global_position, 0.05)
 	await _frames(30)
-	hud.open_machine(lg)
+	hud.desk.open_machine(lg)
 	await _frames(4)
 	await _shot("ww_03_logger_forest")
 	print("CAPTURE_DONE ", ProjectSettings.globalize_path(out_dir))
@@ -117,7 +117,7 @@ func _put(type: String, at: Vector3, yaw: float) -> StructurePiece:
 	if hit.is_empty():
 		return null
 	var aim := {"collider": hit["collider"], "position": hit["position"], "normal": hit["normal"]}
-	var ev := bs.evaluate(type, aim, hit["position"] + Vector3(0, 1.6, 5.0), yaw)
+	var ev := bs.placer.evaluate(type, aim, hit["position"] + Vector3(0, 1.6, 5.0), yaw)
 	if not ev["ok"]:
 		print("[water] %s: %s" % [type, ev["reason"]])
 		return null

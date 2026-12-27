@@ -48,7 +48,7 @@ func _ready() -> void:
 	await _settle()
 	await _shot("gr_02_forest")
 	# 3) 마을 길가(아스팔트에는 풀 없음)
-	var town := g.first_town()
+	var town := g.atlas.first_town()
 	var p := rn.point(Vector2i(0, 0), float(town["t0"]) - 30.0)
 	var a := rn.point(Vector2i(0, 0), float(town["t0"]) + 10.0)
 	_place(Vector3(p.x, g.height(p.x, p.y), p.y), Vector3(a.x, g.height(a.x, a.y) + 1.0, a.y), -0.12)

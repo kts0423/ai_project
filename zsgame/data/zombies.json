@@ -271,7 +271,8 @@
 			"structure_damage_multiplier": 0.8,
 			"special": {
 				"kind": "night",
-				"hint": "밤에만 소리 없이 다가와 달려듭니다. 전등과 모닥불 곁에서는 약해지고 햇빛에 탑니다",
+				"hint": "밤에만 소리 없이 다가와 달려듭니다. 높은 담도 기어오르지만 철조망에는 걸립니다. 전등과 모닥불 곁에서는 약해지고 햇빛에 탑니다",
+				"climb": {"_comment": "높은 담 오르기: 빠르기(m/s), 철조망에 걸렸을 때 받는 피해·멈춤(초)·철조망이 닳는 양, 이만큼 떨어지면 담을 부수기로 바꿈", "speed": 1.5, "wire_damage": 28.0, "stun": 1.6, "wire_wear": 6.0, "tries": 2},
 				"lunge": {"range": 7.0, "min_range": 2.2, "speed": 1.7, "time": 0.7, "cooldown": 5.0, "sound": "stalker_lunge"},
 				"light": {"speed": 0.5, "damage": 0.5, "burn_per_sec": 9.0}
 			}
@@ -357,6 +358,36 @@
 			],
 			"night_speed_multiplier": 1.15,
 			"structure_damage_multiplier": 1.4
+		},
+		"toxic": {
+			"name": "오염체",
+			"hint": "할퀴면 독이 옮고, 쓰러진 자리에 독가스가 남습니다. 떨어져서 쏘거나 방독면을 쓰고 싸우세요",
+			"health": 95,
+			"wander_speed": 0.75,
+			"chase_speed": 2.35,
+			"damage": 11,
+			"toxin": 5,
+			"attack_range": 1.6,
+			"attack_cooldown": 1.2,
+			"sight_range": 19,
+			"fov_deg": 120,
+			"hearing_multiplier": 1.0,
+			"bleed_chance": 0.15,
+			"infect_chance": 0.05,
+			"color": "#8fa03a",
+			"scale": 1.0,
+			"spawn_weight": 0,
+			"loot": [
+				{"item": "mask_filter", "chance": 0.16, "min": 1, "max": 1},
+				{"item": "antitoxin", "chance": 0.1, "min": 1, "max": 1},
+				{"item": "sulfur", "chance": 0.35, "min": 2, "max": 6},
+				{"item": "charcoal", "chance": 0.3, "min": 2, "max": 5},
+				{"item": "cloth", "chance": 0.25, "min": 1, "max": 3},
+				{"item": "gas_mask", "chance": 0.02, "min": 1, "max": 1}
+			],
+			"night_speed_multiplier": 1.15,
+			"structure_damage_multiplier": 1.2,
+			"special": {"kind": "gas", "radius": 3.6, "seconds": 9.0, "strength": 1.6}
 		},
 		"soldier": {
 			"name": "병사 좀비",

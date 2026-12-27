@@ -4,7 +4,7 @@ class_name ShopPanel
 extends PanelContainer
 
 signal trade_requested(index: int, times: int)
-signal invite_requested
+signal invite_requested(job: String)
 
 const BULK := 5
 const ICON := 44
@@ -21,7 +21,10 @@ var _wallet := Label.new()
 var _box := VBoxContainer.new()
 var _scroll := ScrollContainer.new()
 var _hint := Label.new()
-var invite := Button.new()
+## 기지로 부르기: 맡길 일을 고르는 단추 셋(일 → Button)과 부를 수 없는 까닭
+var invite := VBoxContainer.new()
+var invites: Dictionary = {}
+var _invite_note := Label.new()
 const HINT := "클릭/Enter: 한 번 바꾸기 · Shift와 함께: 5번 · 매일 아침 6시에 다시 채워집니다"
 
 
@@ -47,8 +50,22 @@ func _init() -> void:
 	_note.custom_minimum_size.x = 600
 	vb.add_child(_note)
 	invite.name = "Invite"
-	invite.custom_minimum_size.y = 38
-	invite.pressed.connect(func() -> void: invite_requested.emit())
+	invite.add_theme_constant_override("separation", 4)
+	_invite_note.add_theme_font_size_override("font_size", 16)
+	invite.add_child(_invite_note)
+	var picks := HBoxContainer.new()
+	picks.add_theme_constant_override("separation", 6)
+	invite.add_child(picks)
+	for id: String in SettlerDB.roles():
+		var b := Button.new()
+		b.icon = SettlerDB.job_icon(id)
+		b.expand_icon = true
+		b.custom_minimum_size.y = 42
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_theme_constant_override("icon_max_width", 30)
+		b.pressed.connect(func() -> void: invite_requested.emit(id))
+		picks.add_child(b)
+		invites[id] = b
 	vb.add_child(invite)
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -85,8 +102,12 @@ func refresh(info: Dictionary, inv: Inventory) -> void:
 	invite.visible = info.has("invite")
 	if invite.visible:
 		var why := str(info["invite"])
-		invite.disabled = why != ""
-		invite.text = L.t("기지로 부르기: 침대와 음식을 주고 일을 맡김") if why == "" else L.t("기지로 부르기: %s") % why
+		_invite_note.text = L.t("기지로 부르기: 맡길 일을 고르세요(★ 잘하는 일, 나중에 바꿀 수 있음)") if why == "" else L.t("기지로 부르기: %s") % why
+		for id: String in invites:
+			var b: Button = invites[id]
+			b.disabled = why != ""
+			b.text = SettlerDB.job_name(id) + (" ★" if SettlerDB.has_perk(str(info.get("role", "")), id) else "")
+			b.tooltip_text = SettlerDB.job_desc(id)
 	_wallet.text = str(inv.count_item(BlueprintDB.CURRENCY)) if inv != null else "0"
 	while rows.size() < actions.size():
 		_add_row(actions[rows.size()])

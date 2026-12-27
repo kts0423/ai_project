@@ -43,6 +43,22 @@
 			"name": "자동문 장치", "desc": "가까운 문을 사람이 오면 열고 지나가면 닫음", "size": [0.3, 1.25, 0.24], "color": "#d29e33",
 			"power_in": 5, "door_opener": {"reach": 2.8, "sense": 2.6, "close_after": 1.0}, "min_power": 0.5
 		},
+		"power_switch": {
+			"name": "전기 스위치", "desc": "맡긴 기계를 한꺼번에 켜고 끔. 장치 여러 개가 맡은 기계는 모두 켜 두어야 돎", "size": [0.3, 1.3, 0.3], "color": "#87908f",
+			"control": {"kind": "switch"}
+		},
+		"power_timer": {
+			"name": "전기 타이머", "desc": "맡긴 기계를 정한 시각에 켜고 끔", "size": [0.3, 1.3, 0.3], "color": "#6f7f76",
+			"control": {"kind": "timer", "on": 18, "off": 6}
+		},
+		"battery_gauge": {
+			"name": "배터리 계기", "desc": "모은 전기의 양에 따라 맡긴 기계를 켜고 끔. 발전기를 맡기면 모자랄 때 저절로 돌려 배터리를 채움", "size": [0.32, 1.3, 0.3], "color": "#4d5a66",
+			"control": {"kind": "gauge", "on": 60, "off": 20}
+		},
+		"power_splitter": {
+			"name": "전력 분배기", "desc": "전기가 모자랄 때 중요한 기계부터 채움", "size": [0.78, 1.5, 0.4], "color": "#5f6f78",
+			"splitter": true
+		},
 		"power_pole": {
 			"coat": "timber", "name": "전선주", "desc": "떨어진 기계까지 전기를 이음", "size": [0.3, 4.0, 0.3], "color": "#6b5136",
 			"link_range": 12.0
@@ -147,9 +163,35 @@
 		},
 		"garden": {
 			"coat": "timber", "name": "텃밭", "desc": "물을 주면 감자가 자람", "size": [2.0, 0.35, 2.0], "color": "#6b4f33", "ground_only": true,
-			"garden": {"seed": "potato", "seed_count": 1, "yield": 4, "grow_sec": 720.0,
-				"water": {"rain_water": 360.0, "river_water": 360.0, "boiled_water": 360.0, "water_bottle": 360.0}, "water_max": 720.0},
+			"garden": {"beds": 1, "water": {"rain_water": 360.0, "river_water": 360.0, "boiled_water": 360.0, "water_bottle": 360.0}, "water_max": 720.0},
 			"buffer": 20
+		},
+		"planter_long": {
+			"name": "긴 재배 상자", "desc": "바닥 위에도 놓는 상자. 텃밭 두 곳 몫을 심음", "size": [3.0, 0.5, 1.0], "color": "#7a6248",
+			"garden": {"beds": 2, "water": {"rain_water": 180.0, "river_water": 180.0, "boiled_water": 180.0, "water_bottle": 180.0}, "water_max": 720.0},
+			"buffer": 40
+		},
+		"compost_bin": {
+			"name": "거름통", "desc": "작물과 베리를 삭혀 거름을 만듦", "size": [1.0, 0.95, 1.0], "color": "#6f5a40",
+			"compost": {"need": 6, "sec": 120.0, "item": "fertilizer", "points": {"berries": 1, "cactus_fruit": 1, "coconut": 2, "potato": 2, "carrot": 2, "tomato": 2, "corn": 2, "cabbage": 3}},
+			"buffer": 20
+		},
+		"sprinkler": {
+			"name": "물뿌리개 장치", "desc": "전기로 둘레 텃밭에 저절로 물을 뿌림", "size": [0.7, 1.35, 0.7], "color": "#7f8a8c",
+			"power_in": 10, "sprinkler": {"range": 5.0}, "accept_items": ["river_water", "rain_water"], "buffer": 20, "wire_y": 0.9
+		},
+		"grow_lamp": {
+			"name": "식물 전등", "desc": "텃밭 위에 걸쳐 실내에서도 작물을 키움", "size": [3.3, 2.5, 0.7], "color": "#7d8587",
+			"power_in": 18, "grow_light": {"range": 2.4, "rate": 1.5, "glow": 4.5, "energy": 1.6}, "over_garden": true, "wire_y": 2.4
+		},
+		"pot_tripod": {
+			"name": "걸이 냄비", "desc": "장작불 위의 냄비. 여러 재료를 섞어 요리함", "size": [1.2, 1.3, 1.2], "color": "#4a3c30",
+			"station": "kitchen", "fuel": {"wood": 40.0}, "buffer": 20,
+			"warmth_radius": 4.0, "warmth_c": 14.0, "comfort": 6
+		},
+		"kitchen_counter": {
+			"name": "조리대", "desc": "전기로 섞는 요리를 더 빨리 만듦", "size": [1.5, 1.45, 0.7], "color": "#8a9086",
+			"power_in": 25, "station": "kitchen", "craft_speed": 1.5, "buffer": 20, "comfort": 8, "wire_y": 1.4
 		},
 		"chair": {
 			"paint": true, "coat": "timber", "name": "의자", "desc": "앉아 쉬는 자리", "size": [0.55, 0.95, 0.55], "color": "#7a5a35", "decor": true, "comfort": 10

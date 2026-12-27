@@ -14,7 +14,7 @@ func _town_world() -> Dictionary:
 	var cm := ChunkManager.new()
 	add_child(cm)
 	var rn := cm.gen.roads
-	var town := cm.gen.town(X0, 0)
+	var town := cm.gen.atlas.town(X0, 0)
 	var mid := rn.point(X0, float(town["t0"]) + 30.0)
 	cm.load_around_now(Vector3(mid.x, 0, mid.y), 1)
 	var sl := StreetLights.new()

@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://6mbxqjni5ie3"
+path="res://.godot/imported/pack_army.png-16c79c0c1f941e389b48e7c6a347863c.image"
+
+[deps]
+
+source_file="res://assets/icons/items/pack_army.png"
+dest_files=["res://.godot/imported/pack_army.png-16c79c0c1f941e389b48e7c6a347863c.image"]
+
+[params]
+

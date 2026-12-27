@@ -156,7 +156,7 @@ func test_player_wet_unless_sheltered() -> void:
 	var a := TestHelpers.make_arena(self)
 	var player: Player = a["player"]
 	await physics_frames(20)
-	assert_false(player.is_sheltered())
+	assert_false(player.senses.is_sheltered())
 	a["root"].add_child(TestHelpers.make_box_body(Vector3(4, 0.2, 4), Vector3(0, 3, 0)))
 	await physics_frames(2)
-	assert_true(player.is_sheltered(), "지붕 아래")
+	assert_true(player.senses.is_sheltered(), "지붕 아래")

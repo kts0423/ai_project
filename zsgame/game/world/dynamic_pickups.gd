@@ -35,6 +35,7 @@ func spawn(item_id: String, qty: int, pos: Vector3, id := "", dur := -1) -> Pick
 	p.durability = mini(dur, ItemDB.get_max_durability(item_id)) if dur > 0 and ItemDB.has_durability(item_id) else -1
 	add_child(p)
 	p.global_position = pos
+	p.tell_changed()
 	return p
 
 
@@ -46,9 +47,9 @@ func toss(item_id: String, qty: int, pos: Vector3, velocity: Vector3, dur := -1)
 	return p
 
 
-## 화살이 박힌 채로 남는다. xf = 촉 끝의 자리와 방향.
-func stick(item_id: String, xf: Transform3D, id := "") -> Pickup:
-	var p := spawn(item_id, 1, xf.origin, id)
+## 화살이나 던진 창이 박힌 채로 남는다. xf = 촉 끝의 자리와 방향.
+func stick(item_id: String, xf: Transform3D, id := "", dur := -1) -> Pickup:
+	var p := spawn(item_id, 1, xf.origin, id, dur)
 	if p != null:
 		p.stick_at(xf)
 	return p
@@ -60,25 +61,28 @@ func _physics_process(delta: float) -> void:
 	if _stuck_left > 0.0:
 		return
 	_stuck_left = STUCK_CHECK_SEC
-	var player := get_tree().get_first_node_in_group("player") as Node3D
-	if player == null:
+	if Net.is_guest():  # 손님의 월드에서는 방장이 없어졌다고 할 때 없어진다
+		return
+	var spots := Players.spots()
+	if spots.is_empty():
 		return
 	for p: Pickup in get_children():
 		if p.quantity <= 0:  # 다 주운 것
 			p.queue_free()
 			continue
-		var d := p.global_position.distance_to(player.global_position)
+		var d := Players.gap(spots, p.global_position)
 		if p.stuck and d < STUCK_CHECK_RANGE and not p.is_held_fast():
 			p.throw_with(Vector3.ZERO)
 		elif p.left_sec >= 0.0 and d > LOOT_FAR:
 			p.left_sec -= STUCK_CHECK_SEC
 			if p.left_sec < 0.0:
+				p.set_remaining(0)
 				p.queue_free()
 
 
 ## 건축물이 바뀐 곳에 놓여 있던 물건은 다시 떨어진다(바닥이 무너지면 같이 내려간다).
 func _on_structures_changed(area: Rect2) -> void:
-	if area.size == Vector2.ZERO:
+	if area.size == Vector2.ZERO or Net.is_guest():
 		return
 	var zone := area.grow(0.5)
 	for p: Pickup in get_children():
@@ -94,17 +98,21 @@ func save_state() -> Dictionary:
 	var list: Array = []
 	for p: Pickup in get_children():
 		if p.quantity > 0:
-			var v := p.global_position
-			var e := {"id": p.pickup_id, "item": p.item_id, "qty": p.quantity, "pos": [v.x, v.y, v.z]}
-			if p.durability > 0:
-				e["dur"] = p.durability
-			if p.left_sec >= 0.0:
-				e["left"] = roundi(p.left_sec)
-			if p.stuck:
-				var q := p.global_basis.get_rotation_quaternion()
-				e["stuck"] = [q.x, q.y, q.z, q.w]
-			list.append(e)
+			list.append(_state(p))
 	return {"next_id": _next_id, "pickups": list}
+
+
+func _state(p: Pickup) -> Dictionary:
+	var v := p.global_position
+	var e := {"id": p.pickup_id, "item": p.item_id, "qty": p.quantity, "pos": [v.x, v.y, v.z]}
+	if p.durability > 0:
+		e["dur"] = p.durability
+	if p.left_sec >= 0.0:
+		e["left"] = roundi(p.left_sec)
+	if p.stuck:
+		var q := p.global_basis.get_rotation_quaternion()
+		e["stuck"] = [q.x, q.y, q.z, q.w]
+	return e
 
 
 func load_state(d: Dictionary) -> void:
@@ -113,12 +121,60 @@ func load_state(d: Dictionary) -> void:
 		c.queue_free()
 	_next_id = int(d.get("next_id", 1))
 	for e: Variant in d.get("pickups", []):
-		if typeof(e) == TYPE_DICTIONARY and typeof(e.get("pos")) == TYPE_ARRAY and e["pos"].size() == 3:
-			var at := Vector3(float(e["pos"][0]), float(e["pos"][1]), float(e["pos"][2]))
-			var q: Variant = e.get("stuck")
-			if q is Array and (q as Array).size() == 4:
-				stick(str(e.get("item", "")), Transform3D(Basis(Quaternion(float(q[0]), float(q[1]), float(q[2]), float(q[3])).normalized()), at), str(e.get("id", "")))
-			else:
-				var p := spawn(str(e.get("item", "")), int(e.get("qty", 0)), at, str(e.get("id", "")), int(e.get("dur", -1)))
-				if p != null:
-					p.left_sec = float(e.get("left", -1.0))
+		_raise(e)
+
+
+func _raise(e: Variant) -> Pickup:
+	if typeof(e) != TYPE_DICTIONARY or typeof(e.get("pos")) != TYPE_ARRAY or e["pos"].size() != 3:
+		return null
+	var at := Vector3(float(e["pos"][0]), float(e["pos"][1]), float(e["pos"][2]))
+	var q: Variant = e.get("stuck")
+	if q is Array and (q as Array).size() == 4:
+		return stick(str(e.get("item", "")), Transform3D(Basis(Quaternion(float(q[0]), float(q[1]), float(q[2]), float(q[3])).normalized()), at), str(e.get("id", "")), int(e.get("dur", -1)))
+	var p := spawn(str(e.get("item", "")), int(e.get("qty", 0)), at, str(e.get("id", "")), int(e.get("dur", -1)))
+	if p != null:
+		p.left_sec = float(e.get("left", -1.0))
+	return p
+
+
+# ---------------------------------------------------------------- 함께 하기
+
+func find(id: String) -> Pickup:
+	for p: Pickup in get_children():
+		if p.pickup_id == id and p.quantity > 0:
+			return p
+	return null
+
+
+## 저장 형식에, 날아가는 중이면 그 속도(v)를 더한 것. 없으면 null.
+func state_of(p: Pickup) -> Variant:
+	if p == null:
+		return null
+	return _state(p).merged({"v": p.toss.linear_velocity} if p.is_moving() and is_instance_valid(p.toss) else {})
+
+
+## 손님: 방장이 보낸 것을 따른다 {번호: 상태, 없어졌으면 null}.
+func follow(part: Dictionary) -> void:
+	for id: Variant in part:
+		var e: Variant = part[id]
+		var p := find(str(id))
+		if not e is Dictionary:
+			if p != null:
+				p.set_remaining(0)
+				p.queue_free()
+			continue
+		if p != null and (p.item_id != str(e.get("item", "")) or p.stuck != e.has("stuck")):
+			p.set_remaining(0)
+			p.queue_free()
+			p = null
+		if p == null:
+			p = _raise(e)
+			if p == null:
+				continue
+		else:
+			p.stop_toss()
+			p.set_remaining(int(e.get("qty", p.quantity)))
+			if e.get("pos") is Array and e["pos"].size() == 3:
+				p.global_position = Vector3(e["pos"][0], e["pos"][1], e["pos"][2])
+		if e.get("v") is Vector3:
+			p.throw_with(e["v"])

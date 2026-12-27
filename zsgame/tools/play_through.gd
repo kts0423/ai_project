@@ -5,6 +5,7 @@
 extends Node
 
 const HOUSE_TRIES := 6
+const FEW := ["final_", "ending", "after_ending", "no_room", "stuck_", "no_panel", "end", "nofit"]
 
 var lang := "ko"
 var out_dir := "/tmp/play"
@@ -25,6 +26,8 @@ var held := {}
 var skip := {}
 var base := Vector3.INF  # 기지 토대 가운데
 var fights := 0
+var max_tries := 12
+var few := false  # --few: 오래 돌릴 때는 막힌 곳과 끝만 찍는다(그리기가 느리다)
 var _asked := {}
 var t0 := 0
 
@@ -47,6 +50,8 @@ func _ready() -> void:
 			give = a.substr(7)
 		elif a.begins_with("--jump="):  # 이 목표부터 시작
 			jump = a.substr(7)
+		elif a == "--few":
+			few = true
 		elif a == "--calm":  # 좀비와 짐승 없이: 모으기·만들기 흐름만 빨리 볼 때
 			calm = true
 		elif a.begins_with("--lang="):
@@ -115,12 +120,12 @@ func _run() -> void:
 	await before_goals()
 	var last := ""
 	var tried := 0
-	while p.objectives.active and not p.objectives.is_finished():
+	while p.objectives.active and not p.objectives.is_finished() and not OS.get_cmdline_user_args().has("--finale"):
 		var o := p.objectives.current()
 		var id: String = o["id"]
 		tried = tried + 1 if id == last else 0
 		last = id
-		if tried > 12:
+		if tried > max_tries:
 			say("!! 막힘: " + id)
 			await shot("stuck_" + id)
 			break
@@ -142,7 +147,7 @@ func _run() -> void:
 			if id == "bed" and not from_save:
 				await check_save()
 			await keep_save(id)
-	if p.objectives.is_finished():
+	if p.objectives.is_finished() or OS.get_cmdline_user_args().has("--finale"):  # --finale 남은 목표를 두고 바로 구조 요청으로
 		await finale()
 	await wait(30)
 	await shot("end")
@@ -165,7 +170,7 @@ var _beat_frames := 0
 
 func _process(_delta: float) -> void:
 	if Time.get_ticks_msec() - _beat > 20000:  # 살아 있는지, 얼마나 빨리 도는지
-		say("박동: 초당 %d물리, 그리기 %s" % [(Engine.get_physics_frames() - _beat_frames) * 1000 / maxi(1, Time.get_ticks_msec() - _beat), RenderingServer.render_loop_enabled])
+		say("박동: 초당 %d물리, 한 번 %.1fms, 움직이는 적 %d, 그리기 %s" % [(Engine.get_physics_frames() - _beat_frames) * 1000 / maxi(1, Time.get_ticks_msec() - _beat), Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, cm.get_parent().get_node("ZombieSpawner").get_active().size() if cm != null else 0, RenderingServer.render_loop_enabled])
 		_beat = Time.get_ticks_msec()
 		_beat_frames = Engine.get_physics_frames()
 	if tough and p != null and is_instance_valid(p) and p.stats != null:
@@ -201,7 +206,7 @@ func say(t: String) -> void:
 # ---------------------------------------------------------------- 화면
 
 func shot(what: String) -> void:
-	if not quiet.is_empty():
+	if not quiet.is_empty() or few and not FEW.any(func(w: String) -> bool: return what.begins_with(w)):
 		return
 	RenderingServer.render_loop_enabled = true
 	RenderingServer.viewport_set_active(get_viewport().get_viewport_rid(), true)
@@ -259,6 +264,11 @@ func _labels(n: Node, out: Array) -> void:
 func wait(n: int) -> void:
 	for i in n:
 		await get_tree().physics_frame
+
+
+## 한 일의 결과가 나타날 때까지.
+func settle() -> void:
+	await wait(5)
 
 
 func press(code: Key, down_frames := 3, shift := false) -> void:
@@ -391,6 +401,7 @@ func _find_type(n: Node, type: String) -> Node:
 
 ## 목록에서 이 metadata(또는 글)를 가진 줄을 휠로 찾아 더블클릭한다.
 func pick_row(list: ItemList, want: Variant) -> bool:
+	list.force_update_list_size()  # 그리지 않는 동안에는 줄의 자리가 예전 것이다
 	for i in list.item_count:
 		var hit: bool = list.get_item_metadata(i) == want if typeof(want) != TYPE_CALLABLE else (want as Callable).call(i)
 		if not hit:
@@ -409,6 +420,17 @@ func pick_row(list: ItemList, want: Variant) -> bool:
 	return false
 
 
+## 기술 나무에서 이 연구를 두 번 누른다.
+func pick_tech(id: String) -> bool:
+	var b: Button = hud._research_list.button_of(id)
+	if b == null:
+		return false
+	hud._research_list.show_node(id)
+	await wait(2)
+	await click_at(b.get_global_rect().get_center(), true)
+	return true
+
+
 # ---------------------------------------------------------------- 보고 걷기
 
 ## 한 번에 이 점을 바라보게 마우스를 움직인다.
@@ -416,7 +438,7 @@ func look(at: Vector3) -> void:
 	var d := at - p.get_eye_position()
 	var yaw := wrapf(atan2(-d.x, -d.z) - p.rotation.y, -PI, PI)
 	var pitch := atan2(d.y, Vector2(d.x, d.z).length()) - p.head.rotation.x
-	move_mouse(Vector2(-yaw, -pitch) / p.mouse_sensitivity / maxf(0.01, p.look_scale()))
+	move_mouse(Vector2(-yaw, -pitch) / p.mouse_sensitivity / maxf(0.01, p.sight.look_scale()))
 
 
 ## 앞을 막은 닫힌 문을 바라보고 연다.
@@ -462,7 +484,7 @@ func go(to: Vector3, reach := 1.8, limit := 240.0) -> bool:
 			release_all()
 			await wait(8)
 			return true
-		if _threat(8.0) != null:
+		if not p.water.swimming and _threat(8.0) != null:  # 헤엄칠 때는 갈 길을 간다
 			release_all()
 			await fight()
 			again = 0.0
@@ -475,6 +497,8 @@ func go(to: Vector3, reach := 1.8, limit := 240.0) -> bool:
 			i += 1
 		var wp := path[i] if i < path.size() else to
 		if i >= path.size() - 1 and flat(wp) < 1.5 and flat(to) > reach + 3.0:  # 길이 물가에서 끝났으면 곧장 헤엄쳐 건넌다
+			wp = to
+		if p.water.swimming and stuck < 3.0:  # 물속에는 길이 없다: 곧장 헤엄친다
 			wp = to
 		look(Vector3(wp.x, p.get_eye_position().y - 0.25, wp.z))
 		hold("move_forward", true)
@@ -597,7 +621,7 @@ func use_item(id: String) -> void:
 		await press(KEY_1 + slot)
 		return
 	await act("toggle_inventory")
-	await pick_row(hud._inv_list, func(i: int) -> bool: return i == slot)
+	await pick_row(hud.bag.inv_list, func(i: int) -> bool: return i == slot)
 	await act("toggle_inventory")
 
 
@@ -655,8 +679,12 @@ func gather(item: String, count: int) -> void:
 			misses += 1
 			continue
 		var kind := node.kind
-		if not await go(node.global_position, 1.9):
-			skip[node.node_id] = true
+		var nid := node.node_id
+		var there := await go(node.global_position, 1.9)
+		if not is_instance_valid(node):  # 멀어져 땅과 함께 사라짐
+			continue
+		if not there:
+			skip[nid] = true
 			misses += 1
 			continue
 		var tool := "stone_axe" if kind == "tree" else "stone_pickaxe"
@@ -670,7 +698,8 @@ func gather(item: String, count: int) -> void:
 				await interact_with(node, node.to_global(node.weak_pos))
 			else:
 				await interact_with(node)
-			await wait(int(float(p.get_weapon_stats()["cooldown"]) * 60.0) + 2)
+			await wait(int(float(p.arms.get_weapon_stats()["cooldown"]) * 60.0) - 3)
+			await settle()
 			if p.inventory.count_item(item) == had:
 				dry += 1
 				await wait(60)
@@ -707,7 +736,7 @@ func craft(recipe: String) -> bool:
 	await act("toggle_crafting")
 	var before := p.inventory.count_item(recipe)
 	var ok := await pick_row(hud._craft_list, recipe)
-	await wait(5)
+	await settle()
 	await act("toggle_crafting")
 	if not ok or p.inventory.count_item(recipe) <= before:
 		say("!! 제작 실패: " + recipe)
@@ -850,7 +879,7 @@ func place(type: String, at: Vector3, stand := Vector3.INF) -> bool:
 		say("놓을 수 없음 %s: %s" % [type, p.build.last_eval.get("reason", "")])
 		return false
 	await click()
-	await wait(5)
+	await settle()
 	var ok := bs.pieces.size() > before
 	if not ok:
 		say("!! 놓기 실패: %s | %s" % [type, " / ".join(p.build.status_lines())])
@@ -859,25 +888,38 @@ func place(type: String, at: Vector3, stand := Vector3.INF) -> bool:
 
 ## 둘레를 돌며 놓을 자리를 찾는다.
 func place_near(type: String, dist := 2.6) -> bool:
+	return await _place_near(type, dist, true) or await _place_near(type, dist, false)
+
+
+func _place_near(type: String, dist: float, airy: bool) -> bool:
 	await need(cost_of(type))
-	if base != Vector3.INF:
-		await go(base + Vector3(0, 0, 5.0), 1.0)
-	if not await choose_piece(type):
-		return false
-	for k in 24:
-		var a := TAU * k / 24.0
-		var at := p.global_position + Vector3(cos(a), 0, sin(a)) * dist
-		look(at)
-		await wait(4)
-		if p.build.last_eval.get("ok", false):
-			var before := bs.pieces.size()
-			await click()
-			await wait(5)
-			if bs.pieces.size() > before:
-				return true
+	for spot: Vector2 in ([Vector2(0, 5.0), Vector2(6.5, 5.5), Vector2(-6.5, 5.5), Vector2(0, 9.0)] if base != Vector3.INF else [Vector2.ZERO]):
+		if base != Vector3.INF and not await go(base + Vector3(spot.x, 0, spot.y), 1.0, 30.0):
+			continue
+		if not await choose_piece(type):
+			return false
+		for k in 24:
+			var a := TAU * k / 24.0
+			var at := p.global_position + Vector3(cos(a), 0, sin(a)) * dist
+			if airy and base != Vector3.INF and _crowded(at):
+				continue
+			look(at)
+			await wait(4)
+			if p.build.last_eval.get("ok", false):
+				var before := bs.pieces.size()
+				await click()
+				await settle()
+				if bs.pieces.size() > before:
+					return true
 	say("!! 둘레에 놓을 자리 없음: %s (%s)" % [type, p.build.last_eval.get("reason", "")])
 	await shot("no_room_" + type)
 	return false
+
+
+## 문 앞이거나 다른 것과 붙어 지나다닐 틈이 없어지는 자리.
+func _crowded(at: Vector3) -> bool:
+	return bs.pieces.values().any(func(q: StructurePiece) -> bool:
+		return Vector2(q.global_position.x - at.x, q.global_position.z - at.z).length() < (3.2 if q.type == "doorway" else 2.7 if q.is_machine() else 0.0))
 
 
 func do_workbench() -> void:
@@ -886,10 +928,17 @@ func do_workbench() -> void:
 
 
 func go_bench() -> bool:
+	var q := _bench()
+	return q != null and await go(q.global_position, 2.4)
+
+
+## 가장 가까운 작업대(함께 하면 둘일 수 있다).
+func _bench() -> StructurePiece:
+	var best: StructurePiece = null
 	for q: StructurePiece in bs.pieces.values():
-		if MachineDB.bench_level(q.type) > 0:
-			return await go(q.global_position, 2.4)
-	return false
+		if MachineDB.bench_level(q.type) > 0 and (best == null or q.global_position.distance_to(p.global_position) < best.global_position.distance_to(p.global_position)):
+			best = q
+	return best
 
 
 func research(id: String) -> bool:
@@ -902,11 +951,10 @@ func research(id: String) -> bool:
 	await go_bench()
 	if p.build.active:
 		await act("toggle_build")
-	for q: StructurePiece in bs.pieces.values():
-		if MachineDB.bench_level(q.type) > 0:
-			if not await interact_with(q):
-				say("!! 작업대를 바라볼 수 없음")
-				return false
+	var bench := _bench()
+	if bench == null or not await interact_with(bench):
+		say("!! 작업대를 바라볼 수 없음")
+		return false
 	await wait(6)
 	if not hud.crafting_open:
 		say("!! 작업대 E로 창이 안 열림")
@@ -914,8 +962,8 @@ func research(id: String) -> bool:
 	if not skip.has("research_shot"):
 		skip["research_shot"] = true
 		await shot("research")
-	await pick_row(hud._research_list, id)
-	await wait(5)
+	await pick_tech(id)
+	await settle()
 	await act("toggle_crafting")
 	if not p.tech.unlocked.has(id):
 		say("!! 연구 실패: " + id)
@@ -948,7 +996,7 @@ func do_shelter() -> void:
 			if p.build.last_eval.get("ok", false):
 				var before := bs.pieces.size()
 				await click()
-				await wait(5)
+				await settle()
 				if bs.pieces.size() > before:
 					base = (bs.pieces.values().back() as StructurePiece).global_position
 					break
@@ -1097,7 +1145,7 @@ func _digest() -> Dictionary:
 	for q: StructurePiece in bs.pieces.values():
 		kinds[q.type + ":" + q.tier] = int(kinds.get(q.type + ":" + q.tier, 0)) + 1
 	return {"pos": Vector3i((p.global_position * 2.0).round()), "items": JSON.stringify(p.inventory.to_dict()), "equipped": p.equipped_id, "pieces": kinds, "goal": p.objectives.current().get("id", ""),
-		"tech": p.tech.unlocked.keys() if p.tech.unlocked is Dictionary else p.tech.unlocked, "day": WorldTime.day, "hour": snappedf(WorldTime.hour, 0.1), "weather": WorldTime.weather, "hp": roundi(p.stats.health), "gear": p.gear.to_dict(), "home_bed": p.home_bed}
+		"tech": p.tech.unlocked.keys() if p.tech.unlocked is Dictionary else p.tech.unlocked, "day": WorldTime.day, "hour": snappedf(WorldTime.hour, 0.1), "weather": WorldTime.weather, "hp": roundi(p.stats.health), "gear": p.gear.to_dict(), "home_bed": p.waking.home_bed}
 
 
 func _compare(what: String, want: Dictionary) -> void:
@@ -1134,18 +1182,31 @@ func upgrade(tier: String, count: int) -> void:
 	if p.inventory.count_item("hammer") == 0:
 		await need({"wood": 8, "stone": 2})
 		await craft("hammer")
-	for q: StructurePiece in bs.pieces.values().duplicate():
-		if p.stats.dead or not is_instance_valid(q) or not StructureDB.higher_tiers(q.type, q.tier).has(tier) or q.is_machine() or q.type == "door":
+	for x: Variant in bs.pieces.values():
+		if not is_instance_valid(x):  # 그사이 부서짐
+			continue
+		var q := x as StructurePiece
+		if p.stats.dead or not StructureDB.higher_tiers(q.type, q.tier).has(tier) or q.is_machine() or q.type == "door":
 			continue
 		if p.objectives.current().get("kind", "") != "tier":
 			return
 		await need(StructureDB.cost(q.type, tier))
+		if not is_instance_valid(q):
+			continue
 		await go(base if q.global_position.distance_to(base) < 4.0 else upgrade_spot(q), 0.6)
 		if p.build.mode != BuildMode.Mode.HAMMER:
 			await act("toggle_hammer")
 			await wait(10)
+		if not is_instance_valid(q):
+			continue
 		look(q.global_position + (Vector3.UP * (2.75 if q.type == "doorway" else 0.8) if StructureDB.piece_class(q.type) == "wall" else Vector3.ZERO))
 		await wait(5)
+		if StructureDB.piece_class(q.type) == "foundation":  # 양탄자나 가구에 덮였으면 드러난 모서리를 본다
+			for c: Vector2 in [Vector2(1.3, 1.3), Vector2(-1.3, 1.3), Vector2(1.3, -1.3), Vector2(-1.3, -1.3), Vector2(0, 1.3), Vector2(0, -1.3), Vector2(1.3, 0), Vector2(-1.3, 0)]:
+				if p.build.target_piece == q or not is_instance_valid(q):
+					break
+				look(q.global_transform * Vector3(c.x, 0, c.y))
+				await wait(5)
 		if p.build.target_piece != q:
 			say("망치가 다른 것을 봄: %s 대신 %s" % [q.type, p.build.target_piece])
 			continue
@@ -1181,7 +1242,7 @@ func do_places() -> void:
 	var ps := PlaceSystem.find(get_tree())
 	var here := Vector2(p.global_position.x, p.global_position.z)
 	var best := {}
-	for f: Dictionary in cm.gen.places():
+	for f: Dictionary in cm.gen.atlas.places():
 		if skip.has(f["id"]) or ps.known.get(f["id"], 0) == PlaceSystem.FOUND:
 			continue
 		if best.is_empty() or here.distance_to(f["center"]) < here.distance_to(best["center"]):
@@ -1215,21 +1276,21 @@ func open_panel(type: String) -> bool:
 
 ## 열린 기계 창에서 kind·물건이 맞는 줄을 두 번 눌러 쓴다.
 func panel_do(kind: String, item: String) -> bool:
-	if hud.storage_panel.visible:  # 보관함 창은 목록 둘과 단추
+	if hud.desk.storage_panel.visible:  # 보관함 창은 목록 둘과 단추
 		if kind == "insert_all":
 			return await click_button("모두 넣기")
-		var list: ItemList = hud.storage_panel.store_list if kind == "take" else hud.storage_panel.bag_list
+		var list: ItemList = hud.desk.storage_panel.store_list if kind == "take" else hud.desk.storage_panel.bag_list
 		for i in list.item_count:
 			if list.get_item_metadata(i) == item:
 				await pick_row(list, item)
 				await wait(4)
 				return true
 		return false
-	for i in hud._mach_actions.size():
-		var a: Dictionary = hud._mach_actions[i]
+	for i in hud.desk._mach_actions.size():
+		var a: Dictionary = hud.desk._mach_actions[i]
 		if a.get("kind", "") == kind and item in [a.get("item", ""), a.get("recipe", "")]:
-			hud._mach_list.ensure_current_is_visible()
-			await pick_row(hud._mach_list, func(j: int) -> bool: return j == i)
+			hud.desk._mach_list.ensure_current_is_visible()
+			await pick_row(hud.desk._mach_list, func(j: int) -> bool: return j == i)
 			await wait(4)
 			return true
 	return false
@@ -1247,7 +1308,7 @@ func smelt(count: int) -> void:
 	await panel_do("insert", "wood")
 	await panel_do("insert", "iron_ore")
 	await shot("furnace_panel")
-	say("화로: " + " / ".join(hud.get_machine_lines()) + " | " + hud._mach_info.text.replace("\n", " | "))
+	say("화로: " + " / ".join(hud.desk.get_machine_lines()) + " | " + hud.desk._mach_info.text.replace("\n", " | "))
 	await press(KEY_ESCAPE)
 	await wait(4)
 	for k in 40:
@@ -1281,7 +1342,7 @@ func stash() -> void:
 func sleep_night() -> void:
 	if not WorldTime.is_night() or machines("bed").is_empty():
 		return
-	var bed: StructurePiece = machines("bed")[0]
+	var bed: StructurePiece = p.waking.home_bed_piece()  # 다른 침대에는 함께 사는 사람이 잔다
 	if p.build.active:
 		await act("toggle_build")
 	var from := WorldTime.format_clock()
@@ -1306,7 +1367,7 @@ func do_bench2() -> void:
 			return
 	await wait(6)
 	await shot("bench_row")
-	await pick_row(hud._research_list, func(j: int) -> bool: return j == 0)
+	await pick_tech(CraftPanel.GROW_BENCH)
 	await wait(6)
 	await act("toggle_crafting")
 

@@ -34,7 +34,7 @@ func after_each() -> void:
 
 
 func _place(type: String, pos: Vector3) -> StructurePiece:
-	var ev := bs.evaluate(type, {"collider": ground, "position": pos, "normal": Vector3.UP}, pos + Vector3(0, 0.3, 4), 0.0)
+	var ev := bs.placer.evaluate(type, {"collider": ground, "position": pos, "normal": Vector3.UP}, pos + Vector3(0, 0.3, 4), 0.0)
 	if not ev["ok"]:
 		_fail("%s 배치 실패: %s" % [type, ev["reason"]])
 		return null
@@ -136,10 +136,10 @@ func test_long_step_equals_short_steps() -> void:
 func test_turbine_output_follows_wind_and_site() -> void:
 	var sim := _sim_with(["wind_turbine", "radio"])
 	var t := sim.get_machine(1)
-	assert_almost(sim.free_output(t, 1.0, 0.5), 25.0, 0.01)
+	assert_almost(PowerGrid.free_output(sim, t, 1.0, 0.5), 25.0, 0.01)
 	t.site = 1.4
-	assert_almost(sim.free_output(t, 0.0, 0.5), 35.0, 0.01)
-	assert_almost(sim.free_output(t, 0.0, 1.0), 50.0, 0.01, "최대를 넘지 않음")
+	assert_almost(PowerGrid.free_output(sim, t, 0.0, 0.5), 35.0, 0.01)
+	assert_almost(PowerGrid.free_output(sim, t, 0.0, 1.0), 50.0, 0.01, "최대를 넘지 않음")
 	sim.tick(1.0, 1.0, 0.0, 0.02)
 	assert_eq(t.status, "calm")
 	sim.tick(1.0, 0.0, 0.0, 1.0)
@@ -174,18 +174,18 @@ func test_turbine_site_and_look() -> void:
 	var p := _place("wind_turbine", Vector3(0, 0, 0))
 	var m := fs.sim.get_machine(p.piece_id)
 	await physics_frames(3)
-	assert_almost(m.site, FactorySystem.WIND_LOW, 0.01, "트인 낮은 땅")
+	assert_almost(m.site, FactoryGround.WIND_LOW, 0.01, "트인 낮은 땅")
 	assert_eq(m.status, "working")
 	assert_gt(p.power_look.spin_goal, 1.0)
 	await physics_frames(60)
 	assert_gt(p.power_look.spin, 0.3, "날개가 돎")
 	arena.add_child(TestHelpers.make_box_body(Vector3(1, 12, 30), Vector3(4, 6, 0)))
 	await physics_frames(2)
-	fs.update_cover()
-	assert_lt(m.site, FactorySystem.WIND_LOW * 0.85, "옆이 막히면 약함")
+	fs.ground.update_cover()
+	assert_lt(m.site, FactoryGround.WIND_LOW * 0.85, "옆이 막히면 약함")
 	arena.add_child(TestHelpers.make_box_body(Vector3(6, 0.5, 6), Vector3(0, 9, 0)))
 	await physics_frames(2)
-	fs.update_cover()
+	fs.ground.update_cover()
 	assert_almost(m.site, 0.1, 0.001, "지붕 아래")
 
 
@@ -214,8 +214,8 @@ func test_light_turns_on_after_dark() -> void:
 		if look != null and look.kind == "light":
 			real += 1 if look.glow.visible else 0
 			glowing += 1 if look.lit else 0
-	assert_eq(real, FactorySystem.REAL_LIGHTS)
-	assert_gt(glowing, float(FactorySystem.REAL_LIGHTS))
+	assert_eq(real, FactoryLooks.REAL_LIGHTS)
+	assert_gt(glowing, float(FactoryLooks.REAL_LIGHTS))
 
 
 func _door_set() -> Dictionary:
@@ -254,7 +254,7 @@ func test_door_opens_for_player_and_closes() -> void:
 	player.global_position = door.global_position + Vector3(0, 0.1, -1.8)
 	await physics_frames(30)
 	assert_false(door.is_open)
-	assert_true(GameCommands.request_toggle_door(player, door), "손으로는 열림")
+	assert_true(GameCommands.build.request_toggle_door(player, door), "손으로는 열림")
 	assert_true(door.is_open)
 
 
@@ -279,11 +279,11 @@ func test_panel_and_save() -> void:
 	await physics_frames(3)
 	fs.sim.get_machine(bat.piece_id).charge = 3000.0
 	await physics_frames(1)
-	var info := "\n".join(fs.panel_info(bat.piece_id, player.inventory)["lines"])
+	var info := "\n".join(fs.panel.panel_info(bat.piece_id, player.inventory)["lines"])
 	assert_true(info.contains("모아 둔 전기: 50%"), info)
 	assert_true(info.contains("뒤 가득"), info)
 	assert_true(bat.get_interaction_prompt().contains("50% · 충전 중"), bat.get_interaction_prompt())
-	assert_true("\n".join(fs.panel_info(tur.piece_id, player.inventory)["lines"]).contains("이 자리: 바람 80%"))
+	assert_true("\n".join(fs.panel.panel_info(tur.piece_id, player.inventory)["lines"]).contains("이 자리: 바람 80%"))
 	await physics_frames(30)
 	assert_eq(bat.power_look.gauge_on, 3, "절반이면 다섯 칸 중 세 칸")
 	var charge := fs.sim.get_machine(bat.piece_id).charge

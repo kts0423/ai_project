@@ -260,7 +260,7 @@ static func _hall(s: FacilityShapes, r: Rect2, y: float) -> void:
 
 ## 청크 me에 걸친 터널·옆방을 out(FacilityGen.chunk_parts 형식)에 더한다. 조각은 가운데가 든 청크가 맡고 이웃에는 길찾기 면만 넘긴다.
 static func chunk_parts(g: TerrainGen, me: Vector2i, rect: Rect2, out: Dictionary) -> void:
-	var m := g.metro()
+	var m := g.atlas.metro()
 	if m == null:
 		return
 	var o := g.chunk_origin(me.x, me.y)

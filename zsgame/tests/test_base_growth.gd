@@ -47,13 +47,13 @@ func test_bench_levels_gate_research() -> void:
 	var id := bench.piece_id
 	assert_eq(fs.bench_level(player.global_position), 1)
 	_give(TechDB.get_tech("electric")["cost"])
-	assert_false(GameCommands.request_research(player, "electric"), "1단계로는 전기 설비 연구 불가")
+	assert_false(GameCommands.craft.request_research(player, "electric"), "1단계로는 전기 설비 연구 불가")
 	assert_true(str(notes[-1]).contains("2단계 작업대"), str(notes))
-	assert_false(GameCommands.request_upgrade_bench(player), "부품 없음")
+	assert_false(GameCommands.craft.request_upgrade_bench(player), "부품 없음")
 	assert_eq(bs.pieces[id].type, "workbench")
 	_give(MachineDB.next_stage("workbench")["cost"])
 	bench.apply_damage(bench.max_hp() * 0.5)
-	assert_true(GameCommands.request_upgrade_bench(player), str(notes))
+	assert_true(GameCommands.craft.request_upgrade_bench(player), str(notes))
 	assert_eq(player.inventory.count_item("gear"), 0, "부품이 쓰임")
 	var grown: StructurePiece = bs.pieces[id]
 	assert_eq(grown.type, "workbench_2", "같은 번호로 그 자리에서")
@@ -62,11 +62,11 @@ func test_bench_levels_gate_research() -> void:
 	assert_eq(fs.sim.machines.size(), 1, "공장 계산에도 하나만")
 	assert_eq(fs.bench_level(player.global_position), 2)
 	_give(TechDB.get_tech("electric")["cost"])
-	assert_true(GameCommands.request_research(player, "electric"), str(notes))
+	assert_true(GameCommands.craft.request_research(player, "electric"), str(notes))
 	_give(MachineDB.next_stage("workbench_2")["cost"])
-	assert_true(GameCommands.request_upgrade_bench(player), str(notes))
+	assert_true(GameCommands.craft.request_upgrade_bench(player), str(notes))
 	assert_eq(fs.bench_level(player.global_position), 3)
-	assert_false(GameCommands.request_upgrade_bench(player), "끝 단계")
+	assert_false(GameCommands.craft.request_upgrade_bench(player), "끝 단계")
 	# 저장·불러오기
 	var d := bs.save_state()
 	bs.load_state(d)
@@ -114,7 +114,7 @@ func test_ore_drill_follows_vein() -> void:
 	var gen := _put("generator", Vector3(-2.5, 0, 0))
 	fs.sim.get_machine(gen.piece_id).inputs["wood"] = 50
 	await physics_frames(3)
-	fs.update_cover()
+	fs.ground.update_cover()
 	fs.advance(0.1)
 	var m := fs.sim.get_machine(drill.piece_id)
 	assert_eq(m.vein, "sulfur_ore", "곁의 광맥")
@@ -125,11 +125,11 @@ func test_ore_drill_follows_vein() -> void:
 	assert_eq(m.outputs, {"sulfur_ore": 3}, "10초에 하나")
 	node.queue_free()
 	await physics_frames(2)
-	fs.update_cover()
+	fs.ground.update_cover()
 	assert_eq(m.site, 1.0, "뚫어 둔 자리는 광맥이 사라져도 계속")
 	var back := FactorySim.new()
 	var m2 := back.add_machine(1, "ore_drill", Vector3.ZERO)
-	back.apply_machine_state(m2, fs.sim.machine_state(m))
+	FactorySave.apply_machine_state(back, m2, FactorySave.machine_state(fs.sim, m))
 	assert_eq(m2.vein, "sulfur_ore", "저장됨")
 	assert_eq(m2.site, 1.0)
 
@@ -205,25 +205,25 @@ func test_parts_come_from_exploring() -> void:
 
 
 func test_wake_up_at_own_bed() -> void:
-	player.spawn_position = Vector3(0, 0.05, 12)
-	assert_true(player.wake_point().is_equal_approx(player.spawn_position), "침대가 없으면 시작한 곳")
+	player.waking.spawn_position = Vector3(0, 0.05, 12)
+	assert_true(player.waking.wake_point().is_equal_approx(player.waking.spawn_position), "침대가 없으면 시작한 곳")
 	var a := _put("bed", Vector3(20, 0, 0))
 	var b := _put("bed", Vector3(-20, 0, 0))
-	assert_eq(player.home_bed_piece(), b, "정하지 않았으면 가장 나중 침대")
+	assert_eq(player.waking.home_bed_piece(), b, "정하지 않았으면 가장 나중 침대")
 	player.global_position = Vector3(20, 0.05, 2)
 	await physics_frames(2)
-	GameCommands.request_sleep(player, a)  # 졸리지 않아도 집으로는 정해진다
+	GameCommands.rest.request_sleep(player, a)  # 졸리지 않아도 집으로는 정해진다
 	assert_true(notes.has("이제 쓰러지면 이 침대에서 일어납니다"), str(notes))
 	player.global_position = Vector3(0, 0.05, 12)
 	player.stats.take_damage(9999.0)
 	assert_true(player.stats.dead)
-	player.respawn_after_death()
+	player.waking.respawn_after_death()
 	await physics_frames(30)
 	assert_true(Vector2(player.global_position.x - 20.0, player.global_position.z).length() < 0.6, "내 침대 %s" % player.global_position)
 	assert_true(player.global_position.y > 0.3, "침대 위")
 	var d := player.save_state()
-	player.home_bed = 0
+	player.waking.home_bed = 0
 	player.load_state(d)
-	assert_eq(player.home_bed_piece(), a, "저장됨")
+	assert_eq(player.waking.home_bed_piece(), a, "저장됨")
 	bs.destroy(a)
-	assert_eq(player.home_bed_piece(), b, "부서지면 남은 침대")
+	assert_eq(player.waking.home_bed_piece(), b, "부서지면 남은 침대")

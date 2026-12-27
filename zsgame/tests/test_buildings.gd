@@ -23,7 +23,7 @@ func _player(pos: Vector3) -> Player:
 func _start_chunk() -> Dictionary:
 	var cm := ChunkManager.new()
 	add_child(cm)
-	var site: Dictionary = cm.gen.site_for_chunk(START_CHUNK.x, START_CHUNK.y)
+	var site: Dictionary = cm.gen.atlas.site_for_chunk(START_CHUNK.x, START_CHUNK.y)
 	var c: Vector2 = site["center"]
 	cm.load_around_now(Vector3(c.x, 0, c.y), 0)
 	var chunk: TerrainChunk = cm.chunks[START_CHUNK]
@@ -65,7 +65,7 @@ func test_loot_roll_deterministic_and_valid() -> void:
 
 func test_start_house_site_flat_pad() -> void:
 	var g := TerrainGen.new(cfg)
-	var s := g.site_for_chunk(START_CHUNK.x, START_CHUNK.y)
+	var s := g.atlas.site_for_chunk(START_CHUNK.x, START_CHUNK.y)
 	assert_eq(s.get("type"), "house", "시작 지점 앞 집")
 	var c: Vector2 = s["center"]
 	var half: Vector2 = s["half"]
@@ -91,7 +91,7 @@ func test_sites_stay_inside_chunk_and_are_varied() -> void:
 	var count := 0
 	for cz in range(-8, 9):
 		for cx in range(-8, 9):
-			var s := g.random_site(cx, cz)  # 마을 밖 부지(마을 필지는 test_roads가 따로 본다)
+			var s := g.atlas.random_site(cx, cz)  # 마을 밖 부지(마을 필지는 test_roads가 따로 본다)
 			if s.is_empty():
 				continue
 			count += 1
@@ -111,14 +111,14 @@ func test_no_resources_on_building_pad() -> void:
 	var checked := 0
 	for cz in range(-4, 5):
 		for cx in range(-4, 5):
-			var s := g.site_for_chunk(cx, cz)
+			var s := g.atlas.site_for_chunk(cx, cz)
 			if s.is_empty():
 				continue
-			var d := g.build_chunk(cx, cz)
+			var d := ChunkBuilder.build_chunk(g, cx, cz)
 			var o := g.chunk_origin(cx, cz)
 			for obj: Dictionary in d["objects"]:
 				var p: Vector3 = obj["pos"]
-				assert_gt(g._site_distance(s, o.x + p.x, o.z + p.z), float(bcfg["pad_margin"]) + 1.9, "건물 주변에 나무·바위 없음")
+				assert_gt(g.site_distance(s, o.x + p.x, o.z + p.z), float(bcfg["pad_margin"]) + 1.9, "건물 주변에 나무·바위 없음")
 			assert_false(d["building"].is_empty(), "부지가 있으면 건물 데이터도 있음")
 			checked += 1
 	assert_gt(checked, 3)
@@ -182,7 +182,7 @@ func test_player_walks_in_and_is_sheltered() -> void:
 	var p := _player(Vector3(c.x, site["pad_h"] + 0.2, c.y + 8.0))
 	await physics_frames(30)
 	assert_true(p.is_on_floor(), "집 앞 땅에 섬")
-	assert_false(p.is_sheltered(), "밖에서는 하늘이 보임")
+	assert_false(p.senses.is_sheltered(), "밖에서는 하늘이 보임")
 	p.move_input = Vector2(0, 1)  # 앞(-Z)으로 걷기 = 문 쪽
 	await physics_frames(150)
 	p.move_input = Vector2.ZERO
@@ -191,7 +191,7 @@ func test_player_walks_in_and_is_sheltered() -> void:
 	assert_gt(p.global_position.z, c.y - 3.0, "뒷벽을 뚫지 않음")
 	assert_true(p.is_on_floor(), "실내 바닥에 섬")
 	assert_almost(p.global_position.y, site["pad_h"], 0.1, "실내 바닥 높이 = 부지 높이")
-	assert_true(p.is_sheltered(), "집 안에서는 비를 피함")
+	assert_true(p.senses.is_sheltered(), "집 안에서는 비를 피함")
 
 
 func test_zombie_can_path_into_house() -> void:
@@ -245,7 +245,7 @@ func test_loot_search_takes_items_once() -> void:
 	await physics_frames(10)
 	assert_true(target.can_interact())
 	assert_true(target.get_interaction_prompt().contains("뒤지기"))
-	var got := GameCommands.request_loot(p, target)
+	var got := GameCommands.gather.request_loot(p, target)
 	var total := 0
 	for e: Dictionary in expected:
 		total += int(e["qty"])
@@ -253,7 +253,7 @@ func test_loot_search_takes_items_once() -> void:
 	assert_eq(got, total)
 	assert_true(target.is_empty_looted(), "다 비움")
 	assert_false(target.can_interact(), "빈 상자는 상호작용 안 됨")
-	assert_eq(GameCommands.request_loot(p, target), 0, "두 번째는 없음")
+	assert_eq(GameCommands.gather.request_loot(p, target), 0, "두 번째는 없음")
 
 
 func test_loot_leftover_stays_when_inventory_full() -> void:
@@ -270,13 +270,13 @@ func test_loot_leftover_stays_when_inventory_full() -> void:
 	var p := _player(target.global_position + target.global_basis.z * 1.2 + Vector3.UP * 0.1)
 	await physics_frames(10)
 	p.inventory.add_item("stone", ItemDB.get_max_stack("stone") * p.inventory.slots.size())
-	assert_eq(GameCommands.request_loot(p, target), 0, "가득 차면 못 가져감")
+	assert_eq(GameCommands.gather.request_loot(p, target), 0, "가득 차면 못 가져감")
 	assert_true(target.searched, "뒤진 것으로 기록")
 	assert_false(target.items.is_empty(), "물건은 상자에 남음")
 	assert_true(target.can_interact())
 	assert_true(target.get_interaction_prompt().contains("남은 물건"))
 	p.inventory.clear()
-	assert_gt(GameCommands.request_loot(p, target), 0, "비우고 다시 오면 가져감")
+	assert_gt(GameCommands.gather.request_loot(p, target), 0, "비우고 다시 오면 가져감")
 	assert_true(target.is_empty_looted())
 
 
@@ -286,7 +286,7 @@ func test_far_player_cannot_loot() -> void:
 	var target: LootContainer = chunk.containers[0]
 	var p := _player(target.global_position + Vector3(0, 0.1, 12))
 	await physics_frames(5)
-	assert_eq(GameCommands.request_loot(p, target), 0, "멀면 거부")
+	assert_eq(GameCommands.gather.request_loot(p, target), 0, "멀면 거부")
 	assert_false(target.searched, "거부되면 상태 그대로")
 
 

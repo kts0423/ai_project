@@ -17,7 +17,7 @@
 			"residents": [["walker", 1.0, 0.6], ["worker", -8.6, 1.0], ["walker", 7.0, -3.4]], "guards": [], "nodes": [["barrel", 8.0, -7.6, 1.0], ["barrel", 8.7, -7.0, 1.0]]
 		},
 		"farmstead": {
-			"name": "버려진 농장", "note": "감자밭과 농기구, 톱니바퀴", "mark": "#d8b04a", "where": "wild", "count": 4, "biomes": ["plains"],
+			"name": "버려진 농장", "note": "감자밭과 농기구, 톱니바퀴", "mark": "#d8b04a", "where": "wild", "count": 4, "mild": true, "biomes": ["plains"],
 			"half": [19.0, 15.0], "margin": 2.0, "falloff": 10.0, "max_cut": 3.4, "ground": "#74664c",
 			"buildings": [{"type": "farm_barn", "pos": [-9.0, -6.6], "yaw_deg": 0, "far": true}, {"type": "farm_field", "pos": [8.4, 1.0], "yaw_deg": 0}],
 			"props": [["pallet_broken", -1.6, -10.2, 30], ["water_tower", 14.8, -11.0, 0]],
@@ -104,6 +104,18 @@
 			"buildings": [{"type": "sea_rig", "pos": [0.0, 0.0], "yaw_deg": 0, "far": true}],
 			"props": [], "vehicles": [], "residents": [],
 			"guards": [{"type": "guard", "at": [0.0, 5.2, 19.0], "patrol": [[0.0, 5.2], [-9.6, 5.4], [-1.0, 1.0]]}, {"type": "guard", "at": [9.8, 3.0, 19.0], "patrol": [[9.8, 3.0], [2.6, 0.6]]}, {"type": "sidearm", "at": [-3.0, -2.0, 19.0]}, {"type": "heavy", "at": [2.2, -7.8, 19.0]}, {"type": "marksman", "at": [11.6, -9.4, 19.0]}],
+			"nodes": []
+		},
+		"sea_platform": {
+			"name": "대형 해상 시추대", "note": "먼바다의 세 층짜리 시추대. 헬기장의 봉인된 상자는 열기 시작하면 경보가 울리고, 버티는 동안 닫힌 대기실에서 지원 병력이 나옴", "mark": "#ff6b3d", "where": "sea", "since": 18, "count": 1, "biomes": [],
+			"half": [24.0, 20.0], "pad": {"pos": [0.0, 0.0], "half": [24.0, 20.0], "level": -13.0}, "margin": 2.0, "falloff": 18.0, "max_cut": 6.5, "ground": "#6f6a5c",
+			"buildings": [{"type": "sea_platform", "pos": [0.0, 0.0], "yaw_deg": 0, "far": true}],
+			"props": [], "vehicles": [], "residents": [],
+			"guards": [{"type": "guard", "at": [2.0, 9.0, 18.4], "patrol": [[2.0, 9.0], [2.4, 0.6], [17.6, -1.0]]}, {"type": "sidearm", "at": [-6.0, -10.4, 18.4], "patrol": [[-6.0, -10.4], [5.2, -10.4]]},
+				{"type": "guard", "at": [5.6, 3.0, 23.2], "patrol": [[5.6, 3.0], [17.0, 3.4], [-7.0, -1.0]]}, {"type": "sidearm", "at": [-10.4, 5.0, 23.2], "patrol": [[-10.4, 5.0], [-10.6, 10.6]]}, {"type": "guard", "at": [2.4, -10.4, 23.2]},
+				{"type": "heavy", "at": [15.0, -3.6, 27.2]}, {"type": "marksman", "at": [10.6, -7.4, 27.2]},
+				{"type": "guard", "at": [12.4, -3.4, 23.2], "gate": [13.4, -7.0, 23.2], "wave": 1}, {"type": "guard", "at": [5.6, -4.6, 23.2], "gate": [15.2, -6.8, 23.2], "wave": 1}, {"type": "sidearm", "at": [17.4, 1.8, 23.2], "gate": [16.8, -7.0, 23.2], "wave": 1},
+				{"type": "heavy", "at": [10.6, 2.8, 23.2], "gate": [14.2, -7.4, 23.2], "wave": 2}, {"type": "heavy", "at": [6.8, -10.0, 23.2], "gate": [16.2, -7.4, 23.2], "wave": 2}],
 			"nodes": []
 		},
 		"cave_small": {

@@ -26,12 +26,12 @@ func _ready() -> void:
 	var cfg: Dictionary = DataFiles.load_dict("res://data/world.json")["terrain"]
 	for sd in seeds:
 		var g := TerrainGen.new(cfg, {}, TerrainGen.LATEST_WORLD, int(sd))
-		g.facilities()
-		g.metro()
+		g.atlas.facilities()
+		g.atlas.metro()
 		var t := Time.get_ticks_msec()
-		g.places()
-		print("시드 %s: 볼거리 %d곳 %dms, 동굴 %d곳" % [sd, g.places().size(), Time.get_ticks_msec() - t, g.caves().size()])
-		for f: Dictionary in g.caves():
+		g.atlas.places()
+		print("시드 %s: 볼거리 %d곳 %dms, 동굴 %d곳" % [sd, g.atlas.places().size(), Time.get_ticks_msec() - t, g.atlas.caves().size()])
+		for f: Dictionary in g.atlas.caves():
 			var c: Dictionary = f["cave"]
 			t = Time.get_ticks_msec()
 			var m := CaveMesh.build(c)
@@ -66,7 +66,7 @@ func _walk(sd: int) -> void:
 	var p: Player = world.get_node("Player")
 	p.use_device_input = false
 	var cm: ChunkManager = world.get_node("ChunkManager")
-	for f: Dictionary in cm.gen.caves():
+	for f: Dictionary in cm.gen.atlas.caves():
 		if only != "" and f["id"] != only:
 			continue
 		var xf: Transform3D = f["xform"]

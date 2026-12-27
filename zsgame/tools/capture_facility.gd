@@ -78,7 +78,7 @@ const LAB_VIEWS := {
 	"console": [-1.6, 3.6, -9.1, -1.4, 0.0, -9.9],
 	"cell": [-11.0, -7.6, -9.1, -16.0, -10.0, -9.8],
 	"freezer": [-5.0, -12.8, -9.1, -10.0, -17.0, -9.9],
-	"vault": [1.5, -10.6, -9.1, 1.5, -17.0, -9.9],
+	"vault": [-19.4, -2.0, 1.8, -14.6, 0.6, 0.9],
 	"control": [13.0, -4.0, -9.1, 8.0, -11.0, -9.9],
 	"pump": [7.0, 2.2, -9.1, 13.0, -2.0, -9.9],
 }
@@ -100,6 +100,8 @@ static var PLACE_VIEWS := {
 	"harbor": {"front": [-7.0, 20.0, 6.5, 1.0, -4.0, 1.0], "pier": [3.2, 3.0, 3.2, 3.2, 16.0, 1.6], "boat": [3.6, -2.4, 3.1, 7.6, -7.4, 2.0], "in": [-7.6, -9.4, 3.0, -4.0, -14.0, 2.2]},
 	"smuggler": {"front": [2.0, 20.0, 5.0, 0.0, -2.0, 1.0], "cargo": [5.6, 3.0, 1.7, 5.0, -3.0, 0.8], "in": [-2.6, -0.8, 1.7, -5.4, -4.6, 1.0]},
 	"castaway": {"front": [5.0, 11.0, 3.6, 0.0, -1.0, 0.4], "sea": [70.0, 60.0, 9.0, 0.0, 0.0, 3.0]},
+	"sea_platform": {"near": [-44.0, 40.0, 29.0, 0.0, 0.0, 19.0], "air": [-62.0, 58.0, 34.0, 0.0, 0.0, 20.0], "back": [58.0, -56.0, 30.0, 0.0, 0.0, 20.0], "far": [40.0, 240.0, 20.0, 0.0, 0.0, 24.0], "landing": [-17.0, 25.0, 15.6, -2.0, 11.0, 17.0], "lower": [-18.5, 11.0, 20.1, 6.0, -4.0, 19.2], "shop": [8.0, 8.0, 20.1, 16.0, 3.6, 19.2], "stairs": [6.0, -14.4, 20.1, -4.0, -14.2, 21.6], "deck": [18.6, 12.6, 24.9, -6.0, -2.0, 24.6], "deck_back": [-19.6, -8.0, 24.9, 10.0, 2.0, 25.2], "barracks": [13.0, 1.6, 24.9, 15.2, -6.0, 24.6], "pad": [12.4, -0.6, 28.9, 15.6, -9.0, 27.6], "room": [18.6, -10.6, 24.9, 12.0, -7.0, 24.2]},
+	"cargo_ship": {"near": [-27.0, -46.0, 9.0, 1.0, -8.0, 5.0], "side": [58.0, 30.0, 14.0, 0.0, 0.0, 4.0], "stern": [-22.0, -62.0, 9.0, 0.0, -20.0, 5.0], "bow": [-24.0, 66.0, 7.0, 0.0, 10.0, 5.0], "top": [30.0, -16.0, 34.0, 0.0, 0.0, 2.0], "far": [240.0, 60.0, 5.0, 0.0, 0.0, 6.0], "swim": [2.0, -50.0, 0.4, 0.0, -36.0, 3.0], "ramp": [-3.6, -39.6, 2.1, 4.0, -36.4, 4.0], "deck": [5.6, 21.0, 6.1, -2.0, -14.0, 5.4], "aft": [-6.0, -19.4, 6.1, 1.0, -24.0, 6.6], "hold": [0.0, -2.6, 2.6, 0.4, 14.0, 1.6], "crate": [2.2, 10.2, 2.6, -0.4, 14.4, 1.4], "mess": [2.6, -22.8, 6.1, -2.4, -26.4, 5.2], "crew": [0.0, -35.0, 6.1, 0.0, -30.0, 5.2], "captain": [2.4, -24.4, 9.3, -1.0, -28.8, 8.4], "bridge": [1.8, -27.6, 12.3, -0.6, -20.0, 11.2], "view": [0.0, -23.4, 12.3, 0.0, 30.0, 5.0]},
 	"sea_rig": {"front": [-34.0, 34.0, 17.0, 0.0, 0.0, 20.0], "landing": [-14.0, 22.0, 15.4, -4.0, 9.0, 15.5], "deck": [12.6, 7.0, 20.7, -6.0, -4.0, 20.4], "cabin": [-5.0, 2.4, 20.7, -8.6, -6.0, 20.0], "in": [-6.2, -3.6, 20.7, -9.6, -9.0, 19.8]},
 }
 
@@ -136,6 +138,44 @@ const INDUSTRY_VIEWS := {
 	"office": [-12.0, 50.0, 1.7, -24.0, 43.0, 3.6],
 	"office_in": [-20.0, 50.6, 1.7, -24.0, 44.0, 1.2],
 }
+const MINE_VIEWS := {
+	"air": [70.0, 84.0, 46.0, -14.0, -10.0, 0.0],
+	"air_back": [-100.0, -80.0, 34.0, -20.0, -14.0, 4.0],
+	"far": [60.0, 300.0, 52.0, -20.0, -16.0, 14.0],
+	"gate": [1.5, 76.0, 1.7, -8.0, 10.0, 7.0],
+	"rim": [20.0, 21.0, 1.7, -30.0, -16.0, 8.0],
+	"pit": [-36.0, 0.0, -5.3, -50.0, -16.0, 0.6],
+	"wheel": [-47.0, -4.0, -5.2, -58.0, -16.0, -2.4],
+	"under": [2.0, -27.0, -5.2, -24.0, -14.0, -1.0],
+	"deck": [-34.0, -23.4, 1.9, -20.0, -13.0, 3.6],
+	"engine": [-24.0, -16.0, 1.9, -11.0, -17.0, 1.0],
+	"cab": [-28.6, -18.6, 6.7, -34.6, -21.0, 5.6],
+	"roof": [-10.0, -19.0, 6.6, -36.0, -15.0, 6.0],
+	"walk": [-35.5, -13.4, 1.7, -56.0, -14.6, -3.0],
+	"hopper": [-24.0, 36.0, 1.7, -29.0, 24.0, 3.6],
+	"bunker": [-26.4, 30.6, 1.7, -28.0, 28.0, 0.9],
+	"truck": [-4.0, 33.0, 1.7, -14.0, 26.0, 2.2],
+	"crusher": [38.0, 0.0, 1.7, 62.0, -34.0, 6.0],
+	"office": [24.0, 57.0, 1.7, 34.0, 44.0, 2.6],
+}
+const CHEM_VIEWS := {
+	"air": [70.0, 90.0, 46.0, -6.0, -6.0, 0.0],
+	"air_back": [-90.0, -96.0, 40.0, 0.0, -10.0, 4.0],
+	"far": [40.0, 330.0, 50.0, 0.0, -18.0, 14.0],
+	"gate": [2.0, 78.0, 1.7, -6.0, 20.0, 6.0],
+	"decon": [-7.8, 51.0, 1.7, -11.2, 48.8, 0.9],
+	"yard": [2.0, 34.0, 1.7, -20.0, -4.0, 6.0],
+	"hall": [-41.0, 0.2, 1.7, -24.0, -10.0, 2.6],
+	"hall_up": [-40.6, -13.4, 6.1, -18.0, -8.0, 3.0],
+	"breaker": [-24.0, -15.0, 6.1, -16.0, -16.0, 5.4],
+	"vault": [-19.4, -2.0, 1.8, -14.6, 0.6, 0.9],
+	"scrubber": [14.0, 13.0, 1.7, 20.0, -6.0, 7.0],
+	"hopper": [22.0, 7.4, 1.7, 17.0, 0.0, 1.4],
+	"leak": [28.0, -24.0, 1.7, 41.0, -37.0, 4.0],
+	"valve": [36.0, -26.0, 1.7, 32.0, -37.0, 1.0],
+	"distill": [16.0, -26.0, 1.7, 2.0, -40.0, 9.0],
+	"sludge": [48.0, -2.0, 2.2, 57.0, -10.0, 0.4],
+}
 const CITY_VIEWS := {
 	"road": [-22.0, 116.0, 3.0, 2.0, 60.0, 12.0],
 	"gate": [1.5, 92.0, 1.7, -2.0, 30.0, 9.0],
@@ -146,7 +186,7 @@ const CITY_VIEWS := {
 	"avenue": [1.0, 6.0, 1.7, 0.0, -60.0, 9.0],
 	"bank": [-3.0, 34.0, 1.7, 9.0, 23.0, 3.4],
 	"bank_in": [9.6, 21.0, 1.7, 22.0, 26.0, 1.2],
-	"vault": [18.4, 25.6, 1.7, 23.0, 25.8, 1.0],
+	"vault": [-19.4, -2.0, 1.8, -14.6, 0.6, 0.9],
 	"vault_in": [22.8, 27.4, 1.7, 26.6, 24.4, 0.9],
 	"mall": [-24.0, 50.0, 1.7, -30.0, 34.0, 4.0],
 	"mall_in": [-23.0, 33.8, 1.7, -31.0, 20.0, 1.9],
@@ -254,9 +294,12 @@ func _ready() -> void:
 	cam.fov = 70.0
 	cam.far = 3600.0
 	add_child(cam)
-	for e: Dictionary in cm.gen.places() + cm.gen.facilities():
+	for e: Dictionary in cm.gen.atlas.places() + cm.gen.atlas.facilities():
 		if e["kind"] == kind:
 			f = e
+	if kind == "cargo_ship":
+		f = _call_ship(running)
+		running = false
 	if kind == "metro":
 		var sys: MetroSystem = world.get_node("Metro")
 		sys.ensure_ready()
@@ -264,7 +307,7 @@ func _ready() -> void:
 		sys.t = f["t"]
 		sys._put()
 		if running:
-			for e: Dictionary in cm.gen.facilities():
+			for e: Dictionary in cm.gen.atlas.facilities():
 				var fs := FacilitySystem.find(get_tree())
 				if bool(fs.power_cfg(e).get("grid", false)):
 					fs.state_of(e["id"])["power"] = FacilitySystem.POWER_ON
@@ -284,7 +327,7 @@ func _ready() -> void:
 		EventBus.facility_power_changed.emit(f["id"], FacilitySystem.POWER_ON)
 	if kind == "places":  # 볼거리 전부(또는 --only에 적은 종류/보기)를 한 번에
 		for k: String in PLACE_VIEWS:
-			for e: Dictionary in cm.gen.places():
+			for e: Dictionary in cm.gen.atlas.places():
 				if e["kind"] == k:
 					f = e
 			if f.has("cave"):
@@ -294,11 +337,26 @@ func _ready() -> void:
 					await _view(n, PLACE_VIEWS[k][n])
 		Sfx.quit_game(0)
 		return
-	var views: Dictionary = {"power_plant": PLANT_VIEWS, "research_lab": LAB_VIEWS, "metro": METRO_VIEWS, "outpost": OUTPOST_VIEWS, "city": CITY_VIEWS, "industrial": INDUSTRY_VIEWS}.get(kind, PLACE_VIEWS.get(kind, VIEWS))
+	var views: Dictionary = {"power_plant": PLANT_VIEWS, "research_lab": LAB_VIEWS, "metro": METRO_VIEWS, "outpost": OUTPOST_VIEWS, "city": CITY_VIEWS, "industrial": INDUSTRY_VIEWS, "strip_mine": MINE_VIEWS, "chem_plant": CHEM_VIEWS}.get(kind, PLACE_VIEWS.get(kind, VIEWS))
 	for n: String in views:
 		if only.is_empty() or only.has(n):
 			await _view(n, views[n])
 	Sfx.quit_game(0)
+
+
+## 화물선을 첫 멈춤 자리에 세운다. crew = 닫힌 대기실의 셔터를 연 모습.
+func _call_ship(crew: bool) -> Dictionary:
+	var sea: SeaSystem = world.get_node("SeaSystem")
+	sea._seek(cm.gen, player.global_position)
+	sea._wait_route()
+	sea.launch(sea._found[0])
+	sea.voyage["t"] = sea.route.leg_sec(sea.route.stops[0]) + 1.0
+	sea._raise(sea.ship_pose(cm.gen))
+	sea.set_physics_process(false)
+	if crew:
+		CrateHold.called[sea.site_id()] = 1
+		EventBus.facility_power_changed.emit(sea.site_id(), "")
+	return sea.extra_sites()[0]
 
 
 ## 동굴은 섬마다 모양이 달라 보는 자리를 그때 정한다: 방마다 들어온 굴 쪽에서 안을 본다.
@@ -375,6 +433,7 @@ func _view(n: String, v: Array) -> void:
 	cam.global_position = Vector3(at.x, f["pad_h"] + v[2], at.y)
 	cam.look_at(Vector3(to.x, f["pad_h"] + v[5], to.y))
 	cam.current = true
+	world.get_node("EnvironmentController").apply_now()
 	cm.load_around_now(player.global_position, 1)
 	if torch:
 		player.inventory.add_item(Flashlight.ITEM, 1)
@@ -404,13 +463,13 @@ func _view(n: String, v: Array) -> void:
 			player.inventory.add_item(id, 2)
 		for r: Node in get_tree().get_nodes_in_group("no_build"):
 			if r is Recycler and r.global_position.distance_to(player.global_position) < 4.0:
-				GameCommands.request_talk(player, r)
+				GameCommands.people.request_talk(player, r)
 	if n == "shop":  # 거래 창이 열린 모습
 		(world.get_node("HUD") as CanvasLayer).visible = true
 		player.inventory.add_item("scrap_metal", 130)
 		var near := get_tree().get_nodes_in_group(VendingMachine.GROUP)
 		near.sort_custom(func(a: Node3D, b: Node3D) -> bool: return a.global_position.distance_to(player.global_position) < b.global_position.distance_to(player.global_position))
-		GameCommands.request_talk(player, near[0])
+		GameCommands.people.request_talk(player, near[0])
 	get_viewport().disable_3d = false
 	for i in 6:
 		await get_tree().process_frame

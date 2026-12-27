@@ -1186,6 +1186,128 @@ def fish_land():
 V72_SOUNDS = {"row_1": lambda: row(0), "row_2": lambda: row(1), "float_drop": float_drop, "fish_bite": fish_bite, "reel": reel, "line_snap": line_snap, "fish_land": fish_land}
 
 
+# --- 거대 굴착기(v0.88). 고정 시드 ---
+
+def excavator_engine():
+    """큰 디젤 기관 둘: 낮은 폭발음이 조금 어긋나 겹치고 과급기 휘파람이 얹힌다."""
+    g = np.random.default_rng(8801)
+    d = 4.0
+    t = t_axis(d)
+    out = np.zeros_like(t)
+    for rate, amp in ((11.0, 1.0), (11.75, 0.8)):
+        phase = (t * rate) % 1.0
+        out += amp * np.exp(-phase * 5.0) * np.sin(2 * np.pi * 42 * phase / rate * 3.0) * 1.2
+    n = g.standard_normal(len(t))
+    out += fft_filter(n, 25, 130) * 0.16 + fft_filter(n, 300, 1100) * 0.035
+    whine = np.sin(2 * np.pi * 940 * t + 2.0 * np.sin(2 * np.pi * 0.5 * t)) * 0.022
+    return make_loop(np.tanh(out * 1.4) + whine)
+
+
+def excavator_dig():
+    """버킷이 흙을 긁고 쏟는 소리: 1초쯤마다 철컹하고 자갈이 구른다."""
+    g = np.random.default_rng(8802)
+    d = 4.2
+    t = t_axis(d)
+    n = g.standard_normal(len(t))
+    out = fft_filter(n, 60, 420) * 0.16
+    for k in range(5):  # 버킷 다섯이 차례로 물린다
+        at = 0.05 + k * d / 5.0
+        q = np.clip(t - at, 0, None)
+        on = t >= at
+        scrape = fft_filter(g.standard_normal(len(t)), 180, 1500) * np.exp(-((q - 0.32) / 0.2) ** 2) * on
+        clank = sum(a * np.sin(2 * np.pi * f * q) * np.exp(-q * r) for f, a, r in ((86, 1.0, 14), (173, 0.6, 17), (412, 0.28, 24), (930, 0.12, 34))) * on
+        fall = fft_filter(g.standard_normal(len(t)), 700, 4200) * (g.random(len(t)) < 0.02) * np.exp(-((q - 0.6) / 0.22) ** 2) * on
+        out += scrape * 0.42 + clank * g.uniform(0.34, 0.46) + fft_filter(fall, 500, 5000) * 1.6
+    return make_loop(out)
+
+
+V88_LOOPS = {"excavator_engine": excavator_engine, "excavator_dig": excavator_dig}
+
+
+# --- 오염 지대(v0.89). 고정 시드 ---
+
+def mask_breath(i):
+    """방독면 속 숨: 필터로 빨아들이는 쉭 소리 뒤에 밸브가 딸깍 열리며 내쉰다."""
+    g = np.random.default_rng(8910 + i)
+    d = 2.5
+    t = t_axis(d)
+    n = g.standard_normal(len(t))
+    def swell(at, up, down):
+        return np.where(t < at, np.exp(-((t - at) / up) ** 2), np.exp(-((t - at) / down) ** 2))
+    inhale = (fft_filter(n, 900, 3600) * 0.5 + fft_filter(n, 260, 700) * 0.35) * swell(0.5, 0.24, 0.17)
+    exhale = (fft_filter(n, 180, 950) * 0.9 + fft_filter(n, 1500, 2600) * 0.12) * swell(1.4 + 0.05 * i, 0.12, 0.34)
+    out = inhale + exhale
+    for at, amp in ((0.84, 0.16), (1.17, 0.24)):
+        q = np.clip(t - at, 0, None)
+        out += (t >= at) * amp * np.sin(2 * np.pi * 1650 * q) * np.exp(-q * 170)
+    return out
+
+
+def cough(i):
+    """마른기침: 목이 터지며 낸 거친 바람에 짧은 목소리가 섞인다. 번호마다 횟수와 높이가 다르다."""
+    g = np.random.default_rng(8920 + i)
+    hits = [(0.02, 1.0), (0.34, 0.8)] if i == 0 else [(0.02, 0.9), (0.29, 1.0), (0.6, 0.6)] if i == 1 else [(0.02, 1.0)]
+    d = hits[-1][0] + 0.5
+    t = t_axis(d)
+    out = np.zeros_like(t)
+    for at, amp in hits:
+        q = np.clip(t - at, 0, None)
+        env = (t >= at) * np.clip(q / 0.012, 0, 1) * (np.exp(-q / 0.055) + 0.32 * np.exp(-((q - 0.16) / 0.07) ** 2))
+        n = g.standard_normal(len(t))
+        f0 = (148 - 9 * i) * (1.0 - 0.35 * np.clip(q / 0.2, 0, 1))
+        cord = np.sin(2 * np.pi * np.cumsum(f0) / SR)
+        throat = np.tanh(2.2 * cord + 0.9 * fft_filter(n, 40, 220))
+        out += amp * env * (formant(0.55 * n + 0.5 * throat, [(620, 1.0), (1250, 0.75), (2700, 0.35)], 420) + 0.06 * n)
+    return out
+
+
+def filter_low():
+    """필터 경고: 낮은 삑 소리 둘."""
+    d = 0.6
+    t = t_axis(d)
+    out = np.zeros_like(t)
+    for at, f in ((0.0, 880), (0.24, 740)):
+        q = np.clip(t - at, 0, None)
+        gate = (t >= at) * (q < 0.17) * np.clip(q / 0.006, 0, 1) * np.clip((0.17 - q) / 0.02, 0, 1)
+        out += gate * (np.sin(2 * np.pi * f * q) + 0.25 * np.sin(2 * np.pi * 2 * f * q))
+    return out
+
+
+def filter_swap():
+    """필터 갈기: 돌려 빼는 끼익, 새 통이 걸리는 딸깍 둘."""
+    g = np.random.default_rng(8931)
+    d = 1.15
+    t = t_axis(d)
+    n = g.standard_normal(len(t))
+    out = np.zeros_like(t)
+    for at, w in ((0.14, 0.09), (0.36, 0.08), (0.78, 0.1)):  # 나사산 긁히는 소리
+        teeth = 0.5 + 0.5 * np.sign(np.sin(2 * np.pi * 46 * t))
+        out += fft_filter(n, 1300, 4200) * teeth * np.exp(-((t - at) / w) ** 2) * 0.4
+    for at, amp in ((0.5, 0.7), (0.98, 1.0)):
+        q = np.clip(t - at, 0, None)
+        out += (t >= at) * amp * sum(a * np.sin(2 * np.pi * f * q) * np.exp(-q * r) for f, a, r in ((310, 0.8, 60), (1240, 0.5, 95), (2900, 0.25, 150)))
+    return out
+
+
+def gas_burst():
+    """오염체가 터지며 독가스가 새는 소리: 축축한 퍽 뒤에 길게 잦아드는 쉭."""
+    g = np.random.default_rng(8941)
+    d = 2.2
+    t = t_axis(d)
+    n = g.standard_normal(len(t))
+    pop = fft_filter(n, 60, 420) * np.exp(-t / 0.05) * 1.4 + np.sin(2 * np.pi * (120 * t - 60 * t ** 2)) * np.exp(-t / 0.06) * 0.8
+    hiss = fft_filter(g.standard_normal(len(t)), 1700, 7000) * np.clip(t / 0.06, 0, 1) * np.exp(-t / 0.62) * 0.55
+    bubble = np.zeros_like(t)
+    for at in g.uniform(0.08, 1.3, 16):
+        q = np.clip(t - at, 0, None)
+        bubble += (t >= at) * np.sin(2 * np.pi * (g.uniform(240, 520) * q + 900 * q ** 2)) * np.exp(-q * 55) * (1.4 - at) * 0.3
+    return pop + hiss + bubble
+
+
+V89_SOUNDS = {"mask_breath_1": lambda: mask_breath(0), "mask_breath_2": lambda: mask_breath(1), "cough_1": lambda: cough(0), "cough_2": lambda: cough(1), "cough_3": lambda: cough(2),
+              "filter_low": filter_low, "filter_swap": filter_swap, "gas_burst": gas_burst}
+
+
 # --- 장소 소리(v0.77). 저마다 고정 시드를 써서 다른 소리와 상관없이 항상 같은 파일이 나온다. ---
 # 반복 소리는 크기를 RMS로 맞춘다: data/sfx.json의 dB만 보고 서로의 크기를 견줄 수 있게.
 
@@ -1503,9 +1625,50 @@ def write_v77():
             write("step_%s_%d" % (kind, i + 1), x, peak=float(np.max(np.abs(x))))
 
 
+def ship_horn():
+    """큰 배의 기적: 아주 낮은 음들이 천천히 차올랐다 멀리 사그라진다."""
+    d = 4.2
+    t = t_axis(d)
+    tone = np.zeros_like(t)
+    for f, a in ((73.4, 1.0), (87.3, 0.8), (110.0, 0.45)):
+        tone += a * np.tanh(saw(f, d) * 1.5)
+    env = (1 - np.exp(-t * 7)) * np.where(t < 2.5, 1.0, np.exp(-(t - 2.5) * 2.6))
+    body = normalize(fft_filter(tone, 55, 1300)) * env
+    echo = np.zeros_like(t)
+    for at, a in ((0.42, 0.3), (0.95, 0.17)):
+        k = int(SR * at)
+        echo[k:] += body[:-k] * a
+    return (body + fft_filter(echo, 55, 600) + normalize(fft_filter(noise(d), 200, 1500)) * env * 0.04) * env_ar(d, 0.02, 0.4)
+
+
+def ship_engine():
+    """배 엔진(반복): 천천히 쿵쿵거리는 큰 디젤과 물을 미는 소리."""
+    d = 2.4
+    t = t_axis(d)
+    out = np.zeros_like(t)
+    for k, a in ((1, 0.7), (2, 1.0), (3, 0.5), (4, 0.45), (6, 0.25), (9, 0.12)):
+        out += a * np.sin(2 * np.pi * 25 * k * t + k * 0.9) * (1.0 + 0.25 * np.sin(2 * np.pi * 5 * t + k))
+    knock = (0.5 + 0.5 * np.sin(2 * np.pi * 10 * t)) ** 4
+    clank = normalize(fft_filter(noise(d), 300, 1400)) * knock
+    wash = normalize(fft_filter(noise(d), 90, 500))
+    return make_loop(np.tanh(normalize(out) * 1.4) * 0.8 + clank * 0.22 + wash * 0.2)
+
+
+V90_SOUNDS = {"ship_horn": ship_horn}
+V90_LOOPS = {"ship_engine": ship_engine}
+
+
 def main():
     if "--v77" in sys.argv:  # 장소 소리만 다시 만든다
         write_v77()
+        return 0
+    if "--v88" in sys.argv:
+        for name, fn in V88_LOOPS.items():
+            write(name, fn(), peak=0.6, loop=True)
+        return 0
+    if "--v89" in sys.argv:
+        for name, fn in V89_SOUNDS.items():
+            write(name, fn())
         return 0
     os.makedirs(OUT, exist_ok=True)
     for name, fn in SOUNDS.items():
@@ -1556,6 +1719,14 @@ def main():
         write(name, fn())
     for name, fn in V72_SOUNDS.items():
         write(name, fn())
+    for name, fn in V88_LOOPS.items():
+        write(name, fn(), peak=0.6, loop=True)
+    for name, fn in V89_SOUNDS.items():
+        write(name, fn())
+    for name, fn in V90_SOUNDS.items():
+        write(name, fn())
+    for name, fn in V90_LOOPS.items():
+        write(name, fn(), peak=0.6, loop=True)
     write_v77()
     total = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT) if f.endswith(".wav"))
     print("wrote %d sounds, %.1f KB" % (len(SOUNDS) + len(LOOPS) + len(WEAPON_SOUNDS) + len(WEAPON2_SOUNDS) + len(SPECIAL_SOUNDS), total / 1024))

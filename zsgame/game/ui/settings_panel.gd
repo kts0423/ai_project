@@ -7,7 +7,7 @@ signal closed
 
 const TABS := ["일반", "소리", "화면", "조작", "키 설정"]
 const KEYS := 4
-const PAGE_H := 492.0
+const PAGE_H := 540.0
 const LABEL_W := 230.0
 const CONTROL_W := 210.0
 
@@ -28,7 +28,7 @@ var waiting_action := ""
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	custom_minimum_size = Vector2(860, 0)
+	custom_minimum_size = Vector2(980, 0)
 	Settings.language_changed.connect(_on_language_changed)
 	# 품질 단계는 다른 값에서 계산되므로 값이 바뀔 때마다 다시 표시(그림자를 끄면 "사용자 지정"으로 등)
 	Settings.changed.connect(_on_settings_changed)
@@ -74,6 +74,7 @@ func _ready() -> void:
 func _build_general(p: VBoxContainer) -> void:
 	# 언어 이름은 그 언어로 쓴다(한국어/English). 줄 이름은 어느 언어에서도 찾을 수 있게 두 언어를 같이 쓴다.
 	_option(p, "language", "언어 (Language)", [["auto", "자동 (시스템 언어)"], ["ko", "한국어"], ["en", "English"]])
+	_option(p, "ui_scale", "글자와 화면 크기", [[0.9, "작게 (90%)"], [1.0, "보통 (100%)"], [1.15, "크게 (115%)"], [1.3, "더 크게 (130%)"]], "글자, 메뉴, 체력 막대 같은 화면 표시를 함께 키웁니다.")
 	_slider(p, "fov", "시야각 (FOV)", Settings.FOV_RANGE.x, Settings.FOV_RANGE.y, 1.0, "%d°")
 	_check(p, "view_bob", "걸을 때 시점 흔들림", "멀미가 나면 끄세요. 착지·충격 때의 흔들림도 함께 꺼집니다.")
 	_check(p, "vignette", "화면 가장자리 어둡게(비네트)")
@@ -82,10 +83,12 @@ func _build_general(p: VBoxContainer) -> void:
 func _build_sound(p: VBoxContainer) -> void:
 	for r: Array in [["master_volume", "전체 음량"], ["sfx_volume", "효과음"], ["ambient_volume", "환경음(바람·물·새소리)"], ["music_volume", "음악"], ["ui_volume", "알림·UI 소리"]]:
 		_slider(p, r[0], r[1], 0.0, 1.0, 0.05, "%d%%", 100.0)
+	_check(p, "captions", "소리 자막", "좀비 신음이나 총소리처럼 중요한 소리를 글로 보이고, 들려온 쪽을 화살표로 알립니다.")
 
 
 func _build_screen(p: VBoxContainer) -> void:
-	_check(p, "fullscreen", "전체 화면")
+	_option(p, "window_mode", "창 모양", [["window", "창 모드"], ["borderless", "테두리 없는 창"], ["fullscreen", "전체 화면"]], "테두리 없는 창은 모니터를 채우면서 다른 창으로 바로 넘어갈 수 있습니다.")
+	_option(p, "window_size", "창 크기", [], "창 모드일 때의 크기입니다. 창 모서리를 끌어도 됩니다.")
 	_check(p, "vsync", "수직 동기화", "화면이 찢어져 보이지 않게 모니터에 맞춰 그립니다.")
 	_option(p, "max_fps", "FPS 제한", [[0, "제한 없음"], [30, "30"], [60, "60"], [120, "120"], [144, "144"]])
 	_slider(p, "brightness", "밝기", Settings.BRIGHTNESS_RANGE.x, Settings.BRIGHTNESS_RANGE.y, 0.05, "%d%%", 100.0, "게임 안 풍경의 밝기입니다. 밤이 너무 어두우면 올리세요.")
@@ -274,7 +277,8 @@ func _option(parent: Control, key: String, label: String, choices: Array, note :
 		o.add_item(L.t(str(c[1])))
 		o.set_item_metadata(o.item_count - 1, c[0])
 		msgids.append(str(c[1]))
-	_option_msgids[key] = msgids
+	if not choices.is_empty():
+		_option_msgids[key] = msgids
 	o.item_selected.connect(func(i: int) -> void: Settings.set_value(key, o.get_item_metadata(i)))
 	row.add_child(o)
 	_controls[key] = o
@@ -298,8 +302,23 @@ func _on_settings_changed() -> void:
 		refresh()
 
 
+## 창 크기 목록: 지금 모니터에 들어가는 것만. 화면을 채우는 모양에서는 모니터 크기로 고정이라 고르지 못한다.
+func _fill_sizes() -> void:
+	var o := _controls["window_size"] as OptionButton
+	var sizes := Settings.window_sizes()
+	var free := str(Settings.get_value("window_mode")) == "window"
+	o.disabled = not free
+	if range(o.item_count).map(func(i: int) -> Variant: return o.get_item_metadata(i)) == Array(sizes):
+		return
+	o.clear()
+	for s in sizes:
+		o.add_item("%d × %d" % [s.x, s.y])
+		o.set_item_metadata(o.item_count - 1, s)
+
+
 ## 지금 설정값을 화면에 다시 표시(신호를 내지 않고).
 func refresh() -> void:
+	_fill_sizes()
 	for key: String in _controls:
 		var c: Control = _controls[key]
 		var v: Variant = Settings.get_value(key)
@@ -319,6 +338,8 @@ func refresh() -> void:
 						same = str(m) == str(v)
 					TYPE_FLOAT:
 						same = is_equal_approx(float(m), float(v))
+					TYPE_VECTOR2I:
+						same = m == v
 					_:
 						same = int(m) == int(v)
 				if same:

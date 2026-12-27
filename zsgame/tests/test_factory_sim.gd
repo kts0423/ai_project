@@ -214,14 +214,14 @@ func test_save_and_restore_state() -> void:
 	_run(2.5)
 	var saved := {}
 	for id: int in sim.machines:
-		saved[id] = JSON.parse_string(JSON.stringify(sim.machine_state(sim.machines[id])))
-	var lsave: Dictionary = JSON.parse_string(JSON.stringify(sim.link_state(sim.links[lid])))
+		saved[id] = JSON.parse_string(JSON.stringify(FactorySave.machine_state(sim, sim.machines[id])))
+	var lsave: Dictionary = JSON.parse_string(JSON.stringify(FactorySave.link_state(sim.links[lid])))
 	var sim2 := FactorySim.new()
 	for id: int in [1, 2, 3]:
 		var m := sim2.add_machine(id, sim.machines[id].type, sim.machines[id].pos)
-		sim2.apply_machine_state(m, saved[id])
+		FactorySave.apply_machine_state(sim2, m, saved[id])
 	var l2: FactorySim.Link = sim2.links.get(sim2.add_link(int(lsave["from"]), int(lsave["to"]), 3.0, int(lsave["id"])))
-	sim2.apply_link_items(l2, lsave["items"])
+	FactorySave.apply_link_items(sim2, l2, lsave["items"])
 	for id: int in [1, 2, 3]:
 		assert_eq(sim2.machines[id].inputs, sim.machines[id].inputs, "입력 %d" % id)
 		assert_eq(sim2.machines[id].outputs, sim.machines[id].outputs, "출력 %d" % id)
@@ -235,7 +235,7 @@ func test_save_and_restore_state() -> void:
 	assert_eq(sim2.machines[2].outputs, sim.machines[2].outputs, "불러온 뒤 같은 결과")
 	# 잘못된 값은 걸러냄
 	var m := sim2.add_machine(9, "storage", Vector3.ZERO)
-	sim2.apply_machine_state(m, {"inputs": {"no_such_item": 5, "wood": -3, "stone": 2}})
+	FactorySave.apply_machine_state(sim2, m, {"inputs": {"no_such_item": 5, "wood": -3, "stone": 2}})
 	assert_eq(m.inputs, {"stone": 2})
 
 
@@ -265,5 +265,5 @@ func test_performance_large_factory() -> void:
 	print("    [성능] 자동화 계산 1회(기계 300, 컨베이어 200): %.3fms" % per)
 	assert_lt(per, 4.0, "한 프레임 예산(16ms)의 1/4 이하")
 	var t1 := Time.get_ticks_usec()
-	big.rebuild_networks()
+	PowerGrid.rebuild_networks(big)
 	print("    [성능] 전력망 다시 계산(기계 300): %.2fms" % (float(Time.get_ticks_usec() - t1) / 1000.0))

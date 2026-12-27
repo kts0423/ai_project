@@ -1,4 +1,4 @@
-// 가까운 지면: 정점 색(바이옴 색) x 사진 재질 여섯 장. 비중은 정점 CUSTOM0(숲, 모래, 흙자갈, 눈).
+// 가까운 지면: 정점 색(바이옴 색) x 사진 재질 일곱 장. 비중은 정점 CUSTOM0(숲, 모래, 흙자갈, 눈)과 정점 색 a(1 - 갈라진 마른 땅).
 shader_type spatial;
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 
@@ -26,8 +26,8 @@ void fragment() {
 	vec3 n;
 	float far = distance(world_pos, CAMERA_POSITION_WORLD);
 	float bump = relief * (1.0 - smoothstep(RELIEF_FADE.x, RELIEF_FADE.y, far));
-	blend_ground(world_pos, normalize(world_normal), layer_mix, COLOR.rgb, OUTPUT_IS_SRGB, bump, albedo, n);
-	float turf = max(1.0 - dot(layer_mix, vec4(0.4, 1.0, 1.0, 1.0)), 0.0) * smoothstep(0.78, 0.86, world_normal.y);
+	blend_ground(world_pos, normalize(world_normal), layer_mix, 1.0 - COLOR.a, COLOR.rgb, OUTPUT_IS_SRGB, bump, albedo, n);
+	float turf = max(COLOR.a - dot(layer_mix, vec4(0.4, 1.0, 1.0, 1.0)), 0.0) * smoothstep(0.78, 0.86, world_normal.y);
 	float cover = 1.0 - smoothstep(grass_end * 0.55, max(grass_end, 0.01), far);
 	ALBEDO = albedo * mix(1.0, grass_shade, turf * cover);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);

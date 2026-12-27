@@ -101,12 +101,12 @@ func test_hud_prompt_and_inventory_list() -> void:
 	assert_eq(hud.get_prompt_text(), "[E] 테스트")
 	player.inventory.add_item("wood", 12)
 	hud.set_inventory_open(true)
-	var lines: PackedStringArray = hud.get_inventory_lines()
+	var lines: PackedStringArray = hud.bag.get_inventory_lines()
 	assert_eq(lines.size(), player.inventory.slot_count)
 	var bag := Inventory.HOTBAR_SLOTS  # 재료는 빠른 칸 다음부터
 	assert_true(lines[bag].contains("나무") and lines[bag].contains("x12"), "배낭 첫 칸: " + lines[bag])
 	player.inventory.add_item("stone", 3)
-	lines = hud.get_inventory_lines()
+	lines = hud.bag.get_inventory_lines()
 	assert_true(lines[bag + 1].contains("돌") and lines[bag + 1].contains("x3"), "열린 채로 갱신: " + lines[bag + 1])
 	hud.set_inventory_open(false)
 
@@ -158,9 +158,9 @@ func test_hud_bars_and_bleeding() -> void:
 	player.stats.bleeding = true
 	await get_tree().process_frame
 	await get_tree().process_frame
-	var bars: Dictionary = hud._bars
+	var bars: Dictionary = hud.vitals._bars
 	assert_almost(bars["health"].value, 42.0, 0.6)
-	assert_true(hud._bleed_label.visible)
+	assert_true(hud.vitals._bleed_label.visible)
 
 
 func test_hud_crafting_and_use() -> void:
@@ -181,7 +181,7 @@ func test_hud_crafting_and_use() -> void:
 		var s: Variant = player.inventory.get_slot(i)
 		if s != null and s["id"] == "canned_food":
 			food_slot = i
-	hud._on_inventory_activated(food_slot)
+	hud.bag._on_inventory_activated(food_slot)
 	assert_almost(player.stats.hunger, 45.0, 0.5, "인벤토리에서 먹기")
 	hud.set_inventory_open(false)
 
@@ -189,10 +189,10 @@ func test_hud_crafting_and_use() -> void:
 func test_death_screen_and_respawn() -> void:
 	player.apply_damage(500.0)
 	await get_tree().process_frame
-	assert_true(hud.is_death_screen_visible())
-	player.respawn_after_death()
+	assert_true(hud.death.is_death_screen_visible())
+	player.waking.respawn_after_death()
 	await get_tree().process_frame
-	assert_false(hud.is_death_screen_visible())
+	assert_false(hud.death.is_death_screen_visible())
 	assert_almost(player.stats.health, float(player.stats.cfg["respawn"]["health"]), 0.5)
 
 
@@ -256,31 +256,31 @@ func test_hud_machine_panel() -> void:
 	var at := player.global_position + Vector3(0, 0, -2.6)
 	var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 5, at + Vector3.DOWN * 5, 1)
 	var hit := world.get_world_3d().direct_space_state.intersect_ray(q)
-	var ev := bs.evaluate("generator", hit, player.global_position, 0.0)
+	var ev := bs.placer.evaluate("generator", hit, player.global_position, 0.0)
 	assert_true(ev["ok"], "발전기 배치: %s" % ev.get("reason", ""))
 	if not ev["ok"]:
 		return
 	var gen := bs.place("generator", ev["xform"], ev["depth"], "", 0, ev["grounded"])
 	await physics_frames(2)
 	player.inventory.add_item("wood", 5)
-	assert_true(GameCommands.request_open_machine(player, gen))
+	assert_true(GameCommands.machines.request_open_machine(player, gen))
 	assert_true(hud.machine_open, "기계 창 열림")
-	assert_true(player._ui_blocking, "창이 열리면 조작 막힘")
-	var lines: PackedStringArray = hud.get_machine_lines()
+	assert_true(player.ui_blocking, "창이 열리면 조작 막힘")
+	var lines: PackedStringArray = hud.desk.get_machine_lines()
 	var idx := -1
 	for i in lines.size():
 		if lines[i].begins_with("넣기 ▶ 나무"):
 			idx = i
 	assert_true(idx >= 0, "넣기 동작 표시: %s" % ", ".join(lines))
-	hud._on_machine_action(idx)
+	hud.desk._on_machine_action(idx)
 	assert_eq(int(fs.sim.get_machine(gen.piece_id).inputs.get("wood", 0)), 5, "창에서 넣기")
 	assert_eq(player.inventory.count_item("wood"), 0)
-	assert_true(hud._mach_info.text.contains("연료"), "상태 문구")
+	assert_true(hud.desk._mach_info.text.contains("연료"), "상태 문구")
 	hud.set_inventory_open(true)
 	assert_false(hud.machine_open, "창은 하나만")
 	hud.set_inventory_open(false)
-	GameCommands.request_open_machine(player, gen)
+	GameCommands.machines.request_open_machine(player, gen)
 	bs.destroy(gen)
 	await physics_frames(2)
-	hud.refresh_machine()
+	hud.desk.refresh_machine()
 	assert_false(hud.machine_open, "기계가 사라지면 창 닫힘")

@@ -23,7 +23,7 @@ func _ready() -> void:
 	add_child(world)
 	player = world.get_node("Player")
 	player.use_device_input = false
-	player.view_bob = false
+	player.sight.view_bob = false
 	bs = world.get_node("BuildingSystem")
 	fs = world.get_node("FactorySystem")
 	hud = world.get_node("HUD")
@@ -43,7 +43,7 @@ func _ready() -> void:
 	fs.sim.insert(fm, "wood", 4)
 	fs.sim.insert(fm, "berries", 5)
 	await _frames(10)
-	print("FIRE burning=", fs.sim.is_burning(fm), " visual=", fire.is_fire_on(), " status=", fm.status)
+	print("FIRE burning=", fs.sim.is_burning(fm), " visual=", fire.fittings.is_fire_on(), " status=", fm.status)
 	# 1) 낮: 작업대·모닥불
 	player.global_position = Vector3(0, 0.1, 13.5)
 	_look_at(Vector3(0, 0.4, 9.2), 0.0)
@@ -61,13 +61,13 @@ func _ready() -> void:
 	# 3) 연구 창(작업대 옆, 첫 목표 문구 함께)
 	player.global_position = Vector3(1.5, 0.1, 11.5)
 	await _frames(5)
-	print("NEAR bench=", fs.has_machine_near("workbench", player.global_position, TechDB.workbench_range), " warmth=", player.warmth())
+	print("NEAR bench=", fs.has_machine_near("workbench", player.global_position, TechDB.workbench_range), " warmth=", player.senses.warmth())
 	# 2b) 인벤토리 칸(아이콘)
 	for it: Array in [["knife", 1], ["pistol", 1], ["pistol_ammo", 18], ["canned_food", 2], ["water_bottle", 3], ["bandage", 4], ["first_aid_kit", 1], ["scrap_metal", 7], ["cloth", 5], ["energy_bar", 2]]:
 		player.inventory.add_item(it[0], it[1])
 	hud.set_inventory_open(true)
-	hud._inv_list.select(1)
-	hud._inv_list.item_selected.emit(1)
+	hud.bag.inv_list.select(1)
+	hud.bag.inv_list.item_selected.emit(1)
 	await _frames(5)
 	await _shot("pr_02b_inventory")
 	hud.set_inventory_open(false)
@@ -93,10 +93,10 @@ func _ready() -> void:
 	player.global_position = Vector3(-1.5, 0.1, 12.0)
 	_look_at(fire.global_position, 0.0)
 	await _frames(5)
-	GameCommands.request_open_machine(player, fire)
+	GameCommands.machines.request_open_machine(player, fire)
 	await _frames(10)
 	await _shot("pr_06_campfire_panel")
-	for l in hud.get_machine_lines():
+	for l in hud.desk.get_machine_lines():
 		print("MACHINE ", l)
 	print("CAPTURE_DONE ", ProjectSettings.globalize_path(out_dir))
 	Sfx.quit_game(0)
@@ -105,7 +105,7 @@ func _ready() -> void:
 func _put(type: String, pos: Vector3) -> StructurePiece:
 	var q := PhysicsRayQueryParameters3D.create(Vector3(pos.x, 60, pos.z), Vector3(pos.x, -60, pos.z), 1)
 	var hit := world.get_world_3d().direct_space_state.intersect_ray(q)
-	var ev := bs.evaluate(type, hit, pos + Vector3(0, 0, 6), 0.0)
+	var ev := bs.placer.evaluate(type, hit, pos + Vector3(0, 0, 6), 0.0)
 	if not ev["ok"]:
 		push_warning("%s 실패: %s" % [type, ev["reason"]])
 		return null

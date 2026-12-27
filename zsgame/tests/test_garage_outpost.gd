@@ -70,24 +70,24 @@ func test_garage_frame_needs_two_foundations() -> void:
 	var a := bs.place("foundation", Transform3D(Basis(), Vector3(-1.5, 0.1, -1.5)), 1.0)
 	await physics_frames(2)
 	var aim := {"collider": a, "position": Vector3(-0.3, 0.1, -0.1), "normal": Vector3.UP}
-	var ev := bs.evaluate("garage_frame", aim, Vector3(0, 0, 6), 0.0)
+	var ev := bs.placer.evaluate("garage_frame", aim, Vector3(0, 0, 6), 0.0)
 	assert_false(ev["ok"], "토대 한 칸에는 못 세움")
 	assert_true(str(ev["reason"]).contains("두 칸"), str(ev["reason"]))
 	bs.place("foundation", Transform3D(Basis(), Vector3(1.5, 0.1, -1.5)), 1.0)
 	await physics_frames(2)
-	ev = bs.evaluate("garage_frame", aim, Vector3(0, 0, 6), 0.0)
+	ev = bs.placer.evaluate("garage_frame", aim, Vector3(0, 0, 6), 0.0)
 	assert_true(ev["ok"], str(ev["reason"]))
 	assert_lt((ev["xform"] as Transform3D).origin.distance_to(Vector3(0, 0.1, 0)), 0.01, "두 칸의 가운데")
 	var frame := bs.place("garage_frame", ev["xform"])
 	await physics_frames(2)
-	ev = bs.evaluate("wall", {"collider": a, "position": Vector3(-1.5, 0.1, -0.1), "normal": Vector3.UP}, Vector3(0, 0, 6), 0.0)
+	ev = bs.placer.evaluate("wall", {"collider": a, "position": Vector3(-1.5, 0.1, -0.1), "normal": Vector3.UP}, Vector3(0, 0, 6), 0.0)
 	assert_false(ev["ok"] and (ev["xform"] as Transform3D).origin.distance_to(Vector3(-1.5, 0.1, 0)) < 0.1, "문틀 자리에 벽을 겹쳐 세우지 못함")
-	ev = bs.evaluate("garage_door", {"collider": frame, "position": Vector3(0, 1.0, 0), "normal": Vector3.BACK}, Vector3(0, 0, 6), 0.0)
+	ev = bs.placer.evaluate("garage_door", {"collider": frame, "position": Vector3(0, 1.0, 0), "normal": Vector3.BACK}, Vector3(0, 0, 6), 0.0)
 	assert_true(ev["ok"], "문틀에 문: %s" % ev["reason"])
 	bs.place("wall", Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-3, 0.1, -1.5)))
 	bs.place("wall_half", Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-3, 3.1, -1.5)))
 	await physics_frames(2)
-	ev = bs.evaluate("floor", {"collider": frame, "position": Vector3(-1.5, 4.5, 0.1), "normal": Vector3.BACK}, Vector3(0, 0, 6), 0.0)
+	ev = bs.placer.evaluate("floor", {"collider": frame, "position": Vector3(-1.5, 4.5, 0.1), "normal": Vector3.BACK}, Vector3(0, 0, 6), 0.0)
 	assert_true(ev["ok"], "문틀 위에 지붕 바닥: %s" % ev["reason"])
 	assert_almost((ev["xform"] as Transform3D).origin.y, 4.6, 0.02, "벽과 반벽을 쌓은 높이와 맞음")
 
@@ -103,8 +103,8 @@ func test_every_car_drives_in_and_out() -> void:
 		var v := _car(kind, Vector3(0, 0.1, 9), PI)  # 앞이 -Z
 		player.global_position = v.global_transform * Vector3(1.9, 0, 0)
 		await physics_frames(2)
-		assert_true(GameCommands.request_drive(player, v), kind)
-		assert_true(GameCommands.garage_ahead(player) == g[1], "가까운 차고 문을 앎")
+		assert_true(GameCommands.rides.request_drive(player, v), kind)
+		assert_true(GameCommands.build.garage_ahead(player) == g[1], "가까운 차고 문을 앎")
 		assert_false(g[1].is_open)
 		player.try_attack()
 		assert_true(g[1].is_open, "차 안에서 좌클릭으로 엶")
@@ -114,7 +114,7 @@ func test_every_car_drives_in_and_out() -> void:
 			if v.global_position.z < -4.6 and v.linear_velocity.length() < 0.3:
 				break
 			if v.global_position.z < -4.6:
-				player._jump_requested = true
+				player.jump_requested = true
 		assert_lt(v.global_position.z, -4.4, "%s 안으로 들어감" % kind)
 		assert_eq(v.crashes, 0, "%s 부딪히지 않음" % kind)
 		player.try_attack()
@@ -126,7 +126,7 @@ func test_every_car_drives_in_and_out() -> void:
 			if v.global_position.z >= 3.2:
 				break
 		assert_gt(v.global_position.z, 3.0, "%s 뒤로 나옴" % kind)
-		player.get_off()
+		player.seat.get_off()
 		v.free()
 		g[1].set_open(false)
 		await physics_frames(2)
@@ -144,7 +144,7 @@ func test_every_car_climbs_the_ramps() -> void:
 		var v := _car(kind, Vector3(0, 0.1, 10), PI)
 		player.global_position = v.global_transform * Vector3(1.9, 0, 0)
 		await physics_frames(2)
-		assert_true(GameCommands.request_drive(player, v), kind)
+		assert_true(GameCommands.rides.request_drive(player, v), kind)
 		for i in 420:
 			player.move_input = Vector2(0, 0.5)
 			await get_tree().physics_frame
@@ -153,7 +153,7 @@ func test_every_car_climbs_the_ramps() -> void:
 		assert_lt(v.global_position.z, -3.9, "%s 경사로를 오름" % kind)
 		assert_almost(v.global_position.y, 1.0, 0.3, "%s 토대 위" % kind)
 		assert_eq(v.crashes, 0, "%s 부딪히지 않음" % kind)
-		player.get_off()
+		player.seat.get_off()
 		v.free()
 		await physics_frames(2)
 
@@ -166,7 +166,7 @@ func test_garage_door_does_not_close_on_a_car() -> void:
 	player.global_position = Vector3(2.2, 0.2, 1.2)
 	await physics_frames(3)
 	assert_true(g[1].is_hole_blocked())
-	assert_false(GameCommands.request_toggle_door(player, g[1]), "차 위로 닫지 않음")
+	assert_false(GameCommands.build.request_toggle_door(player, g[1]), "차 위로 닫지 않음")
 	assert_true(g[1].is_open)
 	assert_true(g[0].can_interact() and g[0].get_interaction_prompt().contains("닫기"), "열린 문은 문틀을 보고 닫음")
 	sys.all()[0].free()
@@ -192,20 +192,20 @@ func test_bay_services_and_unloads_by_hand() -> void:
 	v.hp = v.max_hp() - 90.0
 	player.global_position = Vector3(4, 0.1, -1.6)
 	await physics_frames(2)
-	assert_false(GameCommands.request_bay_service(player, b[0], v), "재료가 없으면 그대로")
+	assert_false(GameCommands.rides.request_bay_service(player, b[0], v), "재료가 없으면 그대로")
 	fs.sim.insert(box, "metal_plate", 5)
 	fs.sim.insert(box, "fuel", 6)
 	fs.sim.insert(v.hold, "stone", 30)
-	var kinds: Array = fs.panel_info(b[0].piece_id, player.inventory)["actions"].map(func(a: Dictionary) -> String: return a["kind"])
+	var kinds: Array = fs.panel.panel_info(b[0].piece_id, player.inventory)["actions"].map(func(a: Dictionary) -> String: return a["kind"])
 	assert_eq(kinds, ["service", "unload_car", "toggle"], "창의 단추")
-	assert_true(GameCommands.request_bay_service(player, b[0], v))
+	assert_true(GameCommands.rides.request_bay_service(player, b[0], v))
 	assert_eq([v.hp, v.fuel], [v.max_hp(), 16.0], "보관함의 재료로 손봄")
 	assert_eq([int(box.inputs.get("metal_plate", 0)), int(box.inputs.get("fuel", 0))], [3, 0], "쓴 만큼만 줄어듦")
-	assert_eq(int(GameCommands.request_bay_unload(player, b[0], v)["moved"]), 30)
+	assert_eq(int(GameCommands.rides.request_bay_unload(player, b[0], v)["moved"]), 30)
 	assert_eq(int(box.inputs.get("stone", 0)), 30)
 	player.global_position = Vector3(4, 0.1, -14)
 	await physics_frames(2)
-	assert_eq(int(GameCommands.request_bay_unload(player, b[0], v)["moved"]), 0, "멀면 못 씀")
+	assert_eq(int(GameCommands.rides.request_bay_unload(player, b[0], v)["moved"]), 0, "멀면 못 씀")
 
 
 func test_bay_tends_a_car_that_comes_home() -> void:
@@ -219,7 +219,7 @@ func test_bay_tends_a_car_that_comes_home() -> void:
 	fs.sim.insert(v.hold, "fuel", 7)
 	player.global_position = v.global_transform * Vector3(1.7, 0, 0)
 	await physics_frames(2)
-	assert_true(GameCommands.request_drive(player, v))
+	assert_true(GameCommands.rides.request_drive(player, v))
 	await physics_frames(20)
 	assert_eq(v.cargo_count(), 37, "타고 있는 동안은 그대로")
 	v.leave()
@@ -256,15 +256,15 @@ func test_wake_places_and_choice() -> void:
 	var near := bs.place("bed", Transform3D(Basis(), Vector3(6, 0, 0)), 1.0, "", 0, true)
 	var tent := bs.place("tent", Transform3D(Basis(), Vector3(60, 0, 0)), 1.0, "", 0, true)
 	bs.place("outpost_flag", Transform3D(Basis(), Vector3(64, 0, 0)), 1.0, "", 0, true)
-	player.home_bed = home.piece_id
+	player.waking.home_bed = home.piece_id
 	await physics_frames(2)
 	var list := camps.wake_places(player)
 	assert_eq(list.map(func(w: Dictionary) -> int: return w["id"]), [home.piece_id, tent.piece_id], "모인 침대는 한곳(%d 빠짐)" % near.piece_id)
 	assert_true(str(list[1]["name"]).contains("전진 기지"), str(list[1]["name"]))
 	player.stats.take_damage(10000.0) if player.stats.has_method("take_damage") else player.apply_damage(10000.0)
 	await process_frames(2)
-	assert_true(player.stats.dead and hud.is_death_screen_visible())
-	var buttons: Array = hud._wake_box.get_children().filter(func(n: Node) -> bool: return n is Button)
+	assert_true(player.stats.dead and hud.death.is_death_screen_visible())
+	var buttons: Array = hud.death._wake_box.get_children().filter(func(n: Node) -> bool: return n is Button)
 	assert_eq(buttons.size(), 2)
 	assert_true((buttons[0] as Button).disabled, "싸우며 누르던 클릭으로 골라지지 않게 잠깐 잠김")
 	player.use_device_input = true
@@ -279,8 +279,8 @@ func test_wake_places_and_choice() -> void:
 	assert_false(player.stats.dead)
 	assert_lt(player.global_position.distance_to(tent.global_position), 3.0, "고른 천막에서 일어남")
 	assert_gt(player.global_position.distance_to(tent.global_position), 1.5, "천막 앞에 섬")
-	assert_eq(player.home_bed, home.piece_id, "마지막으로 잔 곳은 그대로")
-	assert_eq(hud._wake_box.get_child_count(), 0)
+	assert_eq(player.waking.home_bed, home.piece_id, "마지막으로 잔 곳은 그대로")
+	assert_eq(hud.death._wake_box.get_child_count(), 0)
 	player.apply_damage(10000.0)
 	await physics_frames(60)
 	player._unhandled_input(key)
@@ -312,8 +312,8 @@ func test_tent_sleeps_but_is_not_a_settler_bed() -> void:
 	player.global_position = Vector3(0, 0.1, -1.8)
 	player.stats.fatigue = 60.0
 	await physics_frames(2)
-	assert_true(GameCommands.request_sleep(player, tent)["slept"], "천막에서 잠")
-	assert_eq(player.home_bed, tent.piece_id)
+	assert_true(GameCommands.rest.request_sleep(player, tent)["slept"], "천막에서 잠")
+	assert_eq(player.waking.home_bed, tent.piece_id)
 
 
 func test_side_objective_built_is_noticed() -> void:
@@ -365,7 +365,7 @@ func _shore(g: TerrainGen) -> Dictionary:
 			r -= 1.0
 		var p := c + dir * r
 		var d := g.water_depth(p.x + dir.x * 14.0, p.y + dir.y * 14.0)
-		if d > 1.6 and d < 6.0 and g.places().all(func(f: Dictionary) -> bool: return p.distance_to(f["center"]) > 80.0):
+		if d > 1.6 and d < 6.0 and g.atlas.places().all(func(f: Dictionary) -> bool: return p.distance_to(f["center"]) > 80.0):
 			return {"at": p, "dir": dir}
 	return {}
 
@@ -390,7 +390,7 @@ func test_pier_reaches_deep_water_and_boat_docks() -> void:
 		else:
 			aim = {"collider": last, "position": last.global_position + dir * 1.45, "normal": Vector3.UP}
 		await physics_frames(2)
-		var ev := bs.evaluate("pier", aim, Vector3(p.x, 0, p.y), yaw)
+		var ev := bs.placer.evaluate("pier", aim, Vector3(p.x, 0, p.y), yaw)
 		assert_true(ev["ok"], "%d번째 칸: %s" % [i + 1, ev["reason"]])
 		if not ev["ok"]:
 			return
@@ -399,7 +399,7 @@ func test_pier_reaches_deep_water_and_boat_docks() -> void:
 	assert_gt(g.water_depth(end.x, end.z), 1.2, "토대를 놓을 수 없는 깊이까지")
 	assert_almost(end.y - g.water_level(end.x, end.z), 0.6, 0.35, "수면 위 높이")
 	await physics_frames(2)
-	var on := bs.evaluate("service_bay", {"collider": last, "position": end, "normal": Vector3.UP}, end, yaw)
+	var on := bs.placer.evaluate("service_bay", {"collider": last, "position": end, "normal": Vector3.UP}, end, yaw)
 	assert_true(on["ok"], "선착장 위에 기계: %s" % on["reason"])
 	var side := Vector3(dir.z, 0, -dir.x)
 	var boat := sys.add_vehicle("boat_motor", Transform3D(Basis(Vector3.UP, atan2(dir.x, dir.z)), end + side * 2.75)) as Boat
@@ -408,10 +408,10 @@ func test_pier_reaches_deep_water_and_boat_docks() -> void:
 	boat.global_position.y = g.water_level(end.x, end.z) - float(boat.def["draft"])
 	player.global_position = end + Vector3.UP * 0.1 + side * 0.9
 	await physics_frames(10)
-	assert_true(GameCommands.request_drive(player, boat), "선착장에서 바로 탐")
+	assert_true(GameCommands.rides.request_drive(player, boat), "선착장에서 바로 탐")
 	await physics_frames(60)
 	assert_eq(boat.crashes, 0, "대어 둔 배가 부딪혀 상하지 않음")
-	player.get_off()
+	player.seat.get_off()
 	await physics_frames(20)
 	assert_almost(player.global_position.y, end.y, 0.25, "선착장으로 내림")
 	assert_true(player.is_on_floor())
@@ -501,7 +501,7 @@ func test_flag_scouts_names_and_saves() -> void:
 	assert_eq(camps.compass_marks(Vector2(here.x + 100.0, here.z)).size(), 1)
 	assert_eq(camps.compass_marks(Vector2(here.x, here.z)).size(), 0, "곁에서는 표시 안 함")
 	await physics_frames(2)
-	var ev := bs.evaluate("outpost_flag", {"collider": world, "position": here + Vector3(-4, 0, 0), "normal": Vector3.UP}, here, 0.0)
+	var ev := bs.placer.evaluate("outpost_flag", {"collider": world, "position": here + Vector3(-4, 0, 0), "normal": Vector3.UP}, here, 0.0)
 	assert_false(ev["ok"], "바로 옆에 또 세우지 못함")
 	assert_true(SaveSystem.save_game(SLOT) == OK)
 	var seen := places.known.duplicate()
@@ -544,7 +544,7 @@ func test_raft_launched_from_a_pier_is_in_reach() -> void:
 		assert_true(player.get_focused() == raft, "가운데를 바라보면 안내가 뜸(%.1fm)" % to.length())
 		assert_true(player._focus_text.contains("타기"), "안내가 타기: %s" % player._focus_text)
 		player.try_interact()
-		assert_true(player.driving == raft, "그 자리에서 탐")
+		assert_true(player.seat.driving == raft, "그 자리에서 탐")
 		raft.leave()
 		await physics_frames(2)
 		raft.free()

@@ -53,13 +53,13 @@ func _ready() -> void:
 	await _frames(5)
 	await _shot("eg_01_radio_call_goal")
 	# 2) 무전기 창
-	hud.open_machine(radio)
+	hud.desk.open_machine(radio)
 	await _frames(5)
 	await _shot("eg_02_radio_window")
-	hud.close_machine()
+	hud.desk.close_machine()
 	# 3) 구조 요청(마지막 습격 시작)
 	(world.get_node("RaidDirector") as RaidDirector).enabled = true
-	var r := GameCommands.request_call_rescue(player, radio)
+	var r := GameCommands.machines.request_call_rescue(player, radio)
 	print("[endgame] call=%s" % [r])
 	await _frames(8)
 	await _shot("eg_03_rescue_called")
@@ -100,7 +100,7 @@ func _put(type: String, at: Vector3, yaw: float) -> StructurePiece:
 	if hit.is_empty():
 		return null
 	var aim := {"collider": hit["collider"], "position": hit["position"], "normal": hit["normal"]}
-	var ev := bs.evaluate(type, aim, hit["position"] + Vector3(0, 1.6, 5.0), yaw)
+	var ev := bs.placer.evaluate(type, aim, hit["position"] + Vector3(0, 1.6, 5.0), yaw)
 	if not ev["ok"]:
 		print("[endgame] %s: %s" % [type, ev["reason"]])
 		return null

@@ -36,7 +36,7 @@ func _ready() -> void:
 	hud._debug.visible = false
 	for e: Array in [["rifle", 1], ["stone_pickaxe", 1], ["building_plan", 1], ["bandage", 3], ["rifle_ammo", 40], ["wood", 230], ["stone", 90]]:
 		player.inventory.add_item(e[0], e[1])
-	GameCommands.request_equip(player, "rifle")
+	GameCommands.items.request_equip(player, "rifle")
 	player.rotation.y = deg_to_rad(-32)
 	player.head.rotation.x = -0.04
 	world.get_node("EnvironmentController").apply_now()
@@ -52,7 +52,7 @@ func _ready() -> void:
 			hud._help_left = 0.0
 			if player.equipped_id != id:  # 이미 들고 있으면 다시 누르지 않는다(내려놓게 됨)
 				player.inventory.add_item(id, 1)
-				GameCommands.request_equip(player, id)
+				GameCommands.items.request_equip(player, id)
 			player.rotation.y = deg_to_rad(150)
 			for i in 40:
 				await get_tree().physics_frame

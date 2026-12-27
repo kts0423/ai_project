@@ -7,6 +7,7 @@
 ## 백신(감염을 없애고 한동안 걸리지 않게 함).
 ## 골절(높은 곳에서 떨어짐·내려치기·돌·깔림) → 다리: 느려지고 달리지 못함, 팔: 조준이 흔들리고 손이 느려짐.
 ## 부목을 대면 덜 불편하고 빨리 붙는다. 진통제는 잠시 덜 아프게 한다.
+## 중독(독한 공기·오염체) → 기침(좀비가 들음)·스태미나 회복 감소, 심하면 체력 감소. 맑은 공기에서 서서히 빠지고 해독제가 낮춘다.
 class_name SurvivalStats
 extends RefCounted
 
@@ -35,6 +36,9 @@ var fatigue := 0.0
 var immune_left := 0.0
 ## 마지막 apply_effects에서 배탈이 났는가(끓이지 않은 빗물 등, 효과 "upset")
 var last_upset := false
+## 배탈이 난 뒤 이만큼(초)은 다시 나지 않는다: 목말라 거푸 마실 때 허기까지 바닥나지 않게
+const UPSET_REST := 120.0
+var _upset_rest := 0.0
 ## 부러진 곳 {"leg"/"arm": {"left": 나을 때까지 남은 정도 1~0, "splint": 부목을 댔는가}}
 var fractures: Dictionary = {}
 ## 진통제가 듣는 남은 시간(초)
@@ -42,6 +46,11 @@ var numb_left := 0.0
 ## 지금 있는 곳의 아늑함 0~100(Player가 적는다)과, 푹 쉰 효과가 남은 시간(초)
 var comfort := 0.0
 var rested := 0.0
+## 섞는 요리의 힘이 남은 시간(초): 종류(data/survival.json meal) -> 초
+var meals: Dictionary = {}
+## 중독 0~100과, 지금 몸에 들어오는 독 0~1(Breathing이 적는다)
+var toxin := 0.0
+var toxic_dose := 0.0
 ## 배탈·골절 확률 굴림(시험은 seed를 정해 결과를 고정)
 var rng := RandomNumberGenerator.new()
 
@@ -67,6 +76,9 @@ func reset() -> void:
 	fatigue = 0.0
 	fractures = {}
 	numb_left = 0.0
+	meals = {}
+	toxin = 0.0
+	toxic_dose = 0.0
 	_stamina_regen_wait = 0.0
 	changed.emit()
 
@@ -79,7 +91,7 @@ func revive() -> void:
 	hunger = maxf(kept[0], _c("respawn", "hunger"))
 	thirst = maxf(kept[1], _c("respawn", "thirst"))
 	fatigue = kept[2]
-	infection = kept[3] * _c("respawn", "infection")
+	infection = minf(kept[3] * _c("respawn", "infection"), _c("respawn", "infection_top"))
 	immune_left = kept[4]
 	changed.emit()
 
@@ -97,6 +109,7 @@ func _c(section: String, key: String) -> float:
 func tick(delta: float, sprinting: bool, ambient_c: float = 20.0, wet: float = 0.0) -> void:
 	if dead:
 		return
+	_digest(delta)
 	_update_body_temp(delta, sprinting, ambient_c, wet)
 	var hunger_rate := _c("hunger", "decay_per_sec") * (_c("hunger", "sprint_multiplier") if sprinting else 1.0)
 	var thirst_rate := _c("thirst", "decay_per_sec") * (_c("thirst", "sprint_multiplier") if sprinting else 1.0)
@@ -104,6 +117,8 @@ func tick(delta: float, sprinting: bool, ambient_c: float = 20.0, wet: float = 0
 		hunger_rate *= _c("temperature", "cold_hunger_multiplier")
 	if is_hot():
 		thirst_rate *= _c("temperature", "heat_thirst_multiplier")
+	hunger_rate *= meal_power("drain")
+	thirst_rate *= meal_power("drain")
 	hunger = maxf(0.0, hunger - hunger_rate * delta)
 	thirst = maxf(0.0, thirst - thirst_rate * delta)
 	var tiring := _c("fatigue", "per_sec") * (_c("fatigue", "sprint_multiplier") if sprinting else 1.0)
@@ -112,32 +127,57 @@ func tick(delta: float, sprinting: bool, ambient_c: float = 20.0, wet: float = 0
 	fatigue = clampf(fatigue + (tiring * (1.0 - coziness()) - _c("comfort", "rest") * coziness()) * delta, 0.0, max_of("fatigue"))
 	_update_rested(delta)
 	_grow_infection(delta)
+	_absorb_toxin(delta)
 	numb_left = maxf(0.0, numb_left - delta)
+	_upset_rest = maxf(0.0, _upset_rest - delta)
 	if not sprinting:  # 다친 다리로 뛰는 동안에는 낫지 않는다
 		_knit(delta)
+	tick_stamina(delta, sprinting)
+	_health_step(delta)
+	changed.emit()
 
+
+## 스태미나만. 남의 방에 온 사람은 이것만 스스로 셈한다(달리기·점프가 늦지 않게).
+func tick_stamina(delta: float, sprinting: bool) -> void:
 	if sprinting:
 		stamina = maxf(0.0, stamina - _c("stamina", "sprint_cost_per_sec") * delta)
 		_stamina_regen_wait = _c("stamina", "regen_delay_sec")
 	elif _stamina_regen_wait > 0.0:
 		_stamina_regen_wait = maxf(0.0, _stamina_regen_wait - delta)
 	else:
-		var regen := _c("stamina", "regen_per_sec")
+		var regen := _c("stamina", "regen_per_sec") * meal_power("stamina")
 		if rested > 0.0:
 			regen *= _c("comfort", "rested_stamina")
 		if is_thirsty():
 			regen *= _c("thirst", "low_stamina_regen_multiplier")
 		if is_cold():
 			regen *= _c("temperature", "cold_stamina_regen_multiplier")
+		if is_hot():
+			regen *= _c("temperature", "hot_stamina_regen_multiplier")
 		if is_fevered():
 			regen *= _c("infection", "stamina_regen_multiplier")
+		if is_poisoned():
+			regen *= _c("toxin", "stamina_regen_multiplier")
 		if is_exhausted():
 			regen *= _c("fatigue", "exhausted_stamina_regen_multiplier")
 		elif is_tired():
 			regen *= _c("fatigue", "tired_stamina_regen_multiplier")
 		stamina = minf(max_of("stamina"), stamina + regen * delta)
-	_health_step(delta)
-	changed.emit()
+
+
+func _digest(delta: float) -> void:
+	for kind: String in meals.keys():
+		meals[kind] -= delta
+		if meals[kind] <= 0.0:
+			meals.erase(kind)
+
+
+## 먹은 요리가 주는 힘(배율). 그런 요리를 먹지 않았으면 none.
+func meal_power(what: String, none := 1.0) -> float:
+	for kind: String in meals:
+		if cfg["meal"][kind].has(what):
+			return float(cfg["meal"][kind][what])
+	return none
 
 
 ## 아늑함이 몸에 주는 힘 0~1. 침대 하나만 놓인 곳처럼 home보다 낮으면 0.
@@ -175,7 +215,9 @@ func _health_step(delta: float) -> void:
 		bleeding = bleed_left > 0.0
 	if is_hypothermic():
 		dmg += _c("temperature", "hypothermia_damage_per_sec")
-	dmg += infection_drain()
+	if is_heatstruck():
+		dmg += _c("temperature", "heatstroke_damage_per_sec")
+	dmg += infection_drain() + toxin_drain()
 	if dmg > 0.0:
 		_apply_damage(dmg * delta)
 	elif can_regen_health():
@@ -185,13 +227,44 @@ func _health_step(delta: float) -> void:
 ## 자연 회복 조건: 배·목이 충분하고, 열이 없고, 기진맥진하지 않음.
 func can_regen_health() -> bool:
 	return hunger > _c("health", "regen_needs_hunger_above") and thirst > _c("health", "regen_needs_thirst_above") \
-		and not is_fevered() and not is_exhausted()
+		and not is_fevered() and not is_exhausted() and not is_poisoned()
 
 
 func _grow_infection(delta: float) -> void:
 	immune_left = maxf(0.0, immune_left - delta)
 	if infection > 0.0:
 		infection = minf(max_of("infection"), infection + _c("infection", "growth_per_sec") * delta)
+
+
+## 독한 공기에서는 들이마신 만큼 쌓이고, 맑은 공기에서는 서서히 빠진다.
+func _absorb_toxin(delta: float) -> void:
+	if toxic_dose > 0.01:
+		toxin = minf(max_of("toxin"), toxin + toxic_dose * _c("toxin", "per_sec") * delta)
+	elif toxin > 0.0:
+		toxin = maxf(0.0, toxin - _c("toxin", "recover_per_sec") * delta)
+
+
+## 독이 한꺼번에 들어온다(오염체에게 맞음).
+func poison(amount: float) -> void:
+	if not dead and amount > 0.0:
+		toxin = minf(max_of("toxin"), toxin + amount)
+		changed.emit()
+
+
+## 기침이 나는 정도.
+func is_poisoned() -> bool:
+	return toxin >= _c("toxin", "cough_at")
+
+
+func is_badly_poisoned() -> bool:
+	return toxin >= _c("toxin", "drain_at")
+
+
+## 중독 단계별 초당 체력 감소.
+func toxin_drain() -> float:
+	if toxin >= max_of("toxin"):
+		return _c("toxin", "terminal_drain_per_sec")
+	return _c("toxin", "drain_per_sec") if is_badly_poisoned() else 0.0
 
 
 ## 감염 단계별 초당 체력 감소(50 이상 조금, 75 이상 많이, 100이면 매우 빠르게).
@@ -210,12 +283,14 @@ func infection_drain() -> float:
 func sleep_tick(delta: float, ambient_c: float = 20.0) -> void:
 	if dead:
 		return
+	_digest(delta)
 	_update_body_temp(delta, false, ambient_c, 0.0)
-	hunger = maxf(0.0, hunger - _c("hunger", "decay_per_sec") * _c("fatigue", "sleep_hunger_multiplier") * delta)
-	thirst = maxf(0.0, thirst - _c("thirst", "decay_per_sec") * _c("fatigue", "sleep_thirst_multiplier") * delta)
+	hunger = maxf(0.0, hunger - _c("hunger", "decay_per_sec") * _c("fatigue", "sleep_hunger_multiplier") * meal_power("drain") * delta)
+	thirst = maxf(0.0, thirst - _c("thirst", "decay_per_sec") * _c("fatigue", "sleep_thirst_multiplier") * meal_power("drain") * delta)
 	fatigue = maxf(0.0, fatigue - _c("fatigue", "sleep_recover_per_sec") * (1.0 + _c("comfort", "sleep") * coziness()) * delta)
 	_update_rested(delta)
 	_grow_infection(delta)
+	_absorb_toxin(delta)
 	numb_left = maxf(0.0, numb_left - delta)
 	_knit(delta * _c("injury", "sleep_heal_multiplier"))
 	stamina = max_of("stamina")
@@ -232,6 +307,7 @@ func target_body_temp(ambient_c: float, wet: float, sprinting: bool) -> float:
 	var lo := _c("temperature", "comfort_low_c")
 	var hi := _c("temperature", "comfort_high_c")
 	if ambient_c < lo:
+		ambient_c = minf(lo, ambient_c + meal_power("ambient", 0.0))
 		t -= (lo - ambient_c) * _c("temperature", "cold_per_degree")
 	elif ambient_c > hi:
 		t += (ambient_c - hi) * _c("temperature", "heat_per_degree")
@@ -251,6 +327,11 @@ func is_cold() -> bool:
 
 func is_hypothermic() -> bool:
 	return body_temp < _c("temperature", "hypothermia_threshold")
+
+
+## 열사병: 더위에 달리거나 두껍게 입고 오래 있으면 온다. 열이 나는 것(감염)만으로는 여기까지 오르지 않는다.
+func is_heatstruck() -> bool:
+	return body_temp > _c("temperature", "heatstroke_threshold")
 
 
 func is_hot() -> bool:
@@ -450,6 +531,11 @@ func apply_effects(effects: Dictionary) -> bool:
 				if infection > 0.0:
 					infection = maxf(0.0, infection - float(v))
 					applied = true
+			"cure_toxin":
+				# 중독되지 않았으면 쓰지 않는다
+				if toxin > 0.0:
+					toxin = maxf(0.0, toxin - float(v))
+					applied = true
 			"vaccine":
 				infection = 0.0
 				immune_left = maxf(immune_left, float(v))
@@ -467,14 +553,22 @@ func apply_effects(effects: Dictionary) -> bool:
 				var t: Dictionary = cfg.get("temperature", {})
 				body_temp = clampf(body_temp + float(v), float(t.get("min", 30.0)), float(t.get("normal", 37.0)) + 0.5)
 				applied = true
+			"meal":
+				var kind := str(v["kind"])
+				meals[kind] = maxf(float(meals.get(kind, 0.0)), float(v["sec"]))
+				applied = true
 			"upset":
 				pass  # 다른 효과를 다 적용한 뒤 굴린다(아래)
 			_:
 				push_warning("SurvivalStats: 모르는 효과 '%s'" % key)
+	var drink := float(effects.get("thirst", 0.0))
+	if applied and drink > 0.0 and body_temp > _c("temperature", "normal"):  # 더울 때 마시면 몸이 식는다
+		body_temp = maxf(_c("temperature", "normal"), body_temp - drink * _c("temperature", "drink_cool"))
 	# 배탈: {chance, hunger, thirst} — chance 확률로 허기·갈증을 잃는다(먹은 효과 뒤에 적용)
 	var up: Variant = effects.get("upset")
-	if applied and typeof(up) == TYPE_DICTIONARY and rng.randf() < float(up.get("chance", 0.0)):
+	if applied and _upset_rest <= 0.0 and typeof(up) == TYPE_DICTIONARY and rng.randf() < float(up.get("chance", 0.0)):
 		last_upset = true
+		_upset_rest = UPSET_REST
 		hunger = clampf(hunger + float(up.get("hunger", 0.0)), 0.0, max_of("hunger"))
 		thirst = clampf(thirst + float(up.get("thirst", 0.0)), 0.0, max_of("thirst"))
 	if health <= 0.0:
@@ -500,7 +594,7 @@ func _die() -> void:
 func to_dict() -> Dictionary:
 	return {"health": health, "hunger": hunger, "thirst": thirst, "stamina": stamina, "body_temp": body_temp, "bleeding": bleeding, "bleed_left": bleed_left, "dead": dead,
 		"infection": infection, "fatigue": fatigue, "fractures": fractures.duplicate(true), "numb": numb_left,
-		"immune": immune_left, "rested": rested}
+		"immune": immune_left, "rested": rested, "meals": meals.duplicate(), "toxin": toxin}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -516,6 +610,14 @@ func from_dict(d: Dictionary) -> void:
 	rested = clampf(float(d.get("rested", 0.0)), 0.0, _c("comfort", "rested_max"))
 	fatigue = clampf(float(d.get("fatigue", 0.0)), 0.0, max_of("fatigue"))
 	numb_left = maxf(0.0, float(d.get("numb", 0.0)))
+	toxin = clampf(float(d.get("toxin", 0.0)), 0.0, max_of("toxin"))
+	toxic_dose = 0.0
+	meals = {}
+	var eaten: Variant = d.get("meals")
+	if eaten is Dictionary:
+		for kind: Variant in eaten:
+			if cfg.get("meal", {}).has(kind) and str(kind) != "_comment" and float(eaten[kind]) > 0.0:
+				meals[str(kind)] = float(eaten[kind])
 	fractures = {}
 	var broken: Variant = d.get("fractures")
 	if broken is Dictionary:

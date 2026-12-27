@@ -89,7 +89,7 @@ func _run() -> void:
 		_bar.value = maxf(_bar.value, 0.4 * float(progress[0]))
 		await tree.process_frame
 	var world := ResourceLoader.load_threaded_get(WORLD_SCENE) as PackedScene
-	_show_step(L.t("저장한 섬을 펼치는 중…") if not SaveSystem.pending_load_slot.is_empty() else L.t("섬을 만드는 중…"), 0.45)
+	_show_step(L.t("함께 할 섬을 펼치는 중…") if not SaveSystem.pending_island.is_empty() else L.t("저장한 섬을 펼치는 중…") if not SaveSystem.pending_load_slot.is_empty() else L.t("섬을 만드는 중…"), 0.45)
 	await _drawn()  # 월드를 만드는 동안은 화면이 멈추므로 글을 먼저 그려 둔다
 	tree.paused = false
 	tree.change_scene_to_packed(world)
@@ -102,6 +102,7 @@ func _run() -> void:
 	tw.tween_property(_root, "modulate:a", 0.0, FADE_SEC)
 	set_process_input(false)
 	remove_from_group(GROUP)
+	Net.world_ready()
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	await tw.finished
 	queue_free()
@@ -116,7 +117,7 @@ func _settle(tree: SceneTree) -> void:
 	var mode := cm.process_mode
 	cm.process_mode = Node.PROCESS_MODE_ALWAYS
 	tree.paused = true
-	var want := cm.wanted_chunks(tree.get_first_node_in_group("player").global_position)
+	var want := cm.wanted_chunks(Players.me().global_position)
 	for i in SETTLE_FRAMES:
 		var have := 0
 		for c in want:

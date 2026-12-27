@@ -35,11 +35,11 @@ func gen_of(player: Node3D) -> TerrainGen:
 func update(player: Node3D, delta: float) -> String:
 	var g := gen_of(player)
 	var p := player.global_position
-	level = g.water_level(p.x, p.z) if g != null and p.y < 70.0 and g.basement_at(p).is_empty() else -INF
+	level = g.water_level(p.x, p.z) if g != null and p.y < 70.0 and g.atlas.basement_at(p).is_empty() else -INF
 	_listen_left -= delta
 	if _listen_left <= 0.0:
 		_listen_left = 0.4
-		_listen(g if g == null or g.basement_at(p).is_empty() else null, p)
+		_listen(g if g == null or g.atlas.basement_at(p).is_empty() else null, p)
 	var was := depth
 	depth = maxf(level - p.y, 0.0) if level > -INF else 0.0
 	swimming = depth > (SWIM_STOP if swimming else SWIM_START)
@@ -84,7 +84,7 @@ func chill() -> float:
 ## 눈에서 바라보는 방향의 물이 손 닿는 곳에 있으면 true(다른 대상이 없을 때 Player가 물어봄).
 func look(player: Node3D, eye: Vector3, dir: Vector3) -> bool:
 	var g := gen_of(player)
-	if g == null or dir.y > -0.12 or not g.basement_at(eye).is_empty():
+	if g == null or dir.y > -0.12 or not g.atlas.basement_at(eye).is_empty():
 		return false
 	for step: float in [0.6, 1.2, 1.8, DRINK_REACH]:
 		var p := eye + dir * step
@@ -101,4 +101,4 @@ func get_interaction_prompt() -> String:
 
 func interact(player: Node) -> void:
 	if not _drink_salt:
-		GameCommands.request_drink_river(player)
+		GameCommands.gather.request_drink_river(player)

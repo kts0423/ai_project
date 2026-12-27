@@ -110,7 +110,7 @@ func info_text(flag: StructurePiece) -> String:
 
 func _physics_process(delta: float) -> void:
 	_left -= delta
-	if _left <= 0.0:
+	if _left <= 0.0 and not Net.is_guest():
 		_left = TICK
 		update()
 
@@ -124,11 +124,11 @@ func update() -> void:
 		if int(scouted.get(f.piece_id, -1)) >= WorldTime.day:
 			continue
 		scouted[f.piece_id] = WorldTime.day
-		if places == null or gen == null or gen.places().is_empty():
+		if places == null or gen == null or gen.atlas.places().is_empty():
 			continue
 		var found := places.reveal_near(gen, f.global_position, float(MachineDB.get_def(FLAG)["outpost"]["scout"]))
 		if not found.is_empty():
-			EventBus.notification.emit(L.t("%s: 가까운 볼거리 하나를 알아내 지도에 표시했습니다") % name_of(f))
+			Players.tell_all(func(_p: Player) -> String: return L.t("%s: 가까운 볼거리 하나를 알아내 지도에 표시했습니다") % name_of(f))
 	for id: int in scouted.keys():
 		if not alive.has(id):
 			scouted.erase(id)
@@ -166,7 +166,7 @@ func map_text() -> String:
 ## 가까이 모인 잠자리는 한곳으로 친다.
 func wake_places(player: Player) -> Array:
 	var bs := _buildings()
-	var home := player.home_bed_piece()
+	var home := player.waking.home_bed_piece()
 	if bs == null or home == null:
 		return []
 	var taken := {}

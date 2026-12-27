@@ -54,12 +54,12 @@ func test_settings_apply_to_game() -> void:
 	Settings.set_value("mouse_sensitivity", 2.0)
 	assert_almost(player.mouse_sensitivity, Player.BASE_MOUSE_SENSITIVITY * 2.0, 0.000001, "감도 배율")
 	Settings.set_value("view_bob", false)
-	assert_false(player.view_bob, "시점 흔들림 끔")
+	assert_false(player.sight.view_bob, "시점 흔들림 끔")
 	Settings.set_value("max_fps", 30)
 	assert_eq(Engine.max_fps, 30)
 	Settings.reset_to_defaults()
 	assert_eq(Engine.max_fps, 0)
-	assert_true(player.view_bob)
+	assert_true(player.sight.view_bob)
 
 
 func test_settings_panel_controls_change_values() -> void:
@@ -87,7 +87,7 @@ func test_escape_opens_pause_and_freezes_game() -> void:
 	hud._unhandled_input(ev)
 	assert_true(pause.is_open, "Esc로 일시정지 메뉴")
 	assert_true(get_tree().paused, "게임 멈춤")
-	assert_true(player._ui_blocking, "조작 막힘")
+	assert_true(player.ui_blocking, "조작 막힘")
 	var t0 := WorldTime.hour
 	WorldTime.time_scale = 100.0
 	await physics_frames(10)
@@ -96,7 +96,7 @@ func test_escape_opens_pause_and_freezes_game() -> void:
 	pause._unhandled_input(ev)
 	assert_false(pause.is_open, "Esc로 닫힘")
 	assert_false(get_tree().paused)
-	assert_false(player._ui_blocking)
+	assert_false(player.ui_blocking)
 
 
 func test_pause_menu_save_and_settings() -> void:
@@ -106,7 +106,7 @@ func test_pause_menu_save_and_settings() -> void:
 	save_btn.pressed.emit()
 	assert_true(SaveSystem.has_save(SaveSystem.QUICK_SLOT), "메뉴에서 저장")
 	assert_true(pause._info.text.contains("빠른 저장"), pause._info.text)
-	var settings_btn: Button = pause._menu.get_child(4)
+	var settings_btn: Button = pause._menu.get_child(5)
 	settings_btn.pressed.emit()
 	assert_true(pause.settings.visible, "설정 열림")
 	assert_false(pause._menu.visible)
@@ -154,8 +154,8 @@ func test_equip_label_stays_on_screen() -> void:
 	Settings.set_value("language", "en")
 	player.inventory.add_item("shotgun", 1)
 	player.inventory.add_item("shotgun_shell", 24)
-	GameCommands.request_equip(player, "shotgun")
-	GameCommands.request_reload(player)
+	GameCommands.items.request_equip(player, "shotgun")
+	GameCommands.combat.request_reload(player)
 	hud.refresh_equip_label()
 	await get_tree().process_frame
 	var r: Rect2 = hud._equip_label.get_global_rect()

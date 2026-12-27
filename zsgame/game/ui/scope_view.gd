@@ -36,7 +36,7 @@ func _fit() -> void:
 
 
 func show_for(p: Player) -> void:
-	visible = p != null and p.is_scoped()
+	visible = p != null and p.sight.is_scoped()
 	if visible:
 		_hint.text = L.t("숨을 참는 중") if p.aiming.steady else L.t("%s 숨 참기") % InputSetup.first_key("sprint")
 

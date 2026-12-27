@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://ddsckpf38f0qe"
+path="res://.godot/imported/antitoxin.png-887b9ba20b8a266ac6bb203a25a93c4f.image"
+
+[deps]
+
+source_file="res://assets/icons/items/antitoxin.png"
+dest_files=["res://.godot/imported/antitoxin.png-887b9ba20b8a266ac6bb203a25a93c4f.image"]
+
+[params]
+

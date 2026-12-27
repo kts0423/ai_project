@@ -7,10 +7,11 @@ extends RefCounted
 
 const T := 0.2  # 벽 두께
 const DOOR_H := 2.2
+const SNOW_ON_ROOF := 0.09  # 눈 지대 지붕에 쌓인 눈 두께
 
 
-## site: TerrainGen 건물 부지, tcfg: buildings.json의 종류 정의, id_prefix: 상자 저장 키 앞부분
-static func build(site: Dictionary, tcfg: Dictionary, id_prefix: String) -> Dictionary:
+## site: TerrainGen 건물 부지, tcfg: buildings.json의 종류 정의, id_prefix: 상자 저장 키 앞부분, snowy: 지붕에 눈이 쌓인 곳(보이기만 함)
+static func build(site: Dictionary, tcfg: Dictionary, id_prefix: String, snowy := false) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(site["seed"])
 	var size: Array = tcfg["size"]
@@ -64,6 +65,11 @@ static func build(site: Dictionary, tcfg: Dictionary, id_prefix: String) -> Dict
 			for sx: float in [-1.0, 1.0]:
 				var x := sx * (w * 0.5 - T * 0.5)
 				prisms.append({"tri": [Vector2(-d * 0.5, h), Vector2(d * 0.5, h), Vector2(0, ridge)], "x0": x - T * 0.5, "x1": x + T * 0.5, "mat": "wall"})
+	if snowy:
+		for b: Dictionary in boxes.filter(func(e: Dictionary) -> bool: return e["mat"] == "roof"):
+			var xf: Transform3D = b["xform"]
+			var s: Vector3 = b["size"]
+			boxes.append({"size": Vector3(s.x + 0.06, SNOW_ON_ROOF, s.z + 0.04), "xform": Transform3D(xf.basis, xf * Vector3(0, (s.y + SNOW_ON_ROOF) * 0.5, 0)), "mat": "roof_snow", "collide": false, "nav": false})
 	# 상자
 	var containers: Array = []
 	var idx := 0
@@ -103,6 +109,8 @@ static func build(site: Dictionary, tcfg: Dictionary, id_prefix: String) -> Dict
 	for m: String in mesh:
 		mesh[m]["color"] = Color.from_string(str(colors.get(m, "#777777")), Color.GRAY)
 		mesh[m]["texture"] = str(textures.get(m, ""))
+	if mesh.has("roof_snow"):
+		mesh["roof_snow"]["texture"] = "roof_snow"
 	if mesh.has("detail"):
 		mesh["detail"]["texture"] = DETAIL_TEXTURE
 	# 벽 색 변화(주택·상점): 텍스처 색에 곱한다

@@ -447,12 +447,42 @@
 			}
 		},
 		{
+			"id": "sun_hat",
+			"inputs": {
+				"cloth": 6
+			},
+			"outputs": {
+				"sun_hat": 1
+			}
+		},
+		{
 			"id": "padded_jacket",
 			"inputs": {
 				"cloth": 16
 			},
 			"outputs": {
 				"padded_jacket": 1
+			}
+		},
+		{
+			"id": "pack_small",
+			"inputs": {
+				"cloth": 14,
+				"leather": 2
+			},
+			"outputs": {
+				"pack_small": 1
+			}
+		},
+		{
+			"id": "pack_hiker",
+			"inputs": {
+				"cloth": 24,
+				"leather": 8,
+				"metal_plate": 2
+			},
+			"outputs": {
+				"pack_hiker": 1
 			}
 		},
 		{
@@ -556,6 +586,25 @@
 		{"id": "grill_small_fish", "name": "작은 물고기 굽기", "station": "campfire", "time": 7.0, "inputs": {"small_fish": 2}, "outputs": {"cooked_fish": 1}},
 		{"id": "grill_trout", "name": "송어 굽기", "station": "campfire", "time": 8.0, "inputs": {"trout": 1}, "outputs": {"cooked_fish": 1}},
 		{"id": "grill_mackerel", "name": "고등어 굽기", "station": "campfire", "time": 8.0, "inputs": {"mackerel": 1}, "outputs": {"cooked_fish": 1}},
-		{"id": "grill_amberjack", "name": "방어 굽기", "station": "campfire", "time": 14.0, "inputs": {"amberjack": 1}, "outputs": {"cooked_fish": 4}}
+		{"id": "grill_amberjack", "name": "방어 굽기", "station": "campfire", "time": 14.0, "inputs": {"amberjack": 1}, "outputs": {"cooked_fish": 4}},
+		{"id": "carrot_seeds", "inputs": {"carrot": 1}, "outputs": {"carrot_seeds": 2}},
+		{"id": "tomato_seeds", "inputs": {"tomato": 1}, "outputs": {"tomato_seeds": 2}},
+		{"id": "corn_seeds", "inputs": {"corn": 1}, "outputs": {"corn_seeds": 2}},
+		{"id": "cabbage_seeds", "inputs": {"cabbage": 1}, "outputs": {"cabbage_seeds": 2}},
+		{"id": "roast_corn", "station": "campfire", "time": 8.0, "inputs": {"corn": 1}, "outputs": {"roast_corn": 1}},
+		{"id": "meat_stew", "station": "kitchen", "time": 20.0, "inputs": {"raw_meat": 1, "potato": 1, "carrot": 1}, "outputs": {"meat_stew": 1}},
+		{"id": "tomato_soup", "station": "kitchen", "time": 16.0, "inputs": {"tomato": 3, "potato": 1}, "outputs": {"tomato_soup": 1}},
+		{"id": "salad", "station": "kitchen", "time": 8.0, "inputs": {"tomato": 1, "carrot": 1, "cabbage": 1}, "outputs": {"salad": 2}},
+		{"id": "kimchi", "station": "kitchen", "time": 40.0, "inputs": {"cabbage": 2, "carrot": 1}, "outputs": {"kimchi": 4}},
+		{"id": "crossbow", "inputs": {"wood": 14, "metal_plate": 6, "cloth": 4}, "outputs": {"crossbow": 1}},
+		{"id": "bolt_wood", "inputs": {"wood": 2, "scrap_metal": 1}, "outputs": {"bolt_wood": 4}},
+		{"id": "bolt_iron", "inputs": {"scrap_metal": 1, "metal_plate": 1}, "outputs": {"bolt_iron": 5}},
+		{"id": "suppressor", "inputs": {"metal_plate": 6, "scrap_metal": 6, "cloth": 2}, "outputs": {"suppressor": 1}},
+		{"id": "sight_reddot", "inputs": {"metal_plate": 3, "copper_wire": 1, "circuit": 1}, "outputs": {"sight_reddot": 1}},
+		{"id": "sight_scope", "inputs": {"metal_plate": 6, "gear": 1, "circuit": 1}, "outputs": {"sight_scope": 1}},
+		{"id": "mag_extended", "inputs": {"metal_plate": 5, "gear": 1}, "outputs": {"mag_extended": 1}},
+		{"id": "gas_mask", "inputs": {"leather": 4, "cloth": 6, "scrap_metal": 6, "charcoal": 6}, "outputs": {"gas_mask": 1}},
+		{"id": "mask_filter", "inputs": {"charcoal": 6, "cloth": 3, "scrap_metal": 2}, "outputs": {"mask_filter": 1}},
+		{"id": "antitoxin", "inputs": {"charcoal": 4, "berries": 6, "water_bottle": 1}, "outputs": {"antitoxin": 1}}
 	]
 }

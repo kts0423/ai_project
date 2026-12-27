@@ -138,31 +138,31 @@ func test_vitals_bottom_right_and_clear_of_panels() -> void:
 	var view: Vector2 = hud._cross.get_viewport_rect().size
 	var last := 0.0
 	for k: String in ["health", "thirst", "hunger"]:
-		var r: Rect2 = hud._bars[k].get_global_rect()
+		var r: Rect2 = hud.vitals._bars[k].get_global_rect()
 		assert_true(r.end.x <= view.x and r.position.x > view.x * 0.75 and r.position.y > view.y * 0.8 and r.end.y <= view.y, "%s 오른쪽 아래 %s" % [k, r])
 		assert_gt(r.position.y, last, "체력, 물, 음식 순서")
 		last = r.position.y
-	var top: Rect2 = hud._bars["health"].get_global_rect()
+	var top: Rect2 = hud.vitals._bars["health"].get_global_rect()
 	hud.set_inventory_open(true)
 	await get_tree().process_frame
-	for p: Control in [hud._inv_panel, hud.gear_panel, hud._craft_panel, hud._mach_panel, hud.hotbar]:
-		assert_false(p.get_global_rect().intersects(top.merge(hud._bars["hunger"].get_global_rect())), "%s 창이 생존 수치를 가리지 않음" % p.name)
-	assert_false(hud._inv_panel.get_global_rect().intersects(hud.gear_panel.get_global_rect()), "입은 것 칸과 인벤토리가 겹치지 않음")
+	for p: Control in [hud.bag.inv_panel, hud.bag.gear_panel, hud._craft_panel, hud.desk.mach_panel, hud.hotbar]:
+		assert_false(p.get_global_rect().intersects(top.merge(hud.vitals._bars["hunger"].get_global_rect())), "%s 창이 생존 수치를 가리지 않음" % p.name)
+	assert_false(hud.bag.inv_panel.get_global_rect().intersects(hud.bag.gear_panel.get_global_rect()), "입은 것 칸과 인벤토리가 겹치지 않음")
 	hud.set_inventory_open(false)
 
 
 func test_status_rows_show_only_when_needed() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
-	assert_false(hud._bars["stamina"].visible, "가득 찬 스태미나는 숨김")
-	assert_false(hud._bars["rest"].visible)
-	assert_false(hud._temp_label.visible, "체온이 정상이면 숨김")
+	assert_false(hud.vitals._bars["stamina"].visible, "가득 찬 스태미나는 숨김")
+	assert_false(hud.vitals._bars["rest"].visible)
+	assert_false(hud.vitals._temp_label.visible, "체온이 정상이면 숨김")
 	player.stats.stamina = 40.0
 	player.stats.bleeding = true
 	await get_tree().process_frame
 	await get_tree().process_frame
-	assert_true(hud._bars["stamina"].visible and hud._bleed_label.visible)
-	assert_lt(hud._bleed_label.get_global_rect().position.y, hud._bars["health"].get_global_rect().position.y, "상태 줄은 체력 위")
+	assert_true(hud.vitals._bars["stamina"].visible and hud.vitals._bleed_label.visible)
+	assert_lt(hud.vitals._bleed_label.get_global_rect().position.y, hud.vitals._bars["health"].get_global_rect().position.y, "상태 줄은 체력 위")
 	hud._help_left = 0.0
 	await get_tree().process_frame
 	assert_false(hud._help.visible, "조작 안내는 처음에만")

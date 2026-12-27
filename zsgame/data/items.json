@@ -268,6 +268,22 @@
 				"body_temp": 0.3
 			}
 		},
+		{"id": "carrot", "name": "당근", "category": "food", "max_stack": 20, "weight": 0.15, "color": "#dd7825", "use": {"hunger": 9, "thirst": 2}},
+		{"id": "tomato", "name": "토마토", "category": "food", "max_stack": 20, "weight": 0.15, "color": "#c2301f", "use": {"hunger": 7, "thirst": 8}},
+		{"id": "corn", "name": "옥수수", "category": "food", "max_stack": 20, "weight": 0.25, "color": "#d9ad35", "use": {"hunger": 9}},
+		{"id": "cabbage", "name": "배추", "category": "food", "max_stack": 10, "weight": 0.6, "color": "#7ba244", "use": {"hunger": 12, "thirst": 6}},
+		{"id": "coconut", "name": "코코넛", "category": "food", "max_stack": 10, "weight": 0.8, "color": "#7a5a38", "use": {"hunger": 10, "thirst": 22}},
+		{"id": "cactus_fruit", "name": "선인장 열매", "category": "food", "max_stack": 20, "weight": 0.15, "color": "#b23a5e", "use": {"hunger": 5, "thirst": 13}},
+		{"id": "carrot_seeds", "name": "당근 씨앗", "category": "resource", "max_stack": 50, "weight": 0.01, "color": "#dd7825"},
+		{"id": "tomato_seeds", "name": "토마토 씨앗", "category": "resource", "max_stack": 50, "weight": 0.01, "color": "#c2301f"},
+		{"id": "corn_seeds", "name": "옥수수 씨앗", "category": "resource", "max_stack": 50, "weight": 0.01, "color": "#d9ad35"},
+		{"id": "cabbage_seeds", "name": "배추 씨앗", "category": "resource", "max_stack": 50, "weight": 0.01, "color": "#5f8d34"},
+		{"id": "fertilizer", "name": "거름", "category": "resource", "max_stack": 50, "weight": 0.3, "color": "#5b4630"},
+		{"id": "roast_corn", "name": "구운 옥수수", "category": "food", "max_stack": 10, "weight": 0.25, "color": "#c98f2c", "use": {"hunger": 26, "body_temp": 0.3}},
+		{"id": "meat_stew", "name": "고기 스튜", "category": "food", "max_stack": 10, "weight": 0.5, "color": "#8a4a26", "use": {"hunger": 75, "thirst": 10, "body_temp": 0.5, "meal": {"kind": "hearty", "sec": 600}}},
+		{"id": "tomato_soup", "name": "토마토 수프", "category": "food", "max_stack": 10, "weight": 0.5, "color": "#c0452a", "use": {"hunger": 42, "thirst": 30, "body_temp": 0.6, "meal": {"kind": "warm", "sec": 600}}},
+		{"id": "salad", "name": "샐러드", "category": "food", "max_stack": 10, "weight": 0.3, "color": "#7fa84a", "use": {"hunger": 20, "thirst": 12, "meal": {"kind": "fresh", "sec": 420}}},
+		{"id": "kimchi", "name": "김치", "category": "food", "max_stack": 20, "weight": 0.2, "color": "#b83a22", "use": {"hunger": 16, "health": 3, "meal": {"kind": "fresh", "sec": 180}}},
 		{
 			"id": "ammo",
 			"name": "포탑 탄약",
@@ -322,7 +338,8 @@
 				"cooldown": 0.85,
 				"stamina": 12,
 				"noise": 4
-			}
+			},
+			"hurl": {"damage": 70, "pierce": 25, "speed": 25.0, "headshot": 2.0, "stamina": 16, "cooldown": 1.0, "noise": 5, "wear": 4, "depth": 0.16, "aim": {"zoom": 1.12, "time": 0.28}}
 		},
 		{
 			"id": "saw_bat",
@@ -381,7 +398,9 @@
 				"noise": 45,
 				"headshot": 2.0,
 				"sound": "pistol_shot",
-				"recoil": 0.06
+				"recoil": 0.06,
+				"falloff": [15, 45, 0.5],
+				"parts": {"suppressor": {"sound": "pistol_suppressed"}, "sight_reddot": {}, "mag_extended": {"magazine": 18}}
 			, "aim": {"zoom": 1.25, "time": 0.15, "spread": 0.45}}
 		},
 		{
@@ -404,7 +423,9 @@
 				"noise": 60,
 				"headshot": 1.5,
 				"sound": "shotgun_shot",
-				"recoil": 0.14
+				"recoil": 0.14,
+				"falloff": [8, 28, 0.3],
+				"parts": {"sight_reddot": {}, "mag_extended": {"magazine": 9}}
 			, "aim": {"zoom": 1.15, "time": 0.22, "spread": 0.7}}
 		},
 		{
@@ -431,7 +452,7 @@
 			"durability": 300,
 			"weight": 3.8,
 			"color": "#5a4630",
-			"gun": {"damage": 75, "pellets": 1, "spread_deg": 0.3, "range": 120, "cooldown": 1.2, "magazine": 5, "reload": 2.8, "ammo": "rifle_ammo", "noise": 75, "headshot": 2.5, "sound": "rifle_shot", "recoil": 0.18, "aim": {"zoom": 1.6, "time": 0.25, "spread": 0.2}}
+			"gun": {"damage": 75, "pellets": 1, "spread_deg": 0.3, "range": 120, "cooldown": 1.2, "magazine": 5, "reload": 2.8, "ammo": "rifle_ammo", "noise": 75, "headshot": 2.5, "sound": "rifle_shot", "recoil": 0.18, "falloff": [55, 115, 0.65], "parts": {"suppressor": {"sound": "rifle_suppressed"}, "sight_reddot": {}, "sight_scope": {}, "mag_extended": {"magazine": 10}}, "aim": {"zoom": 1.6, "time": 0.25, "spread": 0.2}}
 		},
 		{
 			"id": "sniper_rifle",
@@ -441,7 +462,7 @@
 			"durability": 160,
 			"weight": 5.2,
 			"color": "#3f4a3a",
-			"gun": {"damage": 170, "pellets": 1, "spread_deg": 4.5, "range": 220, "cooldown": 1.9, "magazine": 4, "reload": 3.4, "ammo": "rifle_ammo", "noise": 85, "headshot": 3.0, "sound": "sniper_shot", "recoil": 0.3, "aim": {"zoom": 6.0, "time": 0.35, "spread": 0.0, "scope": true, "sway_deg": 0.28}}
+			"gun": {"damage": 170, "pellets": 1, "spread_deg": 4.5, "range": 220, "cooldown": 1.9, "magazine": 4, "reload": 3.4, "ammo": "rifle_ammo", "noise": 85, "headshot": 3.0, "sound": "sniper_shot", "recoil": 0.3, "falloff": [120, 220, 0.75], "parts": {"suppressor": {"sound": "rifle_suppressed"}}, "aim": {"zoom": 6.0, "time": 0.35, "spread": 0.0, "scope": true, "sway_deg": 0.28}}
 		},
 		{
 			"id": "smg",
@@ -451,7 +472,7 @@
 			"durability": 900,
 			"weight": 2.6,
 			"color": "#3a3f44",
-			"gun": {"damage": 17, "pellets": 1, "spread_deg": 3.5, "range": 45, "cooldown": 0.1, "magazine": 30, "reload": 2.2, "ammo": "pistol_ammo", "noise": 50, "headshot": 1.6, "sound": "smg_shot", "recoil": 0.035, "automatic": true, "aim": {"zoom": 1.25, "time": 0.18, "spread": 0.5}}
+			"gun": {"damage": 17, "pellets": 1, "spread_deg": 3.5, "range": 45, "cooldown": 0.1, "magazine": 30, "reload": 2.2, "ammo": "pistol_ammo", "noise": 50, "headshot": 1.6, "sound": "smg_shot", "recoil": 0.035, "falloff": [12, 38, 0.5], "parts": {"suppressor": {"sound": "smg_suppressed"}, "sight_reddot": {}, "sight_scope": {}, "mag_extended": {"magazine": 45}}, "automatic": true, "aim": {"zoom": 1.25, "time": 0.18, "spread": 0.5}}
 		},
 		{
 			"id": "rifle_ammo",
@@ -544,6 +565,17 @@
 			"color": "#5fae6e",
 			"use": {
 				"cure_infection": 50
+			}
+		},
+		{
+			"id": "antitoxin",
+			"name": "해독제",
+			"category": "medical",
+			"max_stack": 10,
+			"weight": 0.05,
+			"color": "#b9c24a",
+			"use": {
+				"cure_toxin": 60
 			}
 		},
 		{
@@ -771,6 +803,34 @@
 			}
 		},
 		{
+			"id": "gas_mask",
+			"name": "방독면",
+			"category": "wear",
+			"max_stack": 1,
+			"durability": 301,
+			"weight": 0.8,
+			"color": "#3f4740",
+			"wear": {
+				"slot": "face",
+				"covers": {"head": 0.4},
+				"protect": {"claw": 0.12, "acid": 0.5},
+				"guard": 0.15,
+				"cold": 1,
+				"filter": true
+			}
+		},
+		{
+			"id": "mask_filter",
+			"name": "방독면 필터",
+			"category": "medical",
+			"max_stack": 10,
+			"weight": 0.2,
+			"color": "#6f7a4a",
+			"use": {
+				"filter": 1
+			}
+		},
+		{
 			"id": "beanie",
 			"name": "털모자",
 			"category": "wear",
@@ -784,6 +844,22 @@
 				"guard": 0.15,
 				"cold": 3,
 				"rain": 0.05
+			}
+		},
+		{
+			"id": "sun_hat",
+			"name": "챙 넓은 모자",
+			"category": "wear",
+			"max_stack": 1,
+			"durability": 80,
+			"weight": 0.15,
+			"color": "#c9ab6e",
+			"wear": {
+				"slot": "head",
+				"protect": {"claw": 0.05},
+				"guard": 0.1,
+				"heat": 5,
+				"rain": 0.1
 			}
 		},
 		{
@@ -853,6 +929,7 @@
 				"guard": 0.1,
 				"cold": 2,
 				"rain": 0.8,
+				"skin": 0.5,
 				"look": {"sleeve": "#d9a928"}
 			}
 		},
@@ -871,6 +948,7 @@
 				"guard": 0.5,
 				"cold": 5,
 				"rain": 0.95,
+				"skin": 1.0,
 				"speed": 0.97,
 				"look": {"sleeve": "#d8c23a"}
 			}
@@ -1180,6 +1258,97 @@
 		{"id": "cooked_fish", "name": "구운 생선", "category": "food", "max_stack": 20, "weight": 0.3, "color": "#b27a3e", "use": {"hunger": 32, "body_temp": 0.2}},
 		{"id": "bottle_letter", "name": "유리병 편지", "category": "note", "max_stack": 10, "weight": 0.3, "color": "#8fbf9f"},
 		{"id": "raft", "name": "뗏목", "category": "tool", "max_stack": 1, "weight": 16.0, "color": "#7a5a34"},
-		{"id": "motorboat_kit", "name": "모터보트 조립품", "category": "tool", "max_stack": 1, "weight": 30.0, "color": "#9aa6a2"}
+		{"id": "motorboat_kit", "name": "모터보트 조립품", "category": "tool", "max_stack": 1, "weight": 30.0, "color": "#9aa6a2"},
+		{
+			"id": "keycard_guard",
+			"name": "경비 출입 카드",
+			"category": "resource",
+			"max_stack": 5,
+			"weight": 0.05,
+			"color": "#d9822b"
+		},
+		{
+			"id": "keycard_admin",
+			"name": "관리 출입 카드",
+			"category": "resource",
+			"max_stack": 5,
+			"weight": 0.05,
+			"color": "#8a5fc7"
+		},
+		{
+			"id": "keycard_control",
+			"name": "통제 출입 카드",
+			"category": "resource",
+			"max_stack": 5,
+			"weight": 0.05,
+			"color": "#3a3f47"
+		},
+		{
+			"id": "signal_smoke",
+			"name": "신호 연막탄",
+			"category": "weapon",
+			"max_stack": 3,
+			"weight": 0.5,
+			"color": "#e07a24",
+			"throw": {
+				"signal": true,
+				"speed": 13.0,
+				"fuse": 4.0,
+				"cooldown": 1.1,
+				"stamina": 6,
+				"noise": 25
+			}
+		},
+		{
+			"id": "pack_small",
+			"name": "작은 배낭",
+			"category": "wear",
+			"max_stack": 1,
+			"weight": 0.8,
+			"color": "#6f7a5a",
+			"durability": 100,
+			"wear": {
+				"slot": "back",
+				"protect": {},
+				"slots": 6
+			}
+		},
+		{
+			"id": "pack_hiker",
+			"name": "등산 배낭",
+			"category": "wear",
+			"max_stack": 1,
+			"weight": 1.4,
+			"color": "#b5562f",
+			"durability": 100,
+			"wear": {
+				"slot": "back",
+				"protect": {},
+				"slots": 12
+			}
+		},
+		{
+			"id": "pack_army",
+			"name": "군용 배낭",
+			"category": "wear",
+			"max_stack": 1,
+			"weight": 1.8,
+			"color": "#5a6040",
+			"durability": 100,
+			"wear": {
+				"slot": "back",
+				"protect": {},
+				"slots": 18
+			}
+		},
+		{"id": "crossbow", "name": "석궁", "category": "weapon", "max_stack": 1, "durability": 180, "weight": 3.4, "color": "#56636a",
+			"gun": {"bolts": ["bolt_wood", "bolt_iron"], "ammo": "bolt_wood", "speed": 68.0, "spread_deg": 2.2, "range": 90, "cooldown": 0.45, "magazine": 1, "reload": 2.6, "reload_sound": "crossbow_cock", "noise": 9, "headshot": 2.2, "sound": "crossbow_shot", "recoil": 0.05,
+				"parts": {"sight_reddot": {}, "sight_scope": {}}, "aim": {"zoom": 1.4, "time": 0.25, "spread": 0.08}}},
+		{"id": "bolt_wood", "name": "나무 볼트", "category": "ammo", "max_stack": 30, "weight": 0.05, "color": "#b89468", "arrow": {"damage": 80, "pierce": 15, "break": 0.25}},
+		{"id": "bolt_iron", "name": "쇠 볼트", "category": "ammo", "max_stack": 30, "weight": 0.08, "color": "#6a7175", "arrow": {"damage": 108, "pierce": 60, "break": 0.08}},
+		{"id": "suppressor", "name": "소음기", "category": "part", "max_stack": 5, "weight": 0.4, "color": "#4a4e52", "part": {"slot": "muzzle", "noise": 0.32, "reach": 0.85}},
+		{"id": "sight_reddot", "name": "붉은 점 조준기", "category": "part", "max_stack": 5, "weight": 0.2, "color": "#b3261d", "part": {"slot": "sight", "steady": 0.55, "aim_time": 0.85, "aim": {"dot": true}}},
+		{"id": "sight_scope", "name": "3배 조준경", "category": "part", "max_stack": 5, "weight": 0.5, "color": "#33363a", "part": {"slot": "sight", "steady": 0.35, "aim_time": 1.25, "aim": {"zoom": 3.0, "scope": true, "sway_deg": 0.2}}},
+		{"id": "mag_extended", "name": "대용량 탄창", "category": "part", "max_stack": 5, "weight": 0.3, "color": "#3a3f44", "part": {"slot": "mag", "reload": 1.15}}
 	]
 }

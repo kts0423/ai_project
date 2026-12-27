@@ -16,7 +16,7 @@ static func cars_near(bay: StructurePiece) -> Array[Vehicle]:
 		return out
 	var at := bay.global_position + Vector3.UP
 	for v in sys.all():
-		if v.driver == null and v.closest_point(at).distance_to(at) <= reach_of(bay):
+		if not v.is_driven() and v.closest_point(at).distance_to(at) <= reach_of(bay):
 			out.append(v)
 	out.sort_custom(func(a: Vehicle, b: Vehicle) -> bool: return a.global_position.distance_squared_to(at) < b.global_position.distance_squared_to(at))
 	return out
@@ -104,7 +104,7 @@ static func state_text(car: Vehicle) -> String:
 	return " · ".join(out)
 
 
-## 정비대 창의 줄과 단추(FactorySystem.panel_info가 붙인다).
+## 정비대 창의 줄과 단추(FactoryPanel.panel_info가 붙인다).
 static func panel(fs: FactorySystem, m: FactorySim.Machine, lines: PackedStringArray, actions: Array) -> void:
 	var bay := fs.machine_piece(m.id)
 	if bay == null:

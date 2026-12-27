@@ -3,8 +3,8 @@
 	"health": {
 		"max": 100,
 		"regen_per_sec": 0.5,
-		"regen_needs_hunger_above": 50,
-		"regen_needs_thirst_above": 50
+		"regen_needs_hunger_above": 30,
+		"regen_needs_thirst_above": 30
 	},
 	"hunger": {
 		"max": 100,
@@ -33,6 +33,7 @@
 		"damage_per_sec": 1.0,
 		"stops_after_sec": 40
 	},
+	"pump_water": {"thirst": 30},
 	"river_water": {
 		"thirst": 25,
 		"upset": {"chance": 0.35, "hunger": -10, "thirst": -20}
@@ -45,23 +46,31 @@
 		"comfort_low_c": 12.0,
 		"comfort_high_c": 28.0,
 		"cold_per_degree": 0.15,
-		"heat_per_degree": 0.1,
+		"heat_per_degree": 0.2,
 		"wet_penalty": 1.5,
 		"sprint_bonus": 0.6,
 		"cold_threshold": 35.5,
 		"hypothermia_threshold": 34.0,
 		"hypothermia_damage_per_sec": 0.4,
 		"heat_threshold": 38.5,
+		"heatstroke_threshold": 39.6,
+		"heatstroke_damage_per_sec": 0.4,
+		"hot_stamina_regen_multiplier": 0.7,
+		"_heat": "shade_c = 마른 땅의 지붕 밑이 시원한 정도, warm_top_c = 모닥불로 따뜻해지는 끝, drink_cool = 마실 것의 갈증 1마다 더운 몸이 식는 정도(°C)",
+		"shade_c": 7.0,
+		"warm_top_c": 24.0,
+		"drink_cool": 0.012,
 		"cold_stamina_regen_multiplier": 0.6,
 		"cold_hunger_multiplier": 1.4,
 		"heat_thirst_multiplier": 1.6
 	},
 	"respawn": {
-		"_comment": "쓰러졌다 깨어날 때의 수치. health는 이 값으로, 나머지는 살아 있을 때 값이 이보다 낮으면 이만큼까지만 채운다(쓰러지는 것이 먹고 쉬는 것보다 이득이 되지 않게). infection은 남는 비율",
+		"_comment": "쓰러졌다 깨어날 때의 수치. health는 이 값으로, 나머지는 살아 있을 때 값이 이보다 낮으면 이만큼까지만 채운다(쓰러지는 것이 먹고 쉬는 것보다 이득이 되지 않게). infection은 남는 비율, infection_top은 그래도 이보다 많이 남지 않음(열이 나는 25 아래라야 일어난 뒤 체력이 회복된다)",
 		"health": 100,
 		"hunger": 35,
 		"thirst": 35,
-		"infection": 0.5
+		"infection": 0.5,
+		"infection_top": 20
 	},
 	"injury": {
 		"_comment": "골절. causes: 맞은 방식 → 방어구가 막은 뒤 피해가 from이면 확률 0, full이면 1. parts: 부러지는 곳의 비중. heal_sec·splint_heal_sec: 다 나을 때까지. *_penalty: 부목·진통제가 있을 때 불편이 남는 비율. leg_*·arm_*: 부러진 채일 때의 배율",
@@ -87,7 +96,7 @@
 		"max": 100,
 		"start": 5,
 		"rebite_add": 8,
-		"growth_per_sec": 0.03,
+		"growth_per_sec": 0.02,
 		"fever_at": 25,
 		"fever_temp_c": 1.8,
 		"stamina_regen_multiplier": 0.7,
@@ -97,6 +106,28 @@
 		"severe_drain_per_sec": 0.25,
 		"severe_speed_multiplier": 0.9,
 		"terminal_drain_per_sec": 1.5
+	},
+	"toxin": {
+		"_comment": "중독 0~100. per_sec: 가장 독한 공기(1)를 그대로 마실 때 초당 쌓이는 양, skin: 그 가운데 숨이 아니라 살갗으로 들어오는 몫(방호복이 막음), cabin: 문 닫힌 차 안에서 들어오는 비율, cough_at부터 기침(cough_noise m 안의 좀비가 들음), drain_at부터 체력 감소, filter_warn_sec: 필터가 이만큼 남으면 알림",
+		"max": 100,
+		"per_sec": 2.5,
+		"skin": 0.06,
+		"cabin": 0.3,
+		"recover_per_sec": 0.6,
+		"cough_at": 25,
+		"cough_sec": [7.0, 12.0],
+		"cough_noise": 15.0,
+		"stamina_regen_multiplier": 0.6,
+		"drain_at": 60,
+		"drain_per_sec": 0.8,
+		"terminal_drain_per_sec": 4.0,
+		"filter_warn_sec": 45
+	},
+	"meal": {
+		"_comment": "섞는 요리를 먹은 뒤 한동안 이어지는 힘(items.json use.meal의 kind·sec, 종류마다 따로 잼). drain: 허기·갈증이 줄어드는 배율, ambient: 추울 때 더 따뜻하게 느끼는 °C, stamina: 스태미나 회복 배율",
+		"hearty": {"name": "든든함", "drain": 0.5},
+		"warm": {"name": "속이 따뜻함", "ambient": 10.0},
+		"fresh": {"name": "개운함", "stamina": 1.25}
 	},
 	"comfort": {
 		"_comment": "아늑함 0~100: 둘레 radius(m)의 서로 다른 가구 값의 합(machines.json comfort, 불과 등은 켜져 있을 때만). 지붕이 없으면 outdoors배. 100일 때 health_regen·sleep은 1에 더해지는 배율, rest는 초당 풀리는 피로. 푹 쉼(rested)은 쉬는 동안 초당 fill초씩, 아늑함에 비례해 최대 rested_max초까지 쌓이고 home 아래로 나오면 줄어든다",
@@ -130,14 +161,17 @@
 		"wake_health_below": 25
 	},
 	"armor": {
-		"_comment": "입은 것(WornGear). hits: 맞은 방식 → type(막는 갈래: claw 좀비 공격, blunt 충격, blast 총알과 폭발, acid 산성), parts(맞는 부위와 비중), spread(모든 부위가 나눠 받음. 없으면 한 부위). max_protect·max_guard: 겹쳐 입어도 넘지 못하는 상한. warn_at: 이 내구도 비율 아래로 내려가면 알림. wet_loss: 흠뻑 젖었을 때 잃는 보온 비율",
+		"_comment": "입은 것(WornGear). hits: 맞은 방식 → type(막는 갈래: claw 좀비 공격, blunt 충격, blast 총알과 폭발, acid 산성), parts(맞는 부위와 비중), spread(모든 부위가 나눠 받음. 없으면 한 부위). max_protect·max_guard: 겹쳐 입어도 넘지 못하는 상한. warn_at: 이 내구도 비율 아래로 내려가면 알림. wet_loss: 흠뻑 젖었을 때 잃는 보온 비율. stuffy: 더운 곳에서 보온 1°C마다 더 덥게 느끼는 정도",
 		"max_protect": 0.75,
 		"max_guard": 0.9,
 		"warn_at": 0.2,
 		"wet_loss": 0.6,
+		"stuffy": 0.25,
 		"hits": {
 			"bullet": {"type": "blast", "parts": {"body": 60, "head": 15, "legs": 15, "hands": 10}},
 			"bite": {"type": "claw", "parts": {"body": 40, "hands": 25, "head": 17, "legs": 13, "feet": 5}},
+			"swing": {"type": "blunt", "parts": {"body": 50, "head": 20, "hands": 15, "legs": 15}},
+			"arrow": {"type": "claw", "parts": {"body": 60, "head": 15, "legs": 15, "hands": 10}},
 			"rock": {"type": "blunt", "parts": {"body": 55, "head": 15, "hands": 15, "legs": 15}},
 			"crush": {"type": "blunt", "parts": {"head": 60, "body": 40}, "spread": true},
 			"fall": {"type": "blunt", "parts": {"feet": 60, "legs": 40}, "spread": true},

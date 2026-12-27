@@ -75,14 +75,14 @@ func test_streamed_chunk_finishes_over_three_frames() -> void:
 func test_split_and_direct_give_same_collision_and_nav() -> void:
 	var cm := _cm()
 	var c := cm.gen.chunk_of(C)
-	var data := cm.gen.build_chunk(c.x, c.y)
+	var data := ChunkBuilder.build_chunk(cm.gen, c.x, c.y)
 	var direct := cm._instantiate(data)
 	assert_false(direct.has_pending_collision(), "바로 만들기는 충돌까지")
 	assert_false(direct.has_pending_bake(), "바로 만들기는 굽기 시작까지")
 	var faces_direct := ((_ground_body(direct).get_child(0) as CollisionShape3D).shape as ConcavePolygonShape3D).get_faces()
 	# 같은 청크를 나눠 만들기(작업 스레드 원본 사용)로
 	cm.unload(c)
-	var data2 := cm.gen.build_chunk(c.x, c.y)
+	var data2 := ChunkBuilder.build_chunk(cm.gen, c.x, c.y)
 	data2["nav_src"] = TerrainChunk.nav_source_base(data2)
 	var split := cm._instantiate(data2, true)
 	split.build_ground_collision()
@@ -113,7 +113,7 @@ func test_split_and_direct_give_same_collision_and_nav() -> void:
 func test_load_around_now_finishes_pending_chunk_immediately() -> void:
 	var cm := _cm()
 	var c := cm.gen.chunk_of(C)
-	var data := cm.gen.build_chunk(c.x, c.y)
+	var data := ChunkBuilder.build_chunk(cm.gen, c.x, c.y)
 	data["nav_src"] = TerrainChunk.nav_source_base(data)
 	var ch := cm._instantiate(data, true)
 	cm._collision_queue.append(c)
@@ -130,7 +130,7 @@ func test_load_around_now_finishes_pending_chunk_immediately() -> void:
 func test_unloaded_pending_chunk_is_skipped() -> void:
 	var cm := _cm()
 	var c := cm.gen.chunk_of(C)
-	var data := cm.gen.build_chunk(c.x, c.y)
+	var data := ChunkBuilder.build_chunk(cm.gen, c.x, c.y)
 	cm._instantiate(data, true)
 	cm._collision_queue.append(c)
 	cm.unload(c)
@@ -190,7 +190,7 @@ func test_player_lands_on_streamed_ground() -> void:
 func test_worker_source_gets_current_structures_and_bounds() -> void:
 	var cm := _cm()
 	var c := cm.gen.chunk_of(C)
-	var data := cm.gen.build_chunk(c.x, c.y)
+	var data := ChunkBuilder.build_chunk(cm.gen, c.x, c.y)
 	data["nav_src"] = TerrainChunk.nav_source_base(data)
 	var base_obs := (data["nav_src"] as NavigationMeshSourceGeometryData3D).get_projected_obstructions().size()
 	var o := cm.gen.chunk_origin(c.x, c.y)
@@ -221,7 +221,7 @@ func test_unloaded_chunks_leave_tree_now_and_free_later() -> void:
 	var made: Array[TerrainChunk] = []
 	for i in 3:
 		var c := base + Vector2i(i, 0)
-		made.append(cm._instantiate(cm.gen.build_chunk(c.x, c.y)))
+		made.append(cm._instantiate(ChunkBuilder.build_chunk(cm.gen, c.x, c.y)))
 	for i in 3:
 		cm.unload(base + Vector2i(i, 0))
 	for ch in made:
@@ -242,7 +242,7 @@ func test_unloaded_chunks_leave_tree_now_and_free_later() -> void:
 func test_free_waits_for_frames_without_finishing_work() -> void:
 	var cm := _cm()
 	var base := cm.gen.chunk_of(C)
-	var ch := cm._instantiate(cm.gen.build_chunk(base.x, base.y))
+	var ch := cm._instantiate(ChunkBuilder.build_chunk(cm.gen, base.x, base.y))
 	cm.unload(base)
 	# 플레이어가 있으면 청크 마무리를 하는 프레임에는 지우지 않는다
 	var p := Node3D.new()
@@ -252,14 +252,18 @@ func test_free_waits_for_frames_without_finishing_work() -> void:
 	cm._left = 999.0
 	var c2 := base + Vector2i(1, 0)
 	cm._mutex.lock()
-	cm._results[c2] = cm.gen.build_chunk(c2.x, c2.y)
+	cm._results[c2] = ChunkBuilder.build_chunk(cm.gen, c2.x, c2.y)
 	cm._mutex.unlock()
 	cm._physics_process(0.016)
 	assert_true(cm.chunks.has(c2), "이 프레임에 청크를 붙임")
 	assert_true(is_instance_valid(ch), "일한 프레임에는 안 지움")
-	cm._physics_process(0.016)  # 지면 충돌
-	cm._physics_process(0.016)  # 길찾기 굽기 시작
-	assert_true(is_instance_valid(ch), "마무리 단계 동안에도 안 지움")
+	var c2_node: TerrainChunk = cm.chunks[c2]
+	var steps := 0
+	while steps < 20 and (c2_node.has_pending_buildings() or c2_node.has_pending_collision() or c2_node.has_pending_bake()):
+		cm._physics_process(0.016)  # 나머지 건물 → 지면 충돌 → 길찾기 굽기 시작
+		steps += 1
+		assert_true(is_instance_valid(ch), "마무리 단계 동안에도 안 지움")
+	assert_true(steps >= 2 and steps < 20, "마무리가 여러 프레임에 나뉘어 끝남: %d" % steps)
 	cm._physics_process(0.016)
 	assert_false(is_instance_valid(ch), "한가한 프레임에 지움")
 	p.queue_free()
@@ -269,7 +273,7 @@ func test_old_free_mode_frees_at_frame_end() -> void:
 	var cm := _cm()
 	cm.spread_free = false
 	var base := cm.gen.chunk_of(C)
-	var ch := cm._instantiate(cm.gen.build_chunk(base.x, base.y))
+	var ch := cm._instantiate(ChunkBuilder.build_chunk(cm.gen, base.x, base.y))
 	cm.unload(base)
 	assert_eq(cm.free_pending_count(), 0)
 	await get_tree().process_frame

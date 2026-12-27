@@ -17,13 +17,14 @@ var _autosave_left := 300.0
 func _ready() -> void:
 	var start := Vector3(0.0, chunks.gen.height(0.0, 0.0) + 0.1, 0.0)
 	player.global_position = start
-	player.spawn_position = start
+	player.waking.spawn_position = start
 	var t0 := Time.get_ticks_usec()
 	chunks.load_around_now(start, 1)
 	ModelLibrary.preload_zombie_models()  # 첫 좀비가 나올 때 모델 읽기로 멈칫하지 않게
 	ModelLibrary.preload_survivor_models()
 	ModelLibrary.preload_scientist_models()
 	AnimalDB.preload_models()
+	add_child(ShaderWarmup.new())
 	start_load_ms = (Time.get_ticks_usec() - t0) / 1000.0
 	EventBus.game_loaded.connect(_on_game_loaded)
 	Music.enter_world()
@@ -34,7 +35,9 @@ func _ready() -> void:
 		SaveSystem.pending_new_game = false
 		SaveSystem.begin_run()
 		start_new_game()
-	if not SaveSystem.pending_load_slot.is_empty():
+	if not SaveSystem.pending_island.is_empty():
+		Net.unpack_island.call_deferred(self)
+	elif not SaveSystem.pending_load_slot.is_empty():
 		var slot := SaveSystem.pending_load_slot
 		SaveSystem.pending_load_slot = ""
 		SaveSystem.load_game.call_deferred(slot)
@@ -48,10 +51,14 @@ func _apply_settings() -> void:
 		sun.shadow_enabled = bool(Settings.get_value("shadows"))
 
 
+func _exit_tree() -> void:
+	Net.world_gone()
+
+
 ## 자동 저장: 실제 시간 AUTOSAVE_SEC마다, 살아 있고 창이 열려 있지 않을 때.
 func _process(delta: float) -> void:
 	SaveSystem.play_sec += delta
-	if autosave_sec <= 0.0 or player.stats.dead:
+	if autosave_sec <= 0.0 or player.stats.dead or Net.is_guest():
 		return
 	_autosave_left -= delta
 	if _autosave_left <= 0.0:
@@ -70,7 +77,7 @@ func _physics_process(_delta: float) -> void:
 		# 서 있는 칸이 아직 없으면(순간이동·아주 빠른 이동) 그 자리만 바로 만든다
 		chunks.load_around_now(pos, 0)
 	var ground := chunks.gen.height(pos.x, pos.z)
-	if pos.y < ground - 3.0 and chunks.gen.basement_at(pos).is_empty():
+	if pos.y < ground - 3.0 and chunks.gen.atlas.basement_at(pos).is_empty():
 		player.global_position = Vector3(pos.x, ground + 0.5, pos.z)
 		player.velocity = Vector3.ZERO
 		rescued_count += 1
@@ -81,6 +88,10 @@ func start_new_game() -> void:
 	WorldTime.reset()  # 하던 게임에서 시작 메뉴로 나왔다가 새로 시작해도 첫날 아침부터
 	var player := get_node_or_null("Player") as Player
 	if player != null:
+		var bags := DeathBags.find(get_tree())
+		if bags != null:
+			bags.drop_on_death = SaveSystem.pending_drop_on_death
+		SaveSystem.pending_drop_on_death = false
 		player.tech.start_new()
 		player.objectives.start_new()
 
@@ -96,7 +107,7 @@ func _selfcheck_art() -> String:
 	errs.append_array(SurfaceMaterials.validate())
 	var zombie_model := false
 	for z in get_tree().get_nodes_in_group("zombies"):  # 풀에 있는 좀비 포함
-		zombie_model = zombie_model or (z as Zombie).has_model()
+		zombie_model = zombie_model or (z as Zombie).figure.has_model()
 	var container_models := 0
 	for lc in get_tree().get_nodes_in_group("loot_containers"):
 		if not (lc as LootContainer)._model_meshes.is_empty():
@@ -136,7 +147,7 @@ func _selfcheck_world() -> String:
 			vehicles += 1
 			if not v._model_meshes.is_empty():
 				vehicle_models += 1
-	var town := chunks.gen.in_town(170.0, -62.0)  # 첫 마을(시작 집 뒤 도로 동쪽) 한가운데
+	var town := chunks.gen.atlas.in_town(170.0, -62.0)  # 첫 마을(시작 집 뒤 도로 동쪽) 한가운데
 	if chunks.gen.roads == null or road_chunks == 0 or vehicle_models != vehicles or not town:
 		return "FAIL(world %d, road chunks %d, vehicles %d/%d, first town %s)" % [chunks.gen.world_version, road_chunks, vehicle_models, vehicles, town]
 	return "OK(world %d, %d road chunks, %d vehicles, %d props)" % [chunks.gen.world_version, road_chunks, vehicles, props]
@@ -144,7 +155,7 @@ func _selfcheck_world() -> String:
 
 ## 큰 시설 점검: 자리가 정해졌고, 건물 조각·상자 모델·병사 좀비 모델이 내보낸 파일에 들어 있는지.
 func _selfcheck_facility() -> String:
-	var list := chunks.gen.facilities()
+	var list := chunks.gen.atlas.facilities()
 	if list.is_empty():
 		return "FAIL(no facility, world %d)" % chunks.gen.world_version
 	var boxes := 0
@@ -163,7 +174,7 @@ func _selfcheck_facility() -> String:
 ## 볼거리 점검: 종류마다 하나 이상 있고, 상자 모델과 발견 소리가 내보낸 파일에 들어 있는지.
 func _selfcheck_places() -> String:
 	var errors := PlaceGen.validate()
-	var list := chunks.gen.places()
+	var list := chunks.gen.atlas.places()
 	var kinds := {}
 	for f: Dictionary in list:
 		kinds[f["kind"]] = true
@@ -174,9 +185,9 @@ func _selfcheck_places() -> String:
 
 ## 지하철 점검: 노선·역이 시설 수만큼 있고, 역·옆방의 상자 모델과 열차 소리가 내보낸 파일에 들어 있는지.
 func _selfcheck_metro() -> String:
-	var map := chunks.gen.metro()
+	var map := chunks.gen.atlas.metro()
 	var ms := MetroSystem.find(get_tree())
-	if map == null or ms == null or not ms.ensure_ready() or map.stations.size() != chunks.gen.facilities().size():
+	if map == null or ms == null or not ms.ensure_ready() or map.stations.size() != chunks.gen.atlas.facilities().size():
 		return "FAIL(no line, world %d)" % chunks.gen.world_version
 	var kinds := {}
 	for i in 2:
@@ -203,7 +214,7 @@ func _selfcheck_scientists() -> String:
 		if not m.is_empty():
 			(m["root"] as Node).free()
 	var posts := 0
-	for f: Dictionary in chunks.gen.facilities() + chunks.gen.metro_stations():
+	for f: Dictionary in chunks.gen.atlas.facilities() + chunks.gen.atlas.metro_stations():
 		posts += (f["def"].get("guards", []) as Array).size()
 	if ScientistSystem.find(get_tree()) == null or posts == 0:
 		errors.append("자리 없음")
@@ -217,7 +228,7 @@ func _selfcheck_animals() -> String:
 		return "FAIL(no AnimalSystem)"
 	for id: String in AnimalDB.types():
 		var a := sys.spawn(id, player.global_position + Vector3(0, 0.1, 8))
-		if a.current_action() == "" or not a.is_active():
+		if a.figure.current_action() == "" or not a.is_active():
 			errors.append("모델 %s" % id)
 		a.deactivate()
 	return "OK(%d types)" % AnimalDB.types().size() if errors.is_empty() else "FAIL(%s)" % ", ".join(errors)
@@ -370,7 +381,7 @@ func _selfcheck_farm() -> String:
 		return "FAIL(기계 정의 없음)"
 	sim.insert(g, "potato", 1)
 	sim.insert(g, "rain_water", 1)
-	var grow := float(g.def["garden"].get("grow_sec", 0.0))
+	var grow := float(CropDB.get_crop("potato").get("grow_sec", 0.0))
 	var per := float(c.def["rain"].get("sec_per_item", 0.0))
 	for i in ceili(per):
 		sim.tick(1.0, 1.0, 1.0)
@@ -380,10 +391,13 @@ func _selfcheck_farm() -> String:
 	var errors: PackedStringArray = []
 	if water != 1:
 		errors.append("빗물 %d" % water)
-	if potatoes != int(g.def["garden"].get("yield", 0)):
+	if potatoes != int(CropDB.get_crop("potato").get("yield", 0)):
 		errors.append("감자 %d" % potatoes)
 	if not MachineDB.recipes_for("campfire").has("boiled_water"):
 		errors.append("끓이기 없음")
+	errors.append_array(CropDB.validate())
+	if not MachineDB.recipes_for("pot_tripod").has("meat_stew"):
+		errors.append("섞는 요리 없음")
 	if not errors.is_empty():
 		return "FAIL(%s)" % ", ".join(errors)
 	return "OK(rain_water %d in %ds, potato x%d in %ds)" % [water, roundi(per), potatoes, roundi(grow)]
@@ -559,13 +573,13 @@ func _selfcheck_build() -> String:
 		var hit := space.intersect_ray(q)
 		if hit.is_empty():
 			continue
-		var ev := bs.evaluate("foundation", hit, base, 0.0)
+		var ev := bs.placer.evaluate("foundation", hit, base, 0.0)
 		if not ev["ok"]:
 			last_reason = String(ev["reason"])
 			continue
 		var f := bs.place("foundation", ev["xform"], ev["depth"])
 		var aim := {"collider": f, "position": f.global_position + Vector3(0, 0.1, -1.3), "normal": Vector3.UP}
-		var ew := bs.evaluate("wall", aim, f.global_position + Vector3(0, 1.6, 8), 0.0)
+		var ew := bs.placer.evaluate("wall", aim, f.global_position + Vector3(0, 1.6, 8), 0.0)
 		if not ew["ok"]:
 			bs.clear_all()
 			return "FAIL(wall: %s)" % ew["reason"]
@@ -596,7 +610,7 @@ func _selfcheck_raid() -> String:
 	var n := rd.spawn_wave()
 	var hunters := rd.alive_raiders()
 	var boss := get_tree().get_first_node_in_group(Zombie.BOSS_GROUP) as Zombie
-	var boss_ok := boss != null and boss.has_model() and boss.hunting and boss.skills.enabled
+	var boss_ok := boss != null and boss.figure.has_model() and boss.hunting and boss.skills.enabled
 	var p := player.global_position + Vector3(0, 0, -30)
 	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p.x, 80, p.z), Vector3(p.x, -80, p.z), 1))
 	var bloater_ok := false
@@ -634,7 +648,7 @@ func _selfcheck_factory() -> String:
 			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p.x, 80, p.z), Vector3(p.x, -80, p.z), 1))
 			if hit.is_empty():
 				continue
-			var ev := bs.evaluate(type, hit, player.global_position, 0.0)
+			var ev := bs.placer.evaluate(type, hit, player.global_position, 0.0)
 			if ev["ok"]:
 				placed[type] = bs.place(type, ev["xform"], ev["depth"], "", 0, ev["grounded"])
 				break

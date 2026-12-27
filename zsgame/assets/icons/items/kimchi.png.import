@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://bdu7xifjrlhcj"
+path="res://.godot/imported/kimchi.png-df648ebdd906cda832332982a975d230.image"
+
+[deps]
+
+source_file="res://assets/icons/items/kimchi.png"
+dest_files=["res://.godot/imported/kimchi.png-df648ebdd906cda832332982a975d230.image"]
+
+[params]
+

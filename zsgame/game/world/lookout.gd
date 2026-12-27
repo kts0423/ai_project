@@ -10,6 +10,7 @@ var place := ""
 func _ready() -> void:
 	name = "Lookout"
 	add_to_group("no_build")
+	add_to_group(NetAsks.SITE_PARTS)
 	collision_layer = 1 | 2
 	collision_mask = 0
 	var cs := CollisionShape3D.new()
@@ -48,4 +49,4 @@ func get_interaction_prompt() -> String:
 
 
 func interact(player: Node) -> void:
-	GameCommands.request_lookout(player, self)
+	GameCommands.sites.request_lookout(player, self)

@@ -18,6 +18,13 @@ var weather_left := 300.0
 ## 시간 흐름 배율(테스트·디버그용). 0이면 멈춤.
 var time_scale := 1.0
 var rng := RandomNumberGenerator.new()
+## 플레이어가 서 있는 땅에 비가 무엇으로 내리는지("rain"·"snow"·"dry", TerrainGen.falls_as). 플레이어가 알려 준다.
+## 날씨 자체는 섬 전체가 하나이고, 여기에 따라 같은 비가 눈이나 흐린 날로, 폭풍이 눈보라나 모래바람으로 바뀐다.
+var ground := "rain"
+var _local_cache: Dictionary = {}
+
+## 남의 방에 와 있음: 시간은 스스로 흐르고, 날씨가 바뀌는 것은 방장이 알려 준다(follow).
+var following := false
 
 var _last_whole_hour := -1
 ## 바람 세기 0~1. 날씨가 바뀌면 서서히 따라간다.
@@ -35,6 +42,7 @@ func reset(seed_value: int = 0) -> void:
 	rng.seed = seed_value if seed_value != 0 else randi()
 	hour = float(cfg["time"]["start_hour"])
 	day = 1
+	ground = "rain"
 	_set_weather(str(cfg["weather"]["start"]), true)
 	_last_whole_hour = int(hour)
 
@@ -57,6 +65,8 @@ func advance(real_seconds: float) -> void:
 		_last_whole_hour = whole
 		hour_changed.emit(whole)
 	_wind = move_toward(_wind, _wind_goal(), WIND_CHANGE_PER_SEC * real_seconds)
+	if following:
+		return
 	weather_left -= real_seconds
 	while weather_left <= 0.0:
 		var carry := weather_left
@@ -91,8 +101,29 @@ func weather_ids() -> PackedStringArray:
 	return PackedStringArray(cfg["weather"]["states"].keys())
 
 
+## falls(TerrainGen.falls_as)인 곳에서 지금 날씨가 가지는 값: 섬 전체 날씨에 그 지역의 값을 덮어쓴 것.
+func local_cfg(falls: String) -> Dictionary:
+	var own: Dictionary = cfg["weather"].get("local", {}).get(falls, {})
+	if not own.has(weather):
+		return weather_cfg()
+	var key := "%s/%s" % [falls, weather]
+	if not _local_cache.has(key):
+		_local_cache[key] = weather_cfg().merged(own[weather], true)
+	return _local_cache[key]
+
+
+## 플레이어가 있는 곳의 날씨.
+func here_cfg() -> Dictionary:
+	return local_cfg(ground)
+
+
+## 플레이어가 있는 곳의 날씨 이름표: 날씨 id 그대로이거나 "snow"·"blizzard"·"overcast"·"sandstorm".
+func here_id() -> String:
+	return str(here_cfg().get("id", weather))
+
+
 func weather_name() -> String:
-	return L.t(str(weather_cfg().get("name", weather)))
+	return L.t(str(here_cfg().get("name", weather)))
 
 
 func _wind_goal() -> float:
@@ -115,19 +146,25 @@ func wind_direction() -> Vector3:
 func ambient_temperature() -> float:
 	var t: Dictionary = cfg["temperature"]
 	var base := lerpf(float(t["day_c"]), float(t["night_c"]), darkness())
-	return base + float(weather_cfg().get("temp_offset_c", 0.0))
+	return base + float(here_cfg().get("temp_offset_c", 0.0))
 
 
+## 플레이어가 있는 곳에 비나 눈이 내리는가.
 func is_wet() -> bool:
-	return bool(weather_cfg().get("wet", false))
+	return bool(here_cfg().get("wet", false))
+
+
+## 내리는 것이 몸을 적시는 정도 0~1(비 1, 눈은 털어 낼 수 있어 덜함).
+func wetness() -> float:
+	return float(here_cfg().get("wetness", 1.0)) if is_wet() else 0.0
 
 
 func zombie_sight_multiplier() -> float:
-	return float(weather_cfg().get("zombie_sight", 1.0))
+	return float(here_cfg().get("zombie_sight", 1.0))
 
 
 func zombie_hearing_multiplier() -> float:
-	return float(weather_cfg().get("zombie_hearing", 1.0))
+	return float(here_cfg().get("zombie_hearing", 1.0))
 
 
 ## 날씨를 바로 바꾼다(디버그·이벤트용).
@@ -176,6 +213,22 @@ func get_persist_key() -> String:
 
 func save_state() -> Dictionary:
 	return {"hour": hour, "day": day, "weather": weather, "weather_left": weather_left, "wind": _wind}
+
+
+## 방장이 알려 준 시각과 날씨에 맞춘다. 조금 어긋난 시각은 그대로 둔다(그림자가 튀지 않게).
+func follow(d: Dictionary) -> void:
+	var gap := (int(d.get("day", day)) - day) * 24.0 + float(d.get("hour", hour)) - hour
+	var was := [hour, day, _last_whole_hour]
+	load_state(d)
+	if absf(gap) < 0.02:
+		hour = was[0]
+		day = was[1]
+		_last_whole_hour = was[2]
+	elif gap > 0.02:
+		if day != int(was[1]):
+			day_started.emit(day)
+		if _last_whole_hour != int(was[2]):
+			hour_changed.emit(_last_whole_hour)
 
 
 func load_state(d: Dictionary) -> void:

@@ -30,7 +30,7 @@ func _world_points(cm: ChunkManager, c: Vector2i, tiles: Array) -> Array:
 	return out
 
 
-## 화면 지면(2m 격자 삼각형, TerrainGen.build_chunk와 같은 감김) 높이를 gen.height로 따로 계산.
+## 화면 지면(2m 격자 삼각형, ChunkBuilder.build_chunk와 같은 감김) 높이를 gen.height로 따로 계산.
 func _mesh_h(g: TerrainGen, x: float, z: float) -> float:
 	var cell := g.chunk_size / g.resolution
 	var i := floorf(x / cell)
@@ -69,7 +69,7 @@ func test_placement_is_deterministic_and_sits_on_ground_mesh() -> void:
 	var g := cm.gen
 	var checked := 0
 	for c: Vector2i in [Vector2i(0, 0), Vector2i(-2, 1), Vector2i(2, -1), Vector2i(1, 3)]:
-		var data := g.build_chunk(c.x, c.y)
+		var data := ChunkBuilder.build_chunk(g, c.x, c.y)
 		var src: Dictionary = data["grass_src"]
 		var a := Grass.place(g, c.x, c.y, src)
 		var b := Grass.place(g, c.x, c.y, src)
@@ -99,7 +99,7 @@ func test_no_grass_on_asphalt_lots_or_steep_ground() -> void:
 	var cm := _cm()
 	var g := cm.gen
 	var rn := g.roads
-	var town := g.town(X0, 0)
+	var town := g.atlas.town(X0, 0)
 	var mid := rn.point(X0, float(town["t0"]) + 40.0)
 	var center := g.chunk_of(Vector3(mid.x, 0, mid.y))
 	var total := 0
@@ -107,7 +107,7 @@ func test_no_grass_on_asphalt_lots_or_steep_ground() -> void:
 	for dz in range(-1, 2):
 		for dx in range(-1, 2):
 			var c := center + Vector2i(dx, dz)
-			var data := g.build_chunk(c.x, c.y)
+			var data := ChunkBuilder.build_chunk(g, c.x, c.y)
 			var pts := _world_points(cm, c, Grass.place(g, c.x, c.y, data["grass_src"]))
 			var ctx := g.chunk_ctx(c.x, c.y)
 			var roads: Array[Vector2i] = ctx["roads"]
@@ -118,7 +118,7 @@ func test_no_grass_on_asphalt_lots_or_steep_ground() -> void:
 					assert_gt(d, rn.half_width + Grass.ROAD_MARGIN - 0.2, "아스팔트 위에 풀 없음 (%.1f, %.1f)" % [w.x, w.z])
 					near_road += 1 if d < rn.half_width + rn.shoulder else 0
 				for s: Dictionary in ctx["sites"]:
-					assert_gt(g._site_distance(s, w.x, w.z), Grass.SITE_MARGIN - 0.01, "건물·마당 부지에 풀 없음")
+					assert_gt(g.site_distance(s, w.x, w.z), Grass.SITE_MARGIN - 0.01, "건물·마당 부지에 풀 없음")
 	print("    [정보] 첫 마을 둘레 3x3 청크 풀 덤불 %d개(길가 어깨 %d개)" % [total, near_road])
 	assert_gt(total, 2000, "마을 둘레에도 풀")
 	assert_gt(near_road, 10, "길가 어깨(아스팔트 밖)에는 풀")
@@ -151,7 +151,7 @@ func test_density_follows_biome() -> void:
 	var steps := int(floor(Grass.TILE / Grass.CELL))
 	for cz in range(-4, 5, 2):
 		for cx in range(-4, 5, 2):
-			var data := g.build_chunk(cx, cz)
+			var data := ChunkBuilder.build_chunk(g, cx, cz)
 			var o := g.chunk_origin(cx, cz)
 			for t: Dictionary in Grass.place(g, cx, cz, data["grass_src"]):
 				var cen: Vector3 = o + (t["center"] as Vector3)
@@ -374,7 +374,7 @@ func test_grass_hidden_under_structures_and_back_after_removal() -> void:
 func test_grass_place_time_per_chunk() -> void:
 	var cm := _cm()
 	var g := cm.gen
-	var data := g.build_chunk(0, 0)
+	var data := ChunkBuilder.build_chunk(g, 0, 0)
 	var t0 := Time.get_ticks_usec()
 	var n := 0
 	for k in 3:

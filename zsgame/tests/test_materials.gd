@@ -19,7 +19,7 @@ func before_each() -> void:
 
 
 func _place(type: String, aim: Dictionary) -> StructurePiece:
-	var ev := bs.evaluate(type, aim, player.global_position, player.rotation.y, 0)
+	var ev := bs.placer.evaluate(type, aim, player.global_position, player.rotation.y, 0)
 	if not ev["ok"]:
 		_fail("%s 배치 실패: %s" % [type, ev["reason"]])
 		return null
@@ -70,7 +70,7 @@ func test_materials_shared_and_triplanar() -> void:
 	assert_true(t == SurfaceMaterials.terrain_material(), "지면 재질은 청크끼리 공유")
 	for key: String in ["ground_color", "ground_shape"]:
 		var tex: TextureLayered = t.get_shader_parameter(key)
-		assert_true(tex != null and tex.get_layers() == 6, "사진 재질 여섯 장: %s" % key)
+		assert_true(tex != null and tex.get_layers() == 7, "사진 재질 일곱 장: %s" % key)
 
 
 func test_structure_texture_follows_tier_and_damage() -> void:
@@ -80,9 +80,9 @@ func test_structure_texture_follows_tier_and_damage() -> void:
 	assert_true(_tex_path(f).contains("weathered_brown_planks"), "나무 = 판자 텍스처")
 	player.inventory.add_item("stone", 30)
 	player.inventory.add_item("metal_plate", 4)
-	assert_true(GameCommands.request_upgrade(player, w))
+	assert_true(GameCommands.build.request_upgrade(player, w))
 	assert_true(_tex_path(w).contains("rustic_stone_wall"), "돌 = 돌벽 텍스처")
-	assert_true(GameCommands.request_upgrade(player, w))
+	assert_true(GameCommands.build.request_upgrade(player, w))
 	assert_true(_tex_path(w).contains("rusty_metal_sheet"), "철 = 철판 텍스처")
 	var before := (w._meshes[0].get_active_material(0) as StandardMaterial3D).albedo_color.v
 	w.apply_damage(w.max_hp() * 0.6)

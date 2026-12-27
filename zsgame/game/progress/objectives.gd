@@ -16,6 +16,7 @@ static var _list: Array = []
 var active := false
 var step := 0
 var way_on := ""  # 곁가지 목표를 지나가게 해 주는 목표 id
+var shown_count := 0  ## 남의 방에서: 방장이 센, 지금 목표의 물건을 모은 수
 
 
 static func index_of(id: String) -> int:
@@ -54,6 +55,8 @@ static func validate() -> PackedStringArray:
 
 
 func _ready() -> void:
+	if _player() != null and not _player().is_local:  # 다른 화면의 사람의 목표는 그 사람의 컴퓨터가 센다
+		return
 	EventBus.inventory_changed.connect(func(_inv: Variant) -> void: _check_state())
 	EventBus.equipped_changed.connect(func(_id: String) -> void: _check_state())
 	EventBus.item_crafted.connect(func(r: String) -> void: _on_event("crafted", r))
@@ -157,13 +160,47 @@ func _player() -> Player:
 	return get_parent() as Player
 
 
+## 남의 방에 와 있으면 방장이 센 것을 보여 주기만 한다.
+func _is_shown_only() -> bool:
+	return _player() != null and _player().mirror
+
+
+## 함께 하는 사람들의 가방을 모두 센다: 목표는 방의 것이다.
 func _count(item: String) -> int:
 	var p := _player()
-	return p.inventory.count_item(item) if p != null and p.inventory != null else 0
+	if p == null or p.inventory == null:
+		return 0
+	if _is_shown_only():
+		return shown_count
+	var n := 0
+	for q in _together(p):
+		n += q.inventory.count_item(item)
+	return n
+
+
+static func _together(p: Player) -> Array[Player]:
+	var me: Array[Player] = [p]
+	return Players.all() if Net.is_host() and p.is_local else me
+
+
+## 지금 목표의 물건을 모은 수(모으는 목표가 아니면 0).
+func gathered() -> int:
+	return _count(str(current()["item"])) if str(current().get("kind", "")) in ["have_item", "cave_ore"] else 0
+
+
+## 방장: 손님이 한 일을 목표에 넣는다.
+func count_in(kind: String, value: String) -> void:
+	_on_event(kind, value)
+
+
+func recheck() -> void:
+	_check_state()
 
 
 ## 지금 상태로 이미 이루어진 목표를 확인하고 넘어간다(순서보다 먼저 해 둔 것도 인정).
 func _check_state() -> void:
+	if _is_shown_only():
+		return
 	var guard := 0
 	while active and guard < 60:
 		guard += 1
@@ -207,15 +244,15 @@ func _already_done(o: Dictionary) -> bool:
 			return _count(str(o["item"])) >= int(o["count"])
 		"cave_ore":  # 동굴이 없는 예전 월드에서는 건너뛴다
 			var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
-			return cm == null or cm.gen == null or cm.gen.caves().is_empty() or _count(str(o["item"])) >= int(o["count"])
+			return cm == null or cm.gen == null or cm.gen.atlas.caves().is_empty() or _count(str(o["item"])) >= int(o["count"])
 		"equipped":
-			return p.equipped_id == str(o["item"])
+			return _together(p).any(func(q: Player) -> bool: return q.equipped_id == str(o["item"]))
 		"crafted":  # 만든 것(또는 이미 가진 것)이 있으면
 			for item: String in CraftingDB.get_recipe(str(o["recipe"])).get("outputs", {}):
 				if _count(item) > 0 or p.equipped_id == item:
 					return true
 		"researched":
-			return p.tech.enabled and p.tech.unlocked.size() > TechDB.start_techs().size()
+			return _together(p).any(func(q: Player) -> bool: return q.tech.enabled and q.tech.unlocked.size() > TechDB.start_techs().size())
 		"built":
 			return _is_built(str(o["type"]))
 		"comfort":
@@ -225,7 +262,7 @@ func _already_done(o: Dictionary) -> bool:
 		"places":  # 볼거리가 없는 예전 월드에서는 건너뛴다
 			var ps := PlaceSystem.find(get_tree())
 			var gen := ps.current_gen() if ps != null else null
-			return gen == null or gen.places().is_empty() or _places_found() >= int(o["count"])
+			return gen == null or gen.atlas.places().is_empty() or _places_found() >= int(o["count"])
 		"settlers":
 			var home := SettlerSystem.find(get_tree())
 			return home == null or home.people.size() >= int(o["count"])
@@ -237,7 +274,7 @@ func _already_done(o: Dictionary) -> bool:
 		"sea_places":  # 앞바다 볼거리가 없는 예전 월드에서는 건너뛴다
 			var ps := PlaceSystem.find(get_tree())
 			var gen := ps.current_gen() if ps != null else null
-			return gen == null or not gen.places().any(PlaceSystem.is_at_sea) or ps.sea_found(gen) >= int(o["count"])
+			return gen == null or not gen.atlas.places().any(PlaceSystem.is_at_sea) or ps.sea_found(gen) >= int(o["count"])
 	return false
 
 
@@ -267,7 +304,7 @@ func _comfort() -> int:
 func _on_comfort() -> void:
 	if str(current().get("kind", "")) != "comfort":
 		return
-	_player().refresh_comfort()
+	_player().senses.refresh_comfort()
 	_check_state()
 	EventBus.objective_changed.emit()
 
@@ -281,7 +318,7 @@ func _on_upgraded(_piece: Node) -> void:
 
 func _on_event(kind: String, value: String) -> void:
 	var o := current()
-	if o.is_empty():
+	if o.is_empty() or _is_shown_only():
 		return
 	if o.get("side", false):  # 곁가지를 두고 다음 목표를 먼저 이룬 것인가
 		if _event_does(o, kind, value):
@@ -316,13 +353,13 @@ func _finish_step() -> void:
 
 
 func _advance() -> void:
-	EventBus.notification.emit(L.t("목표 완료: %s") % L.t(current()["text"]))
+	_player().tell(L.t("목표 완료: %s") % L.t(current()["text"]))
 	var before := chapter_at(step)
 	step += 1
 	way_on = ""
 	if step == int(before["from"]) + int(before["count"]):
-		EventBus.notification.emit(L.t("기지 발전: '%s' 완료") % L.t(before["name"]))
-	Sfx.play_ui("craft_done")
+		_player().tell(L.t("기지 발전: '%s' 완료") % L.t(before["name"]))
+	_player().hear("craft_done")
 	EventBus.objective_changed.emit()
 
 

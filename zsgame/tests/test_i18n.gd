@@ -53,6 +53,8 @@ func _gd_files(dir: String, out: PackedStringArray) -> void:
 		if f.ends_with(".gd"):
 			out.append(dir.path_join(f))
 	for d in DirAccess.get_directories_at(dir):
+		if d == "perf":  # 성능 측정 도구는 놀이 화면에 나오지 않는다
+			continue
 		_gd_files(dir.path_join(d), out)
 
 
@@ -155,7 +157,7 @@ func _aim(collider: Object, pos: Vector3) -> Dictionary:
 
 
 func _machine(type: String, pos: Vector3) -> StructurePiece:
-	var ev := bs.evaluate(type, _aim(ground, pos), Vector3(0, 0.3, 12), 0.0)
+	var ev := bs.placer.evaluate(type, _aim(ground, pos), Vector3(0, 0.3, 12), 0.0)
 	if not ev["ok"]:
 		_fail("%s 배치 실패: %s" % [type, ev["reason"]])
 		return null
@@ -295,7 +297,7 @@ func test_english_game_screens_have_no_hangul() -> void:
 	player.inventory.add_item("wood", 12)
 	player.inventory.add_item("pistol", 1)
 	player.inventory.add_item("pistol_ammo", 10)
-	GameCommands.request_equip(player, "pistol")
+	GameCommands.items.request_equip(player, "pistol")
 	hud.set_inventory_open(true)
 	_texts(hud, texts)
 	hud.set_inventory_open(false)
@@ -307,9 +309,9 @@ func test_english_game_screens_have_no_hangul() -> void:
 	for spec: Array in [["campfire", Vector3(-3, 0, 9)], ["generator", Vector3(3, 0, 9)], ["storage", Vector3(0, 0, 7)]]:
 		var piece := _machine(spec[0], spec[1])
 		await physics_frames(2)
-		hud.open_machine(piece)
+		hud.desk.open_machine(piece)
 		_texts(hud, texts)
-		hud.close_machine()
+		hud.desk.close_machine()
 	# 건축 모드 안내(건축·기계 메뉴)
 	player.build.set_active(true)
 	texts.append_array(player.build.status_lines())
@@ -325,18 +327,18 @@ func test_english_game_screens_have_no_hangul() -> void:
 			texts.append(player.build.menu.center_text())
 	player.build.set_active(false)
 	# 알림: 재료 부족·작업대 없음·먼 곳·사용·장착
-	GameCommands.request_craft(player, "first_aid_kit")
-	GameCommands.request_craft(player, "bandage")
-	GameCommands.request_research(player, "fire")
-	GameCommands.request_place(player, "foundation", _aim(ground, Vector3(0, 0, -25)))
+	GameCommands.craft.request_craft(player, "first_aid_kit")
+	GameCommands.craft.request_craft(player, "bandage")
+	GameCommands.craft.request_research(player, "fire")
+	GameCommands.build.request_place(player, "foundation", _aim(ground, Vector3(0, 0, -25)))
 	player.inventory.add_item("bandage", 1)
 	for i in player.inventory.slot_count:
 		var slot: Variant = player.inventory.get_slot(i)
 		if slot != null and slot["id"] == "bandage":
 			player.stats.bleeding = true
-			GameCommands.request_use_slot(player, i)
+			GameCommands.items.request_use_slot(player, i)
 			break
-	GameCommands.request_equip(player, "")
+	GameCommands.items.request_equip(player, "")
 	texts.append_array(notes)
 	assert_gt(notes.size(), 3, "알림 %s" % [notes])
 	# 상호작용 안내
@@ -398,7 +400,7 @@ func test_menus_switch_language_live() -> void:
 	_texts(hud, texts)
 	var bad := _hangul_lines(texts)
 	assert_true(bad.is_empty(), "바꾼 뒤 남은 한글 %d줄:\n%s" % [bad.size(), "\n".join(bad.slice(0, 15))])
-	assert_true(texts.has("Resume") and texts.has("Key bindings") and texts.has("New game") and hud._bleed_label.text == "Bleeding (needs a bandage)", "영어로 바뀜")
+	assert_true(texts.has("Resume") and texts.has("Key bindings") and texts.has("New game") and hud.vitals._bleed_label.text == "Bleeding (needs a bandage)", "영어로 바뀜")
 	assert_eq(lang.get_item_text(lang.selected), "English")
 	pause.close()
 	settings.visible = false
@@ -407,7 +409,7 @@ func test_menus_switch_language_live() -> void:
 	texts.clear()
 	_texts(menu, texts)
 	_texts(hud, texts)
-	assert_true(texts.has("새 게임") and hud._bleed_label.text == "출혈 중 (붕대 필요)", "한국어로 되돌아옴")
+	assert_true(texts.has("새 게임") and hud.vitals._bleed_label.text == "출혈 중 (붕대 필요)", "한국어로 되돌아옴")
 	assert_true(hud.get_help_text().begins_with("WASD 이동"), hud.get_help_text())
 	pause.queue_free()
 	menu.queue_free()

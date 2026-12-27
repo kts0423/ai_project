@@ -73,7 +73,7 @@ func _ready() -> void:
 			_line("%d %s" % [r, what], Time.get_ticks_msec() - t0)
 			cost.report(what)
 		await _go_home()
-		await _wait(5.0)
+		await _stay(5.0)
 		_sum_up(r)
 	var had := Performance.get_monitor(Performance.MEMORY_STATIC)
 	var kept := FacilityShapes._shared.size()
@@ -136,14 +136,14 @@ func _flat_spot(near: Vector2) -> Vector2:
 	for dx in range(-160, 161, 16):
 		for dz in range(-160, 161, 16):
 			var c := near + Vector2(dx, dz)
-			if not cm.gen.facility_at(c.x + 10, c.y + 15, 45.0).is_empty() or not cm.gen.place_at(c.x + 10, c.y + 15, 40.0).is_empty() or not cm.gen.station_at(c.x + 10, c.y + 15, 40.0).is_empty() or cm.gen.in_town(c.x + 10, c.y + 15):
+			if not cm.gen.atlas.facility_at(c.x + 10, c.y + 15, 45.0).is_empty() or not cm.gen.atlas.place_at(c.x + 10, c.y + 15, 40.0).is_empty() or not cm.gen.atlas.station_at(c.x + 10, c.y + 15, 40.0).is_empty() or cm.gen.atlas.in_town(c.x + 10, c.y + 15):
 				continue
 			var lo := INF
 			var hi := -INF
 			for i in 5:
 				for k in 5:
 					var h := cm.gen.height(c.x - 8 + i * 13.0, c.y - 8 + k * 13.0)
-					if bs._too_deep(Vector3(c.x - 8 + i * 13.0, h, c.y - 8 + k * 13.0)):
+					if bs.placer.too_deep(Vector3(c.x - 8 + i * 13.0, h, c.y - 8 + k * 13.0)):
 						hi = INF
 					lo = minf(lo, h)
 					hi = maxf(hi, h)
@@ -156,7 +156,7 @@ func _flat_spot(near: Vector2) -> Vector2:
 
 func _big_base(near: Vector2) -> void:
 	var c := _flat_spot(near)
-	if Vector2(c - near).length() < 0.1 and bs._too_deep(Vector3(c.x, cm.gen.height(c.x, c.y), c.y)):
+	if Vector2(c - near).length() < 0.1 and bs.placer.too_deep(Vector3(c.x, cm.gen.height(c.x, c.y), c.y)):
 		print("[문제] 집 지을 땅이 없음: --at을 바꿀 것")
 		get_tree().quit(1)
 		return
@@ -232,7 +232,7 @@ func _fort(o: Vector3) -> void:
 
 # ---------------------------------------------------------------- 하는 일
 
-func _wait(sec: float) -> void:
+func _stay(sec: float) -> void:
 	for i in int(sec * 60.0):
 		await get_tree().physics_frame
 
@@ -267,18 +267,18 @@ func _move(to: Vector2) -> void:
 
 func _do_stay() -> void:
 	await _go_home()
-	await _wait(stay)
+	await _stay(stay)
 
 
 ## 시설이나 볼거리 하나로 가서 잠시 서 있다가 돌아온다.
 func _do_trip() -> void:
-	var goals: Array = (cm.gen.facilities() + cm.gen.places()).map(func(f: Dictionary) -> Vector2: return f["center"])
+	var goals: Array = (cm.gen.atlas.facilities() + cm.gen.atlas.places()).map(func(f: Dictionary) -> Vector2: return f["center"])
 	goals = goals.filter(func(p: Vector2) -> bool: return p.distance_to(Vector2(base.x, base.z)) < reach)
 	var g: Vector2 = goals[rng.randi() % goals.size()]
 	await _move(g)
 	for i in 5:
 		_spawner().try_spawn_near(player.global_position)
-		await _wait(2.0)
+		await _stay(2.0)
 	await _go_home()
 
 
@@ -289,7 +289,7 @@ func _do_load() -> void:
 		SaveSystem.save_game()
 		SaveSystem.load_game()
 		_same("", before, _saved())
-		await _wait(6.0)
+		await _stay(6.0)
 
 
 func _saved() -> Variant:
@@ -326,7 +326,7 @@ func _do_menu() -> void:
 	SaveSystem.pending_load_slot = SaveSystem.latest_slot()
 	get_tree().change_scene_to_file("res://game/world/open_world.tscn")
 	await _hook()
-	await _wait(3.0)
+	await _stay(3.0)
 
 
 func _do_raid() -> void:
@@ -336,7 +336,7 @@ func _do_raid() -> void:
 	rd.start_raid()
 	var left := 150.0
 	while rd.active and left > 0.0:
-		await _wait(1.0)
+		await _stay(1.0)
 		left -= 1.0
 	if rd.active:
 		_spawner().despawn_all()
@@ -347,46 +347,46 @@ func _do_raid() -> void:
 func _do_sleep() -> void:
 	await _go_home()
 	WorldTime.set_hour(22.0)
-	await _wait(20.0)  # 생존자들이 먼저 눕는다
-	var bed := player.home_bed_piece()
+	await _stay(20.0)  # 생존자들이 먼저 눕는다
+	var bed := player.waking.home_bed_piece()
 	player.global_position = bed.global_position + Vector3(1.3, 0.3, 0)
-	await _wait(1.0)
+	await _stay(1.0)
 	player.stats.fatigue = 90.0
 	_spawner().despawn_all()
-	print("[오래] 잠 ", GameCommands.request_sleep(player, bed))
-	await _wait(10.0)
+	print("[오래] 잠 ", GameCommands.rest.request_sleep(player, bed))
+	await _stay(10.0)
 
 
 func _do_ui() -> void:
 	for i in 6:
 		hud.set_inventory_open(true)
-		await _wait(0.5)
+		await _stay(0.5)
 		hud.set_inventory_open(false)
 		hud.set_crafting_open(true)
-		await _wait(0.5)
+		await _stay(0.5)
 		hud.set_crafting_open(false)
 		hud.set_map_open(true)
-		await _wait(1.0)
+		await _stay(1.0)
 		hud.set_map_open(false)
 		for m: FactorySim.Machine in fs.sim.machines.values():
-			hud.open_machine(bs.get_piece(m.id))
-			await _wait(0.05)
-			hud.close_machine()
+			hud.desk.open_machine(bs.get_piece(m.id))
+			await _stay(0.05)
+			hud.desk.close_machine()
 		for s in sys.people:
 			if s.body != null:
-				hud.open_settler(s.body)
-				await _wait(0.1)
-				hud._close_settler()
-	await _wait(1.0)
+				hud.desk.open_settler(s.body)
+				await _stay(0.1)
+				hud.desk._close_settler()
+	await _stay(1.0)
 
 
 func _do_die() -> void:
 	for i in 3:
 		player.stats.health = 0.5
 		player.apply_damage(50.0)
-		await _wait(2.0)
-		player.respawn_after_death()
-		await _wait(2.0)
+		await _stay(2.0)
+		player.waking.respawn_after_death()
+		await _stay(2.0)
 
 
 func _do_metro() -> void:
@@ -394,11 +394,11 @@ func _do_metro() -> void:
 	ride.ensure_ready()
 	cm.load_around_now(ride.train.global_position, 1)
 	player.global_position = ride.train.global_position
-	await _wait(2.0)
+	await _stay(2.0)
 	ride.fuel = 30.0
 	ride.board(player, 1.0)
 	player.move_input = Vector2(0, 1)
-	await _wait(60.0)
+	await _stay(60.0)
 	player.move_input = Vector2.ZERO
 	ride.leave()
 	player.global_position = _home_spot()

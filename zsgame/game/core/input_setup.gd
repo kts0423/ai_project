@@ -36,6 +36,9 @@ const DEFAULT_KEYS := {
 	"hotbar_6": [KEY_6],
 	"build_category": [KEY_T],
 	"debug_raid": [KEY_F7],
+	"chat": [KEY_ENTER, KEY_KP_ENTER],
+	"mark_spot": [KEY_Z],
+	"crew": [KEY_V],
 }
 
 const DEFAULT_MOUSE := {
@@ -91,9 +94,10 @@ const REBINDABLE := [
 	["drop_item", "버리기"],
 	["toggle_inventory", "인벤토리"], ["toggle_crafting", "제작·연구"], ["toggle_build", "건축 설계도 들기"],
 	["toggle_hammer", "건축 망치 들기"],
-	["toggle_map", "지도"], ["toggle_light", "손전등 켜기·끄기"],
+	["toggle_map", "지도"], ["toggle_light", "손전등 켜기·끄기"], ["crew", "동료: 짧게 따라와·기다려, 길게 명령"],
 	["build_category", "설계도: 건축·살림·기계 목록"], ["rotate_piece", "건축: 회전"], ["upgrade_piece", "망치: 강화"],
 	["repair_piece", "망치: 수리"], ["demolish_piece", "망치: 철거"], ["quick_save", "빠른 저장"], ["quick_load", "빠른 불러오기"],
+	["chat", "함께 하기: 채팅"], ["mark_spot", "함께 하기: 위치 표시"],
 ]
 
 ## 키 대신 고를 수 있는 마우스 단추: 저장하는 수(음수) -> 이름. 왼쪽·오른쪽 클릭은 공격·겨누기로 고정.
@@ -242,13 +246,15 @@ static func _shared_by_design(a: String, b: String) -> bool:
 
 ## 첫 번째 키보드 키 이름(안내 문구용). 없으면 "?".
 static func first_key(action: String) -> String:
+	if L.is_abroad():
+		return "{%s}" % action
 	var c := codes(action)
 	return code_name(c[0]) if not c.is_empty() else "?"
 
 
 ## 안내 문구의 {액션} 자리에 지금 키 이름을 넣는다(예: "{interact}" → "E").
 static func fill_keys(text: String) -> String:
-	if not text.contains("{"):
+	if L.is_abroad() or not text.contains("{"):
 		return text
 	var out := text
 	for a: String in DEFAULT_KEYS:

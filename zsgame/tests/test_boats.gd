@@ -47,7 +47,7 @@ func _boat(kind: String, at := Vector3(0, LEVEL, 0), yaw := 0.0) -> Boat:
 func _get_in(v: Boat) -> void:
 	player.global_position = v.global_transform * Vector3(1.7, 0.2, 0)
 	await physics_frames(1)
-	assert_true(GameCommands.request_drive(player, v), "배에 탐")
+	assert_true(GameCommands.rides.request_drive(player, v), "배에 탐")
 
 
 func _hold(input: Vector2, sec: float) -> void:
@@ -70,7 +70,7 @@ func _open() -> void:
 
 
 func _place(kind: String) -> Dictionary:
-	for f: Dictionary in cm.gen.places():
+	for f: Dictionary in cm.gen.atlas.places():
 		if f["kind"] == kind:
 			return f
 	return {}
@@ -95,7 +95,7 @@ func test_data_is_valid() -> void:
 	for kind: String in VehicleDB.boat_kinds():
 		assert_true(VehicleDB.has(kind) and VehicleDB.boat_of_item(VehicleDB.get_def(kind)["kit"]) == kind, kind)
 		assert_false(CraftingDB.get_recipe(VehicleDB.get_def(kind)["kit"]).is_empty(), "만들 수 있음: " + kind)
-		assert_false(GameCommands.can_equip(VehicleDB.get_def(kind)["kit"]), "손에 들지 않고 씀")
+		assert_false(GameCommands.items.can_equip(VehicleDB.get_def(kind)["kit"]), "손에 들지 않고 씀")
 
 
 # ---------------------------------------------------------------- 물 위
@@ -110,7 +110,7 @@ func test_boats_float_level_at_their_draft() -> void:
 		assert_almost(b.wet_depth(), float(b.def["draft"]), 0.09, kind + " 잠긴 깊이")
 		assert_gt(b.global_transform.basis.y.y, 0.99, kind + " 바로 섬")
 		assert_true(b.drive.grounded == 4 and not b.stalled, kind)
-		player.get_off()
+		player.seat.get_off()
 		b.free()
 
 
@@ -131,7 +131,7 @@ func test_rowing_and_motoring_move_turn_and_glide_to_a_stop() -> void:
 		await _hold(Vector2(0, -1), 4.0)
 		assert_lt(b.drive.v, 0.0, kind + " 뒤로")
 		assert_lt(side, top * 0.6, kind + " 옆으로 크게 미끄러지지 않음 %.1f" % side)
-		player.get_off()
+		player.seat.get_off()
 		b.free()
 
 
@@ -158,7 +158,7 @@ func test_raft_turns_on_the_spot_and_needs_no_fuel() -> void:
 	assert_gt(wrapf(b.yaw() - y, -PI, PI), 0.6, "제자리에서 왼쪽으로")
 	assert_lt(absf(b.drive.v), 0.5)
 	var m := _boat("boat_motor", Vector3(20, LEVEL, 0))
-	player.get_off()
+	player.seat.get_off()
 	m.fuel = 0.0
 	await _get_in(m)
 	await _hold(Vector2(0, 1), 2.0)
@@ -172,17 +172,53 @@ func test_open_boat_lets_you_use_what_you_hold() -> void:
 	player.inventory.add_item("pistol", 1)
 	player.inventory.add_item("pistol_ammo", 20)
 	player.set_equipped("pistol")
-	player.set_mag("pistol", 5) if player.has_method("set_mag") else GameCommands.complete_reload(player, "pistol")
+	player.arms.set_mag("pistol", 5)
 	await _get_in(b)
-	assert_false(player.in_cab(), "배는 열려 있음")
-	assert_true(player.try_shoot().get("fired", false), "배에서 쏨")
-	assert_false(player.is_sheltered(), "비를 맞음")
+	assert_false(player.seat.in_cab(), "배는 열려 있음")
+	assert_true(player.arms.try_shoot().get("fired", false), "배에서 쏨")
+	assert_false(player.senses.is_sheltered(), "비를 맞음")
 	var h: float = player.stats.health
 	player.apply_damage(10.0, false, false, "bullet")
 	assert_lt(player.stats.health, h - 5.0, "배는 막아 주지 않음")
 
 
 # ---------------------------------------------------------------- 내리기
+
+func test_hands_hold_the_wheel_and_the_paddle() -> void:
+	await _arena()
+	var v := _boat("boat_motor")
+	assert_false(v.view.hand_shown("left"), "아무도 안 탔으면 손이 없음")
+	await _get_in(v)
+	await process_frames(2)
+	assert_true(v.view.hand_shown("left") and v.view.hand_shown("right"), "맨손이면 두 손으로 핸들")
+	var wheel: Array = v.def["steer_wheel"]
+	var at := Vector3(wheel[0], wheel[1], wheel[2])
+	for turn: float in [0.0, 1.0, -3.0]:
+		v.view.pose_steer(turn)
+		for side: String in ["left", "right"]:
+			var hand: MeshInstance3D = v.view._hands[side]
+			assert_true(absf(hand.position.distance_to(at) - VehicleView.RIM) < 0.002, "손이 테 위에 있음")
+			assert_true(hand.basis.z.z < 0.0, "팔꿈치는 몸 쪽")
+		assert_true(v.view._hands["left"].position.x > v.view._hands["right"].position.x, "두 손이 엇갈리지 않음")
+	player.inventory.add_item("pistol", 1)
+	player.set_equipped("pistol")
+	await process_frames(2)
+	assert_false(v.view.hand_shown("right"), "물건을 쥔 손은 핸들에서 뗌")
+	player.set_equipped("")
+	player.seat.get_off()
+	await process_frames(2)
+	assert_false(v.view.hand_shown("left") or v.view.hand_shown("right"), "내리면 손이 사라짐")
+	var raft := _boat("raft", Vector3(20, LEVEL, 0))
+	await _get_in(raft)
+	await _hold(Vector2(0, 1), 0.5)
+	var far := 0.0
+	for i in 60:
+		raft.view.pose_paddle(i * TAU / 60.0, 1.0)
+		var eye: Array = raft.def["eye"]
+		for side: String in ["left", "right"]:
+			far = maxf(far, (raft.view._hands[side].position as Vector3).distance_to(Vector3(eye[0], eye[1], eye[2])))
+	assert_true(raft.view.hand_shown("left") and far < 1.15, "젓는 내내 노가 팔 닿는 곳에 있음: %.2f" % far)
+
 
 func test_leaving_steps_onto_a_pier_or_into_the_water() -> void:
 	await _arena([[Vector3(4, 4.4, 20), Vector3(3.6, 2.2, 0)]])  # 수면 위 1.4m 상판
@@ -197,7 +233,7 @@ func test_leaving_steps_onto_a_pier_or_into_the_water() -> void:
 	b.freeze = true
 	await _get_in(b)
 	await _hold(Vector2.ZERO, 0.3)
-	player.get_off()
+	player.seat.get_off()
 	assert_almost(player.global_position.y, LEVEL - WaterSense.FLOAT_DEPTH, 0.2, "물속으로")
 	assert_gt(Vector2(player.global_position.x - b.global_position.x, player.global_position.z - b.global_position.z).length(), 1.2, "배 옆")
 
@@ -211,7 +247,7 @@ func test_beached_boat_is_pushed_back_to_the_water() -> void:
 	player.global_position = b.global_transform * Vector3(1.6, 0.0, -0.3)
 	await physics_frames(1)
 	assert_true(b.get_interaction_prompt().contains("띄우기"), b.get_interaction_prompt())
-	assert_true(GameCommands.request_recover_vehicle(player, b))
+	assert_true(GameCommands.rides.request_recover_vehicle(player, b))
 	await physics_frames(120)
 	assert_almost(b.wet_depth(), float(b.def["draft"]), 0.1, "다시 뜸")
 
@@ -230,8 +266,8 @@ func test_repair_cargo_and_packing_the_raft() -> void:
 	b.interact(player)
 	assert_eq(b.hp, b.max_hp(), "나무로 고침")
 	assert_eq(player.inventory.count_item("wood"), 5, "모자란 만큼만")
-	assert_gt(GameCommands.request_trunk_put(player, b, "wood", 5), 0, "짐을 실음")
-	assert_false(GameCommands.request_pack_boat(player, b), "짐이 있으면 못 거둠")
+	assert_gt(GameCommands.rides.request_trunk_put(player, b, "wood", 5), 0, "짐을 실음")
+	assert_false(GameCommands.rides.request_pack_boat(player, b), "짐이 있으면 못 거둠")
 	b.hold.inputs.clear()
 	b.interact(player)
 	await process_frames(2)
@@ -266,7 +302,7 @@ func test_save_state_round_trip_keeps_boat_cargo_and_damage() -> void:
 	player.inventory.add_item("stone", 30)
 	await physics_frames(1)
 	assert_eq(b.zone_for(player), "trunk", "앞은 짐 상자")
-	GameCommands.request_trunk_put(player, b, "stone", 30)
+	GameCommands.rides.request_trunk_put(player, b, "stone", 30)
 	var d: Dictionary = JSON.parse_string(JSON.stringify(sys.save_state()))
 	var at := b.global_position
 	sys.load_state(d)
@@ -294,24 +330,24 @@ func test_harbor_launch_ride_and_reload() -> void:
 	assert_almost(player.global_position.y, cm.gen.island.sea + 1.4, 0.15, "선착장 끝에 섬")
 	player.rotation.y = (f["xform"] as Transform3D).basis.get_euler().y + PI
 	player.inventory.add_item("raft", 1)
-	assert_eq(GameCommands.request_use_slot(player, player.inventory.first_slot_of("raft")), "launched", "바다 쪽으로 띄움")
+	assert_eq(GameCommands.items.request_use_slot(player, player.inventory.first_slot_of("raft")), "launched", "바다 쪽으로 띄움")
 	assert_eq(player.inventory.count_item("raft"), 0)
 	var b := sys.all()[0] as Boat
 	assert_true(b.board(player))
 	await physics_frames(60)
 	assert_true(b.drive.grounded == 4 and absf(b.wet_depth() - float(b.def["draft"])) < 0.12, "바다에 뜸 %.2f" % b.wet_depth())
 	assert_eq(SaveSystem.save_game(SLOT), OK)
-	player.get_off()
+	player.seat.get_off()
 	sys.load_state({})
 	assert_eq(SaveSystem.load_game(SLOT), OK)
 	await physics_frames(20)
 	assert_eq(sys.all().size(), 1)
-	assert_true(player.driving is Boat, "탄 채로 이어짐")
+	assert_true(player.seat.driving is Boat, "탄 채로 이어짐")
 
 
 func test_repaired_harbor_boat_floats_where_you_can_step_aboard() -> void:
 	_open()
-	for f: Dictionary in cm.gen.places():
+	for f: Dictionary in cm.gen.atlas.places():
 		if f["kind"] != "harbor":
 			continue
 		var x: Transform3D = f["xform"]
@@ -379,8 +415,8 @@ func test_bottle_letter_reveals_a_place_at_sea() -> void:
 	_open()
 	var places := PlaceSystem.find(get_tree())
 	player.inventory.add_item("bottle_letter", 1)
-	assert_eq(GameCommands.request_use_slot(player, player.inventory.first_slot_of("bottle_letter")), "read")
+	assert_eq(GameCommands.items.request_use_slot(player, player.inventory.first_slot_of("bottle_letter")), "read")
 	assert_eq(places.known.size(), 1)
-	var f := cm.gen.places().filter(func(e: Dictionary) -> bool: return places.known.has(e["id"]))
+	var f := cm.gen.atlas.places().filter(func(e: Dictionary) -> bool: return places.known.has(e["id"]))
 	assert_true(f[0]["def"]["where"] in ["islet", "sea"], "바다 위의 자리")
 	assert_eq(player.inventory.count_item("bottle_letter"), 0)

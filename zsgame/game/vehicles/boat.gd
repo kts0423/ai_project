@@ -6,6 +6,7 @@ extends Vehicle
 const AFLOAT := 0.5  # 떠 있을 때 깊이의 이 비율만큼도 잠기지 않으면 뭍에 있는 것(물결 때문에 여유를 둠)
 const LAUNCH_REACH := 60.0
 const LAUNCH_BESIDE := 30.0  # 띄울 물을 찾은 뒤에도 이만큼 더 멀리까지 걸어서 탈 수 있는 자리를 찾는다
+const CLEAR_AHEAD := 6.0
 const STEP_UP := 2.4  # 배에서 한 번에 올라설 수 있는 높이(선착장)
 const WADE_IN := 0.9  # 내릴 때 발이 닿는 것으로 보는 물 깊이
 
@@ -13,6 +14,7 @@ var _swim_at := Vector3.INF
 var _splash_left := 0.0
 var _edge_told := false
 var _paddle := 0.0
+var _push := 0.0  # 노에 실은 힘(부드럽게 바뀐다)
 
 
 func _make_drive() -> VehicleDrive:
@@ -25,6 +27,10 @@ func is_closed() -> bool:
 
 func is_row() -> bool:
 	return bool(def["row"])
+
+
+func has_engine() -> bool:
+	return not is_row()
 
 
 func can_run() -> bool:
@@ -70,7 +76,7 @@ func wet_depth() -> float:
 
 
 func is_stranded() -> bool:
-	return driver == null and freeze and is_complete() and (_tipped() or wet_depth() < float(def["draft"]) * AFLOAT)
+	return not is_driven() and freeze and is_complete() and (_tipped() or wet_depth() < float(def["draft"]) * AFLOAT)
 
 
 func _tipped() -> bool:
@@ -85,9 +91,11 @@ func zone_for(player: Node) -> String:
 
 
 func get_interaction_prompt() -> String:
-	var player := get_tree().get_first_node_in_group("player") as Player
+	var player := Players.viewer()
 	var zone := zone_for(player) if player != null else "door"
 	var state := L.t("선체 %d%%") % hp_percent() if is_row() else L.t("연료 %d/%d · 선체 %d%%") % [ceili(fuel), int(def["tank"]), hp_percent()]
+	if is_driven():
+		return ride_along_prompt()
 	if _tipped() and is_stranded():
 		return L.t("[E] %s 바로 세우기") % display_name()
 	if zone == "trunk":
@@ -104,30 +112,33 @@ func get_interaction_prompt() -> String:
 
 
 func interact(player: Node) -> void:
+	if is_driven():
+		GameCommands.rides.request_drive(player, self)
+		return
 	if _tipped() and is_stranded():
-		GameCommands.request_recover_vehicle(player, self)
+		GameCommands.rides.request_recover_vehicle(player, self)
 		return
 	var zone := zone_for(player)
 	if zone == "trunk":
-		GameCommands.request_open_trunk(player, self)
+		GameCommands.rides.request_open_trunk(player, self)
 	elif zone == "hood" and is_row() and hp >= max_hp() and cargo_count() == 0:
-		GameCommands.request_pack_boat(player, self)
+		GameCommands.rides.request_pack_boat(player, self)
 	elif zone == "hood" or not is_complete():
-		GameCommands.request_service_vehicle(player, self)
+		GameCommands.rides.request_service_vehicle(player, self)
 	elif is_stranded():
-		GameCommands.request_recover_vehicle(player, self)
+		GameCommands.rides.request_recover_vehicle(player, self)
 	else:
-		GameCommands.request_drive(player, self)
+		GameCommands.rides.request_drive(player, self)
 
 
 # ---------------------------------------------------------------- 타고 내리기
 
 func _board_sound() -> void:
-	Sfx.play_ui("splash" if is_row() else "car_start", -8.0 if is_row() else 0.0)
+	driver.hear("splash" if is_row() else "car_start", -8.0 if is_row() else 0.0)
 
 
 ## 내려설 곳: 둘레의 선착장·바닷가 가운데 가까운 곳, 없으면 배 옆의 물.
-func _landing(p: Player) -> Vector3:
+func _landing(p: CollisionObject3D) -> Vector3:
 	var stand := _footing(p.get_rid())
 	if stand != Vector3.INF:
 		return stand
@@ -194,9 +205,10 @@ func _settle(delta: float) -> void:
 
 func _check_water() -> void:
 	stalled = false
-	if _tipped() and driver != null:
-		leave()
-	_turn_back()
+	if _tipped() and is_driven() and not Net.is_guest():
+		_all_out()
+	if not freeze:
+		_turn_back()
 
 
 ## 지도 끝에 다가가면 물살이 섬 쪽으로 민다.
@@ -217,7 +229,7 @@ func _turn_back() -> void:
 	apply_central_force(Vector3(dir.x, 0, dir.y) * mass * float(c["push"]) * clampf(over / 40.0, 0.2, 1.5))
 	if not _edge_told and driver != null:
 		_edge_told = true
-		EventBus.notification.emit(L.t("먼바다의 물살이 섬 쪽으로 밀어냅니다. 더 나갈 수 없습니다"))
+		driver.tell_with(func(_p: Player) -> String: return L.t("먼바다의 물살이 섬 쪽으로 밀어냅니다. 더 나갈 수 없습니다"))
 
 
 func _check_wedged(delta: float) -> void:
@@ -236,6 +248,7 @@ func recover() -> bool:
 		return true
 	var here := global_position
 	var first := Transform3D()
+	var beside := Transform3D()  # 바로 탈 수 있지만 뱃머리 앞이 얕은 자리
 	var limit := LAUNCH_REACH
 	var r := 0.0
 	while r < limit:
@@ -248,15 +261,28 @@ func recover() -> bool:
 				at.y = d.surface(at.x, at.z) - float(def["draft"])
 				place_at(at, _seaward(at, y + turn))
 				if _footing() != Vector3.INF:
-					return true
+					if _clear_ahead(g):
+						return true
+					if beside == Transform3D():
+						beside = global_transform
+						limit = minf(r + LAUNCH_BESIDE, limit)
 				if limit == LAUNCH_REACH and first == Transform3D():
 					first = Transform3D(Basis(Vector3.UP, y + turn), at)
 					limit = minf(r + LAUNCH_BESIDE, LAUNCH_REACH)
 		r += 2.0
+	if beside != Transform3D():
+		place_at(beside.origin, atan2(-beside.basis.z.x, -beside.basis.z.z))
+		return true
 	if first == Transform3D():
 		return false
 	place_at(first.origin, _seaward(first.origin, first.basis.get_euler().y))
 	return true
+
+
+## 뱃머리 앞이 바닥에 닿지 않고 나갈 만큼 깊은가.
+func _clear_ahead(g: TerrainGen) -> bool:
+	var ahead := global_position + global_transform.basis.z * CLEAR_AHEAD
+	return g.water_depth(ahead.x, ahead.z) > float(def["draft"]) * 2.0
 
 
 ## 뱃머리를 앞뒤 가운데 트인 물 쪽으로 돌린 방향. 타자마자 뭍이나 선착장을 들이받지 않게 한다.
@@ -279,7 +305,7 @@ func _start_engine_sound() -> void:
 
 
 func _process(delta: float) -> void:
-	if driver == null:
+	if not is_driven():
 		return
 	if is_row():
 		_row(delta)
@@ -292,7 +318,8 @@ func _row(delta: float) -> void:
 	var push := maxf(absf(drive.throttle), absf(drive.steer) * 0.8) if can_run() else 0.0
 	var before := _paddle
 	_paddle += delta * push * 2.6
-	view.pose_paddle(_paddle, push)
+	_push = move_toward(_push, push, delta * 4.0)
+	view.pose_paddle(_paddle, _push)
 	if floori(before / PI) != floori(_paddle / PI) and push > 0.1:
 		Sfx.play("row", global_position + Vector3.UP * 0.4)
 

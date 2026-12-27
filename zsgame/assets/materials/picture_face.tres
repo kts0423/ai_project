@@ -1,0 +1,9 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/textures/signs/pictures.jpg" id="1_3jy8t"]
+
+[resource]
+albedo_texture = ExtResource("1_3jy8t")
+roughness = 0.9
+uv1_scale = Vector3(0.25, 0.5, 1)
+texture_filter = 5

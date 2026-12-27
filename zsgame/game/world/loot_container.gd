@@ -12,6 +12,8 @@ signal contents_changed(c: LootContainer)
 var searched := false
 var items: Array = []  # [{"item": id, "qty": n}]
 var size := Vector3.ONE
+## 몇 번째로 찬 물건을 뒤졌는가(Restock). 장소의 수가 더 크면 다시 찬 것
+var round_no := 0
 var gone := false  # 고쳐서 타고 간 차의 빈자리(숨김)
 var _mesh: MeshInstance3D  # 모델이 없을 때의 상자 도형
 var _model_meshes: Array[MeshInstance3D] = []  # 모델 조각(data/models.json containers)
@@ -91,6 +93,11 @@ func can_interact() -> bool:
 	return not gone and (not is_empty_looted() or is_fixable())
 
 
+## 잠겨서 아직 꺼낼 수 없는가(LockedCrate).
+func is_locked() -> bool:
+	return false
+
+
 func get_interaction_prompt() -> String:
 	if not searched:
 		return L.t("[E] %s 뒤지기") % display_name()
@@ -101,17 +108,40 @@ func get_interaction_prompt() -> String:
 
 func interact(player: Node) -> void:
 	if is_fixable():
-		GameCommands.request_fix_wreck(player, self)
+		GameCommands.rides.request_fix_wreck(player, self)
 	else:
-		GameCommands.request_loot(player, self)
+		GameCommands.gather.request_loot(player, self)
 
 
 ## 처음 뒤질 때 한 번만 내용물을 정한다.
 func ensure_rolled() -> void:
 	if searched:
 		return
-	items = LootDB.roll_for_container(kind, loot_seed)
+	var rs := _restock()
+	var site := Restock.site_of(node_id) if rs != null else ""
+	round_no = rs.round_of(site) if not site.is_empty() else 0
+	items = LootDB.roll_for_container(kind, loot_seed if round_no == 0 else hash([loot_seed, round_no]))
 	searched = true
+	if not site.is_empty():
+		rs.note_touched(site)
+
+
+func _restock() -> Restock:
+	return Restock.find(get_tree()) if is_inside_tree() else null
+
+
+## 뒤진 뒤에 장소가 다시 찼으면 안 뒤진 상자로 되돌린다.
+func apply_restock() -> void:
+	var rs := _restock()
+	if not searched or rs == null or Net.is_guest():
+		return
+	if rs.is_refilled(node_id, kind, round_no):
+		searched = false
+		items = []
+		_update_look()
+		contents_changed.emit(self)
+	elif round_no >= rs.round_of(Restock.site_of(node_id)):
+		rs.note_touched(Restock.site_of(node_id))  # 이 규칙이 생기기 전에 뒤진 상자
 
 
 func set_items(list: Array) -> void:
@@ -153,11 +183,21 @@ func is_changed() -> bool:
 
 
 func save_state() -> Dictionary:
-	return {"searched": searched, "items": items.duplicate(true)}
+	var out := {"searched": searched, "items": items.duplicate(true)}
+	if round_no > 0:
+		out["round"] = round_no
+	return out
+
+
+## 방장이 알려 준 상태로(그대로면 아무 일도 하지 않는다).
+func follow(d: Dictionary) -> void:
+	if is_inside_tree() and (d if bool(d.get("searched", false)) else {}) != (save_state() if searched else {}):
+		load_state(d)
 
 
 func load_state(d: Dictionary) -> void:
 	searched = bool(d.get("searched", false))
+	round_no = int(d.get("round", 0))
 	var list: Variant = d.get("items", [])
 	if not searched:
 		items = []
@@ -165,3 +205,4 @@ func load_state(d: Dictionary) -> void:
 		contents_changed.emit(self)
 	else:
 		set_items(list if typeof(list) == TYPE_ARRAY else [])
+		apply_restock()

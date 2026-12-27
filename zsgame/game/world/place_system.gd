@@ -46,16 +46,17 @@ func _physics_process(delta: float) -> void:
 	if _left > 0.0:
 		return
 	_left = TICK
-	var player := get_tree().get_first_node_in_group("player") as Player
 	var gen := current_gen()
-	if player != null and gen != null:
-		update(gen, player)
+	if gen != null:
+		for p in Players.all():
+			update(gen, p)
 
 
+## player가 선 곳을 본다: 새 볼거리 찾기, 가까운 숨긴 물건 놓기.
 func update(gen: TerrainGen, player: Player) -> void:
 	var here := player.global_position
-	if not gen.places().is_empty() and gen.basement_at(here).is_empty():
-		var f := gen.place_at(here.x, here.z, float(PlaceGen.cfg()["discover"]))
+	if not Net.is_guest() and not gen.atlas.places().is_empty() and gen.atlas.basement_at(here).is_empty():
+		var f := gen.atlas.place_at(here.x, here.z, float(PlaceGen.cfg()["discover"]))
 		if not f.is_empty() and known.get(f["id"], 0) != FOUND:
 			_discover(gen, f)
 	for n: int in stashes:
@@ -63,10 +64,10 @@ func update(gen: TerrainGen, player: Player) -> void:
 		var near := at.distance_to(Vector2(here.x, here.z)) < float(PlaceGen.cfg()["stash"]["spawn"])
 		if near and not _nodes.has(n):
 			_place_stash(gen, n)
-		elif not near and _nodes.has(n):
+		elif not near and _nodes.has(n) and Players.flat_gap(Players.spots(), at) >= float(PlaceGen.cfg()["stash"]["spawn"]):
 			_drop_node(n)
 	for n: int in _nodes.keys():  # 다 꺼낸 빈 상자는 멀어지면 치운다
-		if not stashes.has(n) and (_nodes[n] as Node3D).global_position.distance_to(here) > EMPTY_KEEP:
+		if not stashes.has(n) and Players.distance((_nodes[n] as Node3D).global_position) > EMPTY_KEEP:
 			_drop_node(n)
 
 
@@ -77,9 +78,9 @@ func _drop_node(n: int) -> void:
 
 func _discover(gen: TerrainGen, f: Dictionary) -> void:
 	known[f["id"]] = FOUND
-	EventBus.notification.emit(L.t("발견: %s (볼거리 %d/%d). %s") % [L.t(f["name"]), found_count(), gen.places().size(), L.t(f["def"]["note"])])
+	Players.tell_all(func(_p: Player) -> String: return L.t("발견: %s (볼거리 %d/%d). %s") % [L.t(f["name"]), found_count(), gen.atlas.places().size(), L.t(f["def"]["note"])])
 	EventBus.place_found.emit(f["id"])
-	Sfx.play_ui("discover")
+	Players.hear_all("discover")
 
 
 func found_count() -> int:
@@ -92,7 +93,7 @@ static func is_at_sea(f: Dictionary) -> bool:
 
 
 func sea_found(gen: TerrainGen) -> int:
-	return gen.places().filter(func(f: Dictionary) -> bool: return is_at_sea(f) and known.get(f["id"], 0) == FOUND).size()
+	return gen.atlas.places().filter(func(f: Dictionary) -> bool: return is_at_sea(f) and known.get(f["id"], 0) == FOUND).size()
 
 
 ## 종류별 발견 수 [{kind, name, note, color, found, spotted, total}] (자료에 적힌 순서).
@@ -101,7 +102,7 @@ func tally(gen: TerrainGen) -> Array:
 	for kind: String in PlaceGen.kinds():
 		var d: Dictionary = PlaceGen.kinds()[kind]
 		var e := {"kind": kind, "name": d["name"], "note": d["note"], "color": Color.from_string(str(d["mark"]), Color.WHITE), "found": 0, "spotted": 0, "total": 0}
-		for f: Dictionary in gen.places():
+		for f: Dictionary in gen.atlas.places():
 			if f["kind"] == kind:
 				e["total"] += 1
 				e["found"] += 1 if known.get(f["id"], 0) == FOUND else 0
@@ -113,7 +114,7 @@ func tally(gen: TerrainGen) -> Array:
 ## 높은 곳에서 둘러본다: reach(m) 안의 모르는 볼거리를 지도에 드러낸다. 새로 드러난 수.
 func look_around(gen: TerrainGen, from: Vector3, reach: float) -> int:
 	var n := 0
-	for f: Dictionary in gen.places():
+	for f: Dictionary in gen.atlas.places():
 		if not known.has(f["id"]) and (f["center"] as Vector2).distance_to(Vector2(from.x, from.z)) <= reach:
 			known[f["id"]] = SPOTTED
 			n += 1
@@ -123,7 +124,7 @@ func look_around(gen: TerrainGen, from: Vector3, reach: float) -> int:
 ## 아직 모르는 앞바다 볼거리 가운데 가까운 것 하나를 드러낸다. 없으면 {}.
 func reveal_sea(gen: TerrainGen, from: Vector2) -> Dictionary:
 	var best := {}
-	for f: Dictionary in gen.places():
+	for f: Dictionary in gen.atlas.places():
 		if known.has(f["id"]) or not is_at_sea(f):
 			continue
 		if best.is_empty() or from.distance_to(f["center"]) < from.distance_to(best["center"]):
@@ -137,7 +138,7 @@ func reveal_sea(gen: TerrainGen, from: Vector2) -> Dictionary:
 func reveal_near(gen: TerrainGen, from: Vector3, reach: float) -> Dictionary:
 	var here := Vector2(from.x, from.z)
 	var best := {}
-	for f: Dictionary in gen.places():
+	for f: Dictionary in gen.atlas.places():
 		if known.has(f["id"]) or here.distance_to(f["center"]) > reach:
 			continue
 		if best.is_empty() or here.distance_to(f["center"]) < here.distance_to(best["center"]):
@@ -150,7 +151,7 @@ func reveal_near(gen: TerrainGen, from: Vector3, reach: float) -> Dictionary:
 ## 지도에 그릴 표시(MapView.markers 형식).
 func map_markers(gen: TerrainGen) -> Array:
 	var out: Array = []
-	for f: Dictionary in gen.places():
+	for f: Dictionary in gen.atlas.places():
 		var k := int(known.get(f["id"], 0))
 		if k == FOUND:
 			out.append({"pos": f["center"], "color": Color.from_string(str(f["def"]["mark"]), Color.WHITE), "size": 4.5, "label": L.t(f["name"]), "label_zoom": 2.0})
@@ -164,7 +165,7 @@ func map_markers(gen: TerrainGen) -> Array:
 ## 나침반 표시(CompassBar.marks 형식): 쫓고 있는 숨긴 물건과 COMPASS_RANGE 안의 아직 안 가 본 볼거리.
 func compass_marks(gen: TerrainGen, from: Vector2) -> Array:
 	var out: Array = []
-	for f: Dictionary in gen.places():
+	for f: Dictionary in gen.atlas.places():
 		if known.get(f["id"], 0) == SPOTTED and from.distance_to(f["center"]) < COMPASS_RANGE:
 			out.append(_mark(from, f["center"], "?", SPOT_COLOR))
 	for n: int in stashes:
@@ -253,3 +254,37 @@ func load_state(d: Dictionary) -> void:
 			stashes[int(n)] = {"at": Vector2(float(s[n]["x"]), float(s[n]["z"])), "state": st if typeof(st) == TYPE_DICTIONARY else {}}
 	notes_read = int(d.get("notes", 0))
 	dug = int(d.get("dug", 0))
+
+
+# ---------------------------------------------------------------- 함께 하기(NetSites)
+
+func net_parts() -> Dictionary:
+	var out := {"count": [notes_read, dug]}
+	for id: String in known:
+		out["k:" + id] = known[id]
+	var list: Dictionary = save_state()["stashes"]
+	for n: String in list:
+		out["s:" + n] = list[n]
+	return out
+
+
+func follow(what: String, d: Variant, _at: float) -> void:
+	var id := what.substr(2)
+	if what == "count" and d is Array and (d as Array).size() == 2:
+		notes_read = int(d[0])
+		dug = int(d[1])
+	elif what.begins_with("k:"):
+		if d is int:
+			known[id] = clampi(d, SPOTTED, FOUND)
+		else:
+			known.erase(id)
+	elif what.begins_with("s:"):
+		var n := int(id)
+		var state: Dictionary = {"searched": true, "items": []}  # 표시가 사라진 것은 다 꺼낸 것
+		if d is Dictionary and d.get("state") is Dictionary:
+			state = d["state"]
+			stashes[n] = {"at": Vector2(float(d.get("x", 0.0)), float(d.get("z", 0.0))), "state": state}
+		else:
+			stashes.erase(n)
+		if _nodes.has(n):
+			(_nodes[n] as LootContainer).follow(state)

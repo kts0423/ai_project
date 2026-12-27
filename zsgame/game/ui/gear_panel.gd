@@ -1,11 +1,11 @@
-## 인벤토리 옆 "입은 것" 창: 부위별로 막는 정도를 색으로 보여 주는 몸 그림, 입은 물건 5칸, 합친 추위·비·걸음.
+## 인벤토리 옆 "입은 것" 창: 부위별로 막는 정도를 색으로 보여 주는 몸 그림, 입은 물건(칸마다 하나), 합친 추위·비·걸음.
 class_name GearPanel
 extends PanelContainer
 
 signal take_off_requested(slot: String)
 signal slot_selected
 
-const ICON_PX := 34
+const ICON_PX := 30
 const BARE := Color(0.33, 0.35, 0.38)
 const COVERED := Color("e8b04a")
 const FULL := Color("7fbf5f")
@@ -57,13 +57,13 @@ func refresh(gear: WornGear, slot_icon: Callable) -> void:
 			list.set_item_tooltip_enabled(i, false)
 			continue
 		var c := gear.condition(slot)
-		list.add_item("%s: %s  %d%%" % [part, ItemDB.get_display_name(id), maxi(1, roundi(c * 100.0))], slot_icon.call(id))
+		list.add_item("%s: %s" % [part, ItemDB.get_display_name(id)] + ("" if WornGear.is_pack(id) else "  %d%%" % maxi(1, roundi(c * 100.0))), slot_icon.call(id))
 		list.set_item_tooltip(i, "%s\n%s" % [ItemDB.get_display_name(id), WornGear.describe(id)])
 		if c <= float(gear.cfg["warn_at"]):
 			list.set_item_custom_fg_color(i, LOW)
 	if not keep.is_empty():
 		list.select(keep[0])
-	var sum := WornGear.comfort_text(gear.cold_guard(), gear.rain_guard(), gear.speed_multiplier())
+	var sum := WornGear.comfort_text(gear.cold_guard(), gear.rain_guard(), gear.speed_multiplier(), gear.heat_guard())
 	_sum.text = " · ".join(sum) if not sum.is_empty() else L.t("추위와 비를 막아 주는 옷이 없습니다")
 	figure.show_gear(gear)
 

@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://d3lu6xcak3vc6"
+path="res://.godot/imported/cabbage.png-d3cd65cffcc5d31479aab30de67c76a0.image"
+
+[deps]
+
+source_file="res://assets/icons/items/cabbage.png"
+dest_files=["res://.godot/imported/cabbage.png-d3cd65cffcc5d31479aab30de67c76a0.image"]
+
+[params]
+

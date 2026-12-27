@@ -1,6 +1,8 @@
 ## 시스템 간 결합을 줄이기 위한 전역 신호 모음.
 ## 시스템은 서로를 직접 참조하지 않고 여기의 신호로 소식을 주고받는다.
 extends Node
+## 이 화면의 사람에게 보일 신호(바라보는 것, 가방, 든 것, 탄 수, 창 열기, 다침)는 Player.on_screen으로 낸다: 다른 화면의 사람 것은 여기로 오지 않는다.
+## 화면 알림과 자리 없는 소리도 Player.tell·hear, 모두에게는 Players.tell_all·hear_all로 낸다.
 
 ## 바라보는 상호작용 대상이 바뀌었다. 대상이 없으면 prompt는 빈 문자열.
 signal interaction_focus_changed(prompt: String)
@@ -23,6 +25,9 @@ signal player_died
 ## 총에 맞음: 쏜 쪽의 위치(화면에 방향을 보여 준다)
 signal player_shot_from(position: Vector3)
 signal player_respawned
+## 월드의 누군가가 쓰러짐·일어남(규칙용. 위의 두 신호는 이 화면의 사람만)
+signal person_died(person: Player)
+signal person_woke(person: Player)
 signal equipped_changed(item_id: String)
 ## 입은 것이 바뀌거나 닳음
 signal gear_changed(gear: WornGear)
@@ -55,6 +60,8 @@ signal machine_opened(piece: Node)
 signal survivor_opened(survivor: Node)
 ## 기지에 사는 생존자의 창을 엶(body = SettlerBody)
 signal settler_opened(body: Node)
+## 따라다니는 동료의 짐을 엶(body = SettlerBody)
+signal pack_opened(body: Node)
 ## 기지에 사는 사람이 늘거나 줄어듦
 signal settlers_changed
 ## 타고 온 차나 배가 내린 뒤 멈춰 섬
@@ -76,5 +83,7 @@ signal rescue_arrived(stats: Dictionary)
 signal structure_nav_changed(area: Rect2)
 ## 큰 시설의 비상 발전기 상태가 바뀜(off·starting·on). id가 비면 모든 시설(불러오기)
 signal facility_power_changed(facility_id: String, state: String)
+## 보안 창고가 열리거나 도로 잠길 수 있게 됨(카드, 다시 채움, 보안 장애). id가 비면 모든 시설
+signal vault_changed(facility_id: String)
 ## 침대에서 잠을 잤다(잔 시간(게임 시간), 깬 이유: rested·max·raid·hurt·died)
 signal player_slept(hours: float, reason: String)

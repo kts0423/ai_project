@@ -23,7 +23,7 @@ func after_each() -> void:
 
 
 static func _find(g: TerrainGen, kind := "industrial") -> Dictionary:
-	for e: Dictionary in g.facilities():
+	for e: Dictionary in g.atlas.facilities():
 		if e["kind"] == kind:
 			return e
 	return {}
@@ -67,7 +67,7 @@ func _use(kind: String) -> bool:
 		return false
 	player.global_position = d.global_transform * Vector3(0, 0.05, 1.1)
 	player.velocity = Vector3.ZERO
-	return GameCommands.request_use_device(player, d)
+	return GameCommands.sites.request_use_device(player, d)
 
 
 # ---------------------------------------------------------------- 자리와 자료
@@ -82,13 +82,13 @@ func test_new_islands_get_an_industrial_park_and_nothing_else_moves() -> void:
 		assert_false(c.is_empty(), tag + "산업단지가 있음")
 		if c.is_empty():
 			continue
-		assert_eq(g.facilities().size(), old.facilities().size() + 1)
-		for i in old.facilities().size():
-			assert_eq(g.facilities()[i]["center"], old.facilities()[i]["center"], tag + "다른 시설은 그 자리")
-			assert_false((c["reach_rect"] as Rect2).intersects(old.facilities()[i]["reach_rect"]), tag + "안 겹침")
-		for t: Dictionary in g.all_towns():
+		assert_eq(g.atlas.facilities().size(), old.atlas.facilities().size() + 1)
+		for i in old.atlas.facilities().size():
+			assert_eq(g.atlas.facilities()[i]["center"], old.atlas.facilities()[i]["center"], tag + "다른 시설은 그 자리")
+			assert_false((c["reach_rect"] as Rect2).intersects(old.atlas.facilities()[i]["reach_rect"]), tag + "안 겹침")
+		for t: Dictionary in g.atlas.all_towns():
 			assert_false((t["bbox"] as Rect2).intersects(FacilityGen.bounds(c, c["lhalf"])), tag + "마을과 안 겹침")
-		assert_true(g.metro_stations().any(func(m: Dictionary) -> bool: return str(m["id"]).contains("industrial")), tag + "지하철역도 생김")
+		assert_true(g.atlas.metro_stations().any(func(m: Dictionary) -> bool: return str(m["id"]).contains("industrial")), tag + "지하철역도 생김")
 
 
 func test_layout_data_is_valid() -> void:
@@ -180,24 +180,24 @@ func test_recycler_takes_items_apart_and_is_loud() -> void:
 		if RecycleDB.yields(id, "plant").size() > 3:
 			inv.add_item(id, 1)
 			break
-	assert_true(GameCommands.request_talk(player, rc), "창이 열림")
+	assert_true(GameCommands.people.request_talk(player, rc), "창이 열림")
 	assert_true(rc.offers().size() in [2, 3], "뜯을 수 있는 것만 줄로")
-	assert_true(world.get_node("HUD").shop_panel.visible, "거래 창에 나옴")
+	assert_true(world.get_node("HUD").desk.shop_panel.visible, "거래 창에 나옴")
 	await physics_frames(3)
-	for b: Button in world.get_node("HUD").shop_panel.rows:
+	for b: Button in world.get_node("HUD").desk.shop_panel.rows:
 		assert_true((b.get_meta("row") as Control).get_combined_minimum_size().x <= b.size.x, "줄이 창 안에 들어감 %s" % b.size)
 	var heard: Array = []
 	var cb := func(at: Vector3, r: float) -> void: heard.append([at, r])
 	EventBus.noise_emitted.connect(cb)
-	assert_true(GameCommands.request_trade(player, rc, 0))
+	assert_true(GameCommands.people.request_trade(player, rc, 0))
 	EventBus.noise_emitted.disconnect(cb)
 	assert_true(heard.any(func(h: Array) -> bool: return is_equal_approx(h[1], float(RecycleDB.cfg()["noise"]))), "소리가 남")
 	assert_eq(inv.count_item("knife"), 1)
 	assert_eq(inv.count_item("metal_plate"), 1)
-	assert_true(GameCommands.request_trade(player, rc, 0))
-	assert_false(GameCommands.request_trade(player, rc, 0), "다 뜯으면 거절")
+	assert_true(GameCommands.people.request_trade(player, rc, 0))
+	assert_false(GameCommands.people.request_trade(player, rc, 0), "다 뜯으면 거절")
 	assert_eq(rc.panel_info(inv)["actions"].size(), rc.offers().size(), "열려 있는 동안 줄은 그대로")
-	assert_true(GameCommands.request_trade(player, rc, 1))
+	assert_true(GameCommands.people.request_trade(player, rc, 1))
 	assert_eq(inv.count_item("scrap_metal"), 5)
 	# 가방이 차 있으면 물건을 잃지 않는다
 	inv.add_item("knife", 1)

@@ -77,7 +77,7 @@ func update(fs: FactorySystem, delta: float) -> void:
 
 
 func _sense(m: FactorySim.Machine, zombies: Array[Zombie], dt: float) -> void:
-	if not m.enabled or m.power < float(m.def.get("min_power", 0.5)):
+	if not m.on or m.power < float(m.def.get("min_power", 0.5)):
 		_seen.erase(m.id)
 		_found.erase(m.id)
 		return
@@ -110,7 +110,7 @@ func _apply(sim: FactorySim) -> void:
 	for m: FactorySim.Machine in sim.machines.values():
 		if m.def.has("sensor"):
 			m.wanted = _seen.has(m.id)
-			if m.enabled:
+			if m.on:
 				var net := sim.network_of(m)
 				if net != null:
 					nets[net.id] = bool(nets.get(net.id, false)) or m.wanted
@@ -142,10 +142,10 @@ func _shock(fs: FactorySystem, m: FactorySim.Machine, zombies: Array[Zombie]) ->
 		shocks += 1
 		var spec: Dictionary = m.def["fence"]
 		z.shock(float(spec["damage"]) * m.power, float(spec["stun"]))
-		Fx.burst("spark", z.global_position.lerp(piece.global_transform * Vector3(at.x, 0, 0), 0.5) + Vector3.UP * 0.9)
+		Net.world.burst("spark", z.global_position.lerp(piece.global_transform * Vector3(at.x, 0, 0), 0.5) + Vector3.UP * 0.9)
 	if hit:
 		_cool[m.id] = float(m.def["fence"]["every"])
-		Sfx.play("zap", m.pos + Vector3.UP * 0.8)
+		Net.world.sound("zap", m.pos + Vector3.UP * 0.8)
 
 
 func _sound(fs: FactorySystem, m: FactorySim.Machine, dt: float) -> void:
@@ -161,7 +161,7 @@ func _sound(fs: FactorySystem, m: FactorySim.Machine, dt: float) -> void:
 		r["n"] = int(r["n"]) + 1
 		r["left"] = RING_SEC if int(r["n"]) < RINGS else REMIND_SEC
 		var at := m.pos + Vector3.UP * MachineDB.size_of(m.type).y
-		Sfx.play("siren", at)
+		Net.world.sound("siren", at)
 		EventBus.noise_emitted.emit(at, float(m.def["alarm"]["noise"]))
 
 
@@ -182,12 +182,12 @@ func _notify(fs: FactorySystem, m: FactorySim.Machine) -> void:
 		var s := fs.sim.get_machine(id)
 		if s != null and s.network == net.id and int(_found[id]["count"]) > int(best.get("count", 0)):
 			best = _found[id]
-	var player := fs.get_tree().get_first_node_in_group("player") as Node3D
-	if best.is_empty() or player == null:
+	if best.is_empty() or Players.all().is_empty():
 		return
 	_notice_left = NOTICE_SEC
-	var to: Vector3 = best["pos"] - player.global_position
-	EventBus.notification.emit(L.t("경보: %s쪽 %dm에 좀비 %d") % [compass(to), roundi(Vector2(to.x, to.z).length()), int(best["count"])])
+	Players.tell_all(func(p: Player) -> String:
+		var to: Vector3 = best["pos"] - p.global_position
+		return L.t("경보: %s쪽 %dm에 좀비 %d") % [compass(to), roundi(Vector2(to.x, to.z).length()), int(best["count"])])
 
 
 ## 방향 이름(-Z가 북쪽).

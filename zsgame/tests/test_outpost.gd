@@ -37,7 +37,7 @@ func _go(x: float, z: float) -> void:
 	player = world.get_node("Player")
 	player.use_device_input = false
 	cm = world.get_node("ChunkManager")
-	for other: Dictionary in cm.gen.facilities():
+	for other: Dictionary in cm.gen.atlas.facilities():
 		if other["kind"] == "outpost":
 			f = other
 	var p := _at(x, z, 0.15)
@@ -110,9 +110,9 @@ func test_every_blueprint_is_sold_somewhere() -> void:
 
 func test_new_islands_get_one_outpost_and_old_ones_do_not() -> void:
 	for s: int in [20261217, 1, 2, 3, 77]:
-		var old := TerrainGen.new(cfg, {}, 8, s).facilities()
+		var old := TerrainGen.new(cfg, {}, 8, s).atlas.facilities()
 		var g := TerrainGen.new(cfg, {}, 9, s)
-		var now := g.facilities()
+		var now := g.atlas.facilities()
 		var tag := "시드 %d: " % s
 		assert_eq(now.size(), old.size() + 1, tag + "거점 하나가 늘어남")
 		for i in mini(old.size(), now.size()):
@@ -141,10 +141,10 @@ func test_blueprint_opens_recipe_and_is_saved() -> void:
 	for i in p.inventory.slots.size():
 		if p.inventory.slots[i] != null and p.inventory.slots[i]["id"] == "bp_pistol":
 			slot = i
-	assert_eq(GameCommands.request_use_slot(p, slot), "learned")
+	assert_eq(GameCommands.items.request_use_slot(p, slot), "learned")
 	assert_true(p.tech.is_unlocked("recipes", "pistol"))
 	assert_eq(p.inventory.count_item("bp_pistol"), 1)
-	GameCommands.request_use_slot(p, slot)
+	GameCommands.items.request_use_slot(p, slot)
 	assert_eq(p.inventory.count_item("bp_pistol"), 1, "아는 설계도는 쓰지 않음")
 	var other := TechState.new()
 	other.from_dict(p.tech.to_dict())
@@ -171,13 +171,13 @@ func test_vending_machine_sells_through_the_window() -> void:
 	player.inventory.add_item("scrap_metal", 40)
 	assert_true(player.try_interact(), "바라보고 E")
 	var hud = world.get_node("HUD")
-	assert_true(hud.machine_open and hud.shop_panel.visible, "거래 창 열림")
-	assert_eq(hud.shop_panel.rows.size(), m.offers().size())
-	hud.shop_panel.rows[0].pressed.emit()
+	assert_true(hud.machine_open and hud.desk.shop_panel.visible, "거래 창 열림")
+	assert_eq(hud.desk.shop_panel.rows.size(), m.offers().size())
+	hud.desk.shop_panel.rows[0].pressed.emit()
 	assert_eq([player.inventory.count_item("scrap_metal"), player.inventory.count_item("pistol_ammo"), m.stock_left(0)], [28, 12, 5])
-	assert_true(GameCommands.request_trade(player, m, 0, 5), "되는 만큼만")
+	assert_true(GameCommands.people.request_trade(player, m, 0, 5), "되는 만큼만")
 	assert_eq([player.inventory.count_item("scrap_metal"), m.stock_left(0)], [4, 3])
-	assert_false(GameCommands.request_trade(player, m, 0), "고철이 모자람")
+	assert_false(GameCommands.people.request_trade(player, m, 0), "고철이 모자람")
 	assert_eq(SaveSystem.save_game(SLOT), OK)
 	m.counter.state["stock"][0] = 6
 	assert_eq(SaveSystem.load_game(SLOT), OK)
@@ -198,24 +198,24 @@ func test_vendors_trade_and_refuse_a_hostile_player() -> void:
 	var s := _vendor("scrap_buyer")
 	if s == null:
 		return
-	assert_true(GameCommands.request_talk(player, s), "계산대 앞에서 손이 닿음")
+	assert_true(GameCommands.people.request_talk(player, s), "계산대 앞에서 손이 닿음")
 	var hud = world.get_node("HUD")
 	assert_true(hud.machine_open)
 	var give: Dictionary = s.offers()[0]["give"]
 	for item: String in give:
 		player.inventory.add_item(item, int(give[item]))
-	hud.shop_panel.rows[0].pressed.emit()
+	hud.desk.shop_panel.rows[0].pressed.emit()
 	assert_eq(player.inventory.count_item("scrap_metal"), int(s.offers()[0]["get"]["scrap_metal"]), "팔고 고철을 받음")
-	GameCommands.provoke(s)
+	GameCommands.combat.provoke(player, s)
 	assert_gt(zone.hostile_left, 299.0)
-	assert_false(GameCommands.request_talk(player, s), "적대 상태면 거래 안 함")
+	assert_false(GameCommands.people.request_talk(player, s), "적대 상태면 거래 안 함")
 	await process_frames(30)
 	assert_false(hud.machine_open, "열려 있던 창도 닫힘")
 	zone.hostile_left = 0.05
 	await physics_frames(10)
-	assert_true(GameCommands.request_talk(player, s), "풀리면 다시 거래")
+	assert_true(GameCommands.people.request_talk(player, s), "풀리면 다시 거래")
 	zone.offend()
-	EventBus.player_died.emit()
+	EventBus.person_died.emit(player)
 	assert_eq(zone.hostile_left, 0.0, "쓰러지면 풀림")
 
 

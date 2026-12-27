@@ -46,17 +46,24 @@ func _ready() -> void:
 	_place(sv.global_position + fwd * 3.0, sv.global_position + Vector3.UP * 1.4, -0.1)
 	await _frames(25)
 	await _shot("sv_02_close_wave")
+	# 2-1) 문 옆의 손 펌프
+	for w: Node3D in get_tree().get_nodes_in_group(WaterPump.GROUP):
+		if w.global_position.distance_to(sv.global_position) < 12.0:
+			_place(w.global_position + w.global_basis.z * 2.1 + w.global_basis.x * 0.9, w.global_position + Vector3.UP * 0.7, -0.35)
+			(w as WaterPump).pump()
+			await _frames(14)
+			await _shot("sv_02_pump")
 	# 3) 교환 창
 	await _frames(90)
-	GameCommands.request_talk(player, sv)
+	GameCommands.people.request_talk(player, sv)
 	player.inventory.add_item("scrap_metal", 10)
 	player.inventory.add_item("cloth", 8)
 	player.inventory.add_item("canned_food", 3)
 	await _frames(10)
-	(world.get_node("HUD")).refresh_machine()
+	(world.get_node("HUD")).desk.refresh_machine()
 	await _frames(5)
 	await _shot("sv_03_trade_window")
-	(world.get_node("HUD")).close_machine()
+	(world.get_node("HUD")).desk.close_machine()
 	# 4) 좀비가 다가오면 쏜다(옆에서 본 모습)
 	var sp: ZombieSpawner = world.get_node("ZombieSpawner")
 	var zpos := sv.global_position + fwd * 10.0 + side * 4.0
@@ -77,7 +84,7 @@ func _ready() -> void:
 	var row: Array = []
 	var ids := SurvivorDB.characters()
 	# 마을 도로 위(트인 곳)
-	var town := cm.gen.first_town()
+	var town := cm.gen.atlas.first_town()
 	var ap := cm.gen.roads.point(Vector2i(0, 0), float(town["t0"]) + 20.0)
 	var anchor := Vector3(ap.x, cm.gen.height(ap.x, ap.y), ap.y)
 	cm.load_around_now(anchor, 1)
@@ -101,7 +108,7 @@ func _ready() -> void:
 
 func _first_survivor() -> Survivor:
 	var g := cm.gen
-	var town := g.first_town()
+	var town := g.atlas.first_town()
 	var s: Dictionary = town.get("survivor", {})
 	if s.is_empty():
 		return null

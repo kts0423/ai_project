@@ -1,4 +1,4 @@
-## 사용자 설정(autoload "Settings"): 언어·음량(음악 포함)·마우스/패드 감도·시점 흔들림·시야각·비네트·전체 화면·그림자·시야 거리·풀·FPS 제한·
+## 사용자 설정(autoload "Settings"): 언어·음량(음악 포함)·마우스/패드 감도·시점 흔들림·시야각·비네트·창 모양과 크기·글자 크기·소리 자막·그림자·시야 거리·풀·FPS 제한·
 ## 3D 해상도 배율(FSR)·그래픽 품질 단계·키 배치.
 ## user://settings.cfg에 저장한다. 값을 바꾸면 apply()가 엔진·오디오에 반영하고 changed 신호로 게임 노드에 알린다.
 extends Node
@@ -22,7 +22,10 @@ const DEFAULTS := {
 	"view_bob": true,
 	"fov": 75.0,
 	"vignette": true,
-	"fullscreen": false,
+	"window_mode": "window",
+	"window_size": Vector2i(1280, 720),
+	"ui_scale": 1.0,
+	"captions": false,
 	"vsync": true,
 	"brightness": 1.0,
 	"shadows": true,
@@ -32,6 +35,13 @@ const DEFAULTS := {
 	"max_fps": 0,
 	"render_scale": 1.0,
 	"fsr": true,
+	"person_name": "",
+	"person_look": "",
+	"guests_tear_down": true,
+	"together_foes": 1,
+	"friendly_fire": false,
+	"own_tech": false,
+	"last_address": "",
 }
 ## 3D 해상도 배율 선택지(1.0 = 화면 해상도 그대로). 낮을수록 3D를 작게 그려 키운다(빠름, 흐림).
 const RENDER_SCALES := [1.0, 0.85, 0.75, 0.6]
@@ -54,6 +64,17 @@ const SENSITIVITY_RANGE := Vector2(0.25, 3.0)
 ## 세로 시야각(도)
 const FOV_RANGE := Vector2(70.0, 90.0)
 const BRIGHTNESS_RANGE := Vector2(0.7, 1.5)
+## 창 모양: 창 / 테두리 없이 모니터를 채움(다른 창으로 바로 넘어감) / 화면을 혼자 쓰는 전체 화면
+const WINDOW_MODES := ["window", "borderless", "fullscreen"]
+## 고를 수 있는 창 크기. 모니터에 들어가는 것만 보인다(sizes_for).
+const WINDOW_SIZES := [Vector2i(1024, 768), Vector2i(1280, 720), Vector2i(1280, 800), Vector2i(1366, 768), Vector2i(1600, 900), Vector2i(1680, 1050),
+	Vector2i(1920, 1080), Vector2i(1920, 1200), Vector2i(2560, 1080), Vector2i(2560, 1440), Vector2i(3440, 1440), Vector2i(3840, 2160)]
+const MIN_WINDOW := Vector2i(960, 540)
+## 창 테두리와 제목 줄이 차지하는 자리(어림)
+const WINDOW_FRAME := Vector2i(16, 40)
+## 글자와 화면(HUD·창) 크기
+const UI_SCALES := [0.9, 1.0, 1.15, 1.3]
+const RESIZE_SETTLE_SEC := 0.6
 const FPS_CHOICES := [0, 30, 60, 120, 144]
 ## "auto" = 시스템 언어가 한국어면 한국어, 아니면 영어
 const LANGUAGES := ["auto", "ko", "en"]
@@ -62,7 +83,11 @@ const VOLUME_BUSES := {"master_volume": "Master", "sfx_volume": "SFX", "ambient_
 var values: Dictionary = {}
 ## 사용자가 바꾼 키보드 키: 액션 -> 물리 키 코드(InputSetup.REBINDABLE만)
 var key_overrides: Dictionary = {}
+## 제작 창에서 별표를 단 제작법
+var favorites: PackedStringArray = []
 var path := PATH
+var _window_done: Array = []  # 마지막으로 맞춘 [창 모양, 창 크기]: 사용자가 끌어 바꾼 창을 다른 설정을 만질 때 되돌리지 않게
+var _resize_wait: Timer
 ## 내장 그래픽 첫 실행 자동 품질을 이미 판단했는가(settings.cfg [meta] auto_quality). 한 번만 한다.
 var auto_quality_checked := false
 ## 이번 실행에서 자동으로 "low"를 골랐는가(시작 메뉴 알림용)
@@ -82,9 +107,23 @@ func _ready() -> void:
 		path = "user://settings_test_run.cfg"
 	else:
 		load_file()
-		if OS.has_feature("template") and not OS.get_cmdline_user_args().has("--selfcheck"):
+		if OS.has_feature("template") and not OS.get_cmdline_user_args().has("--selfcheck") and not PerfRun.requested():
 			_auto_quality(RenderingServer.get_video_adapter_type(), RenderingServer.get_video_adapter_name())
 	apply()
+	if DisplayServer.get_name() != "headless":
+		get_window().min_size = MIN_WINDOW
+		_resize_wait = Timer.new()
+		_resize_wait.one_shot = true
+		_resize_wait.wait_time = RESIZE_SETTLE_SEC
+		_resize_wait.timeout.connect(_keep_dragged_size)
+		add_child(_resize_wait)
+		get_window().size_changed.connect(_resize_wait.start)
+
+
+## 기본값으로 되돌리고, 앞으로 바꾸는 값이 사용자의 설정 파일에 쓰이지 않게 한다(성능 측정용).
+func use_scratch_file() -> void:
+	path = "user://settings_perf.cfg"
+	values = DEFAULTS.duplicate()
 
 
 static func _running_tests() -> bool:
@@ -134,14 +173,25 @@ static func is_low_end_gpu(adapter_type: int, adapter_name: String) -> bool:
 	return n.contains("intel") and not n.contains("arc")
 
 
-## 처음 한 번: 저사양 GPU이고 그래픽 값을 아직 안 바꿨으면(예전 기본 = "high") "low"로 시작한다. 결과는 파일에 남겨 다시 하지 않는다.
+## 처음 켤 때 고를 품질. 요즘 내장 그래픽은 "보통"으로 60프레임이 나온다(Iris Xe 실측: 1080p 보통 평균 68~96). 그 밖의 저사양은 "낮음".
+static func start_quality(adapter_type: int, adapter_name: String) -> String:
+	if not is_low_end_gpu(adapter_type, adapter_name):
+		return "high"
+	var n := adapter_name.to_lower()
+	for strong: String in ["iris(r) xe", "iris xe", "arc", "680m", "760m", "780m", "880m", "890m"]:
+		if n.contains(strong):
+			return "medium"
+	return "low"
+
+
+## 처음 한 번: 저사양 GPU이고 그래픽 값을 아직 안 바꿨으면(기본 = "high") 맞는 단계로 시작한다. 결과는 파일에 남겨 다시 하지 않는다.
 func _auto_quality(adapter_type: int, adapter_name: String) -> bool:
 	if auto_quality_checked:
 		return false
 	auto_quality_checked = true
 	auto_quality_applied = quality() == "high" and is_low_end_gpu(adapter_type, adapter_name)
 	if auto_quality_applied:
-		apply_quality("low")
+		apply_quality(start_quality(adapter_type, adapter_name))
 	save_file()
 	return auto_quality_applied
 
@@ -179,11 +229,16 @@ func _sanitize(key: String, v: Variant) -> Variant:
 		TYPE_STRING:
 			if key == "language":
 				return str(v) if LANGUAGES.has(str(v)) else "auto"
+			if key == "window_mode":
+				return str(v) if WINDOW_MODES.has(str(v)) else "window"
 			return str(v)
+		TYPE_VECTOR2I:
+			return (v as Vector2i).max(MIN_WINDOW) if typeof(v) == TYPE_VECTOR2I else DEFAULTS[key]
 		TYPE_FLOAT:
-			if key == "render_scale":
-				var best: float = RENDER_SCALES[0]
-				for c: float in RENDER_SCALES:
+			if key == "render_scale" or key == "ui_scale":
+				var choices: Array = RENDER_SCALES if key == "render_scale" else UI_SCALES
+				var best: float = choices[0]
+				for c: float in choices:
 					if absf(c - float(v)) < absf(best - float(v)):
 						best = c
 				return best
@@ -250,16 +305,88 @@ func apply() -> void:
 		Sfx.set_volume(VOLUME_BUSES[key], float(get_value(key)))
 	Engine.max_fps = int(get_value("max_fps"))
 	_apply_render_scale(get_viewport())
+	get_window().content_scale_factor = float(get_value("ui_scale"))
 	if DisplayServer.get_name() != "headless":
 		var sync := DisplayServer.VSYNC_ENABLED if bool(get_value("vsync")) else DisplayServer.VSYNC_DISABLED
 		if DisplayServer.window_get_vsync_mode() != sync and not OS.get_cmdline_args().has("--disable-vsync"):
 			DisplayServer.window_set_vsync_mode(sync)
-		var want := DisplayServer.WINDOW_MODE_FULLSCREEN if bool(get_value("fullscreen")) else DisplayServer.WINDOW_MODE_WINDOWED
-		if DisplayServer.window_get_mode() != want and not (want == DisplayServer.WINDOW_MODE_WINDOWED and DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_MAXIMIZED):
-			DisplayServer.window_set_mode(want)
+		_apply_window()
 	if lang_changed:
 		language_changed.emit()
 	changed.emit()
+
+
+## 창 모양과 크기. 값이 바뀌었을 때만 손댄다.
+func _apply_window() -> void:
+	var mode := str(get_value("window_mode"))
+	var size: Vector2i = get_value("window_size")
+	if _window_done == [mode, size]:
+		return
+	var from_cmd := _window_done.is_empty() and _sized_by_command()
+	_window_done = [mode, size]
+	var win := get_window()  # DisplayServer로 바로 바꾸면 켜는 중에 이 노드가 프로젝트 기본 크기로 되돌린다
+	if mode != "window":
+		win.mode = Window.MODE_FULLSCREEN if mode == "borderless" else Window.MODE_EXCLUSIVE_FULLSCREEN
+		return
+	win.mode = Window.MODE_WINDOWED
+	var usable := DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen())
+	size = fit_size(size, usable.size)
+	if from_cmd or win.size == size:
+		return
+	win.size = size
+	var at := usable.position + (usable.size - size) / 2
+	win.position = Vector2i(at.x, maxi(at.y, usable.position.y + WINDOW_FRAME.y))
+
+
+## 이 자리(작업 표시줄을 뺀 모니터)에 테두리까지 들어가는 창 크기. 작은 모니터로 옮겨도 창 끝이 화면 밖에 남지 않게 한다.
+static func fit_size(size: Vector2i, usable: Vector2i) -> Vector2i:
+	return size.min(usable - WINDOW_FRAME).max(MIN_WINDOW)
+
+
+## 설정에 보일 창 크기들: 모니터에 들어가는 것과, 끌어서 맞춘 지금 크기.
+static func sizes_for(usable: Vector2i, now: Vector2i) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for s: Vector2i in WINDOW_SIZES:
+		if fit_size(s, usable) == s:
+			out.append(s)
+	if not out.has(now):
+		out.append(now)
+	out.sort()
+	return out
+
+
+func window_sizes() -> Array[Vector2i]:
+	var now: Vector2i = get_value("window_size")
+	if DisplayServer.get_name() == "headless":
+		return sizes_for(Vector2i(1920, 1032), now)
+	return sizes_for(DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen()).size, now)
+
+
+## 창 모서리를 끌어 크기를 바꾸면 그 크기를 기억한다(다음에 켤 때 그대로).
+func _keep_dragged_size() -> void:
+	if str(get_value("window_mode")) != "window" or DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_WINDOWED or _sized_by_command():
+		return
+	var now := DisplayServer.window_get_size()
+	if now == get_value("window_size"):
+		return
+	values["window_size"] = now
+	_window_done = ["window", now]
+	changed.emit()
+	save_file()
+
+
+## 명령줄로 창 크기를 정한 실행(캡처·점검)에서는 그 크기를 지킨다.
+static func _sized_by_command() -> bool:
+	return OS.get_cmdline_args().has("--resolution")
+
+
+func set_favorite(recipe: String, on: bool) -> void:
+	var at := favorites.find(recipe)
+	if on and at < 0:
+		favorites.append(recipe)
+	elif not on and at >= 0:
+		favorites.remove_at(at)
+	save_file()
 
 
 ## 3D 해상도 배율과 확대 방식. FSR 1.0은 Forward+에서만 되므로(Godot 문서) 다른 렌더러나 배율 1.0이면 단순(쌍선형) 확대.
@@ -287,6 +414,8 @@ func save_file() -> Error:
 		cf.set_value("settings", k, values[k])
 	for a: String in key_overrides:
 		cf.set_value("keys", a, key_overrides[a])
+	if not favorites.is_empty():
+		cf.set_value("craft", "favorites", favorites)
 	return cf.save(path)
 
 
@@ -298,6 +427,9 @@ func load_file() -> Error:
 	for k: String in DEFAULTS:
 		if cf.has_section_key("settings", k):
 			values[k] = _sanitize(k, cf.get_value("settings", k))
+	if bool(cf.get_value("settings", "fullscreen", false)) and not cf.has_section_key("settings", "window_mode"):
+		values["window_mode"] = "borderless"  # v0.80까지의 "전체 화면"이 이것이었다
+	favorites = PackedStringArray(cf.get_value("craft", "favorites", []))
 	if cf.has_section("settings") and not cf.has_section_key("settings", "effects"):
 		_upgrade_quality()
 	auto_quality_checked = bool(cf.get_value("meta", "auto_quality", false))

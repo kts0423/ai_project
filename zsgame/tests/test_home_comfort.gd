@@ -100,12 +100,12 @@ func test_player_feels_home_and_hud() -> void:
 	await physics_frames(40)
 	assert_almost(player.stats.comfort, 20.0, 0.1)
 	await process_frames(2)
-	assert_true(hud._comfort_label.visible and hud._comfort_label.text.contains("아늑함 20"), hud._comfort_label.text)
+	assert_true(hud.vitals._comfort_label.visible and hud.vitals._comfort_label.text.contains("아늑함 20"), hud.vitals._comfort_label.text)
 	player.global_position = Vector3(40, 0.05, 12)
 	await physics_frames(40)
 	await process_frames(2)
 	assert_eq(player.stats.comfort, 0.0)
-	assert_true(hud._comfort_label.text.begins_with("푹 쉼"), hud._comfort_label.text)
+	assert_true(hud.vitals._comfort_label.text.begins_with("푹 쉼"), hud.vitals._comfort_label.text)
 
 
 func test_rug_goes_under_furniture() -> void:
@@ -113,18 +113,18 @@ func test_rug_goes_under_furniture() -> void:
 	await physics_frames(2)
 	var from := Vector3(0, 2, 5)
 	var deck := {"collider": bs.pieces[1], "position": Vector3(0, 0.3, 0), "normal": Vector3.UP, "from": from, "dir": Vector3(0, -0.3, -1).normalized()}
-	var ev := bs.evaluate("rug", deck, from, 0.0)
+	var ev := bs.placer.evaluate("rug", deck, from, 0.0)
 	assert_true(ev["ok"], ev["reason"])
 	var bad := {"collider": ground, "position": Vector3(10, 0, 0), "normal": Vector3.UP, "from": from, "dir": Vector3.DOWN}
-	assert_false(bs.evaluate("rug", bad, from, 0.0)["ok"], "땅에는 못 깖")
+	assert_false(bs.placer.evaluate("rug", bad, from, 0.0)["ok"], "땅에는 못 깖")
 	var rug := bs.place("rug", ev["xform"], ev["depth"], "", 0, ev["grounded"])
 	await physics_frames(2)
 	assert_eq(rug.supporters, [1] as Array[int], "바닥이 받침")
 	assert_true(rug.nav_solids().is_empty(), "좀비 길을 막지 않음")
 	assert_false(rug.can_interact())
-	assert_false(bs.evaluate("rug", deck, from, 0.0)["ok"], "겹쳐 깔 수 없음")
+	assert_false(bs.placer.evaluate("rug", deck, from, 0.0)["ok"], "겹쳐 깔 수 없음")
 	var on_rug := {"collider": rug, "position": Vector3(0.3, 0.33, 0.2), "normal": Vector3.UP, "from": from, "dir": Vector3(0, -0.3, -1).normalized()}
-	ev = bs.evaluate("table", on_rug, from, 0.0)
+	ev = bs.placer.evaluate("table", on_rug, from, 0.0)
 	assert_true(ev["ok"], ev["reason"])
 	assert_almost(ev["xform"].origin.y, 0.3, 0.001, "바닥 높이에")
 	var table := bs.place("table", ev["xform"], ev["depth"], "", 0, ev["grounded"])

@@ -32,7 +32,7 @@ static func damage_structures(space: PhysicsDirectSpaceState3D, center: Vector3,
 			pieces.append(piece)
 	for piece in pieces:
 		if is_instance_valid(piece) and piece.is_inside_tree():  # 앞 조각이 무너지면서 함께 사라졌을 수 있다
-			piece.apply_damage(amount * falloff(center.distance_to(piece.global_position + Vector3.UP), radius + PIECE_MARGIN), center)
+			piece.apply_damage(amount * falloff(center.distance_to(piece.closest_point(center) if piece.is_outer() else piece.global_position + Vector3.UP), radius + PIECE_MARGIN), center)
 	return pieces.size()
 
 

@@ -38,7 +38,7 @@ func alive() -> Array[Scientist]:
 
 func tick(delta: float) -> void:
 	wary_left = maxf(0.0, wary_left - delta)
-	_shooters.assign(_shooters.filter(func(s: Scientist) -> bool: return is_instance_valid(s) and s.is_active() and not s.is_dead()))
+	_shooters.assign(_shooters.filter(func(s: Variant) -> bool: return is_instance_valid(s) and s.is_active() and not s.is_dead()))
 	if contact:
 		unseen_for += delta
 		fight_sec += delta
@@ -67,7 +67,7 @@ func report(by: Scientist, pos: Vector3, vel := Vector3.ZERO) -> void:
 	search_left = 0.0
 	search_points.clear()
 	cover.request(by.global_position, 18.0)
-	Sfx.play("radio_alert", by.global_position + Vector3.UP * 1.5)
+	Net.world.sound("radio_alert", by.global_position + Vector3.UP * 1.5)
 	for m in alive():
 		if m != by and m.global_position.distance_to(by.global_position) <= ScientistDB.squad("call_range"):
 			m.hear_call(ScientistDB.squad("call_sec") * _rng.randf_range(0.6, 1.5))
@@ -187,12 +187,8 @@ func begin_search() -> void:
 	var guess := last_seen + Vector3(last_vel.x, 0, last_vel.z).limit_length(4.0) * 1.5
 	search_points = [last_seen]
 	var found: Array = []
-	var c := CoverMap.key_of(last_seen)
-	for dz in range(-10, 11):
-		for dx in range(-10, 11):
-			var cell: Dictionary = cover.cells.get(Vector3i(c.x + dx, c.y, c.z + dz), {})
-			if not cell.is_empty():
-				found.append([(cell["pos"] as Vector3).distance_to(guess) + _rng.randf() * 3.0, cell["pos"]])
+	for p in cover.spots_around(last_seen, 10):
+		found.append([p.distance_to(guess) + _rng.randf() * 3.0, p])
 	found.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	for e: Array in found:
 		var p: Vector3 = e[1]
@@ -216,6 +212,13 @@ func still_searching() -> bool:
 	return alive().any(func(m: Scientist) -> bool: return m.is_searching_somewhere())
 
 
+## 배와 함께 옮긴다(d = 이번 프레임에 배가 움직인 변환).
+func carry(d: Transform3D) -> void:
+	last_seen = d * last_seen
+	for i in search_points.size():
+		search_points[i] = d * search_points[i]
+
+
 ## 다음에 뒤질 곳(가까운 것). 남은 곳이 없으면 null.
 func next_search_point(m: Scientist) -> Variant:
 	if search_points.is_empty():
@@ -237,7 +240,7 @@ func end_search() -> void:
 		if m.state == Scientist.State.SEARCH:
 			if not told:
 				told = true
-				Sfx.play("radio_calm", m.global_position + Vector3.UP * 1.5)
+				Net.world.sound("radio_calm", m.global_position + Vector3.UP * 1.5)
 			m.go_back()
 
 

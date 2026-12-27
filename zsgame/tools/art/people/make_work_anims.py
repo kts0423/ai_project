@@ -331,7 +331,135 @@ def lie():
     return c
 
 
-CLIPS = {"work_idle": idle, "work_walk": walk, "work_run": run, "work_carry": carry, "work_chop": chop, "work_low": low, "work_busy": busy, "work_hammer": hammer, "work_lie": lie}
+# ---------------------------------------------------------------- 함께 지내는 사람: 비질·물주기·장전·앉기·쓰러져 버티기
+
+BROOM = 1.12  # 오른손이 쥔 곳에서 빗자루 끝까지(tools/art/build_crew.gd와 같은 값)
+
+
+def sweep():
+    """두 손으로 빗자루를 쥐고 오른쪽에서 왼쪽으로 쓸고, 살짝 들어 되돌아온다."""
+    n = 61
+    c = held("stand", n)
+    c.hip = c.hip + UP * keys(n, [(0, -0.03), (0.5, -0.05), (1, -0.03)])[:, None]
+    legs(c, "stand", 0.12)
+    lean(c, keys(n, [(0, 15), (0.45, 20), (0.6, 19), (1, 15)]), keys(n, [(0, -16), (0.5, 15), (0.62, 15), (1, -16)]), 2)
+    mid = (shoulder(c, "L") + shoulder(c, "R")) / 2
+    tip = keys(n, [(0, [-0.4, 0.03, 0.78]), (0.25, [-0.05, 0.02, 0.9]), (0.5, [0.38, 0.03, 0.8]), (0.62, [0.36, 0.13, 0.76]), (0.8, [-0.05, 0.15, 0.84]), (0.93, [-0.38, 0.1, 0.78]), (1, [-0.4, 0.03, 0.78])])
+    top = mid + keys(n, [(0, [-0.13, -0.27, 0.3]), (0.5, [-0.03, -0.26, 0.32]), (0.8, [-0.08, -0.2, 0.32]), (1, [-0.13, -0.27, 0.3])])
+    shaft = unit(tip - top)
+    at = tip - shaft * BROOM
+    hand = grip(shaft)
+    reach(c, "R", at - hand[:, :, 1] * 0.085, -LEFT * 0.8 - UP * 0.6, hand)
+    left = frame(np.cross(shaft, np.broadcast_to(LEFT, shaft.shape)) - LEFT * 0.4, -shaft)
+    reach(c, "L", at + shaft * 0.34 - left[:, :, 1] * 0.085, LEFT * 0.8 - UP * 0.5, left)
+    curl(c, "R", 50)
+    return curl(c, "L", 50)
+
+
+def water():
+    """물뿌리개를 앞으로 기울여 좌우로 물을 준다."""
+    n = 73
+    c = held("stand", n)
+    lean(c, keys(n, [(0, 13), (0.5, 17), (1, 13)]), keys(n, [(0, -10), (0.5, 9), (1, -10)]), 0)
+    mid = (shoulder(c, "L") + shoulder(c, "R")) / 2
+    at = mid + keys(n, [(0, [-0.2, -0.36, 0.36]), (0.5, [-0.04, -0.34, 0.42]), (1, [-0.2, -0.36, 0.36])])
+    dip = keys(n, [(0, 24), (0.25, 31), (0.5, 25), (0.75, 32), (1, 24)])
+    aim = keys(n, [(0, -14), (0.5, 16), (1, -14)])
+    spout = np.stack([rot(UP, a) @ rot(LEFT, d) @ FWD for a, d in zip(aim, dip)])
+    down = np.cross(spout, np.broadcast_to(LEFT, spout.shape)) * -1.0  # 손가락이 손잡이를 위에서 감싸 아래로
+    hand = frame(down, -spout)
+    reach(c, "R", at - hand[:, :, 1] * 0.085, -LEFT * 0.7 - FWD * 0.6 - UP * 0.2, hand)
+    reach(c, "L", shoulder(c, "L") + UP * -0.42 + LEFT * 0.16 + FWD * 0.16, LEFT * 0.6 - FWD, None)
+    curl(c, "R", 55)
+    return curl(c, "L", 20)
+
+
+def reload_gun(base, mag, n):
+    """총을 겨눈 자세에서 왼손이 탄창을 빼 허리에 넣고 새것을 꽂은 뒤 제자리로. mag = 탄창 자리(오른손목 기준: 왼쪽, 위, 앞)."""
+    c = held(base, n)
+    lean(c, keys(n, [(0, 0), (0.2, 5), (0.8, 5), (1, 0)]), 0, keys(n, [(0, 0), (0.2, -9), (0.8, -9), (1, 0)]))
+    p = c.positions()
+    right = p[:, I["Hand.R"]]
+    was = p[:, I["Hand.L"]].copy()
+    hand = c.rot[:, I["Hand.L"]].copy()
+    at_mag = right + np.asarray(mag, float)
+    belt = p[:, 0] + LEFT * 0.2 + UP * 0.04 + FWD * 0.1
+    way = keys(n, [(0, 0), (0.12, 1), (0.2, 1), (0.42, 2), (0.52, 2), (0.72, 3), (0.8, 3), (0.95, 4), (1, 4)])
+    drop = keys(n, [(0, 0), (0.15, 0), (0.24, 1), (0.6, 1), (0.72, 0.0), (1, 0)])[:, None] * UP * -0.1
+    spots = np.stack([was, at_mag, belt, at_mag, was])
+    k = np.clip(way.astype(int), 0, 3)
+    f = (way - k)[:, None]
+    i = np.arange(n)
+    reach(c, "L", spots[k, i] * (1 - f) + spots[k + 1, i] * f + drop, LEFT * 0.7 - UP - FWD * 0.3, hand)
+    return curl(c, "L", 45)
+
+
+def reload_rifle():
+    return reload_gun("rifle_idle", [0.03, -0.08, 0.14], 67)
+
+
+def reload_pistol():
+    return reload_gun("pistol_idle", [0.02, -0.13, 0.02], 49)
+
+
+def bend(c, ankle, pole):
+    """두 발목을 ankle[왼·오른]에 두고 무릎을 pole 쪽으로 굽힌다(앉기). 발바닥은 바닥에 붙는다."""
+    foot0 = clip("stand").rot[0][[I["Foot.L"], I["Foot.R"]]]
+    for j, s in enumerate("LR"):
+        ul, ll, ft = (I[f"{b}.{s}"] for b in ("UpperLeg", "LowerLeg", "Foot"))
+        root = c.positions()[:, ul]
+        l1, l2 = (np.linalg.norm(REST[b][:3, 3] - REST[a][:3, 3]) for a, b in ((ul, ll), (ll, ft)))
+        d = np.asarray(ankle[j], float) - root
+        dist = np.clip(np.linalg.norm(d, axis=1), 0.2, (l1 + l2) * 0.995)
+        d = unit(d)
+        cos = np.clip((l1 ** 2 + dist ** 2 - l2 ** 2) / (2 * l1 * dist), -1, 1)
+        want = np.asarray(pole, float) + out(s) * 0.12
+        away = unit(want - d * np.sum(d * want, -1, keepdims=True))
+        knee = root + d * (l1 * cos)[:, None] + away * (l1 * np.sqrt(1 - cos ** 2))[:, None]
+        side = np.broadcast_to(LEFT, root.shape)
+        c.rot[:, ul] = frame(knee - root, side)
+        c.rot[:, ll] = frame(root + d * dist[:, None] - knee, side)
+        c.rot[:, ft] = foot0[j]
+    return c
+
+
+SEAT = 0.44  # 앉은 자리의 높이
+
+
+def sit():
+    """의자·차 좌석에 앉아 손을 무릎에 둔다. 원점은 발이 닿는 바닥, 엉덩이는 원점에서 0.44m 위."""
+    n = 91
+    c = straight(held("stand", n), 1.0)
+    breath = np.sin(np.linspace(0, 2 * np.pi, n))
+    c.hip = np.zeros((n, 3)) + UP * (SEAT + 0.09)
+    bend(c, [np.array([0.12, 0.09, 0.46]), np.array([-0.12, 0.09, 0.44])], UP + FWD * 0.4)
+    lean(c, -4 + 0.6 * breath, 0, -3 + 0.8 * breath)
+    p = c.positions()
+    for s in "LR":
+        knee = p[:, I[f"LowerLeg.{s}"]]
+        reach(c, s, knee + UP * 0.09 - FWD * 0.13, out(s) * 0.7 - UP - FWD * 0.4, frame(FWD - UP * 0.25, UP * -1.0 if s == "R" else UP))
+        curl(c, s, 18)
+    return c
+
+
+def downed():
+    """쓰러졌지만 버티는 중: 바닥에 앉아 왼손으로 배를 누르고 오른손으로 땅을 짚고 숨을 몰아쉰다."""
+    n = 91
+    c = straight(held("stand", n), 1.0)
+    breath = np.sin(np.linspace(0, 6 * np.pi, n))
+    c.hip = np.zeros((n, 3)) + UP * 0.13
+    bend(c, [np.array([0.17, 0.09, 0.52]), np.array([-0.16, 0.09, 0.7])], UP + FWD * 0.1)
+    lean(c, 16 + 2.0 * breath, keys(n, [(0, -8), (0.5, -5), (1, -8)]), keys(n, [(0, -16), (0.5, -8), (1, -16)]))
+    p = c.positions()
+    reach(c, "R", p[:, 0] * [1, 0, 1] - LEFT * 0.36 + UP * 0.1 + FWD * 0.02, -LEFT - FWD * 0.6, frame(-LEFT * 0.7 + FWD * 0.5 - UP * 0.12, UP * -1.0))
+    curl(c, "R", 6)
+    belly = (p[:, I["Abdomen"]] + p[:, I["Chest"]]) / 2
+    reach(c, "L", belly + LEFT * 0.11 + FWD * 0.16, LEFT - UP * 0.4, frame(-LEFT + FWD * 0.15, UP))
+    return curl(c, "L", 22)
+
+
+CLIPS = {"work_idle": idle, "work_walk": walk, "work_run": run, "work_carry": carry, "work_chop": chop, "work_low": low, "work_busy": busy, "work_hammer": hammer, "work_lie": lie,
+         "work_sweep": sweep, "work_water": water, "work_sit": sit, "work_downed": downed, "rifle_reload": reload_rifle, "pistol_reload": reload_pistol}
 
 
 def main():

@@ -153,7 +153,7 @@ func test_out_of_reach_not_focused() -> void:
 func test_server_rejects_far_pickup() -> void:
 	var pk := TestHelpers.make_pickup(arena, "t4", "stone", 3, Vector3(0, 1.6, -10.0))
 	await physics_frames(1)
-	assert_eq(GameCommands.request_pickup(player, pk), 0, "거리 검증")
+	assert_eq(GameCommands.gather.request_pickup(player, pk), 0, "거리 검증")
 	assert_eq(player.inventory.count_item("stone"), 0)
 	assert_eq(pk.quantity, 3)
 
@@ -164,12 +164,12 @@ func test_partial_pickup_when_nearly_full() -> void:
 	player.inventory.add_item("wood", ItemDB.get_max_stack("wood") - 2)
 	var pk := TestHelpers.make_pickup(arena, "t5", "wood", 5, Vector3(0, 1.6, -1.5))
 	await physics_frames(1)
-	assert_eq(GameCommands.request_pickup(player, pk), 2)
+	assert_eq(GameCommands.gather.request_pickup(player, pk), 2)
 	assert_eq(pk.quantity, 3, "남은 3개는 바닥에")
 	assert_true(pk.visible)
 	var notes: Array[String] = []
 	var cb := func(t: String) -> void: notes.append(t)
 	EventBus.notification.connect(cb)
-	assert_eq(GameCommands.request_pickup(player, pk), 0)
+	assert_eq(GameCommands.gather.request_pickup(player, pk), 0)
 	assert_true(notes.has("인벤토리가 가득 찼습니다"))
 	EventBus.notification.disconnect(cb)

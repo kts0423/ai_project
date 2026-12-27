@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://0l1s61vpraqy"
+path="res://.godot/imported/sight_scope.png-7a9d3af08b5a7ee12761a4037deadc82.image"
+
+[deps]
+
+source_file="res://assets/icons/items/sight_scope.png"
+dest_files=["res://.godot/imported/sight_scope.png-7a9d3af08b5a7ee12761a4037deadc82.image"]
+
+[params]
+

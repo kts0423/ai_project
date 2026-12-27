@@ -12,6 +12,31 @@ var spawner: ZombieSpawner
 var made: Array = []
 
 
+func test_every_town_has_a_clean_water_pump() -> void:
+	var g := TerrainGen.new(DataFiles.load_dict("res://data/world.json")["terrain"], DataFiles.load_dict("res://data/buildings.json"), TerrainGen.LATEST_WORLD, 42)
+	var n := 0
+	for t: Dictionary in g.atlas.all_towns():
+		if not t["lots"].any(func(l: Dictionary) -> bool: return l["type"] != "yard"):
+			continue
+		var w: Dictionary = t["pump"]
+		assert_false(w.is_empty(), "%s 펌프" % t["id"])
+		if not (t["survivor"] as Dictionary).is_empty():
+			assert_gt((w["pos"] as Vector2).distance_to(t["survivor"]["pos"]), 1.4, "생존자와 떨어짐")
+		var cs := g.chunk_size
+		var cx := floori(w["pos"].x / cs)
+		var cz := floori(w["pos"].y / cs)
+		assert_eq(TownGen.chunk_extras(g, cx, cz)["pumps"].size() > 0, true, "청크에 세움")
+		n += 1
+	assert_gt(n, 5)
+	var s := SurvivalStats.new()
+	s.thirst = 20.0
+	for i in 50:
+		s.thirst = 20.0
+		s.apply_effects(s.cfg["pump_water"])
+		assert_false(s.last_upset, "배탈 없음")
+	assert_almost(s.thirst, 50.0, 0.01)
+
+
 func before_each() -> void:
 	cfg = DataFiles.load_dict("res://data/world.json")["terrain"]
 	g = TerrainGen.new(cfg, {}, 2)
@@ -116,7 +141,7 @@ func test_models_keep_one_pistol_and_have_actions() -> void:
 
 
 func test_first_town_always_has_survivor_on_front_yard() -> void:
-	var town := g.town(X0, 0)
+	var town := g.atlas.town(X0, 0)
 	assert_false(town.is_empty(), "첫 마을")
 	var s: Dictionary = town.get("survivor", {})
 	assert_false(s.is_empty(), "첫 마을에는 언제나 생존자")
@@ -142,7 +167,7 @@ func test_first_town_always_has_survivor_on_front_yard() -> void:
 	assert_gt(rn.distance(X0, sp.x, sp.y), rn.half_width + rn.shoulder, "도로·길가 밖")
 	var face: Vector2 = s["face"]
 	assert_gt(face.normalized().dot((rn.point(X0, float(lot["t"])) - sp).normalized()), 0.95, "도로 쪽을 봄")
-	var again := TerrainGen.new(cfg, {}, 2).town(X0, 0)
+	var again := TerrainGen.new(cfg, {}, 2).atlas.town(X0, 0)
 	assert_eq(again["survivor"], s, "같은 월드 = 같은 자리")
 
 
@@ -155,11 +180,11 @@ func test_survivor_chance_and_town_layout_unchanged() -> void:
 	for axis in 2:
 		for k in range(-8, 9):
 			for cell in range(-8, 9):
-				var t := g.town(Vector2i(axis, k), cell)
+				var t := g.atlas.town(Vector2i(axis, k), cell)
 				if t.is_empty():
 					continue
 				towns += 1
-				var t_off := g_off.town(Vector2i(axis, k), cell)
+				var t_off := g_off.atlas.town(Vector2i(axis, k), cell)
 				assert_eq(t["lots"], t_off["lots"], "생존자 때문에 필지가 바뀌지 않음 " + str(t["id"]))
 				assert_eq(t["props"], t_off["props"], "소품 그대로 " + str(t["id"]))
 				assert_eq(t["vehicles"], t_off["vehicles"], "차량 그대로 " + str(t["id"]))
@@ -177,21 +202,21 @@ func test_survivor_chance_and_town_layout_unchanged() -> void:
 	var cfg_zero := cfg.duplicate(true)
 	cfg_zero["roads"]["town"]["survivor"]["chance"] = 0.0
 	var g_zero := TerrainGen.new(cfg_zero, {}, 2)
-	assert_false(g_zero.town(X0, 0)["survivor"].is_empty(), "첫 마을은 언제나")
+	assert_false(g_zero.atlas.town(X0, 0)["survivor"].is_empty(), "첫 마을은 언제나")
 	var others := 0
 	for k in range(-3, 4):
 		for cell in range(-3, 4):
-			var t := g_zero.town(Vector2i(1, k), cell)
+			var t := g_zero.atlas.town(Vector2i(1, k), cell)
 			if not t.is_empty() and not t["survivor"].is_empty():
 				others += 1
 	assert_eq(others, 0, "확률 0이면 다른 마을엔 없음")
 
 
 func test_chunk_data_carries_survivor_in_owning_chunk() -> void:
-	var s: Dictionary = g.town(X0, 0)["survivor"]
+	var s: Dictionary = g.atlas.town(X0, 0)["survivor"]
 	var sp: Vector2 = s["pos"]
 	var c := g.chunk_of(Vector3(sp.x, 0, sp.y))
-	var data := g.build_chunk(c.x, c.y)
+	var data := ChunkBuilder.build_chunk(g, c.x, c.y)
 	var list: Array = data["survivors"]
 	assert_eq(list.size(), 1, "생존자가 선 청크")
 	var o := g.chunk_origin(c.x, c.y)
@@ -212,16 +237,16 @@ func test_chunk_data_carries_survivor_in_owning_chunk() -> void:
 		if Geometry2D.is_point_in_polygon(Vector2(p.x, p.z), pts) and float(ob["elevation"]) <= p.y and float(ob["elevation"]) + float(ob["height"]) >= p.y + 1.5:
 			covered = true
 	assert_true(covered, "길찾기 장애물")
-	var next := g.build_chunk(c.x + 1, c.y)
+	var next := ChunkBuilder.build_chunk(g, c.x + 1, c.y)
 	assert_true((next["survivors"] as Array).is_empty(), "옆 청크에는 없음(한 번만 세움)")
-	var old := TerrainGen.new(cfg, {}, 1).build_chunk(c.x, c.y)
+	var old := ChunkBuilder.build_chunk(TerrainGen.new(cfg, {}, 1), c.x, c.y)
 	assert_true((old["survivors"] as Array).is_empty(), "도로 없는 예전 월드(판 1)에는 없음")
 
 
 func test_trade_rules_stock_and_restock() -> void:
 	var s := _survivor("trader", Vector3.ZERO)
 	await process_frames(2)
-	assert_eq(s.offers().size(), 6, "상인 교환 6가지(감자·비옷 포함)")
+	assert_eq(s.offers().size(), 8, "상인 교환 8가지(감자·비옷 포함)")
 	var inv := _inv({"scrap_metal": 9})
 	assert_eq(s.trade(inv, 0), "재료 부족", "산딸기 없음")
 	assert_eq(inv.count_item("scrap_metal"), 9, "실패하면 그대로")
@@ -299,20 +324,20 @@ func test_talk_and_trade_commands_need_reach() -> void:
 	var notes: Array = []
 	var on_note := func(t: String) -> void: notes.append(t)
 	EventBus.notification.connect(on_note)
-	assert_true(GameCommands.request_talk(player, s), "손이 닿으면 말 걸기")
+	assert_true(GameCommands.people.request_talk(player, s), "손이 닿으면 말 걸기")
 	assert_eq(opened, [s])
 	assert_true(bool(s.state["met"]), "만남 기록")
 	assert_true(notes.size() == 1 and str(notes[0]).contains(s.display_name()), "처음 만나면 알림")
-	assert_true(GameCommands.request_talk(player, s))
+	assert_true(GameCommands.people.request_talk(player, s))
 	assert_eq(notes.size(), 1, "두 번째부터는 알림 없음")
-	assert_false(GameCommands.request_trade(player, s, 0), "고철 없음")
+	assert_false(GameCommands.people.request_trade(player, s, 0), "고철 없음")
 	player.inventory.add_item("scrap_metal", 6)
-	assert_true(GameCommands.request_trade(player, s, 0), "고철 6 → 철판 2")
+	assert_true(GameCommands.people.request_trade(player, s, 0), "고철 6 → 철판 2")
 	assert_eq(player.inventory.count_item("metal_plate"), 2)
 	s.global_position = Vector3(0, 0, -9.0)
-	assert_false(GameCommands.request_talk(player, s), "멀면 안 됨")
+	assert_false(GameCommands.people.request_talk(player, s), "멀면 안 됨")
 	player.inventory.add_item("scrap_metal", 6)
-	assert_false(GameCommands.request_trade(player, s, 0), "멀면 교환 안 됨")
+	assert_false(GameCommands.people.request_trade(player, s, 0), "멀면 교환 안 됨")
 	EventBus.survivor_opened.disconnect(on_open)
 	EventBus.notification.disconnect(on_note)
 	assert_true(s.get_interaction_prompt().contains(s.display_name()))
@@ -409,7 +434,7 @@ func test_open_world_survivor_state_survives_reload_and_save() -> void:
 	var cm: ChunkManager = world.get_node("ChunkManager")
 	var wp: Player = world.get_node("Player")
 	wp.use_device_input = false
-	var info: Dictionary = cm.gen.first_town()["survivor"]
+	var info: Dictionary = cm.gen.atlas.first_town()["survivor"]
 	var sp: Vector2 = info["pos"]
 	var at := Vector3(sp.x, cm.gen.height(sp.x, sp.y), sp.y)
 	cm.load_around_now(at, 1)
@@ -424,13 +449,13 @@ func test_open_world_survivor_state_survives_reload_and_save() -> void:
 	var need: Dictionary = s.offers()[0]["give"]
 	for item: String in need:
 		wp.inventory.add_item(item, int(need[item]))
-	assert_true(GameCommands.request_talk(wp, s))
+	assert_true(GameCommands.people.request_talk(wp, s))
 	var hud = world.get_node("HUD")
 	assert_true(hud.machine_open, "교환 창 열림")
-	assert_eq(hud.shop_panel.rows.size(), s.offers().size(), "교환 줄 수")
+	assert_eq(hud.desk.shop_panel.rows.size(), s.offers().size(), "교환 줄 수")
 	var greys := 0
 	for i in s.offers().size():
-		var can: bool = hud.shop_panel.row_ok(i)
+		var can: bool = hud.desk.shop_panel.row_ok(i)
 		assert_eq(can, s.trade_block(wp.inventory, i) == "", "할 수 없는 교환은 흐리게 %d" % i)
 		if not can:
 			greys += 1
@@ -444,7 +469,7 @@ func test_open_world_survivor_state_survives_reload_and_save() -> void:
 	if idx < 0:
 		return
 	var before := s.stock_left(idx)
-	hud.shop_panel.rows[idx].pressed.emit()
+	hud.desk.shop_panel.rows[idx].pressed.emit()
 	assert_eq(s.stock_left(idx), before - 1, "창에서 고른 교환이 됨")
 	wp.global_position = at + Vector3(10, 0.5, 0)
 	await process_frames(30)

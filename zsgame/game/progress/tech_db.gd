@@ -37,6 +37,7 @@ func load_from_dict(d: Dictionary) -> bool:
 			"requires": PackedStringArray(raw.get("requires", [])),
 			"start": bool(raw.get("start", false)),
 			"bench": maxi(1, int(raw.get("bench", 1))),
+			"at": Vector2i(int(raw["at"][0]), int(raw["at"][1])) if raw.get("at") is Array and raw["at"].size() == 2 else Vector2i(-1, -1),
 			"unlocks": {},
 		}
 		var u: Dictionary = raw.get("unlocks", {}) if raw.get("unlocks") is Dictionary else {}
@@ -96,13 +97,24 @@ func validate() -> PackedStringArray:
 	for id in order:
 		if techs[id]["bench"] > MachineDB.top_bench():
 			out.append("%s: 없는 작업대 단계 %d" % [id, techs[id]["bench"]])
+	var cells := {}
+	for id in order:
+		if techs[id]["start"]:
+			continue
+		var at: Vector2i = techs[id]["at"]
+		if at.x < 0 or cells.has(at):
+			out.append("%s: 기술 나무의 자리가 없거나 겹침 %s" % [id, at])
+		cells[at] = id
+		for r: String in techs[id]["requires"]:
+			if techs.has(r) and not techs[r]["start"] and techs[r]["at"].x >= at.x:
+				out.append("%s: 선행 기술 %s가 왼쪽에 있지 않음" % [id, r])
 	for id in order:
 		var u: Dictionary = techs[id]["unlocks"]
 		for r: String in u["recipes"]:
 			if CraftingDB.get_recipe(r).is_empty():
 				out.append("%s: 없는 제작법 %s" % [id, r])
 		for p: String in u["pieces"]:
-			if not StructureDB.menu.has(p):
+			if not StructureDB.menu.has(p) and not StructureDB.outer_menu.has(p):
 				out.append("%s: 건축 메뉴에 없는 부품 %s" % [id, p])
 		for m: String in u["machines"]:
 			if not StructureDB.machine_menu.has(m):
@@ -116,7 +128,7 @@ func validate() -> PackedStringArray:
 	for r: String in CraftingDB._all_order:
 		if unlocked_by("recipes", r).is_empty() and not BlueprintDB.has(r):
 			out.append("어느 기술에도 없는 제작법 %s" % r)
-	for p: String in StructureDB.menu:
+	for p: String in StructureDB.menu + StructureDB.outer_menu:
 		if unlocked_by("pieces", p).is_empty():
 			out.append("어느 기술에도 없는 부품 %s" % p)
 	for m: String in StructureDB.machine_menu:

@@ -78,8 +78,8 @@ static func validate() -> PackedStringArray:
 			out.append("%s: meters는 0보다 커야 함" % key)
 	for key: String in ["color", "shape"]:
 		var path := str(cfg.get("ground_layers", {}).get(key, ""))
-		if not (ResourceLoader.exists(path) and load(path) is TextureLayered and (load(path) as TextureLayered).get_layers() == 6):
-			out.append("ground_layers.%s: 여섯 장짜리 그림이 아님 %s" % [key, path])
+		if not (ResourceLoader.exists(path) and load(path) is TextureLayered and (load(path) as TextureLayered).get_layers() == 7):
+			out.append("ground_layers.%s: 일곱 장짜리 그림이 아님 %s" % [key, path])
 	return out
 
 
@@ -139,6 +139,14 @@ static func _add_relief(m: StandardMaterial3D, file: String) -> void:
 	_relief_mats.append(m)
 
 
+## 따로 만든 재질(모델 파일의 재질과 그 복사본)도 요철 설정을 따르게 한다. 여러 번 불러도 한 번만 넣는다.
+static func follow_relief(m: StandardMaterial3D) -> void:
+	if m == null or m.normal_texture == null or _relief_mats.has(m):
+		return
+	m.normal_enabled = _relief_on
+	_relief_mats.append(m)
+
+
 ## 설정 "effects"가 0이면 벽·기계의 요철을 끈다(그림을 덜 읽어 빠름).
 static func set_relief(on: bool) -> void:
 	if on == _relief_on:
@@ -164,6 +172,18 @@ static func coated(kind: String, color: Color, metallic := 0.0, roughness := 0.8
 		m.uv1_triplanar_sharpness = 4.0
 		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		_add_relief(m, coat[0])
+		_coated[key] = m
+	return _coated[key]
+
+
+## coated와 같지만 색을 정점 색에서 읽는다: 색이 다른 조각을 메시 하나로 합쳐 그릴 때.
+static func coated_by_vertex(kind: String, metallic := 0.0, roughness := 0.8) -> StandardMaterial3D:
+	var key := "%s|vertex|%.2f|%.2f" % [kind, metallic, roughness]
+	if not _coated.has(key):
+		var m: StandardMaterial3D = coated(kind, Color.WHITE, metallic, roughness).duplicate()
+		m.vertex_color_use_as_albedo = true
+		m.vertex_color_is_srgb = true
+		follow_relief(m)
 		_coated[key] = m
 	return _coated[key]
 

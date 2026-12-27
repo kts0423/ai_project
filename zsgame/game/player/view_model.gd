@@ -48,6 +48,7 @@ const RELOAD_LEFT := [[0.0, "grip"], [0.16, "mag"], [0.28, "mag"], [0.46, "pouch
 
 @onready var weapon: MeshInstance3D = $WeaponView
 
+var unseen := false  # 다른 화면의 사람의 손: 아무도 보지 않으므로 만들지 않는다
 var item_id := ""
 var bob := Vector3.ZERO
 var arms: Dictionary = {}  # "right"/"left" -> MeshInstance3D
@@ -66,6 +67,8 @@ var _kick_amount := 0.0
 var _reload := -1.0  # 진행도 0~1, 음수 = 재장전 아님
 var _look: Dictionary = {}  # 입은 장갑·옷의 색(WornGear.look)
 var bow: BowView  # 활을 들었을 때만
+var crossbow: CrossbowView  # 석궁을 들었을 때만
+var fitted: Array = []  # 든 총에 단 부착물(다음 show_item부터 보임)
 var _aim := Transform3D.IDENTITY  # 활·총을 겨눈 자세
 var _pull := 0.0
 var _aim_amount := 0.0  # 총을 눈앞으로 올린 정도 0~1
@@ -77,6 +80,8 @@ var _thrown := false  # 던진 직후: 손이 비었다가 다음 것을 꺼낸�
 
 
 func _ready() -> void:
+	set_process(not unseen)
+	visible = not unseen
 	_box_mesh = weapon.mesh
 	weapon.layers = NEAR_LAYER
 	for side: String in ["right", "left"]:
@@ -114,7 +119,7 @@ func is_idle() -> bool:
 
 ## 입은 장갑과 소매를 손에 보인다. 빈 Dictionary = 맨팔에 걷은 소매.
 func set_look(look: Dictionary) -> void:
-	if look == _look:
+	if unseen or look == _look:
 		return
 	_look = look
 	_dress_arms()
@@ -129,6 +134,8 @@ func _dress_arms() -> void:
 ## 든 물건 바꾸기. 빈 문자열 = 맨손. draw = 아래에서 꺼내 드는 동작.
 func show_item(id: String, draw := true) -> void:
 	item_id = id
+	if unseen:
+		return
 	_swing = -1.0
 	_kick = 0.0
 	_reload = -1.0
@@ -136,9 +143,10 @@ func show_item(id: String, draw := true) -> void:
 	_nock = -1.0
 	_pull = 0.0
 	bow = null
+	crossbow = null
 	_draw_left = DRAW_TIME if draw else 0.0
 	_rest = ModelLibrary.held_view(id)
-	_aim = ModelLibrary.held_aim(id)
+	_aim = ModelLibrary.fitted_aim(id, fitted)
 	_aim_amount = 0.0
 	_hands = ModelLibrary.held_hands(id)
 	_mag_hand = ModelLibrary.held_magazine_hand(id)
@@ -162,6 +170,14 @@ func _build_weapon() -> void:
 		bow.name = "HeldBow"
 		weapon.add_child(bow)
 		return
+	if bool(ModelLibrary.cfg["held"].get(item_id, {}).get("crossbow", false)):
+		weapon.mesh = null
+		weapon.material_override = null
+		crossbow = CrossbowView.new()
+		crossbow.name = "HeldCrossbow"
+		weapon.add_child(crossbow)
+		_add_parts(ModelLibrary.fitted_parts(item_id, fitted))
+		return
 	var parts := ModelLibrary.held_parts(item_id)
 	if parts.is_empty():
 		# 모델이 없는 물건은 색칠한 막대로 표시
@@ -172,6 +188,10 @@ func _build_weapon() -> void:
 		return
 	weapon.mesh = null
 	weapon.material_override = null
+	_add_parts(parts + ModelLibrary.fitted_parts(item_id, fitted))
+
+
+func _add_parts(parts: Array) -> void:
 	for i in parts.size():
 		var mi := MeshInstance3D.new()
 		mi.name = "Held%d" % i
@@ -254,6 +274,11 @@ func set_reload(progress: float) -> void:
 		return
 	_reload = progress
 	apply_pose()
+
+
+## 석궁에 장전된 볼트와 넣고 있는 볼트.
+func set_bolt(loaded: String, next: String) -> void:
+	crossbow.follow(loaded, _reload, next)
 
 
 ## 총을 눈앞으로 올린 정도(0~1).

@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://cws330wd0s5s6"
+path="res://.godot/imported/pack_hiker.png-1e8719aa2eb491f53e58b2beceeb86d9.image"
+
+[deps]
+
+source_file="res://assets/icons/items/pack_hiker.png"
+dest_files=["res://.godot/imported/pack_hiker.png-1e8719aa2eb491f53e58b2beceeb86d9.image"]
+
+[params]
+

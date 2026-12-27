@@ -190,8 +190,8 @@ static func wall_height(type: String) -> float:
 	return float(WALL_HEIGHTS.get(type, H))
 
 
-## 부품의 충돌 덩어리들. depth = 토대 깊이, sides = 지붕 옆 막이(1 = 왼쪽, 2 = 오른쪽).
-static func solids(type: String, depth := 1.0, sides := 0) -> Array:
+## 부품의 충돌 덩어리들. depth = 토대 깊이, sides = 지붕 옆 막이(1 = 왼쪽, 2 = 오른쪽)나 철조망이 얹힌 담(OuterShapes.WIRE_FIT). tier는 외곽 부품만 본다.
+static func solids(type: String, depth := 1.0, sides := 0, tier := "wood") -> Array:
 	match type:
 		"foundation", "foundation_tri":
 			return [prism(deck_outline(is_tri(type)), -depth, 0.0, flat())]
@@ -280,7 +280,7 @@ static func solids(type: String, depth := 1.0, sides := 0) -> Array:
 			return [box(Vector3(2.4, 0.9, 0.5), Vector3(0, 0.45, 0))]
 		"ladder_hatch":
 			return _hatch()
-	return []
+	return OuterShapes.solids(type, tier, depth, sides)
 
 
 ## 바닥 틀에 끼우는 사다리 해치: 뚜껑, 구멍 둘레 판 넷, 아래층까지 내려가는 사다리. 원점 = 윗면 가운데, 사다리는 -Z 쪽.
@@ -302,7 +302,9 @@ static func _hatch() -> Array:
 
 
 ## 덩어리마다 경첩 {pivot: 도는 축이 지나는 점, axis: 축, turn: 열릴 때 도는 각도(라디안, 0 = 안 움직임)}. solids와 같은 순서.
-static func hinges(type: String) -> Array:
+static func hinges(type: String, tier := "wood", swing := 1) -> Array:
+	if type == "outer_gate":
+		return OuterShapes.hinges(tier, swing)
 	if type == "ladder_hatch":
 		var out: Array = [{"pivot": Vector3(0, -0.02, HATCH_HOLE * 0.5), "axis": Vector3.RIGHT, "turn": deg_to_rad(100.0)}]
 		for i in 5:
@@ -430,6 +432,9 @@ static func sockets(parent: String, pc: String, child: String, cc: String) -> Ar
 				out.append(_sock(Transform3D(Basis(Vector3.UP, PI), Vector3(DOOR_W * 0.5, 0, 0))))
 			elif child == "double_door" and parent == "wall_frame" or child == "garage_door" and parent == "garage_frame":
 				out.append(_sock(Transform3D(), true))
+		"outer":
+			if cc == "wire":
+				out.append(_sock(Transform3D(Basis(), Vector3(0, OuterShapes.WIRE_AT, 0)), true))
 		"roof":
 			if child == "roof" and parent == "roof":
 				out.append(_sock(Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, -G))))  # 맞배: 높은 변끼리 맞댐
@@ -458,7 +463,7 @@ static func yaw_period(type: String, cls: String) -> float:
 	match cls:
 		"foundation", "floor":
 			return TAU / 3.0 if is_tri(type) else PI * 0.5
-		"wall":
+		"wall", "wire":
 			return PI
 	return TAU
 
@@ -523,4 +528,4 @@ static func query_solids(type: String, cls: String) -> Array:
 			return [box(Vector3(2.3, 0.6, 0.45), Vector3(0, 0.6, 0))]
 		"ladder_hatch":
 			return [box(Vector3(2.0, 0.08, 2.0), Vector3(0, -0.1, 0)), box(Vector3(0.6, H - 0.7, 0.2), Vector3(0, -H * 0.5, -HATCH_HOLE * 0.5 + 0.1))]
-	return []
+	return OuterShapes.query_solids(type)

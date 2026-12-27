@@ -22,11 +22,20 @@ var type_id := ""
 var cfg: Dictionary = {}
 var health := 1.0
 var max_health := 1.0
+const STAY_WITH := 0.8  # 다른 사람이 보던 사람보다 이 배율보다 가까워야 그쪽으로 바꾼다
 var corpse_left := 0.0
 ## 감전: 남은 시간 동안 그 자리에 굳는다
 var stun_left := 0.0
-var lodged: Dictionary = {}  # 몸에 박힌 화살 id -> 수
+## 마지막으로 때린 쪽과 그때의 물리 프레임(함께 싸우는 동료가 표적을 고를 때 본다)
+var struck_by: Node3D = null
+var struck_at := 0
+var lodged: Dictionary = {}  # 몸에 박힌 화살·창 id -> 수
+var _lodged_wear: Dictionary = {}  # 박힌 창 id -> [남은 내구도, …]
 var ragdoll: Ragdoll = null
+## 함께 하기: 통신에서 부르는 번호(0 = 아직 없음, NetFoes가 정한다)
+var net_id := 0
+## 손님의 월드에서 방장이 알려 준 대로만 움직이는 몸이면 그것을 맡은 쪽. 스스로 생각하거나 다치지 않는다.
+var puppet: FoePuppet = null
 ## 길 따라가기. 길 계산은 작업 스레드에서 한다(PathJobs).
 var nav := PathFollower.new(self)
 var visual: Node3D
@@ -35,6 +44,7 @@ var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 
 var _anim: AnimationPlayer = null
 var _skel: Skeleton3D = null
 var _head_bone := -1
+var _player: Player  # 지금 신경 쓰는 사람(mind_people)
 var _arrow_nodes: Array[Node3D] = []
 var _stall_time := 0.0
 ## 마지막으로 맞은 곳과 충격(N·s). 쓰러질 때 몸이 그쪽으로 넘어간다.
@@ -104,6 +114,22 @@ func _die() -> void:
 	pass
 
 
+## 손님의 화면에서: 방장이 알려 준 모습(FoePose.look·lean)으로 보인다. pace = 지금 걷는 빠르기.
+func show_as(_look: int, _lean: int, _pace: float, _delta: float) -> void:
+	pass
+
+
+## 손님의 화면에서: 공격·움찔함 같은 동작을 한 번 보인다(FoePose.ATTACK…).
+func show_act(_kind: int) -> void:
+	pass
+
+
+## 손님의 화면에서: 쓰러진다. laid = 들어왔을 때 이미 쓰러져 있던 것.
+func fall_as_told(_laid: bool) -> void:
+	health = 0.0
+	_die()
+
+
 ## 뼈대 모델이 없을 때 머리 아래쪽 높이(월드).
 func _fallback_head_y() -> float:
 	return global_position.y + 1.45
@@ -113,8 +139,40 @@ func _model_height() -> float:
 	return 1.8
 
 
-func _get_player() -> Node3D:
-	return get_tree().get_first_node_in_group("player") as Node3D
+## 지금 신경 쓰는 사람. 혼자 하는 게임에서는 늘 그 사람이다.
+func _get_player() -> Player:
+	if not is_instance_valid(_player) or not _player.is_inside_tree():
+		_player = Players.nearest(global_position)
+	return _player
+
+
+## 생각할 때마다 누구를 신경 쓸지 다시 정한다: 알아챈 사람 가운데 가장 가까운 사람, 없으면 그냥 가장 가까운 사람.
+## 두 사람 사이에서 자꾸 갈팡질팡하지 않게, 보던 사람보다 뚜렷이 가까울 때만 바꾼다.
+func mind_people() -> void:
+	var list := Players.living()
+	if list.size() < 2:
+		if not list.is_empty():
+			_player = list[0]
+		return
+	var here := global_position
+	list.sort_custom(func(a: Player, b: Player) -> bool: return a.global_position.distance_squared_to(here) < b.global_position.distance_squared_to(here))
+	var pick: Player = null
+	for p in list:
+		if _notices_person(p):
+			pick = p
+			break
+	var noticed := pick != null
+	if not noticed:
+		pick = list[0]
+	var now := _get_player()
+	if now != pick and not now.stats.dead and (not noticed or _notices_person(now)) and pick.global_position.distance_to(here) > now.global_position.distance_to(here) * STAY_WITH:
+		return
+	_player = pick
+
+
+## 이 사람을 알아챘는가(물려받는 쪽이 정한다).
+func _notices_person(_p: Player) -> bool:
+	return false
 
 
 # ---------------------------------------------------------------- 피해
@@ -142,6 +200,15 @@ func take_damage(amount: float, source: Node3D = null, pierce := 0.0) -> float:
 		var push := global_position - source.global_position
 		push.y = 0.0
 		note_hit(global_position + Vector3.UP * 1.1, push.normalized() * amount * HIT_PUSH)
+	if puppet != null:  # 맞은 티만 낸다. 얼마나 다쳤는지는 방장이 정한다
+		_absorb(amount, source, pierce)
+		puppet.struck()
+		_on_struck(amount, source)
+		_hit_impulse = Vector3.ZERO
+		return 0.0
+	if source != null:
+		struck_by = source
+		struck_at = Engine.get_physics_frames()
 	amount = _absorb(amount, source, pierce)
 	health -= amount
 	_on_struck(amount, source)
@@ -157,8 +224,8 @@ func take_damage(amount: float, source: Node3D = null, pierce := 0.0) -> float:
 func hit_fx(pos: Vector3, normal: Vector3, sound := true) -> void:
 	var hard := _blocked_last_hit()
 	if sound:
-		Sfx.play("hit_metal" if hard else "hit_flesh", pos)
-	Fx.burst("chips_metal" if hard else "blood", pos, normal)
+		Net.world.sound("hit_metal" if hard else "hit_flesh", pos, 0.0, Net.asking)
+	Net.world.burst("chips_metal" if hard else "blood", pos, normal, Net.asking)
 
 
 ## 총알이 머리에 맞았는지: 맞은 높이가 목(머리 뼈 시작점) 위면 머리. 뼈대 모델이 없으면 기본 모양의 머리 구 아래쪽 기준.
@@ -175,8 +242,16 @@ func head_bottom_y() -> float:
 # ---------------------------------------------------------------- 박힌 화살
 
 ## 화살이 박힌다: 가까운 뼈에 붙어 함께 움직이고, 쓰러질 때 떨어져 다시 주울 수 있다.
-func lodge_arrow(id: String, tip: Transform3D) -> void:
+func lodge_arrow(id: String, tip: Transform3D, dur := -1) -> void:
 	lodged[id] = int(lodged.get(id, 0)) + 1
+	if dur > 0:
+		_lodged_wear[id] = _lodged_wear.get(id, []) + [dur]
+	Net.foes.lodged(self, id, tip)
+	show_lodged(id, tip)
+
+
+## 박힌 화살의 모습.
+func show_lodged(id: String, tip: Transform3D) -> void:
 	if _arrow_nodes.size() >= MAX_ARROWS_SEEN:
 		return
 	var holder: Node3D = visual
@@ -196,12 +271,7 @@ func lodge_arrow(id: String, tip: Transform3D) -> void:
 		holder = bone
 		_arrow_nodes.append(bone)
 	var look := Node3D.new()
-	for part: Dictionary in ModelLibrary.held_parts(id):
-		var mi := MeshInstance3D.new()
-		mi.mesh = part["mesh"]
-		mi.material_override = part["material"]
-		mi.transform = (part["xform"] as Transform3D).translated(Vector3(0, 0, Arrow.LENGTH))
-		look.add_child(mi)
+	Arrow.add_look(look, id)
 	holder.add_child(look)
 	look.global_transform = tip.orthonormalized()
 	if holder == visual:
@@ -210,6 +280,7 @@ func lodge_arrow(id: String, tip: Transform3D) -> void:
 
 func _clear_arrows() -> void:
 	lodged.clear()
+	_lodged_wear.clear()
 	for n in _arrow_nodes:
 		if is_instance_valid(n):
 			n.queue_free()
@@ -221,16 +292,39 @@ func _drop_arrows() -> void:
 	var root := get_tree().get_first_node_in_group("dynamic_pickups_root")
 	if root != null:
 		for id: String in lodged:
-			root.toss(id, lodged[id], global_position + Vector3.UP * 0.9, Vector3(randf_range(-1, 1), 1.5, randf_range(-1, 1)))
+			var worn: Array = _lodged_wear.get(id, [])
+			var single := ItemDB.has_durability(id)  # 닳는 무기는 하나씩 따로
+			for i in (int(lodged[id]) if single else 1):
+				root.toss(id, 1 if single else lodged[id], global_position + Vector3.UP * 0.9, Vector3(randf_range(-1, 1), 1.5, randf_range(-1, 1)), int(worn[i]) if i < worn.size() else -1)
 	_clear_arrows()
+
+
+## 박힌 모습은 되살리지 않고 수와 내구도만 저장한다.
+func _save_arrows(d: Dictionary) -> void:
+	if not lodged.is_empty():
+		d["arrows"] = lodged.duplicate()
+	if not _lodged_wear.is_empty():
+		d["arrow_wear"] = _lodged_wear.duplicate(true)
+
+
+func _load_arrows(d: Dictionary) -> void:
+	var arrows: Variant = d.get("arrows")
+	if not arrows is Dictionary:
+		return
+	var wear: Variant = d.get("arrow_wear")
+	for id: String in arrows:
+		if Arrow.spec_of(id).is_empty():
+			continue
+		lodged[id] = maxi(0, int(arrows[id]))
+		if wear is Dictionary and wear.get(id) is Array:
+			_lodged_wear[id] = (wear[id] as Array).map(func(v: Variant) -> int: return int(v))
 
 
 # ---------------------------------------------------------------- 쓰러지는 몸
 
 ## 가까이서 죽으면 물리 몸으로 쓰러진다(멀거나 자리가 없으면 애니메이션).
 func _start_ragdoll() -> bool:
-	var p := _get_player()
-	if _anim == null or p == null or not visible or p.global_position.distance_to(global_position) > Ragdoll.RANGE:
+	if _anim == null or not visible or Players.distance(global_position) > Ragdoll.RANGE:
 		return false
 	_anim.pause()
 	visual.position = Vector3.ZERO
@@ -246,6 +340,13 @@ func _drop_ragdoll() -> void:
 
 
 # ---------------------------------------------------------------- 움직임
+
+## 움직이는 배 위에 서 있는 동안 배와 함께 옮긴다(d = 이번 프레임에 배가 움직인 변환).
+func carry(d: Transform3D) -> void:
+	global_transform = d * global_transform
+	velocity = d.basis * velocity
+	nav.carry(d)
+
 
 func face(point: Vector3) -> void:
 	var d := point - global_position
@@ -283,10 +384,11 @@ func _update_stall(speed: float, delta: float) -> void:
 		_stall_time = 0.0
 
 
-## 억지로 오를 만한 것에 닿아 있는지.
+## 억지로 오를 만한 것(건축물, 마을·시설의 건물과 소품)에 닿아 있는지.
 func _touching_step() -> bool:
 	for i in get_slide_collision_count():
-		if get_slide_collision(i).get_collider() is StructurePiece:
+		var c := get_slide_collision(i).get_collider()
+		if c is StructurePiece or (c is StaticBody3D and c.is_in_group("no_build")):
 			return true
 	return false
 

@@ -48,22 +48,22 @@ func owned() -> bool:
 ## 켜고 끈다. 손전등이 없으면 알려 주고 false.
 func toggle() -> bool:
 	if not on and not owned():
-		EventBus.notification.emit(L.t("손전등이 없습니다. '무기 제작'을 연구하면 만들 수 있습니다"))
+		player.tell(L.t("손전등이 없습니다. '무기 제작'을 연구하면 만들 수 있습니다"))
 		return false
 	switch(not on)
-	Sfx.play_ui("ui_click", -4.0)
+	player.hear("ui_click", -4.0)
 	return true
 
 
 func switch(lit: bool) -> void:
 	on = lit
-	visible = lit
+	visible = lit and player.is_local  # 다른 사람의 빛은 그 사람의 모습(PersonView)이 비춘다
 	_aim = Basis.from_euler(player.camera.global_rotation) if lit and player.is_inside_tree() else _aim
 
 
 ## 좀비가 알아채는 거리에 곱할 값: 어두운 곳에서 켠 빛만 눈에 띈다.
 func exposure() -> float:
-	return SEEN_FROM if on and (WorldTime.is_night() or player.is_underground()) else 1.0
+	return SEEN_FROM if on and (WorldTime.is_night() or player.senses.is_underground()) else 1.0
 
 
 func _process(delta: float) -> void:

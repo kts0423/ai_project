@@ -1,5 +1,5 @@
 ## 진짜 섬에 차고·선착장·전진 기지를 놓아 보고 차와 배로 드나드는 확인용 캡처(개발용, 게임에 포함 안 됨).
-## 모든 부품을 게임과 같은 배치 판정(BuildingSystem.evaluate)으로 놓는다.
+## 모든 부품을 게임과 같은 배치 판정(PiecePlacer.evaluate)으로 놓는다.
 ## 실행: godot --path . res://tools/capture_garage.tscn -- --out=/경로 [--only=garage,dock,outpost] [--seed=N] [--lang=en]
 extends Node
 
@@ -105,7 +105,7 @@ func _shot(file: String, from := Vector3.INF, to := Vector3.ZERO) -> void:
 
 func _put(type: String, aim: Dictionary, viewer: Vector3, yaw: float, tier := "") -> StructurePiece:
 	await _frames(2)
-	var ev := bs.evaluate(type, aim, viewer, yaw)
+	var ev := bs.placer.evaluate(type, aim, viewer, yaw)
 	if not ev["ok"]:
 		fails += 1
 		print("[못 놓음] %s@%s: %s %s" % [type, ev["xform"], ev["reason"], _blockers(type, ev["xform"])])
@@ -151,7 +151,7 @@ func _flat(size: float) -> Vector3:
 				var h := g.height(p.x + (i % 5 - 2) * size * 0.5, p.y + (i / 5 - 2) * size * 0.5)
 				lo = minf(lo, h)
 				hi = maxf(hi, h)
-			if hi - lo < best_s and not g.water_depth(p.x, p.y) > 0.0 and g.facility_at(p.x, p.y, 30.0).is_empty() and not g.in_town(p.x, p.y):
+			if hi - lo < best_s and not g.water_depth(p.x, p.y) > 0.0 and g.atlas.facility_at(p.x, p.y, 30.0).is_empty() and not g.atlas.in_town(p.x, p.y):
 				best_s = hi - lo
 				best = Vector3(p.x, g.height(p.x, p.y), p.y)
 	print("[자리] %s 높이차 %.2fm" % [best.round(), best_s])
@@ -186,7 +186,7 @@ func _garage() -> void:
 	var front := o + Vector3(0, 0, 1.5)
 	for x in 2:
 		await _frames(1)
-		var ev := bs.evaluate("ramp", _on(deck[Vector2i(x, 0)], Vector3(0, 0, 1.45)), eye, 0.0)
+		var ev := bs.placer.evaluate("ramp", _on(deck[Vector2i(x, 0)], Vector3(0, 0, 1.45)), eye, 0.0)
 		print("[경사로] ", ev["xform"], ev["ok"], " ", ev["reason"], _blockers("ramp", ev["xform"]))
 		if ev["ok"]:
 			bs.place("ramp", ev["xform"], ev["depth"])
@@ -222,18 +222,18 @@ func _garage() -> void:
 		await _frames(20)
 		v.board(player)
 		for i in 420:
-			if not door.is_open and GameCommands.garage_ahead(player) == door:
+			if not door.is_open and GameCommands.build.garage_ahead(player) == door:
 				player.try_attack()
 			var there := v.global_position.z < o.z - 1.4
 			player.move_input = Vector2(0, 0.0 if there else 0.45)
 			if there:
-				player._jump_requested = true
+				player.jump_requested = true
 				if v.linear_velocity.length() < 0.2:
 					break
 			await get_tree().physics_frame
 		if kind == "car_truck":
 			await _shot("garage_seat")
-		player.get_off()
+		player.seat.get_off()
 		await _frames(120)
 		print("[차고] %s 안으로 %.1fm 부딪힘 %d 내린 곳 %s · 차체 %d%% 연료 %.0f 남은 짐 %d · 보관함 돌 %d" % [kind, front.z - v.global_position.z, v.crashes, (player.global_position - o).snapped(Vector3.ONE * 0.1), v.hp_percent(), v.fuel, v.cargo_count(), int(fs.sim.get_machine(box.piece_id).inputs.get("stone", 0))])
 		if kind == "car_truck":
@@ -241,9 +241,9 @@ func _garage() -> void:
 			v.free()
 	_look(bay.global_position + Vector3(0.6, 1.6, 2.1), bay.global_position + Vector3.UP)
 	await _shot("garage_bay", front + Vector3(2.3, 2.3, -0.4), bay.global_position + Vector3(0.9, 0.8, 0))
-	GameCommands.request_open_machine(player, bay)
+	GameCommands.machines.request_open_machine(player, bay)
 	await _shot("garage_panel")
-	hud.close_machine()
+	hud.desk.close_machine()
 
 
 func _shore() -> Array:
@@ -257,7 +257,7 @@ func _shore() -> Array:
 			r -= 1.0
 		var p := c + dir * r
 		var d := g.water_depth(p.x + dir.x * 14.0, p.y + dir.y * 14.0)
-		if d > 1.6 and d < 6.0 and g.places().all(func(f: Dictionary) -> bool: return p.distance_to(f["center"]) > 80.0):
+		if d > 1.6 and d < 6.0 and g.atlas.places().all(func(f: Dictionary) -> bool: return p.distance_to(f["center"]) > 80.0):
 			return [Vector3(p.x, g.height(p.x, p.y), p.y), Vector3(dir.x, 0, dir.y)]
 	return []
 
@@ -295,11 +295,11 @@ func _dock() -> void:
 		var far := Vector2(q.x, q.z).length()
 		player.move_input = Vector2(clampf(-q.x * 0.5, -1, 1), 0.35 if far > 6.0 else (0.12 if far > 2.0 else 0.0))
 		if far <= 2.0:
-			player._jump_requested = true
+			player.jump_requested = true
 			if boat.linear_velocity.length() < 0.4:
 				break
 		await get_tree().physics_frame
-	player.get_off()
+	player.seat.get_off()
 	await _frames(60)
 	await _frames(30)
 	print("[선착장] 물 깊이 %.1fm 높이 %.2fm · 배까지 %.1fm 부딪힘 %d · 내린 높이 차 %.2f 바닥 %s" % [cm.gen.water_depth(end.x, end.z), end.y - lv, boat.global_position.distance_to(end), boat.crashes, player.global_position.y - end.y, player.is_on_floor()])
@@ -327,12 +327,12 @@ func _outpost() -> void:
 		(hud.map_screen.view as MapView).finish_now()
 		await _shot("outpost_map")
 		hud.set_map_open(false)
-	player.home_bed = (bs.pieces.values().back() as StructurePiece).piece_id
+	player.waking.home_bed = (bs.pieces.values().back() as StructurePiece).piece_id
 	player.apply_damage(10000.0)
 	await _shot("outpost_wake")
-	for b in hud._wake_box.get_children():
+	for b in hud.death._wake_box.get_children():
 		if b is Button:
 			print("[일어날 곳] ", b.text)
-	player.respawn_after_death(list["tent"].piece_id)
+	player.waking.respawn_after_death(list["tent"].piece_id)
 	await _frames(40)
 	print("[천막] 일어난 곳 %.1fm 땅 위 %s" % [player.global_position.distance_to(list["tent"].global_position), player.is_on_floor()])

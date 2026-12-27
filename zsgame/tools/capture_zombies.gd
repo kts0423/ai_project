@@ -68,8 +68,8 @@ func _ready() -> void:
 	for z in [walker, runner]:
 		z.global_position.z = -9.0
 		z.set_physics_process(false)  # 캡처가 직접 움직이고 애니메이션을 돌린다
-	zs[2].scream_anim = 1.0
-	zs[3].attack_anim = 1.0
+	zs[2].figure.scream_anim = 1.0
+	zs[3].figure.attack_anim = 1.0
 	zs[4]._light_fuse()
 	zs[4].fuse_left = 99.0
 	for i in 22:
@@ -77,10 +77,10 @@ func _ready() -> void:
 		_drive(walker, 1.0)
 		_drive(runner, 4.5)
 	await _shot("zq_03_actions")
-	print("ACTIONS ", TYPES.map(func(t: String) -> String: return t + "=" + zs[TYPES.find(t)].current_action()))
+	print("ACTIONS ", TYPES.map(func(t: String) -> String: return t + "=" + zs[TYPES.find(t)].figure.current_action()))
 	# 4) 죽음: 걷는 좀비·브루트 쓰러짐
 	zs[4].fuse_left = -1.0
-	zs[4].refresh_look()
+	zs[4].figure.refresh_look()
 	for z in [walker, runner]:
 		z.set_physics_process(true)
 		_freeze_idle(z)
@@ -92,7 +92,7 @@ func _ready() -> void:
 	WorldTime.set_hour(21.5)
 	world.get_node("EnvironmentController").apply_now()
 	for i in [1, 2, 4]:
-		zs[i].scream_anim = 0.0
+		zs[i].figure.scream_anim = 0.0
 	await _physics(10)
 	await _shot("zq_05_night")
 	print("CAPTURE_DONE ", ProjectSettings.globalize_path(out_dir))
@@ -139,8 +139,8 @@ func _freeze_idle(z: Zombie) -> void:
 func _drive(z: Zombie, speed: float) -> void:
 	z.global_position += Vector3(0, 0, speed / float(Engine.physics_ticks_per_second))
 	z.face(z.global_position + Vector3(0, 0, 1))
-	z._anim_dist = 5.0
-	z._animate(1.0 / float(Engine.physics_ticks_per_second), speed)
+	z.figure.view_dist = 5.0
+	z.figure.animate(1.0 / float(Engine.physics_ticks_per_second), speed)
 
 
 func _h(x: float, z: float) -> float:

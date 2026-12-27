@@ -9,10 +9,10 @@ func _ready() -> void:
 			seeds = [int(a.substr(7))]
 	for sd: int in seeds:
 		var g := TerrainGen.new(cfg, {}, TerrainGen.LATEST_WORLD, sd)
-		g.facilities()
-		var m := g.metro()
+		g.atlas.facilities()
+		var m := g.atlas.metro()
 		if m == null:
-			print("%d: 노선 없음(시설 %d)" % [sd, g.facilities().size()])
+			print("%d: 노선 없음(시설 %d)" % [sd, g.atlas.facilities().size()])
 			continue
 		var l := m.line
 		var tight := INF

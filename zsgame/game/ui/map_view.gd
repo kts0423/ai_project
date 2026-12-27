@@ -13,6 +13,8 @@ const WATER_SHALLOW := Color(0.25, 0.42, 0.46)
 const RIVER := Color(0.24, 0.42, 0.52)
 const ROAD := Color(0.13, 0.12, 0.11)
 const METRO := Color(0.97, 0.76, 0.22)
+const TOXIC := Color("b7c23a")
+const ZONE := Color(0.97, 0.97, 0.92, 0.6)
 const TOWN := Color(0.95, 0.85, 0.55)
 
 var gen: TerrainGen
@@ -29,6 +31,7 @@ var _job_gen: TerrainGen
 var _make := Callable()  # 섬을 작업 스레드에서 만들 때 부를 함수(set_source)
 var _job_make := Callable()
 var _towns: Array = []
+var _zones: Array = []  # 기후 지역 이름 [{name, pos}]
 var _facilities: Array = []
 var _metro: MetroMap
 
@@ -81,9 +84,9 @@ func _paint_job() -> void:
 	if _job_gen == null:
 		_job_gen = _job_make.call()
 	if show_towns:
-		_job_gen.all_towns()  # 처음이면 여기서 계산해 둔다
-		_job_gen.facilities()
-		_job_gen.metro()
+		_job_gen.atlas.all_towns()  # 처음이면 여기서 계산해 둔다
+		_job_gen.atlas.facilities()
+		_job_gen.atlas.metro()
 	_image = paint(_job_gen)
 
 
@@ -102,9 +105,10 @@ func _finish_job() -> void:
 	gen = _job_gen
 	_tex = ImageTexture.create_from_image(_image)
 	if show_towns:
-		_towns = gen.all_towns()
-		_facilities = gen.facilities()
-		_metro = gen.metro()
+		_towns = gen.atlas.all_towns()
+		_facilities = gen.atlas.facilities()
+		_metro = gen.atlas.metro()
+		_zones = gen.zone_names()
 	queue_redraw()
 
 
@@ -204,7 +208,7 @@ static func paint(g: TerrainGen) -> Image:
 			if h < isl.sea:
 				c = WATER_SHALLOW.lerp(WATER_DEEP, clampf((isl.sea - h) / 9.0, 0.0, 1.0))
 			else:
-				c = g.base_color(x, z)
+				c = GroundPaint.base_color(g, x, z)
 				var light := (h - isl.coarse(x - 10.0, z - 10.0)) * 0.055
 				c = c.lightened(clampf(light, 0.0, 0.35)) if light > 0.0 else c.darkened(clampf(-light, 0.0, 0.5))
 			data[k] = int(clampf(c.r, 0.0, 1.0) * 255.0)
@@ -233,7 +237,14 @@ func _draw() -> void:
 	if _metro != null:  # 지하철: 어두운 띠 위의 노란 점선
 		_line(_metro.line, Color(0, 0, 0, 0.45), 4.0)
 		_dashes(_metro.line, METRO)
+	for t: Dictionary in gen.toxic_zones():
+		_toxic_area(t, scale_px)
 	_draw_grid()
+	if size.x > 420.0:
+		for zn: Dictionary in _zones:
+			var label := L.t(zn["name"])
+			var wide := get_theme_default_font().get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x
+			_text(to_map(zn["pos"]) - Vector2(wide * 0.5, 0), label, ZONE, 26)
 	for t: Dictionary in _towns:
 		var c := to_map((t["bbox"] as Rect2).get_center())
 		draw_rect(Rect2(c - Vector2(4, 4), Vector2(8, 8)), Color(0, 0, 0, 0.7))
@@ -255,6 +266,19 @@ func _draw() -> void:
 			_text(c + Vector2(10, 5), L.t(f["name"]), col.lightened(0.25), 13)
 	for m: Dictionary in markers:
 		_marker(m)
+
+
+## 오염 지대: 누런 녹색 원과 점선 둘레, 큰 지도에는 이름.
+func _toxic_area(t: Dictionary, scale_px: float) -> void:
+	var c := to_map(t["center"])
+	var r := float(t["air"]) * scale_px
+	draw_circle(c, r, Color(TOXIC, 0.28))
+	for k in 18:
+		draw_arc(c, r, TAU * k / 18.0, TAU * (k + 0.55) / 18.0, 5, Color(TOXIC, 0.9), 1.6, true)
+	if size.x > 420.0:
+		var label := L.t(t["name"])
+		var wide := get_theme_default_font().get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+		_text(c + Vector2(-wide * 0.5, -r - 6.0), label, TOXIC.lightened(0.2), 14)
 
 
 func _line(l: PathLine, c: Color, width: float) -> void:

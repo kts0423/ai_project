@@ -43,6 +43,10 @@ static func plan(sys: SettlerSystem, s: Settler) -> Array:
 			out = _gather(sys, s, stores)
 		"guard":
 			out = _guard(sys, s, stores)
+		"chores":
+			out = SettlerChores.plan(sys, s, stores)
+		"escort":
+			out = SettlerCrew.restock(sys, s, stores)
 	return out
 
 
@@ -157,45 +161,91 @@ static func _farm(sys: SettlerSystem, s: Settler, stores: Array[FactorySim.Machi
 	var gardens := 0
 	var lack := ""
 	for m in sys.machines_near(s):
-		if not (m.def.has("garden") or m.def.has("rain")) or sys.is_claimed(s, "m%d" % m.id):
+		var kind := ""
+		for k: String in ["garden", "rain", "compost", "sprinkler"]:
+			if m.def.has(k):
+				kind = k
+		if kind.is_empty() or sys.is_claimed(s, "m%d" % m.id):
 			continue
 		var st := sys.machine_step(m.id)
 		st.merge({"act": "low", "sec": float(c["sec"]), "claim": "m%d" % m.id})
 		if not m.outputs.is_empty():
 			st.merge({"do": "take", "items": m.outputs.duplicate(), "made": true})
 			return [st]
-		if m.def.has("rain"):
-			continue
-		gardens += 1
+		var want := {}
+		gardens += int(kind == "garden")
 		if not m.enabled:
 			continue
-		var g: Dictionary = m.def["garden"]
-		var seed_item := str(g["seed"])
-		var want := {}
-		if int(m.inputs.get(seed_item, 0)) == 0:
-			if stock(stores, seed_item) > 0:
-				want[seed_item] = int(c["seed_to"])
-			elif not m.job:
-				lack = "심을 감자가 없음"
-				continue
-		var water_in := 0
-		for w: String in g["water"]:
-			water_in += int(m.inputs.get(w, 0))
-		if water_in == 0 and m.fuel_left < float(c["water_below"]):
-			for w: String in c["waters"]:
-				if stock(stores, w) > 0:
-					want[w] = int(c["water_n"])
-					break
-			if m.fuel_left <= 0.0 and want.size() == int(want.has(seed_item)):
-				lack = "텃밭에 줄 물이 없음"
+		match kind:
+			"garden":
+				var short := _garden_needs(m, c, stores, want)
+				if not short.is_empty():
+					lack = short
+				if short == "심을 씨앗이 없음":
+					continue
+			"sprinkler":
+				if not sys.has_link_in(m.id) and FactorySim._total(m.inputs) < 2 and not m.serves.is_empty():
+					_want_water(c, stores, want, int(c["tank_n"]))
+			"compost":
+				if not m.job and m.inputs.is_empty() and stock(stores, CropDB.fertilizer()) < int(c["compost_over"]):
+					for id: String in CropDB.ids():
+						var item := str(CropDB.get_crop(id)["item"])
+						if stock(stores, item) >= int(c["compost_over"]):
+							want[item] = int(c["compost_n"])
+							break
 		if want.is_empty():
 			continue
+		if want.keys().all(func(item: String) -> bool: return item in c["waters"]):  # 물만 주러 가면 물뿌리개로
+			st.merge({"act": "water", "tool": "watering_can"}, true)
 		var out := _fetch(sys, stores, want)
 		st.merge({"do": "put", "to": m.id})
 		out.append(st)
 		return out
-	s.note = lack if lack != "" else ("가까운 텃밭이 없음" if gardens == 0 else "감자가 자라기를 기다림")
+	s.note = lack if lack != "" else ("가까운 텃밭이 없음" if gardens == 0 else "작물이 자라기를 기다림")
 	return []
+
+
+## 텃밭 하나에 가져다줄 것을 want에 적는다. 모자란 것이 있으면 까닭.
+static func _garden_needs(m: FactorySim.Machine, c: Dictionary, stores: Array[FactorySim.Machine], want: Dictionary) -> String:
+	var lack := ""
+	var keeps_seed := m.job and str(CropDB.get_crop(m.crop)["seed"]) != str(CropDB.get_crop(m.crop)["item"])
+	if Garden.next_crop(m).is_empty() and not keeps_seed:
+		var id := crop_to_sow(stores)
+		if not id.is_empty():
+			var crop := CropDB.get_crop(id)
+			want[crop["seed"]] = Garden.beds(m) * (int(c["seed_to"]) if crop["seed"] == crop["item"] else 1)
+		elif not m.job:
+			return "심을 씨앗이 없음"
+	var food := CropDB.fertilizer()
+	if not m.fed and int(m.inputs.get(food, 0)) < Garden.beds(m) and stock(stores, food) >= Garden.beds(m):
+		want[food] = Garden.beds(m) - int(m.inputs.get(food, 0))
+	var water_in := 0
+	for w: String in m.def["garden"]["water"]:
+		water_in += int(m.inputs.get(w, 0))
+	if water_in == 0 and m.fuel_left < float(c["water_below"]):
+		if not _want_water(c, stores, want, int(c["water_n"])) and m.fuel_left <= 0.0:
+			lack = "텃밭에 줄 물이 없음"
+	return lack
+
+
+static func _want_water(c: Dictionary, stores: Array[FactorySim.Machine], want: Dictionary, n: int) -> bool:
+	for w: String in c["waters"]:
+		if stock(stores, w) > 0:
+			want[w] = n
+			return true
+	return false
+
+
+## 새로 심을 작물: 씨앗이 있는 것 가운데 거둔 것이 가장 적은 것. 없으면 "".
+static func crop_to_sow(stores: Array[FactorySim.Machine]) -> String:
+	var best := ""
+	var least := INF
+	for id: String in CropDB.ids():
+		var c := CropDB.get_crop(id)
+		if stock(stores, str(c["seed"])) > 0 and stock(stores, str(c["item"])) < least:
+			least = stock(stores, str(c["item"]))
+			best = id
+	return best
 
 
 # ---------------------------------------------------------------- 요리
@@ -206,7 +256,7 @@ static func _cook(sys: SettlerSystem, s: Settler, stores: Array[FactorySim.Machi
 	var found := 0
 	var lack := "익힐 재료가 없음"
 	for m in sys.machines_near(s):
-		if str(m.def.get("station", "")) != "campfire" or not m.enabled or sys.is_claimed(s, "m%d" % m.id) or sys.has_link_in(m.id):
+		if not str(m.def.get("station", "")) in c["stations"] or not m.enabled or sys.is_claimed(s, "m%d" % m.id) or sys.has_link_in(m.id):
 			continue
 		found += 1
 		var st := sys.machine_step(m.id)
@@ -236,12 +286,16 @@ static func _cook(sys: SettlerSystem, s: Settler, stores: Array[FactorySim.Machi
 			var recipe := CraftingDB.get_recipe(str(r["id"]))
 			if not sys.knows("recipes", str(r["id"])) or not MachineDB.recipes_for(m.type).has(str(r["id"])) or stock(stores, str(recipe["outputs"].keys()[0])) >= int(r["enough"]):
 				continue
-			var item := str(recipe["inputs"].keys()[0])
-			var n := mini(int(c["batch"]), (stock(stores, item) - int(r["keep"])) / int(recipe["inputs"][item]))
+			var each := float(CraftingDB.recipe_time(str(r["id"]))) / float(m.def.get("craft_speed", 1.0))
+			var n := mini(int(c["batch"]), maxi(1, int(float(c["sec_max"]) / each)))
+			for item: String in recipe["inputs"]:
+				n = mini(n, (stock(stores, item) - int(r.get("spare", {}).get(item, r["keep"]))) / int(recipe["inputs"][item]))
 			if n <= 0:
 				continue
-			var need := n * float(CraftingDB.recipe_time(str(r["id"]))) / float(m.def.get("craft_speed", 1.0))
-			var want := {item: n * int(recipe["inputs"][item])}
+			var need := n * each
+			var want := {}
+			for item: String in recipe["inputs"]:
+				want[item] = n * int(recipe["inputs"][item])
 			if burner:
 				var fuel := _fuel_for(m, stores, need + WALK_SPARE)
 				if fuel.is_empty() and _burn_time(m) < need:
@@ -289,6 +343,17 @@ static func _fuel_for(m: FactorySim.Machine, stores: Array[FactorySim.Machine], 
 # ---------------------------------------------------------------- 운반
 
 static func _haul(sys: SettlerSystem, s: Settler, stores: Array[FactorySim.Machine]) -> Array:
+	var out := feed(sys, s, stores)
+	if out.is_empty():
+		var lack := s.note
+		out = carry_out(sys, s)
+		if out.is_empty() and lack != "":
+			s.note = lack
+	return out
+
+
+## 발전기 땔감과 포탑 탄약 채우기.
+static func feed(sys: SettlerSystem, s: Settler, stores: Array[FactorySim.Machine]) -> Array:
 	var c: Dictionary = SettlerDB.cfg()["haul"]
 	var sim := sys.sim()
 	var lack := ""
@@ -308,10 +373,17 @@ static func _haul(sys: SettlerSystem, s: Settler, stores: Array[FactorySim.Machi
 		st.merge({"act": "busy", "sec": float(c["sec"]), "do": "put", "to": m.id, "claim": "m%d" % m.id})
 		out.append(st)
 		return out
+	s.note = lack
+	return []
+
+
+## 기계가 만든 것 옮기기: 가장 많이 쌓인 기계부터.
+static func carry_out(sys: SettlerSystem, s: Settler) -> Array:
+	var c: Dictionary = SettlerDB.cfg()["haul"]
 	var best: FactorySim.Machine = null
 	var most := int(c["at_least"]) - 1
 	for m in sys.machines_near(s):
-		if StorageNet.is_store(m) or m.def.has("caretaker") or m.def.has("sorter") or m.def.has("garden") or str(m.def.get("station", "")) == "campfire":
+		if StorageNet.is_store(m) or m.def.has("caretaker") or m.def.has("sorter") or m.def.has("garden") or m.def.has("compost") or str(m.def.get("station", "")) in SettlerDB.cfg()["cook"]["stations"]:
 			continue
 		if sys.is_claimed(s, "m%d" % m.id) or sys.has_link_out(m.id):
 			continue
@@ -320,7 +392,7 @@ static func _haul(sys: SettlerSystem, s: Settler, stores: Array[FactorySim.Machi
 			most = n
 			best = m
 	if best == null:
-		s.note = lack if lack != "" else "옮길 것이 없음"
+		s.note = "옮길 것이 없음"
 		return []
 	var take := sys.machine_step(best.id)
 	take.merge({"act": "busy", "sec": float(c["sec"]), "do": "take", "items": best.outputs.duplicate(), "made": true, "claim": "m%d" % best.id})
@@ -378,7 +450,7 @@ static func _finish_repair(sys: SettlerSystem, s: Settler, p: StructurePiece) ->
 	p.repair_by(p.max_hp())
 	s.count_done("repair", 1)
 	if s.body != null:
-		Sfx.play("build_place", p.global_position)
+		Net.world.sound("build_place", p.global_position)
 
 
 # ---------------------------------------------------------------- 채집
@@ -438,7 +510,7 @@ static func finish(sys: SettlerSystem, s: Settler, st: Dictionary) -> bool:
 				if made:
 					n = mini(n, int(m.outputs.get(item, 0)))  # 재료로 넣어 둔 것은 꺼내지 않는다
 				n = sim.take(m, item, n)
-				s.add_carry(item, n)
+				s.add_carry(item, n, sim.last_taken_wear)
 				room -= n
 				got_any = got_any or n > 0
 				if made:
@@ -451,12 +523,12 @@ static func finish(sys: SettlerSystem, s: Settler, st: Dictionary) -> bool:
 			for item: String in st["items"]:
 				s.rounds += sim.take(box, item, int(st["items"][item]))
 			if s.body != null:
-				Sfx.play("reload", s.pos + Vector3.UP)
+				Net.world.sound("reload", s.pos + Vector3.UP)
 		"store":
 			var moved := 0
 			for item: String in s.carry.keys():
 				for m in _places(sys.stores_of(s), item):
-					var n := sim.insert(m, item, int(s.carry.get(item, 0)))
+					var n := sim.insert(m, item, int(s.carry.get(item, 0)), s.worn.get(item, []))
 					if n > 0:
 						s.drop_carry(item, n)
 						moved += n
@@ -469,9 +541,11 @@ static func finish(sys: SettlerSystem, s: Settler, st: Dictionary) -> bool:
 				sim.set_recipe(m, str(st["recipe"]))
 			var put := 0
 			for item: String in s.carry.keys():
-				var n := sim.insert(m, item, int(s.carry[item]))
+				var n := sim.insert(m, item, int(s.carry[item]), s.worn.get(item, []))
 				s.drop_carry(item, n)
 				put += n
+			if st.get("tidy", false):
+				s.count_done("tidy", put)
 			return put > 0
 		"eat":
 			var points := 0.0
@@ -488,4 +562,11 @@ static func finish(sys: SettlerSystem, s: Settler, st: Dictionary) -> bool:
 			var g: Dictionary = SettlerDB.cfg()["gather"]["kinds"][st["kind"]]
 			s.add_carry(str(g["item"]), int(g["n"]))
 			s.count_done(str(g["item"]), int(g["n"]))
+		"pick":
+			return SettlerChores.finish_pick(sys, s, st)
+		"sweep":
+			sys.mark_swept(s.home)
+			s.count_done("sweep", 1)
+		"pack":
+			SettlerCrew.finish_restock(s)
 	return true

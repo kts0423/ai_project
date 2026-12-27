@@ -1,6 +1,6 @@
 ## 풀 장식(그리기 전용: 충돌·길찾기·저장 없음). 마른 풀 사진으로 만든 카드(tools/art/make_grass_atlas.py) CARDS장을 엇갈려 세운
 ## 덤불 메시를 지형 청크마다 TILE m 칸으로 나눈 MultiMesh로 그린다(칸 단위로 화면 밖·먼 곳은 통째로 빠짐).
-## - 배치: 작업 스레드(TerrainGen.build_chunk → place). 지면 메시와 같은 삼각형 높이, 아스팔트·건물 부지·가파른 비탈 제외.
+## - 배치: 작업 스레드(ChunkBuilder.build_chunk → place). 지면 메시와 같은 삼각형 높이, 아스팔트·건물 부지·가파른 비탈 제외.
 ## - 셰이더(grass.gdshader): 바람에 흔들리고, 그리는 거리 끝에서 땅으로 줄어들어 칸이 빠질 때 튀지 않는다. 그림자는 받기만 한다.
 ## - 설정 "grass": 0 끔 / 1 적게 / 2 보통 / 3 많이. 배치 순서를 섞어 두어 앞에서부터 일부만 그리면 고르게 줄어들고, 거리도 단계마다 다르다.
 ## - 플레이어 건축물(토대 등) 밑의 풀은 숨긴다(TerrainChunk.update_grass_cover).
@@ -27,13 +27,13 @@ const ATLAS_COLS := 2
 const ATLAS_ROWS := 4
 const ATLAS := preload("res://assets/textures/grass/grass_cards.png")
 ## 격자 칸에 덤불이 날 확률(바이옴별)
-const DENSITY := {"plains": 0.94, "forest": 0.6, "hills": 0.4}
+const DENSITY := {"plains": 0.94, "forest": 0.6, "hills": 0.4, "snowfield": 0.06, "taiga": 0.06, "desert": 0.03, "scrub": 0.34, "badlands": 0.1, "palm_beach": 0.03, "deadland": 0.2}
 ## 덤불 키(바이옴별 배율): 숲 그늘과 산은 낮다
-const TALLNESS := {"plains": 1.0, "forest": 0.7, "hills": 0.62}
+const TALLNESS := {"plains": 1.0, "forest": 0.7, "hills": 0.62, "snowfield": 0.85, "taiga": 0.75, "desert": 0.85, "scrub": 0.8, "badlands": 0.8, "palm_beach": 0.9, "deadland": 0.7}
 ## 덤불 너비(바이옴별 배율): 산에는 작은 포기만 드문드문
-const WIDENESS := {"plains": 1.0, "forest": 0.9, "hills": 0.5}
-## 산의 풀은 바위색 대신 마른 풀 색
-const HILL_GRASS := Color("857a55")
+const WIDENESS := {"plains": 1.0, "forest": 0.9, "hills": 0.5, "snowfield": 0.7, "taiga": 0.7, "desert": 0.65, "scrub": 0.6, "badlands": 0.65, "palm_beach": 0.7, "deadland": 0.6}
+## 땅색 대신 마른 풀 색을 쓰는 바이옴(산의 바위색·눈·모래색 풀이 되지 않게)
+const DRY_GRASS := {"hills": Color("857a55"), "snowfield": Color("7d735a"), "taiga": Color("706850"), "desert": Color("8b7346"), "scrub": Color("806a40"), "badlands": Color("7e6440"), "palm_beach": Color("86784c"), "deadland": Color("655d40")}
 ## 이보다 가파르면(지면 법선 y) 풀 없음(지형이 바위로 바뀌는 기준과 같음)
 const MIN_NORMAL_Y := 0.8
 ## 아스팔트 가장자리에서 더 비우는 폭(m)
@@ -48,7 +48,7 @@ static var _mesh: ArrayMesh
 static var _material: ShaderMaterial
 
 
-## 청크 하나의 풀(작업 스레드에서 부름). src = TerrainGen.build_chunk의 grass_src:
+## 청크 하나의 풀(작업 스레드에서 부름). src = ChunkBuilder.build_chunk의 grass_src:
 ## hs = 지면 높이 격자((n+1)², 청크 기준), rd = 여유 m칸 포함 격자(gw²)의 도로 중심 거리(비었으면 도로 없음), sites = 건물·마당 부지.
 ## 반환: 칸 배열 [{center(청크 기준), count, buffer(STRIDE씩, 칸 기준 변환), pos(청크 기준)}].
 static func place(gen: TerrainGen, cx: int, cz: int, src: Dictionary) -> Array:
@@ -93,15 +93,15 @@ static func place(gen: TerrainGen, cx: int, cz: int, src: Dictionary) -> Array:
 						continue
 					var on_site := false
 					for s: Dictionary in sites:
-						if gen._site_distance(s, wx, wz) < SITE_MARGIN:
-							if s.has("clear") and FacilityGen.grass_grows(s, wx, wz, gen.facility_noise(wx, wz)):
+						if gen.site_distance(s, wx, wz) < SITE_MARGIN:
+							if s.has("clear") and FacilityGen.grass_grows(s, wx, wz, gen.atlas.facility_noise(wx, wz)):
 								continue
 							on_site = true
 							break
 					if on_site:
 						continue
 					pts.append(Vector3(lx, hn.x - SINK, lz))
-					var c := gen.base_color(wx, wz) if b != "hills" else HILL_GRASS
+					var c: Color = DRY_GRASS[b] if DRY_GRASS.has(b) else GroundPaint.base_color(gen, wx, wz)
 					cols.append(Color(c.r * tint, c.g * 0.985 * tint, c.b * 0.95 * tint))
 					build.append(Vector2(WIDENESS.get(b, 1.0), TALLNESS.get(b, 1.0)))
 					lean.append(Vector2(hn.z, hn.w))
@@ -166,7 +166,7 @@ static func read_transform(buf: PackedFloat32Array, i: int) -> Transform3D:
 	return Transform3D(bs, Vector3(buf[o + 3], buf[o + 7], buf[o + 11]))
 
 
-## 지면 메시(TerrainGen.build_chunk와 같은 삼각형 감김)의 높이, 법선 y, x·z 방향 기울기: Vector4(높이, 법선 y, dy/dx, dy/dz).
+## 지면 메시(ChunkBuilder.build_chunk와 같은 삼각형 감김)의 높이, 법선 y, x·z 방향 기울기: Vector4(높이, 법선 y, dy/dx, dy/dz).
 static func mesh_height_normal(hs: PackedFloat32Array, n: int, cell: float, lx: float, lz: float) -> Vector4:
 	var i := clampi(floori(lx / cell), 0, n - 1)
 	var j := clampi(floori(lz / cell), 0, n - 1)

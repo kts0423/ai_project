@@ -35,7 +35,7 @@ func _ready() -> void:
 
 func _run() -> void:
 	var places := PlaceSystem.find(get_tree())
-	var f: Dictionary = cm.gen.places().filter(func(e: Dictionary) -> bool: return e["kind"] == "fire_tower")[2]
+	var f: Dictionary = cm.gen.atlas.places().filter(func(e: Dictionary) -> bool: return e["kind"] == "fire_tower")[2]
 	await _go(f["xform"] * Vector3(0, 0.2, 5.0))
 	await _wait(60)
 	var scope: Lookout = null
@@ -45,11 +45,11 @@ func _run() -> void:
 	player.global_position = scope.global_position + (f["xform"] as Transform3D).basis * Vector3(0, 0.05, 1.0)
 	player.rotation.y = f["yaw"]
 	await _wait(20)
-	print("둘러봄: ", GameCommands.request_lookout(player, scope))
+	print("둘러봄: ", GameCommands.sites.request_lookout(player, scope))
 	player.inventory.add_item("stash_note", 1)
 	for i in player.inventory.slots.size():
 		if player.inventory.slots[i] != null and player.inventory.slots[i]["id"] == "stash_note":
-			print("쪽지: ", GameCommands.request_use_slot(player, i))
+			print("쪽지: ", GameCommands.items.request_use_slot(player, i))
 			break
 	await _wait(40)
 	await _shot("places_top")
@@ -69,7 +69,7 @@ func _run() -> void:
 	await _wait(60)
 	await _shot("places_stash")
 	var box: LootContainer = places._nodes.values()[0]
-	print("숨긴 물건: ", GameCommands.request_loot(player, box), " 남은 표시 ", places.stashes.size(), " 상자 안 ", box.items)
+	print("숨긴 물건: ", GameCommands.gather.request_loot(player, box), " 남은 표시 ", places.stashes.size(), " 상자 안 ", box.items)
 
 
 func _go(p: Vector3) -> void:

@@ -41,7 +41,7 @@ static func spot(g: TerrainGen, cell: Vector2i, when: int) -> Vector2:
 	if rng.randf() > CHANCE:
 		return Vector2.INF
 	var at := (Vector2(cell) + Vector2(rng.randf_range(0.15, 0.85), rng.randf_range(0.15, 0.85))) * CELL
-	if g.island.river_surface(at.x, at.y) > -INF or g.water_depth(at.x, at.y) < MIN_DEPTH or not g.place_at(at.x, at.y, 4.0).is_empty():
+	if g.island.river_surface(at.x, at.y) > -INF or g.water_depth(at.x, at.y) < MIN_DEPTH or not g.atlas.place_at(at.x, at.y, 4.0).is_empty():
 		return Vector2.INF
 	var edge := Rect2(g.island.origin, Vector2.ONE * g.island.n * g.island.cell).grow(-150.0)
 	return at if edge.has_point(at) else Vector2.INF
@@ -56,17 +56,17 @@ func _physics_process(delta: float) -> void:
 	if _left > 0.0:
 		return
 	_left = TICK
-	var player := get_tree().get_first_node_in_group("player") as Player
 	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
-	if player != null and cm != null and cm.gen != null and cm.gen.island != null:
-		update(cm.gen, player.global_position)
+	if cm != null and cm.gen != null and cm.gen.island != null:
+		for here in Players.spots():
+			update(cm.gen, here)
 
 
 func update(g: TerrainGen, here: Vector3) -> void:
 	var p := Vector2(here.x, here.z)
 	for key: String in _nodes.keys():
 		var lc: LootContainer = _nodes[key]
-		if Vector2(lc.position.x, lc.position.z).distance_to(p) > FAR:
+		if Vector2(lc.position.x, lc.position.z).distance_to(p) > FAR and Players.all().all(func(q: Player) -> bool: return q.is_local or Vector2(lc.position.x - q.global_position.x, lc.position.z - q.global_position.z).length() > FAR):
 			lc.queue_free()
 			_nodes.erase(key)
 	var when := period()
@@ -137,3 +137,18 @@ func load_state(d: Dictionary) -> void:
 		for key: String in t:
 			if t[key] is Dictionary:
 				touched[key] = t[key]
+
+
+# ---------------------------------------------------------------- 함께 하기(NetSites)
+
+func net_parts() -> Dictionary:
+	return save_state()["touched"]
+
+
+func follow(key: String, d: Variant, _at: float) -> void:
+	if not d is Dictionary:
+		touched.erase(key)
+		return
+	touched[key] = d
+	if _nodes.has(key):
+		(_nodes[key] as LootContainer).follow(d)

@@ -92,19 +92,19 @@ func stop() -> void:
 
 ## 지금 서 있는 곳. 월드가 없으면(메뉴·시험장) 탁 트인 빈 땅으로 본다.
 static func read(pl: Node) -> Dictionary:
-	var c := {"where": "outside", "biome": "", "ruin": 0.0, "mine": false, "dark": WorldTime.darkness(), "weather": WorldTime.weather,
+	var c := {"where": "outside", "biome": "", "ruin": 0.0, "mine": false, "dark": WorldTime.darkness(), "weather": WorldTime.here_id(),
 		"wind": WorldTime.wind_strength(), "shore": 0.0, "stream": 0.0, "sea": 0.0, "roof": false}
 	var p := pl as Player
 	if p == null or not p.is_inside_tree():
 		return c
-	c["roof"] = p.is_sheltered()
+	c["roof"] = p.senses.is_sheltered()
 	c["shore"] = p.water.shore
 	c["stream"] = p.water.stream
 	var g := _gen_of(p)
 	if g == null:
 		return c
 	var at := p.global_position
-	var space := g.basement_at(at)
+	var space := g.atlas.basement_at(at)
 	if not space.is_empty():
 		c["where"] = "cave" if space.has("cave") else ("tunnel" if space.has("metro") or (space["facility"] as Dictionary).has("metro") else "lab")
 		c["mine"] = space.has("cave") and bool(space["facility"]["def"]["cave"].get("timber", false))
@@ -112,10 +112,10 @@ static func read(pl: Node) -> Dictionary:
 	c["biome"] = g.biome(at.x, at.z)
 	if g.island != null:
 		c["sea"] = clampf((-g.island.inland(at.x, at.z) - 15.0) / 60.0, 0.0, 1.0)
-	var f := g.facility_at(at.x, at.z)
+	var f := g.atlas.facility_at(at.x, at.z)
 	if not f.is_empty():
 		c["ruin"] = 0.0 if bool(f["def"].get("safe", false)) else 1.0
-	elif g.in_town(at.x, at.z):
+	elif g.atlas.in_town(at.x, at.z):
 		c["ruin"] = 0.6
 	return c
 
@@ -129,8 +129,9 @@ static func _by_biome(c: Dictionary, amounts: Dictionary) -> float:
 	return float(amounts.get(c["biome"], 0.0))
 
 
+## 비·눈·모래바람처럼 새와 풀벌레가 숨는 날씨인가.
 static func _is_wet(c: Dictionary) -> bool:
-	return c["weather"] in ["rain", "storm"]
+	return c["weather"] in ["rain", "storm", "snow", "blizzard", "sandstorm"]
 
 
 ## 해가 진 정도 0~1(해질녘에 서서히)과 해가 떠 있는 정도.
@@ -158,10 +159,10 @@ static func beds(c: Dictionary) -> Dictionary:
 	var wild := 1.0 - 0.7 * float(c["ruin"])
 	var dry := 0.0 if _is_wet(c) else 1.0
 	return {
-		"leaves": _by_biome(c, {"forest": 1.0, "plains": 0.35, "hills": 0.4}) * gust * land * wild,
-		"crickets": _by_biome(c, {"forest": 0.9, "plains": 1.0, "hills": 0.45, "beach": 0.3}) * _night(c) * dry * land * wild,
-		"meadow": _by_biome(c, {"plains": 1.0, "forest": 0.35, "hills": 0.3}) * _day(c) * float({"clear": 1.0, "cloudy": 0.5}.get(c["weather"], 0.0)) * land * wild,
-		"high_wind": _by_biome(c, {"snow": 1.0, "hills": 0.55}) * (0.45 + 0.55 * float(c["wind"])),
+		"leaves": _by_biome(c, {"forest": 1.0, "plains": 0.35, "hills": 0.4, "taiga": 0.7, "scrub": 0.3, "palm_beach": 0.4}) * gust * land * wild,
+		"crickets": _by_biome(c, {"forest": 0.9, "plains": 1.0, "hills": 0.45, "beach": 0.3, "desert": 0.45, "scrub": 0.8, "badlands": 0.4, "palm_beach": 0.45}) * _night(c) * dry * land * wild,
+		"meadow": _by_biome(c, {"plains": 1.0, "forest": 0.35, "hills": 0.3, "scrub": 0.35}) * _day(c) * float({"clear": 1.0, "cloudy": 0.5}.get(c["weather"], 0.0)) * land * wild,
+		"high_wind": _by_biome(c, {"snow": 1.0, "hills": 0.55, "snowfield": 0.8, "taiga": 0.35, "desert": 0.4, "badlands": 0.65, "deadland": 0.5}) * (0.45 + 0.55 * float(c["wind"])),
 		"ruin_air": float(c["ruin"]) * gust,
 		"lap": float(c["sea"]),
 	}
@@ -181,11 +182,11 @@ static func calls(c: Dictionary) -> Dictionary:
 	var wild := 1.0 - 0.8 * float(c["ruin"])
 	var gust := 0.35 + 0.65 * float(c["wind"])
 	return {
-		"bird": _by_biome(c, {"forest": 1.0, "plains": 0.6, "hills": 0.35, "beach": 0.15}) * _day(c) * dry * land * wild,
-		"crow": maxf(float(c["ruin"]), _by_biome(c, {"plains": 0.3, "hills": 0.6, "snow": 0.3})) * _day(c) * dry * land,
+		"bird": _by_biome(c, {"forest": 1.0, "plains": 0.6, "hills": 0.35, "beach": 0.15, "taiga": 0.3, "scrub": 0.3, "palm_beach": 0.35}) * _day(c) * dry * land * wild,
+		"crow": maxf(float(c["ruin"]), _by_biome(c, {"plains": 0.3, "hills": 0.6, "snow": 0.3, "snowfield": 0.4, "taiga": 0.5, "desert": 0.35, "scrub": 0.5, "badlands": 0.6, "deadland": 0.8})) * _day(c) * dry * land,
 		"gull": clampf(float(c["shore"]) * 1.4 - 0.4, 0.0, 1.0) * _day(c) * (0.3 if _is_wet(c) else 1.0),
-		"owl": _by_biome(c, {"forest": 1.0, "plains": 0.3, "hills": 0.4}) * _night(c) * dry * wild,
-		"frog": float(c["stream"]) * _night(c) * (0.0 if c["biome"] == "snow" else 1.0),
+		"owl": _by_biome(c, {"forest": 1.0, "plains": 0.3, "hills": 0.4, "taiga": 0.7, "scrub": 0.35}) * _night(c) * dry * wild,
+		"frog": float(c["stream"]) * _night(c) * (0.0 if c["biome"] in ["snow", "snowfield", "taiga"] else 1.0),
 		"metal_creak": float(c["ruin"]) * gust,
 		"metal_bang": float(c["ruin"]) * maxf(gust - 0.4, 0.0) / 0.6,
 		"thunder": 1.0 if c["weather"] == "storm" else 0.0,
@@ -231,7 +232,7 @@ func update(delta: float, instant := false) -> void:
 	_read_left -= delta
 	if instant or _read_left <= 0.0 or here.is_empty():
 		_read_left = READ_SEC
-		settle(read(get_tree().get_first_node_in_group("player")))
+		settle(read(Players.me()))
 	for id: String in _goal:
 		_fade(players[id], _goal[id] if Sfx.enabled else OFF_DB, delta, instant)
 	_set_indoors(1.0 if here["roof"] or here["where"] != "outside" else 0.0, delta, instant)  # 굴로 들어가며 줄어드는 바깥 소리도 먹먹하게
@@ -340,6 +341,7 @@ func call_out(id: String) -> AudioStreamPlayer3D:
 	v.global_position = (ear as Vector3) + Vector3(sin(a), float(s.get("up", 0.1)), cos(a)) * lerpf(6.0, 25.0, far)
 	v.play()
 	Sfx.note_played(id)
+	Sfx.say(id, v.global_position)
 	return v
 
 

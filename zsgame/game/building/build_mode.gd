@@ -12,7 +12,7 @@ const REACH := 6.5
 const AIM_MASK := 1 | 16
 ## 철거 대상 찾기(컨베이어는 2번 층)
 const TARGET_MASK := 1 | 2 | 16
-const CATEGORY_NAMES := ["건축", "살림", "기계"]
+const CATEGORY_NAMES := ["건축", "살림", "기계", "외곽"]
 ## 숫자 키로 고를 수 있는 칸 수(1~9, 0 = 10번째)
 ## 메뉴 버튼을 이보다 오래 누르고 있다가 떼면 그때 가리킨 것을 고른다(짧게 누르면 열린 채로 두고 좌클릭으로 고른다).
 const HOLD_SEC := 0.2
@@ -48,6 +48,7 @@ var _mat_ok: StandardMaterial3D
 var _mat_bad: StandardMaterial3D
 var _mat_target: StandardMaterial3D
 var _menu_piece: StructurePiece  # 망치 메뉴를 연 대상
+var _sign: StructurePiece  # 그림을 고르는 중인 간판·액자
 var _menu_time := 0.0
 var _menu_held := false
 var _hammer_wait := 0.0
@@ -74,7 +75,10 @@ func _ready() -> void:
 	menu.name = "RadialMenu"
 	layer.add_child(menu)
 	menu.picked.connect(_on_picked)
-	EventBus.equipped_changed.connect(_on_equipped_changed)
+	if not player().is_local:  # 다른 화면의 사람: 든 도구만 따라간다. 미리보기와 메뉴는 그 사람의 화면에서 돈다
+		for part: String in ["process", "physics_process", "process_input", "process_unhandled_input"]:
+			call("set_" + part, false)
+		return
 	EventBus.ui_blocking_changed.connect(func(b: bool) -> void:
 		if b:
 			menu.close())
@@ -95,11 +99,12 @@ func player() -> Player:
 
 # ---------------------------------------------------------------- 도구 들기
 
-func _on_equipped_changed(_id: String) -> void:
+## 든 물건이 바뀌었다(Player.set_equipped).
+func follow_hand() -> void:
 	var p := player()
 	if p == null:
 		return
-	if p.is_mounted():  # 말·차·열차를 모는 동안에는 짓지 않는다
+	if p.seat.is_mounted():  # 말·차·열차를 모는 동안에는 짓지 않는다
 		_set_mode(Mode.OFF)
 		return
 	match ItemDB.get_build_tool(p.equipped_id):
@@ -117,7 +122,7 @@ func _on_equipped_changed(_id: String) -> void:
 ## 말이나 열차에 타고 내릴 때: 든 도구에 맞게 다시 맞춘다.
 func refresh_mode() -> void:
 	if _holds_tool():
-		_on_equipped_changed("")
+		follow_hand()
 
 
 func _holds_tool() -> bool:
@@ -147,13 +152,13 @@ func toggle_tool(tool: String) -> bool:
 	var p := player()
 	var id := ItemDB.find_build_tool(tool)
 	if p.equipped_id == id:
-		GameCommands.request_equip(p, _last_weapon if p.inventory.count_item(_last_weapon) > 0 else "")
+		GameCommands.items.request_equip(p, _last_weapon if p.inventory.count_item(_last_weapon) > 0 else "")
 		return false
 	if p.inventory.count_item(id) <= 0:
 		var c: Dictionary = CraftingDB.get_recipe(id).get("inputs", {})
-		EventBus.notification.emit(L.josa(L.t("%s이(가) 없습니다. 제작 창(%s)에서 만드세요: %s") % [ItemDB.get_display_name(id), _k("toggle_crafting"), StructureDB.cost_text(c)]))
+		player().tell(L.josa(L.t("%s이(가) 없습니다. 제작 창(%s)에서 만드세요: %s") % [ItemDB.get_display_name(id), _k("toggle_crafting"), StructureDB.cost_text(c)]))
 		return false
-	return GameCommands.request_equip(p, id) == "equipped"
+	return GameCommands.items.request_equip(p, id) == "equipped"
 
 
 # ---------------------------------------------------------------- 부품 고르기
@@ -217,7 +222,7 @@ func open_menu() -> bool:
 		return true
 	if mode == Mode.HAMMER:
 		if target_piece == null or not is_instance_valid(target_piece):
-			EventBus.notification.emit(L.t("강화할 건축물을 바라보세요"))
+			player().tell(L.t("강화할 건축물을 바라보세요"))
 			return false
 		_menu_piece = target_piece
 		menu.open(_piece_line(_menu_piece), _hammer_items(_menu_piece), "", L.t("버튼을 떼거나 좌클릭으로 선택 · 가운데에서 떼면 닫기"))
@@ -299,7 +304,7 @@ func brush_hit() -> bool:
 	player().view_model.play_attack(HAMMER_COOLDOWN)
 	if target_piece == null or not is_instance_valid(target_piece):
 		return false
-	return GameCommands.request_paint(player(), target_piece, brush_color, null, brush_area) > 0
+	return GameCommands.build.request_paint(player(), target_piece, brush_color, null, brush_area) > 0
 
 
 func _brush_picked(id: String) -> void:
@@ -307,7 +312,7 @@ func _brush_picked(id: String) -> void:
 		brush_color = id.trim_prefix("color:")
 		changed.emit()
 	elif _menu_piece != null and is_instance_valid(_menu_piece):
-		GameCommands.request_paint(player(), _menu_piece, null, id.trim_prefix("finish:"), brush_area)
+		GameCommands.build.request_paint(player(), _menu_piece, null, id.trim_prefix("finish:"), brush_area)
 
 
 func _brush_input(event: InputEvent) -> bool:
@@ -328,7 +333,7 @@ func _brush_lines() -> PackedStringArray:
 	if target_piece == null or not is_instance_valid(target_piece):
 		out.append(L.t("칠할 건축물이나 가구를 바라보세요"))
 	else:
-		var why := GameCommands.paint_block(target_piece)
+		var why := GameCommands.build.paint_block(target_piece)
 		out.append("%s · %s" % [target_piece.display_name(), why if not why.is_empty() else L.t("지금: %s") % _decor_text(target_piece)])
 	out.append(L.t("좌클릭 칠하기 · 우클릭 색·겉면 고르기 · %s 하나씩/이어진 것 모두") % _k("rotate_piece"))
 	return out
@@ -347,19 +352,30 @@ func _hammer_items(piece: StructurePiece) -> Array[Dictionary]:
 	for t: String in StructureDB.higher_tiers(piece.type, piece.tier):
 		var lock := p.tech.lock_reason("tiers", t)
 		var hp := StructureDB.max_hp(piece.type, t)
-		list.append({"id": "tier:" + t, "icon": icon("tier_" + t), "name": L.t("%s 등급으로 강화") % StructureDB.tier_name(t),
+		list.append({"id": "tier:" + t, "icon": tier_icon(piece.type, t), "name": L.t("%s 등급으로 강화") % StructureDB.tier_name(t),
 			"desc": L.t("내구도 %d") % roundi(hp), "cost": _cost_list(p, StructureDB.cost(piece.type, t)),
 			"note": L.t("연구 필요: ") + lock if not lock.is_empty() else "", "enabled": lock.is_empty()})
 	var rep := bs.repair_cost(piece)
 	list.append({"id": "repair", "icon": icon("repair"), "name": L.t("수리"),
 		"desc": L.t("내구도 %d/%d") % [roundi(piece.hp), roundi(piece.max_hp())], "cost": _cost_list(p, rep),
 		"note": L.t("수리할 필요가 없습니다") if rep.is_empty() else "", "enabled": not rep.is_empty()})
-	if StructureDB.piece_class(piece.type) in ["wall", "stairs", "roof"]:
+	if StructureDB.piece_class(piece.type) in ["wall", "stairs", "roof", "outer"]:
 		list.append({"id": "rotate", "icon": icon("rotate"), "name": L.t("회전"), "desc": L.t("놓인 방향을 바꿉니다")})
 	var back := bs.refund(piece)
 	list.append({"id": "demolish", "icon": icon("demolish"), "name": L.t("철거"),
 		"desc": L.t("돌려받음: %s") % StructureDB.cost_text(back) if not back.is_empty() else L.t("돌려받는 재료 없음")})
 	return list
+
+
+## 간판·액자의 그림 고르기(손에 든 것과 상관없이 E로 연다).
+func open_sign_menu(piece: StructurePiece) -> void:
+	var list: Array[Dictionary] = []
+	var marks := OuterShapes.marks_for(piece.type)
+	for i in marks.size():
+		list.append({"id": "mark:%d" % i, "icon": OuterShapes.mark_icon(piece.type, i), "name": L.t(marks[i]), "desc": "" if OuterShapes.is_frame(piece.type) else L.t("색은 페인트 붓으로 칠합니다")})
+	_sign = piece
+	_menu_held = false
+	menu.open(L.t("그림 고르기"), list, "mark:%d" % piece.mark, L.t("좌클릭으로 선택 · 우클릭으로 닫기"))
 
 
 static func _cost_list(p: Player, c: Dictionary) -> Array:
@@ -370,12 +386,22 @@ static func _cost_list(p: Player, c: Dictionary) -> Array:
 	return out
 
 
+## 부품을 그 등급으로 올릴 때 보여 줄 그림: 등급마다 모양이 다른 외곽 부품은 그 모양, 나머지는 등급 견본.
+static func tier_icon(type: String, tier: String) -> Texture2D:
+	var own := icon("%s_%s" % [type, tier])
+	return own if own != null else icon("tier_" + tier)
+
+
 static func icon(name: String) -> Texture2D:
 	var path := ICON_DIR + name + ".png"
 	return load(path) as Texture2D if ResourceLoader.exists(path) else null
 
 
 func _on_picked(id: String) -> void:
+	if id.begins_with("mark:"):
+		if is_instance_valid(_sign):
+			GameCommands.build.request_set_mark(player(), _sign, int(id.trim_prefix("mark:")))
+		return
 	if mode == Mode.PLAN:
 		select_type(id)
 		return
@@ -391,18 +417,18 @@ func _hammer_action(id: String, piece: StructurePiece) -> bool:
 	var p := player()
 	var ok := false
 	if id.begins_with("tier:"):
-		ok = GameCommands.request_upgrade(p, piece, id.trim_prefix("tier:"))
+		ok = GameCommands.build.request_upgrade(p, piece, id.trim_prefix("tier:"))
 	else:
 		match id:
 			"repair":
-				ok = GameCommands.request_repair(p, piece)
+				ok = GameCommands.build.request_repair(p, piece)
 			"rotate":
-				ok = GameCommands.request_rotate(p, piece)
+				ok = GameCommands.build.request_rotate(p, piece)
 			"demolish":
-				ok = GameCommands.request_demolish(p, piece)
+				ok = GameCommands.build.request_demolish(p, piece)
 				if ok:
 					target_piece = null
-	if ok:
+	if ok or p.mirror:  # 손님은 방장의 답을 기다리지 않고 휘두른다
 		p.view_model.play_attack(HAMMER_COOLDOWN)
 	return ok
 
@@ -446,7 +472,7 @@ func _input(event: InputEvent) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	var p := player()
-	if p == null or not p.use_device_input or p.stats.dead or p._ui_blocking:
+	if p == null or not p.use_device_input or p.stats.dead or p.ui_blocking:
 		return
 	var handled := true
 	if event.is_action_pressed("toggle_build"):
@@ -501,7 +527,7 @@ func _hammer_input(event: InputEvent) -> bool:
 			_hammer_action("rotate", target_piece)
 	elif event.is_action_pressed("demolish_piece"):
 		if target_link > 0:
-			GameCommands.request_unlink(player(), target_link)
+			GameCommands.machines.request_unlink(player(), target_link)
 			target_link = 0
 		elif target_piece != null:
 			_hammer_action("demolish", target_piece)
@@ -516,10 +542,10 @@ func hammer_hit() -> bool:
 		return false
 	_hammer_wait = HAMMER_COOLDOWN
 	player().view_model.play_attack(HAMMER_COOLDOWN)
-	Sfx.play_ui("swing")
+	player().hear("swing")
 	if target_piece == null or not is_instance_valid(target_piece):
 		return false
-	return GameCommands.request_repair(player(), target_piece)
+	return GameCommands.build.request_repair(player(), target_piece)
 
 
 func _process(delta: float) -> void:
@@ -540,9 +566,12 @@ func place_now() -> Dictionary:
 	var aim := aim_hit()
 	if selected_type() == StructureDB.CONVEYOR:
 		return _conveyor_click(p, aim)
-	var res := GameCommands.request_place(p, selected_type(), aim, rot_steps)
+	if p.mirror and not lock_reason(selected_type()).is_empty():
+		p.tell(L.t("연구 필요: ") + lock_reason(selected_type()))
+		return {"ok": false, "reason": L.t("연구 필요")}
+	var res := GameCommands.build.request_place(p, selected_type(), aim, rot_steps)
 	if not res["ok"] and str(res["reason"]) == L.t("연구 필요"):
-		EventBus.notification.emit(L.t("연구 필요: ") + lock_reason(selected_type()))
+		player().tell(L.t("연구 필요: ") + lock_reason(selected_type()))
 	return res
 
 
@@ -551,19 +580,20 @@ func _conveyor_click(p: Player, aim: Dictionary) -> Dictionary:
 	if link_from == null or not is_instance_valid(link_from):
 		link_from = null
 		if target == null:
-			EventBus.notification.emit(L.t("출발 기계를 바라보세요"))
+			player().tell(L.t("출발 기계를 바라보세요"))
 			return {"ok": false, "reason": L.t("출발 기계를 바라보세요")}
 		var fs := _factory()
 		var m: FactorySim.Machine = fs.sim.get_machine(target.piece_id) if fs != null else null
 		if m == null or not fs.sim.can_offer(m):
 			var why := L.t("%s에서는 꺼낼 것이 없습니다") % target.display_name()
-			EventBus.notification.emit(why)
+			player().tell(why)
 			return {"ok": false, "reason": why}
 		link_from = target
-		EventBus.notification.emit(L.t("출발: %s → 도착 기계를 바라보고 좌클릭 (%s 취소)") % [target.display_name(), _k("rotate_piece")])
+		player().tell(L.t("출발: %s → 도착 기계를 바라보고 좌클릭 (%s 취소)") % [target.display_name(), _k("rotate_piece")])
 		return {"ok": true, "reason": "", "started": true}
-	var res := GameCommands.request_link(p, link_from, target)
-	if res["ok"]:
+	var fits: bool = p.mirror and _factory().evaluate_link(link_from, target)["ok"]
+	var res := GameCommands.machines.request_link(p, link_from, target)
+	if res["ok"] or fits:
 		link_from = null
 	return res
 
@@ -586,8 +616,10 @@ func _buildings() -> BuildingSystem:
 ## 카메라 시선 레이캐스트(지형·건물·구조물). 맞은 것이 없어도 시선(from, dir)은 담는다.
 func aim_hit(mask := AIM_MASK) -> Dictionary:
 	var p := player()
-	var from := p.get_eye_position()
-	var dir := p.get_aim_direction()
+	return look(p, p.get_eye_position(), p.get_aim_direction(), mask).merged({"stand": p.global_position, "yaw": p.rotation.y})
+
+
+static func look(p: Player, from: Vector3, dir: Vector3, mask := AIM_MASK) -> Dictionary:
 	var q := PhysicsRayQueryParameters3D.create(from, from + dir * REACH, mask, [p.get_rid()])
 	var out := p.get_world_3d().direct_space_state.intersect_ray(q)
 	out["from"] = from
@@ -620,7 +652,7 @@ func _physics_process(_delta: float) -> void:
 	if type.is_empty():
 		_ghost.visible = false
 		return
-	last_eval = bs.evaluate(type, aim, p.global_position, p.rotation.y, rot_steps)
+	last_eval = bs.placer.evaluate(type, aim, p.global_position, p.rotation.y, rot_steps)
 	var need := lock_reason(type)
 	if not need.is_empty():
 		last_eval["ok"] = false
@@ -646,7 +678,7 @@ func _show_target() -> void:
 	if mode == Mode.BRUSH:
 		tint = Color(DecorDB.color(brush_color), 0.4) if not brush_color.is_empty() else Color(1, 1, 1, 0.16)
 	_mat_target.albedo_color = tint
-	_update_ghost(target_piece.type, target_piece.depth, _mat_target, 1.015)
+	_update_ghost(target_piece.type, target_piece.depth, _mat_target, 1.015, target_piece.tier, target_piece.roof_sides if target_piece.is_outer() else 3)
 	_ghost.global_transform = target_piece.global_transform
 	_ghost.visible = true
 
@@ -685,14 +717,24 @@ func _update_conveyor_ghost(aim: Dictionary) -> void:
 	_ghost.visible = true
 
 
-func _update_ghost(type: String, depth: float, mat: Material, grow := 1.004) -> void:
-	var d := snappedf(depth, 0.05) if StructureDB.piece_class(type) == "foundation" else 1.0
-	var key := "%s|%.2f" % [type, d]
+func _update_ghost(type: String, depth: float, mat: Material, grow := 1.004, tier := "wood", sides := 3) -> void:
+	var cls := StructureDB.piece_class(type)
+	var d := snappedf(depth, 0.05) if cls == "foundation" else 1.0
+	if cls == "wire" and sides == 3:  # 미리보기: 겨눈 담의 종류에 맞는 폭과 높이
+		sides = _wire_host()
+	var key := "%s|%.2f|%s|%d" % [type, d, tier, sides if cls == "wire" else 0]
 	if key != _ghost_key:
-		_ghost_mesh.mesh = PieceShapes.mesh_of(StructureDB.solids(type, d, 3 if StructureDB.piece_class(type) == "roof" else 0))
+		_ghost_mesh.mesh = PieceShapes.mesh_of(StructureDB.solids(type, d, sides if cls in ["roof", "wire"] else 0, tier))
 		_ghost_key = key
 	_ghost_mesh.scale = Vector3.ONE * grow
 	_ghost_mesh.material_override = mat
+
+
+func _wire_host() -> int:
+	var host := target_piece
+	if host == null or StructureDB.piece_class(host.type) != "outer":
+		return 0
+	return (2 if host.is_outer_gate() else 0) + (1 if host.tier == "stone" else 0)
 
 
 # ---------------------------------------------------------------- 안내
@@ -743,7 +785,7 @@ func status_lines() -> PackedStringArray:
 		out.append("%s · %s" % [head, have_text(p, c)])
 		if last_eval.get("ok", false):
 			var st := L.t("놓을 수 있음")
-			if not StructureDB.machine_menu.has(type):
+			if not StructureDB.machine_menu.has(type) and not StructureDB.outer_menu.has(type):
 				st += L.t(" · 안정도 %d%%") % roundi(float(last_eval.get("stability", 1.0)) * 100.0)
 			out.append(st)
 		else:

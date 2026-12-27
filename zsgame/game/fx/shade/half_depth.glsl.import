@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://b6noh36y8syuh"
+path="res://.godot/imported/half_depth.glsl-f21f91e541b00134e164857015d8a6b3.res"
+
+[deps]
+
+source_file="res://game/fx/shade/half_depth.glsl"
+dest_files=["res://.godot/imported/half_depth.glsl-f21f91e541b00134e164857015d8a6b3.res"]
+
+[params]
+

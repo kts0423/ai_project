@@ -64,9 +64,9 @@ func test_health_regen_only_when_fed() -> void:
 	s.health = 50.0
 	s.tick(10.0, false)
 	assert_almost(s.health, 55.0, 0.01, "배부르면 초당 0.5 회복")
-	s.hunger = 40.0
+	s.hunger = 29.0
 	s.tick(10.0, false)
-	assert_almost(s.health, 55.0, 0.01, "허기 50 이하면 회복 없음")
+	assert_almost(s.health, 55.0, 0.01, "배고프다고 알리는 허기 30 아래면 회복 없음")
 
 
 func test_bleeding_and_bandage() -> void:

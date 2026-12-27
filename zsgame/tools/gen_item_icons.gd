@@ -12,7 +12,7 @@ const PROP_VIEW := [24, -32, 0]
 ## 긴 물건(무기·막대)은 왼쪽 아래 → 오른쪽 위 대각선
 const LONG_VIEW := [0, 90, 42]
 
-## 아이템 -> 모양. print = 그 아이템의 아이콘을 흰 선으로 옮긴 파란 설계도, held = 손 모델(data/models.json), ore = 광맥 모양(OreMesh), resource = 자원 모양(바위), prims = 단순 도형 목록. view = 물체 회전(도)
+## 아이템 -> 모양. print = 그 아이템의 아이콘을 흰 선으로 옮긴 파란 설계도, held = 손 모델(data/models.json), mesh = 모델 파일(assets/models), ore = 광맥 모양(OreMesh), resource = 자원 모양(바위), prims = 단순 도형 목록. view = 물체 회전(도)
 const ICONS := {
 	"wood": {"prims": [
 		{"shape": "cyl", "radius": 0.16, "height": 0.95, "pos": [0, 0, -0.17], "rot_deg": [0, 0, 90], "color": "#5e3a1a"},
@@ -102,6 +102,38 @@ const ICONS := {
 		{"shape": "cyl", "radius": 0.21, "height": 0.16, "pos": [0, 0.39, 0], "color": "#2c3034", "roughness": 0.45},
 		{"shape": "cyl", "radius": 0.175, "height": 0.02, "pos": [0, 0.475, 0], "color": "#fff3c4", "roughness": 0.1},
 		{"shape": "box", "size": [0.08, 0.13, 0.06], "pos": [0, 0.02, 0.11], "color": "#c4452f"}], "view": [42, 0, -48]},
+	"gas_mask": {"prims": [
+		{"shape": "sphere", "radius": 0.4, "scale": [0.92, 1.08, 0.72], "pos": [0, 0.08, 0], "color": "#4a5449", "roughness": 0.6},
+		{"shape": "cyl", "radius": 0.165, "height": 0.09, "pos": [-0.17, 0.16, 0.25], "rot_deg": [90, 0, -14], "color": "#2a2f2c", "roughness": 0.5},
+		{"shape": "cyl", "radius": 0.165, "height": 0.09, "pos": [0.17, 0.16, 0.25], "rot_deg": [90, 0, 14], "color": "#2a2f2c", "roughness": 0.5},
+		{"shape": "cyl", "radius": 0.128, "height": 0.1, "pos": [-0.17, 0.16, 0.262], "rot_deg": [90, 0, -14], "color": "#9fc4cc", "roughness": 0.12},
+		{"shape": "cyl", "radius": 0.128, "height": 0.1, "pos": [0.17, 0.16, 0.262], "rot_deg": [90, 0, 14], "color": "#9fc4cc", "roughness": 0.12},
+		{"shape": "cyl", "radius": 0.14, "bottom_radius": 0.19, "height": 0.2, "pos": [0, -0.13, 0.3], "rot_deg": [90, 0, 0], "color": "#363d37", "roughness": 0.6},
+		{"shape": "cyl", "radius": 0.165, "height": 0.17, "pos": [-0.27, -0.24, 0.24], "rot_deg": [90, -42, 0], "color": "#7d8a4c", "roughness": 0.5},
+		{"shape": "cyl", "radius": 0.165, "height": 0.17, "pos": [0.27, -0.24, 0.24], "rot_deg": [90, 42, 0], "color": "#7d8a4c", "roughness": 0.5},
+		{"shape": "box", "size": [0.92, 0.07, 0.05], "pos": [0, 0.3, -0.02], "color": "#252a28"},
+		{"shape": "box", "size": [0.92, 0.07, 0.05], "pos": [0, -0.02, -0.02], "color": "#252a28"}], "view": [6, -20, 0]},
+	"mask_filter": {"prims": [
+		{"shape": "cyl", "radius": 0.36, "height": 0.36, "pos": [0, -0.04, 0], "color": "#7d8a4c", "roughness": 0.5},
+		{"shape": "cyl", "radius": 0.375, "height": 0.05, "pos": [0, 0.14, 0], "color": "#5c6638", "roughness": 0.5},
+		{"shape": "cyl", "radius": 0.375, "height": 0.05, "pos": [0, -0.21, 0], "color": "#5c6638", "roughness": 0.5},
+		{"shape": "cyl", "radius": 0.367, "height": 0.09, "pos": [0, -0.02, 0], "color": "#d9c23c", "roughness": 0.6},
+		{"shape": "cyl", "radius": 0.17, "height": 0.16, "pos": [0, 0.22, 0], "color": "#33393a", "roughness": 0.45},
+		{"shape": "torus", "inner": 0.155, "radius": 0.19, "pos": [0, 0.22, 0], "color": "#8b9496", "metallic": 0.7, "roughness": 0.35},
+		{"shape": "torus", "inner": 0.155, "radius": 0.19, "pos": [0, 0.27, 0], "color": "#8b9496", "metallic": 0.7, "roughness": 0.35},
+		{"shape": "cyl", "radius": 0.13, "height": 0.02, "pos": [0, 0.3, 0], "color": "#17191a"}], "view": [34, -24, 10]},
+	"antitoxin": {"prims": [
+		{"shape": "cyl", "radius": 0.2, "height": 0.5, "pos": [-0.16, -0.08, 0], "color": "#c3d04e", "roughness": 0.15},
+		{"shape": "cyl", "radius": 0.206, "height": 0.2, "pos": [-0.16, -0.1, 0], "color": "#f0efe6", "roughness": 0.7},
+		{"shape": "box", "size": [0.12, 0.04, 0.02], "pos": [-0.16, -0.1, 0.205], "color": "#3f8f4e"},
+		{"shape": "box", "size": [0.04, 0.12, 0.02], "pos": [-0.16, -0.1, 0.206], "color": "#3f8f4e"},
+		{"shape": "cyl", "radius": 0.11, "bottom_radius": 0.2, "height": 0.1, "pos": [-0.16, 0.22, 0], "color": "#c3d04e", "roughness": 0.15},
+		{"shape": "cyl", "radius": 0.13, "height": 0.13, "pos": [-0.16, 0.32, 0], "color": "#aab2b5", "metallic": 0.8, "roughness": 0.3},
+		{"shape": "cyl", "radius": 0.075, "height": 0.56, "pos": [0.27, 0.0, 0.05], "rot_deg": [0, 0, -16], "color": "#dfe8ea", "roughness": 0.15},
+		{"shape": "cyl", "radius": 0.079, "height": 0.26, "pos": [0.23, -0.12, 0.05], "rot_deg": [0, 0, -16], "color": "#c3d04e", "roughness": 0.2},
+		{"shape": "cyl", "radius": 0.022, "height": 0.26, "pos": [0.37, 0.37, 0.05], "rot_deg": [0, 0, -16], "color": "#8b9496", "metallic": 0.7, "roughness": 0.35},
+		{"shape": "cyl", "radius": 0.09, "height": 0.03, "pos": [0.41, 0.5, 0.05], "rot_deg": [0, 0, -16], "color": "#8b9496", "metallic": 0.7, "roughness": 0.35},
+		{"shape": "cyl", "radius": 0.012, "height": 0.24, "pos": [0.155, -0.4, 0.05], "rot_deg": [0, 0, -16], "color": "#c9d0d3", "metallic": 0.8, "roughness": 0.3}], "view": [16, -14, 0]},
 	"hazmat_suit": {"prims": [
 		{"shape": "cyl", "radius": 0.25, "bottom_radius": 0.32, "height": 0.6, "scale": [1.0, 1.0, 0.65], "pos": [0, -0.02, 0], "color": "#dcc63c", "roughness": 0.4},
 		{"shape": "cyl", "radius": 0.13, "bottom_radius": 0.12, "height": 0.4, "pos": [-0.16, -0.46, 0], "color": "#cbb530", "roughness": 0.4},
@@ -249,6 +281,34 @@ const ICONS := {
 		{"shape": "cyl", "radius": 0.32, "height": 0.1, "pos": [0, 0.3, 0], "color": "#c9a227", "metallic": 0.7, "roughness": 0.35}], "view": [22, 0, 0]},
 	"pipe": {"held": "pipe", "view": [0, 90, 220]},
 	"pipe_bomb": {"held": "pipe_bomb", "view": [0, 90, 220]},
+	"signal_smoke": {"held": "signal_smoke", "view": [30, 60, 38]},
+	"keycard_guard": {"mesh": "held/keycard_guard", "view": [72, 0, 24]},
+	"keycard_admin": {"mesh": "held/keycard_admin", "view": [72, 0, 24]},
+	"keycard_control": {"mesh": "held/keycard_control", "view": [72, 0, 24]},
+	"corn": {"mesh": "farm/corn", "view": [50, 0, 28]},
+	"tomato": {"mesh": "farm/tomato", "view": [24, -20, 0]},
+	"carrot": {"mesh": "farm/carrot", "view": [55, 0, -38]},
+	"cabbage": {"mesh": "farm/cabbage", "view": [35, -20, 32]},
+	"corn_seeds": {"packet": ["farm/corn", [0.005, 0.02, -0.012], 90, 0.36], "band": "#d9ad35", "view": [62, -14, 0]},
+	"tomato_seeds": {"packet": ["farm/tomato", [0, 0.018, -0.012], 0, 0.62], "band": "#c2301f", "view": [62, -14, 0]},
+	"carrot_seeds": {"packet": ["farm/carrot", [0.002, 0.018, -0.014], 38, 0.36], "band": "#dd7825", "view": [62, -14, 0]},
+	"cabbage_seeds": {"packet": ["farm/cabbage", [0, 0.008, -0.014], 90, 0.24], "band": "#5f8d34", "view": [62, -14, 0]},
+	"fertilizer": {"mesh": "farm/fertilizer", "view": [14, 166, 0]},
+	"meat_stew": {"mesh": "farm/meat_stew", "view": [38, -20, 0]},
+	"tomato_soup": {"mesh": "farm/tomato_soup", "view": [38, -20, 0]},
+	"salad": {"mesh": "farm/salad", "view": [34, -20, 0]},
+	"roast_corn": {"mesh": "farm/roast_corn", "view": [45, 0, 38]},
+	"kimchi": {"mesh": "farm/kimchi", "view": [38, 25, 0]},
+	"pack_small": {"mesh": "drop/pack_small", "view": [14, -28, 0]},
+	"pack_hiker": {"mesh": "drop/pack_hiker", "view": [14, -28, 0]},
+	"pack_army": {"mesh": "drop/pack_army", "view": [14, -28, 0]},
+	"suppressor": {"mesh": "gunparts/suppressor", "view": [20, 60, 30]},
+	"sight_reddot": {"mesh": "gunparts/sight_reddot", "view": [16, 148, 0]},
+	"sight_scope": {"mesh": "gunparts/sight_scope", "view": [18, 128, 10]},
+	"mag_extended": {"mesh": "gunparts/mag_rifle", "view": [8, 62, 0]},
+	"crossbow": {"held": "crossbow", "view": [62, 28, -22]},
+	"bolt_wood": {"fan": "bolt_wood", "view": [80, 0, -45]},
+	"bolt_iron": {"fan": "bolt_iron", "view": [80, 0, -45]},
 	"bow": {"held": "bow", "view": [0, 90, -45], "thick": 2.4},
 	"stone_arrow": {"held": "stone_arrow", "view": [20, 90, 225], "thick": 3.2},
 	"iron_arrow": {"held": "iron_arrow", "view": [20, 90, 225], "thick": 3.2},
@@ -323,6 +383,24 @@ const ICONS := {
 		{"shape": "dome", "radius": 0.42, "scale": [1.0, 1.12, 1.0], "pos": [0, 0.06, 0], "color": "#8c3b34", "roughness": 0.95},
 		{"shape": "torus", "inner": 0.33, "radius": 0.5, "scale": [1.0, 1.5, 1.0], "pos": [0, 0.05, 0], "color": "#a34a41", "roughness": 0.95},
 		{"shape": "sphere", "radius": 0.12, "pos": [0, 0.58, 0], "color": "#e6ddc8", "roughness": 1.0}], "view": [14, -20, 0]},
+	"sun_hat": {"prims": [
+		{"shape": "dome", "radius": 0.33, "scale": [1.0, 1.45, 1.12], "pos": [0, 0.02, 0], "color": "#cdb078", "roughness": 0.95},
+		{"shape": "cyl", "radius": 0.7, "bottom_radius": 0.74, "height": 0.035, "scale": [1.0, 1.0, 1.06], "pos": [0, 0.0, 0], "segments": 32, "color": "#c2a46a", "roughness": 0.95},
+		{"shape": "torus", "inner": 0.66, "radius": 0.74, "scale": [1.0, 0.5, 1.06], "pos": [0, 0.0, 0], "color": "#a98a52", "roughness": 0.95},
+		{"shape": "cyl", "radius": 0.335, "height": 0.1, "scale": [1.0, 1.0, 1.12], "pos": [0, 0.07, 0], "segments": 28, "color": "#6d3b2c", "roughness": 0.9}], "view": [24, -24, 0]},
+	"coconut": {"prims": [
+		{"shape": "sphere", "radius": 0.4, "scale": [1.0, 0.95, 1.0], "pos": [-0.2, 0.02, -0.12], "color": "#6b4a2c", "roughness": 0.98},
+		{"shape": "sphere", "radius": 0.045, "pos": [-0.3, 0.3, 0.12], "color": "#2e1d10"}, {"shape": "sphere", "radius": 0.045, "pos": [-0.17, 0.32, 0.12], "color": "#2e1d10"}, {"shape": "sphere", "radius": 0.045, "pos": [-0.23, 0.22, 0.2], "color": "#2e1d10"},
+		{"shape": "dome", "radius": 0.36, "rot_deg": [128, 0, -14], "pos": [0.34, -0.12, 0.28], "color": "#6b4a2c", "roughness": 0.98},
+		{"shape": "cyl", "radius": 0.335, "height": 0.03, "rot_deg": [38, 0, -14], "pos": [0.34, -0.11, 0.285], "segments": 28, "color": "#f3eee0", "roughness": 0.7},
+		{"shape": "cyl", "radius": 0.23, "height": 0.034, "rot_deg": [38, 0, -14], "pos": [0.341, -0.105, 0.288], "segments": 28, "color": "#dfe3dc", "roughness": 0.25}], "view": [26, -14, 0]},
+	"cactus_fruit": {"prims": [
+		{"shape": "sphere", "radius": 0.27, "scale": [0.85, 1.25, 0.85], "rot_deg": [0, 0, 24], "pos": [-0.24, 0.02, 0], "color": "#b8365f", "roughness": 0.55},
+		{"shape": "cyl", "radius": 0.13, "bottom_radius": 0.1, "height": 0.06, "rot_deg": [0, 0, 24], "pos": [-0.375, 0.32, 0], "segments": 14, "color": "#7f8a3c", "roughness": 0.9},
+		{"shape": "sphere", "radius": 0.25, "scale": [0.85, 1.25, 0.85], "rot_deg": [0, 0, -30], "pos": [0.26, -0.03, 0.06], "color": "#cf5a3a", "roughness": 0.55},
+		{"shape": "cyl", "radius": 0.12, "bottom_radius": 0.09, "height": 0.06, "rot_deg": [0, 0, -30], "pos": [0.42, 0.24, 0.06], "segments": 14, "color": "#7f8a3c", "roughness": 0.9},
+		{"shape": "sphere", "radius": 0.02, "pos": [-0.2, 0.1, 0.24], "color": "#e8d9a0"}, {"shape": "sphere", "radius": 0.02, "pos": [-0.32, -0.06, 0.21], "color": "#e8d9a0"}, {"shape": "sphere", "radius": 0.02, "pos": [-0.14, -0.14, 0.22], "color": "#e8d9a0"},
+		{"shape": "sphere", "radius": 0.02, "pos": [0.22, 0.08, 0.27], "color": "#f0dca0"}, {"shape": "sphere", "radius": 0.02, "pos": [0.32, -0.08, 0.26], "color": "#f0dca0"}, {"shape": "sphere", "radius": 0.02, "pos": [0.14, -0.14, 0.26], "color": "#f0dca0"}], "view": [14, -10, 0]},
 	"hard_hat": {"prims": [
 		{"shape": "dome", "radius": 0.44, "scale": [1.0, 1.3, 1.12], "color": "#e8b92f", "roughness": 0.4},
 		{"shape": "cyl", "radius": 0.52, "height": 0.045, "scale": [0.98, 1.0, 1.22], "pos": [0, 0, 0.05], "color": "#d9a71f", "roughness": 0.4},
@@ -670,6 +748,24 @@ func _setup() -> void:
 
 
 func _parts_for(spec: Dictionary) -> Array:
+	if spec.has("mesh"):
+		return [{"mesh": load(ModelLibrary.MESH_PATH % str(spec["mesh"])), "xform": Transform3D(), "material": null}]
+	if spec.has("packet"):  # 씨앗 봉투: 띠에 색을 입히고 작물 그림을 얹는다
+		var packet: ArrayMesh = (load(ModelLibrary.MESH_PATH % "farm/seed_packet") as ArrayMesh).duplicate()
+		for i in packet.get_surface_count():
+			var m := packet.surface_get_material(i) as StandardMaterial3D
+			if m.resource_path.ends_with("/tier.tres"):
+				m = m.duplicate()
+				m.albedo_color = Color(str(spec["band"]))
+				packet.surface_set_material(i, m)
+		var on: Array = spec["packet"]
+		return [{"mesh": packet, "xform": Transform3D(), "material": null},
+			{"mesh": load(ModelLibrary.MESH_PATH % str(on[0])), "xform": Transform3D(Basis(Vector3.UP, deg_to_rad(on[2])).scaled(Vector3.ONE * float(on[3])), Vector3(on[1][0], on[1][1], on[1][2])), "material": null}]
+	if spec.has("fan"):  # 같은 것 셋을 부챗살로
+		var fan: Array = []
+		for k in [0, 1, -1]:
+			fan.append({"mesh": ModelLibrary.held_parts(str(spec["fan"]))[0]["mesh"], "xform": Transform3D(Basis(Vector3.UP, deg_to_rad(5.0 * k)), Vector3(0.032 * k, 0, 0.014 * absi(k))), "material": null})
+		return fan
 	if spec.has("held"):
 		return ModelLibrary.held_parts(str(spec["held"]))
 	if spec.has("ore"):

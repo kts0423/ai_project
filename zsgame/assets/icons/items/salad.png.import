@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://yy5fnrvvpfgj"
+path="res://.godot/imported/salad.png-0ef9d67b41f97ecf2d500a9a2b7c5400.image"
+
+[deps]
+
+source_file="res://assets/icons/items/salad.png"
+dest_files=["res://.godot/imported/salad.png-0ef9d67b41f97ecf2d500a9a2b7c5400.image"]
+
+[params]
+

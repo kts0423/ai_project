@@ -44,7 +44,7 @@ func _ready() -> void:
 		Sfx.quit_game(1)
 		return
 	player.inventory.add_item("pipe", 1, [61])
-	GameCommands.request_equip(player, "pipe")
+	GameCommands.items.request_equip(player, "pipe")
 	player.stats.infection = 31.0
 	player.stats.fatigue = 72.0
 	_place(base + Vector3(-0.4, 0, 3.0), base + Vector3(0, 0.3, 0), -0.42)  # 지은 사람 쪽(발치)에서
@@ -52,7 +52,7 @@ func _ready() -> void:
 	player.interact_ray.force_raycast_update()
 	await _frames(5)
 	await _shot("sl_01_bed_hud")
-	print("[sleep] prompt=%s cond=%s equip=%s" % [hud.get_prompt_text(), hud.get_condition_text(), hud._equip_label.text])
+	print("[sleep] prompt=%s cond=%s equip=%s" % [hud.get_prompt_text(), hud.vitals.get_condition_text(), hud._equip_label.text])
 	print("CAPTURE_DONE ", ProjectSettings.globalize_path(out_dir))
 	Sfx.quit_game(0)
 
@@ -65,7 +65,7 @@ func _put(type: String, at: Vector3, yaw: float) -> StructurePiece:
 	if hit.is_empty():
 		return null
 	var aim := {"collider": hit["collider"], "position": hit["position"], "normal": hit["normal"]}
-	var ev := bs.evaluate(type, aim, hit["position"] + Vector3(0, 1.6, 5.0), yaw)
+	var ev := bs.placer.evaluate(type, aim, hit["position"] + Vector3(0, 1.6, 5.0), yaw)
 	if not ev["ok"]:
 		print("[sleep] %s: %s" % [type, ev["reason"]])
 		return null

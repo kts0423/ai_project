@@ -25,7 +25,7 @@ var made := 0
 var _by_post: Dictionary = {}  # 자리 이름 -> Scientist
 var _pool: Array[Scientist] = []
 var _left := 0.0
-var _player_dead := false
+var _standing := 0  # 서 있는 사람 수
 
 
 func _ready() -> void:
@@ -48,9 +48,9 @@ func active() -> Array[Scientist]:
 	return out
 
 
-func squad_of(id: String) -> ScientistSquad:
+func squad_of(id: String, deck: CargoShip = null) -> ScientistSquad:
 	if not squads.has(id):
-		squads[id] = ScientistSquad.new(id, cover)
+		squads[id] = ScientistSquad.new(id, deck.cover if deck != null else cover)
 	return squads[id]
 
 
@@ -59,29 +59,35 @@ func at_post(key: String) -> Scientist:
 
 
 func _physics_process(delta: float) -> void:
+	if Net.is_guest():  # 누가 어디에 설지는 방장이 정한다
+		return
 	if cover.pending() > 0:
 		cover.step(get_world_3d().direct_space_state)
 	for q: ScientistSquad in squads.values():
 		if not q.members.is_empty():
+			if q.cover != cover and q.cover.pending() > 0:
+				q.cover.step(get_world_3d().direct_space_state)
 			q.tick(delta)
 	_left -= delta
 	if _left > 0.0:
 		return
 	_left = TICK
-	var player := get_tree().get_first_node_in_group("player") as Player
-	if player == null:
+	var spots := Players.spots()
+	if spots.is_empty():
 		return
-	if player.stats.dead and not _player_dead:
+	var people := Players.living()
+	if people.size() < _standing:  # 누가 쓰러졌다: 둘레에 서 있는 사람이 없는 분대는 싸움을 그친다
 		for q: ScientistSquad in squads.values():
-			q.stand_down()
-	_player_dead = player.stats.dead
-	_clean_up(player.global_position)
+			if not people.any(func(p: Player) -> bool: return p.global_position.distance_to(q.last_seen) < SPAWN_RANGE):
+				q.stand_down()
+	_standing = people.size()
+	_clean_up(spots)
 	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
-	if enabled and allowed and cm != null and not player.stats.dead:
-		_fill_posts(cm.gen, player.global_position)
+	if enabled and allowed and cm != null and not people.is_empty():
+		_fill_posts(cm.gen, spots)
 
 
-func _clean_up(here: Vector3) -> void:
+func _clean_up(spots: PackedVector3Array) -> void:
 	for s in _pool:
 		if not s.is_active():
 			continue
@@ -92,7 +98,7 @@ func _clean_up(here: Vector3) -> void:
 				_by_post.erase(key)
 			if s.corpse_left <= 0.0:
 				s.deactivate()
-		elif s.global_position.distance_to(here) > DESPAWN or s.global_position.y < -300.0:
+		elif Players.gap(spots, s.global_position) > DESPAWN or s.global_position.y < -300.0:
 			_by_post.erase(key)
 			s.deactivate()
 	for q: ScientistSquad in squads.values():
@@ -101,25 +107,35 @@ func _clean_up(here: Vector3) -> void:
 
 
 ## 가까운 빈자리에 한 번에 한 명씩 세운다(끊김 방지).
-func _fill_posts(gen: TerrainGen, here: Vector3) -> void:
-	for f: Dictionary in gen.facilities() + gen.metro_stations() + gen.places():
+func _fill_posts(gen: TerrainGen, spots: PackedVector3Array) -> void:
+	var events := SiteEvents.find(get_tree())
+	for f: Dictionary in gen.atlas.facilities() + gen.atlas.metro_stations() + gen.atlas.places() + ExtraSites.all(get_tree()):
 		var guards: Array = f["def"].get("guards", [])
-		if guards.is_empty() or Vector2(here.x, here.z).distance_to(f["center"]) > SPAWN_RANGE + (f["lhalf"] as Vector2).length():
+		if guards.is_empty() or (events != null and events.is_overrun(f["id"])) or Players.flat_gap(spots, f["center"]) > SPAWN_RANGE + (f["lhalf"] as Vector2).length():
 			continue
 		for i in guards.size():
+			var wave := int(guards[i].get("wave", 0))
+			if wave > CrateHold.waves_called(f["id"]):  # 아직 부르지 않은 지원 병력
+				continue
 			var key := "%s#%d" % [f["id"], i]
 			if _by_post.has(key) or (killed.has(key) and WorldTime.day - int(killed[key]) < int(ScientistDB.get_type(guards[i]["type"]).get("respawn_days", ScientistDB.cfg()["respawn_days"]))):
 				continue
 			var p := make_post(f, i)
-			var d := Vector2(here.x - p["pos"].x, here.z - p["pos"].z).length()
-			if d < (0.0 if ScientistDB.get_type(guards[i]["type"]).has("ally") else SPAWN_MIN) or d > (SPAWN_RANGE_BELOW if guards[i]["at"].size() > 2 and float(guards[i]["at"][2]) < 0.0 else SPAWN_RANGE):
+			var d := Players.flat_gap(spots, Vector2(p["pos"].x, p["pos"].z))
+			if d < (0.0 if wave > 0 or ScientistDB.get_type(guards[i]["type"]).has("ally") else SPAWN_MIN) or d > (SPAWN_RANGE_BELOW if guards[i]["at"].size() > 2 and float(guards[i]["at"][2]) < 0.0 else SPAWN_RANGE):
 				continue
 			if active().size() >= MAX_ALIVE:
 				return
-			if not _place(p):
+			var q := squad_of(f["id"], f.get("deck"))
+			if not _place(p, q.cover):
 				continue
 			killed.erase(key)
-			_by_post[key] = spawn(guards[i]["type"], p, squad_of(f["id"]))
+			_by_post[key] = spawn(guards[i]["type"], p, q)
+			if wave > 0:  # 경보를 듣고 나왔으니 이미 싸울 태세다
+				q.last_seen = Players.nearest(p["pos"]).global_position
+				_by_post[key].rush_out()
+				if not q.contact:
+					q.begin_search()
 			return
 
 
@@ -131,11 +147,14 @@ static func make_post(f: Dictionary, i: int) -> Dictionary:
 	var patrol: Array = []
 	for q: Array in g.get("patrol", []):
 		patrol.append(_world(f, q[0], q[1], y))
-	return {
+	var out := {
 		"key": "%s#%d" % [f["id"], i], "pos": _world(f, at[0], at[1], y),
 		"yaw": float(f["yaw"]) + PI + deg_to_rad(float(g.get("yaw", 0.0))),  # 0 = 정문(+Z) 쪽
 		"patrol": patrol, "fixed": bool(g.get("fixed", false)), "below": y < 0.0,
 	}
+	if g.has("gate"):  # 지원 병력은 닫혀 있던 방에서 나와 제자리로 간다
+		out["spawn"] = _world(f, g["gate"][0], g["gate"][1], float(g["gate"][2]))
+	return out
 
 
 static func _world(f: Dictionary, x: float, z: float, y: float) -> Vector3:
@@ -144,18 +163,19 @@ static func _world(f: Dictionary, x: float, z: float, y: float) -> Vector3:
 
 
 ## 자리를 걸을 수 있는 바닥에 맞춘다. 아직 지형·길이 준비되지 않았으면 false.
-func _place(p: Dictionary) -> bool:
-	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
-	var chunk := cm.chunk_at(p["pos"])
-	if chunk == null or not chunk.is_nav_synced():
+func _place(p: Dictionary, on: CoverMap) -> bool:
+	if not on.is_ready_at(p["pos"]):
 		return false
 	if p["fixed"]:
 		return true
-	var on_nav: Variant = cover.snap(p["pos"], 2.5, 2.5)
-	if on_nav == null:
-		return false
-	p["pos"] = (on_nav as Vector3) + Vector3.UP * 0.05
-	cover.request(p["pos"], 9.0)
+	for k: String in ["pos", "spawn"]:
+		if not p.has(k):
+			continue
+		var on_nav: Variant = on.snap(p[k], 2.5, 2.5)
+		if on_nav == null:
+			return false
+		p[k] = (on_nav as Vector3) + Vector3.UP * 0.05
+	on.request(p["pos"], 9.0)
 	return true
 
 
@@ -177,6 +197,8 @@ func spawn(type_id: String, p: Dictionary, q: ScientistSquad, seed_value := 0) -
 
 ## 소리를 모두에게 전한다. 자기들이 낸 총소리와 좀비 소리에는 놀라지 않는다.
 func _on_noise(pos: Vector3, radius: float) -> void:
+	if Net.is_guest():
+		return
 	var list := active()
 	if list.is_empty():
 		return
@@ -189,6 +211,35 @@ func _on_noise(pos: Vector3, radius: float) -> void:
 			return
 	for s in list:
 		s.hear(pos, radius)
+
+
+## 사라진 장소(ExtraSites)의 기록을 지운다. 아직 서 있는 이들은 멀어지면 저절로 물러난다.
+func forget(id: String) -> void:
+	for key: String in killed.keys():
+		if key.get_slice("#", 0) == id:
+			killed.erase(key)
+
+
+## 배의 모습이 없어졌다: 서 있던 이들까지 모두 거둔다(쓰러진 기록은 남긴다).
+func dismiss(id: String) -> void:
+	for s in _pool:
+		if s.is_active() and str(s.post["key"]).get_slice("#", 0) == id:
+			if s.is_dead():
+				killed[s.post["key"]] = WorldTime.day
+			_by_post.erase(s.post["key"])
+			s.deactivate()
+	squads.erase(id)
+
+
+## 그 장소의 분대에 플레이어의 자리를 알린다(경보).
+func alarm(id: String, at: Vector3) -> void:
+	if not squads.has(id):
+		return
+	var q := squad_of(id)
+	q.last_seen = at
+	for m in q.alive():
+		m.engage()
+	q.begin_search()
 
 
 # ---------------------------------------------------------------- 저장
@@ -225,7 +276,7 @@ func load_state(d: Dictionary) -> void:
 	squads.clear()
 	killed.clear()
 	cover.cells.clear()
-	_player_dead = false
+	_standing = 0
 	var k: Variant = d.get("killed")
 	if k is Dictionary:
 		for key: String in k:
@@ -237,7 +288,7 @@ func load_state(d: Dictionary) -> void:
 		if e is Dictionary and not ScientistDB.get_type(str(e.get("type", ""))).is_empty():
 			var p := _post_named(str(e.get("post", "")))
 			if not p.is_empty() and not _by_post.has(p["key"]):
-				var s := spawn(e["type"], p, squad_of(str(p["key"]).get_slice("#", 0)))
+				var s := spawn(e["type"], p, squad_of(str(p["key"]).get_slice("#", 0), p.get("deck")))
 				s.load_state(e)
 				_by_post[p["key"]] = s
 	var alerts: Variant = d.get("alerts")
@@ -256,7 +307,9 @@ func _post_named(key: String) -> Dictionary:
 	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
 	if cm == null:
 		return {}
-	for f: Dictionary in cm.gen.facilities() + cm.gen.metro_stations() + cm.gen.places():
+	for f: Dictionary in cm.gen.atlas.facilities() + cm.gen.atlas.metro_stations() + cm.gen.atlas.places() + ExtraSites.all(get_tree()):
 		if key.get_slice("#", 0) == f["id"] and int(key.get_slice("#", 1)) < (f["def"].get("guards", []) as Array).size():
-			return make_post(f, int(key.get_slice("#", 1)))
+			var p := make_post(f, int(key.get_slice("#", 1)))
+			p["deck"] = f.get("deck")
+			return p
 	return {}

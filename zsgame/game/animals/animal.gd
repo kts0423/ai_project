@@ -7,16 +7,14 @@ extends Creature
 enum State { REST, WANDER, FLEE, WARN, HUNT, RIDDEN, DEAD, INACTIVE }
 
 const LAYER_PLAYER := 4
-const ANIM_DISTANCE := 90.0
 const FIRE_FEAR := 0.5  # 모닥불 온기가 이보다 센 곳에는 늑대·곰이 다가가지 않는다
-const PACK_SHARE := 40.0  # 무리가 사냥감을 함께 쫓는 거리
-const ZOMBIE_NEAR := 9.0
-const GIVE_UP_SEC := 14.0
 const ANGRY_SEC := 20.0
 const SATED_SEC := 240.0
 const PACK_BROKEN_SEC := 60.0
 const CIRCLE := 4.2  # 차례를 기다리는 늑대가 도는 거리
 
+var mind := AnimalMind.new(self)  ## 살피기·달아나기·사냥
+var figure := AnimalFigure.new(self)  ## 모델과 동작
 var state := State.INACTIVE
 var model_id := ""
 var herd := 0  # 같은 무리 번호
@@ -28,13 +26,9 @@ var taken: Dictionary = {}  # 아직 못 준 자투리 양
 ## 시험·점검용
 var bites := 0
 
-var _player: Node3D
 var _hitbox: AnimalBody
 var _shapes: Array[CollisionShape3D] = []
 var _rider_shape: CollisionShape3D
-var _model: Node3D
-var _mesh: MeshInstance3D
-var _made_model := ""
 var _think_left := 0.0
 var _state_time := 0.0
 var _rest_left := 0.0
@@ -42,17 +36,14 @@ var _eating := false
 var _goal := Vector3.ZERO
 var _speed := 0.0
 var _yaw_to := 0.0
-var _threat := Vector3.ZERO
 var _flee_left := 0.0
 var _warned := 0.0
 var _angry := 0.0
 var _shy := 0.0  # 플레이어를 쫓지 않는 남은 시간(포기했거나 불이 무서움)
 var _sated := 0.0
-var _lost := 0.0
 var _stuck := 0.0
 var _howled := false
 var _laid := false
-var _was_after_player := false
 var _company := 0  # 함께 덤빈 무리의 수
 var _attack_left := 0.0
 var _bite_left := -1.0
@@ -60,12 +51,8 @@ var _dodge_left := 0.0
 var _voice_left := 0.0
 var _step_dist := 0.0
 var _oneshot := ""
-var _anim_accum := 0.0
-var _anim_tick := 0
 var _pitch := 0.0
 var _dist := 0.0
-var _shadow_on := false
-var _fur_on := ""
 
 ## 지금 살아 있는 동물들(좀비가 먹잇감을 고를 때 훑는다)
 static var everyone: Array[Animal] = []
@@ -87,6 +74,8 @@ func _ready() -> void:
 # ---------------------------------------------------------------- 세우기·내리기
 
 func activate(p_type: String, pos: Vector3, p_herd := 0, seed_value := 0, p_model := "") -> void:
+	net_id = 0
+	puppet = null
 	var fresh := type_id != p_type
 	type_id = p_type
 	cfg = AnimalDB.get_type(p_type)
@@ -133,7 +122,7 @@ func activate(p_type: String, pos: Vector3, p_herd := 0, seed_value := 0, p_mode
 	_clear_arrows()
 	nav.reset()
 	visual.transform = Transform3D.IDENTITY
-	refresh_model()
+	figure.refresh_model()
 	_hitbox.position = Vector3(0, float(cfg["hit"]["y"]), 0)
 	_set_enabled(true)
 	_rest(_rng.randf_range(1.0, 6.0))
@@ -142,6 +131,8 @@ func activate(p_type: String, pos: Vector3, p_herd := 0, seed_value := 0, p_mode
 func deactivate() -> void:
 	if ride != null:
 		ride.dismount()
+	net_id = 0
+	puppet = null
 	_clear_arrows()
 	nav.reset()
 	prey = null
@@ -239,52 +230,11 @@ func _capsule(radius: float, height: float, at: Vector3) -> CollisionShape3D:
 	return c
 
 
-## 모델을 맞춘다. 말은 안장을 얹으면 안장 있는 모델로 바뀐다.
-func refresh_model() -> void:
-	var want := model_id + (str(cfg["saddled_suffix"]) if ride != null and ride.saddled else "")
-	if want != _made_model:
-		_clear_arrows()
-		if _model != null:
-			visual.remove_child(_model)
-			_model.free()
-		_model = null
-		_anim = null
-		_skel = null
-		var m := Beasts.make(want, float(cfg.get("size", 1.0)))
-		if m.is_empty():
-			return
-		_made_model = want
-		_model = m["root"]
-		visual.add_child(_model)
-		_mesh = m["mesh"]
-		_anim = m["player"]
-		_skel = m["skeleton"]
-		_head_bone = _skel.find_bone("Head")
-		_shadow_on = false
-		_fur_on = ""
-	if _anim != null:
-		_anim.stop()
-		_play("idle", 0.0)
-		_anim.seek(_rng.randf() * 2.0, true)
-
-
-## 그림자와 털은 가까운 몇 마리만(AnimalSystem이 정한다). fur = 품질 단계, 빈 문자열이면 끔.
-func set_detail(shadow: bool, fur: String) -> void:
-	if _mesh == null:
-		return
-	if shadow != _shadow_on:
-		_shadow_on = shadow
-		_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	if fur != _fur_on:
-		_fur_on = fur
-		_mesh.material_overlay = Beasts.fur_material(model_id, fur) if fur != "" else null
-
-
 # ---------------------------------------------------------------- 맞기
 
 ## 좀비가 물 때 부른다(사람과 같은 이름).
 func apply_damage(amount: float, _bleed := false, _infect := false, _hit := "") -> void:
-	take_damage(amount, _nearest_zombie(3.5))
+	take_damage(amount, mind.nearest_zombie(3.5))
 
 
 ## 좀비보다 앞으로 긴 몸이라 높이만 보면 등에 맞은 것도 머리가 된다 → 머리 뼈 둘레로 본다.
@@ -297,19 +247,19 @@ func is_head_hit(pos: Vector3) -> bool:
 func _on_wounded(_amount: float, source: Node3D) -> void:
 	_voice("hurt")
 	if _bite_left < 0.0 and state != State.RIDDEN:
-		_start_oneshot("hit")
+		figure.start_oneshot("hit")
 	if is_ridden():
 		return
 	var from := source.global_position if source != null else global_position - _hit_dir() * 3.0
 	if not is_predator() or not source is Node3D or source is StructurePiece or health < max_health * float(cfg.get("flee_health", 0.0)):
-		flee(from, 9.0)
+		mind.flee(from, 9.0)
 		if is_predator():
 			_shake_pack()
 		return
 	_angry = ANGRY_SEC
 	_shy = 0.0
-	_hunt(source)
-	_share_prey()
+	mind.hunt(source)
+	mind.share_prey()
 
 
 func _hit_dir() -> Vector3:
@@ -318,6 +268,7 @@ func _hit_dir() -> Vector3:
 
 
 func _die() -> void:
+	Net.foes.fell(self)
 	if ride != null:
 		ride.dismount(true)
 	_voice("death")
@@ -328,13 +279,13 @@ func _die() -> void:
 	_hitbox.set_layers(false, true)
 	everyone.erase(self)
 	_shake_pack()
-	corpse_left = float(AnimalDB.cfg()["butcher"]["corpse_sec"])
+	corpse_left = float(AnimalDB.cfg()["butcher"]["corpse_sec"]) if puppet == null else INF  # 손님의 화면에서는 방장이 거둘 때까지
 	_hitbox.position = Vector3(0, float(cfg["hit"]["radius"]) * 1.2, 0)
 	_laid = false
 	_bite_left = -1.0
 	prey = null
 	_oneshot = ""
-	_start_oneshot("death")
+	figure.start_oneshot("death")
 	_drop_arrows()
 
 
@@ -344,13 +295,13 @@ func _shake_pack() -> void:
 		return
 	var most := _company
 	var left: Array[Animal] = []
-	for a in pack():
+	for a in mind.pack():
 		most = maxi(most, a._company)
-		if a != self and a.state == State.HUNT and a._was_after_player:
+		if a != self and a.state == State.HUNT and a.mind._was_after_player:
 			left.append(a)
 	if left.size() * 2 <= most:
 		for a in left:
-			a.back_off(global_position, PACK_BROKEN_SEC)
+			a.mind.back_off(global_position, PACK_BROKEN_SEC)
 
 
 ## 다 쓰러지면 판정을 실제로 누운 몸통에 맞춘다(옆으로 넘어가 발 자리에서 비껴 있다).
@@ -367,12 +318,12 @@ func _lay_hitbox() -> void:
 # ---------------------------------------------------------------- 바라보고 하는 일(시체 해체, 말)
 
 func can_interact() -> bool:
-	return is_dead() or (ride != null and ride.rider == null)
+	return is_dead() or (ride != null and ride.rider == null and ride.other == null)
 
 
 func get_interaction_prompt() -> String:
 	var name := AnimalDB.display_name(type_id)
-	var p := _get_player()
+	var p := Players.viewer()
 	if is_dead():
 		if p != null and AnimalDB.butcher_share(str(p.get("equipped_id"))) < 0.99:
 			return L.t("[E] %s 해체하기 · 칼을 들면 더 많이 얻음") % name
@@ -388,7 +339,7 @@ func interact(player: Node) -> void:
 	if is_dead():
 		player.butcher(self)
 	else:
-		GameCommands.request_horse(player, self)
+		GameCommands.rides.request_horse(player, self)
 
 
 ## 한 번 자른 몫 {아이템: 개수}. share = 도구에 따른 비율. 자투리는 다음 번에 더한다.
@@ -413,7 +364,7 @@ func cut(share: float) -> Dictionary:
 func nibble() -> void:
 	_rest(4.0)
 	_eating = true
-	Sfx.play("horse_snort", global_position + Vector3.UP * 1.5)
+	Net.world.sound("horse_snort", global_position + Vector3.UP * 1.5)
 
 
 func on_ridden(on: bool) -> void:
@@ -446,309 +397,10 @@ func _rest(sec: float) -> void:
 	_eating = _rng.randf() < float(cfg["eat_share"])
 
 
-## from에서 멀어지는 쪽으로 sec초 달아난다.
-func flee(from: Vector3, sec: float) -> void:
-	if state in [State.DEAD, State.INACTIVE, State.RIDDEN]:
-		return
-	_threat = from
-	_flee_left = maxf(sec, _flee_left if state == State.FLEE else 0.0)
-	if state != State.FLEE:
-		_set_state(State.FLEE)
-		_voice("scared")
-		_oneshot = "" if _oneshot != "death" else _oneshot
-		_pick_escape()
-
-
-## 달아날 곳: 위험에서 가장 멀어지는, 걸을 수 있는 자리.
-func _pick_escape() -> void:
-	var away := global_position - _threat
-	away.y = 0.0
-	away = away.normalized() if away.length() > 0.1 else Vector3.FORWARD.rotated(Vector3.UP, _rng.randf() * TAU)
-	var reach := 9.0 if cfg["mood"] == "timid" else 24.0
-	var best := -INF
-	for a: float in [0.0, 0.6, -0.6, 1.3, -1.3]:
-		var at := _ground(global_position + away.rotated(Vector3.UP, a + _rng.randf_range(-0.25, 0.25)) * reach)
-		var score := at.distance_to(_threat) - absf(a) * 1.5
-		if at.distance_to(global_position) > 2.0 and score > best:
-			best = score
-			_goal = at
-	if best == -INF:
-		_goal = global_position + away * reach
-	nav.set_target(_goal)
-
-
 ## 가장 가까운 걸을 수 있는 자리.
 func _ground(p: Vector3) -> Vector3:
 	var sys := get_parent() as AnimalSystem
 	return sys.ground_at(p) if sys != null else p
-
-
-func _think_interval() -> float:
-	if state in [State.HUNT, State.FLEE, State.WARN]:
-		return 0.15
-	return 0.3 if _dist < 45.0 else 0.8
-
-
-func _think(player: Player, dt: float) -> void:
-	if state == State.FLEE:
-		if nav.finished or global_position.distance_to(_goal) < 1.5:
-			if _flee_left > 0.0 and global_position.distance_to(_threat) < 30.0:
-				_pick_escape()
-			else:
-				_calm_down()
-		return
-	match str(cfg["mood"]):
-		"timid":
-			_watch_timid(player)
-		"steady":
-			_watch_steady()
-		"hunter":
-			_think_hunter(player, dt)
-		"warner":
-			_think_warner(player, dt)
-
-
-func _calm_down() -> void:
-	_flee_left = 0.0
-	if ride == null or not ride.owned:  # 타던 말은 있던 자리로 돌아온다
-		home = global_position
-	_rest(_rng.randf_range(2.0, 6.0))
-
-
-func _watch_timid(player: Player) -> void:
-	if player != null and not player.stats.dead:
-		var r := float(cfg["sight"]) * (0.45 if player.is_crouching else (1.4 if player.is_sprinting else 1.0))
-		if player.global_position.distance_to(global_position) < r:
-			flee(player.global_position, 2.5)
-			return
-	var z := _nearest_danger(6.0, 9.0)
-	if z != null:
-		flee(z.global_position, 3.0)
-
-
-func _watch_steady() -> void:
-	var z := _nearest_danger(7.0, 17.0)
-	if z != null:
-		flee(z.global_position, 6.0)
-
-
-## 가까운 좀비나 맹수.
-func _nearest_danger(zombie_r: float, beast_r: float) -> Creature:
-	var best: Creature = null
-	var best_d := INF
-	for a in everyone:
-		var d := a.global_position.distance_to(global_position)
-		if a.is_predator() and d < beast_r and d < best_d:
-			best = a
-			best_d = d
-	var z := _nearest_zombie(minf(zombie_r, best_d))
-	return z if z != null else best
-
-
-func _nearest_zombie(r: float) -> Zombie:
-	var best: Zombie = null
-	for n in get_tree().get_nodes_in_group("zombies"):
-		var z := n as Zombie
-		if z == null or not z.is_active() or z.is_dead():
-			continue
-		var d := z.global_position.distance_to(global_position)
-		if d < r:
-			r = d
-			best = z
-	return best
-
-
-## 플레이어가 보이는가(웅크리면 가까이까지 모른다).
-func notices(p: Player, dist: float) -> bool:
-	var r := sight_range()
-	if p.is_crouching:
-		r *= 0.5
-	r *= p.flashlight.exposure()
-	if dist > r:
-		return false
-	if dist > r * 0.45:
-		var to := p.global_position - global_position
-		to.y = 0.0
-		if rad_to_deg((-global_transform.basis.z).angle_to(to)) > 105.0:
-			return false
-	return _clear_view(p.get_eye_position())
-
-
-func sight_range() -> float:
-	return float(cfg.get("night_sight", cfg["sight"])) if WorldTime.is_night() else float(cfg["sight"])
-
-
-func _clear_view(at: Vector3) -> bool:
-	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * float(cfg["eye"]), at, LAYER_WORLD | LAYER_STRUCTURE)
-	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
-
-
-## 다가가지 않는 곳: 안전 거점과 타오르는 모닥불 곁.
-func _off_limits(at: Vector3) -> bool:
-	var sys := get_parent() as AnimalSystem
-	return sys != null and sys.is_off_limits(at)
-
-
-func pack() -> Array[Animal]:
-	var out: Array[Animal] = []
-	for a in everyone:
-		if a.herd == herd and a.type_id == type_id and a.global_position.distance_to(global_position) < PACK_SHARE:
-			out.append(a)
-	return out
-
-
-func _share_prey() -> void:
-	for a in pack():
-		if a != self and a.prey == null and a._shy <= 0.0 and a.state != State.FLEE:
-			a._angry = maxf(a._angry, _angry)
-			a._howled = true
-			a._hunt(_get_player() if _was_after_player else prey)
-
-
-## 사냥감 정하기. 탄 사람은 말을 노린다.
-func _hunt(target: Node3D) -> void:
-	if target == self or target == null:
-		return
-	_was_after_player = target is Player
-	if _was_after_player and (target as Player).mount != null:
-		target = (target as Player).mount
-	if target != prey:
-		_lost = 0.0
-	prey = target
-	if state != State.HUNT:
-		_set_state(State.HUNT)
-		_company = maxi(_company, pack().size())
-		_goal = target.global_position
-		nav.set_target(_goal)
-		_voice("angry")
-
-
-static func _alive(n: Node3D) -> bool:
-	if n == null or not is_instance_valid(n) or not n.is_inside_tree():
-		return false
-	if n is Player:
-		return not (n as Player).stats.dead
-	return n is Creature and (n as Creature).is_active() and not (n as Creature).is_dead()
-
-
-func _think_hunter(player: Player, dt: float) -> void:
-	if state == State.HUNT:
-		_chase(dt)
-		return
-	if player != null and not player.stats.dead and _shy <= 0.0 and not _off_limits(player.global_position):
-		var d := player.global_position.distance_to(global_position)
-		if (_angry > 0.0 or WorldTime.is_night() or d < float(cfg["alone_range"]) or pack().size() >= 2) and notices(player, d):
-			_hunt(player)
-			if not _howled and d > 11.0:
-				call_out()
-			_howled = true
-			_share_prey()
-			return
-	var z := _nearest_zombie(ZOMBIE_NEAR)
-	if z != null:
-		_hunt(z)
-		_share_prey()
-		return
-	if _sated > 0.0:
-		return
-	for a in everyone:
-		if (cfg["hunts"] as Array).has(a.type_id) and not a.is_ridden() and not (a.ride != null and a.ride.owned) and a.global_position.distance_to(global_position) < 22.0 and _clear_view(a.global_position + Vector3.UP * a.aim_height()):
-			_hunt(a)
-			_share_prey()
-			return
-
-
-func _think_warner(player: Player, dt: float) -> void:
-	if state == State.HUNT:
-		_chase(dt)
-		return
-	var z := _nearest_zombie(ZOMBIE_NEAR)
-	if z != null:
-		_hunt(z)
-		return
-	var d := player.global_position.distance_to(global_position) if player != null else INF
-	if player == null or player.stats.dead or _shy > 0.0 or _off_limits(player.global_position) or not notices(player, d):
-		_warned = maxf(0.0, _warned - dt * 0.5)
-		if state == State.WARN and _oneshot != "call":
-			_rest(3.0)
-		return
-	if state != State.WARN:
-		_set_state(State.WARN)
-		_speed = 0.0
-		nav.reset()
-		_voice("angry")
-	_face_to(player.global_position)
-	if d < sight_range() * 0.75:
-		if not _howled:
-			_howled = true
-			call_out()
-		_warned += dt
-	if _oneshot != "call" and (d < float(cfg["charge_range"]) or (_warned > float(cfg["warn_sec"]) and d < float(cfg["charge_range"]) * 1.6)):
-		_hunt(player)
-
-
-func _chase(dt: float) -> void:
-	# 탔던 사람이 내리면 말 대신 그 사람을, 올라타면 말을 노린다
-	var p := _get_player() as Player
-	if _was_after_player and _alive(p):
-		_hunt(p)
-	if not _alive(prey):
-		if prey is Animal and is_instance_valid(prey) and (prey as Animal).is_dead():
-			_sated = SATED_SEC
-		_stop_hunt(0.0)
-		return
-	var at := prey.global_position
-	var d := at.distance_to(global_position)
-	if (prey is Player or (prey is Animal and (prey as Animal).is_ridden())) and _off_limits(at):
-		_stop_hunt(GIVE_UP_SEC, true)
-		return
-	var seen := _clear_view(at + Vector3.UP * (1.2 if prey is Player else 0.6))
-	_lost = 0.0 if seen else _lost + dt
-	if d > float(cfg["lose_range"]) or _lost > float(cfg["lose_sec"]):
-		_stop_hunt(3.0)
-		return
-	if d > float(cfg["attack"]["range"]) + 0.7 and nav.finished:  # 바위나 지붕 위라 닿을 수 없다
-		_stuck += dt
-		if _stuck > 2.5:
-			_stop_hunt(GIVE_UP_SEC, true)
-			return
-	elif _speed == 0.0 or not nav.finished:
-		_stuck = 0.0
-	if _dodge_left <= 0.0 and _lost < 1.5:  # 놓치면 마지막으로 본 곳까지 간다
-		_goal = at
-		nav.set_target(_goal)
-
-
-## 쫓기를 그만둔다. shy초 동안 플레이어를 다시 쫓지 않는다.
-func _stop_hunt(shy: float, away := false) -> void:
-	var from := prey.global_position if prey != null and is_instance_valid(prey) else global_position
-	prey = null
-	_shy = maxf(_shy, shy)
-	_warned = 0.0
-	_howled = false
-	_bite_left = -1.0
-	_dodge_left = 0.0
-	if away:
-		flee(from, 5.0)
-	else:
-		home = global_position
-		_rest(2.0)
-
-
-## 플레이어가 침대에서 깨어날 때: 곁에 있던 사나운 짐승은 물러나 shy초 동안 다시 덤비지 않는다.
-func back_off(from: Vector3, shy: float) -> void:
-	if is_target() and state != State.RIDDEN:
-		_stop_hunt(shy)
-		flee(from, 6.0)
-
-
-## 울기(늑대)·일어서서 포효(곰). 그동안은 제자리.
-func call_out() -> void:
-	if not cfg.has("call"):
-		return
-	_oneshot = ""
-	_start_oneshot("call")
-	Sfx.play(str(cfg["call"]["sound"]), global_position + Vector3.UP)
 
 
 ## 큰 소리(총소리)에 놀란다.
@@ -757,27 +409,28 @@ func hear(pos: Vector3, radius: float) -> void:
 	if k <= 0.0 or radius < 18.0 or state in [State.FLEE, State.RIDDEN, State.DEAD, State.INACTIVE]:
 		return
 	if global_position.distance_to(pos) < radius * k:
-		flee(pos, 5.0)
+		mind.flee(pos, 5.0)
 
 
 # ---------------------------------------------------------------- 매 프레임
 
-func _get_player() -> Node3D:
-	if _player == null or not is_instance_valid(_player):
-		_player = get_tree().get_first_node_in_group("player")
-	return _player
+func _notices_person(p: Player) -> bool:
+	return not mind._off_limits(p.global_position) and mind.notices(p, p.global_position.distance_to(global_position))
 
 
 func _physics_process(delta: float) -> void:
-	var player := _get_player() as Player
+	var player := _get_player()
 	_dist = global_position.distance_to(player.global_position) if player != null else 1e9
 	if state == State.DEAD:
 		corpse_left -= delta
 		_fall(delta)
-		_tilt(delta)
-		_animate(delta, 0.0)
+		figure.tilt(delta)
+		figure.animate(delta, 0.0)
 		if not _laid and (_anim == null or not _anim.is_playing()):
 			_lay_hitbox()
+		return
+	if puppet != null and not is_ridden():  # 내가 탄 말은 내 화면에서 달린다
+		puppet.follow(delta)
 		return
 	_state_time += delta
 	_attack_left = maxf(0.0, _attack_left - delta)
@@ -789,6 +442,12 @@ func _physics_process(delta: float) -> void:
 		_voice_left = _next_voice()
 		if state in [State.REST, State.WANDER, State.RIDDEN]:
 			_voice("idle")
+	if state == State.RIDDEN and ride.is_told():
+		ride.follow(delta)
+		figure.tilt(delta)
+		_footsteps(delta, absf(ride.v))
+		figure.animate(delta, ride.v)
+		return
 	if state == State.RIDDEN:
 		ride.drive(delta)
 		if is_dead() or not is_ridden():
@@ -800,9 +459,9 @@ func _physics_process(delta: float) -> void:
 			return
 		ride.after_move()
 		_yaw_to = rotation.y
-		_tilt(delta)
+		figure.tilt(delta)
 		_footsteps(delta, absf(ride.v))
-		_animate(delta, ride.v)
+		figure.animate(delta, ride.v)
 		return
 	if ride != null:
 		ride.rest(delta, state == State.REST and _eating)
@@ -812,9 +471,10 @@ func _physics_process(delta: float) -> void:
 		return
 	_think_left -= delta
 	if _think_left <= 0.0:
-		var every := _think_interval() * _rng.randf_range(0.85, 1.15)
+		var every := mind.think_interval() * _rng.randf_range(0.85, 1.15)
 		_think_left = every
-		_think(player, every)
+		mind_people()
+		mind.think(_get_player(), every)
 	_act(delta)
 
 
@@ -870,8 +530,8 @@ func _act(delta: float) -> void:
 	rotation.y = rotate_toward(rotation.y, _yaw_to, float(cfg["turn"]) * delta)
 	var pace := Vector2(velocity.x, velocity.z).length()
 	_footsteps(delta, pace)
-	_animate(delta, pace)
-	_tilt(delta)
+	figure.animate(delta, pace)
+	figure.tilt(delta)
 	if not is_on_floor():
 		velocity.y -= _gravity * delta
 	elif pace < 0.01 and velocity.y <= 0.0:
@@ -897,7 +557,7 @@ func _face_to(p: Vector3) -> void:
 
 ## 쫓아가 물거나 할퀸다. 늑대는 문 뒤 가끔 옆으로 빠졌다가 다시 덤빈다.
 func _attack(delta: float) -> void:
-	if not _alive(prey):
+	if not AnimalMind._alive(prey):
 		return
 	var a: Dictionary = cfg["attack"]
 	var reach := prey.global_position.distance_to(global_position)
@@ -931,8 +591,8 @@ func _attack(delta: float) -> void:
 		_attack_left = float(a["cooldown"]) * _rng.randf_range(0.9, 1.2)
 		_bite_left = float(a["at"])
 		_oneshot = ""
-		_start_oneshot("attack")
-		Sfx.play(str(a["sound"]), global_position + Vector3.UP * float(cfg["eye"]))
+		figure.start_oneshot("attack")
+		Net.world.sound(str(a["sound"]), global_position + Vector3.UP * float(cfg["eye"]))
 
 
 ## 무리가 한 사람을 한꺼번에 물지 않는다: attack.together마리까지만 붙고, 나머지는 둘레를 돌며 차례를 기다린다.
@@ -942,7 +602,7 @@ func _waits_turn() -> bool:
 		return false
 	var mine := prey.global_position.distance_squared_to(global_position)
 	var ahead := 0
-	for a in pack():
+	for a in mind.pack():
 		if a != self and a.state == State.HUNT and a.prey == prey and a._dodge_left <= 0.0 and (a._bite_left >= 0.0 or a.global_position.distance_squared_to(prey.global_position) < mine):
 			ahead += 1
 	return ahead >= most
@@ -987,11 +647,11 @@ func _next_voice() -> float:
 func _voice(kind: String) -> void:
 	var s := str((cfg["sounds"] as Dictionary).get(kind, ""))
 	if s != "" and _dist < 90.0:
-		Sfx.play(s, global_position + Vector3.UP * float(cfg["eye"]))
+		Net.world.sound(s, global_position + Vector3.UP * float(cfg["eye"]))
 
 
 func _footsteps(delta: float, pace: float) -> void:
-	if type_id != "horse" or not is_on_floor() or pace < 0.3 or _dist > 60.0:
+	if type_id != "horse" or not (is_on_floor() or puppet != null) or pace < 0.3 or _dist > 60.0:
 		return
 	_step_dist += pace * delta
 	var stride := 0.75 if pace < 2.6 else (1.25 if pace < 6.5 else 2.4)
@@ -1000,76 +660,35 @@ func _footsteps(delta: float, pace: float) -> void:
 		Sfx.play("hoof" if pace < 6.5 else "hoof_gallop", global_position, 0.0 if pace > 2.6 else -5.0)
 
 
-## 비탈에서는 몸을 땅의 기울기에 맞춘다.
-func _tilt(delta: float) -> void:
-	var want := 0.0
-	if is_on_floor() and _dist < ANIM_DISTANCE:
-		var n := get_floor_normal()
-		want = clampf(atan2(global_transform.basis.z.dot(n), n.y), -0.6, 0.6)
-	_pitch = lerpf(_pitch, want, 1.0 - exp(-9.0 * delta))
-	visual.rotation.x = _pitch
-	visual.position.y = -absf(tan(_pitch)) * float(cfg["body"].get("front", 0.0))
+# ---------------------------------------------------------------- 손님의 화면
+
+## 방장이 손님에게 알려 줄 모습: 하는 일 3비트, 풀을 뜯는지, 안장. 비탈에 기운 정도는 따로(lean).
+func look_bits() -> int:
+	return int(state) | (8 if _eating else 0) | (16 if ride != null and ride.saddled else 0)
 
 
-func _play(action: String, blend := 0.2) -> bool:
-	if _anim == null or not _anim.has_animation(action):
-		return false
-	if String(_anim.current_animation) != action or not _anim.is_playing():
-		_anim.play(action, blend)
-	return true
+func show_as(look: int, lean: int, pace: float, delta: float) -> void:
+	state = mini(look & 7, State.RIDDEN) as State
+	_eating = look & 8 != 0
+	if ride != null and ride.saddled != (look & 16 != 0):
+		ride.saddled = not ride.saddled
+		figure.refresh_model()
+	_pitch = lerpf(_pitch, (lean - 128) / 127.0 * AnimalFigure.STEEP, 1.0 - exp(-9.0 * delta))
+	figure.lean()
+	_footsteps(delta, pace)
+	figure.animate(delta, pace)
 
 
-func _start_oneshot(action: String) -> void:
-	if _oneshot == "death" or (action == "hit" and _oneshot != ""):
-		return
-	if _anim == null or not _anim.has_animation(action):
-		return
-	_oneshot = action
-	_anim.stop(true)
-	_anim.speed_scale = 1.0
-	_anim.play(action, 0.12)
+func show_act(kind: int) -> void:
+	_oneshot = ""
+	figure.start_oneshot({FoePose.ATTACK: "attack", FoePose.HIT: "hit", FoePose.CALL: "call"}.get(kind, "hit"))
 
 
-## 지금 재생 중인 동작(시험용).
-func current_action() -> String:
-	return _oneshot if _oneshot != "" else (String(_anim.assigned_animation) if _anim != null else "")
-
-
-## 속도에 맞는 걸음을 고른다. 멀수록 드물게 갱신한다.
-func _animate(delta: float, pace: float) -> void:
-	if _anim == null:
-		return
-	if _oneshot != "":
-		if not _anim.is_playing():
-			if _oneshot == "death":
-				return
-			_oneshot = ""
-	_anim_accum += delta
-	_anim_tick += 1
-	var every := 1 if _dist < 16.0 else (2 if _dist < 35.0 else (4 if _dist < ANIM_DISTANCE else 12))
-	if (_anim_tick + get_index()) % every != 0 and _oneshot != "death":
-		return
-	if _oneshot == "":
-		var gait := _gait(absf(pace))
-		_play(gait, 0.25)
-		_anim.speed_scale = 1.0
-		if gait not in ["idle", "eat"]:
-			_anim.speed_scale = clampf(absf(pace) / float(cfg[gait + "_ref"]), 0.5, 2.2) * (-1.0 if pace < 0.0 else 1.0)
-	_anim.advance(_anim_accum)
-	_anim_accum = 0.0
-
-
-func _gait(pace: float) -> String:
-	if pace < 0.12:
-		return "eat" if state == State.REST and _eating else "idle"
-	var walk := float(cfg["walk_ref"])
-	var run := float(cfg["run_ref"])
-	if not cfg.has("trot_ref"):
-		return "walk" if pace < (walk + run) * 0.45 else "run"
-	var trot := float(cfg["trot_ref"])
-	if pace < (walk + trot) * 0.5:
-		return "walk"
-	return "trot" if pace < trot + (run - trot) * 0.36 else "run"
+func fall_as_told(laid: bool) -> void:
+	super(laid)
+	if laid and _anim != null:
+		_anim.advance(10.0)
+		_lay_hitbox()
 
 
 # ---------------------------------------------------------------- 저장
@@ -1084,8 +703,7 @@ func save_state() -> Dictionary:
 		d["cuts"] = cuts_left
 		d["taken"] = taken.duplicate()
 		d["corpse"] = corpse_left
-	if not lodged.is_empty():
-		d["arrows"] = lodged.duplicate()
+	_save_arrows(d)
 	return d
 
 
@@ -1095,16 +713,12 @@ func load_state(d: Dictionary) -> void:
 	_yaw_to = rotation.y
 	if ride != null:
 		ride.load_from(d)
-		refresh_model()
-	var arrows: Variant = d.get("arrows")
-	if arrows is Dictionary:
-		for id: String in arrows:
-			if not ItemDB.get_arrow(id).is_empty():
-				lodged[id] = maxi(0, int(arrows[id]))
+		figure.refresh_model()
+	_load_arrows(d)
 	if bool(d.get("dead", false)):
 		var left: Variant = d.get("taken")
 		health = 0.0
-		lodged.clear()
+		_clear_arrows()
 		_die()
 		cuts_left = clampi(int(d.get("cuts", cuts_left)), 1, int(cfg["cuts"]))
 		corpse_left = float(d.get("corpse", corpse_left))

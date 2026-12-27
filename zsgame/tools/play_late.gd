@@ -106,7 +106,7 @@ func open_at(q: Node3D) -> bool:
 	if not shown.has(k):
 		shown[k] = true
 		await shot("panel_" + k)
-		say("창: " + hud._mach_title.text + " | " + hud._mach_info.text.replace("\n", " | ") + " || " + " / ".join(hud.get_machine_lines()))
+		say("창: " + hud.desk._mach_title.text + " | " + hud.desk._mach_info.text.replace("\n", " | ") + " || " + " / ".join(hud.desk.get_machine_lines()))
 	return true
 
 
@@ -123,10 +123,10 @@ func set_recipe(q: StructurePiece, id: String) -> void:
 	while sim_of(q).recipe != id and n < 80:
 		if await panel_do("recipe", id):
 			break
-		var i: int = hud._mach_actions.find_custom(func(a: Dictionary) -> bool: return a["kind"] in ["recipe", "pick_recipe"])
+		var i: int = hud.desk._mach_actions.find_custom(func(a: Dictionary) -> bool: return a["kind"] == "recipe" or a.get("sub", "") == "recipes")
 		if i < 0:
 			break
-		await pick_row(hud._mach_list, func(j: int) -> bool: return j == i)
+		await pick_row(hud.desk._mach_list, func(j: int) -> bool: return j == i)
 		await wait(3)
 		n += 1
 	say("제작법 %s: %d번 누름%s" % [id, n, "" if sim_of(q).recipe == id else " !! 못 고름(지금 %s)" % sim_of(q).recipe])
@@ -181,7 +181,7 @@ func walk_to(to: Vector3, reach: float) -> bool:
 
 
 func facility(kind: String) -> Dictionary:
-	for f: Dictionary in cm.gen.facilities():
+	for f: Dictionary in cm.gen.atlas.facilities():
 		if f["kind"] == kind:
 			return f
 	return {}
@@ -262,6 +262,7 @@ func travel(f: Dictionary, reach := 45.0) -> bool:
 	var from := p.global_position
 	var t := WorldTime.hour + WorldTime.day * 24.0
 	var ok := await go_far(gate, 5.0)
+	ok = ok or not p.stats.dead and flat(gate) < 70.0  # 문 앞에서 싸우다 옆으로 밀려난 것은 온 것으로 친다
 	say("%s: %s (게임 %.1f시간, 직선 %.0fm)" % ["도착" if ok else "!! 못 감", f["name"], WorldTime.hour + WorldTime.day * 24.0 - t, from.distance_to(gate)])
 	await shot("at_" + str(f["kind"]))
 	return ok
@@ -285,7 +286,7 @@ func do_settler() -> void:
 	if who == null:
 		return
 	await shot("survivor_first")
-	say("상인 창: %s | %s" % [hud.shop_panel._title.text, hud.shop_panel.invite.text])
+	say("상인 창: %s | %s" % [hud.desk.shop_panel._title.text, hud.desk.shop_panel.invite.text])
 	await close()
 	var need_trades := int(SettlerDB.num("invite", "trades"))
 	for k in 6:
@@ -303,13 +304,13 @@ func do_settler() -> void:
 		if who == null:
 			return
 		for j in n:
-			await _reveal(hud.shop_panel, pick)
-			await click_at(hud.shop_panel.rows[pick])
+			await _reveal(hud.desk.shop_panel, pick)
+			await click_at(hud.desk.shop_panel.rows[pick])
 			await wait(6)
-		say("교환 %d번 | %s" % [int(who.state.get("trades", 0)), hud.shop_panel.invite.text])
+		say("교환 %d번 | %s" % [int(who.state.get("trades", 0)), hud.desk.shop_panel.invite.text])
 		await shot("survivor_traded")
 		await close()
-	if hud.shop_panel.invite.disabled:
+	if hud.desk.shop_panel.invite.disabled:
 		say("집 준비: 빈 침대 %d, 준비된 침대 %s" % [sys.free_beds().size(), sys.ready_bed()])
 		if sys.free_beds().is_empty():
 			await place_near("bed")
@@ -321,10 +322,10 @@ func do_settler() -> void:
 		who = await _meet(at)
 		if who == null:
 			return
-		say("부르기 전: " + hud.shop_panel.invite.text)
+		say("부르기 전: " + hud.desk.shop_panel.invite.text)
 		await shot("survivor_invite")
-		if not hud.shop_panel.invite.disabled:
-			await click_at(hud.shop_panel.invite)
+		if not hud.desk.shop_panel.invite.disabled:
+			await click_at(hud.desk.shop_panel.invite)
 			await wait(10)
 		if hud.machine_open:
 			await close()
@@ -349,17 +350,17 @@ func do_settler() -> void:
 		await go(s.body.global_position, 1.8, 30.0)
 		await interact_with(s.body._touch, s.body._touch.global_position)
 		await wait(8)
-		if hud.settler_panel.visible:
+		if hud.desk.settler_panel.visible:
 			break
-	if not hud.settler_panel.visible:
+	if not hud.desk.settler_panel.visible:
 		say("!! 식구에게 말을 못 검: %s @%s 안내 '%s'" % [sys.status_text(s), s.pos, hud.get_prompt_text()])
 		await shot("settler_no_talk")
 		return
 	await shot("settler_panel")
 	for job: String in ["gather", "haul", "gather"]:
-		await click_at(hud.settler_panel.jobs[job])
+		await click_at(hud.desk.settler_panel.jobs[job])
 		await wait(8)
-	say("맡긴 일: %s | %s" % [s.job, hud.settler_panel._state.text])
+	say("맡긴 일: %s | %s" % [s.job, hud.desk.settler_panel._state.text])
 	await press(KEY_ESCAPE)
 	await wait(4)
 	for i in 6:
@@ -371,7 +372,7 @@ func do_settler() -> void:
 ## 가장 가까운, 생존자가 있는 마을(지도와 표지로 찾는 셈).
 func _nearest_survivor() -> Vector3:
 	var out := Vector3.INF
-	for t: Dictionary in cm.gen.all_towns():
+	for t: Dictionary in cm.gen.atlas.all_towns():
 		var s: Dictionary = t.get("survivor", {})
 		if s.is_empty():
 			continue
@@ -530,7 +531,7 @@ func _wreck() -> LootContainer:
 		if best != null:
 			return best
 		var near := Vector3.INF
-		for t: Dictionary in cm.gen.all_towns():
+		for t: Dictionary in cm.gen.atlas.all_towns():
 			var mid := (t["bbox"] as Rect2).get_center()
 			var at := Vector3(mid.x, 0, mid.y)
 			if not skip.has("town%s" % mid) and (near == Vector3.INF or flat(at) < flat(near)):
@@ -609,7 +610,7 @@ func drive(car: Vehicle) -> void:
 	await go(door, 0.7, 20.0)
 	await interact_with(car, car.global_transform * Vector3(0, 0.9, float(car.def["door"][1])))
 	await wait(20)
-	if p.driving == null:
+	if p.seat.driving == null:
 		say("!! 못 탐, 안내 '%s'" % hud.get_prompt_text())
 		await shot("no_board")
 		return
@@ -646,7 +647,7 @@ func do_sea() -> void:
 			return
 	say("뗏목까지 게임 %.1f시간" % (WorldTime.hour + WorldTime.day * 24.0 - t))
 	var isle := {}
-	for f: Dictionary in cm.gen.places():
+	for f: Dictionary in cm.gen.atlas.places():
 		if f["def"]["where"] == "islet" and (isle.is_empty() or flat(Vector3(f["center"].x, 0, f["center"].y)) < flat(Vector3(isle["center"].x, 0, isle["center"].y))):
 			isle = f
 	var goal := Vector3(isle["center"].x, 0, isle["center"].y)
@@ -698,19 +699,19 @@ func do_sea() -> void:
 			say("뗏목 안내: '%s'" % hud.get_prompt_text())
 			await act("interact")
 			await wait(20)
-		if p.driving != null:
+		if p.seat.driving != null:
 			break
 		hold("move_forward", true)
 		await wait(20)
 		release_all()
-	if p.driving == null:
+	if p.seat.driving == null:
 		say("!! 뗏목에 못 탐, 안내 '%s'" % hud.get_prompt_text())
 		await shot("no_board")
 		return
 	await shot("rafting")
 	var sec := 0.0
 	for i in 2600:
-		if p.objectives.current().get("id", "") != "sea" or p.driving == null:
+		if p.objectives.current().get("id", "") != "sea" or p.seat.driving == null:
 			break
 		var f := raft.global_transform.basis.z
 		var err := wrapf(atan2(goal.x - raft.global_position.x, goal.z - raft.global_position.z) - atan2(f.x, f.z), -PI, PI)
@@ -723,7 +724,7 @@ func do_sea() -> void:
 			break
 	release_all()
 	say("노 저어 %.0f초, 섬까지 %.0fm 남음" % [sec, flat(goal)])
-	if p.driving != null:
+	if p.seat.driving != null:
 		await act("interact")
 		await wait(30)
 	if p.objectives.current().get("id", "") == "sea":
@@ -869,7 +870,7 @@ func buy(shop: String, item: String, n: int) -> void:
 	if not shown.has(shop):
 		shown[shop] = true
 		await shot("shop_" + shop)
-	var sp: ShopPanel = hud.shop_panel
+	var sp: ShopPanel = hud.desk.shop_panel
 	for i in sp.actions.size():
 		if (sp.actions[i]["get"] as Dictionary).has(item):
 			var had := p.inventory.count_item(item)
@@ -910,7 +911,7 @@ func try_trade() -> void:
 		if await interact_with(sv, sv.global_position + Vector3.UP * 1.2):
 			await wait(8)
 			await shot("trader_" + str(sv.name))
-			say("상인 창: %s, 줄 %d" % [hud.shop_panel._title.text, hud.shop_panel.rows.size()])
+			say("상인 창: %s, 줄 %d" % [hud.desk.shop_panel._title.text, hud.desk.shop_panel.rows.size()])
 			await close()
 		else:
 			say("!! 상인에게 말을 못 검: %s, 안내 '%s'" % [sv.name, hud.get_prompt_text()])
@@ -918,7 +919,7 @@ func try_trade() -> void:
 
 func do_circuits() -> void:
 	var here := Vector2(p.global_position.x, p.global_position.z)
-	var list: Array = cm.gen.facilities().filter(func(f: Dictionary) -> bool: return f["kind"] != "outpost" and not skip.has(f["id"]))
+	var list: Array = cm.gen.atlas.facilities().filter(func(f: Dictionary) -> bool: return f["kind"] != "outpost" and not skip.has(f["id"]))
 	list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return here.distance_to(a["center"]) < here.distance_to(b["center"]))
 	if list.is_empty():
 		say("!! 남은 시설 없음")
@@ -964,7 +965,7 @@ func do_bench3() -> void:
 		await interact_with(q)
 	await wait(6)
 	await shot("bench3_row")
-	await pick_row(hud._research_list, func(j: int) -> bool: return j == 0)
+	await pick_tech(CraftPanel.GROW_BENCH)
 	await wait(6)
 	await act("toggle_crafting")
 
@@ -1018,20 +1019,29 @@ func eg() -> Endgame:
 	return get_tree().get_first_node_in_group("endgame") as Endgame
 
 
+func before_step(_st: String) -> void:
+	pass
+
+
+func collect_radio_parts() -> void:
+	await loot_until(func() -> bool: return p.inventory.count_item("radio_parts") >= 3, 20, "radio_parts")
+
+
 func finale() -> void:
-	for step in 40:
+	for step in 160:
 		var st := eg().stage()
 		say("최종 단계 %s | %s" % [st, hud.get_objective_text().replace("\n", " | ")])
 		if not shown.has("st_" + st):
 			shown["st_" + st] = true
 			await shot("final_" + st)
-		await _care()
+		if st != "done":
+			await _care()
+			await before_step(st)
 		match st:
 			"parts":
-				await loot_until(func() -> bool: return p.inventory.count_item("radio_parts") >= 3, 20, "radio_parts")
+				await collect_radio_parts()
 			"research":
-				if not await research("radio"):
-					return
+				await research("radio")  # 쓰러져 못 했으면 다음 바퀴에 다시
 			"build":
 				await go_far(base + Vector3(0, 0, 5), 2.0)
 				await put("radio", (machines("generator")[0] as Node3D).global_position + Vector3(-1.5, 0, -3.2) if not machines("generator").is_empty() else side(5, 5))
@@ -1051,8 +1061,8 @@ func finale() -> void:
 			"call":
 				await keep_save("before_call")
 				if await open_at(machines("radio")[0]):
-					var i: int = hud._mach_actions.find_custom(func(a: Dictionary) -> bool: return a["kind"] == "call_rescue")
-					await pick_row(hud._mach_list, func(j: int) -> bool: return j == i)
+					var i: int = hud.desk._mach_actions.find_custom(func(a: Dictionary) -> bool: return a["kind"] == "call_rescue")
+					await pick_row(hud.desk._mach_list, func(j: int) -> bool: return j == i)
 					await wait(6)
 					await close()
 			"wait":
@@ -1060,7 +1070,14 @@ func finale() -> void:
 					await fight()
 				if step % 3 == 0:
 					await feed()
-				await wait(900)
+				for k in 30:
+					if p.stats.dead or eg().stage() != "wait":
+						break
+					if _threat(16.0) != null:
+						await fight()
+					elif not machines("radio").is_empty() and flat((machines("radio")[0] as Node3D).global_position) > 5.0:
+						await go((machines("radio")[0] as Node3D).global_position, 3.5, 8.0)
+					await wait(20)
 				if eg()._flare != null and not shown.has("flare"):
 					shown["flare"] = true
 					var f := eg()._flare.global_position
@@ -1069,7 +1086,7 @@ func finale() -> void:
 					await wait(240)
 					await shot("final_flare")
 			"done":
-				await wait(60)
+				await wait(100)
 				await shot("ending")
 				for l in _find_all(get_tree().root, "Label"):
 					if (l as Label).is_visible_in_tree():
@@ -1153,10 +1170,10 @@ func try_horse() -> void:
 	for k in 12:
 		if await go(best.global_position, 2.0, 40.0) and await interact_with(best.hitbox(), best.global_position + Vector3.UP * 1.1):
 			await wait(20)
-			if p.mount != null:
+			if p.seat.mount != null:
 				break
 		say("말 안내 '%s', 거리 %.1f" % [hud.get_prompt_text(), flat(best.global_position)])
-	if p.mount == null:
+	if p.seat.mount == null:
 		await shot("horse_fail")
 		return
 	await shot("riding")
@@ -1167,7 +1184,7 @@ func try_horse() -> void:
 	for k in 200:
 		look(Vector3(f["center"].x, p.get_eye_position().y, f["center"].y))
 		await wait(15)
-		if p.mount == null:
+		if p.seat.mount == null:
 			say("!! 말에서 내려짐")
 			break
 	release_all()
@@ -1175,7 +1192,7 @@ func try_horse() -> void:
 	await shot("rode")
 	await act("interact")
 	await wait(30)
-	say("내림: %s, 안내 '%s'" % [p.mount == null, hud.get_prompt_text()])
+	say("내림: %s, 안내 '%s'" % [p.seat.mount == null, hud.get_prompt_text()])
 
 
 func nodes_of(type: Variant) -> Array:
@@ -1185,7 +1202,7 @@ func nodes_of(type: Variant) -> Array:
 func try_metro() -> void:
 	await need({"wood": 30})
 	var here := Vector2(p.global_position.x, p.global_position.z)
-	var st: Array = cm.gen.metro_stations()
+	var st: Array = cm.gen.atlas.metro_stations()
 	st.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return here.distance_to(a["center"]) < here.distance_to(b["center"]))
 	var s: Dictionary = st[0]
 	var xf: Transform3D = s["xform"]
@@ -1252,7 +1269,7 @@ func try_metro() -> void:
 	await shot("metro_arrived")
 	await act("interact")
 	await wait(20)
-	say("내림 %s @%s" % [p.riding == null, p.global_position])
+	say("내림 %s @%s" % [p.seat.riding == null, p.global_position])
 	var s2 := sys.map.nearest_station(sys.t)
 	var x2: Transform3D = s2["xform"]
 	mid = sys.train.to_global(Vector3(0, MetroTrain.FLOOR_Y, 0))  # 문이 있는 가운데로 가서 승강장 쪽으로 내린다
@@ -1279,8 +1296,8 @@ func try_walk() -> void:
 func try_recipes() -> void:
 	if await open_at(machines("assembler")[0]):
 		await shot("recipes_before")
-		var i: int = hud._mach_actions.find_custom(func(a: Dictionary) -> bool: return a["kind"] == "pick_recipe")
-		await pick_row(hud._mach_list, func(j: int) -> bool: return j == i)
+		var i: int = hud.desk._mach_actions.find_custom(func(a: Dictionary) -> bool: return a.get("sub", "") == "recipes")
+		await pick_row(hud.desk._mach_list, func(j: int) -> bool: return j == i)
 		await wait(6)
 		await shot("recipes_open")
 		await close()

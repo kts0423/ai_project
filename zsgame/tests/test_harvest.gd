@@ -36,7 +36,7 @@ func _look_at(p: Vector3) -> void:
 func _swing() -> Dictionary:
 	player.attack_cooldown_left = 0.0
 	player.stats.stamina = 100.0
-	return GameCommands.request_melee(player)
+	return GameCommands.combat.request_melee(player)
 
 
 func test_data_is_valid() -> void:
@@ -64,14 +64,14 @@ func test_swing_harvests_and_wears_tool() -> void:
 	var stamina := player.stats.stamina
 	var slot := player.inventory.first_slot_of("stone_axe")
 	var dur := player.inventory.get_durability(slot)
-	var r := GameCommands.request_melee(player)
+	var r := GameCommands.combat.request_melee(player)
 	assert_true(r["attacked"])
 	assert_eq(r["harvested"], 6)
 	assert_eq(player.inventory.count_item("wood"), 6)
 	assert_eq(n.remaining, n.capacity - 6)
-	assert_almost(player.stats.stamina, stamina - GameCommands.HARVEST_STAMINA, 0.01, "휘두르기 값이 아니라 채집 값")
+	assert_almost(player.stats.stamina, stamina - GatherCommands.HARVEST_STAMINA, 0.01, "휘두르기 값이 아니라 채집 값")
 	assert_eq(player.inventory.get_durability(slot), dur - 1)
-	assert_eq(GameCommands.request_melee(player)["harvested"], 0, "쿨다운")
+	assert_eq(GameCommands.combat.request_melee(player)["harvested"], 0, "쿨다운")
 
 
 func test_e_key_swings_tool() -> void:
@@ -110,11 +110,11 @@ func test_ore_needs_pickaxe() -> void:
 	await physics_frames(3)
 	assert_true(n.get_interaction_prompt().contains("곡괭이"), n.get_interaction_prompt())
 	var before := player.stats.stamina
-	assert_eq(GameCommands.request_harvest(player, n), 0)
+	assert_eq(GameCommands.gather.request_harvest(player, n), 0)
 	assert_eq(player.stats.stamina, before, "못 캐면 스태미나를 안 씀")
 	_hold("stone_pickaxe")
 	assert_false(n.get_interaction_prompt().contains("곡괭이"))
-	assert_eq(GameCommands.request_harvest(player, n), 4)
+	assert_eq(GameCommands.gather.request_harvest(player, n), 4)
 	assert_eq(player.inventory.count_item("iron_ore"), 4)
 
 
@@ -199,7 +199,7 @@ func test_finish_bonus_and_stage_scale() -> void:
 
 func _swing_at_node(n: ResourceNode) -> void:
 	player.stats.stamina = 100.0
-	GameCommands.request_harvest(player, n)
+	GameCommands.gather.request_harvest(player, n)
 
 
 func test_full_inventory_blocks_without_loss() -> void:
@@ -208,7 +208,7 @@ func test_full_inventory_blocks_without_loss() -> void:
 	for i in player.inventory.slot_count:
 		player.inventory.slots[i] = {"id": "stone", "count": 100}
 	await physics_frames(2)
-	assert_eq(GameCommands.request_harvest(player, n), 0)
+	assert_eq(GameCommands.gather.request_harvest(player, n), 0)
 	assert_eq(n.remaining, n.capacity, "가득 차면 자원이 줄지 않음")
 
 
@@ -238,7 +238,7 @@ func test_falling_tree_crushes_zombie() -> void:
 	player.stats.stamina = 100.0
 	n.set_remaining(1)
 	await physics_frames(2)
-	GameCommands.request_harvest(player, n)
+	GameCommands.gather.request_harvest(player, n)
 	assert_eq(dirs.size(), 1, "다 베면 쓰러짐 신호")
 	assert_gt((dirs[0] as Vector3).dot(Vector3(0, 0, -1)), 0.95, "플레이어 반대쪽")
 	var t := FallingTree.spawn(arena, cut["top"], Vector3(0, ResourceNode.STUMP_HEIGHT, -1.4), Basis(), dirs[0])
@@ -287,11 +287,11 @@ func test_ore_placement_keeps_old_ids() -> void:
 	var by_biome := {}
 	for cx in range(-8, 8):
 		for cz in range(-8, 8):
-			var objs := gen._place_objects(cx, cz, gen.chunk_ctx(cx, cz))
+			var objs := ChunkBuilder.place_objects(gen, cx, cz, gen.chunk_ctx(cx, cz))
 			var seen_ore := false
 			for o: Dictionary in objs:
 				var ore: bool = o["kind"] in ["iron", "sulfur"]
-				assert_false(seen_ore and not ore, "광맥은 언제나 뒤에 더해짐(예전 나무·바위 id 유지)")
+				assert_false(seen_ore and o["kind"] in ["tree", "rock", "bush", "scrap"], "광맥은 언제나 뒤에 더해짐(예전 나무·바위 id 유지)")
 				seen_ore = seen_ore or ore
 				if counts.has(o["kind"]):
 					counts[o["kind"]] += 1
@@ -347,7 +347,7 @@ func test_hotbar_keys_and_wheel() -> void:
 	_press("hotbar_2")
 	assert_gt(player.stats.hunger, 30.0, "먹을 것은 바로 먹음")
 	player.use_device_input = false
-	assert_true(GameCommands.request_move_slot(player, 2, 5))
+	assert_true(GameCommands.items.request_move_slot(player, 2, 5))
 	assert_eq(inv.get_slot(5)["id"], "stone_pickaxe")
 
 

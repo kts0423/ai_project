@@ -7,10 +7,34 @@ extends RefCounted
 const META := &"l_msgid"
 
 
+## 글을 읽을 사람의 언어("" = 이 컴퓨터의 언어). 다른 화면의 사람이 한 일을 여기서 계산하는 동안에만 바뀐다(read_as).
+static var _reader := ""
+
+
 static func t(text: String) -> String:
 	if text.is_empty():
 		return text
+	if not _reader.is_empty():
+		for tr: Translation in TranslationServer.find_translations(_reader, false):
+			var said := String(tr.get_message(text))
+			if not said.is_empty():
+				return said
+		return text
 	return String(TranslationServer.translate(text))
+
+
+## 다른 화면의 사람이 읽을 글을 만드는 중인가. 키 이름({interact} 같은 자리)은 그 사람의 컴퓨터가 채운다(InputSetup).
+static func is_abroad() -> bool:
+	return not _reader.is_empty()
+
+
+## work를 하는 동안 만드는 글을 lang으로 쓴다. work가 돌려준 값을 그대로 돌려준다.
+static func read_as(lang: String, work: Callable) -> Variant:
+	var was := _reader
+	_reader = lang
+	var out: Variant = work.call()
+	_reader = was
+	return out
 
 
 ## 다 채운 문장의 "이(가)", "을(를)", "(으)로"를 앞 글자 받침에 맞는 하나로 바꾼다. 앞이 한글이 아니면 그대로 둔다.

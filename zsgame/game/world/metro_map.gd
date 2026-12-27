@@ -1,4 +1,4 @@
-## 지하철 노선(순수 계산, 월드 판 7~): 큰 시설마다 역 하나, 모든 역을 한 바퀴 도는 터널 하나. TerrainGen.metro()가 한 번만 만들어 둔다.
+## 지하철 노선(순수 계산, 월드 판 7~): 큰 시설마다 역 하나, 모든 역을 한 바퀴 도는 터널 하나. SiteMap.metro()가 한 번만 만들어 둔다.
 ## - 역 자리: 시설 정문 앞, 담장과 도로 사이(FacilityGen이 부지를 고를 때 stand_for로 정한다). 시설 안 배치와 상관없어 새 시설에도 그대로 생긴다.
 ## - 순서: 역들의 가운데에서 본 방위 순서 → 어떤 개수든 서로 엇갈리지 않는 고리가 된다. 역마다 앞뒤 어느 쪽으로 나갈지는 다음 역 방향으로 정한다.
 ## - 길: 섬 격자 위 최단 경로. 땅이 너무 낮아 터널을 덮지 못하는 곳(강바닥·바다)과 시설 지하실, 먼저 놓은 터널은 피한다.
@@ -43,7 +43,7 @@ static func cfg() -> Dictionary:
 ## 이 월드의 노선. 역이 둘보다 적으면 null. sites = 이을 시설들(비우면 월드의 모든 시설).
 static func compute(g: TerrainGen, sites: Array = []) -> MetroMap:
 	var list: Array = []
-	for f: Dictionary in sites if not sites.is_empty() else g.facilities():
+	for f: Dictionary in sites if not sites.is_empty() else g.atlas.facilities():
 		if f.has("station"):
 			list.append(f["station"])
 	if list.size() < 2:
@@ -218,7 +218,7 @@ func _route(g: TerrainGen, lc: Dictionary) -> PackedVector2Array:
 				low = minf(low, isl.land[clampi(j + q.y, 0, isl.n - 1) * isl.n + clampi(i + q.x, 0, isl.n - 1)])
 			roof[j * isl.n + i] = low - height - float(lc["cover"])
 	var always := PackedInt32Array()  # 늘 막힌 칸: 시설 지하실
-	for f: Dictionary in g.facilities():
+	for f: Dictionary in g.atlas.facilities():
 		if not (f["under"] as Dictionary).is_empty():
 			var r: Rect2 = f["under"]["rect"]
 			_cells_in(isl, FacilityGen.bounds(f, r.size * 0.5, r.get_center()).grow(BASEMENT_GAP), always)

@@ -5,6 +5,8 @@ extends Node3D
 const GROUP := "vehicle_system"
 const PERSIST_KEY := "vehicles"
 
+var _next_id := 1
+
 
 func _ready() -> void:
 	add_to_group(GROUP)
@@ -39,10 +41,20 @@ func markers(boats := false) -> Array[Vector3]:
 	return out
 
 
+## 번호로 찾기. 없으면 null.
+func by_id(id: int) -> Vehicle:
+	for v in all():
+		if v.net_id == id:
+			return v
+	return null
+
+
 func add_vehicle(kind: String, xf: Transform3D) -> Vehicle:
 	var v: Vehicle = Boat.new() if VehicleDB.is_boat(kind) else Vehicle.new()
 	v.setup(kind)
 	v.transform = global_transform.affine_inverse() * xf if is_inside_tree() else xf
+	v.net_id = _next_id
+	_next_id = _next_id % 0xffff + 1
 	add_child(v, true)
 	return v
 
@@ -59,7 +71,7 @@ static func boat_fits(node: Node3D, kind: String, at: Vector3, yaw: float, skip:
 	var f: Array = d["float"]
 	for off: Vector3 in [Vector3.ZERO, Vector3(f[0], 0, f[1]), Vector3(-f[0], 0, f[1]), Vector3(f[0], 0, f[2]), Vector3(-f[0], 0, f[2])]:
 		var p := at + b * off
-		if g.water_depth(p.x, p.z) < deep or not g.basement_at(p).is_empty():
+		if g.water_depth(p.x, p.z) < deep or not g.atlas.basement_at(p).is_empty():
 			return false
 	var box := BoxShape3D.new()
 	box.size = Vector3(2.7, 1.6, 2.0 * _half_length(d) + 0.5)
@@ -102,11 +114,11 @@ func launch(kind: String, from: Vector3, yaw: float) -> Boat:
 func _on_parked(node: Node) -> void:
 	var fs := get_tree().get_first_node_in_group("factory_system") as FactorySystem
 	var car := node as Vehicle
-	if fs == null or car == null or car.get_parent() != self:
+	if fs == null or car == null or car.get_parent() != self or Net.is_guest():
 		return
 	var bay := ServiceBay.bay_for(fs, car)
 	if bay != null:
-		GameCommands.auto_service(bay, car)
+		GameCommands.rides.auto_service(car.last_driver if is_instance_valid(car.last_driver) else Players.nearest(car.global_position), bay, car)
 
 
 ## 버려진 차를 고칠 수 있는 차로 바꾼다(부품은 남아 있던 것만).
@@ -153,22 +165,20 @@ func reset_state() -> void:
 
 
 func load_state(d: Dictionary) -> void:
+	if Net.is_guest():
+		_follow_all(d)
+		return
 	for v in all():
-		if v.driver != null:
-			v.leave()
+		for p: Variant in v.crew.duplicate():
+			if p is Player:
+				v.leave_seat(p)
 		v.free()
 	var list: Variant = d.get("list")
 	for e: Variant in list if list is Array else []:
-		if not e is Dictionary or not VehicleDB.has(str(e.get("kind", ""))):
+		var xf: Variant = _place_of(e)
+		if xf == null:
 			continue
-		var p: Variant = e.get("position")
-		var q: Variant = e.get("rotation")
-		if not p is Array or (p as Array).size() != 3 or not q is Array or (q as Array).size() != 4:
-			continue
-		var turn := Quaternion(q[0], q[1], q[2], q[3])
-		if turn.length_squared() < 0.5:
-			continue
-		var v := add_vehicle(e["kind"], Transform3D(Basis(turn.normalized()), Vector3(p[0], p[1], p[2])))
+		var v := add_vehicle(e["kind"], xf)
 		v.load_state(e)
 		v.refresh_look()
 		if bool(e.get("driven", false)):
@@ -176,8 +186,83 @@ func load_state(d: Dictionary) -> void:
 	_mark_taken()
 
 
+## 저장된 차의 자리. 읽을 수 없으면 null.
+static func _place_of(e: Variant) -> Variant:
+	if not e is Dictionary or not VehicleDB.has(str(e.get("kind", ""))):
+		return null
+	var p: Variant = e.get("position")
+	var q: Variant = e.get("rotation")
+	if not p is Array or (p as Array).size() != 3 or not q is Array or (q as Array).size() != 4:
+		return null
+	var turn := Quaternion(q[0], q[1], q[2], q[3])
+	return Transform3D(Basis(turn.normalized()), Vector3(p[0], p[1], p[2])) if turn.length_squared() >= 0.5 else null
+
+
+# ---------------------------------------------------------------- 함께 하기
+
+## 손님에게 알릴 상태. 없어진 차면 null.
+func told_state(id: int) -> Variant:
+	var v := by_id(id)
+	if v == null:
+		return null
+	var d := v.save_state()
+	d.erase("driven")
+	d["id"] = id
+	d["ms"] = Time.get_ticks_msec()
+	d["still"] = v.freeze and not v.is_told()
+	d["turn"] = v.turn
+	d["stalled"] = v.stalled
+	return d
+
+
+func told_states() -> Dictionary:
+	return {"list": all().map(func(v: Vehicle) -> Dictionary: return told_state(v.net_id))}
+
+
+## 손님: 바뀐 차들을 방장이 알려 준 대로. 번호 -> 상태(없어졌으면 null).
+func follow(part: Dictionary) -> void:
+	for id: Variant in part:
+		if id is int:
+			_follow_one(id, part[id])
+	_mark_taken()
+
+
+func _follow_all(d: Dictionary) -> void:
+	var part := {}
+	for v in all():
+		part[v.net_id] = null
+	var list: Variant = d.get("list")
+	for e: Variant in list if list is Array else []:
+		if e is Dictionary and e.get("id") is int:
+			part[e["id"]] = e
+	follow(part)
+
+
+func _follow_one(id: int, d: Variant) -> void:
+	var v := by_id(id)
+	if d == null:
+		if v != null:
+			v.queue_free()
+		return
+	var xf: Variant = _place_of(d)
+	if xf == null:
+		return
+	if v == null or v.kind != d["kind"]:
+		if v != null:
+			v.queue_free()
+		v = add_vehicle(d["kind"], xf)
+		v.net_id = id
+	v.load_state(d)
+	v.turn = int(d.get("turn", 0))
+	v.stalled = bool(d.get("stalled", false))
+	if v.driver == null and bool(d.get("still", false)) and float(d.get("ms", 0)) / 1000.0 >= v.track.last_sent():
+		v.still_at = xf
+		v.still_ms = int(d.get("ms", 0))
+	v.refresh_look()
+
+
 ## 탄 채로 저장했으면 모두 불러온 다음 다시 태운다.
 func _reboard(v: Vehicle) -> void:
-	var player := get_tree().get_first_node_in_group("player") as Player
+	var player := Players.me()
 	if player != null and is_instance_valid(v) and player.global_position.distance_to(v.global_position) < 6.0:
 		v.board(player)

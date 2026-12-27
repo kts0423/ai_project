@@ -5,6 +5,9 @@ extends RefCounted
 ## 바위처럼 둥근 것(충돌 공, 캘수록 작아짐)
 const ROCKS := ["rock", "iron", "sulfur", "iron_rich", "copper"]
 
+## 베면 쓰러지는 것(기둥 모양 충돌, 옆에서 치는 약점, 화살이 박힘)
+const TREES := ["tree", "tree_snow", "palm", "dead_tree", "cactus"]
+
 const PATH := "res://data/harvest.json"
 
 static var _cfg: Dictionary = {}
@@ -26,6 +29,20 @@ static func def(kind: String) -> Dictionary:
 
 static func weak(key: String) -> float:
 	return float(cfg()["weak_spot"][key])
+
+
+static func is_tree(kind: String) -> bool:
+	return kind in TREES
+
+
+## 베어서 나무를 얻는 것인가(벌목기와 생존자가 찾는 것).
+static func gives_wood(kind: String) -> bool:
+	return is_tree(kind) and str(def(kind).get("item", "")) == "wood"
+
+
+## 생존자가 채집할 때 같은 일로 치는 종류(눈 덮인 나무·야자수·마른 나무도 "tree").
+static func gather_as(kind: String) -> String:
+	return "tree" if gives_wood(kind) else kind
 
 
 ## 휘둘러 캐는 대상인가(나무·바위·광맥). 아니면 E로 줍듯이 모은다(고철 더미·덤불).

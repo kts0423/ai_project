@@ -6,3 +6,4 @@
 *.glb binary
 *.dll binary
 *.so binary
+*.bat text eol=crlf

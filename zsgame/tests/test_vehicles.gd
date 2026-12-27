@@ -40,7 +40,7 @@ func _car(kind := "car_pickup", at := Vector3(0, 0.05, 0), yaw := 0.0) -> Vehicl
 func _get_in(v: Vehicle) -> void:
 	player.global_position = v.global_transform * Vector3(1.7, 0, 0)
 	await physics_frames(2)
-	assert_true(GameCommands.request_drive(player, v), "차에 탐")
+	assert_true(GameCommands.rides.request_drive(player, v), "차에 탐")
 
 
 ## 물리에서 바로 조종 입력을 넣는다(Player가 매 프레임 다시 쓰므로 입력값으로 넣음).
@@ -48,7 +48,7 @@ func _hold(input: Vector2, sec: float, brake := false) -> void:
 	for i in int(sec * 60.0):
 		player.move_input = input
 		if brake:
-			player._jump_requested = true
+			player.jump_requested = true
 		await get_tree().physics_frame
 	player.move_input = Vector2.ZERO
 
@@ -97,21 +97,21 @@ func test_wreck_becomes_a_vehicle_with_the_first_part() -> void:
 	assert_false(lc.is_fixable(), "뒤지기 전에는 뒤지기가 먼저")
 	lc.set_items([])
 	assert_true(lc.is_fixable() and lc.can_interact(), "비우면 고칠 수 있음")
-	assert_eq(GameCommands.request_fix_wreck(player, lc), null, "부품이 없으면 못 고침")
+	assert_eq(GameCommands.rides.request_fix_wreck(player, lc), null, "부품이 없으면 못 고침")
 	assert_true(sys.all().is_empty() and lc.visible, "그대로 버려져 있음")
 	var before := VehicleDB.found_parts("car_pickup", lc.loot_seed)
 	var need: Dictionary = VehicleDB.get_def("car_pickup")["parts"]
 	player.inventory.add_item("car_tire", 4)
-	var v := GameCommands.request_fix_wreck(player, lc)
+	var v := GameCommands.rides.request_fix_wreck(player, lc)
 	assert_true(v != null and lc.gone and not lc.visible, "잔해 대신 차가 섬")
 	assert_eq(int(v.parts["car_tire"]), 4, "타이어를 다 닮")
 	assert_eq(player.inventory.count_item("car_tire"), int(before["car_tire"]), "모자란 만큼만 씀")
-	assert_false(v.is_complete() or GameCommands.request_drive(player, v), "부품이 모자라면 못 탐")
+	assert_false(v.is_complete() or GameCommands.rides.request_drive(player, v), "부품이 모자라면 못 탐")
 	player.inventory.add_item("engine_parts", 2)
 	player.inventory.add_item("car_battery", 1)
 	player.inventory.add_item("fuel", 40)
 	player.inventory.add_item("metal_plate", 20)
-	assert_true(GameCommands.request_service_vehicle(player, v))
+	assert_true(GameCommands.rides.request_service_vehicle(player, v))
 	assert_true(v.is_complete() and v.can_run(), "다 고침")
 	assert_almost(v.fuel, float(v.def["tank"]), 1.0, "연료를 가득")
 	assert_eq(v.hp_percent(), 100, "철판으로 차체까지")
@@ -136,7 +136,7 @@ func test_looking_at_each_part_offers_a_different_action() -> void:
 	player.global_position = Vector3(1.8, 0.1, 0.1)
 	await physics_frames(2)
 	v.interact(player)
-	assert_eq(player.driving, v, "옆에서는 타기")
+	assert_eq(player.seat.driving, v, "옆에서는 타기")
 
 
 # ---------------------------------------------------------------- 운전
@@ -165,8 +165,26 @@ func test_every_vehicle_reaches_speed_stops_and_turns() -> void:
 		await _hold(Vector2(1, 1), 3.0)
 		assert_lt(wrapf(v.yaw() - y, -PI, PI), -0.6, kind + ": 오른쪽으로 돎")
 		assert_gt(v.global_transform.basis.y.y, 0.95, kind + ": 뒤집히지 않음")
-		player.get_off()
+		player.seat.get_off()
 		v.free()
+
+
+## 실제 키 입력으로 몰 때의 손 브레이크(다른 시험은 장치 입력을 끄고 값을 직접 넣는다)
+func test_jump_key_is_the_handbrake() -> void:
+	await _arena()
+	var v := _car()
+	await _get_in(v)
+	player.use_device_input = true
+	Input.action_press("jump")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var held := v.drive.handbrake
+	Input.action_release("jump")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	player.use_device_input = false
+	assert_true(held, "점프 키를 누르는 동안 손 브레이크")
+	assert_false(v.drive.handbrake, "떼면 풀림")
 
 
 func test_leaving_a_fast_car_asks_first() -> void:
@@ -177,16 +195,16 @@ func test_leaving_a_fast_car_asks_first() -> void:
 	assert_gt(v.linear_velocity.length(), Vehicle.EXIT_SAFE_SPEED)
 	var hp := player.stats.health
 	assert_true(player.try_interact())
-	assert_eq(player.driving, v, "빠를 때 한 번은 알리기만")
+	assert_eq(player.seat.driving, v, "빠를 때 한 번은 알리기만")
 	assert_true(player.try_interact())
-	assert_eq(player.driving, null, "곧 한 번 더 누르면 뛰어내림")
+	assert_eq(player.seat.driving, null, "곧 한 번 더 누르면 뛰어내림")
 	assert_lt(player.stats.health, hp, "그 대신 다침")
 	player.stats.health = hp
 	player.stats.fractures.clear()
 	await physics_frames(200)
 	await _get_in(v)
 	player.try_interact()
-	assert_eq(player.driving, null, "서 있으면 바로 내림")
+	assert_eq(player.seat.driving, null, "서 있으면 바로 내림")
 	assert_almost(player.stats.health, hp, 0.5)
 
 
@@ -204,7 +222,7 @@ func test_hard_turn_at_top_speed_does_not_roll_over() -> void:
 			low = minf(low, v.global_transform.basis.y.y)
 		player.stats.health = 1000.0
 		assert_gt(low, 0.9, "%s: 급하게 꺾어도 서 있음(%.2f)" % [kind, low])
-		player.get_off()
+		player.seat.get_off()
 		v.free()
 
 
@@ -219,7 +237,7 @@ func test_climbs_a_slope_and_holds_there_when_parked() -> void:
 		await _hold(Vector2(0, 1), 7.5)
 		assert_gt(v.global_position.y, 4.0, kind + ": 17도 비탈을 오름")
 		await _hold(Vector2(0, 0), 2.5, true)
-		player.get_off()
+		player.seat.get_off()
 		var at := v.global_position
 		await physics_frames(240)
 		assert_true(v.freeze, kind + ": 내리면 멈춰 굳음")
@@ -283,7 +301,7 @@ func test_getting_out_uses_a_free_side() -> void:
 	await physics_frames(3)
 	assert_eq(player.collision_mask, 0)
 	player.try_interact()
-	assert_eq(player.driving, null, "내림")
+	assert_eq(player.seat.driving, null, "내림")
 	assert_lt(player.global_position.x, -1.0, "막힌 문 반대쪽으로")
 	await physics_frames(30)
 	assert_almost(player.global_position.y, 0.0, 0.1, "땅에 섬")
@@ -296,7 +314,7 @@ func test_weapons_and_building_wait_while_driving() -> void:
 	player.set_equipped("pistol")
 	var v := _car()
 	await _get_in(v)
-	assert_false(bool(player.try_shoot().get("fired", false)), "운전 중에는 못 쏨")
+	assert_false(bool(player.arms.try_shoot().get("fired", false)), "운전 중에는 못 쏨")
 	player.inventory.add_item("building_plan", 1)
 	player.build.toggle_tool("building_plan")
 	assert_false(player.build.active, "운전 중에는 못 지음")
@@ -317,21 +335,21 @@ func test_trunk_carries_and_unloads_to_nearby_stores() -> void:
 	await physics_frames(2)
 	player.inventory.add_item("wood", 80)
 	player.inventory.add_item("knife", 1, [7])
-	assert_eq(GameCommands.request_trunk_put(player, v, "wood"), 80)
-	assert_eq(GameCommands.request_trunk_put(player, v, "knife"), 1)
+	assert_eq(GameCommands.rides.request_trunk_put(player, v, "wood"), 80)
+	assert_eq(GameCommands.rides.request_trunk_put(player, v, "knife"), 1)
 	assert_eq(v.cargo_count(), 81)
-	assert_eq(int(GameCommands.request_unload(player, v)["moved"]), 0, "둘레에 보관함이 없으면 그대로")
+	assert_eq(int(GameCommands.rides.request_unload(player, v)["moved"]), 0, "둘레에 보관함이 없으면 그대로")
 	var a := fs.sim.add_machine(9001, "storage", Vector3(6, 0, 0))
 	var b := fs.sim.add_machine(9002, "storage", Vector3(8, 0, 0))
 	b.keeps["material"] = true
-	var r := GameCommands.request_unload(player, v)
+	var r := GameCommands.rides.request_unload(player, v)
 	assert_eq([int(r["moved"]), int(r["left"])], [81, 0], "한 번에 다 내림")
 	assert_eq(int(b.inputs.get("wood", 0)), 80, "나무는 재료를 맡은 보관함으로")
 	assert_eq(int(a.inputs.get("knife", 0)), 1, "칼은 갈래를 안 정한 보관함으로")
 	fs.sim.take(a, "knife", 1)
 	assert_eq(fs.sim.last_taken_wear, [7], "닳은 정도도 그대로")
 	v.board(player)
-	assert_eq(GameCommands.request_trunk_put(player, v, "wood"), 0, "타고 있을 때는 못 엶")
+	assert_eq(GameCommands.rides.request_trunk_put(player, v, "wood"), 0, "타고 있을 때는 못 엶")
 
 
 func test_trunk_window_moves_items() -> void:
@@ -342,16 +360,16 @@ func test_trunk_window_moves_items() -> void:
 	player.global_position = Vector3(0, 0.1, -3.6)
 	player.inventory.add_item("stone", 40)
 	await physics_frames(3)
-	assert_true(GameCommands.request_open_trunk(player, v))
+	assert_true(GameCommands.rides.request_open_trunk(player, v))
 	await get_tree().process_frame
-	assert_true(hud.storage_panel.visible and hud.machine_open, "짐칸 창이 열림")
-	assert_true(hud.storage_panel.buttons["unload"].visible and not hud.storage_panel.buttons["tidy"].visible)
-	hud._on_storage("put", "stone", true)
+	assert_true(hud.desk.storage_panel.visible and hud.machine_open, "짐칸 창이 열림")
+	assert_true(hud.desk.storage_panel.buttons["unload"].visible and not hud.desk.storage_panel.buttons["tidy"].visible)
+	hud.desk._on_storage("put", "stone", true)
 	assert_eq(int(v.hold.inputs.get("stone", 0)), 20, "절반 넣기")
-	hud._on_storage("take", "stone", false)
+	hud.desk._on_storage("take", "stone", false)
 	assert_eq(player.inventory.count_item("stone"), 40, "다시 꺼냄")
-	hud.close_machine()
-	assert_false(hud.storage_panel.visible)
+	hud.desk.close_machine()
+	assert_false(hud.desk.storage_panel.visible)
 
 
 # ---------------------------------------------------------------- 끼임과 저장
@@ -362,14 +380,14 @@ func test_wedged_and_overturned_cars_can_be_recovered() -> void:
 	await _get_in(v)
 	await _hold(Vector2(0, 1), 3.5)
 	assert_true(v.wedged, "밟아도 안 가면 끼인 것")
-	assert_true(GameCommands.request_recover_vehicle(player, v), "탄 채 끌어내기")
-	player.get_off()
+	assert_true(GameCommands.rides.request_recover_vehicle(player, v), "탄 채 끌어내기")
+	player.seat.get_off()
 	v.global_transform = Transform3D(Basis(Vector3.FORWARD, PI), Vector3(20, 2.0, 0))
 	v.freeze = true
 	assert_true(v.is_stranded(), "뒤집힘")
 	player.global_position = Vector3(22, 0.1, 0)
 	await physics_frames(2)
-	assert_true(GameCommands.request_recover_vehicle(player, v), "밖에서 끌어내기")
+	assert_true(GameCommands.rides.request_recover_vehicle(player, v), "밖에서 끌어내기")
 	await physics_frames(240)
 	assert_gt(v.global_transform.basis.y.y, 0.98, "바로 섬")
 	assert_true(v.freeze, "다시 굳음 %s %s 땅 %d" % [v.linear_velocity, v.angular_velocity, v.drive.grounded])
@@ -382,7 +400,7 @@ func test_save_and_load_keeps_car_cargo_and_driver() -> void:
 	player.global_position = Vector3(17.5, 0.1, 0)
 	player.inventory.add_item("engine_parts", 4)
 	await physics_frames(2)
-	var t := GameCommands.request_fix_wreck(player, lc)
+	var t := GameCommands.rides.request_fix_wreck(player, lc)
 	assert_true(t != null)
 	var v := _car("army_pickup", Vector3(-10, 0.05, 0), 0.7)
 	v.fuel = 11.5
@@ -398,7 +416,7 @@ func test_save_and_load_keeps_car_cargo_and_driver() -> void:
 	assert_eq(SaveSystem.load_game(SLOT), OK)
 	await physics_frames(4)
 	assert_eq(sys.all().size(), 2, "두 대 모두")
-	var back := player.driving
+	var back := player.seat.driving
 	assert_true(back != null and back.kind == "army_pickup", "타고 있던 차에 다시 탐")
 	assert_lt(back.global_position.distance_to(at), 0.6)
 	assert_almost(wrapf(back.yaw() - y, -PI, PI), 0.0, 0.05)
@@ -407,5 +425,5 @@ func test_save_and_load_keeps_car_cargo_and_driver() -> void:
 	assert_eq(int(back.hold.inputs.get("iron_ore", 0)), 55)
 	assert_true(lc.gone, "고친 잔해는 계속 없음")
 	sys.reset_state()
-	assert_true(sys.all().is_empty() and player.driving == null, "차가 없던 저장")
+	assert_true(sys.all().is_empty() and player.seat.driving == null, "차가 없던 저장")
 	assert_true(lc.visible and lc.can_interact(), "잔해가 돌아옴")

@@ -173,7 +173,7 @@ func test_mouse_side_button_can_be_a_key() -> void:
 
 # ---------------------------------------------------------------- 제작·가방
 
-func test_craft_window_filters_and_makes_five() -> void:
+func test_craft_window_filters_and_makes_many() -> void:
 	player.inventory.add_item("cloth", 20)
 	hud.set_crafting_open(true)
 	var cp: CraftPanel = hud._craft_panel
@@ -184,7 +184,8 @@ func test_craft_window_filters_and_makes_five() -> void:
 	cp.recipes.select(range(cp.recipes.item_count).filter(func(i: int) -> bool: return cp.recipes.get_item_metadata(i) == "bandage")[0])
 	cp.show_detail()
 	var cloth := player.inventory.count_item("cloth")
-	assert_true(_press_button(cp, "5번 만들기"))
+	cp.set_times(5)
+	assert_true(_press_button(cp, "만들기 ×5"))
 	var made := player.inventory.count_item("bandage") - before
 	assert_true(made >= 5 and player.inventory.count_item("cloth") < cloth, "붕대 %d" % made)
 	hud.set_crafting_open(false)
@@ -198,15 +199,15 @@ func test_drag_moves_and_throws_out() -> void:
 	await process_frames(1)
 	var from: int = range(player.inventory.slots.size()).filter(func(i: int) -> bool: return player.inventory.get_slot(i) != null)[0]
 	var d := {"slot": from, "id": "wood"}
-	hud._drop_on_slot(d, 3)
+	hud.bag._drop_on_slot(d, 3)
 	assert_true(from != 3 and player.inventory.get_slot(from) == null and player.inventory.get_slot(3)["count"] == 5)
-	hud._drop_on_slot(d, 4)
+	hud.bag._drop_on_slot(d, 4)
 	assert_true(player.inventory.get_slot(4) == null, "이미 비운 칸은 무시")
-	assert_true(hud._outside.visible)
-	hud._throw_out(3)
+	assert_true(hud.bag.outside.visible)
+	hud.bag._throw_out(3)
 	assert_eq(player.inventory.count_item("wood"), 0, "창 밖으로 끌면 버림")
 	hud.set_inventory_open(false)
-	assert_false(hud._outside.visible, "닫으면 화면을 막지 않음")
+	assert_false(hud.bag.outside.visible, "닫으면 화면을 막지 않음")
 
 
 # ---------------------------------------------------------------- 사망·지도·불러오기
@@ -214,9 +215,9 @@ func test_drag_moves_and_throws_out() -> void:
 func test_death_screen_tells_why() -> void:
 	player.apply_damage(9999.0, false, false, "bite")
 	await process_frames(3)
-	assert_eq(player.death_cause(), "물어뜯겨 쓰러졌습니다")
-	assert_true(hud.is_death_screen_visible())
-	var text := "\n".join(PackedStringArray(hud._death_overlay.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)))
+	assert_eq(player.waking.death_cause(), "물어뜯겨 쓰러졌습니다")
+	assert_true(hud.death.is_death_screen_visible())
+	var text := "\n".join(PackedStringArray(hud.death.death_overlay.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)))
 	assert_true(text.contains("물어뜯겨"), text)
 
 
@@ -229,7 +230,7 @@ func test_starving_is_named() -> void:
 			break
 		await physics_frames(1)
 	assert_true(player.stats.dead)
-	assert_eq(player.death_cause(), "굶주려 쓰러졌습니다")
+	assert_eq(player.waking.death_cause(), "굶주려 쓰러졌습니다")
 
 
 func test_map_pin_survives_a_save() -> void:

@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://cnjg8le228kwv"
+path="res://.godot/imported/sun_hat.png-2df19aca9540cfec6c73bd6aea311a37.image"
+
+[deps]
+
+source_file="res://assets/icons/items/sun_hat.png"
+dest_files=["res://.godot/imported/sun_hat.png-2df19aca9540cfec6c73bd6aea311a37.image"]
+
+[params]
+

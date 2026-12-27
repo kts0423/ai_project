@@ -54,14 +54,14 @@ func _ready() -> void:
 	_place(base + Vector3(0.6, 0, 4.6), base + Vector3(0.9, 0.2, -0.2), -0.32)
 	await _settle(60)
 	await _shot("fm_01_rain_garden_collector")
-	hud.open_machine(gar)
+	hud.desk.open_machine(gar)
 	await _frames(5)
 	await _shot("fm_02_garden_window")
-	hud.close_machine()
-	hud.open_machine(col)
+	hud.desk.close_machine()
+	hud.desk.open_machine(col)
 	await _frames(5)
 	await _shot("fm_03_collector_window")
-	hud.close_machine()
+	hud.desk.close_machine()
 	# 4) 맑은 날, 다 자라 거둔 감자, 반쯤 찬 통
 	WorldTime.force_weather("clear")
 	world.get_node("EnvironmentController").apply_now()
@@ -89,12 +89,12 @@ func _ready() -> void:
 	world.add_child(roof)
 	roof.global_position = col.global_position + Vector3(0, 2.6, 0)
 	await _frames(3)
-	fs.update_cover()
+	fs.ground.update_cover()
 	await _frames(5)
-	hud.open_machine(col)
+	hud.desk.open_machine(col)
 	await _frames(5)
 	await _shot("fm_05_collector_covered")
-	hud.close_machine()
+	hud.desk.close_machine()
 	print("[farm] collector=%s garden=%s covered=%s" % [mc.status, mg.status, mc.covered])
 	print("CAPTURE_DONE ", ProjectSettings.globalize_path(out_dir))
 	Sfx.quit_game(0)
@@ -108,7 +108,7 @@ func _put(type: String, at: Vector3, yaw: float) -> StructurePiece:
 	if hit.is_empty():
 		return null
 	var aim := {"collider": hit["collider"], "position": hit["position"], "normal": hit["normal"]}
-	var ev := bs.evaluate(type, aim, hit["position"] + Vector3(0, 1.6, 5.0), yaw)
+	var ev := bs.placer.evaluate(type, aim, hit["position"] + Vector3(0, 1.6, 5.0), yaw)
 	if not ev["ok"]:
 		print("[farm] %s: %s" % [type, ev["reason"]])
 		return null

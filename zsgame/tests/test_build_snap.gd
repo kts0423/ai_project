@@ -27,7 +27,7 @@ func _look(from: Vector3, at: Vector3, hit: Object = null, normal := Vector3.UP)
 
 
 func _ev(type: String, aim: Dictionary, viewer := Vector3(0, 0.3, 8), rot := 0) -> Dictionary:
-	return bs.evaluate(type, aim, viewer, 0.0, rot)
+	return bs.placer.evaluate(type, aim, viewer, 0.0, rot)
 
 
 func _put(type: String, aim: Dictionary, viewer := Vector3(0, 0.3, 8), rot := 0) -> StructurePiece:
@@ -41,6 +41,35 @@ func _put(type: String, aim: Dictionary, viewer := Vector3(0, 0.3, 8), rot := 0)
 
 func _on(piece: StructurePiece, local: Vector3) -> Dictionary:
 	return {"collider": piece, "position": piece.global_transform * local, "normal": Vector3.UP}
+
+
+func test_furniture_slides_off_the_wall() -> void:
+	# 벽에 조금 걸치게 겨눈 침대는 방 안쪽으로 밀려 놓이고, 벽 너머로는 나가지 않는다
+	var f := await _put("foundation", _look(Vector3(0, 1.6, 8), Vector3(0, 0, 0), ground))
+	for k in 4:
+		await physics_frames(2)
+		var xf := f.global_transform * Transform3D(Basis(Vector3.UP, k * PI * 0.5), Vector3(0, 0, -1.5).rotated(Vector3.UP, k * PI * 0.5))
+		bs.place("wall", xf, 1.0, "", 0, false)
+	await physics_frames(3)
+	var ev := _ev("bed", _on(f, Vector3(-1.25, 0, 0)))
+	assert_true(ev["ok"], str(ev["reason"]))
+	var at := f.to_local((ev["xform"] as Transform3D).origin)
+	assert_gt(at.x, -1.0, "방 안쪽")
+	assert_lt(at.x, -0.5, "벽 가까이")
+	# 빈 곳에서는 겨눈 자리 그대로
+	assert_almost((_ev("bed", _on(f, Vector3(0.1, 0, 0)))["xform"] as Transform3D).origin.distance_to(f.to_global(Vector3(0.1, 0, 0))), 0.0, 0.001)
+
+
+func test_rug_goes_under_the_player() -> void:
+	var f := await _put("foundation", _look(Vector3(0, 1.6, 8), Vector3(0, 0, 0), ground))
+	player.global_position = f.global_position + Vector3(0, 0.15, 0)
+	await physics_frames(5)
+	assert_true(_ev("rug", _on(f, Vector3(0.2, 0, 0)))["ok"], "선 자리에 양탄자")
+	for k in 4:
+		bs.place("wall", f.global_transform * Transform3D(Basis(Vector3.UP, k * PI * 0.5), Vector3(0, 0, -1.5).rotated(Vector3.UP, k * PI * 0.5)), 1.0, "", 0, false)
+	await physics_frames(3)
+	assert_true(_ev("rug", _on(f, Vector3(0.5, 0, 0.5)))["ok"], "사람이 서 있어도 벽에서 밀려남")
+	assert_false(_ev("chair", _on(f, Vector3.ZERO))["ok"] and _ev("chair", _on(f, Vector3.ZERO))["xform"].origin.distance_to(f.global_position) < 0.1, "의자는 선 자리에 못 놓음")
 
 
 func test_shapes_are_closed_and_outward() -> void:
@@ -108,7 +137,7 @@ func test_foundation_follows_view_and_lifts() -> void:
 	# 하늘을 봐도 MAX_LIFT까지만
 	var high := _ev("foundation", _look(eye, Vector3(0, 6, -4.5)), Vector3.ZERO)
 	assert_true(high["ok"], high["reason"])
-	assert_almost(high["xform"].origin.y, BuildingSystem.MAX_LIFT, 0.001)
+	assert_almost(high["xform"].origin.y, PiecePlacer.MAX_LIFT, 0.001)
 	assert_eq(_ev("wall", _look(eye, Vector3(0, 0, -4), ground))["reason"], "토대·벽·바닥에 붙여야 합니다")
 
 
@@ -246,7 +275,7 @@ func test_double_door_opens_both_leaves() -> void:
 	var space := bs.get_world_3d().direct_space_state
 	for x: float in [-0.7, 0.7]:
 		assert_false(space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, 1.2, 4), Vector3(x, 1.2, 0), 16)).is_empty(), "닫힘")
-	assert_true(GameCommands.request_toggle_door(player, d))
+	assert_true(GameCommands.build.request_toggle_door(player, d))
 	await physics_frames(2)
 	for x: float in [-0.7, 0.7]:
 		assert_true(space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, 1.2, 4), Vector3(x, 1.2, 0), 16)).is_empty(), "열림")
@@ -264,7 +293,7 @@ func test_roof_sides_close_only_open_ends() -> void:
 	# 맞배: 높은 변끼리 맞댄 자리가 소켓에 있다
 	var b := bs.place("foundation", Transform3D(Basis(), Vector3(0, 0.1, -3.0)), 0.6)
 	await physics_frames(2)
-	var ev := bs.evaluate("roof", _on(b, Vector3(0, 0, 0)), Vector3(0, 0.3, -9), PI)
+	var ev := bs.placer.evaluate("roof", _on(b, Vector3(0, 0, 0)), Vector3(0, 0.3, -9), PI)
 	assert_true(ev["ok"], ev["reason"])
 	assert_gt(ev["xform"].basis.z.dot(Vector3(0, 0, -1)), 0.99, "보는 쪽으로 오르는 방향")
 
@@ -315,13 +344,13 @@ func test_rotate_piece() -> void:
 	var st := bs.place("stairs_l", Transform3D(Basis(), Vector3(0, 0.1, 0)))
 	player.global_position = Vector3(0, 0.1, 5)
 	await physics_frames(2)
-	assert_true(GameCommands.request_rotate(player, w))
+	assert_true(GameCommands.build.request_rotate(player, w))
 	assert_gt(w.global_basis.z.dot(Vector3(0, 0, -1)), 0.99, "벽 앞뒤 바뀜")
 	assert_gt(w.stability, 0.9, "받침 그대로")
-	assert_true(GameCommands.request_rotate(player, st))
-	assert_almost(absf(BuildingSystem._yaw_of(st.global_basis)), PI * 0.5, 0.01, "계단은 90도")
+	assert_true(GameCommands.build.request_rotate(player, st))
+	assert_almost(absf(PiecePlacer._yaw_of(st.global_basis)), PI * 0.5, 0.01, "계단은 90도")
 	var f: StructurePiece = bs.pieces[1]
-	assert_false(GameCommands.request_rotate(player, f), "토대는 못 돌림")
+	assert_false(GameCommands.build.request_rotate(player, f), "토대는 못 돌림")
 
 
 func test_nav_sees_triangles_as_triangles() -> void:
@@ -355,8 +384,8 @@ func test_squares_and_triangles_never_overlap() -> void:
 	await physics_frames(2)
 	# 네모 옆 자리에 살짝 걸치게 띄워 놓으려 해도 막힌다
 	var res := {"xform": Transform3D(Basis(Vector3.UP, 0.4), Vector3(2.4, 0.1, 0))}
-	assert_true(BuildingSystem._is_taken("foundation_tri", "foundation", res["xform"], [f] as Array[StructurePiece]), "겹친 자리")
-	assert_false(BuildingSystem._is_taken("foundation", "foundation", Transform3D(Basis(), Vector3(3, 0.1, 0)), [f] as Array[StructurePiece]), "맞닿은 옆 칸은 빈 자리")
+	assert_true(PiecePlacer._is_taken("foundation_tri", "foundation", res["xform"], [f] as Array[StructurePiece]), "겹친 자리")
+	assert_false(PiecePlacer._is_taken("foundation", "foundation", Transform3D(Basis(), Vector3(3, 0.1, 0)), [f] as Array[StructurePiece]), "맞닿은 옆 칸은 빈 자리")
 
 
 func test_aiming_cost_in_big_base() -> void:

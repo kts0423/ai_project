@@ -16,7 +16,7 @@
 			"name": "무장 과학자", "health": 95, "walk_speed": 1.5, "run_speed": 4.1, "sight_range": 46, "fov_deg": 130, "hearing": 1.0,
 			"armor": 0.15, "keep": [9.0, 24.0], "model": "guard",
 			"gun": {"model": "smg", "sound": "smg_shot", "damage": 7, "burst": [3, 5], "interval": 0.11, "rest": [0.7, 1.5], "spread_deg": 3.0, "range": 60, "far": 25, "magazine": 24, "reload": 2.4, "noise": 45},
-			"loot": [{"item": "scrap_metal", "chance": 0.6, "min": 4, "max": 9}, {"item": "pistol_ammo", "chance": 0.75, "min": 6, "max": 14}, {"item": "bandage", "chance": 0.35, "min": 1, "max": 2}, {"item": "first_aid_kit", "chance": 0.1, "min": 1, "max": 1}, {"item": "smg", "chance": 0.07, "min": 1, "max": 1}, {"item": "copper_wire", "chance": 0.3, "min": 1, "max": 3}, {"item": "energy_bar", "chance": 0.25, "min": 1, "max": 1}]
+			"loot": [{"item": "keycard_guard", "chance": 0.14, "min": 1, "max": 1}, {"item": "scrap_metal", "chance": 0.6, "min": 4, "max": 9}, {"item": "pistol_ammo", "chance": 0.75, "min": 6, "max": 14}, {"item": "bandage", "chance": 0.35, "min": 1, "max": 2}, {"item": "first_aid_kit", "chance": 0.1, "min": 1, "max": 1}, {"item": "smg", "chance": 0.07, "min": 1, "max": 1}, {"item": "copper_wire", "chance": 0.3, "min": 1, "max": 3}, {"item": "energy_bar", "chance": 0.25, "min": 1, "max": 1}]
 		},
 		"sidearm": {
 			"name": "무장 과학자", "health": 85, "walk_speed": 1.5, "run_speed": 4.3, "sight_range": 44, "fov_deg": 130, "hearing": 1.1,
@@ -28,13 +28,13 @@
 			"name": "중무장 과학자", "health": 170, "walk_speed": 1.4, "run_speed": 3.3, "sight_range": 48, "fov_deg": 120, "hearing": 1.0,
 			"armor": 0.45, "keep": [7.0, 18.0], "push": true, "model": "heavy",
 			"gun": {"model": "rifle", "sound": "rifle_shot", "damage": 11, "burst": [2, 4], "interval": 0.3, "rest": [0.9, 1.7], "spread_deg": 1.7, "range": 90, "far": 40, "magazine": 20, "reload": 3.0, "noise": 60},
-			"loot": [{"item": "scrap_metal", "chance": 0.8, "min": 8, "max": 16}, {"item": "rifle_ammo", "chance": 0.8, "min": 4, "max": 10}, {"item": "first_aid_kit", "chance": 0.3, "min": 1, "max": 1}, {"item": "metal_plate", "chance": 0.5, "min": 1, "max": 3}, {"item": "rifle", "chance": 0.1, "min": 1, "max": 1}, {"item": "ballistic_vest", "chance": 0.06, "min": 1, "max": 1}, {"item": "combat_helmet", "chance": 0.08, "min": 1, "max": 1}, {"item": "gunpowder", "chance": 0.3, "min": 2, "max": 6}]
+			"loot": [{"item": "keycard_guard", "chance": 0.3, "min": 1, "max": 1}, {"item": "scrap_metal", "chance": 0.8, "min": 8, "max": 16}, {"item": "rifle_ammo", "chance": 0.8, "min": 4, "max": 10}, {"item": "first_aid_kit", "chance": 0.3, "min": 1, "max": 1}, {"item": "metal_plate", "chance": 0.5, "min": 1, "max": 3}, {"item": "rifle", "chance": 0.1, "min": 1, "max": 1}, {"item": "ballistic_vest", "chance": 0.06, "min": 1, "max": 1}, {"item": "combat_helmet", "chance": 0.08, "min": 1, "max": 1}, {"item": "gunpowder", "chance": 0.3, "min": 2, "max": 6}]
 		},
 		"marksman": {
 			"name": "저격 과학자", "health": 65, "walk_speed": 1.4, "run_speed": 3.8, "sight_range": 85, "fov_deg": 110, "hearing": 1.0,
 			"armor": 0.1, "keep": [22.0, 60.0], "glint": 1.5, "model": "marksman",
 			"gun": {"model": "sniper_rifle", "sound": "sniper_shot", "damage": 38, "burst": [1, 1], "interval": 1.0, "rest": [2.6, 4.2], "spread_deg": 0.45, "range": 140, "far": 100, "magazine": 5, "reload": 3.4, "noise": 85},
-			"loot": [{"item": "scrap_metal", "chance": 0.7, "min": 6, "max": 12}, {"item": "rifle_ammo", "chance": 0.9, "min": 3, "max": 8}, {"item": "sniper_rifle", "chance": 0.1, "min": 1, "max": 1}, {"item": "bandage", "chance": 0.4, "min": 1, "max": 2}, {"item": "energy_bar", "chance": 0.3, "min": 1, "max": 1}]
+			"loot": [{"item": "keycard_guard", "chance": 0.12, "min": 1, "max": 1}, {"item": "scrap_metal", "chance": 0.7, "min": 6, "max": 12}, {"item": "rifle_ammo", "chance": 0.9, "min": 3, "max": 8}, {"item": "sniper_rifle", "chance": 0.1, "min": 1, "max": 1}, {"item": "bandage", "chance": 0.4, "min": 1, "max": 2}, {"item": "energy_bar", "chance": 0.3, "min": 1, "max": 1}]
 		},
 		"warden": {
 			"name": "거점 경비", "health": 260, "walk_speed": 1.4, "run_speed": 4.2, "sight_range": 60, "fov_deg": 150, "hearing": 1.0, "ally": true, "zombie_sight": 42.0, "respawn_days": 1,

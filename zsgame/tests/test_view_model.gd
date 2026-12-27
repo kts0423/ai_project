@@ -102,7 +102,7 @@ func test_swing_fits_in_attack_cooldown() -> void:
 	for id in _holdables():
 		if not ItemDB.is_gun(id):
 			player.set_equipped(id)
-			var cooldown := float(player.get_weapon_stats()["cooldown"])
+			var cooldown := float(player.arms.get_weapon_stats()["cooldown"])
 			vm.play_attack(cooldown)
 			assert_lt(vm._swing_time, cooldown, "%s 동작이 다음 공격 전에 끝남" % id)
 
@@ -113,10 +113,10 @@ func test_left_hand_works_the_magazine_while_reloading() -> void:
 		await process_frames(30)
 		var gun_rest: Transform3D = vm.weapon.transform
 		var grip: Vector3 = gun_rest.affine_inverse() * vm.arms["left"].position
-		player.start_reload(id, 1.0)
+		player.arms.start_reload(id, 1.0)
 		var away := 0.0
 		var tilted := 0.0
-		while player.is_reloading():
+		while player.arms.is_reloading():
 			away = maxf(away, (vm.weapon.transform.affine_inverse() * vm.arms["left"].position).distance_to(grip))
 			tilted = maxf(tilted, vm.weapon.basis.x.angle_to(gun_rest.basis.x))
 			await physics_frames(1)
@@ -126,7 +126,7 @@ func test_left_hand_works_the_magazine_while_reloading() -> void:
 		assert_true(vm.weapon.transform.is_equal_approx(gun_rest), "%s 다시 겨눔" % id)
 		assert_lt((vm.weapon.transform.affine_inverse() * vm.arms["left"].position).distance_to(grip), 0.001, "%s 왼손 제자리" % id)
 	# 재장전 중에 무기를 바꾸면 바로 풀린다
-	player.start_reload("smg", 1.0)
+	player.arms.start_reload("smg", 1.0)
 	await process_frames(20)
 	player.set_equipped("pipe")
 	await process_frames(30)
@@ -139,7 +139,7 @@ func test_hands_hidden_while_dead() -> void:
 	player.stats.take_damage(1000.0)
 	await process_frames(2)
 	assert_false(vm.visible)
-	player.respawn_after_death()
+	player.waking.respawn_after_death()
 	await process_frames(2)
 	assert_true(vm.visible)
 

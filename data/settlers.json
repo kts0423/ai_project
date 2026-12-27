@@ -33,7 +33,7 @@
 	"perks": {"trader": ["gather", "cook", "chores"], "mechanic": ["repair", "haul", "escort"], "medic": ["farm", "guard"]},
 	"chores": {"meals_low": 2.0, "tidy_sec": 3.0, "tidy_n": 30, "pick_radius": 20.0, "pick_sec": 2.0, "sweep_spots": 3, "sweep_sec": 10.0, "sweep_comfort": 8.0, "sweep_hours": 24.0},
 	"escort": {
-		"per_leader": 2, "bag": 90, "walk_speed": 2.8, "run_speed": 5.8, "crouch_speed": 1.7, "near": 2.6, "far": 4.6, "hurry": 8.0, "lost": 48.0, "travel_speed": 5.5,
+		"per_leader": 2, "bag": 150, "walk_speed": 2.8, "run_speed": 5.8, "crouch_speed": 1.7, "near": 2.6, "far": 4.6, "hurry": 8.0, "lost": 48.0, "travel_speed": 5.5,
 		"leash": 16.0, "aware": 32.0, "calm": 13.0, "melee_sight": 11.0, "scan": 0.25, "remember": 6.0, "keep": 5.0,
 		"damage": 0.7, "pace": 1.35, "spread": 1.6, "settle": 0.45, "burst": [3, 5], "rest": [0.45, 0.9], "perk": 0.75, "melee_pace": 1.35, "fists": {"damage": 26.0, "range": 1.9, "cooldown": 1.2},
 		"heal_below": 0.6, "heal_sec": 3.2, "heal": 45.0, "held_sec": 90.0, "revive": 0.5, "low_ammo": 10

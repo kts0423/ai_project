@@ -2,6 +2,7 @@
 ## 문 달린 돌집에 침대·보관함을 놓고 셋에게 일을 맡겨, 걷기·문·잠자리와 건너뛴 횟수를 적는다.
 ## 실행: godot --headless --fixed-fps 60 --path . res://tools/capture_settlers.tscn -- [--sec=900] [--hour=15] [--at=x,z] [--jobs=guard,farm,cook]
 ## --stairs=stairs|stairs_l|stairs_u|stairs_spiral|ladder_hatch: 침대를 위층에 둔 2층 집. --foes: 떠도는 좀비를 켜고 플레이어는 집 안에 선다. --day=8 --raid=초: 그때 습격을 부름
+## 일이 escort면 소총과 탄약을 주고 데려다닌다(플레이어는 집 둘레를 --walk=반지름으로 걷고 뛰며 돈다). chores면 흐트러진 물건·부서진 벽·둘째 보관함을 둔다.
 ## --door-open: 문을 열어 둔 채로 시작. --trace: 걷는 자취를 0.5초마다 적음
 ## 그림: godot --path . res://tools/capture_settlers.tscn -- --out=/경로 --shots
 extends "res://tools/capture_home.gd"
@@ -15,6 +16,8 @@ var jobs: PackedStringArray = ["farm", "cook", "gather"]
 var stairs := ""  # 비어 있으면 단층집
 var foes := false
 var raid_at := -1.0
+var walk := 0.0
+var center := Vector3.ZERO
 var inside := Vector3.ZERO  # 플레이어가 집 안에서 설 자리
 
 
@@ -42,6 +45,8 @@ func _ready() -> void:
 			foes = true
 		elif arg.begins_with("--raid="):
 			raid_at = float(arg.substr(7))
+		elif arg.begins_with("--walk="):
+			walk = float(arg.substr(7))
 		elif arg.begins_with("--day="):
 			WorldTime.day = int(arg.substr(6))
 	DirAccess.make_dir_recursive_absolute(out_dir)
@@ -98,7 +103,27 @@ func _base(at: Vector2) -> Vector3:
 		sys._give_bed(s, sys.free_beds()[0])
 		s.pos = sys.bed_step(s)["at"]
 		sys.people.append(s)
+		if s.job == "escort":
+			for it: Array in [["rifle", 1], ["rifle_ammo", 90], ["spear", 1], ["bandage", 6], ["canned_food", 4]]:
+				fs.sim.insert(s.pack(), it[0], it[1])
+	center = o
+	if jobs.has("chores"):
+		_mess(o)
 	return o
+
+
+## 집안일거리: 바닥에 떨어진 물건, 부서진 벽, 갈래가 다른 것이 섞인 둘째 보관함.
+func _mess(o: Vector3) -> void:
+	var things := world.find_children("*", "", true, false).filter(func(n: Node) -> bool: return n.has_method("spawn") and n.get_script().resource_path.ends_with("dynamic_pickups.gd"))
+	for it: Array in [["scrap_metal", 12, 6, -4], ["cloth", 5, -5, 7], ["pipe", 1, 8, 10]]:
+		var at := o + Vector3(it[2], 0, it[3])
+		at.y = cm.gen.height(at.x, at.z) + 0.3
+		things[0].spawn(it[0], it[1], at)
+	var second := fs.sim.get_machine(_put("storage", o + Vector3(9, 0, -2), 0.0).piece_id)
+	for it: Array in [["wood", 30], ["canned_food", 4], ["metal_plate", 20]]:
+		fs.sim.insert(second, it[0], it[1])
+	for q in bs.pieces.values().filter(func(q: StructurePiece) -> bool: return q.type == "wall").slice(0, 2):
+		q.hp *= 0.4
 
 
 func _one_floor(o: Vector3) -> void:
@@ -177,11 +202,26 @@ func _live(sec: float) -> void:
 	if foes:
 		spawner.enabled = true
 		player.global_position = inside
+	if walk > 0.0:
+		player.global_position = center + Vector3(walk, 0, 0)
+		player.global_position.y = cm.gen.height(player.global_position.x, player.global_position.z) + 0.3
 	if OS.get_cmdline_user_args().has("--door-open"):  # 플레이어가 문을 열어 둔 집
 		door.set_open(true)
+	for s in sys.people:
+		if s.job == "escort":
+			s.pos = player.global_position + Vector3(1.5, 0, 0) if walk > 0.0 else inside
+			print("[명령] ", SettlerCrew.give_order(sys, s, player, "follow"), " ", SettlerCrew.order_block(sys, s, player, "follow"))
+	var gaps: Array[float] = []
 	while t < sec:
 		await get_tree().physics_frame
 		t += get_physics_process_delta_time()
+		if walk > 0.0:
+			_stroll(t)
+			for s in sys.people:
+				if s.is_escorting() and Engine.get_physics_frames() % 30 == 0:
+					gaps.append(s.pos.distance_to(player.global_position))
+					if gaps[-1] > 15.0:
+						print("[멀어짐] %.0f초 %.0fm %s %s 플레이어 %s" % [t, gaps[-1], sys.status_text(s), s.body.route.trace() if s.body != null else "몸 없음", player.global_position.snapped(Vector3.ONE * 0.1)])
 		if foes:
 			player.stats.health = 100.0
 			player.stats.hunger = 80.0
@@ -202,6 +242,10 @@ func _live(sec: float) -> void:
 			if b.warps > int(warps.get(k, 0)):
 				warps[k] = b.warps
 				print("[건너뜀] %.0f초 %s %s %s" % [t, s.job, sys.status_text(s), b.last_warp])
+			if b.foe != null and s.is_escorting() and OS.get_cmdline_user_args().has("--trace") and Engine.get_physics_frames() % 20 == 0:
+				var e := b.escort
+				var from := b.global_position + Vector3.UP * SettlerBody.EYE
+				print("[싸움] %.1f초 %s @%s %.1fm 본지 %.1f %s 탄창 %d 식힘 %.1f 장전 %.1f 각 %.2f 보임 %s 안전 %s 쏨 %d 빠르기 %.1f" % [t, b.foe.get("type_id"), s.pos.snapped(Vector3.ONE * 0.1), b.foe.global_position.distance_to(s.pos), e._seen_for, e.arms.held, e.arms.mag(e.arms.held), e.arms.cool, e.arms.reload_left, b._facing(b.foe.global_position), b._clear_shot(b.foe), e.arms.is_safe(from, b.foe.global_position + Vector3.UP * b.foe.aim_height()), b.shots, b._speed])
 			if s.health < float(hurt.get(k, s.health)) - 0.5:
 				print("[다침] %.0f초 %s %.0f %s @%s" % [t, s.job, s.health, sys.status_text(s), (s.pos - s.home).snapped(Vector3.ONE * 0.1)])
 			hurt[k] = s.health
@@ -227,8 +271,25 @@ func _live(sec: float) -> void:
 			next += 30.0
 			print("[살기] %.0f초 %.1f시 문%d %s%s" % [t, WorldTime.hour, opened, " | ".join(sys.people.map(func(s: Settler) -> String: return "%s %s %s" % [s.job, sys.status_text(s), (s.pos - s.home).snapped(Vector3.ONE * 0.1)])), " 좀비 %d %s" % [spawner.active_count(), _nearest(player.global_position)] if foes else ""])
 	print("[살기] 끝: 문 연 횟수 %d, 건너뜀 %s, 보관함 %s, 한 일 %s" % [opened, warps, store.inputs, sys.people.map(func(s: Settler) -> Dictionary: return s.tally)])
+	if not gaps.is_empty():
+		gaps.sort()
+		print("[따라감] 거리 가운데 %.1f, 95%% %.1f, 가장 멈 %.1f, 지금 짐 %s" % [gaps[gaps.size() / 2], gaps[int(gaps.size() * 0.95)], gaps[-1], sys.people.filter(func(s: Settler) -> bool: return s.job == "escort").map(func(s: Settler) -> Dictionary: return s.bag.inputs)])
 	if foes:
 		print("[살기] 처치 %d, 숨은 횟수 %s, 쏜 수 %s, 부품 %d개" % [kills[0], alarms, sys.people.map(func(s: Settler) -> int: return s.body.shots if s.body != null else -1), bs.pieces.size()])
+
+
+## 집 둘레를 돈다: 20초 걷고 10초 뛰고 10초 선다. 막히면 옆으로 비키며 뛴다.
+func _stroll(t: float) -> void:
+	var out := player.global_position - center
+	var a := atan2(out.z, out.x) + 0.35
+	var to := center + Vector3(cos(a), 0, sin(a)) * walk - player.global_position
+	player.rotation.y = atan2(-to.x, -to.z)
+	var beat := fmod(t, 40.0)
+	player.sprint_input = beat > 20.0 and beat < 30.0
+	player.move_input = Vector2(0, 1) if beat < 30.0 else Vector2.ZERO
+	if beat < 30.0 and Vector2(player.velocity.x, player.velocity.z).length() < 0.8:
+		player.jump_requested = true
+		player.move_input = Vector2(1.0 if fmod(t, 6.0) < 3.0 else -1.0, 0.4)
 
 
 ## 가장 가까운 좀비: 거리와 상태.

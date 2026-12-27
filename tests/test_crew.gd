@@ -291,6 +291,20 @@ func test_escort_shoots_with_ammo_from_the_pack() -> void:
 	assert_eq(s.bag.wear["pistol"], [ItemDB.get_max_durability("pistol") - s.body.shots], "총도 닳음")
 
 
+func test_escort_keeps_firing_when_two_take_turns_biting() -> void:
+	await _base({"canned_food": 20}, true)
+	var s := _escort({"rifle": 1, "rifle_ammo": 40})
+	await _go(s)
+	await physics_frames(30)
+	var pair := [_zombie(s.pos + Vector3(4, 0, 5), true), _zombie(s.pos + Vector3(-4, 0, 5), true)]
+	for z: Zombie in pair:
+		z.health = 5000.0
+	for i in 20:
+		s.body.escort.on_hurt(pair[i % 2])
+		await physics_frames(18)
+	assert_gt(s.body.shots, 2, "표적이 번갈아 바뀌어도 쏨")
+
+
 func test_escort_uses_a_blade_without_ammo_and_fists_without_a_blade() -> void:
 	await _base({"canned_food": 20}, true)
 	var s := _escort({"pistol": 1, "pipe": 1})

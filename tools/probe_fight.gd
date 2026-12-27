@@ -1,7 +1,7 @@
 ## 적이 있는 탐험 측정(개발용): 봇이 그 시점에 갖출 만한 장비로 큰 시설·지하철·볼거리를 들어가 뒤지고 장치까지 돌린다.
 ## 좀비·짐승·과학자는 모두 켜 두고(습격만 끔) 쓰러진 횟수·누구에게 다쳤는지·쓴 약과 탄약·뒤진 상자를 적는다.
 ## 봇의 솜씨: 보고 0.35초 뒤에 쏘고 조준이 aim_deg만큼 흔들린다. cover = 엄폐해서 내다보고 쏘고 숨어서 치료(사람에 가까움), plain = 서서 쏘기만(아래쪽 기준선).
-## 인자: --kind=시설|metro|places|places:종류 --gear=early|mid|iron|mil --style=cover|plain --seed= --aim= --hour= --stops=뒤질 상자 수 --minutes= --log
+## 인자: --kind=시설|metro|places|places:종류 --gear=early|mid|iron|mil --style=cover|plain --seed= --aim= --hour= --stops=뒤질 상자 수 --minutes= --log --mates=함께 가는 전투 동료 수(0~2)
 extends "res://tools/probe_days.gd"
 
 const KITS := {
@@ -22,6 +22,10 @@ var kit := "iron"
 var cover_style := true
 var stops := 10
 var minutes := 14.0
+var mates := 0
+var mate_falls := 0
+var mate_shots := 0
+var mate_dealt := 0.0
 var masked := true  # 오염 지대에 방독면과 필터를 갖추고 간다(--mask=0이면 맨얼굴)
 var most_toxin := 0.0
 var f: Dictionary
@@ -57,6 +61,7 @@ func _ready() -> void:
 			"stops": stops = int(v)
 			"minutes": minutes = float(v)
 			"mask": masked = v != "0"
+			"mates": mates = int(v)
 			"log": verbose = true
 	rng.seed = sd
 	seed(sd)
@@ -157,6 +162,7 @@ func _run(q: Dictionary) -> void:
 			break
 	player.global_position = start
 	player.stats.reset()
+	_bring_mates()
 	begun = Engine.get_physics_frames()
 	await _tour()
 	var gone: bool = falls.size() >= MAX_DEATHS
@@ -170,6 +176,69 @@ func _run(q: Dictionary) -> void:
 		hurt.values().reduce(func(a: float, b: float) -> float: return a + b, 0.0), hurt, used, killed,
 		player.inventory.count_item("bandage") + player.inventory.count_item("first_aid_kit"),
 		["rifle_ammo", "shotgun_shell", "pistol_ammo"].map(func(i: String) -> int: return player.inventory.count_item(i))])
+	if mates > 0:
+		_count_mates()
+		print("  동료 시드 %d %d명 | 쓰러짐 %d | 쏨 %d | 준 피해 %d | 남은 짐 %s" % [cm.gen.seed_value, mates, mate_falls, mate_shots, mate_dealt, _crew().people.map(func(s: Settler) -> Dictionary: return s.bag.inputs)])
+
+
+# --- 동료 ---
+
+func _crew() -> SettlerSystem:
+	return world.get_node("Settlers")
+
+
+func _bring_mates() -> void:
+	var home := _crew()
+	for i in mates:
+		var bed: StructurePiece = home.buildings().place("bed", Transform3D(Basis(), start + Vector3(4.0 + i * 2.0, 0.1, 4.0)), 1.0, "", 0, true)
+		var s := Settler.new()
+		s.key = "mate_%d" % i
+		s.character = "lis"
+		s.role = "trader"
+		s.job = "escort"
+		s.health = SettlerDB.num("health", "max")
+		s.fed = 400.0
+		home._give_bed(s, bed)
+		s.pos = start + Vector3(1.5 + i, 0, 1.0)
+		home.people.append(s)
+		for it: Array in [["rifle", 1], ["rifle_ammo", 60], ["spear", 1], ["bandage", 6], ["canned_food", 3]]:
+			home.sim().insert(s.pack(), it[0], it[1])
+		SettlerCrew.give_order(home, s, player, "follow")
+
+
+var _mate_was := {}
+var _minding := false
+
+
+## 몸이 새로 생기면 셈이 0부터라, 늘어난 만큼만 더한다.
+func _count_mates() -> void:
+	for s in _crew().people:
+		if s.body == null:
+			continue
+		var w: Dictionary = _mate_was.get_or_add(s.key, {"body": s.body, "shots": 0, "dealt": 0.0, "down": false})
+		if w["body"] != s.body:
+			w.merge({"body": s.body, "shots": 0, "dealt": 0.0}, true)
+		mate_shots += s.body.shots - int(w["shots"])
+		mate_dealt += s.body.dealt - float(w["dealt"])
+		if s.is_fallen() and not w["down"]:
+			mate_falls += 1
+			_say("동료 쓰러짐")
+		w.merge({"shots": s.body.shots, "dealt": s.body.dealt, "down": s.is_fallen()}, true)
+
+
+## 곁에 적이 없으면 쓰러진 동료에게 가서 붕대로 일으킨다.
+func _mind_mates() -> void:
+	_count_mates()
+	if _minding:
+		return
+	_minding = true
+	for s in _crew().people:
+		if s.is_fallen() and s.body != null and not player.stats.dead and _threat(20.0) == null and s.pos.distance_to(player.global_position) < 40.0:
+			if await _go(s.pos, 1.6, "이동"):
+				await _ticks(120, "일으키기")
+				if is_instance_valid(s.body):
+					_say("동료 일으킴 %s" % GameCommands.people.request_revive(player, s.body))
+	_minding = false
 
 
 func _min() -> float:
@@ -508,6 +577,8 @@ func _care() -> void:
 	var s := player.stats
 	if s.dead:
 		return
+	if mates > 0:
+		await _mind_mates()
 	most_toxin = maxf(most_toxin, s.toxin)
 	if s.toxin > 40.0:
 		_use(["antitoxin"])

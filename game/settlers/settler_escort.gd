@@ -10,6 +10,7 @@ const BOARD_REACH := 2.6
 const LOST_SEC := 7.0  # 이만큼 오래 처져 있으면 안 보이는 발자취로 옮긴다
 const HIT_MEMORY := 5.0
 const HURT_MEMORY := 5.0
+const STICK_SEC := 2.5
 const BACK_STEP := 3.5
 const SEAT_DROP := 1.22  # 앉은 눈에서 발까지(work_sit)
 
@@ -60,6 +61,8 @@ func stop() -> void:
 
 func on_hurt(by: Creature) -> void:
 	_heal_left = 0.0
+	if is_instance_valid(_hurt_by) and not _hurt_by.is_dead() and _hurt_left > HURT_MEMORY - STICK_SEC:
+		return  # 둘에게 번갈아 물려도 하나씩 상대한다
 	if by != null and not SettlerArms.is_friend(by):
 		_hurt_by = by
 		_hurt_left = HURT_MEMORY
@@ -304,8 +307,8 @@ func _choose_foe(lead: Player) -> void:
 		if me._clear_shot(e[1]):
 			me.foe = e[1]
 			break
-	if me.foe != was:
-		_seen_for = 0.0
+	if me.foe != was:  # 여럿이 번갈아 달려들어도 겨누기를 처음부터 다시 하지 않는다
+		_seen_for = 0.0 if was == null or me.foe == null else minf(_seen_for, _c("settle") * 0.6)
 		_back = Vector3.INF
 
 
@@ -332,7 +335,7 @@ func _fight(lead: Player, delta: float) -> void:
 	arms.pick(far)
 	if arms.has_gun():
 		if strayed and me.who.order == "follow":
-			_walk_fighting(tied, _c("run_speed") if far > 8.0 else _c("walk_speed"))
+			_walk_fighting(tied, _c("run_speed") if far > 8.0 or tied.distance_to(me.global_position) > _c("leash") * 1.5 else _c("walk_speed"))
 		elif far < _c("keep") and not foe is Scientist:
 			_back_off(foe, delta)
 		else:

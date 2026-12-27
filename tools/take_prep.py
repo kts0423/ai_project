@@ -12,7 +12,8 @@ import sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 KINDS = {"sfx": ("assets/prep/sfx", "assets/sfx", ".wav"), "items": ("assets/prep/icons/items", "assets/icons/items", ".png"),
-         "pieces": ("assets/prep/icons/pieces", "assets/icons/pieces", ".png"), "held": ("assets/prep/held", "assets/models/held", ".res")}
+         "pieces": ("assets/prep/icons/pieces", "assets/icons/pieces", ".png"), "held": ("assets/prep/held", "assets/models/held", ".res"),
+         "crew": ("assets/prep/icons/crew", "assets/icons/crew", ".png")}
 LEDGER = "docs/licenses/asset_ledger.csv"
 
 
@@ -26,6 +27,7 @@ def main():
     for a in sys.argv[1:]:
         kind, name = a.split(":")
         src, dst, ext = KINDS[kind]
+        os.makedirs(dst, exist_ok=True)
         old, new = "%s/%s%s" % (src, name, ext), "%s/%s%s" % (dst, name, ext)
         if not os.path.exists(old) or os.path.exists(new):
             sys.exit("옮길 수 없음: %s → %s" % (old, new))
@@ -45,7 +47,7 @@ def main():
         open(LEDGER, "w", encoding="utf-8", newline="").write(t)
         print("장부 효과음 %d개" % n)
     if any(new.startswith("assets/models/held") for _o, new in jobs):
-        print("장부에 docs/licenses/prep_v81.csv·prep_v83.csv의 held 줄을 옮겨 적을 것(파일 이름이 장부에 있어야 시험 통과)")
+        print("장부에 docs/licenses/prep_v*.csv의 held 줄을 옮겨 적을 것(파일 이름이 장부에 있어야 시험 통과)")
 
 
 if __name__ == "__main__":

@@ -43,6 +43,10 @@ static func plan(sys: SettlerSystem, s: Settler) -> Array:
 			out = _gather(sys, s, stores)
 		"guard":
 			out = _guard(sys, s, stores)
+		"chores":
+			out = SettlerChores.plan(sys, s, stores)
+		"escort":
+			out = SettlerCrew.restock(sys, s, stores)
 	return out
 
 
@@ -191,6 +195,8 @@ static func _farm(sys: SettlerSystem, s: Settler, stores: Array[FactorySim.Machi
 							break
 		if want.is_empty():
 			continue
+		if want.keys().all(func(item: String) -> bool: return item in c["waters"]):  # 물만 주러 가면 물뿌리개로
+			st.merge({"act": "water", "tool": "watering_can"}, true)
 		var out := _fetch(sys, stores, want)
 		st.merge({"do": "put", "to": m.id})
 		out.append(st)
@@ -337,6 +343,17 @@ static func _fuel_for(m: FactorySim.Machine, stores: Array[FactorySim.Machine], 
 # ---------------------------------------------------------------- 운반
 
 static func _haul(sys: SettlerSystem, s: Settler, stores: Array[FactorySim.Machine]) -> Array:
+	var out := feed(sys, s, stores)
+	if out.is_empty():
+		var lack := s.note
+		out = carry_out(sys, s)
+		if out.is_empty() and lack != "":
+			s.note = lack
+	return out
+
+
+## 발전기 땔감과 포탑 탄약 채우기.
+static func feed(sys: SettlerSystem, s: Settler, stores: Array[FactorySim.Machine]) -> Array:
 	var c: Dictionary = SettlerDB.cfg()["haul"]
 	var sim := sys.sim()
 	var lack := ""
@@ -356,6 +373,13 @@ static func _haul(sys: SettlerSystem, s: Settler, stores: Array[FactorySim.Machi
 		st.merge({"act": "busy", "sec": float(c["sec"]), "do": "put", "to": m.id, "claim": "m%d" % m.id})
 		out.append(st)
 		return out
+	s.note = lack
+	return []
+
+
+## 기계가 만든 것 옮기기: 가장 많이 쌓인 기계부터.
+static func carry_out(sys: SettlerSystem, s: Settler) -> Array:
+	var c: Dictionary = SettlerDB.cfg()["haul"]
 	var best: FactorySim.Machine = null
 	var most := int(c["at_least"]) - 1
 	for m in sys.machines_near(s):
@@ -368,7 +392,7 @@ static func _haul(sys: SettlerSystem, s: Settler, stores: Array[FactorySim.Machi
 			most = n
 			best = m
 	if best == null:
-		s.note = lack if lack != "" else "옮길 것이 없음"
+		s.note = "옮길 것이 없음"
 		return []
 	var take := sys.machine_step(best.id)
 	take.merge({"act": "busy", "sec": float(c["sec"]), "do": "take", "items": best.outputs.duplicate(), "made": true, "claim": "m%d" % best.id})
@@ -486,7 +510,7 @@ static func finish(sys: SettlerSystem, s: Settler, st: Dictionary) -> bool:
 				if made:
 					n = mini(n, int(m.outputs.get(item, 0)))  # 재료로 넣어 둔 것은 꺼내지 않는다
 				n = sim.take(m, item, n)
-				s.add_carry(item, n)
+				s.add_carry(item, n, sim.last_taken_wear)
 				room -= n
 				got_any = got_any or n > 0
 				if made:
@@ -504,7 +528,7 @@ static func finish(sys: SettlerSystem, s: Settler, st: Dictionary) -> bool:
 			var moved := 0
 			for item: String in s.carry.keys():
 				for m in _places(sys.stores_of(s), item):
-					var n := sim.insert(m, item, int(s.carry.get(item, 0)))
+					var n := sim.insert(m, item, int(s.carry.get(item, 0)), s.worn.get(item, []))
 					if n > 0:
 						s.drop_carry(item, n)
 						moved += n
@@ -517,9 +541,11 @@ static func finish(sys: SettlerSystem, s: Settler, st: Dictionary) -> bool:
 				sim.set_recipe(m, str(st["recipe"]))
 			var put := 0
 			for item: String in s.carry.keys():
-				var n := sim.insert(m, item, int(s.carry[item]))
+				var n := sim.insert(m, item, int(s.carry[item]), s.worn.get(item, []))
 				s.drop_carry(item, n)
 				put += n
+			if st.get("tidy", false):
+				s.count_done("tidy", put)
 			return put > 0
 		"eat":
 			var points := 0.0
@@ -536,4 +562,11 @@ static func finish(sys: SettlerSystem, s: Settler, st: Dictionary) -> bool:
 			var g: Dictionary = SettlerDB.cfg()["gather"]["kinds"][st["kind"]]
 			s.add_carry(str(g["item"]), int(g["n"]))
 			s.count_done(str(g["item"]), int(g["n"]))
+		"pick":
+			return SettlerChores.finish_pick(sys, s, st)
+		"sweep":
+			sys.mark_swept(s.home)
+			s.count_done("sweep", 1)
+		"pack":
+			SettlerCrew.finish_restock(s)
 	return true

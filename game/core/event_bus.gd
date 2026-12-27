@@ -60,6 +60,8 @@ signal machine_opened(piece: Node)
 signal survivor_opened(survivor: Node)
 ## 기지에 사는 생존자의 창을 엶(body = SettlerBody)
 signal settler_opened(body: Node)
+## 따라다니는 동료의 짐을 엶(body = SettlerBody)
+signal pack_opened(body: Node)
 ## 기지에 사는 사람이 늘거나 줄어듦
 signal settlers_changed
 ## 타고 온 차나 배가 내린 뒤 멈춰 섬

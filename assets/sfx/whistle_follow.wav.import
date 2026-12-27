@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://cwmkdjpnvtxd0"
-path="res://.godot/imported/whistle_follow.wav-42ed48f81e11389b7adcdb95586f0bf8.sample"
+path="res://.godot/imported/whistle_follow.wav-7c0cf1a5c61203133aac7738fc6092e8.sample"
 
 [deps]
 
-source_file="res://assets/prep/sfx/whistle_follow.wav"
-dest_files=["res://.godot/imported/whistle_follow.wav-42ed48f81e11389b7adcdb95586f0bf8.sample"]
+source_file="res://assets/sfx/whistle_follow.wav"
+dest_files=["res://.godot/imported/whistle_follow.wav-7c0cf1a5c61203133aac7738fc6092e8.sample"]
 
 [params]
 

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://wts1dw1wjdub"
-path="res://.godot/imported/role_home.png-f646f2013505e4df44f9f44c7def0634.ctex"
+uid="uid://da6o7qwph4arn"
+path="res://.godot/imported/order_free.png-2e6257e289950d3447155056e88b5ceb.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/prep/icons/crew/role_home.png"
-dest_files=["res://.godot/imported/role_home.png-f646f2013505e4df44f9f44c7def0634.ctex"]
+source_file="res://assets/icons/crew/order_free.png"
+dest_files=["res://.godot/imported/order_free.png-2e6257e289950d3447155056e88b5ceb.ctex"]
 
 [params]
 

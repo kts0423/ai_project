@@ -249,7 +249,7 @@ func fell(c: Creature) -> void:
 	_about(c, _fell, [c.net_id, c._hit_pos, c._hit_impulse])
 
 
-## 총을 쐈다(ScientistRifle).
+## 총을 쐈다(ScientistRifle, SettlerArms).
 func shot(c: Creature, to: Vector3) -> void:
 	_about(c, _shot, [c.net_id, to])
 
@@ -404,7 +404,13 @@ func _fell(id: int, at: Vector3, impulse: Vector3) -> void:
 
 @rpc("authority", "call_remote", "reliable", 4)
 func _shot(id: int, to: Vector3) -> void:
-	var s := body_of(id) as Scientist if _mirror() != null else null
+	if _mirror() == null:
+		return
+	var by: Variant = shown.get(id)
+	if is_instance_valid(by) and by is SettlerView and to.is_finite():
+		(by as SettlerView).show_shot(to)
+		return
+	var s := body_of(id) as Scientist
 	if s != null and not s.is_dead() and to.is_finite():
 		s.rifle.show_shot(to)
 

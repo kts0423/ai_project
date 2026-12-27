@@ -922,6 +922,8 @@
 			{"shape": "cylinder", "top_radius": 0.009, "bottom_radius": 0.009, "height": 0.005, "pos": [0, -0.01, -0.85], "rot_deg": [-90, 0, 0], "color": "#a9adae", "metallic": 0.8, "roughness": 0.3, "segments": 10}],
 			"hands": {"right": {"at": [0, 0, 0.02], "thumb": [0, 0.4, -1]}},
 			"view": {"grip_at": [0.2, -0.2, -0.4], "rot_deg": [34, 12, 0]}},
-		"hammer": {"model": "hammer"}
+		"hammer": {"model": "hammer"},
+		"broom": {"model": "broom"},
+		"watering_can": {"model": "watering_can"}
 	}
 }

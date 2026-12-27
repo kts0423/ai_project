@@ -138,7 +138,7 @@ func _board_sound() -> void:
 
 
 ## 내려설 곳: 둘레의 선착장·바닷가 가운데 가까운 곳, 없으면 배 옆의 물.
-func _landing(p: Player) -> Vector3:
+func _landing(p: CollisionObject3D) -> Vector3:
 	var stand := _footing(p.get_rid())
 	if stand != Vector3.INF:
 		return stand

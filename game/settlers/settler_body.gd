@@ -4,21 +4,29 @@ class_name SettlerBody
 extends Creature
 
 const ANIMS := {"idle": "work_idle", "walk": "work_walk", "run": "work_run", "carry": "work_carry", "chop": "work_chop", "low": "work_low", "busy": "work_busy", "hammer": "work_hammer", "lie": "work_lie",
-	"aim": "pistol_idle", "aim_walk": "pistol_walk", "swing": "work_chop", "hit": "hit", "death": "death", "wave": "wave", "yes": "yes", "no": "no"}
-const HIT_AT := {"chop": 0.47, "hammer": 0.6}
+	"aim": "pistol_idle", "aim_walk": "pistol_walk", "swing": "work_chop", "hit": "hit", "death": "death", "wave": "wave", "yes": "yes", "no": "no",
+	"water": "work_water", "sweep": "work_sweep", "sit": "work_sit", "downed": "work_downed", "r_idle": "rifle_idle", "r_walk": "rifle_walk", "r_run": "rifle_run", "r_crouch": "rifle_crouch",
+	"p_run": "pistol_run", "p_crouch": "pistol_crouch", "r_reload": "rifle_reload", "p_reload": "pistol_reload"}
+const HIT_AT := {"chop": 0.47, "hammer": 0.6, "sweep": 0.35}
+const WALKS := ["walk", "carry", "aim_walk", "r_walk"]
+const RUNS := ["run", "p_run", "r_run"]
 const EYE := 1.5
 const LAYER_PLAYER := 4
 const ANIM_DISTANCE := 70.0
 const SHADOW_DISTANCE := 22.0
+const FALL_SEC := 1.6  # 쓰러지는 동작 뒤에 바닥에서 버티는 모습으로
 const LIE_HEIGHT := 0.8  # 침대 바닥에서 몸 한가운데까지(매트 윗면 0.66)
 
 var route := SettlerRoute.new(self)  ## 길 가기·문·사다리
+var escort := SettlerEscort.new(self)  ## 따라다니며 싸우기
 var sys: SettlerSystem
 var who: Settler
 var foe: Creature = null
 ## 시험·점검용
 var shots := 0
 var warps := 0
+var hops := 0  ## 처져서 앞사람의 발자취로 옮긴 수
+var dealt := 0.0  ## 준 피해
 var last_warp := ""
 
 var _model: Node3D
@@ -96,6 +104,7 @@ func _exit_tree() -> void:
 ## 몸을 거둔다(하던 일은 Settler에 남는다).
 func leave() -> void:
 	_left = true
+	escort.get_off()
 	everyone.erase(self)
 	collision_layer = 0
 	_touch.collision_layer = 0
@@ -138,7 +147,7 @@ func is_dead() -> bool:
 
 ## 침대에 누워 있거나 쓰러졌으면 노리지 않는다.
 func is_target() -> bool:
-	return is_inside_tree() and not _left and not who.is_down() and not who.asleep
+	return is_inside_tree() and not _left and not who.is_down() and not who.asleep and escort.riding == null
 
 
 func is_threat() -> bool:
@@ -147,9 +156,11 @@ func is_threat() -> bool:
 
 ## 플레이어가 잘못 때리거나 쏜 것은 다치지 않는다.
 func take_damage(amount: float, source: Node3D = null, pierce := 0.0) -> float:
-	if source is Player or who.asleep:
+	if source is Player or source is SettlerBody or who.asleep or escort.riding != null:
 		return 0.0
 	health = who.health
+	if who.is_escorting():
+		escort.on_hurt(source as Creature)
 	var done := super(amount, source, pierce)
 	if not who.is_down():
 		who.health = maxf(1.0, health)
@@ -163,7 +174,7 @@ func apply_damage(amount: float, _bleed := false, _infect := false, _hit := "") 
 
 func _on_wounded(_amount: float, _source: Node3D) -> void:
 	_alarm = SettlerDB.num("danger", "calm_sec")
-	if _oneshot == "":
+	if _oneshot == "" and not (who.is_escorting() and foe != null):  # 싸우는 동료는 맞아도 멈칫하지 않는다
 		_start_oneshot("hit")
 
 
@@ -175,7 +186,10 @@ func _die() -> void:
 	foe = null
 	_oneshot = ""
 	_start_oneshot("death")
-	sys.knock_down(who)
+	if who.is_escorting():
+		SettlerCrew.fall(who)
+	else:
+		sys.knock_down(who)
 
 
 # ---------------------------------------------------------------- 말 걸기
@@ -185,11 +199,14 @@ func get_interaction_prompt() -> String:
 
 
 func interact(player: Node) -> void:
-	GameCommands.people.request_settler(player, self)
+	if who.is_fallen():
+		GameCommands.people.request_revive(player, self)
+	else:
+		GameCommands.people.request_settler(player, self)
 
 
 func on_talk(_who: Player = null) -> void:
-	if not who.asleep and not who.is_down() and not who.working and foe == null:
+	if not who.asleep and not who.is_down() and not who.working and foe == null and escort.riding == null and _speed == 0.0:
 		_start_oneshot("wave")
 
 
@@ -342,6 +359,11 @@ func _physics_process(delta: float) -> void:
 		if _flash_left <= 0.0:
 			_flash.visible = false
 	route.mind_doors()
+	if who.is_escorting() and not who.is_down():
+		_face = Vector3.INF
+		_alarm = 0.0
+		escort.tick(delta)
+		return
 	_scan_left -= delta
 	if _scan_left <= 0.0:
 		_scan_left = SettlerDB.num("danger", "scan")
@@ -370,6 +392,13 @@ func _physics_process(delta: float) -> void:
 
 func _lie_down(delta: float) -> void:
 	_speed = 0.0
+	if who.is_fallen():
+		escort.get_off()
+		if _oneshot == "death" and SettlerDB.num("escort", "held_sec") - who.fallen_left > FALL_SEC:
+			_oneshot = ""
+		_fall(delta)
+		_animate(delta, 0.0)
+		return
 	var fell := SettlerDB.num("health", "down_sec") - who.down_left
 	if fell > SettlerDB.num("health", "lie_sec") and _oneshot == "death":
 		_oneshot = ""
@@ -413,6 +442,8 @@ func current_action() -> String:
 
 ## 지금 보일 동작.
 func _pose(speed: float) -> String:
+	if who.is_escorting() or who.is_fallen():
+		return escort.pose(speed)
 	if who.is_down() or who.asleep:
 		return "lie"
 	var armed := who.job == "guard" and who.rounds > 0
@@ -446,15 +477,20 @@ func _animate(delta: float, speed: float) -> void:
 		_oneshot = ""
 	var pose := _pose(speed)
 	_play(pose)
-	_anim.speed_scale = 1.0
-	if pose in ["walk", "carry"]:
-		_anim.speed_scale = clampf(speed / float(SettlerDB.cfg()["walk_ref"]), 0.6, 1.6)
-	elif pose == "run":
-		_anim.speed_scale = clampf(speed / float(SettlerDB.cfg()["run_ref"]), 0.7, 1.4)
+	_anim.speed_scale = pace_scale(pose, speed)
 	_anim.advance(dt)
 	_beat(pose)
 	_show_in_hand(pose)
 	_place_visual(pose)
+
+
+## 걷는 빠르기에 맞춘 동작 배속.
+static func pace_scale(pose: String, speed: float) -> float:
+	if pose in WALKS:
+		return clampf(speed / float(SettlerDB.cfg()["walk_ref"]), 0.6, 1.9)
+	if pose in RUNS:
+		return clampf(speed / float(SettlerDB.cfg()["run_ref"]), 0.7, 1.7)
+	return 1.0
 
 
 ## 도끼나 망치가 닿는 순간의 소리와 부스러기.
@@ -470,6 +506,9 @@ func _beat(pose: String) -> void:
 
 ## from에 선 사람이 도구로 앞을 친 소리와 부스러기.
 static func beat_fx(from: Transform3D, tool: String) -> void:
+	if tool == "broom":
+		Sfx.play("sweep", from.origin)
+		return
 	var stone := tool.contains("pickaxe")
 	var at := from.origin - from.basis.z * 1.1 + Vector3.UP * 1.0
 	Sfx.play("hit_stone" if stone else "hit_wood", at)
@@ -478,7 +517,9 @@ static func beat_fx(from: Transform3D, tool: String) -> void:
 
 ## 이 동작을 할 때 손에 드는 것.
 func _tool_for(pose: String) -> String:
-	if pose in ["chop", "hammer"]:
+	if who.is_escorting():
+		return escort.in_hand()
+	if pose in ["chop", "hammer", "sweep", "water"]:
 		return str(who.step().get("tool", ""))
 	return "pistol" if pose in ["aim", "aim_walk"] else ""
 
@@ -486,7 +527,7 @@ func _tool_for(pose: String) -> String:
 func _show_in_hand(pose: String) -> void:
 	var item := _tool_for(pose)
 	if item != "" and not _held.has(item):
-		_held[item] = People.give(_skel, item, "pistol" if item == "pistol" else "tool")
+		_held[item] = People.give(_skel, item, PersonView.hold_of(item))
 	for id: String in _held:
 		if _held[id] != null:
 			(_held[id] as Node3D).visible = id == item
@@ -511,6 +552,15 @@ func look_bits() -> int:
 	return maxi(0, ANIMS.keys().find(_shown()))
 
 
+## 총소리와 불꽃, 탄이 지나간 줄.
+func show_shot(to: Vector3, gun: String) -> void:
+	var from := global_position + Vector3.UP * EYE
+	Sfx.play(str(ItemDB.get_gun(gun).get("sound", "pistol_shot")), from)
+	Fx.tracer(from + global_transform.basis * Vector3(0.1, -0.12, -0.8), to)
+	_flash.visible = true
+	_flash_left = SettlerArms.FLASH_SEC
+
+
 func in_hand_now() -> String:
 	return _tool_for(_shown())
 
@@ -527,9 +577,9 @@ func lying_yaw() -> float:
 ## 누울 때는 몸을 침대 위로 눕힌다(충돌 몸은 침대 곁에 그대로).
 func _place_visual(pose: String) -> void:
 	var bed := sys.piece(who.bed_id)
-	if pose != "lie" or bed == null:
+	if pose != "lie" or bed == null or who.is_fallen():
 		visual.transform = Transform3D.IDENTITY
-		_touch.global_transform = Transform3D(Basis.IDENTITY, global_position + Vector3.UP * 0.9)
+		_touch.global_transform = Transform3D(Basis.IDENTITY, global_position + Vector3.UP * (0.3 if who.is_fallen() else 0.9))
 		return
 	var size := MachineDB.size_of(bed.type)
 	var b := bed.global_transform.basis.orthonormalized()

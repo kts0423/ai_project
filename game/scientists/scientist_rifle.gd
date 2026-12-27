@@ -141,7 +141,7 @@ func _land(hit: Dictionary, dir: Vector3, dist: float) -> void:
 		(target as Player).apply_damage(dmg, me._rng.randf() < 0.12, false, "bullet")
 	elif target is Creature:
 		(target as Creature).note_hit(hit["position"], dir * dmg * Creature.HIT_PUSH)
-		(target as Creature).take_damage(dmg * 1.6, me)  # 좀비는 급소를 겨눈다
+		(target as Creature).take_damage(dmg * (1.0 if target is SettlerBody else 1.6), me)  # 좀비는 급소를 겨눈다
 		(target as Creature).hit_fx(hit["position"], hit["normal"])
 	else:
 		Net.world.burst("impact", hit["position"], hit["normal"])

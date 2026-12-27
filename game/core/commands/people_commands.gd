@@ -64,9 +64,9 @@ func request_recycle(player: Node, shop: Node, item: String, times := 1) -> bool
 	return true
 
 
-## 마을 생존자를 기지로 부른다.
-func request_invite(player: Node, who: Node) -> bool:
-	if Net.body.asks(player, &"request_invite", [who]):
+## 마을 생존자를 기지로 부른다. job = 맡길 일("" = 그 사람이 잘하는 일).
+func request_invite(player: Node, who: Node, job := "") -> bool:
+	if Net.body.asks(player, &"request_invite", [who, job]):
 		return false
 	var home := SettlerSystem.find(get_tree())
 	if home == null or not who is Survivor or who.outpost or not who.visible or not _shop_ok(player, who):
@@ -75,7 +75,7 @@ func request_invite(player: Node, who: Node) -> bool:
 	if why != "":
 		player.tell(why)
 		return false
-	home.invite(who)
+	home.invite(who, job)
 	player.hear("craft_done")
 	EventBus.settlers_changed.emit()
 	return true
@@ -95,7 +95,7 @@ func request_settler(player: Node, body: Node) -> bool:
 func request_settler_job(player: Node, body: Node, job: String) -> bool:
 	if Net.body.asks(player, &"request_settler_job", [body, job]):
 		return false
-	if not body is SettlerBody or not _shop_ok(player, body) or not body.sys.set_job(body.who, job):
+	if not body is SettlerBody or not _shop_ok(player, body) or not _may_change(player, body.who) or not body.sys.set_job(body.who, job):
 		return false
 	player.tell(L.t("%s: 알았어. %s 맡을게") % [body.who.display_name(), SettlerDB.job_name(job)])
 	return true
@@ -104,11 +104,139 @@ func request_settler_job(player: Node, body: Node, job: String) -> bool:
 func request_settler_leave(player: Node, body: Node) -> bool:
 	if Net.body.asks(player, &"request_settler_leave", [body]):
 		return false
-	if not body is SettlerBody or not _shop_ok(player, body):
+	if not body is SettlerBody or not _shop_ok(player, body) or not _may_change(player, body.who):
 		return false
 	body.sys.dismiss(body.who)
 	EventBus.settlers_changed.emit()
 	return true
+
+
+## 다른 사람이 데리고 다니는 동료의 일은 바꾸지 못한다.
+func _may_change(player: Node, s: Settler) -> bool:
+	if not s.is_escorting() or SettlerCrew.is_mine(s, player):
+		return true
+	player.tell(L.t("%s: 지금은 다른 사람과 함께 다니고 있어") % s.display_name())
+	return false
+
+
+# ---------------------------------------------------------------- 전투 동료
+
+## 동료에게 명령한다(follow, stay, free, quiet, home). key = 그 사람의 이름표, "" = 내 동료 모두(휘파람).
+## 데리고 다니는 동료가 없을 때의 "" + follow는 가까운 기지에서 쉬는 동료를 부른다. 따른 사람 수.
+func request_order(player: Node, key: String, what: String) -> int:
+	if Net.body.asks(player, &"request_order", [key, what]):
+		return 0
+	var sys := SettlerSystem.find(get_tree())
+	if sys == null or not _alive(player) or not SettlerCrew.ASKS.has(what):
+		return 0
+	var list: Array[Settler] = []
+	if key != "":
+		var one := sys.by_key(key)
+		if one != null and (SettlerCrew.is_mine(one, player) or one.pos.distance_to(player.global_position) < float(SurvivorDB.value("talk_range", 3.5)) + 2.5):
+			list.append(one)
+	else:
+		list = SettlerCrew.mates(sys, player)
+		if list.is_empty() and what == "follow":
+			list = sys.people.filter(func(s: Settler) -> bool: return s.job == "escort" and s.is_here() and not s.is_escorting() and not s.is_down() and s.pos.distance_to(player.global_position) < SettlerCrew.CALL_RANGE)
+			list = list.slice(0, int(SettlerDB.num("escort", "per_leader")))
+		Net.world.sound("whistle_stay" if what in ["stay", "home"] else "whistle_follow", player.get_eye_position())
+		if list.is_empty():
+			player.tell(L.t("부를 동료가 가까이에 없습니다"))
+	var done := 0
+	for s in list:
+		var why := SettlerCrew.order_block(sys, s, player, what)
+		if why == "" and SettlerCrew.give_order(sys, s, player, what):
+			done += 1
+			player.tell(SettlerCrew.answer(s, what))
+		else:
+			player.tell(why)
+	return done
+
+
+## 쓰러진 동료를 붕대(없으면 구급상자) 하나로 일으킨다.
+func request_revive(player: Node, body: Node) -> bool:
+	if Net.body.asks(player, &"request_revive", [body]):
+		return false
+	if not _alive(player) or not body is SettlerBody or not _shop_ok(player, body) or not body.who.is_fallen():
+		return false
+	for id: String in SettlerCrew.MEDICINE:
+		if player.inventory.count_item(id) > 0:
+			player.inventory.remove_item(id, 1)
+			SettlerCrew.revive(body.who)
+			Net.world.sound("wrap_bandage", body.global_position + Vector3.UP * 0.5)
+			player.tell(L.josa(L.t("%s이(가) 다시 일어났습니다") % body.who.display_name()))
+			return true
+	player.tell(L.t("일으키려면 붕대나 구급상자가 필요합니다"))
+	return false
+
+
+func _pack_ok(player: Node, body: Node) -> bool:
+	return _alive(player) and body is SettlerBody and body.who.job == "escort" and not body.who.is_down() and _shop_ok(player, body)
+
+
+func request_open_pack(player: Node, body: Node) -> bool:
+	if Net.body.asks(player, &"request_open_pack", [body]):
+		return false
+	if not _pack_ok(player, body):
+		return false
+	player.on_screen(EventBus.pack_opened, body)
+	return true
+
+
+## 가방 → 동료의 짐. 넣은 개수.
+func request_pack_put(player: Node, body: Node, item: String, qty := -1) -> int:
+	if Net.body.asks(player, &"request_pack_put", [body, item, qty]):
+		return 0
+	if not _pack_ok(player, body):
+		return 0
+	var have: int = player.inventory.count_item(item)
+	var want := have if qty < 0 else mini(qty, have)
+	var n := Vehicle.sim().insert(body.who.pack(), item, want, player.inventory.peek_wear(item, want))
+	if n > 0:
+		player.inventory.remove_item(item, n)
+	elif want > 0:
+		player.tell(L.t("동료의 짐이 가득 찼습니다"))
+	return n
+
+
+## 동료가 쓸 만한 것(무기, 탄약, 치료, 음식)을 가방에서 모두 넣는다. 빠른 칸은 남긴다. 넣은 종류 수.
+func request_pack_put_all(player: Node, body: Node) -> int:
+	if Net.body.asks(player, &"request_pack_put_all", [body]):
+		return 0
+	if not _pack_ok(player, body):
+		return 0
+	var kinds := 0
+	var s: Settler = body.who
+	for item in Vehicle.sim().bag_items_for(s.pack(), player.inventory):
+		if not SettlerCrew.is_useful(s, item):
+			continue
+		var have: int = player.inventory.count_item(item)
+		var n := Vehicle.sim().insert(s.pack(), item, have, player.inventory.peek_wear(item, have))
+		if n > 0:
+			player.inventory.remove_item(item, n)
+			kinds += 1
+	player.tell(L.t("%d종 넣음") % kinds if kinds > 0 else L.t("동료가 쓸 만한 것이 가방에 없습니다"))
+	return kinds
+
+
+## 동료의 짐 → 가방. 꺼낸 개수.
+func request_pack_take(player: Node, body: Node, item: String, qty := -1) -> int:
+	if Net.body.asks(player, &"request_pack_take", [body, item, qty]):
+		return 0
+	if not _pack_ok(player, body):
+		return 0
+	var want: int = player.inventory.room_for(item)
+	if qty >= 0:
+		want = mini(want, qty)
+	var s: Settler = body.who
+	var n := Vehicle.sim().take(s.pack(), item, want) if want > 0 else 0
+	if n > 0:
+		player.inventory.add_item(item, n, Vehicle.sim().last_taken_wear)
+		if not s.bag.inputs.has(item):
+			s.unload_mags(item)  # 탄창에 든 탄은 짐에 남긴다
+	else:
+		player.tell(L.t("인벤토리가 가득 찼습니다"))
+	return n
 
 
 func _shop_ok(player: Node, shop: Node) -> bool:

@@ -1,4 +1,0 @@
-asset,path,source_url,license,commercial_use,modify,redistribute_in_game,attribution_required,verified_on,notes
-Broom and watering can models (2 files),assets/prep/held/broom.res watering_can.res,own work: shapes assembled by tools/art/build_crew.gd; surface textures are the CC0 Poly Haven textures already in asset_ledger.csv,Own work (project-owned); textures CC0 1.0,yes,yes,yes,no,2026-12-27,regenerate with godot --headless --path . -s res://tools/art/build_crew.gd
-Crew role and order icons (9 files),assets/prep/icons/crew/*.png,own work: drawn by tools/art/make_crew_icons.py (PIL; no third-party images),Own work (project-owned),yes,yes,yes,no,2026-12-27,deterministic
-Crew sounds (6 files),assets/prep/sfx/*.wav,own work: synthesized by tools/gen_prep_sfx3.py,Own work (project-owned),yes,yes,yes,no,2026-12-27,deterministic seeds

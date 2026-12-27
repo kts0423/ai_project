@@ -674,18 +674,19 @@ func test_windows_and_objective() -> void:
 	player.global_position = town.global_position + Vector3(0, 0, 1.5)
 	await physics_frames(2)
 	GameCommands.people.request_talk(player, town)
-	assert_true(hud.desk.shop_panel.invite.visible and hud.desk.shop_panel.invite.disabled, "아직 못 부름")
+	assert_true(hud.desk.shop_panel.invite.visible and hud.desk.shop_panel.invites["farm"].disabled, "아직 못 부름")
 	town.state["trades"] = 3
 	hud.desk.refresh_machine()
-	assert_false(hud.desk.shop_panel.invite.disabled)
+	assert_false(hud.desk.shop_panel.invites["farm"].disabled)
 	player.objectives.start_new()
 	for i in Objectives.list().size():
 		if Objectives.list()[i]["id"] == "settler":
 			player.objectives.step = i
 	var step: int = player.objectives.step
-	hud.desk.shop_panel.invite.pressed.emit()
+	hud.desk.shop_panel.invites["farm"].pressed.emit()
 	assert_false(hud.machine_open, "부르고 나면 창이 닫힘")
 	assert_eq(sys.people.size(), 1)
+	assert_eq(sys.people[0].job, "farm", "고른 일을 맡고 옴")
 	assert_gt(player.objectives.step, step, "목표를 이룸")
 	var s := sys.people[0]
 	s.arrive_left = 0.01

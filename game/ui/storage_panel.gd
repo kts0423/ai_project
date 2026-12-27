@@ -15,6 +15,7 @@ const HOT := Color(0.91, 0.69, 0.29, 0.16)
 var filter := ""  # 보는 갈래("" = 전체)
 var editing := false  # 갈래 단추가 맡을 갈래를 정하는 중
 var carried := false  # 차 짐칸을 연 것(갈래·정리 단추 대신 짐 내리기)
+var pack := false  # 동료의 짐을 연 것
 var around := false  # 둘레 보관함을 모아 보는 중
 var store_list := ItemList.new()
 var bag_list := ItemList.new()
@@ -149,11 +150,12 @@ func _on_chip(group: String) -> void:
 	refresh()
 
 
-func open(tex: Callable, trunk := false) -> void:
+func open(tex: Callable, trunk := false, p_pack := false) -> void:
 	carried = trunk
+	pack = p_pack
 	for kind: String in ["put_away", "tidy", "around"]:
 		buttons[kind].visible = not trunk
-	buttons["unload"].visible = trunk
+	buttons["unload"].visible = trunk and not pack
 	_edit.visible = not trunk
 	_keeps.visible = not trunk
 	_tex = tex
@@ -200,15 +202,15 @@ func refresh() -> void:
 		_keeps.text = L.t("이 보관함에 모을 갈래를 위에서 켜고 끄세요")
 	else:
 		_keeps.text = L.t("맡은 갈래: %s") % (L.t("정하지 않음(이미 든 물건만 더 모음)") if _machine.keeps.is_empty() else ", ".join(ItemGroups.IDS.filter(func(g: String) -> bool: return _machine.keeps.has(g)).map(ItemGroups.group_name)))
-	_store_name.text = L.t("둘레 보관함 %d곳 모두") % _stores.size() if around else (L.t("짐칸") if carried else L.t("보관함"))
+	_store_name.text = L.t("둘레 보관함 %d곳 모두") % _stores.size() if around else (L.t("동료의 짐") if pack else (L.t("짐칸") if carried else L.t("보관함")))
 	_bag_name.text = L.t("가방")
-	buttons["put_all"].text = L.t("모두 넣기")
+	buttons["put_all"].text = L.t("쓸 만한 것 넣기") if pack else L.t("모두 넣기")
 	buttons["unload"].text = L.t("둘레 보관함에 짐 내리기")
 	buttons["put_away"].text = L.t("나눠 넣기")
 	buttons["tidy"].text = L.t("보관함끼리 정리")
 	buttons["around"].text = L.t("모아 보기")
 	buttons["sort_bag"].text = L.t("가방 정리")
-	buttons["put_all"].tooltip_text = L.t("빠른 칸 물건만 남기고 이 보관함에 넣기")
+	buttons["put_all"].tooltip_text = L.t("무기, 가진 총의 탄약, 붕대, 음식을 빠른 칸만 남기고 넣기") if pack else L.t("빠른 칸 물건만 남기고 이 보관함에 넣기")
 	buttons["unload"].tooltip_text = L.t("차 둘레 %dm 안 보관함의 제자리로 한 번에 옮기기") % int(StorageNet.RADIUS)
 	buttons["put_away"].tooltip_text = L.t("가방의 물건을 둘레 보관함 %d곳의 제자리로") % _stores.size()
 	buttons["tidy"].tooltip_text = L.t("흩어진 물건을 갈래를 맡은 보관함이나 가장 많이 든 곳으로 모으기")

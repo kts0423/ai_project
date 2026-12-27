@@ -38,7 +38,7 @@ var awareness := 0.0
 var sees_player := false
 ## 이어서 보고 있는 시간(조준이 안정될수록 정확하다)
 var tracked_for := 0.0
-var foe: Zombie = null
+var foe: Creature = null  ## 플레이어 말고 지금 상대하는 것(좀비, 플레이어의 동료)
 var walks_to_noise := false
 ## 시험·점검용
 var shots := 0
@@ -624,6 +624,10 @@ func _on_struck(_amount: float, _source: Node3D) -> void:
 
 
 func _on_wounded(_amount: float, source: Node3D) -> void:
+	if source is SettlerBody and not is_ally():
+		squad.report(self, source.global_position)
+		engage()
+		return
 	if source is Player:
 		var zone := SafeZone.find(get_tree()) if is_ally() else null
 		if zone != null:

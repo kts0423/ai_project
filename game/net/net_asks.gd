@@ -47,14 +47,16 @@ const TABLE := {
 	&"request_call_rescue": [&"machines", PIECE], &"request_sleep": [&"rest", PIECE],
 	&"request_lookout": [&"sites", SITE], &"request_start_generator": [&"sites", SITE], &"request_use_device": [&"sites", SITE], &"request_open_vault": [&"sites", SITE],
 	&"request_call_train": [&"sites", SITE], &"request_unlock_crate": [&"sites", THING], &"request_use_train": [&"sites", TRAIN],
-	&"request_talk": [&"people", SHOP], &"request_trade": [&"people", SHOP, TYPE_INT, TYPE_INT], &"request_recycle": [&"people", SHOP, TYPE_STRING, TYPE_INT], &"request_invite": [&"people", SHOP],
+	&"request_talk": [&"people", SHOP], &"request_trade": [&"people", SHOP, TYPE_INT, TYPE_INT], &"request_recycle": [&"people", SHOP, TYPE_STRING, TYPE_INT], &"request_invite": [&"people", SHOP, TYPE_STRING],
 	&"request_settler": [&"people", SHOP], &"request_settler_job": [&"people", SHOP, TYPE_STRING], &"request_settler_leave": [&"people", SHOP],
+	&"request_order": [&"people", TYPE_STRING, TYPE_STRING], &"request_revive": [&"people", SHOP], &"request_open_pack": [&"people", SHOP], &"request_pack_put": [&"people", SHOP, TYPE_STRING, TYPE_INT],
+	&"request_pack_put_all": [&"people", SHOP], &"request_pack_take": [&"people", SHOP, TYPE_STRING, TYPE_INT],
 	&"request_get_off": [&"rides"], &"request_lights": [&"rides"], &"request_honk": [&"rides"], &"request_horse": [&"rides", CREATURE], &"request_feed": [&"rides", CREATURE, TYPE_INT], &"request_fix_wreck": [&"rides", THING], &"request_service_vehicle": [&"rides", VEHICLE],
 	&"request_drive": [&"rides", VEHICLE], &"request_recover_vehicle": [&"rides", VEHICLE], &"request_open_trunk": [&"rides", VEHICLE], &"request_trunk_put": [&"rides", VEHICLE, TYPE_STRING, TYPE_INT],
 	&"request_trunk_put_all": [&"rides", VEHICLE], &"request_trunk_take": [&"rides", VEHICLE, TYPE_STRING, TYPE_INT], &"request_unload": [&"rides", VEHICLE],
 	&"request_bay_service": [&"rides", PIECE, VEHICLE], &"request_bay_unload": [&"rides", PIECE, VEHICLE], &"request_pack_boat": [&"rides", VEHICLE]}
 ## 이 화면의 창을 여는 일 -> EventBus의 신호. 방장이 열어도 되는지 보는 동안 창은 먼저 연다(멀면 저절로 닫힌다).
-const OPENS := {&"request_open_machine": &"machine_opened", &"request_open_trunk": &"trunk_opened", &"request_talk": &"survivor_opened", &"request_settler": &"settler_opened"}
+const OPENS := {&"request_open_machine": &"machine_opened", &"request_open_trunk": &"trunk_opened", &"request_talk": &"survivor_opened", &"request_settler": &"settler_opened", &"request_open_pack": &"pack_opened"}
 ## 손님의 화면이 방장의 답을 기다리지 않고 먼저 하는 일(NetBody.guess): 방장이 하는 동안 나는 소리와 알림은 그 손님에게 다시 보내지 않는다
 const GUESSED := [&"request_melee", &"request_shoot", &"request_reload", &"request_draw", &"request_loose", &"request_hurl", &"request_throw", &"request_arrow_hit"]
 ## 방장이 손님에게 막을 수 있는 일(방의 "손님도 철거")

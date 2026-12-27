@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """기지 식구에게 쓸 소리를 미리 만든다(개발용): 부르는 휘파람 둘, 비질, 붕대 감기. 외부 녹음 없이 수식으로만 만든다.
-실행: python3 tools/gen_prep_sfx3.py [이름 …]  →  assets/prep/sfx/*.wav (고정 시드라 항상 같은 파일)
+실행: python3 tools/gen_prep_sfx3.py [이름 …]  →  assets/sfx/*.wav (고정 시드라 항상 같은 파일)
 """
 import os
 import sys

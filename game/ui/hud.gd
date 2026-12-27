@@ -39,6 +39,7 @@ var vitals := HudVitals.new(self)  ## 오른쪽 아래 몸 상태
 var death := HudDeath.new(self)  ## 쓰러졌을 때의 화면
 var ride := HudRide.new(self)  ## 모는 동안의 글
 var talk := HudTalk.new(self)  ## 함께 하는 동안의 채팅과 위치 표시
+var crew := HudCrew.new(self)  ## 따라다니는 동료
 var _prompt: Label
 var _notify_box: VBoxContainer
 var _dot := Panel.new()  # 붉은 점 조준기의 점
@@ -100,6 +101,7 @@ func _ready() -> void:
 		if ok:
 			_help_left = 0.0)  # 이어서 하는 사람에게는 조작 안내를 되풀이하지 않는다
 	EventBus.trunk_opened.connect(desk.open_trunk)
+	EventBus.pack_opened.connect(desk.open_pack)
 	EventBus.player_slept.connect(_on_player_slept)
 	Settings.language_changed.connect(_on_language_changed)
 	if not DisplayServer.get_name() == "headless":
@@ -261,6 +263,9 @@ func _build() -> void:
 
 	death.build_death(root)
 	place(captions, Vector2(0, 1), Rect2(16, -330, 260, 160))
+	place(crew, Vector2(0, 1), Rect2(16, -450, HudCrew.WIDTH, 110))
+	root.add_child(crew)
+	root.add_child(crew.menu)
 	root.add_child(captions)
 	root.add_child(talk)
 	root.resized.connect(_fit_screen)
@@ -425,7 +430,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not is_covered() and talk.take(event):
+	if not is_covered() and (talk.take(event) or crew.take(event)):
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("quick_save"):
 		SaveSystem.save_game("quicksave")
@@ -800,7 +805,7 @@ func _process(delta: float) -> void:
 	if machine_open:
 		desk.watch_machine(delta, pl)
 	var bm: BuildMode = pl.get("build") if pl != null else null
-	var menu_open := bm != null and bm.menu_open()
+	var menu_open := bm != null and bm.menu_open() or crew.menu.is_open()
 	_build_label.visible = bm != null and bm.active and not menu_open
 	# 원형 메뉴는 화면 가운데를 다 쓴다: 겹치는 안내와 빠른 칸은 비켜 준다
 	var blocked := is_covered()
@@ -815,6 +820,7 @@ func _process(delta: float) -> void:
 		vitals.refresh_vitals(pl, pl.stats)
 	_scope.show_for(pl as Player)
 	ride.refresh_ride(pl as Player)
+	crew.refresh(pl as Player, not blocked and not menu_open and not death.death_overlay.visible, delta)
 	var clear := not _scope.visible and not blocked and not death.death_overlay.visible
 	_dot.visible = clear and pl is Player and (pl as Player).aiming.shows_dot((pl as Player).arms.aim_spec())
 	_cross.visible = clear and not _dot.visible
@@ -835,7 +841,7 @@ func _process(delta: float) -> void:
 			var here := (pl as Player).global_position
 			var camps := OutpostSystem.find(get_tree())
 			var at := Vector2(here.x, here.z)
-			compass.set_marks(places.compass_marks(places.current_gen(), at) + MapScreen.event_marks(get_tree(), at) + talk.compass_marks(at) + (camps.compass_marks(at) if camps != null else []) + ([PlaceSystem._mark(at, (pl as Player).map_pin, MapScreen.PIN_GLYPH, MapScreen.PIN_COLOR)] if (pl as Player).has_map_pin() else []))
+			compass.set_marks(places.compass_marks(places.current_gen(), at) + MapScreen.event_marks(get_tree(), at) + talk.compass_marks(at) + crew.compass_marks(at) + (camps.compass_marks(at) if camps != null else []) + ([PlaceSystem._mark(at, (pl as Player).map_pin, MapScreen.PIN_GLYPH, MapScreen.PIN_COLOR)] if (pl as Player).has_map_pin() else []))
 		vitals.tint(vitals.zone_label, Color("ff7a5c") if zone != null and zone.hostile_left > 0.0 else Color("9fe08a"))
 		# 최종 목표 남은 시간·부품 수
 		var eg := get_tree().get_first_node_in_group(Endgame.GROUP) as Endgame

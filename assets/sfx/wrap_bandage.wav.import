@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://vjl7w2vmvjt6"
-path="res://.godot/imported/wrap_bandage.wav-fc9acebf99d471ef12c6678b986ea17c.sample"
+path="res://.godot/imported/wrap_bandage.wav-7b705c7e4e639e1cc51aa0ef9031cafa.sample"
 
 [deps]
 
-source_file="res://assets/prep/sfx/wrap_bandage.wav"
-dest_files=["res://.godot/imported/wrap_bandage.wav-fc9acebf99d471ef12c6678b986ea17c.sample"]
+source_file="res://assets/sfx/wrap_bandage.wav"
+dest_files=["res://.godot/imported/wrap_bandage.wav-7b705c7e4e639e1cc51aa0ef9031cafa.sample"]
 
 [params]
 

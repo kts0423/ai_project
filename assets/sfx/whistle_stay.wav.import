@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://ep0srw5qwje3"
-path="res://.godot/imported/whistle_stay.wav-364085178a22ee1481a714d4c91a72b3.sample"
+path="res://.godot/imported/whistle_stay.wav-091051ccb1b9941c436aa686a134542c.sample"
 
 [deps]
 
-source_file="res://assets/prep/sfx/whistle_stay.wav"
-dest_files=["res://.godot/imported/whistle_stay.wav-364085178a22ee1481a714d4c91a72b3.sample"]
+source_file="res://assets/sfx/whistle_stay.wav"
+dest_files=["res://.godot/imported/whistle_stay.wav-091051ccb1b9941c436aa686a134542c.sample"]
 
 [params]
 

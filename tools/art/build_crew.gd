@@ -1,10 +1,10 @@
 ## 기지 식구가 드는 물건(빗자루·물뿌리개)을 만든다(개발용). 모두 이 도구가 조립한 자체 제작 모양이고, 겉에는 이미 있는 CC0 사진 재질을 쓴다.
 ## 실행: godot --headless --path . -s res://tools/art/build_crew.gd [-- id …]
-## 결과: assets/prep/held/<id>.res. 좌표: 원점 = 오른손이 쥔 곳, -Z = 앞(People.give의 "tool" 자세).
+## 결과: assets/models/held/<id>.res. 좌표: 원점 = 오른손이 쥔 곳, -Z = 앞(People.give의 "tool" 자세).
 ## 물뿌리개는 손이 손잡이를 위에서 감싸므로 몸통이 +Y 쪽에 있다(work_water에서 +Y가 땅을 향한다).
 extends "res://tools/art/mesh_kit.gd"
 
-const OUT := "res://assets/prep/held/"
+const OUT := "res://assets/models/held/"
 const REACH := 1.12  # 쥔 곳에서 빗자루 끝까지(make_work_anims.py의 BROOM과 같은 값)
 
 

@@ -2,8 +2,9 @@
 class_name SettlerView
 extends PersonView
 
-const TOOLS := ["", "stone_axe", "stone_pickaxe", "hammer", "pistol"]
+const TOOLS := ["", "stone_axe", "stone_pickaxe", "hammer", "pistol", "broom", "watering_can", "smg", "rifle", "shotgun", "sniper_rifle", "pipe", "wood_club", "barbed_bat", "spear", "saw_bat", "fire_axe", "iron_axe", "iron_pickaxe"]
 const FAR := 70.0
+const GROUP := "settler_views"
 
 var puppet: FoePuppet = null
 var key := ""  ## 기지 사람의 이름표(Settler.key)
@@ -20,6 +21,7 @@ var _box: MeshInstance3D
 
 func _ready() -> void:
 	super()
+	add_to_group(GROUP)
 	_label.visible = false
 	_box = SettlerBody.carry_box()
 	add_child(_box)
@@ -45,7 +47,9 @@ func get_interaction_prompt() -> String:
 
 
 func interact(player: Node) -> void:
-	if who != null:
+	if who != null and who.is_fallen():
+		GameCommands.people.request_revive(player, self)
+	elif who != null:
 		GameCommands.people.request_settler(player, self)
 
 
@@ -75,10 +79,11 @@ func show_as(look: int, lean: int, pace: float, delta: float) -> void:
 		_anim.play(SettlerBody.ANIMS[pose], 0.2)
 	elif not _anim.is_playing() and pose != "death":
 		_anim.play(SettlerBody.ANIMS[pose], 0.2)
-	if pose in ["walk", "carry"]:
-		_anim.speed_scale = clampf(pace / float(SettlerDB.cfg()["walk_ref"]), 0.6, 1.6)
-	elif pose == "run":
-		_anim.speed_scale = clampf(pace / float(SettlerDB.cfg()["run_ref"]), 0.7, 1.4)
+	if pose in SettlerBody.WALKS or pose in SettlerBody.RUNS:
+		_anim.speed_scale = SettlerBody.pace_scale(pose, pace)
+	_flash_left -= delta
+	if _flash_left <= 0.0:
+		_flash.visible = false
 	_dt += delta
 	_tick += 1
 	var cam := get_viewport().get_camera_3d()
@@ -95,3 +100,14 @@ func show_as(look: int, lean: int, pace: float, delta: float) -> void:
 	if _phase < SettlerBody.HIT_AT[pose] and now >= SettlerBody.HIT_AT[pose]:
 		SettlerBody.beat_fx(global_transform, TOOLS[clampi(lean, 0, TOOLS.size() - 1)])
 	_phase = now
+
+
+## 방장이 알려 준 한 발: 총소리와 불꽃, 탄이 지나간 줄.
+func show_shot(to: Vector3) -> void:
+	var from := global_position + Vector3.UP * SettlerBody.EYE
+	var gun := ItemDB.get_gun(_in_hand)
+	Sfx.play(str(gun.get("sound", "pistol_shot")), from)
+	Fx.tracer(from + global_basis * Vector3(0.1, -0.12, -0.8), to)
+	_flash.visible = true
+	_flash_left = SettlerArms.FLASH_SEC
+	swings += 1

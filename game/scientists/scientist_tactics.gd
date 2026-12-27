@@ -4,8 +4,10 @@ extends RefCounted
 
 var me: Scientist
 
+const MATE_NEARER := 0.8  # 동료가 플레이어보다 이 배율만큼 가까워야 먼저 쏜다
 const AIM_SEC := 0.35  # 내다본 뒤 첫 발까지 적어도 이만큼
 var _side_at := 0.0
+var _mate_burst := 0
 
 
 func _init(o: Scientist) -> void:
@@ -30,6 +32,34 @@ func find_zombie() -> void:
 		if not AreaHit.is_covered(me.get_world_3d().direct_space_state, eye, z.global_position + Vector3.UP * Scientist.CHEST):
 			best = d
 			me.foe = z
+	if me.foe == null and not me.is_ally():
+		_find_mate(eye)
+
+
+## 플레이어와 함께 온 동료: 싸우는 중에 플레이어보다 가깝거나 플레이어가 안 보이면 동료를 쏜다. 아직 싸움 전이면 수상히 여긴다.
+func _find_mate(eye: Vector3) -> void:
+	var p := me._get_player()
+	var fighting := me.state == Scientist.State.COMBAT
+	var best := float(me.cfg["sight_range"]) * (1.0 if fighting else 0.6)
+	if fighting and me.sees_player and p != null:
+		best = minf(best, p.global_position.distance_to(me.global_position) * MATE_NEARER)
+	var pick: SettlerBody = null
+	for b in SettlerBody.everyone:
+		if not b.is_target() or not b.who.is_escorting():
+			continue
+		var d := b.global_position.distance_to(me.global_position)
+		if d >= best or not fighting and me._off_axis(b.global_position) > float(me.cfg["fov_deg"]) * 0.5:
+			continue
+		if not AreaHit.is_covered(me.get_world_3d().direct_space_state, eye, b.global_position + Vector3.UP * Scientist.CHEST):
+			best = d
+			pick = b
+	if pick == null:
+		return
+	if fighting:
+		me.foe = pick
+		me.squad.report(me, pick.global_position)
+	elif me.state != Scientist.State.SUSPECT:
+		me.suspect(pick.global_position)
 
 
 # ---------------------------------------------------------------- 교전
@@ -212,7 +242,7 @@ func _step_to(pos: Vector3) -> void:
 	me._speed = 2.4
 
 
-## 좀비가 곁에 있으면 먼저 처리한다(물러서며 쏨). 했으면 true.
+## 좀비나 플레이어의 동료(foe)가 있으면 먼저 상대한다(가까우면 물러서며 쏨). 했으면 true.
 func fight_zombie(_delta: float) -> bool:
 	if me.foe == null or not is_instance_valid(me.foe) or not me.foe.is_active() or me.foe.is_dead():
 		me.foe = null
@@ -230,4 +260,7 @@ func fight_zombie(_delta: float) -> bool:
 	elif me.reload_left <= 0.0 and me._cool <= 0.0 and me._off_axis(me.foe.global_position) < 10.0:
 		me.rifle.shoot(me.foe.global_position + Vector3.UP * Scientist.CHEST, float(me.gun["spread_deg"]) * 1.2)
 		me._cool = maxf(me._cool, 0.22)
+		if me.foe is SettlerBody:  # 사람에게는 플레이어에게처럼 끊어 쏜다
+			_mate_burst = (_mate_burst if _mate_burst > 0 else me._rng.randi_range(int(me.gun["burst"][0]), int(me.gun["burst"][1]))) - 1
+			me._cool = float(me.gun["interval"]) if _mate_burst > 0 else me._rng.randf_range(float(me.gun["rest"][0]), float(me.gun["rest"][1]))
 	return true

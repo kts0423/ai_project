@@ -26,6 +26,9 @@ const STAY_WITH := 0.8  # 다른 사람이 보던 사람보다 이 배율보다 
 var corpse_left := 0.0
 ## 감전: 남은 시간 동안 그 자리에 굳는다
 var stun_left := 0.0
+## 마지막으로 때린 쪽과 그때의 물리 프레임(함께 싸우는 동료가 표적을 고를 때 본다)
+var struck_by: Node3D = null
+var struck_at := 0
 var lodged: Dictionary = {}  # 몸에 박힌 화살·창 id -> 수
 var _lodged_wear: Dictionary = {}  # 박힌 창 id -> [남은 내구도, …]
 var ragdoll: Ragdoll = null
@@ -203,6 +206,9 @@ func take_damage(amount: float, source: Node3D = null, pierce := 0.0) -> float:
 		_on_struck(amount, source)
 		_hit_impulse = Vector3.ZERO
 		return 0.0
+	if source != null:
+		struck_by = source
+		struck_at = Engine.get_physics_frames()
 	amount = _absorb(amount, source, pierce)
 	health -= amount
 	_on_struck(amount, source)

@@ -428,7 +428,7 @@ func seat_others(who: Array) -> void:
 
 
 ## 내려설 빈자리: 문 쪽, 반대쪽, 뒤, 앞, 지붕 위.
-func _landing(p: Player) -> Vector3:
+func _landing(p: CollisionObject3D) -> Vector3:
 	var space := get_world_3d().direct_space_state
 	var shape := CapsuleShape3D.new()
 	shape.radius = 0.32

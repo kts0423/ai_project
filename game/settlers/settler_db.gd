@@ -3,6 +3,7 @@ class_name SettlerDB
 extends RefCounted
 
 const PATH := "res://data/settlers.json"
+const ICON := "res://assets/icons/crew/%s.png"
 
 static var _cfg: Dictionary = {}
 
@@ -24,6 +25,24 @@ static func jobs() -> Array:
 
 static func job_name(id: String) -> String:
 	return L.t(str(cfg()["jobs"][id]["name"])) if cfg()["jobs"].has(id) else ""
+
+
+## 부를 때 고르는 맡은 일 셋.
+static func roles() -> Array:
+	return cfg()["roles"]
+
+
+static func job_desc(id: String) -> String:
+	return L.t(str(cfg()["jobs"][id]["desc"]))
+
+
+## 맡은 일·명령의 그림(흰색이라 쓰는 쪽에서 색을 곱한다).
+static func icon(id: String) -> Texture2D:
+	return load(ICON % id) as Texture2D
+
+
+static func job_icon(id: String) -> Texture2D:
+	return icon(str(cfg()["jobs"][id]["icon"])) if cfg()["jobs"][id].has("icon") else null
 
 
 static func has_perk(role: String, job: String) -> bool:
@@ -54,6 +73,9 @@ static func validate() -> PackedStringArray:
 	for r: Dictionary in c["cook"]["recipes"]:
 		if CraftingDB.get_recipe(str(r["id"])).is_empty():
 			errors.append("모르는 제작법: %s" % r["id"])
+	for id: String in c["roles"]:
+		if not c["jobs"].has(id) or not ResourceLoader.exists(ICON % str(c["jobs"][id].get("icon", ""))):
+			errors.append("맡은 일이 없거나 그림이 없음: %s" % id)
 	for role: String in SurvivorDB.roles():
 		if not c["perks"].has(role):
 			errors.append("잘하는 일 없음: %s" % role)

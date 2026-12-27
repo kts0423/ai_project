@@ -170,6 +170,7 @@ func panel_info(inv: Inventory) -> Dictionary:
 	var home := SettlerSystem.find(get_tree()) if not outpost else null
 	if home != null:
 		info["invite"] = home.invite_block(self)
+		info["role"] = role
 	return info
 
 

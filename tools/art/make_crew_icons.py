@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """기지 식구의 맡은 일·명령 그림(흰색, 96×96, 투명 바탕)을 직접 그린다(외부 에셋 없음, 난수 없음).
-원형 메뉴와 창에서 색을 곱해 쓴다. 실행: python3 tools/art/make_crew_icons.py  →  assets/prep/icons/crew/*.png
+원형 메뉴와 창에서 색을 곱해 쓴다. 실행: python3 tools/art/make_crew_icons.py  →  assets/icons/crew/*.png
 """
 import math
 import os

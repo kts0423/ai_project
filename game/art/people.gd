@@ -8,7 +8,7 @@ const DIR := "res://assets/models/people/%s"
 const SEEN := 110.0
 const HAIR_SEEN := 35.0
 const LOOPS := ["z_idle", "z_walk", "z_walk_b", "z_run", "rifle_idle", "rifle_walk", "rifle_run", "rifle_crouch", "pistol_idle", "pistol_walk", "pistol_run", "pistol_crouch", "stand",
-	"work_idle", "work_walk", "work_run", "work_carry", "work_chop", "work_low", "work_busy", "work_hammer", "work_lie"]
+	"work_idle", "work_walk", "work_run", "work_carry", "work_chop", "work_low", "work_busy", "work_hammer", "work_lie", "work_sweep", "work_water", "work_sit", "work_downed"]
 
 static var _scenes: Dictionary = {}  # 이름 -> PackedScene(계속 들고 있어야 다시 읽지 않는다)
 static var _library: AnimationLibrary = null

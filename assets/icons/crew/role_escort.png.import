@@ -3,15 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ddpmw2cy3yyjf"
-path="res://.godot/imported/role_escort.png-bec5b90d6aa3cc9fd8631158d4de9211.ctex"
+path="res://.godot/imported/role_escort.png-b1ec48e53851381b0c3ecd8ebb1ceae0.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/prep/icons/crew/role_escort.png"
-dest_files=["res://.godot/imported/role_escort.png-bec5b90d6aa3cc9fd8631158d4de9211.ctex"]
+source_file="res://assets/icons/crew/role_escort.png"
+dest_files=["res://.godot/imported/role_escort.png-b1ec48e53851381b0c3ecd8ebb1ceae0.ctex"]
 
 [params]
 

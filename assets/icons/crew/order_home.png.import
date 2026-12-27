@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://da6o7qwph4arn"
-path="res://.godot/imported/order_free.png-84da8a232038429c28fc721e1f695764.ctex"
+uid="uid://cufrouug117aw"
+path="res://.godot/imported/order_home.png-44a172d3c31804f9c2b8c7af4ec77d4a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/prep/icons/crew/order_free.png"
-dest_files=["res://.godot/imported/order_free.png-84da8a232038429c28fc721e1f695764.ctex"]
+source_file="res://assets/icons/crew/order_home.png"
+dest_files=["res://.godot/imported/order_home.png-44a172d3c31804f9c2b8c7af4ec77d4a.ctex"]
 
 [params]
 

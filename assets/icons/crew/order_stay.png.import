@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cy4edcictrm75"
-path="res://.godot/imported/order_follow.png-9520b54c8d22b5b8272606041d1a7407.ctex"
+uid="uid://bflivbqw03htn"
+path="res://.godot/imported/order_stay.png-440f8aeb530a03dc758a51bfcaf34934.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/prep/icons/crew/order_follow.png"
-dest_files=["res://.godot/imported/order_follow.png-9520b54c8d22b5b8272606041d1a7407.ctex"]
+source_file="res://assets/icons/crew/order_stay.png"
+dest_files=["res://.godot/imported/order_stay.png-440f8aeb530a03dc758a51bfcaf34934.ctex"]
 
 [params]
 

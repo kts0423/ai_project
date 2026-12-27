@@ -14,6 +14,7 @@ var shop_panel := ShopPanel.new()
 var storage_panel := StoragePanel.new()
 var settler_panel := SettlerPanel.new()
 var _trunk: Vehicle  ## 짐칸을 연 차
+var _pack: Node3D  ## 짐을 연 동료(SettlerBody, 손님의 화면에서는 SettlerView)
 var _settler: Node3D  ## 창을 연 기지 식구(SettlerBody, 손님의 화면에서는 SettlerView)
 var _shop: Node3D
 var _mach_actions: Array = []
@@ -69,6 +70,10 @@ func build_desk(root: Control) -> void:
 		if is_instance_valid(_settler):
 			open_shop(_settler))
 	settler_panel.leave_pressed.connect(_on_settler_leave)
+	settler_panel.order_given.connect(_on_order)
+	settler_panel.pack_pressed.connect(func() -> void:
+		if is_instance_valid(_settler):
+			GameCommands.people.request_open_pack(hud.player(), _settler))
 	storage_panel.add_theme_stylebox_override("panel", Hud.panel_box())
 	Hud.place(storage_panel, Vector2(0.5, 0.5), Hud.CRAFT_RECT)
 	root.add_child(storage_panel)
@@ -89,6 +94,7 @@ func open_machine(piece: Node) -> void:
 	if hud.crafting_open:
 		hud.set_crafting_open(false)
 	_trunk = null
+	_pack = null
 	_close_shop()
 	_close_settler()
 	_mach_piece = piece
@@ -126,6 +132,57 @@ func open_trunk(car: Node) -> void:
 	hud.update_ui_blocking()
 
 
+## 동료의 짐(보관함과 같은 창).
+func open_pack(body: Node) -> void:
+	if not (body is SettlerBody or body is SettlerView) or body.who == null:
+		return
+	close_machine()
+	if hud.inventory_open:
+		hud.set_inventory_open(false)
+	if hud.crafting_open:
+		hud.set_crafting_open(false)
+	_pack = body
+	hud.machine_open = true
+	Sfx.play_ui("ui_click")
+	mach_opened_frame = Engine.get_process_frames()
+	storage_panel.open(hud.bag.slot_texture, true, true)
+	refresh_machine()
+	storage_panel.bag_list.grab_focus()
+	hud.update_ui_blocking()
+
+
+func _refresh_pack(p: Player) -> void:
+	if not is_instance_valid(_pack) or p == null or _pack.who == null or _pack.who.is_down() or p.get_eye_position().distance_to(_pack.global_position) > 6.0:
+		close_machine()
+		return
+	var s: Settler = _pack.who
+	storage_panel.show_store(L.t("%s의 짐") % s.display_name(), s.pack(), [s.pack()] as Array[FactorySim.Machine], p.inventory)
+
+
+func _on_pack(p: Player, kind: String, item: String, half: bool, amount := -1) -> void:
+	Sfx.play_ui("ui_click")
+	match kind:
+		"take":
+			GameCommands.people.request_pack_take(p, _pack, item, ceili(storage_panel.held_count(item) * 0.5) if half else amount)
+		"put":
+			GameCommands.people.request_pack_put(p, _pack, item, ceili(p.inventory.count_item(item) * 0.5) if half else amount)
+		"put_all":
+			GameCommands.people.request_pack_put_all(p, _pack)
+		"sort_bag":
+			GameCommands.items.request_sort_bag(p)
+	refresh_machine()
+
+
+func _on_order(what: String) -> void:
+	if is_instance_valid(_settler) and _settler.who != null:
+		Sfx.play_ui("ui_click")
+		GameCommands.people.request_order(hud.player(), _settler.who.key, what)
+	if what == "follow":
+		close_machine()
+	else:
+		refresh_machine()
+
+
 func _refresh_trunk(p: Player) -> void:
 	if not is_instance_valid(_trunk) or p == null or _trunk.is_driven() or p.get_eye_position().distance_to(_trunk.closest_point(p.get_eye_position())) > 4.5:
 		close_machine()
@@ -158,6 +215,7 @@ func open_shop(shop: Node) -> void:
 	if not (shop is Survivor or shop is SettlerBody or shop is SettlerView or shop is VendingMachine or shop is Recycler):
 		return
 	_trunk = null
+	_pack = null
 	_close_settler()
 	if hud.inventory_open:
 		hud.set_inventory_open(false)
@@ -184,6 +242,7 @@ func open_settler(body: Node) -> void:
 	if hud.crafting_open:
 		hud.set_crafting_open(false)
 	_trunk = null
+	_pack = null
 	_close_shop()
 	_mach_piece = null
 	mach_panel.visible = false
@@ -213,8 +272,8 @@ func _on_settler_leave() -> void:
 		close_machine()
 
 
-func _on_invite() -> void:
-	if is_instance_valid(_shop) and (GameCommands.people.request_invite(hud.player(), _shop) or hud.player().mirror):
+func _on_invite(job: String) -> void:
+	if is_instance_valid(_shop) and (GameCommands.people.request_invite(hud.player(), _shop, job) or hud.player().mirror):
 		close_machine()
 
 
@@ -227,6 +286,7 @@ func close_machine() -> void:
 	hud.machine_open = false
 	_mach_piece = null
 	_trunk = null
+	_pack = null
 	mach_panel.visible = false
 	storage_panel.visible = false
 	_close_shop()
@@ -247,6 +307,9 @@ func refresh_machine() -> void:
 		return
 	if _trunk != null:
 		_refresh_trunk(p)
+		return
+	if _pack != null:
+		_refresh_pack(p)
 		return
 	var fs := hud.get_tree().get_first_node_in_group("factory_system") as FactorySystem
 	if fs == null or _mach_piece == null or not is_instance_valid(_mach_piece) or fs.machine_piece(_mach_piece.piece_id) != _mach_piece:
@@ -296,6 +359,9 @@ func _on_storage(kind: String, item: String, half: bool, amount := -1) -> void:
 	var p := hud.player()
 	if p != null and is_instance_valid(_trunk):
 		_on_trunk(p, kind, item, half, amount)
+		return
+	if p != null and is_instance_valid(_pack):
+		_on_pack(p, kind, item, half, amount)
 		return
 	if p == null or _mach_piece == null or not is_instance_valid(_mach_piece):
 		return

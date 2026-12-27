@@ -531,6 +531,9 @@ func comfort_at(pos: Vector3, sheltered := true) -> float:
 			continue
 		seen[m.type] = true
 		sum += v
+	var home := SettlerSystem.find(get_tree())
+	if home != null and sum > 0.0:
+		sum += home.swept_at(pos)
 	return minf(float(c["max"]), sum * (1.0 if sheltered else float(c["outdoors"])))
 
 

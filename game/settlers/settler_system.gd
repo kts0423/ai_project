@@ -22,6 +22,10 @@ var spots: Dictionary = {}
 ## 시험용: 몸을 세우지 않는다
 var bodies_allowed := true
 
+## 비질해 둔 자리 [{at, until(시각, 시)}]
+var swept: Array[Dictionary] = []
+
+var _lying := {}  # 바닥 물건의 번호 → 처음 본 때(_clock)
 var _stand := {}  # 기계·침대의 번호 → {at, center, until}
 var _clock := 0.0
 var _scan_left := 0.0
@@ -111,7 +115,7 @@ func invite_block(who: Survivor) -> String:
 
 
 ## 기지로 부른다. 스스로 걸어와 travel 뒤에 도착한다.
-func invite(who: Survivor) -> Settler:
+func invite(who: Survivor, job := "") -> Settler:
 	if invite_block(who) != "":
 		return null
 	var s := Settler.new()
@@ -119,7 +123,7 @@ func invite(who: Survivor) -> Settler:
 	s.seed_value = who.seed_value
 	s.character = who.character
 	s.role = who.role
-	s.job = str(SettlerDB.cfg()["perks"][who.role][0])
+	s.job = job if SettlerDB.jobs().has(job) else str(SettlerDB.cfg()["perks"][who.role][0])
 	s.health = SettlerDB.num("health", "max")
 	s.fed = SettlerDB.num("meal", "every") * 0.5
 	_give_bed(s, ready_bed())
@@ -132,13 +136,14 @@ func invite(who: Survivor) -> Settler:
 	return s
 
 
-## 마을로 돌려보낸다. 들고 있던 것은 보관함에 두고 간다.
+## 마을로 돌려보낸다. 들고 있던 것과 짐은 보관함에 두고 간다.
 func dismiss(s: Settler) -> void:
+	s.unpack()
 	if s.rounds > 0:
 		s.add_carry(str(SettlerDB.cfg()["guard"]["ammo"]), s.rounds)
 	for item: String in s.carry.keys():
 		for m in stores_of(s):
-			s.drop_carry(item, sim().insert(m, item, int(s.carry.get(item, 0))))
+			s.drop_carry(item, sim().insert(m, item, int(s.carry.get(item, 0)), s.worn.get(item, [])))
 	if not s.carry.is_empty():
 		factory()._drop(s.carry, s.pos + Vector3.UP * 0.5)
 	_drop_body(s)
@@ -160,7 +165,17 @@ func _return_to_town(key: String) -> void:
 func set_job(s: Settler, job: String) -> bool:
 	if not SettlerDB.jobs().has(job) or s.job == job:
 		return false
+	if s.job == "escort":  # 밖에 있었으면 기지로 돌아가 짐부터 보관함에 넣는다
+		if s.body != null:
+			s.body.escort.stop()
+		s.unpack()
+		if s.is_escorting():
+			s.order = "home"
+			if s.pos.distance_to(s.home) > float(SettlerDB.cfg()["work_radius"]) * 1.5:
+				SettlerCrew._set_out(self, s)
 	s.job = job
+	s.order = "home"
+	s.parting = 0.0
 	s.clear_steps()
 	return true
 
@@ -372,6 +387,78 @@ func scan_spots() -> void:
 	spots = found
 
 
+# ---------------------------------------------------------------- 집안일
+
+const LIE_SEC := 20.0  # 바닥에 놓인 지 이만큼 지난 물건부터 치운다
+
+
+## 집 둘레에 놓인 지 얼마 지난 물건들.
+func lying_near(root: Node, home: Vector3, r: float) -> Array[Pickup]:
+	var out: Array[Pickup] = []
+	var seen := {}
+	for p: Pickup in root.get_children():
+		if p.quantity <= 0 or p.is_moving() or p.global_position.distance_to(home) > r:
+			continue
+		seen[p.pickup_id] = _lying.get(p.pickup_id, _clock)
+		if _clock - seen[p.pickup_id] >= LIE_SEC:
+			out.append(p)
+	_lying = seen
+	return out
+
+
+## 그 곁까지 걸어가 허리를 굽힐 수 있는가(길찾기 바닥이 없으면 그렇다고 친다).
+func can_stand_by(at: Vector3) -> bool:
+	var map := get_world_3d().navigation_map
+	if NavigationServer3D.map_get_iteration_id(map) == 0:
+		return true
+	var on := NavigationServer3D.map_get_closest_point(map, at)
+	return Vector2(on.x - at.x, on.z - at.z).length() < 1.0 and absf(on.y - at.y) < 1.6
+
+
+## 침대 둘레의 비질할 자리들: 걸어서 설 수 있고 침대와 벽으로 나뉘지 않은 곳.
+func floor_spots(s: Settler, n: int) -> Array[Vector3]:
+	var map := get_world_3d().navigation_map
+	var mapped := NavigationServer3D.map_get_iteration_id(map) > 0
+	var out: Array[Vector3] = []
+	var bed := piece(s.bed_id)
+	var from: Vector3 = bed_step(s)["at"]
+	for i in 24:
+		if out.size() >= n:
+			break
+		var at := from + Vector3.FORWARD.rotated(Vector3.UP, _rng.randf() * TAU) * _rng.randf_range(0.6, 3.2)
+		if mapped:
+			var on := NavigationServer3D.map_get_closest_point(map, at)
+			if Vector2(on.x - at.x, on.z - at.z).length() > 0.3 or absf(on.y - at.y) > 1.0:
+				continue
+			var ray := PhysicsRayQueryParameters3D.create(from + Vector3.UP * 0.5, at + Vector3.UP * 0.5, SettlerBody.LAYER_STRUCTURE)
+			if bed != null:
+				ray.exclude = [bed.get_rid()]
+			if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+				continue
+		if out.all(func(p: Vector3) -> bool: return p.distance_to(at) > 1.0):
+			out.append(at)
+	if out.is_empty():
+		out.append(from)
+	return out
+
+
+static func _hour_now() -> float:
+	return WorldTime.day * 24.0 + WorldTime.hour
+
+
+func mark_swept(at: Vector3) -> void:
+	swept = swept.filter(func(e: Dictionary) -> bool: return float(e["until"]) > _hour_now() and (e["at"] as Vector3).distance_to(at) > 1.0)
+	swept.append({"at": at, "until": _hour_now() + SettlerDB.num("chores", "sweep_hours")})
+
+
+## 비질한 자리 곁이면 더해지는 아늑함.
+func swept_at(at: Vector3) -> float:
+	for e in swept:
+		if float(e["until"]) > _hour_now() and (e["at"] as Vector3).distance_to(at) < SettlerChores.SWEPT_RANGE:
+			return SettlerDB.num("chores", "sweep_comfort")
+	return 0.0
+
+
 # ---------------------------------------------------------------- 시간
 
 func _physics_process(delta: float) -> void:
@@ -388,6 +475,8 @@ func _physics_process(delta: float) -> void:
 	if _body_left <= 0.0:
 		_body_left = BODY_SEC
 		_update_bodies()
+		if not Net.is_guest():
+			SettlerCrew.note_trails(self)
 	for s in people.duplicate():
 		_tick(s, delta)
 
@@ -397,6 +486,7 @@ func skip(dt: float) -> void:
 	if people.is_empty() or factory() == null:
 		return
 	_skipping = true
+	_clock += dt
 	for s in people.duplicate():
 		_tick(s, dt)
 	_skipping = false
@@ -420,6 +510,9 @@ func _tick(s: Settler, dt: float) -> void:
 			_arrive(s)
 		return
 	s.fed = maxf(s.fed - dt, -SettlerDB.num("meal", "starve_after"))
+	if s.is_escorting() or s.is_fallen():
+		SettlerCrew.tick(self, s, dt, _skipping)
+		return
 	if s.is_down():
 		s.down_left -= dt
 		s.note = "다쳐서 쉬는 중"
@@ -480,6 +573,7 @@ func _do_step(s: Settler, dt: float) -> void:
 
 func _arrive(s: Settler) -> void:
 	s.arrive_left = 0.0
+	s.order = "home"
 	if _has_bed(s):
 		s.pos = bed_step(s)["at"]
 	Players.tell_all(func(_p: Player) -> String: return L.josa(L.t("%s이(가) 기지에 도착했습니다. 말을 걸어 일을 맡기세요") % s.display_name()))
@@ -510,7 +604,18 @@ func _on_day(_day: int) -> void:
 static func tally_text(s: Settler) -> String:
 	var parts: PackedStringArray = []
 	for what: String in s.tally:
-		parts.append(L.t("수리 %d곳") % int(s.tally[what]) if what == "repair" else "%s %d" % [ItemDB.get_display_name(what), int(s.tally[what])])
+		var n := int(s.tally[what])
+		match what:
+			"repair":
+				parts.append(L.t("수리 %d곳") % n)
+			"pick":
+				parts.append(L.t("주운 물건 %d개") % n)
+			"tidy":
+				parts.append(L.t("정리한 물건 %d개") % n)
+			"sweep":
+				parts.append(L.t("비질 %d번") % n)
+			_:
+				parts.append("%s %d" % [ItemDB.get_display_name(what), n])
 	return ", ".join(parts)
 
 
@@ -524,6 +629,8 @@ func status_text(s: Settler) -> String:
 func status_key(s: Settler) -> String:
 	if not s.is_here():
 		return "기지로 오는 중"
+	if s.is_escorting() or s.is_fallen():
+		return SettlerCrew.status_key(s)
 	if s.is_down():
 		return "다쳐서 쉬는 중"
 	if s.hiding:
@@ -539,7 +646,20 @@ func status_key(s: Settler) -> String:
 		return "밥 먹는 중"
 	if str(st.get("do", "")) == "store":
 		return "보관함에 넣는 중"
+	if s.job == "chores" and DOING.has(_goal_of(s)):
+		return DOING[_goal_of(s)]
 	return "일하는 중: %s"
+
+
+## 집안일 담당이 하고 있는 일의 이름: 마지막 걸음의 할 일로 안다.
+const DOING := {"cook": "요리하는 중", "put": "기계를 채우는 중", "take": "물건을 나르는 중", "repair": "고치는 중", "pick": "바닥 물건을 줍는 중", "tidy": "보관함을 정리하는 중", "sweep": "비질하는 중"}
+
+
+func _goal_of(s: Settler) -> String:
+	if s.steps.is_empty():
+		return ""
+	var last: Dictionary = s.steps[-1]
+	return "cook" if last.has("recipe") else ("tidy" if last.get("tidy", false) else str(last.get("do", "")))
 
 
 # ---------------------------------------------------------------- 몸
@@ -552,13 +672,13 @@ func _update_bodies() -> void:
 			continue
 		var d := Players.gap(spots, s.pos)
 		var see := float(SettlerDB.cfg()["see_distance"])
-		if s.body == null and d < see and _land_ready(s.pos):
+		if s.body == null and d < see and not s.adrift and _land_ready(s.pos):
 			var b := SettlerBody.new()
 			b.setup(self, s)
 			add_child(b)
 			s.body = b
 			b.route.snap_to(s.pos)
-		elif s.body != null and (d > see + HOLD or not _land_ready(s.pos)):
+		elif s.body != null and s.body.escort.riding == null and (d > see + HOLD or not _land_ready(s.pos)):
 			_drop_body(s)
 
 
@@ -591,7 +711,10 @@ func save_state() -> Dictionary:
 	var at := {}
 	for k: String in spots:
 		at[k] = (spots[k] as Array).map(func(p: Vector3) -> Array: return [snappedf(p.x, 0.1), snappedf(p.y, 0.1), snappedf(p.z, 0.1)])
-	return {"people": list, "spots": at}
+	var out := {"people": list, "spots": at}
+	if not swept.is_empty():
+		out["swept"] = swept.map(func(e: Dictionary) -> Array: return [e["at"].x, e["at"].y, e["at"].z, e["until"]])
+	return out
 
 
 ## 함께 사는 생존자가 없던 때(v0.67 이전)의 저장.
@@ -615,6 +738,13 @@ func load_state(d: Dictionary) -> void:
 		for k: String in at:
 			if SettlerDB.cfg()["gather"]["kinds"].has(k) and at[k] is Array:
 				spots[k] = (at[k] as Array).map(func(v: Variant) -> Vector3: return Settler._vec(v))
+	swept.clear()
+	var clean: Variant = d.get("swept")
+	if clean is Array:
+		for e: Variant in clean:
+			if e is Array and (e as Array).size() == 4:
+				swept.append({"at": Vector3(float(e[0]), float(e[1]), float(e[2])), "until": float(e[3])})
+	_lying.clear()
 	_scan_left = 0.0
 	EventBus.settlers_changed.emit()
 
@@ -626,8 +756,13 @@ func net_parts() -> Dictionary:
 	var out := {}
 	for s in people:
 		var d := s.to_dict()
-		for k: String in ["pos", "carry", "debt", "rounds"]:
+		for k: String in ["pos", "carry", "debt", "rounds", "worn"]:
 			d.erase(k)
+		if d.has("escort"):  # 손님의 열쇠는 알리지 않고 자리 번호만
+			(d["escort"] as Dictionary).erase("leader")
+			d["escort"]["seat"] = s.lead_seat if Net.is_guest() else SettlerCrew.seat_of(s.leader)
+			d["escort"]["fallen"] = ceilf(s.fallen_left / 5.0) * 5.0
+			d["escort"]["post"] = [0.0, 0.0, 0.0]
 		d["health"] = snappedf(s.health, 5.0)
 		d["fed"] = snappedf(s.fed, 30.0)
 		d["arrive"] = ceilf(s.arrive_left / 10.0) * 10.0

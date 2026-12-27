@@ -25,6 +25,9 @@ const KINDS := {
 	"impact": {"amount": 6, "lifetime": 0.35, "color": Color(0.55, 0.5, 0.45, 0.8), "speed": [0.8, 2.2], "spread": 40.0, "gravity": -3.0, "size": 0.06},
 	"acid": {"amount": 16, "lifetime": 0.55, "color": Color(0.5, 0.9, 0.12, 0.9), "speed": [1.5, 4.0], "spread": 65.0, "gravity": -9.8, "size": 0.07, "unshaded": true},
 	"splash": {"amount": 12, "lifetime": 0.55, "color": Color(0.86, 0.93, 0.96, 0.6), "speed": [1.0, 3.0], "spread": 35.0, "gravity": -9.8, "size": 0.06},
+	"rotor_dust": {"amount": 9, "lifetime": 1.2, "color": Color(0.62, 0.55, 0.45, 0.22), "speed": [5.0, 9.0], "spread": 28.0, "gravity": 0.5, "size": 1.3, "soft": true, "damping": 4.0},
+	"rotor_snow": {"amount": 10, "lifetime": 1.1, "color": Color(0.94, 0.97, 1.0, 0.34), "speed": [5.0, 9.0], "spread": 28.0, "gravity": 0.2, "size": 1.2, "soft": true, "damping": 4.0},
+	"rotor_spray": {"amount": 10, "lifetime": 0.9, "color": Color(0.88, 0.94, 0.97, 0.3), "speed": [5.0, 8.0], "spread": 26.0, "gravity": -1.0, "size": 0.9, "soft": true, "damping": 3.5},
 	"smoulder": {"amount": 7, "lifetime": 1.0, "color": Color(0.3, 0.28, 0.27, 0.4), "speed": [0.4, 1.2], "spread": 40.0, "gravity": 0.8, "size": 0.5, "soft": true, "damping": 1.0},
 	"smoke": {"amount": 22, "lifetime": 2.6, "color": Color(0.17, 0.16, 0.15, 0.55), "speed": [0.8, 3.4], "spread": 75.0, "gravity": 0.9, "size": 2.1, "soft": true, "damping": 1.8},
 }

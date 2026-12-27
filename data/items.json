@@ -1259,6 +1259,8 @@
 		{"id": "bottle_letter", "name": "유리병 편지", "category": "note", "max_stack": 10, "weight": 0.3, "color": "#8fbf9f"},
 		{"id": "raft", "name": "뗏목", "category": "tool", "max_stack": 1, "weight": 16.0, "color": "#7a5a34"},
 		{"id": "motorboat_kit", "name": "모터보트 조립품", "category": "tool", "max_stack": 1, "weight": 30.0, "color": "#9aa6a2"},
+		{"id": "heli_light_kit", "name": "소형 헬기 조립품", "category": "tool", "max_stack": 1, "weight": 45.0, "color": "#b5662a"},
+		{"id": "heli_cargo_kit", "name": "수송 헬기 조립품", "category": "tool", "max_stack": 1, "weight": 80.0, "color": "#7c8a80"},
 		{
 			"id": "keycard_guard",
 			"name": "경비 출입 카드",

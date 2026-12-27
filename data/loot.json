@@ -496,6 +496,8 @@
 		"flotsam": {"name": "떠다니는 화물", "table": "flotsam", "size": [1.0, 0.72, 0.92], "color": "#7a5a35", "view_distance": 180},
 		"fuel_crate": {"name": "연료 보관대", "table": "fuel_store", "size": [1.2, 1.0, 0.7], "color": "#8a3a26"},
 		"boat_motor": {"name": "모터보트", "table": "car", "size": [2.03, 1.37, 5.16], "color": "#8b938c", "view_distance": 170},
+		"heli_light": {"name": "소형 헬기", "table": "car", "size": [1.86, 1.45, 4.3], "color": "#a85a24", "view_distance": 200},
+		"heli_cargo": {"name": "수송 헬기", "table": "car", "size": [2.5, 2.5, 7.3], "color": "#7c8a80", "view_distance": 220},
 		"cabinet": {"name": "찬장", "table": "kitchen", "size": [1.2, 0.9, 0.5], "color": "#6d5a45"},
 		"fridge": {"name": "냉장고", "table": "kitchen", "size": [0.7, 1.7, 0.65], "color": "#a9a9a0"},
 		"wardrobe": {"name": "옷장", "table": "wardrobe", "size": [1.0, 1.9, 0.55], "color": "#5a4632"},

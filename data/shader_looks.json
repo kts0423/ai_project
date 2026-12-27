@@ -2,6 +2,7 @@
 	"version": 1,
 	"looks": [
 		{"form":0,"set":{"cull_mode":2,"shading_mode":0,"transparency":1}},
+		{"form":0,"set":{"cull_mode":2,"transparency":1}},
 		{"form":0,"set":{"cull_mode":2}},
 		{"form":0,"set":{"disable_fog":1,"shading_mode":0}},
 		{"form":0,"set":{"emission_enabled":1}},
@@ -58,6 +59,7 @@
 		{"form":34359795791,"shader":"res://game/world/terrain.gdshader"},
 		{"form":34359799887,"shader":"res://game/world/far_terrain.gdshader"},
 		{"form":34359799887,"shader":"res://game/world/terrain.gdshader"},
+		{"form":34896613399,"set":{"cull_mode":2,"transparency":1}},
 		{"form":34896613399,"set":{"metallic_texture_channel":2,"normal_enabled":1,"roughness_texture_channel":1}},
 		{"form":34896613399,"shader":"res://game/world/street_light_glow.gdshader"}
 	]

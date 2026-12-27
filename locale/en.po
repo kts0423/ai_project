@@ -772,111 +772,111 @@ msgstr "You got all your dropped items back"
 msgid "가방이 가득 차 %d칸을 남겼습니다"
 msgstr "Your bag is full. %d stacks were left behind"
 
-#: game/core/commands/item_commands.gd:46
+#: game/core/commands/item_commands.gd:48
 msgid "부러진 곳이 없습니다"
 msgstr "Nothing is broken"
 
-#: game/core/commands/item_commands.gd:52
+#: game/core/commands/item_commands.gd:54
 msgid "%s 사용"
 msgstr "Used %s"
 
-#: game/core/commands/item_commands.gd:54
+#: game/core/commands/item_commands.gd:56
 msgid "배탈이 났습니다. 날고기와 날생선은 모닥불에 구워 드세요"
 msgstr "You feel sick. Cook raw meat and raw fish at a campfire first"
 
-#: game/core/commands/item_commands.gd:54
+#: game/core/commands/item_commands.gd:56
 msgid "배탈이 났습니다. 빗물은 모닥불에 끓여 마시세요"
 msgstr "Upset stomach! Boil rainwater at a campfire before drinking"
 
-#: game/core/commands/item_commands.gd:67
+#: game/core/commands/item_commands.gd:69
 msgid "이미 모든 색을 압니다"
 msgstr "You already know every color"
 
-#: game/core/commands/item_commands.gd:72
+#: game/core/commands/item_commands.gd:74
 msgid "새 색을 배웠습니다: %s (페인트 붓으로 칠하기)"
 msgstr "New color learned: %s (use the paint brush)"
 
-#: game/core/commands/item_commands.gd:82
+#: game/core/commands/item_commands.gd:84
 msgid "이 월드에는 지도가 없습니다(새 게임의 섬에서 쓸 수 있음)"
 msgstr "This world has no map (maps work on the island of a new game)"
 
-#: game/core/commands/item_commands.gd:85
+#: game/core/commands/item_commands.gd:87
 msgid "이미 찾고 있는 숨긴 물건이 %d곳입니다. 지도의 ×부터 찾아보세요"
 msgstr "You are already tracking %d stashes. Find the × marks on the map first"
 
-#: game/core/commands/item_commands.gd:90
+#: game/core/commands/item_commands.gd:92
 msgid "쪽지의 그림이 이 근처와 맞지 않습니다. 다른 곳에서 다시 보세요"
 msgstr "The sketch doesn't match anything around here. Try reading it somewhere else"
 
-#: game/core/commands/item_commands.gd:94
+#: game/core/commands/item_commands.gd:96
 msgid "숨긴 물건: %s쪽 약 %dm, 지도에 × 표시"
 msgstr "Stash: %s, about %d m away, marked × on the map"
 
-#: game/core/commands/item_commands.gd:112
+#: game/core/commands/item_commands.gd:114
 msgid "편지에 적힌 바다 위의 자리: %s쪽 약 %dm, 지도에 ? 표시"
 msgstr "Place at sea from the letter: %s, about %d m away, marked ? on the map"
 
-#: game/core/commands/item_commands.gd:139
+#: game/core/commands/item_commands.gd:141
 msgid "가방에 든 것이 많아 이 배낭으로 바꿀 수 없습니다"
 msgstr "You are carrying too much to switch to this pack"
 
-#: game/core/commands/item_commands.gd:150
+#: game/core/commands/item_commands.gd:152
 msgid "%s 입음"
 msgstr "Put on %s"
 
-#: game/core/commands/item_commands.gd:162
+#: game/core/commands/item_commands.gd:164
 msgid "인벤토리에 자리가 없어 벗을 수 없습니다"
 msgstr "No room in your inventory to take it off"
 
-#: game/core/commands/item_commands.gd:165
+#: game/core/commands/item_commands.gd:167
 msgid "가방에 든 것이 많아 배낭을 벗을 수 없습니다"
 msgstr "You are carrying too much to take the pack off"
 
-#: game/core/commands/item_commands.gd:170
+#: game/core/commands/item_commands.gd:172
 msgid "%s 벗음"
 msgstr "Took off %s"
 
-#: game/core/commands/item_commands.gd:189
+#: game/core/commands/item_commands.gd:191
 msgid "나누어 놓을 빈칸이 없습니다"
 msgstr "No empty slot to split into"
 
-#: game/core/commands/item_commands.gd:203
+#: game/core/commands/item_commands.gd:205
 msgid "방독면을 먼저 쓰세요"
 msgstr "Put on a gas mask first"
 
-#: game/core/commands/item_commands.gd:206
+#: game/core/commands/item_commands.gd:208
 msgid "필터가 아직 새것입니다"
 msgstr "The filter is still new"
 
-#: game/core/commands/item_commands.gd:213
+#: game/core/commands/item_commands.gd:215
 msgid "새 필터로 갈았습니다 (남은 필터 %d개)"
 msgstr "Swapped in a new filter (%d filters left)"
 
-#: game/core/commands/item_commands.gd:228
+#: game/core/commands/item_commands.gd:230
 msgid "%s 수리 (내구도 %d%%)"
 msgstr "%s repaired (durability %d%%)"
 
-#: game/core/commands/item_commands.gd:231
+#: game/core/commands/item_commands.gd:233
 msgid "고칠 무기나 도구를 손에 드세요"
 msgstr "Hold the weapon or tool you want to repair"
 
-#: game/core/commands/item_commands.gd:233
+#: game/core/commands/item_commands.gd:235
 msgid "이미 멀쩡합니다: %s"
 msgstr "Already in good condition: %s"
 
-#: game/core/commands/item_commands.gd:262
+#: game/core/commands/item_commands.gd:264
 msgid "%s이(가) 부서졌습니다"
 msgstr "%s broke"
 
-#: game/core/commands/item_commands.gd:266
+#: game/core/commands/item_commands.gd:268
 msgid "%s 내구도가 얼마 남지 않았습니다 (%d%%). 수리 도구로 고치세요"
 msgstr "%s is almost broken (%d%%). Use a repair kit"
 
-#: game/core/commands/item_commands.gd:282
+#: game/core/commands/item_commands.gd:284
 msgid "맨손"
 msgstr "Bare hands"
 
-#: game/core/commands/item_commands.gd:289
+#: game/core/commands/item_commands.gd:291
 msgid "%s 장착"
 msgstr "Equipped %s"
 
@@ -1120,59 +1120,75 @@ msgstr "Pushed the boat into the water"
 msgid "가까이에 배를 띄울 물이 없습니다"
 msgstr "No water nearby deep enough to float the boat"
 
-#: game/core/commands/ride_commands.gd:149
+#: game/core/commands/ride_commands.gd:150
+msgid "헬기를 평평한 땅에 세웠습니다"
+msgstr "Moved the helicopter to level ground"
+
+#: game/core/commands/ride_commands.gd:150
+msgid "둘레에 헬기를 세울 자리가 없습니다"
+msgstr "There is no room nearby for the helicopter"
+
+#: game/core/commands/ride_commands.gd:152
 msgid "차를 끌어냈습니다"
 msgstr "Pulled the vehicle free"
 
-#: game/core/commands/ride_commands.gd:149
+#: game/core/commands/ride_commands.gd:152
 msgid "둘레에 차를 세울 자리가 없습니다"
 msgstr "No room nearby to set the vehicle down"
 
-#: game/core/commands/ride_commands.gd:179
+#: game/core/commands/ride_commands.gd:182
 msgid "짐칸이 가득 찼습니다"
 msgstr "The cargo space is full"
 
-#: game/core/commands/ride_commands.gd:230
+#: game/core/commands/ride_commands.gd:233
 msgid "차 둘레 %dm 안에 보관함이 없습니다"
 msgstr "No storage within %dm of the vehicle"
 
-#: game/core/commands/ride_commands.gd:252
+#: game/core/commands/ride_commands.gd:255
 msgid "보관함에 필요한 재료가 없습니다"
 msgstr "The storage has none of the materials needed"
 
-#: game/core/commands/ride_commands.gd:261
+#: game/core/commands/ride_commands.gd:264
 msgid "%s 손봄: %s"
 msgstr "%s serviced: %s"
 
-#: game/core/commands/ride_commands.gd:272
+#: game/core/commands/ride_commands.gd:275
 msgid "가까운 보관함이 없습니다"
 msgstr "No storage nearby"
 
-#: game/core/commands/ride_commands.gd:281
+#: game/core/commands/ride_commands.gd:284
 msgid "보관함 %d곳에 짐 %d개를 내렸습니다"
 msgstr "Unloaded into %d storages (%d items)"
 
-#: game/core/commands/ride_commands.gd:283
+#: game/core/commands/ride_commands.gd:286
 msgid "짐 %d개는 넣을 자리가 없습니다"
 msgstr "No space for %d items"
 
-#: game/core/commands/ride_commands.gd:299
+#: game/core/commands/ride_commands.gd:302
 msgid "탈것 정비대: 보관함에 연료나 수리 재료가 없어 손보지 못했습니다"
 msgstr "Vehicle Service Bench: no fuel or repair materials in storage, so nothing was fixed"
 
-#: game/core/commands/ride_commands.gd:312
+#: game/core/commands/ride_commands.gd:314
+msgid "날개가 걸리지 않을 넓고 평평한 땅을 바라보고 쓰세요"
+msgstr "Look at wide, level ground where the rotor won't hit anything"
+
+#: game/core/commands/ride_commands.gd:318
+msgid "%s를 조립했습니다. 엔진 쪽에서 연료를 넣고 타세요"
+msgstr "%s assembled. Add fuel at the engine, then get in"
+
+#: game/core/commands/ride_commands.gd:332
 msgid "물가에서 물을 바라보고 쓰세요. 배를 띄울 만큼 깊은 물이 앞에 없습니다"
 msgstr "Use it at the shore while facing the water. The water ahead is not deep enough to float a boat"
 
-#: game/core/commands/ride_commands.gd:316
+#: game/core/commands/ride_commands.gd:336
 msgid "%s을 띄웠습니다"
 msgstr "%s launched"
 
-#: game/core/commands/ride_commands.gd:316
+#: game/core/commands/ride_commands.gd:336
 msgid "%s를 띄웠습니다. 뒤쪽 엔진에 연료를 넣으세요"
 msgstr "%s launched. Add fuel at the engine in the back"
 
-#: game/core/commands/ride_commands.gd:327
+#: game/core/commands/ride_commands.gd:347
 msgid "가방이 가득 찼습니다"
 msgstr "Your backpack is full"
 
@@ -2192,11 +2208,11 @@ msgstr "Other"
 msgid "%s 외 %d"
 msgstr "%s +%d more"
 
-#: game/net/net_body.gd:188
+#: game/net/net_body.gd:191
 msgid "지금은 할 수 없습니다. 잠시 뒤 다시 해 보세요"
 msgstr "You can't do that right now. Try again in a moment"
 
-#: game/net/net_body.gd:231
+#: game/net/net_body.gd:242
 msgid "방장이 손님의 철거를 막아 두었습니다"
 msgstr "The host doesn't let guests demolish"
 
@@ -2552,37 +2568,33 @@ msgstr "Your broken leg has healed"
 msgid "부러진 팔이 다 나았습니다"
 msgstr "Your broken arm has healed"
 
-#: game/player/player.gd:627
+#: game/player/player.gd:630
 msgid "곧 어두워집니다. 침대에서 자면 아침이 됩니다. 손전등은 '무기 제작' 연구 뒤 만들 수 있습니다"
 msgstr "It will be dark soon. Sleep in a bed to skip to morning. Research 'Weapon crafting' to make a flashlight"
 
-#: game/player/player.gd:660
+#: game/player/player.gd:663
 msgid "피가 납니다. 붕대를 감으면 바로 멎습니다 (제작 창에서 천 조각 2개로 만듦)"
 msgstr "You are bleeding. A bandage stops it at once (craft one from 2 cloth)"
 
-#: game/player/player.gd:662
+#: game/player/player.gd:665
 msgid "물렸습니다! 감염됐습니다. 항생제를 구하세요"
 msgstr "You were bitten and infected! Find antibiotics"
 
-#: game/player/player.gd:668
+#: game/player/player.gd:671
 msgid "다리가 부러졌습니다! 부목을 대세요 (느려지고 달릴 수 없음)"
 msgstr "Your leg is broken! Apply a splint (slower, can't sprint)"
 
-#: game/player/player.gd:668
+#: game/player/player.gd:671
 msgid "팔이 부러졌습니다! 부목을 대세요 (조준이 흔들리고 손이 느려짐)"
 msgstr "Your arm is broken! Apply a splint (shaky aim, slower hands)"
 
-#: game/player/player.gd:676
+#: game/player/player.gd:679
 msgid "%s: 거의 망가졌습니다. 수리 도구로 고치세요"
 msgstr "%s: almost ruined. Fix it with a repair kit"
 
-#: game/player/player.gd:679
+#: game/player/player.gd:682
 msgid "%s: 부서졌습니다"
 msgstr "%s: broke apart"
-
-#: game/player/player_seat.gd:218
-msgid "달리는 중입니다. 뛰어내리려면 한 번 더 누르세요"
-msgstr "Still moving. Press again to jump out"
 
 #: game/player/player_senses.gd:84
 msgid "목이 마릅니다. 마을의 손 펌프나 강에서 {interact}로 물을 마실 수 있습니다. 마을과 강은 지도({toggle_map})에 보입니다"
@@ -2816,11 +2828,11 @@ msgstr "Goals complete! Now survive however you like"
 msgid "(건너뛰어도 됨. 다음: %s)"
 msgstr "(Optional. Next: %s)"
 
-#: game/progress/objectives.gd:356
+#: game/progress/objectives.gd:359
 msgid "목표 완료: %s"
 msgstr "Goal complete: %s"
 
-#: game/progress/objectives.gd:361
+#: game/progress/objectives.gd:364
 msgid "기지 발전: '%s' 완료"
 msgstr "Base growth: '%s' complete"
 
@@ -3053,10 +3065,14 @@ msgid "물가에서 기다리는 중"
 msgstr "Waiting on the shore"
 
 #: game/settlers/settler_escort.gd:141
+msgid "헬기가 내려오기를 기다리는 중"
+msgstr "Waiting for the helicopter to land"
+
+#: game/settlers/settler_escort.gd:143
 msgid "내리기를 기다리는 중"
 msgstr "Waiting for you to get off"
 
-#: game/settlers/settler_escort.gd:224
+#: game/settlers/settler_escort.gd:226
 msgid "함께 타고 가는 중"
 msgstr "Riding along"
 
@@ -3624,87 +3640,87 @@ msgstr "Nothing in your bag fits here"
 msgid "연결 도움말"
 msgstr "Connection help"
 
-#: game/ui/hud.gd:240
+#: game/ui/hud.gd:242
 msgid "장착: 맨손"
 msgstr "Equipped: Bare hands"
 
-#: game/ui/hud.gd:313
+#: game/ui/hud.gd:315
 msgid " (격분)"
 msgstr " (enraged)"
 
-#: game/ui/hud.gd:662
+#: game/ui/hud.gd:664
 msgid "구조 완료! 이제 자유롭게 살아남으세요"
 msgstr "Rescued! Now survive however you like"
 
-#: game/ui/hud.gd:698
+#: game/ui/hud.gd:700
 msgid "장착: "
 msgstr "Equipped: "
 
-#: game/ui/hud.gd:702
+#: game/ui/hud.gd:704
 msgid "장전 안 됨"
 msgstr "Not loaded"
 
-#: game/ui/hud.gd:703
+#: game/ui/hud.gd:705
 msgid "  (예비 %s x%d)"
 msgstr "  (spare %s x%d)"
 
-#: game/ui/hud.gd:705
+#: game/ui/hud.gd:707
 msgid "  %d/%d (예비 %d)"
 msgstr "  %d/%d (reserve %d)"
 
-#: game/ui/hud.gd:708
+#: game/ui/hud.gd:710
 msgid "  재장전 중"
 msgstr "  reloading"
 
-#: game/ui/hud.gd:711
+#: game/ui/hud.gd:713
 msgid "  화살 없음"
 msgstr "  no arrows"
 
-#: game/ui/hud.gd:713
+#: game/ui/hud.gd:715
 msgid "  (%s 바꾸기)"
 msgstr "  (%s to switch)"
 
-#: game/ui/hud.gd:715
+#: game/ui/hud.gd:717
 msgid "  (우클릭으로 겨누고 던지기)"
 msgstr "  (right-click to aim, then throw)"
 
-#: game/ui/hud.gd:721
+#: game/ui/hud.gd:723
 msgid "  내구도 %d%%"
 msgstr "  Durability %d%%"
 
-#: game/ui/hud.gd:760
+#: game/ui/hud.gd:762
 msgid "%s 이동 · %s 달리기 · %s 웅크리기 · %s 점프 · 좌클릭 공격 · 우클릭 겨누기 · %s 재장전 · %s 줍기/채집/뒤지기 · %s 설계도 · %s 망치 · %s 인벤토리 · %s 제작 · %s 지도 · %s 손전등 · %s/%s 저장·불러오기 · F3 정보 · Esc 메뉴"
 msgstr "%s move · %s sprint · %s crouch · %s jump · LMB attack · RMB aim · %s reload · %s pick up/search · %s plan · %s hammer · %s inventory · %s craft · %s map · %s flashlight · %s/%s save/load · F3 info · Esc menu"
 
-#: game/ui/hud.gd:786
+#: game/ui/hud.gd:788
 msgid "%s·Esc 닫기 · 더블클릭/Enter로 만들기"
 msgstr "%s/Esc to close · double-click/Enter to craft"
 
-#: game/ui/hud.gd:789
+#: game/ui/hud.gd:791
 msgid "더블클릭/Enter: 실행 · %s/Esc: 닫기"
 msgstr "Double-click/Enter: use · %s/Esc: close"
 
-#: game/ui/hud.gd:852
+#: game/ui/hud.gd:854
 msgid "%s · %s · 기온 %.0f°C%s%s"
 msgstr "%s · %s · air %.0f°C%s%s"
 
-#: game/ui/hud.gd:852
+#: game/ui/hud.gd:854
 msgid "  (밤)"
 msgstr "  (night)"
 
-#: game/ui/hud.gd:864
+#: game/ui/hud.gd:866
 msgid "\n지역 %s · 청크 %d개"
 msgstr "\nRegion %s · %d chunks"
 
-#: game/ui/hud.gd:865
+#: game/ui/hud.gd:867
 msgid "FPS %d\n렌더러 %s · %s\nGPU %s\n위치 %.1f, %.1f, %.1f\n네이티브 모듈 %s\n좀비 %d%s"
 msgstr "FPS %d\nRenderer %s · %s\nGPU %s\nPosition %.1f, %.1f, %.1f\nNative module %s\nZombies %d%s"
 
-#: game/ui/hud.gd:874
+#: game/ui/hud.gd:876
 msgid "\n3D 해상도 %d%% · %s"
 msgstr "\n3D resolution %d%% · %s"
 
-#: game/ui/hud.gd:874
+#: game/ui/hud.gd:876
 msgid "단순 확대"
 msgstr "Bilinear"
 
@@ -3884,83 +3900,99 @@ msgstr "Take"
 msgid "넣기"
 msgstr "Put"
 
-#: game/ui/hud_ride.gd:31
+#: game/ui/hud_ride.gd:33
 msgid "전력망으로 달리는 중"
 msgstr "running on grid power"
 
-#: game/ui/hud_ride.gd:34
+#: game/ui/hud_ride.gd:36
 msgid "곧 역입니다. [%s]로 멈추세요"
 msgstr "Station ahead. Brake with [%s]"
 
-#: game/ui/hud_ride.gd:37
+#: game/ui/hud_ride.gd:39
 msgid "%s에 섰습니다. 조작대를 놓고 승강장으로 내리세요"
 msgstr "Stopped at %s. Let go of the controls and step out onto the platform"
 
-#: game/ui/hud_ride.gd:38
+#: game/ui/hud_ride.gd:40
 msgid "%d km/h · 다음 %s %dm · %s"
 msgstr "%d km/h · next %s %dm · %s"
 
-#: game/ui/hud_ride.gd:40
+#: game/ui/hud_ride.gd:42
 msgid "[%s] 가속 · [%s] 제동·후진 · [%s] 조작대 놓기"
 msgstr "[%s] Accelerate · [%s] Brake / reverse · [%s] Leave controls"
 
-#: game/ui/hud_ride.gd:46
+#: game/ui/hud_ride.gd:48
 msgid "%d km/h · 지구력 %d%% · 말 체력 %d%% · 배부름 %d%%"
 msgstr "%d km/h · stamina %d%% · horse health %d%% · fed %d%%"
 
-#: game/ui/hud_ride.gd:48
+#: game/ui/hud_ride.gd:50
 msgid "지침"
 msgstr "worn out"
 
-#: game/ui/hud_ride.gd:49
+#: game/ui/hud_ride.gd:51
 msgid "[%s] 앞으로 · [%s] 전속력 · [%s] 멈춤·뒤로 · [%s] 뛰어넘기 · [%s] 내리기"
 msgstr "[%s] forward · [%s] gallop · [%s] stop/back · [%s] jump · [%s] dismount"
 
-#: game/ui/hud_ride.gd:54
+#: game/ui/hud_ride.gd:56
 msgid "%d km/h · 연료 %d/%d · 차체 %d%% · 짐 %d/%d"
 msgstr "%d km/h · Fuel %d/%d · Body %d%% · Cargo %d/%d"
 
-#: game/ui/hud_ride.gd:58
+#: game/ui/hud_ride.gd:60
 msgid "[%s] 내리기"
 msgstr "[%s] Get out"
 
-#: game/ui/hud_ride.gd:62
+#: game/ui/hud_ride.gd:66
 msgid "[%s] 끼인 차 끌어내기"
 msgstr "[%s] Pull the stuck vehicle free"
 
-#: game/ui/hud_ride.gd:66
+#: game/ui/hud_ride.gd:70
 msgid "[좌클릭] 대문 %s"
 msgstr "[Left Click] %s gate"
 
-#: game/ui/hud_ride.gd:66
+#: game/ui/hud_ride.gd:70
 msgid "[좌클릭] 차고 문 %s"
 msgstr "[Left click] %s garage door"
 
-#: game/ui/hud_ride.gd:67
+#: game/ui/hud_ride.gd:71
 msgid "[%s] 가속 · [%s] 제동·후진 · [%s] 손 브레이크 · [%s] 전조등 · [%s] 내리기"
 msgstr "[%s] Accelerate · [%s] Brake/Reverse · [%s] Handbrake · [%s] Headlights · [%s] Get out"
 
-#: game/ui/hud_ride.gd:68
+#: game/ui/hud_ride.gd:72
 msgid "[%s] 가속 · [%s] 제동·후진 · [%s] 손 브레이크 · [%s] 전조등 · [좌클릭] 경적 · [%s] 내리기"
 msgstr "[%s] Accelerate · [%s] Brake/Reverse · [%s] Handbrake · [%s] Headlights · [LMB] Horn · [%s] Get out"
 
-#: game/ui/hud_ride.gd:74
+#: game/ui/hud_ride.gd:78
+msgid "%d km/h · 높이 %dm · 연료 %d/%d · 차체 %d%% · 짐 %d/%d"
+msgstr "%d km/h · Height %d m · Fuel %d/%d · Hull %d%% · Cargo %d/%d"
+
+#: game/ui/hud_ride.gd:82
+msgid "날개가 도는 중 %d%% · 연료 %d/%d · 차체 %d%%"
+msgstr "Rotor spinning up %d%% · Fuel %d/%d · Hull %d%%"
+
+#: game/ui/hud_ride.gd:84
+msgid "[%s] 헬기를 평평한 땅으로 끌어내기"
+msgstr "[%s] Drag the helicopter to level ground"
+
+#: game/ui/hud_ride.gd:85
+msgid "[%s] 상승 · [%s] 하강 · [%s][%s] 방향 · [마우스] 기울이기\n[%s] 제자리에 멈추기 · [우클릭] 둘러보기 · [%s] 전조등 · [%s] 내리기"
+msgstr "[%s] Climb · [%s] Descend · [%s][%s] Turn · [Mouse] Tilt\n[%s] Hover · [Right-click] Look around · [%s] Lights · [%s] Get out"
+
+#: game/ui/hud_ride.gd:92
 msgid "%.1f km/h · 선체 %d%% · 짐 %d/%d"
 msgstr "%.1f km/h · Hull %d%% · Cargo %d/%d"
 
-#: game/ui/hud_ride.gd:76
+#: game/ui/hud_ride.gd:94
 msgid "%d km/h · 연료 %d/%d · 선체 %d%% · 짐 %d/%d"
 msgstr "%d km/h · Fuel %d/%d · Hull %d%% · Cargo %d/%d"
 
-#: game/ui/hud_ride.gd:78
+#: game/ui/hud_ride.gd:96
 msgid "[%s] 걸린 배를 물로 밀기"
 msgstr "[%s] Push the stuck boat into the water"
 
-#: game/ui/hud_ride.gd:81
+#: game/ui/hud_ride.gd:99
 msgid "[%s] 노 젓기 · [%s] 뒤로 · [%s] 멈추기 · [%s] 내리기"
 msgstr "[%s] Row · [%s] Back · [%s] Stop · [%s] Get off"
 
-#: game/ui/hud_ride.gd:82
+#: game/ui/hud_ride.gd:100
 msgid "[%s] 가속 · [%s] 제동·후진 · [%s] 멈추기 · [%s] 전조등 · [%s] 내리기"
 msgstr "[%s] Throttle · [%s] Brake/reverse · [%s] Stop · [%s] Lights · [%s] Get off"
 
@@ -4204,23 +4236,27 @@ msgstr "My vehicle"
 msgid "내 배"
 msgstr "My boat"
 
-#: game/ui/map_screen.gd:159
+#: game/ui/map_screen.gd:151
+msgid "내 헬기"
+msgstr "My helicopter"
+
+#: game/ui/map_screen.gd:161
 msgid "되살아나는 곳"
 msgstr "Respawn point"
 
-#: game/ui/map_screen.gd:162
+#: game/ui/map_screen.gd:164
 msgid "내 표식 %dm"
 msgstr "My pin %dm"
 
-#: game/ui/map_screen.gd:164
+#: game/ui/map_screen.gd:166
 msgid "현재 칸 %s · 지역 %s · 높이 %dm · 섬 시드 %d"
 msgstr "Grid %s · %s · %dm above sea · island seed %d"
 
-#: game/ui/map_screen.gd:200
+#: game/ui/map_screen.gd:202
 msgid "발견한 볼거리 %d/%d"
 msgstr "Places found %d/%d"
 
-#: game/ui/map_screen.gd:204
+#: game/ui/map_screen.gd:206
 msgid "아직 못 본 종류 %d"
 msgstr "kinds not seen yet: %d"
 
@@ -4781,34 +4817,42 @@ msgid "위아래 시점 뒤집기"
 msgstr "Invert vertical look"
 
 #: game/ui/settings_panel.gd:108
+msgid "헬기 앞뒤 기울기 뒤집기"
+msgstr "Invert helicopter pitch"
+
+#: game/ui/settings_panel.gd:108
+msgid "끄면 마우스를 앞으로 밀 때 기수가 내려가 앞으로 나아갑니다."
+msgstr "When off, pushing the mouse forward lowers the nose and flies forward."
+
+#: game/ui/settings_panel.gd:109
 msgid "웅크리기: 한 번 눌러 켜고 끄기"
 msgstr "Crouch: press to toggle"
 
-#: game/ui/settings_panel.gd:108
+#: game/ui/settings_panel.gd:109
 msgid "끄면 키를 누르고 있는 동안만 웅크립니다."
 msgstr "When off, you crouch only while holding the key."
 
-#: game/ui/settings_panel.gd:112
+#: game/ui/settings_panel.gd:113
 msgid "바꿀 항목을 누른 뒤 새 키나 마우스 휠·옆 단추를 누르세요 (Esc 취소). 공격과 겨누기는 마우스 왼쪽·오른쪽으로 고정입니다."
 msgstr "Select an action, then press a new key, the mouse wheel or a side button (Esc cancels). Attack and aim stay on the left and right mouse buttons."
 
-#: game/ui/settings_panel.gd:126
+#: game/ui/settings_panel.gd:127
 msgid "동작"
 msgstr "Action"
 
-#: game/ui/settings_panel.gd:126
+#: game/ui/settings_panel.gd:127
 msgid "키보드·마우스"
 msgstr "Keyboard / mouse"
 
-#: game/ui/settings_panel.gd:126
+#: game/ui/settings_panel.gd:127
 msgid "게임패드"
 msgstr "Gamepad"
 
-#: game/ui/settings_panel.gd:204
+#: game/ui/settings_panel.gd:205
 msgid "새 키를 누르세요…"
 msgstr "Press a new key…"
 
-#: game/ui/settings_panel.gd:218
+#: game/ui/settings_panel.gd:219
 msgid "같은 키를 쓰는 항목: "
 msgstr "Actions sharing a key: "
 
@@ -5052,6 +5096,42 @@ msgstr "[E] Drive %s (%s)"
 msgid "먼바다의 물살이 섬 쪽으로 밀어냅니다. 더 나갈 수 없습니다"
 msgstr "The open-sea current pushes you back toward the island. You can't go farther"
 
+#: game/vehicles/heli.gd:98
+msgid "[E] %s 끌어내기"
+msgstr "[E] Pull out %s"
+
+#: game/vehicles/heli.gd:104
+msgid "연료 %d/%d · 차체 %d%%"
+msgstr "Fuel %d/%d · Body %d%%"
+
+#: game/vehicles/heli.gd:112
+msgid "헬기가 부서졌습니다. 내려앉은 뒤 엔진 쪽에서 철판으로 고치세요"
+msgstr "The helicopter is wrecked. Once it settles, repair it at the engine with metal plates"
+
+#: game/vehicles/heli.gd:112
+msgid "헬기가 부서졌습니다. 엔진 쪽에서 철판으로 고치세요"
+msgstr "The helicopter is wrecked. Repair it at the engine with metal plates"
+
+#: game/vehicles/heli.gd:114
+msgid "엔진이 물에 잠겼습니다"
+msgstr "The engine is flooded"
+
+#: game/vehicles/heli.gd:116
+msgid "연료가 떨어졌습니다! 땅에 닿기 직전에 상승 키를 눌러 늦추세요"
+msgstr "Out of fuel! Hold climb just before touchdown to slow the fall"
+
+#: game/vehicles/heli.gd:116
+msgid "연료가 없습니다. 엔진 쪽에서 연료를 넣으세요"
+msgstr "No fuel. Add fuel at the engine"
+
+#: game/vehicles/heli.gd:129
+msgid "%dm 높이입니다. 뛰어내리려면 한 번 더 누르세요"
+msgstr "You are %d m up. Press again to jump out"
+
+#: game/vehicles/heli.gd:278
+msgid "먼바다의 거센 바람이 섬 쪽으로 밀어냅니다. 더 나갈 수 없습니다"
+msgstr "Strong ocean winds push you back toward the island. You can't go any farther"
+
 #: game/vehicles/service_bay.gd:98
 msgid "모자란 부품: %s"
 msgstr "Missing parts: %s"
@@ -5108,33 +5188,25 @@ msgstr "Service on return: turn off"
 msgid "돌아오면 저절로 손보기: 켜기"
 msgstr "Service on return: turn on"
 
-#: game/vehicles/vehicle.gd:227
-msgid "[E] %s 끌어내기"
-msgstr "[E] Pull out %s"
-
-#: game/vehicles/vehicle.gd:233
-msgid "연료 %d/%d · 차체 %d%%"
-msgstr "Fuel %d/%d · Body %d%%"
-
-#: game/vehicles/vehicle.gd:235
+#: game/vehicles/vehicle.gd:250
 msgid "[E] 보닛: 연료 넣고 철판으로 고치기 (%s)"
 msgstr "[E] Hood: refuel and patch with metal plates (%s)"
 
-#: game/vehicles/vehicle.gd:240
+#: game/vehicles/vehicle.gd:255
 msgid "[E] %s 옆자리에 타기"
 msgstr "[E] Ride along in the %s"
 
-#: game/vehicles/vehicle.gd:366
+#: game/vehicles/vehicle.gd:381
 msgid "차가 망가졌습니다. 보닛에서 철판으로 고치세요"
 msgstr "The vehicle is wrecked. Patch it with metal plates at the hood"
 
-#: game/vehicles/vehicle.gd:368
-msgid "엔진이 물에 잠겼습니다"
-msgstr "The engine is flooded"
-
-#: game/vehicles/vehicle.gd:370
+#: game/vehicles/vehicle.gd:385
 msgid "연료가 없습니다. 보닛에서 연료를 넣으세요"
 msgstr "Out of fuel. Refuel at the hood"
+
+#: game/vehicles/vehicle.gd:412
+msgid "달리는 중입니다. 뛰어내리려면 한 번 더 누르세요"
+msgstr "Still moving. Press again to jump out"
 
 #: game/world/air_drops.gd:84
 msgid "보급품"
@@ -5163,6 +5235,10 @@ msgstr "The plane can't see smoke under a roof"
 #: game/world/air_drops.gd:337
 msgid "안전 거점 위로는 보급품을 떨어뜨리지 않습니다"
 msgstr "Supplies are not dropped over the safe outpost"
+
+#: game/world/cargo_ship.gd:216
+msgid "화물선이 떠나며 헬기를 가까운 물가에 내려놓았습니다"
+msgstr "The cargo ship left and set your helicopter down on the nearest shore"
 
 #: game/world/chem_shapes.gd:113
 msgid "합성동"
@@ -6000,6 +6076,14 @@ msgstr "Dry bush"
 msgid "꺾기"
 msgstr "Snap"
 
+#: data/helis.json
+msgid "소형 헬기"
+msgstr "Light helicopter"
+
+#: data/helis.json
+msgid "수송 헬기"
+msgstr "Cargo helicopter"
+
 #: data/items.json
 msgid "돌"
 msgstr "Stone"
@@ -6503,6 +6587,14 @@ msgstr "Letter in a Bottle"
 #: data/items.json
 msgid "모터보트 조립품"
 msgstr "Motorboat Kit"
+
+#: data/items.json
+msgid "소형 헬기 조립품"
+msgstr "Light Helicopter Kit"
+
+#: data/items.json
+msgid "수송 헬기 조립품"
+msgstr "Cargo Helicopter Kit"
 
 #: data/items.json
 msgid "경비 출입 카드"
@@ -7493,6 +7585,14 @@ msgid "'깊은 채광' 연구(회로 기판 2개 더) 후 철이나 유황 광�
 msgstr "After researching 'Deep mining' (needs 2 more circuit boards), place it beside an iron or sulfur vein. Run power poles to it or build an outpost there"
 
 #: data/objectives.json
+msgid "헬기 고치거나 조립하기"
+msgstr "Repair or assemble a helicopter"
+
+#: data/objectives.json
+msgid "지도({toggle_map})나 쌍안경으로 버려진 헬기장을 찾아 헬기를 비우고 모자란 부품과 연료 넣기. '헬기 조립' 연구로 직접 만들거나 안전 거점의 장비 자판기에서 살 수도 있음. 바다와 산을 바로 넘고 시추대와 화물선에도 내려앉음"
+msgstr "Find an abandoned heliport with the map ({toggle_map}) or binoculars, empty the helicopter, then add the missing parts and fuel. You can also build one with the 'Helicopter Assembly' research or buy one from the gear vending machine at the outpost. It flies straight over sea and mountains and can land on oil rigs and the cargo ship"
+
+#: data/objectives.json
 msgid "자동 포탑 세우기"
 msgstr "Set up an auto turret"
 
@@ -7615,6 +7715,22 @@ msgstr "Large Offshore Rig"
 #: data/places.json
 msgid "먼바다의 세 층짜리 시추대. 헬기장의 봉인된 상자는 열기 시작하면 경보가 울리고, 버티는 동안 닫힌 대기실에서 지원 병력이 나옴"
 msgstr "A three-deck rig far offshore. Opening the sealed crate on the helipad sounds an alarm, and reinforcements come out of the locked crew room while you hold out"
+
+#: data/places.json
+msgid "버려진 헬기장"
+msgstr "Abandoned heliport"
+
+#: data/places.json
+msgid "고칠 수 있는 소형 헬기와 연료, 엔진 부품"
+msgstr "A repairable light helicopter, fuel and engine parts"
+
+#: data/places.json
+msgid "군용 헬기 기지"
+msgstr "Army heliport"
+
+#: data/places.json
+msgid "짐을 많이 싣는 수송 헬기. 무장 과학자가 지킴"
+msgstr "A cargo helicopter that carries heavy loads. Guarded by armed scientists"
 
 #: data/places.json
 msgid "바위 굴"
@@ -8507,6 +8623,14 @@ msgstr "Car Repair"
 #: data/tech.json
 msgid "차고 문과 탈것 정비대, 타이어·엔진 부품·자동차 배터리·모터보트 만들기, 모닥불에서 감자로 연료 만들기. 버려진 차를 고쳐 타려면 부품을 모두 달고 연료를 넣음"
 msgstr "Garage door and vehicle service bench. Make tires, engine parts, car batteries and a motorboat, and fuel from potatoes on a campfire. To drive an abandoned car, fit every part and add fuel"
+
+#: data/tech.json
+msgid "헬기 조립"
+msgstr "Helicopter Assembly"
+
+#: data/tech.json
+msgid "소형 헬기·수송 헬기 조립품. 넓고 평평한 땅에 펴 놓고 연료를 넣으면 날 수 있음. 버려진 헬기장의 헬기를 고치는 데는 연구가 필요 없음"
+msgstr "Light and cargo helicopter kits. Set one up on wide, level ground and add fuel to fly. Repairing the helicopters at abandoned heliports needs no research"
 
 #: data/tech.json
 msgid "방독 장비"

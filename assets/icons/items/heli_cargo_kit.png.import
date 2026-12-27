@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://dxpqqe1hucpdq"
+path="res://.godot/imported/heli_cargo_kit.png-35809e35bb11ee407e9fa9eeb4d7dfa3.image"
+
+[deps]
+
+source_file="res://assets/icons/items/heli_cargo_kit.png"
+dest_files=["res://.godot/imported/heli_cargo_kit.png-35809e35bb11ee407e9fa9eeb4d7dfa3.image"]
+
+[params]
+

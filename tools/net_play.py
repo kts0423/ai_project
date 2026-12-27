@@ -1286,6 +1286,69 @@ def boat(host, guest):
     check("치운 보트가 손님에게서도 사라짐", until(lambda: guest("cars").get(str(b)), lambda c: c is None) is None and until(lambda: guest("seat")[0], lambda s: s == "") == "")
 
 
+def heli(host, guest):
+    """손님이 헬기를 몰아 방장을 태우고 떠서 날고, 바꿔서 방장이 몰고, 하늘에서 내린 뒤 빈 헬기가 내려앉는다."""
+    host("clear_foes")
+    host("hour", 12.0, "clear")
+    host("awake", False)
+    at, yaw = host("road")
+    go(host, guest, at)
+    h = host("car", "heli_light", at, yaw)
+    until(lambda: guest("cars").get(str(h)), bool)
+    for who in (1, 0):
+        host("put", who, [at[0] + math.cos(yaw) * 1.8, at[1] + 0.3, at[2] - math.sin(yaw) * 1.8])
+        time.sleep(1.0)
+        (guest if who else host)("act", "rides", "request_drive", [{"car": h}])
+        until(lambda: (guest if who else host)("seat"), lambda s: s[0] == "car")
+    check("손님이 몰고 방장이 뒤에 탐", guest("seat")[:2] == ["car", 0] and host("seat")[:2] == ["car", 1], (guest("seat"), host("seat")))
+    fly = "var v := VehicleSystem.find(tree).by_id(int(a[0])) as Heli\nreturn [v.air().height, v.air().rotor, v.fuel, v.hp_percent(), v.air().grounded, v.freeze, v.linear_velocity.length()]"
+    guest("steer", 0.0, 1.0, 9.0)
+    time.sleep(0.5)
+    a, b = guest("run", fly, [h]), host("run", fly, [h])
+    check("손님이 띄운 헬기가 방장에게도 떠 있고 날개가 돎", a[0] > 12 and abs(a[0] - b[0]) < 2.0 and b[1] > 0.95, (a, b))
+    guest("run", "me.rotate_look(0.0, 0.3)")
+    w = host("watch_ride", h, 5.0)
+    check("기울이면 앞으로, 방장에게 부드럽게", w["far"] > 20 and w["fastest"] < (60 if ARGS.loss == 0 else 90) and w["back"] < 0.5, w)
+    p, q = guest("cars")[str(h)], host("cars")[str(h)]
+    check("연료가 줄고 차체는 멀쩡함", q["fuel"] < 40 and host("run", fly, [h])[3] == 100, (p, q))
+    guest("run", "me.jump_requested = true\nfor i in 240:\n\tme.jump_requested = true\n\tawait me.get_tree().physics_frame")
+    x, y = guest("run", fly, [h]), host("run", fly, [h])
+    check("제자리에 멈춤", x[6] < 2.5 and x[0] > 8, (x, y))
+    guest("steer", 0.0, -1.0, 9.0)
+    time.sleep(0.5)
+    x, y = guest("run", fly, [h]), host("run", fly, [h])
+    check("손님이 내려앉힘", x[4] >= 2 and x[3] == 100 and y[0] < 1.0, (x, y))
+    host("ask", "rides", "request_get_off", [])
+    guest("ask", "rides", "request_get_off", [])
+    time.sleep(3.0)
+    p, q = guest("cars")[str(h)]["at"], host("cars")[str(h)]["at"]
+    check("세운 자리가 양쪽에 같음", near(p, q, 0.4) and host("run", fly, [h])[5], (p, q))
+    # 방장이 몰고 손님이 뒤에. 하늘에서 방장이 내리면 빈 헬기가 손님을 태운 채 내려앉는다
+    c = host("cars")[str(h)]["at"]
+    for who in (0, 1):
+        host("run", "var v := VehicleSystem.find(tree).by_id(int(a[0]))\n(body if a[1] else me).global_position = v.global_transform * Vector3(1.8, 0.2, 0.5)\nif a[1]:\n\tpass", [h, who])
+        if who:
+            host("put", 1, [c[0] + 1.6, c[1] + 0.4, c[2]])
+        time.sleep(1.2)
+        (guest if who else host)("act", "rides", "request_drive", [{"car": h}])
+        until(lambda: (guest if who else host)("seat"), lambda s: s[0] == "car")
+    check("이번에는 방장이 몲", host("seat")[:2] == ["car", 0] and guest("seat")[:2] == ["car", 1], (host("seat"), guest("seat")))
+    host("steer", 0.0, 1.0, 9.0)
+    a, b = guest("run", fly, [h]), host("run", fly, [h])
+    check("손님에게도 떠 있음", b[0] > 12 and abs(a[0] - b[0]) < 2.5 and a[1] > 0.9, (a, b))
+    host("run", "me.stats.health = 100.0\nme.seat.get_off()")
+    time.sleep(14)
+    host("heal", 0)
+    x = host("run", fly, [h])
+    check("빈 헬기가 손님을 태운 채 스스로 내려앉음", x[4] >= 2 or x[5], (x, guest("seat"), guest("run", fly, [h])))
+    guest("ask", "rides", "request_get_off", [])
+    time.sleep(1.0)
+    check("손님이 내림", guest("seat")[0] == "", guest("seat"))
+    host("run", "me.global_position = body.global_position + Vector3(1.0, 0.5, 0)\nVehicleSystem.find(tree).by_id(int(a[0])).queue_free()", [h])
+    time.sleep(1.0)
+    same(host, guest, "헬기 뒤", 10)
+
+
 def facility(host, kind):
     return host("run", "for f: Dictionary in Net.chunks().gen.atlas.facilities():\n\tif f['kind'] == a[0]:\n\t\tvar g := FacilitySystem.find(tree).generator_position(f)\n\t\treturn [f['id'], [g.x, g.y, g.z], [f['center'].x, f['pad_h'], f['center'].y]]", [kind])
 
@@ -1869,7 +1932,7 @@ def screens(host, guest):
     shot(guest, "11_ended")
 
 
-SCENES = {"door": door, "visit": visit, "rules": rules, "dig": dig, "build": build, "works": works, "fight": fight, "raid": raid, "home": home, "rides": rides, "sites": sites, "people": people, "mates": mates, "far": far, "rest": rest, "ending": ending, "cost": cost, "again": again, "back": back, "lost": lost, "crowd": crowd, "long": long, "cut": cut, "screens": screens}
+SCENES = {"door": door, "visit": visit, "rules": rules, "dig": dig, "build": build, "works": works, "fight": fight, "raid": raid, "home": home, "rides": rides, "heli": heli, "sites": sites, "people": people, "mates": mates, "far": far, "rest": rest, "ending": ending, "cost": cost, "again": again, "back": back, "lost": lost, "crowd": crowd, "long": long, "cut": cut, "screens": screens}
 ROOM = {"name": "시험 섬", "max": 3, "password": "열려라", "port": 28760}
 VERSION = next(l.split('"')[1] for l in open(os.path.join(ROOT, "project.godot")) if l.startswith("config/version"))
 

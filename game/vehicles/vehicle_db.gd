@@ -4,9 +4,11 @@ extends RefCounted
 
 const PATH := "res://data/vehicles.json"
 const BOAT_PATH := "res://data/boats.json"
+const HELI_PATH := "res://data/helis.json"
 
 static var _data: Dictionary = {}
 static var _boats: Dictionary = {}
+static var _helis: Dictionary = {}
 
 
 static func cfg() -> Dictionary:
@@ -41,11 +43,35 @@ static func boat_of_item(item: String) -> String:
 	return ""
 
 
+static func heli_cfg() -> Dictionary:
+	if _helis.is_empty():
+		_helis = DataFiles.load_dict(HELI_PATH)
+	return _helis
+
+
+static func heli_kinds() -> Array:
+	return (heli_cfg()["helis"] as Dictionary).keys()
+
+
+static func is_heli(kind: String) -> bool:
+	return (heli_cfg()["helis"] as Dictionary).has(kind)
+
+
+## 이 아이템을 풀면 나오는 헬기의 종류("" = 헬기가 아님).
+static func heli_of_item(item: String) -> String:
+	for kind: String in heli_kinds():
+		if get_def(kind)["kit"] == item:
+			return kind
+	return ""
+
+
 static func has(kind: String) -> bool:
-	return is_boat(kind) or (cfg()["vehicles"] as Dictionary).has(kind)
+	return is_boat(kind) or is_heli(kind) or (cfg()["vehicles"] as Dictionary).has(kind)
 
 
 static func get_def(kind: String) -> Dictionary:
+	if is_heli(kind):
+		return heli_cfg()["helis"][kind]
 	return boat_cfg()["boats"][kind] if is_boat(kind) else (cfg()["vehicles"] as Dictionary).get(kind, {})
 
 
@@ -120,4 +146,15 @@ static func validate() -> PackedStringArray:
 		for need: String in ["body", "steer"] + ([] if bool(d["row"]) else ["glass", "lamp", "tail", "motor"]):
 			if not parts.has(need):
 				errors.append("배 %s: 모델 조각 %s 없음" % [kind, need])
+	for kind: String in heli_kinds():
+		var d := get_def(kind)
+		if not LootDB.has_container(kind):
+			errors.append("헬기 %s: 버려진 차량 종류가 아님" % kind)
+		for item: String in (d["parts"] as Dictionary).keys() + [d["kit"]]:
+			if not ItemDB.has_item(item):
+				errors.append("헬기 %s: 없는 아이템 %s" % [kind, item])
+		var parts := VehicleView.load_parts(d["model"])
+		for need: String in ["body", "glass", "lamp", "tail", "steer", "lever", "rotor", "tail_rotor"]:
+			if not parts.has(need):
+				errors.append("헬기 %s: 모델 조각 %s 없음" % [kind, need])
 	return errors

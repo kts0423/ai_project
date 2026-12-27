@@ -161,10 +161,22 @@ func _riders(last: bool) -> Array[Node3D]:
 	for v in towed:
 		if is_instance_valid(v) and not v.is_driven() and v.freeze:
 			out.append(v)
+	for v in _parked_helis():
+		out.append(v)
 	return out
 
 
 # ---------------------------------------------------------------- 곁의 배
+
+## 갑판에 세워 둔 헬기.
+func _parked_helis() -> Array[Heli]:
+	var out: Array[Heli] = []
+	for n: Node in get_tree().get_nodes_in_group(Vehicle.GROUP):
+		var v := n as Heli
+		if v != null and v.freeze and not v.is_driven() and holds(v.global_position + Vector3.UP * 0.4):
+			out.append(v)
+	return out
+
 
 func _side_gap(v: Node3D) -> float:
 	var q := to_local(v.global_position)
@@ -199,6 +211,9 @@ func leave_bags() -> void:
 			var q := to_local(b.global_position)
 			b.global_position = to_global(Vector3((ShipShapes.HALF_W + 4.0) * (1.0 if q.x >= 0.0 else -1.0), -0.12, q.z))
 			Net.world.note(NetWorld.BAGS, 0)
+	for h in _parked_helis():  # 헬기는 가장 가까운 물가로
+		if h.recover() and is_instance_valid(h.last_driver):
+			h.last_driver.tell(L.t("화물선이 떠나며 헬기를 가까운 물가에 내려놓았습니다"))
 
 
 ## 배와 함께 떠난 바닥 물건을 지운다.

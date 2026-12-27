@@ -63,7 +63,7 @@ func try_hurl() -> Arrow:
 
 
 func try_shoot() -> Dictionary:
-	if player.water.swimming or player.seat.in_cab():
+	if player.water.swimming or player.seat.hands_busy():
 		return {"fired": false}
 	var result := GameCommands.combat.request_shoot(player)
 	if result.get("fired", false):
@@ -81,7 +81,7 @@ func try_shoot() -> Dictionary:
 ## 공격 버튼을 누르고 있으면 당기고, 떼면 쏜다. 덜 당겼으면 그냥 내린다. 힘이 다하면 놓치지 않고 내린다.
 func update_bow(delta: float) -> void:
 	var b := ItemDB.get_bow(player.equipped_id)
-	if b.is_empty() or player.stats.dead or player.build.active or player.water.swimming or player.seat.in_cab():
+	if b.is_empty() or player.stats.dead or player.build.active or player.water.swimming or player.seat.hands_busy():
 		cancel_draw()
 		_draw_blocked = player.attack_held
 	elif not player.attack_held:

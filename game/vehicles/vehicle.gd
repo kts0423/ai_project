@@ -31,7 +31,7 @@ var still_ms := 0  ## 그것을 알린 방장의 시각
 var last_driver: Player = null  # 마지막으로 몬 사람(세운 뒤 정비대가 알릴 사람)
 var wheels: Array[Dictionary] = []  # {x, z, r, mesh, steer}
 var drive: VehicleDrive
-var view := VehicleView.new()
+var view: VehicleView
 var lights_on := false
 var stalled := false  # 엔진이 물에 잠김
 var wedged := false  # 끼어서 못 움직임
@@ -70,10 +70,20 @@ func setup(p_kind: String) -> void:
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	center_of_mass = Vector3(0, float(def["hull"][0][1]) * 0.8, mid / maxi(wheels.size(), 1))
 	drive = _make_drive()
+	view = _make_view()
 
 
 func _make_drive() -> VehicleDrive:
 	return VehicleDrive.new(self)
+
+
+func _make_view() -> VehicleView:
+	return VehicleView.new()
+
+
+## 모는 동안 두 손이 매여 손에 든 것을 쓸 수 없는가.
+func holds_hands() -> bool:
+	return is_closed()
 
 
 ## 문이 닫힌 차인가. 배처럼 열려 있으면 탄 채로 손에 든 것을 쓰고 비를 맞는다.
@@ -139,6 +149,11 @@ func is_told() -> bool:
 ## 지금 빠르기(남이 모는 차도).
 func pace() -> Vector3:
 	return _told_speed if is_told() else linear_velocity
+
+
+## 딛고 선 바닥(움직이는 배)에서 잰 빠르기.
+func own_pace() -> Vector3:
+	return pace()
 
 
 static func sim() -> FactorySim:
@@ -316,7 +331,7 @@ func service(have: Callable) -> Dictionary:
 ## 빈자리에 탄다. 모는 자리가 비었으면 몬다.
 func board(p: Player) -> bool:
 	var at := free_seat()
-	if at < 0 or not is_complete() or p.seat.is_mounted() or p.stats.dead or pace().length() > EXIT_SAFE_SPEED:
+	if at < 0 or not is_complete() or p.seat.is_mounted() or p.stats.dead or own_pace().length() > EXIT_SAFE_SPEED:
 		return false
 	sit(p, at)
 	if at != 0:
@@ -382,9 +397,19 @@ func leave_seat(p: Player, gently := false) -> void:
 	if not _vacate(p):
 		return
 	p.seat.on_left_vehicle(_landing(p), Vector3.ZERO if gently else speed * 0.4)
-	if speed.length() > EXIT_SAFE_SPEED and not p.stats.dead and not gently:
-		p.apply_damage((speed.length() - EXIT_SAFE_SPEED) * 4.0, false, false, "fall")
+	if _jump_hurt(speed.length()) > 0.0 and not p.stats.dead and not gently:
+		p.apply_damage(_jump_hurt(speed.length()), false, false, "fall")
 	refresh_look()
+
+
+## 이 빠르기에서 뛰어내리면 다치는 만큼.
+func _jump_hurt(speed: float) -> float:
+	return maxf(0.0, speed - EXIT_SAFE_SPEED) * 4.0
+
+
+## 지금 내리면 다친다고 먼저 알릴 말("" = 그냥 내려도 됨).
+func exit_warning() -> String:
+	return L.t("달리는 중입니다. 뛰어내리려면 한 번 더 누르세요") if own_pace().length() > EXIT_SAFE_SPEED else ""
 
 
 ## 자리를 비운다. 손님이 몰던 차는 그 빠르기 그대로 방장의 월드에서 굴러가다 선다.
@@ -608,7 +633,7 @@ func _sound_told(delta: float) -> void:
 	if _hum == null:
 		if not run:
 			return
-		_hum = Sfx.loop_at("car_engine", self)
+		_hum = Sfx.loop_at(engine_sound(), self)
 		_hum.max_distance = 70.0
 		_hum.position = Vector3(0, 1.0, 0)
 	if run != _hum.playing:
@@ -618,6 +643,10 @@ func _sound_told(delta: float) -> void:
 			_hum.stop()
 	if run:
 		_hum.pitch_scale = lerpf(_hum.pitch_scale, 0.75 + 0.7 * clampf(absf(drive.v) / float(def["speed"]), 0.0, 1.0), minf(delta * 5.0, 1.0))
+
+
+func engine_sound() -> String:
+	return "car_engine"
 
 
 func has_engine() -> bool:
@@ -887,7 +916,7 @@ func _start_engine_sound() -> void:
 	if _engine == null:
 		_engine = AudioStreamPlayer.new()
 		Sfx.give_own_bus(_engine, "Vehicle Engine", "SFX")
-		_engine.stream = Sfx.stream_of("car_engine")
+		_engine.stream = Sfx.stream_of(engine_sound())
 		add_child(_engine)
 	Sfx.set_level(_engine, -60.0)
 

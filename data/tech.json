@@ -44,6 +44,8 @@
 			"unlocks": {"machines": ["generator", "power_pole", "smelter", "storage_big"], "recipes": ["metal_plate", "saw_bat"], "tiers": ["metal", "steel"]}},
 		{"id": "car_repair", "at": [2, 8], "bench": 2, "name": "자동차 정비", "requires": ["metalwork"], "cost": {"metal_plate": 6, "scrap_metal": 12, "gear": 1}, "desc": "차고 문과 탈것 정비대, 타이어·엔진 부품·자동차 배터리·모터보트 만들기, 모닥불에서 감자로 연료 만들기. 버려진 차를 고쳐 타려면 부품을 모두 달고 연료를 넣음",
 			"unlocks": {"pieces": ["garage_frame", "garage_door"], "machines": ["service_bay"], "recipes": ["car_tire", "engine_parts", "car_battery", "biofuel", "motorboat_kit"]}},
+		{"id": "helicopter", "at": [4, 7], "bench": 3, "name": "헬기 조립", "requires": ["car_repair"], "cost": {"metal_plate": 15, "gear": 4, "circuit": 2}, "desc": "소형 헬기·수송 헬기 조립품. 넓고 평평한 땅에 펴 놓고 연료를 넣으면 날 수 있음. 버려진 헬기장의 헬기를 고치는 데는 연구가 필요 없음",
+			"unlocks": {"recipes": ["heli_light_kit", "heli_cargo_kit"]}},
 		{"id": "gas_gear", "at": [1, 8], "name": "방독 장비", "requires": ["tailoring", "first_aid"], "cost": {"cloth": 10, "charcoal": 10, "scrap_metal": 8}, "desc": "방독면·방독면 필터·해독제. 독한 공기에 덮인 오염 지대(화학 공장)에 들어가려면 필요",
 			"unlocks": {"recipes": ["gas_mask", "mask_filter", "antitoxin"]}},
 		{"id": "plate_armor", "at": [2, 7], "bench": 2, "name": "철판 방어구", "requires": ["tailoring", "metalwork"], "cost": {"metal_plate": 6, "cloth": 6}, "desc": "철판 투구·조끼·팔 보호대·다리 보호대",

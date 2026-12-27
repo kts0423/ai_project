@@ -137,6 +137,8 @@ func _follow(lead: Player, delta: float) -> void:
 		wait = "여기서 기다리는 중"
 	elif lead.water.swimming or car is Boat:
 		wait = "물가에서 기다리는 중"
+	elif car is Heli and (car as Heli).is_flying():
+		wait = "헬기가 내려오기를 기다리는 중"
 	elif MovingFloor.under(lead) != MovingFloor.NONE:
 		wait = "내리기를 기다리는 중"
 	if wait != "":

@@ -3,6 +3,8 @@
 class_name ToxicAir
 extends RefCounted
 
+const RISES := 25.0  # 땅에서 이 높이 위로는 옅어진다(m)
+
 
 ## p의 공기 0~1(가스 구름 속에서는 1을 넘기도 한다). gen이 없으면 구름만 본다.
 static func at(tree: SceneTree, gen: TerrainGen, p: Vector3) -> float:
@@ -15,7 +17,7 @@ static func zone_at(tree: SceneTree, gen: TerrainGen, p: Vector3) -> float:
 	var t := gen.toxic_at(p.x, p.z)
 	if t <= 0.0 or not gen.atlas.basement_at(p).is_empty():
 		return 0.0
-	return t * (1.0 - cleaned(tree, gen, p))
+	return t * (1.0 - cleaned(tree, gen, p)) * (1.0 - smoothstep(RISES, RISES + 20.0, p.y - gen.height(p.x, p.z)))
 
 
 ## 정화된 정도: 그 지대의 정화탑이 돌고 있으면 1.

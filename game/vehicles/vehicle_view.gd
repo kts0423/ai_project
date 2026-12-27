@@ -51,10 +51,11 @@ static func load_parts(model: String) -> Dictionary:
 
 ## 몰기 시작할 때 읽느라 멈칫하지 않게 미리 읽는다.
 static func preload_models() -> void:
-	for kind: String in VehicleDB.kinds() + VehicleDB.boat_kinds():
+	for kind: String in VehicleDB.kinds() + VehicleDB.boat_kinds() + VehicleDB.heli_kinds():
 		var model: String = VehicleDB.get_def(kind)["model"]
 		load_parts(model)
 		material(model, "body")
+	HeliView.preload_discs()
 
 
 ## 조각의 재질: 차체는 구운 그림, 유리는 때 낀 투명, 등은 켰을 때 빛남.

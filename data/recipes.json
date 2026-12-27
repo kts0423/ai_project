@@ -583,6 +583,8 @@
 		{"id": "fishing_rod", "inputs": {"wood": 8, "cloth": 3, "scrap_metal": 1}, "outputs": {"fishing_rod": 1}},
 		{"id": "raft", "inputs": {"wood": 60, "cloth": 8}, "outputs": {"raft": 1}},
 		{"id": "motorboat_kit", "inputs": {"wood": 60, "metal_plate": 14, "engine_parts": 2, "car_battery": 1, "cloth": 6}, "outputs": {"motorboat_kit": 1}},
+		{"id": "heli_light_kit", "inputs": {"metal_plate": 30, "engine_parts": 4, "car_battery": 1, "gear": 8, "circuit": 2, "cloth": 10}, "outputs": {"heli_light_kit": 1}},
+		{"id": "heli_cargo_kit", "inputs": {"metal_plate": 80, "engine_parts": 9, "car_battery": 2, "gear": 16, "circuit": 5, "copper_wire": 6}, "outputs": {"heli_cargo_kit": 1}},
 		{"id": "grill_small_fish", "name": "작은 물고기 굽기", "station": "campfire", "time": 7.0, "inputs": {"small_fish": 2}, "outputs": {"cooked_fish": 1}},
 		{"id": "grill_trout", "name": "송어 굽기", "station": "campfire", "time": 8.0, "inputs": {"trout": 1}, "outputs": {"cooked_fish": 1}},
 		{"id": "grill_mackerel", "name": "고등어 굽기", "station": "campfire", "time": 8.0, "inputs": {"mackerel": 1}, "outputs": {"cooked_fish": 1}},

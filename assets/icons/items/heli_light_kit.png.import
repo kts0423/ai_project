@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://c6xgy5oohap5q"
+path="res://.godot/imported/heli_light_kit.png-2ef429fb0906cd55a46cb1efcd92608d.image"
+
+[deps]
+
+source_file="res://assets/icons/items/heli_light_kit.png"
+dest_files=["res://.godot/imported/heli_light_kit.png-2ef429fb0906cd55a46cb1efcd92608d.image"]
+
+[params]
+

@@ -14,6 +14,7 @@ const PING_LOADING := 120000
 const PING_PLAYING := 250
 const THROTTLE_EVERY := 5000  # ms. ENet의 기본값
 const UPNP_WAIT_MS := 2500
+const VPN_NAMES := ["tailscale", "zerotier", "radmin", "hamachi", "wireguard", "openvpn"]
 
 var peer := ENetMultiplayerPeer.new()
 
@@ -58,7 +59,7 @@ func _packet_peer(id: int) -> ENetPacketPeer:
 ## 손님: 방장에게 간다고 알린다(잃어버리면 다시 보낸다). 다 끊길 때까지 poll을 계속 불러야 한다.
 func say_bye() -> void:
 	if peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
-		peer.disconnect_peer(1)
+		_packet_peer(1).peer_disconnect_later()  # 바로 끊으면 앞에 보낸 인사가 버려진다
 	else:
 		peer.close()
 
@@ -118,13 +119,32 @@ static func show_address(address: String, port: int) -> String:
 ## 같은 공유기의 사람에게 알려 줄 이 컴퓨터의 주소들(IPv4). 가장 흔한 집 주소가 먼저.
 static func home_addresses() -> PackedStringArray:
 	var out: Array = []
+	var vpn := vpn_addresses()
 	for a in IP.get_local_addresses():
-		if is_home(a):
+		if is_home(a) and not vpn.has(a):
 			out.append(a)
 	out.sort_custom(func(a: String, b: String) -> bool: return a.begins_with("192.168.") and not b.begins_with("192.168."))
 	if out.is_empty():  # 학교나 회사처럼 집 주소가 아닌 곳
-		out = Array(IP.get_local_addresses()).filter(func(a: String) -> bool: return a.is_valid_ip_address() and not a.contains(":") and not a.begins_with("127.") and not a.begins_with("169.254."))
+		out = Array(IP.get_local_addresses()).filter(func(a: String) -> bool: return a.is_valid_ip_address() and not vpn.has(a) and not a.contains(":") and not a.begins_with("127.") and not a.begins_with("169.254."))
 	return PackedStringArray(out)
+
+
+## 떨어진 컴퓨터들을 한 네트워크로 묶는 프로그램(VPN)이 이 컴퓨터에 준 주소들(IPv4). 랜 카드의 이름으로 알아본다.
+static func vpn_addresses(cards: Array = IP.get_local_interfaces()) -> PackedStringArray:
+	var out: PackedStringArray = []
+	for card: Dictionary in cards:
+		var title := ("%s %s" % [card.get("friendly", ""), card.get("name", "")]).to_lower()
+		if VPN_NAMES.any(func(n: String) -> bool: return title.contains(n)):
+			for a: String in card.get("addresses", []):
+				if a.is_valid_ip_address() and not a.contains(":") and not a.begins_with("169.254."):
+					out.append(a)
+	return out
+
+
+## 통신사가 여러 집을 묶거나 VPN이 나눠 주는 주소(100.64~100.127)인가.
+static func is_carrier(address: String) -> bool:
+	var p := address.split(".")
+	return p.size() == 4 and p[0] == "100" and p[1].to_int() >= 64 and p[1].to_int() <= 127
 
 
 ## 집 안에서만 통하는 IPv4 주소인가.
@@ -144,7 +164,7 @@ static func is_public(address: String) -> bool:
 		return false
 	var a := p[0].to_int()
 	var b := p[1].to_int()
-	return a > 0 and a < 224 and a != 127 and not (a == 169 and b == 254) and not (a == 100 and b >= 64 and b <= 127)
+	return a > 0 and a < 224 and a != 127 and not (a == 169 and b == 254) and not is_carrier(address)
 
 
 # ---------------------------------------------------------------- 공유기 포트 열기

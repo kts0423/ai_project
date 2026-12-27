@@ -194,6 +194,12 @@ func test_claims_are_checked_against_the_past() -> void:
 	assert_eq(got.size(), 1)
 	assert_almost((got[0]["position"] as Vector3).x, 5.0, 0.2)
 	assert_eq(_claim(z, chest).accepted(guest, 30.0, 1).size(), 0, "지금은 거기에 없다")
+	# 같은 때에 두 번 적혀도 나중 자리로 안다
+	var note: NetFoes.Note = Net.foes.notes[z.net_id]
+	var now := Time.get_ticks_msec()
+	note.past_ms.append_array([now, now])
+	note.past_at.append_array([Vector3(2, 0.05, 0), Vector3(5, 0.05, 0)])
+	assert_almost(note.place_at(now).x, 5.0, 0.001)
 	# 벽
 	z.global_position = Vector3(2, 0.05, 0)
 	await _wait_ms(80)
@@ -344,7 +350,58 @@ func test_early_shots_stay_counted_until_the_host_knows() -> void:
 	Net.body._guesses[0][2] = 0.0
 	Net.body._things(state, 2, 0)
 	assert_eq([player.arms.get_mag("pistol"), player.arms.reloads], [3, 0], "방장에게서는 끝나지 않은 재장전이었다")
+	# 그 뒤로 방장의 소식이 없어도 오래 틀린 채로 있지 않는다
+	player.arms.start_reload("pistol", 0.01)
+	player.arms.finish_reload()
+	Net.body.tick(0.1)
+	assert_eq(player.arms.get_mag("pistol"), full, "아직 믿고 기다린다")
+	var left := player.inventory.count_item("pistol_ammo")
+	Net.body._guesses[0][2] = 0.0
+	Net.body.tick(0.1)
+	assert_eq([player.arms.get_mag("pistol"), player.arms.reloads, Net.body._guesses.size()], [3, 0, 0])
+	assert_eq(player.inventory.count_item("pistol_ammo"), left + full - 3)
 	player.mirror = false
+
+
+# ---------------------------------------------------------------- 싸우다 나간 사람
+
+## 쫓던 사람이 방을 나가 몸이 사라져도 적은 멈추거나 다른 사람을 찾는다(남은 사람이 살아 있든 쓰러져 있든).
+func test_foes_let_go_of_someone_who_left() -> void:
+	await _field(Vector3(2, 0.05, 0))
+	player.global_position = Vector3(0, 0.05, 27)
+	player.stats.dead = true  # 방장은 쓰러져 있어 쫓을 사람이 나간 손님뿐
+	var beasts := AnimalSystem.new()
+	beasts.enabled = false
+	arena.add_child(beasts)
+	var squads := ScientistSystem.new()
+	arena.add_child(squads)
+	var pack: Array[Animal] = []
+	for at: Vector3 in [Vector3(-4, 0.1, -3), Vector3(-5, 0.1, 0), Vector3(-4, 0.1, 3)]:
+		var type := "bear" if pack.size() == 2 else "wolf"
+		var wolf := beasts.spawn(type, at, 7 + pack.size() / 2, 90 + pack.size())
+		wolf._sated = 1000.0
+		wolf.mind.hunt(guest)
+		pack.append(wolf)
+	var zombies := [spawner.spawn("walker", Vector3(8, 0.05, 2), 1), spawner.spawn("spitter", Vector3(9, 0.05, -4), 2)]
+	var sci := squads.spawn("guard", {"key": "t#0", "pos": Vector3(2, 0.1, -12), "yaw": PI, "patrol": [], "fixed": false}, squads.squad_of("t"), 77)
+	var arrow := Arrow.shoot(arena, "stone_arrow", Vector3(2, 14, 0), Vector3(0, 0, -6), guest, GameCommands.combat.shoot_rng)
+	for i in 45:
+		guest.stats.health = 100.0
+		await get_tree().physics_frame
+	assert_eq(pack.filter(func(a: Animal) -> bool: return a.state == Animal.State.HUNT and a.prey == guest).size(), 3, "모두 쫓는 중")
+	guest.queue_free()
+	guest.remove_from_group(Players.GROUP)
+	Net.people.erase(1)
+	await physics_frames(240)
+	assert_eq(pack.filter(func(a: Animal) -> bool: return a.state == Animal.State.HUNT and not is_instance_valid(a.prey)).size(), 0, "나간 사람을 놓아준다(가까운 좀비와 싸울 수는 있다)")
+	assert_true(not is_instance_valid(arrow) or not arrow.outcome.is_empty(), "쏜 사람이 없어도 화살은 떨어진다")
+	# 차례를 맡아 쏘던 분대원이 섬의 먼 곳이 내려가며 사라져도 분대는 이어 간다
+	var mate := squads.spawn("guard", {"key": "t#1", "pos": Vector3(4, 0.1, -12), "yaw": PI, "patrol": [], "fixed": false}, sci.squad, 78)
+	sci.squad._shooters.assign([mate, sci])
+	mate.free()
+	sci.squad.tick(0.1)
+	assert_eq(sci.squad._shooters.size(), 1)
+	assert_true(zombies.all(func(z: Zombie) -> bool: return is_instance_valid(z)) and is_instance_valid(sci))
 
 
 # ---------------------------------------------------------------- 습격

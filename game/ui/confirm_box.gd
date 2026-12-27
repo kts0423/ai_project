@@ -17,7 +17,8 @@ static func ask(parent: Control, heading: String, body: String, choices: Array, 
 	return c
 
 
-func _build(heading: String, body: String, choices: Array) -> void:
+## 어두운 덮개와 제목이 있는 판. 내용을 넣을 상자를 돌려준다.
+func _frame(heading: String, wide: float) -> VBoxContainer:
 	name = "ConfirmBox"
 	color = Color(0, 0, 0, 0.6)
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -30,9 +31,14 @@ func _build(heading: String, body: String, choices: Array) -> void:
 	center.add_child(panel)
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 14)
-	vb.custom_minimum_size.x = 460
+	vb.custom_minimum_size.x = wide
 	panel.add_child(vb)
 	vb.add_child(UiTheme.title(heading, 21))
+	return vb
+
+
+func _build(heading: String, body: String, choices: Array) -> void:
+	var vb := _frame(heading, 460)
 	var text := Label.new()
 	text.text = body
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

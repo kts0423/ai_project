@@ -38,11 +38,15 @@ var foes := NetFoes.new(self, "Foes")
 var fight := NetFight.new(self, "Fight")
 var sites := NetSites.new(self, "Sites")
 var rides := NetRides.new(self, "Rides")
+var back := NetReturn.new(self, "Back")
+var seats := KeptSeats.new()  ## 방장: 끊긴 사람에게 맡아 둔 자리
 var asking: NetPerson = null  ## 방장: 지금 이 손님의 부탁을 하는 중(제 화면에서 먼저 본 소리와 피를 다시 보내지 않게)
 var room: Dictionary = {}  ## 연 방·들어간 방 {name, max, port, lock}
+var rules: Dictionary = {}  ## 이 방의 규칙(RoomRules). 혼자면 {}
 var router: Dictionary = {}  ## 공유기 포트를 연 결과(NetLink.open_router). 하지 않았으면 {}, 하는 중이면 {state: "asking"}
 var pending_room: Dictionary = {}  ## 월드가 열리면 바로 열 방
 var last_visit: Dictionary = {}  ## 마지막으로 들어간 방 {address, password}
+var host_version := ""  ## 마지막으로 두드린 방의 게임 판
 var ended := ""  ## 방이 끝나 시작 메뉴로 나온 까닭(메뉴가 보여 주고 지운다)
 var busy := false  ## 들어가는 중
 ## 시험용: false면 월드를 열지 않고 받은 섬 상태를 welcome에만 넣는다.
@@ -69,7 +73,7 @@ var _lag_left := 0.0
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	beacon.name = "Beacon"
-	for part: Node in [beacon, motion, body, talk, world, foes, fight, sites, rides]:
+	for part: Node in [beacon, motion, body, talk, world, foes, fight, sites, rides, back]:
 		add_child(part)
 	var api := multiplayer as SceneMultiplayer
 	api.server_relay = false
@@ -176,6 +180,7 @@ func open_room(want: Dictionary) -> String:
 	people = {0: host}
 	var title := NetWords.plain(str(want.get("name", "")), NetWords.ROOM_NAME)
 	room = {"name": title if not title.is_empty() else L.t("%s의 섬") % host.name, "max": most, "port": port, "lock": not str(want.get("password", "")).is_empty()}
+	rules = RoomRules.from_settings()
 	_door = RoomDoor.new()
 	_door.password = str(want.get("password", ""))
 	_door.room_name = room["name"]
@@ -214,7 +219,7 @@ func _on_router(r: Dictionary) -> void:
 
 
 func _tell_beacon() -> void:
-	beacon.answer_with({"id": GuestBook.my_key().sha256_text().left(12), "name": room["name"], "now": people.size(), "max": room["max"], "lock": room["lock"], "version": RoomDoor.version(), "port": room["port"]})
+	beacon.answer_with({"id": GuestBook.my_key().sha256_text().left(12), "name": room["name"], "now": people.size() + seats.count(), "max": room["max"], "lock": room["lock"], "version": RoomDoor.version(), "port": room["port"]})
 
 
 func chunks() -> ChunkManager:
@@ -253,7 +258,7 @@ func _judge(id: int, answer: Variant) -> void:
 	var why := _door.judge(answer, _nonces[id], _link.address_of(id), _now())
 	_nonces.erase(id)
 	var old := _person_with(answer["key"]) if why.is_empty() else null
-	if why.is_empty() and people.size() + _waiting.size() - (1 if old != null else 0) >= int(room["max"]):
+	if why.is_empty() and people.size() + _waiting.size() + seats.count(answer["key"]) - (1 if old != null else 0) >= int(room["max"]):
 		why = "full"
 	var api := multiplayer as SceneMultiplayer
 	api.send_auth(id, var_to_bytes({"ok": why.is_empty(), "why": why}))
@@ -307,12 +312,11 @@ func _inside() -> void:
 		_drop_later(id)
 		return
 	var p := NetPerson.new()
-	for s in range(1, MOST_PEOPLE):
-		if not people.has(s):
-			p.seat = s
-			break
 	p.peer = id
 	p.key = a["key"]
+	p.seat = _free_seat(p.key)
+	p.returned = seats.has(p.key)
+	seats.give_up(p.key)
 	p.name = _free_name(NetWords.plain(a["name"], NetWords.PERSON_NAME))
 	p.look = a["look"] if SurvivorDB.characters().has(a["look"]) else my_look()
 	p.lang = a["lang"] if LANGS.has(a["lang"]) else "en"
@@ -322,6 +326,16 @@ func _inside() -> void:
 	_give_body(p)
 	_send_island(p)
 	_roster_changed()
+
+
+## 앉던 자리가 비어 있으면 그 자리, 아니면 아무에게도 맡아 두지 않은 첫 자리.
+func _free_seat(key: String) -> int:
+	var mine := seats.seat_of(key)
+	if mine != 0 and not people.has(mine):
+		return mine
+	var free := range(1, MOST_PEOPLE).filter(func(s: int) -> bool: return not people.has(s))
+	var open := free.filter(func(s: int) -> bool: return not seats.is_kept(s, key))
+	return (open if not open.is_empty() else free)[0]
 
 
 ## 월드에 들어와 있는 손님들.
@@ -346,16 +360,22 @@ func _free_name(want: String) -> String:
 ## 손님의 몸을 월드에 세운다: 왔던 사람이면 지난번 그대로, 처음이면 방장 곁에 빈손으로.
 func _give_body(p: NetPerson) -> void:
 	var host := Players.me()
-	var it := Players.add_body(host.get_parent(), "Guest%d" % p.seat, _beside(host), p.lang)
+	var it := Players.add_body(host.get_parent(), "Guest%d" % p.seat, GuestPlace.beside(host), p.lang)
 	p.body = it
 	it.unnoticed = true  # 섬을 만드는 동안은 적이 건드리지 않는다(_arrived)
 	it.waking.spawn_position = host.waking.spawn_position
 	var state := book.state_of(p.key)
+	p.fresh = state.is_empty()
 	if not state.is_empty():
 		it.load_state(state.merged({"tech": host.tech.to_dict()}))
+		p.place = book.place_of(p.key)
+		GuestPlace.bring(it, p.place)
 		if it.stats.dead:
 			it.waking.respawn_after_death()
-	it.tech = host.tech  # 연구와 설계도는 방 전체가 함께 쓴다
+	if not own_tech():
+		it.tech = host.tech  # 연구와 설계도는 방 전체가 함께 쓴다
+	elif p.fresh and host.tech.enabled:
+		it.tech.start_new()
 	it.objectives.active = false
 	it.post = GuestBody.new(it)
 	it.told.connect(func(text: String) -> void: to(p, body.show_text, [text]))
@@ -367,30 +387,6 @@ func _give_body(p: NetPerson) -> void:
 	it.post.pushed.connect(func(by: Vector3) -> void: to(p, motion.shove, [by]))
 
 
-## who 곁의 빈 자리. 탈것이나 물 위처럼 설 곳이 없으면 일어날 곳(침대).
-func _beside(who: Player) -> Vector3:
-	var space := who.get_world_3d().direct_space_state
-	var shape := CapsuleShape3D.new()
-	shape.radius = 0.35
-	shape.height = Player.STAND_HEIGHT - 0.1
-	if not who.seat.is_mounted() and not who.water.swimming and not who.stats.dead:
-		for i in 12:
-			var side := Vector3.FORWARD.rotated(Vector3.UP, who.rotation.y + PI * 0.5 + TAU * i / 12.0) * (1.6 if i < 8 else 2.6)
-			var from := who.global_position + side + Vector3.UP * 1.0
-			if not space.intersect_ray(PhysicsRayQueryParameters3D.create(who.global_position + Vector3.UP, from, GuestBody.WALLS)).is_empty():
-				continue
-			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 2.2, GuestBody.WALLS))
-			if hit.is_empty() or (hit["normal"] as Vector3).y < 0.7:
-				continue
-			var q := PhysicsShapeQueryParameters3D.new()
-			q.shape = shape
-			q.collision_mask = GuestBody.WALLS
-			q.transform.origin = hit["position"] + Vector3.UP * (Player.STAND_HEIGHT * 0.5 + 0.1)
-			if space.intersect_shape(q, 1).is_empty():
-				return hit["position"] + Vector3.UP * 0.02
-	return who.waking.wake_point()
-
-
 ## 지금 섬의 상태를 저장 묶음 그대로 줄여서 나눠 보낸다.
 func _send_island(p: NetPerson) -> void:
 	_take_print()
@@ -400,13 +396,13 @@ func _send_island(p: NetPerson) -> void:
 	for k: String in NOT_SENT:
 		(data["nodes"] as Dictionary).erase(k)
 	var host := Players.me()
-	data["nodes"][Player.PERSIST_KEY] = p.body.save_state().merged({"tech": host.tech.to_dict(), "objectives": host.objectives.to_dict()}, true)
+	data["nodes"][Player.PERSIST_KEY] = p.body.save_state().merged({"objectives": host.objectives.to_dict()}, true)
 	var raw := JSON.stringify(data).to_utf8_buffer()  # 저장 파일과 같은 모양이라 불러오기가 그대로 읽는다
 	var small := raw.compress(FileAccess.COMPRESSION_ZSTD)
 	var count := ceili(small.size() / float(PART_BYTES))
 	var gen := chunks().gen
 	to(p, _island_begins, [{"raw": raw.size(), "parts": count, "bytes": small.size(), "seed": gen.seed_value, "world": gen.world_version, "seat": p.seat,
-		"room": {"name": room["name"], "max": room["max"], "port": room["port"], "lock": room["lock"]}}])
+		"room": {"name": room["name"], "max": room["max"], "port": room["port"], "lock": room["lock"], "rules": rules}}])
 	for i in count:
 		to(p, _island_part, [small.slice(i * PART_BYTES, mini((i + 1) * PART_BYTES, small.size()))])
 
@@ -417,16 +413,19 @@ func _arrived() -> void:
 	if p == null or p.here:
 		return
 	p.here = true
+	if GuestPlace.settle(p.body, Players.me(), p.place, p.fresh) and not p.fresh:
+		p.body.tell_with(func(_p: Player) -> String: return L.t("떠났던 자리에 설 수 없어 방장 곁에서 이어 합니다"))
 	p.body.unnoticed = false
 	_link.set_pace(p.peer, false)
 	motion.put(p)
 	p.things_changed = true
+	to(p, _rules_now, [rules])  # 섬을 만드는 동안 바뀌었을 수 있다
 	fight.welcome(p)
 	sites.welcome(p)
 	rides.welcome(p)
 	body.clock_left = 0.0
 	_roster_changed()
-	_announce(func() -> String: return L.josa(L.t("%s님이(가) 들어왔습니다") % p.name), p)
+	_announce(func() -> String: return L.josa(L.t("%s님이(가) 돌아왔습니다" if p.returned else "%s님이(가) 들어왔습니다") % p.name), p)
 
 
 func sender() -> NetPerson:
@@ -476,10 +475,22 @@ func _on_peer_out(id: int) -> void:
 			return
 
 
+## 스스로 나간다는 인사. 이것 없이 끊기면 자리를 맡아 둔다.
+@rpc("any_peer", "call_remote", "reliable", 0)
+func _leaving() -> void:
+	var p := sender()
+	if p != null:
+		p.sent_off = true
+
+
 ## 자리를 비운다. 몸과 가방은 적어 두었다가 다시 오면 돌려준다.
 func _remove(p: NetPerson) -> void:
+	if is_instance_valid(p.body):
+		p.body.seat.get_off(true)
 	book.note(p)
 	people.erase(p.seat)
+	if not p.sent_off:
+		seats.keep(p, _now())
 	if is_instance_valid(p.body):
 		p.body.queue_free()
 		p.body.remove_from_group(Players.GROUP)
@@ -487,7 +498,14 @@ func _remove(p: NetPerson) -> void:
 		p.view.queue_free()
 	_roster_changed()
 	if p.here:
-		_announce(func() -> String: return L.josa(L.t("%s님이(가) 나갔습니다") % p.name))
+		_announce(func() -> String: return L.josa(L.t("%s님이(가) 나갔습니다" if p.sent_off else "%s님의 연결이 끊겼습니다. 돌아올 수 있게 자리를 비워 둡니다") % p.name))
+
+
+## 끊긴 사람을 더 기다리지 않고 자리를 내준다.
+func let_seat_go(key: String) -> void:
+	seats.give_up(key)
+	_tell_beacon()
+	people_changed.emit()
 
 
 ## 손님을 내보낸다.
@@ -501,7 +519,36 @@ static func guests_tear_down() -> bool:
 	return bool(Settings.get_value("guests_tear_down"))
 
 
+## 서로의 공격에 다치는 방인가.
+func friendly_fire() -> bool:
+	return role != Role.SOLO and bool(rules.get("friendly_fire", false))
+
+
+## 연구와 설계도를 저마다 따로 익히는 방인가.
+func own_tech() -> bool:
+	return bool(rules.get("own_tech", false))
+
+
+## 방장이 규칙을 바꾼다(RoomRules.SHAPE의 이름). 방이 열려 있으면 모두에게 알린다.
+func set_rule(what: String, v: Variant) -> void:
+	Settings.set_value(what, v, true)
+	if role != Role.HOST or what == "own_tech" or rules[what] == v:
+		return
+	rules[what] = v
+	to_all(_rules_now, [rules])
+	if what == "friendly_fire":
+		_announce(func() -> String: return L.t("이제 서로의 공격에 다칩니다") if v else L.t("이제 서로의 공격에 다치지 않습니다"))
+	room_changed.emit()
+
+
+@rpc("authority", "call_remote", "reliable", 0)
+func _rules_now(d: Dictionary) -> void:
+	rules = RoomRules.read(d)
+	room_changed.emit()
+
+
 func _send_off(p: NetPerson, why: String) -> void:
+	p.sent_off = true
 	to(p, _bye, [why])
 	_drop_later(p.peer)
 	_remove(p)
@@ -518,9 +565,20 @@ func guests_state() -> Dictionary:
 # ---------------------------------------------------------------- 들어가기 (손님)
 
 func join(address: String, password := "") -> void:
+	back.stop()
+	_join(address, password)
+
+
+## 끊긴 방에 다시(NetReturn).
+func go_back() -> void:
+	_join(last_visit["address"], last_visit["password"])
+
+
+func _join(address: String, password: String) -> void:
 	if role != Role.SOLO or busy:
 		return
 	var where := NetLink.parse_address(address)
+	host_version = ""
 	if where.is_empty():
 		refused.emit.call_deferred("address")
 		return
@@ -553,6 +611,7 @@ func _at_the_door(v: Dictionary) -> void:
 			_lost(str(v.get("why", "broken")))
 		return
 	var why := RoomDoor.check_hello(v)
+	host_version = NetWords.plain(str(v.get("version", "")), 16)
 	if why.is_empty() and v["lock"] and _password.is_empty():
 		why = "locked"
 	if not why.is_empty():
@@ -571,6 +630,7 @@ func _island_begins(meta: Dictionary) -> void:
 	_parts.clear()
 	my_seat = meta["seat"]
 	room = meta["room"]
+	rules = RoomRules.read(room.get("rules"))
 	progressed.emit("island", 0.0)
 	_work(IslandPrint.of.bind(meta["world"], meta["seed"]), func(p: String) -> void:
 		if role == Role.GUEST and _meta == meta:
@@ -699,6 +759,8 @@ func _bye(why: String) -> void:
 func leave() -> void:
 	if role == Role.SOLO:
 		return
+	if role == Role.GUEST and 1 in multiplayer.get_peers():
+		_leaving.rpc_id(1)
 	if role == Role.HOST:
 		guests_state()
 		for p: NetPerson in people.values():
@@ -739,7 +801,9 @@ func _clean() -> void:
 		if is_instance_valid(p.view):
 			p.view.queue_free()
 	people = {}
+	seats.clear()
 	my_seat = 0
+	rules = {}
 	busy = false
 	_ending = false
 	in_world = false
@@ -780,6 +844,10 @@ func _end_visit(why: String) -> void:
 		refused.emit(why)
 		return
 	ended = why
+	if why == "lost":
+		back.begin()
+	else:
+		back.stop()
 	if not LoadingScreen.is_up(get_tree()):  # 불러오는 중이면 다 걷힌 뒤에(world_ready)
 		_to_menu()
 
@@ -829,6 +897,9 @@ func _tend(delta: float) -> void:
 	_lag_left -= delta
 	if _lag_left <= 0.0:
 		_lag_left = LAG_EVERY
+		if seats.expire(_now()):
+			_tell_beacon()
+			people_changed.emit()
 		for p: NetPerson in people.values():
 			if p.seat != 0 and p.peer in multiplayer.get_peers():
 				p.lag = _link.lag_of(p.peer)

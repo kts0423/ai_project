@@ -111,7 +111,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	for p: Variant in crew:
-		if p is Player and is_instance_valid(p) and (p as Player).seat.driving == self:
+		if is_instance_valid(p) and p is Player and (p as Player).seat.driving == self:
 			(p as Player).seat.driving = null
 	crew.fill(null)
 	driver = null
@@ -377,12 +377,12 @@ func leave() -> void:
 		leave_seat(driver)
 
 
-func leave_seat(p: Player) -> void:
+func leave_seat(p: Player, gently := false) -> void:
 	var speed := pace()
 	if not _vacate(p):
 		return
-	p.seat.on_left_vehicle(_landing(p), speed * 0.4)
-	if speed.length() > EXIT_SAFE_SPEED and not p.stats.dead:
+	p.seat.on_left_vehicle(_landing(p), Vector3.ZERO if gently else speed * 0.4)
+	if speed.length() > EXIT_SAFE_SPEED and not p.stats.dead and not gently:
 		p.apply_damage((speed.length() - EXIT_SAFE_SPEED) * 4.0, false, false, "fall")
 	refresh_look()
 

@@ -170,6 +170,8 @@
 		"hits": {
 			"bullet": {"type": "blast", "parts": {"body": 60, "head": 15, "legs": 15, "hands": 10}},
 			"bite": {"type": "claw", "parts": {"body": 40, "hands": 25, "head": 17, "legs": 13, "feet": 5}},
+			"swing": {"type": "blunt", "parts": {"body": 50, "head": 20, "hands": 15, "legs": 15}},
+			"arrow": {"type": "claw", "parts": {"body": 60, "head": 15, "legs": 15, "hands": 10}},
 			"rock": {"type": "blunt", "parts": {"body": 55, "head": 15, "hands": 15, "legs": 15}},
 			"crush": {"type": "blunt", "parts": {"head": 60, "body": 40}, "spread": true},
 			"fall": {"type": "blunt", "parts": {"feet": 60, "legs": 40}, "spread": true},

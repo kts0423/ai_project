@@ -130,13 +130,20 @@ func stage() -> String:
 	if fs != null and fs.radio_count() > 0:
 		return STAGE_POWER
 	var p := _player()
-	var researched := p == null or p.tech == null or p.tech.is_unlocked("machines", str(cfg.get("machine", "radio")))
+	var researched := p == null or p.tech == null or _knows_radio()
 	var have := _parts_have() + _parts_stored()
 	if have >= parts_needed() and researched:
 		return STAGE_BUILD
 	if have >= parts_needed():
 		return STAGE_RESEARCH
 	return STAGE_PARTS
+
+
+## 누구든 무전기를 지을 줄 아는가.
+func _knows_radio() -> bool:
+	if Net.is_guest() and bool(_told.get("knows", false)):
+		return true
+	return Players.all().any(func(q: Player) -> bool: return q.tech.is_unlocked("machines", str(cfg.get("machine", "radio"))))
 
 
 func _parts_have() -> int:
@@ -383,7 +390,7 @@ func reset_state() -> void:
 # ---------------------------------------------------------------- 함께 하기(NetSites)
 
 func net_parts() -> Dictionary:
-	return {"call": {"called": called, "rescued": rescued, "left": left, "called_day": called_day, "woke": woke, "again_sec": again_sec, "rescued_day": rescued_day, "sending": is_transmitting(), "have": _parts_have()},
+	return {"call": {"called": called, "rescued": rescued, "left": left, "called_day": called_day, "woke": woke, "again_sec": again_sec, "rescued_day": rescued_day, "sending": is_transmitting(), "have": _parts_have(), "knows": _knows_radio()},
 		"count": [kills, raids_survived, built]}
 
 
@@ -400,7 +407,7 @@ func follow(what: String, d: Variant, _at: float) -> void:
 			set(k, maxf(float(d.get(k, 0.0)), 0.0))
 		for k: String in ["called_day", "woke", "rescued_day"]:
 			set(k, int(d.get(k, 0)))
-		_told = {"sending": bool(d.get("sending", false)), "have": int(d.get("have", 0))}
+		_told = {"sending": bool(d.get("sending", false)), "have": int(d.get("have", 0)), "knows": bool(d.get("knows", false))}
 		if not called or rescued:
 			_put_out()
 		if stage() != was:

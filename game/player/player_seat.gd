@@ -159,7 +159,8 @@ func is_mounted() -> bool:
 
 
 ## 타고 있으면 내린다. 손님은 방장에게 부탁하고, 답이 오면 내린다(off_as_told).
-func get_off() -> void:
+## gently = 달리는 중이어도 다치지 않게(연결이 끊긴 사람).
+func get_off(gently := false) -> void:
 	if not is_mounted():
 		return
 	if player.mirror:
@@ -170,7 +171,7 @@ func get_off() -> void:
 	if mount != null:
 		mount.ride.dismount()
 	if driving != null:
-		driving.leave_seat(player)
+		driving.leave_seat(player, gently)
 
 
 ## 손님: 방장이 내렸다고 알렸다. 설 자리는 방장이 따로 정해 준다(NetMotion.place).

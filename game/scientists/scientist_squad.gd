@@ -38,7 +38,7 @@ func alive() -> Array[Scientist]:
 
 func tick(delta: float) -> void:
 	wary_left = maxf(0.0, wary_left - delta)
-	_shooters.assign(_shooters.filter(func(s: Scientist) -> bool: return is_instance_valid(s) and s.is_active() and not s.is_dead()))
+	_shooters.assign(_shooters.filter(func(s: Variant) -> bool: return is_instance_valid(s) and s.is_active() and not s.is_dead()))
 	if contact:
 		unseen_for += delta
 		fight_sec += delta

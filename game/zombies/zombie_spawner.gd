@@ -71,7 +71,7 @@ func _calm_of(who: Player) -> Array:
 ## who의 둘레에 있을 떠도는 좀비 수.
 func current_max(who: Player = Players.me()) -> int:
 	var dense := town_multiplier(who)
-	var full := max_alive * (night_multiplier if WorldTime.is_night() else 1.0) * dense * (day_multiplier(WorldTime.day) if grows_by_day else 1.0)
+	var full := max_alive * (night_multiplier if WorldTime.is_night() else 1.0) * dense * (day_multiplier(WorldTime.day) if grows_by_day else 1.0) * (PartyScale.of("wander", PartyScale.near(who.global_position, Players.PARTY_RANGE)) if who != null else 1.0)
 	return int(round(full if dense <= 1.0 else maxf(full - _calm_of(who)[0], full * float(_calm.get("least", 0.0)))))
 
 

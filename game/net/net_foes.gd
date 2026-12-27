@@ -133,10 +133,11 @@ class Note:
 
 	## stamp(ms) 때의 자리.
 	func place_at(stamp: int) -> Vector3:
+		if past_ms[-1] <= stamp:
+			return past_at[-1]
 		for i in range(past_ms.size() - 1, 0, -1):
-			if past_ms[i - 1] <= stamp:
-				var k := inverse_lerp(float(past_ms[i - 1]), float(past_ms[i]), float(stamp))
-				return past_at[i - 1].lerp(past_at[i], clampf(k, 0.0, 1.0))
+			if past_ms[i - 1] <= stamp:  # 여기서 past_ms[i]는 늘 stamp보다 뒤라 0으로 나누지 않는다
+				return past_at[i - 1].lerp(past_at[i], inverse_lerp(float(past_ms[i - 1]), float(past_ms[i]), float(stamp)))
 		return past_at[0]
 
 

@@ -19,6 +19,7 @@ var progress_changed := false
 var guessed := false  ## 방장: 지금 하는 부탁이 손님 화면에서 먼저 한 일인가
 var _asked := 0  # 손님: 부탁한 수(방장은 NetPerson.asked로 센다)
 var _guesses: Array = []  # 손님: 아직 방장의 답에 들어 있지 않은 일 [부탁 번호, 재장전 번호, 언제까지, 다시 하기]
+var _told: Array = []  # 손님: 방장이 마지막으로 알린 가방 [가방, 부탁 번호, 재장전 번호]
 var _body_left := 0.0
 var _not_there_at := -10.0
 var _have := -1  # 손님에게 마지막으로 알린, 목표 물건을 모은 수
@@ -35,6 +36,7 @@ func _ready() -> void:
 ## 방장: 손님마다 바뀐 것을 보낸다.
 func tick(delta: float) -> void:
 	if net.role != NetSession.Role.HOST:
+		_doubt_reloads()
 		return
 	_body_left -= delta
 	clock_left -= delta
@@ -59,7 +61,8 @@ func tick(delta: float) -> void:
 		var host := Players.me()
 		if host != null:
 			_have = host.objectives.gathered()
-			_to_all(_progress, [host.tech.to_dict(), host.objectives.to_dict(), _have])
+			for p in net.guests():
+				_to(p, _progress, [p.body.tech.to_dict(), host.objectives.to_dict(), _have])
 
 
 func on_screened(what: StringName, args: Array, p: NetPerson) -> void:
@@ -105,7 +108,8 @@ func _things(d: Dictionary, handled: int, reloads: int) -> void:
 	var player := _mirror()
 	if player == null:
 		return
-	player.show_things(d)
+	_told = [d, handled, reloads]
+	player.show_things(d.duplicate(true))
 	# 방장이 아직 모르는, 내가 먼저 한 일을 그 위에 다시 한다
 	_guesses = _guesses.filter(func(g: Array) -> bool: return g[0] > handled or (g[1] > reloads and _now() < g[2]))
 	player.arms.reloads = maxi(reloads, 0)
@@ -207,8 +211,16 @@ func guess_reload(player: Player, redo: Callable) -> void:
 	_guesses.append([0, player.arms.reloads, _now() + RELOAD_TRUST, redo])
 
 
+## 손님: 믿고 기다린 동안 방장이 알려 오지 않은 재장전은 방장에게서 끊긴 것이다. 가방이 바뀌지 않으면 새 소식도 없으므로
+## 마지막 소식으로 되돌린다(두면 다음 소식까지 탄 수가 서로 다르다).
+func _doubt_reloads() -> void:
+	if not _told.is_empty() and _guesses.any(func(g: Array) -> bool: return g[1] > 0 and _now() >= g[2]):
+		_things.callv(_told)
+
+
 func clear() -> void:
 	_asked = 0
+	_told = []
 	_guesses.clear()
 	guessed = false
 

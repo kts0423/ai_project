@@ -8,7 +8,7 @@ const MAX_PUSHED := 96
 
 
 ## spec: radius, player_damage, zombie_damage, structure_damage, push(가운데에서 미는 속도 m/s), noise.
-## 맞은 좀비 수를 돌려준다. skip = 피해를 주지 않을 좀비(스스로 터진 것), by = 던진 사람(함께 하는 다른 사람은 다치지 않는다).
+## 맞은 좀비 수를 돌려준다. skip = 피해를 주지 않을 좀비(스스로 터진 것), by = 던진 사람(함께 하는 다른 사람은 방 규칙으로 켰을 때만 다친다).
 static func explode(at_node: Node3D, center: Vector3, spec: Dictionary, skip: Creature = null, by: Player = null) -> int:
 	var tree := at_node.get_tree()
 	var space := at_node.get_world_3d().direct_space_state
@@ -24,7 +24,7 @@ static func explode(at_node: Node3D, center: Vector3, spec: Dictionary, skip: Cr
 		if center.distance_to(mid) <= r and not (bool(spec.get("cover", false)) and AreaHit.is_covered(space, center, mid)):
 			victims.append(z)
 	for p: Node3D in tree.get_nodes_in_group(Players.GROUP):
-		if by == null or p == by:
+		if by == null or p == by or Net.friendly_fire():
 			AreaHit.damage_player(p, center, r, float(spec.get("player_damage", 0.0)), "blast")
 	AreaHit.damage_structures(space, center, r, float(spec.get("structure_damage", 0.0)))
 	show(at_node, center, r, push)  # 이번 폭발로 쓰러질 좀비는 아래에서 따로 민다

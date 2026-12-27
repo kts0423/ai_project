@@ -11,7 +11,7 @@ const WAKE_CLEAR_ANIMALS := 50.0
 const WAKE_SHY_SEC := 45.0
 var spawn_position := Vector3.ZERO
 ## 쓰러진 까닭: 맞은 방식(survival.json armor.hits) → 글
-const DEATH_CAUSES := {"bite": "물어뜯겨 쓰러졌습니다", "bullet": "총에 맞았습니다", "blast": "폭발에 휘말렸습니다", "crush": "무너지거나 쓰러지는 것에 깔렸습니다", "fall": "세게 떨어지거나 부딪혔습니다",
+const DEATH_CAUSES := {"bite": "물어뜯겨 쓰러졌습니다", "bullet": "총에 맞았습니다", "blast": "폭발에 휘말렸습니다", "crush": "무너지거나 쓰러지는 것에 깔렸습니다", "swing": "동료에게 맞았습니다", "arrow": "화살에 맞았습니다", "fall": "세게 떨어지거나 부딪혔습니다",
 	"slam": "강한 내려치기에 맞았습니다", "rock": "날아온 돌에 맞았습니다", "acid": "산을 뒤집어썼습니다", "acid_pool": "산 웅덩이에서 녹아내렸습니다", "wheel": "굴착기 바퀴에 휘말렸습니다", "hurt": "큰 상처를 입었습니다"}
 var death_hit := ""
 var home_bed := 0  # 쓰러지면 일어날 침대의 건축물 번호(0 = 정하지 않음)
@@ -77,7 +77,7 @@ func _clear_waking_place() -> void:
 				if z.hunting and raid != null:
 					raid.left_early += 1
 				z.deactivate()
-	if raid != null:
+	if raid != null and not player.unnoticed:  # 쓰러진 채 나갔다 돌아온 사람은 이번 습격에서 쓰러진 것이 아니다
 		raid.on_player_woke()
 	for a: Animal in Animal.everyone.duplicate():
 		if a.global_position.distance_to(player.global_position) < WAKE_CLEAR_ANIMALS:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""함께 하기를 게임 두 개로 점검한다: 방 열기·찾기·비밀번호·판 다름, 들어와 움직이고 채팅하고, 나갔다 다시 들어오고, 꺼진 게임을 알아채는지.
+"""함께 하기를 게임 두 개(crowd·long은 네 개)로 점검한다: 방 열기·찾기·비밀번호·판 다름, 들어와 움직이고 채팅하고, 나갔다 다시 들어오고, 꺼진 게임을 알아채는지.
 
 쓰는 법: python3 tools/net_play.py [--godot 경로] [--lag 왕복ms --loss 유실%] [이름 ...]
 이름을 적으면 그 장면만 한다. 화면은 띄우지 않는다.
@@ -353,7 +353,7 @@ def new_foe(host, guest, kind, kind_type, at):
 
 
 def kill(host, guest, i, tries, head=False, up=0.0):
-    """손님이 쓰러질 때까지 때린다. [때린 수, 맞힌 수]"""
+    """손님이 쓰러질 때까지 때린다. [때린 수, 맞힌 수]. 유실이 있으면 쓰러뜨린 말이 늦어 한 번 더 쏠 수 있다."""
     hits = shots = 0
     while shots < tries and not (foe(host, i) or {"dead": True})["dead"]:
         r = guest("attack", int(i), head, up)
@@ -385,7 +385,7 @@ def fight(host, guest):
     full = guest("arms")["mag"].get("pistol", 0)
     shots, hits = kill(host, guest, z, 12)
     end = until(lambda: foe(guest, z), lambda f: f is None or f["dead"])
-    check("총으로 쓰러뜨리고 양쪽에서 쓰러짐", foe(host, z)["dead"] and end["dead"] and hits == shots, (shots, hits, end))
+    check("총으로 쓰러뜨리고 양쪽에서 쓰러짐", foe(host, z)["dead"] and end["dead"] and shots - hits <= (ARGS.loss > 0), (shots, hits, end))
     time.sleep(0.8)
     a, b = guest("arms"), host("arms_of", 1)
     check("쓴 탄이 양쪽에 같음", a["mag"] == b["mag"] and a["bag"] == b["bag"] and full - a["mag"]["pistol"] == shots, (full, a["mag"], b["mag"], a["bag"]))
@@ -405,6 +405,22 @@ def fight(host, guest):
     host("clear_foes")
     until(lambda: guest("foes"), lambda f: not f)
     check("사라진 적은 손님 화면에서도 사라짐", guest("foes") == {})
+    # 재장전이 끝날 무렵 다른 것으로 바꿨다 돌아오면 방장에게서는 끊길 수 있다. 그래도 곧 같아진다
+    odd = []
+    for left in (0.25, 0.18, 0.13, 0.1, 0.07, 0.04, 0.02, 0.0):
+        guest("run", """me.try_attack()
+await tree.create_timer(0.4).timeout
+GameCommands.combat.request_reload(me)
+while me.arms.is_reloading() and me.arms.reload_left > a[0]:
+	await tree.physics_frame
+GameCommands.items.request_equip(me, "stone_axe")
+await tree.create_timer(0.03).timeout
+GameCommands.items.request_equip(me, "pistol")""", [left])
+        time.sleep(2.2)
+        a, b = guest("arms"), host("arms_of", 1)
+        if a["mag"] != b["mag"] or a["bag"] != b["bag"] or guest("state")["me"]["held"] != "pistol":
+            odd.append((left, a, b))
+    check("재장전 끝에 바꿔 들어도 셈이 곧 같아짐", not odd, odd)
     # 활
     guest("act", "items", "request_equip", ["bow"])
     until(lambda: guest("state")["me"]["held"], lambda x: x == "bow")
@@ -716,6 +732,344 @@ def again(host, guest):
     g = guest("state")
     check("다시 들어감", r["in"], r)
     check("같은 자리, 같은 가방", near(g["me"]["at"], before["at"], 1.0) and g["me"]["bag"] == before["bag"], (before["at"], g["me"]["at"], g["me"]["bag"]))
+
+
+def cuttable():
+    """끊을 수 있는 선(중계) 하나. 여러 장면이 함께 쓴다."""
+    if not hasattr(ARGS, "line"):
+        ARGS.line = Lag(ARGS.port + 700, ARGS.port, ARGS.lag, ARGS.loss)
+        ARGS.line.start()
+    ARGS.line.cut = False
+    return ARGS.line
+
+
+def back(host, guest):
+    """선이 잠깐 끊긴 손님이 저절로 돌아온다: 방장이 자리를 맡아 두고, 가방과 자리가 이어진다. 기다리지 않기로 하면 그 자리를 내준다."""
+    line = cuttable()
+    guest("menu")
+    time.sleep(0.6)
+    r = guest("join", f"127.0.0.1:{ARGS.port + 700}", "열려라")
+    check("중계를 거쳐 들어감", r["in"], r)
+    host("give", 1, "stone_axe", 1)
+    time.sleep(1.0)
+    before = guest("state")["me"]
+    host("state")
+    line.cut = True
+    t0 = time.time()
+    h = until(lambda: host("state"), lambda s: len(s["people"]) == 1, 25)
+    check("방장이 끊긴 것을 알고 자리를 맡아 둠", len(h["people"]) == 1 and h["kept"] == ["손님"], (h["kept"], h["heard"], round(time.time() - t0, 1)))
+    g = until(lambda: guest("state"), lambda s: s["scene"] == "main_menu.tscn", 25)
+    check("손님은 메뉴에서 다시 이어 보는 중", g["scene"] == "main_menu.tscn" and g["returning"], (g["scene"], g["returning"], g["status"]))
+    time.sleep(6)
+    line.cut = False
+    g = until(lambda: guest("state"), lambda s: s["scene"] == "open_world.tscn" and s["in_world"], 45)
+    time.sleep(1.0)
+    g, h = guest("state"), host("state")
+    check("저절로 돌아와 같은 자리, 같은 가방", g["in_world"] and not g["returning"] and near(g["me"]["at"], before["at"], 1.0) and g["me"]["bag"] == before["bag"], (round(time.time() - t0, 1), before["at"], g.get("me", {}).get("at"), g.get("me", {}).get("bag")))
+    check("방장의 자리 장부가 비고 돌아왔다고 알림", h["kept"] == [] and any("돌아왔습니다" in t for t in h["heard"]), (h["kept"], h["heard"]))
+    line.cut = True
+    until(lambda: host("state"), lambda s: len(s["people"]) == 1, 25)
+    until(lambda: guest("state"), lambda s: s["scene"] == "main_menu.tscn", 25)
+    check("그만두면 더 잇지 않음", guest("click", "그만두기") and not guest("state")["returning"])
+    host("let_go")
+    check("방장이 자리를 비움", host("state")["kept"] == [])
+    line.cut = False
+    check("비운 뒤에도 다시 들어오면 가방이 그대로", guest("join", ARGS.at, "열려라")["in"] and guest("state")["me"]["bag"] == before["bag"])
+
+
+KIT = {"rifle": 1, "rifle_ammo": 120, "bandage": 20, "stone_axe": 1, "stone_pickaxe": 1, "hammer": 1, "building_plan": 1, "wood": 200, "stone": 100, "cloth": 20}
+
+
+def gather(host, guest, room_max=4):
+    """방을 네 사람 방으로 다시 열고, 손님 둘을 더 부른다. 손님들을 돌려준다. 셋째 손님은 끊을 수 있는 선(line)으로 들어온다."""
+    host("leave")
+    time.sleep(1.5)
+    check("네 사람 방을 엶", host("open", dict(ROOM, max=room_max)) == "")
+    line = cuttable()
+    more = []
+    for i, look in ((2, "lis"), (3, "sam")):
+        h = os.path.join(os.path.dirname(guest.home), "guest%d" % i)
+        os.makedirs(h, exist_ok=True)
+        homes.append(h)
+        more.append(Game("손님%d" % i, h))
+        more[-1]("name", "손님%d" % i, look)
+    guests = [guest, *more]
+    ats = [ARGS.at, ARGS.at, f"127.0.0.1:{ARGS.port + 700}"]
+    # 셋이 한꺼번에 들어온다
+    for g, at in zip(guests, ats):
+        g.send("join", at, "열려라")
+    got = [g._answer(g.n, 170) for g in guests]
+    check("셋이 한꺼번에 들어감", all(r["in"] for r in got), got)
+    return guests, line
+
+
+def everyone_same(host, guests, what, limit=12.0):
+    """방장과 모든 손님의 월드 지문이 같아질 때까지 기다린다. 통째로 다시 받은 수도 돌려준다."""
+    end = time.time() + limit
+    while True:
+        h = host("prints")
+        gs = [g("prints") for g in guests]
+        bad = [(g.name, k) for g, x in zip(guests, gs) for k in h["prints"] if h["prints"][k] != x["prints"][k]]
+        if not bad or time.time() > end:
+            break
+        time.sleep(0.4)
+    more = {k: v for k, v in h["sizes"].items() if v}
+    for name, k in bad[:3]:
+        g = next(g for g in guests if g.name == name)
+        a, b = set(host("lines", k)), set(g("lines", k))
+        more[f"{name} {k}"] = {"방장만": sorted(a - b)[:4], "손님만": sorted(b - a)[:4]}
+    healed = [x["healed"] for x in gs]
+    check("모두의 월드가 같음: " + what, not bad, (more, "다시 받음 %s" % healed))
+    return healed
+
+
+def crowd(host, guest):
+    """네 사람이 한 방에: 한꺼번에 들어오고, 서로 보고, 함께 짓고, 서로의 공격을 켜고 끄고, 자리가 차면 막고, 끊긴 사람만 돌아온다."""
+    guests, line = gather(host, guest)
+    g1, g2, g3 = guests
+    everyone = [host, *guests]
+    time.sleep(1.5)
+    states = [g("state") for g in everyone]
+    check("넷이 서로 있음", all(len(s["people"]) == 4 for s in states) and states[0]["bodies"] == 4, [[p["name"] for p in s["people"]] for s in states][:2])
+    seat = {g.name: s["seat"] for g, s in zip(everyone, states)}
+    check("자리가 모두 다름", sorted(seat.values()) == [0, 1, 2, 3], seat)
+    base = states[0]["me"]["at"]
+    for i, g in enumerate(guests):
+        host("put", seat[g.name], [base[0] + 3 * math.cos(i * 2.1), base[1] + 0.4, base[2] + 3 * math.sin(i * 2.1)])
+        for item, k in KIT.items():
+            host("give", seat[g.name], item, k)
+    time.sleep(1.5)
+    states = [g("state") for g in everyone]
+    off = [(a.name, b.name) for a, s in zip(everyone, states) for b, t in zip(everyone, states) if a is not b and not near(person(s, seat[b.name])["shown"], t["me"]["at"], 0.4)]
+    check("모두가 모두를 같은 자리에 봄", not off, off)
+    # 손님이 뛰는 것을 다른 손님이 본다(방장을 거쳐 간다)
+    walk(g2, g1, seat["손님"])
+    walk(g3, g2, seat["손님2"])
+    g1("say", "나는 하나")
+    g3("say", "나는 셋")
+    time.sleep(0.8)
+    said = [sorted(map(tuple, g("state")["said"]))[-2:] for g in everyone]
+    check("채팅이 넷에게 같음", all(x == said[0] for x in said) and len(said[0]) == 2, said[0])
+    # 셋이 같은 때에 짓고 캔다
+    host("know", ["build_basics"])
+    for i, g in enumerate(guests):
+        g.send("wander", 25.0, 11 + i, base)
+    did = [g._answer(g.n, 60) for g in guests]
+    everyone_same(host, guests, "셋이 함께 짓고 캔 뒤 %s" % did)
+    # 서로의 공격
+    host("clear_foes")
+    a, b = seat["손님"], seat["손님2"]
+    for g, s, dx in ((g1, a, 0), (g2, b, 6)):
+        host("put", s, [base[0] + 30 + dx, base[1] + 2, base[2]])
+    host("land", [base[0] + 30, base[1], base[2]])
+    time.sleep(2.5)
+    g1("act", "items", "request_equip", ["rifle"])
+    until(lambda: g1("state")["me"]["held"], lambda x: x == "rifle")
+
+    def fire():
+        at = g2("state")["me"]["at"]
+        host("heal", b)
+        g1("look_at", [at[0], at[1] + 1.1, at[2]])
+        for i in range(6):  # 빈 탄창이면 갈아 끼운다
+            r = g1("run", "var r := me.try_attack()\nreturn [r.get('fired', false), r.get('hits', 0)]")
+            if r[0]:
+                break
+            time.sleep(1.0)
+        time.sleep(0.8)
+        return r, g2("state")["me"]["health"]
+
+    host("rule", "friendly_fire", False)
+    r, hp = fire()
+    check("꺼 두면 손님의 총이 다른 손님을 지나감", r == [True, 0] and hp > 95, (r, hp))
+    host("rule", "friendly_fire", True)
+    time.sleep(0.8)
+    check("바꾼 규칙을 모두 앎", all(any("서로의 공격" in t for t in g("state")["heard"]) for g in everyone))
+    r, hp = fire()
+    check("켜면 다치고 방장이 정한 만큼 보임", r == [True, 1] and hp < 90 and near([hp], [person(host("state"), b)["health"]], 1.5), (r, hp, person(host("state"), b)["health"]))
+    host("rule", "friendly_fire", False)
+    # 정원
+    h = os.path.join(os.path.dirname(guest.home), "late")
+    os.makedirs(h, exist_ok=True)
+    late = Game("늦은 이", h)
+    late("name", "늦은 이", "sam")
+    r = late("join", ARGS.at, "열려라")
+    check("자리가 없으면 까닭을 알림", r["why"] == "full", r)
+    before = g3("state")["me"]
+    line.cut = True
+    until(lambda: host("state"), lambda s: len(s["people"]) == 3, 25)
+    r = late("join", ARGS.at, "열려라")
+    check("끊긴 사람의 자리는 남에게 주지 않음", r["why"] == "full" and host("state")["kept"] == ["손님3"], r)
+    check("나머지 둘은 그대로 함께", all(len(g("state")["people"]) == 3 and g("state")["in_world"] for g in (g1, g2)))
+    line.cut = False
+    s = until(lambda: g3("state"), lambda s: s["scene"] == "open_world.tscn" and s["in_world"], 60)
+    time.sleep(1.5)
+    s = g3("state")
+    check("끊긴 셋째만 제자리로 돌아옴", s["in_world"] and s["seat"] == seat["손님3"] and s["me"]["bag"] == before["bag"] and near(s["me"]["at"], before["at"], 1.5), (before["at"], s.get("me", {}).get("at")))
+    everyone_same(host, guests, "돌아온 뒤")
+    # 함께 막는 습격: 사람 수만큼 커진다
+    host("heal", b)
+    for i, g in enumerate(guests):
+        host("heal", seat[g.name])
+        host("put", seat[g.name], [base[0] + 3 * math.cos(i * 2.1), base[1] + 0.6, base[2] + 3 * math.sin(i * 2.1)])
+    for item, k in KIT.items():
+        host("give", 0, item, k)
+    time.sleep(1.5)
+    plan = host("raid", ARGS.day)
+    for g in guests:
+        g.send("defend", 200.0)
+    h = host("defend", 200.0, limit=230)
+    got = [g._answer(g.n, 230) for g in guests]
+    a = host("raid_state")
+    check("넷이 습격을 막아 냄(무리 %s)" % plan, h["result"] == "survived" and not a["active"], (h, got, a["made"]))
+    everyone_same(host, guests, "습격 뒤", 20)
+    for g in [late, g2, g3]:
+        g.quit()
+    host("leave")
+    time.sleep(1.5)
+    host("open", ROOM)
+    guest("join", ARGS.at, "열려라")
+
+
+def long(host, guest):
+    """네 사람이 실제 게임처럼 오래 논다(--minutes). 1분마다 월드 지문을 견주고, 끊고, 나갔다 오고, 저장한다."""
+    guests, line = gather(host, guest)
+    everyone = [host, *guests]
+    base = host("state")["me"]["at"]
+    host("know", ["build_basics"])
+    host("live")
+    host("rule", "friendly_fire", False)
+    for g in everyone:
+        g("fps", 60)
+    t0, turn, healed_before, first = time.time(), 0, [0, 0, 0], None
+    rng = random.Random(3)
+    while time.time() - t0 < ARGS.minutes * 60:
+        turn += 1
+        seats = {g.name: g("state")["seat"] for g in everyone}
+        for g in everyone:  # 떨어진 것을 채워 준다
+            b = g("state")["me"]["bag"]
+            for item, k in KIT.items():
+                if b.get(item, 0) < (k + 1) // 2:
+                    host("give", seats[g.name], item, k - b.get(item, 0))
+        spots = [g("state")["me"]["at"] for g in everyone]
+        for g, at in zip(everyone, spots):
+            if math.dist(at, base) > 60:  # 봇은 길을 돌아갈 줄 몰라 물가나 벼랑에 걸린다
+                host("put", seats[g.name], [base[0] + rng.uniform(-3, 3), base[1] + 0.6, base[2] + rng.uniform(-3, 3)])
+        for i, g in enumerate(everyone):
+            g.send("wander", 45.0, turn * 10 + i, base)
+        cut = turn % 6 == 3
+        if cut:
+            time.sleep(5)
+            line.cut = True
+            time.sleep(rng.uniform(16, 24))
+            line.cut = False
+        did = [g._answer(g.n, 120) for g in everyone]
+        if cut:
+            s = until(lambda: guests[2]("state"), lambda s: s["scene"] == "open_world.tscn" and s["in_world"], 90)
+            check(f"{turn}번째: 끊긴 손님이 돌아옴", s["in_world"], (s["scene"], s["status"]))
+        if turn % 6 == 5:  # 스스로 나갔다 온다
+            g = guests[turn // 6 % 2]
+            bag_was = g("state")["me"]["bag"]
+            g("menu")
+            time.sleep(2)
+            r = g("join", ARGS.at, "열려라")
+            check(f"{turn}번째: {g.name} 나갔다 옴", r["in"], r)
+        if turn % 10 == 0:
+            host("save", "net_long")
+        if turn % 10 == 7:  # 밤의 습격. 다음 차례들에서 돌아다니며 막는다
+            print("  습격 %s" % host("raid", ARGS.day * (1 + turn // 20)), flush=True)
+            host("live")
+        healed = everyone_same(host, guests, f"{turn}번째", 20)
+        healed_before = healed
+        loads = [g("load") for g in everyone]
+        first = first or loads
+        bags = [(g.name, g("state")["me"]["bag"], person(host("state"), seats[g.name])["bag"]) for g in guests]
+        odd = [b for b in bags if b[1] != b[2]]
+        if odd:
+            time.sleep(2)
+            odd = [b for b in [(g.name, g("state")["me"]["bag"], person(host("state"), seats[g.name])["bag"]) for g in guests] if b[1] != b[2]]
+        check(f"{turn}번째: 손님의 가방이 방장이 아는 것과 같음", not odd, odd)
+        c = host("state")["clock"]
+        print("  %4.1f분 %d일 %.1f시 | MB %s | 객체 %s | 프레임 %s | 적 %d | %s" % ((time.time() - t0) / 60, c[0], c[1], [x["mb"] for x in loads], [x["objects"] for x in loads], [x["frame"] for x in loads],
+              len(host("foes")), " ".join("%.0fm" % math.dist(at, base) for at in spots)), flush=True)
+        print("        한 일", {k: sum(d.get(k, 0) for d in did if d) for d in did if d for k in d}, "일어난 습격", loads[0]["raids"], flush=True)
+    print("  처음", first)
+    print("  끝  ", loads)
+    for g in guests[1:]:
+        g.quit()
+
+
+def lost(host, guest):
+    """차나 배를 탄 채 끊긴 손님: 탈것은 그 자리에 서고, 돌아오면 서 있을 수 있는 곳에 선다."""
+    line = cuttable()
+    guest("menu")
+    time.sleep(0.6)
+    check("중계를 거쳐 들어감", guest("join", f"127.0.0.1:{ARGS.port + 700}", "열려라")["in"])
+    host("clear_foes")
+    host("hour", 12.0, "clear")
+    host("awake", False)
+
+    def drop():
+        line.cut = True
+        until(lambda: host("state"), lambda s: len(s["people"]) == 1, 25)
+        until(lambda: guest("state"), lambda s: s["scene"] == "main_menu.tscn", 25)
+
+    def come():
+        line.cut = False
+        heard = []
+
+        def look():
+            s = guest("state")
+            heard.extend(s["heard"])
+            return s
+
+        until(look, lambda s: s["scene"] == "open_world.tscn" and s["in_world"], 60)
+        time.sleep(2.0)
+        return dict(look(), heard=heard), host("state")
+
+    at, yaw = host("road")
+    go(host, guest, at)
+    f = [math.sin(yaw), math.cos(yaw)]
+    car = host("car", "car_pickup", [at[0] + f[0] * 5, at[1], at[2] + f[1] * 5], yaw)
+    host("put", 1, [at[0] + f[0] * 5 + f[1] * 1.7, at[1] + 0.3, at[2] + f[1] * 5 - f[0] * 1.7])
+    until(lambda: guest("cars").get(str(car)), bool)
+    time.sleep(1.5)
+    guest("act", "rides", "request_drive", [{"car": car}])
+    check("손님이 차를 몲", until(lambda: guest("seat"), lambda s: s[0] == "car")[0] == "car")
+    guest.send("steer", 0.0, 1.0, 40.0)
+    time.sleep(3.0)
+    line.cut = True
+    guest._answer(guest.n, 60)
+    drop()
+    a = host("cars")[str(car)]
+    time.sleep(1.0)
+    b = host("cars")[str(car)]
+    check("몰던 사람이 끊기면 차가 서고 자리가 빔", near(a["at"], b["at"], 0.3) and b["crew"][0] == "", (a["at"], b["at"], b["crew"]))
+    g, h = come()
+    check("차 곁에 서서 이어 함", g["in_world"] and near(g["me"]["at"], b["at"], 8.0) and near(g["me"]["at"], person(h, 1)["body"], 0.6) and not g["me"]["dead"] and g["me"]["health"] > 90, (g["me"]["at"], b["at"], g["me"]["health"]))
+    w = guest("walk", 1.0, 1.5, False)
+    check("걸을 수 있음", math.dist(w, g["me"]["at"]) > 1.0, (g["me"]["at"], w))
+    # 배: 끊긴 사이에 방장이 배를 몰고 뭍으로 가 버린다
+    at, yaw = host("water")
+    host("land", at)
+    boat_id = host("car", "boat_motor", at, yaw)
+    host("run", "var v := VehicleSystem.find(tree).by_id(int(a[0]))\nbody.global_position = v.global_position + Vector3.UP\nv.board(body)", [boat_id])
+    until(lambda: guest("seat"), lambda s: s[0] == "car", 25)
+    guest("land", at)
+    time.sleep(1.0)
+    check("배에 탐", guest("seat")[0] == "car", guest("seat"))
+    drop()
+    g, h = come()
+    boat_at = host("cars")[str(boat_id)]["at"]
+    check("배가 그대로면 배 곁에서 이어 함", g["in_world"] and near(g["me"]["at"], boat_at, 10.0), (g["me"]["at"], boat_at))
+    host("run", "var v := VehicleSystem.find(tree).by_id(int(a[0]))\nif body.seat.driving == null:\n\tbody.global_position = v.global_position + Vector3.UP\n\tv.board(body)", [boat_id])
+    time.sleep(1.5)
+    drop()
+    host("run", "VehicleSystem.find(tree).by_id(int(a[0])).queue_free()", [boat_id])
+    land = host("road")[0]
+    host("land", land)
+    host("put", 0, [land[0], land[1] + 0.3, land[2]])
+    g, h = come()
+    check("배가 없어졌으면 방장 곁의 뭍에서 이어 함", g["in_world"] and near(g["me"]["at"], h["me"]["at"], 4.0) and any("방장 곁" in t for t in g["heard"]), (g["me"]["at"], h["me"]["at"], g["heard"]))
 
 
 def cut(host, guest):
@@ -1515,7 +1869,7 @@ def screens(host, guest):
     shot(guest, "11_ended")
 
 
-SCENES = {"door": door, "visit": visit, "rules": rules, "dig": dig, "build": build, "works": works, "fight": fight, "raid": raid, "home": home, "rides": rides, "sites": sites, "people": people, "mates": mates, "far": far, "rest": rest, "ending": ending, "cost": cost, "again": again, "cut": cut, "screens": screens}
+SCENES = {"door": door, "visit": visit, "rules": rules, "dig": dig, "build": build, "works": works, "fight": fight, "raid": raid, "home": home, "rides": rides, "sites": sites, "people": people, "mates": mates, "far": far, "rest": rest, "ending": ending, "cost": cost, "again": again, "back": back, "lost": lost, "crowd": crowd, "long": long, "cut": cut, "screens": screens}
 ROOM = {"name": "시험 섬", "max": 3, "password": "열려라", "port": 28760}
 VERSION = next(l.split('"')[1] for l in open(os.path.join(ROOT, "project.godot")) if l.startswith("config/version"))
 
@@ -1551,7 +1905,7 @@ if __name__ == "__main__":
         games[1]("name", "손님", "matt")
         check("섬과 방 열기", games[0]("start", "", ARGS.seed, ROOM))
         for name, scene in SCENES.items():
-            if name in ARGS.only or not ARGS.only and name not in ("screens", "home", "raid", "cost", "ending"):
+            if name in ARGS.only or not ARGS.only and name not in ("screens", "home", "raid", "cost", "ending", "crowd", "long"):
                 print(name + ": " + scene.__doc__, flush=True)
                 games = list(scene(*games) or games)
     finally:
@@ -1563,5 +1917,7 @@ if __name__ == "__main__":
         errors = [l.rstrip() for l in open(os.path.join(h, "log.txt"), errors="replace") if "ERROR" in l or "WARNING" in l]
         for l in dict.fromkeys(errors):
             print(f"  기록({os.path.basename(h)}): {l[:220]}")
+            if "SCRIPT ERROR" in l:
+                failed.append(f"{os.path.basename(h)}의 스크립트 오류")
     print("모두 맞음" if not failed else f"틀림 {len(failed)}: {failed}", "| 기록", top)
     sys.exit(1 if failed else 0)

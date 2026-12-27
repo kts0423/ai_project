@@ -34,11 +34,11 @@ func _on_person_died(player: Player) -> void:
 	for gun: String in player.arms.kit.fitted.keys():  # 총에 단 것도 함께 가방에 남는다
 		GameCommands.combat.keep_parts(player, gun)
 	if not player.inventory.is_empty():
-		drop(player.inventory, _resting_place(player.global_position))
+		drop(player.inventory, resting_place(player.global_position))
 
 
 ## 가방이 놓일 곳: 바로 아래의 땅, 물이면 물 위.
-func _resting_place(from: Vector3) -> Vector3:
+func resting_place(from: Vector3) -> Vector3:
 	var at := from
 	var q := PhysicsRayQueryParameters3D.create(from + Vector3.UP * 1.0, from + Vector3.DOWN * 60.0, 1 | 16)
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
@@ -54,6 +54,11 @@ func _resting_place(from: Vector3) -> Vector3:
 func drop(inv: Inventory, at: Vector3) -> DropBag:
 	var items: Array = (inv.to_dict()["slots"] as Array).filter(func(s: Variant) -> bool: return s != null)
 	inv.clear()
+	return leave(items, at)
+
+
+## 물건들을 가방 하나에 담아 놓는다.
+func leave(items: Array, at: Vector3) -> DropBag:
 	if _bags.size() >= MAX_BAGS:
 		_bags.pop_front().queue_free()
 	Net.world.sound("bag_drop", at)

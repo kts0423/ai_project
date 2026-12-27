@@ -389,7 +389,7 @@ func test_final_raid_has_bosses_and_survives_save() -> void:
 	assert_eq(director.boss_waves, [3, 6] as Array[int])
 	var types := {}
 	for w in 3:
-		director.wave_size = 30
+		director._plan_size = 30
 		director.spawn_wave()
 	for z in spawner.get_active():
 		types[z.type_id] = true

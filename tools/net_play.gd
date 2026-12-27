@@ -9,6 +9,7 @@ var _said: Array = []
 var _marks: Array = []
 var _refused := ""
 var _awake := true
+var _playing := false  # 봇이 실제 입력으로 하는 중
 var _ended := ""  # 시작 메뉴가 보여 주고 지우므로 따로 적어 둔다
 
 
@@ -37,6 +38,8 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if not Net.ended.is_empty():
 		_ended = Net.ended
+	if Players.me() != null and not _playing:  # 저절로 돌아온 뒤에도 시키는 대로만 움직인다
+		Players.me().use_device_input = false
 	var path := dir + "/ask.json"
 	if _busy or not FileAccess.file_exists(path):
 		return
@@ -112,7 +115,8 @@ func do_state() -> Dictionary:
 	var me := Players.me()
 	var out := {"role": Net.role, "seat": Net.my_seat, "ended": _ended, "scene": get_tree().current_scene.scene_file_path.get_file() if get_tree().current_scene != null else "",
 		"room": Net.room, "heard": _heard.duplicate(), "said": _said.duplicate(), "marks": _marks.duplicate(), "bodies": Players.all().size(),
-		"clock": [WorldTime.day, snappedf(WorldTime.hour, 0.001), WorldTime.weather], "people": [], "book": Net.book.pages.size(), "paused": get_tree().paused}
+		"clock": [WorldTime.day, snappedf(WorldTime.hour, 0.001), WorldTime.weather], "people": [], "book": Net.book.pages.size(), "in_world": Net.in_world, "returning": Net.back.active, "status": Net.back.text() if Net.back.active else "",
+		"kept": Net.seats.waiting(0.0).map(func(w: Dictionary) -> String: return w["name"]), "paused": get_tree().paused}
 	_heard.clear()
 	for p: NetPerson in Net.people.values():
 		out["people"].append({"seat": p.seat, "name": p.name, "look": p.look, "here": p.here, "lag": p.lag, "shown": _v(p.shown.at) if p.shown != null else null,
@@ -252,6 +256,13 @@ func do_router() -> Array:
 
 func do_kick(seat: int) -> bool:
 	Net.kick(seat)
+	return true
+
+
+## 방장: 맡아 둔 자리를 모두 내준다.
+func do_let_go() -> bool:
+	for w: Dictionary in Net.seats.waiting(0.0):
+		Net.let_seat_go(w["key"])
 	return true
 
 
@@ -574,12 +585,14 @@ func do_big_base(n: int, m: int, around: Array) -> int:
 
 ## 실제 입력으로 목표를 따라가는 봇(net_bot.gd). 창이 있어야 한다(화면은 그리지 않는다).
 func do_bot(until: String, sec: float) -> Dictionary:
+	_playing = true
 	Players.me().use_device_input = true
 	var bot: Node = load("res://tools/net_bot.gd").new()
 	bot.until = until
 	add_child(bot)
 	var out: Dictionary = await bot.play(sec)
 	bot.queue_free()
+	_playing = false
 	Players.me().use_device_input = false
 	return out
 
@@ -715,6 +728,7 @@ func do_defend(sec: float) -> Dictionary:
 	var t0 := Time.get_ticks_msec()
 	var began := false
 	var healed_at := -10000
+	await _hold("rifle")
 	while Time.get_ticks_msec() - t0 < sec * 1000.0 and not (began and not rd.active):
 		await get_tree().physics_frame
 		began = began or rd.active
@@ -866,6 +880,8 @@ func do_seat() -> Array:
 func do_steer(x: float, y: float, sec: float) -> Array:
 	Players.me().move_input = Vector2(x, y)
 	await _wait(sec)
+	if Players.me() == null:  # 그사이 끊겨 메뉴로 나갔다
+		return []
 	Players.me().move_input = Vector2.ZERO
 	return do_seat()
 
@@ -939,6 +955,195 @@ func do_flows() -> Dictionary:
 					d.erase(k)
 			out[kind][id] = JSON.stringify(d, "", true)
 	return out
+
+
+## sec초 동안 사람처럼 이것저것 한다(실제 요청으로): 걷고, 캐고, 짓고, 문을 여닫고, 줍고 버리고, 만들고, 가까운 적과 싸우고, 다치면 감고,
+## 쓰러지면 일어난다. home에서 멀어지면 돌아온다. 한 일의 수를 돌려준다.
+func do_wander(sec: float, luck: int, home: Array) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = luck
+	var out := {}
+	var base := Vector3(home[0], home[1], home[2])
+	var until := Time.get_ticks_msec() + int(sec * 1000.0)
+	while Time.get_ticks_msec() < until and Players.me() != null and Net.in_world:
+		var what: String = ["walk", "chop", "build", "build", "door", "drop", "pick", "craft", "loot", "chat", "break"][rng.randi() % 11]
+		var me := Players.me()
+		if me.stats.dead:
+			await _wait(1.0)
+			me.waking.respawn_after_death()
+			await _wait(1.5)
+			what = "wake"
+		elif me.seat.is_mounted():
+			await _wait(1.0)
+			what = "ride"
+		elif me.stats.health < 55.0 and me.inventory.count_item("bandage") > 0:
+			do_use("bandage")
+			await _wait(1.0)
+			what = "bandage"
+		elif _threat(22.0) != null:
+			await _shoot_for(4.0)
+			what = "fight"
+		elif me.global_position.distance_to(base) > 45.0:
+			await _stroll(base, 6.0)
+			what = "home"
+		else:
+			await _errand(what, rng)
+		out[what] = int(out.get(what, 0)) + 1
+		await _wait(rng.randf_range(0.1, 0.6))
+	if Players.me() != null:
+		Players.me().move_input = Vector2.ZERO
+	return out
+
+
+func _errand(what: String, rng: RandomNumberGenerator) -> void:
+	var me := Players.me()
+	var around := func(far: float) -> Vector3: return me.global_position + Vector3.FORWARD.rotated(Vector3.UP, rng.randf() * TAU) * far
+	match what:
+		"walk":
+			await _stroll(around.call(rng.randf_range(4.0, 14.0)), 4.0, rng.randf() < 0.5)
+		"chop":
+			var n := _near("resource_nodes", ["tree", "rock"][rng.randi() % 2])
+			if n == null:
+				return
+			await _hold(["stone_axe", "stone_pickaxe"][rng.randi() % 2])
+			if Players.me() != me or not is_instance_valid(n):  # 기다리는 사이 끊겨 월드가 바뀌었다
+				return
+			await _stroll(n.global_position, 7.0, false, 1.9)
+			for i in 3:
+				if is_instance_valid(n) and n.call("can_interact") and n.global_position.distance_to(me.global_position) < 3.0:
+					do_look_at(_exact(n.global_position + Vector3.UP * 1.1))
+					me.try_attack()
+					await _wait(1.1)
+		"build":
+			var type: String = ["foundation", "wall", "doorway", "door", "storage", "floor", "campfire"][rng.randi() % 7]
+			var spots: Array = _bs().pieces.values().filter(func(q: StructurePiece) -> bool: return q.type == "foundation" and q.global_position.distance_to(me.global_position) < 6.0)
+			for i in 4:
+				if Players.me() != me:
+					return
+				spots = spots.filter(func(q: Variant) -> bool: return is_instance_valid(q))  # 그사이 부서진 것
+				do_look_at(_exact(around.call(3.0) + Vector3.DOWN * 0.2 if spots.is_empty() or type == "foundation" else (spots[rng.randi() % spots.size()] as Node3D).global_position + Vector3(rng.randf_range(-1.4, 1.4), 0.4, rng.randf_range(-1.4, 1.4))))
+				GameCommands.build.request_place(me, type, me.build.aim_hit(), rng.randi() % 4)
+				await _wait(0.15)
+		"door", "break":
+			var mine: Array = _bs().pieces.values().filter(func(q: StructurePiece) -> bool: return q.global_position.distance_to(me.global_position) < 4.5 and (what == "break" or q.is_door()))
+			if not mine.is_empty():
+				var q: StructurePiece = mine[rng.randi() % mine.size()]
+				do_look_at(_exact(q.global_position + Vector3.UP * 0.8))
+				if what == "door":
+					GameCommands.build.request_toggle_door(me, q)
+				elif rng.randf() < 0.4:
+					await _hold("hammer")
+					if Players.me() == me and is_instance_valid(q):
+						GameCommands.build.request_demolish(me, q)
+				else:
+					GameCommands.build.request_upgrade(me, q, "wood")
+		"drop":
+			var i := rng.randi() % me.inventory.slot_count
+			var s: Variant = me.inventory.get_slot(i)
+			if s != null and s["id"] in ["wood", "stone", "cloth", "scrap_metal"]:
+				GameCommands.items.request_drop(me, i, mini(3, int(s["count"])))
+		"pick":
+			for it: Pickup in get_tree().get_first_node_in_group("dynamic_pickups_root").get_children():
+				if it.quantity > 0 and it.global_position.distance_to(me.global_position) < 12.0:
+					await _stroll(it.global_position, 4.0, false, 1.0)
+					if is_instance_valid(it) and it.quantity > 0:
+						do_look_at(_exact(it.global_position))
+						GameCommands.gather.request_pickup(me, it)
+					return
+		"craft":
+			GameCommands.craft.request_craft(me, ["stone_arrow", "bandage", "stone_axe"][rng.randi() % 3], 1)
+		"loot":
+			var box := _near("loot_containers", "")
+			if box != null and box.global_position.distance_to(me.global_position) < 25.0:
+				await _stroll(box.global_position, 7.0, false, 1.2)
+				if is_instance_valid(box) and box.global_position.distance_to(me.global_position) < 2.5:
+					do_look_at(_exact(box.global_position))
+					GameCommands.gather.request_loot(me, box)
+		"chat":
+			do_say("말 %d" % (rng.randi() % 100))
+
+
+func _hold(item: String) -> void:
+	if Players.me().equipped_id != item and Players.me().inventory.count_item(item) > 0:
+		GameCommands.items.request_equip(Players.me(), item)
+		await _wait(0.5)
+
+
+## to 쪽으로 걷는다. 막혀 나아가지 못하면 뛰어넘어 본다.
+func _stroll(to: Vector3, sec: float, run := true, close := 1.5) -> void:
+	var me := Players.me()
+	var t0 := Time.get_ticks_msec()
+	var was := me.global_position
+	var stuck := 0
+	while Time.get_ticks_msec() - t0 < sec * 1000.0 and Players.me() == me and not me.stats.dead:
+		var way := to - me.global_position
+		if Vector2(way.x, way.z).length() < close:
+			break
+		me.rotation.y = atan2(-way.x, -way.z)
+		me.move_input = Vector2(0, -1)
+		me.sprint_input = run
+		await _wait(0.25)
+		if not is_instance_valid(me):
+			return
+		stuck = stuck + 1 if me.global_position.distance_to(was) < 0.15 else 0
+		was = me.global_position
+		me.jump_requested = stuck in [2, 5]
+		if stuck > 8:
+			break
+	if is_instance_valid(me):
+		me.move_input = Vector2.ZERO
+		me.sprint_input = false
+
+
+func _threat(reach: float) -> Creature:
+	var best: Creature = null
+	for n in get_tree().get_nodes_in_group("zombies"):
+		var z := n as Creature
+		if z.is_active() and not z.is_dead() and z.global_position.distance_to(Players.me().global_position) < reach:
+			reach = z.global_position.distance_to(Players.me().global_position)
+			best = z
+	return best
+
+
+func _shoot_for(sec: float) -> void:
+	await _hold("rifle")
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < sec * 1000.0 and Players.me() != null and not Players.me().stats.dead:
+		var z := _threat(30.0)
+		if z == null:
+			return
+		var me := Players.me()
+		_aim_at(z, true)
+		me.move_input = Vector2(0, 1) if z.global_position.distance_to(me.global_position) < 5.0 else Vector2.ZERO
+		if me.attack_cooldown_left <= 0.0 and not me.arms.is_reloading():
+			me.try_attack()
+		await get_tree().physics_frame
+
+
+## 방장: 습격과 떠도는 적까지 실제 게임처럼 모두 흐르게 한다.
+func do_live() -> bool:
+	do_awake(true)
+	for n in ["ZombieSpawner", "Animals", "RaidDirector"]:
+		get_tree().current_scene.get_node(n).process_mode = Node.PROCESS_MODE_INHERIT
+		get_tree().current_scene.get_node(n).set("enabled", true)
+	return true
+
+
+## 초당 그리는 횟수의 한도(화면이 없으면 끝없이 돌아, 게임 넷이 컴퓨터를 다 쓴다).
+func do_fps(most: int) -> bool:
+	Engine.max_fps = most
+	return true
+
+
+func do_rule(what: String, v: Variant) -> bool:
+	Net.set_rule(what, int(v) if v is float else v)
+	return true
+
+
+## 이 게임이 쓰는 메모리(MB)·객체 수·한 프레임의 시간(ms)·노드 수.
+func do_load() -> Dictionary:
+	return {"mb": roundi(Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0), "objects": int(Performance.get_monitor(Performance.OBJECT_COUNT)), "nodes": int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
+		"frame": snappedf(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, 0.1), "physics": snappedf(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, 0.1), "raids": (get_tree().get_first_node_in_group("raid_director") as RaidDirector).raid_day if Players.me() != null else 0}
 
 
 func do_wait(sec: float) -> bool:

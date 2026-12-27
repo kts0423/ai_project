@@ -52,6 +52,7 @@ func _ready() -> void:
 	new_game.started.connect(start_new_game)
 	together = TogetherPanel.new()
 	together.host_requested.connect(_host)
+	together.dialogs = self
 	for p: Control in _panels():
 		p.connect("closed", show_menu)
 		center.add_child(p)
@@ -195,6 +196,10 @@ func _host(slot: String, room: Dictionary) -> void:
 func _tell_ended() -> void:
 	var why := Net.ended
 	Net.ended = ""
+	if Net.back.active:  # 저절로 끊겼으면 다시 이어 보는 것을 보여 준다
+		_open(together)
+		together.open_return()
+		return
 	var again := [["다시 들어가기", func() -> void:
 		_open(together)
 		together.open_again(Net.last_visit), "PrimaryButton"]] if why != "kicked" else []

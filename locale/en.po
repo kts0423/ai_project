@@ -644,23 +644,23 @@ msgstr "No arrows: craft some in the crafting window"
 msgid "쓸 화살: %s"
 msgstr "Arrow in use: %s"
 
-#: game/core/commands/combat_commands.gd:409
+#: game/core/commands/combat_commands.gd:416
 msgid "쓸 볼트: %s"
 msgstr "Bolt selected: %s"
 
-#: game/core/commands/combat_commands.gd:450
+#: game/core/commands/combat_commands.gd:457
 msgid "%s에 달았습니다: %s"
 msgstr "Fitted to %s: %s"
 
-#: game/core/commands/combat_commands.gd:463
+#: game/core/commands/combat_commands.gd:470
 msgid "뗐습니다: %s"
 msgstr "Removed: %s"
 
-#: game/core/commands/combat_commands.gd:474
+#: game/core/commands/combat_commands.gd:481
 msgid "이것을 달 수 있는 총이 가방에 없습니다: %s"
 msgstr "No weapon in your bag takes this: %s"
 
-#: game/core/commands/combat_commands.gd:485
+#: game/core/commands/combat_commands.gd:492
 msgid "부착물을 떼어 두었습니다: %s"
 msgstr "Attachments kept: %s"
 
@@ -2192,39 +2192,175 @@ msgstr "Other"
 msgid "%s 외 %d"
 msgstr "%s +%d more"
 
-#: game/net/net_body.gd:187
+#: game/net/net_body.gd:188
 msgid "지금은 할 수 없습니다. 잠시 뒤 다시 해 보세요"
 msgstr "You can't do that right now. Try again in a moment"
 
-#: game/net/net_body.gd:230
+#: game/net/net_body.gd:231
 msgid "방장이 손님의 철거를 막아 두었습니다"
 msgstr "The host doesn't let guests demolish"
 
-#: game/net/net_session.gd:142
+#: game/net/net_help.gd:14
+msgid "게임 판이 다릅니다. 방장 v%s, 나 v%s. %s"
+msgstr "Different game versions. Host v%s, you v%s. %s"
+
+#: game/net/net_help.gd:15
+msgid "내 게임을 새 판으로 바꾸세요"
+msgstr "Update your game"
+
+#: game/net/net_help.gd:15
+msgid "방장이 게임을 새 판으로 바꿔야 합니다"
+msgstr "The host needs to update their game"
+
+#: game/net/net_help.gd:54
+msgid "이 컴퓨터의 주소입니다. 다른 사람의 방이면 방장 화면의 '함께 하기' 창에 나오는 주소를 적으세요"
+msgstr "That is this computer's own address. To join someone else, enter the address shown in the host's 'Play together' window"
+
+#: game/net/net_help.gd:56
+msgid "같은 공유기의 주소로 보입니다. 방장 컴퓨터의 방화벽이 이 게임을 막고 있을 수 있습니다 (연결 도움말 1번)"
+msgstr "This looks like an address on your own router. The firewall on the host's computer may be blocking the game (Connection help, part 1)"
+
+#: game/net/net_help.gd:58
+msgid "다른 집의 안쪽 주소로 보입니다. 같은 공유기가 아니면 방장의 인터넷 주소가 필요합니다 (연결 도움말 2번)"
+msgstr "This looks like a local address from another home. If you are not on the same router you need the host's internet address (Connection help, part 2)"
+
+#: game/net/net_help.gd:60
+msgid "VPN 주소로 보입니다. 두 컴퓨터 모두 그 프로그램에서 같은 네트워크에 들어와 켜져 있는지 확인하세요"
+msgstr "This looks like a VPN address. Check that both computers are connected to the same network in that program"
+
+#: game/net/net_help.gd:62
+msgid "인터넷에서 바로 찾아갈 수 없는 주소입니다. 방장과 같은 VPN에 들어가 있어야 합니다 (연결 도움말 3번)"
+msgstr "This address cannot be reached directly from the internet. You must be on the same VPN as the host (Connection help, part 3)"
+
+#: game/net/net_help.gd:64
+msgid "방장의 공유기가 UDP %d번을 방장 컴퓨터로 보내는지 확인하세요 (연결 도움말 2번). 같은 집이면 안쪽 주소로 들어가세요"
+msgstr "Check that the host's router forwards UDP port %d to the host's computer (Connection help, part 2). If you are in the same home, use the local address"
+
+#: game/net/net_help.gd:66
+msgid "이름으로 된 주소를 찾지 못했을 수 있습니다. 숫자로 된 주소로 해 보세요"
+msgstr "The name may not have been found. Try the numeric address"
+
+#: game/net/net_help.gd:73
+msgid "1. 같은 공유기에 있을 때"
+msgstr "1. On the same router"
+
+#: game/net/net_help.gd:74
+msgid "한 사람이 방을 열면 다른 사람의 '함께 하기' 창에 방이 저절로 나옵니다. 누르면 들어갑니다."
+msgstr "When one person opens a room, it appears by itself in everyone else's 'Play together' window. Click it to join."
+
+#: game/net/net_help.gd:75
+msgid "방이 나오지 않으면 방장 화면에 적힌 '같은 공유기' 주소를 적고 들어가세요."
+msgstr "If the room does not appear, enter the 'Same router' address shown on the host's screen."
+
+#: game/net/net_help.gd:76
+msgid "방을 처음 열 때 Windows가 방화벽에 대해 물으면 '허용'을 누르세요. 거절했다면 Windows 보안의 '방화벽 및 네트워크 보호'에서 '방화벽에서 앱 허용'을 열어 이 게임을 켜세요."
+msgstr "If Windows asks about the firewall the first time you open a room, choose Allow. If you declined, open Windows Security, 'Firewall & network protection', 'Allow an app through firewall', and turn this game on."
+
+#: game/net/net_help.gd:77
+msgid "손님용 와이파이나 공용 와이파이는 컴퓨터끼리 잇는 것을 막아 둔 곳이 많습니다."
+msgstr "Guest and public Wi-Fi networks often block connections between computers."
+
+#: game/net/net_help.gd:79
+msgid "2. 멀리 있을 때: 인터넷"
+msgstr "2. Far apart: over the internet"
+
+#: game/net/net_help.gd:80
+msgid "방장이 '인터넷에서도 들어올 수 있게 공유기 열기'를 켜고 방을 엽니다. 공유기가 받아 주면 '인터넷' 주소가 나옵니다. 그 주소를 알려 주세요."
+msgstr "The host turns on 'Open the router so people can join over the internet' and opens the room. If the router accepts, an 'Internet' address appears. Share that address."
+
+#: game/net/net_help.gd:81
+msgid "공유기가 받지 않으면 방장이 공유기 설정 화면의 '포트 포워딩'에서 UDP %d번을 방장 컴퓨터의 '같은 공유기' 주소로 보내게 합니다."
+msgstr "If the router does not accept, the host opens 'port forwarding' in the router's settings and sends UDP port %d to the 'Same router' address of the host's computer."
+
+#: game/net/net_help.gd:82
+msgid "통신사의 공유기가 하나 더 있다고 나오면 이 방법으로는 들어올 수 없습니다. 3번으로 하세요."
+msgstr "If the game says there is another router at the internet provider, this method cannot work. Use part 3."
+
+#: game/net/net_help.gd:83
+msgid "인터넷 주소를 아는 사람은 누구나 들어올 수 있으니 비밀번호를 정하고, 함께 할 사람에게만 알려 주세요."
+msgstr "Anyone who knows the internet address can join, so set a password and share both only with the people you play with."
+
+#: game/net/net_help.gd:85
+msgid "3. 그래도 안 될 때: VPN"
+msgstr "3. If nothing else works: a VPN"
+
+#: game/net/net_help.gd:86
+msgid "떨어진 컴퓨터를 한 네트워크로 묶어 주는 프로그램(Tailscale, ZeroTier 등)을 모두가 깔고 같은 네트워크에 들어갑니다. 이 게임과는 상관없는 다른 회사의 프로그램입니다."
+msgstr "Everyone installs a program that joins distant computers into one network (Tailscale, ZeroTier and similar) and connects to the same network. These programs are made by other companies and are not part of this game."
+
+#: game/net/net_help.gd:87
+msgid "방장이 방을 열고 'VPN'이라고 적힌 주소를 알려 주면, 그 주소로 들어갑니다."
+msgstr "The host opens a room and shares the address marked 'VPN'. Join with that address."
+
+#: game/net/net_help.gd:89
+msgid "4. 알아 둘 것"
+msgstr "4. Good to know"
+
+#: game/net/net_help.gd:90
+msgid "모두 같은 판이어야 합니다. 내 게임은 v%s입니다."
+msgstr "Everyone needs the same version. Yours is v%s."
+
+#: game/net/net_help.gd:91
+msgid "연결이 끊기면 저절로 다시 이어 봅니다. 방장은 %d분 동안 자리를 맡아 두고, 몸과 가방은 방장의 저장에 남습니다."
+msgstr "If the connection drops, the game reconnects by itself. The host keeps the seat for %d minutes, and the guest's character and bag stay in the host's save."
+
+#: game/net/net_help.gd:92
+msgid "방장이 게임을 끄면 방도 닫힙니다. 다음에 방장이 같은 섬을 다시 열면 이어서 할 수 있습니다."
+msgstr "When the host quits, the room closes. You can continue the next time the host opens the same island."
+
+#: game/net/net_return.gd:54
+msgid "방장과 연결이 끊겨 다시 잇는 중… (%d번째)"
+msgstr "Lost the host. Reconnecting… (attempt %d)"
+
+#: game/net/net_return.gd:55
+msgid "방장과 연결이 끊겼습니다. %d초 뒤에 다시 이어 봅니다"
+msgstr "Lost the host. Trying again in %d s"
+
+#: game/net/net_session.gd:146
 msgid "생존자"
 msgstr "Survivor"
 
-#: game/net/net_session.gd:155
+#: game/net/net_session.gd:159
 msgid "지금은 방을 열 수 없습니다"
 msgstr "You cannot open a room right now"
 
-#: game/net/net_session.gd:168
+#: game/net/net_session.gd:172
 msgid "방을 열지 못했습니다 (UDP 포트 %d번이 이미 쓰이고 있음)"
 msgstr "Could not open the room (UDP port %d is already in use)"
 
-#: game/net/net_session.gd:178
+#: game/net/net_session.gd:182
 msgid "%s의 섬"
 msgstr "%s's island"
 
-#: game/net/net_session.gd:429
+#: game/net/net_session.gd:417
+msgid "떠났던 자리에 설 수 없어 방장 곁에서 이어 합니다"
+msgstr "You cannot stand where you left, so you continue next to the host"
+
+#: game/net/net_session.gd:428
+msgid "%s님이(가) 돌아왔습니다"
+msgstr "%s is back"
+
+#: game/net/net_session.gd:428
 msgid "%s님이(가) 들어왔습니다"
 msgstr "%s joined"
 
-#: game/net/net_session.gd:490
+#: game/net/net_session.gd:501
 msgid "%s님이(가) 나갔습니다"
 msgstr "%s left"
 
-#: game/net/net_session.gd:645
+#: game/net/net_session.gd:501
+msgid "%s님의 연결이 끊겼습니다. 돌아올 수 있게 자리를 비워 둡니다"
+msgstr "%s lost the connection. Their seat is kept so they can return"
+
+#: game/net/net_session.gd:540
+msgid "이제 서로의 공격에 다칩니다"
+msgstr "Players can now hurt each other"
+
+#: game/net/net_session.gd:540
+msgid "이제 서로의 공격에 다치지 않습니다"
+msgstr "Players can no longer hurt each other"
+
+#: game/net/net_session.gd:705
 msgid "방 '%s'을(를) 열었습니다. Esc 메뉴의 '함께 하기'에서 주소를 볼 수 있습니다"
 msgstr "Room '%s' is open. See its address under 'Play together' in the Esc menu"
 
@@ -2283,6 +2419,58 @@ msgstr "The same player joined from elsewhere, so this connection was closed"
 #: game/net/room_door.gd:124
 msgid "방장과 연결이 끊겼습니다"
 msgstr "Lost the connection to the host"
+
+#: game/net/room_rules.gd:11
+msgid "혼자일 때와 같게"
+msgstr "Same as solo"
+
+#: game/net/room_rules.gd:11
+msgid "사람 수에 맞게"
+msgstr "Match the group"
+
+#: game/net/room_rules.gd:11
+msgid "더 많이"
+msgstr "Even more"
+
+#: game/net/room_rules.gd:37
+msgid "연구와 설계도: %s"
+msgstr "Research and blueprints: %s"
+
+#: game/net/room_rules.gd:37
+msgid "각자"
+msgstr "separate"
+
+#: game/net/room_rules.gd:37
+msgid "함께"
+msgstr "shared"
+
+#: game/net/room_rules.gd:38
+msgid "적의 수: %s"
+msgstr "Enemies: %s"
+
+#: game/net/room_rules.gd:39
+msgid "서로의 공격: %s"
+msgstr "Friendly fire: %s"
+
+#: game/net/room_rules.gd:39
+msgid "다침"
+msgstr "on"
+
+#: game/net/room_rules.gd:39
+msgid "다치지 않음"
+msgstr "off"
+
+#: game/net/room_rules.gd:40
+msgid "손님의 철거: %s"
+msgstr "Guests can demolish: %s"
+
+#: game/net/room_rules.gd:40
+msgid "됨"
+msgstr "yes"
+
+#: game/net/room_rules.gd:40
+msgid "막힘"
+msgstr "no"
 
 #: game/npc/survivor.gd:132
 msgid "[E] 거래: %s"
@@ -2392,7 +2580,7 @@ msgstr "%s: almost ruined. Fix it with a repair kit"
 msgid "%s: 부서졌습니다"
 msgstr "%s: broke apart"
 
-#: game/player/player_seat.gd:217
+#: game/player/player_seat.gd:218
 msgid "달리는 중입니다. 뛰어내리려면 한 번 더 누르세요"
 msgstr "Still moving. Press again to jump out"
 
@@ -2427,6 +2615,14 @@ msgstr "You were caught in an explosion"
 #: game/player/player_waking.gd:14
 msgid "무너지거나 쓰러지는 것에 깔렸습니다"
 msgstr "You were crushed"
+
+#: game/player/player_waking.gd:14
+msgid "동료에게 맞았습니다"
+msgstr "Struck by a teammate"
+
+#: game/player/player_waking.gd:14
+msgid "화살에 맞았습니다"
+msgstr "Hit by an arrow"
 
 #: game/player/player_waking.gd:14
 msgid "세게 떨어지거나 부딪혔습니다"
@@ -2488,7 +2684,7 @@ msgstr "Seawater is too salty to drink"
 msgid "[E] 강물 마시기"
 msgstr "[E] Drink river water"
 
-#: game/progress/death_bags.gd:82
+#: game/progress/death_bags.gd:87
 msgid "떨어뜨린 가방"
 msgstr "Dropped bag"
 
@@ -2496,119 +2692,119 @@ msgstr "Dropped bag"
 msgid "[E] 떨어뜨린 가방 챙기기 (%d칸)"
 msgstr "[E] Take dropped bag (%d stacks)"
 
-#: game/progress/endgame.gd:183
+#: game/progress/endgame.gd:190
 msgid "최종 목표: "
 msgstr "Final goal: "
 
-#: game/progress/endgame.gd:186
+#: game/progress/endgame.gd:193
 msgid "무전기 부품 모으기 (%d/%d)"
 msgstr "Collect radio parts (%d/%d)"
 
-#: game/progress/endgame.gd:186
+#: game/progress/endgame.gd:193
 msgid "발전소의 배전함, 군사시설 서류함, 연구시설 금고에 많음(지도에 표시). 안전 거점의 자원 자판기나 정비공 생존자에게서도 구함"
 msgstr "Most are in power plant fuse boxes, military file cabinets and the research lab safe (marked on the map). Also sold by the Outpost's resource vending machine or traded by mechanic survivors"
 
-#: game/progress/endgame.gd:188
+#: game/progress/endgame.gd:195
 msgid "'무전 통신' 연구하기"
 msgstr "Research 'Radio communication'"
 
-#: game/progress/endgame.gd:188
+#: game/progress/endgame.gd:195
 msgid "정밀 작업대(3단계)에서 연구. 회로 기판은 큰 시설에서 찾음"
 msgstr "Research at a precision workbench (level 3). Circuit boards are found in large facilities"
 
-#: game/progress/endgame.gd:191
+#: game/progress/endgame.gd:198
 msgid "무전기 짓기"
 msgstr "Build a radio"
 
-#: game/progress/endgame.gd:191
+#: game/progress/endgame.gd:198
 msgid "보관함에 둔 무전기 부품을 꺼내 들고 지어야 함 (%d/%d)"
 msgstr "Take the radio parts out of storage first; you must be carrying them to build (%d/%d)"
 
-#: game/progress/endgame.gd:192
+#: game/progress/endgame.gd:199
 msgid "{toggle_build} 건축 → {build_category} 기계 목록 → 무전기"
 msgstr "{toggle_build} build → {build_category} machine list → radio"
 
-#: game/progress/endgame.gd:194
+#: game/progress/endgame.gd:201
 msgid "무전기에 전기 연결하기"
 msgstr "Connect power to the radio"
 
-#: game/progress/endgame.gd:194
+#: game/progress/endgame.gd:201
 msgid "발전기·태양광 패널과 전선주로 무전기에 %dW 이상"
 msgstr "Supply at least %dW with generators or solar panels and power poles"
 
-#: game/progress/endgame.gd:196
+#: game/progress/endgame.gd:203
 msgid "무전기로 구조 요청하기"
 msgstr "Call for rescue on the radio"
 
-#: game/progress/endgame.gd:196
+#: game/progress/endgame.gd:203
 msgid "무전기를 바라보고 {interact} → 구조 요청 보내기. 큰 무리가 몰려오니 벽·포탑·탄약부터 갖출 것"
 msgstr "Look at the radio, press {interact} → Send rescue call. A large horde will come, so prepare walls, turrets and ammo first"
 
-#: game/progress/endgame.gd:198
+#: game/progress/endgame.gd:205
 msgid "구조대 도착까지 버티기 %s"
 msgstr "Hold out until rescue arrives %s"
 
-#: game/progress/endgame.gd:200
+#: game/progress/endgame.gd:207
 msgid "무전기가 부서졌습니다. 다시 지어 전기를 이으세요"
 msgstr "The radio was destroyed. Rebuild it and connect power"
 
-#: game/progress/endgame.gd:202
+#: game/progress/endgame.gd:209
 msgid "무전기에 전기가 끊겨 신호가 멈췄습니다"
 msgstr "The radio lost power and the signal stopped"
 
-#: game/progress/endgame.gd:204
+#: game/progress/endgame.gd:211
 msgid "무전기 전기가 끊기지 않게 지키세요"
 msgstr "Keep the radio powered"
 
-#: game/progress/endgame.gd:218
+#: game/progress/endgame.gd:225
 msgid "구조 완료 (%d일째)"
 msgstr "Rescued (day %d)"
 
-#: game/progress/endgame.gd:220
+#: game/progress/endgame.gd:227
 msgid "구조 신호 송신 중 · 구조대 도착까지 %s"
 msgstr "Sending rescue signal · rescue arrives in %s"
 
-#: game/progress/endgame.gd:222
+#: game/progress/endgame.gd:229
 msgid "전기가 모자라 신호가 멈췄습니다"
 msgstr "Not enough power, the signal stopped"
 
-#: game/progress/endgame.gd:224
+#: game/progress/endgame.gd:231
 msgid "구조를 요청하면 신호를 듣고 좀비 무리가 몰려옵니다. %s 동안 버티세요"
 msgstr "Calling for rescue draws a horde to the signal. Hold out for %s"
 
-#: game/progress/endgame.gd:226
+#: game/progress/endgame.gd:233
 msgid "구조 요청에는 전기 %dW 이상이 필요합니다"
 msgstr "A rescue call needs at least %dW of power"
 
-#: game/progress/endgame.gd:234
+#: game/progress/endgame.gd:241
 msgid "구조 요청 보내기"
 msgstr "Send rescue call"
 
-#: game/progress/endgame.gd:240
+#: game/progress/endgame.gd:247
 msgid "이미 구조되었습니다"
 msgstr "Already rescued"
 
-#: game/progress/endgame.gd:242
+#: game/progress/endgame.gd:249
 msgid "이미 구조를 요청했습니다"
 msgstr "Rescue already called"
 
-#: game/progress/endgame.gd:245
+#: game/progress/endgame.gd:252
 msgid "무전기에 전기가 모자랍니다"
 msgstr "The radio doesn't have enough power"
 
-#: game/progress/endgame.gd:250
+#: game/progress/endgame.gd:257
 msgid "구조 요청을 보냈습니다. 구조대가 %s 뒤에 도착합니다. 신호를 들은 좀비가 몰려옵니다!"
 msgstr "Rescue call sent. Rescue arrives in %s. Zombies heard the signal and are coming!"
 
-#: game/progress/endgame.gd:289
+#: game/progress/endgame.gd:296
 msgid "구조대가 신호를 찾았습니다! 조금만 더 버티세요"
 msgstr "The rescue team found your signal! Hold on a little longer"
 
-#: game/progress/endgame.gd:314
+#: game/progress/endgame.gd:321
 msgid "구조 신호를 잃었습니다. 무리가 흩어졌으니 기지를 손보고 다시 요청하세요(다음에는 %s만 버티면 됨)"
 msgstr "The rescue signal was lost. The horde has scattered, so repair your base and call again (next time you only need to hold for %s)"
 
-#: game/progress/endgame.gd:318
+#: game/progress/endgame.gd:325
 msgid "부서진 무전기에서 부품을 건졌습니다"
 msgstr "You salvaged parts from the broken radio"
 
@@ -3424,6 +3620,10 @@ msgstr "Fit %s"
 msgid "이 자리에 달 부착물이 가방에 없음"
 msgstr "Nothing in your bag fits here"
 
+#: game/ui/help_box.gd:13
+msgid "연결 도움말"
+msgstr "Connection help"
+
 #: game/ui/hud.gd:240
 msgid "장착: 맨손"
 msgstr "Equipped: Bare hands"
@@ -3940,47 +4140,47 @@ msgstr "Shaping the island…"
 msgid "둘레를 살피는 중…"
 msgstr "Looking around…"
 
-#: game/ui/main_menu.gd:76
+#: game/ui/main_menu.gd:77
 msgid "좀비에게 넘어간 섬에서 탐험하고, 짓고, 살아남기"
 msgstr "Explore, build and survive on an island lost to zombies"
 
-#: game/ui/main_menu.gd:87
+#: game/ui/main_menu.gd:88
 msgid "이어하기"
 msgstr "Continue"
 
-#: game/ui/main_menu.gd:96
+#: game/ui/main_menu.gd:97
 msgid "새 게임"
 msgstr "New game"
 
-#: game/ui/main_menu.gd:97
+#: game/ui/main_menu.gd:98
 msgid "불러오기"
 msgstr "Load"
 
-#: game/ui/main_menu.gd:98
+#: game/ui/main_menu.gd:99
 msgid "함께 하기"
 msgstr "Play together"
 
-#: game/ui/main_menu.gd:99
+#: game/ui/main_menu.gd:100
 msgid "설정"
 msgstr "Settings"
 
-#: game/ui/main_menu.gd:101
+#: game/ui/main_menu.gd:102
 msgid "종료"
 msgstr "Quit"
 
-#: game/ui/main_menu.gd:104
+#: game/ui/main_menu.gd:105
 msgid "내장 그래픽이라 그래픽 품질을 '보통'으로 시작합니다. 설정에서 바꿀 수 있습니다."
 msgstr "Integrated graphics detected: starting with Medium graphics quality. You can change it in Settings."
 
-#: game/ui/main_menu.gd:105
+#: game/ui/main_menu.gd:106
 msgid "내장 그래픽이라 그래픽 품질을 '낮음'으로 시작합니다. 설정에서 바꿀 수 있습니다."
 msgstr "Integrated graphics detected: starting with Low graphics quality. You can change it in Settings."
 
-#: game/ui/main_menu.gd:198
+#: game/ui/main_menu.gd:203
 msgid "다시 들어가기"
 msgstr "Rejoin"
 
-#: game/ui/main_menu.gd:201
+#: game/ui/main_menu.gd:206
 msgid "방에서 나왔습니다"
 msgstr "You are out of the room"
 
@@ -4128,109 +4328,153 @@ msgstr "Leave"
 msgid "마우스를 움직여 고르세요"
 msgstr "Move the mouse to choose"
 
-#: game/ui/room_form.gd:19
+#: game/ui/room_form.gd:20
 msgid "방 이름"
 msgstr "Room name"
 
-#: game/ui/room_form.gd:20
+#: game/ui/room_form.gd:21
 msgid "비밀번호"
 msgstr "Password"
 
-#: game/ui/room_form.gd:21
+#: game/ui/room_form.gd:22
 msgid "사람 수"
 msgstr "Players"
 
-#: game/ui/room_form.gd:22
+#: game/ui/room_form.gd:23
 msgid "인터넷에서도 들어올 수 있게 공유기 열기"
 msgstr "Open the router so people can join over the internet"
 
-#: game/ui/room_form.gd:47
+#: game/ui/room_form.gd:49
 msgid "비워 두면 누구나"
 msgstr "Empty: anyone can join"
 
-#: game/ui/room_form.gd:49
+#: game/ui/room_form.gd:52
 msgid "%d명까지"
 msgstr "Up to %d"
 
-#: game/ui/room_panel.gd:32
+#: game/ui/room_panel.gd:35
 msgid "지금 하는 섬을 방으로 열면 다른 사람이 들어올 수 있습니다. 손님의 몸과 가방도 이 섬의 저장에 함께 남습니다."
 msgstr "Open this island as a room so others can join. Guests' bodies and bags are kept in this island's save."
 
-#: game/ui/room_panel.gd:34
+#: game/ui/room_panel.gd:37
 msgid "방 열기"
 msgstr "Open room"
 
-#: game/ui/room_panel.gd:47
-msgid "손님도 지은 것을 철거할 수 있게"
-msgstr "Let guests demolish structures"
+#: game/ui/room_panel.gd:56
+msgid "왔던 사람 (가방을 맡아 두고 있음)"
+msgstr "Past guests (their bags are kept)"
 
-#: game/ui/room_panel.gd:58
+#: game/ui/room_panel.gd:72
 msgid "방 닫기"
 msgstr "Close room"
 
-#: game/ui/room_panel.gd:108
+#: game/ui/room_panel.gd:125
 msgid "같은 공유기"
 msgstr "Same router"
 
-#: game/ui/room_panel.gd:110
+#: game/ui/room_panel.gd:129
 msgid "인터넷"
 msgstr "Internet"
 
 #: game/ui/room_panel.gd:132
+msgid "비밀번호가 없어 주소를 아는 사람은 누구나 들어올 수 있습니다"
+msgstr "There is no password, so anyone who knows the address can join"
+
+#: game/ui/room_panel.gd:147
+msgid "짐 꺼내기"
+msgstr "Take belongings"
+
+#: game/ui/room_panel.gd:148
+msgid "이 사람의 짐을 꺼낼까요?"
+msgstr "Take this person's belongings?"
+
+#: game/ui/room_panel.gd:148
+msgid "%s: 가방과 입은 것을 모두 꺼내 내 앞의 가방에 담습니다. 이 사람이 다시 오면 처음 온 사람처럼 빈손으로 시작합니다"
+msgstr "%s: everything they carried and wore is put in a bag in front of you. If they come back they start empty-handed, like a new guest"
+
+#: game/ui/room_panel.gd:153
+msgid "맡겨 둔 물건이 없었습니다"
+msgstr "There was nothing left behind"
+
+#: game/ui/room_panel.gd:160
+msgid "돌아오기를 기다리는 중"
+msgstr "waiting for them to return"
+
+#: game/ui/room_panel.gd:160
+msgid "자리 비우기"
+msgstr "Free the seat"
+
+#: game/ui/room_panel.gd:196
 msgid "같은 공유기를 쓰는 사람은 시작 메뉴의 '함께 하기'에서 이 방이 저절로 보입니다"
 msgstr "People on the same router see this room under 'Play together' in the main menu"
 
-#: game/ui/room_panel.gd:134
+#: game/ui/room_panel.gd:198
 msgid "공유기에 물어보는 중…"
 msgstr "Asking the router…"
 
-#: game/ui/room_panel.gd:136
+#: game/ui/room_panel.gd:200
 msgid "공유기를 열었습니다. 인터넷 주소를 알려 주면 멀리서도 들어올 수 있습니다. 방을 닫으면 도로 닫힙니다"
 msgstr "The router is open. Share the internet address so people far away can join. It closes again with the room"
 
-#: game/ui/room_panel.gd:138
+#: game/ui/room_panel.gd:202
 msgid "공유기가 거절했습니다. 멀리서 들어오려면 공유기 설정에서 UDP %d번을 이 컴퓨터로 보내야 합니다"
 msgstr "The router refused. For people far away, forward UDP port %d to this computer in the router settings"
 
-#: game/ui/room_panel.gd:140
+#: game/ui/room_panel.gd:204
 msgid "공유기 밖에 통신사의 공유기가 하나 더 있어 인터넷에서는 들어올 수 없습니다. 같은 공유기에서는 됩니다"
 msgstr "Your provider has another router in front of yours, so nobody can join over the internet. The same router still works"
 
-#: game/ui/room_panel.gd:141
+#: game/ui/room_panel.gd:205
 msgid "공유기가 자동 열기를 받지 않습니다. 멀리서 들어오려면 공유기 설정에서 UDP %d번을 이 컴퓨터로 보내야 합니다"
 msgstr "The router does not support automatic opening. For people far away, forward UDP port %d to this computer in the router settings"
 
-#: game/ui/room_panel.gd:156
+#: game/ui/room_panel.gd:220
 msgid "복사"
 msgstr "Copy"
 
-#: game/ui/room_panel.gd:168
+#: game/ui/room_panel.gd:232
 msgid " (방장)"
 msgstr " (host)"
 
-#: game/ui/room_panel.gd:168
+#: game/ui/room_panel.gd:232
 msgid " (나)"
 msgstr " (you)"
 
-#: game/ui/room_panel.gd:172
+#: game/ui/room_panel.gd:236
 msgid "섬을 만드는 중"
 msgstr "Building the island"
 
-#: game/ui/room_panel.gd:176
+#: game/ui/room_panel.gd:240
 msgid "내보내기"
 msgstr "Remove"
 
-#: game/ui/room_panel.gd:177
+#: game/ui/room_panel.gd:241
 msgid "이 사람을 내보낼까요?"
 msgstr "Remove this player?"
 
-#: game/ui/room_panel.gd:190
+#: game/ui/room_panel.gd:254
 msgid "방을 닫을까요?"
 msgstr "Close the room?"
 
-#: game/ui/room_panel.gd:190
+#: game/ui/room_panel.gd:254
 msgid "함께 있는 사람들은 시작 메뉴로 나갑니다. 그 사람들의 가방은 이 섬에 남아 다음에 이어집니다."
 msgstr "Everyone else goes back to the main menu. Their bags stay with this island for next time."
+
+#: game/ui/rule_box.gd:16
+msgid "적의 수"
+msgstr "Enemies"
+
+#: game/ui/rule_box.gd:18
+msgid "연구와 설계도를 각자 익히기"
+msgstr "Everyone learns research and blueprints separately"
+
+#: game/ui/rule_box.gd:19
+msgid "손님도 지은 것을 철거할 수 있게"
+msgstr "Let guests demolish structures"
+
+#: game/ui/rule_box.gd:20
+msgid "서로의 공격에 다치기"
+msgstr "Players can hurt each other"
 
 #: game/ui/saves_panel.gd:14
 msgid "아직 저장한 게임이 없습니다"
@@ -4688,63 +4932,63 @@ msgstr "Bag %d"
 msgid "둘레 보관함 %d곳에 %d"
 msgstr "%d nearby boxes hold %d"
 
-#: game/ui/together_panel.gd:22
+#: game/ui/together_panel.gd:23
 msgid "같은 공유기에서 연 방을 찾는 중…"
 msgstr "Looking for rooms on this router…"
 
-#: game/ui/together_panel.gd:45
+#: game/ui/together_panel.gd:47
 msgid "내 이름"
 msgstr "Name"
 
-#: game/ui/together_panel.gd:46
+#: game/ui/together_panel.gd:48
 msgid "모습"
 msgstr "Look"
 
-#: game/ui/together_panel.gd:52
+#: game/ui/together_panel.gd:54
 msgid "방에 들어가기"
 msgstr "Join a room"
 
-#: game/ui/together_panel.gd:85
+#: game/ui/together_panel.gd:93
 msgid "주소"
 msgstr "Address"
 
-#: game/ui/together_panel.gd:91
+#: game/ui/together_panel.gd:99
 msgid "들어가기"
 msgstr "Join"
 
-#: game/ui/together_panel.gd:99
+#: game/ui/together_panel.gd:107
 msgid "고른 섬을 열고 바로 방을 만듭니다. 손님의 몸과 가방도 이 섬의 저장에 함께 남습니다."
 msgstr "Opens the island you pick and starts a room at once. Guests' bodies and bags are kept in that island's save."
 
-#: game/ui/together_panel.gd:102
+#: game/ui/together_panel.gd:110
 msgid "섬"
 msgstr "Island"
 
-#: game/ui/together_panel.gd:107
+#: game/ui/together_panel.gd:115
 msgid "방 열고 시작"
 msgstr "Open and start"
 
-#: game/ui/together_panel.gd:123
+#: game/ui/together_panel.gd:131
 msgid "새 섬"
 msgstr "New island"
 
-#: game/ui/together_panel.gd:178
+#: game/ui/together_panel.gd:212
 msgid "비밀번호 있음"
 msgstr "password"
 
-#: game/ui/together_panel.gd:208
+#: game/ui/together_panel.gd:243
 msgid "그만두기"
 msgstr "Stop"
 
-#: game/ui/together_panel.gd:217
+#: game/ui/together_panel.gd:252
 msgid "방에 연결하는 중…"
 msgstr "Connecting to the room…"
 
-#: game/ui/together_panel.gd:219
+#: game/ui/together_panel.gd:254
 msgid "섬의 상태를 받고 모양을 견주는 중… %d%%"
 msgstr "Receiving the island and comparing its shape… %d%%"
 
-#: game/ui/together_panel.gd:221
+#: game/ui/together_panel.gd:256
 msgid "들어가는 중…"
 msgstr "Entering…"
 
@@ -5028,11 +5272,11 @@ msgstr "[E] Repair the emergency generator (1 %s)"
 msgid "잠긴 셔터: 비상 발전기를 돌려야 열립니다"
 msgstr "Locked shutter: run the emergency generator to open it"
 
-#: game/world/facility_system.gd:322
+#: game/world/facility_system.gd:338
 msgid "[E] 백신 꺼내기 (%d개)"
 msgstr "[E] Take vaccine (%d)"
 
-#: game/world/facility_system.gd:444
+#: game/world/facility_system.gd:460
 msgid "새로운 위협 — %s: %s"
 msgstr "New threat — %s: %s"
 
@@ -5200,59 +5444,59 @@ msgstr "[E] Drink from the pump"
 msgid "%d일차 %02d:%02d"
 msgstr "Day %d %02d:%02d"
 
-#: game/zombies/raid_director.gd:174
+#: game/zombies/raid_director.gd:184
 msgid "오늘 밤 %d시에 습격이 옵니다(%d번째). 기지를 준비하세요"
 msgstr "A raid is coming tonight at %d:00 (raid %d). Prepare your base"
 
-#: game/zombies/raid_director.gd:222
+#: game/zombies/raid_director.gd:233
 msgid "습격 시작! 웨이브 %d개, 웨이브마다 %d마리"
 msgstr "Raid started! %d waves, %d zombies per wave"
 
-#: game/zombies/raid_director.gd:267
+#: game/zombies/raid_director.gd:280
 msgid "웨이브 %d/%d: %d마리가 몰려옵니다"
 msgstr "Wave %d/%d: %d zombies incoming"
 
-#: game/zombies/raid_director.gd:298
+#: game/zombies/raid_director.gd:311
 msgid "땅이 울립니다. %s이 나타났습니다!"
 msgstr "The ground shakes. A %s has appeared!"
 
-#: game/zombies/raid_director.gd:361
+#: game/zombies/raid_director.gd:374
 msgid "습격을 모두 막아냈습니다!"
 msgstr "You held off the whole raid!"
 
-#: game/zombies/raid_director.gd:363
+#: game/zombies/raid_director.gd:376
 msgid "날이 밝아 습격이 끝났습니다"
 msgstr "Dawn has come and the raid is over"
 
-#: game/zombies/raid_director.gd:365
+#: game/zombies/raid_director.gd:378
 msgid "습격 무리가 물러갔습니다"
 msgstr "The raiding horde has retreated"
 
-#: game/zombies/raid_director.gd:379
+#: game/zombies/raid_director.gd:392
 msgid "구조 신호를 들은 무리가 습격에 합류합니다! 웨이브 %d개 추가"
 msgstr "A horde heard the signal and joins the raid! %d more waves"
 
-#: game/zombies/raid_director.gd:398
+#: game/zombies/raid_director.gd:412
 msgid "구조 신호를 듣고 좀비 무리가 몰려옵니다! 웨이브 %d개, 웨이브마다 %d마리"
 msgstr "A horde heard the rescue signal! %d waves, %d zombies per wave"
 
-#: game/zombies/raid_director.gd:457
+#: game/zombies/raid_director.gd:472
 msgid "멀리서 무리 지은 좀비 소리가 들립니다"
 msgstr "You hear a horde of zombies in the distance"
 
-#: game/zombies/raid_director.gd:467
+#: game/zombies/raid_director.gd:482
 msgid "기지가 공격받고 있습니다: %s"
 msgstr "Your base is under attack: %s"
 
-#: game/zombies/raid_director.gd:467
+#: game/zombies/raid_director.gd:482
 msgid "건축물"
 msgstr "Structure"
 
-#: game/zombies/raid_director.gd:473
+#: game/zombies/raid_director.gd:488
 msgid "  · 습격 웨이브 %d/%d · 남은 습격 좀비 %d"
 msgstr "  · raid wave %d/%d · raid zombies left %d"
 
-#: game/zombies/raid_director.gd:475
+#: game/zombies/raid_director.gd:490
 msgid "  · 오늘 밤 습격"
 msgstr "  · raid tonight"
 

@@ -9,8 +9,6 @@ extends Node
 const PATH := "res://data/raids.json"
 const PERSIST_KEY := "raids"
 const ATTACK_NOTICE_SEC := 12.0
-const TOGETHER := 120.0  # 이 안에 모인 사람들은 한 무리로 친다
-const PER_PERSON := 0.5  # 함께 있는 사람 하나마다 웨이브가 이만큼 커진다
 const FINAL_RAID_INDEX := 999  # 회차 제한 없음
 
 ## 꺼 두면 습격·떠도는 호드가 저절로 생기지 않는다(시험 월드 기본값).
@@ -23,6 +21,7 @@ var warned_day := 0
 var waves_total := 0
 var waves_spawned := 0
 var wave_size := 0
+var _plan_size := 0  # 혼자일 때의 웨이브 크기. 웨이브마다 그때 함께 있는 사람 수에 맞춘다
 ## 이번 웨이브에서 아직 안 나온 수(프레임마다 한 마리씩 나온다)
 var wave_pending := 0
 ## 보스가 나오는 웨이브 번호들(1부터)과 아직 안 나온 보스 수
@@ -149,15 +148,26 @@ func _gather_band() -> void:
 	var best := -1.0
 	var bs := get_tree().get_first_node_in_group("building_system") as BuildingSystem
 	for p in Players.living():
-		var here := Players.living().filter(func(o: Player) -> bool: return o.global_position.distance_to(p.global_position) <= TOGETHER)
+		var here := Players.living().filter(func(o: Player) -> bool: return o.global_position.distance_to(p.global_position) <= PartyScale.REACH)
 		var built := bs.pieces.values().filter(func(b: StructurePiece) -> bool: return b.global_position.distance_to(p.global_position) < 40.0).size() if bs != null and Players.living().size() > 1 else 0
 		if here.size() + minf(built, 9999.0) * 0.00001 > best:
 			best = here.size() + minf(built, 9999.0) * 0.00001
 			_band.assign(here)
 
 
+## 습격 도중에 온 사람은 무리에 넣고, 나간 사람은 뺀다.
+func _refresh_band() -> void:
+	_band.assign(_band.filter(func(p: Variant) -> bool: return is_instance_valid(p) and (p as Player).is_inside_tree()))
+	if _band.is_empty():
+		_gather_band()
+		return
+	for p in Players.living():
+		if not _band.has(p) and _band.any(func(q: Player) -> bool: return q.global_position.distance_to(p.global_position) <= PartyScale.REACH):
+			_band.append(p)
+
+
 func _for_people(size: int) -> int:
-	return roundi(size * (1.0 + PER_PERSON * maxi(0, _band.size() - 1)))
+	return roundi(size * PartyScale.of("wave", _band.size()))
 
 
 func _physics_process(delta: float) -> void:
@@ -203,7 +213,8 @@ func start_raid() -> void:
 	warned_day = WorldTime.day
 	waves_total = mini(int(rc.get("waves_base", 2)) + (k - 1) * int(rc.get("waves_per_raid", 1)), int(rc.get("waves_max", 6)))
 	_gather_band()
-	wave_size = _for_people(mini(int(rc.get("wave_size_base", 6)) + (k - 1) * int(rc.get("wave_size_per_raid", 3)), int(rc.get("wave_size_max", 30))))
+	_plan_size = mini(int(rc.get("wave_size_base", 6)) + (k - 1) * int(rc.get("wave_size_per_raid", 3)), int(rc.get("wave_size_max", 30)))
+	wave_size = _for_people(_plan_size)
 	waves_spawned = 0
 	spawned_total = 0
 	wave_pending = 0
@@ -259,6 +270,8 @@ func _begin_wave() -> int:
 		wave_pending = 0
 		return 0
 	_spawn_fails = 0
+	_refresh_band()
+	wave_size = _for_people(_plan_size)
 	wave_pending = clampi(int(raid_cfg().get("max_alive", 70)) - alive_raiders(), 0, wave_size)
 	if boss_waves.has(waves_spawned):
 		boss_pending += 1
@@ -293,7 +306,7 @@ func _spawn_raider() -> bool:
 	spawned_total += 1
 	if boss_pending > 0:
 		boss_pending -= 1
-		z.scale_health(boss_health_multiplier(k))
+		z.scale_health(boss_health_multiplier(k) * PartyScale.of("boss", _band.size()))
 		Net.world.sound("boss_roar", z.global_position)
 		Players.tell_all(func(_p: Player) -> String: return L.t("땅이 울립니다. %s이 나타났습니다!") % ZombieDB.display_name(type))
 	return true
@@ -370,12 +383,12 @@ func end_raid(result: String) -> void:
 func start_final_raid(waves: int, size: int, with_boss: Array = []) -> void:
 	final_raid = true
 	_gather_band()
-	size = _for_people(size)
 	if active:
 		for w: Variant in with_boss:
 			boss_waves.append(waves_total + int(w))
 		waves_total += maxi(0, waves)
-		wave_size = maxi(wave_size, size)
+		_plan_size = maxi(_plan_size, size)
+		wave_size = _for_people(_plan_size)
 		Players.tell_all(func(_p: Player) -> String: return L.t("구조 신호를 들은 무리가 습격에 합류합니다! 웨이브 %d개 추가") % waves)
 		return
 	active = true
@@ -386,7 +399,8 @@ func start_final_raid(waves: int, size: int, with_boss: Array = []) -> void:
 	for w: Variant in with_boss:
 		boss_waves.append(int(w))
 	waves_total = maxi(1, waves)
-	wave_size = maxi(1, size)
+	_plan_size = maxi(1, size)
+	wave_size = _for_people(_plan_size)
 	waves_spawned = 0
 	spawned_total = 0
 	wave_pending = 0
@@ -440,6 +454,7 @@ func spawn_roaming_horde() -> int:
 		return 0
 	var rc := roam_cfg()
 	var size := _rng.randi_range(int(rc.get("size_min", 5)), int(rc.get("size_max", 9)))
+	size = roundi(size * PartyScale.of("horde", PartyScale.near(p.global_position)))
 	var off := float(rc.get("pass_offset", 12.0))
 	var target := p.global_position + Vector3(_rng.randf_range(-off, off), 0, _rng.randf_range(-off, off))
 	var d := float(rc.get("spawn_distance", 55.0))
@@ -511,7 +526,7 @@ func get_persist_key() -> String:
 func save_state() -> Dictionary:
 	return {
 		"active": active, "raid_day": raid_day, "warned_day": warned_day, "waves_total": waves_total,
-		"waves_spawned": waves_spawned, "wave_size": wave_size, "wave_left": wave_left, "wave_pending": wave_pending, "spawned_total": spawned_total,
+		"waves_spawned": waves_spawned, "wave_size": _plan_size, "wave_left": wave_left, "wave_pending": wave_pending, "spawned_total": spawned_total,
 		"roam_day": roam_day, "roam_left": roam_left, "elapsed": elapsed, "night_raid": night_raid,
 		"boss_waves": boss_waves.duplicate(), "boss_pending": boss_pending, "final_raid": final_raid,
 	}
@@ -523,9 +538,10 @@ func load_state(d: Dictionary) -> void:
 	warned_day = int(d.get("warned_day", 0))
 	waves_total = maxi(0, int(d.get("waves_total", 0)))
 	waves_spawned = clampi(int(d.get("waves_spawned", 0)), 0, waves_total)
-	wave_size = maxi(0, int(d.get("wave_size", 0)))
+	_plan_size = maxi(0, int(d.get("wave_size", 0)))
+	wave_size = _plan_size
 	wave_left = float(d.get("wave_left", 0.0))
-	wave_pending = clampi(int(d.get("wave_pending", 0)), 0, maxi(wave_size, 1))
+	wave_pending = clampi(int(d.get("wave_pending", 0)), 0, int(raid_cfg().get("max_alive", 70)))
 	boss_pending = maxi(0, int(d.get("boss_pending", 0)))
 	boss_waves.clear()
 	for w: Variant in d.get("boss_waves", []):

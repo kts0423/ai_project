@@ -273,7 +273,7 @@ func _urgency(c: Creature, lead: Player, quiet: bool) -> float:
 	if c == _hurt_by and _hurt_left > 0.0:
 		hot = true
 		score -= 22.0
-	if c.struck_by is Player and Engine.get_physics_frames() - c.struck_at < HIT_MEMORY * Engine.physics_ticks_per_second:
+	if is_instance_valid(c.struck_by) and c.struck_by is Player and Engine.get_physics_frames() - c.struck_at < HIT_MEMORY * Engine.physics_ticks_per_second:
 		hot = true
 		score -= 18.0
 	if not hot and (quiet or c is Scientist or d > _c("calm")):

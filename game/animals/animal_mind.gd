@@ -162,6 +162,8 @@ func pack() -> Array[Animal]:
 
 
 func share_prey() -> void:
+	if not is_instance_valid(me.prey):
+		return
 	for a in pack():
 		if a != me and a.prey == null and a._shy <= 0.0 and a.state != Animal.State.FLEE:
 			a._angry = maxf(a._angry, me._angry)
@@ -187,8 +189,9 @@ func hunt(target: Node3D) -> void:
 		me._voice("angry")
 
 
-static func _alive(n: Node3D) -> bool:
-	if n == null or not is_instance_valid(n) or not n.is_inside_tree():
+## n은 이미 지워진 것일 수 있다(쫓던 사람이 방을 나갔다). 지워진 것은 종류를 정한 자리에 넘기거나 is로 물을 수 없어 Variant로 받는다.
+static func _alive(n: Variant) -> bool:
+	if not is_instance_valid(n) or not (n as Node3D).is_inside_tree():
 		return false
 	if n is Player:
 		return not (n as Player).stats.dead
@@ -257,7 +260,7 @@ func _chase(dt: float) -> void:
 	if _was_after_player and _alive(p):
 		hunt(p)
 	if not _alive(me.prey):
-		if me.prey is Animal and is_instance_valid(me.prey) and (me.prey as Animal).is_dead():
+		if is_instance_valid(me.prey) and me.prey is Animal and (me.prey as Animal).is_dead():
 			me._sated = Animal.SATED_SEC
 		_stop_hunt(0.0)
 		return

@@ -9,12 +9,15 @@ var note := Label.new()
 var open_button: Button
 var close_button: Button
 var people_box := VBoxContainer.new()
+var book_box := VBoxContainer.new()  ## 왔다 간 사람들
+var _book_part := VBoxContainer.new()
 var _form_box := VBoxContainer.new()
 var _room_box := VBoxContainer.new()
 var _room_title := Label.new()
 var _where := VBoxContainer.new()
 var _router := Label.new()
-var _tear := CheckBox.new()
+var _rules := RuleBox.new(false)
+var _rule_text := _soft("")
 var _back: Button
 var _dialogs: Control
 
@@ -44,11 +47,22 @@ func _init() -> void:
 	_router.add_theme_font_size_override("font_size", 15)
 	_router.add_theme_color_override("font_color", UiTheme.SOFT)
 	_room_box.add_child(_router)
-	L.set_text(_tear, "손님도 지은 것을 철거할 수 있게")
-	_tear.toggled.connect(func(on: bool) -> void: Settings.set_value("guests_tear_down", on, true))
-	_room_box.add_child(_tear)
+	_room_box.add_child(_rules)
+	_rule_text.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	_room_box.add_child(_rule_text)
 	people_box.add_theme_constant_override("separation", 4)
 	_room_box.add_child(people_box)
+	_book_part.add_theme_constant_override("separation", 4)
+	_book_part.add_child(_soft("왔던 사람 (가방을 맡아 두고 있음)"))
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	scroll.custom_minimum_size.y = 92
+	book_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	book_box.add_theme_constant_override("separation", 4)
+	scroll.add_child(book_box)
+	_book_part.add_child(scroll)
+	vb.add_child(_book_part)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.add_theme_color_override("font_color", UiTheme.BAD)
 	vb.add_child(note)
@@ -57,6 +71,7 @@ func _init() -> void:
 	vb.add_child(foot)
 	close_button = UiTheme.button("방 닫기", _ask_close)
 	foot.add_child(close_button)
+	foot.add_child(UiTheme.button("연결 도움말", func() -> void: HelpBox.open(_dialogs)))
 	_back = UiTheme.button("뒤로", close)
 	foot.add_child(_back)
 	Net.people_changed.connect(_refresh_if_shown)
@@ -94,24 +109,73 @@ func refresh() -> void:
 	_room_box.visible = not _form_box.visible
 	close_button.visible = Net.is_host()
 	note.visible = not note.text.is_empty()
+	_list_book()
 	if _form_box.visible:
 		return
 	_room_title.text = "%s  %d/%d" % [Net.room["name"], Net.people.size(), Net.room["max"]]
 	_clear(_where)
 	_where.visible = Net.is_host()
 	_router.visible = Net.is_host()
-	_tear.visible = Net.is_host()
-	_tear.set_pressed_no_signal(NetSession.guests_tear_down())
+	_rules.visible = Net.is_host()
+	_rules.refresh()
+	_rule_text.text = RoomRules.lines(Net.rules)[0] if Net.is_host() else " · ".join(RoomRules.lines(Net.rules))
 	if Net.is_host():
 		var port := int(Net.room["port"])
 		for a in NetLink.home_addresses():
 			_where.add_child(_address(L.t("같은 공유기"), NetLink.show_address(a, port)))
+		for a in NetLink.vpn_addresses():
+			_where.add_child(_address("VPN", NetLink.show_address(a, port)))
 		if str(Net.router.get("address", "")) != "" and Net.router["state"] == "open":
 			_where.add_child(_address(L.t("인터넷"), NetLink.show_address(Net.router["address"], port)))
 		_router.text = router_text(Net.router, port)
+		if Net.router.get("state", "") == "open" and not Net.room["lock"]:
+			_router.text += "\n" + L.t("비밀번호가 없어 주소를 아는 사람은 누구나 들어올 수 있습니다")
 	_clear(people_box)
 	for s: int in _sorted(Net.people.keys()):
 		people_box.add_child(_person(Net.people[s]))
+	for w: Dictionary in Net.seats.waiting(Time.get_ticks_msec() / 1000.0):
+		people_box.add_child(_waiting(w))
+
+
+## 왔다 간 사람들: 다시 오지 않을 사람의 짐은 꺼낼 수 있다.
+func _list_book() -> void:
+	_clear(book_box)
+	var gone := [] if Net.is_guest() else Net.book.absent(Net.people.values().map(func(p: NetPerson) -> String: return p.key) + Net.seats.waiting(0.0).map(func(w: Dictionary) -> String: return w["key"]))
+	_book_part.visible = not gone.is_empty()
+	for d: Dictionary in gone:
+		var name_text := str(d["name"])
+		book_box.add_child(_row(name_text, UiTheme.local_time(d["at"]), UiTheme.button("짐 꺼내기", func() -> void:
+			ConfirmBox.ask(_dialogs, "이 사람의 짐을 꺼낼까요?", L.t("%s: 가방과 입은 것을 모두 꺼내 내 앞의 가방에 담습니다. 이 사람이 다시 오면 처음 온 사람처럼 빈손으로 시작합니다") % name_text, [["꺼내기", func() -> void: _empty_out(d["key"])]]))))
+
+
+func _empty_out(key: String) -> void:
+	if Players.me() != null and Net.book.empty_out(key, Players.me()) == 0:
+		Players.me().tell(L.t("맡겨 둔 물건이 없었습니다"))
+	refresh()
+	_back.grab_focus()
+
+
+## 연결이 끊겨 자리를 맡아 둔 사람.
+func _waiting(w: Dictionary) -> Control:
+	return _row(w["name"], L.t("돌아오기를 기다리는 중"), UiTheme.button("자리 비우기", func() -> void: Net.let_seat_go(w["key"])) if Net.is_host() else null)
+
+
+static func _row(name_text: String, about: String, button: Button) -> Control:
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 10)
+	var l := Label.new()
+	l.text = name_text
+	l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.clip_text = true
+	hb.add_child(l)
+	var a := Label.new()
+	a.text = about
+	a.add_theme_color_override("font_color", UiTheme.SOFT)
+	hb.add_child(a)
+	if button != null:
+		hb.add_child(button)
+	return hb
 
 
 static func _sorted(a: Array) -> Array:

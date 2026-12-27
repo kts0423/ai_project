@@ -38,6 +38,9 @@ const DEFAULTS := {
 	"person_name": "",
 	"person_look": "",
 	"guests_tear_down": true,
+	"together_foes": 1,
+	"friendly_fire": false,
+	"own_tech": false,
 	"last_address": "",
 }
 ## 3D 해상도 배율 선택지(1.0 = 화면 해상도 그대로). 낮을수록 3D를 작게 그려 키운다(빠름, 흐림).

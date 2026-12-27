@@ -169,7 +169,7 @@ func show_mark(at: Vector3, person: String, color: Color) -> void:
 	for m in marks:
 		if is_instance_valid(m) and m.person == person:
 			m.queue_free()
-	marks = marks.filter(func(m: SpotMark) -> bool: return is_instance_valid(m) and not m.is_queued_for_deletion())
+	marks = marks.filter(func(m: Variant) -> bool: return is_instance_valid(m) and not m.is_queued_for_deletion())
 	var it := SpotMark.new(person, color)
 	it.position = at
 	world.add_child(it)

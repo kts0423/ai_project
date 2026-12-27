@@ -12,6 +12,7 @@ var lag := -1
 var track := PoseTrack.new()
 var view: PersonView = null
 var shown: PersonPose = null  ## 지금 보이는 모습
+var _target: PersonTarget = null
 var ride: Node = null  ## 손님: 이 사람이 타고 있는 것(Vehicle, Animal, MetroSystem). 방장은 body.seat를 본다
 var ride_place := 0
 # 아래는 방장만 안다
@@ -20,6 +21,10 @@ var key := ""
 var lang := ""
 var body: Player = null
 var since := 0.0
+var sent_off := false  ## 스스로 나갔거나 내보낸 사람(끊긴 것이 아니다)
+var fresh := false  ## 이 섬에 처음 온 사람
+var place: Dictionary = {}  ## 지난번에 떠난 자리에 대해 적어 둔 것(GuestPlace)
+var returned := false  ## 끊겼다가 돌아온 사람
 var printed := false  ## 섬 지문을 보냈음
 var things_changed := false
 var words := Allowance.new(5.0, 1.0)
@@ -54,6 +59,13 @@ class Allowance:
 			return false
 		_left -= 1.0
 		return true
+
+
+## 이 사람을 맞힐 때의 과녁(한 사람에 하나).
+func target() -> PersonTarget:
+	if _target == null:
+		_target = PersonTarget.new(self)
+	return _target
 
 
 func color() -> Color:

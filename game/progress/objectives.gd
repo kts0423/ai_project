@@ -252,7 +252,7 @@ func _already_done(o: Dictionary) -> bool:
 				if _count(item) > 0 or p.equipped_id == item:
 					return true
 		"researched":
-			return p.tech.enabled and p.tech.unlocked.size() > TechDB.start_techs().size()
+			return _together(p).any(func(q: Player) -> bool: return q.tech.enabled and q.tech.unlocked.size() > TechDB.start_techs().size())
 		"built":
 			return _is_built(str(o["type"]))
 		"comfort":

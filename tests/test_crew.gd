@@ -285,6 +285,9 @@ func test_escort_shoots_with_ammo_from_the_pack() -> void:
 	await _go(s)
 	await physics_frames(30)
 	var z := _zombie(player.global_position + Vector3(5, 0, 4), true)
+	var gone := Players.add_body(arena, "Gone", Vector3(12, 0.1, 12))
+	z.struck_by = gone  # 마지막으로 때린 손님은 방을 나갔다
+	gone.free()
 	assert_gt(await _until(func() -> bool: return z.is_dead(), 25.0), 0.0, "쏘아 쓰러뜨림(발사 %d)" % s.body.shots)
 	assert_gt(s.body.shots, 0)
 	assert_eq(int(s.bag.inputs.get("pistol_ammo", 0)) + int(s.mags.get("pistol", 0)), 30 - s.body.shots, "쏜 만큼 탄이 줄어듦")

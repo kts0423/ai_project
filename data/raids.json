@@ -38,6 +38,14 @@
 		},
 		"max_duration_sec": 600.0
 	},
+	"together": {
+		"_comment": "함께 있는 사람이 한 명 늘 때마다 더해지는 몫. wave = 습격 웨이브 크기, boss = 보스 체력, horde = 밤에 지나가는 무리, wander = 떠도는 좀비, garrison = 시설에 자리 잡은 좀비",
+		"wave": 0.5,
+		"boss": 0.5,
+		"horde": 0.35,
+		"wander": 0.25,
+		"garrison": 0.25
+	},
 	"wandering": {
 		"_comment": "떠도는 좀비 수의 배율 [날, 배율]. 사이 날은 고르게 이어진다",
 		"by_day": [[1, 0.6], [4, 1.0]],

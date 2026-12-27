@@ -101,11 +101,16 @@ func _physics_process(delta: float) -> void:
 	var from := global_position
 	var to := from + velocity * delta
 	var skip: Array[RID] = []
-	if shooter is Player and is_instance_valid(shooter):
+	if is_instance_valid(shooter) and shooter is Player:
 		skip = (shooter as Player).own_rids()
-	elif shooter is CollisionObject3D and is_instance_valid(shooter):
+	elif is_instance_valid(shooter) and shooter is CollisionObject3D:
 		skip.append((shooter as CollisionObject3D).get_rid())
 	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, MASK if part != Part.WAIT else 1 | 16, skip))
+	if is_instance_valid(shooter) and shooter is Player and part != Part.WAIT:
+		var friend := PersonTarget.on_way(shooter, from, to if hit.is_empty() else hit["position"])
+		if not friend.is_empty():
+			_meet_person(friend)
+			return
 	if hit.is_empty():
 		global_transform = Transform3D(facing(velocity), to)
 		_check_water(to)
@@ -125,6 +130,17 @@ func _physics_process(delta: float) -> void:
 		_hit_solid(hit)
 
 
+## 서로의 공격을 켠 방에서 다른 사람에게 닿았다.
+func _meet_person(hit: Dictionary) -> void:
+	global_transform = Transform3D(facing(velocity), hit["position"])
+	if part == Part.SHOW:
+		_finish("zombie")
+	elif part == Part.GUESS:
+		_claim_hit(hit["target"], hit["position"], hit["normal"], hit["head"])
+	else:
+		_hit_person(hit["target"], hit["position"], hit["normal"], hit["head"])
+
+
 ## 손님의 화면: 소리와 모습만. 내가 쏜 것이면 맞힌 적을 방장에게 알린다.
 func _show_hit(target: Creature, hit: Dictionary) -> void:
 	if part == Part.SHOW:
@@ -141,12 +157,17 @@ func _show_hit(target: Creature, hit: Dictionary) -> void:
 		else:
 			_finish("dropped")
 		return
+	_claim_hit(target, hit["position"], hit["normal"], target.is_head_hit(hit["position"]))
+
+
+## 손님: 맞혔다고 방장에게 알리고 맞은 것을 먼저 보인다. target = Creature나 PersonTarget.
+func _claim_hit(target: Object, pos: Vector3, normal: Vector3, head: bool) -> void:
 	var mine := NetClaim.here(shooter as Player)
-	mine.add(hit["position"], hit["normal"], target, target.is_head_hit(hit["position"]))
+	mine.add(pos, normal, target, head)
 	Net.body.guess(shooter as Player, &"request_arrow_hit", [number, mine])
 	target.take_damage(1.0, shooter)
-	target.hit_fx(hit["position"], hit["normal"])
-	Sfx.play("arrow_hit", hit["position"], -4.0)
+	target.hit_fx(pos, normal)
+	Sfx.play("arrow_hit", pos, -4.0)
 	_finish("zombie")
 
 
@@ -154,10 +175,13 @@ func _show_hit(target: Creature, hit: Dictionary) -> void:
 func told_hit(claim: NetClaim) -> void:
 	if part != Part.WAIT or not outcome.is_empty():
 		return
-	var got := claim.body_hit(claim.hits[0])
+	var got := claim.body_hit(claim.hits[0], shooter as Player if is_instance_valid(shooter) else null)
 	if got.is_empty() or _off_path(claim.hits[0][1]) > PATH_SLACK:
 		return
-	_hit_body(got["target"], got["position"], got["normal"], got["head"])
+	if got["target"] is PersonTarget:
+		_hit_person(got["target"], got["position"], got["normal"], got["head"])
+	else:
+		_hit_body(got["target"], got["position"], got["normal"], got["head"])
 
 
 ## 이 자리가 지나온 길(과 곧 지날 길)에서 떨어진 거리.
@@ -202,10 +226,21 @@ func _hit_body(z: Creature, pos: Vector3, normal: Vector3, head: bool) -> void:
 	_finish("zombie")
 
 
+## 사람에게 맞은 것은 부러지지 않았으면 발밑에 떨어진다.
+func _hit_person(who: PersonTarget, pos: Vector3, normal: Vector3, head: bool) -> void:
+	who.hurt_by(float(spec["damage"]) * power * (WATER_SLOW if in_water else 1.0) * (headshot if head else 1.0), shooter if is_instance_valid(shooter) else null, "arrow")
+	who.hit_fx(pos, normal)
+	Net.world.sound("arrow_hit", pos, -4.0, asker)
+	var root := get_tree().get_first_node_in_group("dynamic_pickups_root")
+	if not _roll_break(1.0) and root != null:
+		root.toss(item_id, 1, pos + normal * 0.45, Vector3.ZERO, durability)
+	_finish("zombie")
+
+
 func _hit_solid(hit: Dictionary) -> void:
 	var what: Object = hit["collider"] if is_instance_valid(hit["collider"]) else null
 	var pos: Vector3 = hit["position"]
-	if shooter is Player and is_instance_valid(shooter):
+	if is_instance_valid(shooter) and shooter is Player:
 		GameCommands.combat.provoke(shooter, what)
 	Net.world.sound("arrow_hit", pos, 0.0, asker)
 	Net.world.burst("impact", pos, hit["normal"], asker)

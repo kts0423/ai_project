@@ -18,7 +18,7 @@ const WALLS := 1 | 16
 
 var eye := Vector3.ZERO
 var seen := 0  ## 맞힐 때 화면에 보이던 때(방장의 시각, ms)
-var hits: Array = []  ## [NetFoes의 번호(0 = 적이 아닌 것), 맞은 곳, 법선, 머리인가]
+var hits: Array = []  ## [NetFoes의 번호(0 = 적이 아닌 것, 음수 = 사람: -1 - 자리), 맞은 곳, 법선, 머리인가]
 ## 던지거나 쏘아 날려 보낸 것
 var from := Vector3.ZERO
 var velocity := Vector3.ZERO
@@ -32,9 +32,14 @@ static func here(player: Player) -> NetClaim:
 	return c
 
 
-## 광선이 맞은 것을 적는다. target = 맞은 적(없으면 null).
-func add(at: Vector3, normal: Vector3, target: Creature = null, head := false) -> void:
-	hits.append([target.net_id if target != null else 0, at, normal, head])
+## 광선이 맞은 것을 적는다. target = 맞은 적(Creature)이나 사람(PersonTarget), 없으면 null.
+func add(at: Vector3, normal: Vector3, target: Object = null, head := false) -> void:
+	var id := 0
+	if target is Creature:
+		id = (target as Creature).net_id
+	elif target is PersonTarget:
+		id = -1 - (target as PersonTarget).person.seat
+	hits.append([id, at, normal, head])
 
 
 func words() -> Array:
@@ -72,7 +77,7 @@ func accepted(player: Player, reach: float, most: int) -> Array:
 		if h[0] == 0:
 			out.append(_world_hit(player, stood, h))
 			continue
-		var got := body_hit(h)
+		var got := body_hit(h, player)
 		if got.is_empty():
 			continue
 		if _sees(player, stood, h[1]) or _sees(player, player.get_eye_position(), h[1]):
@@ -101,8 +106,10 @@ func _sees(player: Player, a: Vector3, b: Vector3) -> bool:
 	return player.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
-## 적을 맞혔다는 말 하나: 그때 그 자리에 있던 살아 있는 적이면 {position, …}, 아니면 {}.
-func body_hit(h: Array) -> Dictionary:
+## 적이나 사람을 맞혔다는 말 하나: 그때 그 자리에 있던 살아 있는 적이면 {position, …}, 아니면 {}. by = 맞혔다는 사람.
+func body_hit(h: Array, by: Player) -> Dictionary:
+	if h[0] < 0:
+		return _person_hit(h, by)
 	var c := Net.foes.body_of(h[0])
 	if c == null or c.is_dead() or not c.is_active():
 		_doubt("dead")
@@ -115,6 +122,14 @@ func body_hit(h: Array) -> Dictionary:
 		return {}
 	var head: bool = h[3] and off.y >= c.head_bottom_y() - c.global_position.y - HEAD_SLACK
 	return {"position": c.global_position + off, "normal": h[2].normalized(), "collider": c, "target": c, "head": head}
+
+
+func _person_hit(h: Array, by: Player) -> Dictionary:
+	var p: NetPerson = Net.people.get(-1 - int(h[0]))
+	if p == null or not p.target().could_be_hit(by, h[1]):
+		_doubt("moved")
+		return {}
+	return {"position": h[1], "normal": h[2].normalized(), "collider": null, "target": p.target(), "head": h[3]}
 
 
 ## 적이 아닌 것을 맞힌 말: 무엇에 맞았는지는 방장의 월드에서 다시 본다.

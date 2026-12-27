@@ -251,9 +251,16 @@ func _spend(player: Node, amount: float, claim: NetClaim) -> bool:
 ## from에서 to까지 처음 맞은 것에 target(다칠 수 있는 것, 없으면 null)과 head를 더한 것. mine이 있으면 거기에도 적는다.
 func _ray(player: Node, from: Vector3, to: Vector3, mine: NetClaim, push := 0.0) -> Dictionary:
 	var hit: Dictionary = player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, LAYER_WORLD | LAYER_ZOMBIE | LAYER_STRUCTURE | ZombieHitbox.LAYER, player.own_rids() + SettlerCrew.friend_rids()))
+	var friend := PersonTarget.on_way(player, from, to if hit.is_empty() else hit["position"])
+	if not friend.is_empty():
+		hit = friend
 	if push > 0.0:
 		push_loose(player, from, to if hit.is_empty() else hit["position"], push)
 	if hit.is_empty():
+		return hit
+	if not friend.is_empty():
+		if mine != null:
+			mine.add(hit["position"], hit["normal"], hit["target"], hit["head"])
 		return hit
 	var target := ZombieHitbox.owner_of(hit["collider"])
 	hit["target"] = target if target != null and target.has_method("take_damage") and target.has_method("is_head_hit") else null

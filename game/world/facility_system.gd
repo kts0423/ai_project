@@ -160,7 +160,19 @@ func _keep_garrison(f: Dictionary, spots: PackedVector3Array, reach := SPAWN_RAN
 	for r: Array in f.get("residents", f["def"].get("residents", [])):
 		var at := FacilityGen.to_world(f, Vector2(r[1], r[2]))
 		list.append([r[0], Vector3(at.x, float(f["pad_h"]) + (float(r[3]) if r.size() > 3 else 0.0), at.y)])  # 넷째 값 = 지하 높이
-	_keep_posts(f["id"], list, spots, dark_line(f))
+	_keep_posts(f["id"], list + _more_posts(list, f), spots, dark_line(f))
+
+
+## 여럿이 함께 오면 자리마다 고르게 몇 마리를 더 세운다. 셋째 값 = 곁에 설 원래 자리의 번호. 보스 자리는 늘리지 않는다.
+static func _more_posts(list: Array, f: Dictionary) -> Array:
+	var people := PartyScale.near(Vector3(f["center"].x, float(f["pad_h"]), f["center"].y), SPAWN_RANGE + (f["lhalf"] as Vector2).length())
+	var common := range(list.size()).filter(func(i: int) -> bool: return not bool(ZombieDB.get_type(str(list[i][0])).get("boss", false)))
+	var n := mini(common.size(), roundi(common.size() * (PartyScale.of("garrison", people) - 1.0)))
+	var out: Array = []
+	for j in n:
+		var i: int = common[j * common.size() / n]
+		out.append([list[i][0], (list[i][1] as Vector3) + Vector3(1.3, 0, 0).rotated(Vector3.UP, i * 2.4), i])
+	return out
 
 
 ## 이 높이보다 아래면 낮에도 어둡다(동굴만. 연구시설과 지하철은 전등이 있다).
@@ -196,7 +208,7 @@ func _note_losses(id: String) -> Dictionary:
 	return posts
 
 
-## list = [[종류, 자리(월드)], …]. 가까운 빈자리에 하나씩 세운다.
+## list = [[종류, 자리(월드), (더 세우는 자리면) 원래 자리의 번호], …]. 가까운 빈자리에 하나씩 세운다.
 func _keep_posts(id: String, list: Array, spots: PackedVector3Array, dark := -INF) -> void:
 	var sp := _spawner()
 	if sp == null or not sp.enabled:
@@ -205,6 +217,10 @@ func _keep_posts(id: String, list: Array, spots: PackedVector3Array, dark := -IN
 	var killed: Dictionary = state_of(id)["killed"]
 	for i in list.size():
 		var k := str(i)
+		if list[i].size() > 2:  # 함께 온 사람 수만큼 더 세우는 자리: 원래 자리가 이미 비워졌으면 세우지 않는다
+			k = "%d+" % int(list[i][2])
+			if killed.has(str(list[i][2])):
+				continue
 		if posts.has(k):
 			continue
 		if killed.has(k):

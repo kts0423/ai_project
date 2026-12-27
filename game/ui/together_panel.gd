@@ -16,12 +16,14 @@ var status := Label.new()
 var room_buttons: Array[Button] = []
 var form := RoomForm.new()
 var island := OptionButton.new()
+var dialogs: Control = null  ## 도움말이 덮을 화면
 var _tabs: Array[Button] = []
 var _pages: Array[Control] = []
 var _found := VBoxContainer.new()
 var _none := UiTheme.title("같은 공유기에서 연 방을 찾는 중…", 15)
 var _slots: PackedStringArray = []
 var _step := ""
+var _shown := false
 
 
 func _init() -> void:
@@ -59,10 +61,16 @@ func _init() -> void:
 		_pages.append(page)
 		page.custom_minimum_size.y = 300
 		vb.add_child(page)
-	vb.add_child(UiTheme.button("뒤로", close))
+	var foot := HBoxContainer.new()
+	foot.add_theme_constant_override("separation", 10)
+	for b: Button in [UiTheme.button("뒤로", close), UiTheme.button("연결 도움말", func() -> void: HelpBox.open(dialogs if dialogs != null else self))]:
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		foot.add_child(b)
+	vb.add_child(foot)
 	Net.beacon.rooms_changed.connect(_list_rooms)
 	Net.progressed.connect(_on_progress)
 	Net.refused.connect(_on_refused)
+	Net.back.changed.connect(_show_return)
 
 
 func _join_page() -> Control:
@@ -143,17 +151,43 @@ func open_again(visit: Dictionary) -> void:
 	join()
 
 
+## 끊긴 방에 저절로 다시 이어 보는 동안의 화면.
+func open_return() -> void:
+	open()
+	address_edit.text = Net.last_visit["address"]
+	password_edit.text = Net.last_visit["password"]
+	_show_return()
+
+
+func _show_return() -> void:
+	if not is_visible_in_tree():
+		return
+	_show_busy(Net.back.active or Net.busy)
+	if Net.back.active:
+		_say(Net.back.text(), false)
+
+
+func _process(_delta: float) -> void:
+	if Net.back.active and not Net.busy and is_visible_in_tree():
+		_say(Net.back.text(), false)
+
+
 func close() -> void:
 	Settings.save_file()
 	closed.emit()
 
 
 func _notification(what: int) -> void:
-	if what != NOTIFICATION_VISIBILITY_CHANGED or is_visible_in_tree():
+	if what != NOTIFICATION_VISIBILITY_CHANGED or is_visible_in_tree() == _shown:
+		return
+	_shown = not _shown
+	if _shown:
 		return
 	Net.beacon.stop_looking()
-	if Net.busy and Net.welcome.is_empty():  # 들어가는 중에 창을 닫으면 그만둔다
-		Net.leave()
+	if Net.welcome.is_empty():  # 들어가는 중에 창을 닫으면 그만둔다
+		Net.back.stop()
+		if Net.busy:
+			Net.leave()
 
 
 func show_page(i: int) -> void:
@@ -194,7 +228,8 @@ func _pick(r: Dictionary) -> void:
 
 ## 들어간다. 들어가는 중이면 그만둔다.
 func join() -> void:
-	if Net.busy:
+	if Net.busy or Net.back.active:
+		Net.back.stop()
 		Net.leave()
 		_say("", false)
 		_show_busy(false)
@@ -214,7 +249,7 @@ func _on_progress(step: String, ratio: float) -> void:
 	_step = step
 	match step:
 		"connect":
-			_say(L.t("방에 연결하는 중…"), false)
+			_say(Net.back.text() if Net.back.active else L.t("방에 연결하는 중…"), false)
 		"island":
 			_say(L.t("섬의 상태를 받고 모양을 견주는 중… %d%%") % roundi(ratio * 100.0), false)
 		"enter":
@@ -222,8 +257,10 @@ func _on_progress(step: String, ratio: float) -> void:
 
 
 func _on_refused(why: String) -> void:
+	if Net.back.active:
+		return
 	_show_busy(false)
-	_say(RoomDoor.reason_text(why), true)
+	_say(NetHelp.why(why, address_edit.text, Net.host_version), true)
 	if not is_visible_in_tree():
 		return
 	if why == "locked" or why == "password":

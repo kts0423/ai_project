@@ -6,6 +6,7 @@ var title_edit := LineEdit.new()
 var password_edit := LineEdit.new()
 var most := OptionButton.new()
 var router := CheckBox.new()
+var rules := RuleBox.new(true)
 
 
 func _init() -> void:
@@ -21,6 +22,7 @@ func _init() -> void:
 	_row("사람 수", most)
 	L.set_text(router, "인터넷에서도 들어올 수 있게 공유기 열기")
 	add_child(router)
+	add_child(rules)
 	refresh()
 
 
@@ -45,6 +47,7 @@ static func row(msgid: String, c: Control, wide := 110.0) -> HBoxContainer:
 func refresh() -> void:
 	title_edit.placeholder_text = L.t("%s의 섬") % NetSession.my_name()
 	password_edit.placeholder_text = L.t("비워 두면 누구나")
+	rules.refresh()
 	for i in most.item_count:
 		most.set_item_text(i, L.t("%d명까지") % most.get_item_id(i))
 

@@ -167,7 +167,7 @@ func _drop_box() -> void:
 
 
 func _on_box_changed(lc: LootContainer) -> void:
-	if now.is_empty() or not lc.searched:
+	if now.is_empty() or not lc.searched or Net.is_guest():  # 손님은 방장이 적은 것을 받는다
 		return
 	now["state"] = lc.save_state()
 	if lc.is_empty_looted():

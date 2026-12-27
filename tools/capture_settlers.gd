@@ -66,7 +66,9 @@ func _ready() -> void:
 	world.get_node("EnvironmentController").apply_now()
 	await _frames(20)
 	var o := await _base(at)
-	if shots:
+	if shots and jobs.has("escort"):
+		await _crew_pictures(o)
+	elif shots:
 		await _pictures(o)
 	else:
 		await _live(sec)
@@ -380,3 +382,44 @@ func _look(s: Settler, off: Vector3) -> void:
 	player.rotation.y = atan2(-(at - from).x, -(at - from).z)
 	player.head.rotation.x = -0.12
 	await _frames(12)
+
+
+## 전투 동료: 함께 선 모습, 명령 메뉴, 말 거는 창, 짐, 부르는 창.
+func _crew_pictures(o: Vector3) -> void:
+	get_viewport().disable_3d = true
+	var mate := sys.people[jobs.find("escort")]
+	player.global_position = o + Vector3(9, 0, 14)
+	player.global_position.y = cm.gen.height(player.global_position.x, player.global_position.z) + 0.2
+	player.rotation.y = 0.0
+	mate.pos = player.global_position + Vector3(1.0, 0, -3.2)
+	SettlerCrew.give_order(sys, mate, player, "follow")
+	SettlerCrew.give_order(sys, mate, player, "stay")
+	await _wait(120)
+	mate.body.rotation.y = PI * 0.8
+	await _shot("cr_01_mate")
+	hud.crew.open_menu()
+	await _frames(20)
+	await _shot("cr_02_menu")
+	hud.crew.menu.close()
+	hud.desk.open_settler(mate.body)
+	await _frames(6)
+	await _shot("cr_03_panel")
+	hud.desk._close_settler()
+	EventBus.pack_opened.emit(mate.body)
+	await _frames(6)
+	await _shot("cr_04_pack")
+	hud.desk.close_machine()
+	var who := Survivor.new()
+	who.setup("cap_town", 77, Vector2(0, 1))
+	world.add_child(who)
+	who.global_position = player.global_position + Vector3(-1.0, 0, -2.0)
+	who.state["trades"] = 3
+	await _frames(5)
+	hud.desk.open_shop(who)
+	await _frames(6)
+	await _shot("cr_05_invite")
+
+
+func _wait(n: int) -> void:
+	for i in n:
+		await get_tree().physics_frame

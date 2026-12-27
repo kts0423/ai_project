@@ -19,7 +19,7 @@ var _needs := Label.new()
 var _done := Label.new()
 var _about := Label.new()
 var _single := Label.new()
-var _crew := HBoxContainer.new()
+var _crew := GridContainer.new()
 var _leave := Button.new()
 var _sure := 0.0
 
@@ -38,10 +38,9 @@ func _init() -> void:
 	var group := ButtonGroup.new()
 	var big := _row(vb)
 	for id: String in SettlerDB.roles():
-		var b := _job_button(big, id, group, 74, 18)
+		var b := _job_button(big, id, group, 74, 17)
 		b.icon = SettlerDB.job_icon(id)
-		b.expand_icon = true
-		b.add_theme_constant_override("icon_max_width", 46)
+		b.add_theme_constant_override("icon_max_width", 36)
 	_text(vb, _single)
 	_single.modulate = Color(1, 1, 1, 0.75)
 	var small := _row(vb)
@@ -50,15 +49,16 @@ func _init() -> void:
 			_job_button(small, id, group, 36, 16)
 	_text(vb, _about)
 	_about.custom_minimum_size.y = 46
-	_crew.add_theme_constant_override("separation", 6)
+	_crew.columns = 3  # 글이 길어도 그림이 줄지 않게 두 줄로
+	_crew.add_theme_constant_override("h_separation", 6)
+	_crew.add_theme_constant_override("v_separation", 6)
 	vb.add_child(_crew)
 	for what: String in ["follow", "stay", "free", "quiet", "home", "bag"]:
 		var b := Button.new()
 		b.icon = SettlerDB.icon(HudCrew.ORDERS[what][0])
-		b.expand_icon = true
 		b.add_theme_constant_override("icon_max_width", 24)
 		b.add_theme_font_size_override("font_size", 14)
-		b.custom_minimum_size.y = 42
+		b.custom_minimum_size.y = 38
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(func() -> void:
 			if what == "bag":

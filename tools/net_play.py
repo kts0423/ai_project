@@ -1128,6 +1128,97 @@ return home.invite_block(who)""", [*at, key])
     same(host, guest, "사람들", 10)
 
 
+def mates(host, guest):
+    """손님이 전투 동료를 데리고 다닌다: 불러서 짐을 주고, 함께 걷고, 싸우고, 쓰러지면 일으키고, 돌려보낸다."""
+    base = host("state")["me"]["at"]
+    host("clear_foes")
+    host("awake", False)
+    host("hour", 12.0, "clear")
+    key = "t_net"
+    host("put", 1, [base[0] + 1.5, base[1] + 0.3, base[2]])
+    why = host("run", """var home := SettlerSystem.find(tree)
+var bs := home.buildings()
+var at := Vector3(a[0], a[1], a[2])
+var bed: StructurePiece = bs.place("bed", Transform3D(Basis(), at + Vector3(4, 0.1, 3)), 1.0, "", 0, true)
+var box: StructurePiece = bs.place("storage", Transform3D(Basis(), at + Vector3(6, 0.1, 0)), 1.0, "", 0, true)
+home.sim().insert(home.sim().get_machine(box.piece_id), "canned_food", 10)
+var s := Settler.new()
+s.key = a[3]
+s.character = "lis"
+s.role = "mechanic"
+s.job = "chores"
+s.health = 120.0
+s.fed = 500.0
+home._give_bed(s, bed)
+s.pos = at + Vector3(3, 0.1, 0)
+home.people.append(s)
+EventBus.settlers_changed.emit()
+return home.free_beds().size()""", [*base, key])
+    now = "var s := SettlerSystem.find(tree).by_key(a[0])\nreturn null if s == null else {'job': s.job, 'mine': SettlerCrew.is_mine(s, me), 'escort': s.is_escorting(), 'order': s.order, 'quiet': s.quiet, 'fallen': s.is_fallen(), 'bag': s.bag.inputs if s.bag != null else {}, 'seat': s.lead_seat}"
+    crew_now = lambda g: g("run", now, [key]) or {}
+    spot = until(lambda: guest("settler", key), bool, 15)
+    check("기지 사람이 손님에게 보임", bool(spot), why)
+    if not spot:
+        return
+    host("put", 1, [spot[0] + 1.2, spot[1] + 0.3, spot[2]])
+    time.sleep(1.0)
+    shop = {"shop": "h:" + key}
+    guest("act", "people", "request_settler_job", [shop, "escort"])
+    s = until(lambda: crew_now(guest), lambda s: s.get("job") == "escort")
+    check("손님이 전투 동료를 맡김", s.get("job") == "escort", (s, guest("state")["heard"]))
+    guest("act", "people", "request_order", [key, "follow"])
+    s = until(lambda: crew_now(guest), lambda s: s.get("mine"))
+    check("동료가 손님을 따름", s.get("mine") and not crew_now(host)["mine"] and crew_now(host)["escort"], (s, crew_now(host), guest("state")["heard"]))
+    host("act", "people", "request_order", [key, "stay"])
+    time.sleep(0.6)
+    check("방장은 손님의 동료에게 명령하지 못함", crew_now(host)["order"] == "follow", crew_now(host))
+    had = bag(guest).get("bandage", 0)  # 처음부터 가진 붕대
+    for item, k in {"rifle": 1, "rifle_ammo": 90, "bandage": 4}.items():
+        host("give", 1, item, k)
+    until(lambda: bag(guest), lambda b: b.get("rifle_ammo", 0) >= 90)
+    for item in ("rifle", "rifle_ammo", "bandage"):
+        guest("act", "people", "request_pack_put", [shop, item, 1 if item == "rifle" else (2 if item == "bandage" else 60)])
+    s = until(lambda: crew_now(guest), lambda s: s["bag"].get("bandage", 0) == 2)
+    until(lambda: bag(guest), lambda b: b.get("bandage") == had + 2 and b.get("rifle_ammo") == 30)
+    b = crew_now(host)["bag"]
+    check("짐에 넣은 것이 양쪽에 같음", s["bag"].get("rifle") == b.get("rifle") == 1 and s["bag"].get("bandage") == b.get("bandage") == 2 and bag(guest).get("bandage") == had + 2, (s["bag"], b, bag(guest)))
+    guest("act", "people", "request_pack_take", [shop, "bandage", 1])
+    s = until(lambda: crew_now(guest), lambda s: s["bag"].get("bandage", 0) == 1)
+    check("짐에서 꺼냄", s["bag"].get("bandage") == 1 and until(lambda: bag(guest), lambda b: b.get("bandage") == had + 3).get("bandage") == had + 3, (s["bag"], bag(guest)))
+    guest("act", "people", "request_order", ["", "quiet"])
+    s = until(lambda: crew_now(guest), lambda s: s["quiet"])
+    check("휘파람으로 조용히", s["quiet"] and crew_now(host)["quiet"], s)
+    # 함께 걷기
+    host("put", 1, [base[0] - 14, base[1] + 1.0, base[2]])
+    gap = lambda: (lambda p, q: math.dist([p[0], p[2]], [q[0], q[2]]))(guest("settler", key), guest("state")["me"]["at"])
+    d = until(gap, lambda d: d < 7.0, 15)
+    check("걸어서 따라옴", d < 7.0 and near(guest("settler", key), host("settler", key), 2.5), (d, guest("settler", key), host("settler", key)))
+    # 싸우기
+    guest("act", "people", "request_order", ["", "free"])
+    until(lambda: crew_now(host), lambda s: not s["quiet"])
+    z = new_foe(host, guest, "zombie", "walker", [0, 0, -8])  # 모르고 선 좀비는 가까울 때만 쏜다
+    shots = "for v: SettlerView in tree.get_nodes_in_group(SettlerView.GROUP):\n\tif v.key == a[0]:\n\t\treturn [v.swings, v._in_hand]"
+    dead = until(lambda: foe(guest, z), lambda f: f is None or f["dead"], 15)
+    v = guest("run", shots, [key])
+    check("동료가 좀비를 쏘아 쓰러뜨리고 손님에게 총과 총알이 보임", (dead is None or dead["dead"]) and v and v[0] > 0 and v[1] == "rifle", (dead, v, crew_now(host)))
+    host("clear_foes")
+    # 쓰러짐과 일으키기
+    host("run", "SettlerSystem.find(tree).by_key(a[0]).body.take_damage(9999.0, null)", [key])
+    s = until(lambda: crew_now(guest), lambda s: s["fallen"])
+    check("쓰러진 것이 손님에게 보임", s["fallen"], s)
+    spot = host("settler", key)
+    host("put", 1, [spot[0] + 1.0, spot[1] + 0.3, spot[2]])
+    time.sleep(1.0)
+    guest("act", "people", "request_revive", [shop])
+    s = until(lambda: crew_now(guest), lambda s: not s["fallen"])
+    check("손님이 붕대로 일으킴", not s["fallen"] and not crew_now(host)["fallen"] and bag(guest).get("bandage") == had + 2, (s, bag(guest), guest("state")["heard"]))
+    level(host, guest, "동료")
+    guest("act", "people", "request_order", ["", "home"])
+    s = until(lambda: crew_now(guest), lambda s: not s["escort"])
+    check("기지로 돌려보냄", not s["escort"] and not crew_now(host)["escort"], s)
+    same(host, guest, "동료", 10)
+
+
 def far(host, guest):
     """손님이 열차를 몰고 방장이 함께 타고, 둘이 달리는 화물선에서 걷고 싸운다."""
     host("awake", False)
@@ -1424,7 +1515,7 @@ def screens(host, guest):
     shot(guest, "11_ended")
 
 
-SCENES = {"door": door, "visit": visit, "rules": rules, "dig": dig, "build": build, "works": works, "fight": fight, "raid": raid, "home": home, "rides": rides, "sites": sites, "people": people, "far": far, "rest": rest, "ending": ending, "cost": cost, "again": again, "cut": cut, "screens": screens}
+SCENES = {"door": door, "visit": visit, "rules": rules, "dig": dig, "build": build, "works": works, "fight": fight, "raid": raid, "home": home, "rides": rides, "sites": sites, "people": people, "mates": mates, "far": far, "rest": rest, "ending": ending, "cost": cost, "again": again, "cut": cut, "screens": screens}
 ROOM = {"name": "시험 섬", "max": 3, "password": "열려라", "port": 28760}
 VERSION = next(l.split('"')[1] for l in open(os.path.join(ROOT, "project.godot")) if l.startswith("config/version"))
 

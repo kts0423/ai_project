@@ -137,3 +137,18 @@ func load_state(d: Dictionary) -> void:
 		for key: String in t:
 			if t[key] is Dictionary:
 				touched[key] = t[key]
+
+
+# ---------------------------------------------------------------- 함께 하기(NetSites)
+
+func net_parts() -> Dictionary:
+	return save_state()["touched"]
+
+
+func follow(key: String, d: Variant, _at: float) -> void:
+	if not d is Dictionary:
+		touched.erase(key)
+		return
+	touched[key] = d
+	if _nodes.has(key):
+		(_nodes[key] as LootContainer).follow(d)

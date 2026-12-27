@@ -76,7 +76,7 @@ func stock_left(i: int) -> int:
 func trade(inv: Inventory, i: int) -> String:
 	var why := counter.trade(inv, i)
 	if why == "":
-		Sfx.play("vend_drop", global_position + Vector3.UP * 0.5)
+		Net.world.sound("vend_drop", global_position + Vector3.UP * 0.5)
 	return why
 
 

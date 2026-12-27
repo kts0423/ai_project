@@ -157,11 +157,28 @@ func load_state(d: Dictionary) -> void:
 	var s: Variant = d.get("sites")
 	if s is Dictionary:
 		for site: String in s:
-			if s[site] is Dictionary and not rule(site).is_empty():
-				var e := _site(site)
-				e["round"] = maxi(int(s[site].get("round", 0)), 0)
-				e["since"] = float(s[site].get("since", -1.0))
-				if s[site].get("open") is Dictionary:
-					for tier: String in s[site]["open"]:
-						e["open"][tier] = bool(s[site]["open"][tier])
+			_read(site, s[site])
 	EventBus.vault_changed.emit("")
+
+
+func _read(site: String, d: Variant) -> void:
+	if not d is Dictionary or rule(site).is_empty():
+		return
+	var e := _site(site)
+	e["round"] = maxi(int(d.get("round", 0)), 0)
+	e["since"] = float(d.get("since", -1.0))
+	if d.get("open") is Dictionary:
+		for tier: String in d["open"]:
+			e["open"][tier] = bool(d["open"][tier])
+
+
+# ---------------------------------------------------------------- 함께 하기(NetSites)
+
+func net_parts() -> Dictionary:
+	return sites
+
+
+func follow(site: String, d: Variant, _at: float) -> void:
+	sites.erase(site)
+	_read(site, d)
+	EventBus.vault_changed.emit(site)

@@ -21,10 +21,16 @@ func _burn_out() -> void:
 		queue_free()
 		return
 	freeze = true
-	Sfx.play("smoke_pop", global_position)
-	var smoke := AirDrops.smoke_column()
-	add_child(smoke)
-	Sfx.loop_at("smoke_hiss_loop", smoke).play()
+	puff(self)
+	Net.fight.smoke(global_position)
 	sys.call_plane(global_position, true)
 	EventBus.noise_emitted.emit(global_position, float(spec.get("noise", 20.0)))
-	get_tree().create_timer(SMOKE_SEC, false).timeout.connect(queue_free)
+
+
+## on에서 연기가 오르고, 다 타면 on이 사라진다.
+static func puff(on: Node3D) -> void:
+	Sfx.play("smoke_pop", on.global_position)
+	var smoke := AirDrops.smoke_column()
+	on.add_child(smoke)
+	Sfx.loop_at("smoke_hiss_loop", smoke).play()
+	on.get_tree().create_timer(SMOKE_SEC, false).timeout.connect(on.queue_free)

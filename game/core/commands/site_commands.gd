@@ -71,7 +71,7 @@ func request_use_device(player: Node, dev: Node) -> bool:
 	for id: String in needs:
 		player.inventory.remove_item(id, int(needs[id]))
 	sys.do_step(dev.facility, dev.step)
-	Sfx.play("build_place", dev.global_position + Vector3.UP)
+	Net.world.sound("build_place", dev.global_position + Vector3.UP)
 	EventBus.noise_emitted.emit(dev.global_position, BUILD_NOISE)
 	return true
 
@@ -88,10 +88,10 @@ func request_open_vault(player: Node, door: Node) -> bool:
 		return true
 	var rs := Restock.find(get_tree())
 	if rs == null or not player.inventory.remove_item(door.card(), 1):
-		Sfx.play("card_deny", at)
+		Net.world.sound("card_deny", at)
 		player.tell(L.t("%s가 필요합니다") % ItemDB.get_display_name(door.card()))
 		return false
-	Sfx.play("card_ok", at)
+	Net.world.sound("card_ok", at)
 	rs.open_vault(door.facility, door.tier)
 	EventBus.noise_emitted.emit(at, BUILD_NOISE)
 	return true
@@ -148,7 +148,7 @@ func request_use_train(player: Node, part: Node) -> bool:
 		return false
 	player.inventory.remove_item(sys.fuel_item(), n)
 	sys.fuel += n
-	Sfx.play("build_place", part.global_position + Vector3.UP)
+	Net.world.sound("build_place", part.global_position + Vector3.UP)
 	return true
 
 
@@ -167,14 +167,14 @@ func _use_dig(player: Node, sys: FacilitySystem, dev: Node) -> bool:
 				return false
 			player.inventory.remove_item(item, n)
 			DigWork.add_fuel(sys, f, n)
-			Sfx.play("build_place", at)
+			Net.world.sound("build_place", at)
 		"picker":
 			player.tell(L.t("캘 광석: %s") % ItemDB.get_display_name(DigWork.pick_next(sys, f)))
-			Sfx.play("build_place", at)
+			Net.world.sound("build_place", at)
 		"lever":
 			if not DigWork.toggle(sys, f, player):
 				return false
-			Sfx.play("siren" if DigWork.running(sys, f) else "build_place", at)
+			Net.world.sound("siren" if DigWork.running(sys, f) else "build_place", at)
 		"bunker":
 			if DigWork.bin_count(sys, f) <= 0:
 				return false

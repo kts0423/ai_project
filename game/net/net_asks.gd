@@ -5,7 +5,7 @@ extends RefCounted
 
 ## 값의 종류: TYPE_* = 그 형의 값, 글 = 이름표로 바꾸는 것
 const PIECE := "piece"  # 건축물 -> 번호
-const THING := "thing"  # 자원·파밍 상자 -> "청크/번호"
+const THING := "thing"  # 자원·파밍 상자 -> 청크와 번호, 청크 밖의 상자(사건, 배, 떠다니는 화물) -> ~와 번호
 const PICKUP := "pickup"  # 바닥 물건 -> 번호
 const BAG := "bag"  # 쓰러진 자리의 가방 -> 자리
 const PUMP := "pump"  # 마을 펌프 -> 자리
@@ -14,6 +14,11 @@ const NUMBERS := "numbers"  # 정수 목록
 const CLAIM := "claim"  # 맞혔다는 말(NetClaim)
 const CREATURE := "creature"  # 적·짐승 -> NetFoes의 번호
 const WORD := "word"  # 글 또는 없음(null)
+const SITE := "site"  # 시설의 장치·보안 문·호출기·망원경 -> 자리
+const TRAIN := "train"  # 열차에서 손으로 다루는 곳 -> [종류, 쪽]
+const SHOP := "shop"  # 거래하거나 말을 거는 상대 -> 이름(앞의 s: 마을 사람, v: 자판기, h: 기지 사람), 재활용기는 자리
+const VEHICLE := "vehicle"  # 차·배 -> 번호(Vehicle.net_id)
+const SITE_PARTS := "site_parts"  # SITE로 부를 수 있는 것들의 그룹
 
 const MOST_NUMBERS := 512
 const REACH := 2.0  # 손님이 말한 눈·발의 자리가 방장이 아는 것과 이만큼까지는 달라도 된다(m)
@@ -38,7 +43,18 @@ const TABLE := {
 	&"request_machine_recipe": [&"machines", PIECE, TYPE_STRING], &"request_sorter_pick": [&"machines", PIECE, TYPE_INT, TYPE_STRING, TYPE_BOOL],
 	&"request_sorter_limit": [&"machines", PIECE, TYPE_INT, TYPE_STRING, TYPE_INT, TYPE_INT], &"request_control_targets": [&"machines", PIECE, NUMBERS, TYPE_BOOL],
 	&"request_control_mark": [&"machines", PIECE, TYPE_BOOL, TYPE_INT], &"request_power_rank": [&"machines", PIECE, NUMBERS, TYPE_INT], &"request_power_row": [&"machines", PIECE, TYPE_INT],
-	&"request_machine_toggle": [&"machines", PIECE], &"request_link": [&"machines", PIECE, PIECE], &"request_unlink": [&"machines", TYPE_INT]}
+	&"request_machine_toggle": [&"machines", PIECE], &"request_link": [&"machines", PIECE, PIECE], &"request_unlink": [&"machines", TYPE_INT],
+	&"request_call_rescue": [&"machines", PIECE], &"request_sleep": [&"rest", PIECE],
+	&"request_lookout": [&"sites", SITE], &"request_start_generator": [&"sites", SITE], &"request_use_device": [&"sites", SITE], &"request_open_vault": [&"sites", SITE],
+	&"request_call_train": [&"sites", SITE], &"request_unlock_crate": [&"sites", THING], &"request_use_train": [&"sites", TRAIN],
+	&"request_talk": [&"people", SHOP], &"request_trade": [&"people", SHOP, TYPE_INT, TYPE_INT], &"request_recycle": [&"people", SHOP, TYPE_STRING, TYPE_INT], &"request_invite": [&"people", SHOP],
+	&"request_settler": [&"people", SHOP], &"request_settler_job": [&"people", SHOP, TYPE_STRING], &"request_settler_leave": [&"people", SHOP],
+	&"request_get_off": [&"rides"], &"request_lights": [&"rides"], &"request_honk": [&"rides"], &"request_horse": [&"rides", CREATURE], &"request_feed": [&"rides", CREATURE, TYPE_INT], &"request_fix_wreck": [&"rides", THING], &"request_service_vehicle": [&"rides", VEHICLE],
+	&"request_drive": [&"rides", VEHICLE], &"request_recover_vehicle": [&"rides", VEHICLE], &"request_open_trunk": [&"rides", VEHICLE], &"request_trunk_put": [&"rides", VEHICLE, TYPE_STRING, TYPE_INT],
+	&"request_trunk_put_all": [&"rides", VEHICLE], &"request_trunk_take": [&"rides", VEHICLE, TYPE_STRING, TYPE_INT], &"request_unload": [&"rides", VEHICLE],
+	&"request_bay_service": [&"rides", PIECE, VEHICLE], &"request_bay_unload": [&"rides", PIECE, VEHICLE], &"request_pack_boat": [&"rides", VEHICLE]}
+## 이 화면의 창을 여는 일 -> EventBus의 신호. 방장이 열어도 되는지 보는 동안 창은 먼저 연다(멀면 저절로 닫힌다).
+const OPENS := {&"request_open_machine": &"machine_opened", &"request_open_trunk": &"trunk_opened", &"request_talk": &"survivor_opened", &"request_settler": &"settler_opened"}
 ## 손님의 화면이 방장의 답을 기다리지 않고 먼저 하는 일(NetBody.guess): 방장이 하는 동안 나는 소리와 알림은 그 손님에게 다시 보내지 않는다
 const GUESSED := [&"request_melee", &"request_shoot", &"request_reload", &"request_draw", &"request_loose", &"request_hurl", &"request_throw", &"request_arrow_hit"]
 ## 방장이 손님에게 막을 수 있는 일(방의 "손님도 철거")
@@ -73,6 +89,14 @@ static func _tag(kind: Variant, v: Variant) -> Variant:
 			return (v as Pickup).pickup_id if v is Pickup else null
 		BAG, PUMP:
 			return (v as Node3D).global_position if v is DropBag or v is WaterPump else null
+		SITE:
+			return (v as Node3D).global_position if v is Node3D and (v as Node3D).is_in_group(SITE_PARTS) else null
+		TRAIN:
+			return [(v as MetroTrainPart).kind, (v as MetroTrainPart).way] if v is MetroTrainPart else null
+		SHOP:
+			return _shop_name(v)
+		VEHICLE:
+			return (v as Vehicle).net_id if v is Vehicle and (v as Vehicle).net_id != 0 else null
 		CLAIM:
 			return (v as NetClaim).words() if v is NetClaim else null
 		CREATURE:
@@ -82,14 +106,26 @@ static func _tag(kind: Variant, v: Variant) -> Variant:
 	return v
 
 
-## 청크에 놓인 것의 이름 "청크x,청크z/번호". 청크 밖의 것(사건 상자, 떠다니는 화물)은 null.
+static func _shop_name(v: Variant) -> Variant:
+	if v is Survivor:
+		return "s:" + (v as Survivor).key
+	if v is VendingMachine:
+		return "v:" + (v as VendingMachine).key
+	if v is SettlerBody or v is SettlerView:
+		return "h:" + str(v.who.key) if v.who != null else null
+	return (v as Recycler).global_position if v is Recycler else null
+
+
+## 청크에 놓인 것의 이름 "청크x,청크z/번호". 청크 밖의 상자(사건 상자, 떠다니는 화물)는 "~번호".
 static func key_of(n: Node) -> Variant:
 	if not (n is ResourceNode or n is LootContainer):
 		return null
 	var up := n.get_parent()
 	while up != null and not up is TerrainChunk:
 		up = up.get_parent()
-	return ChunkManager.thing_key((up as TerrainChunk).coord, n.get("node_id")) if up != null else null
+	if up != null:
+		return ChunkManager.thing_key((up as TerrainChunk).coord, n.get("node_id"))
+	return "~" + str(n.get("node_id")) if n is LootContainer else null
 
 
 # ---------------------------------------------------------------- 방장: 되찾기
@@ -132,8 +168,23 @@ static func _find(kind: String, v: Variant, body: Player) -> Variant:
 		CREATURE:
 			return Net.foes.body_of(v) if v is int else null
 		THING:
+			if v is String and (v as String).begins_with("~"):
+				return _named(tree.get_nodes_in_group("loot_containers"), "node_id", (v as String).substr(1))
 			var cm := tree.get_first_node_in_group("chunk_manager") as ChunkManager
 			return cm.find_thing(v) if v is String and cm != null else null
+		SITE:
+			return _at(tree.get_nodes_in_group(SITE_PARTS), v) if v is Vector3 else null
+		TRAIN:
+			var metro := MetroSystem.find(tree)
+			if metro == null or not v is Array or (v as Array).size() != 2:
+				return null
+			for part in metro.train.get_children():
+				if part is MetroTrainPart and part.kind == v[0] and part.way == v[1]:
+					return part
+		SHOP:
+			return _shop(tree, v)
+		VEHICLE:
+			return Net.rides.car(v) if v is int else null
 		PICKUP:
 			var root := tree.get_first_node_in_group("dynamic_pickups_root")
 			return root.find(v) if v is String and root != null else null
@@ -146,6 +197,31 @@ static func _find(kind: String, v: Variant, body: Player) -> Variant:
 			return _at(chunk.get_children().filter(func(n: Node) -> bool: return n is WaterPump), v) if chunk != null else null
 		AIM:
 			return _aim(v, body)
+	return null
+
+
+static func _shop(tree: SceneTree, v: Variant) -> Variant:
+	if v is Vector3:
+		return _at(tree.get_nodes_in_group(SITE_PARTS).filter(func(n: Node) -> bool: return n is Recycler), v)
+	if not v is String:
+		return null
+	var id := (v as String).substr(2)
+	match (v as String).left(2):
+		"s:":
+			return _named(tree.get_nodes_in_group(Survivor.GROUP), "key", id)
+		"v:":
+			return _named(tree.get_nodes_in_group(VendingMachine.GROUP), "key", id)
+		"h:":
+			var home := SettlerSystem.find(tree)
+			var who := home.by_key(id) if home != null else null
+			return who.body if who != null else null
+	return null
+
+
+static func _named(list: Array, what: String, id: String) -> Variant:
+	for n: Node in list:
+		if n.get(what) == id and not n.is_queued_for_deletion():
+			return n
 	return null
 
 

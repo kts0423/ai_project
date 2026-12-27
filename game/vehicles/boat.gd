@@ -29,6 +29,10 @@ func is_row() -> bool:
 	return bool(def["row"])
 
 
+func has_engine() -> bool:
+	return not is_row()
+
+
 func can_run() -> bool:
 	return is_complete() and hp > 0.0 and (is_row() or fuel > 0.0)
 
@@ -72,7 +76,7 @@ func wet_depth() -> float:
 
 
 func is_stranded() -> bool:
-	return driver == null and freeze and is_complete() and (_tipped() or wet_depth() < float(def["draft"]) * AFLOAT)
+	return not is_driven() and freeze and is_complete() and (_tipped() or wet_depth() < float(def["draft"]) * AFLOAT)
 
 
 func _tipped() -> bool:
@@ -90,6 +94,8 @@ func get_interaction_prompt() -> String:
 	var player := Players.viewer()
 	var zone := zone_for(player) if player != null else "door"
 	var state := L.t("선체 %d%%") % hp_percent() if is_row() else L.t("연료 %d/%d · 선체 %d%%") % [ceili(fuel), int(def["tank"]), hp_percent()]
+	if is_driven():
+		return ride_along_prompt()
 	if _tipped() and is_stranded():
 		return L.t("[E] %s 바로 세우기") % display_name()
 	if zone == "trunk":
@@ -106,6 +112,9 @@ func get_interaction_prompt() -> String:
 
 
 func interact(player: Node) -> void:
+	if is_driven():
+		GameCommands.rides.request_drive(player, self)
+		return
 	if _tipped() and is_stranded():
 		GameCommands.rides.request_recover_vehicle(player, self)
 		return
@@ -196,9 +205,10 @@ func _settle(delta: float) -> void:
 
 func _check_water() -> void:
 	stalled = false
-	if _tipped() and driver != null:
-		leave()
-	_turn_back()
+	if _tipped() and is_driven() and not Net.is_guest():
+		_all_out()
+	if not freeze:
+		_turn_back()
 
 
 ## 지도 끝에 다가가면 물살이 섬 쪽으로 민다.
@@ -295,7 +305,7 @@ func _start_engine_sound() -> void:
 
 
 func _process(delta: float) -> void:
-	if driver == null:
+	if not is_driven():
 		return
 	if is_row():
 		_row(delta)

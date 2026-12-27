@@ -84,6 +84,10 @@ func _physics_process(delta: float) -> void:
 	var spots := Players.spots()
 	if spots.is_empty() or gen == null:
 		return
+	if Net.is_guest():
+		if _box == null and not now.is_empty() and k_box() != "" and Players.gap(spots, at()) < NEAR:
+			_place_box()
+		return
 	var today := FacilitySystem.now_days()
 	if now.is_empty():
 		if today >= next_at:
@@ -183,6 +187,11 @@ func start_unlock() -> bool:
 func _run_lock(delta: float) -> void:
 	if now.is_empty() or float(now["left"]) <= 0.0:
 		return
+	if Net.is_guest():
+		now["left"] = maxf(float(now["left"]) - delta, 0.1)
+		if _box is LockedCrate:
+			(_box as LockedCrate).unlock_left = float(now["left"])
+		return
 	var total := float(kind_cfg()["unlock_sec"])
 	var before := total - float(now["left"])
 	now["left"] = maxf(float(now["left"]) - delta, 0.0)
@@ -193,7 +202,7 @@ func _run_lock(delta: float) -> void:
 	_alarm -= delta
 	if _alarm <= 0.0:
 		_alarm = ALARM_EVERY
-		Sfx.play("klaxon", at() + Vector3.UP * 1.5)
+		Net.world.sound("klaxon", at() + Vector3.UP * 1.5)
 		EventBus.noise_emitted.emit(at(), float(kind_cfg()["alarm_noise"]))
 		var sc := ScientistSystem.find(get_tree())
 		if sc != null and player != null and player.global_position.distance_to(at()) < 60.0:
@@ -202,7 +211,7 @@ func _run_lock(delta: float) -> void:
 		if float(w[0]) >= before and float(w[0]) < after and player != null and player.global_position.distance_to(at()) < 90.0:
 			send_wave(get_tree(), at(), w[1], player.global_position)
 	if float(now["left"]) <= 0.0:
-		Sfx.play("card_ok", at() + Vector3.UP)
+		Net.world.sound("card_ok", at() + Vector3.UP)
 		Players.tell_all(func(_p: Player) -> String: return L.t("잠금이 풀렸습니다"))
 
 
@@ -252,9 +261,36 @@ func load_state(d: Dictionary) -> void:
 	_drop_box()
 	next_at = float(d.get("next", cfg()["first_day"]))
 	count = int(d.get("count", 0))
+	_read(d.get("now"))
+	EventBus.vault_changed.emit("")
+
+
+func _read(n: Variant) -> void:
 	now = {}
-	var n: Variant = d.get("now")
 	if n is Dictionary and cfg()["kinds"].has(str(n.get("kind", ""))) and n.get("at") is Array and (n["at"] as Array).size() == 3:
 		now = {"kind": str(n["kind"]), "facility": str(n.get("facility", "")), "at": (n["at"] as Array).duplicate(), "until": float(n.get("until", 0.0)),
 			"left": float(n.get("left", -1.0)), "state": n["state"] if n.get("state") is Dictionary else {}}
-	EventBus.vault_changed.emit("")
+
+
+# ---------------------------------------------------------------- 함께 하기(NetSites)
+
+func net_parts() -> Dictionary:
+	return {} if now.is_empty() else {"now": now.merged({"n": count})}
+
+
+func follow(_name: String, d: Variant, _at: float) -> void:
+	if not d is Dictionary or int(d.get("n", 0)) != count:
+		_drop_box()
+	var was := now
+	_read(d)
+	if now.is_empty():
+		if not was.is_empty():
+			ExtraSites.forget(get_tree(), site_id())
+	else:
+		count = int(d["n"])
+		if _box != null:
+			_box.follow(now["state"])
+		if _box is LockedCrate:
+			(_box as LockedCrate).unlock_left = float(now["left"])
+	if was.get("kind") != now.get("kind"):
+		EventBus.vault_changed.emit("")

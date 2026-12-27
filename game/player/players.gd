@@ -111,10 +111,16 @@ static func viewer() -> Player:
 
 ## 이 사람이 바라볼 때의 문구.
 static func prompt_for(p: Player, target: Object) -> String:
+	return seen_by(p, target.get_interaction_prompt)
+
+
+## work를 하는 동안 바라보는 사람(viewer)을 p로 친다.
+static func seen_by(p: Player, work: Callable) -> Variant:
+	var was := _reading
 	_reading = p
-	var text: String = target.get_interaction_prompt()
-	_reading = null
-	return text
+	var out: Variant = work.call()
+	_reading = was
+	return out
 
 
 ## 자리들 가운데 at에서 가장 가까운 곳까지의 거리. 비어 있으면 INF.

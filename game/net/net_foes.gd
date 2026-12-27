@@ -128,6 +128,7 @@ class Note:
 			d["model"] = (body as Animal).model_id
 		elif body is SettlerBody:
 			d["model"] = (body as SettlerBody).who.character
+			d["type"] = (body as SettlerBody).who.key
 		return d
 
 	## stamp(ms) 때의 자리.
@@ -292,7 +293,7 @@ func shown_time() -> float:
 	return _now() - (_offset if _offset != INF else 0.0) - FoePuppet.DELAY
 
 
-func _heard_at(stamp: int) -> void:
+func heard_at(stamp: int) -> void:
 	var gap := _now() - stamp / 1000.0
 	if _offset != INF:
 		_offset += (_now() - _offset_at) * FORGET
@@ -308,7 +309,7 @@ func _frame(b: PackedByteArray) -> void:
 	var from := Vector3(b.decode_float(4), b.decode_float(8), b.decode_float(12))
 	if not from.is_finite():
 		return
-	_heard_at(stamp)
+	heard_at(stamp)
 	for i in (b.size() - HEAD) / FoePose.BYTES:
 		var pose := FoePose.read(b, HEAD + i * FoePose.BYTES, from)
 		var it: Variant = shown.get(pose.id)
@@ -321,7 +322,7 @@ func _born(stamp: int, list: Array) -> void:
 	if _mirror() == null:
 		return
 	if _offset == INF:
-		_heard_at(stamp)
+		heard_at(stamp)
 	for d: Variant in list:
 		if not NetWords.fits(d, {"id": TYPE_INT, "kind": TYPE_INT, "type": TYPE_STRING, "model": TYPE_STRING, "at": TYPE_VECTOR3, "yaw": TYPE_FLOAT, "look": TYPE_INT, "lean": TYPE_INT, "dead": TYPE_BOOL}) or not (d["at"] as Vector3).is_finite():
 			continue
@@ -369,6 +370,7 @@ func _stand(d: Dictionary) -> Node3D:
 		Kind.SETTLER:
 			if not SurvivorDB.character(d["model"]).is_empty():
 				var v := SettlerView.new("", d["model"], Color.WHITE)
+				v.key = type
 				_mirror().get_parent().add_child(v)
 				return v
 	return null

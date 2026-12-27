@@ -42,14 +42,15 @@ var built := 0
 var final_stats: Dictionary = {}
 
 var _flare: Node3D = null
+var _told := {}  # 손님: 방장이 아는 것 {sending, have}
 
 
 func _ready() -> void:
 	add_to_group(GROUP)
 	add_to_group("persist")
 	cfg = DataFiles.load_dict(PATH)
-	EventBus.zombie_killed.connect(func(_t: String, _p: Vector3) -> void: kills += 1)
-	EventBus.structure_built.connect(func(_t: String) -> void: built += 1)
+	EventBus.zombie_killed.connect(func(_t: String, _p: Vector3) -> void: kills += int(not Net.is_guest()))
+	EventBus.structure_built.connect(func(_t: String) -> void: built += int(not Net.is_guest()))
 	EventBus.raid_state_changed.connect(_on_raid_state)
 	EventBus.person_woke.connect(_on_player_woke)
 
@@ -139,6 +140,8 @@ func stage() -> String:
 
 
 func _parts_have() -> int:
+	if Net.is_guest():
+		return int(_told.get("have", 0))
 	var n := 0
 	for p in Players.all():
 		if p.inventory != null:
@@ -158,12 +161,13 @@ func _parts_stored() -> int:
 	return n
 
 
-## 기다리는 중 시간이 흐르는가(전기가 충분한 무전기가 있고 플레이어가 살아 있음).
+## 기다리는 중 시간이 흐르는가(전기가 충분한 무전기가 있고 한 사람이라도 살아 있음).
 func is_transmitting() -> bool:
 	if not called or rescued:
 		return false
-	var p := _player()
-	if p == null or p.stats == null or p.stats.dead:
+	if Net.is_guest():
+		return bool(_told.get("sending", false))
+	if Players.living().is_empty():
 		return false
 	var fs := _factory()
 	return fs != null and not fs.listening_radios().is_empty()
@@ -263,7 +267,7 @@ func _physics_process(delta: float) -> void:
 	if not called or rescued:
 		return
 	if is_transmitting():
-		left -= delta
+		left = maxf(left - delta, 0.1) if Net.is_guest() else left - delta
 		var flare_at := float(cfg.get("flare_sec", 60.0))
 		if left <= flare_at and _flare == null:
 			_show_flare()
@@ -280,13 +284,21 @@ func _show_flare() -> void:
 		return
 	var at: Vector3 = (radios[0] as Node3D).global_position
 	_flare = Fx.signal_flare(get_tree().current_scene if get_tree().current_scene != null else self, at + Vector3(1.2, 0, 0))
+	if Net.is_guest():
+		return
 	Players.tell_all(func(_p: Player) -> String: return L.t("구조대가 신호를 찾았습니다! 조금만 더 버티세요"))
+
+
+func _put_out() -> void:
+	if is_instance_valid(_flare):
+		_flare.queue_free()
+	_flare = null
 
 
 ## 버티는 동안 쓰러졌다 일어났다. LOSE_AFTER번이면 신호를 잃고 무리가 흩어진다: 되풀이해 쓰러지기만 하는 판이 되지 않게,
 ## 기지를 다시 갖춘 뒤 처음부터 요청하게 한다. 부서진 무전기에서는 부품을 건진다.
 func _on_player_woke(who: Player) -> void:
-	if not called or rescued or who.unnoticed:
+	if not called or rescued or who.unnoticed or Net.is_guest():
 		return
 	woke += 1
 	if woke < LOSE_AFTER * Players.party():
@@ -295,9 +307,7 @@ func _on_player_woke(who: Player) -> void:
 	again_sec = maxf(wait_sec() * 0.25, (next_wait() + left) * 0.5)
 	left = 0.0
 	woke = 0
-	if is_instance_valid(_flare):
-		_flare.queue_free()
-	_flare = null
+	_put_out()
 	var rd := _raids()
 	if rd != null and rd.active:
 		rd.give_up()
@@ -318,9 +328,7 @@ func rescue() -> void:
 	var rd := _raids()
 	if rd != null and rd.active:
 		rd.give_up("rescued")
-	if is_instance_valid(_flare):
-		_flare.queue_free()
-	_flare = null
+	_put_out()
 	EventBus.objective_changed.emit()
 	EventBus.rescue_arrived.emit(final_stats)
 	if autosave_on_rescue:
@@ -363,12 +371,37 @@ func load_state(d: Dictionary) -> void:
 	raids_survived = maxi(0, int(d.get("raids_survived", 0)))
 	built = maxi(0, int(d.get("built", 0)))
 	final_stats = stats() if rescued else {}
-	if is_instance_valid(_flare):
-		_flare.queue_free()
-	_flare = null
+	_put_out()
 	EventBus.objective_changed.emit()
 
 
 ## 이 항목이 없는 예전 저장: 처음 상태로.
 func reset_state() -> void:
 	load_state({})
+
+
+# ---------------------------------------------------------------- 함께 하기(NetSites)
+
+func net_parts() -> Dictionary:
+	return {"call": {"called": called, "rescued": rescued, "left": left, "called_day": called_day, "woke": woke, "again_sec": again_sec, "rescued_day": rescued_day, "sending": is_transmitting(), "have": _parts_have()},
+		"count": [kills, raids_survived, built]}
+
+
+func follow(what: String, d: Variant, _at: float) -> void:
+	if what == "count" and d is Array and (d as Array).size() == 3:
+		kills = int(d[0])
+		raids_survived = int(d[1])
+		built = int(d[2])
+	elif what == "call" and d is Dictionary:
+		var was := stage()
+		for k: String in ["called", "rescued"]:
+			set(k, bool(d.get(k, false)))
+		for k: String in ["left", "again_sec"]:
+			set(k, maxf(float(d.get(k, 0.0)), 0.0))
+		for k: String in ["called_day", "woke", "rescued_day"]:
+			set(k, int(d.get(k, 0)))
+		_told = {"sending": bool(d.get("sending", false)), "have": int(d.get("have", 0))}
+		if not called or rescued:
+			_put_out()
+		if stage() != was:
+			EventBus.objective_changed.emit()

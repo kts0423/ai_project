@@ -42,7 +42,7 @@ func _sys() -> MetroSystem:
 
 func can_interact() -> bool:
 	var sys := _sys()
-	if sys == null or sys.driver != null:
+	if sys == null or sys.is_driven():
 		return false
 	if kind == "step":  # 승강장이나 열차 안에서는 필요 없다
 		var p := Players.viewer()

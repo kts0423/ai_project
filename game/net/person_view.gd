@@ -91,6 +91,8 @@ static func hold_of(item: String) -> String:
 
 ## 이 모습에 맞는 동작 이름.
 static func action_of(pose: PersonPose, at_speed: float) -> String:
+	if pose.lying:
+		return "work_lie"
 	if pose.has(PersonPose.SEATED):
 		return "work_low"
 	var kind := "work"
@@ -108,7 +110,10 @@ func show_pose(pose: PersonPose, delta: float) -> void:
 	var flat := Vector2(pose.at.x - _was.x, pose.at.z - _was.z).length() if _was != Vector3.INF else 0.0
 	_was = pose.at
 	global_position = pose.at
-	rotation.y = pose.yaw
+	rotation = Vector3(0.0, pose.yaw, 0.0)
+	if pose.lying:
+		var b := global_basis
+		global_basis = Basis(b.x, b.z, -b.y)
 	speed = 0.0 if moved > 4.0 else lerpf(speed, flat / maxf(delta, 0.001), minf(1.0, delta * 10.0))
 	_flash_left -= delta
 	if _flash_left <= 0.0:

@@ -43,6 +43,16 @@ func request_feed(player: Node, horse: Animal, slot: int) -> bool:
 	return true
 
 
+## 타고 있는 것에서 내린다.
+func request_get_off(player: Node) -> bool:
+	if Net.body.asks(player, &"request_get_off", []):
+		return false
+	if not player.seat.is_mounted():
+		return false
+	player.seat.get_off()
+	return true
+
+
 # --- 고쳐 타는 차 ---
 
 ## 버려진 차에 가진 부품을 달기 시작한다. 달 것이 하나도 없으면 무엇이 필요한지 알려 준다.
@@ -69,7 +79,7 @@ func request_fix_wreck(player: Node, wreck: Node) -> Vehicle:
 func request_service_vehicle(player: Node, car: Vehicle) -> bool:
 	if Net.body.asks(player, &"request_service_vehicle", [car]):
 		return false
-	if not _alive(player) or car.driver != null or not _in_reach(player, car):
+	if not _alive(player) or car.is_driven() or not _in_reach(player, car):
 		return false
 	return _service(player, car)
 
@@ -91,7 +101,7 @@ func _service(player: Node, car: Vehicle) -> bool:
 		else:
 			player.tell(L.t("손볼 곳이 없습니다"))
 		return false
-	Sfx.play("build_place", car.global_position + Vector3.UP)
+	Net.world.sound("build_place", car.global_position + Vector3.UP)
 	EventBus.noise_emitted.emit(car.global_position, BUILD_NOISE)
 	player.tell(L.t("%s: %s 넣음") % [car.display_name(), ", ".join(names)])
 	if car.is_complete() and not ready:
@@ -105,13 +115,32 @@ func request_drive(player: Node, car: Vehicle) -> bool:
 	return _alive(player) and _in_reach(player, car) and car.board(player)
 
 
+## 모는 사람이 전조등을 켜고 끈다.
+func request_lights(player: Node) -> void:
+	if Net.body.asks(player, &"request_lights", []):
+		return
+	if _is_driving(player):
+		player.seat.driving.toggle_lights()
+
+
+func request_honk(player: Node) -> void:
+	if Net.body.asks(player, &"request_honk", []):
+		return
+	if _is_driving(player):
+		player.seat.driving.honk()
+
+
+func _is_driving(player: Node) -> bool:
+	return _alive(player) and player.seat.driving != null and player.seat.place == 0
+
+
 ## 끼이거나 뒤집히거나 물에 빠진 차를 가까운 평평한 땅으로 옮긴다.
 func request_recover_vehicle(player: Node, car: Vehicle) -> bool:
 	if Net.body.asks(player, &"request_recover_vehicle", [car]):
 		return false
 	if not _alive(player) or not (car.is_stranded() or (car.driver == player and car.wedged)):
 		return false
-	if car.driver == null and not _in_reach(player, car):
+	if not car.is_driven() and not _in_reach(player, car):
 		return false
 	var ok := car.recover()
 	if car is Boat:
@@ -131,7 +160,7 @@ func request_open_trunk(player: Node, car: Vehicle) -> bool:
 
 
 func _trunk_ok(player: Node, car: Vehicle) -> bool:
-	return _alive(player) and is_instance_valid(car) and car.driver == null and _in_reach(player, car)
+	return _alive(player) and is_instance_valid(car) and not car.is_driven() and _in_reach(player, car)
 
 
 ## 가방 → 짐칸. 넣은 개수.
@@ -227,7 +256,7 @@ func request_bay_service(player: Node, bay: Node, car: Variant) -> bool:
 
 
 func _serviced(player: Node, bay: Node3D, car: Vehicle, used: Dictionary) -> void:
-	Sfx.play("build_place", car.global_position + Vector3.UP)
+	Net.world.sound("build_place", car.global_position + Vector3.UP)
 	EventBus.noise_emitted.emit(bay.global_position, BUILD_NOISE)
 	player.tell(L.t("%s 손봄: %s") % [car.display_name(), ServiceBay.used_text(used)])
 
@@ -283,7 +312,7 @@ func _launch_boat(player: Node, slot: int, id: String) -> Boat:
 		player.tell(L.t("물가에서 물을 바라보고 쓰세요. 배를 띄울 만큼 깊은 물이 앞에 없습니다"))
 		return null
 	player.inventory.take_from_slot(slot, 1)
-	Sfx.play("splash", boat.global_position)
+	Net.world.sound("splash", boat.global_position)
 	player.tell(L.t("%s을 띄웠습니다") % boat.display_name() if boat.is_row() else L.t("%s를 띄웠습니다. 뒤쪽 엔진에 연료를 넣으세요") % boat.display_name())
 	return boat
 
@@ -292,7 +321,7 @@ func _launch_boat(player: Node, slot: int, id: String) -> Boat:
 func request_pack_boat(player: Node, boat: Boat) -> bool:
 	if Net.body.asks(player, &"request_pack_boat", [boat]):
 		return false
-	if not _alive(player) or not is_instance_valid(boat) or boat.driver != null or not boat.is_row() or boat.cargo_count() > 0 or boat.hp < boat.max_hp() or not _in_reach(player, boat):
+	if not _alive(player) or not is_instance_valid(boat) or not boat.is_empty() or not boat.is_row() or boat.cargo_count() > 0 or boat.hp < boat.max_hp() or not _in_reach(player, boat):
 		return false
 	if player.inventory.add_item(boat.def["kit"], 1) > 0:
 		player.tell(L.t("가방이 가득 찼습니다"))

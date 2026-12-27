@@ -23,6 +23,7 @@ func setup(spec: Dictionary) -> void:
 func _ready() -> void:
 	name = "Recycler"
 	add_to_group("no_build")
+	add_to_group(NetAsks.SITE_PARTS)
 	collision_layer = 1 | 2
 	collision_mask = 0
 	var cs := CollisionShape3D.new()
@@ -59,21 +60,31 @@ func offers() -> Array:
 
 
 func trade(inv: Inventory, i: int) -> String:
-	if i < 0 or i >= _list.size():
+	return recycle(inv, item_at(i))
+
+
+## 창의 i번째 줄에서 내는 물건. 없으면 "".
+func item_at(i: int) -> String:
+	return _list[i]["give"].keys()[0] if i >= 0 and i < _list.size() else ""
+
+
+## 가방의 item 하나를 뜯는다. 결과 문구("" = 성공).
+func recycle(inv: Inventory, item: String) -> String:
+	var got := RecycleDB.yields(item, place) if not item.is_empty() else {}
+	if got.is_empty():
 		return L.t("없는 교환")
-	var item: String = _list[i]["give"].keys()[0]
 	if inv.count_item(item) <= 0:
 		return L.t("재료 부족")
 	var before := inv.to_dict()
 	inv.remove_item(item, 1)
-	for m: String in _list[i]["get"]:
-		if inv.add_item(m, int(_list[i]["get"][m])) > 0:
+	for m: String in got:
+		if inv.add_item(m, int(got[m])) > 0:
 			inv.from_dict(before)
 			return L.t("가방이 가득 참")
 	_spin = 1.6
 	set_process(true)
 	if is_inside_tree():
-		Sfx.play("recycler", global_position + Vector3.UP)
+		Net.world.sound("recycler", global_position + Vector3.UP)
 		if not outpost:
 			EventBus.noise_emitted.emit(global_position, float(RecycleDB.cfg()["noise"]))
 	return ""

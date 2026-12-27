@@ -40,6 +40,7 @@ var hiding := false
 var weary := false
 var cozy := 0.0
 var body: SettlerBody = null
+var told := ""  ## 손님의 화면: 방장이 알려 준 하는 일(SettlerSystem.status_key)
 
 
 func step() -> Dictionary:
@@ -76,6 +77,26 @@ func is_starving() -> bool:
 
 func display_name() -> String:
 	return L.t(str(SurvivorDB.character(character).get("name", character)))
+
+
+func offers() -> Array:
+	return SurvivorDB.role(role).get("offers", [])
+
+
+## 거래 창구(마을에 있을 때와 같은 물건, 같은 하루 횟수).
+func counter(tree: SceneTree) -> TradeCounter:
+	var c := TradeCounter.new()
+	c.attach(key, offers(), tree.get_first_node_in_group(SurvivorRegistry.GROUP) as SurvivorRegistry)
+	return c
+
+
+## 거래 창 내용.
+func panel_info(tree: SceneTree, inv: Inventory) -> Dictionary:
+	return {"title": full_name(), "note": "", "actions": counter(tree).rows(inv)}
+
+
+func prompt(sys: SettlerSystem) -> String:
+	return L.t("[E] %s · %s") % [full_name(), sys.status_text(self)]
 
 
 func full_name() -> String:

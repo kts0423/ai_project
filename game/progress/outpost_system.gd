@@ -110,7 +110,7 @@ func info_text(flag: StructurePiece) -> String:
 
 func _physics_process(delta: float) -> void:
 	_left -= delta
-	if _left <= 0.0:
+	if _left <= 0.0 and not Net.is_guest():
 		_left = TICK
 		update()
 

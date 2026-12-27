@@ -189,6 +189,12 @@ func save_state() -> Dictionary:
 	return out
 
 
+## 방장이 알려 준 상태로(그대로면 아무 일도 하지 않는다).
+func follow(d: Dictionary) -> void:
+	if is_inside_tree() and (d if bool(d.get("searched", false)) else {}) != (save_state() if searched else {}):
+		load_state(d)
+
+
 func load_state(d: Dictionary) -> void:
 	searched = bool(d.get("searched", false))
 	round_no = int(d.get("round", 0))

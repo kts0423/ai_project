@@ -32,6 +32,7 @@ func setup(spec: Dictionary) -> void:
 func _ready() -> void:
 	name = "Device_" + kind
 	add_to_group("no_build")
+	add_to_group(NetAsks.SITE_PARTS)
 	collision_layer = 1 | 2
 	collision_mask = 0
 	var size: Vector3 = SIZES[kind]

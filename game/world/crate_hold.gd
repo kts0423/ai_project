@@ -46,6 +46,12 @@ func is_running() -> bool:
 func run(tree: SceneTree, at: Vector3, delta: float) -> void:
 	if left <= 0.0:
 		return
+	if Net.is_guest():
+		left = maxf(left - delta, 0.1)
+		if is_instance_valid(crate):
+			crate.unlock_left = left
+		_note_calls(false)
+		return
 	left = maxf(left - delta, 0.0)
 	if is_instance_valid(crate):
 		crate.unlock_left = left
@@ -53,7 +59,7 @@ func run(tree: SceneTree, at: Vector3, delta: float) -> void:
 	_alarm -= delta
 	if _alarm <= 0.0:
 		_alarm = ALARM_EVERY
-		Sfx.play("klaxon", at + Vector3.UP * 1.5)
+		Net.world.sound("klaxon", at + Vector3.UP * 1.5)
 		EventBus.noise_emitted.emit(at, float(cfg["noise"]))
 		var player := Players.nearest(at)
 		var sc := ScientistSystem.find(tree)
@@ -62,7 +68,7 @@ func run(tree: SceneTree, at: Vector3, delta: float) -> void:
 			sc.alarm(site, player.global_position)
 	if left <= 0.0:
 		opened_at = FacilitySystem.now_days()
-		Sfx.play("card_ok", at + Vector3.UP)
+		Net.world.sound("card_ok", at + Vector3.UP)
 		Players.tell_all(func(_p: Player) -> String: return L.t("잠금이 풀렸습니다"))
 
 
@@ -126,3 +132,14 @@ func load_state(d: Dictionary) -> void:
 	opened_at = float(d.get("opened", -1.0))
 	called.erase(site)
 	_note_calls(false)
+
+
+## 방장이 알려 준 상태로(NetSites). 새 물자가 들어왔으면 상자도 새로 놓는다.
+func follow(d: Dictionary) -> void:
+	if not box.is_empty() and (d.get("box", {}) as Dictionary).is_empty():
+		remove_crate()
+	load_state(d)
+	EventBus.facility_power_changed.emit(site, "")
+	if is_instance_valid(crate):
+		crate.unlock_left = left
+		crate.follow(box)

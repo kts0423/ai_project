@@ -54,6 +54,8 @@ func _vehicle_text(car: Vehicle) -> String:
 	var top := L.t("%d km/h · 연료 %d/%d · 차체 %d%% · 짐 %d/%d") % [roundi(absf(car.drive.v) * 3.6), ceili(car.fuel), int(car.def["tank"]), car.hp_percent(), car.cargo_count(), int(car.def["capacity"])]
 	if not car.why_not().is_empty():
 		top = car.why_not()
+	if hud.player().seat.place != 0:  # 옆자리는 몰지 않는다
+		return top + "\n" + L.t("[%s] 내리기") % InputSetup.first_key("interact")
 	if car is Boat:
 		return _boat_text(car, top)
 	if car.wedged:

@@ -2,13 +2,20 @@
 class_name NetMotion
 extends NetPart
 
+const FLOOR_WAIT := 15.0
 const POSE_EVERY := 3  # 물리 프레임 3번마다 = 초당 20번
 
 var turn := 0  ## 방장이 내 자리를 정해 준 횟수(GuestBody.turn)
 var _frame := 0
+var _due: Array = []  # 손님: 서야 할 바닥(배)이 아직 이 월드에 없음 [바닥, 거기서의 자리, 향한 쪽, 기다릴 월드 자리, 언제까지]
+
+
+func clear() -> void:
+	_due = []
 
 
 func tick(delta: float) -> void:
+	_wait_for_floor()
 	_show_people(delta)
 
 
@@ -27,10 +34,17 @@ func _physics_process(_delta: float) -> void:
 		b.resize(5 + PersonPose.BYTES)
 		b.encode_u32(0, stamp)
 		b.encode_u8(4, turn)
-		PersonPose.of(player).write(b, 5)
+		var pose := PersonPose.of(player)
+		if not _due.is_empty():
+			pose.base = _due[0]
+			pose.at = _due[1]
+		pose.write(b, 5)
 		_my_pose.rpc_id(1, b)
 		return
-	var list: Array = [[0, 0, PersonPose.of(player)]]
+	var mine := PersonPose.of(player)
+	if GameCommands.rest.bed_of(player) != null:
+		mine.lie_on(GameCommands.rest.bed_of(player))
+	var list: Array = [[0, 0, mine]]
 	for p: NetPerson in net.people.values():
 		if p.seat != 0 and p.here:
 			list.append([p.seat, clampi(roundi(p.track.age(_now()) * 1000.0), 0, 255) if not p.track.is_empty() else 0, p.body.post.shown()])
@@ -73,17 +87,53 @@ func _poses(b: PackedByteArray) -> void:
 			p.track.add(sent - b.decode_u8(o + 1) / 1000.0, pose, _now())
 
 
-## 방장이 자리를 정해 줌(들어올 때, 부활, 벽을 지났을 때). turn 앞에 보낸 움직임은 방장이 버린다.
+## 방장: 손님의 몸이 지금 있는 자리를 그 손님에게 정해 준다.
+func put(p: NetPerson, got_off := false) -> void:
+	var pose := PersonPose.of(p.body)
+	_to(p, place, [p.body.post.turn, pose.base, pose.at, pose.yaw, p.body.global_position, got_off])
+
+
+## 방장이 자리를 정해 줌(들어올 때, 부활, 벽을 지났을 때, 탈것에서 내렸을 때). turn 앞에 보낸 움직임은 방장이 버린다.
 @rpc("authority", "call_remote", "reliable", 0)
-func place(to_turn: int, at: Vector3, yaw: float) -> void:
+func place(to_turn: int, base: int, on_base: Vector3, yaw: float, near: Vector3, got_off: bool) -> void:
 	turn = to_turn & 0xff
+	_due = []
 	var player := _mirror()
-	if player != null and at.is_finite():
-		if player.global_position.distance_to(at) > 40.0:
-			net.chunks().load_around_now(at, 1)
-		player.global_position = at
-		player.rotation.y = yaw
+	if player == null or not on_base.is_finite() or not near.is_finite() or not is_finite(yaw):
+		return
+	if got_off:
+		player.seat.off_as_told()
+	var xf: Variant = MovingFloor.spot(get_tree(), base)
+	if player.seat.is_mounted():
+		return
+	var at: Vector3 = xf * on_base if xf != null else near
+	if player.global_position.distance_to(at) > 40.0:
+		net.chunks().load_around_now(at, 1)
+	if xf == null:  # 배가 보일 만큼 가까운 곳에서 기다린다
+		_due = [base, on_base, yaw, near, _now() + FLOOR_WAIT]
+		_wait_for_floor()
+		return
+	_stand(player, xf, base, on_base, yaw)
+
+
+func _stand(player: Player, xf: Transform3D, base: int, on_base: Vector3, yaw: float) -> void:
+	player.global_position = xf * on_base
+	player.rotation.y = yaw + (MovingFloor.yaw_of(xf) if base != MovingFloor.NONE else 0.0)
+	player.velocity = Vector3.ZERO
+
+
+func _wait_for_floor() -> void:
+	var player := _mirror() if not _due.is_empty() else null
+	if player == null or player.seat.is_mounted() or _now() > float(_due[4]):
+		_due = []
+		return
+	var xf: Variant = MovingFloor.spot(get_tree(), _due[0])
+	if xf == null:
+		player.global_position = _due[3]
 		player.velocity = Vector3.ZERO
+		return
+	_stand(player, xf, _due[0], _due[1], _due[2])
+	_due = []
 
 
 ## 세게 맞아 밀려남.
@@ -114,10 +164,24 @@ func _show_people(delta: float) -> void:
 	for p in net.others():
 		if not p.here or p.track.is_empty():
 			continue
-		p.shown = p.track.at(_now())
+		var now := p.track.at(_now()).world(get_tree())
+		var seat: Variant = net.rides.seat_of(p)
+		if is_instance_valid(p.view):
+			p.view.visible = now != null or seat != null
+		if now == null:  # 이 월드에는 아직 없는 배에 타고 있다
+			if seat == null:
+				continue
+			now = PersonPose.new()
+		p.shown = now
+		if seat != null:
+			now.at = (seat as Transform3D).origin
+			now.yaw = (seat as Transform3D).basis.get_euler().y
 		if net.role == NetSession.Role.HOST:
 			p.shown.held = p.body.equipped_id
+			if GameCommands.rest.bed_of(p.body) != null:
+				p.shown.lie_on(GameCommands.rest.bed_of(p.body))
 			p.shown.flags = p.body.post.shown().flags
+		p.shown.flags = p.shown.flags & ~PersonPose.SEATED | (PersonPose.SEATED if seat != null else 0)
 		if not is_instance_valid(p.view):
 			p.view = PersonView.new(p.name, p.look, p.color())
 			player.get_parent().add_child(p.view)

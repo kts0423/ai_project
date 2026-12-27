@@ -86,7 +86,11 @@ void blend_ground(vec3 p, vec3 n, vec4 w, float dry, vec3 base, bool srgb_out, f
 	// 네 화소가 고른 층, 바위를 비추는 방향(위 / 옆 둘), 읽는 그림 수까지 모두 같은가(Coarse = 넷이 같은 답을 얻는다)
 	float side = n.y < 0.72 ? (abs(n.x) > abs(n.z) ? 2.0 : 1.0) : 0.0;
 	float pick = float(a * 21 + b * 3) + side + (bump > 0.0 ? 147.0 : 0.0) + (weight[b] > 0.04 ? 294.0 : 0.0);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	bool even = false;  // 이 렌더러에는 Coarse가 없다(쓰면 땅이 하얗게 나온다)
+#else
 	bool even = fast_layers && dFdxCoarse(pick) == 0.0 && dFdyCoarse(pick) == 0.0;
+#endif
 	vec3 tone;
 	vec3 tilt;
 	float ha;

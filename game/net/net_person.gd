@@ -12,6 +12,8 @@ var lag := -1
 var track := PoseTrack.new()
 var view: PersonView = null
 var shown: PersonPose = null  ## 지금 보이는 모습
+var ride: Node = null  ## 손님: 이 사람이 타고 있는 것(Vehicle, Animal, MetroSystem). 방장은 body.seat를 본다
+var ride_place := 0
 # 아래는 방장만 안다
 var peer := 0
 var key := ""
@@ -27,6 +29,7 @@ var foes: Dictionary = {}  ## 이 손님의 화면에 있는 적 {NetFoes의 번
 var flights: Dictionary = {}  ## 이 손님이 쏘아 날아가는 것 {부탁 번호: Arrow}
 var asked := 0  ## 이 손님에게서 받은 부탁의 수. 손님이 센 것과 같다
 var things_wait := 0.0
+var crashes := Allowance.new(4.0, 2.0)
 var catches := Allowance.new(2.0, 0.25)
 var repairs := Allowance.new(2.0, 0.05)
 var owed: Dictionary = {}  ## 아직 알리지 않은 월드의 변화 {갈래: {이름: 어떻게}}(NetWorld)

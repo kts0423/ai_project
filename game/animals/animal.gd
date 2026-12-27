@@ -318,7 +318,7 @@ func _lay_hitbox() -> void:
 # ---------------------------------------------------------------- 바라보고 하는 일(시체 해체, 말)
 
 func can_interact() -> bool:
-	return is_dead() or (ride != null and ride.rider == null)
+	return is_dead() or (ride != null and ride.rider == null and ride.other == null)
 
 
 func get_interaction_prompt() -> String:
@@ -429,7 +429,7 @@ func _physics_process(delta: float) -> void:
 		if not _laid and (_anim == null or not _anim.is_playing()):
 			_lay_hitbox()
 		return
-	if puppet != null:
+	if puppet != null and not is_ridden():  # 내가 탄 말은 내 화면에서 달린다
 		puppet.follow(delta)
 		return
 	_state_time += delta
@@ -442,6 +442,12 @@ func _physics_process(delta: float) -> void:
 		_voice_left = _next_voice()
 		if state in [State.REST, State.WANDER, State.RIDDEN]:
 			_voice("idle")
+	if state == State.RIDDEN and ride.is_told():
+		ride.follow(delta)
+		figure.tilt(delta)
+		_footsteps(delta, absf(ride.v))
+		figure.animate(delta, ride.v)
+		return
 	if state == State.RIDDEN:
 		ride.drive(delta)
 		if is_dead() or not is_ridden():

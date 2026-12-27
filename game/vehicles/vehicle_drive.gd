@@ -48,6 +48,18 @@ func let_go() -> void:
 	handbrake = true
 
 
+## 남이 모는 차: 받은 모습대로 바퀴와 핸들을 보인다.
+func follow(pose: RidePose, delta: float) -> void:
+	v = pose.v
+	throttle = pose.throttle
+	steer_angle = pose.steer
+	braking = pose.has(RidePose.BRAKE)
+	grounded = 4 if pose.has(RidePose.AFLOAT) else 0
+	for i in car.wheels.size():
+		wheel_y[i] = car.wheels[i]["r"]
+		roll[i] += v * delta / float(car.wheels[i]["r"])
+
+
 ## 지금 땅에서 낼 수 있는 최고 속도(m/s).
 func top_speed() -> float:
 	return float(car.def["speed"]) * (1.0 if on_road else float(car.def["offroad"])) * (1.0 if car.hp > car.max_hp() * 0.25 else 0.6)

@@ -106,13 +106,9 @@ static func run(sys: FacilitySystem, f: Dictionary, player: Player, delta: float
 	if player.stats.dead or player.global_position.distance_to(at) > float(pc["leave_distance"]):
 		stop(sys, f, "stop")
 		return
-	var per := float(c["fuel"]["seconds"])
 	var before := seconds_left(sys, f)
-	var burn := minf(delta, before)
-	st["fuel"] = maxf(fuel(sys, f) - burn / per, 0.0)
-	var b := bin(sys, f)
-	var ore := picked(sys, f)
-	b[ore] = float(b.get(ore, 0.0)) + float(c["ores"][ore]) * burn / per
+	var burnt := minf(delta, before)
+	burn(sys, f, burnt)
 	var was := float(st.get("dug", 0.0))
 	st["dug"] = was + delta
 	var due := float(c["first"]) + int(st.get("wave", 0)) * float(c["every"])
@@ -122,12 +118,21 @@ static func run(sys: FacilitySystem, f: Dictionary, player: Player, delta: float
 	if fmod(was, 4.0) > fmod(float(st["dug"]), 4.0) or was == 0.0:  # 4초마다 큰 소리
 		EventBus.noise_emitted.emit(at, float(pc["noise"]))
 	for t: int in TELL_AT:
-		if before > t and before - burn <= t:
+		if before > t and before - burnt <= t:
 			Players.tell_all(func(_p: Player) -> String: return L.t(str(pc["texts"]["tick"])) % t)
 	if float(st["fuel"]) <= 0.0:
 		stop(sys, f, "done")
 	elif bin_count(sys, f) >= int(c["bin"]):
 		stop(sys, f, "full")
+
+
+## sec초 동안 연료를 태우고 그만큼 광석을 쌓는다.
+static func burn(sys: FacilitySystem, f: Dictionary, sec: float) -> void:
+	var c := cfg(f)
+	var part := sec / float(c["fuel"]["seconds"])
+	sys.state_of(f["id"])["fuel"] = maxf(fuel(sys, f) - part, 0.0)
+	var ore := picked(sys, f)
+	bin(sys, f)[ore] = float(bin(sys, f).get(ore, 0.0)) + float(c["ores"][ore]) * part
 
 
 ## n번째(0부터) 물결. 목록 끝까지 가면 loop번째부터 되풀이한다.

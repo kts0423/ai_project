@@ -2,6 +2,8 @@
 class_name PeopleCommands
 extends CommandGroup
 
+const MOST_AT_ONCE := 100
+
 
 ## 상인·생존자·자판기와 거래 시작(손이 닿는 거리에서만): 거래 창을 연다.
 func request_talk(player: Node, shop: Node) -> bool:
@@ -9,9 +11,9 @@ func request_talk(player: Node, shop: Node) -> bool:
 		return false
 	if not _shop_ok(player, shop):
 		return false
-	if shop is Recycler:
+	if shop is Recycler and player.is_local:
 		shop.open_for(player.inventory)
-	else:
+	elif not shop is Recycler:
 		shop.on_talk(player)
 	player.on_screen(EventBus.survivor_opened, shop)
 	return true
@@ -21,11 +23,13 @@ func request_talk(player: Node, shop: Node) -> bool:
 func request_trade(player: Node, shop: Node, index: int, times := 1) -> bool:
 	if Net.body.asks(player, &"request_trade", [shop, index, times]):
 		return false
+	if shop is Recycler:
+		return request_recycle(player, shop, shop.item_at(index), times)
 	if not _shop_ok(player, shop):
 		return false
 	var done := 0
 	var why := ""
-	while done < times:
+	while done < mini(times, MOST_AT_ONCE):
 		why = shop.trade(player.inventory, index)
 		if why != "":
 			break
@@ -34,7 +38,28 @@ func request_trade(player: Node, shop: Node, index: int, times := 1) -> bool:
 		player.tell(L.t("교환할 수 없습니다: %s") % why)
 		return false
 	var o: Dictionary = shop.offers()[index]
-	player.tell((L.t("재활용: %s → %s") if shop is Recycler else L.t("교환: %s → %s")) % [TradeCounter.items_text(o["give"], done), TradeCounter.items_text(o["get"], done)])
+	player.tell(L.t("교환: %s → %s") % [TradeCounter.items_text(o["give"], done), TradeCounter.items_text(o["get"], done)])
+	player.hear("pickup")
+	return true
+
+
+## 재활용기로 가방의 item을 times개까지 뜯는다. 하나라도 뜯었으면 true.
+func request_recycle(player: Node, shop: Node, item: String, times := 1) -> bool:
+	if Net.body.asks(player, &"request_recycle", [shop, item, times]):
+		return false
+	if not shop is Recycler or not _shop_ok(player, shop):
+		return false
+	var done := 0
+	var why := ""
+	while done < mini(times, MOST_AT_ONCE):
+		why = shop.recycle(player.inventory, item)
+		if why != "":
+			break
+		done += 1
+	if done == 0:
+		player.tell(L.t("교환할 수 없습니다: %s") % why)
+		return false
+	player.tell(L.t("재활용: %s → %s") % [TradeCounter.items_text({item: 1}, done), TradeCounter.items_text(RecycleDB.yields(item, shop.place), done)])
 	player.hear("pickup")
 	return true
 

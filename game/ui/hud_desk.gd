@@ -14,7 +14,7 @@ var shop_panel := ShopPanel.new()
 var storage_panel := StoragePanel.new()
 var settler_panel := SettlerPanel.new()
 var _trunk: Vehicle  ## 짐칸을 연 차
-var _settler: SettlerBody  ## 창을 연 기지 식구
+var _settler: Node3D  ## 창을 연 기지 식구(SettlerBody, 손님의 화면에서는 SettlerView)
 var _shop: Node3D
 var _mach_actions: Array = []
 var _mach_refresh := 0.0
@@ -127,7 +127,7 @@ func open_trunk(car: Node) -> void:
 
 
 func _refresh_trunk(p: Player) -> void:
-	if not is_instance_valid(_trunk) or p == null or _trunk.driver != null or p.get_eye_position().distance_to(_trunk.closest_point(p.get_eye_position())) > 4.5:
+	if not is_instance_valid(_trunk) or p == null or _trunk.is_driven() or p.get_eye_position().distance_to(_trunk.closest_point(p.get_eye_position())) > 4.5:
 		close_machine()
 		return
 	var fs := hud.get_tree().get_first_node_in_group("factory_system") as FactorySystem
@@ -155,7 +155,7 @@ func _on_trunk(p: Player, kind: String, item: String, half: bool, amount := -1) 
 
 ## 거래 창(상인·마을 생존자·자판기).
 func open_shop(shop: Node) -> void:
-	if not (shop is Survivor or shop is SettlerBody or shop is VendingMachine or shop is Recycler):
+	if not (shop is Survivor or shop is SettlerBody or shop is SettlerView or shop is VendingMachine or shop is Recycler):
 		return
 	_trunk = null
 	_close_settler()
@@ -177,7 +177,7 @@ func open_shop(shop: Node) -> void:
 
 ## 기지에 사는 생존자의 창.
 func open_settler(body: Node) -> void:
-	if not body is SettlerBody:
+	if not (body is SettlerBody or body is SettlerView) or body.who == null:
 		return
 	if hud.inventory_open:
 		hud.set_inventory_open(false)
@@ -209,12 +209,12 @@ func _on_settler_job(job: String) -> void:
 
 
 func _on_settler_leave() -> void:
-	if is_instance_valid(_settler) and GameCommands.people.request_settler_leave(hud.player(), _settler):
+	if is_instance_valid(_settler) and (GameCommands.people.request_settler_leave(hud.player(), _settler) or hud.player().mirror):
 		close_machine()
 
 
 func _on_invite() -> void:
-	if is_instance_valid(_shop) and GameCommands.people.request_invite(hud.player(), _shop):
+	if is_instance_valid(_shop) and (GameCommands.people.request_invite(hud.player(), _shop) or hud.player().mirror):
 		close_machine()
 
 
@@ -327,7 +327,7 @@ func _on_storage(kind: String, item: String, half: bool, amount := -1) -> void:
 
 
 func _refresh_shop(p: Node) -> void:
-	if not is_instance_valid(_shop) or not _shop.is_inside_tree() or p == null:
+	if not is_instance_valid(_shop) or not _shop.is_inside_tree() or p == null or _shop is SettlerView and _shop.who == null:
 		close_machine()
 		return
 	shop_panel.refresh(_shop.panel_info(p.inventory), p.inventory)
@@ -338,7 +338,10 @@ func _on_trade(index: int, times: int) -> void:
 	if p == null or _shop == null or not is_instance_valid(_shop):
 		return
 	Sfx.play_ui("ui_click")
-	GameCommands.people.request_trade(p, _shop, index, times)
+	if _shop is Recycler:
+		GameCommands.people.request_recycle(p, _shop, (_shop as Recycler).item_at(index), times)
+	else:
+		GameCommands.people.request_trade(p, _shop, index, times)
 	refresh_machine()
 
 

@@ -81,6 +81,6 @@ func _cough(p: Player, delta: float) -> void:
 		return
 	var c: Dictionary = p.stats.cfg["toxin"]
 	_cough_left = randf_range(float(c["cough_sec"][0]), float(c["cough_sec"][1])) * (0.6 if p.stats.is_badly_poisoned() else 1.0)
-	Sfx.play("cough", p.get_eye_position())
+	Net.world.sound("cough", p.get_eye_position())
 	p.sight.add_shake(0.35)
 	EventBus.noise_emitted.emit(p.global_position, float(c["cough_noise"]))

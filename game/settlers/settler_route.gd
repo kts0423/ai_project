@@ -360,7 +360,7 @@ func mind_doors(all := false) -> void:
 func _move_door(open: bool, p := me._door) -> void:
 	p.set_open(open, me.global_position)
 	EventBus.noise_emitted.emit(p.global_position, 3.0)
-	Sfx.play(p.door_sound(), p.global_position + Vector3.UP)
+	Net.world.sound(p.door_sound(), p.global_position + Vector3.UP)
 
 
 func move(delta: float) -> void:

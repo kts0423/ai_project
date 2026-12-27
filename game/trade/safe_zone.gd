@@ -56,6 +56,11 @@ static func covers(gen: TerrainGen, p: Vector3) -> bool:
 
 
 func _physics_process(delta: float) -> void:
+	if Net.is_guest():  # 알리는 것은 방장이 한다
+		var gen := Net.chunks().gen if Net.chunks() != null else null
+		hostile_left = maxf(0.0, hostile_left - delta)
+		_inside = {MINE: true} if covers(gen, Players.me().global_position) else {}
+		return
 	for p in Players.all():
 		var left: float = _hostile.get(_key(p), 0.0)
 		if left > 0.0:
@@ -75,6 +80,10 @@ func _physics_process(delta: float) -> void:
 		if not _inside.has(_key(p)) and not is_hostile(p):
 			p.tell_with(func(_p: Player) -> String: return L.t("안전 구역에 들어왔습니다. 경비나 상인을 공격하면 쫓겨납니다"))
 	_inside = now
+
+
+func left_of(p: Player) -> float:
+	return float(_hostile.get(_key(p), 0.0))
 
 
 ## who가 거점 사람이나 자판기를 공격했다(null = 이 화면의 사람). 시간은 처음부터 다시 센다.

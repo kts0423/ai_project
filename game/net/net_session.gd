@@ -21,9 +21,9 @@ const PART_BYTES := 24000
 const MOST_BYTES := 48_000_000  # 풀었을 때 섬 상태의 가장 큰 크기
 const LANGS := ["ko", "en"]
 ## 손님에게 보내지 않는 저장 칸: 움직이는 것들은 NetFoes가 따로 알리고, 손님 자신의 칸은 따로 넣는다
-const NOT_SENT := ["player", "zombies", "animals", "scientists", "settlers"]
+const NOT_SENT := ["player", "zombies", "animals", "scientists", "settlers", "vehicles"]
 ## 손님의 월드에서는 쉬는 것들: 무엇이 언제 어디에 나타날지는 방장이 정한다
-const HOST_ONLY := ["RaidDirector", "Restock", "SiteEvents", "AirDrops", "Flotsam", "Endgame", "Settlers"]
+const HOST_ONLY := ["RaidDirector", "Restock", "Settlers"]
 
 var role := Role.SOLO
 var people: Dictionary = {}  ## 자리 -> NetPerson(나 포함, 0 = 방장)
@@ -36,6 +36,8 @@ var talk := NetTalk.new(self, "Talk")
 var world := NetWorld.new(self, "World")
 var foes := NetFoes.new(self, "Foes")
 var fight := NetFight.new(self, "Fight")
+var sites := NetSites.new(self, "Sites")
+var rides := NetRides.new(self, "Rides")
 var asking: NetPerson = null  ## 방장: 지금 이 손님의 부탁을 하는 중(제 화면에서 먼저 본 소리와 피를 다시 보내지 않게)
 var room: Dictionary = {}  ## 연 방·들어간 방 {name, max, port, lock}
 var router: Dictionary = {}  ## 공유기 포트를 연 결과(NetLink.open_router). 하지 않았으면 {}, 하는 중이면 {state: "asking"}
@@ -67,7 +69,7 @@ var _lag_left := 0.0
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	beacon.name = "Beacon"
-	for part: Node in [beacon, motion, body, talk, world, foes, fight]:
+	for part: Node in [beacon, motion, body, talk, world, foes, fight, sites, rides]:
 		add_child(part)
 	var api := multiplayer as SceneMultiplayer
 	api.server_relay = false
@@ -361,7 +363,7 @@ func _give_body(p: NetPerson) -> void:
 		if asking != p or not body.guessed:
 			to(p, body.play_sound, [sound, db]))
 	it.screened.connect(body.on_screened.bind(p))
-	it.post.placed.connect(func() -> void: to(p, motion.place, [it.post.turn, it.global_position, it.rotation.y]))
+	it.post.placed.connect(func(got_off: bool) -> void: motion.put(p, got_off))
 	it.post.pushed.connect(func(by: Vector3) -> void: to(p, motion.shove, [by]))
 
 
@@ -417,9 +419,11 @@ func _arrived() -> void:
 	p.here = true
 	p.body.unnoticed = false
 	_link.set_pace(p.peer, false)
-	to(p, motion.place, [p.body.post.turn, p.body.global_position, p.body.rotation.y])
+	motion.put(p)
 	p.things_changed = true
 	fight.welcome(p)
+	sites.welcome(p)
+	rides.welcome(p)
 	body.clock_left = 0.0
 	_roster_changed()
 	_announce(func() -> String: return L.josa(L.t("%s님이(가) 들어왔습니다") % p.name), p)
@@ -746,6 +750,9 @@ func _clean() -> void:
 	body.clear()
 	foes.clear()
 	fight.clear()
+	sites.clear()
+	rides.clear()
+	motion.clear()
 	welcome = {}
 	router = {}
 	if _link != null:
@@ -806,7 +813,7 @@ func _process(delta: float) -> void:
 			return
 	if role == Role.HOST:
 		_tend(delta)
-	for part: NetPart in [body, motion, talk, world, foes, fight]:
+	for part: NetPart in [body, motion, talk, world, foes, fight, sites, rides]:
 		part.tick(delta)
 
 

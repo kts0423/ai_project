@@ -103,7 +103,7 @@ func has_aboard(p: Player) -> bool:
 ## 배를 옮기고 위에 있는 것을 함께 옮긴다. last = 섬을 아주 떠나는 길(대어 놓은 배와 가방은 두고 간다).
 func move_to(to: Transform3D, delta: float, last := false) -> void:
 	var from := global_transform
-	var aboard := Players.all().filter(has_aboard)
+	var aboard := Players.all().filter(func(p: Player) -> bool: return p.is_local and has_aboard(p))  # 손님의 몸은 스스로 갑판을 따라간다(GuestBody)
 	var was := speed
 	speed = (to.origin - from.origin) / maxf(delta, 0.0001)
 	if speed.length() > 40.0:  # 잠자는 동안 멀리 간 것
@@ -116,7 +116,9 @@ func move_to(to: Transform3D, delta: float, last := false) -> void:
 	if to.is_equal_approx(from):
 		towed.clear()
 		return
-	if towed.is_empty() and not last:
+	if Net.is_guest():  # 끌려가는 배의 자리는 방장이 알려 준다
+		towed.clear()
+	elif towed.is_empty() and not last:
 		_tie_boats()
 	elif last:
 		towed.clear()
@@ -139,12 +141,13 @@ func move_to(to: Transform3D, delta: float, last := false) -> void:
 	var sc := ScientistSystem.find(get_tree())
 	if sc != null and sc.squads.has(site):
 		(sc.squads[site] as ScientistSquad).carry(d)
-	_push_boats()
+	if not Net.is_guest():
+		_push_boats()
 
 
 func _riders(last: bool) -> Array[Node3D]:
 	var out: Array[Node3D] = []
-	for n: Node in get_tree().get_nodes_in_group(Creature.GROUP):
+	for n: Node in get_tree().get_nodes_in_group(Creature.GROUP) if not Net.is_guest() else [] as Array[Node]:  # 손님의 화면에서는 방장이 알려 준 자리에 선다
 		var c := n as Creature
 		if c != null and c.is_active() and holds(c.global_position):
 			out.append(c)
@@ -156,7 +159,7 @@ func _riders(last: bool) -> Array[Node3D]:
 		if holds(b.global_position):
 			out.append(b)
 	for v in towed:
-		if is_instance_valid(v) and v.driver == null and v.freeze:
+		if is_instance_valid(v) and not v.is_driven() and v.freeze:
 			out.append(v)
 	return out
 
@@ -171,7 +174,7 @@ func _side_gap(v: Node3D) -> float:
 func _tie_boats() -> void:
 	for n: Node in get_tree().get_nodes_in_group(Vehicle.GROUP):
 		var v := n as Boat
-		if v != null and v.driver == null and _side_gap(v) < TOW_REACH:
+		if v != null and not v.is_driven() and _side_gap(v) < TOW_REACH:
 			if not v.freeze:
 				v.park()
 			towed.append(v)
@@ -181,7 +184,7 @@ func _tie_boats() -> void:
 func _push_boats() -> void:
 	for n: Node in get_tree().get_nodes_in_group(Vehicle.GROUP):
 		var v := n as Boat
-		if v == null or v.driver != null or towed.has(v) or _side_gap(v) > 1.6:
+		if v == null or v.is_driven() or towed.has(v) or _side_gap(v) > 1.6:
 			continue
 		if not v.freeze:
 			v.park()
@@ -195,6 +198,7 @@ func leave_bags() -> void:
 		if holds(b.global_position):
 			var q := to_local(b.global_position)
 			b.global_position = to_global(Vector3((ShipShapes.HALF_W + 4.0) * (1.0 if q.x >= 0.0 else -1.0), -0.12, q.z))
+			Net.world.note(NetWorld.BAGS, 0)
 
 
 ## 배와 함께 떠난 바닥 물건을 지운다.
@@ -205,7 +209,7 @@ func drop_riders() -> void:
 
 
 func horn() -> void:
-	Sfx.play("ship_horn", to_global(Vector3(0, 13.0, -24.0)))
+	Net.world.sound("ship_horn", to_global(Vector3(0, 13.0, -24.0)))
 
 
 ## 멈춰 있으면 낮게 웅웅거리고 달리면 높아진다.

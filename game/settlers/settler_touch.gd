@@ -4,10 +4,10 @@ extends StaticBody3D
 
 const LAYER_INTERACT := 2
 
-var body: SettlerBody
+var body: Node3D  # SettlerBody, 손님의 화면에서는 SettlerView
 
 
-func _init(p_body: SettlerBody) -> void:
+func _init(p_body: Node3D) -> void:
 	body = p_body
 	name = "Touch"
 	collision_layer = LAYER_INTERACT

@@ -254,6 +254,7 @@ func _open_world() -> void:
 	friend.name = "Net"
 	friend.enters_world = false
 	holder.add_child(friend)
+	friend.motion.set_physics_process(false)  # 친구에게는 제 몸이 없다: 방장의 자리를 제 자리로 알리지 않게
 	assert_eq(Net.open_room({"name": "시험", "max": 3, "password": "", "port": PORT}), "")
 	friend.join("127.0.0.1:%d" % int(Net.room["port"]), "")
 	assert_true(await _until(func() -> bool: return not friend.welcome.is_empty(), 20.0))

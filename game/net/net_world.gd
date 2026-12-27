@@ -12,7 +12,8 @@ const MACHINES := "machines"  # 기계 번호 -> 저장 상태
 const THINGS := "things"  # "청크/번호" -> 자원·상자의 상태(처음 그대로면 null)
 const PICKUPS := "pickups"  # 바닥 물건 번호 -> 저장 상태(없으면 null)
 const BAGS := "bags"  # 쓰러진 자리의 가방 모두
-const ORDER := [PIECES, LINKS, MACHINES, THINGS, PICKUPS, BAGS]  # 기계는 건축물 다음, 컨베이어 다음
+const VEHICLES := "vehicles"  # 차·배 번호 -> 상태(없으면 null). 달리는 동안의 자리는 NetRides가 따로 보낸다
+const ORDER := [PIECES, LINKS, MACHINES, THINGS, PICKUPS, BAGS, VEHICLES]  # 기계는 건축물 다음, 컨베이어 다음
 enum {GONE, BROKEN, FELL}
 
 const SCAN_SEC := 1.0  # 기계를 한 바퀴 살피는 시간
@@ -105,6 +106,8 @@ func _state(kind: String, id: Variant, how: Variant) -> Variant:
 			return _pickups().state_of(_pickups().find(id))
 		BAGS:
 			return DeathBags.find(get_tree()).save_state()
+		VEHICLES:
+			return _vehicles().told_state(id) if _vehicles() != null else null
 	return null
 
 
@@ -246,6 +249,9 @@ func _follow(kind: String, part: Dictionary) -> void:
 			for s: Variant in part.values():
 				if s is Dictionary:
 					DeathBags.find(get_tree()).load_state(s)
+		VEHICLES:
+			if _vehicles() != null:
+				_vehicles().follow(part)
 
 
 # ---------------------------------------------------------------- 지문: 어긋난 것을 알아채고 고친다
@@ -276,8 +282,14 @@ func lines_of(kind: String) -> Array:
 				if p.quantity > 0:
 					out.append("%s %s %d %d" % [p.pickup_id, p.item_id, p.quantity, p.durability])
 		BAGS:
+			var sea := SeaSystem.find(get_tree())
+			var ship := sea.ship if sea != null else null  # 배와 함께 가는 가방은 자리가 늘 다르다
 			for b in DeathBags.find(get_tree()).bags():
-				out.append("%d %d %d" % [roundi(b.position.x * 10.0), roundi(b.position.z * 10.0), b.items.size()])
+				var at := "ship" if ship != null and ship.holds(b.global_position) else "%d %d" % [roundi(b.position.x * 10.0), roundi(b.position.z * 10.0)]
+				out.append("%s %d" % [at, b.items.size()])
+		VEHICLES:
+			for v in _vehicles().all() if _vehicles() != null else [] as Array[Vehicle]:
+				out.append("%d %s %s %s" % [v.net_id, v.kind, v.wreck_id, JSON.stringify([v.parts, v.hold.inputs, v.lights_on])])
 	out.sort()
 	return out
 
@@ -314,7 +326,9 @@ func _differs(kind: String) -> void:
 func _send_whole(p: NetPerson, kinds: Array) -> void:
 	var out := {}
 	for kind: String in kinds:
-		out[kind] = _keeper(kind).save_state()
+		if _keeper(kind) == null:
+			continue
+		out[kind] = _keeper(kind).save_state() if kind != VEHICLES else _vehicles().told_states()
 		p.owed.erase(kind)
 		if kind == MACHINES:
 			p.owed.erase(LINKS)
@@ -344,7 +358,13 @@ func _keeper(kind: String) -> Node:
 			return _pickups()
 		BAGS:
 			return DeathBags.find(get_tree())
+		VEHICLES:
+			return _vehicles()
 	return null
+
+
+func _vehicles() -> VehicleSystem:
+	return VehicleSystem.find(get_tree())
 
 
 func _buildings() -> BuildingSystem:

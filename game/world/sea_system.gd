@@ -36,6 +36,7 @@ var _seen_day := -1.0
 var _task := -1
 var _found: Array = []
 var _warned := false
+var _told: Array = []  # 손님: 방장이 알려 준 [떠난 뒤 초, 그때의 시각, 멈춰 기다리는가]
 
 
 func _ready() -> void:
@@ -86,7 +87,10 @@ func _physics_process(delta: float) -> void:
 	if gen == null or gen.island == null or spots.is_empty():
 		return
 	if not voyage.is_empty():
-		_sail(gen, delta)
+		if Net.is_guest():
+			_drift(gen, delta)
+		else:
+			_sail(gen, delta)
 	for id: String in rigs:
 		(rigs[id] as CrateHold).run(get_tree(), _rig_spot(gen, id), delta)
 	_left -= delta
@@ -100,6 +104,8 @@ func _physics_process(delta: float) -> void:
 		else:
 			next_at = FacilitySystem.now_days() + 0.1
 	_watch_rigs(gen, spots)
+	if Net.is_guest():
+		return
 	var hours: Array = cfg()["ship"]["hours"]
 	if voyage.is_empty() and _task < 0 and FacilitySystem.now_days() >= next_at and WorldTime.hour >= float(hours[0]) and WorldTime.hour <= float(hours[1]):
 		_seek(gen, spots[count % spots.size()])  # 여럿이면 돌아가며 가까운 앞바다로
@@ -166,22 +172,15 @@ func _sail(gen: TerrainGen, delta: float) -> void:
 			_warned = true
 			ship.horn()
 			Players.tell_all(func(_p: Player) -> String: return L.t("화물선이 섬을 떠나려 합니다. 배에서 내리면 출발합니다"))
+	voyage["held"] = step == 0.0
 	voyage["t"] = float(voyage["t"]) + step
 	var info := route.when(float(voyage["t"]))
 	var leaving := int(info["legs"]) > last and int(info["stop"]) < 0
 	var pose := route.pose(info["s"], gen.island.sea)
 	var dist := Players.distance(pose.origin)
-	if ship == null and dist < BUILD:
-		_raise(pose)
-	elif ship != null and dist > DROP and not aboard:
-		_lower()
-	if ship != null:
-		if leaving and int(before["stop"]) >= 0:
-			ship.leave_bags()
-		ship.move_to(pose, delta, leaving)
-		hold.run(get_tree(), ship.to_global(ShipShapes.CRATE), delta)
-	else:
-		hold.run(get_tree(), pose * ShipShapes.CRATE, delta)
+	if ship != null and leaving and int(before["stop"]) >= 0:
+		ship.leave_bags()
+	_show(pose, leaving, aboard, delta)
 	if int(info["stop"]) != int(before["stop"]) and step < 60.0 and dist < HEAR:
 		if ship != null:
 			ship.horn()
@@ -189,6 +188,27 @@ func _sail(gen: TerrainGen, delta: float) -> void:
 			Players.tell_all(func(_p: Player) -> String: return L.t("화물선이 멈췄습니다. %d초 뒤에 다시 떠납니다") % int(info["left"]))
 	if float(voyage["t"]) >= route.total_sec() and not aboard:
 		end()
+
+
+## 가까우면 배를 세우고 그 자리로 옮긴다.
+func _show(pose: Transform3D, leaving: bool, aboard: bool, delta: float) -> void:
+	var dist := Players.distance(pose.origin)
+	if ship == null and dist < BUILD:
+		_raise(pose)
+	elif ship != null and dist > DROP and not aboard:
+		_lower()
+	if ship != null:
+		ship.move_to(pose, delta, leaving)
+	hold.run(get_tree(), pose * ShipShapes.CRATE, delta)
+
+
+## 손님의 화면: 갑판의 적과 같은 때(NetFoes.shown_time)의 자리에 배를 둔다. 멈추고 떠나는 일은 방장이 정한다.
+func _drift(gen: TerrainGen, delta: float) -> void:
+	var goal := float(_told[0]) + (0.0 if _told[2] else Net.foes.shown_time() - float(_told[1]))
+	var gap := goal - float(voyage["t"])
+	voyage["t"] = goal if absf(gap) > 2.0 else float(voyage["t"]) + clampf(gap, 0.0, delta * 1.5)
+	var info := route.when(float(voyage["t"]))
+	_show(ship_pose(gen), int(info["legs"]) > route.stops.size() - 1 and int(info["stop"]) < 0, ship != null and Players.living().any(ship.has_aboard), delta)
 
 
 func _raise(at: Transform3D) -> void:
@@ -258,7 +278,7 @@ func _watch_rigs(gen: TerrainGen, spots: PackedVector3Array) -> void:
 			rigs[id] = CrateHold.new(id, c["crate"])
 		var h: CrateHold = rigs[id]
 		var d := Players.gap(spots, _rig_spot(gen, id))
-		if h.opened_at >= 0.0 and FacilitySystem.now_days() - h.opened_at >= float(c["again_days"]) and d > float(c["away"]):
+		if h.opened_at >= 0.0 and not Net.is_guest() and FacilitySystem.now_days() - h.opened_at >= float(c["again_days"]) and d > float(c["away"]):
 			h.reset()
 		if d < float(c["near"]) and not is_instance_valid(h.crate):
 			h.place(self, _rig_spot(gen, id), float(p["yaw"]), "rig_cargo_" + id, hash([gen.seed_value, id, floori(FacilitySystem.now_days())]))
@@ -325,14 +345,8 @@ func load_state(d: Dictionary) -> void:
 				rigs[id] = CrateHold.new(id, cfg()["platform"]["crate"])
 				rigs[id].load_state(list[id])
 	var v: Variant = d.get("voyage")
-	if not v is Dictionary or not v.get("route") is Dictionary:
+	if not v is Dictionary or not v.get("route") is Dictionary or not _set_out(v):
 		return
-	route = ShipRoute.restore(cfg()["ship"], v["route"])
-	if route == null:
-		return
-	voyage = {"n": int(v.get("n", count)), "t": maxf(float(v.get("t", 0.0)), 0.0)}
-	_warned = false
-	hold = CrateHold.new(site_id(), cfg()["ship"]["crate"])
 	if v.get("hold") is Dictionary:
 		hold.load_state(v["hold"])
 	if v.get("boxes") is Dictionary:
@@ -340,3 +354,57 @@ func load_state(d: Dictionary) -> void:
 	var gen := _gen()
 	if gen != null and gen.island != null:
 		_raise(ship_pose(gen))  # 갑판에 서 있던 사람이 빠지지 않게 바로 세운다
+
+
+## 적힌 길과 때로 배를 띄운다. 길을 읽을 수 없으면 false.
+func _set_out(v: Dictionary) -> bool:
+	route = ShipRoute.restore(cfg()["ship"], v["route"])
+	if route == null:
+		return false
+	voyage = {"n": int(v.get("n", count)), "t": maxf(float(v.get("t", 0.0)), 0.0)}
+	_warned = false
+	_told = [voyage["t"], Net.foes.shown_time(), false]
+	hold = CrateHold.new(site_id(), cfg()["ship"]["crate"])
+	return true
+
+
+# ---------------------------------------------------------------- 함께 하기(NetSites)
+
+func net_parts() -> Dictionary:
+	var out := {}
+	if not voyage.is_empty():
+		out["route"] = {"n": voyage["n"], "route": route.save()}
+		out["voyage"] = voyage.duplicate()
+		out["hold"] = hold.save_state()
+		out["boxes"] = boxes.duplicate(true)
+	for id: String in rigs:
+		out["rig:" + id] = (rigs[id] as CrateHold).save_state()
+	return out
+
+
+func follow(what: String, d: Variant, at: float) -> void:
+	if what.begins_with("rig:"):
+		var id := what.trim_prefix("rig:")
+		if d is Dictionary:
+			(rigs.get_or_add(id, CrateHold.new(id, cfg()["platform"]["crate"])) as CrateHold).follow(d)
+		return
+	if not d is Dictionary:
+		if not voyage.is_empty():
+			end()
+		return
+	if what == "route":
+		if voyage.is_empty() or int(d.get("n", 0)) != int(voyage["n"]):
+			end()
+			_set_out(d)
+		return
+	if voyage.is_empty():
+		return
+	match what:
+		"voyage":
+			_told = [float(d.get("t", 0.0)), at, bool(d.get("held", false))]
+		"hold":
+			hold.follow(d)
+		"boxes":
+			boxes = d.duplicate(true)
+			for c in ship.containers if ship != null else []:
+				c.follow(boxes.get(c.node_id, {}))

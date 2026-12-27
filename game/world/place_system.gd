@@ -55,7 +55,7 @@ func _physics_process(delta: float) -> void:
 ## player가 선 곳을 본다: 새 볼거리 찾기, 가까운 숨긴 물건 놓기.
 func update(gen: TerrainGen, player: Player) -> void:
 	var here := player.global_position
-	if not gen.atlas.places().is_empty() and gen.atlas.basement_at(here).is_empty():
+	if not Net.is_guest() and not gen.atlas.places().is_empty() and gen.atlas.basement_at(here).is_empty():
 		var f := gen.atlas.place_at(here.x, here.z, float(PlaceGen.cfg()["discover"]))
 		if not f.is_empty() and known.get(f["id"], 0) != FOUND:
 			_discover(gen, f)
@@ -254,3 +254,37 @@ func load_state(d: Dictionary) -> void:
 			stashes[int(n)] = {"at": Vector2(float(s[n]["x"]), float(s[n]["z"])), "state": st if typeof(st) == TYPE_DICTIONARY else {}}
 	notes_read = int(d.get("notes", 0))
 	dug = int(d.get("dug", 0))
+
+
+# ---------------------------------------------------------------- 함께 하기(NetSites)
+
+func net_parts() -> Dictionary:
+	var out := {"count": [notes_read, dug]}
+	for id: String in known:
+		out["k:" + id] = known[id]
+	var list: Dictionary = save_state()["stashes"]
+	for n: String in list:
+		out["s:" + n] = list[n]
+	return out
+
+
+func follow(what: String, d: Variant, _at: float) -> void:
+	var id := what.substr(2)
+	if what == "count" and d is Array and (d as Array).size() == 2:
+		notes_read = int(d[0])
+		dug = int(d[1])
+	elif what.begins_with("k:"):
+		if d is int:
+			known[id] = clampi(d, SPOTTED, FOUND)
+		else:
+			known.erase(id)
+	elif what.begins_with("s:"):
+		var n := int(id)
+		var state: Dictionary = {"searched": true, "items": []}  # 표시가 사라진 것은 다 꺼낸 것
+		if d is Dictionary and d.get("state") is Dictionary:
+			state = d["state"]
+			stashes[n] = {"at": Vector2(float(d.get("x", 0.0)), float(d.get("z", 0.0))), "state": state}
+		else:
+			stashes.erase(n)
+		if _nodes.has(n):
+			(_nodes[n] as LootContainer).follow(state)

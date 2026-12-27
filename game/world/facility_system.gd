@@ -115,6 +115,9 @@ func _physics_process(delta: float) -> void:
 	var spots := Players.spots()
 	if spots.is_empty() or gen == null:
 		return
+	if Net.is_guest():
+		_count_down(delta)
+		return
 	for f: Dictionary in gen.atlas.facilities():
 		if power(f["id"]) == POWER_STARTING:
 			if DigWork.is_dig(f):
@@ -409,7 +412,7 @@ func _run_startup(f: Dictionary, player: Player, delta: float) -> void:
 	_siren_left -= delta
 	if _siren_left <= 0.0:
 		_siren_left = 4.0
-		Sfx.play("siren", at + Vector3.UP * 3.0)
+		Net.world.sound("siren", at + Vector3.UP * 3.0)
 		EventBus.noise_emitted.emit(at, float(pc["noise"]))
 	var sec := ceili(float(st["left"]))
 	if sec != _told and sec > 0 and (sec % 15 == 0 or sec == 5):
@@ -521,25 +524,65 @@ func load_state(d: Dictionary) -> void:
 			var e: Variant = s[id]
 			if typeof(e) != TYPE_DICTIONARY:
 				continue
-			var st := state_of(id)
-			st["power"] = str(e.get("power", POWER_OFF)) if str(e.get("power", "")) in [POWER_OFF, POWER_STARTING, POWER_ON] else POWER_OFF
-			st["left"] = maxf(float(e.get("left", 0.0)), 0.0)
-			st["repaired"] = bool(e.get("repaired", false))
-			st["until"] = float(e.get("until", 0.0))
-			st["yield"] = maxi(int(e.get("yield", 0)), 0)
-			st["ran"] = bool(e.get("ran", st["power"] == POWER_ON))
-			DigWork.load_into(st, e)
-			if typeof(e.get("steps")) == TYPE_DICTIONARY:
-				for k: String in e["steps"]:
-					st["steps"][k] = bool(e["steps"][k])
-			if typeof(e.get("killed")) == TYPE_DICTIONARY:
-				for k: String in e["killed"]:
-					st["killed"][k] = int(e["killed"][k])
+			_read(state_of(id), e)
 	_relink.call_deferred()
 	for id: String in states:
 		EventBus.facility_power_changed.emit(id, power(id))
 	if states.is_empty():
 		EventBus.facility_power_changed.emit("", POWER_OFF)
+
+
+func _read(st: Dictionary, e: Dictionary) -> void:
+	st["power"] = str(e.get("power", POWER_OFF)) if str(e.get("power", "")) in [POWER_OFF, POWER_STARTING, POWER_ON] else POWER_OFF
+	st["left"] = maxf(float(e.get("left", 0.0)), 0.0)
+	st["repaired"] = bool(e.get("repaired", false))
+	st["until"] = float(e.get("until", 0.0))
+	st["yield"] = maxi(int(e.get("yield", 0)), 0)
+	st["ran"] = bool(e.get("ran", st["power"] == POWER_ON))
+	DigWork.load_into(st, e)
+	if typeof(e.get("steps")) == TYPE_DICTIONARY:
+		for k: String in e["steps"]:
+			st["steps"][k] = bool(e["steps"][k])
+	if typeof(e.get("killed")) == TYPE_DICTIONARY:
+		for k: String in e["killed"]:
+			st["killed"][k] = int(e["killed"][k])
+
+
+# ---------------------------------------------------------------- 함께 하기(NetSites)
+
+## 손대지 않은 시설은 빼고. 좀비 자리(killed)는 방장만 안다. 굴착기가 도는 동안의 연료와 광석은 흐르는 것(flow)으로.
+func net_parts() -> Dictionary:
+	var out := {}
+	for id: String in states:
+		var d: Dictionary = (states[id] as Dictionary).duplicate(true)
+		d.erase("killed")
+		if d["power"] == POWER_OFF and not d["repaired"] and not d["ran"] and d["steps"].is_empty() and d["yield"] == 0 and float(d.get("fuel", 0.0)) == 0.0 and str(d.get("pick", "")).is_empty():
+			continue
+		if d["power"] == POWER_STARTING and d.has("fuel"):
+			d["flow"] = {"fuel": d["fuel"], "bin": d.get("bin", {}), "dug": d.get("dug", 0.0)}
+			for k: String in ["fuel", "bin", "dug"]:
+				d.erase(k)
+		out[id] = d
+	return out
+
+
+func follow(id: String, d: Variant, _at: float) -> void:
+	states.erase(id)
+	if d is Dictionary:
+		_read(state_of(id), (d as Dictionary).merged(d["flow"]) if d.get("flow") is Dictionary else d)
+	EventBus.facility_power_changed.emit(id, power(id))
+
+
+## 손님의 화면: 남은 시간과 연료를 세기만 한다. 다 되었다는 것은 방장이 알린다.
+func _count_down(delta: float) -> void:
+	for id: String in states:
+		if power(id) != POWER_STARTING:
+			continue
+		var f := facility(id)
+		if DigWork.is_dig(f):
+			DigWork.burn(self, f, minf(delta, maxf(DigWork.seconds_left(self, f) - 0.5, 0.0)))
+		else:
+			states[id]["left"] = maxf(float(states[id]["left"]) - delta, minf(float(states[id]["left"]), 0.1))
 
 
 ## 저장에서 되살아난 주둔 좀비를 다시 제자리와 잇는다(두 번 세우지 않게).

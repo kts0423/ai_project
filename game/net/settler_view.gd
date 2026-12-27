@@ -6,6 +6,13 @@ const TOOLS := ["", "stone_axe", "stone_pickaxe", "hammer", "pistol"]
 const FAR := 70.0
 
 var puppet: FoePuppet = null
+var key := ""  ## 기지 사람의 이름표(Settler.key)
+var outpost := false
+var sys: SettlerSystem:
+	get: return SettlerSystem.find(get_tree()) if is_inside_tree() else null
+## 방장이 알려 준 상태. 막 떠난 사람이면 null
+var who: Settler:
+	get: return sys.by_key(key) if sys != null else null
 var _pose := ""
 var _phase := 0.0
 var _box: MeshInstance3D
@@ -16,6 +23,30 @@ func _ready() -> void:
 	_label.visible = false
 	_box = SettlerBody.carry_box()
 	add_child(_box)
+	var touch := SettlerTouch.new(self)
+	touch.position.y = 0.9
+	add_child(touch)
+
+
+func is_active() -> bool:
+	return who != null
+
+
+func offers() -> Array:
+	return who.offers()
+
+
+func panel_info(inv: Inventory) -> Dictionary:
+	return who.panel_info(get_tree(), inv)
+
+
+func get_interaction_prompt() -> String:
+	return who.prompt(sys) if who != null else ""
+
+
+func interact(player: Node) -> void:
+	if who != null:
+		GameCommands.people.request_settler(player, self)
 
 
 func _physics_process(delta: float) -> void:

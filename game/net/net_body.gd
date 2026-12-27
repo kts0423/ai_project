@@ -20,7 +20,7 @@ var guessed := false  ## 방장: 지금 하는 부탁이 손님 화면에서 먼
 var _asked := 0  # 손님: 부탁한 수(방장은 NetPerson.asked로 센다)
 var _guesses: Array = []  # 손님: 아직 방장의 답에 들어 있지 않은 일 [부탁 번호, 재장전 번호, 언제까지, 다시 하기]
 var _body_left := 0.0
-var _not_yet_at := -10.0
+var _not_there_at := -10.0
 var _have := -1  # 손님에게 마지막으로 알린, 목표 물건을 모은 수
 
 
@@ -77,11 +77,16 @@ func on_screened(what: StringName, args: Array, p: NetPerson) -> void:
 
 func _send_body(p: NetPerson) -> void:
 	if p.here:
-		_to(p, _body, [p.body.stats.to_dict(), p.body.stats.comfort, p.body.waking.death_hit])
+		_to(p, _body, [p.body.stats.to_dict(), p.body.stats.comfort, p.body.waking.death_hit, _hostile(p.body)])
+
+
+func _hostile(who: Player) -> float:
+	var zone := SafeZone.find(get_tree())
+	return zone.left_of(who) if zone != null else 0.0
 
 
 @rpc("authority", "call_remote", "reliable", 0)
-func _body(stats: Dictionary, comfort: float, hit: String) -> void:
+func _body(stats: Dictionary, comfort: float, hit: String, hostile: float) -> void:
 	var player := _mirror()
 	if player == null:
 		return
@@ -91,6 +96,8 @@ func _body(stats: Dictionary, comfort: float, hit: String) -> void:
 		player.stats.stamina = mine
 	player.stats.comfort = comfort
 	player.waking.death_hit = hit
+	if SafeZone.find(get_tree()) != null:
+		SafeZone.find(get_tree()).hostile_left = hostile
 
 
 @rpc("authority", "call_remote", "reliable", 0)
@@ -164,17 +171,20 @@ func asks(player: Node, what: StringName, args: Array) -> bool:
 	var words: Variant = NetAsks.pack(what, args) if NetAsks.TABLE.has(what) else null
 	if words != null:
 		_send_ask(player, what, words)
-		if what == &"request_open_machine":  # 창은 이 화면의 것이다
-			EventBus.machine_opened.emit(args[0])
+		if args.size() == 1 and args[0] is Recycler:
+			(args[0] as Recycler).open_for((player as Player).inventory)
+		if NetAsks.OPENS.has(what):
+			EventBus.emit_signal(NetAsks.OPENS[what], args[0])
 	else:
-		not_yet(player)
+		_not_there(player)
 	return true
 
 
-func not_yet(player: Player) -> void:
-	if _now() - _not_yet_at > 3.0 or not player.mirror:
-		_not_yet_at = _now()
-		player.tell_with(func(_p: Player) -> String: return L.t("손님은 아직 할 수 없는 일입니다. 탈것과 시설 장치는 다음 판에서 열립니다"))
+## 이름표가 없는 것: 방장의 월드에는 아직 없거나 막 사라진 것.
+func _not_there(player: Player) -> void:
+	if _now() - _not_there_at > 3.0:
+		_not_there_at = _now()
+		player.tell(L.t("지금은 할 수 없습니다. 잠시 뒤 다시 해 보세요"))
 
 
 func _send_ask(player: Player, what: StringName, words: Array) -> void:
@@ -216,9 +226,6 @@ func _ask(what: String, words: Array, yaw: float, pitch: float) -> void:
 	var args: Variant = NetAsks.unpack(StringName(what), words, p.body)
 	if args == null:
 		return
-	if what == "request_use_slot" and _reaches_out(p.body, args[0]):
-		p.body.tell_with(func(_b: Player) -> String: return L.t("손님은 아직 이 물건을 쓸 수 없습니다"))
-		return
 	if NetAsks.TEARS_DOWN.has(StringName(what)) and not net.guests_tear_down():
 		p.body.tell_with(func(_b: Player) -> String: return L.t("방장이 손님의 철거를 막아 두었습니다"))
 		return
@@ -230,7 +237,7 @@ func _ask(what: String, words: Array, yaw: float, pitch: float) -> void:
 	var group: StringName = NetAsks.TABLE[StringName(what)][0]
 	net.asking = p
 	guessed = NetAsks.GUESSED.has(StringName(what))
-	p.body.in_words(func() -> Variant: return GameCommands.get(group).callv(what, [p.body] + args))
+	p.body.in_words(func() -> Variant: return Players.seen_by(p.body, GameCommands.get(group).callv.bind(what, [p.body] + args)))
 	p.things_wait = THINGS_GUESSED if guessed and p.things_wait <= 0.0 else p.things_wait
 	net.asking = null
 	guessed = false
@@ -238,6 +245,9 @@ func _ask(what: String, words: Array, yaw: float, pitch: float) -> void:
 		net.world.look_around(p.body.global_position)
 	elif what == "request_use_slot":
 		progress_changed = true  # 설계도와 페인트 통은 방 모두의 것을 늘린다
+	if group in [&"sites", &"people", &"rides", &"rest"] or what in ["request_loot", "request_use_slot", "request_call_rescue"]:
+		net.sites.look_now()
+		net.rides.look_now()
 
 
 ## 손에 든 것의 간격보다 빨리 캘 수는 없다. 간격은 방장이 센다.
@@ -252,12 +262,6 @@ func _may_wait(body: Player, cooldown: float) -> bool:
 		return false
 	body.attack_cooldown_left += cooldown
 	return true
-
-
-## 이 물건을 쓰면 몸 밖의 세상(배, 지도의 표시)이 바뀌는가.
-func _reaches_out(body: Player, slot: int) -> bool:
-	var s: Variant = body.inventory.get_slot(slot)
-	return s != null and (not VehicleDB.boat_of_item(s["id"]).is_empty() or s["id"] in [ItemCommands.STASH_NOTE, ItemCommands.BOTTLE_LETTER])
 
 
 ## 손님이 낚았다는 것: 낚싯대를 들고, 던진 곳이 가까운 물이고, 그 물에서 그 미끼로 낚이는 것이어야 받아 준다.

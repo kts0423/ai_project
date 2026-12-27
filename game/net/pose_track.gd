@@ -60,7 +60,9 @@ func at(now: float) -> PersonPose:
 	out.flags = b.flags
 	out.held = b.held
 	out.act = b.act
-	if a.at.distance_to(b.at) > JUMP:
+	out.base = b.base
+	out.lying = b.lying
+	if a.base != b.base or a.lying != b.lying or a.at.distance_to(b.at) > JUMP:
 		out.at = b.at
 		out.yaw = b.yaw
 		out.pitch = b.pitch

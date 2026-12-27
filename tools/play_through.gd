@@ -928,10 +928,17 @@ func do_workbench() -> void:
 
 
 func go_bench() -> bool:
+	var q := _bench()
+	return q != null and await go(q.global_position, 2.4)
+
+
+## 가장 가까운 작업대(함께 하면 둘일 수 있다).
+func _bench() -> StructurePiece:
+	var best: StructurePiece = null
 	for q: StructurePiece in bs.pieces.values():
-		if MachineDB.bench_level(q.type) > 0:
-			return await go(q.global_position, 2.4)
-	return false
+		if MachineDB.bench_level(q.type) > 0 and (best == null or q.global_position.distance_to(p.global_position) < best.global_position.distance_to(p.global_position)):
+			best = q
+	return best
 
 
 func research(id: String) -> bool:
@@ -944,11 +951,10 @@ func research(id: String) -> bool:
 	await go_bench()
 	if p.build.active:
 		await act("toggle_build")
-	for q: StructurePiece in bs.pieces.values():
-		if MachineDB.bench_level(q.type) > 0:
-			if not await interact_with(q):
-				say("!! 작업대를 바라볼 수 없음")
-				return false
+	var bench := _bench()
+	if bench == null or not await interact_with(bench):
+		say("!! 작업대를 바라볼 수 없음")
+		return false
 	await wait(6)
 	if not hud.crafting_open:
 		say("!! 작업대 E로 창이 안 열림")

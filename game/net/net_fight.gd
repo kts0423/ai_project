@@ -69,6 +69,11 @@ func bomb(item: String, from: Vector3, velocity: Vector3, besides: NetPerson = n
 	_near(from, _bomb, [item, from, velocity], besides)
 
 
+## 신호 연막탄이 연기를 뿜기 시작했다.
+func smoke(at: Vector3) -> void:
+	_to_all(_smoke, [at])
+
+
 func blast(center: Vector3, radius: float, push: float) -> void:
 	_near(center, _blast, [center, radius, push])
 
@@ -109,6 +114,15 @@ func _blast(center: Vector3, radius: float, push: float) -> void:
 		blasts += 1
 		last_blast = center
 		Blast.show(_mirror(), center, radius, clampf(push, 0.0, 40.0))
+
+
+@rpc("authority", "call_remote", "reliable", 4)
+func _smoke(at: Vector3) -> void:
+	if _mirror() != null and at.is_finite():
+		var spot := Node3D.new()
+		_mirror().get_parent().add_child(spot)
+		spot.global_position = at
+		SmokeSignal.puff(spot)
 
 
 @rpc("authority", "call_remote", "reliable", 4)

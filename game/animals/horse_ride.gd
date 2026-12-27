@@ -12,6 +12,10 @@ var saddled := false
 ## 한 번이라도 탄 말: 멀어져도 사라지지 않고 그 자리에서 기다린다
 var owned := false
 var rider: Player = null
+var other: NetPerson = null  ## 손님의 화면: 다른 사람이 타고 있음
+var track := RideTrack.new()  ## 방장: 손님이 타고 있는 동안 받은 모습
+var jumps := 0  ## 뛴 횟수(0~255)
+var _jumps_seen := 0
 var stamina := 100.0
 var fed := 70.0
 var tired := false
@@ -36,6 +40,8 @@ func reset(p_saddled: bool) -> void:
 	saddled = p_saddled
 	owned = false
 	rider = null
+	other = null
+	track.clear()
 	stamina = float(cfg["stamina"])
 	fed = 70.0
 	tired = false
@@ -72,14 +78,65 @@ func rest(delta: float, grazing: bool) -> void:
 func mount(p: Player) -> bool:
 	if rider != null or not saddled or p.seat.is_mounted() or horse.is_dead() or p.stats.dead:
 		return false
+	sit(p)
+	return true
+
+
+## p를 앉힌다(손님의 화면에서는 방장이 알린 대로).
+func sit(p: Player) -> void:
 	rider = p
 	owned = true
 	v = 0.0
+	track.clear()
+	_jumps_seen = -1
 	_let_go()
 	p.seat.on_mounted(horse)
 	horse.add_collision_exception_with(p)
 	horse.on_ridden(true)
-	return true
+
+
+## 손님: 내가 내렸다고 방장이 알렸다.
+func let_go_as_told() -> void:
+	if rider != null:
+		horse.remove_collision_exception_with(rider)
+	rider = null
+	_let_go()
+	horse.on_ridden(false)
+	v = 0.0
+
+
+## 방장의 월드에서 손님이 타고 있는가. 움직임은 그 손님이 보낸다.
+func is_told() -> bool:
+	return rider != null and not rider.is_local
+
+
+## 손님이 보낸 모습대로 움직인다. 지구력·배부름·부딪힌 것은 여기서 셈한다.
+func follow(delta: float) -> void:
+	var pose := track.at(Time.get_ticks_msec() / 1000.0)
+	if pose == null:
+		horse.velocity = Vector3.ZERO
+		return
+	var was := horse.global_position
+	horse.global_position = pose.at
+	horse.rotation = Vector3(0.0, pose.turn.get_euler().y, 0.0)
+	horse.velocity = horse.velocity.lerp((horse.global_position - was) / maxf(delta, 0.001), minf(delta * 12.0, 1.0)).limit_length(30.0)
+	v = pose.v
+	if _jumps_seen >= 0 and _jumps_seen != pose.jumps:
+		stamina = maxf(0.0, stamina - float(cfg["jump_stamina"]))
+	_jumps_seen = pose.jumps
+	_spend(delta, pose.has(RidePose.GALLOP))
+	_ram(delta)
+
+
+func pose_now() -> RidePose:
+	var s := RidePose.new()
+	s.id = horse.net_id
+	s.at = horse.global_position
+	s.turn = Quaternion(Vector3.UP, horse.rotation.y)
+	s.v = v
+	s.flags = RidePose.GALLOP if is_galloping() else 0
+	s.jumps = jumps
+	return s
 
 
 func _let_go() -> void:
@@ -178,9 +235,11 @@ func drive(delta: float) -> void:
 	if jump and floor_now and stamina >= float(cfg["jump_stamina"]):
 		horse.velocity.y = float(cfg["jump"])
 		stamina -= float(cfg["jump_stamina"])
+		jumps = (jumps + 1) & 0xff
 	jump = false
 	_spend(delta, fast)
-	_ram(delta)
+	if not Net.is_guest():  # 손님의 말이 무엇을 쳤는지는 방장의 월드에서 정한다
+		_ram(delta)
 	_phase = fmod(_phase + absf(v) * delta * (0.9 if absf(v) > 6.5 else 2.2), TAU)
 	bob = sin(_phase) * clampf(absf(v) / 5.0, 0.0, 1.0) * (0.06 if absf(v) > 6.5 else 0.035)
 
@@ -203,7 +262,7 @@ func _spend(delta: float, fast: bool) -> void:
 		stamina = 0.0
 		if not tired:
 			tired = true
-			if rider != null:
+			if rider != null and not Net.is_guest():
 				rider.tell_with(func(_p: Player) -> String: return L.t("말이 지쳤습니다. 천천히 가면 숨을 고릅니다"))
 	elif stamina > float(cfg["tired"]):
 		tired = false
@@ -248,8 +307,15 @@ func _ram(delta: float) -> void:
 		var push := (-horse.global_transform.basis.z + Vector3.UP * 0.3 + horse.global_transform.basis.x * (0.5 if q.x >= 0.0 else -0.5)).normalized()
 		z.note_hit(z.global_position + Vector3.UP, push * v * 16.0)
 		z.take_damage(float(cfg["ram_damage"]) * v, rider)
-		Sfx.play("hit_flesh", z.global_position + Vector3.UP)
-		v *= 0.85 if z.is_dead() else 0.5
+		Net.world.sound("hit_flesh", z.global_position + Vector3.UP)
+		slow_by(0.15 if z.is_dead() else 0.5)
+
+
+func slow_by(lose: float) -> void:
+	if is_told():
+		Net.rides.slow(rider, lose)
+	else:
+		v *= 1.0 - lose
 
 
 # ---------------------------------------------------------------- 저장
@@ -259,7 +325,7 @@ func save_into(d: Dictionary) -> void:
 	d["owned"] = owned
 	d["stamina"] = stamina
 	d["fed"] = fed
-	if rider != null:
+	if rider != null and rider.is_local:
 		d["ridden"] = true
 
 

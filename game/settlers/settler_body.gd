@@ -46,7 +46,6 @@ var _climb_piece: StructurePiece = null
 var _anim_accum := 0.0
 var _anim_tick := 0
 var _left := false
-var _counter: TradeCounter = null
 ## 거래 창이 상인을 가리지 않고 읽는 값(안전 거점의 상인인가)
 var outpost := false
 
@@ -182,7 +181,7 @@ func _die() -> void:
 # ---------------------------------------------------------------- 말 걸기
 
 func get_interaction_prompt() -> String:
-	return L.t("[E] %s · %s") % [who.full_name(), sys.status_text(who)]
+	return who.prompt(sys)
 
 
 func interact(player: Node) -> void:
@@ -194,27 +193,18 @@ func on_talk(_who: Player = null) -> void:
 		_start_oneshot("wave")
 
 
-## 거래 창구(마을에 있을 때와 같은 물건, 같은 하루 횟수).
-func counter() -> TradeCounter:
-	if _counter == null:
-		_counter = TradeCounter.new()
-		_counter.attach(who.key, offers(), get_tree().get_first_node_in_group(SurvivorRegistry.GROUP) as SurvivorRegistry)
-	return _counter
-
-
 func offers() -> Array:
-	return SurvivorDB.role(who.role).get("offers", [])
+	return who.offers()
 
 
 func trade(inv: Inventory, i: int) -> String:
-	var why := counter().trade(inv, i)
+	var why := who.counter(get_tree()).trade(inv, i)
 	_start_oneshot("yes" if why == "" else "no")
 	return why
 
 
 func panel_info(inv: Inventory) -> Dictionary:
-	counter().restock_if_new_day()
-	return {"title": who.full_name(), "note": "", "actions": counter().rows(inv)}
+	return who.panel_info(get_tree(), inv)
 
 
 # ---------------------------------------------------------------- 위험

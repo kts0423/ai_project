@@ -102,12 +102,17 @@ func _physics_process(delta: float) -> void:
 	_left = TICK
 	for d: Dictionary in drops.duplicate():
 		var dist := Players.distance(ground(d))
+		if Net.is_guest():
+			_refresh_look(d, dist)
+			continue
 		if is_landed(d) and FacilitySystem.now_days() >= float(d["until"]) and dist > LEAVE:
 			_remove(d)
 			continue
 		_refresh_look(d, dist)
 		if is_landed(d) and not bool(d["waved"]) and dist < float(cfg()["wave_near"]) and not Players.nearest(ground(d)).stats.dead:
 			d["waved"] = SiteEvents.send_wave(get_tree(), ground(d), cfg()["wave"], ground(d)) > 0
+	if Net.is_guest():
+		return
 	var gen := _gen()
 	var hours: Array = cfg()["hours"]
 	var people := Players.living()
@@ -165,9 +170,11 @@ func _advance(d: Dictionary, delta: float) -> void:
 
 func _land(d: Dictionary) -> void:
 	var at := ground(d)
-	d["until"] = FacilitySystem.now_days() + float(cfg()["last_days"])
-	Sfx.play("crate_land", at)
+	Sfx.play("crate_land", at)  # 떨어지는 것은 저마다의 화면에서 세므로 소리도 저마다 낸다
 	Fx.burst("dust", at + Vector3.UP * 0.2)
+	if Net.is_guest():
+		return
+	d["until"] = FacilitySystem.now_days() + float(cfg()["last_days"])
 	EventBus.noise_emitted.emit(at, float(cfg()["noise"]))
 	Players.tell_all(func(_p: Player) -> String: return L.t("보급품이 땅에 닿았습니다"))
 
@@ -369,5 +376,39 @@ func load_state(d: Dictionary) -> void:
 	var list: Variant = d.get("drops")
 	for e: Variant in list if list is Array else []:
 		if e is Dictionary and e.get("at") is Array and (e["at"] as Array).size() == 3:
-			drops.append({"n": int(e.get("n", 0)), "at": (e["at"] as Array).duplicate(), "heading": float(e.get("heading", 0.0)), "t": float(e.get("t", 0.0)),
+			drops.append(_read(e))
+
+
+static func _read(e: Dictionary) -> Dictionary:
+	return ({"n": int(e.get("n", 0)), "at": (e["at"] as Array).duplicate(), "heading": float(e.get("heading", 0.0)), "t": float(e.get("t", 0.0)),
 				"called": bool(e.get("called", false)), "waved": bool(e.get("waved", false)), "until": float(e.get("until", 0.0)), "state": e["state"] if e.get("state") is Dictionary else {}})
+
+
+# ---------------------------------------------------------------- 함께 하기(NetSites)
+
+func net_parts() -> Dictionary:
+	var out := {}
+	for d: Dictionary in drops:
+		out[str(d["n"])] = d.duplicate()
+	return out
+
+
+func follow(n: String, d: Variant, _at: float) -> void:
+	var mine: Dictionary = {}
+	for e: Dictionary in drops:
+		if str(e["n"]) == n:
+			mine = e
+	if not d is Dictionary or not d.get("at") is Array or (d["at"] as Array).size() != 3:
+		if not mine.is_empty():
+			_remove(mine)
+		return
+	var told := _read(d)
+	if mine.is_empty():
+		drops.append(told)
+		return
+	if absf(float(told["t"]) - float(mine["t"])) < 1.0:  # 조금 어긋난 것은 그대로 두어 상자가 튀지 않게
+		told["t"] = mine["t"]
+	mine.merge(told, true)
+	var look: Dictionary = _looks.get(int(mine["n"]), {})
+	if look.get("box") != null:
+		(look["box"] as LootContainer).follow(mine["state"])

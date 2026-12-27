@@ -426,7 +426,7 @@ static func _finish_repair(sys: SettlerSystem, s: Settler, p: StructurePiece) ->
 	p.repair_by(p.max_hp())
 	s.count_done("repair", 1)
 	if s.body != null:
-		Sfx.play("build_place", p.global_position)
+		Net.world.sound("build_place", p.global_position)
 
 
 # ---------------------------------------------------------------- 채집
@@ -499,7 +499,7 @@ static func finish(sys: SettlerSystem, s: Settler, st: Dictionary) -> bool:
 			for item: String in st["items"]:
 				s.rounds += sim.take(box, item, int(st["items"][item]))
 			if s.body != null:
-				Sfx.play("reload", s.pos + Vector3.UP)
+				Net.world.sound("reload", s.pos + Vector3.UP)
 		"store":
 			var moved := 0
 			for item: String in s.carry.keys():

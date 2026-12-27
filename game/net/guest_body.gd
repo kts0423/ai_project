@@ -4,8 +4,8 @@
 class_name GuestBody
 extends RefCounted
 
-## 규칙(부활, 되돌리기)이 몸을 옮겼다: 손님에게 새 자리를 알려야 한다.
-signal placed
+## 규칙(부활, 되돌리기)이 몸을 옮겼다: 손님에게 새 자리를 알려야 한다. got_off = 탈것에서 막 내렸다.
+signal placed(got_off: bool)
 ## 세게 맞아 밀렸다: 이동은 손님이 하므로 손님에게 알린다.
 signal pushed(by: Vector3)
 
@@ -24,6 +24,9 @@ var turn := 0  ## 방장이 몸을 옮긴 횟수(0~255). 그 전에 보낸 움�
 var refused := 0  ## 받지 않은 움직임 수(점검용)
 var _want: PersonPose = null
 var _spot := Vector3.ZERO  # 여기서 마지막으로 둔 자리. 다르면 규칙이 몸을 옮긴 것
+var _base := MovingFloor.NONE  # 딛고 있는 바닥과 거기서의 자리. 배가 가면 몸도 간다
+var _on_base := Vector3.ZERO
+var _seated := false
 var _run_left := RUN_SAVED
 var _climb_left := CLIMB_SAVED
 var _stuck := 0.0
@@ -43,6 +46,19 @@ func take(p: PersonPose, for_turn: int) -> void:
 
 
 func live(delta: float) -> void:
+	if player.seat.is_mounted():
+		_sit_along(delta)
+		return
+	if _seated:
+		_seated = false
+		_moved_by_rules(true)
+	elif _base != MovingFloor.NONE and player.global_position == _spot:
+		var xf: Variant = MovingFloor.spot(player.get_tree(), _base)
+		if xf == null:
+			_base = MovingFloor.NONE
+		else:
+			player.global_position = xf * _on_base
+			_spot = player.global_position
 	if player.global_position != _spot:
 		_moved_by_rules()
 	_run_left = minf(RUN_SAVED, _run_left + RUN_MAX * delta)
@@ -52,8 +68,9 @@ func live(delta: float) -> void:
 	player.arms.update_timers(delta)
 	var before := player.global_position
 	if _want != null and not player.stats.dead:
-		if _allows(_want.at):
-			_accept(_want)
+		var to := _want.world(player.get_tree())
+		if to != null and _allows(to.at):
+			_accept(_want, to)
 			_stuck = 0.0
 		else:
 			refused += 1
@@ -75,19 +92,46 @@ func live(delta: float) -> void:
 		_moved_by_rules()
 
 
-func _accept(p: PersonPose) -> void:
-	var step := p.at - player.global_position
+## 탈것에 앉아 있는 동안: 자리는 탈것이 정하고, 손님에게서는 보는 쪽만 받는다.
+func _sit_along(delta: float) -> void:
+	_seated = true
+	var to := _want.world(player.get_tree()) if _want != null else null
+	if to != null and not player.stats.dead:
+		pose = _want
+		_look(to)
+	_want = null
+	player.senses.update_ground(delta)
+	player.attack_cooldown_left = maxf(0.0, player.attack_cooldown_left - delta)
+	player.arms.update_timers(delta)
+	player.is_sprinting = false
+	player.global_position = player.seat.spot()
+	_spot = player.global_position
+	player.velocity = player.seat.pace()
+	var wet := player.seat.weather(delta)
+	player.senses.update_comfort(delta)
+	player.stats.tick(delta, false, player.senses.felt_temperature(wet), wet)
+
+
+func _look(to: PersonPose) -> void:
+	player.rotation.y = to.yaw
+	player.head.rotation.x = clampf(to.pitch, -Player.PITCH_LIMIT, Player.PITCH_LIMIT)
+	if to.has(PersonPose.LIGHT) != player.flashlight.on:
+		player.flashlight.switch(to.has(PersonPose.LIGHT) and player.flashlight.owned())
+
+
+## p = 받은 그대로(바닥 기준), to = 월드 기준.
+func _accept(p: PersonPose, to: PersonPose) -> void:
+	var step := to.at - player.global_position
 	_run_left -= Vector2(step.x, step.z).length()
 	_climb_left -= maxf(step.y, 0.0)
 	pose = p
 	_want = null
-	player.global_position = p.at
+	player.global_position = to.at
 	_spot = player.global_position
-	player.rotation.y = p.yaw
-	player.head.rotation.x = clampf(p.pitch, -Player.PITCH_LIMIT, Player.PITCH_LIMIT)
+	_base = p.base
+	_on_base = p.at
 	player.crouch_input = p.has(PersonPose.CROUCH)
-	if p.has(PersonPose.LIGHT) != player.flashlight.on:
-		player.flashlight.switch(p.has(PersonPose.LIGHT) and player.flashlight.owned())
+	_look(to)
 
 
 ## 갈 수 있는 자리인가: 남은 거리 안이고, 벽이나 땅을 뚫지 않았다. 묶음이 빠지면 모퉁이를 가로지른 것처럼 보이므로 꺾은 길도 본다.
@@ -112,7 +156,7 @@ func _clear(path: Array[Vector3]) -> bool:
 	return true
 
 
-func _moved_by_rules() -> void:
+func _moved_by_rules(got_off := false) -> void:
 	turn = (turn + 1) % 256
 	_want = null
 	_stuck = 0.0
@@ -120,13 +164,20 @@ func _moved_by_rules() -> void:
 	_climb_left = CLIMB_SAVED
 	_speed = Vector3.ZERO
 	_spot = player.global_position
-	pose.at = _spot
-	pose.yaw = player.rotation.y
-	placed.emit()
+	pose.stand(MovingFloor.under(player), player)
+	_base = pose.base
+	_on_base = pose.at
+	placed.emit(got_off)
 
 
 ## 다른 사람에게 보일 지금 모습: 자리와 몸짓은 손님이 보낸 것, 살아 있는지와 든 물건은 방장이 아는 것.
 func shown() -> PersonPose:
 	pose.held = player.equipped_id
-	pose.flags = (pose.flags & ~(PersonPose.DEAD | PersonPose.LIGHT | PersonPose.SEATED)) | (PersonPose.DEAD if player.stats.dead else 0) | (PersonPose.LIGHT if player.flashlight.on else 0)
+	pose.flags = (pose.flags & ~(PersonPose.DEAD | PersonPose.LIGHT | PersonPose.SEATED)) | (PersonPose.DEAD if player.stats.dead else 0) | (PersonPose.LIGHT if player.flashlight.on else 0) \
+		| (PersonPose.SEATED if player.seat.is_mounted() else 0)
+	var bed := GameCommands.rest.bed_of(player)
+	if bed != null:
+		var s := pose.world(player.get_tree())
+		s.lie_on(bed)
+		return s
 	return pose

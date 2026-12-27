@@ -12,6 +12,7 @@ var _shown := ""
 func _ready() -> void:
 	name = "MetroCall"
 	add_to_group("no_build")
+	add_to_group(NetAsks.SITE_PARTS)
 	collision_layer = 1 | 2
 	collision_mask = 0
 	var cs := CollisionShape3D.new()

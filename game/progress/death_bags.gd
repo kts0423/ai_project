@@ -56,7 +56,7 @@ func drop(inv: Inventory, at: Vector3) -> DropBag:
 	inv.clear()
 	if _bags.size() >= MAX_BAGS:
 		_bags.pop_front().queue_free()
-	Sfx.play("bag_drop", at)
+	Net.world.sound("bag_drop", at)
 	return _add(items, at, randf() * TAU)
 
 

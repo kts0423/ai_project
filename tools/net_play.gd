@@ -442,7 +442,8 @@ func do_links() -> Array:
 	return _fs().sim.links.keys()
 
 
-## 값 속의 이름표를 이 월드의 물건으로 바꿔 요청한다: {"piece": 번호}, {"thing": 이름}, {"pickup": 번호}, {"aim": 바라볼 자리}
+## 값 속의 이름표를 이 월드의 물건으로 바꿔 요청한다: {"piece": 번호}, {"thing": 이름}, {"pickup": 번호}, {"aim": 바라볼 자리},
+## {"foe": 번호}, {"bag": 몇째}, {"car": 번호}, {"shop": 이름이나 자리}, {"site": 자리}, {"train": 종류, "way": 쪽}
 func do_act(group: String, what: String, args: Array) -> String:
 	var out: Array = []
 	for a: Variant in args:
@@ -451,13 +452,21 @@ func do_act(group: String, what: String, args: Array) -> String:
 		elif a is Dictionary and a.has("piece"):
 			a = _bs().get_piece(int(a["piece"]))
 		elif a is Dictionary and a.has("thing"):
-			a = Net.chunks().find_thing(a["thing"])
+			a = NetAsks._find(NetAsks.THING, a["thing"], Players.me())
 		elif a is Dictionary and a.has("pickup"):
 			a = get_tree().get_first_node_in_group("dynamic_pickups_root").find(a["pickup"])
 		elif a is Dictionary and a.has("foe"):
 			a = _foe_of(int(a["foe"]))
 		elif a is Dictionary and a.has("bag"):
 			a = DeathBags.find(get_tree()).bags()[int(a["bag"])]
+		elif a is Dictionary and a.has("car"):
+			a = Net.rides.car(int(a["car"]))
+		elif a is Dictionary and a.has("shop"):
+			a = _shop(a["shop"])
+		elif a is Dictionary and a.has("site"):
+			a = _site(a["site"])
+		elif a is Dictionary and a.has("train"):
+			a = NetAsks._find(NetAsks.TRAIN, [a["train"], float(a["way"])], Players.me())
 		elif a is Dictionary and a.has("aim"):
 			do_look_at(a["aim"])
 			a = Players.me().build.aim_hit()
@@ -529,6 +538,7 @@ func do_compare(kind: String) -> bool:
 func do_know_all() -> bool:
 	for t: String in TechDB.techs.keys():
 		Players.me().tech.unlock(t)
+	Net.body.progress_changed = true
 	return true
 
 
@@ -761,6 +771,174 @@ func do_raid(day: int) -> Array:
 func do_raid_state() -> Dictionary:
 	var rd := get_tree().get_first_node_in_group("raid_director") as RaidDirector
 	return {"active": rd.active, "wave": rd.waves_spawned, "of": rd.waves_total, "hud": rd.hud_text(), "result": rd.last_result, "made": rd.spawned_total, "alive": rd.alive_raiders(), "sent": Net.foes.sent_bytes, "believed": NetClaim.believed, "doubted": NetClaim.doubted}
+
+
+# ---------------------------------------------------------------- 탈것과 시설
+
+## 짧은 GDScript 한 토막을 이 게임에서 돌린다. 쓸 수 있는 것: me(내 몸), scene(지금 장면), body(손님의 몸, 방장만), a(넘긴 값들).
+func do_run(code: String, a: Array = []) -> Variant:
+	var s := GDScript.new()
+	s.source_code = "extends RefCounted\nfunc run(me: Player, scene: Node, body: Player, a: Array) -> Variant:\n\tvar tree := scene.get_tree()\n" + code.indent("\t") + "\n\treturn null\n"
+	if s.reload() != OK:
+		return "틀린 코드"
+	var guests := Net.guests()
+	return await s.new().call("run", Players.me(), get_tree().current_scene, guests[0].body if not guests.is_empty() else null, a)
+
+
+## 이 자리의 땅을 올리고 다 될 때까지 기다린다.
+func do_land(at: Array) -> bool:
+	var cm := Net.chunks()
+	cm.load_around_now(Vector3(at[0], at[1], at[2]), 1)
+	for i in 600:
+		await get_tree().physics_frame
+		if i > 10 and cm._pending.is_empty() and cm._collision_queue.is_empty():
+			return true
+	return false
+
+
+## 곧고 평평한 길 한 토막: [자리, 향한 쪽]
+func do_road() -> Array:
+	var gen := Net.chunks().gen
+	var best: Array = []
+	var least := INF
+	for l: PathLine in gen.island.roads.lines:
+		var t := 60.0
+		while t < l.length() - 260.0:
+			var bend := 0.0
+			var hill := 0.0
+			for k in 12:
+				var u := t + k * 14.0
+				bend += absf(l.tangent(u).angle_to(l.tangent(u + 14.0)))
+				hill = maxf(hill, absf(l.height_at(u + 14.0) - l.height_at(u)))
+				if gen.atlas.in_town(l.point(u).x, l.point(u).y) or gen.water_depth(l.point(u).x, l.point(u).y) > 0.0:
+					bend += 9.0
+			if bend + hill * 0.3 < least:
+				least = bend + hill * 0.3
+				var p := l.point(t)
+				var f := l.tangent(t)
+				best = [[p.x, l.height_at(t) + 0.25, p.y], atan2(f.x, f.y)]
+			t += 40.0
+	return best
+
+
+## 뭍에서 가까운 너른 물: [자리, 향한 쪽]
+func do_water() -> Array:
+	var gen := Net.chunks().gen
+	var me := Players.me().global_position
+	for r in range(100, 4000, 40):
+		for k in 32:
+			var dir := Vector2.from_angle(k * TAU / 32.0)
+			var at := Vector2(me.x, me.z) + dir * r
+			var ok := true
+			for m in 8:
+				var q := at + dir * m * 20.0
+				ok = ok and gen.water_depth(q.x, q.y) > 2.5 and absf(gen.water_level(q.x, q.y) - gen.water_level(at.x, at.y)) < 0.01
+			if ok:
+				return [[at.x, gen.water_level(at.x, at.y) - 0.1, at.y], atan2(dir.x, dir.y)]
+	return []
+
+
+## 방장: 다 갖춘 차나 배 하나. 번호를 돌려준다.
+func do_car(kind: String, at: Array, yaw: float) -> int:
+	var v := VehicleSystem.find(get_tree()).add_vehicle(kind, Transform3D(Basis(Vector3.UP, yaw), Vector3(at[0], at[1], at[2])))
+	for item: String in v.def["parts"]:
+		v.parts[item] = int(v.def["parts"][item])
+	v.fuel = float(v.def["tank"])
+	v.refresh_look()
+	return v.net_id
+
+
+func do_cars() -> Dictionary:
+	var out := {}
+	for v in VehicleSystem.find(get_tree()).all():
+		out[str(v.net_id)] = {"kind": v.kind, "at": _v(v.global_position), "yaw": snappedf(v.yaw(), 0.01), "fuel": snappedf(v.fuel, 0.1), "hp": v.hp_percent(), "lights": v.lights_on, "parts": v.parts, "hold": v.hold.inputs,
+			"crew": v.crew.map(func(who: Variant) -> String: return "" if who == null else (who.name as String if who is NetPerson else ("나" if who == Players.me() else "몸")))}
+	return out
+
+
+## 내가 앉은 곳: [무엇, 몇째 자리, 발의 자리]
+func do_seat() -> Array:
+	var s := Players.me().seat
+	return ["" if not s.is_mounted() else ("car" if s.driving != null else ("horse" if s.mount != null else "train")), s.place, _v(Players.me().global_position)]
+
+
+## sec초 동안 손잡이를 잡는다(x = 옆, y = 앞).
+func do_steer(x: float, y: float, sec: float) -> Array:
+	Players.me().move_input = Vector2(x, y)
+	await _wait(sec)
+	Players.me().move_input = Vector2.ZERO
+	return do_seat()
+
+
+## 이 화면에서 차(번호) 또는 사람(-자리)이 움직인 모습: 한 프레임에 가장 빨랐던 빠르기, 간 거리, 뒤로 튄 거리
+func do_watch_ride(id: int, sec: float) -> Dictionary:
+	var t0 := Time.get_ticks_msec()
+	var it: Node3D = Net.rides.car(id) if id > 0 else (Net.people[-id - 1] as NetPerson).view
+	var out := {"far": 0.0, "fastest": 0.0, "back": 0.0}
+	var was := it.global_position
+	var way := Vector3.ZERO
+	var last := Time.get_ticks_usec()
+	while Time.get_ticks_msec() - t0 < sec * 1000.0 and is_instance_valid(it):
+		await get_tree().process_frame
+		var step := it.global_position - was
+		var dt := (Time.get_ticks_usec() - last) / 1e6
+		last = Time.get_ticks_usec()
+		was = it.global_position
+		out["far"] += step.length()
+		out["fastest"] = maxf(out["fastest"], step.length() / maxf(dt, 0.008))
+		if way.length() > 0.02 and step.dot(way.normalized()) < 0.0:
+			out["back"] = maxf(out["back"], -step.dot(way.normalized()))
+		if step.length() > 0.02:
+			way = step
+	out["at"] = _v(was)
+	return out
+
+
+func _shop(id: Variant) -> Node:
+	if id is Array:
+		return NetAsks._shop(get_tree(), Vector3(id[0], id[1], id[2]))
+	if Net.is_guest() and (id as String).begins_with("h:"):
+		for n in get_tree().root.find_children("*", "SettlerView", true, false):
+			if (n as SettlerView).key == (id as String).substr(2):
+				return n
+		return null
+	return NetAsks._shop(get_tree(), id)
+
+
+## 기지 사람이 이 화면에 서 있는 자리(보이지 않으면 null).
+func do_settler(key: String) -> Variant:
+	var n := _shop("h:" + key) as Node3D
+	return _v(n.global_position) if n != null else null
+
+
+func _site(at: Array) -> Node3D:
+	return NetAsks._find(NetAsks.SITE, Vector3(at[0], at[1], at[2]), Players.me())
+
+
+## 가까운 순서로 이 종류(클래스 이름)의 손댈 수 있는 것: [{at, can, prompt}]
+func do_sites(kind: String, reach := 60.0) -> Array:
+	var me := Players.me().global_position
+	var list := get_tree().get_nodes_in_group(NetAsks.SITE_PARTS).filter(func(n: Node3D) -> bool:
+		return (n.get_script() as Script).get_global_name() == kind and n.global_position.distance_to(me) < reach)
+	list.sort_custom(func(p: Node3D, q: Node3D) -> bool: return p.global_position.distance_to(me) < q.global_position.distance_to(me))
+	return list.map(func(n: Node3D) -> Dictionary: return {"at": _exact(n.global_position), "can": not n.has_method("can_interact") or n.call("can_interact"), "prompt": n.call("get_interaction_prompt"), "kind": n.get("kind"), "facility": n.get("facility")})
+
+
+## 스스로 흘러가는 것들의 상태(흐르는 수는 뺌). 양쪽이 같아야 한다.
+func do_flows() -> Dictionary:
+	var out := {}
+	for kind: String in NetSites.SYSTEMS:
+		var sys := Net.sites._system(kind)
+		var parts: Dictionary = sys.call("net_parts") if sys != null else {}
+		out[kind] = {}
+		for id: String in parts:
+			var d: Variant = parts[id]
+			if d is Dictionary:
+				d = (d as Dictionary).duplicate()
+				for k: String in NetSites.FLOWS:
+					d.erase(k)
+			out[kind][id] = JSON.stringify(d, "", true)
+	return out
 
 
 func do_wait(sec: float) -> bool:

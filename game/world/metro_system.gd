@@ -22,6 +22,7 @@ var v := 0.0  # 속도(노선의 앞 방향이 +)
 var fuel := 0.0
 var called := ""  # 부른 역 id
 var driver: Player
+var other: NetPerson = null  ## 손님의 화면: 다른 사람이 몰고 있음
 var way := 1.0  # 몰고 있는 조작대의 앞쪽
 var throttle := 0.0  # 장치 입력(-1~1), 시험은 직접 넣는다
 var _gen: TerrainGen
@@ -109,13 +110,15 @@ func _physics_process(delta: float) -> void:
 	if not ensure_ready():
 		return
 	var before := train.global_transform
-	if driver != null:
+	if Net.is_guest():
+		_follow_told(delta)
+	elif driver != null:
 		_drive(delta)
 	elif not called.is_empty():
 		_come(delta)
 	else:
 		v = move_toward(v, 0.0, float(cfg()["brake"]) * delta)
-	if v != 0.0:
+	if v != 0.0 and not Net.is_guest():
 		t += v * delta
 		_put()
 		_hit_things(delta)
@@ -123,15 +126,15 @@ func _physics_process(delta: float) -> void:
 		if _noise_left <= 0.0 and absf(v) > 2.0:
 			_noise_left = NOISE_SEC
 			EventBus.noise_emitted.emit(train.global_position, float(cfg()["noise"]) * clampf(absf(v) / float(cfg()["max_speed"]), 0.3, 1.0))
-	if driver != null:
+	if driver != null and driver.is_local:
 		_carry(before)
-	var heading := way if driver != null else signf(v)
+	var heading := way if is_driven() else signf(v)
 	train.show_state(absf(v), heading)
 	_see_left -= delta
 	if _see_left <= 0.0:
 		_see_left = 0.15
 		var cam := get_viewport().get_camera_3d()
-		train.visible = cam != null and (driver != null or MetroMap.sees_tracks(_gen, cam.global_position))
+		train.visible = cam != null and (is_driven() or MetroMap.sees_tracks(_gen, cam.global_position))
 
 
 # ---------------------------------------------------------------- 몰기
@@ -140,6 +143,16 @@ func _physics_process(delta: float) -> void:
 func board(player: Player, end: float) -> bool:
 	if driver != null or map == null or not has_power():
 		return false
+	sit(player, end)
+	return true
+
+
+func is_driven() -> bool:
+	return driver != null or other != null
+
+
+## 조작대에 세운다(손님의 화면에서는 방장이 알린 대로).
+func sit(player: Player, end: float) -> void:
 	driver = player
 	way = end
 	called = ""
@@ -149,11 +162,14 @@ func board(player: Player, end: float) -> bool:
 	player.global_position = train.seat(way)
 	player.rotation.y = train.global_rotation.y + (0.0 if way > 0.0 else PI)
 	player.build.refresh_mode()
-	return true
 
 
 ## 조작대를 놓는다. 열차는 스스로 멈추고, 탄 사람은 칸 안에 그대로 선다.
 func leave() -> void:
+	let_go()
+
+
+func let_go() -> void:
 	if driver == null:
 		return
 	driver.seat.riding = null
@@ -192,6 +208,38 @@ func _burn(meters: float) -> void:
 	fuel = maxf(fuel - meters / float(cfg()["meters_per_fuel"]), 0.0)
 	if had and fuel <= 0.0 and driver != null:
 		driver.tell_with(func(_p: Player) -> String: return L.t("열차 연료가 떨어졌습니다"))
+
+
+# ---------------------------------------------------------------- 함께 하기
+
+## 방장이 알릴 지금 상태. 노선 위의 자리와 빠르기로 손님의 화면도 스스로 달린다.
+func told_state() -> Array:
+	return [t, v, fuel, called, way, throttle if driver != null else 0.0]
+
+
+var _told_t := 0.0
+var _told_at := -1.0  # 받은 때(초). 아직 없으면 -1
+
+
+func follow(d: Array) -> void:
+	_told_t = float(d[0])
+	v = float(d[1])
+	fuel = clampf(float(d[2]), 0.0, float(tank()))
+	called = str(d[3])
+	if driver == null:
+		way = float(d[4])
+	_told_at = Time.get_ticks_msec() / 1000.0
+
+
+## 알려 준 자리에서 그 빠르기로 왔을 곳까지, 어긋난 만큼은 조금씩 다가간다.
+func _follow_told(delta: float) -> void:
+	if _told_at < 0.0:
+		return
+	var gap := map.along(t, fposmod(_told_t + v * minf(Time.get_ticks_msec() / 1000.0 - _told_at, 1.0), map.line.length()))
+	if absf(gap) < 0.002 and v == 0.0:
+		return
+	t += gap if absf(gap) > 8.0 else gap * minf(delta * 10.0, 1.0)
+	_put()
 
 
 ## 탄 사람을 조작대 자리에 붙이고, 굽은 길에서는 보는 방향도 함께 돌린다.
@@ -236,7 +284,7 @@ func call_state(id: String) -> String:
 		return "busy"
 	if called == id:
 		return "coming"
-	if driver != null or not called.is_empty():
+	if is_driven() or not called.is_empty():
 		return "busy"
 	return "here" if distance_to(id) < STOP_GAP and absf(v) < 0.1 else ""
 
@@ -252,7 +300,7 @@ func call_to(id: String) -> bool:
 	if not call_state(id).is_empty() or map.station(id).is_empty() or call_cost(id) > 0:
 		return false
 	called = id
-	Sfx.play("train_bell", train.global_position + Vector3.UP * 2.0)
+	Net.world.sound("train_bell", train.global_position + Vector3.UP * 2.0)
 	return true
 
 
@@ -271,7 +319,7 @@ func _come(delta: float) -> void:
 	if absf(gap) < 0.05:
 		v = 0.0
 		called = ""
-		Sfx.play("train_bell", train.global_position + Vector3.UP * 2.0)
+		Net.world.sound("train_bell", train.global_position + Vector3.UP * 2.0)
 
 
 # ---------------------------------------------------------------- 부딪힘
@@ -293,13 +341,13 @@ func _hit_things(delta: float) -> void:
 		var push := (dir + Vector3.UP * 0.35 + train.global_transform.basis.x * signf(_side(z.global_position)) * 0.5).normalized()
 		z.note_hit(z.global_position + Vector3.UP, push * absf(v) * 18.0)
 		z.take_damage(float(c["ram"]) * absf(v), driver, 1.0)
-		Sfx.play("boss_slam", z.global_position, -6.0)
+		Net.world.sound("boss_slam", z.global_position, -6.0)
 		v *= 0.93 if z.is_dead() else 0.45
 	for p in Players.living():
 		if p == driver or _hits.has(p.get_instance_id()) or not _in_front(p.global_position):
 			continue
 		_hits[p.get_instance_id()] = HIT_WAIT
-		Sfx.play("boss_slam", p.global_position, -4.0)
+		Net.world.sound("boss_slam", p.global_position, -4.0)
 		p.push((dir + train.global_transform.basis.x * signf(_side(p.global_position))) * absf(v) * 0.8)
 		p.apply_damage(minf(float(c["ram"]) * absf(v) * 0.5, 90.0))
 
@@ -331,6 +379,8 @@ func reset_state() -> void:
 
 func load_state(d: Dictionary) -> void:
 	leave()
+	other = null
+	_told_at = -1.0
 	v = 0.0
 	_hits = {}
 	_placed = bool(d.get("placed", false))

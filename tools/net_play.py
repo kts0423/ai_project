@@ -205,9 +205,9 @@ def rules(host, guest):
     time.sleep(1.5)
     g, h = guest("state"), host("state")
     check("방장의 규칙이 옮긴 자리를 손님이 따름", near(g["me"]["at"], person(h, 1)["body"], 0.5) and math.dist(g["me"]["at"], at) > 2, (at, g["me"]["at"]))
-    guest("ask", "rides", "request_drive", [None])
+    guest("ask", "rides", "request_drive", [None])  # 없는 것을 부탁해도 아무 일도 없다
     time.sleep(0.5)
-    check("탈것은 아직 막혀 있음", any("다음 판" in t for t in guest("state")["heard"]))
+    check("없는 차에는 탈 수 없음", guest("seat")[0] == "")
     host("hurt", 1, 500.0)
     time.sleep(1.0)
     check("쓰러짐", guest("state")["me"]["dead"])
@@ -758,6 +758,612 @@ def cut(host, guest):
     return host2, guest2
 
 
+def go(host, guest, at, d=2.0):
+    """둘을 성한 몸으로 이 자리에 세운다(손님은 d만큼 옆)."""
+    for seat, g in enumerate((host, guest)):
+        if g("state")["me"]["dead"]:
+            g("wake")
+            until(lambda: g("state")["me"]["dead"], lambda dead: not dead)
+        host("heal", seat)
+    host("land", at)
+    host("put", 0, [at[0], at[1] + 0.3, at[2]])
+    host("put", 1, [at[0] + d, at[1] + 0.3, at[2]])
+    until(lambda: guest("state")["me"]["at"], lambda a: near(a, at, d + 1.5), 20)
+    guest("land", at)
+    time.sleep(1.0)
+
+
+def level(host, guest, what, limit=8.0):
+    """시설·사건·보급품처럼 스스로 흘러가는 것의 상태가 양쪽에 같아질 때까지 본다."""
+    def read(g):
+        out = {}
+        for kind, parts in g("flows").items():
+            for i, d in parts.items():
+                d = json.loads(d)
+                for k, v in (d.items() if isinstance(d, dict) else [("", d)]):
+                    if v:  # 손님은 비어 있는 칸도 채워 둔다
+                        out[f"{kind}/{i}/{k}"] = v
+        return out
+
+    def bad():
+        a, b = read(host), read(guest)
+        # 손님만 땅을 올린 먼 곳의 상인은 손님 화면이 처음 모습으로 채워 둔다
+        return {k: (a.get(k), b.get(k)) for k in {*a, *b} if a.get(k) != b.get(k) and (k in a or not k.startswith("survivors/"))}
+
+    left = until(bad, lambda x: not x, limit)
+    check("시설과 사건이 양쪽에 같음: " + what, not left, str(left)[:900])
+
+
+def crew(g, i):
+    return g("cars")[str(i)]["crew"]
+
+
+def rides(host, guest):
+    """손님이 차를 몰고, 방장이 옆에 타고, 짐칸을 쓰고, 자리를 바꾸고, 말과 배를 탄다."""
+    host("clear_foes")
+    host("hour", 12.0, "clear")
+    host("awake", False)
+    at, yaw = host("road")
+    go(host, guest, at)
+    f = [math.sin(yaw), math.cos(yaw)]
+    car = host("car", "car_pickup", [at[0] + f[0] * 5, at[1], at[2] + f[1] * 5], yaw)
+    c = until(lambda: guest("cars").get(str(car)), bool)
+    time.sleep(1.0)
+    check("차가 양쪽에 있음", c and near(guest("cars")[str(car)]["at"], host("cars")[str(car)]["at"], 0.1), (c, host("cars")[str(car)]))
+    side = [at[0] + f[0] * 5 + f[1] * 1.7, at[1], at[2] + f[1] * 5 - f[0] * 1.7]
+    host("put", 1, [side[0], side[1] + 0.3, side[2]])
+    time.sleep(1.0)
+    guest("act", "rides", "request_drive", [{"car": car}])
+    s = until(lambda: guest("seat"), lambda s: s[0] == "car")
+    check("손님이 모는 자리에 앉음", s[:2] == ["car", 0] and crew(guest, car)[0] == "나" and crew(host, car)[0] == "몸", (s, crew(host, car), guest("state")["heard"]))
+    host("put", 0, [side[0], side[1] + 0.3, side[2]])
+    time.sleep(0.5)
+    host("act", "rides", "request_drive", [{"car": car}])
+    s = until(lambda: host("seat"), lambda s: s[0] == "car", 3)
+    time.sleep(0.6)
+    check("방장은 옆자리에 앉음", s[:2] == ["car", 1] and crew(guest, car)[:2] == ["나", "방장"], (s, crew(guest, car)))
+    was = host("cars")[str(car)]
+    guest.send("steer", 0.0, 1.0, 5.0)
+    w = host("watch_ride", car, 5.0)
+    guest._answer(guest.n, 20)
+    g1 = guest("cars")[str(car)]["at"]
+    check("손님이 모는 차가 방장에게 달려 보임", w["far"] > 25 and w["fastest"] < (45 if ARGS.loss == 0 else 70) and w["back"] < 0.3, w)
+    guest("steer", 0.0, -0.6, 2.0)
+    time.sleep(2.5)
+    h, g = host("cars")[str(car)], guest("cars")[str(car)]
+    check("멈춘 자리가 양쪽에 같음", near(h["at"], g["at"], 0.4), (h["at"], g["at"], g1))
+    check("탄 사람이 차와 함께 감", near(host("seat")[2], h["at"], 3.0) and near(person(host("state"), 1)["shown"], h["at"], 3.0) and near(person(guest("state"), 0)["shown"], g["at"], 3.0), (host("seat"), person(guest("state"), 0)["shown"]))
+    check("연료가 줄고 양쪽이 비슷함", h["fuel"] < was["fuel"] and abs(h["fuel"] - g["fuel"]) < 1.1, (was["fuel"], h["fuel"], g["fuel"]))
+    guest("ask", "rides", "request_lights", [])
+    until(lambda: host("cars")[str(car)]["lights"], bool)
+    time.sleep(0.8)
+    check("전조등이 양쪽에", host("cars")[str(car)]["lights"] and guest("cars")[str(car)]["lights"])
+    guest("ask", "rides", "request_get_off", [])
+    s = until(lambda: guest("seat"), lambda s: s[0] == "")
+    time.sleep(0.8)
+    check("손님이 내리고 방장은 앉아 있음", s[0] == "" and host("seat")[0] == "car" and crew(host, car)[0] == "", (s, crew(host, car)))
+    check("내린 자리가 양쪽에 같음", near(guest("state")["me"]["at"], person(host("state"), 1)["body"], 0.6), (guest("state")["me"]["at"], person(host("state"), 1)["body"]))
+    host("ask", "rides", "request_get_off", [])
+    time.sleep(0.6)
+    # 자리를 바꿔: 방장이 몰고 손님이 옆에
+    host("act", "rides", "request_drive", [{"car": car}])
+    time.sleep(0.6)
+    guest("act", "rides", "request_drive", [{"car": car}])
+    s = until(lambda: guest("seat"), lambda s: s[0] == "car", 3)
+    check("이번에는 손님이 옆자리", s[:2] == ["car", 1] and host("seat")[:2] == ["car", 0], (s, host("seat"), guest("state")["heard"]))
+    host.send("steer", 0.0, 1.0, 5.0)
+    w = guest("watch_ride", car, 5.0)
+    host._answer(host.n, 20)
+    check("방장이 모는 차가 손님에게 부드럽게", w["far"] > 25 and w["fastest"] < (45 if ARGS.loss == 0 else 70) and w["back"] < 0.3, w)
+    host("steer", 0.0, -0.6, 2.0)
+    time.sleep(2.5)
+    check("손님이 차와 함께 감", near(guest("seat")[2], host("cars")[str(car)]["at"], 3.0) and near(person(host("state"), 1)["shown"], host("cars")[str(car)]["at"], 3.0), (guest("seat"), host("cars")[str(car)]["at"]))
+    for g in (guest, host):
+        g("ask", "rides", "request_get_off", [])
+    time.sleep(1.0)
+    # 짐칸
+    host("give", 1, "wood", 30)
+    here = host("cars")[str(car)]
+    y = here["yaw"]
+    host("put", 1, [here["at"][0] - math.sin(y) * 3.4, here["at"][1] + 0.4, here["at"][2] - math.cos(y) * 3.4])
+    time.sleep(1.0)
+    guest("act", "rides", "request_trunk_put", [{"car": car}, "wood", 20])
+    t = until(lambda: guest("cars")[str(car)]["hold"], lambda t: t.get("wood") == 20)
+    check("짐칸에 넣은 것이 양쪽에", t.get("wood") == 20 == host("cars")[str(car)]["hold"].get("wood"), (t, guest("state")["heard"]))
+    guest("act", "rides", "request_trunk_take", [{"car": car}, "wood", 5])
+    t = until(lambda: guest("cars")[str(car)]["hold"], lambda t: t.get("wood") == 15)
+    check("꺼낸 것도", t.get("wood") == 15 == host("cars")[str(car)]["hold"].get("wood"), t)
+    # 손님이 몰고 나가다 끊기면 차는 그 자리에 선다: again 장면이 본다. 여기서는 말과 배
+    h = host("state")["me"]["at"]
+    horse(host, guest, at)
+    boat(host, guest)
+    go(host, guest, at)
+    same(host, guest, "탄 뒤", 10)
+
+
+def horse(host, guest, at):
+    go(host, guest, at)
+    z = new_foe(host, guest, "animal", "horse", [6, 0, 0])
+    if not z:
+        return check("말이 보임", False)
+    a = foe(host, z)["at"]
+    host("give", 1, "saddle", 1)
+    host("put", 1, [a[0] + 1.6, a[1] + 0.3, a[2]])
+    time.sleep(1.2)
+    guest("act", "rides", "request_horse", [{"foe": z}])
+    until(lambda: bag(guest), lambda b: "saddle" not in b)
+    guest("act", "rides", "request_horse", [{"foe": z}])
+    s = until(lambda: guest("seat"), lambda s: s[0] == "horse", 4)
+    check("손님이 안장을 얹고 말에 탐", s[0] == "horse", (s, guest("state")["heard"]))
+    before = foe(host, z)["at"]
+    guest.send("steer", 0.0, 1.0, 4.0)
+    w = host("watch_ride", -2, 4.0)
+    guest._answer(guest.n, 20)
+    time.sleep(2.5)
+    a, b = foe(host, z)["at"], foe(guest, z)["at"]
+    check("말을 탄 손님이 방장에게 달려 보임", math.dist(before, a) > 8 and near(a, b, 0.8) and w["fastest"] < 30, (before, a, b, w))
+    guest("ask", "rides", "request_get_off", [])
+    s = until(lambda: guest("seat"), lambda s: s[0] == "")
+    check("말에서 내림", s[0] == "", s)
+    time.sleep(0.6)
+    host("clear_foes")
+
+
+def boat(host, guest):
+    where = host("water")
+    if not where:
+        return check("너른 물", False)
+    at, yaw = where
+    host("land", at)
+    b = host("car", "boat_motor", at, yaw)
+    host("put", 0, [at[0], at[1] + 1.2, at[2]])
+    host("run", "VehicleSystem.find(tree).by_id(int(a[0])).board(body)\nVehicleSystem.find(tree).by_id(int(a[0])).board(me)", [b])
+    s = until(lambda: guest("seat"), lambda s: s[0] == "car", 25)
+    guest("land", at)
+    time.sleep(1.0)
+    check("모터보트에 손님이 몰고 방장이 탐", s[:2] == ["car", 0] and host("seat")[:2] == ["car", 1], (s, host("seat")))
+    guest.send("steer", 0.0, 1.0, 5.0)
+    w = host("watch_ride", b, 5.0)
+    guest._answer(guest.n, 20)
+    time.sleep(3.0)
+    h, g = host("cars")[str(b)]["at"], guest("cars")[str(b)]["at"]
+    check("보트가 양쪽에서 같은 물길을 감", w["far"] > 15 and math.dist([h[0], h[2]], [g[0], g[2]]) < 1.5 and w["back"] < 0.5, (w, h, g))
+    host("run", "me.seat.get_off()\nbody.seat.get_off()\nVehicleSystem.find(tree).by_id(int(a[0])).queue_free()", [b])
+    check("치운 보트가 손님에게서도 사라짐", until(lambda: guest("cars").get(str(b)), lambda c: c is None) is None and until(lambda: guest("seat")[0], lambda s: s == "") == "")
+
+
+def facility(host, kind):
+    return host("run", "for f: Dictionary in Net.chunks().gen.atlas.facilities():\n\tif f['kind'] == a[0]:\n\t\tvar g := FacilitySystem.find(tree).generator_position(f)\n\t\treturn [f['id'], [g.x, g.y, g.z], [f['center'].x, f['pad_h'], f['center'].y]]", [kind])
+
+
+def power(g, i):
+    return g("run", "return FacilitySystem.find(tree).power(a[0])", [i])
+
+
+def sites(host, guest):
+    """손님이 군사시설 발전기를 돌려 무기고를 열고, 카드로 보안 창고를 열고, 사건 상자의 잠금을 풀고, 신호 연막으로 보급품을 부른다."""
+    host("hour", 11.0, "clear")
+    host("awake", False)
+    f, gen, _ = facility(host, "military")
+    go(host, guest, gen, 1.0)
+    g = until(lambda: guest("sites", "FacilityGenerator"), bool, 15)
+    check("발전기가 손님에게 보임", bool(g), g)
+    level(host, guest, "군사시설에 도착")
+    if g:
+        at = g[0]["at"]
+        host("put", 1, [at[0], at[1] + 0.2, at[2] + 2.0])
+        time.sleep(1.0)
+        ask = [{"site": at}]
+        guest("act", "sites", "request_start_generator", ask)
+        time.sleep(0.6)
+        check("수리 도구가 없으면 안 됨", power(host, f) == "off" and guest("state")["heard"] != [], power(host, f))
+        host("give", 1, "repair_kit", 1)
+        time.sleep(0.4)
+        guest("act", "sites", "request_start_generator", ask)
+        on = until(lambda: power(guest, f), lambda p: p == "starting")
+        check("손님이 건 시동이 양쪽에", on == power(host, f) != "off", (on, power(host, f), guest("state")["heard"]))
+        host("run", "FacilitySystem.find(tree).state_of(a[0])['left'] = 3.0", [f])
+        on = until(lambda: power(guest, f), lambda p: p == "on", 10)
+        check("무기고가 양쪽에서 열림", on == power(host, f) == "on", (on, guest("state")["heard"]))
+        level(host, guest, "발전기")
+        host("clear_foes")
+        host("heal", 1)
+    door = guest("sites", "SecureDoor", 300.0)
+    if door:
+        d = door[0]
+        host("give", 1, "keycard_guard", 1)
+        host("give", 1, "keycard_admin", 1)
+        host("give", 1, "keycard_control", 1)
+        host("run", "var d := NetAsks._find(NetAsks.SITE, Vector3(a[0], a[1], a[2]), me) as SecureDoor\nfor who: Player in [me, body]:\n\twho.global_position = d.to_global(Vector3(0.3 if who == me else -0.3, 0.3, 1.8 if who == body else 3.0))", d["at"])
+        time.sleep(1.5)
+        guest("act", "sites", "request_open_vault", [{"site": d["at"]}])
+        opened = until(lambda: guest("sites", "SecureDoor", 300.0)[0], lambda x: not x["can"])
+        time.sleep(0.5)
+        check("카드로 연 창고 문이 양쪽에", not opened["can"] and not host("sites", "SecureDoor", 300.0)[0]["can"], (d["prompt"], opened, guest("state")["heard"]))
+        level(host, guest, "보안 창고")
+    # 사건: 물자 반출
+    kinds = host("run", "return SiteEvents.cfg()['kinds'].keys().filter(func(k: String) -> bool: return SiteEvents.cfg()['kinds'][k].has('unlock_sec'))")
+    host("run", "var ev := SiteEvents.find(tree)\nif not ev.now.is_empty():\n\tev.end()\nreturn ev.begin(Net.chunks().gen, me.global_position, a[0], a[1])", [kinds[0], f])
+    ev = until(lambda: guest("run", "return [SiteEvents.find(tree).now.get('at'), str(SiteEvents.find(tree)._box)]"), lambda e: e[0])
+    host("land", ev[0])
+    host("put", 1, [ev[0][0] + 1.7, ev[0][1] + 0.3, ev[0][2]])
+    host("put", 0, [ev[0][0] + 3.0, ev[0][1] + 0.3, ev[0][2]])
+    box = until(lambda: guest("run", "var b: Variant = SiteEvents.find(tree)._box\nreturn ['~' + b.node_id, b.is_locked(), b.unlock_left] if is_instance_valid(b) else null"), bool, 15)
+    check("잠긴 상자가 손님에게 보임", box and box[1], (ev, box))
+    if box:
+        time.sleep(1.0)
+        host("run", "me.stats.health = 100.0\nbody.stats.health = 100.0")
+        guest("act", "sites", "request_unlock_crate", [{"thing": box[0]}])
+        left = "var b: Variant = SiteEvents.find(tree)._box\nreturn b.unlock_left if is_instance_valid(b) else null"
+        until(lambda: guest("run", left), lambda x: x and x > 0)
+        time.sleep(2.0)
+        a, b = host("run", left), guest("run", left)
+        check("잠금이 풀리는 시간이 양쪽에서 같이 흐름", a > 0 and abs(a - b) < 1.0, (a, b))
+        host("run", "SiteEvents.find(tree).now['left'] = 1.0")
+        until(lambda: guest("run", left), lambda x: x == 0)
+        before = bag(guest)
+        guest("act", "gather", "request_loot", [{"thing": box[0]}])
+        got = until(lambda: bag(guest), lambda b: b != before)
+        check("손님이 사건 상자를 챙김", got != before, {k: v for k, v in got.items() if before.get(k) != v})
+        level(host, guest, "사건")
+    host("clear_foes")
+    # 신호 연막으로 보급품
+    at, _ = host("road")
+    go(host, guest, at)
+    host("give", 1, "signal_smoke", 1)
+    time.sleep(0.5)
+    n = len(host("run", "return AirDrops.find(tree).drops.map(func(d: Dictionary) -> int: return d['n'])"))
+    guest("act", "items", "request_equip", ["signal_smoke"])
+    until(lambda: guest("state")["me"]["held"], lambda h: h == "signal_smoke")
+    guest("run", "me.head.rotation.x = 0.3\nreturn me.try_attack()")
+    drops = until(lambda: guest("run", "return AirDrops.find(tree).drops.map(func(d: Dictionary) -> Array: return [d['n'], d['at'], AirDrops.is_landed(d)])"), lambda l: len(l) > n, 25)
+    check("손님의 신호 연막이 비행기를 부름", len(drops) > n and "signal_smoke" not in bag(guest), (n, drops, guest("state")["heard"]))
+    if len(drops) > n:
+        d = drops[-1]
+        host("run", "for d: Dictionary in AirDrops.find(tree).drops:\n\td['t'] = maxf(d['t'], AirDrops.land_at_sec() - 3.0)")
+        landed = until(lambda: guest("run", "return AirDrops.find(tree).drops.map(func(d: Dictionary) -> bool: return AirDrops.is_landed(d))"), lambda l: l and l[-1], 15)
+        check("보급품이 손님에게도 땅에 닿음", landed[-1], landed)
+        host("put", 1, [d[1][0] + 1.6, d[1][1] + 0.4, d[1][2]])
+        time.sleep(1.5)
+        before = bag(guest)
+        guest("act", "gather", "request_loot", [{"thing": "~drop_%d" % d[0]}])
+        got = until(lambda: bag(guest), lambda b: b != before)
+        check("손님이 보급품을 챙김", got != before, {k: v for k, v in got.items() if before.get(k) != v})
+        level(host, guest, "보급품")
+    host("clear_foes")
+    host("put", 0, [at[0], at[1] + 0.3, at[2]])
+
+
+def people(host, guest):
+    """손님이 자판기와 재활용기를 쓰고, 마을 사람과 바꾸고, 기지로 불러 일을 맡기고, 돌려보낸다."""
+    host("awake", False)
+    host("hour", 11.0, "clear")
+    _, _, mid = facility(host, "outpost")
+    go(host, guest, mid)
+    shops = until(lambda: guest("run", "return tree.get_nodes_in_group(VendingMachine.GROUP).map(func(v: VendingMachine) -> Array:\n\tvar p := v.to_global(Vector3(0, 0.3, 1.5))\n\treturn [v.key, [p.x, p.y, p.z], v.offers()[0], v.stock_left(0)])"), bool, 15)
+    check("자판기가 손님에게 보임", bool(shops), len(shops))
+    if shops:
+        key, at, offer, stock = shops[0]
+        host("put", 1, at)
+        for item, k in offer["give"].items():
+            host("give", 1, item, int(k) * 2)
+        time.sleep(1.0)
+        before = bag(guest)
+        guest("act", "people", "request_trade", [{"shop": "v:" + key}, 0, 1])
+        got = until(lambda: bag(guest), lambda b: b != before)
+        check("손님이 자판기에서 삼", all(got.get(i, 0) == before.get(i, 0) + n for i, n in offer["get"].items()), (offer, guest("state")["heard"]))
+        left = "for v: VendingMachine in tree.get_nodes_in_group(VendingMachine.GROUP):\n\tif v.key == a[0]:\n\t\treturn v.stock_left(0)"
+        a = until(lambda: guest("run", left, [key]), lambda x: x != stock, 3)
+        check("남은 수량이 양쪽에 같음", a == host("run", left, [key]), (stock, a))
+    rec = guest("sites", "Recycler", 200.0)
+    if rec:
+        r = rec[0]["at"]
+        host("give", 1, "gear", 4)
+        host("run", "var r := NetAsks._shop(tree, Vector3(a[0], a[1], a[2])) as Node3D\nbody.global_position = r.to_global(Vector3(0, 0.3, 1.6))", r)
+        time.sleep(1.2)
+        n, gears = bag(guest).get("scrap_metal", 0), bag(guest)["gear"]
+        guest("act", "people", "request_recycle", [{"shop": r}, "gear", 2])
+        b = until(lambda: bag(guest), lambda b: b.get("gear", 0) == gears - 2)
+        check("손님이 재활용기를 씀", b.get("gear", 0) == gears - 2 and b.get("scrap_metal", 0) > n, (b.get("gear"), n, b.get("scrap_metal"), guest("state")["heard"]))
+    # 마을 사람
+    town = host("run", "for t: Dictionary in Net.chunks().gen.atlas.all_towns():\n\tvar c: Vector2 = (t['bbox'] as Rect2).get_center()\n\treturn [c.x, Net.chunks().gen.height(c.x, c.y), c.y]")
+    folk = []
+    towns = host("run", "return Net.chunks().gen.atlas.all_towns().slice(0, 8).map(func(t: Dictionary) -> Array:\n\tvar c: Vector2 = (t['bbox'] as Rect2).get_center()\n\treturn [c.x, Net.chunks().gen.height(c.x, c.y), c.y])")
+    see = "return tree.get_nodes_in_group(Survivor.GROUP).filter(func(s: Survivor) -> bool: return not s.outpost and s.visible).map(func(s: Survivor) -> Array:\n\tvar p := s.global_position\n\treturn [s.key, [p.x, p.y, p.z], s.offers()[0]])"
+    for town in towns:
+        go(host, guest, town)
+        folk = until(lambda: guest("run", see), bool, 6)
+        if folk:
+            break
+    check("마을 사람이 손님에게 보임", bool(folk), folk and folk[0][0])
+    if not folk:
+        return
+    key, at, offer = folk[0]
+    host("put", 1, [at[0] + 1.3, at[1] + 0.3, at[2]])
+    for item, k in offer["give"].items():
+        host("give", 1, item, int(k))
+    time.sleep(1.0)
+    before = bag(guest)
+    guest("act", "people", "request_trade", [{"shop": "s:" + key}, 0, 1])
+    got = until(lambda: bag(guest), lambda b: b != before)
+    check("손님이 마을 사람과 바꿈", got != before, (offer, guest("state")["heard"]))
+    level(host, guest, "거래")
+    why = host("run", """var home := SettlerSystem.find(tree)
+var bs := home.buildings()
+var at := Vector3(a[0], a[1], a[2])
+var mine: StructurePiece = bs.place("bed", Transform3D(Basis(), at + Vector3(8, 6, 0)), 1.0, "", 0, true)
+me.waking.home_bed = mine.piece_id
+bs.place("bed", Transform3D(Basis(), at + Vector3(5, 0.1, 0)), 1.0, "", 0, true)
+var box: StructurePiece = bs.place("storage", Transform3D(Basis(), at + Vector3(5, 0.1, 3)), 1.0, "", 0, true)
+home.sim().insert(home.sim().get_machine(box.piece_id), "canned_food", 10)
+var who := NetAsks._shop(tree, "s:" + a[3]) as Survivor
+who.state["trades"] = 9
+return home.invite_block(who)""", [*at, key])
+    check("손님이 침대를 정하지 않았어도 빈 침대가 남음", why == "", why)
+    time.sleep(1.0)
+    guest("act", "people", "request_invite", [{"shop": "s:" + key}])
+    folk_now = "return SettlerSystem.find(tree).people.map(func(s: Settler) -> Array: return [s.key, s.job, s.arrive_left > 0.0, s.body != null])"
+    s = until(lambda: guest("run", folk_now), bool)
+    check("손님이 부른 사람이 양쪽 기지에", s and s[0][0] == key and host("run", folk_now)[0][:2] == s[0][:2], (s, guest("state")["heard"]))
+    if not s:
+        return
+    host("run", "SettlerSystem.find(tree).people[0].arrive_left = 0.5")
+    spot = until(lambda: guest("settler", key), bool, 15)
+    check("도착한 사람이 손님에게 같은 자리에 보임", spot and near(spot, host("settler", key), 1.5), (spot, host("settler", key)))
+    if not spot:
+        return
+    host("put", 1, [spot[0] + 1.0, spot[1] + 0.3, spot[2]])
+    time.sleep(1.0)
+    guest("act", "people", "request_settler_job", [{"shop": "h:" + key}, "guard"])
+    s = until(lambda: guest("run", folk_now), lambda l: l[0][1] == "guard")
+    check("손님이 맡긴 일이 양쪽에", s[0][1] == "guard" == host("run", folk_now)[0][1], (s, guest("state")["heard"]))
+    level(host, guest, "기지 사람")
+    spot = guest("settler", key) or spot
+    host("put", 1, [spot[0] + 1.0, spot[1] + 0.3, spot[2]])
+    time.sleep(1.0)
+    guest("act", "people", "request_settler_leave", [{"shop": "h:" + key}])
+    s = until(lambda: guest("run", folk_now), lambda l: not l)
+    check("돌려보낸 사람이 양쪽에서 떠남", s == [] == host("run", folk_now), (s, guest("state")["heard"]))
+    level(host, guest, "돌려보낸 뒤")
+    same(host, guest, "사람들", 10)
+
+
+def far(host, guest):
+    """손님이 열차를 몰고 방장이 함께 타고, 둘이 달리는 화물선에서 걷고 싸운다."""
+    host("awake", False)
+    host("clear_foes")
+    at = host("run", "var m := MetroSystem.find(tree)\nm.ensure_ready()\nvar s: Dictionary = m.map.stations[0]\nm.fuel = 20.0\nm.t = s['t']\nm._put()\nvar p := m.train.global_position\nreturn [p.x, p.y, p.z]")
+    host("land", at)
+    time.sleep(1.5)
+    host("run", "var m := MetroSystem.find(tree)\nme.global_position = m.train.to_global(Vector3(0.3, MetroTrain.FLOOR_Y + 0.1, 0.5))\nbody.global_position = m.train.seat(1.0) + Vector3.UP * 0.1")
+    until(lambda: guest("state")["me"]["at"], lambda p: near(p, at, 12.0), 20)
+    guest("land", at)
+    time.sleep(1.5)
+    guest("act", "sites", "request_use_train", [{"train": "controls", "way": 1.0}])
+    s = until(lambda: guest("seat"), lambda s: s[0] == "train")
+    check("손님이 열차 조작대를 잡음", s[0] == "train", (s, guest("state")["heard"]))
+    spot = "var m := MetroSystem.find(tree)\nvar p := m.train.to_local(me.global_position)\nreturn [m.t, m.v, m.fuel, [p.x, p.y, p.z], m.train.is_inside(me.global_position)]"
+    a = host("run", spot)
+    guest.send("steer", 0.0, 1.0, 6.0)
+    w = host("watch_ride", -2, 6.0)
+    guest._answer(guest.n, 20)
+    b, g = host("run", spot), guest("run", spot)
+    check("열차가 달리고 손님이 방장 화면에서 함께 감", abs(b[0] - a[0]) > 15 and w["far"] > 15 and w["back"] < 0.3, (a, b, w))
+    check("방장은 열차 안에 그대로", b[4] and near(a[3], b[3], 0.6), (a[3], b[3]))
+    guest("steer", 0.0, -1.0, 3.0)
+    guest("ask", "sites" if False else "rides", "request_get_off", [])
+    until(lambda: host("run", spot)[1], lambda v: v == 0.0, 12)
+    time.sleep(1.5)
+    b, g = host("run", spot), guest("run", spot)
+    check("선 열차의 자리가 양쪽에 같고 둘 다 안에", abs(b[0] - g[0]) < 0.3 and b[4] and g[4] and guest("seat")[0] == "", (b, g))
+    ship(host, guest)
+
+
+def ship(host, guest):
+    host("hour", 12.0, "clear")
+    # 첫 멈춤에 닿기 전의 달리는 배 갑판에 둘을 세운다
+    ok = host("run", """var sea := SeaSystem.find(tree)
+if not sea.voyage.is_empty():
+	sea.end()
+sea._seek(Net.chunks().gen, Vector3.ZERO)
+sea._wait_route()
+if sea._found[0] == null:
+	return null
+sea.launch(sea._found[0])
+sea.voyage["t"] = sea.route.leg_sec(sea.route.stops[0]) - a[0]
+sea._raise(sea.ship_pose(Net.chunks().gen))
+me.global_position = sea.ship.to_global(Vector3(0, ShipShapes.DECK + 0.05, 23.0))
+body.global_position = sea.ship.to_global(Vector3(1.5, ShipShapes.DECK + 0.05, 21.0))
+Net.chunks().load_around_now(me.global_position, 1)
+return [me.global_position.x, me.global_position.y, me.global_position.z]""", [60.0])
+    if not ok:
+        return check("뱃길", False)
+    local = """var s := SeaSystem.find(tree).ship
+if s == null:
+	return null
+var p := s.to_local(me.global_position)
+var o := s.global_position
+var q: Array = Net.others().map(func(n: NetPerson) -> Array:
+	var v := s.to_local(n.shown.at)
+	return [v.x, v.y, v.z])
+return [[p.x, p.y, p.z], [o.x, o.y, o.z], q, s.has_aboard(me)]"""
+    g = until(lambda: guest("run", local), lambda x: x and x[3], 25)
+    time.sleep(3.0)
+    h0, g0 = host("run", local), guest("run", local)
+    time.sleep(4.0)
+    h, g = host("run", local), guest("run", local)
+    check("배가 달리고 있음", h and math.dist(h[1], h0[1]) > 5, (h0 and h0[1], h and h[1]))
+    check("손님이 갑판에 그대로 서 있음", g and g[3] and near(g[0], g0[0], 0.3) and near(g[0], [1.5, g[0][1], 21.0], 1.0), (g0, g))
+    check("서로 갑판의 같은 자리에 보임", h and g and h[2] and near(h[2][0], g[0], 0.4) and near(g[2][0], h[0], 0.4), (h, g))
+    if not (h and g):
+        return
+    yaw = guest("run", "var d := SeaSystem.find(tree).ship.global_basis * Vector3(0, 0, -1)\nreturn atan2(-d.x, -d.z)")
+    guest("walk", yaw, 1.0, False)
+    time.sleep(0.8)
+    h, g = host("run", local), guest("run", local)
+    check("달리는 배 위를 걸어도 어긋나지 않음", math.dist(g[0], g0[0]) > 1.0 and near(h[2][0], g[0], 0.4), (g0[0], g[0], h[2]))
+    # 배 위의 적을 손님이 쏜다
+    host("give", 1, "pistol", 1)
+    host("give", 1, "pistol_ammo", 60)
+    time.sleep(0.5)
+    guest("act", "items", "request_equip", ["pistol"])
+    until(lambda: guest("state")["me"]["held"], lambda x: x == "pistol")
+    foes = until(lambda: {i: f for i, f in guest("foes").items() if not f["dead"] and "scientist" not in f["type"]}, bool, 1)
+    seen = until(lambda: guest("foes"), bool, 5)
+    print("  배 위의 적", {i: (f["type"], f["at"]) for i, f in list(seen.items())[:6]})
+    if seen:
+        z = min(seen, key=lambda i: math.dist(seen[i]["at"], guest("state")["me"]["at"]))
+        host("run", "var c := Net.foes.body_of(int(a[0]))\nc.global_position = SeaSystem.find(tree).ship.to_global(Vector3(1.5, ShipShapes.DECK + 0.05, 12.0))\nc.stun_left = 1e6", [int(z)])
+        time.sleep(1.0)
+        guest("attack", int(z), False)
+        until(lambda: guest("arms"), lambda a: not a["reloading"])
+        shots, hits = kill(host, guest, z, 25)
+        check("달리는 배 위에서 쏜 것이 맞음", hits >= max(1, shots - 2) and (foe(host, z) or {"hp": 0})["hp"] < 1.0, (shots, hits, foe(host, z), host("raid_state")["doubted"]))
+    level(host, guest, "화물선", 10)
+    host("run", "SeaSystem.find(tree).end()")
+    host("clear_foes")
+    at, _ = host("road")
+    go(host, guest, at)
+    check("떠난 배가 손님에게서도 사라짐", until(lambda: guest("run", "return SeaSystem.find(tree).ship == null"), bool))
+
+
+def rest(host, guest):
+    """한 사람만 누우면 기다리고, 둘 다 누우면 함께 아침을 맞는다."""
+    host("clear_foes")
+    host("awake", False)
+    at, _ = host("road")
+    go(host, guest, at)
+    host("hour", 22.5, "clear")
+    ids = host("run", """var bs := SettlerSystem.find(tree).buildings()
+me.stats.fatigue = 70.0
+body.stats.fatigue = 80.0
+return [0, 1].map(func(i: int) -> int:
+	var x: float = a[0] + 3.0 * i
+	return bs.place("bed", Transform3D(Basis(), Vector3(x, Net.chunks().gen.height(x, a[2] + 5.0) + 0.05, a[2] + 5.0)), 1.0, "", 0, true).piece_id)""", at)
+    beds = until(lambda: [p for p in guest("pieces") if p["id"] in ids], lambda l: len(l) == 2)
+    for seat in (0, 1):
+        p = beds[seat]["at"]
+        host("put", seat, [p[0] + 1.2, p[1] + 0.4, p[2]])
+    time.sleep(1.5)
+    day = host("state")["clock"][0]
+    guest("state"), host("state")
+    guest("act", "rest", "request_sleep", [{"piece": ids[1]}])
+    heard = until(lambda: guest("state")["heard"], lambda l: any("누웠" in t for t in l))
+    time.sleep(1.0)
+    h = host("state")
+    check("한 사람만 누우면 기다림", any("누웠" in t for t in heard) and any("누웠" in t for t in h["heard"]) and h["clock"][0] == day and h["clock"][1] < 23.5, (heard, h["heard"], h["clock"]))
+    seen = host("run", "var p: NetPerson = Net.people[1]\nreturn [p.shown.lying, p.view.current_action()]")
+    check("누운 모습이 방장에게 보임", seen[0], seen)
+    guest("walk", 0.0, 1.0, False)
+    check("움직이면 일어남", until(lambda: host("run", "return GameCommands.rest.bed_of(body) == null"), bool), guest("state")["heard"])
+    p = beds[1]["at"]
+    host("put", 1, [p[0] + 1.2, p[1] + 0.4, p[2]])
+    time.sleep(1.2)
+    host("act", "rest", "request_sleep", [{"piece": ids[0]}])
+    until(lambda: guest("run", "var p: NetPerson = Net.people[0]\nreturn p.shown.lying"), bool)
+    check("누운 방장이 손님에게 보임", guest("run", "var p: NetPerson = Net.people[0]\nreturn p.shown.lying"))
+    guest("act", "rest", "request_sleep", [{"piece": ids[1]}])
+    g = until(lambda: guest("state"), lambda s: s["clock"][0] > day, 20)
+    time.sleep(1.0)
+    h, g2 = host("state"), guest("state")
+    check("둘 다 누우면 함께 아침", h["clock"][0] == day + 1 == g2["clock"][0] and 5 < h["clock"][1] < 12 and abs(h["clock"][1] - g2["clock"][1]) < 0.05, (h["clock"], g2["clock"], h["heard"], g["heard"] + g2["heard"], host("run", "return GameCommands.rest._in_bed.keys().map(func(p: Player) -> String: return p.name + GameCommands.rest.sleep_blocker(p))")))
+    tired = [host("run", "return [me.stats.fatigue, body.stats.fatigue]"), guest("run", "return me.stats.fatigue")]
+    check("피로가 풀림", max(tired[0]) < 5 and abs(tired[1] - tired[0][1]) < 1, tired)
+    check("일어난 뒤 걸을 수 있음", math.dist(g2["me"]["at"], guest("walk", 1.0, 1.5, False)) > 1.0)
+    level(host, guest, "아침")
+    same(host, guest, "아침", 10)
+
+
+def ending(host, guest):
+    """무전기를 세우고, 저장을 닫았다 둘이 이어서 열고, 손님이 구조를 부르고, 함께 버텨 엔딩을 보고, 그 뒤에도 계속한다(약 8분)."""
+    host("clear_foes")
+    host("awake", False)
+    host("hour", 9.0, "clear")
+    at, _ = host("road")
+    go(host, guest, at)
+    host("know_all")
+    for item, k in {"radio_parts": 3, "metal_plate": 60, "circuit": 20, "copper_wire": 40, "gear": 20, "wood": 200, "stone": 50, "scrap_metal": 100, "building_plan": 1, "hammer": 1, "rifle": 1, "rifle_ammo": 300, "bandage": 30}.items():
+        host("give", 1, item, k)
+    for item, k in {"rifle": 1, "rifle_ammo": 300, "bandage": 30}.items():
+        host("give", 0, item, k)
+    hud = "return (tree.get_first_node_in_group(Endgame.GROUP) as Endgame).%s"
+    stage = until(lambda: guest("run", hud % "stage()"), lambda s: s == "build")
+    check("손님이 모은 부품이 방의 목표에", stage == "build" == host("run", hud % "stage()"), (stage, host("run", hud % "stage()")))
+    me = guest("state")["me"]["at"]
+    ids = {}
+    for kind in ("radio", "generator"):
+        have = {p["id"] for p in guest("pieces")}
+        for a in range(12):
+            r = 2.8 if kind == "radio" else 3.4
+            spot = [me[0] + math.cos(a / 12 * math.tau) * r, me[1], me[2] + math.sin(a / 12 * math.tau) * r]
+            guest("act", "build", "request_place", [kind, {"aim": spot}, 0])
+            new = until(lambda: [p for p in guest("pieces") if p["id"] not in have], bool, 1.0)
+            if new:
+                ids[kind] = new[0]["id"]
+                break
+    check("손님이 무전기와 발전기를 놓음", len(ids) == 2, (ids, guest("state")["heard"]))
+    if len(ids) < 2:
+        return
+    guest("act", "machines", "request_machine_insert", [{"piece": ids["generator"]}, "wood", 60])
+    stage = until(lambda: guest("run", hud % "stage()"), lambda s: s == "call", 10)
+    check("전기가 들어와 부를 수 있음이 양쪽에", stage == "call" == host("run", hud % "stage()"), (stage, guest("machine", ids["radio"])))
+    # 저장 하나를 닫았다가 둘이 이어서
+    before = guest("state")["me"]
+    host("save", "net_play")
+    guest("menu")
+    host("menu")
+    check("저장을 다시 열고 방을 엶", host("start", "net_play", -1, ROOM))
+    r = guest("join", ARGS.at, "열려라")
+    time.sleep(1.5)
+    g = guest("state")
+    check("손님이 이어서 들어옴(자리와 가방 그대로)", r["in"] and near(g["me"]["at"], before["at"], 1.5) and g["me"]["bag"] == before["bag"], (r, before["at"], g["me"]["at"]))
+    stage = until(lambda: guest("run", hud % "stage()"), lambda s: s == "call", 10)
+    check("목표도 이어짐", stage == "call" == host("run", hud % "stage()"), stage)
+    host("awake", True)
+    host("run", "(tree.get_first_node_in_group('raid_director') as Node).process_mode = Node.PROCESS_MODE_INHERIT")
+    for g in (host, guest):
+        g("act", "items", "request_equip", ["rifle"])
+    guest("act", "machines", "request_call_rescue", [{"piece": ids["radio"]}])
+    until(lambda: guest("run", hud % "called"), bool)
+    time.sleep(1.0)
+    a, b = host("run", hud % "left"), guest("run", hud % "left")
+    check("손님이 부른 구조가 양쪽에서 흐름", guest("run", hud % "called") and abs(a - b) < 1.5 and a > 300, (a, b, guest("state")["heard"]))
+    deaths, t0 = [0, 0], time.time()
+    while time.time() - t0 < 520 and not host("run", hud % "rescued"):
+        guest.send("defend", 60.0)
+        h = host("defend", 60.0, limit=120)
+        g = guest._answer(guest.n, 120)
+        deaths = [deaths[0] + h["deaths"], deaths[1] + g["deaths"]]
+        left = host("run", hud % "left"), guest("run", hud % "left")
+        print("  %d초: 남은 시간 %.0f/%.0f, 쓰러짐 %s, 맞힘 %d/%d" % (time.time() - t0, *left, deaths, h["hits"], g["hits"]), flush=True)
+        if h["sec"] < 5:
+            time.sleep(10)
+    over = "var e := tree.root.find_children('*', 'EndingScreen', true, false)\nreturn (e[0] as EndingScreen).get_text() if not e.is_empty() and (e[0] as EndingScreen).is_open else ''"
+    b = until(lambda: guest("run", over), bool, 15)
+    a = host("run", over)
+    check("엔딩 화면이 양쪽에 같게", bool(a) and a.split("플레이 시간")[0] == b.split("플레이 시간")[0] and guest("run", hud % "rescued"), (a, b))
+    check("엔딩이 상대의 게임을 멈추지 않음", not host("state")["paused"], host("state")["paused"])
+    time.sleep(4.0)
+    for g in (guest, host):
+        g("click", "계속" if ARGS.lang == "ko" else "Continue")
+    time.sleep(1.0)
+    check("화면을 닫음", not guest("run", over) and not host("run", over))
+    for g in (guest, host):
+        p = g("state")["me"]["at"]
+        check(f"{g.name}: 엔딩 뒤에도 걸어 다님", math.dist(p, g("walk", 2.0, 1.5, False)) > 1.0)
+    have = len(guest("pieces"))
+    host("give", 1, "wood", 60)
+    p = guest("state")["me"]["at"]
+    for a in range(12):
+        guest("act", "build", "request_place", ["foundation", {"aim": [p[0] + math.cos(a / 12 * math.tau) * 4, p[1] - 0.2, p[2] + math.sin(a / 12 * math.tau) * 4]}, 0])
+        if until(lambda: len(guest("pieces")), lambda n: n > have, 1.0) > have:
+            break
+    check("엔딩 뒤에도 손님이 지음", len(guest("pieces")) == len(host("pieces")) > have, (have, len(guest("pieces")), guest("state")["heard"]))
+    host("clear_foes")
+    level(host, guest, "엔딩 뒤", 12)
+    same(host, guest, "엔딩 뒤", 12)
+
+
 def screens(host, guest):
     """메뉴와 게임 화면을 실제 단추로 지나며 찍는다(--shots 폴더)."""
     def shot(g, name):
@@ -818,7 +1424,7 @@ def screens(host, guest):
     shot(guest, "11_ended")
 
 
-SCENES = {"door": door, "visit": visit, "rules": rules, "dig": dig, "build": build, "works": works, "fight": fight, "raid": raid, "cost": cost, "home": home, "again": again, "cut": cut, "screens": screens}
+SCENES = {"door": door, "visit": visit, "rules": rules, "dig": dig, "build": build, "works": works, "fight": fight, "raid": raid, "home": home, "rides": rides, "sites": sites, "people": people, "far": far, "rest": rest, "ending": ending, "cost": cost, "again": again, "cut": cut, "screens": screens}
 ROOM = {"name": "시험 섬", "max": 3, "password": "열려라", "port": 28760}
 VERSION = next(l.split('"')[1] for l in open(os.path.join(ROOT, "project.godot")) if l.startswith("config/version"))
 
@@ -854,7 +1460,7 @@ if __name__ == "__main__":
         games[1]("name", "손님", "matt")
         check("섬과 방 열기", games[0]("start", "", ARGS.seed, ROOM))
         for name, scene in SCENES.items():
-            if name in ARGS.only or not ARGS.only and name not in ("screens", "home", "raid", "cost"):
+            if name in ARGS.only or not ARGS.only and name not in ("screens", "home", "raid", "cost", "ending"):
                 print(name + ": " + scene.__doc__, flush=True)
                 games = list(scene(*games) or games)
     finally:

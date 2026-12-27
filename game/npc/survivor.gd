@@ -267,7 +267,7 @@ func _shoot(z: Zombie, aim: Vector3, def: Dictionary) -> void:
 	_cool = float(def.get("cooldown", 1.1))
 	shots += 1
 	var muzzle := global_position + Vector3.UP * EYE_HEIGHT
-	Sfx.play("pistol_shot", muzzle)
+	Net.world.sound("pistol_shot", muzzle)
 	z.take_damage(float(def.get("damage", 34.0)), self)
 	z.hit_fx(aim, (muzzle - aim).normalized(), false)
 	if _flash != null:

@@ -220,7 +220,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("build_menu") and arms.drawing:
 		arms.cancel_draw()
 	elif event.is_action_pressed("reload") and seat.driving != null and (seat.driving.wedged or seat.in_cab()):
-		if seat.driving.wedged:
+		if seat.driving.wedged and seat.place == 0:
 			GameCommands.rides.request_recover_vehicle(self, seat.driving)
 	elif event.is_action_pressed("reload") and not build.active and get_focused() is StructurePiece and (get_focused() as StructurePiece).quick_switch():
 		GameCommands.machines.request_open_machine(self, get_focused())
@@ -241,7 +241,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		crouch_latched = false
 	elif event.is_action_pressed("toggle_light"):
 		if seat.driving != null and seat.driving.def["parts"].has("car_battery"):
-			seat.driving.toggle_lights()
+			GameCommands.rides.request_lights(self)
 		else:
 			flashlight.toggle()
 	elif event.is_action_pressed("build_next"):  # 설계도를 들었으면 BuildMode가 먼저 받는다
@@ -442,7 +442,7 @@ func apply_settings() -> void:
 
 func _process(delta: float) -> void:
 	view_model.visible = not stats.dead and not water.swimming and not sight.is_scoped() and not seat.in_cab() and ((seat.mount == null and seat.driving == null) or not equipped_id.is_empty())  # 맨손으로 말이나 배를 타면 주먹을 들지 않는다
-	if seat.driving != null:
+	if seat.driving != null and seat.place == 0:
 		seat.driving.view.show_hands(seat.steering_hands(), gear.look())
 	view_model.set_aim(aiming.amount)
 	view_model.set_reload(1.0 - arms.reload_left / arms.reload_time if arms.is_reloading() else -1.0)
@@ -550,11 +550,8 @@ func cycle_hotbar(dir: int) -> void:
 func try_interact() -> bool:
 	if stats.dead:
 		return false
-	if seat.riding != null:
-		seat.riding.leave()
-		return true
-	if seat.mount != null:
-		seat.mount.ride.dismount()
+	if seat.riding != null or seat.mount != null:
+		seat.get_off()
 		return true
 	if seat.in_cab():
 		seat.step_out()
@@ -578,7 +575,7 @@ func try_attack() -> Dictionary:
 		if gate != null:
 			GameCommands.build.request_toggle_door(self, gate)
 		else:
-			seat.driving.honk()
+			GameCommands.rides.request_honk(self)
 		return {"attacked": false, "hit": false}
 	if water.swimming:
 		return {"attacked": false, "hit": false}

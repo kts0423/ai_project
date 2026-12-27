@@ -202,7 +202,7 @@ func _pose_at(at: Vector3) -> PersonPose:
 func test_guest_body_follows_honest_steps_and_refuses_leaps() -> void:
 	var post := _posted(Vector3(3, 0, 3))
 	var moves := [0]
-	post.placed.connect(func() -> void: moves[0] += 1)
+	post.placed.connect(func(_off: bool) -> void: moves[0] += 1)
 	await physics_frames(2)
 	for i in 60:
 		post.take(_pose_at(guest.global_position + Vector3(0.08, 0, 0)), post.turn)

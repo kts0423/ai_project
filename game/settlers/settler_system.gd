@@ -78,7 +78,9 @@ func free_beds() -> Array[StructurePiece]:
 	var bs := buildings()
 	if bs == null:
 		return out
-	var own := Players.all().map(func(p: Player) -> StructurePiece: return p.waking.home_bed_piece())
+	var own := Players.all().map(func(p: Player) -> StructurePiece: return bs.get_piece(p.waking.home_bed))
+	if own.all(func(q: StructurePiece) -> bool: return q == null) and Players.me() != null:  # 정한 침대가 없으면 일어날 침대 하나만 남긴다
+		own = [Players.me().waking.home_bed_piece()]
 	for q: StructurePiece in bs.pieces.values():
 		if q.is_bed() and not q.is_camp() and not own.has(q) and not people.any(func(s: Settler) -> bool: return s.bed_id == q.piece_id):
 			out.append(q)
@@ -514,24 +516,30 @@ static func tally_text(s: Settler) -> String:
 
 ## 지금 무엇을 하는지 한 줄.
 func status_text(s: Settler) -> String:
+	var text := s.told if Net.is_guest() else status_key(s)
+	return L.t(text) % SettlerDB.job_name(s.job) if text.contains("%s") else L.t(text)
+
+
+## 그 글의 원문(사람마다 자기 말로 읽게). %s = 맡은 일.
+func status_key(s: Settler) -> String:
 	if not s.is_here():
-		return L.t("기지로 오는 중")
+		return "기지로 오는 중"
 	if s.is_down():
-		return L.t("다쳐서 쉬는 중")
+		return "다쳐서 쉬는 중"
 	if s.hiding:
-		return L.t("위험을 피하는 중")
+		return "위험을 피하는 중"
 	if s.body != null and s.body.foe != null:
-		return L.t("좀비와 싸우는 중")
+		return "좀비와 싸우는 중"
 	if s.asleep:
-		return L.t("자는 중")
+		return "자는 중"
 	if s.note != "":
-		return L.t(s.note)
+		return s.note
 	var st := s.step()
 	if str(st.get("do", "")) == "eat":
-		return L.t("밥 먹는 중")
+		return "밥 먹는 중"
 	if str(st.get("do", "")) == "store":
-		return L.t("보관함에 넣는 중")
-	return L.t("일하는 중: %s") % SettlerDB.job_name(s.job)
+		return "보관함에 넣는 중"
+	return "일하는 중: %s"
 
 
 # ---------------------------------------------------------------- 몸
@@ -608,4 +616,38 @@ func load_state(d: Dictionary) -> void:
 			if SettlerDB.cfg()["gather"]["kinds"].has(k) and at[k] is Array:
 				spots[k] = (at[k] as Array).map(func(v: Variant) -> Vector3: return Settler._vec(v))
 	_scan_left = 0.0
+	EventBus.settlers_changed.emit()
+
+
+# ---------------------------------------------------------------- 함께 하기(NetSites)
+
+## 몸은 NetFoes가 알리므로 자리와 든 것은 뺀다. 늘 흐르는 수는 굵게 본다.
+func net_parts() -> Dictionary:
+	var out := {}
+	for s in people:
+		var d := s.to_dict()
+		for k: String in ["pos", "carry", "debt", "rounds"]:
+			d.erase(k)
+		d["health"] = snappedf(s.health, 5.0)
+		d["fed"] = snappedf(s.fed, 30.0)
+		d["arrive"] = ceilf(s.arrive_left / 10.0) * 10.0
+		d["down"] = ceilf(s.down_left / 10.0) * 10.0
+		d["cozy"] = snappedf(s.cozy, 5.0)
+		d["status"] = s.told if Net.is_guest() else status_key(s)
+		out[s.key] = d
+	return out
+
+
+func follow(key: String, d: Variant, _at: float) -> void:
+	var was := by_key(key)
+	var now := Settler.from_dict(d) if d is Dictionary else null
+	if now != null:
+		now.cozy = float(d.get("cozy", 0.0))
+		now.told = str(d.get("status", ""))
+	if was != null and now != null:
+		people[people.find(was)] = now
+	elif now != null:
+		people.append(now)
+	elif was != null:
+		people.erase(was)
 	EventBus.settlers_changed.emit()

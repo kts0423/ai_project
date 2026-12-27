@@ -78,9 +78,6 @@ func request_throw(player: Node, claim: NetClaim = null) -> ThrownBomb:
 	var t := ItemDB.get_throwable(id)
 	if t.is_empty() or player.inventory.count_item(id) <= 0:
 		return null
-	if t.get("signal", false) and (player.mirror or claim != null):
-		Net.body.not_yet(player)
-		return null
 	if not _spend(player, float(t.get("stamina", 8.0)), claim):
 		return null
 	player.attack_cooldown_left += float(t.get("cooldown", 1.1))

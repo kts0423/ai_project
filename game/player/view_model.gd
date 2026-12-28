@@ -11,10 +11,10 @@ const DRAW_TIME := 0.36  # 물건을 꺼내 드는 시간(초)
 const DRAW_FROM := Vector3(0.05, -0.34, 0.1)  # 꺼내기 시작할 때의 자리(든 자세에서, m)
 const DRAW_TURN := Vector3(-46.0, -14.0, 22.0)  # 그때의 기울기(도)
 const DRAW_OVER := 1.1  # 든 자세를 살짝 지나쳤다가 돌아오는 정도
-const SWAY_PIVOT := Vector3(0.14, -0.26, -0.26)  # 흔들림이 도는 중심
+const SWAY_PIVOT := Vector3(0.08, -0.26, -0.26)  # 흔들림이 도는 중심
 const RELOAD_TILT := Vector3(16.0, 8.0, -34.0)  # 재장전 때 총을 기울이는 각도(도)
 const RELOAD_DROP := Vector3(-0.05, 0.05, -0.05)
-const QUIVER := Vector3(0.24, -0.5, -0.2)  # 새 화살을 꺼내는 오른손 위치(카메라 기준, 화면 아래)
+const QUIVER := Vector3(0.18, -0.5, -0.2)  # 새 화살을 꺼내는 오른손 위치(카메라 기준, 화면 아래)
 const POUCH := Vector3(-0.12, -0.52, -0.36)  # 새 탄창을 꺼내는 왼손 위치(카메라 기준, 화면 아래)
 ## 재장전 중 왼손: [진행도, 어디에]. grip = 원래 잡던 곳, mag = 탄창, pull = 탄창을 뽑아 내린 곳, pouch = 주머니(화면 아래)
 const RELOAD_LEFT := [[0.0, "grip"], [0.15, "mag"], [0.22, "mag"], [0.3, "pull"], [0.44, "pouch"], [0.54, "pouch"], [0.68, "pull"], [0.74, "mag"], [0.84, "mag"], [1.0, "grip"]]
@@ -23,7 +23,7 @@ const MAG_PULL := Vector3(-0.02, -0.16, 0.02)  # 탄창을 뽑는 쪽(총 기준
 const RELOAD_JOLTS := [[0.22, Vector3(0, -0.35, 0.05), Vector3(-0.6, 0, -0.5)], [0.74, Vector3(0, 0.5, 0.05), Vector3(1.0, 0, 0.7)], [0.92, Vector3(0, -0.12, 0.45), Vector3(0.5, 0.5, 0)]]
 ## 달리는 자세: [이동(m), 기울기(도)]. 쥔 손을 중심으로 돈다.
 const RUN_POSES := {
-	"long": [Vector3(-0.05, -0.055, 0.05), Vector3(16.0, 44.0, 14.0)],
+	"long": [Vector3(-0.01, -0.055, 0.05), Vector3(16.0, 44.0, 14.0)],
 	"pistol": [Vector3(0.03, -0.05, 0.08), Vector3(-34.0, 16.0, 0.0)],
 	"two": [Vector3(0.0, -0.06, 0.05), Vector3(-10.0, 30.0, 22.0)],
 	"one": [Vector3(0.03, -0.045, 0.06), Vector3(8.0, -10.0, -6.0)],

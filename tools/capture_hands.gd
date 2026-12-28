@@ -20,6 +20,11 @@ func _ready() -> void:
 			pose = arg.substr(7)
 		elif arg.begins_with("--only="):
 			only = arg.substr(7).split(",")
+	# 창 설정(전체 화면·가장 작은 크기)과 상관없이 한 장이 TILE 크기로 나오게
+	get_window().mode = Window.MODE_WINDOWED
+	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+	get_window().min_size = Vector2i.ZERO
+	get_window().size = TILE
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0.55, 0.63, 0.7)

@@ -1,4 +1,4 @@
-﻿ZSGame v0.102.0 (Windows 64비트)
+﻿ZSGame v0.102.1 (Windows 64비트)
 
 English: Settings → "Language (언어)" → English. "Auto" follows the Windows language
 (Korean if Windows is Korean, otherwise English).
@@ -7,6 +7,9 @@ English: Settings → "Language (언어)" → English. "Auto" follows the Window
 - run_perf_test.bat을 두 번 누르면 게임이 스스로 여러 곳을 돌며 프레임을 잽니다(약 8분).
   충전기를 꽂고, 끝날 때까지 마우스와 키보드를 만지지 마세요. 그만두려면 Esc.
 - 결과는 같은 폴더의 ZSGame_perf.txt에 쌓입니다. 게임의 저장과 설정은 바뀌지 않습니다.
+
+[v0.102.1에서 바뀐 것]
+- 1인칭 손과 든 물건을 화면 가운데 쪽으로 옮겼습니다(맨손·근접 무기·도구·총·활). 휘두르기·달리기·재장전 동작도 새 자리에 맞췄습니다.
 
 [v0.102.0에서 바뀐 것]
 - 1인칭 공격·달리기·걷기·점프·착지·무기 바꾸기·재장전 동작을 새로 만들었습니다. 팔이 어깨까지 관절로 이어져 움직이고, 달리면 두 팔이 발소리와 한 박자로 흔들립니다.

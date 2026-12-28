@@ -4,7 +4,7 @@ extends Node
 
 const DEFAULT_PATH := "res://data/items.json"
 ## 총 설정 필수 항목. pellets(한 번에 나가는 탄 수), spread_deg(퍼짐), headshot(머리 배율), sound, recoil은 선택.
-const GUN_KEYS := ["range", "cooldown", "magazine", "reload", "ammo", "noise"]  # 여기에 damage(볼트를 쏘는 석궁은 damage 대신 bolts와 speed)
+const GUN_KEYS := ["range", "speed", "cooldown", "magazine", "reload", "ammo", "noise"]  # 여기에 damage(볼트를 쏘는 석궁은 damage 대신 bolts). speed = 탄속(초속 m)
 const BOW_KEYS := ["draw", "min_draw", "speed", "cooldown", "stamina", "noise", "arrows"]
 
 var _items: Dictionary = {}
@@ -76,7 +76,7 @@ func load_from_json_text(text: String) -> bool:
 		var g: Dictionary = _items[id]["gun"]
 		if g.is_empty():
 			continue
-		for k in GUN_KEYS + (["bolts", "speed"] if g.has("bolts") else ["damage"]):
+		for k in GUN_KEYS + ["bolts" if g.has("bolts") else "damage"]:
 			if not g.has(k):
 				load_errors.append("%s: 총 설정에 %s 없음" % [id, k])
 		if not _items.has(str(g.get("ammo", ""))):

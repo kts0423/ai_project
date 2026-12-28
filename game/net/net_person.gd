@@ -32,6 +32,7 @@ var marks := Allowance.new(4.0, 1.0)
 var asks := Allowance.new(60.0, 30.0)
 var foes: Dictionary = {}  ## 이 손님의 화면에 있는 적 {NetFoes의 번호: true}
 var flights: Dictionary = {}  ## 이 손님이 쏘아 날아가는 것 {부탁 번호: Arrow}
+var shots: Dictionary = {}  ## 이 손님이 쏘아 아직 날고 있을 총알 {부탁 번호: CombatCommands.Shot}
 var asked := 0  ## 이 손님에게서 받은 부탁의 수. 손님이 센 것과 같다
 var things_wait := 0.0
 var crashes := Allowance.new(4.0, 2.0)

@@ -240,6 +240,7 @@ func test_damage_falls_with_distance() -> void:
 			player.attack_cooldown_left = 0.0
 			player.arms.set_mag("pistol", 12)
 			var shot := GameCommands.combat.request_shoot(player)
+			await physics_frames(9)  # 총알이 닿을 때까지
 			if shot["hits"] > 0 and shot["headshots"] == 0:
 				got = float(shot["damage"])
 				break

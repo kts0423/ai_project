@@ -29,6 +29,7 @@ var _flash_left := 0.0
 var _held: Dictionary = {}  # 물건 -> 손에 든 모델(없으면 null)
 var _in_hand := ""
 var _act := -1
+var _pitch := 0.0
 var _layer: BodyLayer
 var _dead := false
 var _was := Vector3.INF
@@ -120,6 +121,7 @@ func show_pose(pose: PersonPose, delta: float) -> void:
 	_show_hand(pose.held)
 	_lamp.visible = pose.has(PersonPose.LIGHT) and not pose.has(PersonPose.DEAD)
 	_lamp.rotation.x = pose.pitch
+	_pitch = pose.pitch
 	if _act >= 0 and pose.act != _act and not pose.has(PersonPose.DEAD):
 		_show_act(pose.held)
 	_act = pose.act
@@ -153,6 +155,9 @@ func _show_act(item: String) -> void:
 		_flash_left = 0.06
 		if _layer != null:
 			_layer.kick()
+		if gun.has("damage"):
+			var eye := global_position + Vector3.UP * 1.6
+			BulletFlight.show(self, eye, global_basis * Basis(Vector3.RIGHT, _pitch) * Vector3.FORWARD, gun, float(gun["range"]), eye + global_basis * Vector3(0.1, -0.2, -0.8))
 		return
 	Sfx.play("swing", hand)
 	if _layer != null:

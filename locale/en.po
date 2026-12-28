@@ -632,35 +632,35 @@ msgstr "Someone is in the hatch, so it can't close"
 msgid "문이 열릴 자리에 차가 있습니다"
 msgstr "A vehicle is in the way of the gate"
 
-#: game/core/commands/combat_commands.gd:126
+#: game/core/commands/combat_commands.gd:149
 msgid "탄약 없음: %s"
 msgstr "Out of ammo: %s"
 
-#: game/core/commands/combat_commands.gd:188
+#: game/core/commands/combat_commands.gd:251
 msgid "화살 없음: 제작 창에서 만들 수 있습니다"
 msgstr "No arrows: craft some in the crafting window"
 
-#: game/core/commands/combat_commands.gd:234
+#: game/core/commands/combat_commands.gd:297
 msgid "쓸 화살: %s"
 msgstr "Arrow in use: %s"
 
-#: game/core/commands/combat_commands.gd:416
+#: game/core/commands/combat_commands.gd:479
 msgid "쓸 볼트: %s"
 msgstr "Bolt selected: %s"
 
-#: game/core/commands/combat_commands.gd:457
+#: game/core/commands/combat_commands.gd:520
 msgid "%s에 달았습니다: %s"
 msgstr "Fitted to %s: %s"
 
-#: game/core/commands/combat_commands.gd:470
+#: game/core/commands/combat_commands.gd:533
 msgid "뗐습니다: %s"
 msgstr "Removed: %s"
 
-#: game/core/commands/combat_commands.gd:481
+#: game/core/commands/combat_commands.gd:544
 msgid "이것을 달 수 있는 총이 가방에 없습니다: %s"
 msgstr "No weapon in your bag takes this: %s"
 
-#: game/core/commands/combat_commands.gd:492
+#: game/core/commands/combat_commands.gd:555
 msgid "부착물을 떼어 두었습니다: %s"
 msgstr "Attachments kept: %s"
 
@@ -2068,119 +2068,123 @@ msgstr "Quiet weapon · damage depends on the bolt · must be cocked after every
 msgid "피해 %s · 탄창 %d · 사거리 %dm · %s 사용"
 msgstr "Damage %s · magazine %d · range %dm · uses %s"
 
-#: game/items/item_facts.gd:27
+#: game/items/item_facts.gd:26
+msgid "탄속 초속 %dm, 멀수록 늦게 닿고 아래로 떨어짐"
+msgstr "Bullet speed %d m/s; arrives later and lower at range"
+
+#: game/items/item_facts.gd:28
 msgid "%dm부터 약해져 %dm에서 피해 %d%%"
 msgstr "Weakens past %dm; at %dm deals %d%% damage"
 
-#: game/items/item_facts.gd:29
+#: game/items/item_facts.gd:30
 msgid "겨누고 던지면 피해 %d, 다시 주울 수 있음"
 msgstr "Aim and throw for %d damage, can be picked up again"
 
-#: game/items/item_facts.gd:33
+#: game/items/item_facts.gd:34
 msgid "조용한 무기 · 화살의 피해를 따름"
 msgstr "Silent · damage depends on the arrow"
 
-#: game/items/item_facts.gd:35
+#: game/items/item_facts.gd:36
 msgid "피해 %d · 다시 주울 수 있음"
 msgstr "Damage %d · can be picked up again"
 
-#: game/items/item_facts.gd:37
+#: game/items/item_facts.gd:38
 msgid "하늘이 트인 곳에 던지면 보급 비행기를 부름"
 msgstr "Throw it under open sky to call a supply plane"
 
-#: game/items/item_facts.gd:39
+#: game/items/item_facts.gd:40
 msgid "%s초 뒤 터짐 · 좀비 피해 %d · 반경 %sm"
 msgstr "Explodes after %ss · zombie damage %d · radius %sm"
 
-#: game/items/item_facts.gd:55
+#: game/items/item_facts.gd:56
 msgid "총소리가 들리는 거리 −%d%%"
 msgstr "Gunshot heard from %d%% less far"
 
-#: game/items/item_facts.gd:57
+#: game/items/item_facts.gd:58
 msgid "제 위력이 나는 거리 −%d%%"
 msgstr "Full-damage range −%d%%"
 
-#: game/items/item_facts.gd:59
+#: game/items/item_facts.gd:60
 msgid "%s배로 확대"
 msgstr "%s× zoom"
 
-#: game/items/item_facts.gd:61
+#: game/items/item_facts.gd:62
 msgid "겨눴을 때 퍼짐 −%d%%"
 msgstr "Aimed spread −%d%%"
 
-#: game/items/item_facts.gd:63
+#: game/items/item_facts.gd:64
 msgid "한 번에 더 많이 넣음 · 재장전 +%d%%"
 msgstr "Holds more rounds · reload time +%d%%"
 
-#: game/items/item_facts.gd:68
+#: game/items/item_facts.gd:69
 msgid "달 수 있는 총: %s"
 msgstr "Fits: %s"
 
-#: game/items/item_facts.gd:73
+#: game/items/item_facts.gd:74
 msgid "체력"
 msgstr "Health"
 
-#: game/items/item_facts.gd:73
+#: game/items/item_facts.gd:74
 msgid "스태미나"
 msgstr "Stamina"
 
-#: game/items/item_facts.gd:77
+#: game/items/item_facts.gd:78
 msgid "피로 %+d"
 msgstr "Fatigue %+d"
 
-#: game/items/item_facts.gd:79
+#: game/items/item_facts.gd:80
 msgid "몸이 따뜻해짐"
 msgstr "Warms you up"
 
-#: game/items/item_facts.gd:81
+#: game/items/item_facts.gd:82
 msgid "출혈을 멎게 함"
 msgstr "Stops bleeding"
 
-#: game/items/item_facts.gd:83
+#: game/items/item_facts.gd:84
 msgid "부러진 뼈를 고정"
 msgstr "Sets a broken bone"
 
-#: game/items/item_facts.gd:85
+#: game/items/item_facts.gd:86
 msgid "감염 −%d%%"
 msgstr "Infection −%d%%"
 
-#: game/items/item_facts.gd:87
+#: game/items/item_facts.gd:88
 msgid "중독 −%d%%"
 msgstr "Poison −%d%%"
 
-#: game/items/item_facts.gd:89
+#: game/items/item_facts.gd:90
 msgid "쓰고 있는 방독면의 필터를 새것으로 감 (다 되면 저절로 감)"
 msgstr "Puts a new filter in the mask you are wearing (swaps by itself when one runs out)"
 
-#: game/items/item_facts.gd:91
+#: game/items/item_facts.gd:92
 msgid "한동안 감염되지 않음"
 msgstr "Prevents infection for a while"
 
-#: game/items/item_facts.gd:93
+#: game/items/item_facts.gd:94
 msgid "한동안 골절의 불편을 덜 느낌"
 msgstr "Dulls fractures for a while"
 
-#: game/items/item_facts.gd:95
+#: game/items/item_facts.gd:96
 msgid "든 것이나 입은 것의 내구도 +%d%%"
 msgstr "Held or worn item durability +%d%%"
 
-#: game/items/item_facts.gd:99
+#: game/items/item_facts.gd:100
 msgid "배탈 위험 %d%%"
 msgstr "%d%% chance of an upset stomach"
 
-#: game/items/item_facts.gd:108
+#: game/items/item_facts.gd:109
 msgid "허기와 갈증이 %d%% 덜 줄어듦"
 msgstr "hunger and thirst drop %d%% slower"
 
-#: game/items/item_facts.gd:110
+#: game/items/item_facts.gd:111
 msgid "추위를 %d°C 덜 느낌"
 msgstr "feel %d°C less cold"
 
-#: game/items/item_facts.gd:112
+#: game/items/item_facts.gd:113
 msgid "스태미나 회복 +%d%%"
 msgstr "stamina recovery +%d%%"
 
-#: game/items/item_facts.gd:113
+#: game/items/item_facts.gd:114
 msgid "%d분 동안 %s: %s"
 msgstr "%d min of %s: %s"
 
@@ -2956,11 +2960,11 @@ msgstr "%s: at must be [x, z(, height)]"
 msgid "[E] %s 일으키기 (붕대 %d개)"
 msgstr "[E] Help %s up (%d bandages)"
 
-#: game/settlers/settler_arms.gd:233
+#: game/settlers/settler_arms.gd:238
 msgid "%s: %s이(가) 떨어졌어!"
 msgstr "%s: I'm out of %s!"
 
-#: game/settlers/settler_arms.gd:280
+#: game/settlers/settler_arms.gd:285
 msgid "%s의 %s이(가) 부서졌습니다"
 msgstr "%s's %s broke"
 

@@ -103,12 +103,13 @@ func show_as(look: int, lean: int, pace: float, delta: float) -> void:
 	_phase = now
 
 
-## 방장이 알려 준 한 발: 총소리와 불꽃, 탄이 지나간 줄.
-func show_shot(to: Vector3) -> void:
+## 방장이 알려 준 한 발: 총소리와 불꽃, dir로 날아가는 총알.
+func show_shot(dir: Vector3) -> void:
 	var from := global_position + Vector3.UP * SettlerBody.EYE
 	var gun := ItemDB.get_gun(_in_hand)
 	Sfx.play(str(gun.get("sound", "pistol_shot")), from)
-	Fx.tracer(from + global_basis * Vector3(0.1, -0.12, -0.8), to)
+	if gun.has("damage"):
+		BulletFlight.show(self, from, dir, gun, float(gun["range"]), from + global_basis * Vector3(0.1, -0.12, -0.8))
 	_flash.visible = true
 	_flash_left = SettlerArms.FLASH_SEC
 	_layer.kick()

@@ -556,14 +556,17 @@ func look_bits() -> int:
 	return maxi(0, ANIMS.keys().find(_shown()))
 
 
-## 총소리와 불꽃, 탄이 지나간 줄.
-func show_shot(to: Vector3, gun: String) -> void:
-	var from := global_position + Vector3.UP * EYE
-	Sfx.play(str(ItemDB.get_gun(gun).get("sound", "pistol_shot")), from)
-	Fx.tracer(from + global_transform.basis * Vector3(0.1, -0.12, -0.8), to)
+## 총소리와 불꽃.
+func show_shot(gun: String) -> void:
+	Sfx.play(str(ItemDB.get_gun(gun).get("sound", "pistol_shot")), global_position + Vector3.UP * EYE)
 	_flash.visible = true
 	_flash_left = SettlerArms.FLASH_SEC
 	_layer.kick()
+
+
+## 총구의 자리(빛줄기가 나오는 곳).
+func muzzle() -> Vector3:
+	return global_position + Vector3.UP * EYE + global_transform.basis * Vector3(0.1, -0.12, -0.8)
 
 
 func in_hand_now() -> String:

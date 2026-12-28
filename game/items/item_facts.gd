@@ -23,6 +23,7 @@ static func describe(id: String, gun := {}) -> String:
 		else:
 			var dmg := str(int(g["damage"])) + ("×%d" % int(g["pellets"]) if int(g["pellets"]) > 1 else "")
 			out.append(L.t("피해 %s · 탄창 %d · 사거리 %dm · %s 사용") % [dmg, int(g["magazine"]), int(g["range"]), ItemDB.get_display_name(g["ammo"])])
+			out.append(L.t("탄속 초속 %dm, 멀수록 늦게 닿고 아래로 떨어짐") % int(g["speed"]))
 		if g.has("falloff"):
 			out.append(L.t("%dm부터 약해져 %dm에서 피해 %d%%") % [int(g["falloff"][0]), int(g["falloff"][1]), roundi(float(g["falloff"][2]) * 100.0)])
 	if not it["hurl"].is_empty():

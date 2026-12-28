@@ -276,7 +276,9 @@ func _do_fx() -> PackedStringArray:
 	for kind: String in Fx.KINDS:
 		Fx.burst(kind, _front(4) + Vector3.UP)
 		await _frame("fx " + kind)
-	Fx.tracer(_front(3) + Vector3.UP, _front(5) + Vector3.UP)
+	var streak := BulletFlight.make_streak()
+	add_child(streak)
+	BulletFlight.place_streak(streak, _front(3) + Vector3.UP, _front(5) + Vector3.UP)
 	return ["tracer"]
 
 

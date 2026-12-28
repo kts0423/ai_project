@@ -280,11 +280,14 @@ func test_friends_are_hurt_only_when_the_room_says_so() -> void:
 	var level := p.body.global_position
 	level.y = player.global_position.y
 	p.body.global_position = level
-	assert_eq(GameCommands.combat.request_shoot(player)["hits"], 0)
+	var past := GameCommands.combat.request_shoot(player)
+	await physics_frames(20)  # 총알이 다 날아갈 때까지
+	assert_eq(past["hits"], 0)
 	assert_almost(p.body.stats.health, 100.0, 0.01, "꺼 두면 지나간다")
 	Net.rules["friendly_fire"] = true
 	player.attack_cooldown_left = 0.0
 	var got: Dictionary = GameCommands.combat.request_shoot(player)
+	await physics_frames(20)
 	assert_eq(got["hits"], 1)
 	assert_lt(p.body.stats.health, 100.0)
 	p.body.stats.health = 100.0

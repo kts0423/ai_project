@@ -521,7 +521,10 @@ func _sees(c: Creature) -> bool:
 ## 겨눌 곳을 본다: 서 있는 표적을 잠시 겨누면 흔들림이 줄어든다.
 func _aim_at(foe: Creature, held: float) -> void:
 	var still := Vector2(foe.velocity.x, foe.velocity.z).length() < 0.4 and held > 0.7 and player.aiming.held
-	_look(foe.global_position + Vector3.UP * (0.6 if foe is Animal else (1.35 if foe is Scientist and not foe.crouched else 1.1)), aim_deg * (0.4 if still else 1.0))
+	var mark := foe.global_position + Vector3.UP * (0.6 if foe is Animal else (1.35 if foe is Scientist and not foe.crouched else 1.1))
+	if ItemDB.is_gun(player.equipped_id):  # 사람처럼 앞과 위를 겨눈다
+		mark = BulletFlight.lead(player.get_eye_position(), mark, BulletFlight.pace_of(foe) - BulletFlight.carried(player), float(player.arms.held_gun()["speed"]))
+	_look(mark, aim_deg * (0.4 if still else 1.0))
 
 
 ## 눈앞의 적: 쫓아오는 좀비·짐승, 그리고 보이는 과학자(멀리서 먼저 본 것도 쏜다).

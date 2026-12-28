@@ -250,9 +250,9 @@ func fell(c: Creature) -> void:
 	_about(c, _fell, [c.net_id, c._hit_pos, c._hit_impulse])
 
 
-## 총을 쐈다(ScientistRifle, SettlerArms).
-func shot(c: Creature, to: Vector3) -> void:
-	_about(c, _shot, [c.net_id, to])
+## 총을 쐈다(ScientistRifle, SettlerArms). dir = 총알이 나간 쪽.
+func shot(c: Creature, dir: Vector3) -> void:
+	_about(c, _shot, [c.net_id, dir])
 
 
 ## 화살이 박혔다. tip = 촉 끝의 자리와 방향(월드).
@@ -404,16 +404,16 @@ func _fell(id: int, at: Vector3, impulse: Vector3) -> void:
 
 
 @rpc("authority", "call_remote", "reliable", 4)
-func _shot(id: int, to: Vector3) -> void:
-	if _mirror() == null:
+func _shot(id: int, dir: Vector3) -> void:
+	if _mirror() == null or not dir.is_normalized():
 		return
 	var by: Variant = shown.get(id)
-	if is_instance_valid(by) and by is SettlerView and to.is_finite():
-		(by as SettlerView).show_shot(to)
+	if is_instance_valid(by) and by is SettlerView:
+		(by as SettlerView).show_shot(dir)
 		return
 	var s := body_of(id) as Scientist
-	if s != null and not s.is_dead() and to.is_finite():
-		s.rifle.show_shot(to)
+	if s != null and not s.is_dead():
+		s.rifle.show_told(dir)
 
 
 @rpc("authority", "call_remote", "reliable", 4)

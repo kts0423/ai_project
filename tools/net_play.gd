@@ -682,6 +682,7 @@ func do_attack(id: int, head: bool, up := 0.0) -> Dictionary:
 	_aim_at(c, head)
 	me.head.rotation.x += up
 	var r := me.try_attack()
+	await _wait(1.0)  # 총알이 닿을 때까지
 	return {"fired": r.get("fired", r.get("attacked", false)), "hits": int(r.get("hits", int(r.get("hit", false)))), "head": r.get("headshots", 0), "reloading": r.get("reloading", false)}
 
 
@@ -728,6 +729,7 @@ func do_defend(sec: float) -> Dictionary:
 	var t0 := Time.get_ticks_msec()
 	var began := false
 	var healed_at := -10000
+	var volleys: Array = []
 	await _hold("rifle")
 	while Time.get_ticks_msec() - t0 < sec * 1000.0 and not (began and not rd.active):
 		await get_tree().physics_frame
@@ -762,8 +764,11 @@ func do_defend(sec: float) -> Dictionary:
 			var r := me.try_attack()
 			if r.get("fired", false):
 				out["shots"] += 1
-				out["hits"] += int(r["hits"])
+				volleys.append(r)
 	me.move_input = Vector2.ZERO
+	await _wait(1.0)
+	for r: Dictionary in volleys:  # 총알이 닿은 뒤에 채워진다
+		out["hits"] += int(r["hits"])
 	out["sec"] = (Time.get_ticks_msec() - t0) / 1000
 	out["result"] = rd.last_result
 	out["active"] = rd.active

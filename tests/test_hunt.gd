@@ -142,6 +142,7 @@ func test_scoped_shot_hits_far_target_and_hip_shot_scatters() -> void:
 	player.head.rotation.x += atan2(to.y, Vector2(to.x, to.z).length()) - asin(player.get_aim_direction().y)
 	player.rotation.y += atan2(-to.x, -to.z) - atan2(-player.get_aim_direction().x, -player.get_aim_direction().z)
 	var r := player.try_attack()
+	await physics_frames(3)  # 총알이 닿을 때까지
 	assert_eq(r["hits"], 1, "26m 몸통")
 	assert_almost(float(r["damage"]), float(g["damage"]), 0.01)
 	assert_almost(player.aiming.spread_multiplier(g, 0.0), 0.0, 0.001, "조준경은 겨눈 곳 그대로")

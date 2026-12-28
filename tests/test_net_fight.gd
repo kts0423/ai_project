@@ -240,17 +240,63 @@ func test_guest_shot_hurts_and_keeps_the_pace_of_the_gun() -> void:
 	Net.asking = p
 	var most := z.health
 	for i in 12:
+		p.asked = i + 1
 		GameCommands.combat.request_shoot(guest, _claim(z, Vector3(2, 1.2, 0.5)))
 	var spent := 12 - guest.arms.get_mag("pistol")
 	var cooldown := float(ItemDB.get_gun("pistol")["cooldown"])
 	assert_eq(spent, floori(CombatCommands.DEBT / cooldown) + 1, "한꺼번에 와도 앞당길 수 있는 만큼만")
-	assert_lt(z.health, most)
+	assert_eq([z.health, p.shots.size()], [most, spent], "닿았다는 말이 와야 다친다")
+	GameCommands.combat.request_bullet_hit(guest, 1, _claim(z, Vector3(2, 1.2, 0.5)))
+	assert_almost(z.health, most - 34.0, 0.01)
+	GameCommands.combat.request_bullet_hit(guest, 1, _claim(z, Vector3(2, 1.2, 0.5)))
+	GameCommands.combat.request_bullet_hit(guest, 12, _claim(z, Vector3(2, 1.2, 0.5)))
+	assert_almost(z.health, most - 34.0, 0.01, "한 발은 한 번만, 쏘지 않은 것은 없던 일")
 	# 탄이 없으면 맞혔다는 말도 소용없다
 	guest.arms.set_mag("pistol", 0)
 	guest.attack_cooldown_left = 0.0
 	most = z.health
+	p.asked = 13
 	assert_false(GameCommands.combat.request_shoot(guest, _claim(z, Vector3(2, 1.2, 0.5)))["fired"])
+	GameCommands.combat.request_bullet_hit(guest, 13, _claim(z, Vector3(2, 1.2, 0.5)))
 	assert_eq(z.health, most)
+
+
+## 총알이 나는 동안 손님이 벽 뒤로 숨어도 쏜 자리에서 셈하고, 너무 늦은 말은 받지 않는다.
+func test_guest_bullet_is_judged_from_where_it_was_fired() -> void:
+	await _field(Vector3(2, 0.05, 6))
+	var z := _still("tyrant", Vector3(2, 0.05, -20))
+	await physics_frames(2)
+	Net.foes._look_around(Time.get_ticks_msec())
+	guest.inventory.add_item("shotgun", 1)
+	guest.set_equipped("shotgun")
+	guest.arms.set_mag("shotgun", 6)
+	Net.asking = p
+	p.asked = 1
+	GameCommands.combat.request_shoot(guest, _claim(z, Vector3(2, 1.2, -19.5)))
+	_wall(Vector3(7, 2, 4))
+	guest.global_position = Vector3(7, 0.05, 6)
+	await physics_frames(2)
+	var most := z.health
+	var c := _claim(z, Vector3(2, 1.2, -19.5))
+	for i in 5:
+		c.hits.append(c.hits[0])
+	GameCommands.combat.request_bullet_hit(guest, 1, c)
+	var each := 12.0 * GunKit.reach_ratio(ItemDB.get_gun("shotgun"), 25.5)
+	assert_almost(most - z.health, each * 6.0, 0.4, "산탄 여섯 알")
+	most = z.health
+	GameCommands.combat.request_bullet_hit(guest, 1, c)
+	assert_almost(most - z.health, each * 2.0, 0.4, "여덟 알까지만")
+	guest.attack_cooldown_left = 0.0
+	p.asked = 2
+	GameCommands.combat.request_shoot(guest, _claim(z, Vector3(2, 1.2, -19.5)))
+	(p.shots[2] as CombatCommands.Shot).until = Time.get_ticks_msec() - 1
+	most = z.health
+	GameCommands.combat.request_bullet_hit(guest, 2, _claim(z, Vector3(2, 1.2, -19.5)))
+	assert_eq(z.health, most, "늦은 말")
+	guest.attack_cooldown_left = 0.0
+	p.asked = 3
+	GameCommands.combat.request_shoot(guest, _claim(z, Vector3(2, 1.2, -19.5)))
+	assert_eq(p.shots.keys(), [1, 3], "지난 것은 치운다")
 
 
 func test_melee_claim_and_guest_is_seen() -> void:

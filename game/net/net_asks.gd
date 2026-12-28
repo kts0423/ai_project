@@ -30,7 +30,7 @@ const TABLE := {
 	&"request_change_filter": [&"items", TYPE_BOOL], &"request_equip": [&"items", TYPE_STRING], &"request_sort_bag": [&"items"], &"request_drop": [&"items", TYPE_INT, TYPE_INT],
 	&"request_fit": [&"combat", TYPE_STRING, TYPE_STRING], &"request_unfit": [&"combat", TYPE_STRING, TYPE_STRING],
 	&"request_melee": [&"combat", CLAIM], &"request_shoot": [&"combat", CLAIM], &"request_reload": [&"combat"], &"request_draw": [&"combat"], &"request_loose": [&"combat", TYPE_FLOAT, CLAIM],
-	&"request_hurl": [&"combat", CLAIM], &"request_throw": [&"combat", CLAIM], &"request_arrow_hit": [&"combat", TYPE_INT, CLAIM], &"request_switch_arrow": [&"combat"], &"request_switch_bolt": [&"combat"],
+	&"request_hurl": [&"combat", CLAIM], &"request_throw": [&"combat", CLAIM], &"request_arrow_hit": [&"combat", TYPE_INT, CLAIM], &"request_bullet_hit": [&"combat", TYPE_INT, CLAIM], &"request_switch_arrow": [&"combat"], &"request_switch_bolt": [&"combat"],
 	&"request_pickup": [&"gather", PICKUP], &"request_butcher": [&"gather", CREATURE], &"request_harvest": [&"gather", THING], &"request_loot": [&"gather", THING],
 	&"lose_bait": [&"gather", TYPE_STRING], &"break_line": [&"gather", TYPE_STRING], &"request_drink_river": [&"gather"], &"request_drink_pump": [&"gather", PUMP], &"request_take_bag": [&"gather", BAG],
 	&"request_craft": [&"craft", TYPE_STRING, TYPE_INT], &"request_analyze": [&"craft", TYPE_STRING], &"request_research": [&"craft", TYPE_STRING], &"request_upgrade_bench": [&"craft"],
@@ -58,7 +58,7 @@ const TABLE := {
 ## 이 화면의 창을 여는 일 -> EventBus의 신호. 방장이 열어도 되는지 보는 동안 창은 먼저 연다(멀면 저절로 닫힌다).
 const OPENS := {&"request_open_machine": &"machine_opened", &"request_open_trunk": &"trunk_opened", &"request_talk": &"survivor_opened", &"request_settler": &"settler_opened", &"request_open_pack": &"pack_opened"}
 ## 손님의 화면이 방장의 답을 기다리지 않고 먼저 하는 일(NetBody.guess): 방장이 하는 동안 나는 소리와 알림은 그 손님에게 다시 보내지 않는다
-const GUESSED := [&"request_melee", &"request_shoot", &"request_reload", &"request_draw", &"request_loose", &"request_hurl", &"request_throw", &"request_arrow_hit"]
+const GUESSED := [&"request_melee", &"request_shoot", &"request_reload", &"request_draw", &"request_loose", &"request_hurl", &"request_throw", &"request_arrow_hit", &"request_bullet_hit"]
 ## 방장이 손님에게 막을 수 있는 일(방의 "손님도 철거")
 const TEARS_DOWN := [&"request_demolish", &"request_unlink"]
 

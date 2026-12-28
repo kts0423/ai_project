@@ -520,51 +520,51 @@ msgstr "Conveyor"
 msgid " · 아늑함 +%d"
 msgstr " · comfort +%d"
 
-#: game/building/structure_piece.gd:349
+#: game/building/structure_piece.gd:350
 msgid "[E] %s · 제작·연구"
 msgstr "[E] %s · craft/research"
 
-#: game/building/structure_piece.gd:351
+#: game/building/structure_piece.gd:352
 msgid "[E] %s · 잠자기"
 msgstr "[E] %s · Sleep"
 
-#: game/building/structure_piece.gd:355
+#: game/building/structure_piece.gd:356
 msgid "[E] %s %s · [%s] 설정"
 msgstr "[E] %s: %s · [%s] Settings"
 
-#: game/building/structure_piece.gd:355
+#: game/building/structure_piece.gd:356
 msgid "끄기"
 msgstr "Turn off"
 
-#: game/building/structure_piece.gd:355
+#: game/building/structure_piece.gd:356
 msgid "켜기"
 msgstr "Turn on"
 
-#: game/building/structure_piece.gd:361
+#: game/building/structure_piece.gd:362
 msgid "[E] %s · 그림 고르기"
 msgstr "[E] %s · Choose picture"
 
-#: game/building/structure_piece.gd:365
+#: game/building/structure_piece.gd:366
 msgid "[E] 대문 %s"
 msgstr "[E] %s gate"
 
-#: game/building/structure_piece.gd:365
+#: game/building/structure_piece.gd:366
 msgid "닫기"
 msgstr "Close"
 
-#: game/building/structure_piece.gd:365
+#: game/building/structure_piece.gd:366
 msgid "열기"
 msgstr "Open"
 
-#: game/building/structure_piece.gd:367
+#: game/building/structure_piece.gd:368
 msgid "[E] 차고 문 %s"
 msgstr "[E] %s garage door"
 
-#: game/building/structure_piece.gd:368
+#: game/building/structure_piece.gd:369
 msgid "[E] 해치 %s"
 msgstr "[E] %s hatch"
 
-#: game/building/structure_piece.gd:368
+#: game/building/structure_piece.gd:369
 msgid "[E] 문 %s"
 msgstr "[E] %s door"
 
@@ -1229,8 +1229,8 @@ msgid "웅크리기"
 msgstr "Crouch"
 
 #: game/core/input_setup.gd:93
-msgid "줍기·채집·뒤지기·열기"
-msgstr "Pick up / gather / search / open"
+msgid "줍기·뒤지기·열기"
+msgstr "Pick up / search / open"
 
 #: game/core/input_setup.gd:93
 msgid "재장전·화살 바꾸기"
@@ -2516,31 +2516,31 @@ msgstr "Your mask filter is almost spent"
 msgid "방독면 필터가 다 됐습니다!"
 msgstr "Your mask filter is spent!"
 
-#: game/player/fishing.gd:109
+#: game/player/fishing.gd:108
 msgid "입질을 놓쳤습니다"
 msgstr "You missed the bite"
 
-#: game/player/fishing.gd:109
+#: game/player/fishing.gd:108
 msgid "입질을 놓쳤습니다. 미끼를 빼앗겼습니다"
 msgstr "You missed the bite. The bait is gone"
 
-#: game/player/fishing.gd:162
+#: game/player/fishing.gd:161
 msgid "줄이 다 풀려 놓쳤습니다"
 msgstr "The line ran out and it got away"
 
-#: game/player/fishing.gd:194
+#: game/player/fishing.gd:193
 msgid "[좌클릭] 던지기 · [%s] 미끼: %s"
 msgstr "[LMB] Cast · [%s] Bait: %s"
 
-#: game/player/fishing.gd:196
+#: game/player/fishing.gd:195
 msgid "찌가 물속으로 쑥 들어가면 [좌클릭]"
 msgstr "[LMB] when the float goes under"
 
-#: game/player/fishing.gd:198
+#: game/player/fishing.gd:197
 msgid "입질! [좌클릭]"
 msgstr "A bite! [LMB]"
 
-#: game/player/fishing.gd:199
+#: game/player/fishing.gd:198
 msgid "[좌클릭] 누르고 있으면 감기 · 줄이 붉어지면 놓기 (%dm)"
 msgstr "Hold [LMB] to reel · Let go when the line turns red (%dm)"
 
@@ -2568,31 +2568,31 @@ msgstr "Your broken leg has healed"
 msgid "부러진 팔이 다 나았습니다"
 msgstr "Your broken arm has healed"
 
-#: game/player/player.gd:630
+#: game/player/player.gd:650
 msgid "곧 어두워집니다. 침대에서 자면 아침이 됩니다. 손전등은 '무기 제작' 연구 뒤 만들 수 있습니다"
 msgstr "It will be dark soon. Sleep in a bed to skip to morning. Research 'Weapon crafting' to make a flashlight"
 
-#: game/player/player.gd:663
+#: game/player/player.gd:683
 msgid "피가 납니다. 붕대를 감으면 바로 멎습니다 (제작 창에서 천 조각 2개로 만듦)"
 msgstr "You are bleeding. A bandage stops it at once (craft one from 2 cloth)"
 
-#: game/player/player.gd:665
+#: game/player/player.gd:685
 msgid "물렸습니다! 감염됐습니다. 항생제를 구하세요"
 msgstr "You were bitten and infected! Find antibiotics"
 
-#: game/player/player.gd:671
+#: game/player/player.gd:691
 msgid "다리가 부러졌습니다! 부목을 대세요 (느려지고 달릴 수 없음)"
 msgstr "Your leg is broken! Apply a splint (slower, can't sprint)"
 
-#: game/player/player.gd:671
+#: game/player/player.gd:691
 msgid "팔이 부러졌습니다! 부목을 대세요 (조준이 흔들리고 손이 느려짐)"
 msgstr "Your arm is broken! Apply a splint (shaky aim, slower hands)"
 
-#: game/player/player.gd:679
+#: game/player/player.gd:699
 msgid "%s: 거의 망가졌습니다. 수리 도구로 고치세요"
 msgstr "%s: almost ruined. Fix it with a repair kit"
 
-#: game/player/player.gd:682
+#: game/player/player.gd:702
 msgid "%s: 부서졌습니다"
 msgstr "%s: broke apart"
 
@@ -3640,87 +3640,87 @@ msgstr "Nothing in your bag fits here"
 msgid "연결 도움말"
 msgstr "Connection help"
 
-#: game/ui/hud.gd:242
+#: game/ui/hud.gd:241
 msgid "장착: 맨손"
 msgstr "Equipped: Bare hands"
 
-#: game/ui/hud.gd:315
+#: game/ui/hud.gd:314
 msgid " (격분)"
 msgstr " (enraged)"
 
-#: game/ui/hud.gd:664
+#: game/ui/hud.gd:663
 msgid "구조 완료! 이제 자유롭게 살아남으세요"
 msgstr "Rescued! Now survive however you like"
 
-#: game/ui/hud.gd:700
+#: game/ui/hud.gd:699
 msgid "장착: "
 msgstr "Equipped: "
 
-#: game/ui/hud.gd:704
+#: game/ui/hud.gd:703
 msgid "장전 안 됨"
 msgstr "Not loaded"
 
-#: game/ui/hud.gd:705
+#: game/ui/hud.gd:704
 msgid "  (예비 %s x%d)"
 msgstr "  (spare %s x%d)"
 
-#: game/ui/hud.gd:707
+#: game/ui/hud.gd:706
 msgid "  %d/%d (예비 %d)"
 msgstr "  %d/%d (reserve %d)"
 
-#: game/ui/hud.gd:710
+#: game/ui/hud.gd:709
 msgid "  재장전 중"
 msgstr "  reloading"
 
-#: game/ui/hud.gd:713
+#: game/ui/hud.gd:712
 msgid "  화살 없음"
 msgstr "  no arrows"
 
-#: game/ui/hud.gd:715
+#: game/ui/hud.gd:714
 msgid "  (%s 바꾸기)"
 msgstr "  (%s to switch)"
 
-#: game/ui/hud.gd:717
+#: game/ui/hud.gd:716
 msgid "  (우클릭으로 겨누고 던지기)"
 msgstr "  (right-click to aim, then throw)"
 
-#: game/ui/hud.gd:723
+#: game/ui/hud.gd:722
 msgid "  내구도 %d%%"
 msgstr "  Durability %d%%"
 
-#: game/ui/hud.gd:762
-msgid "%s 이동 · %s 달리기 · %s 웅크리기 · %s 점프 · 좌클릭 공격 · 우클릭 겨누기 · %s 재장전 · %s 줍기/채집/뒤지기 · %s 설계도 · %s 망치 · %s 인벤토리 · %s 제작 · %s 지도 · %s 손전등 · %s/%s 저장·불러오기 · F3 정보 · Esc 메뉴"
-msgstr "%s move · %s sprint · %s crouch · %s jump · LMB attack · RMB aim · %s reload · %s pick up/search · %s plan · %s hammer · %s inventory · %s craft · %s map · %s flashlight · %s/%s save/load · F3 info · Esc menu"
+#: game/ui/hud.gd:759
+msgid "%s 이동 · %s 달리기 · %s 웅크리기 · %s 점프 · 좌클릭 공격·캐기 · 우클릭 겨누기 · %s 재장전 · %s 줍기/뒤지기 · %s 설계도 · %s 망치 · %s 인벤토리 · %s 제작 · %s 지도 · %s 손전등 · %s/%s 저장·불러오기 · F3 정보 · Esc 메뉴"
+msgstr "%s move · %s sprint · %s crouch · %s jump · LMB attack/harvest · RMB aim · %s reload · %s pick up/search · %s plan · %s hammer · %s inventory · %s craft · %s map · %s flashlight · %s/%s save/load · F3 info · Esc menu"
 
-#: game/ui/hud.gd:788
+#: game/ui/hud.gd:785
 msgid "%s·Esc 닫기 · 더블클릭/Enter로 만들기"
 msgstr "%s/Esc to close · double-click/Enter to craft"
 
-#: game/ui/hud.gd:791
+#: game/ui/hud.gd:788
 msgid "더블클릭/Enter: 실행 · %s/Esc: 닫기"
 msgstr "Double-click/Enter: use · %s/Esc: close"
 
-#: game/ui/hud.gd:854
+#: game/ui/hud.gd:852
 msgid "%s · %s · 기온 %.0f°C%s%s"
 msgstr "%s · %s · air %.0f°C%s%s"
 
-#: game/ui/hud.gd:854
+#: game/ui/hud.gd:852
 msgid "  (밤)"
 msgstr "  (night)"
 
-#: game/ui/hud.gd:866
+#: game/ui/hud.gd:864
 msgid "\n지역 %s · 청크 %d개"
 msgstr "\nRegion %s · %d chunks"
 
-#: game/ui/hud.gd:867
+#: game/ui/hud.gd:865
 msgid "FPS %d\n렌더러 %s · %s\nGPU %s\n위치 %.1f, %.1f, %.1f\n네이티브 모듈 %s\n좀비 %d%s"
 msgstr "FPS %d\nRenderer %s · %s\nGPU %s\nPosition %.1f, %.1f, %.1f\nNative module %s\nZombies %d%s"
 
-#: game/ui/hud.gd:876
+#: game/ui/hud.gd:874
 msgid "\n3D 해상도 %d%% · %s"
 msgstr "\n3D resolution %d%% · %s"
 
-#: game/ui/hud.gd:876
+#: game/ui/hud.gd:874
 msgid "단순 확대"
 msgstr "Bilinear"
 
@@ -4111,6 +4111,10 @@ msgstr "  Hot"
 #: game/ui/hud_vitals.gd:189
 msgid "체온 %.1f°C%s"
 msgstr "Body %.1f°C%s"
+
+#: game/ui/interact_prompt.gd:7
+msgid "좌클릭"
+msgstr "LMB"
 
 #: game/ui/loading_screen.gd:11
 msgid "나무와 돌은 반짝이는 약점을 때리면 더 빨리 캘 수 있습니다."
@@ -5044,55 +5048,55 @@ msgstr "%dh %dm"
 msgid "%d분"
 msgstr "%dm"
 
-#: game/vehicles/boat.gd:61
+#: game/vehicles/boat.gd:66
 msgid "배가 망가졌습니다. 밖에서 고치세요(%s)"
 msgstr "The boat is wrecked. Repair it from outside (%s)"
 
-#: game/vehicles/boat.gd:63
+#: game/vehicles/boat.gd:68
 msgid "연료가 없습니다. 뒤쪽 엔진에 연료를 넣으세요"
 msgstr "Out of fuel. Add fuel at the engine in the back"
 
-#: game/vehicles/boat.gd:96
+#: game/vehicles/boat.gd:101
 msgid "선체 %d%%"
 msgstr "Hull %d%%"
 
-#: game/vehicles/boat.gd:96
+#: game/vehicles/boat.gd:101
 msgid "연료 %d/%d · 선체 %d%%"
 msgstr "Fuel %d/%d · Hull %d%%"
 
-#: game/vehicles/boat.gd:100
+#: game/vehicles/boat.gd:105
 msgid "[E] %s 바로 세우기"
 msgstr "[E] Turn the %s upright"
 
-#: game/vehicles/boat.gd:102
+#: game/vehicles/boat.gd:107
 msgid "[E] %s 짐칸 (%d/%d)"
 msgstr "[E] %s cargo (%d/%d)"
 
-#: game/vehicles/boat.gd:104
+#: game/vehicles/boat.gd:109
 msgid "[E] %s 고치기: %s"
 msgstr "[E] Repair %s: %s"
 
-#: game/vehicles/boat.gd:107
+#: game/vehicles/boat.gd:112
 msgid "[E] 뗏목 거두기 (%s)"
 msgstr "[E] Pack up the raft (%s)"
 
-#: game/vehicles/boat.gd:107
+#: game/vehicles/boat.gd:112
 msgid "[E] 뗏목 고치기: 나무 (%s)"
 msgstr "[E] Repair the raft: wood (%s)"
 
-#: game/vehicles/boat.gd:108
+#: game/vehicles/boat.gd:113
 msgid "[E] 엔진: 연료 넣고 철판으로 고치기 (%s)"
 msgstr "[E] Engine: add fuel, repair with metal plates (%s)"
 
-#: game/vehicles/boat.gd:110
+#: game/vehicles/boat.gd:115
 msgid "[E] %s 물에 띄우기"
 msgstr "[E] Push the %s into the water"
 
-#: game/vehicles/boat.gd:111
+#: game/vehicles/boat.gd:116
 msgid "[E] %s 타기 (%s)"
 msgstr "[E] Drive %s (%s)"
 
-#: game/vehicles/boat.gd:232
+#: game/vehicles/boat.gd:237
 msgid "먼바다의 물살이 섬 쪽으로 밀어냅니다. 더 나갈 수 없습니다"
 msgstr "The open-sea current pushes you back toward the island. You can't go farther"
 
@@ -5472,7 +5476,19 @@ msgstr "Stash"
 msgid "%s (남은 양 %d) · 곡괭이가 필요함"
 msgstr "%s (%d left) · needs a pickaxe"
 
-#: game/world/resource_node.gd:73
+#: game/world/resource_node.gd:75
+msgid "%s (남은 양 %d) · 맨손이나 도구로 때려야 함"
+msgstr "%s (%d left) · hit it with bare hands or a tool"
+
+#: game/world/resource_node.gd:77
+msgid "%s (남은 양 %d) · 조금 더 가까이"
+msgstr "%s (%d left) · move a little closer"
+
+#: game/world/resource_node.gd:78
+msgid "[좌클릭] %s %s (남은 양 %d)"
+msgstr "[LMB] %s: %s (%d left)"
+
+#: game/world/resource_node.gd:79
 msgid "[E] %s %s (남은 양 %d)"
 msgstr "[E] %s: %s (%d left)"
 
@@ -7285,16 +7301,16 @@ msgid "나무 5개 모으기"
 msgstr "Gather 5 wood"
 
 #: data/objectives.json
-msgid "나무를 바라보고 {interact}"
-msgstr "Look at a tree and press {interact}"
+msgid "나무 앞에 서서 맨손으로 좌클릭(누르고 있으면 이어서 때림)"
+msgstr "Stand at a tree and left-click with bare hands (hold to keep hitting)"
 
 #: data/objectives.json
 msgid "돌 3개 모으기"
 msgstr "Gather 3 stone"
 
 #: data/objectives.json
-msgid "바위를 바라보고 {interact}"
-msgstr "Look at a rock and press {interact}"
+msgid "바위 앞에 서서 맨손으로 좌클릭. 빛나는 자국을 맞히면 더 많이 얻음"
+msgstr "Stand at a rock and left-click with bare hands. Hit the glowing mark to get more"
 
 #: data/objectives.json
 msgid "돌도끼 만들기"

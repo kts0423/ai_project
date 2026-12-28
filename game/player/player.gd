@@ -214,11 +214,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		var slow := sight.look_scale()
 		rotate_look(-rel.x * mouse_sensitivity * slow, -rel.y * mouse_sensitivity * slow * look_up_sign)
 	elif event.is_action_pressed("interact"):
-		var node := get_focused() as ResourceNode
-		if node != null and node.is_strike() and not seat.is_mounted():
-			arms.begin_strike(node)
-		else:
-			try_interact()
+		try_interact()
 	elif event.is_action_pressed("attack") and pointer_ok(event) and not build.active:
 		_attack_latched = true
 		press_attack()

@@ -74,17 +74,70 @@ func test_swing_harvests_and_wears_tool() -> void:
 	assert_eq(GameCommands.combat.request_melee(player)["harvested"], 0, "쿨다운")
 
 
-func test_e_key_swings_tool() -> void:
-	var n := _node("rock")
-	_hold("stone_pickaxe")
-	_look_at(Vector3(0, 0.5, -1.4))
+func test_e_key_does_not_harvest_what_must_be_struck() -> void:
+	for kind: String in HarvestDB.kinds():
+		var n := _node(kind)
+		_hold("stone_pickaxe")
+		_look_at(Vector3(0, 0.4, -1.4))
+		await physics_frames(3)
+		assert_eq(player.get_focused(), n, kind)
+		var struck := HarvestDB.is_strike(kind)
+		assert_eq(n.get_interaction_prompt().begins_with("[좌클릭]"), struck, n.get_interaction_prompt())
+		assert_eq(n.get_interaction_prompt().begins_with("[E]"), not struck, n.get_interaction_prompt())
+		player.try_interact()
+		await physics_frames(40)  # 휘두르기가 닿을 만큼
+		assert_eq(n.remaining == n.capacity, struck, "%s: E를 누른 뒤 남은 양 %d/%d" % [kind, n.remaining, n.capacity])
+		n.free()
+		await physics_frames(2)
+
+
+func test_bare_hands_get_the_first_wood_and_stone() -> void:
+	for pair: Array in [["tree", "wood", 5, 1.2], ["rock", "stone", 3, 0.5]]:
+		var n := _node(pair[0])
+		player.set_equipped("")
+		_look_at(Vector3(0, pair[3], -1.4))
+		await physics_frames(3)
+		assert_true(n.get_interaction_prompt().begins_with("[좌클릭]"), n.get_interaction_prompt())
+		var presses := 0
+		while player.inventory.count_item(pair[1]) < pair[2] and presses < 12:
+			presses += 1
+			player.press_attack()
+			await physics_frames(40)
+		assert_true(player.inventory.count_item(pair[1]) >= pair[2], "맨손 %d번에 %s %d" % [presses, pair[1], player.inventory.count_item(pair[1])])
+		n.free()
+		await physics_frames(2)
+
+
+func test_prompt_tells_why_a_swing_will_not_land() -> void:
+	var n := _node("tree")
+	_look_at(Vector3(0, 1.4, -1.4))
+	await physics_frames(3)
+	assert_true(n.get_interaction_prompt().begins_with("[좌클릭]"), n.get_interaction_prompt())
+	n.position.z = -2.5  # 바라볼 수는 있지만 주먹은 닿지 않는다
 	await physics_frames(3)
 	assert_eq(player.get_focused(), n)
-	assert_true(player.try_interact())
-	assert_eq(player.inventory.count_item("stone"), 4)
-	assert_gt(player.attack_cooldown_left, 0.5, "휘두르는 간격")
-	player.try_interact()
-	assert_eq(player.inventory.count_item("stone"), 4, "간격 안에는 못 캠")
+	assert_true(n.get_interaction_prompt().contains("가까이"), n.get_interaction_prompt())
+	assert_eq(_swing()["harvested"], 0, "안내대로 안 닿음")
+	n.position.z = -1.4
+	_hold("pistol")
+	await physics_frames(3)
+	assert_true(n.get_interaction_prompt().contains("때려야"), n.get_interaction_prompt())
+
+
+func test_prompt_mark_splits_keys_and_details() -> void:
+	var rows := InteractPrompt.split_rows("[좌클릭] 나무 베기 (남은 양 45)")
+	assert_eq(rows, [[{"key": true, "text": "좌클릭"}, {"key": false, "text": "나무 베기"}], [{"key": false, "text": "남은 양 45"}]])
+	rows = InteractPrompt.split_rows("철 광맥 (남은 양 24) · 곡괭이가 필요함")
+	assert_eq(rows[1], [{"key": false, "text": "곡괭이가 필요함 · 남은 양 24"}])
+	rows = InteractPrompt.split_rows("[E] 전등 끄기 · [R] 설정")
+	assert_eq(rows[1], [{"key": true, "text": "R"}, {"key": false, "text": "설정"}])
+	assert_eq(InteractPrompt.split_rows(""), [])
+	var mark := InteractPrompt.new()
+	mark.text = "[E] 문 열기"
+	assert_true(mark.is_ready())
+	mark.text = "철 광맥 (남은 양 24) · 곡괭이가 필요함"
+	assert_false(mark.is_ready(), "못 하는 일은 흐리게")
+	mark.free()
 
 
 func test_prompt_follows_amount_and_tool() -> void:

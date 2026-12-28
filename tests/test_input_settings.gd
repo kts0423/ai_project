@@ -183,7 +183,7 @@ func test_key_overrides_saved_and_loaded() -> void:
 func test_conflict_detection() -> void:
 	Settings.set_key("jump", KEY_E)
 	var c := InputSetup.conflicts("jump", KEY_E)
-	assert_true(c.has("줍기·채집·뒤지기·열기"), "점프·줍기 겹침 %s" % [c])
+	assert_true(c.has("줍기·뒤지기·열기"), "점프·줍기 겹침 %s" % [c])
 	assert_true(InputSetup.conflicts("reload", KEY_R).is_empty(), "재장전·회전 R은 원래 같이 씀(건축 모드에서 재장전 꺼짐)")
 
 
@@ -231,7 +231,9 @@ func test_hints_follow_rebound_keys() -> void:
 	assert_true((hud._craft_panel.find_child("CraftingHint", true, false) as Label).text.contains("V·Esc 닫기"))
 	player.tech.start_new()
 	player.objectives.start_new()
-	assert_true(player.objectives.display_text().contains("나무를 바라보고 F"), player.objectives.display_text())
+	assert_true(player.objectives.display_text().contains("좌클릭"), player.objectives.display_text())
+	player.objectives.step = 5
+	assert_true(player.objectives.display_text().contains("바라보고 F"), player.objectives.display_text())
 	player.build.set_active(true)
 	var lines := "\n".join(player.build.status_lines())
 	assert_true(lines.contains("Q 회전"), lines)

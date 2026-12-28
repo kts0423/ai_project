@@ -40,7 +40,7 @@ var death := HudDeath.new(self)  ## 쓰러졌을 때의 화면
 var ride := HudRide.new(self)  ## 모는 동안의 글
 var talk := HudTalk.new(self)  ## 함께 하는 동안의 채팅과 위치 표시
 var crew := HudCrew.new(self)  ## 따라다니는 동료
-var _prompt: Label
+var _prompt := InteractPrompt.new()
 var _notify_box: VBoxContainer
 var _dot := Panel.new()  # 붉은 점 조준기의 점
 var canvas: Control
@@ -150,10 +150,9 @@ func _build() -> void:
 	_dot.visible = false
 	root.add_child(_dot)
 
-	_prompt = label(root, "Prompt", 20)
-	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	place(_prompt, Vector2(0.5, 0.5), Rect2(0, 36, 0, 32))
-	_prompt.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_prompt.name = "Prompt"
+	place(_prompt, Vector2(0.5, 0.5), Rect2(0, 0, 0, 0))
+	root.add_child(_prompt)
 
 	_notify_box = VBoxContainer.new()
 	_notify_box.name = "Notifications"
@@ -751,15 +750,13 @@ func get_prompt_text() -> String:
 
 func _on_focus_changed(prompt: String) -> void:
 	_prompt.text = prompt.replace("[E]", "[%s]" % InputSetup.first_key("interact"))
-	_prompt.add_theme_stylebox_override("normal", StyleBoxEmpty.new() if prompt.is_empty() else UiTheme.box(Color(0.04, 0.045, 0.05, 0.55), 3, Vector2(12, 3)))
-	_prompt.reset_size()
 
 
 ## 화면 아래 조작 안내(바꾼 키 반영).
 func refresh_help() -> void:
 	var k := InputSetup.first_key
 	var move := "%s%s%s%s" % [k.call("move_forward"), k.call("move_left"), k.call("move_back"), k.call("move_right")]
-	var line := L.t("%s 이동 · %s 달리기 · %s 웅크리기 · %s 점프 · 좌클릭 공격 · 우클릭 겨누기 · %s 재장전 · %s 줍기/채집/뒤지기 · %s 설계도 · %s 망치 · %s 인벤토리 · %s 제작 · %s 지도 · %s 손전등 · %s/%s 저장·불러오기 · F3 정보 · Esc 메뉴") % [
+	var line := L.t("%s 이동 · %s 달리기 · %s 웅크리기 · %s 점프 · 좌클릭 공격·캐기 · 우클릭 겨누기 · %s 재장전 · %s 줍기/뒤지기 · %s 설계도 · %s 망치 · %s 인벤토리 · %s 제작 · %s 지도 · %s 손전등 · %s/%s 저장·불러오기 · F3 정보 · Esc 메뉴") % [
 		move, k.call("sprint"), k.call("crouch"), k.call("jump"), k.call("reload"), k.call("interact"), k.call("toggle_build"), k.call("toggle_hammer"),
 		k.call("toggle_inventory"), k.call("toggle_crafting"), k.call("toggle_map"), k.call("toggle_light"), k.call("quick_save"), k.call("quick_load")]
 	# 폭에 맞는 줄 수로 고르게 나눈다: 자동 줄바꿈은 한글 낱말 가운데를 자른다
@@ -826,6 +823,7 @@ func _process(delta: float) -> void:
 	var clear := not _scope.visible and not blocked and not death.death_overlay.visible
 	_dot.visible = clear and pl is Player and (pl as Player).aiming.shows_dot((pl as Player).arms.aim_spec())
 	_cross.visible = clear and not _dot.visible
+	_prompt.ring = _cross.visible
 	if pl is Player:
 		compass.look((pl as Player).get_aim_direction())
 	if _help_left > 0.0:

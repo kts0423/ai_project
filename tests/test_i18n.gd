@@ -292,7 +292,8 @@ func test_english_game_screens_have_no_hangul() -> void:
 	_texts(hud, texts)
 	assert_true(hud.get_help_text().begins_with("WASD move"), hud.get_help_text())
 	assert_true(hud.get_objective_text().begins_with("First day 1/10: Gather 5 wood"), hud.get_objective_text())
-	assert_true(hud.get_objective_text().contains("press E"), "키 자리표시 채움: " + hud.get_objective_text())
+	assert_true(hud.get_objective_text().contains("left-click"), hud.get_objective_text())
+	assert_true(InputSetup.fill_keys(L.t("찬장·옷장·약장을 바라보고 {interact}")).contains("press E"), "키 자리표시 채움")
 	# 인벤토리·제작·연구
 	player.inventory.add_item("wood", 12)
 	player.inventory.add_item("pistol", 1)

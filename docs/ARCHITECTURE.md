@@ -157,7 +157,8 @@ flowchart LR
 
 ## 5. 채광과 벌목
 
-- **데이터와 규칙**: 대상마다 양·필요한 도구 힘·덤은 [`data/harvest.json`](../data/harvest.json), 도구의 힘은 `data/items.json`에 있고 [`HarvestDB`](../game/world/harvest_db.gd)가 한 번에 얻는 양을 계산합니다. 왼쪽 클릭과 E 모두 `GameCommands.gather.request_harvest` 하나로 모입니다.
+- **데이터와 규칙**: 대상마다 양·필요한 도구 힘·덤은 [`data/harvest.json`](../data/harvest.json), 도구의 힘은 `data/items.json`에 있고 [`HarvestDB`](../game/world/harvest_db.gd)가 한 번에 얻는 양을 계산합니다. 나무·바위·광맥·드럼통(`strike`)은 근접 공격이 맞아야만 캐지고, 덤불·감자·고철 더미는 E로 모읍니다. 둘 다 `GameCommands.gather.request_harvest`로 모입니다.
+- **상호작용 표시**: 바라보는 것이 `get_interaction_prompt()`로 "[단추] 할 일 (자세한 것)" 한 줄을 주면 [`InteractPrompt`](../game/ui/interact_prompt.gd)가 조준점 고리, 단추 그림, 둘째 줄로 나눠 그립니다. 단추로 시작하지 않는 글은 지금 못 하는 까닭이라 흐리게 나옵니다.
 - **약점 표시**: 보이는 메시에 광선을 쏴 실제 겉면에 붙입니다. 맞았는지는 조준선과 표시 사이 거리로 정해서, 단순한 충돌 원기둥과 모델 모양이 달라도 어긋나지 않습니다.
 - **쓰러지는 나무**: 나무 메시를 밑동 높이에서 잘라([`MeshCut`](../game/art/mesh_cut.gd), 모델마다 한 번 약 1ms) 그루터기와 윗부분으로 나눕니다. 윗부분은 밑동에 경첩으로 묶인 강체([`FallingTree`](../game/world/falling_tree.gd))라 물리 엔진이 쓰러뜨리고, 많이 기울면 경첩이 풀립니다.
 - **다시 자람**: 플레이어가 25m 안에 있거나 그 자리에 건축물이 있으면 미룹니다. 내려간 청크와 자는 동안의 시간도 계산에 넣습니다.

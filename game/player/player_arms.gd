@@ -23,7 +23,6 @@ var arrow_id := ""
 var _draw_blocked := false  # 그만둔 뒤에는 버튼을 뗐다가 다시 눌러야 당긴다
 ## 휘두르는 중(버튼을 눌러 시작함)이면 닿을 때까지 남은 시간(초), 아니면 음수. 닿는 순간에 규칙(GameCommands)을 부른다.
 var strike_left := -1.0
-var _strike_node: ResourceNode = null  # E로 캐기 시작한 것(null = 바라보는 대로 때림)
 var _strike_time := 0.0
 var _again := false  # 휘두르는 끝 무렵에 다시 눌렀음: 끝나자마자 이어서
 const AGAIN_WINDOW := 0.25
@@ -92,19 +91,31 @@ func is_melee() -> bool:
 	return not ItemDB.is_gun(id) and ItemDB.get_bow(id).is_empty() and ItemDB.get_throwable(id).is_empty() and not FishingDB.is_rod(id)
 
 
+## 지금 공격 버튼을 누르면 휘두르는가(총·활이나 설계도·망치를 들고 있지 않음).
+func can_strike() -> bool:
+	return is_melee() and not player.build.active
+
+
+## 바라보는 것(target)이 휘둘러서 닿는 거리인가. 바라보고 있지 않으면 따지지 않는다.
+func reaches(target: Object) -> bool:
+	var ray := player.interact_ray
+	if not ray.is_colliding() or ray.get_collider() != target:
+		return true
+	return player.get_eye_position().distance_to(ray.get_collision_point()) <= float(get_weapon_stats()["range"])
+
+
 func is_striking() -> bool:
 	return strike_left >= 0.0
 
 
-## 버튼으로 휘두르기 시작한다: 손이 먼저 움직이고, Swings.strike_time 뒤 닿는 순간에 때리거나 캔다. node = E로 캘 것.
-func begin_strike(node: ResourceNode = null) -> void:
+## 버튼으로 휘두르기 시작한다: 손이 먼저 움직이고, Swings.strike_time 뒤 닿는 순간에 바라보는 것을 때리거나 캔다.
+func begin_strike() -> void:
 	if player.stats.dead or player.water.swimming or player.seat.hands_busy():
 		return
 	if is_striking() or player.attack_cooldown_left > 0.0:
 		_again = _again or player.attack_cooldown_left < AGAIN_WINDOW and not is_striking()
 		return
 	var cooldown := float(get_weapon_stats()["cooldown"])
-	_strike_node = node
 	_strike_time = Swings.strike_time(cooldown)
 	strike_left = _strike_time
 	_swished = false
@@ -115,7 +126,6 @@ func begin_strike(node: ResourceNode = null) -> void:
 
 func cancel_strike() -> void:
 	strike_left = -1.0
-	_strike_node = null
 	_again = false
 
 
@@ -144,12 +154,6 @@ func update_strike(delta: float) -> void:
 
 ## 닿은 순간의 규칙. 무엇이든 맞았으면 true.
 func _land_strike() -> bool:
-	var node := _strike_node
-	_strike_node = null
-	if node != null and is_instance_valid(node):
-		player.attack_cooldown_left = float(get_weapon_stats()["cooldown"])
-		GameCommands.gather.request_harvest(player, node)
-		return true
 	var body := player.get_focused() as AnimalBody
 	if body != null and body.animal.is_dead():
 		player.cut(body.animal)
@@ -366,18 +370,6 @@ func is_muzzle_flash_visible() -> bool:
 func get_weapon_stats() -> Dictionary:
 	var w := ItemDB.get_weapon(player.equipped_id) if not player.equipped_id.is_empty() else {}
 	return w if not w.is_empty() else FISTS
-
-
-## 나무·바위·광맥을 휘둘러 캔다(E). 왼쪽 클릭으로 맞힌 것과 같고, 든 도구의 간격을 따른다.
-func swing_at(node: ResourceNode) -> int:
-	if player.stats.dead or player.attack_cooldown_left > 0.0:
-		return 0
-	var cooldown := float(get_weapon_stats()["cooldown"])
-	player.attack_cooldown_left = cooldown
-	if not ItemDB.is_gun(player.equipped_id):
-		player.acts += 1
-		player.view_model.play_attack(cooldown)
-	return GameCommands.gather.request_harvest(player, node)
 
 
 ## 장착한 무기·도구의 [남은 내구도, 최대 내구도](내구도 없는 물건·맨손이면 [-1, 0]).

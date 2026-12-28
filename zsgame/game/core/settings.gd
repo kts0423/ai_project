@@ -18,6 +18,7 @@ const DEFAULTS := {
 	"mouse_sensitivity": 1.0,
 	"stick_sensitivity": 1.0,
 	"invert_y": false,
+	"invert_fly": false,
 	"crouch_toggle": false,
 	"view_bob": true,
 	"fov": 75.0,

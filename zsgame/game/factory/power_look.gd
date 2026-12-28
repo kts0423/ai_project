@@ -72,7 +72,7 @@ func _ready() -> void:
 	set_process(rotor != null)
 
 
-static func _mat(c: Color, glow_energy := 0.0) -> StandardMaterial3D:
+static func _mat(c: Color, glow_energy := 0.0) -> Material:
 	if glow_energy <= 0.0:
 		return SurfaceMaterials.coated("timber" if c == WOOD else "paint", c, 0.3 if c == STEEL else 0.0, 0.6)
 	var key := "%s|%.1f" % [c.to_html(), glow_energy]

@@ -6,7 +6,7 @@ class_name Objectives
 extends Node
 
 const DEFAULT_PATH := "res://data/objectives.json"
-const KINDS := ["have_item", "crafted", "equipped", "looted", "built", "researched", "tier", "comfort", "places", "settlers", "have_any", "car", "sea_places", "cave_ore"]
+const KINDS := ["have_item", "crafted", "equipped", "looted", "built", "researched", "tier", "comfort", "places", "settlers", "have_any", "car", "heli", "sea_places", "cave_ore"]
 
 const V33_PLAN_STEP := 4
 const V59_COUNT := 10  # v0.59까지의 저장은 첫날 목표 10개가 전부였다
@@ -270,7 +270,10 @@ func _already_done(o: Dictionary) -> bool:
 			return (o["items"] as Array).any(func(item: String) -> bool: return _count(item) > 0)
 		"car":
 			var cars := VehicleSystem.find(get_tree())
-			return cars == null or cars.all().any(func(v: Vehicle) -> bool: return not v is Boat and v.is_complete() and v.fuel > 0.0)
+			return cars == null or cars.all().any(func(v: Vehicle) -> bool: return not v is Boat and not v is Heli and v.is_complete() and v.fuel > 0.0)
+		"heli":
+			var helis := VehicleSystem.find(get_tree())
+			return helis == null or helis.all().any(func(v: Vehicle) -> bool: return v is Heli and v.is_complete() and v.fuel > 0.0)
 		"sea_places":  # 앞바다 볼거리가 없는 예전 월드에서는 건너뛴다
 			var ps := PlaceSystem.find(get_tree())
 			var gen := ps.current_gen() if ps != null else null

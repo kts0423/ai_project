@@ -78,7 +78,7 @@ func _ready() -> void:
 
 func _drivable(out: String, ids: PackedStringArray, cam: Camera3D) -> void:
 	for id in ids:
-		var v: Vehicle = Boat.new() if VehicleDB.is_boat(id) else Vehicle.new()
+		var v: Vehicle = Boat.new() if VehicleDB.is_boat(id) else (Heli.new() if VehicleDB.is_heli(id) else Vehicle.new())
 		v.setup(id)
 		add_child(v)
 		v.parts = (v.def["parts"] as Dictionary).duplicate()
@@ -100,7 +100,7 @@ func _drivable(out: String, ids: PackedStringArray, cam: Camera3D) -> void:
 ## 운전석에서 본 손: 핸들을 곧게·왼쪽·끝까지 돌렸을 때, 노는 젓는 네 순간.
 func _hands(out: String, ids: PackedStringArray, cam: Camera3D) -> void:
 	for id in ids:
-		var v: Vehicle = Boat.new() if VehicleDB.is_boat(id) else Vehicle.new()
+		var v: Vehicle = Boat.new() if VehicleDB.is_boat(id) else (Heli.new() if VehicleDB.is_heli(id) else Vehicle.new())
 		v.setup(id)
 		add_child(v)
 		v.parts = (v.def["parts"] as Dictionary).duplicate()

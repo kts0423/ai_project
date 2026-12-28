@@ -1,18 +1,17 @@
-[gd_resource type="StandardMaterial3D" format=3]
+[gd_resource type="ShaderMaterial" script_class="SurfaceMat" format=3]
 
-[ext_resource type="Texture2D" path="res://assets/textures/polyhaven/paint.jpg" id="1_vyo03"]
-[ext_resource type="Texture2D" path="res://assets/textures/polyhaven/paint_nor.jpg" id="2_h3nsu"]
+[ext_resource type="Script" path="res://game/art/surface/surface_mat.gd" id="1"]
+[ext_resource type="Shader" path="res://game/art/surface/surface_tinted.gdshader" id="2"]
+[ext_resource type="Texture2D" path="res://assets/textures/polyhaven/paint.jpg" id="3"]
+[ext_resource type="Texture2D" path="res://assets/textures/polyhaven/paint_nor.jpg" id="4"]
 
 [resource]
-vertex_color_use_as_albedo = true
-vertex_color_is_srgb = true
+script = ExtResource("1")
+shader = ExtResource("2")
+albedo_texture = ExtResource("3")
+normal_texture = ExtResource("4")
 albedo_color = Color(1.12, 1.12, 1.12, 1)
-albedo_texture = ExtResource("1_vyo03")
 metallic = 0.55
 roughness = 0.45
-normal_enabled = true
-normal_texture = ExtResource("2_h3nsu")
-uv1_scale = Vector3(0.8333333, 0.8333333, 0.8333333)
-uv1_triplanar = true
-uv1_triplanar_sharpness = 4.0
-texture_filter = 5
+meters = 1.2
+wear = {"stain": 0.4, "runs": 0.35, "grain": 0.3, "shine": 0.7, "gloss": 0.5, "dirt": "#8a6040"}

@@ -104,6 +104,9 @@ func test_returning_guest_stands_where_it_is_safe() -> void:
 	guest.global_position = spot + Vector3(0, -0.6, 0)
 	assert_true(GuestPlace.settle(guest, player, {}, false), "그사이 지은 것 속에 서게 되면 방장 곁으로")
 	assert_lt(guest.global_position.distance_to(player.global_position), 4.0)
+	guest.global_position = player.global_position + Vector3(12, 40, 0)
+	assert_true(GuestPlace.settle(guest, player, {}, false), "날던 헬기에서 끊긴 사람은 하늘에 세우지 않음")
+	assert_lt(guest.global_position.distance_to(player.global_position), 4.0)
 
 
 func test_place_goes_through_the_save_file() -> void:

@@ -5,6 +5,8 @@ extends RefCounted
 
 const FILE := "res://assets/models/player_arms/arm_%s_%s.glb"
 const SKIN_BUMP := preload("res://assets/textures/hands/skin_nor.png")
+const SKIN := preload("res://game/art/skin.gdshader")
+const SKIN_MAP := preload("res://assets/textures/hands/skin.png")
 const CLOTH := preload("res://assets/textures/hands/cloth.jpg")
 const CLOTH_BUMP := preload("res://assets/textures/hands/cloth_nor.jpg")
 const LEATHER := preload("res://assets/textures/hands/leather.jpg")
@@ -90,20 +92,20 @@ static func tinted(color: Color, shade: float) -> Color:
 
 
 ## kind = skin·cloth·leather. 벽에 바짝 붙어도 파묻히지 않는 1인칭 화면용.
-static func material(kind: String) -> StandardMaterial3D:
-	if not _mats.has(kind):
+static func material(kind: String) -> Material:
+	if not _mats.has(kind) and kind == "skin":
+		var skin := ShaderMaterial.new()
+		skin.shader = SKIN
+		skin.set_shader_parameter("skin_map", SKIN_MAP)
+		skin.set_shader_parameter("bump", SKIN_BUMP)
+		_mats[kind] = skin
+	elif not _mats.has(kind):
 		var m := StandardMaterial3D.new()
 		m.vertex_color_use_as_albedo = true
 		m.vertex_color_is_srgb = true
 		m.uv1_triplanar = true
 		m.normal_enabled = true
 		match kind:
-			"skin":
-				m.normal_texture = SKIN_BUMP
-				m.normal_scale = 0.45
-				m.uv1_scale = Vector3.ONE * 26.0
-				m.roughness = 0.56
-				m.metallic_specular = 0.35
 			"cloth":
 				m.albedo_texture = CLOTH
 				m.normal_texture = CLOTH_BUMP

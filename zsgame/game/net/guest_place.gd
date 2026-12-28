@@ -6,6 +6,7 @@ extends RefCounted
 const WANDERED := 20.0  # 처음 온 사람이 섬을 만드는 동안 방장이 이만큼(m) 멀어졌으면 다시 곁으로
 const BOAT_NEAR := 10.0
 const DEEP := 1.3
+const ALOFT := 8.0  # 발밑에 이만큼(m) 아무것도 없으면 하늘(날던 헬기에서 끊긴 사람)
 
 
 ## 떠난 자리에 대해 함께 적어 둘 것: 움직이는 바닥(배·열차) 위의 자리, 배를 타고(또는 곁에 두고) 물 위에 있었는지.
@@ -60,7 +61,13 @@ static func _has_boat(body: Player) -> bool:
 
 
 static func _is_stuck(body: Player) -> bool:
-	return not _fits(body, body.global_position)
+	return not _fits(body, body.global_position) or _is_aloft(body)
+
+
+static func _is_aloft(body: Player) -> bool:
+	var at := body.global_position
+	var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.3, at + Vector3.DOWN * ALOFT, GuestBody.WALLS)
+	return body.get_world_3d().direct_space_state.intersect_ray(q).is_empty() and not _in_deep(body)
 
 
 static func _fits(who: Player, at: Vector3) -> bool:

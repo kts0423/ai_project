@@ -3,6 +3,7 @@
 class_name ZombieSpawner
 extends Node3D
 
+const TOO_HIGH := 30.0  # 땅에서 이보다 높이 날고 있으면 발밑에 좀비를 만들지 않는다(m)
 const PERCH := 1.0  # 땅에서 이보다 높은 곳은 내려오는 길이 있을 때만 생김
 const ZOMBIE_SCENE := preload("res://game/zombies/zombie.tscn")
 const PERSIST_KEY := "zombies"
@@ -214,6 +215,8 @@ func try_spawn_ring(center: Vector3, r_min: float, r_max: float, type := "") -> 
 	var map := get_world_3d().navigation_map
 	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
 	var bs := get_tree().get_first_node_in_group("building_system") as BuildingSystem
+	if type.is_empty() and cm != null and center.y - cm.gen.height(center.x, center.z) > TOO_HIGH:
+		return null
 	for attempt in 8:
 		var a := _rng.randf() * TAU
 		var r := _rng.randf_range(r_min, r_max)

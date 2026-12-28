@@ -1,17 +1,17 @@
-[gd_resource type="StandardMaterial3D" format=3]
+[gd_resource type="ShaderMaterial" script_class="SurfaceMat" format=3]
 
-[ext_resource type="Texture2D" path="res://assets/textures/polyhaven/rustic_stone_wall_02_diff_1k.jpg" id="1_g7k5e"]
-[ext_resource type="Texture2D" path="res://assets/textures/polyhaven/rustic_stone_wall_02_nor.jpg" id="2_rky2y"]
+[ext_resource type="Script" path="res://game/art/surface/surface_mat.gd" id="1"]
+[ext_resource type="Shader" path="res://game/art/surface/surface_tinted.gdshader" id="2"]
+[ext_resource type="Texture2D" path="res://assets/textures/polyhaven/rustic_stone_wall_02_diff_1k.jpg" id="3"]
+[ext_resource type="Texture2D" path="res://assets/textures/polyhaven/rustic_stone_wall_02_nor.jpg" id="4"]
 
 [resource]
-vertex_color_use_as_albedo = true
-vertex_color_is_srgb = true
+script = ExtResource("1")
+shader = ExtResource("2")
+albedo_texture = ExtResource("3")
+normal_texture = ExtResource("4")
 albedo_color = Color(1.35, 1.35, 1.35, 1)
-albedo_texture = ExtResource("1_g7k5e")
+metallic = 0.0
 roughness = 0.95
-normal_enabled = true
-normal_texture = ExtResource("2_rky2y")
-uv1_scale = Vector3(0.5555556, 0.5555556, 0.5555556)
-uv1_triplanar = true
-uv1_triplanar_sharpness = 4.0
-texture_filter = 5
+meters = 1.8
+wear = {"stain": 0.4, "runs": 0.1, "grain": 0.4, "shine": 0.4, "gloss": 0.35, "dirt": "#7a7262"}

@@ -17,7 +17,7 @@ const COMPARE := ["forest", "city", "base"]
 const HORDE := 40
 const BASE := "res://data/perf_base.json"
 ## 앞쪽은 아직 정하지 않은 값(바꾸면 얼마나 빨라지는지), 뒤쪽은 요소를 통째로 뺀 것
-const CUTS := ["engine_ssao", "shade", "atlas2048", "fxaa", "glow", "sky", "fog", "adjust", "sun_shadow", "tree_shadow", "screen_aa",
+const CUTS := ["engine_ssao", "shade", "engine_glow", "fxaa", "glow", "sky", "fog", "adjust", "sun_shadow", "tree_shadow", "screen_aa",
 	"grass", "ground", "far_land", "buildings", "props", "half_scale", "hud"]
 const TURN_SEC := 6.0
 const WARM_SEC := 20.0  # 켠 직후에는 드라이버가 셰이더를 다듬는 동안 느리게 그린다(들판이 50으로 나오던 이유). 그동안은 재지 않는다
@@ -87,7 +87,7 @@ func _ready() -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event.is_pressed() and (event as InputEventKey).keycode == KEY_ESCAPE:
 		_write("Esc로 그만둠")
-		get_tree().quit()
+		Sfx.quit_game()
 
 
 func _mark_begin() -> void:
@@ -164,7 +164,7 @@ func _run() -> void:
 	_write("끝")
 	_say("측정이 끝났습니다. 잠시 뒤 닫힙니다.")
 	await get_tree().create_timer(1.0).timeout
-	get_tree().quit()
+	Sfx.quit_game()
 
 
 func _header() -> void:

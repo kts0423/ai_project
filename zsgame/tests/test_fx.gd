@@ -57,3 +57,14 @@ func test_gameplay_triggers_effects() -> void:
 	if res["ok"]:
 		GameCommands.build.request_demolish(player, res["piece"])
 	assert_eq(_count("debris"), deb0 + 1, "부수면 파편")
+
+
+func test_flying_bits_have_real_shapes() -> void:
+	for kind: String in Fx.KINDS:
+		var k: Dictionary = Fx.KINDS[kind]
+		var p: CPUParticles3D = Fx._pools[kind][0]
+		assert_true(p.mesh is QuadMesh, "%s: 네모 상자가 아님" % kind)
+		if k.has("shape"):
+			var row: int = Fx.SHAPES[k["shape"]]
+			for at: float in [p.anim_offset_min, p.anim_offset_max]:
+				assert_eq(int(at * Fx.SHAPES.size()), row, "%s: 제 줄의 그림만" % kind)

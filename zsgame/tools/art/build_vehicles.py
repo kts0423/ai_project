@@ -1,6 +1,6 @@
-"""버려진 차량 4종과 배 2종을 Blender(bpy)로 만들고, 칠·녹·때·그늘을 그림 한 장으로 굽는다. 남의 모델은 쓰지 않는다.
+"""버려진 차량 4종과 배 2종, 헬기 2종(모양은 helis.py)을 Blender(bpy)로 만들고, 칠·녹·때·그늘을 그림 한 장으로 굽는다. 남의 모델은 쓰지 않는다.
 
-사용: python -I build_vehicles.py 결과폴더 [car_pickup car_truck army_truck army_pickup boat_motor raft] [--size=1024] [--samples=12] [--drive]
+사용: python -I build_vehicles.py 결과폴더 [car_pickup car_truck army_truck army_pickup boat_motor raft heli_light heli_cargo] [--size=1024] [--samples=12] [--drive]
 --drive = 고쳐서 모는 차(이름_drive): 운전석을 파내고 의자·계기판을 넣으며, 유리·등·핸들·바퀴를 따로 움직일 조각으로 나눈다.
 좌표: X 폭, -Y 앞, Z 위(m). glTF로 나가면 +Z가 앞. 크기는 data/loot.json의 size와 같다.
 """
@@ -800,6 +800,10 @@ def raft():
 
 
 VEHICLES = {"car_pickup": car_pickup, "car_truck": car_truck, "army_truck": army_truck, "army_pickup": army_pickup, "boat_motor": boat_motor, "raft": raft}
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import helis  # noqa: E402
+
+VEHICLES.update(helis.make(globals()))
 
 
 def split_boat():

@@ -219,7 +219,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		try_attack()
 	elif event.is_action_pressed("build_menu") and arms.drawing:
 		arms.cancel_draw()
-	elif event.is_action_pressed("reload") and seat.driving != null and (seat.driving.wedged or seat.in_cab()):
+	elif event.is_action_pressed("reload") and seat.driving != null and (seat.driving.wedged or seat.hands_busy()):
 		if seat.driving.wedged and seat.place == 0:
 			GameCommands.rides.request_recover_vehicle(self, seat.driving)
 	elif event.is_action_pressed("reload") and not build.active and get_focused() is StructurePiece and (get_focused() as StructurePiece).quick_switch():
@@ -287,7 +287,7 @@ func _live(delta: float) -> void:
 		if not Input.is_action_pressed("attack"):
 			_attack_latched = false
 		attack_held = _attack_latched and not (ui_blocking or stats.dead or build.active)
-		var free := not (ui_blocking or stats.dead or build.active or seat.in_cab())
+		var free := not (ui_blocking or stats.dead or build.active or seat.hands_busy())
 		aiming.held = free and Input.is_action_pressed("build_menu")
 		aiming.hold_breath = free and Input.is_action_pressed("sprint")
 		if ui_blocking:
@@ -441,7 +441,7 @@ func apply_settings() -> void:
 
 
 func _process(delta: float) -> void:
-	view_model.visible = not stats.dead and not water.swimming and not sight.is_scoped() and not seat.in_cab() and ((seat.mount == null and seat.driving == null) or not equipped_id.is_empty())  # 맨손으로 말이나 배를 타면 주먹을 들지 않는다
+	view_model.visible = not stats.dead and not water.swimming and not sight.is_scoped() and not seat.hands_busy() and ((seat.mount == null and seat.driving == null) or not equipped_id.is_empty())  # 맨손으로 말이나 배를 타면 주먹을 들지 않는다
 	if seat.driving != null and seat.place == 0:
 		seat.driving.view.show_hands(seat.steering_hands(), gear.look())
 	view_model.set_aim(aiming.amount)
@@ -492,6 +492,9 @@ func request_jump() -> void:
 
 ## yaw는 몸통(좌우), pitch는 머리(상하). 단위는 라디안.
 func rotate_look(yaw_delta: float, pitch_delta: float) -> void:
+	if seat.is_piloting() and not seat.looking:
+		seat.fly(Vector2(yaw_delta, pitch_delta * look_up_sign))
+		return
 	rotate_y(yaw_delta)
 	head.rotation.x = clampf(head.rotation.x + pitch_delta, -PITCH_LIMIT, PITCH_LIMIT)
 
@@ -553,7 +556,7 @@ func try_interact() -> bool:
 	if seat.riding != null or seat.mount != null:
 		seat.get_off()
 		return true
-	if seat.in_cab():
+	if seat.hands_busy():
 		seat.step_out()
 		return true
 	var target := get_focused()
@@ -570,7 +573,7 @@ func try_interact() -> bool:
 
 ## 공격 버튼: 총이면 사격(결과는 request_shoot), 아니면 근접 공격(결과 Dictionary(attacked, hit, target, damage)).
 func try_attack() -> Dictionary:
-	if seat.in_cab():
+	if seat.hands_busy():
 		var gate := GameCommands.build.garage_ahead(self)
 		if gate != null:
 			GameCommands.build.request_toggle_door(self, gate)
@@ -734,7 +737,7 @@ func _boat_ahead() -> Boat:
 func update_focus() -> void:
 	var target: Object = null
 	far_boat = null
-	var free := seat.mount == null and not seat.in_cab()
+	var free := seat.mount == null and not seat.hands_busy()
 	if free and interact_ray.is_colliding():
 		var c := interact_ray.get_collider()
 		if c != null and c.has_method("interact") and c.has_method("get_interaction_prompt"):

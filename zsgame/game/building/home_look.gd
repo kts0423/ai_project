@@ -364,14 +364,14 @@ static func _sofa(p: Batch, sz: Vector3) -> void:
 	for sx: float in [-1.0, 1.0]:
 		for k: float in [-1.0, 1.0]:
 			_box(p, Vector3(0.06, 0.12, 0.06), _at(sx * (sz.x * 0.5 - 0.09), 0.06, k * (z - 0.09)), WOOD.darkened(0.4), "timber")
-		_box(p, Vector3(0.2, 0.44, sz.z), _at(sx * (sz.x * 0.5 - 0.1), 0.34, 0), hide, "cloth")
-		_rod(p, 0.115, 0.115, sz.z, _at(sx * (sz.x * 0.5 - 0.1), 0.56, 0, Basis(Vector3.RIGHT, PI * 0.5)), hide.lightened(0.04), "cloth", 16)
-	_box(p, Vector3(sz.x - 0.38, 0.22, sz.z - 0.04), _at(0, 0.23, 0), hide.darkened(0.15), "cloth")
-	_box(p, Vector3(sz.x - 0.36, 0.52, 0.2), _at(0, 0.6, z - 0.12, Basis(Vector3.RIGHT, 0.1)), hide.darkened(0.08), "cloth")
+		_box(p, Vector3(0.2, 0.44, sz.z), _at(sx * (sz.x * 0.5 - 0.1), 0.34, 0), hide, "leather")
+		_rod(p, 0.115, 0.115, sz.z, _at(sx * (sz.x * 0.5 - 0.1), 0.56, 0, Basis(Vector3.RIGHT, PI * 0.5)), hide.lightened(0.04), "leather", 16)
+	_box(p, Vector3(sz.x - 0.38, 0.22, sz.z - 0.04), _at(0, 0.23, 0), hide.darkened(0.15), "leather")
+	_box(p, Vector3(sz.x - 0.36, 0.52, 0.2), _at(0, 0.6, z - 0.12, Basis(Vector3.RIGHT, 0.1)), hide.darkened(0.08), "leather")
 	var w := (sz.x - 0.42) / 3.0
 	for i in 3:
-		_box(p, Vector3(w - 0.015, 0.13, sz.z - 0.27), _at((i - 1) * w, 0.405, -0.09), hide.lightened(0.05), "cloth")
-		_box(p, Vector3(w - 0.02, 0.38, 0.11), _at((i - 1) * w, 0.65, z - 0.25, Basis(Vector3.RIGHT, 0.16)), hide.lightened(0.03), "cloth")
+		_box(p, Vector3(w - 0.015, 0.13, sz.z - 0.27), _at((i - 1) * w, 0.405, -0.09), hide.lightened(0.05), "leather")
+		_box(p, Vector3(w - 0.02, 0.38, 0.11), _at((i - 1) * w, 0.65, z - 0.25, Basis(Vector3.RIGHT, 0.16)), hide.lightened(0.03), "leather")
 	_box(p, Vector3(0.34, 0.32, 0.12), _at(-0.52, 0.62, -0.02, Basis(Vector3.UP, 0.4) * Basis(Vector3.RIGHT, 0.4)), Color(0.62, 0.42, 0.17), "cloth")
 	_box(p, Vector3(0.42, 0.02, 0.62), _at(0.5, 0.48, -0.1), Color(0.3, 0.38, 0.34), "cloth")
 	_box(p, Vector3(0.42, 0.26, 0.02), _at(0.5, 0.36, -z + 0.005), Color(0.3, 0.38, 0.34), "cloth")

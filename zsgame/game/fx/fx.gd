@@ -5,26 +5,33 @@ extends Node
 const MAX_DISTANCE := 60.0
 const POOL_PER_KIND := 6
 
-## amount, lifetime, color, speed[min,max], spread(도), gravity, size, unshaded
+## 튀는 조각의 그림(tools/art/make_bits.py): 줄마다 모양 네 가지. 입자마다 하나를 골라 돌리며 날린다.
+const BITS := preload("res://assets/textures/fx/bits.png")
+const SHAPES := {"splat": 0, "shard": 1, "splinter": 2, "leaf": 3}
+
+## amount, lifetime, color, speed[min,max], spread(도), gravity, size, unshaded, shape(SHAPES. 없으면 작은 불티)
 const KINDS := {
-	"blood": {"amount": 14, "lifetime": 0.45, "color": Color(0.35, 0.02, 0.02), "speed": [1.5, 3.5], "spread": 55.0, "gravity": -9.8, "size": 0.05},
-	"chips_wood": {"amount": 10, "lifetime": 0.6, "color": Color(0.55, 0.38, 0.2), "speed": [2.0, 4.0], "spread": 60.0, "gravity": -9.8, "size": 0.06},
-	"chips_stone": {"amount": 10, "lifetime": 0.5, "color": Color(0.55, 0.55, 0.52), "speed": [2.0, 4.5], "spread": 60.0, "gravity": -9.8, "size": 0.05},
-	"chips_iron": {"amount": 11, "lifetime": 0.5, "color": Color(0.6, 0.38, 0.26), "speed": [2.0, 4.5], "spread": 60.0, "gravity": -9.8, "size": 0.05},
-	"chips_copper": {"amount": 11, "lifetime": 0.5, "color": Color(0.36, 0.68, 0.56), "speed": [2.0, 4.5], "spread": 60.0, "gravity": -9.8, "size": 0.05},
-	"chips_sulfur": {"amount": 11, "lifetime": 0.5, "color": Color(0.88, 0.76, 0.28), "speed": [2.0, 4.5], "spread": 60.0, "gravity": -9.8, "size": 0.05},
+	"blood": {"amount": 16, "lifetime": 0.45, "color": Color(0.13, 0.008, 0.006), "speed": [1.5, 3.5], "spread": 55.0, "gravity": -9.8, "size": 0.2, "shape": "splat"},
+	"chips_wood": {"amount": 10, "lifetime": 0.6, "color": Color(0.55, 0.38, 0.2), "speed": [2.0, 4.0], "spread": 60.0, "gravity": -9.8, "size": 0.13, "shape": "splinter"},
+	"chips_stone": {"amount": 10, "lifetime": 0.5, "color": Color(0.55, 0.55, 0.52), "speed": [2.0, 4.5], "spread": 60.0, "gravity": -9.8, "size": 0.09, "shape": "shard"},
+	"chips_iron": {"amount": 11, "lifetime": 0.5, "color": Color(0.6, 0.38, 0.26), "speed": [2.0, 4.5], "spread": 60.0, "gravity": -9.8, "size": 0.09, "shape": "shard"},
+	"chips_copper": {"amount": 11, "lifetime": 0.5, "color": Color(0.36, 0.68, 0.56), "speed": [2.0, 4.5], "spread": 60.0, "gravity": -9.8, "size": 0.09, "shape": "shard"},
+	"chips_sulfur": {"amount": 11, "lifetime": 0.5, "color": Color(0.88, 0.76, 0.28), "speed": [2.0, 4.5], "spread": 60.0, "gravity": -9.8, "size": 0.09, "shape": "shard"},
 	"chips_metal": {"amount": 8, "lifetime": 0.4, "color": Color(1.0, 0.8, 0.4), "speed": [3.0, 6.0], "spread": 70.0, "gravity": -9.8, "size": 0.03, "unshaded": true},
 	"spark": {"amount": 14, "lifetime": 0.28, "color": Color(0.62, 0.82, 1.0), "speed": [2.0, 6.0], "spread": 180.0, "gravity": -6.0, "size": 0.035, "unshaded": true},
-	"leaves": {"amount": 10, "lifetime": 0.9, "color": Color(0.24, 0.38, 0.2), "speed": [0.8, 2.0], "spread": 80.0, "gravity": -2.0, "size": 0.06},
+	"leaves": {"amount": 10, "lifetime": 0.9, "color": Color(0.24, 0.38, 0.2), "speed": [0.8, 2.0], "spread": 80.0, "gravity": -2.0, "size": 0.12, "shape": "leaf"},
 	"dust": {"amount": 16, "lifetime": 1.3, "color": Color(0.62, 0.57, 0.5, 0.34), "speed": [0.6, 2.2], "spread": 85.0, "gravity": 0.15, "size": 0.9, "soft": true, "damping": 1.6},
 	"snow_puff": {"amount": 14, "lifetime": 1.1, "color": Color(0.93, 0.96, 1.0, 0.5), "speed": [0.8, 2.6], "spread": 70.0, "gravity": -1.6, "size": 0.55, "soft": true, "damping": 1.6},
-	"debris": {"amount": 24, "lifetime": 1.0, "color": Color(0.45, 0.4, 0.35), "speed": [2.0, 5.0], "spread": 70.0, "gravity": -9.8, "size": 0.12},
+	"debris": {"amount": 24, "lifetime": 1.0, "color": Color(0.45, 0.4, 0.35), "speed": [2.0, 5.0], "spread": 70.0, "gravity": -9.8, "size": 0.2, "shape": "shard"},
 	"explosion": {"amount": 34, "lifetime": 0.55, "color": Color(1.0, 0.62, 0.2, 0.95), "speed": [2.0, 9.0], "spread": 180.0, "gravity": 3.0, "size": 1.7, "unshaded": true, "soft": true, "damping": 9.0, "fire": true},
 	"embers": {"amount": 36, "lifetime": 1.1, "color": Color(1.0, 0.66, 0.25), "speed": [5.0, 15.0], "spread": 80.0, "gravity": -9.8, "size": 0.05, "unshaded": true},
 	"muzzle": {"amount": 8, "lifetime": 0.07, "color": Color(1.0, 0.8, 0.4), "speed": [2.0, 5.0], "spread": 18.0, "gravity": 0.0, "size": 0.05, "unshaded": true},
-	"impact": {"amount": 6, "lifetime": 0.35, "color": Color(0.55, 0.5, 0.45, 0.8), "speed": [0.8, 2.2], "spread": 40.0, "gravity": -3.0, "size": 0.06},
-	"acid": {"amount": 16, "lifetime": 0.55, "color": Color(0.5, 0.9, 0.12, 0.9), "speed": [1.5, 4.0], "spread": 65.0, "gravity": -9.8, "size": 0.07, "unshaded": true},
-	"splash": {"amount": 12, "lifetime": 0.55, "color": Color(0.86, 0.93, 0.96, 0.6), "speed": [1.0, 3.0], "spread": 35.0, "gravity": -9.8, "size": 0.06},
+	"impact": {"amount": 6, "lifetime": 0.35, "color": Color(0.55, 0.5, 0.45, 0.8), "speed": [0.8, 2.2], "spread": 40.0, "gravity": -3.0, "size": 0.07, "shape": "shard"},
+	"acid": {"amount": 16, "lifetime": 0.55, "color": Color(0.5, 0.9, 0.12, 0.9), "speed": [1.5, 4.0], "spread": 65.0, "gravity": -9.8, "size": 0.2, "unshaded": true, "shape": "splat"},
+	"splash": {"amount": 12, "lifetime": 0.55, "color": Color(0.86, 0.93, 0.96, 0.6), "speed": [1.0, 3.0], "spread": 35.0, "gravity": -9.8, "size": 0.2, "shape": "splat"},
+	"rotor_dust": {"amount": 9, "lifetime": 1.2, "color": Color(0.62, 0.55, 0.45, 0.22), "speed": [5.0, 9.0], "spread": 28.0, "gravity": 0.5, "size": 1.3, "soft": true, "damping": 4.0},
+	"rotor_snow": {"amount": 10, "lifetime": 1.1, "color": Color(0.94, 0.97, 1.0, 0.34), "speed": [5.0, 9.0], "spread": 28.0, "gravity": 0.2, "size": 1.2, "soft": true, "damping": 4.0},
+	"rotor_spray": {"amount": 10, "lifetime": 0.9, "color": Color(0.88, 0.94, 0.97, 0.3), "speed": [5.0, 8.0], "spread": 26.0, "gravity": -1.0, "size": 0.9, "soft": true, "damping": 3.5},
 	"smoulder": {"amount": 7, "lifetime": 1.0, "color": Color(0.3, 0.28, 0.27, 0.4), "speed": [0.4, 1.2], "spread": 40.0, "gravity": 0.8, "size": 0.5, "soft": true, "damping": 1.0},
 	"smoke": {"amount": 22, "lifetime": 2.6, "color": Color(0.17, 0.16, 0.15, 0.55), "speed": [0.8, 3.4], "spread": 75.0, "gravity": 0.9, "size": 2.1, "soft": true, "damping": 1.8},
 }
@@ -72,6 +79,8 @@ func _make(k: Dictionary) -> CPUParticles3D:
 		fade.add_point(0.35, Color(1.0, 0.75, 0.5, 0.9))
 		fade.add_point(0.7, Color(0.45, 0.22, 0.14, 0.5))
 		fade.set_color(fade.get_point_count() - 1, Color(0.2, 0.12, 0.1, 0))
+	elif k.has("shape"):  # 조각은 떨어질 때까지 또렷하다가 사라진다
+		fade.add_point(0.65, Color(1, 1, 1, 1))
 	p.color_ramp = fade
 	var s := float(k["size"])
 	var soft := bool(k.get("soft", false))
@@ -93,8 +102,23 @@ func _make(k: Dictionary) -> CPUParticles3D:
 		grow.add_point(Vector2(1, 1.4))
 		p.scale_amount_curve = grow
 	else:
-		mesh = BoxMesh.new()
-		(mesh as BoxMesh).size = Vector3(s, s, s)
+		mesh = QuadMesh.new()
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		mat.billboard_keep_scale = true
+		if k.has("shape"):
+			mat.albedo_texture = BITS
+			mat.particles_anim_h_frames = 4
+			mat.particles_anim_v_frames = SHAPES.size()
+			var row := float(SHAPES[k["shape"]]) / SHAPES.size()
+			p.anim_offset_min = row + 0.001
+			p.anim_offset_max = row + 1.0 / SHAPES.size() - 0.001
+			p.angle_max = 360.0
+			p.angular_velocity_min = -320.0
+			p.angular_velocity_max = 320.0
+		else:  # 불티: 둥근 빛점
+			s *= 1.6
+			mat.albedo_texture = soft_dot()
+		(mesh as QuadMesh).size = Vector2(s, s)
 	mat.vertex_color_use_as_albedo = true
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	if bool(k.get("unshaded", false)):

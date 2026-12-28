@@ -6,6 +6,7 @@ const BYTES := 28
 const BRAKE := 1
 const WEDGED := 2  # 끼어서 못 움직임
 const GALLOP := 4
+const SPIN := 16  # 헬기의 엔진이 돌고 있음
 const AFLOAT := 8  # 바퀴가 땅에, 배가 물에 닿아 있음
 
 var id := 0  ## 차·배 = Vehicle.net_id, 말 = NetFoes의 번호

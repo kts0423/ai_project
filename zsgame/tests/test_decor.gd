@@ -23,7 +23,7 @@ func _wall(x: float, tier := "wood", type := "wall") -> StructurePiece:
 	return bs.place(type, Transform3D(Basis(), Vector3(x, 0, 2)), 1.0, tier, 0, true)
 
 
-func _main(p: StructurePiece) -> StandardMaterial3D:
+func _main(p: StructurePiece) -> Material:
 	return p._meshes[0].get_surface_override_material(0)
 
 

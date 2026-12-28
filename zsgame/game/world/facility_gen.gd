@@ -246,7 +246,7 @@ const SIZES := {
 	"container_yard": Vector2(15.6, 13.2), "rail_yard": Vector2(33.4, 3.6), "plant_office": Vector2(9.4, 6.6), "recycle_shed": Vector2(5.9, 4.4), "recycle_stand": Vector2(3.0, 2.2),
 	"excavator": Vector2(41.2, 42.4), "ore_hopper": Vector2(5.2, 4.2), "crusher": Vector2(17.0, 21.6), "haul_truck": Vector2(5.6, 3.2), "spoil_row": Vector2(9.2, 3.2), "mine_office": Vector2(13.6, 3.8),
 	"reactor_hall": Vector2(15.4, 9.5), "scrubber": Vector2(8.6, 7.2), "leak_sphere": Vector2(11.0, 7.0), "distill": Vector2(6.8, 4.4), "pipe_rack": Vector2(12.2, 1.8), "sludge_pit": Vector2(7.8, 5.2),
-	"decon_post": Vector2(2.6, 3.6), "chem_drums": Vector2(2.0, 2.0), "hazard_sign": Vector2(1.2, 0.4),
+	"heli_pad": Vector2(7.6, 7.2), "heli_pad_big": Vector2(10.4, 10.0), "decon_post": Vector2(2.6, 3.6), "chem_drums": Vector2(2.0, 2.0), "hazard_sign": Vector2(1.2, 0.4),
 	"tower_a": Vector2(9.4, 11.3), "tower_b": Vector2(7.9, 9.8), "tower_c": Vector2(12.4, 8.3), "fountain": Vector2(7.4, 7.4), "bus_stop": Vector2(2.2, 1.0),
 }
 

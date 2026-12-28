@@ -9,7 +9,7 @@ static var cfg: Dictionary = {}
 static var load_errors: PackedStringArray = []
 static var _cache: Dictionary = {}
 static var _terrain: ShaderMaterial = null
-static var _road: StandardMaterial3D = null
+static var _road: SurfaceMat = null
 static var _road_mark: StandardMaterial3D = null
 
 
@@ -41,19 +41,23 @@ static func file_of(key: String) -> String:
 
 
 static var _painted: Dictionary = {}  # "표면|밝기|색" -> 재질
+const PAINT_FADE := 1.5  # 칠한 곳은 얼룩과 바랜 자리가 이만큼 더 진하다
 
 
 ## 색을 칠한 표면(DecorDB의 색). 무늬와 요철은 그대로 두고 색만 바꾼다. 같은 것은 하나를 공유한다.
-static func painted(key: String, darken: float, color_id: String) -> StandardMaterial3D:
+static func painted(key: String, darken: float, color_id: String) -> SurfaceMat:
 	var step := int(round(clampf(darken, 0.0, 1.0) * 20.0))
 	var ck := "%s|%d|%s" % [key, step, color_id]
 	if not _painted.has(ck):
 		var base := get_material(key)
-		var m: StandardMaterial3D = base.duplicate()
+		var m := base.copy()
 		var file := DecorDB.paint_file(key)
 		m.albedo_texture = load(file)
 		m.albedo_color = DecorDB.paint_tint(color_id, file).darkened(step / 20.0)
 		m.roughness = 0.8
+		var worn := m.wear.duplicate()
+		worn["stain"] = float(worn.get("stain", 0.5)) * PAINT_FADE
+		m.set_wear(worn)
 		if m.normal_texture != null:
 			_relief_mats.append(m)
 		_painted[ck] = m
@@ -85,7 +89,7 @@ static func validate() -> PackedStringArray:
 
 ## 표면 재질. darken(0~1)은 부서진 정도 표시 등에 쓴다. tint는 표면 기본 색에 곱한다(건물 벽 색 변화).
 ## 없는 표면이면 null.
-static func get_material(key: String, darken := 0.0, tint := Color.WHITE) -> StandardMaterial3D:
+static func get_material(key: String, darken := 0.0, tint := Color.WHITE) -> SurfaceMat:
 	_ensure()
 	if not cfg["surfaces"].has(key):
 		return null
@@ -94,7 +98,7 @@ static func get_material(key: String, darken := 0.0, tint := Color.WHITE) -> Sta
 	if _cache.has(ck):
 		return _cache[ck]
 	var e: Dictionary = cfg["surfaces"][key]
-	var m := StandardMaterial3D.new()
+	var m := SurfaceMat.new()
 	m.albedo_texture = load(str(e["file"]))
 	m.albedo_color = (Color.from_string(str(e.get("tint", "#ffffff")), Color.WHITE) * tint).darkened(step / 20.0)
 	if e.has("boost"):
@@ -103,12 +107,10 @@ static func get_material(key: String, darken := 0.0, tint := Color.WHITE) -> Sta
 		m.albedo_color = Color(c.r * bst, c.g * bst, c.b * bst, c.a)
 	if bool(e.get("vertex_color", false)):
 		# 정점 색(건물 장식 색)을 텍스처에 곱한다. 정점 색은 sRGB로 적는다.
-		m.vertex_color_use_as_albedo = true
-		m.vertex_color_is_srgb = true
-	m.roughness = 0.92
-	_apply_triplanar(m, float(e["meters"]), false)
-	m.uv1_triplanar_sharpness = 4.0
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		m.shader = SurfaceMat.TINTED
+	m.roughness = float(e.get("rough", 0.92))
+	m.meters = float(e["meters"])
+	m.set_wear(_wear_of(str(e.get("wear", cfg.get("photo_wear", {}).get(str(e["file"]).get_file(), "")))))
 	_add_relief(m, str(e["file"]))
 	_cache[ck] = m
 	return m
@@ -121,16 +123,17 @@ const COATS := {
 	"paint": ["res://assets/textures/polyhaven/paint.jpg", 2.2],  # 칠한 금속: 긁힌 자국과 녹
 	"timber": ["res://assets/textures/polyhaven/timber.jpg", 1.6],  # 나무 판자
 	"cloth": ["res://assets/textures/hands/cloth.jpg", 0.5],  # 천
+	"leather": ["res://assets/textures/hands/leather.jpg", 0.42],  # 가죽
 }
 const COAT_GAIN := 1.25  # 재질 색이 그림의 평균 밝기만큼 어두워지지 않게
 
 static var _relief_on := true
-static var _relief_mats: Array[StandardMaterial3D] = []  # 요철 그림이 있는 재질
+static var _relief_mats: Array[Material] = []  # 요철 그림이 있는 재질
 static var _coated: Dictionary = {}  # "겉면|색|금속|거칠기" -> 재질
 
 
 ## 같은 이름의 요철(_nor) 그림이 있으면 쓴다. 거칠기 그림은 쓰지 않는다(실내 바닥에 하늘빛이 비쳐 파랗게 보임).
-static func _add_relief(m: StandardMaterial3D, file: String) -> void:
+static func _add_relief(m: SurfaceMat, file: String) -> void:
 	var base := file.replace("_diff_1k.jpg", "").trim_suffix(".jpg")
 	if not ResourceLoader.exists(base + "_nor.jpg"):
 		return
@@ -140,10 +143,10 @@ static func _add_relief(m: StandardMaterial3D, file: String) -> void:
 
 
 ## 따로 만든 재질(모델 파일의 재질과 그 복사본)도 요철 설정을 따르게 한다. 여러 번 불러도 한 번만 넣는다.
-static func follow_relief(m: StandardMaterial3D) -> void:
-	if m == null or m.normal_texture == null or _relief_mats.has(m):
+static func follow_relief(m: Material) -> void:
+	if not (m is StandardMaterial3D or m is SurfaceMat) or m.get("normal_texture") == null or _relief_mats.has(m):
 		return
-	m.normal_enabled = _relief_on
+	m.set("normal_enabled", _relief_on)
 	_relief_mats.append(m)
 
 
@@ -155,50 +158,36 @@ static func set_relief(on: bool) -> void:
 	if _cave != null:
 		_cave.set_shader_parameter("relief", 0.9 if on else 0.0)
 	for m in _relief_mats:
-		m.normal_enabled = on
+		m.set("normal_enabled", on)
 
 
 ## 색을 입힌 겉면 재질(기계·가구·시설 장치). 같은 색은 하나를 공유하므로 받은 쪽에서 고치지 말 것.
-static func coated(kind: String, color: Color, metallic := 0.0, roughness := 0.8) -> StandardMaterial3D:
+static func coated(kind: String, color: Color, metallic := 0.0, roughness := 0.8) -> SurfaceMat:
 	var key := "%s|%s|%.2f|%.2f" % [kind, color.to_html(), metallic, roughness]
 	if not _coated.has(key):
 		var coat: Array = COATS[kind]
-		var m := StandardMaterial3D.new()
+		var m := SurfaceMat.new()
 		m.albedo_texture = load(coat[0])
 		m.albedo_color = Color(color.r * COAT_GAIN, color.g * COAT_GAIN, color.b * COAT_GAIN, color.a)
 		m.metallic = metallic
 		m.roughness = roughness
-		_apply_triplanar(m, coat[1], false)
-		m.uv1_triplanar_sharpness = 4.0
-		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		m.meters = coat[1]
+		_ensure()
+		m.set_wear(_wear_of(kind))
 		_add_relief(m, coat[0])
 		_coated[key] = m
 	return _coated[key]
 
 
 ## coated와 같지만 색을 정점 색에서 읽는다: 색이 다른 조각을 메시 하나로 합쳐 그릴 때.
-static func coated_by_vertex(kind: String, metallic := 0.0, roughness := 0.8) -> StandardMaterial3D:
+static func coated_by_vertex(kind: String, metallic := 0.0, roughness := 0.8) -> SurfaceMat:
 	var key := "%s|vertex|%.2f|%.2f" % [kind, metallic, roughness]
 	if not _coated.has(key):
-		var m: StandardMaterial3D = coated(kind, Color.WHITE, metallic, roughness).duplicate()
-		m.vertex_color_use_as_albedo = true
-		m.vertex_color_is_srgb = true
+		var m := coated(kind, Color.WHITE, metallic, roughness).copy()
+		m.shader = SurfaceMat.TINTED
 		follow_relief(m)
 		_coated[key] = m
 	return _coated[key]
-
-
-## 색 칸·정점 색으로 칠한 모델(차량·소품)에 긁힌 칠과 녹 자국을 덧입힌다(두 번째 UV 자리, 세상 기준 투영).
-static func weather(m: StandardMaterial3D) -> void:
-	m.detail_enabled = true
-	m.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
-	m.detail_uv_layer = BaseMaterial3D.DETAIL_UV_2
-	m.detail_albedo = load("res://assets/textures/polyhaven/paint_soft.jpg")
-	m.uv2_triplanar = true
-	m.uv2_world_triplanar = true
-	m.uv2_scale = Vector3.ONE / float(COATS["paint"][1])
-	m.albedo_color = Color(COAT_GAIN, COAT_GAIN, COAT_GAIN)
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 
 
 ## 지면 메시의 재질 비중(숲, 모래, 흙자갈, 눈)을 담는 정점 칸 형식
@@ -265,23 +254,20 @@ static func water_material() -> ShaderMaterial:
 
 
 ## 도로 재질: 정점 색(아스팔트 명암)에 아스팔트 사진을 곱한다. 월드 기준 투영이라 청크 경계가 이어진다.
-static func road_material() -> StandardMaterial3D:
+static func road_material() -> SurfaceMat:
 	_ensure()
 	if _road != null:
 		return _road
-	var m := StandardMaterial3D.new()
-	m.vertex_color_use_as_albedo = true
-	m.vertex_color_is_srgb = true
-	m.roughness = 0.95
+	var m := SurfaceMat.new()
+	m.shader = SurfaceMat.ROAD
+	m.roughness = 0.93
 	var rd: Dictionary = cfg.get("road", {})
-	var path := str(rd.get("file", ""))
-	if path != "" and ResourceLoader.exists(path):
-		m.albedo_texture = load(path)
-		var boost := float(rd.get("boost", 1.0))
-		m.albedo_color = Color(boost, boost, boost)
-		_apply_triplanar(m, float(rd.get("meters", 2.0)), true)
-		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-		_add_relief(m, path)
+	m.albedo_texture = load(str(rd.get("file", "")))
+	var boost := float(rd.get("boost", 1.0))
+	m.albedo_color = Color(boost, boost, boost)
+	m.meters = float(rd.get("meters", 2.0))
+	m.set_wear(_wear_of("asphalt"))
+	_add_relief(m, str(rd.get("file", "")))
 	_road = m
 	return m
 
@@ -298,7 +284,6 @@ static func road_mark_material() -> StandardMaterial3D:
 	return m
 
 
-static func _apply_triplanar(m: StandardMaterial3D, meters: float, world: bool) -> void:
-	m.uv1_triplanar = true
-	m.uv1_world_triplanar = world
-	m.uv1_scale = Vector3.ONE / maxf(meters, 0.01)
+## 낡은 모습(data/materials.json의 wear 묶음). 없으면 보통값.
+static func _wear_of(kind: String) -> Dictionary:
+	return cfg.get("wear", {}).get(kind, {})

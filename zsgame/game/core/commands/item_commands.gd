@@ -34,6 +34,8 @@ func request_use_slot(player: Node, slot: int) -> String:
 		return "read" if _read_letter(player, slot) else ""
 	if not VehicleDB.boat_of_item(id).is_empty():
 		return "launched" if GameCommands.rides._launch_boat(player, slot, id) != null else ""
+	if not VehicleDB.heli_of_item(id).is_empty():
+		return "placed" if GameCommands.rides._place_heli(player, slot, id) != null else ""
 	if effects.has("filter"):
 		return "used" if request_change_filter(player) else ""
 	if effects.has("repair"):

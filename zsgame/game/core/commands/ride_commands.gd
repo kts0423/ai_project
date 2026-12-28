@@ -146,6 +146,9 @@ func request_recover_vehicle(player: Node, car: Vehicle) -> bool:
 	if car is Boat:
 		player.tell(L.t("배를 물에 띄웠습니다") if ok else L.t("가까이에 배를 띄울 물이 없습니다"))
 		return ok
+	if car is Heli:
+		player.tell(L.t("헬기를 평평한 땅에 세웠습니다") if ok else L.t("둘레에 헬기를 세울 자리가 없습니다"))
+		return ok
 	player.tell(L.t("차를 끌어냈습니다") if ok else L.t("둘레에 차를 세울 자리가 없습니다"))
 	return ok
 
@@ -297,6 +300,23 @@ func auto_service(player: Player, bay: StructurePiece, car: Vehicle) -> void:
 			_serviced(player, bay, car, used)
 		elif car.hp_percent() < 70 or car.fuel < float(car.def["tank"]) * 0.3:
 			player.tell(L.t("탈것 정비대: 보관함에 연료나 수리 재료가 없어 손보지 못했습니다"))
+
+
+# ---------------------------------------------------------------- 헬기
+
+## 조립품을 앞의 평평한 땅에 펴 놓는다. 자리가 없으면 null.
+func _place_heli(player: Node, slot: int, id: String) -> Heli:
+	var sys := VehicleSystem.find(get_tree())
+	if sys == null or player.seat.is_mounted():
+		return null
+	var heli := sys.deploy(VehicleDB.heli_of_item(id), player.global_position, player.rotation.y)
+	if heli == null:
+		player.tell(L.t("날개가 걸리지 않을 넓고 평평한 땅을 바라보고 쓰세요"))
+		return null
+	player.inventory.take_from_slot(slot, 1)
+	Net.world.sound("build_place", heli.global_position + Vector3.UP)
+	player.tell(L.t("%s를 조립했습니다. 엔진 쪽에서 연료를 넣고 타세요") % heli.display_name())
+	return heli
 
 
 # ---------------------------------------------------------------- 배

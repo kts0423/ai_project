@@ -7,6 +7,7 @@ var player: Player
 var mount: Animal  ## 타고 있는 말
 var driving: Vehicle  ## 타고 있는 차나 배
 var place := 0  ## 차나 배의 몇째 자리인가(0 = 모는 자리)
+var looking := false  ## 헬기를 몰며 둘러보는 중(시점이 조종간에서 떨어짐)
 const JUMP_CONFIRM_MS := 2000
 var _jump_asked := -JUMP_CONFIRM_MS
 var riding: MetroSystem  ## 몰고 있는 열차(조작대를 잡은 동안 제자리에 서 있다)
@@ -58,6 +59,9 @@ func drive(input_dir: Vector2, delta: float) -> void:
 	player.is_sprinting = false
 	player.sight.air_time = 0.0
 	player.rotate_y(car.take_turn())
+	if is_piloting():
+		looking = player.use_device_input and not player.ui_blocking and Input.is_action_pressed("build_menu")
+		_face_ahead(delta)
 	player.head.position.y = Player.EYE_STAND
 	player.global_position = spot()
 	player.velocity = car.pace()
@@ -142,13 +146,37 @@ func in_cab() -> bool:
 	return driving != null and driving.is_closed()
 
 
+## 헬기를 모는 동안: 마우스와 스틱이 시점 대신 기울기를 정한다. 둘러보기(우클릭)를 누르는 동안은 시점.
+func is_piloting() -> bool:
+	return driving is Heli and place == 0
+
+
+## 손에 든 것을 쓸 수 없는가: 문 닫힌 차 안이거나 조종간을 잡고 있다.
+func hands_busy() -> bool:
+	return driving != null and (driving.is_closed() or place == 0 and driving.holds_hands())
+
+
+## 시점을 돌릴 만큼(라디안)을 조종간에 준다. 앞으로 밀면 기수가 내려간다.
+func fly(by: Vector2) -> void:
+	(driving as Heli).air().tip(Vector2(-by.x, by.y * (-1.0 if bool(Settings.get_value("invert_fly")) else 1.0)))
+
+
+## 조종하는 사람의 시선은 앞을 보고, 둘러보다 놓으면 앞으로 돌아온다.
+func _face_ahead(delta: float) -> void:
+	if looking:
+		return
+	var k := 1.0 - exp(-7.0 * delta)
+	player.rotation.y = lerp_angle(player.rotation.y, driving.yaw(), k)
+	player.head.rotation.x = lerpf(player.head.rotation.x, 0.0, k)
+
+
 ## 핸들이나 노를 잡고 있는 손. 배에서 물건을 들면 그 물건을 쥐지 않은 손만 핸들에 남는다.
 func steering_hands() -> Array[String]:
 	var out: Array[String] = []
 	if driving == null or place != 0 or player.stats.dead:
 		return out
 	for side: String in ["right", "left"]:
-		if in_cab() or player.equipped_id.is_empty() or (not driving.def.get("row", false) and not ModelLibrary.held_hands(player.equipped_id).has(side)):
+		if hands_busy() or player.equipped_id.is_empty() or (not driving.def.get("row", false) and not ModelLibrary.held_hands(player.equipped_id).has(side)):
 			out.append(side)
 	return out
 
@@ -213,9 +241,10 @@ func on_dismounted(at: Vector3, speed: Vector3) -> void:
 ## 차나 배에서 내린다. 다칠 만큼 빠르게 달리는 중이면 먼저 알리고, 곧 한 번 더 눌러야 뛰어내린다.
 func step_out() -> void:
 	var now := Time.get_ticks_msec()
-	if driving.pace().length() > Vehicle.EXIT_SAFE_SPEED and now - _jump_asked > JUMP_CONFIRM_MS:
+	var risk := driving.exit_warning()
+	if not risk.is_empty() and now - _jump_asked > JUMP_CONFIRM_MS:
 		_jump_asked = now
-		player.tell(L.t("달리는 중입니다. 뛰어내리려면 한 번 더 누르세요"))
+		player.tell(risk)
 		return
 	_jump_asked = -JUMP_CONFIRM_MS
 	get_off()

@@ -105,6 +105,7 @@ func _build_controls(p: VBoxContainer) -> void:
 	_slider(p, "mouse_sensitivity", "마우스 감도", Settings.SENSITIVITY_RANGE.x, Settings.SENSITIVITY_RANGE.y, 0.05, "%.2f")
 	_slider(p, "stick_sensitivity", "게임패드 시점 감도", Settings.SENSITIVITY_RANGE.x, Settings.SENSITIVITY_RANGE.y, 0.05, "%.2f")
 	_check(p, "invert_y", "위아래 시점 뒤집기")
+	_check(p, "invert_fly", "헬기 앞뒤 기울기 뒤집기", "끄면 마우스를 앞으로 밀 때 기수가 내려가 앞으로 나아갑니다.")
 	_check(p, "crouch_toggle", "웅크리기: 한 번 눌러 켜고 끄기", "끄면 키를 누르고 있는 동안만 웅크립니다.")
 
 

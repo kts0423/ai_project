@@ -191,6 +191,25 @@ func set_ground_shadow(sun_slope: float) -> void:
 		_ground.cast_shadow = cast
 
 
+## 자세한 나무는 SHADOW_LOD보다 가까울 때만 그림자를 만든다(그 밖은 그림 카드가 만듦, tree_wind.gdshaderinc).
+## 청크 전체가 그보다 멀면 셰이더가 접어 버릴 점을 그림자 지도마다 계산하지 않도록 통째로 뺀다. eye = 카메라 자리.
+const TREE_SHADOW_REACH := 26.0 + 6.0  # 다음 확인 때까지 움직이는 거리와 청크 밖으로 나온 줄기의 여유
+var _detailed_trees: Array[MultiMeshInstance3D] = []
+
+
+func set_tree_shadow(eye: Vector3) -> void:
+	if _detailed_trees.is_empty():
+		return
+	var size: float = get_meta("chunk_size", 64.0)
+	var dx := maxf(maxf(position.x - eye.x, eye.x - position.x - size), 0.0)
+	var dz := maxf(maxf(position.z - eye.z, eye.z - position.z - size), 0.0)
+	var near := dx * dx + dz * dz < TREE_SHADOW_REACH * TREE_SHADOW_REACH
+	var cast := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if near else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for mmi in _detailed_trees:
+		if mmi.cast_shadow != cast:
+			mmi.cast_shadow = cast
+
+
 ## n x n칸 땅의 삼각형 순서(ChunkBuilder.build_chunk와 같은 감김). 모든 청크가 같다.
 static func _grid_index(n: int) -> PackedInt32Array:
 	if not _grid_indices.has(n):
@@ -276,6 +295,8 @@ func _build_multimesh(kind: String, groups: Dictionary) -> void:
 			# 나무는 그루마다 셰이더가 LOD_DISTANCE에서 그림 카드로 바꾼다. 청크 전체가 그보다 멀면 자세한 모양을 통째로 뺀다.
 			mmi.visibility_range_end = 220.0 if far == null else TreeMesh.LOD_DISTANCE + FAR_MARGIN
 			arr.append({"mmi": mmi, "xform": part["xform"], "variant": vi})
+			if far != null:
+				_detailed_trees.append(mmi)
 		if far != null:
 			# 가까운 청크에서도 그림자는 그림 카드가 만든다(tree_wind.gdshaderinc SHADOW_LOD)
 			var mmi := _add_multimesh("MM_%s_%d_far" % [kind, vi], far, null, groups[vi].size())
@@ -404,6 +425,7 @@ static func raise_building(bnode: Node3D, b: Dictionary, states: Dictionary) -> 
 	var mi := MeshInstance3D.new()
 	mi.name = "Mesh"
 	mi.mesh = building_mesh(b)
+	SurfaceMat.scatter(mi, mi.mesh.get_aabb().position)
 	mi.visibility_range_end = 0.0 if b.get("far", false) else 260.0
 	bnode.add_child(mi)
 	if b.has("mesh_far"):  # 대도시 건물: 가까우면 실내까지, 멀면 창을 재질로 그린 상자(CityShapes)

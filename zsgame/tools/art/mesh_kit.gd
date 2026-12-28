@@ -242,7 +242,7 @@ func lathe(mat: String, profile: Array, sides: int, xf: Transform3D, color: Vari
 	loft(mat, rings, color, caps, caps)
 
 
-static func look(name: String) -> StandardMaterial3D:
+static func look(name: String) -> Material:
 	var path := MATERIALS + name + ".tres"
 	if ResourceLoader.exists(path):
 		return load(path)

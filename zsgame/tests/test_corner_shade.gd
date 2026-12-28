@@ -32,3 +32,24 @@ func test_follows_quality_and_light() -> void:
 	control.sun.visible = false
 	world.queue_free()
 	await process_frames(1)
+
+
+func test_soft_glow_replaces_the_engine_glow() -> void:
+	var f := load(SoftGlow.SHADER) as RDShaderFile
+	assert_eq(f.base_error, "")
+	for step: StringName in [&"pick", &"bright", &"blur", &"gather", &"lay"]:
+		var code := f.get_spirv(step)
+		assert_true(code != null, step)
+		assert_eq(code.compile_error_vertex + code.compile_error_fragment, "", step)
+	var world: Node3D = load("res://game/world/open_world.tscn").instantiate()
+	add_child(world)
+	var control: Node = world.get_node("EnvironmentController")
+	var own := RenderingServer.get_current_rendering_method() == "forward_plus"
+	for level: Array in [["high", true], ["medium", true], ["low", false]]:
+		Settings.apply_quality(level[0])
+		var on: bool = level[1] and int(Settings.get_value("effects")) >= 1
+		assert_eq(control.glow.enabled, on and own, "%s: 직접 그리는 빛 번짐" % level[0])
+		assert_eq(control.env.glow_enabled, on and not own, "%s: 엔진 것은 다른 렌더러에서만" % level[0])
+	assert_eq([control.glow.threshold, control.glow.intensity, control.glow.white], [control.env.glow_hdr_threshold, control.env.glow_intensity, control.env.tonemap_white], "세기는 화면 설정을 따름")
+	world.queue_free()
+	await process_frames(1)

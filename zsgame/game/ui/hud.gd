@@ -194,6 +194,8 @@ func _build() -> void:
 	ride.ride_label.visible = false
 	root.add_child(ride.fish_bar)
 	place(ride.fish_bar, Vector2(0.5, 1), Rect2(-300, -300, 600, 60))
+	root.add_child(ride.flight_dial)
+	place(ride.flight_dial, Vector2(0.5, 0.5), Rect2(-100, -90, 200, 180))
 
 	_debug = label(root, "Debug", 15)
 	_debug.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT

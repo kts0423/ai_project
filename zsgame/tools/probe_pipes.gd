@@ -236,6 +236,30 @@ func _do_farm() -> PackedStringArray:
 	return ["farm"]
 
 
+## 두 헬기: 바깥 모습, 도는 날개(원판), 조종석, 날개 바람.
+func _do_heli() -> PackedStringArray:
+	var player: Player = world.get_node("Player")
+	for kind: String in VehicleDB.heli_kinds():
+		var p := _front(4)
+		var h := VehicleSystem.find(get_tree()).add_vehicle(kind, Transform3D(Basis.IDENTITY, p)) as Heli
+		h.parts = (h.def["parts"] as Dictionary).duplicate()
+		h.fuel = float(h.def["tank"])
+		h.hp = h.max_hp()
+		await _frame(kind + " 바깥")
+		for fx: String in ["rotor_dust", "rotor_snow", "rotor_spray"]:
+			Fx.burst(fx, p + Vector3.UP * 0.5)
+			await _frame(fx)
+		h.board(player)
+		for i in 12:
+			await get_tree().physics_frame
+		h.air().rotor = 1.0
+		for i in 8:
+			await _frame(kind + " 조종석")
+		player.seat.get_off()
+		h.queue_free()
+	return []
+
+
 func _do_flash() -> PackedStringArray:
 	world.get_node("Player").flashlight.switch(true)
 	return ["flashlight"]

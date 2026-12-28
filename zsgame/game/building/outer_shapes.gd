@@ -220,20 +220,20 @@ static func material(base: Material, dmg: float, mark: int, color: String) -> Ma
 	if not face and dark == 0:
 		if not _known.has(base):
 			_known[base] = true
-			SurfaceMaterials.follow_relief(base as StandardMaterial3D)
+			SurfaceMaterials.follow_relief(base)
 		return null
 	var key := "%s|%d|%d|%s" % [file, dark, mark if face else 0, color if face else ""]
 	if not _mats.has(key):
-		var m: StandardMaterial3D = base.duplicate()
+		var copy := base.duplicate()
 		if face:
+			var m: StandardMaterial3D = copy
 			var grid := Vector2i(6, 4) if file == "sign_face.tres" else Vector2i(4, 2)
 			m.uv1_offset = Vector3(float(mark % grid.x) / grid.x, float(mark / grid.x) / grid.y, 0)
 			if file == "sign_face.tres" and not color.is_empty():
 				m.albedo_color = DecorDB.color(color)
-		m.albedo_color = m.albedo_color.darkened(dark * 0.1)
-		if m.normal_texture != null:
-			SurfaceMaterials.follow_relief(m)
-		_mats[key] = m
+		copy.set("albedo_color", (copy.get("albedo_color") as Color).darkened(dark * 0.1))  # StandardMaterial3D 또는 SurfaceMat
+		SurfaceMaterials.follow_relief(copy)
+		_mats[key] = copy
 	return _mats[key]
 
 

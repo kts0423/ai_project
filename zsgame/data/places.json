@@ -118,6 +118,23 @@
 				{"type": "heavy", "at": [10.6, 2.8, 23.2], "gate": [14.2, -7.4, 23.2], "wave": 2}, {"type": "heavy", "at": [6.8, -10.0, 23.2], "gate": [16.2, -7.4, 23.2], "wave": 2}],
 			"nodes": []
 		},
+		"heliport": {
+			"name": "버려진 헬기장", "note": "고칠 수 있는 소형 헬기와 연료, 엔진 부품", "mark": "#ff9e59", "where": "wild", "since": 19, "count": 3, "mild": true, "biomes": ["plains", "forest", "hills"],
+			"half": [19.0, 13.5], "margin": 2.0, "falloff": 11.0, "max_cut": 4.2, "ground": "#6b6759",
+			"buildings": [{"type": "workshop", "pos": [-12.0, -7.6], "yaw_deg": 0}, {"type": "heli_pad", "pos": [6.4, 2.6], "yaw_deg": 0}],
+			"props": [["pallet", -4.4, -10.4, 12], ["wheels_stack", -18.0, -1.6, 0], ["barrier_low", -5.0, 11.2, 8], ["cone", 0.2, 11.0, 0], ["cone", 12.8, 11.2, 0]],
+			"vehicles": [["heli_light", 6.4, 2.6, 34]],
+			"residents": [["worker", -9.0, 1.4], ["worker", -14.6, 4.0], ["walker", 0.0, -8.0], ["soldier", 11.4, -8.6], ["runner", -3.4, 7.6]], "guards": [], "nodes": [["barrel", -17.2, -2.8, 1.0], ["barrel", -17.8, 0.4, 1.0], ["scrap", 15.6, 9.0, 1.0]]
+		},
+		"army_heliport": {
+			"name": "군용 헬기 기지", "note": "짐을 많이 싣는 수송 헬기. 무장 과학자가 지킴", "mark": "#d9713a", "where": "wild", "since": 19, "count": 1, "mild": true, "biomes": ["plains", "forest", "hills"],
+			"half": [25.0, 18.0], "margin": 2.0, "falloff": 14.0, "max_cut": 5.0, "ground": "#625f52",
+			"buildings": [{"type": "barracks", "pos": [-14.0, -12.0], "yaw_deg": 0}, {"type": "heli_pad_big", "pos": [8.0, 4.4], "yaw_deg": 0}, {"type": "fuel_tanks", "pos": [18.0, -10.4], "yaw_deg": 90}, {"type": "tower", "pos": [-21.6, 13.2], "yaw_deg": 0, "far": true}],
+			"props": [["pallet", -2.4, -14.8, 20], ["barrier", -6.6, 15.4, 4], ["wheels_stack", -23.0, -5.0, 0]],
+			"vehicles": [["heli_cargo", 8.0, 4.4, 24], ["army_truck", -14.6, 3.4, 96]],
+			"residents": [], "guards": [{"type": "guard", "at": [-4.0, 8.6], "patrol": [[-4.0, 8.6], [-10.0, 12.0], [-20.0, 4.0]]}, {"type": "guard", "at": [2.0, -8.0], "patrol": [[2.0, -8.0], [10.0, -7.4], [-3.0, -4.0]]}, {"type": "sidearm", "at": [-9.4, -4.6]}, {"type": "heavy", "at": [19.6, 1.0]}, {"type": "marksman", "at": [-18.0, 9.4]}],
+			"nodes": [["barrel", -22.6, -2.0, 1.0], ["scrap", 22.4, 14.6, 1.0]]
+		},
 		"cave_small": {
 			"name": "바위 굴", "note": "어두운 굴. 안쪽에 굵은 철 광맥과 구리 광맥. 손전등과 창이면 해 볼 만함", "mark": "#b08d6a", "where": "wild", "since": 14, "count": 5, "biomes": ["forest", "plains"], "reach": 26.0,
 			"half": [7.0, 7.5], "margin": 1.5, "falloff": 9.0, "max_cut": 3.5, "ground": "#6b6355",

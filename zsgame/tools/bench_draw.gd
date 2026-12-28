@@ -1,15 +1,17 @@
 ## 장면마다 무엇을 그리는 데 얼마나 드는지 잰다(개발용, 게임에 포함 안 됨). 같은 자리·시각·날씨에서 요소를 하나씩 빼며 비교한다.
 ## 실행: godot --path . --resolution 960x540 res://tools/bench_draw.tscn -- [--spots=field,forest,town,city] [--q=low,medium,high]
 ##   [--cuts=grass,near_trees,far_cards,horizon_trees,far_land,ground,buildings,props,sun_shadow,effects] [--frames=1] [--seconds=30(장면·품질마다 되풀이해 재는 시간)] [--shot=/폴더]
+##   --fly=높이(m): 소형 헬기를 몰고 그 자리 위에 떠서 앞을 조금 내려다본다
 ##   자리 base = 측정용 큰 기지(--yaw=바라볼 방향(도))
 ## 출력: 화면에 보이는 물체·삼각형·그리기 호출(카메라 + 그림자), GPU 시간(중앙값). --frames=0이면 시간은 재지 않는다.
 extends Node
 
-var args := {"spots": "field,forest,town,city", "q": "low,medium,high", "cuts": "", "frames": "1", "seconds": "30", "shot": "", "hour": "10", "weather": "clear", "yaw": "0"}
+var args := {"spots": "field,forest,town,city", "q": "low,medium,high", "cuts": "", "frames": "1", "seconds": "30", "shot": "", "hour": "10", "weather": "clear", "yaw": "0", "fly": "0"}
 var world: Node3D
 var player: Player
 var cm: ChunkManager
 var vp: RID
+var heli: Heli
 
 
 func _ready() -> void:
@@ -112,6 +114,19 @@ func _go(spot: String) -> float:
 		return deg_to_rad(float(args["yaw"]))
 	var at := DrawCuts.stand(cm.gen, player.global_position, spot)
 	player.global_position = at[0]
+	if float(args["fly"]) > 0.0:
+		cm.load_around_now(at[0], 1)
+		if heli == null:
+			heli = VehicleSystem.find(get_tree()).add_vehicle("heli_light", Transform3D(Basis.IDENTITY, at[0])) as Heli
+			heli.parts = (heli.def["parts"] as Dictionary).duplicate()
+			heli.fuel = float(heli.def["tank"])
+			heli.hp = heli.max_hp()
+		heli.process_mode = Node.PROCESS_MODE_DISABLED  # 바람에 밀리지 않고 한자리에서 잰다
+		heli.global_transform = Transform3D(Basis(Vector3.UP, float(at[1]) + PI) * Basis(Vector3.RIGHT, 0.2), (at[0] as Vector3) + Vector3.UP * float(args["fly"]))
+		if player.seat.driving == null:
+			heli.board(player)
+		heli.air().rotor = 1.0
+		(heli.view as HeliView).fly(0.02, 1.0, Vector2.ZERO, 0.0, 0.0)
 	return at[1]
 
 

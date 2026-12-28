@@ -13,6 +13,7 @@ const PATH := "res://data/sfx.json"
 const DIR := "res://assets/sfx/"
 const SAY_RANGE := 30.0  # 제 소리가 따로 없는 자막이 들리는 거리(m)
 const BUSES := ["SFX", "Ambient", "UI"]
+const QUIT_WAIT_MS := 10000  # 끌 때 엔진의 남은 일을 기다리는 한도
 const SETTINGS_KEYS := {"Master": "master", "SFX": "sfx", "Ambient": "ambient", "UI": "ui"}
 
 var cfg: Dictionary = {}
@@ -30,10 +31,12 @@ var _next_ui := 0
 var _rng := RandomNumberGenerator.new()
 var ambience: Ambience
 var _hurt_left := 0.0
+var _quitting := false
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	get_tree().auto_accept_quit = false  # 창의 X도 quit_game으로
 	_rng.seed = 4711
 	cfg = DataFiles.load_dict(PATH)
 	_ensure_buses()
@@ -225,13 +228,28 @@ func shutdown() -> void:
 	Music.shutdown()
 
 
-## 소리를 정리하고 잠시(실제 시간 0.2초) 기다린 뒤 게임을 끝낸다.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		quit_game()
+
+
+## 소리를 정리하고, 화면용 셰이더를 뒤에서 준비하는 일이 비기를 기다린 뒤(적어도 0.2초) 게임을 끝낸다.
+## Godot 4.7.2는 그 줄이 남은 채로 끄면 쉬는 일꾼을 다시 깨우지 않아 창이 닫히지 않는다.
 func quit_game(code := 0) -> void:
+	if _quitting:
+		return
+	_quitting = true
 	Net.leave()
 	shutdown()
-	var until := Time.get_ticks_msec() + 200
-	while Time.get_ticks_msec() < until:
+	RenderingServer.render_loop_enabled = false  # 마지막 화면을 둔 채로, 새 일이 줄에 서지 않게
+	var start := Time.get_ticks_msec()
+	var last := WorkerThreadPool.add_task(func() -> void: pass, false, "quit")
+	while Time.get_ticks_msec() < start + 200 or not WorkerThreadPool.is_task_completed(last):
+		if Time.get_ticks_msec() > start + QUIT_WAIT_MS:
+			OS.kill(OS.get_process_id())  # 저장은 부르는 쪽이 이미 마쳤다
+			return
 		await get_tree().process_frame
+	WorkerThreadPool.wait_for_task_completion(last)
 	get_tree().quit(code)
 
 

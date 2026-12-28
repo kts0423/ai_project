@@ -10,6 +10,7 @@ extends Node
 var sun: DirectionalLight3D
 var env: Environment
 var shade: CornerShade  # 구석 그늘(품질 높음)
+var glow: SoftGlow  # 빛 번짐(품질 보통부터)
 var sky_mat: ShaderMaterial
 var rain: GPUParticles3D
 var snow: GPUParticles3D
@@ -91,7 +92,9 @@ func _ready() -> void:
 	env = we.environment
 	shade = CornerShade.new()
 	we.compositor = Compositor.new()
-	we.compositor.compositor_effects = [shade]
+	glow = SoftGlow.new()
+	glow.follow(env)
+	we.compositor.compositor_effects = [shade, glow]
 	sky_mat = ShaderMaterial.new()
 	sky_mat.shader = SKY_SHADER
 	sky_mat.set_shader_parameter("clouds", CLOUDS)
@@ -272,8 +275,12 @@ func _update_ground_shadows(elev: float) -> void:
 	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
 	if cm != null:
 		var limit := tan(elev) * 0.9
+		var cam := get_viewport().get_camera_3d()
 		for c: Vector2i in cm.chunks:
-			(cm.chunks[c] as TerrainChunk).set_ground_shadow(limit)
+			var chunk := cm.chunks[c] as TerrainChunk
+			chunk.set_ground_shadow(limit)
+			if cam != null:
+				chunk.set_tree_shadow(cam.global_position)
 
 
 ## 바뀐 값만 넣는다: 하늘 재질이 바뀔 때마다 하늘빛(주변광·반사)을 다시 굽기 때문.
@@ -294,8 +301,10 @@ func _set_sky(key: String, value: Variant) -> void:
 func _apply_effects() -> void:
 	var level := int(Settings.get_value("effects"))
 	env.adjustment_brightness = float(Settings.get_value("brightness"))
-	env.glow_enabled = level >= 1
-	shade.enabled = level >= 2 and RenderingServer.get_current_rendering_method() == "forward_plus"
+	var own := RenderingServer.get_current_rendering_method() == "forward_plus"  # 직접 그리는 효과는 여기서만 된다
+	glow.enabled = level >= 1 and own
+	env.glow_enabled = level >= 1 and not own
+	shade.enabled = level >= 2 and own
 	sun.directional_shadow_max_distance = 90.0 if level >= 2 else 60.0
 	# 그림자 지도를 네 겹 대신 두 겹만: 같은 물체를 겹마다 다시 그리는 일이 절반 가까이 준다(가까운 15m는 촘촘하게)
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if level >= 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS

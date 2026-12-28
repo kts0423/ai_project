@@ -36,7 +36,15 @@ func all() -> Array[Vehicle]:
 func markers(boats := false) -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	for v in all():
-		if (v is Boat) == boats:
+		if (v is Boat) == boats and not v is Heli:
+			out.append(v.global_position)
+	return out
+
+
+func heli_markers() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for v in all():
+		if v is Heli:
 			out.append(v.global_position)
 	return out
 
@@ -50,7 +58,7 @@ func by_id(id: int) -> Vehicle:
 
 
 func add_vehicle(kind: String, xf: Transform3D) -> Vehicle:
-	var v: Vehicle = Boat.new() if VehicleDB.is_boat(kind) else Vehicle.new()
+	var v: Vehicle = Boat.new() if VehicleDB.is_boat(kind) else (Heli.new() if VehicleDB.is_heli(kind) else Vehicle.new())
 	v.setup(kind)
 	v.transform = global_transform.affine_inverse() * xf if is_inside_tree() else xf
 	v.net_id = _next_id
@@ -108,6 +116,73 @@ func launch(kind: String, from: Vector3, yaw: float) -> Boat:
 				return v
 			r += 0.25
 	return null
+
+
+## 지형만 보고: 이 자리의 네 귀퉁이가 가운데와 step 안쪽으로 고른가.
+static func is_level(g: TerrainGen, at: Vector3, yaw: float, half_w: float, half_l: float, step: float) -> bool:
+	var h := g.height(at.x, at.z)
+	var b := Basis(Vector3.UP, yaw + PI)
+	for off: Vector3 in [Vector3(half_w, 0, half_l), Vector3(-half_w, 0, half_l), Vector3(half_w, 0, -half_l), Vector3(-half_w, 0, -half_l)]:
+		var p := at + b * off
+		if absf(g.height(p.x, p.z) - h) > step:
+			return false
+	return true
+
+
+## 앞의 평평한 땅이나 지붕·토대에 헬기 조립품을 푼다. 날개가 닿을 것이 있거나 비탈이면 null.
+func deploy(kind: String, from: Vector3, yaw: float) -> Heli:
+	var c: Dictionary = VehicleDB.heli_cfg()["place"]
+	for turn: float in [0.0, 0.5, -0.5, 1.0, -1.0]:
+		var dir := Vector3(-sin(yaw + turn), 0, -cos(yaw + turn))
+		var r := float(c["near"]) + float(VehicleDB.get_def(kind)["skids"][1])
+		while r <= float(c["far"]):
+			var xf: Variant = _heli_spot(kind, from + dir * r, yaw + PI * 0.5)
+			if xf != null:
+				var v := add_vehicle(kind, xf) as Heli
+				v.parts = (v.def["parts"] as Dictionary).duplicate()
+				v.refresh_look()
+				return v
+			r += 0.75
+	return null
+
+
+## 헬기가 앉을 자리(네 발이 닿는 면을 따라 기운다). 안 되면 null.
+func _heli_spot(kind: String, at: Vector3, yaw: float) -> Variant:
+	var cm := get_tree().get_first_node_in_group("chunk_manager") as ChunkManager
+	if cm != null and not cm.is_ready_around(at):
+		return null
+	var d := VehicleDB.get_def(kind)
+	var s: Array = d["skids"]
+	var space := get_world_3d().direct_space_state
+	var b := Basis(Vector3.UP, yaw + PI)
+	var feet: Array[Vector3] = []
+	for off: Vector3 in [Vector3(s[0], 0, s[1]), Vector3(-s[0], 0, s[1]), Vector3(-s[0], 0, s[2]), Vector3(s[0], 0, s[2])]:
+		var p := at + b * off
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * 2.2, p + Vector3.DOWN * 4.0, VehicleDrive.MASK))
+		if hit.is_empty() or cm != null and cm.gen.island != null and cm.gen.water_level(p.x, p.z) > (hit["position"] as Vector3).y - 0.05:
+			return null
+		feet.append(hit["position"])
+	var ys := feet.map(func(p: Vector3) -> float: return p.y)
+	if float(ys.max()) - float(ys.min()) > float(VehicleDB.heli_cfg()["place"]["step"]):
+		return null
+	var up := (feet[2] - feet[0]).cross(feet[3] - feet[1]).normalized()
+	up = up if up.y > 0.0 else -up
+	var ahead := b.z.slide(up).normalized()
+	var mid := (feet[0] + feet[1] + feet[2] + feet[3]) * 0.25
+	var xf := Transform3D(Basis(up.cross(ahead), up, ahead), mid - ahead * (float(s[1]) + float(s[2])) * 0.5 + up * 0.04)
+	var disc := CylinderShape3D.new()
+	disc.radius = float(d["rotor"][3]) + 0.3
+	disc.height = 0.8
+	var body := BoxShape3D.new()
+	body.size = Vector3(2.0 * float(s[0]) + 0.3, 1.5, float(s[1]) - float(s[2]) + 1.0)
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.collision_mask = VehicleDrive.MASK | 2
+	for pair: Array in [[disc, Vector3(d["rotor"][0], d["rotor"][1], d["rotor"][2])], [body, Vector3(0, 1.35, (float(s[1]) + float(s[2])) * 0.5)]]:
+		q.shape = pair[0]
+		q.transform = Transform3D(xf.basis, xf * (pair[1] as Vector3))
+		if not space.intersect_shape(q, 1).is_empty():
+			return null
+	return xf
 
 
 ## 타고 와서 세우면 곁의 켜 둔 정비대가 손보고 짐을 내린다.

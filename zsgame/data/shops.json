@@ -70,7 +70,8 @@
 				{"give": {"scrap_metal": 80}, "get": {"mag_extended": 1}, "stock": 1},
 				{"give": {"scrap_metal": 90}, "get": {"sight_reddot": 1}, "stock": 1},
 				{"give": {"scrap_metal": 110}, "get": {"suppressor": 1}, "stock": 1},
-				{"give": {"scrap_metal": 130}, "get": {"sight_scope": 1}, "stock": 1}
+				{"give": {"scrap_metal": 130}, "get": {"sight_scope": 1}, "stock": 1},
+				{"give": {"scrap_metal": 750}, "get": {"heli_light_kit": 1}, "stock": 1}
 			]
 		},
 		"blueprints": {

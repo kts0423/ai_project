@@ -146,15 +146,16 @@ func test_hands_hidden_while_dead() -> void:
 
 func test_view_materials_do_not_touch_shared_materials() -> void:
 	var shared := SurfaceMaterials.coated("paint", Color.RED)
-	var view := ModelLibrary.view_material(shared) as BaseMaterial3D
-	assert_true(view != shared and view.use_z_clip_scale, "벽에 파묻히지 않는 화면용 복사본")
-	assert_false(shared.use_z_clip_scale, "세상에 놓인 모델의 재질은 그대로")
+	var view := ModelLibrary.view_material(shared) as SurfaceMat
+	assert_true(view != shared and view.is_held(), "벽에 파묻히지 않는 화면용 복사본")
+	assert_false(shared.is_held(), "세상에 놓인 모델의 재질은 그대로")
 	assert_true(ModelLibrary.view_material(shared) == view, "하나를 공유")
 	for side: String in ["left", "right"]:
 		var arm: Mesh = vm.arms[side].mesh
 		assert_gt(arm.get_surface_count(), 1, "살과 옷이 따로")
 		for i in arm.get_surface_count():
-			assert_true((arm.surface_get_material(i) as BaseMaterial3D).use_z_clip_scale, "%s 팔 %d면도 벽에 파묻히지 않음" % [side, i])
+			var worn := arm.surface_get_material(i)
+			assert_true(worn is ShaderMaterial and (worn as ShaderMaterial).shader == ArmMesh.SKIN or worn is BaseMaterial3D and (worn as BaseMaterial3D).use_z_clip_scale, "%s 팔 %d면도 벽에 파묻히지 않음" % [side, i])
 
 
 ## 자세마다 만들어 둔 팔이 있고, 긴 소매와 장갑을 끼면 그만큼 살이 가려진다.

@@ -147,6 +147,8 @@ func refresh() -> void:
 		list.append({"pos": Vector2(at.x, at.z), "color": Color(0.5, 0.75, 1.0), "size": 4.0, "label": L.t("내 차")})
 	for at: Vector3 in garage.markers(true) if garage != null else []:
 		list.append({"pos": Vector2(at.x, at.z), "color": Color(0.45, 0.95, 0.95), "size": 4.0, "label": L.t("내 배")})
+	for at: Vector3 in garage.heli_markers() if garage != null else []:
+		list.append({"pos": Vector2(at.x, at.z), "color": Color(1.0, 0.62, 0.35), "size": 4.0, "label": L.t("내 헬기")})
 	var camps := OutpostSystem.find(get_tree())
 	_camps.text = camps.map_text() if camps != null else ""
 	_camps.visible = not _camps.text.is_empty()

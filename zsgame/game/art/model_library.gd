@@ -10,7 +10,7 @@ static var cfg: Dictionary = {}
 static var load_errors: PackedStringArray = []
 static var _file_parts: Dictionary = {}  # 파일 -> Array[{mesh, xform}]
 static var _variants: Dictionary = {}  # "resources/tree" -> Array[Array[{mesh, xform}]]
-static var _palette_mats: Dictionary = {}  # 팩 이름 -> StandardMaterial3D
+static var _palette_mats: Dictionary = {}  # 팩 이름 -> SurfaceMat
 const HELD_MODEL := "res://assets/models/held/%s.res"
 const MESH_PATH := "res://assets/models/%s.res"
 static var _view_mats: Dictionary = {}  # 원래 재질 -> 1인칭 화면용 재질
@@ -30,17 +30,16 @@ static func _ensure() -> void:
 
 
 ## 팩(파일 경로의 첫 폴더)이 쓰는 공유 팔레트 재질. 팔레트가 없으면 null(원래 재질 유지).
-static func palette_material(pack: String) -> StandardMaterial3D:
+static func palette_material(pack: String) -> SurfaceMat:
 	_ensure()
 	if _palette_mats.has(pack):
 		return _palette_mats[pack]
-	var m: StandardMaterial3D = null
+	var m: SurfaceMat = null
 	var path := str(cfg.get("palettes", {}).get(pack, ""))
 	if path != "" and ResourceLoader.exists(path):
-		m = StandardMaterial3D.new()
-		m.albedo_texture = load(path)
-		m.roughness = 0.8
-		SurfaceMaterials.weather(m)
+		m = SurfaceMaterials.coated("paint", Color.WHITE).copy()  # 칠한 쇠의 결과 때 위에 팔레트의 색
+		m.shader = SurfaceMat.PALETTE
+		m.palette = load(path)
 	_palette_mats[pack] = m
 	return m
 
@@ -253,17 +252,18 @@ static func primitive_parts(p: Variant) -> Array:
 		if mesh == null:
 			return []
 		var color := Color.from_string(str(d.get("color", "#808080")), Color.GRAY)
-		var mat: StandardMaterial3D
+		var mat: Material
 		var coat := {}  # 칠한 재질이면 그 값(_joined가 합칠 때 씀)
 		if d.has("surface"):  # 벽·바닥과 같은 사진 재질(data/materials.json)에 색을 곱함
 			mat = SurfaceMaterials.get_material(str(d["surface"]), 0.0, color if d.has("color") else Color.WHITE)
 			coat = {"surface": str(d["surface"])}
 		elif d.has("glow"):
-			mat = StandardMaterial3D.new()
-			mat.albedo_color = color
-			mat.emission_enabled = true
-			mat.emission = color
-			mat.emission_energy_multiplier = float(d["glow"])
+			var lit := StandardMaterial3D.new()
+			lit.albedo_color = color
+			lit.emission_enabled = true
+			lit.emission = color
+			lit.emission_energy_multiplier = float(d["glow"])
+			mat = lit
 		else:
 			coat = {"kind": str(d.get("coat", "paint")), "color": color, "metallic": float(d.get("metallic", 0.0)), "roughness": float(d.get("roughness", 0.8))}
 			mat = SurfaceMaterials.coated(coat["kind"], color, coat["metallic"], coat["roughness"])
@@ -402,6 +402,10 @@ static func _vec(v: Variant) -> Vector3:
 
 ## 1인칭 화면용 재질(손·든 물건): 깊이를 앞으로 당겨 벽에 바짝 붙어도 벽 속으로 파묻히지 않는다. 원래 재질마다 하나를 공유.
 static func view_material(source: Material) -> Material:
+	if source is SurfaceMat:
+		if not _view_mats.has(source):
+			_view_mats[source] = (source as SurfaceMat).held()
+		return _view_mats[source]
 	var base := source as BaseMaterial3D
 	if base == null:
 		return source
@@ -498,14 +502,14 @@ static func darkened_parts(parts: Array, amount: float) -> Array:
 	var out: Array = []
 	for p: Dictionary in parts:
 		var q := p.duplicate()
-		var src := p.get("material") as StandardMaterial3D
+		var src := p.get("material") as Material
 		if src == null and (p["mesh"] as Mesh).get_surface_count() == 1:
-			src = (p["mesh"] as Mesh).surface_get_material(0) as StandardMaterial3D  # 스캔 소품은 재질이 메시에 있다
-		if src != null:
+			src = (p["mesh"] as Mesh).surface_get_material(0)  # 스캔 소품은 재질이 메시에 있다
+		if src is StandardMaterial3D or src is SurfaceMat:
 			var k := "%d|%.2f" % [src.get_instance_id(), amount]
 			if not _dark_mats.has(k):
-				var d := src.duplicate() as StandardMaterial3D
-				d.albedo_color = src.albedo_color.darkened(amount)
+				var d: Material = (src as SurfaceMat).copy() if src is SurfaceMat else src.duplicate()
+				d.set("albedo_color", (src.get("albedo_color") as Color).darkened(amount))
 				_dark_mats[k] = d
 			q["material"] = _dark_mats[k]
 		out.append(q)

@@ -103,6 +103,7 @@ func _build_shapes() -> void:
 		var mi := MeshInstance3D.new()
 		if is_machine():
 			mi.mesh = PieceShapes.mesh_of([_solids[i]])
+		SurfaceMat.scatter(mi, global_position)
 		add_child(mi)
 		_meshes.append(mi)
 

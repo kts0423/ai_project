@@ -197,7 +197,7 @@ func _physics_process(delta: float) -> void:
 
 ## 플레이어 둘레 청크에 풀을 만들라고(작업 스레드) 맡기고, 멀어진 청크의 풀은 내린다.
 func update_grass(pos: Vector3) -> void:
-	var on := Grass.level_fraction(_grass_level) > 0.0
+	var on := Grass.level_fraction(_grass_level) > 0.0 and pos.y - gen.height(pos.x, pos.z) < GRASS_NEAR  # 헬기로 높이 날 때는 보이지 않는 풀을 만들지 않는다
 	for c: Vector2i in chunks:
 		var chunk: TerrainChunk = chunks[c]
 		var d := _chunk_distance(c, pos)

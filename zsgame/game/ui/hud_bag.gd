@@ -307,7 +307,7 @@ func _refresh_inv_detail() -> void:
 
 
 static func _usable(id: String) -> bool:
-	return ItemDB.is_handy(id) or not ItemDB.get_wear(id).is_empty() or not ItemDB.get_part(id).is_empty() or not BlueprintDB.recipe_of(id).is_empty() or not VehicleDB.boat_of_item(id).is_empty() \
+	return ItemDB.is_handy(id) or not ItemDB.get_wear(id).is_empty() or not ItemDB.get_part(id).is_empty() or not BlueprintDB.recipe_of(id).is_empty() or not VehicleDB.boat_of_item(id).is_empty() or not VehicleDB.heli_of_item(id).is_empty() \
 		or id in [ItemCommands.STASH_NOTE, ItemCommands.BOTTLE_LETTER, DecorDB.PAINT_CAN, Flashlight.ITEM]
 
 

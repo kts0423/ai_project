@@ -267,8 +267,7 @@ func test_detail_surface_vertex_colors_and_materials() -> void:
 	var m := SurfaceMaterials.get_material(BuildingGen.DETAIL_TEXTURE)
 	assert_true(m != null and m.albedo_texture != null, "장식 재질 텍스처 있음")
 	if m != null:
-		assert_true(m.vertex_color_use_as_albedo, "장식 재질이 정점 색을 씀")
-		assert_true(m.vertex_color_is_srgb, "정점 색 sRGB")
+		assert_true(m.uses_vertex_color(), "장식 재질이 정점 색을 씀")
 	assert_true(SurfaceMaterials.get_material("plaster") == SurfaceMaterials.get_material("plaster", 0.0, Color.WHITE), "기본 색은 같은 재질 공유")
 	var tinted := SurfaceMaterials.get_material("plaster", 0.0, Color("#c6d4e2"))
 	var plain := SurfaceMaterials.get_material("plaster")
@@ -326,8 +325,8 @@ func test_chunk_mesh_and_boarded_window_blocks() -> void:
 	for i in am.get_surface_count():
 		var fmt: int = am.surface_get_format(i)
 		var has_color := (fmt & Mesh.ARRAY_FORMAT_COLOR) != 0
-		var mat := am.surface_get_material(i) as StandardMaterial3D
-		if mat != null and mat.vertex_color_use_as_albedo:
+		var mat := am.surface_get_material(i) as SurfaceMat
+		if mat != null and mat.uses_vertex_color():
 			found_detail = true
 			assert_true(has_color, "장식 면에 정점 색 배열")
 	assert_true(found_detail, "청크 건물 메시에 장식 면")

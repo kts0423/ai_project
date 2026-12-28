@@ -117,7 +117,7 @@ func test_town_lamps_registered_with_glow_surface() -> void:
 		var mesh := mm.mesh
 		var glow := mesh.surface_get_material(lamp_def["surface"]) as ShaderMaterial
 		assert_true(glow != null and glow.shader == StreetLights.GLOW_SHADER, "갓 면 = 발광 셰이더")
-		assert_eq(glow.get_shader_parameter("albedo_tex"), palette.albedo_texture, "낮에는 팔레트 색 그대로")
+		assert_eq(glow.get_shader_parameter("albedo_tex"), palette.palette, "낮에는 팔레트 색 그대로")
 		for s in mesh.get_surface_count():
 			if s != lamp_def["surface"]:
 				assert_eq(mesh.surface_get_material(s), palette, "나머지 면 = 팔레트 재질")

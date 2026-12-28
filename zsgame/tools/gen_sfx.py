@@ -1108,6 +1108,45 @@ def car_hit():
     return sine(95 * np.exp(-t * 14) + 40, d) * env_exp(d, 0.09) * 1.4 + fft_filter(noise(d), 200, 1400) * env_exp(d, 0.05) + decaying_partials([260, 430], [0.08, 0.06], d) * 0.2
 
 
+def heli_rotor():
+    """헬기(반복): 날개가 공기를 치는 낮은 소리가 초당 13번, 그 밑에 엔진과 바람. 음높이는 게임에서 회전에 맞춘다."""
+    d = 2.25  # 이음매로 0.25초를 쓰고 2초가 남는다
+    t = t_axis(d)
+    beat = 13.0
+    out = np.zeros_like(t)
+    for k in range(int(beat * d)):  # 날개 한 장이 지날 때마다: 둔한 퍽 소리와 갈라지는 바람
+        p = t - k / beat
+        amp = 1.0 if k % 2 else 0.86
+        out += amp * np.sin(2 * np.pi * (62 * p - 90 * np.clip(p, 0, 0.2) ** 2)) * np.exp(-np.clip(p, 0, None) * 34) * (p >= 0)
+    swish = (0.5 + 0.5 * np.cos(2 * np.pi * beat * t)) ** 3
+    air = normalize(fft_filter(noise(d), 140, 1300)) * (0.18 + 0.82 * swish)
+    motor = sum(a * np.sin(2 * np.pi * 47 * k * t + k * 1.3) for k, a in ((1, 0.6), (2, 1.0), (3, 0.5), (4, 0.45), (6, 0.25), (9, 0.12)))
+    whine = np.sin(2 * np.pi * 611 * t + 0.6 * np.sin(2 * np.pi * beat * t)) * 0.05
+    return make_loop(np.tanh(normalize(out) * 1.5) * 0.85 + air * 0.4 + np.tanh(normalize(motor) * 1.3) * 0.28 + whine)
+
+
+def heli_start():
+    """헬기 시동: 시동 모터가 돌고 엔진이 붙은 뒤 날개가 점점 빨라진다."""
+    d = 3.2
+    t = t_axis(d)
+    crank = (0.65 + 0.35 * np.sin(2 * np.pi * 7.5 * t)) * (t < 0.8)
+    out = fft_filter((saw(146 + 30 * np.sin(2 * np.pi * 7.5 * t), d) * 0.45 + fft_filter(noise(d), 600, 2600) * 0.5) * crank, 90, 3200) * 0.6
+    k = np.clip(t - 0.75, 0, None)
+    f = 38 + 30 * np.exp(-k * 4) + 6 * k
+    out += np.tanh(sum(np.sin(2 * np.pi * h * np.cumsum(f) / SR) / h ** 0.6 for h in (1, 2, 3, 4, 6)) * 0.9) * (1 - np.exp(-k * 25)) * np.exp(-k * 0.9) * 0.7
+    at = 1.0
+    gap = 0.42
+    while at < d - 0.1:
+        p = np.clip(t - at, 0, None)
+        out += np.sin(2 * np.pi * 58 * p) * np.exp(-p * 26) * (t >= at) * 0.7 * (d - at) / d
+        at += gap
+        gap = max(0.1, gap * 0.84)
+    return out * np.clip((d - t) / 0.7, 0, 1)
+
+
+V100_LOOPS = {"heli_rotor": heli_rotor}
+V100_SOUNDS = {"heli_start": heli_start}
+
 V71_LOOPS = {"car_engine": car_engine}
 V71_SOUNDS = {"car_start": car_start, "car_stop": car_stop, "car_horn": car_horn, "car_crash": car_crash, "car_hit": car_hit}
 
@@ -1614,6 +1653,13 @@ V77_SOUNDS = {
 }
 
 
+def write_v100():
+    for k, (name, fn) in enumerate(V100_LOOPS.items()):
+        write(name, seeded(100000 + k, fn)(), peak=0.6, loop=True)
+    for k, (name, fn) in enumerate(V100_SOUNDS.items()):
+        write(name, seeded(100100 + k, fn)())
+
+
 def write_v77():
     for k, (name, fn) in enumerate(V77_BEDS.items()):
         write_bed(name + "_loop", seeded(77000 + k, fn)())
@@ -1665,6 +1711,9 @@ def main():
     if "--v88" in sys.argv:
         for name, fn in V88_LOOPS.items():
             write(name, fn(), peak=0.6, loop=True)
+        return 0
+    if "--v100" in sys.argv:
+        write_v100()
         return 0
     if "--v89" in sys.argv:
         for name, fn in V89_SOUNDS.items():
@@ -1728,6 +1777,7 @@ def main():
     for name, fn in V90_LOOPS.items():
         write(name, fn(), peak=0.6, loop=True)
     write_v77()
+    write_v100()
     total = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT) if f.endswith(".wav"))
     print("wrote %d sounds, %.1f KB" % (len(SOUNDS) + len(LOOPS) + len(WEAPON_SOUNDS) + len(WEAPON2_SOUNDS) + len(SPECIAL_SOUNDS), total / 1024))
 

@@ -7,6 +7,7 @@ var hud: Hud
 const BRAKE_NOTICE_SEC := 3.0  # 열차가 역에 서려면 제동해야 할 때를 이만큼 먼저 알린다
 var ride_label: Label
 var fish_bar := FishingBar.new()
+var flight_dial := FlightDial.new()
 
 
 func _init(h: Hud) -> void:
@@ -16,6 +17,7 @@ func _init(h: Hud) -> void:
 ## 열차를 모는 동안: 속도·다음 역·연료와 조작 안내.
 func refresh_ride(p: Player) -> void:
 	fish_bar.refresh(p)
+	flight_dial.refresh(p)
 	ride_label.visible = p != null and p.seat.is_mounted() and not p.stats.dead
 	if not ride_label.visible:
 		return
@@ -58,6 +60,8 @@ func _vehicle_text(car: Vehicle) -> String:
 		return top + "\n" + L.t("[%s] 내리기") % InputSetup.first_key("interact")
 	if car is Boat:
 		return _boat_text(car, top)
+	if car is Heli:
+		return _heli_text(car)
 	if car.wedged:
 		top += "\n" + L.t("[%s] 끼인 차 끌어내기") % InputSetup.first_key("reload")
 	var gate := GameCommands.build.garage_ahead(hud.player())
@@ -66,6 +70,20 @@ func _vehicle_text(car: Vehicle) -> String:
 		top += "\n" + (L.t("[좌클릭] 대문 %s") if gate.is_outer_gate() else L.t("[좌클릭] 차고 문 %s")) % (L.t("닫기") if gate.is_open else L.t("열기"))
 		return top + "\n" + L.t("[%s] 가속 · [%s] 제동·후진 · [%s] 손 브레이크 · [%s] 전조등 · [%s] 내리기") % keys
 	return top + "\n" + L.t("[%s] 가속 · [%s] 제동·후진 · [%s] 손 브레이크 · [%s] 전조등 · [좌클릭] 경적 · [%s] 내리기") % keys
+
+
+## 헬기를 모는 동안: 속도·높이·연료·차체·짐. 시동이 걸리는 동안은 날개 회전, 못 나는 까닭이 있으면 그것부터.
+func _heli_text(heli: Heli) -> String:
+	var a := heli.air()
+	var top := L.t("%d km/h · 높이 %dm · 연료 %d/%d · 차체 %d%% · 짐 %d/%d") % [roundi(Vector2(heli.pace().x, heli.pace().z).length() * 3.6), roundi(a.height), ceili(heli.fuel), int(heli.def["tank"]), heli.hp_percent(), heli.cargo_count(), int(heli.def["capacity"])]
+	if not heli.why_not().is_empty():
+		top = heli.why_not()
+	elif a.rotor < HeliDrive.TAKE_OFF:
+		top = L.t("날개가 도는 중 %d%% · 연료 %d/%d · 차체 %d%%") % [roundi(a.rotor / HeliDrive.TAKE_OFF * 100.0), ceili(heli.fuel), int(heli.def["tank"]), heli.hp_percent()]
+	if heli.wedged:
+		top += "\n" + L.t("[%s] 헬기를 평평한 땅으로 끌어내기") % InputSetup.first_key("reload")
+	return top + "\n" + L.t("[%s] 상승 · [%s] 하강 · [%s][%s] 방향 · [마우스] 기울이기\n[%s] 제자리에 멈추기 · [우클릭] 둘러보기 · [%s] 전조등 · [%s] 내리기") \
+		% [InputSetup.first_key("move_forward"), InputSetup.first_key("move_back"), InputSetup.first_key("move_left"), InputSetup.first_key("move_right"), InputSetup.first_key("jump"), InputSetup.first_key("toggle_light"), InputSetup.first_key("interact")]
 
 
 ## 배를 모는 동안. 열린 배라 좌클릭은 손에 든 것에 쓴다.

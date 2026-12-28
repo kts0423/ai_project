@@ -1,0 +1,30 @@
+{
+	"_comment": "직접 모는 헬기. 형식은 vehicles.json과 같고 아래가 다르다. 자리는 모델 기준(m): +X 왼쪽, +Y 위, +Z 앞. speed = 다 기울였을 때 앞으로 가는 속도(m/s), climb·sink = 올라가고 내려가는 속도, tilt = 앞뒤로 기우는 한계(도), roll = 옆으로 기우는 한계(도), turn = 초당 도는 각(도), agile = 기울기를 따라가는 빠르기, side_drag = 옆바람을 받아 느려지는 정도, spool = 시동부터 뜰 수 있을 때까지(초), burn_sec = 떠 있을 때 연료 1로 버티는 시간, skids = 땅에 닿는 발의 [폭, 앞, 뒤], rotor = 큰 날개 [x, y, z, 반지름], tail_rotor = 꼬리 날개 [x, y, z, 반지름], blades = 큰 날개와 꼬리 날개의 수, steer_wheel = 조종간 밑동, grip = 거기서 손잡이까지, lever = 왼손 상승 레버 밑동, zones = 바라보면 엔진(hood)·짐칸(trunk)인 앞뒤 자리, kit = 평평한 땅에 내려놓는 아이템, open = 문이 없어 비를 맞고, 옆자리에서는 손에 든 것을 씀",
+	"ceiling": {"_comment": "해수면에서 이 높이까지. soft m 아래부터 천천히 오른다", "above_sea": 210.0, "soft": 25.0},
+	"edge": {"_comment": "지도 끝 바람: 끝에서 이만큼 안쪽부터 밀어낸다", "margin": 130.0, "push": 9.0},
+	"free_height": 45.0,
+	"place": {"_comment": "조립품을 내려놓을 땅: 앞으로 near~far m, 네 귀퉁이 높이 차 step 이하", "near": 4.5, "far": 11.0, "step": 0.7},
+	"strike": {"_comment": "도는 날개가 무엇에 닿으면: every초마다 속도 hit(m/s)로 부딪힌 것으로 치고 회전이 slow만큼 준다", "every": 0.3, "hit": 7.5, "slow": 0.16, "kick": 1.1},
+	"glide": {"_comment": "엔진이 꺼진 채 날 때: 날개가 저절로 돌며 이 속도로 내려간다(부서졌으면 wreck). 상승 키를 누르면 남은 회전으로 flare까지 늦추지만 초당 spend만큼 회전이 준다", "sink": 8.0, "wreck": 10.5, "flare": 2.2, "spend": 0.24},
+	"noise": {"idle": 40, "fly": 85, "every": 0.8},
+	"helis": {
+		"heli_light": {
+			"name": "소형 헬기", "model": "heli_light_drive", "mass": 620, "hp": 380, "start_hp": 0.5, "capacity": 200, "tank": 40, "start_fuel": [0, 4],
+			"parts": {"engine_parts": 3, "car_battery": 1, "gear": 4}, "found": {"engine_parts": [0, 1], "car_battery": [0, 0], "gear": [1, 3]}, "kit": "heli_light_kit", "open": true, "loud": 1.0,
+			"speed": 28.0, "climb": 7.5, "sink": 7.0, "tilt": 27, "roll": 30, "turn": 70, "agile": 3.4, "side_drag": 0.028, "spool": 4.0, "burn_sec": 12.0, "sheltered": 0.0, "ram": 7.0, "wade": 0.45, "float": 0.7,
+			"skids": [0.86, 1.15, -1.05], "rotor": [0.0, 2.62, -0.2, 3.7], "tail_rotor": [0.17, 1.52, -3.96, 0.52], "blades": [2, 2],
+			"eye": [0.0, 1.55, 0.5], "seats": [[0.0, 1.78, -0.3]], "grip": 0.42, "steer_wheel": [0.0, 0.62, 0.98], "steer_tilt": 0, "lever": [0.3, 0.72, 0.5], "zones": {"hood": [-4.6, -0.3], "trunk": [1.62, 3.0]}, "lights": [0.0, 0.9, 2.15], "door": [1.55, 0.6], "wheels": [],
+			"hull": [[0, 0.65, 0.6, 0.86, 0.42, 2.96], [0, 1.25, -0.75, 0.9, 1.1, 1.0], [0, 2.1, -0.25, 0.4, 0.9, 0.6], [0, 1.3, -2.7, 0.24, 0.3, 2.9], [0.86, 0.1, 0.05, 0.14, 0.2, 2.6], [-0.86, 0.1, 0.05, 0.14, 0.2, 2.6]],
+			"cargo": []
+		},
+		"heli_cargo": {
+			"name": "수송 헬기", "model": "heli_cargo_drive", "mass": 2600, "hp": 850, "start_hp": 0.45, "capacity": 1200, "tank": 80, "start_fuel": [0, 6],
+			"parts": {"engine_parts": 6, "car_battery": 2, "gear": 8}, "found": {"engine_parts": [0, 2], "car_battery": [0, 1], "gear": [2, 5]}, "kit": "heli_cargo_kit", "open": false, "loud": 1.25,
+			"speed": 24.0, "climb": 5.5, "sink": 5.5, "tilt": 21, "roll": 22, "turn": 44, "agile": 2.1, "side_drag": 0.03, "spool": 6.5, "burn_sec": 7.0, "sheltered": 0.85, "ram": 12.0, "wade": 0.7, "float": 1.0,
+			"skids": [1.2, 2.5, -1.7], "rotor": [0.0, 3.62, 0.05, 6.1], "tail_rotor": [0.3, 3.0, -6.55, 0.95], "blades": [3, 4],
+			"eye": [0.5, 1.95, 1.74], "seats": [[-0.5, 1.95, 1.74], [0.6, 1.95, -0.78], [-0.6, 1.95, -0.78]], "grip": 0.42, "steer_wheel": [0.5, 0.95, 2.22], "steer_tilt": 0, "lever": [0.82, 1.0, 1.62], "zones": {"hood": [2.75, 5.0], "trunk": [-8.0, -1.0]}, "lights": [0.0, 0.9, 3.66], "door": [1.95, 1.2], "wheels": [],
+			"hull": [[0, 1.55, 0.7, 2.2, 1.9, 5.4], [0, 2.95, -0.1, 1.2, 0.9, 2.6], [0, 2.15, -4.3, 0.6, 0.7, 4.9], [0, 3.0, -6.4, 0.3, 1.7, 0.9], [1.2, 0.12, 0.4, 0.18, 0.24, 4.6], [-1.2, 0.12, 0.4, 0.18, 0.24, 4.6]],
+			"cargo": [[0.55, 0.62, -1.4], [-0.5, 0.62, -1.35], [0.0, 0.62, -0.3]]
+		}
+	}
+}

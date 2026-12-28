@@ -1,11 +1,13 @@
 extends TestCase
-## 1인칭 손·팔(ViewModel): 모든 물건을 쥔 손, 맨손, 휘두르기·사격·재장전 때 손목과 팔꿈치가 사람 관절의 한도 안에 있는지, 사망 때 숨김.
+## 1인칭 손·팔(ViewModel): 모든 물건을 쥔 손, 맨손, 화면을 가리지 않는 자세, 휘두르기·사격·재장전 때 손목과 팔꿈치가 사람 관절의 한도 안에 있는지, 사망 때 숨김.
 
 const DT := 1.0 / 60.0
 const GRIP_SLACK := 0.045  # 손바닥 가운데가 모델 겉상자에서 벗어나도 되는 거리(m)
 const FLESH := 0.0135  # 손가락 뼈에서 살갗까지(m)
 const FORCED := 6.0  # 손목이 한도를 넘어 아래팔을 옮겨 맞춰도 눈에 띄지 않는 정도(도)
 const TWIST := 88.0  # 아래팔 비틀림(도)
+const CLEAR := 0.04  # 조준점 둘레에서 늘 비워 두는 반지름(화면 높이의 비)
+const TALL := 0.22  # 든 물건이 조준점 위로 올라와도 되는 높이(화면 높이의 비)
 
 var player: Player
 var vm: ViewModel
@@ -251,6 +253,63 @@ func test_finger_joints_stay_human() -> void:
 				var what := "%s %s 손가락 %d %s" % [id, hand, f, b]
 				assert_true(absf(b[0]) < 21.0 and b[1] > -31.0 and b[1] < 96.0, what)
 				assert_true(b[2] > -6.0 and b[2] < 116.0 and b[3] > -11.0 and b[3] < 80.0, what)
+
+
+# ---------------------------------------------------------------- 가리지 않는 화면
+
+## 눈에서 화면의 한 점으로 나가는 방향. 화면 가운데가 (0, 0), 화면 높이가 1.
+func _through(at: Vector2) -> Vector3:
+	var tall := 2.0 * tan(deg_to_rad(ViewModel.FOV / 2.0))
+	return Vector3(at.x * tall, at.y * tall, -1.0)
+
+
+## 화면의 점들 가운데 든 물건에 가려진 곳(없으면 INF).
+func _covered(shapes: Array, spots: Array[Vector2]) -> Vector2:
+	for s: Array in shapes:
+		var to := (vm.weapon.transform * (s[1] as Transform3D)).affine_inverse()
+		for at in spots:
+			if not (s[0] as TriangleMesh).intersect_ray(to.origin, (to.basis * _through(at)).normalized()).is_empty():
+				return at
+	return Vector2.INF
+
+
+## 서 있거나 달릴 때 손과 든 물건이 조준점 둘레와 화면 위쪽을 가리지 않는다.
+func test_hands_leave_the_view_open() -> void:
+	vm.set_process(false)
+	var middle: Array[Vector2] = [Vector2.ZERO]
+	for i in 8:
+		middle.append(Vector2.from_angle(i * TAU / 8.0) * CLEAR)
+	var above: Array[Vector2] = []
+	for x in range(-10, 11):
+		for y in 6:
+			above.append(Vector2(x * 0.08, lerpf(TALL, 0.5, y / 5.0)))
+	var seen := 0
+	for id: String in ItemDB.get_all_ids():
+		if not ModelLibrary.cfg["held"].get(id, {}).has("view"):
+			continue
+		seen += 1
+		var shapes: Array = []
+		for part: Dictionary in ModelLibrary.held_parts(id):
+			shapes.append([(part["mesh"] as Mesh).generate_triangle_mesh(), part["xform"]])
+		_hold(id)
+		for i in 72:
+			vm.pace = 5.5 if i > 0 else 0.0
+			vm.sprinting = i > 0
+			vm.sway.stride += 3.1 * DT if i > 0 else 0.0
+			vm._process(DT)
+			if i % 6 != 0:
+				continue
+			var what := "%s %s" % [id, "달리기 %d번째" % i if i > 0 else "서 있기"]
+			assert_eq(_covered(shapes, middle), Vector2.INF, "%s: 조준점 둘레를 가림" % what)
+			if ModelLibrary.held_swing(id) != "cast":  # 낚싯대는 끝이 보이게 세워 든다
+				assert_eq(_covered(shapes, above), Vector2.INF, "%s: 화면 위쪽을 가림" % what)
+			for side: String in vm.arms:
+				var arm := vm.arms[side] as ArmRig
+				for b in range(ArmRig.FINGERS, arm.skel.get_bone_count() if arm.visible else 0):
+					var p := _seen(arm, arm.skel.get_bone_global_pose(b).origin)
+					var at := Vector2(p.x, p.y) / (-p.z * 2.0 * tan(deg_to_rad(ViewModel.FOV / 2.0)))
+					assert_true(p.z > -0.05 or at.length() > CLEAR + 0.02, "%s: %s 손이 조준점 둘레를 가림 %s" % [what, side, at])
+	assert_gt(seen, 20)
 
 
 # ---------------------------------------------------------------- 동작

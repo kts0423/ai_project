@@ -1,4 +1,4 @@
-﻿ZSGame v0.104.0 (Windows 64비트)
+﻿ZSGame v0.105.0 (Windows 64비트)
 
 English: Settings → "Language (언어)" → English. "Auto" follows the Windows language
 (Korean if Windows is Korean, otherwise English).
@@ -7,6 +7,12 @@ English: Settings → "Language (언어)" → English. "Auto" follows the Window
 - run_perf_test.bat을 두 번 누르면 게임이 스스로 여러 곳을 돌며 프레임을 잽니다(약 8분).
   충전기를 꽂고, 끝날 때까지 마우스와 키보드를 만지지 마세요. 그만두려면 Esc.
 - 결과는 같은 폴더의 ZSGame_perf.txt에 쌓입니다. 게임의 저장과 설정은 바뀌지 않습니다.
+
+[v0.105.0에서 바뀐 것]
+- 1인칭 손과 든 물건이 화면을 덜 가립니다. 모든 물건을 조금 더 낮고 멀리 들고, 달릴 때는 총과 창을 조준점 아래로 내려 듭니다. 손 위치는 그대로 가운데 가까이입니다.
+- 도끼·곡괭이·칼·망치는 날과 머리의 옆모습이 보이게 돌려 쥡니다.
+- 공격·달리기·재장전·던지기 동작을 새 자세에 맞췄습니다.
+- 저장 파일은 v0.104.0과 같습니다. 함께 하려면 모두 같은 판이어야 합니다.
 
 [v0.104.0에서 바뀐 것]
 - 쓸 수 있는 것을 가까이에서 바라보면 조준점에 노란 고리가 생기고, 그 아래에 누를 단추와 할 일이 크게 뜹니다. 지금은 못 하는 것이면 흐린 고리와 함께 까닭이 나옵니다(곡괭이가 필요함, 조금 더 가까이 등).

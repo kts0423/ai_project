@@ -266,7 +266,7 @@ static func prepare_mesh(mesh: Mesh, base: Material, surface: int) -> void:
 
 ## 전구 갓 재질(팔레트 텍스처마다 하나 공유).
 static func glow_material(base: Material) -> ShaderMaterial:
-	var tex: Texture2D = (base as StandardMaterial3D).albedo_texture if base is StandardMaterial3D else null
+	var tex: Texture2D = (base as SurfaceMat).palette if base is SurfaceMat else null
 	var k := tex.get_instance_id() if tex != null else 0
 	if not _glow_mats.has(k):
 		var m := ShaderMaterial.new()

@@ -291,8 +291,8 @@ func test_built_meshes_have_materials_and_limits() -> void:
 			var m := load("res://assets/models/%s/%s" % [dir, f]) as Mesh
 			var tris := 0
 			for i in m.get_surface_count():
-				var mat := m.surface_get_material(i) as StandardMaterial3D
-				assert_true(mat != null and mat.albedo_texture != null and mat.normal_enabled, "%s/%s 면 %d 사진 재질" % [dir, f, i])
+				var mat := m.surface_get_material(i)
+				assert_true((mat is StandardMaterial3D or mat is SurfaceMat) and mat.get("albedo_texture") != null and mat.get("normal_enabled"), "%s/%s 면 %d 사진 재질" % [dir, f, i])
 				tris += m.surface_get_array_index_len(i) / 3
 			assert_lt(tris, 5300 if dir == "props" else 9500, "%s/%s 삼각형 %d" % [dir, f, tris])
 	var chest := load("res://assets/models/props/tool_chest.res") as Mesh

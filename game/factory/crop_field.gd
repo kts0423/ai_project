@@ -18,7 +18,7 @@ const BEDS := {
 		"pile": Vector2(-1.25, -0.36)},
 }
 
-static var _wet: StandardMaterial3D
+static var _wet: SurfaceMat
 
 var _beds: Dictionary = {}  # 기계 id -> {cell, key, put: [[모델, 자리], ...]}
 var _cells: Dictionary = {}  # 구역 -> {모델: MultiMeshInstance3D}
@@ -26,9 +26,9 @@ var _dirty: Dictionary = {}
 
 
 ## 젖은 흙: 마른 흙 재질을 어둡게.
-static func wet_soil() -> StandardMaterial3D:
+static func wet_soil() -> SurfaceMat:
 	if _wet == null:
-		_wet = (load("res://assets/materials/soil.tres") as StandardMaterial3D).duplicate()
+		_wet = (load("res://assets/materials/soil.tres") as SurfaceMat).copy()
 		_wet.albedo_color = Color(_wet.albedo_color.r * 0.55, _wet.albedo_color.g * 0.55, _wet.albedo_color.b * 0.55)
 		_wet.roughness = 0.7
 	return _wet

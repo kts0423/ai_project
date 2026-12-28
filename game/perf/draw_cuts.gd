@@ -24,10 +24,11 @@ static func apply(world: Node3D, what: String) -> Callable:
 		"shade":
 			return _swap(control.shade, "enabled", false)
 		"engine_ssao":  # v0.85까지: 엔진의 SSAO
-			var parts: Array[Callable] = [_swap(control.shade, "enabled", false), _swap(env, "ssao_enabled", true)]
-			return func() -> void: parts.map(func(u: Callable) -> void: u.call())
+			return _pair(_swap(control.shade, "enabled", false), _swap(env, "ssao_enabled", true))
 		"glow":
-			return _swap(env, "glow_enabled", false)
+			return _pair(_swap(env, "glow_enabled", false), _swap(control.glow, "enabled", false))
+		"engine_glow":  # v0.100까지: 엔진의 빛 번짐
+			return _pair(_swap(control.glow, "enabled", false), _swap(env, "glow_enabled", true))
 		"fog":
 			return _swap(env, "fog_enabled", false)
 		"adjust":
@@ -88,7 +89,7 @@ static func apply(world: Node3D, what: String) -> Callable:
 		"plus_clock":  # 빼는 것이 아니라 더하는 것: 실제 게임처럼 해가 움직인다
 			return _swap(WorldTime, "time_scale", 1.0)
 		"effects":
-			var undo: Array[Callable] = [_swap(env, "glow_enabled", false), _swap(control.shade, "enabled", false),
+			var undo: Array[Callable] = [_swap(env, "glow_enabled", false), _swap(control.glow, "enabled", false), _swap(control.shade, "enabled", false),
 				_swap(vp, "screen_space_aa", Viewport.SCREEN_SPACE_AA_DISABLED)]
 			return func() -> void:
 				for u in undo:
@@ -98,6 +99,12 @@ static func apply(world: Node3D, what: String) -> Callable:
 
 static func _ssao(quality: RenderingServer.EnvironmentSSAOQuality) -> void:
 	RenderingServer.environment_set_ssao_quality(quality, true, 0.5, 2, 50.0, 300.0)
+
+
+static func _pair(a: Callable, b: Callable) -> Callable:
+	return func() -> void:
+		b.call()
+		a.call()
 
 
 static func _swap(o: Object, property: String, value: Variant) -> Callable:

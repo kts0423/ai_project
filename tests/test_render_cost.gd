@@ -125,3 +125,20 @@ func test_sky_light_is_baked_only_after_the_sun_moves_far() -> void:
 	assert_eq(sun.directional_shadow_mode, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, "높음은 네 겹 그대로")
 	world.queue_free()
 	await get_tree().process_frame
+
+
+func test_far_detailed_trees_cast_no_shadow() -> void:
+	assert_gt(TerrainChunk.TREE_SHADOW_REACH, 26.0, "tree_wind.gdshaderinc SHADOW_LOD보다 멀리까지")
+	assert_true(FileAccess.get_file_as_string("res://game/art/tree_wind.gdshaderinc").contains("SHADOW_LOD = 26.0"), "셰이더와 같은 거리")
+	var chunk := TerrainChunk.new()
+	chunk.position = Vector3(64, 0, 0)
+	var tree := MultiMeshInstance3D.new()
+	chunk.add_child(tree)
+	chunk._detailed_trees.append(tree)
+	chunk.set_tree_shadow(Vector3(20, 40, 30))
+	assert_eq(tree.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "44m 밖")
+	chunk.set_tree_shadow(Vector3(40, 0, 30))
+	assert_eq(tree.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_ON, "24m")
+	chunk.set_tree_shadow(Vector3(100, 0, 30))
+	assert_eq(tree.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_ON, "안에 서 있음")
+	chunk.free()

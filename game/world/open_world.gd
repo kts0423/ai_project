@@ -345,10 +345,10 @@ func _selfcheck_buildings() -> String:
 				continue
 			var has_detail := false
 			for i in mi.mesh.get_surface_count():
-				var m := mi.mesh.surface_get_material(i) as StandardMaterial3D
+				var m := mi.mesh.surface_get_material(i) as SurfaceMat
 				if m == null:
 					continue
-				if m.vertex_color_use_as_albedo and m.albedo_texture != null:
+				if m.uses_vertex_color() and m.albedo_texture != null:
 					has_detail = true
 				elif m.albedo_texture != null and plain_wall != null and m.albedo_texture == plain_wall.albedo_texture and m != plain_wall:
 					tinted += 1

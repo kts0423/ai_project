@@ -1,7 +1,28 @@
 {
 	"_comment": "표면 재질. 텍스처는 Poly Haven(CC0) 원본, 크기(meters)는 Poly Haven이 밝힌 실제 크기. 장부: docs/licenses/asset_ledger.csv",
 	"ground_layers": {"color": "res://assets/textures/ground/ground_color.jpg", "shape": "res://assets/textures/ground/ground_shape.jpg"},
-	"road": {"file": "res://assets/textures/polyhaven/asphalt_01_diff_1k.jpg", "meters": 2.08, "boost": 1.6, "mark_color": "#9c8a4a"},
+	"road": {"file": "res://assets/textures/polyhaven/asphalt_01_diff_1k.jpg", "meters": 2.08, "boost": 2.2, "mark_color": "#9c8a4a"},
+	"_wear": "겉면마다 낡은 모습(SurfaceMat). stain 얼룩, runs 흘러내린 자국, cracks 금, grain 가까이서 보이는 잔무늬, shine 밝은 곳이 매끈한 정도, gloss 반사, dirt 때의 색",
+	"wear": {
+		"plaster": {"stain": 0.72, "runs": 0.3, "cracks": 0.7, "grain": 0.35, "shine": 0.2, "gloss": 0.3, "dirt": "#8d7f68"},
+		"concrete": {"stain": 0.65, "runs": 0.3, "cracks": 0.8, "grain": 0.45, "shine": 0.35, "gloss": 0.4, "dirt": "#7d756a"},
+		"stone": {"stain": 0.4, "runs": 0.1, "cracks": 0.0, "grain": 0.4, "shine": 0.4, "gloss": 0.35, "dirt": "#7a7262"},
+		"wood": {"stain": 0.5, "runs": 0.1, "cracks": 0.0, "grain": 0.35, "shine": 0.35, "gloss": 0.35, "dirt": "#7d6c58"},
+		"timber": {"stain": 0.5, "runs": 0.0, "cracks": 0.0, "grain": 0.35, "shine": 0.4, "gloss": 0.4, "dirt": "#7d6c58"},
+		"metal": {"stain": 0.4, "runs": 0.35, "cracks": 0.0, "grain": 0.3, "shine": 0.7, "gloss": 0.5, "dirt": "#8a6040"},
+		"paint": {"stain": 0.55, "runs": 0.3, "cracks": 0.0, "grain": 0.3, "shine": 0.6, "gloss": 0.5, "dirt": "#86684c"},
+		"cloth": {"stain": 0.35, "runs": 0.0, "cracks": 0.0, "grain": 0.3, "shine": 0.1, "gloss": 0.2, "dirt": "#80705c"},
+		"leather": {"stain": 0.35, "runs": 0.0, "cracks": 0.0, "grain": 0.3, "shine": 0.7, "gloss": 0.5, "dirt": "#80705c"},
+		"tiles": {"stain": 0.35, "runs": 0.1, "cracks": 0.3, "grain": 0.2, "shine": 0.7, "gloss": 0.5, "dirt": "#8a7c66"},
+		"asphalt": {"stain": 0.8, "runs": 0.0, "cracks": 1.0, "grain": 0.9, "shine": 0.3, "gloss": 0.4, "dirt": "#8f8c88"}
+	},
+	"photo_wear": {
+		"painted_plaster_wall_diff_1k.jpg": "plaster", "concrete_floor_worn_001_diff_1k.jpg": "concrete", "concrete_pavement_diff_1k.jpg": "concrete",
+		"cracked_concrete_wall_diff_1k.jpg": "stone", "rustic_stone_wall_02_diff_1k.jpg": "stone", "grey_roof_tiles_diff_1k.jpg": "stone",
+		"weathered_planks_diff_1k.jpg": "wood", "weathered_brown_planks_diff_1k.jpg": "wood", "wood_planks_grey_diff_1k.jpg": "wood", "timber.jpg": "timber",
+		"rusty_metal_sheet_diff_1k.jpg": "metal", "rusty_painted_metal_diff_1k.jpg": "metal", "rusty_painted_metal_green.jpg": "metal", "paint.jpg": "paint",
+		"interior_tiles_diff_1k.jpg": "tiles", "asphalt_01_diff_1k.jpg": "asphalt"
+	},
 	"surfaces": {
 		"deco_grey_boards": {"_comment": "건축 재질: 회색 마루널", "file": "res://assets/textures/polyhaven/wood_planks_grey_diff_1k.jpg", "meters": 1.5, "tint": "#ffffff", "boost": 1.0},
 		"deco_old_boards": {"_comment": "건축 재질: 바랜 널", "file": "res://assets/textures/polyhaven/weathered_planks_diff_1k.jpg", "meters": 2.0, "tint": "#ffffff", "boost": 1.0},

@@ -1,17 +1,17 @@
-[gd_resource type="StandardMaterial3D" format=3]
+[gd_resource type="ShaderMaterial" script_class="SurfaceMat" format=3]
 
-[ext_resource type="Texture2D" path="res://assets/textures/hands/cloth.jpg" id="1_j3jmp"]
-[ext_resource type="Texture2D" path="res://assets/textures/hands/cloth_nor.jpg" id="2_nc6a5"]
+[ext_resource type="Script" path="res://game/art/surface/surface_mat.gd" id="1"]
+[ext_resource type="Shader" path="res://game/art/surface/surface_tinted.gdshader" id="2"]
+[ext_resource type="Texture2D" path="res://assets/textures/hands/cloth.jpg" id="3"]
+[ext_resource type="Texture2D" path="res://assets/textures/hands/cloth_nor.jpg" id="4"]
 
 [resource]
-vertex_color_use_as_albedo = true
-vertex_color_is_srgb = true
+script = ExtResource("1")
+shader = ExtResource("2")
+albedo_texture = ExtResource("3")
+normal_texture = ExtResource("4")
 albedo_color = Color(1.1, 1.1, 1.1, 1)
-albedo_texture = ExtResource("1_j3jmp")
+metallic = 0.0
 roughness = 0.95
-normal_enabled = true
-normal_texture = ExtResource("2_nc6a5")
-uv1_scale = Vector3(3.125, 3.125, 3.125)
-uv1_triplanar = true
-uv1_triplanar_sharpness = 4.0
-texture_filter = 5
+meters = 0.32
+wear = {"stain": 0.35, "grain": 0.3, "shine": 0.1, "gloss": 0.2, "dirt": "#80705c"}

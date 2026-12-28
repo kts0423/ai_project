@@ -28,7 +28,7 @@ func _place(type: String, aim: Dictionary) -> StructurePiece:
 
 func _tex_path(p: StructurePiece) -> String:
 	var mi: MeshInstance3D = p._meshes[0]
-	var m := mi.get_active_material(0) as StandardMaterial3D
+	var m := mi.get_active_material(0) as SurfaceMat
 	return m.albedo_texture.resource_path if m != null and m.albedo_texture != null else ""
 
 
@@ -60,9 +60,8 @@ func test_materials_shared_and_triplanar() -> void:
 	var a := SurfaceMaterials.get_material("planks")
 	var b := SurfaceMaterials.get_material("planks")
 	assert_true(a != null and a == b, "같은 표면은 재질 하나를 공유")
-	assert_true(a.uv1_triplanar, "UV 없는 메시용 삼면 투영")
-	assert_false(a.uv1_world_triplanar, "부품을 돌려도 무늬가 같이 돔(물체 기준)")
-	assert_almost(a.uv1_scale.x, 1.0 / 1.8, 0.001, "실제 크기 1.8m 타일")
+	assert_true(a.shader == SurfaceMat.PLAIN, "부품을 돌려도 무늬가 같이 돔(물체 기준)")
+	assert_almost(float(a.get_shader_parameter("tiles")), 1.0 / 1.8, 0.001, "실제 크기 1.8m 타일")
 	assert_true(SurfaceMaterials.get_material("없는것") == null)
 	var dark := SurfaceMaterials.get_material("planks", 0.4)
 	assert_lt(dark.albedo_color.v, a.albedo_color.v, "부서지면 어둡게")
@@ -84,9 +83,9 @@ func test_structure_texture_follows_tier_and_damage() -> void:
 	assert_true(_tex_path(w).contains("rustic_stone_wall"), "돌 = 돌벽 텍스처")
 	assert_true(GameCommands.build.request_upgrade(player, w))
 	assert_true(_tex_path(w).contains("rusty_metal_sheet"), "철 = 철판 텍스처")
-	var before := (w._meshes[0].get_active_material(0) as StandardMaterial3D).albedo_color.v
+	var before := (w._meshes[0].get_active_material(0) as SurfaceMat).albedo_color.v
 	w.apply_damage(w.max_hp() * 0.6)
-	var after := (w._meshes[0].get_active_material(0) as StandardMaterial3D).albedo_color.v
+	var after := (w._meshes[0].get_active_material(0) as SurfaceMat).albedo_color.v
 	assert_lt(after, before, "부서지면 어두워짐")
 
 
@@ -101,7 +100,7 @@ func test_generated_buildings_use_textures() -> void:
 	var mi: MeshInstance3D = chunk.building.get_node("Mesh")
 	var textured := 0
 	for i in mi.mesh.get_surface_count():
-		var m := mi.mesh.surface_get_material(i) as StandardMaterial3D
+		var m := mi.mesh.surface_get_material(i) as SurfaceMat
 		if m != null and m.albedo_texture != null:
 			textured += 1
 	assert_eq(textured, mi.mesh.get_surface_count(), "건물 모든 면이 텍스처 재질")
@@ -122,3 +121,20 @@ func test_coated_surfaces_share_and_relief_switches() -> void:
 	assert_true(wall.albedo_texture != null, "사진 무늬는 그대로")
 	assert_false(SurfaceMaterials.coated("paint", Color("123456")).normal_enabled, "나중에 만든 재질도 설정을 따름")
 	SurfaceMaterials.set_relief(true)
+
+
+func test_worn_surface_keeps_its_values() -> void:
+	var paint := load("res://assets/materials/paint.tres") as SurfaceMat
+	assert_true(paint != null and paint.shader == SurfaceMat.TINTED, "모델 재질도 같은 겉면")
+	assert_true(paint.get_shader_parameter("photo") is Texture2D and paint.get_shader_parameter("wear_map") == SurfaceMat.WEAR)
+	assert_almost(paint.get_shader_parameter("stain"), 0.55, 0.001, "저장한 낡은 모습")
+	var c := paint.copy()
+	c.albedo_color = Color.RED
+	c.set_wear({"stain": 0.1})
+	assert_true(paint.albedo_color != Color.RED and is_equal_approx(paint.get_shader_parameter("stain"), 0.55), "복사본을 고쳐도 원본은 그대로")
+	assert_eq(c.meters, paint.meters)
+	assert_almost(c.get_shader_parameter("cracks"), SurfaceMat.PLAIN_WEAR["cracks"], 0.001, "적지 않은 값은 보통값")
+	var held := paint.held()
+	assert_true(held.is_held() and held.uses_vertex_color())
+	var sign := ModelLibrary.palette_material("quaternius_town")
+	assert_true(sign.shader == SurfaceMat.PALETTE and sign.copy().palette == sign.palette, "색 칸 소품")

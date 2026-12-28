@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://xr2y8604ydag"
+path="res://.godot/imported/soft_glow.glsl-bad1837ab04255dbe16980b41af741b1.res"
+
+[deps]
+
+source_file="res://game/fx/glow/soft_glow.glsl"
+dest_files=["res://.godot/imported/soft_glow.glsl-bad1837ab04255dbe16980b41af741b1.res"]
+
+[params]
+

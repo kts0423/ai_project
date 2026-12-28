@@ -10,8 +10,6 @@ const STRIDE_WALK := 1.7
 const STRIDE_RUN := 2.4
 const NAME_NEAR := 25.0  # 여기부터 이름표가 옅어지기 시작해
 const NAME_FAR := 90.0  # 여기서 사라진다
-const SWING := "work_chop"
-const SWING_SPEED := 2.1
 
 var person_name := ""
 var speed := 0.0
@@ -31,7 +29,7 @@ var _flash_left := 0.0
 var _held: Dictionary = {}  # 물건 -> 손에 든 모델(없으면 null)
 var _in_hand := ""
 var _act := -1
-var _oneshot := false
+var _layer: BodyLayer
 var _dead := false
 var _was := Vector3.INF
 var _step_left := STRIDE_WALK
@@ -55,6 +53,7 @@ func _ready() -> void:
 		_mesh = m["mesh"]
 		_anim = m["player"]
 		_skel = m["skeleton"]
+		_layer = BodyLayer.new(_skel)
 		_anim.play("work_idle")
 	_label.text = person_name
 	_label.font_size = 48
@@ -152,12 +151,12 @@ func _show_act(item: String) -> void:
 		Sfx.play(str(gun.get("sound", "pistol_shot")), hand)
 		_flash.visible = gun.has("damage")
 		_flash_left = 0.06
+		if _layer != null:
+			_layer.kick()
 		return
 	Sfx.play("swing", hand)
-	if _anim != null:
-		_oneshot = true
-		_anim.stop(true)
-		_anim.play(SWING, 0.08)
+	if _layer != null:
+		_layer.swing(BodyLayer.swing_of(item))
 
 
 func _show_hand(item: String) -> void:
@@ -188,19 +187,13 @@ func _animate(pose: PersonPose, delta: float, far: float) -> void:
 	if pose.has(PersonPose.DEAD):
 		if not _dead:
 			_dead = true
-			_oneshot = false
+			_layer.stop()
 			_anim.speed_scale = 1.0
 			_anim.play("death", 0.12)
 		if _anim.is_playing():
 			_anim.advance(dt)
 		return
 	_dead = false
-	if _oneshot:
-		_anim.speed_scale = SWING_SPEED
-		if _anim.is_playing() and _anim.current_animation_position < _anim.current_animation_length * 0.62:
-			_anim.advance(dt)
-			return
-		_oneshot = false
 	var want := action_of(pose, speed)
 	if String(_anim.current_animation) != want or not _anim.is_playing():
 		_anim.play(want, 0.18)
@@ -210,6 +203,7 @@ func _animate(pose: PersonPose, delta: float, far: float) -> void:
 	elif want.ends_with("_run"):
 		_anim.speed_scale = clampf(speed / RUN_REF, 0.7, 1.7)
 	_anim.advance(dt)
+	_layer.apply(dt, speed)
 
 
 func current_action() -> String:

@@ -70,7 +70,7 @@ func _ready() -> void:
 			vm.show_item(id, false)
 			if pose == "swing":
 				vm.play_attack(0.5)
-				vm._swing = p
+				vm.swing.time = p * vm.swing.length
 			elif pose == "reload":
 				vm._reload = p
 			elif pose == "aim":
@@ -79,7 +79,8 @@ func _ready() -> void:
 				vm.set_bow(minf(p, 1.0), "stone_arrow")
 				if p > 1.0:
 					vm.play_loose(0.55)
-					vm._kick = 0.0
+					vm.sway.bump.stop()
+					vm.sway.twist.stop()
 					vm._nock = p - 1.0
 			if vm.crossbow != null:
 				vm.set_bolt("bolt_iron" if pose != "reload" else "", "bolt_iron")

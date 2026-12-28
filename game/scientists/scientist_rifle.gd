@@ -119,6 +119,7 @@ func show_shot(to: Vector3) -> void:
 	if me._flash != null:
 		me._flash.visible = true
 		_flash_left = FLASH_SEC
+		me.figure.layer.kick()
 
 
 func _scatter(dir: Vector3, spread: float) -> Vector3:

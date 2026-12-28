@@ -10,7 +10,7 @@ var vm: ViewModel
 func before_each() -> void:
 	player = TestHelpers.make_arena(self)["player"]
 	vm = player.view_model
-	await physics_frames(3)
+	await physics_frames(40)  # 바닥에 내려서 손이 가라앉을 때까지
 
 
 ## 손에 들 수 있는 물건(무기·도구·총) 전부.
@@ -69,33 +69,45 @@ func test_bare_hands_show_two_fists_and_punch_alternates() -> void:
 		var punched := "right" if reach["right"] > reach["left"] else "left"
 		used.append(punched)
 		assert_gt(reach[punched], 0.2, "주먹을 뻗음")
-		assert_true(vm.arms[punched].position.is_equal_approx(rest[punched]), "제자리로")
+		assert_lt(vm.arms[punched].position.distance_to(rest[punched]), 0.005, "제자리로")
 	assert_true(used[0] != used[1], "양손을 번갈아")
 
 
-func test_swing_returns_to_rest_and_forearm_never_flips() -> void:
+## 물건마다 두 번(서로 다른 모양), 맞혔을 때와 헛쳤을 때 모두: 손이 홱 돌거나 튀지 않고, 끊긴 팔 끝이 보이지 않고, 제자리로 돌아온다.
+func test_swing_is_smooth_and_returns_to_rest() -> void:
+	for i in 120:
+		vm._process(1.0 / 60.0)
 	for id in _holdables():
 		if ItemDB.is_gun(id):
 			continue
 		vm.show_item(id, false)
 		var rest: Transform3D = vm.weapon.transform
-		vm.play_attack(0.6)
-		var last := {}
-		var moved := 0.0
-		for step in 51:
-			vm._swing = step / 50.0
-			vm.apply_pose()
-			moved = maxf(moved, rest.origin.distance_to(vm.weapon.position))
-			for side: String in vm.arms:
-				if not vm.arms[side].visible:
-					continue
-				var forearm: Vector3 = vm.arms[side].basis.z
-				if last.has(side):
-					assert_lt(rad_to_deg(forearm.angle_to(last[side])), 30.0, "%s %s 팔이 %.2f에서 뒤집힘" % [id, side, vm._swing])
-				last[side] = forearm
-		assert_gt(moved, 0.1, "%s 움직임" % id)
-		vm._process(1.0)
-		assert_true(vm.is_idle() and vm.weapon.transform.is_equal_approx(rest), "%s 제자리로" % id)
+		for turn in 4:
+			vm.play_attack(0.7)
+			var last := {}
+			var landed := false
+			var moved := 0.0
+			while vm.swing.active():
+				vm._process(1.0 / 240.0)
+				if not landed and vm.swing.time >= vm.swing.strike:
+					landed = true
+					vm.swing.land(turn % 2 == 0)
+				moved = maxf(moved, rest.origin.distance_to(vm.weapon.position))
+				for side: String in vm.arms:
+					var arm := vm.arms[side] as ArmRig
+					if not arm.visible:
+						continue
+					if last.has(side):
+						var was: Transform3D = last[side]
+						assert_lt(rad_to_deg(Quaternion(was.basis).angle_to(Quaternion(arm.basis))), 24.0, "%s %s 손이 %.2f초에 홱 돎" % [id, side, vm.swing.time])
+						assert_lt(was.origin.distance_to(arm.position), 0.1, "%s %s 손이 %.2f초에 튐" % [id, side, vm.swing.time])
+					last[side] = arm.transform
+					var cut := arm.elbow + (arm.shoulder - arm.elbow).normalized() * ArmRig.UPPER
+					assert_false(_on_screen(cut), "%s %s 팔이 %.2f초에 끊겨 보임 %s" % [id, side, vm.swing.time, cut])
+			assert_gt(moved, 0.1, "%s 움직임" % id)
+			for i in 120:  # 맞은 손의 울림이 가라앉을 때까지
+				vm._process(1.0 / 60.0)
+			assert_true(vm.is_idle() and vm.weapon.transform.is_equal_approx(rest), "%s 제자리로" % id)
 
 
 func test_swing_fits_in_attack_cooldown() -> void:
@@ -104,7 +116,49 @@ func test_swing_fits_in_attack_cooldown() -> void:
 			player.set_equipped(id)
 			var cooldown := float(player.arms.get_weapon_stats()["cooldown"])
 			vm.play_attack(cooldown)
-			assert_lt(vm._swing_time, cooldown, "%s 동작이 다음 공격 전에 끝남" % id)
+			vm.swing.land(false)
+			assert_lt(vm.swing.length, cooldown + 0.001, "%s 동작이 다음 공격 전에 끝남" % id)
+			assert_lt(vm.swing.strike, cooldown * 0.5, "%s 빨리 닿음" % id)
+
+
+## 달리면 손이 걸음에 맞춰 흔들리고, 멈추면 제자리로 가라앉는다.
+func test_running_pumps_the_hands() -> void:
+	for id in ["", "stone_axe", "rifle"]:
+		player.set_equipped(id)
+		await process_frames(40)
+		var arm := vm.arms["right"] as ArmRig
+		var rest := arm.position
+		vm.set_process(false)
+		var box := AABB(rest, Vector3.ZERO)
+		for i in 60:
+			vm.sway.stride = i / 20.0
+			vm.sway.amount = 1.0
+			vm.sway.step(1.0 / 60.0, 5.5, true, Vector2.ZERO, 0.0, 0.0)
+			vm.apply_pose()
+			if i > 30:
+				box = box.expand(arm.position)
+		assert_gt(box.size.length(), 0.03, "달리는 손의 폭: %s" % id)
+		for i in 180:
+			vm.sway.step(1.0 / 60.0, 0.0, false, Vector2.ZERO, 0.0, 0.0)
+		vm.apply_pose()
+		assert_lt(arm.position.distance_to(rest), 0.002, "제자리: %s" % id)
+		vm.set_process(true)
+
+
+## 소총은 쏠 때마다 노리쇠를, 산탄총은 앞 손잡이를 당긴다. 다음 발을 쏘기 전에 끝난다.
+func test_action_cycles_after_each_shot() -> void:
+	for id: String in ["rifle", "sniper_rifle", "shotgun", "pistol", "smg"]:
+		vm.show_item(id, false)
+		vm.play_recoil(0.1)
+		var spent := 0.0
+		var pulled := 0.0
+		while vm._cycle >= 0.0 and spent < 3.0:
+			vm._process(1.0 / 60.0)
+			spent += 1.0 / 60.0
+			pulled = maxf(pulled, vm._moving.position.z)
+		assert_gt(pulled, 0.03, "%s 당겨짐" % id)
+		assert_lt(spent, float(ItemDB.get_gun(id)["cooldown"]) + 0.02, "%s 다음 발 전에 끝남" % id)
+		assert_true(vm._moving.transform.is_equal_approx(Transform3D.IDENTITY), "%s 제자리" % id)
 
 
 func test_left_hand_works_the_magazine_while_reloading() -> void:
@@ -120,7 +174,7 @@ func test_left_hand_works_the_magazine_while_reloading() -> void:
 			away = maxf(away, (vm.weapon.transform.affine_inverse() * vm.arms["left"].position).distance_to(grip))
 			tilted = maxf(tilted, vm.weapon.basis.x.angle_to(gun_rest.basis.x))
 			await physics_frames(1)
-		await process_frames(2)
+		await process_frames(60)
 		assert_gt(away, 0.25, "%s 왼손이 총에서 떨어져 탄창을 가져옴" % id)
 		assert_gt(tilted, 0.3, "%s 총을 기울임" % id)
 		assert_true(vm.weapon.transform.is_equal_approx(gun_rest), "%s 다시 겨눔" % id)

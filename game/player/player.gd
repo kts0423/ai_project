@@ -158,6 +158,7 @@ func _ready() -> void:
 	WorldTime.hour_changed.connect(_on_hour_changed)
 	camera.add_child(flashlight)
 	arms.make_muzzle()
+	view_model.sounded.connect(hear)
 	view_model.show_item(equipped_id, false)
 
 
@@ -213,10 +214,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		var slow := sight.look_scale()
 		rotate_look(-rel.x * mouse_sensitivity * slow, -rel.y * mouse_sensitivity * slow * look_up_sign)
 	elif event.is_action_pressed("interact"):
-		try_interact()
+		var node := get_focused() as ResourceNode
+		if node != null and node.is_strike() and not seat.is_mounted():
+			arms.begin_strike(node)
+		else:
+			try_interact()
 	elif event.is_action_pressed("attack") and pointer_ok(event) and not build.active:
 		_attack_latched = true
-		try_attack()
+		press_attack()
 	elif event.is_action_pressed("build_menu") and arms.drawing:
 		arms.cancel_draw()
 	elif event.is_action_pressed("reload") and seat.driving != null and (seat.driving.wedged or seat.hands_busy()):
@@ -392,6 +397,12 @@ func own_rids() -> Array[RID]:
 	return out
 
 
+## 시체를 한 번 자른다(휘두른 것이 이미 닿았을 때).
+func cut(animal: Animal) -> void:
+	attack_cooldown_left = maxf(float(arms.get_weapon_stats()["cooldown"]), float(AnimalDB.cfg()["butcher"]["cooldown"]))
+	GameCommands.gather.request_butcher(self, animal)
+
+
 ## 시체를 한 번 자른다(든 도구의 간격을 따른다). 잘랐으면 true.
 func butcher(animal: Animal) -> bool:
 	if stats.dead or attack_cooldown_left > 0.0:
@@ -410,6 +421,7 @@ func _land(speed: float) -> void:
 	if speed < 2.0:
 		return
 	sight.land_dip = minf(LAND_DIP_MAX, speed * 0.018)
+	view_model.sway.landed(clampf(speed / 6.0, 0.3, 2.0))
 	if mirror:
 		Net.motion.landed(speed)
 	var dmg := fall_damage(speed - minf(water.depth, 1.5) * 6.0)
@@ -571,7 +583,17 @@ func try_interact() -> bool:
 	return true
 
 
-## 공격 버튼: 총이면 사격(결과는 request_shoot), 아니면 근접 공격(결과 Dictionary(attacked, hit, target, damage)).
+## 공격 버튼을 누름. 휘두르는 무기는 손이 먼저 나가고 닿는 순간에 때린다(PlayerArms.begin_strike). 나머지는 바로.
+func press_attack() -> void:
+	if not arms.is_melee() or seat.hands_busy() or water.swimming or (aiming.held and not ItemDB.get_hurl(equipped_id).is_empty()):
+		try_attack()
+	elif not stats.dead and stats.stamina < float(arms.get_weapon_stats()["stamina"]) and attack_cooldown_left <= 0.0 and not arms.is_striking():
+		try_attack()  # 힘이 모자라면 휘두르지 못한다(알림만)
+	else:
+		arms.begin_strike()
+
+
+## 바로 때린다(시험과 다른 컴퓨터의 요청). 공격 버튼: 총이면 사격(결과는 request_shoot), 아니면 근접 공격(결과 Dictionary(attacked, hit, target, damage)).
 func try_attack() -> Dictionary:
 	if seat.hands_busy():
 		var gate := GameCommands.build.garage_ahead(self)
@@ -600,6 +622,7 @@ func try_attack() -> Dictionary:
 	if result.get("attacked", false):
 		acts += 1
 		view_model.play_attack(float(arms.get_weapon_stats()["cooldown"]))
+		view_model.land(result.get("hit", false) or int(result.get("harvested", 0)) > 0)
 		hear("swing")
 	return result
 
@@ -615,6 +638,7 @@ func set_equipped(item_id: String) -> void:
 	if equipped_id == item_id:
 		return
 	arms.cancel_reload()  # 무기를 바꾸면 재장전 취소(탄은 옮겨지지 않는다)
+	arms.cancel_strike()
 	arms.cancel_draw()
 	aiming.drop()
 	equipped_id = item_id

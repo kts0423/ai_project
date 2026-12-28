@@ -113,3 +113,37 @@ func test_zombie_damage_can_cause_bleeding() -> void:
 			break
 	assert_true(player.stats.bleeding, "출혈 확률 100%면 출혈")
 	assert_lt(player.stats.health, 100.0)
+
+
+## 버튼을 누르면 손이 먼저 나가고, 손이 닿는 순간에 맞는다.
+func test_blow_lands_when_the_hand_arrives() -> void:
+	var z := _zombie_at(1.2)
+	z.set_physics_process(false)
+	await physics_frames(3)
+	var full := z.health
+	player.arms.begin_strike()
+	assert_true(player.arms.is_striking() and player.view_model.swing.active())
+	assert_eq(z.health, full, "아직 안 맞음")
+	var waited := 0.0
+	while z.health == full and waited < 1.0:
+		await physics_frames(1)
+		waited += 1.0 / 60.0
+	assert_lt(z.health, full, "맞음")
+	assert_lt(absf(waited - Swings.strike_time(PlayerArms.FISTS["cooldown"])), 0.06, "닿는 순간 %.2f초" % waited)
+	assert_false(player.arms.is_striking())
+
+
+## 좀비도 손이 닿는 순간에 문다. 그 전에 물러나면 헛친다.
+func test_zombie_bite_lands_late_and_can_be_dodged() -> void:
+	var z := _zombie_at(1.2)
+	await physics_frames(2)
+	z._strike(player)
+	var full := player.stats.health
+	await physics_frames(6)
+	assert_almost(player.stats.health, full, 0.5, "아직 안 닿음")
+	z._land_strike()
+	assert_lt(player.stats.health, full - 1.0, "닿으면 다침")
+	full = player.stats.health
+	player.global_position = Vector3(0, 0.1, 12)
+	z._land_strike()
+	assert_almost(player.stats.health, full, 0.5, "물러나면 헛침")

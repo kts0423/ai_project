@@ -224,6 +224,8 @@ static func held_parts(item_id: String) -> Array:
 			_variants[key] = BowView.parts()
 		elif spec.has("model"):
 			_variants[key] = [{"mesh": load(HELD_MODEL % spec["model"]), "xform": Transform3D.IDENTITY, "material": null}]
+			if spec.has("moving"):  # 쏠 때 움직이는 부분(노리쇠·펌프·슬라이드)
+				_variants[key].append({"mesh": load(HELD_MODEL % spec["moving"]), "xform": Transform3D.IDENTITY, "material": null, "moving": true})
 		elif spec.has("primitive"):
 			_variants[key] = primitive_parts(spec["primitive"])
 		else:
@@ -379,7 +381,7 @@ static func held_magazine_hand(item_id: String) -> Dictionary:
 
 static func _hand(side: String, spec: Dictionary) -> Dictionary:
 	var elbows: Dictionary = cfg.get("hands", {}).get("elbow", {})
-	return {"pose": str(spec.get("pose", "grip")), "at": _vec(spec.get("at")), "thumb": _vec(spec.get("thumb", [0, 0, -1])).normalized(), "elbow": _vec(spec.get("elbow", elbows.get(side, [0, -1, 1])))}
+	return {"pose": str(spec.get("pose", "grip")), "at": _vec(spec.get("at")), "side": Vector3.BACK, "thumb": _vec(spec.get("thumb", [0, 0, -1])).normalized(), "elbow": _vec(spec.get("elbow", elbows.get(side, [0, -1, 1])))}
 
 
 ## 손을 물건(카메라 기준 변환 held)에 쥐인 팔 변환. 팔 모델 좌표: 원점 = 쥔 곳, +Y = 엄지 쪽, +Z = 팔꿈치 쪽.
@@ -390,7 +392,12 @@ static func arm_transform(hand: Dictionary, held: Transform3D, elbow: Vector3) -
 	return Transform3D(Basis(y.cross(z), y, z), held * (hand["at"] as Vector3))
 
 
-## 휘두르는 방식(ViewModel.SWINGS의 이름).
+## 물건을 편히 들었을 때 손목이 오는 쪽(물건 기준). 손이 물건과 함께 돌 때 이쪽을 지키려 한다.
+static func arm_side(hand: Dictionary) -> Vector3:
+	return hand.get("side", Vector3.BACK)
+
+
+## 휘두르는 방식(Swings.TRACKS의 이름).
 static func held_swing(item_id: String) -> String:
 	_ensure()
 	return str(cfg.get("held", {}).get(item_id, {}).get("swing", "chop"))
@@ -606,7 +613,7 @@ static func preload_zombie_models() -> void:
 		People.preload_model(key)
 
 
-## 좀비 모델 하나: People.make의 결과 + {anims(동작 → 동작 이름), model}. 모델이 없으면 {}.
+## 좀비 모델 하나: People.make의 결과 + {anims(동작 → 동작 이름), attacks(때리는 동작들), model}. 모델이 없으면 {}.
 static func make_zombie_model(type_id: String, variant := 0) -> Dictionary:
 	var ms := zombie_model_spec(type_id, variant)
 	if ms.is_empty():
@@ -614,6 +621,7 @@ static func make_zombie_model(type_id: String, variant := 0) -> Dictionary:
 	var m := People.make(str(ms["key"]), float(ms.get("height", 1.8)))
 	var names: Dictionary = (zombie_spec().get("anims", {}) as Dictionary).duplicate()
 	names.merge(ms.get("anims", {}), true)
+	m["attacks"] = zombie_spec().get("types", {}).get(type_id, {}).get("attacks", zombie_spec().get("attacks", [names["attack"]]))
 	m["anims"] = names
 	m["model"] = ms["key"]
 	(m["mesh"] as MeshInstance3D).lod_bias = float(zombie_spec().get("lod_bias", 1.0))

@@ -292,21 +292,22 @@ func test_save_and_load_keep_magazine() -> void:
 
 
 func test_held_gun_pose_and_recoil_return() -> void:
+	await physics_frames(40)  # 바닥에 내려서 손이 가라앉을 때까지
 	_arm("pistol")
 	var rest := ModelLibrary.held_view("pistol")
 	assert_lt(player.weapon_view.position.y, rest.origin.y - 0.1, "아래에서 꺼내 든다")
-	await process_frames(30)
+	await process_frames(70)
 	assert_true(player.weapon_view.transform.is_equal_approx(rest), "총은 설정의 화면 자세")
 	assert_gt(player.weapon_view.get_children().filter(func(c: Node) -> bool: return c.name.begins_with("Held")).size(), 0)
 	_aim_at_height(8.0, 0.6)
 	player.arms.try_shoot()
 	await process_frames(2)
 	assert_false(player.weapon_view.transform.is_equal_approx(rest), "반동")
-	await process_frames(30)
+	await process_frames(70)
 	assert_true(player.weapon_view.transform.is_equal_approx(rest), "제자리로 %s vs %s" % [player.weapon_view.transform, rest])
 	player.inventory.add_item("knife", 1)
 	GameCommands.items.request_equip(player, "knife")
-	await process_frames(30)
+	await process_frames(70)
 	assert_true(player.weapon_view.transform.is_equal_approx(ModelLibrary.held_view("knife")), "바꿔 든 무기의 자세")
 
 

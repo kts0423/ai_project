@@ -121,13 +121,13 @@ func test_trigger_attacks_without_mouse_capture() -> void:
 	click.button_index = MOUSE_BUTTON_LEFT
 	click.pressed = true
 	player._unhandled_input(click)
-	assert_eq(player.attack_cooldown_left, 0.0, "마우스가 안 잡혔을 때 클릭은 공격 아님(창 클릭)")
+	assert_false(player.arms.is_striking(), "마우스가 안 잡혔을 때 클릭은 공격 아님(창 클릭)")
 	var rt := InputEventJoypadMotion.new()
 	rt.axis = JOY_AXIS_TRIGGER_RIGHT
 	rt.axis_value = 1.0
 	player._unhandled_input(rt)
 	player.use_device_input = false
-	assert_gt(player.attack_cooldown_left, 0.0, "RT는 바로 공격")
+	assert_true(player.arms.is_striking(), "RT는 바로 휘두르기")
 
 
 func test_rebind_key_and_restore() -> void:

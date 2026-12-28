@@ -7,6 +7,7 @@ var me: Zombie
 ## 모델에 붙인 장식(방어판·산 주머니 등, data/models.json "attach")
 var attachments: Array[Node3D] = []
 static var _shared_mats: Dictionary = {}
+const SMASH := "z_smash"
 const HIT_GLOW := Color(0.6, 0.0, 0.0)
 const ANIM_FULL_RATE_DISTANCE := 12.0  # 이 안은 매 프레임, 25m까지 2프레임, 그 밖은 4프레임마다 뼈대 갱신
 const ANIM_HALF_RATE_DISTANCE := 25.0
@@ -22,6 +23,8 @@ var hit_anim := 0.0
 var scream_anim := 0.0
 var view_dist := 0.0  # 플레이어까지 거리(애니메이션 갱신 빈도용)
 var stagger := 0
+var _ways: Array = []  # 때리는 동작들의 이름
+var _swings := 0
 var _oneshot := ""  # 한 번 재생 중인 동작(공격·맞음·죽음). 끝나면 걷기·서기로 돌아간다.
 var _last_attack_anim := 0.0
 var _last_hit_anim := 0.0
@@ -106,6 +109,7 @@ func _swap_model(ms: Dictionary, key: String, variant: int) -> void:
 	me._anim = model["player"]
 	me._skel = model["skeleton"]
 	me._anim_names = model["anims"]
+	_ways = model["attacks"]
 	model_key = key
 	me._model_spec = ms
 	_shadow_on = false
@@ -154,11 +158,19 @@ func _play_action(action: String, blend := 0.2) -> bool:
 	return true
 
 
+## 이번에 때리는 모양: 종류마다 정해진 것을 돌아가며 쓰고(좀비마다 시작이 다름), 건축물은 두 팔로 내리찍는다.
+func _next_swing() -> String:
+	if me.bash_target != null:
+		return SMASH
+	_swings += 1 + (hash(_swings + stagger) & 1)
+	return str(_ways[(_swings + stagger) % _ways.size()])
+
+
 ## 공격·맞음·죽음 동작을 한 번 재생한다(죽음은 끝 자세로 멈춤).
 func start_oneshot(action: String) -> void:
 	if me._anim == null or _oneshot == "death":
 		return
-	var nm := str(me._anim_names.get(action, ""))
+	var nm := _next_swing() if action == "attack" else str(me._anim_names.get(action, ""))
 	if nm == "":
 		return
 	_oneshot = action

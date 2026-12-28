@@ -240,6 +240,7 @@ func test_damage_falls_with_distance() -> void:
 			player.attack_cooldown_left = 0.0
 			player.arms.set_mag("pistol", 12)
 			var shot := GameCommands.combat.request_shoot(player)
+			await physics_frames(9)  # 총알이 닿을 때까지
 			if shot["hits"] > 0 and shot["headshots"] == 0:
 				got = float(shot["damage"])
 				break
@@ -265,7 +266,7 @@ func test_crossbow_loads_shoots_and_bolt_sticks() -> void:
 	assert_eq(player.arms.loaded_bolt, "bolt_wood")
 	assert_eq(player.inventory.count_item("bolt_wood"), 4)
 	player._process(0.016)
-	assert_eq(player.view_model.crossbow.state, 2, "시위가 걸림")
+	assert_eq(player.view_model.crossbow.pulled, 1.0, "시위가 걸림")
 	assert_eq(player.view_model.crossbow.bolt, "bolt_wood")
 	player.aiming.held = true
 	await physics_frames(40)
@@ -277,7 +278,7 @@ func test_crossbow_loads_shoots_and_bolt_sticks() -> void:
 	bolt.spec = bolt.spec.duplicate()
 	bolt.spec["break"] = 0.0
 	player._process(0.016)
-	assert_eq(player.view_model.crossbow.state, 0)
+	assert_eq(player.view_model.crossbow.pulled, 0.0)
 	await physics_frames(40)
 	assert_eq(_pickups("bolt_wood").size(), 1, "벽에 박혀 주울 수 있음")
 	assert_gt(_pickups("bolt_wood")[0].global_position.y, 0.6, "거의 곧게 날아감")
@@ -376,9 +377,11 @@ func test_bag_row_fits_and_removes() -> void:
 	assert_true(row.visible)
 	assert_false((row._cells["muzzle"] as Button).visible, "산탄총은 총구 자리 없음")
 	assert_true((row._cells["sight"] as Button).disabled, "달 것이 가방에 없음")
+	var pieces := func() -> int: return player.view_model.weapon.get_children().filter(func(c: Node) -> bool: return c.name.begins_with("Held")).size()
+	var plain: int = pieces.call()
 	(row._cells["mag"] as Button).pressed.emit()
 	assert_eq(player.arms.kit.get_part("shotgun", "mag"), "mag_extended")
-	assert_eq(player.view_model.weapon.get_children().filter(func(c: Node) -> bool: return c.name.begins_with("Held")).size(), ModelLibrary.held_parts("shotgun").size() + 1, "손에 든 총에도 보임")
+	assert_eq(pieces.call(), plain + 1, "손에 든 총에도 보임")
 	(row._cells["mag"] as Button).pressed.emit()
 	assert_eq(player.inventory.count_item("mag_extended"), 1)
 	row.show_for(player, "pipe")

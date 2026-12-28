@@ -54,7 +54,7 @@ void vertex() {
 #endif
 	eye = -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z;
 #ifdef HELD
-	Z_CLIP_SCALE = 0.25;  // ModelLibrary.VIEW_CLIP_SCALE
+	NEAR_VIEW
 #endif
 }
 

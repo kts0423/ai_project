@@ -302,18 +302,19 @@ func test_save_and_old_save() -> void:
 # --- 화면 ---
 
 func test_hands_show_worn_colors() -> void:
-	var arm: MeshInstance3D = player.view_model.arms["right"]
-	var bare := arm.mesh
+	var skel: Skeleton3D = player.view_model.arms["right"].skel
+	assert_true(ArmMesh.part(skel, "Palm").visible and ArmMesh.part(skel, "Fore").visible, "맨손에 걷은 소매")
 	_dress(["work_gloves", "padded_jacket"])
-	assert_true(arm.mesh != bare, "장갑과 소매가 보임")
-	var colors: PackedColorArray = arm.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
-	for c in colors:
-		assert_false(c.r > 0.7, "맨살이 남지 않음")
-		if c.r > 0.7:
-			break
+	var look := player.gear.look()
+	for case: Array in [["Glove", "glove"], ["Sleeve", "sleeve"]]:
+		var part := ArmMesh.part(skel, case[0])
+		assert_true(part.visible, "%s가 보임" % case[0])
+		assert_eq((part.material_override as ShaderMaterial).get_shader_parameter("dye"), look[case[1]], "입은 것의 색")
+	assert_false(ArmMesh.part(skel, "Palm").visible or ArmMesh.part(skel, "Fore").visible, "맨살이 남지 않음")
 	player.gear.take_off("hands")
 	player.gear.take_off("body")
-	assert_true(arm.mesh == bare, "벗으면 원래대로")
+	assert_true(ArmMesh.part(skel, "Palm").visible and ArmMesh.part(skel, "Rolled").visible, "벗으면 원래대로")
+	assert_false(ArmMesh.part(skel, "Glove").visible or ArmMesh.part(skel, "Sleeve").visible)
 
 
 func test_panel_lists_and_takes_off() -> void:

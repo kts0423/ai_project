@@ -7,6 +7,9 @@ const GOAL_STEP := 1.5  # 앞사람이 이만큼 움직여야 갈 곳을 고친�
 const SIDE := 1.1  # 둘이 따라갈 때 옆으로 벌리는 거리
 const BOARD_NEAR := 14.0
 const BOARD_REACH := 2.6
+const WADE_REACH := 7.0  # 물에 뜬 배는 더 못 다가가는 물가에서 이만큼 건너 올라탄다
+const WADE_WAIT := 0.7
+const HAIL := 30.0  # 배가 떠나지 않았으면 이만큼 떨어져 있어도 물가로 온다
 const LOST_SEC := 7.0  # 이만큼 오래 처져 있으면 안 보이는 발자취로 옮긴다
 const HIT_MEMORY := 5.0
 const HURT_MEMORY := 5.0
@@ -30,6 +33,8 @@ var _back_left := 0.0
 var _hurt_by: Creature = null
 var _hurt_left := 0.0
 var _running := false
+var _halted := 0.0  # 타러 가다가 더 못 다가간 지
+var _shore_left := 0.0
 
 
 func _init(o: SettlerBody) -> void:
@@ -199,9 +204,11 @@ func _board(car: Vehicle, delta: float) -> bool:
 	var at := car.crew.find(null, 1)
 	var door := car.closest_point(me.global_position)
 	var far := door.distance_to(me.global_position)
-	if at < 1 or far > BOARD_NEAR or car.pace().length() > 4.0:
+	if at < 1 or far > (HAIL if car is Boat else BOARD_NEAR) or car.pace().length() > 4.0:
 		return false
-	if far < BOARD_REACH:
+	_halted = _halted + delta if Vector2(me.velocity.x, me.velocity.z).length() < 0.3 else 0.0
+	if far < BOARD_REACH or car is Boat and far < WADE_REACH and _halted > WADE_WAIT:
+		_halted = 0.0
 		riding = car
 		car.crew[at] = me
 		me.collision_layer = 0
@@ -218,16 +225,46 @@ func _board(car: Vehicle, delta: float) -> bool:
 func _ride_along(lead: Player) -> void:
 	var gone := not is_instance_valid(riding) or not riding.is_inside_tree()
 	var at := riding.crew.find(me) if not gone else -1
-	if at < 0 or lead == null or lead.seat.driving != riding or me.who.order != "follow" or me.who.is_down():
+	if at < 0 or lead == null or me.who.is_down():
+		get_off()
+		return
+	var parted := lead.seat.driving != riding or me.who.order != "follow"
+	if parted and (not riding is Boat or _can_step_ashore()):
 		get_off()
 		return
 	me.foe = null
 	me.velocity = Vector3.ZERO
-	me.who.mood = "함께 타고 가는 중"
+	me.who.mood = "배에서 기다리는 중" if parted else "함께 타고 가는 중"
 	var b := riding.global_transform.basis.orthonormalized() * Basis(Vector3.UP, PI)
 	me.global_transform = Transform3D(b, riding.eye_point(at) - b.y * SEAT_DROP)
 	me.who.pos = me.global_position
 	me._animate(me.get_physics_process_delta_time(), 0.0)
+	if parted:
+		_swim_after(lead)
+
+
+## 배 옆에 발이 닿는 곳이 있는가(깊은 물에는 내리지 않는다).
+func _can_step_ashore() -> bool:
+	_shore_left -= me.get_physics_process_delta_time()
+	if _shore_left > 0.0:
+		return false
+	_shore_left = 0.5
+	return (riding as Boat).has_footing(me.get_rid())
+
+
+## 앞사람이 배를 두고 헤엄쳐 뭍에 올랐으면, 아무도 안 볼 때 그 발자취로 따라 나온다.
+func _swim_after(lead: Player) -> void:
+	var ashore := me.who.order == "follow" and lead.is_on_floor() and not lead.stats.dead and lead.seat.driving == null and lead.global_position.distance_to(me.global_position) > 9.0
+	_behind = _behind + me.get_physics_process_delta_time() if ashore else 0.0
+	if _behind < LOST_SEC or SettlerCrew.is_seen(me.sys, me.global_position):
+		return
+	var at := SettlerCrew.hidden_crumb(me.sys, lead)
+	if at == Vector3.INF:
+		return
+	_behind = 0.0
+	get_off()
+	me.hops += 1
+	me.route.snap_to(at)
 
 
 func get_off() -> void:
@@ -246,6 +283,8 @@ func get_off() -> void:
 	me.velocity = Vector3.ZERO
 	me.nav.reset()
 	_goal = Vector3.INF
+	if me.who.order == "stay":
+		me.who.post = me.global_position
 
 
 # ---------------------------------------------------------------- 표적 고르기

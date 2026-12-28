@@ -70,13 +70,18 @@ func get_interaction_prompt() -> String:
 	var held := p.equipped_id if p != null else ""
 	if not HarvestDB.can_harvest(kind, held):
 		return L.t("%s (남은 양 %d) · 곡괭이가 필요함") % [display_name(), remaining]
+	if is_strike():
+		if p != null and not p.arms.can_strike():
+			return L.t("%s (남은 양 %d) · 맨손이나 도구로 때려야 함") % [display_name(), remaining]
+		if p != null and not p.arms.reaches(self):
+			return L.t("%s (남은 양 %d) · 조금 더 가까이") % [display_name(), remaining]
+		return L.t("[좌클릭] %s %s (남은 양 %d)") % [display_name(), L.t(str(HarvestDB.def(kind)["verb"])), remaining]
 	return L.t("[E] %s %s (남은 양 %d)") % [display_name(), L.t(str(HarvestDB.def(kind)["verb"])), remaining]
 
 
+## E로는 줍듯이 모으는 것(덤불·고철 더미)만 얻는다. 나무·바위·광맥은 직접 때려야 캐진다(request_melee).
 func interact(player: Node) -> void:
-	if is_strike() and player is Player:
-		player.arms.swing_at(self)
-	else:
+	if not is_strike():
 		GameCommands.gather.request_harvest(player, self)
 
 

@@ -275,6 +275,11 @@ func side(x: float, z: float) -> Vector3:
 
 
 ## 생존자를 만나 세 번 바꾸고 기지로 부른다. 처음 하는 사람처럼: 만나서 목록을 보고 → 재료를 모아 와 바꾸고 → 집에 자리와 음식을 마련하고 → 부른다.
+## 상인 창의 '맡길 일' 단추 가운데 첫째(농사). 전투 동료가 아니라 기지에 함께 사는 사람으로 부른다.
+func _invite_button() -> Button:
+	return hud.desk.shop_panel.invites.values()[0]
+
+
 func do_settler() -> void:
 	var sys := SettlerSystem.find(get_tree())
 	var at := _nearest_survivor()
@@ -286,7 +291,7 @@ func do_settler() -> void:
 	if who == null:
 		return
 	await shot("survivor_first")
-	say("상인 창: %s | %s" % [hud.desk.shop_panel._title.text, hud.desk.shop_panel.invite.text])
+	say("상인 창: %s | %s" % [hud.desk.shop_panel._title.text, hud.desk.shop_panel._invite_note.text])
 	await close()
 	var need_trades := int(SettlerDB.num("invite", "trades"))
 	for k in 6:
@@ -307,10 +312,10 @@ func do_settler() -> void:
 			await _reveal(hud.desk.shop_panel, pick)
 			await click_at(hud.desk.shop_panel.rows[pick])
 			await wait(6)
-		say("교환 %d번 | %s" % [int(who.state.get("trades", 0)), hud.desk.shop_panel.invite.text])
+		say("교환 %d번 | %s" % [int(who.state.get("trades", 0)), hud.desk.shop_panel._invite_note.text])
 		await shot("survivor_traded")
 		await close()
-	if hud.desk.shop_panel.invite.disabled:
+	if _invite_button().disabled:
 		say("집 준비: 빈 침대 %d, 준비된 침대 %s" % [sys.free_beds().size(), sys.ready_bed()])
 		if sys.free_beds().is_empty():
 			await place_near("bed")
@@ -322,10 +327,10 @@ func do_settler() -> void:
 		who = await _meet(at)
 		if who == null:
 			return
-		say("부르기 전: " + hud.desk.shop_panel.invite.text)
+		say("부르기 전: " + hud.desk.shop_panel._invite_note.text)
 		await shot("survivor_invite")
-		if not hud.desk.shop_panel.invite.disabled:
-			await click_at(hud.desk.shop_panel.invite)
+		if not _invite_button().disabled:
+			await click_at(_invite_button())
 			await wait(10)
 		if hud.machine_open:
 			await close()

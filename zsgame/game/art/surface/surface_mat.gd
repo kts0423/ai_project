@@ -100,10 +100,11 @@ func is_held() -> bool:
 	return shader in [HELD, HELD_TINTED]
 
 
-## 손에 들어도 벽에 파묻히지 않는 복사본.
+## 손에 든 것으로 그리는 복사본: 벽에 파묻히지 않고, 손의 시야각을 따른다.
 func held() -> SurfaceMat:
 	var m := copy()
 	m.shader = HELD_TINTED if uses_vertex_color() else HELD
+	m.set_shader_parameter("hand_fov", ViewModel.FOV)
 	return m
 
 

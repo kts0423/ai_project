@@ -258,7 +258,7 @@ func fight_zombie(_delta: float) -> bool:
 	if me.mag <= 0:
 		me.rifle.start_reload()
 	elif me.reload_left <= 0.0 and me._cool <= 0.0 and me._off_axis(me.foe.global_position) < 10.0:
-		me.rifle.shoot(me.foe.global_position + Vector3.UP * Scientist.CHEST, float(me.gun["spread_deg"]) * 1.2)
+		me.rifle.shoot(me.foe.global_position + Vector3.UP * Scientist.CHEST, float(me.gun["spread_deg"]) * 1.2, null, me.foe)
 		me._cool = maxf(me._cool, 0.22)
 		if me.foe is SettlerBody:  # 사람에게는 플레이어에게처럼 끊어 쏜다
 			_mate_burst = (_mate_burst if _mate_burst > 0 else me._rng.randi_range(int(me.gun["burst"][0]), int(me.gun["burst"][1]))) - 1

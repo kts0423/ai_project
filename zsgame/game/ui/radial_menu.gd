@@ -105,7 +105,7 @@ func open(title: String, list: Array[Dictionary], current := "", hint := "") -> 
 	pointer = Vector2.ZERO
 	hovered = -1
 	_title.text = title
-	_hint.text = hint
+	_hint.text = InputSetup.device_words(hint)
 	visible = true
 	_layout()
 	_refresh()

@@ -1,5 +1,5 @@
 ## 채광·벌목 화면 확인용 캡처(개발용, 게임에 포함 안 됨): 광맥 모양·단계, 약점 표시, 쓰러지는 나무, 화로, 빠른 칸·획득 표시.
-## 실행: godot --path . --resolution 1280x720 res://tools/capture_harvest.tscn -- --out=/경로 [--only=ore,mark,fall,furnace] [--lang=en]
+## 실행: godot --path . --resolution 1280x720 res://tools/capture_harvest.tscn -- --out=/경로 [--only=ore,mark,fall,furnace,prompt] [--lang=en]
 extends Node3D
 
 var out := "user://"
@@ -22,6 +22,8 @@ func _ready() -> void:
 		await _ores()
 	if _want("mark"):
 		await _marks()
+	if _want("prompt"):
+		await _prompts()
 	if _want("fall"):
 		await _fall()
 	if _want("furnace"):
@@ -133,6 +135,30 @@ func _marks() -> void:
 			await get_tree().physics_frame
 		await _save("harvest_mark_%s" % e[0])
 		n.free()
+
+
+## 조준점의 상호작용 표시: 맨손·도구·먼 나무·못 캐는 광맥·총을 든 채·E로 모으는 덤불·바닥의 물건·작업대.
+func _prompts() -> void:
+	player.camera.current = true
+	for e: Array in [["tree", "", 1.9, 1.35], ["rock", "stone_pickaxe", 1.9, 0.5], ["tree", "", 2.6, 1.35], ["iron", "", 1.9, 0.5], ["tree", "pistol", 1.9, 1.35], ["bush", "", 1.9, 0.5]]:
+		if e[1] != "" and player.inventory.count_item(e[1]) == 0:
+			player.inventory.add_item(e[1], 1)
+		player.set_equipped(e[1])
+		player.global_position = Vector3(0, 0.1, e[2])
+		player.velocity = Vector3.ZERO
+		var n := _node(e[0], "t1", Vector3.ZERO)
+		_look_at(Vector3(0, e[3], 0))
+		for i in 60:
+			await get_tree().physics_frame
+		await _save("prompt_%s_%s_%d" % [e[0], e[1], roundi(e[2] * 10)])
+		n.free()
+	player.set_equipped("")
+	var bench: StructurePiece = (get_tree().get_first_node_in_group("building_system") as BuildingSystem).place("workbench", Transform3D(Basis(), Vector3.ZERO), 0.0)
+	_look_at(Vector3(0, 0.7, 0))
+	for i in 60:
+		await get_tree().physics_frame
+	await _save("prompt_workbench")
+	bench.free()
 
 
 func _fall() -> void:

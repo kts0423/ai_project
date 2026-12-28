@@ -8,6 +8,8 @@ const TAIL_FAST := 47.0
 const BLUR_SLOW := 0.23  # 원판의 무늬는 이만큼 느리게 돌아 깜빡이지 않는다
 const STICK_LEAN := 0.6  # 기울기 1라디안에 조종간이 눕는 각
 const LEVER_PULL := 0.3
+const STICK_ARM := [Vector3(0.13, 0.03, 0.38), Vector3(-0.03, -0.25, -0.05)]  # 조종간을 쥔 팔: 팔꿈치가 있는 쪽, 어깨가 나간 만큼(눈 기준)
+const LEVER_ARM := [Vector3(0.3, -0.88, 0.18), Vector3(0.04, 0.01, -0.02)]
 const DISC_PX := 128
 
 static var _discs: Dictionary = {}  # 날개 수 -> ImageTexture
@@ -117,14 +119,5 @@ func pose_steer(_angle: float) -> void:
 func _place_hands() -> void:
 	if _hands.is_empty():
 		return
-	var e: Array = def["eye"]
-	for side: String in _hands:
-		var out := 1.0 if side == "left" else -1.0
-		var elbow := Vector3(e[0], e[1], e[2]) + Vector3(out * 0.3, -0.62, -0.06)
-		var hold := _lever.transform if side == "left" else _steer.transform
-		var at := Vector3(0.0, 0.123, 0.335) if side == "left" else Vector3(0.0, float(def["grip"]) - 0.02, 0.0)
-		var to := (elbow - hold * at).normalized()
-		var t := ModelLibrary.arm_transform({"at": at, "thumb": Vector3(0, 0.345, 0.939) if side == "left" else Vector3.UP}, hold, to)
-		var z := t.basis.z.slerp(to, WRIST)
-		var x := t.basis.y.cross(z).normalized()
-		_hands[side].transform = Transform3D(Basis(x, z.cross(x), z), t.origin)
+	_hold("right", "pole", _steer.transform, Vector3(0.0, float(def["grip"]) - 0.02, 0.0), Vector3.UP, STICK_ARM[0], STICK_ARM[1])
+	_hold("left", "pole", _lever.transform, Vector3(0.0, 0.123, 0.335), Vector3(0, 0.345, 0.939), LEVER_ARM[0], LEVER_ARM[1])

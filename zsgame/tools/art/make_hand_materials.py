@@ -1,5 +1,5 @@
 """1인칭 손·옷에 쓰는 질감을 만든다(개발용).
-- skin.png(직접 만든 잡음): 살의 잔주름과 땀구멍 법선 그림
+- skin_nor.png(직접 만든 잡음): 살의 잔주름과 땀구멍 법선 그림
 - cloth.jpg·leather.jpg: Poly Haven(CC0) 천·가죽 사진을 회색으로 바꾸고 평균 밝기를 맞춤(색은 게임이 입힌다)
 실행: python3 -I tools/art/make_hand_materials.py <원본 폴더> assets/textures/hands
 """
@@ -12,7 +12,7 @@ from scipy.ndimage import gaussian_filter
 from scipy.spatial import cKDTree
 
 N = 512
-MEAN = 0.72  # 회색 사진의 평균 밝기(sRGB). ArmMesh.PHOTO_GAIN과 짝
+MEAN = 0.72  # 회색 사진의 평균 밝기(sRGB). garment.gdshader의 PHOTO_GAIN과 짝
 
 
 def skin(path):

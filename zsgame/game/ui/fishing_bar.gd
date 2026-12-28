@@ -28,7 +28,7 @@ func _init() -> void:
 
 
 func refresh(p: Player) -> void:
-	var text := p.fishing.hint(p) if p != null and not p.stats.dead else ""
+	var text := InputSetup.device_words(p.fishing.hint(p)) if p != null and not p.stats.dead else ""
 	visible = not text.is_empty()
 	if not visible:
 		return

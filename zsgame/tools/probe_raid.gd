@@ -15,7 +15,11 @@ var opt := {"raid": "1", "tier": "wood", "gun": "bow", "turrets": "0", "spikes":
 var rng := RandomNumberGenerator.new()
 var kills := {}
 var shots := 0
-var hits := 0
+var hits: int:
+	get:
+		return _arrow_hits + volleys.filter(func(r: Dictionary) -> bool: return int(r.get("hits", 0)) > 0).size()
+var volleys: Array = []  # 쏜 것마다의 결과(총알이 닿은 뒤에 채워진다)
+var _arrow_hits := 0
 var hurt := {}
 var center := Vector3(0, 0, 0)
 var deaths := 0
@@ -247,7 +251,7 @@ func _fight(gun: String) -> void:
 		player.attack_held = false
 		var hp := z.health
 		await _ticks(36)
-		hits += 1 if z.is_dead() or z.health < hp else 0
+		_arrow_hits += 1 if z.is_dead() or z.health < hp else 0
 		return
 	var slot := player.inventory.first_slot_of(gun)
 	if slot >= 0 and player.inventory.get_durability(slot) < 12 and player.inventory.count_item("repair_kit") > 0:  # 부서지기 전에 고친다
@@ -257,5 +261,5 @@ func _fight(gun: String) -> void:
 	var r := player.try_attack()
 	if r.get("fired", false):
 		shots += 1
-		hits += 1 if int(r.get("hits", 0)) > 0 else 0
+		volleys.append(r)
 	await _ticks(maxi(1, int(player.attack_cooldown_left * 60.0) - 5))

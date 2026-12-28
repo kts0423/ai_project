@@ -15,6 +15,9 @@ const BLOCKED_BEFORE_BASH := 0.4
 ## 길찾기로는 목표에 못 가는데(건축물로 막힘) 소리를 들었으면 이만큼(초) 곧장 밀고 간다 → 막히면 부숨
 const UNREACHABLE_PUSH_SEC := 3.0
 const BASH_NOISE := 6.0
+const STRIKE_AT := 0.36  # 때리기 시작해 손이 닿을 때까지(초). 동작(tools/art/people/make_fight_anims.py의 HIT)과 같은 값
+const REACH_SLACK := 0.5  # 손이 닿는 순간 공격 거리보다 이만큼 멀어도 맞는다(m)
+const LUNGE_SPEED := 0.8  # 때리는 중에 다가가는 빠르기
 const CLIMB_GAP := 0.75  # 담을 오를 때 담 가운데에서 떨어진 거리(m)
 const CLIMB_DOWN := 2.2  # 넘은 뒤 이만큼은 붙어 내려오다가 뛰어내린다(m)
 
@@ -25,6 +28,8 @@ var home := Vector3.ZERO
 ## 마지막 판단 시각 기준 남은 시간들
 var think_left := 0.0
 var attack_left := 0.0
+var strike_left := -1.0  ## 휘두른 손이 닿을 때까지(초), 음수 = 안 때림
+var _strike_on: Node3D
 var lost_sight_for := 0.0
 var idle_left := 0.0
 var think_count := 0
@@ -133,6 +138,7 @@ func activate(p_type: String, pos: Vector3, seed_value: int = 0, model := -1) ->
 	visual.scale = figure.base_visual_scale()
 	_base_color = Color.from_string(str(cfg.get("color", "#5d7a4a")), Color.DARK_OLIVE_GREEN)
 	attack_left = 0.0
+	strike_left = -1.0
 	lost_sight_for = 0.0
 	hunting = false
 	counted = false
@@ -542,13 +548,13 @@ func _physics_process(delta: float) -> void:
 				elif attack_left <= 0.0 and reach <= float(cfg["attack_range"]) + 0.3 and not skills.slam.is_empty():
 					skills.start_slam(p.global_position)
 				elif attack_left <= 0.0 and reach <= float(cfg["attack_range"]) + 0.3:
-					attack_left = float(cfg["attack_cooldown"])
 					Net.world.sound("zombie_attack", global_position + Vector3.UP * 1.5)
-					figure.attack_anim = 1.0
-					if p.has_method("apply_damage"):
-						p.apply_damage(float(cfg["damage"]) * skills.damage_multiplier(), _rng.randf() < float(cfg["bleed_chance"]), _rng.randf() < float(cfg.get("infect_chance", 0.0)), "bite")
-						if p is Player and cfg.has("toxin"):
-							p.stats.poison(float(cfg["toxin"]))
+					_strike(p)
+	if strike_left >= 0.0:
+		speed = minf(speed, LUNGE_SPEED)
+		strike_left -= delta
+		if strike_left < 0.0:
+			_land_strike()
 	if state in [State.CHASE, State.INVESTIGATE]:
 		if skills.holding:
 			speed = 0.0
@@ -753,22 +759,51 @@ func _update_bash() -> bool:
 	if special_kind() == "explode":
 		_light_fuse()
 		return true
-	var at := bash_target.closest_point(global_position) if bash_target.is_outer() else bash_target.global_position  # 폭 6m 담은 때린 자리
-	at.y = bash_target.global_position.y
 	if attack_left <= 0.0 and not skills.slam.is_empty():
 		bash_hits += 1
-		skills.start_slam(at)
+		skills.start_slam(_bash_point(bash_target))
 	elif attack_left <= 0.0:
-		attack_left = float(cfg["attack_cooldown"])
-		bash_hits += 1
-		var dmg := float(cfg["damage"]) * float(cfg.get("structure_damage_multiplier", 1.0))
-		EventBus.zombie_bash_noise.emit(global_position, BASH_NOISE, last_known_pos, self)
-		Net.world.sound(Sfx.hit_sound_for_tier(bash_target.tier), at + Vector3.UP)
-		Sfx.say("bash", at + Vector3.UP)
-		Net.world.burst(BASH_FX.get(bash_target.tier, "chips_wood"), global_position.lerp(at, 0.6) + Vector3.UP)
-		figure.attack_anim = 1.0
-		bash_target.apply_damage(dmg, global_position + Vector3.UP)
+		_strike(bash_target)
 	return true
+
+
+## 때리기 시작한다. 손이 닿는 STRIKE_AT초 뒤에 다친다.
+func _strike(on: Node3D) -> void:
+	attack_left = float(cfg["attack_cooldown"])
+	strike_left = STRIKE_AT
+	_strike_on = on
+	figure.attack_anim = 1.0
+
+
+## 손이 닿는 순간: 그사이 REACH_SLACK보다 멀리 물러났으면 헛친다.
+func _land_strike() -> void:
+	if not is_instance_valid(_strike_on) or not _strike_on.is_inside_tree():
+		return
+	if _strike_on is StructurePiece:
+		_bash(_strike_on as StructurePiece)
+	elif _strike_on.has_method("apply_damage") and _strike_on.global_position.distance_to(global_position) <= float(cfg["attack_range"]) + REACH_SLACK:
+		_strike_on.apply_damage(float(cfg["damage"]) * skills.damage_multiplier(), _rng.randf() < float(cfg["bleed_chance"]), _rng.randf() < float(cfg.get("infect_chance", 0.0)), "bite")
+		if _strike_on is Player and cfg.has("toxin"):
+			(_strike_on as Player).stats.poison(float(cfg["toxin"]))
+
+
+## 때리는 자리. 폭 6m 담은 가까운 곳.
+func _bash_point(piece: StructurePiece) -> Vector3:
+	var at := piece.closest_point(global_position) if piece.is_outer() else piece.global_position
+	at.y = piece.global_position.y
+	return at
+
+
+func _bash(piece: StructurePiece) -> void:
+	if piece.hp <= 0.0:
+		return
+	bash_hits += 1
+	var at := _bash_point(piece)
+	EventBus.zombie_bash_noise.emit(global_position, BASH_NOISE, last_known_pos, self)
+	Net.world.sound(Sfx.hit_sound_for_tier(piece.tier), at + Vector3.UP)
+	Sfx.say("bash", at + Vector3.UP)
+	Net.world.burst(BASH_FX.get(piece.tier, "chips_wood"), global_position.lerp(at, 0.6) + Vector3.UP)
+	piece.apply_damage(float(cfg["damage"]) * float(cfg.get("structure_damage_multiplier", 1.0)), global_position + Vector3.UP)
 
 
 ## 플레이어보다 가까이 보이는 과학자나 큰 동물, 기지에 사는 사람이 있으면 그쪽을 노린다. 사람이 탄 말은 언제나 말이 먼저 물린다.
@@ -799,7 +834,7 @@ func _think(p: Node3D, dist: float) -> void:
 		lost_sight_for = 0.0
 		if dist <= float(cfg["attack_range"]):
 			if state != State.ATTACK:
-				attack_left = maxf(attack_left, 0.35)
+				attack_left = maxf(attack_left, 0.05)
 			_set_state(State.ATTACK)
 		else:
 			_set_state(State.CHASE)

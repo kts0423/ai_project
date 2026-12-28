@@ -20,11 +20,11 @@ func _tree_in_front(kind := "tree") -> ResourceNode:
 	return n
 
 
-func test_harvest_tree_by_looking_and_e() -> void:
+func test_harvest_tree_by_looking_and_hitting() -> void:
 	var n := _tree_in_front()
 	await physics_frames(3)
 	assert_eq(player.get_focused(), n, "나무를 바라봄")
-	assert_true(player.try_interact())
+	assert_true(player.try_attack()["attacked"])
 	assert_eq(player.inventory.count_item("wood"), 3)
 	assert_eq(n.remaining, n.capacity - 3)
 	assert_almost(player.stats.stamina, 100.0 - GatherCommands.HARVEST_STAMINA, 0.01)

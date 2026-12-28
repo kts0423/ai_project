@@ -15,6 +15,7 @@ var _splash_left := 0.0
 var _edge_told := false
 var _paddle := 0.0
 var _push := 0.0  # 노에 실은 힘(부드럽게 바뀐다)
+var _rowed := false  # 노가 사람 손에 있다
 
 
 func _make_drive() -> VehicleDrive:
@@ -23,6 +24,10 @@ func _make_drive() -> VehicleDrive:
 
 func is_closed() -> bool:
 	return false
+
+
+func _make_view() -> VehicleView:
+	return RaftView.new() if is_row() else super()
 
 
 func is_row() -> bool:
@@ -143,6 +148,10 @@ func _landing(p: CollisionObject3D) -> Vector3:
 	if stand != Vector3.INF:
 		return stand
 	return _swim_at if _swim_at != Vector3.INF else global_position + Vector3.UP * 1.0
+
+
+func has_footing(who := RID()) -> bool:
+	return _footing(who) != Vector3.INF
 
 
 ## 배 옆에서 발이 닿는 자리. 물 밖(선착장·바닷가)이 얕은 물보다 먼저다. 없으면 INF이고, 헤엄칠 자리를 _swim_at에 적는다.
@@ -306,6 +315,10 @@ func _start_engine_sound() -> void:
 
 func _process(delta: float) -> void:
 	if not is_driven():
+		if _rowed:
+			_rowed = false
+			_paddle = 0.0
+			(view as RaftView).lay_paddle()
 		return
 	if is_row():
 		_row(delta)
@@ -313,13 +326,14 @@ func _process(delta: float) -> void:
 		view.pose_motor(drive.steer_angle)
 
 
-## 노: 좌우로 번갈아 젓는다. 저을 때마다 조금 튀는 물과 소리.
+## 노: 한쪽에서 몇 번씩 번갈아 젓는다. 저을 때마다 조금 튀는 물과 소리.
 func _row(delta: float) -> void:
 	var push := maxf(absf(drive.throttle), absf(drive.steer) * 0.8) if can_run() else 0.0
 	var before := _paddle
-	_paddle += delta * push * 2.6
+	_paddle += delta * (maxf(push, 0.8) if RaftView.is_passing(before) else push) * 2.6  # 넘기던 노는 끝까지 넘긴다
 	_push = move_toward(_push, push, delta * 4.0)
-	view.pose_paddle(_paddle, _push)
+	(view as RaftView).pose_paddle(_paddle, _push)
+	_rowed = true
 	if floori(before / PI) != floori(_paddle / PI) and push > 0.1:
 		Sfx.play("row", global_position + Vector3.UP * 0.4)
 

@@ -189,9 +189,34 @@ def spear_throw():
     return lay(0.62, (0.0, norm(cloth), 0.18), (0.08, norm(whoosh), 0.8), (0.17, norm(fft_filter(noise(0.3), 1600, 4200) * env_ar(0.3, 0.06, 0.2)), 0.16))
 
 
+def bolt_open():
+    """볼트액션 노리쇠: 손잡이를 젖혀 풀고 뒤로 당겨 멈춤쇠에 닿음."""
+    slide = sweep_filter(noise(0.13), 1300, 2900, 1500) * env_ar(0.13, 0.04, 0.03)
+    return lay(0.42, (0.0, tick([1420, 2650, 4300], 0.012, 0.12), 0.5), (0.05, norm(slide), 0.28), (0.17, tick([960, 1880, 3150], 0.022, 0.2), 0.8), (0.17, thud(0.1, 210, 0.012, 1.0), 0.4))
+
+
+def bolt_close():
+    """노리쇠를 밀어 탄을 넣고 손잡이를 내려 잠금."""
+    slide = sweep_filter(noise(0.12), 2700, 1200, 1500) * env_ar(0.12, 0.03, 0.04)
+    return lay(0.42, (0.0, norm(slide), 0.26), (0.1, tick([820, 1610, 2700, 4100], 0.02, 0.2), 0.75), (0.1, thud(0.1, 180, 0.015, 1.1), 0.5), (0.2, tick([1250, 2300], 0.012, 0.1), 0.5))
+
+
+def pump_back():
+    """산탄총 손잡이를 뒤로 당김: 굵고 헐거운 철컥."""
+    slide = sweep_filter(noise(0.1), 700, 1900, 1300) * env_ar(0.1, 0.03, 0.02)
+    return lay(0.4, (0.0, norm(slide), 0.35), (0.08, tick([610, 1180, 2050, 3300], 0.026, 0.22), 0.8), (0.08, thud(0.14, 140, 0.02, 1.3), 0.6))
+
+
+def pump_home():
+    """손잡이를 앞으로 밀어 잠금: 앞의 것보다 높고 단단함."""
+    slide = sweep_filter(noise(0.09), 1900, 800, 1300) * env_ar(0.09, 0.02, 0.03)
+    return lay(0.4, (0.0, norm(slide), 0.3), (0.075, tick([760, 1490, 2600, 3900], 0.022, 0.2), 0.85), (0.075, thud(0.12, 175, 0.018, 1.2), 0.6))
+
+
 LOOPS = {"sprinkler": sprinkler, "pot_boil": pot_boil}
 SOUNDS = {f.__name__: f for f in (switch_on, switch_off, relay_click, timer_dial, timer_ding, dig_soil, harvest_crop, pour_water, chop, stir_pot,
-                                  pistol_suppressed, smg_suppressed, rifle_suppressed, attach_part, crossbow_cock, crossbow_shot, spear_throw)}
+                                  pistol_suppressed, smg_suppressed, rifle_suppressed, attach_part, crossbow_cock, crossbow_shot, spear_throw,
+                                  bolt_open, bolt_close, pump_back, pump_home)}
 
 
 def main():

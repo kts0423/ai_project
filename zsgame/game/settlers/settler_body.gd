@@ -4,7 +4,7 @@ class_name SettlerBody
 extends Creature
 
 const ANIMS := {"idle": "work_idle", "walk": "work_walk", "run": "work_run", "carry": "work_carry", "chop": "work_chop", "low": "work_low", "busy": "work_busy", "hammer": "work_hammer", "lie": "work_lie",
-	"aim": "pistol_idle", "aim_walk": "pistol_walk", "swing": "work_chop", "hit": "hit", "death": "death", "wave": "wave", "yes": "yes", "no": "no",
+	"aim": "pistol_idle", "aim_walk": "pistol_walk", "swing": "hit_chop", "hit": "hit", "death": "death", "wave": "wave", "yes": "yes", "no": "no",
 	"water": "work_water", "sweep": "work_sweep", "sit": "work_sit", "downed": "work_downed", "r_idle": "rifle_idle", "r_walk": "rifle_walk", "r_run": "rifle_run", "r_crouch": "rifle_crouch",
 	"p_run": "pistol_run", "p_crouch": "pistol_crouch", "r_reload": "rifle_reload", "p_reload": "pistol_reload"}
 const HIT_AT := {"chop": 0.47, "hammer": 0.6, "sweep": 0.35}
@@ -36,6 +36,7 @@ var _box: MeshInstance3D
 var _held: Dictionary = {}  # 도구 id → 손에 든 모델
 var _flash: OmniLight3D
 var _flash_left := 0.0
+var _layer: BodyLayer
 var _speed := 0.0
 var _face := Vector3.INF
 var _oneshot := ""
@@ -122,6 +123,7 @@ func _build_model() -> void:
 	_mesh = m["mesh"]
 	_anim = m["player"]
 	_skel = m["skeleton"]
+	_layer = BodyLayer.new(_skel)
 	_head_bone = _skel.find_bone("Head")
 	_box = carry_box()
 	visual.add_child(_box)
@@ -339,6 +341,7 @@ func _shoot(g: Dictionary) -> void:
 	foe.hit_fx(aim, (muzzle - aim).normalized(), false)
 	_flash.visible = true
 	_flash_left = 0.06
+	_layer.kick()
 	EventBus.noise_emitted.emit(global_position, float(g["noise"]))
 
 
@@ -479,6 +482,7 @@ func _animate(delta: float, speed: float) -> void:
 	_play(pose)
 	_anim.speed_scale = pace_scale(pose, speed)
 	_anim.advance(dt)
+	_layer.apply(dt, speed)
 	_beat(pose)
 	_show_in_hand(pose)
 	_place_visual(pose)
@@ -552,13 +556,17 @@ func look_bits() -> int:
 	return maxi(0, ANIMS.keys().find(_shown()))
 
 
-## 총소리와 불꽃, 탄이 지나간 줄.
-func show_shot(to: Vector3, gun: String) -> void:
-	var from := global_position + Vector3.UP * EYE
-	Sfx.play(str(ItemDB.get_gun(gun).get("sound", "pistol_shot")), from)
-	Fx.tracer(from + global_transform.basis * Vector3(0.1, -0.12, -0.8), to)
+## 총소리와 불꽃.
+func show_shot(gun: String) -> void:
+	Sfx.play(str(ItemDB.get_gun(gun).get("sound", "pistol_shot")), global_position + Vector3.UP * EYE)
 	_flash.visible = true
 	_flash_left = SettlerArms.FLASH_SEC
+	_layer.kick()
+
+
+## 총구의 자리(빛줄기가 나오는 곳).
+func muzzle() -> Vector3:
+	return global_position + Vector3.UP * EYE + global_transform.basis * Vector3(0.1, -0.12, -0.8)
 
 
 func in_hand_now() -> String:

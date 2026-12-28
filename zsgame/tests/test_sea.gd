@@ -235,6 +235,24 @@ func test_crate_calls_reinforcements_and_opens() -> void:
 	assert_true(crate.searched, "상자를 뒤짐")
 
 
+## 달리는 배 위에서 쏜 총알은 배의 빠르기를 물려받아, 같은 갑판의 겨눈 곳에 맞는다.
+func test_bullets_ride_along_with_the_ship() -> void:
+	await _open()
+	await _aboard(60.0)
+	assert_gt(ship.speed.length(), 3.0)
+	assert_lt(BulletFlight.carried(player).distance_to(ship.speed), 0.01)
+	var from := ship.to_global(Vector3(-20, 40, 0))
+	var mark := Node3D.new()
+	ship.add_child(mark)
+	mark.position = Vector3(20, 40, 0)
+	var way := (mark.global_position - from).normalized()
+	var none := func(_a: Vector3, _b: Vector3) -> Dictionary: return {}
+	var f := BulletFlight.fire(player, from, [way], 240.0, 200.0, from, none, func(_h: Array) -> void: pass)
+	await physics_frames(9)  # 처음 한 프레임을 더해 열 프레임에 40m
+	assert_almost(ship.to_local(f.at[0]).x, 20.0, 0.3)
+	assert_lt(absf(ship.to_local(f.at[0]).z), 0.12, "뒤로 처지지 않음 %s" % ship.to_local(f.at[0]))
+
+
 func test_ship_waits_for_player_then_leaves() -> void:
 	await _open()
 	ScientistSystem.find(get_tree()).enabled = false

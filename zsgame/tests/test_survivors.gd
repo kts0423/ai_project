@@ -126,7 +126,7 @@ func test_models_keep_one_pistol_and_have_actions() -> void:
 		for n in root.find_children("*", "MeshInstance3D", true, false):
 			if (n as MeshInstance3D).visible and n != m["hair"]:
 				visible_meshes.append(n.name)
-		assert_eq(visible_meshes.size(), 2, "%s: 몸 + 권총만 보임 %s" % [id, visible_meshes])
+		assert_eq(visible_meshes.size(), 1 + ModelLibrary.held_parts("pistol").size(), "%s: 몸 + 권총만 보임 %s" % [id, visible_meshes])
 		assert_true(m["weapon"] != null and (m["weapon"] as Node).name == "pistol", id + " 권총")
 		var anims: Dictionary = m["anims"]
 		for action in ["idle", "wave", "yes", "no"]:

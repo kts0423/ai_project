@@ -129,6 +129,7 @@ func test_rifle_body_shot_kills_walker_and_is_slow() -> void:
 	await physics_frames(3)
 	_aim_at_height(20.0, 0.6)
 	var r := player.try_attack()
+	await physics_frames(5)  # 총알이 닿을 때까지
 	assert_true(r["fired"])
 	assert_eq(r["hits"], 1)
 	assert_eq(r["headshots"], 0, "몸통")
@@ -147,6 +148,7 @@ func test_rifle_headshot_multiplier() -> void:
 	await physics_frames(3)
 	_aim_at_height(10.0, z.head_bottom_y() + 0.15)
 	var r := player.arms.try_shoot()
+	await physics_frames(2)  # 총알이 닿을 때까지
 	assert_eq(r["headshots"], 1, "머리")
 	assert_almost(r["damage"], 75.0 * 2.5, 0.01, "머리 2.5배")
 	assert_almost(z.health, 200.0 - 187.5, 0.01)

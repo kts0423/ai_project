@@ -67,9 +67,10 @@ static func read(v: Variant) -> NetClaim:
 # ---------------------------------------------------------------- 방장: 확인
 
 ## 받아들인 것들 [{position, normal, collider, target, head}]. 적이면 position은 그 적의 지금 자리로 옮긴 것이다.
-func accepted(player: Player, reach: float, most: int) -> Array:
+## shot_from = 날아온 것이면 쏜 자리(없으면 지금 눈의 자리).
+func accepted(player: Player, reach: float, most: int, shot_from: Variant = null) -> Array:
 	var out: Array = []
-	var stood := _eye_of(player)
+	var stood: Vector3 = shot_from if shot_from != null else eye_of(player)
 	for h: Array in hits.slice(0, most):
 		if stood.distance_to(h[1]) > reach + REACH_SLACK:
 			_doubt("far")
@@ -93,7 +94,7 @@ static func _doubt(why: String) -> void:
 
 
 ## 말한 눈의 자리. 방장이 아는 자리에서 너무 멀거나 벽 너머면 방장이 아는 자리.
-func _eye_of(player: Player) -> Vector3:
+func eye_of(player: Player) -> Vector3:
 	var known := player.get_eye_position()
 	return eye if known.distance_to(eye) <= EYE_SLACK and _sees(player, known, eye) else known
 
@@ -141,7 +142,7 @@ func _world_hit(player: Player, stood: Vector3, h: Array) -> Dictionary:
 
 ## 날려 보낸 처음 자리와 속도: 눈앞이 아니거나 너무 빠르면 null.
 func flight(player: Player, fastest: float) -> Variant:
-	var stood := _eye_of(player)
+	var stood := eye_of(player)
 	if velocity.length() > fastest * 1.05 + 0.1 or stood.distance_to(from) > 1.0 or not _sees(player, stood, from):
 		return null
 	return [from, velocity]

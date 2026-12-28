@@ -8,6 +8,7 @@ const OUT := "res://assets/models/gunparts/"
 const HELD := "res://assets/models/held/"
 const BLACK := "#4a4e52"
 const DARK := "#33363a"
+const BOW_STEPS := 8  # 석궁 활대가 휘는 단계(CrossbowView.STEPS와 같게)
 ## 총마다 부착물을 놓는 자리와 배율(총 메시의 총구·윗면을 재서 정함)
 const MOUNTS := {
 	"pistol": {"suppressor": [0.0, 0.0615, -0.196, 0.72], "sight_reddot": [0.0, 0.072, -0.02, 0.62]},
@@ -23,9 +24,11 @@ func _init() -> void:
 	var only := OS.get_cmdline_user_args()
 	var jobs := {
 		"suppressor": _suppressor, "sight_reddot": _reddot, "sight_scope": _scope, "mag_pistol": _mag_pistol, "mag_smg": _mag_smg, "mag_rifle": _mag_rifle, "mag_shotgun": _mag_shotgun,
-		"crossbow_body": _body, "crossbow_bow_0": _prod.bind(0.0), "crossbow_bow_1": _prod.bind(0.5), "crossbow_bow_2": _prod.bind(1.0),
+		"crossbow_body": _body, "shell": _shell,
 	}
-	var held := {"crossbow": _crossbow, "bolt_wood": _bolt.bind(false), "bolt_iron": _bolt.bind(true)}
+	for i in BOW_STEPS + 1:
+		jobs["crossbow_bow_%d" % i] = _prod.bind(float(i) / BOW_STEPS)
+	var held := {"crossbow": _crossbow, "bolt_wood": _bolt.bind(false), "bolt_iron": _bolt.bind(true), "pistol_magazine": _pistol_magazine}
 	var k := 300
 	for group: Array in [[jobs, OUT], [held, HELD]]:
 		for id: String in group[0]:
@@ -112,6 +115,25 @@ func _mag_pistol() -> void:
 	box("gunmetal", Vector3(0.022, 0.062, 0.036), at(0, -0.074, 0.006, tilt), col(BLACK), 0.004)
 	box("gunmetal", Vector3(0.026, 0.009, 0.042), at(0, -0.105, 0.0135, tilt), col(DARK), 0.003)
 	box("gunmetal", Vector3(0.025, 0.008, 0.04), at(0, -0.054, 0.001, tilt), col(DARK), 0.003)
+
+
+## 권총 탄창: 손잡이 안에 들어 있다가 재장전할 때 왼손에 들려 나온다. 바닥판만 밖으로 보인다.
+func _pistol_magazine() -> void:
+	var tilt := turn(-14, 0, 0)
+	var place := Transform3D(tilt, Vector3(0, -0.054, 0.001))
+	box("gunmetal", Vector3(0.017, 0.094, 0.026), place * at(0, 0.047, 0), col(BLACK), 0.003)
+	box("gunmetal", Vector3(0.021, 0.007, 0.034), place * at(0, -0.002, 0), col(DARK), 0.0025)
+	for i in 4:  # 남은 탄이 보이는 구멍
+		box("steel", Vector3(0.0174, 0.003, 0.003), place * at(0, 0.02 + 0.014 * i, 0.004), col("#a8843c"))
+	rod("steel", place * Vector3(0, 0.097, 0.009), place * Vector3(0, 0.097, -0.007), 0.0046, 0.0046, 8, col("#b08a3e"))
+	rod("steel", place * Vector3(0, 0.097, -0.007), place * Vector3(0, 0.0965, -0.0135), 0.0045, 0.0018, 8, col("#8a5b3a"))
+
+
+## 산탄 한 발. 왼손이 집어 총 밑으로 밀어 넣는다. 총과 같은 원점(집는 손 모양이 계산된 자리).
+func _shell() -> void:
+	var c := Vector3(0, 0.013, -0.113)
+	_tube("paint", [[0.0088, 0.018], [0.009, 0.016], [0.009, -0.029], [0.0082, -0.031], [0.004, -0.0295]], 12, c, col("#9c2a22"))
+	_tube("steel", [[0.0102, 0.031], [0.0102, 0.0285], [0.0092, 0.028], [0.0092, 0.0165]], 12, c, col("#b8923f"))
 
 
 ## 기관단총 큰 탄창: 있던 탄창 밑에 이어 붙인 통.

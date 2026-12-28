@@ -426,7 +426,7 @@ func test_person_view_picks_the_right_action() -> void:
 	assert_eq(PersonView.action_of(p, 5.0), "rifle_run")
 	p.flags = PersonPose.CROUCH
 	assert_eq(PersonView.action_of(p, 0.0), "rifle_crouch")
-	for action: String in ["work_idle", "work_walk", "work_run", "work_low", "death", PersonView.SWING, "rifle_idle", "rifle_walk", "rifle_run", "rifle_crouch", "pistol_idle", "pistol_walk", "pistol_run", "pistol_crouch"]:
+	for action: String in ["work_idle", "work_walk", "work_run", "work_low", "death", "hit_chop", "hit_bash", "hit_jab", "rifle_idle", "rifle_walk", "rifle_run", "rifle_crouch", "pistol_idle", "pistol_walk", "pistol_run", "pistol_crouch"]:
 		assert_true(People.library().has_animation(action), action)
 
 

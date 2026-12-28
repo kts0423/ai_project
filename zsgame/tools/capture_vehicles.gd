@@ -112,13 +112,20 @@ func _hands(out: String, ids: PackedStringArray, cam: Camera3D) -> void:
 		cam.position = Vector3(eye[0], eye[1], eye[2])
 		cam.look_at(cam.position + Vector3(0, -0.3, 1.0))
 		v.view.show_hands(["right", "left"], {})
-		for k: float in [0.15, 1.2, 1.75, 2.6, 4.0] if row else [0.0, 0.8, -2.8]:
-			if row:
-				v.view.pose_paddle(k, 1.0)
-			else:
-				v.view.pose_steer(k)
+		var before := 0.0
+		for k: float in [0.1, 0.9, 1.7, 2.45, 8.0, 8.3, 8.6, 8.9, 9.2, 9.5] if row else [0.0, 0.8, -2.8]:  # 노는 세 번째에 반대쪽으로 넘긴다
+			for i in range(1, 31):  # 팔꿈치는 앞 자세에서 이어지므로 조금씩 돌린다
+				var at := lerpf(before, k, i / 30.0)
+				if row:
+					(v.view as RaftView).pose_paddle(at, 1.0)
+				else:
+					v.view.pose_steer(at)
+			before = k
 			for i in 4:
 				await get_tree().process_frame
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_jpg("%s/seat_%s_%s.jpg" % [out, id, k], 0.92)
+			for side: String in v.view._hands:
+				var arm: ArmRig = v.view._hands[side]
+				print("%s %s %s 손목 %s 한도 넘음 %.0f도" % [id, k, side, arm.bend.round(), arm.forced])
 		v.free()

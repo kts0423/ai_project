@@ -106,6 +106,7 @@ func test_pistol_body_shot_damages_and_uses_round() -> void:
 	await physics_frames(3)
 	_aim_at_height(8.0, 0.6)
 	var r := player.try_attack()
+	await physics_frames(2)  # 총알이 닿을 때까지
 	assert_true(r["fired"], "공격 버튼이 총이면 사격")
 	assert_eq(r["hits"], 1)
 	assert_eq(r["headshots"], 0, "몸통")
@@ -125,6 +126,7 @@ func test_headshot_multiplies_damage() -> void:
 	assert_gt(neck - z.global_position.y, 0.6, "목 높이 %.2f" % (neck - z.global_position.y))
 	_aim_at_height(8.0, neck + 0.15)
 	var r := player.arms.try_shoot()
+	await physics_frames(2)  # 총알이 닿을 때까지
 	assert_eq(r["headshots"], 1, "머리")
 	assert_almost(r["damage"], 68.0, 0.01, "머리 2배")
 	assert_true(z.is_dead(), "워커(60)는 머리 한 발")
@@ -148,6 +150,7 @@ func test_shotgun_pellets_add_up_on_one_target() -> void:
 	await physics_frames(3)
 	_aim_at_height(4.0, 0.7)
 	var r := player.arms.try_shoot()
+	await physics_frames(2)  # 총알이 닿을 때까지
 	var g := ItemDB.get_gun("shotgun")
 	assert_eq(r["hits"], 1, "한 좀비로 합산")
 	assert_gt(r["damage"], float(g["damage"]) * 4.0 - 0.1, "가까우면 산탄 대부분 명중: %.0f" % r["damage"])
@@ -164,6 +167,7 @@ func test_spread_scatters_far_pellets() -> void:
 	await physics_frames(3)
 	_aim_at_height(25.0, 0.9)
 	var r := player.arms.try_shoot()
+	await physics_frames(9)  # 총알이 닿을 때까지
 	var g := ItemDB.get_gun("shotgun")
 	assert_eq(r["hits"], 1)
 	assert_lt(r["damage"], float(g["damage"]) * float(g["pellets"]) - 0.1, "25m에서는 일부 빗나감: %.0f" % r["damage"])
@@ -178,6 +182,7 @@ func test_wall_blocks_bullets() -> void:
 	await physics_frames(3)
 	_aim_at_height(8.0, 0.6)
 	var r := player.arms.try_shoot()
+	await physics_frames(6)  # 총알이 닿을 때까지
 	assert_true(r["fired"])
 	assert_eq(r["hits"], 0, "벽에 막힘")
 	assert_almost(z.health, 60.0, 0.01)
@@ -292,21 +297,22 @@ func test_save_and_load_keep_magazine() -> void:
 
 
 func test_held_gun_pose_and_recoil_return() -> void:
+	await physics_frames(40)  # 바닥에 내려서 손이 가라앉을 때까지
 	_arm("pistol")
 	var rest := ModelLibrary.held_view("pistol")
 	assert_lt(player.weapon_view.position.y, rest.origin.y - 0.1, "아래에서 꺼내 든다")
-	await process_frames(30)
+	await process_frames(70)
 	assert_true(player.weapon_view.transform.is_equal_approx(rest), "총은 설정의 화면 자세")
 	assert_gt(player.weapon_view.get_children().filter(func(c: Node) -> bool: return c.name.begins_with("Held")).size(), 0)
 	_aim_at_height(8.0, 0.6)
 	player.arms.try_shoot()
 	await process_frames(2)
 	assert_false(player.weapon_view.transform.is_equal_approx(rest), "반동")
-	await process_frames(30)
+	await process_frames(70)
 	assert_true(player.weapon_view.transform.is_equal_approx(rest), "제자리로 %s vs %s" % [player.weapon_view.transform, rest])
 	player.inventory.add_item("knife", 1)
 	GameCommands.items.request_equip(player, "knife")
-	await process_frames(30)
+	await process_frames(70)
 	assert_true(player.weapon_view.transform.is_equal_approx(ModelLibrary.held_view("knife")), "바꿔 든 무기의 자세")
 
 

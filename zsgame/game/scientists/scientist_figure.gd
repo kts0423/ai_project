@@ -12,6 +12,7 @@ var _model_type := ""
 var _model: Node3D = null
 var _mesh: MeshInstance3D = null
 var _glint: MeshInstance3D = null
+var layer: BodyLayer  ## 총을 쏠 때 밀리는 어깨
 var _step_dist := 0.0
 var _anim_accum := 0.0
 var _anim_tick := 0
@@ -41,6 +42,7 @@ func ensure_model() -> void:
 	me._anim = m["player"]
 	_anims = m["anims"]
 	me._skel = m["skeleton"]
+	layer = BodyLayer.new(me._skel)
 	me._head_bone = me._skel.find_bone(str(ScientistDB.cfg()["model"]["head_bone"]))
 	me._flash = OmniLight3D.new()
 	me._flash.light_color = Color(1.0, 0.8, 0.45)
@@ -127,6 +129,7 @@ func animate(delta: float, speed: float) -> void:
 	else:
 		play("idle")
 	me._anim.advance(dt)
+	layer.apply(dt, speed)
 
 
 func footsteps(delta: float, speed: float) -> void:

@@ -250,6 +250,7 @@ func test_never_shoots_through_a_friend() -> void:
 	assert_eq(a.shots, 0)
 	assert_eq(b.health, b.max_health)
 	assert_true(b.rifle.shoot(player.global_position + Vector3.UP, 0.0, player), "앞이 트이면 쏨")
+	await physics_frames(8)  # 총알이 닿을 때까지
 	assert_lt(player.stats.health, 100.0, "맞으면 다침")
 
 
@@ -372,6 +373,7 @@ func test_player_gun_blast_and_turret_code_hit_scientists() -> void:
 	player.head.rotation.x = asin(at.normalized().y)
 	player.camera.force_update_transform()
 	var res := GameCommands.combat.request_shoot(player)
+	await physics_frames(8)  # 총알이 닿을 때까지
 	assert_eq(res["hits"], 1, "총에 맞음")
 	assert_lt(s.health, s.max_health)
 	assert_eq(s.state, Scientist.State.COMBAT, "맞으면 싸움")

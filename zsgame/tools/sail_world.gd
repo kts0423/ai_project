@@ -1,6 +1,6 @@
 ## 실제 섬에서 배를 몰아 보는 점검(개발용, 게임에 포함 안 됨).
 ## godot --headless --fixed-fps 60 --path . res://tools/sail_world.tscn -- [--seed=N] [--kind=boat_motor|raft] [--mode=coast|bridge|islet|rig|bigrig|ship|save|edge|shot] [--sec=45] [--fast]
-## coast = 해안을 따라 돌기, bridge = 강을 따라 다리 밑 지나기, islet = 포구에서 작은 섬까지 가서 내려 걸어 들어가기, rig = 시추대에 대고 갑판까지 걸어 오르기,
+## coast = 해안을 따라 돌기, bridge = 강을 따라 다리 밑 지나기, islet = 포구에서 작은 섬까지 가서 내려 걸어 들어가기(--mate면 전투 동료와 함께), rig = 시추대에 대고 갑판까지 걸어 오르기,
 ## bigrig = 대형 시추대에 대고 헬기장까지 걸어 오른 뒤 상자를 열고 버티기(--guards),
 ## ship = 달리는 화물선을 뒤쫓아 대고 화물창·조타실까지 걸어 오르기, 물에서 옆 사다리로 오르기(--guards면 경비와 40초),
 ## shot = --out=폴더에 배와 낚시의 1인칭 모습을 찍음(그래픽 필요)
@@ -274,6 +274,8 @@ func _walk(goal: Vector3, sec: float) -> bool:
 func _islet() -> void:
 	var f := _nearest(opt.get("to", "castaway"))
 	await _from_harbor(int(opt.get("n", "0")))
+	if opt.has("mate"):
+		await _bring_mate()
 	var c: Vector2 = f["center"]
 	print("  %s까지 %.0fm" % [f["name"], Vector2(boat.global_position.x, boat.global_position.z).distance_to(c)])
 	# 섬이 가까워지면 그대로 물가로 올라탄다
@@ -288,9 +290,10 @@ func _islet() -> void:
 	print("  내린 곳 %s 물 깊이 %.2f 배 %s 물에 닿은 점 %d" % [land.round(), cm.gen.water_depth(land.x, land.z), boat.global_position.round(), boat.drive.grounded])
 	ok = await _walk(Vector3(c.x, cm.gen.height(c.x, c.y), c.y) + (f["xform"] as Transform3D).basis * Vector3(0, 0, f["lhalf"].y), 60.0) and ok
 	var known: bool = PlaceSystem.find(get_tree()).known.get(f["id"], 0) == PlaceSystem.FOUND
+	await _tell_mate("섬 안")
 	# 돌아와 다시 띄우고 떠난다
 	player.global_position = boat.global_transform * Vector3(1.7, 0.6, 0)
-	for i in 30:
+	for i in 30 if not opt.has("mate") else 600:  # 섬 안에서 따라 나올 시간
 		await _frame()
 	if boat.is_stranded():
 		print("  물에 띄우기 ", GameCommands.rides.request_recover_vehicle(player, boat))
@@ -298,9 +301,41 @@ func _islet() -> void:
 			await _frame()
 		player.global_position = boat.global_transform * Vector3(1.7, 0.6, 0)
 	var again := boat.board(player)
+	await _tell_mate("다시 탐", 12.0)
 	var here := Vector2(boat.global_position.x, boat.global_position.z)
 	ok = await _sail_to(here + (here - c).normalized() * 120.0, 30.0, 50.0) and again and ok
 	_report("islet %s 발견=%s" % ["OK" if ok and known else "FAIL", known])
+
+
+## 선착장에 선 전투 동료가 함께 타고 가는지 본다(--mate).
+func _bring_mate() -> void:
+	var people := SettlerSystem.find(get_tree())
+	var m := Settler.new()
+	m.key = "mate"
+	m.character = "lis"
+	m.role = "mechanic"
+	m.job = "escort"
+	m.health = SettlerDB.num("health", "max")
+	m.fed = 400.0
+	var shore := boat._landing(player) + Vector3.UP * 0.1
+	people._give_bed(m, people.buildings().place("bed", Transform3D(Basis(), shore), 1.0, "", 0, true))
+	m.pos = shore
+	people.people.append(m)
+	print("  동료가 따라나섬 %s 배에서 %.1fm" % [SettlerCrew.give_order(people, m, player, "follow"), shore.distance_to(boat.global_position)])
+	await _tell_mate("떠나기 전", 15.0)
+
+
+## 동료가 배에 탈 때까지(길어도 sec초) 기다리고 어디 있는지 적는다.
+func _tell_mate(when: String, sec := 3.0) -> void:
+	if not opt.has("mate"):
+		return
+	var m := SettlerSystem.find(get_tree()).people[0]
+	var t := 0
+	while t < sec * 60.0 and (m.body == null or m.body.escort.riding == null):
+		player.move_input = Vector2.ZERO
+		await _frame()
+		t += 1
+	print("  동료(%s, %.1f초): 배에 탐 %s, 나와 %.1fm, 물 깊이 %.1f, %s" % [when, t / 60.0, m.body != null and m.body.escort.riding == boat, m.pos.distance_to(player.global_position), cm.gen.water_depth(m.pos.x, m.pos.z), SettlerSystem.find(get_tree()).status_text(m)])
 
 
 func _rig() -> void:

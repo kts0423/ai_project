@@ -74,9 +74,11 @@ const DEFAULT_PAD := {
 	"toggle_inventory": [["button", JOY_BUTTON_BACK]],
 	"release_mouse": [["button", JOY_BUTTON_START]],
 	"toggle_crafting": [["button", JOY_BUTTON_DPAD_UP]],
-	"toggle_build": [["button", JOY_BUTTON_DPAD_DOWN]],
+	"toggle_build": [["button", JOY_BUTTON_DPAD_DOWN]],  # 설계도 → 망치 → 넣기(BuildMode.next_tool)
 	"build_category": [["button", JOY_BUTTON_DPAD_LEFT]],
 	"rotate_piece": [["button", JOY_BUTTON_DPAD_RIGHT]],
+	"crew": [["button", JOY_BUTTON_DPAD_LEFT]],  # 설계도·망치를 들었을 때는 건축이 먼저(play_only_pad)
+	"toggle_map": [["button", JOY_BUTTON_DPAD_RIGHT]],
 	"build_prev": [["button", JOY_BUTTON_LEFT_SHOULDER]],
 	"build_next": [["button", JOY_BUTTON_RIGHT_SHOULDER]],
 }
@@ -87,10 +89,22 @@ const UI_PAD := {
 	"ui_cancel": [JOY_BUTTON_B],
 }
 
+## 따로 단추를 두지 않고 다른 단추로 하는 패드 조작: 액션 -> 설정과 안내에 보일 이름.
+const PAD_ELSEWHERE := {"toggle_hammer": "십자 아래 두 번", "drop_item": "가방에서 X", "quick_save": "Menu에서"}
+## 패드를 쓰는 동안 안내 글의 마우스 말을 바꿔 보인다(한국어·영어 글 모두. 긴 말부터).
+const PAD_WORDS := [
+	["우클릭", "LT"], ["좌클릭", "RT"], ["휠", "LB·RB"], ["[마우스]", "[오른쪽 스틱]"], ["·Esc", "·B"], ["/Esc", "/B"], ["Esc", "Menu"],
+	["[Right-click]", "[LT]"], ["[Left Click]", "[RT]"], ["[Left click]", "[RT]"], ["Right-click", "LT"], ["Left-click", "RT"], ["right-click", "LT"], ["left-click", "RT"],
+	["Right click", "LT"], ["Left click", "RT"], ["right click", "LT"], ["left click", "RT"], ["Wheel", "LB/RB"], ["wheel", "LB/RB"], ["[Mouse]", "[Right stick]"],
+]
+
+## 마지막으로 만진 것이 게임패드인가. 화면의 단추 이름이 이것을 따른다(Hud._input이 적음).
+static var on_pad := false
+
 ## 설정 화면에서 바꿀 수 있는 키보드 키(순서대로 표시). 바꾸면 그 액션의 기본 키(여러 개면 모두)를 대신한다.
 const REBINDABLE := [
 	["move_forward", "앞으로"], ["move_back", "뒤로"], ["move_left", "왼쪽"], ["move_right", "오른쪽"],
-	["jump", "점프"], ["sprint", "달리기"], ["crouch", "웅크리기"], ["interact", "줍기·채집·뒤지기·열기"], ["reload", "재장전·화살 바꾸기"],
+	["jump", "점프"], ["sprint", "달리기"], ["crouch", "웅크리기"], ["interact", "줍기·뒤지기·열기"], ["reload", "재장전·화살 바꾸기"],
 	["drop_item", "버리기"],
 	["toggle_inventory", "인벤토리"], ["toggle_crafting", "제작·연구"], ["toggle_build", "건축 설계도 들기"],
 	["toggle_hammer", "건축 망치 들기"],
@@ -221,8 +235,38 @@ static func key_text(action: String) -> String:
 ## 이 액션의 게임패드 단추 이름. 없으면 "–".
 static func pad_text(action: String) -> String:
 	for p: Array in DEFAULT_PAD.get("crouch_toggle" if action == "crouch" else action, []):
+		if p[0] == "axis" and not p[1] in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:  # 스틱은 미는 쪽까지
+			var across: bool = p[1] in [JOY_AXIS_LEFT_X, JOY_AXIS_RIGHT_X]
+			return L.t(PAD_AXES[p[1]]) + (("←" if across else "↑") if p[2] < 0.0 else ("→" if across else "↓"))
 		return L.t(PAD_AXES[p[1]] if p[0] == "axis" else PAD_BUTTONS[p[1]])
-	return "–"
+	return L.t(PAD_ELSEWHERE[action]) if PAD_ELSEWHERE.has(action) else "–"
+
+
+## 마지막 입력이 패드인지 적는다. 바뀌었으면 true. 스틱이 살짝 흔들린 것과 가만히 둔 마우스는 세지 않는다.
+static func note_device(event: InputEvent) -> bool:
+	var pad := on_pad
+	if event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf((event as InputEventJoypadMotion).axis_value) > 0.5):
+		pad = true
+	elif event is InputEventKey or event is InputEventMouseButton or (event is InputEventMouseMotion and (event as InputEventMouseMotion).relative.length() > 2.0):
+		pad = false
+	if pad == on_pad:
+		return false
+	on_pad = pad
+	return true
+
+
+## 패드를 쓰는 동안에는 글 속의 마우스 말을 패드 단추로 바꾼다.
+static func device_words(text: String) -> String:
+	if not on_pad or L.is_abroad():
+		return text
+	for w: Array in PAD_WORDS:
+		text = text.replace(w[0], w[1])
+	return text
+
+
+## 같은 십자키를 건축과 나눠 쓰는 패드 조작이 지금 통하는가: 창이 닫혀 있고 설계도·망치를 들지 않았을 때.
+static func play_only_pad(event: InputEvent, busy: bool) -> bool:
+	return not (event is InputEventJoypadButton and busy)
 
 
 ## 같은 키를 쓰는 다른 바꿀 수 있는 액션(겹침 경고용). 기본 배치에서 원래 겹치는 R(재장전·회전)은 제외.
@@ -244,20 +288,22 @@ static func _shared_by_design(a: String, b: String) -> bool:
 	return (build_only.has(a) and play_only.has(b)) or (build_only.has(b) and play_only.has(a))
 
 
-## 첫 번째 키보드 키 이름(안내 문구용). 없으면 "?".
+## 지금 쓰는 장치의 단추 이름(안내 문구용). 패드에 없는 것은 첫 키보드 키, 그것도 없으면 "?".
 static func first_key(action: String) -> String:
 	if L.is_abroad():
 		return "{%s}" % action
+	if on_pad and pad_text(action) != "–":
+		return pad_text(action)
 	var c := codes(action)
 	return code_name(c[0]) if not c.is_empty() else "?"
 
 
 ## 안내 문구의 {액션} 자리에 지금 키 이름을 넣는다(예: "{interact}" → "E").
 static func fill_keys(text: String) -> String:
-	if L.is_abroad() or not text.contains("{"):
+	if L.is_abroad():
 		return text
 	var out := text
 	for a: String in DEFAULT_KEYS:
 		if out.contains("{" + a + "}"):
 			out = out.replace("{" + a + "}", first_key(a))
-	return out
+	return device_words(out)

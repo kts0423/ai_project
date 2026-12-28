@@ -79,6 +79,10 @@ func mates() -> Array[Settler]:
 
 func refresh(p: Player, shown: bool, delta: float) -> void:
 	visible = shown
+	if menu.is_open() and p != null:  # 패드는 오른쪽 스틱으로 가리킨다(그동안 시점은 멈춤)
+		menu.point_direction(Input.get_vector("look_left", "look_right", "look_up", "look_down"))
+	if p != null:
+		p.menu_look = menu.is_open()
 	if _held >= 0.0 and not menu.is_open():
 		_held += delta
 		if hud.is_covered() or not InputMap.has_action(ACTION):

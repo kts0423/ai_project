@@ -35,7 +35,7 @@ func fire_at_player(p: Player, _delta: float) -> void:
 		return
 	var aim := me.squad.last_seen + Vector3.UP * Scientist.CHEST if not me.sees_player else me._aim_at
 	_burst_left -= 1
-	if not shoot(aim, spread_deg(p), p):
+	if not shoot(aim, spread_deg(p), p, p if me.sees_player else null):
 		_end_burst()  # 동료가 사선에 있다
 
 
@@ -83,9 +83,11 @@ func tick_gun(delta: float) -> void:
 			me._flash.visible = false
 
 
-## 한 발 쏜다. 동료가 사선에 있으면 쏘지 않고 false.
-func shoot(aim: Vector3, spread: float, p: Player = null) -> bool:
+## 한 발 쏜다. 동료가 사선에 있으면 쏘지 않고 false. p = 곁을 스치면 휙 소리를 들을 사람, mark = 움직임을 내다보고 앞을 겨눌 표적.
+func shoot(aim: Vector3, spread: float, p: Player = null, mark: Node3D = null) -> bool:
 	var from := me.get_eye_position()
+	var speed := float(ItemDB.get_gun(str(me.gun["model"]))["speed"])
+	aim = BulletFlight.lead(from, aim, BulletFlight.pace_of(mark) - BulletFlight.carried(me) if mark != null else Vector3.ZERO, speed)
 	var space := me.get_world_3d().direct_space_state
 	var straight := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, aim, SHOT_MASK, [me.get_rid()]))
 	var in_line := ZombieHitbox.owner_of(straight.get("collider"))
@@ -95,30 +97,46 @@ func shoot(aim: Vector3, spread: float, p: Player = null) -> bool:
 	me.shots += 1
 	me._cool = float(me.gun["interval"])
 	var dir := _scatter((aim - from).normalized(), deg_to_rad(spread))
-	var to := from + dir * float(me.gun["range"])
-	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, SHOT_MASK, [me.get_rid()]))
-	if not hit.is_empty():
-		to = hit["position"]
-		_land(hit, dir, from.distance_to(to))
-	if p != null and hit.get("collider") != p:
-		var head := p.get_eye_position()
-		if Geometry3D.get_closest_point_to_segment(head, from, to).distance_to(head) < NEAR_MISS:
-			Net.world.sound("bullet_whiz", head)
-	show_shot(to)
-	Net.foes.shot(me, to)
+	BulletFlight.fire(me, from, [dir], speed, float(me.gun["range"]), _muzzle(),
+		func(a: Vector3, b: Vector3) -> Dictionary: return _pass(a, b, p),
+		func(hits: Array) -> void: _land(hits[0], dir, from.distance_to(hits[0]["position"])))
+	show_shot()
+	Net.foes.shot(me, dir)
 	EventBus.noise_emitted.emit(me.global_position, float(me.gun["noise"]))
 	return true
 
 
-## 총소리와 불꽃, 탄이 지나간 줄.
-func show_shot(to: Vector3) -> void:
+## 총알이 a에서 b까지 간다. 맞은 것(없으면 {}). 사람의 귓가를 지나거나 바로 앞에 맞으면 휙 소리.
+func _pass(a: Vector3, b: Vector3, p: Variant) -> Dictionary:
+	var hit := me.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, SHOT_MASK, [me.get_rid()]))
+	if not is_instance_valid(p) or hit.get("collider") == p:
+		return hit
+	var head: Vector3 = (p as Player).get_eye_position()
+	var end: Vector3 = hit.get("position", b)
+	var along := (head - a).dot((end - a).normalized())
+	if along >= 0.0 and (along < a.distance_to(end) or not hit.is_empty()) and Geometry3D.get_closest_point_to_segment(head, a, end).distance_to(head) < NEAR_MISS:
+		Net.world.sound("bullet_whiz", head)
+	return hit
+
+
+func _muzzle() -> Vector3:
+	return me.get_eye_position() + me.global_transform.basis * Vector3(0.1, -0.12, -0.8)
+
+
+## 총소리와 불꽃.
+func show_shot() -> void:
 	shown += 1
-	var from := me.get_eye_position()
-	Sfx.play(str(me.gun["sound"]), from)
-	Fx.tracer(from + me.global_transform.basis * Vector3(0.1, -0.12, -0.8), to)
+	Sfx.play(str(me.gun["sound"]), me.get_eye_position())
 	if me._flash != null:
 		me._flash.visible = true
 		_flash_left = FLASH_SEC
+		me.figure.layer.kick()
+
+
+## 손님의 화면: 방장이 알려 준 한 발.
+func show_told(dir: Vector3) -> void:
+	show_shot()
+	BulletFlight.show(me, me.get_eye_position(), dir, ItemDB.get_gun(str(me.gun["model"])), float(me.gun["range"]), _muzzle())
 
 
 func _scatter(dir: Vector3, spread: float) -> Vector3:

@@ -9,6 +9,28 @@ const THROW_UP := 0.12  # 겨눈 곳보다 조금 위로 던진다
 
 const GUN_PUSH_MAX := 130.0  # 산탄 한 발이 몸을 미는 힘의 위 한계(피해로 셈)
 
+## 손님의 총알이 닿았다는 말을 기다리는 시간: 다 날아갈 때까지에 더하는 몫(초). 통신이 출렁여도 받는다.
+const SHOT_WAIT := 1.5
+
+
+## 방아쇠 한 번. 총을 바꿔 들어도 날아가던 것은 쏠 때의 총으로 셈한다.
+class Shot:
+	var gun: Dictionary
+	var from: Vector3
+	var aim: Vector3
+	var result: Dictionary  # request_shoot이 돌려준 것. 닿는 대로 채워진다
+	var struck: Dictionary = {}  # 맞은 몸
+	var number := 0  # 손님: 쏠 때의 부탁 번호
+	var left := 0  # 방장: 손님이 아직 말할 수 있는 탄 수
+	var until := 0  # 방장: 언제까지 기다리는가(ms)
+
+	func _init(g: Dictionary, p_from: Vector3, p_aim: Vector3, r: Dictionary) -> void:
+		gun = g
+		from = p_from
+		aim = p_aim
+		result = r
+
+
 ## 산탄 퍼짐용 난수(시험에서 시드 고정 가능)
 var shoot_rng := RandomNumberGenerator.new()
 
@@ -101,8 +123,9 @@ func request_throw(player: Node, claim: NetClaim = null) -> ThrownBomb:
 	return bomb
 
 
-## 사격. 결과: fired(쐈는지), hits(맞힌 좀비 수), damage(준 피해 합), headshots(머리 맞힌 탄 수),
-## empty(탄약이 아예 없음), reloading(탄창이 비어 재장전 시작).
+## 사격. 결과: fired(쐈는지), empty(탄약이 아예 없음), reloading(탄창이 비어 재장전 시작),
+## 그리고 총알이 날아가 닿는 대로 채워지는 hits(맞힌 좀비 수), damage(준 피해 합), headshots(머리 맞힌 탄 수).
+## 총알은 총의 speed로 날며 떨어진다(BulletFlight). 멀면 움직이는 것의 앞을, 맞힐 곳의 위를 겨눠야 한다.
 ## 벽·지형·나무에 막히고, 피해는 좀비에게만 준다. 총소리는 멀리까지 들려 좀비를 끌어모은다.
 func request_shoot(player: Node, claim: NetClaim = null) -> Dictionary:
 	var result := {"fired": false, "hits": 0, "damage": 0.0, "headshots": 0, "empty": false, "reloading": false}
@@ -134,45 +157,85 @@ func request_shoot(player: Node, claim: NetClaim = null) -> Dictionary:
 	if g.has("bolts"):
 		_shoot_bolt(player, g, _spread_dir(aim, spread), claim)
 		return result
-	var mine := NetClaim.here(player) if player.mirror else null
-	var shots: Array = []  # 탄마다 맞은 것
+	var shot := Shot.new(g, from, aim, result)
 	if claim != null:
-		shots = claim.accepted(player, float(g["range"]), int(g.get("pellets", 1)))
+		_await_hits(player, shot, claim)
 	else:
+		if player.mirror:
+			shot.number = Net.body.guess(player, &"request_shoot", [NetClaim.here(player)], func() -> void: player.arms.set_mag(id, player.arms.get_mag(id) - 1))
+		var dirs: Array = []
 		for i in int(g.get("pellets", 1)):
-			shots.append(_ray(player, from, from + _spread_dir(aim, spread) * float(g["range"]), mine, float(g["damage"]) * Creature.HIT_PUSH))
-	if mine != null:
-		Net.body.guess(player, &"request_shoot", [mine], func() -> void: player.arms.set_mag(id, player.arms.get_mag(id) - 1))
-	var per_target := {}  # 맞은 몸 -> [피해 합, 처음 맞은 곳, 법선, 그중 머리에 맞은 피해]
-	for hit: Dictionary in shots:
-		if hit.is_empty():
-			continue
-		if claim != null:
-			push_loose(player, from, hit["position"], float(g["damage"]) * Creature.HIT_PUSH)
-		var target: Object = hit["target"]
-		if target != null:
-			var dmg := float(g["damage"]) * GunKit.reach_ratio(g, from.distance_to(hit["position"]))
-			if not per_target.has(target):
-				per_target[target] = [0.0, hit["position"], hit["normal"], 0.0]
-			if hit["head"]:
-				dmg *= float(g.get("headshot", 1.0))
-				result["headshots"] += 1
-				per_target[target][3] += dmg
-			per_target[target][0] += dmg
-		else:
-			provoke(player, hit["collider"])
-			Net.world.burst("impact", hit["position"], hit["normal"], Net.asking)
-	for target: Object in per_target:
-		var e: Array = per_target[target]
-		result["hits"] += 1
-		if target is Creature:
-			(target as Creature).note_hit(e[1], aim * minf(e[0], GUN_PUSH_MAX) * Creature.HIT_PUSH)
-		result["damage"] += target.take_damage(e[0], player, e[3])
-		target.hit_fx(e[1], e[2])
+			dirs.append(_spread_dir(aim, spread))
+		var push := float(g["damage"]) * Creature.HIT_PUSH
+		BulletFlight.fire(player, from, dirs, float(g["speed"]), float(g["range"]), player.arms.get_muzzle_position(),
+			func(a: Vector3, b: Vector3) -> Dictionary: return _ray(player, a, b, null, push),
+			func(hits: Array) -> void: _land_shots(player, shot, hits))
 	_gun_sound(player, str(g.get("sound", "turret_shot")), from)
 	EventBus.noise_emitted.emit(player.global_position, float(g["noise"]))
 	GameCommands.items.wear_equipped(player)
 	return result
+
+
+## 한 프레임에 닿은 총알들. 한 몸에 맞은 산탄은 더해서 한 번에 다친다.
+func _land_shots(player: Player, shot: Shot, hits: Array) -> void:
+	if player.mirror:
+		var mine := NetClaim.here(player)
+		for hit: Dictionary in hits:
+			mine.add(hit["position"], hit["normal"], hit["target"], hit["head"])
+		Net.body.guess(player, &"request_bullet_hit", [shot.number, mine])
+	var g := shot.gun
+	var per_target := {}  # 맞은 몸 -> [피해 합, 처음 맞은 곳, 법선, 그중 머리에 맞은 피해]
+	for hit: Dictionary in hits:
+		var target: Object = hit["target"]
+		if target == null:
+			provoke(player, hit["collider"])
+			Net.world.burst("impact", hit["position"], hit["normal"], Net.asking)
+			continue
+		var dmg := float(g["damage"]) * GunKit.reach_ratio(g, shot.from.distance_to(hit["position"]))
+		if not per_target.has(target):
+			per_target[target] = [0.0, hit["position"], hit["normal"], 0.0]
+		if hit["head"]:
+			dmg *= float(g.get("headshot", 1.0))
+			shot.result["headshots"] += 1
+			per_target[target][3] += dmg
+		per_target[target][0] += dmg
+	for target: Object in per_target:
+		var e: Array = per_target[target]
+		shot.struck[target] = true
+		if target is PersonTarget:
+			shot.result["damage"] += (target as PersonTarget).hurt_by(e[0], player, "bullet")
+		else:
+			(target as Creature).note_hit(e[1], shot.aim * minf(e[0], GUN_PUSH_MAX) * Creature.HIT_PUSH)
+			shot.result["damage"] += target.take_damage(e[0], player, e[3])
+		target.hit_fx(e[1], e[2])
+	shot.result["hits"] = shot.struck.size()
+
+
+## 방장: 손님이 쐈다. 총알은 손님의 화면에서 날고, 닿으면 request_bullet_hit으로 알려 온다.
+func _await_hits(player: Player, shot: Shot, claim: NetClaim) -> void:
+	if Net.asking == null:
+		return
+	var now := Time.get_ticks_msec()
+	var waiting := Net.asking.shots
+	for n: int in waiting.keys():
+		if (waiting[n] as Shot).until < now:
+			waiting.erase(n)
+	shot.from = claim.eye_of(player)
+	shot.left = int(shot.gun.get("pellets", 1))
+	shot.until = now + roundi((float(shot.gun["range"]) / float(shot.gun["speed"]) + SHOT_WAIT) * 1000.0)
+	waiting[Net.asking.asked] = shot
+
+
+## 손님이 쏜 총알이 손님의 화면에서 닿았다. number = 쏠 때의 부탁 번호. 쏜 자리에서 닿을 만한 것만 받아들인다.
+func request_bullet_hit(player: Node, number: int, claim: NetClaim) -> void:
+	var shot: Shot = Net.asking.shots.get(number) if Net.asking != null else null
+	if shot == null or shot.until < Time.get_ticks_msec():
+		return
+	var hits := claim.accepted(player, float(shot.gun["range"]), shot.left, shot.from)
+	shot.left = maxi(0, shot.left - claim.hits.size())
+	for hit: Dictionary in hits:
+		push_loose(player, shot.from, hit["position"], float(shot.gun["damage"]) * Creature.HIT_PUSH)
+	_land_shots(player, shot, hits)
 
 
 ## 활을 당기기 시작해도 되는가: 화살과 스태미나가 있어야 한다. 쓸 화살 id, 안 되면 "".

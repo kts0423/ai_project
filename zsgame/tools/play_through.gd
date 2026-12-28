@@ -654,7 +654,7 @@ func _care() -> void:
 
 # ---------------------------------------------------------------- 할 일
 
-## 바라보고 E. 안내 문구가 떴을 때만 true.
+## 바라보고 E(나무·바위는 공격 버튼으로 때림). 안내 문구가 떴을 때만 true.
 func interact_with(n: Node3D, at := Vector3.INF) -> bool:
 	for k in 8:
 		if not is_instance_valid(n):
@@ -663,7 +663,10 @@ func interact_with(n: Node3D, at := Vector3.INF) -> bool:
 		look(c)
 		await wait(4)
 		if p.get_focused() == n:
-			await act("interact")
+			if n is ResourceNode and (n as ResourceNode).is_strike():
+				await click()
+			else:
+				await act("interact")
 			return true
 	return false
 

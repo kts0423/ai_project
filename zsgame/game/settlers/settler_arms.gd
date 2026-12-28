@@ -129,42 +129,47 @@ func shoot(foe: Creature, steady: float) -> bool:
 			held = ""
 		return false
 	var from := me.global_position + Vector3.UP * SettlerBody.EYE
-	var aim := foe.global_position + Vector3.UP * foe.aim_height()
+	var g := ItemDB.get_gun(held)
+	var aim := BulletFlight.lead(from, foe.global_position + Vector3.UP * foe.aim_height(), BulletFlight.pace_of(foe) - BulletFlight.carried(me), float(g["speed"]))
 	if not is_safe(from, aim):
 		return false
-	var g := ItemDB.get_gun(held)
 	me.who.mags[held] = mag(held) - 1
 	me.shots += 1
 	_pace(g)
 	var pellets := int(g.get("pellets", 1))
 	var spread := deg_to_rad(spread_of(g) * (_c("spread") if pellets == 1 else 1.0) * steady)
-	var space := me.get_world_3d().direct_space_state
-	var sum: Dictionary = {}  # 맞은 몸 -> [피해, 자리, 법선]
-	var end := aim
+	var dir := (aim - from).normalized()
+	var dirs: Array = []
 	for i in pellets:
-		var to := from + _scatter((aim - from).normalized(), spread) * float(g["range"])
-		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, MASK, [me.get_rid()]))
-		end = hit.get("position", to)
-		if hit.is_empty():
-			continue
-		var target := ZombieHitbox.owner_of(hit["collider"])
-		if target is Creature and not is_friend(target):
-			var dmg := float(g["damage"]) * GunKit.reach_ratio(g, from.distance_to(end)) * _c("damage")
-			if not sum.has(target):
-				sum[target] = [0.0, end, hit["normal"]]
-			sum[target][0] += dmg
-		elif not target is Creature and not target is Player:
-			Net.world.burst("impact", end, hit["normal"])
-	for target: Creature in sum:
-		var e: Array = sum[target]
-		target.note_hit(e[1], (aim - from).normalized() * float(e[0]) * Creature.HIT_PUSH)
-		me.dealt += target.take_damage(e[0], me)
-		target.hit_fx(e[1], e[2])
-	me.show_shot(end, held)
-	Net.foes.shot(me, end)
+		dirs.append(_scatter(dir, spread))
+	BulletFlight.fire(me, from, dirs, float(g["speed"]), float(g["range"]), me.muzzle(), _trace, func(hits: Array) -> void: _land(hits, g, from, dir))
+	me.show_shot(held)
+	Net.foes.shot(me, dirs[0])
 	EventBus.noise_emitted.emit(me.global_position, float(g["noise"]))
 	_wear()
 	return true
+
+
+func _trace(from: Vector3, to: Vector3) -> Dictionary:
+	return me.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, MASK, [me.get_rid()]))
+
+
+## 한 프레임에 닿은 총알들. 사람과 같은 편은 다치지 않는다.
+func _land(hits: Array, g: Dictionary, from: Vector3, dir: Vector3) -> void:
+	var sum: Dictionary = {}  # 맞은 몸 -> [피해, 자리, 법선]
+	for hit: Dictionary in hits:
+		var target := ZombieHitbox.owner_of(hit["collider"])
+		if target is Creature and not is_friend(target):
+			if not sum.has(target):
+				sum[target] = [0.0, hit["position"], hit["normal"]]
+			sum[target][0] += float(g["damage"]) * GunKit.reach_ratio(g, from.distance_to(hit["position"])) * _c("damage")
+		elif not target is Creature and not target is Player:
+			Net.world.burst("impact", hit["position"], hit["normal"])
+	for target: Creature in sum:
+		var e: Array = sum[target]
+		target.note_hit(e[1], dir * float(e[0]) * Creature.HIT_PUSH)
+		me.dealt += target.take_damage(e[0], me)
+		target.hit_fx(e[1], e[2])
 
 
 ## 다음에 쏠 때까지: 연사하는 총은 몇 발씩 끊어 쏜다.

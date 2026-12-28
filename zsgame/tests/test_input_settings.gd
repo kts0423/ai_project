@@ -13,6 +13,7 @@ func before_each() -> void:
 
 
 func after_each() -> void:
+	InputSetup.on_pad = false
 	Settings.reset_keys()
 	Settings.set_value("stick_sensitivity", 1.0)
 	for a in InputMap.get_actions():
@@ -121,13 +122,13 @@ func test_trigger_attacks_without_mouse_capture() -> void:
 	click.button_index = MOUSE_BUTTON_LEFT
 	click.pressed = true
 	player._unhandled_input(click)
-	assert_eq(player.attack_cooldown_left, 0.0, "마우스가 안 잡혔을 때 클릭은 공격 아님(창 클릭)")
+	assert_false(player.arms.is_striking(), "마우스가 안 잡혔을 때 클릭은 공격 아님(창 클릭)")
 	var rt := InputEventJoypadMotion.new()
 	rt.axis = JOY_AXIS_TRIGGER_RIGHT
 	rt.axis_value = 1.0
 	player._unhandled_input(rt)
 	player.use_device_input = false
-	assert_gt(player.attack_cooldown_left, 0.0, "RT는 바로 공격")
+	assert_true(player.arms.is_striking(), "RT는 바로 휘두르기")
 
 
 func test_rebind_key_and_restore() -> void:
@@ -183,7 +184,7 @@ func test_key_overrides_saved_and_loaded() -> void:
 func test_conflict_detection() -> void:
 	Settings.set_key("jump", KEY_E)
 	var c := InputSetup.conflicts("jump", KEY_E)
-	assert_true(c.has("줍기·채집·뒤지기·열기"), "점프·줍기 겹침 %s" % [c])
+	assert_true(c.has("줍기·뒤지기·열기"), "점프·줍기 겹침 %s" % [c])
 	assert_true(InputSetup.conflicts("reload", KEY_R).is_empty(), "재장전·회전 R은 원래 같이 씀(건축 모드에서 재장전 꺼짐)")
 
 
@@ -231,7 +232,9 @@ func test_hints_follow_rebound_keys() -> void:
 	assert_true((hud._craft_panel.find_child("CraftingHint", true, false) as Label).text.contains("V·Esc 닫기"))
 	player.tech.start_new()
 	player.objectives.start_new()
-	assert_true(player.objectives.display_text().contains("나무를 바라보고 F"), player.objectives.display_text())
+	assert_true(player.objectives.display_text().contains("좌클릭"), player.objectives.display_text())
+	player.objectives.step = 5
+	assert_true(player.objectives.display_text().contains("바라보고 F"), player.objectives.display_text())
 	player.build.set_active(true)
 	var lines := "\n".join(player.build.status_lines())
 	assert_true(lines.contains("Q 회전"), lines)
@@ -273,3 +276,115 @@ func test_game_icon_set_and_recorded() -> void:
 
 func test_tests_never_touch_real_settings_file() -> void:
 	assert_true(Settings.path != Settings.PATH, "시험 중 설정 파일은 따로: %s" % Settings.path)
+
+
+func _pad(button: int, down := true) -> InputEventJoypadButton:
+	var b := InputEventJoypadButton.new()
+	b.button_index = button as JoyButton
+	b.pressed = down
+	return b
+
+
+## 패드만으로 지도·건축 망치·버리기·빠른 칸·동료 부르기까지 된다. 십자키는 건축 도구를 들었을 때와 창에서는 그쪽이 먼저다.
+func test_pad_reaches_everything() -> void:
+	arena.add_child(ChunkManager.new())  # 지도가 있는 섬
+	arena.add_child(load("res://game/world/dynamic_pickups.gd").new())
+	var hud: Hud = load("res://game/ui/hud.gd").new()
+	arena.add_child(hud)
+	arena.add_child(BuildingSystem.new())
+	await process_frames(1)
+	player.use_device_input = true
+	hud._unhandled_input(_pad(JOY_BUTTON_DPAD_RIGHT))
+	assert_true(hud.map_open, "십자 오른쪽 = 지도")
+	hud._unhandled_input(_pad(JOY_BUTTON_B))
+	assert_false(hud.map_open, "B로 지도 닫기")
+	hud._unhandled_input(_pad(JOY_BUTTON_DPAD_LEFT))
+	assert_gt(hud.crew._held, -0.5, "십자 왼쪽 = 동료 부르기")
+	hud._unhandled_input(_pad(JOY_BUTTON_DPAD_LEFT, false))
+	assert_lt(hud.crew._held, 0.0)
+	for id: String in ["building_plan", "hammer"]:
+		player.inventory.add_item(id, 1)
+	player.build._unhandled_input(_pad(JOY_BUTTON_DPAD_DOWN))
+	assert_eq(player.build.mode, BuildMode.Mode.PLAN, "한 번: 설계도")
+	hud._unhandled_input(_pad(JOY_BUTTON_DPAD_RIGHT))
+	hud._unhandled_input(_pad(JOY_BUTTON_DPAD_LEFT))
+	assert_false(hud.map_open or hud.crew._held >= 0.0, "설계도를 들면 십자키는 회전·목록")
+	player.build._unhandled_input(_pad(JOY_BUTTON_DPAD_DOWN))
+	assert_eq(player.build.mode, BuildMode.Mode.HAMMER, "두 번: 망치")
+	player.build._unhandled_input(_pad(JOY_BUTTON_DPAD_DOWN))
+	assert_eq(player.build.mode, BuildMode.Mode.OFF, "세 번: 넣기")
+	player.inventory.remove_item("building_plan", 1)
+	player.build._unhandled_input(_pad(JOY_BUTTON_DPAD_DOWN))
+	assert_eq(player.build.mode, BuildMode.Mode.HAMMER, "설계도가 없으면 바로 망치")
+	player.build._unhandled_input(_pad(JOY_BUTTON_DPAD_DOWN))
+
+	player.inventory.add_item("wood", 7)
+	hud.set_inventory_open(true)
+	var from := range(player.inventory.slot_count).filter(func(i: int) -> bool: return (player.inventory.get_slot(i) if player.inventory.get_slot(i) != null else {}).get("id", "") == "wood")[0] as int
+	hud.bag.inv_list.select(from)
+	hud._unhandled_input(_pad(JOY_BUTTON_RIGHT_SHOULDER))
+	assert_eq(player.inventory.get_slot(0)["id"], "wood", "RB: 첫 빠른 칸으로")
+	hud._unhandled_input(_pad(JOY_BUTTON_RIGHT_SHOULDER))
+	assert_eq(player.inventory.get_slot(1)["id"], "wood", "RB: 다음 빠른 칸으로")
+	hud._unhandled_input(_pad(JOY_BUTTON_X))
+	assert_eq(player.inventory.count_item("wood"), 0, "X: 고른 것 버리기")
+	hud._unhandled_input(_pad(JOY_BUTTON_DPAD_RIGHT))
+	assert_true(hud.inventory_open and not hud.map_open, "창에서 십자키는 고르기")
+
+
+func test_hints_follow_the_device_in_hand() -> void:
+	var hud: Hud = load("res://game/ui/hud.gd").new()
+	arena.add_child(hud)
+	await process_frames(1)
+	hud._on_focus_changed("[E] 문 열기")
+	hud._input(_pad(JOY_BUTTON_A))
+	assert_eq(hud._prompt.text, "[X] 문 열기", "패드를 잡으면 바라보던 것의 단추도 바뀜")
+	hud._on_focus_changed("[좌클릭] 나무 베기 (남은 양 3)")
+	assert_eq(hud._prompt.text, "[RT] 나무 베기 (남은 양 3)")
+	player.tech.start_new()
+	player.objectives.start_new()
+	assert_true(player.objectives.display_text().contains("RT") and not player.objectives.display_text().contains("좌클릭"), player.objectives.display_text())
+	assert_true(hud.get_help_text().contains("십자 오른쪽 지도"), hud.get_help_text())
+	assert_eq(InputSetup.device_words("Right-click to split · wheel"), "LT to split · LB/RB")
+	var drift := InputEventJoypadMotion.new()
+	drift.axis = JOY_AXIS_LEFT_X
+	drift.axis_value = 0.12
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_W
+	key.pressed = true
+	hud._input(key)
+	assert_eq(hud._prompt.text, "[좌클릭] 나무 베기 (남은 양 3)", "키보드로 돌아옴")
+	hud._input(drift)
+	assert_false(InputSetup.on_pad, "스틱이 살짝 흔들린 것은 세지 않음")
+	assert_true(hud.get_help_text().begins_with("WASD"))
+
+
+## 창이 열려 있으면 알림은 창 밖의 빈 곳에만 나오고, 숨은 것은 창을 닫으면 나온다.
+func test_notes_stay_off_open_panels() -> void:
+	arena.add_child(ChunkManager.new())  # 지도가 있는 섬
+	arena.add_child(load("res://game/world/dynamic_pickups.gd").new())
+	var hud: Hud = load("res://game/ui/hud.gd").new()
+	arena.add_child(hud)
+	await process_frames(2)
+	player.tech.start_new()
+	for i in 4:
+		hud.show_notification("알림 %d: 샘의 침대가 없어져 일을 멈췄습니다. 빈 침대를 놓아 주세요. 그리고 조금 더 긴 글" % i)
+	await process_frames(2)
+	assert_eq(hud.notes.get_children().filter(func(l: Label) -> bool: return l.visible).size(), 4, "평소에는 모두 보임")
+	var shown := func() -> Array: return hud.notes.get_children().filter(func(l: Label) -> bool: return l.visible)
+	for open: Array in [["가방", func() -> void: hud.set_inventory_open(true), hud.bag.gear_panel], ["제작", func() -> void: hud.set_crafting_open(true), hud._craft_panel], ["지도", func() -> void: hud.set_map_open(true), hud.map_screen]]:
+		(open[1] as Callable).call()
+		await process_frames(3)
+		var list: Array = shown.call()
+		assert_gt(list.size(), 0, "%s: 새 알림은 보임" % open[0])
+		for l: Label in list:
+			assert_false(l.get_global_rect().intersects((open[2] as Control).get_global_rect()), "%s 창과 알림: %s / %s" % [open[0], l.get_global_rect(), (open[2] as Control).get_global_rect()])
+	hud.set_map_open(false)
+	hud.set_crafting_open(true, true)
+	await process_frames(3)
+	assert_eq(shown.call().size(), 1, "기술 나무: 제목 줄에 한 줄")
+	assert_eq((shown.call()[0] as Label).get_line_count(), 1)
+	assert_true((shown.call()[0] as Label).text.begins_with("알림 3"), "가장 새것")
+	hud.set_crafting_open(false)
+	await process_frames(2)
+	assert_eq(shown.call().size(), 4, "닫으면 숨었던 것도 나옴")

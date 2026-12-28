@@ -21,6 +21,13 @@ var drawing := false
 var bow_draw := 0.0
 var arrow_id := ""
 var _draw_blocked := false  # 그만둔 뒤에는 버튼을 뗐다가 다시 눌러야 당긴다
+## 휘두르는 중(버튼을 눌러 시작함)이면 닿을 때까지 남은 시간(초), 아니면 음수. 닿는 순간에 규칙(GameCommands)을 부른다.
+var strike_left := -1.0
+var _strike_time := 0.0
+var _again := false  # 휘두르는 끝 무렵에 다시 눌렀음: 끝나자마자 이어서
+const AGAIN_WINDOW := 0.25
+const SWISH_LEAD := 0.07  # 바람 가르는 소리는 닿기 조금 전에
+var _swished := false
 var _muzzle_light: OmniLight3D
 var _muzzle_flash: MeshInstance3D  # 총구 불꽃(잠깐 보이는 빛나는 덩어리)
 var _muzzle_light_left := 0.0
@@ -74,6 +81,94 @@ func try_shoot() -> Dictionary:
 		if held_gun().has("damage"):  # 석궁은 불꽃이 없다
 			_flash_muzzle()
 	return result
+
+
+# --- 휘두르기 ---
+
+## 손에 든 것이 휘둘러 때리는 것인가(총·활·던지는 것·낚싯대가 아님).
+func is_melee() -> bool:
+	var id := player.equipped_id
+	return not ItemDB.is_gun(id) and ItemDB.get_bow(id).is_empty() and ItemDB.get_throwable(id).is_empty() and not FishingDB.is_rod(id)
+
+
+## 지금 공격 버튼을 누르면 휘두르는가(총·활이나 설계도·망치를 들고 있지 않음).
+func can_strike() -> bool:
+	return is_melee() and not player.build.active
+
+
+## 바라보는 것(target)이 휘둘러서 닿는 거리인가. 바라보고 있지 않으면 따지지 않는다.
+func reaches(target: Object) -> bool:
+	var ray := player.interact_ray
+	if not ray.is_colliding() or ray.get_collider() != target:
+		return true
+	return player.get_eye_position().distance_to(ray.get_collision_point()) <= float(get_weapon_stats()["range"])
+
+
+func is_striking() -> bool:
+	return strike_left >= 0.0
+
+
+## 버튼으로 휘두르기 시작한다: 손이 먼저 움직이고, Swings.strike_time 뒤 닿는 순간에 바라보는 것을 때리거나 캔다.
+func begin_strike() -> void:
+	if player.stats.dead or player.water.swimming or player.seat.hands_busy():
+		return
+	if is_striking() or player.attack_cooldown_left > 0.0:
+		_again = _again or player.attack_cooldown_left < AGAIN_WINDOW and not is_striking()
+		return
+	var cooldown := float(get_weapon_stats()["cooldown"])
+	_strike_time = Swings.strike_time(cooldown)
+	strike_left = _strike_time
+	_swished = false
+	_again = false
+	player.acts += 1
+	player.view_model.play_attack(cooldown)
+
+
+func cancel_strike() -> void:
+	strike_left = -1.0
+	_again = false
+
+
+## 휘두른 것이 닿는 때를 센다(매 물리 프레임). 누르고 있으면 이어서 휘두른다.
+func update_strike(delta: float) -> void:
+	if not is_striking():
+		if (_again or player.attack_held) and player.attack_cooldown_left <= 0.0 and is_melee() and not player.aiming.held and not player.build.active:
+			_again = false
+			player.press_attack()
+		return
+	if player.stats.dead or player.water.swimming or player.seat.hands_busy():
+		cancel_strike()
+		return
+	strike_left -= delta
+	if not _swished and strike_left <= SWISH_LEAD:
+		_swished = true
+		player.hear("swing")
+	if strike_left > 0.0:
+		return
+	strike_left = -1.0
+	var hit := _land_strike()
+	player.attack_cooldown_left = maxf(0.0, player.attack_cooldown_left - _strike_time)  # 휘두르기 시작한 때부터 센다
+	player.view_model.land(hit)
+	player.sight.feel_strike(hit)
+
+
+## 닿은 순간의 규칙. 무엇이든 맞았으면 true.
+func _land_strike() -> bool:
+	var body := player.get_focused() as AnimalBody
+	if body != null and body.animal.is_dead():
+		player.cut(body.animal)
+		return true
+	var result := GameCommands.combat.request_melee(player)
+	if not result.get("attacked", false):
+		return false
+	return result.get("hit", false) or int(result.get("harvested", 0)) > 0 or _touches_something()
+
+
+## 벽이나 나무처럼 다치지 않는 것이라도 닿았는가(손에 전해지는 느낌만).
+func _touches_something() -> bool:
+	var eye := player.get_eye_position()
+	var q := PhysicsRayQueryParameters3D.create(eye, eye + player.get_aim_direction() * float(get_weapon_stats()["range"]) * 0.85, 1 | 8 | 16, player.own_rids())
+	return not player.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
 # --- 활 ---
@@ -204,6 +299,7 @@ func finish_reload() -> void:
 
 ## 재장전이 끝났는지와 총구 불꽃을 끌 때를 센다(매 물리 프레임).
 func update_timers(delta: float) -> void:
+	update_strike(delta)
 	if reload_left > 0.0:
 		reload_left -= delta
 		if reload_left <= 0.0:
@@ -220,7 +316,7 @@ func update_timers(delta: float) -> void:
 func get_muzzle_position() -> Vector3:
 	if not player.weapon_view.visible:
 		return player.get_eye_position() + player.get_aim_direction() * 0.5
-	return player.weapon_view.global_transform * ModelLibrary.fitted_muzzle(player.equipped_id, kit.parts_of(player.equipped_id))
+	return player.view_model.seen_at(player.weapon_view.transform * ModelLibrary.fitted_muzzle(player.equipped_id, kit.parts_of(player.equipped_id)))
 
 
 func make_muzzle() -> void:
@@ -243,7 +339,7 @@ func make_muzzle() -> void:
 	fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	fmat.albedo_color = Color(1.0, 0.82, 0.45)
 	fmat.disable_fog = true
-	fm.material = fmat
+	fm.material = ModelLibrary.view_material(fmat)
 	_muzzle_flash.mesh = fm
 	_muzzle_flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_muzzle_flash.layers = ViewModel.NEAR_LAYER
@@ -274,18 +370,6 @@ func is_muzzle_flash_visible() -> bool:
 func get_weapon_stats() -> Dictionary:
 	var w := ItemDB.get_weapon(player.equipped_id) if not player.equipped_id.is_empty() else {}
 	return w if not w.is_empty() else FISTS
-
-
-## 나무·바위·광맥을 휘둘러 캔다(E). 왼쪽 클릭으로 맞힌 것과 같고, 든 도구의 간격을 따른다.
-func swing_at(node: ResourceNode) -> int:
-	if player.stats.dead or player.attack_cooldown_left > 0.0:
-		return 0
-	var cooldown := float(get_weapon_stats()["cooldown"])
-	player.attack_cooldown_left = cooldown
-	if not ItemDB.is_gun(player.equipped_id):
-		player.acts += 1
-		player.view_model.play_attack(cooldown)
-	return GameCommands.gather.request_harvest(player, node)
 
 
 ## 장착한 무기·도구의 [남은 내구도, 최대 내구도](내구도 없는 물건·맨손이면 [-1, 0]).

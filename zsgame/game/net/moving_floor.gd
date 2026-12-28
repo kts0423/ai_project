@@ -31,6 +31,17 @@ static func spot(tree: SceneTree, floor_id: int) -> Variant:
 	return null
 
 
+## at에 있는 것을 싣고 가는 바닥의 빠르기. 가만히 있는 땅이면 0.
+static func pace_at(tree: SceneTree, at: Vector3) -> Vector3:
+	var sea := SeaSystem.find(tree)
+	if sea != null and sea.ship != null and sea.ship.holds(at):
+		return sea.ship.speed
+	var metro := MetroSystem.find(tree)
+	if metro != null and metro.map != null and metro.train.is_inside(at):
+		return metro.train.global_basis * Vector3.FORWARD * metro.v
+	return Vector3.ZERO
+
+
 ## 바닥이 향한 쪽(라디안).
 static func yaw_of(xf: Transform3D) -> float:
 	return atan2(xf.basis.z.x, xf.basis.z.z)

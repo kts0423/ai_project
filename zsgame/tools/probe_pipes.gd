@@ -276,16 +276,21 @@ func _do_fx() -> PackedStringArray:
 	for kind: String in Fx.KINDS:
 		Fx.burst(kind, _front(4) + Vector3.UP)
 		await _frame("fx " + kind)
-	Fx.tracer(_front(3) + Vector3.UP, _front(5) + Vector3.UP)
+	var streak := BulletFlight.make_streak()
+	add_child(streak)
+	BulletFlight.place_streak(streak, _front(3) + Vector3.UP, _front(5) + Vector3.UP)
 	return ["tracer"]
 
 
+## 손에 드는 물건 전부와 맨손, 장갑과 긴 소매.
 func _do_held() -> PackedStringArray:
-	var player: Player = world.get_node("Player")
-	for id: String in ItemDB._items:
-		if not ModelLibrary.held_parts(id).is_empty():
-			player.view_model.show_item(id, false)
-			await _frame("held " + id)
+	var view := (world.get_node("Player") as Player).view_model
+	for look: Dictionary in [{}, {"glove": Color.GRAY, "sleeve": Color.GRAY}]:
+		view.set_look(look)
+		for id: String in [""] + (ModelLibrary.cfg["held"] as Dictionary).keys():
+			if id.is_empty() or not ItemDB.get_item(id).is_empty():
+				view.show_item(id, false)
+				await _frame("held " + id)
 	return []
 
 

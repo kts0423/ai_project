@@ -1,8 +1,8 @@
 {
 	"_comment": "기지를 키워 가는 목표. 순서대로 하나씩 보인다. chapter = 여기서 새 장이 시작됨. or_built = 이것이 지어져 있으면 이룬 것으로 침. hint의 {액션}은 지금 키 이름으로 바뀜. kind: have_item(item·count 가지고 있기), crafted(recipe 손 제작), equipped(item 들기), looted(가구 뒤지기), built(type 짓기), researched(아무 기술 연구), tier(tier 등급 이상인 건축 부품 count개), settlers(기지에 함께 사는 생존자 count명), have_any(items 가운데 하나라도 가지고 있기), car(달릴 수 있게 고친 차), sea_places(배로 가는 볼거리 count곳). side = 해도 되고 안 해도 되는 목표: 그다음 할 일을 먼저 이루면 넘어간다",
 	"objectives": [
-		{"chapter": "첫날", "id": "wood", "text": "나무 5개 모으기", "hint": "나무를 바라보고 {interact}", "kind": "have_item", "item": "wood", "count": 5},
-		{"id": "stone", "text": "돌 3개 모으기", "hint": "바위를 바라보고 {interact}", "kind": "have_item", "item": "stone", "count": 3},
+		{"chapter": "첫날", "id": "wood", "text": "나무 5개 모으기", "hint": "나무 앞에 서서 맨손으로 좌클릭(누르고 있으면 이어서 때림)", "kind": "have_item", "item": "wood", "count": 5},
+		{"id": "stone", "text": "돌 3개 모으기", "hint": "바위 앞에 서서 맨손으로 좌클릭. 빛나는 자국을 맞히면 더 많이 얻음", "kind": "have_item", "item": "stone", "count": 3},
 		{"id": "axe", "text": "돌도끼 만들기", "hint": "{toggle_crafting} 제작 창에서 돌도끼를 더블클릭", "kind": "crafted", "recipe": "stone_axe"},
 		{"id": "equip", "text": "돌도끼 들기", "hint": "{toggle_inventory} 인벤토리에서 돌도끼를 더블클릭", "kind": "equipped", "item": "stone_axe"},
 		{"id": "plan", "text": "건축 설계도 만들기", "hint": "{toggle_crafting} 제작 창에서 건축 설계도를 더블클릭 (나무 5)", "kind": "crafted", "recipe": "building_plan"},

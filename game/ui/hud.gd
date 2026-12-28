@@ -3,12 +3,7 @@
 class_name Hud
 extends CanvasLayer
 
-const NOTIFY_SECONDS := 3.0
-## 긴 알림은 더 오래 보인다: 이 글자 수를 넘으면 한 글자마다 늘어나는 초
-const NOTIFY_SHORT_CHARS := 40
-const NOTIFY_SECONDS_PER_CHAR := 0.05
 const MACHINE_WIDTH := 600.0
-const NOTIFY_WIDTH := 360.0
 ## 창들의 자리(화면 가운데에서). 1280×720보다 좁게 보이면(글자를 크게 했을 때) _fit_panels가 줄이고 옮긴다.
 const CRAFT_RECT := Rect2(-460, -280, 880, 560)  # 오른쪽 끝은 생존 수치(오른쪽 아래)와 겹치지 않게
 const TREE_RECT := Rect2(-628, -346, 1256, 692)
@@ -41,7 +36,8 @@ var ride := HudRide.new(self)  ## 모는 동안의 글
 var talk := HudTalk.new(self)  ## 함께 하는 동안의 채팅과 위치 표시
 var crew := HudCrew.new(self)  ## 따라다니는 동료
 var _prompt := InteractPrompt.new()
-var _notify_box: VBoxContainer
+var notes := HudNotes.new()
+var _focus := ""  # 바라보는 것의 글(단추 이름을 바꾸기 전)
 var _dot := Panel.new()  # 붉은 점 조준기의 점
 var canvas: Control
 var captions := SoundCaptions.new()
@@ -154,13 +150,7 @@ func _build() -> void:
 	place(_prompt, Vector2(0.5, 0.5), Rect2(0, 0, 0, 0))
 	root.add_child(_prompt)
 
-	_notify_box = VBoxContainer.new()
-	_notify_box.name = "Notifications"
-	# 너비 360: 1280 화면에서 가운데 위 시계·목표 줄(습격 중 x≈390부터)과 겹치지 않게. 긴 알림은 줄바꿈.
-	place(_notify_box, Vector2(0, 0), Rect2(16, 16, NOTIFY_WIDTH, 200))
-	_notify_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_notify_box.z_index = 6  # 창(왼쪽 입은 것 칸)이 열려도 알림은 읽히게
-	root.add_child(_notify_box)
+	root.add_child(notes)
 
 	hotbar = Hotbar.new()
 	place(hotbar, Vector2(0.5, 1), Rect2(-220, -14 - Hotbar.CELL, 440, Hotbar.CELL))
@@ -332,7 +322,7 @@ func _fit_screen() -> void:
 	var w := canvas.size.x
 	if w < 1.0:
 		return
-	var side := NOTIFY_WIDTH + 24.0
+	var side := HudNotes.WIDTH + 24.0
 	var strip := clampf(w - side * 2.0, 300.0, 460.0)
 	place(compass, Vector2(0.5, 0), Rect2(-strip * 0.5, 14, strip, 30))
 	compass.queue_redraw()
@@ -364,10 +354,24 @@ func _fit_panels() -> void:
 			[desk.shop_panel, SHOP_RECT], [desk.settler_panel, SETTLER_RECT], [desk.mach_panel, MACHINE_RECT]]:
 		_fit([pair[0]], [pair[1]], all, false)
 	_clear_stack()
-	# 기술 나무는 화면을 거의 채운다: 알림은 갈래 단추를 가리지 않게 제목 줄 가운데로
-	var wide := _craft_panel.visible and _craft_panel.on_research()
-	var top := 16.0 if wide or canvas.size.x * 0.5 + compass.offset_left > NOTIFY_WIDTH + 16.0 else 76.0
-	place(_notify_box, Vector2.ZERO, Rect2(236.0 if wide else 16.0, top, NOTIFY_WIDTH, 200))
+	notes.fit(_notes_area())
+
+
+## 알림이 창의 제목·탭을 가리지 않게 들어갈 빈 곳.
+func _notes_area() -> Rect2:
+	var side: float = canvas.size.x * 0.5 + compass.offset_left - 32.0  # 나침반 왼쪽까지
+	var free := Rect2(16.0, 16.0 if side > HudNotes.WIDTH - 16.0 else 76.0, HudNotes.WIDTH, INF)
+	if not is_covered():
+		return free
+	if _craft_panel.visible and _craft_panel.on_research():  # 기술 나무는 화면을 거의 채운다: 갈래 단추 옆 제목 줄에 한 줄로
+		return Rect2(236.0, 16.0, canvas.size.x - 236.0 - 320.0, 0.0)
+	var box := Rect2(INF, INF, 0, 0)
+	for c: Control in [bag.gear_panel, bag.inv_panel, map_screen, _craft_panel, desk.storage_panel, desk.shop_panel, desk.settler_panel, desk.mach_panel]:
+		if c.visible:
+			box.position = box.position.min(c.position)
+	if box.position.x > 16.0 + 220.0:  # 창 왼쪽이 넉넉하면 그 안에서 쌓는다
+		return Rect2(16.0, 16.0, minf(HudNotes.WIDTH, box.position.x - 24.0), INF)
+	return Rect2(16.0, 12.0, maxf(HudNotes.WIDTH, side), box.position.y - 16.0)
 
 
 ## 창들(rects = 화면 가운데에서의 자리)을 area 안에. rigid = 크기를 못 줄이는 창.
@@ -426,12 +430,32 @@ static func label(parent: Node, n: String, font_size: int) -> Label:
 
 ## 창의 목록이 고른 상태면 Tab은 옆 목록으로 옮기는 데 쓰여 여기까지 오지 않는다 → 먼저 받아 창을 여닫는다.
 func _input(event: InputEvent) -> void:
+	if InputSetup.note_device(event):
+		_on_device_changed()
 	if (inventory_open or crafting_open or machine_open or map_open) and event.is_action_pressed("toggle_inventory"):
 		_unhandled_input(event)
 
 
+## 키보드와 패드를 바꿔 잡으면 화면의 단추 이름도 바꾼다.
+func _on_device_changed() -> void:
+	refresh_help()
+	_refresh_panel_hints()
+	refresh_objective()
+	refresh_equip_label()
+	bag.refresh_hint()
+	_on_focus_changed(_focus)
+	if map_open:
+		map_screen.refresh()
+
+
+## 패드의 십자키는 창에서는 고르기, 건축 도구를 들었을 때는 건축이 먼저다.
+func _pad_free(event: InputEvent) -> bool:
+	var p := player() as Player
+	return InputSetup.play_only_pad(event, is_covered() or (p != null and p.build.active))
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if not is_covered() and (talk.take(event) or crew.take(event)):
+	if not is_covered() and (talk.take(event) or ((_pad_free(event) or crew.menu.is_open()) and crew.take(event))):
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("quick_save"):
 		SaveSystem.save_game("quicksave")
@@ -441,13 +465,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		if Engine.get_process_frames() != desk.mach_opened_frame:
 			desk.close_machine()
 		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("toggle_map") or (map_open and (event.is_action_pressed("ui_cancel") or event.is_action_pressed("release_mouse"))):
+	elif (event.is_action_pressed("toggle_map") and _pad_free(event)) or (map_open and (event.is_action_pressed("ui_cancel") or event.is_action_pressed("release_mouse"))):
 		set_map_open(not map_open)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("toggle_inventory"):
 		set_inventory_open(not inventory_open)
 		get_viewport().set_input_as_handled()
-	elif inventory_open and event.is_action_pressed("drop_item"):
+	elif inventory_open and (event.is_action_pressed("drop_item") or (event is InputEventJoypadButton and event.is_action_pressed("interact"))):
 		bag.drop_selected(event is InputEventWithModifiers and (event as InputEventWithModifiers).shift_pressed)
 		get_viewport().set_input_as_handled()
 	elif inventory_open and event.is_action_pressed("reload"):
@@ -455,7 +479,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif inventory_open and bag.move_to_hotbar(event):
 		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("toggle_crafting"):
+	elif event.is_action_pressed("toggle_crafting") and InputSetup.play_only_pad(event, is_covered()):
 		set_crafting_open(not crafting_open)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("ui_cancel") and (inventory_open or crafting_open):
@@ -720,28 +744,11 @@ func refresh_equip_label() -> void:
 		var dur: Array = p.arms.equipped_durability()
 		if int(dur[0]) >= 0:
 			text += L.t("  내구도 %d%%") % roundi(100.0 * int(dur[0]) / maxi(1, int(dur[1])))
-	_equip_label.text = text
+	_equip_label.text = InputSetup.device_words(text)
 
 
 func show_notification(text: String) -> void:
-	for n: Label in _notify_box.get_children():
-		if n.get_meta("note", "") == text:  # 같은 알림이 쌓이지 않게 새것만 남긴다
-			_notify_box.remove_child(n)
-			n.queue_free()
-	var l := label(_notify_box, "Note", 16)
-	l.set_meta("note", text)
-	l.add_theme_stylebox_override("normal", UiTheme.strip(Color(0.04, 0.045, 0.05, 0.78), UiTheme.ACCENT, Vector2(12, 6)))
-	l.add_theme_constant_override("outline_size", 0)
-	l.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN  # 짧은 알림은 글자만큼만 가린다
-	l.text = L.wrap_words(l, text, NOTIFY_WIDTH - 26.0)
-	var tw := create_tween()
-	tw.tween_interval(NOTIFY_SECONDS + maxi(0, text.length() - NOTIFY_SHORT_CHARS) * NOTIFY_SECONDS_PER_CHAR)
-	tw.tween_property(l, "modulate:a", 0.0, 0.5)
-	tw.tween_callback(l.queue_free)
-	while _notify_box.get_child_count() > 6:
-		var old := _notify_box.get_child(0)
-		_notify_box.remove_child(old)
-		old.queue_free()
+	notes.add(InputSetup.device_words(text))
 
 
 func get_prompt_text() -> String:
@@ -749,12 +756,18 @@ func get_prompt_text() -> String:
 
 
 func _on_focus_changed(prompt: String) -> void:
-	_prompt.text = prompt.replace("[E]", "[%s]" % InputSetup.first_key("interact"))
+	_focus = prompt
+	_prompt.text = InputSetup.device_words(prompt.replace("[E]", "[%s]" % InputSetup.first_key("interact")))
 
 
 ## 화면 아래 조작 안내(바꾼 키 반영).
 func refresh_help() -> void:
 	var k := InputSetup.first_key
+	if InputSetup.on_pad:
+		_help.text = L.t("%s 이동 · %s 시점 · %s 달리기 · %s 웅크리기 · %s 점프 · %s 공격·캐기 · %s 겨누기 · %s 재장전 · %s 줍기/뒤지기\n%s 설계도·망치 · %s 가방 · %s 제작 · %s 지도 · %s 동료 · %s 손전등 · LB/RB 빠른 칸 · Menu 저장·설정") % [
+			L.t("왼쪽 스틱"), L.t("오른쪽 스틱"), k.call("sprint"), k.call("crouch"), k.call("jump"), k.call("attack"), k.call("build_menu"), k.call("reload"), k.call("interact"),
+			k.call("toggle_build"), k.call("toggle_inventory"), k.call("toggle_crafting"), k.call("toggle_map"), k.call("crew"), k.call("toggle_light")]
+		return
 	var move := "%s%s%s%s" % [k.call("move_forward"), k.call("move_left"), k.call("move_back"), k.call("move_right")]
 	var line := L.t("%s 이동 · %s 달리기 · %s 웅크리기 · %s 점프 · 좌클릭 공격·캐기 · 우클릭 겨누기 · %s 재장전 · %s 줍기/뒤지기 · %s 설계도 · %s 망치 · %s 인벤토리 · %s 제작 · %s 지도 · %s 손전등 · %s/%s 저장·불러오기 · F3 정보 · Esc 메뉴") % [
 		move, k.call("sprint"), k.call("crouch"), k.call("jump"), k.call("reload"), k.call("interact"), k.call("toggle_build"), k.call("toggle_hammer"),
@@ -814,11 +827,12 @@ func _process(delta: float) -> void:
 	_equip_label.visible = not blocked and not menu_open and not death.death_overlay.visible
 	hotbar.visible = not menu_open and not death.death_overlay.visible
 	if _build_label.visible:
-		_build_label.text = "\n".join(bm.status_lines())
+		_build_label.text = InputSetup.device_words("\n".join(bm.status_lines()))
 	if pl != null and pl.get("stats") != null:
 		vitals.refresh_vitals(pl, pl.stats)
 	_scope.show_for(pl as Player)
 	ride.refresh_ride(pl as Player)
+	ride.ride_label.text = InputSetup.device_words(ride.ride_label.text)
 	crew.refresh(pl as Player, not blocked and not menu_open and not death.death_overlay.visible, delta)
 	var clear := not _scope.visible and not blocked and not death.death_overlay.visible
 	_dot.visible = clear and pl is Player and (pl as Player).aiming.shows_dot((pl as Player).arms.aim_spec())

@@ -708,7 +708,7 @@ func _clip_cave() -> void:
 	player.sprint_input = false
 	await _cave_mine()
 	hud.visible = false
-	await _film("cave_b", 24, func(_i: int) -> void: player.try_attack())
+	await _film("cave_b", 24, func(_i: int) -> void: player.press_attack())
 
 
 ## 돌아가는 거대 굴착기의 바퀴가 땅을 깎는 모습.
@@ -775,11 +775,11 @@ func _clip_chop() -> void:
 	var away := (player.global_position - tree.global_position).slide(Vector3.UP).normalized()
 	await _go(tree.global_position + away * 1.9)
 	_look_at(tree.global_position + Vector3.UP * 1.5)
-	tree.set_remaining(maxi(1, mini(tree.capacity, 9)))
+	tree.set_remaining(maxi(1, mini(tree.capacity, 16)))  # 두 번에 넘어감
 	hud.visible = false
 	await _film("chop", 60, func(_i: int) -> void:
 		if tree.remaining > 0:
-			player.try_attack()
+			player.press_attack()
 		else:
 			player.head.rotation.x = lerpf(player.head.rotation.x, 0.16, 0.12))
 

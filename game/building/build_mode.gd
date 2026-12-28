@@ -161,6 +161,16 @@ func toggle_tool(tool: String) -> bool:
 	return GameCommands.items.request_equip(p, id) == "equipped"
 
 
+## 패드의 건축 단추 하나로 설계도 → 망치 → 넣기. 없는 도구는 건너뛴다.
+func next_tool() -> void:
+	var p := player()
+	var has := func(tool: String) -> bool: return p.inventory.count_item(ItemDB.find_build_tool(tool)) > 0
+	if mode == Mode.PLAN and has.call("hammer") or mode != Mode.HAMMER and not has.call("plan") and has.call("hammer"):
+		toggle_tool("hammer")
+	else:
+		toggle_tool("hammer" if mode == Mode.HAMMER else "plan")
+
+
 # ---------------------------------------------------------------- 부품 고르기
 
 func menu_list() -> Array:
@@ -476,7 +486,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var handled := true
 	if event.is_action_pressed("toggle_build"):
-		toggle_tool("plan")
+		if event is InputEventJoypadButton:
+			next_tool()
+		else:
+			toggle_tool("plan")
 	elif event.is_action_pressed("toggle_hammer"):
 		toggle_tool("hammer")
 	elif not active:

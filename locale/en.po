@@ -56,207 +56,207 @@ msgstr "Perimeter"
 msgid "%s이(가) 없습니다. 제작 창(%s)에서 만드세요: %s"
 msgstr "You don't have a %s. Craft one in the crafting window (%s): %s"
 
-#: game/building/build_mode.gd:225
+#: game/building/build_mode.gd:235
 msgid "강화할 건축물을 바라보세요"
 msgstr "Look at a structure to upgrade"
 
-#: game/building/build_mode.gd:228
+#: game/building/build_mode.gd:238
 msgid "버튼을 떼거나 좌클릭으로 선택 · 가운데에서 떼면 닫기"
 msgstr "Release or left-click to select · release in the center to close"
 
-#: game/building/build_mode.gd:240
+#: game/building/build_mode.gd:250
 msgid "연구 필요: "
 msgstr "Research needed: "
 
-#: game/building/build_mode.gd:242
+#: game/building/build_mode.gd:252
 msgid "%s 고르기"
 msgstr "Choose: %s"
 
-#: game/building/build_mode.gd:243
+#: game/building/build_mode.gd:253
 msgid "%s 또는 휠: %s 목록 · 버튼을 떼거나 좌클릭으로 선택"
 msgstr "%s or wheel: %s list · release or left-click to select"
 
-#: game/building/build_mode.gd:259
+#: game/building/build_mode.gd:269
 msgid "%s의 겉면을 바꿉니다"
 msgstr "Change the finish of the %s"
 
-#: game/building/build_mode.gd:260
+#: game/building/build_mode.gd:270
 msgid "겉면 고르기"
 msgstr "Choose a finish"
 
-#: game/building/build_mode.gd:260
+#: game/building/build_mode.gd:270
 msgid "%s 또는 휠: 색 목록 · 버튼을 떼거나 좌클릭으로 선택"
 msgstr "%s or wheel: color list · release or left-click to choose"
 
-#: game/building/build_mode.gd:265
+#: game/building/build_mode.gd:275
 msgid "칠을 벗겨 원래대로 돌립니다"
 msgstr "Strips the paint back to the original"
 
-#: game/building/build_mode.gd:266
+#: game/building/build_mode.gd:276
 msgid "탐험에서 페인트 통을 찾아 열면 배웁니다"
 msgstr "Find and open paint cans while exploring to learn this"
 
-#: game/building/build_mode.gd:267
+#: game/building/build_mode.gd:277
 msgid "색 고르기"
 msgstr "Choose a color"
 
-#: game/building/build_mode.gd:268
+#: game/building/build_mode.gd:278
 msgid "%s 또는 휠: 겉면 목록 · 버튼을 떼거나 좌클릭으로 선택"
 msgstr "%s or wheel: finish list · release or left-click to choose"
 
-#: game/building/build_mode.gd:331
+#: game/building/build_mode.gd:341
 msgid "이어진 같은 종류 모두"
 msgstr "all connected of the same kind"
 
-#: game/building/build_mode.gd:331
+#: game/building/build_mode.gd:341
 msgid "하나씩"
 msgstr "one at a time"
 
-#: game/building/build_mode.gd:332
+#: game/building/build_mode.gd:342
 msgid "칠할 색: %s · %s"
 msgstr "Paint color: %s · %s"
 
-#: game/building/build_mode.gd:334
+#: game/building/build_mode.gd:344
 msgid "칠할 건축물이나 가구를 바라보세요"
 msgstr "Look at a structure or furniture to paint"
 
-#: game/building/build_mode.gd:337
+#: game/building/build_mode.gd:347
 msgid "지금: %s"
 msgstr "Now: %s"
 
-#: game/building/build_mode.gd:338
+#: game/building/build_mode.gd:348
 msgid "좌클릭 칠하기 · 우클릭 색·겉면 고르기 · %s 하나씩/이어진 것 모두"
 msgstr "Left-click paint · Right-click colors and finishes · %s one/all connected"
 
-#: game/building/build_mode.gd:355
+#: game/building/build_mode.gd:365
 msgid "%s 등급으로 강화"
 msgstr "Upgrade to %s"
 
-#: game/building/build_mode.gd:356
+#: game/building/build_mode.gd:366
 msgid "내구도 %d"
 msgstr "Durability %d"
 
-#: game/building/build_mode.gd:359
+#: game/building/build_mode.gd:369
 msgid "수리"
 msgstr "Repair"
 
-#: game/building/build_mode.gd:360
+#: game/building/build_mode.gd:370
 msgid "내구도 %d/%d"
 msgstr "Durability %d/%d"
 
-#: game/building/build_mode.gd:361
+#: game/building/build_mode.gd:371
 msgid "수리할 필요가 없습니다"
 msgstr "No repair needed"
 
-#: game/building/build_mode.gd:363
+#: game/building/build_mode.gd:373
 msgid "회전"
 msgstr "Rotate"
 
-#: game/building/build_mode.gd:363
+#: game/building/build_mode.gd:373
 msgid "놓인 방향을 바꿉니다"
 msgstr "Changes which way it faces"
 
-#: game/building/build_mode.gd:365
+#: game/building/build_mode.gd:375
 msgid "철거"
 msgstr "Demolish"
 
-#: game/building/build_mode.gd:366
+#: game/building/build_mode.gd:376
 msgid "돌려받음: %s"
 msgstr "You get back: %s"
 
-#: game/building/build_mode.gd:366
+#: game/building/build_mode.gd:376
 msgid "돌려받는 재료 없음"
 msgstr "No materials returned"
 
-#: game/building/build_mode.gd:375
+#: game/building/build_mode.gd:385
 msgid "색은 페인트 붓으로 칠합니다"
 msgstr "Use a paint brush to change its color"
 
-#: game/building/build_mode.gd:378
+#: game/building/build_mode.gd:388
 msgid "그림 고르기"
 msgstr "Choose a picture"
 
-#: game/building/build_mode.gd:378
+#: game/building/build_mode.gd:388
 msgid "좌클릭으로 선택 · 우클릭으로 닫기"
 msgstr "Left click to select · right click to close"
 
-#: game/building/build_mode.gd:571
+#: game/building/build_mode.gd:584
 msgid "연구 필요"
 msgstr "Research needed"
 
-#: game/building/build_mode.gd:583
+#: game/building/build_mode.gd:596
 msgid "출발 기계를 바라보세요"
 msgstr "Look at a source machine"
 
-#: game/building/build_mode.gd:588
+#: game/building/build_mode.gd:601
 msgid "%s에서는 꺼낼 것이 없습니다"
 msgstr "Nothing can be taken out of %s"
 
-#: game/building/build_mode.gd:592
+#: game/building/build_mode.gd:605
 msgid "출발: %s → 도착 기계를 바라보고 좌클릭 (%s 취소)"
 msgstr "From: %s → look at the target machine and left-click (%s cancels)"
 
-#: game/building/build_mode.gd:695
+#: game/building/build_mode.gd:708
 msgid "출발 기계를 바라보고 좌클릭"
 msgstr "Look at a source machine and left-click"
 
-#: game/building/build_mode.gd:699
+#: game/building/build_mode.gd:712
 msgid "도착 기계를 바라보세요"
 msgstr "Look at a target machine"
 
-#: game/building/build_mode.gd:756
+#: game/building/build_mode.gd:769
 msgid "%s 내구도 %d/%d"
 msgstr "%s durability %d/%d"
 
-#: game/building/build_mode.gd:758
+#: game/building/build_mode.gd:771
 msgid " · 안정도 %d%%"
 msgstr " · stability %d%%"
 
-#: game/building/build_mode.gd:772
+#: game/building/build_mode.gd:785
 msgid "(잠김)"
 msgstr " (locked)"
 
-#: game/building/build_mode.gd:776
+#: game/building/build_mode.gd:789
 msgid "%s에서 → "
 msgstr "from %s → "
 
-#: game/building/build_mode.gd:779
+#: game/building/build_mode.gd:792
 msgid "연결 가능"
 msgstr "Can connect"
 
-#: game/building/build_mode.gd:781
+#: game/building/build_mode.gd:794
 msgid "출발 기계(채굴기·제작기·보관함)를 바라보고 좌클릭"
 msgstr "Look at a source machine (miner, crafter, storage) and left-click"
 
-#: game/building/build_mode.gd:787
+#: game/building/build_mode.gd:800
 msgid "놓을 수 있음"
 msgstr "Can place"
 
-#: game/building/build_mode.gd:795
+#: game/building/build_mode.gd:808
 msgid "좌클릭 놓기 · 우클릭 부품 고르기 · 휠 앞뒤 부품 · %s 회전 · %s 목록 바꾸기 · %s 넣기"
 msgstr "Left click: place · Right click: choose · Wheel: next/previous · %s rotate · %s change list · %s put away"
 
-#: game/building/build_mode.gd:803
+#: game/building/build_mode.gd:816
 msgid "컨베이어 · %s 철거"
 msgstr "Conveyor · %s demolish"
 
-#: game/building/build_mode.gd:809
+#: game/building/build_mode.gd:822
 msgid "%s %s 강화(%s)"
 msgstr "%s upgrade to %s (%s)"
 
-#: game/building/build_mode.gd:812
+#: game/building/build_mode.gd:825
 msgid "좌클릭 수리(%s)"
 msgstr "left-click repair (%s)"
 
-#: game/building/build_mode.gd:813
+#: game/building/build_mode.gd:826
 msgid "%s 철거"
 msgstr "%s demolish"
 
-#: game/building/build_mode.gd:816
+#: game/building/build_mode.gd:829
 msgid "건축물을 바라보세요"
 msgstr "Look at a structure"
 
-#: game/building/build_mode.gd:817
+#: game/building/build_mode.gd:830
 msgid "우클릭 강화·회전·철거 메뉴 · %s 넣기"
 msgstr "right-click upgrade/rotate/demolish menu · %s put away"
 
@@ -1212,131 +1212,163 @@ msgstr "The tank is full"
 msgid "캘 광석: %s"
 msgstr "Now digging for: %s"
 
-#: game/core/input_setup.gd:92
+#: game/core/input_setup.gd:93
+msgid "십자 아래 두 번"
+msgstr "D-pad down twice"
+
+#: game/core/input_setup.gd:93
+msgid "가방에서 X"
+msgstr "X in the bag"
+
+#: game/core/input_setup.gd:93
+msgid "Menu에서"
+msgstr "in Menu"
+
+#: game/core/input_setup.gd:96
+msgid "우클릭"
+msgstr "Right-click"
+
+#: game/core/input_setup.gd:96
+msgid "좌클릭"
+msgstr "LMB"
+
+#: game/core/input_setup.gd:96
+msgid "휠"
+msgstr "Wheel"
+
+#: game/core/input_setup.gd:96
+msgid "[마우스]"
+msgstr "[Mouse]"
+
+#: game/core/input_setup.gd:96
+msgid "[오른쪽 스틱]"
+msgstr "[Right stick]"
+
+#: game/core/input_setup.gd:106
 msgid "뒤로"
 msgstr "Back"
 
-#: game/core/input_setup.gd:93
+#: game/core/input_setup.gd:107
 msgid "점프"
 msgstr "Jump"
 
-#: game/core/input_setup.gd:93
+#: game/core/input_setup.gd:107
 msgid "달리기"
 msgstr "Sprint"
 
-#: game/core/input_setup.gd:93
+#: game/core/input_setup.gd:107
 msgid "웅크리기"
 msgstr "Crouch"
 
-#: game/core/input_setup.gd:93
+#: game/core/input_setup.gd:107
 msgid "줍기·뒤지기·열기"
 msgstr "Pick up / search / open"
 
-#: game/core/input_setup.gd:93
+#: game/core/input_setup.gd:107
 msgid "재장전·화살 바꾸기"
 msgstr "Reload / switch arrows"
 
-#: game/core/input_setup.gd:94
+#: game/core/input_setup.gd:108
 msgid "버리기"
 msgstr "Drop"
 
-#: game/core/input_setup.gd:95
+#: game/core/input_setup.gd:109
 msgid "인벤토리"
 msgstr "Inventory"
 
-#: game/core/input_setup.gd:95
+#: game/core/input_setup.gd:109
 msgid "제작·연구"
 msgstr "Crafting / research"
 
-#: game/core/input_setup.gd:95
+#: game/core/input_setup.gd:109
 msgid "건축 설계도 들기"
 msgstr "Hold building plan"
 
-#: game/core/input_setup.gd:96
+#: game/core/input_setup.gd:110
 msgid "건축 망치 들기"
 msgstr "Hold hammer"
 
-#: game/core/input_setup.gd:97
+#: game/core/input_setup.gd:111
 msgid "지도"
 msgstr "Map"
 
-#: game/core/input_setup.gd:97
+#: game/core/input_setup.gd:111
 msgid "손전등 켜기·끄기"
 msgstr "Flashlight on/off"
 
-#: game/core/input_setup.gd:97
+#: game/core/input_setup.gd:111
 msgid "동료: 짧게 따라와·기다려, 길게 명령"
 msgstr "Companion: tap to follow or wait, hold for orders"
 
-#: game/core/input_setup.gd:98
+#: game/core/input_setup.gd:112
 msgid "설계도: 건축·살림·기계 목록"
 msgstr "Plan: building / home / machine list"
 
-#: game/core/input_setup.gd:98
+#: game/core/input_setup.gd:112
 msgid "건축: 회전"
 msgstr "Build: rotate"
 
-#: game/core/input_setup.gd:98
+#: game/core/input_setup.gd:112
 msgid "망치: 강화"
 msgstr "Hammer: upgrade"
 
-#: game/core/input_setup.gd:99
+#: game/core/input_setup.gd:113
 msgid "망치: 수리"
 msgstr "Hammer: repair"
 
-#: game/core/input_setup.gd:99
+#: game/core/input_setup.gd:113
 msgid "망치: 철거"
 msgstr "Hammer: demolish"
 
-#: game/core/input_setup.gd:99
+#: game/core/input_setup.gd:113
 msgid "빠른 저장"
 msgstr "Quick save"
 
-#: game/core/input_setup.gd:99
+#: game/core/input_setup.gd:113
 msgid "빠른 불러오기"
 msgstr "Quick load"
 
-#: game/core/input_setup.gd:100
+#: game/core/input_setup.gd:114
 msgid "함께 하기: 채팅"
 msgstr "Together: chat"
 
-#: game/core/input_setup.gd:100
+#: game/core/input_setup.gd:114
 msgid "함께 하기: 위치 표시"
 msgstr "Together: mark a spot"
 
-#: game/core/input_setup.gd:104
+#: game/core/input_setup.gd:118
 msgid "휠 클릭"
 msgstr "Wheel click"
 
-#: game/core/input_setup.gd:104
+#: game/core/input_setup.gd:118
 msgid "마우스 뒤로"
 msgstr "Mouse back"
 
-#: game/core/input_setup.gd:104
+#: game/core/input_setup.gd:118
 msgid "마우스 앞으로"
 msgstr "Mouse forward"
 
-#: game/core/input_setup.gd:108
+#: game/core/input_setup.gd:122
 msgid "십자 위"
 msgstr "D-pad up"
 
-#: game/core/input_setup.gd:108
+#: game/core/input_setup.gd:122
 msgid "십자 아래"
 msgstr "D-pad down"
 
-#: game/core/input_setup.gd:108
+#: game/core/input_setup.gd:122
 msgid "십자 왼쪽"
 msgstr "D-pad left"
 
-#: game/core/input_setup.gd:108
+#: game/core/input_setup.gd:122
 msgid "십자 오른쪽"
 msgstr "D-pad right"
 
-#: game/core/input_setup.gd:109
+#: game/core/input_setup.gd:123
 msgid "왼쪽 스틱"
 msgstr "Left stick"
 
-#: game/core/input_setup.gd:109
+#: game/core/input_setup.gd:123
 msgid "오른쪽 스틱"
 msgstr "Right stick"
 
@@ -2564,39 +2596,39 @@ msgstr "Sight"
 msgid "탄창"
 msgstr "Mag"
 
-#: game/player/player.gd:138
+#: game/player/player.gd:139
 msgid "부러진 다리가 다 나았습니다"
 msgstr "Your broken leg has healed"
 
-#: game/player/player.gd:138
+#: game/player/player.gd:139
 msgid "부러진 팔이 다 나았습니다"
 msgstr "Your broken arm has healed"
 
-#: game/player/player.gd:650
+#: game/player/player.gd:651
 msgid "곧 어두워집니다. 침대에서 자면 아침이 됩니다. 손전등은 '무기 제작' 연구 뒤 만들 수 있습니다"
 msgstr "It will be dark soon. Sleep in a bed to skip to morning. Research 'Weapon crafting' to make a flashlight"
 
-#: game/player/player.gd:683
+#: game/player/player.gd:684
 msgid "피가 납니다. 붕대를 감으면 바로 멎습니다 (제작 창에서 천 조각 2개로 만듦)"
 msgstr "You are bleeding. A bandage stops it at once (craft one from 2 cloth)"
 
-#: game/player/player.gd:685
+#: game/player/player.gd:686
 msgid "물렸습니다! 감염됐습니다. 항생제를 구하세요"
 msgstr "You were bitten and infected! Find antibiotics"
 
-#: game/player/player.gd:691
+#: game/player/player.gd:692
 msgid "다리가 부러졌습니다! 부목을 대세요 (느려지고 달릴 수 없음)"
 msgstr "Your leg is broken! Apply a splint (slower, can't sprint)"
 
-#: game/player/player.gd:691
+#: game/player/player.gd:692
 msgid "팔이 부러졌습니다! 부목을 대세요 (조준이 흔들리고 손이 느려짐)"
 msgstr "Your arm is broken! Apply a splint (shaky aim, slower hands)"
 
-#: game/player/player.gd:699
+#: game/player/player.gd:700
 msgid "%s: 거의 망가졌습니다. 수리 도구로 고치세요"
 msgstr "%s: almost ruined. Fix it with a repair kit"
 
-#: game/player/player.gd:702
+#: game/player/player.gd:703
 msgid "%s: 부서졌습니다"
 msgstr "%s: broke apart"
 
@@ -3064,19 +3096,23 @@ msgstr "Following"
 msgid "멀리서 뒤따라오는 중"
 msgstr "Catching up"
 
-#: game/settlers/settler_escort.gd:139
+#: game/settlers/settler_escort.gd:144
 msgid "물가에서 기다리는 중"
 msgstr "Waiting on the shore"
 
-#: game/settlers/settler_escort.gd:141
+#: game/settlers/settler_escort.gd:146
 msgid "헬기가 내려오기를 기다리는 중"
 msgstr "Waiting for the helicopter to land"
 
-#: game/settlers/settler_escort.gd:143
+#: game/settlers/settler_escort.gd:148
 msgid "내리기를 기다리는 중"
 msgstr "Waiting for you to get off"
 
-#: game/settlers/settler_escort.gd:226
+#: game/settlers/settler_escort.gd:237
+msgid "배에서 기다리는 중"
+msgstr "Waiting in the boat"
+
+#: game/settlers/settler_escort.gd:237
 msgid "함께 타고 가는 중"
 msgstr "Riding along"
 
@@ -3644,143 +3680,151 @@ msgstr "Nothing in your bag fits here"
 msgid "연결 도움말"
 msgstr "Connection help"
 
-#: game/ui/hud.gd:241
+#: game/ui/hud.gd:231
 msgid "장착: 맨손"
 msgstr "Equipped: Bare hands"
 
-#: game/ui/hud.gd:314
+#: game/ui/hud.gd:304
 msgid " (격분)"
 msgstr " (enraged)"
 
-#: game/ui/hud.gd:663
+#: game/ui/hud.gd:687
 msgid "구조 완료! 이제 자유롭게 살아남으세요"
 msgstr "Rescued! Now survive however you like"
 
-#: game/ui/hud.gd:699
+#: game/ui/hud.gd:723
 msgid "장착: "
 msgstr "Equipped: "
 
-#: game/ui/hud.gd:703
+#: game/ui/hud.gd:727
 msgid "장전 안 됨"
 msgstr "Not loaded"
 
-#: game/ui/hud.gd:704
+#: game/ui/hud.gd:728
 msgid "  (예비 %s x%d)"
 msgstr "  (spare %s x%d)"
 
-#: game/ui/hud.gd:706
+#: game/ui/hud.gd:730
 msgid "  %d/%d (예비 %d)"
 msgstr "  %d/%d (reserve %d)"
 
-#: game/ui/hud.gd:709
+#: game/ui/hud.gd:733
 msgid "  재장전 중"
 msgstr "  reloading"
 
-#: game/ui/hud.gd:712
+#: game/ui/hud.gd:736
 msgid "  화살 없음"
 msgstr "  no arrows"
 
-#: game/ui/hud.gd:714
+#: game/ui/hud.gd:738
 msgid "  (%s 바꾸기)"
 msgstr "  (%s to switch)"
 
-#: game/ui/hud.gd:716
+#: game/ui/hud.gd:740
 msgid "  (우클릭으로 겨누고 던지기)"
 msgstr "  (right-click to aim, then throw)"
 
-#: game/ui/hud.gd:722
+#: game/ui/hud.gd:746
 msgid "  내구도 %d%%"
 msgstr "  Durability %d%%"
 
-#: game/ui/hud.gd:759
+#: game/ui/hud.gd:767
+msgid "%s 이동 · %s 시점 · %s 달리기 · %s 웅크리기 · %s 점프 · %s 공격·캐기 · %s 겨누기 · %s 재장전 · %s 줍기/뒤지기\n%s 설계도·망치 · %s 가방 · %s 제작 · %s 지도 · %s 동료 · %s 손전등 · LB/RB 빠른 칸 · Menu 저장·설정"
+msgstr "%s move · %s look · %s sprint · %s crouch · %s jump · %s attack/gather · %s aim · %s reload · %s pick up/search\n%s plan/hammer · %s bag · %s craft · %s map · %s companion · %s flashlight · LB/RB quick slots · Menu save/settings"
+
+#: game/ui/hud.gd:772
 msgid "%s 이동 · %s 달리기 · %s 웅크리기 · %s 점프 · 좌클릭 공격·캐기 · 우클릭 겨누기 · %s 재장전 · %s 줍기/뒤지기 · %s 설계도 · %s 망치 · %s 인벤토리 · %s 제작 · %s 지도 · %s 손전등 · %s/%s 저장·불러오기 · F3 정보 · Esc 메뉴"
 msgstr "%s move · %s sprint · %s crouch · %s jump · LMB attack/harvest · RMB aim · %s reload · %s pick up/search · %s plan · %s hammer · %s inventory · %s craft · %s map · %s flashlight · %s/%s save/load · F3 info · Esc menu"
 
-#: game/ui/hud.gd:785
+#: game/ui/hud.gd:798
 msgid "%s·Esc 닫기 · 더블클릭/Enter로 만들기"
 msgstr "%s/Esc to close · double-click/Enter to craft"
 
-#: game/ui/hud.gd:788
+#: game/ui/hud.gd:801
 msgid "더블클릭/Enter: 실행 · %s/Esc: 닫기"
 msgstr "Double-click/Enter: use · %s/Esc: close"
 
-#: game/ui/hud.gd:852
+#: game/ui/hud.gd:866
 msgid "%s · %s · 기온 %.0f°C%s%s"
 msgstr "%s · %s · air %.0f°C%s%s"
 
-#: game/ui/hud.gd:852
+#: game/ui/hud.gd:866
 msgid "  (밤)"
 msgstr "  (night)"
 
-#: game/ui/hud.gd:864
+#: game/ui/hud.gd:878
 msgid "\n지역 %s · 청크 %d개"
 msgstr "\nRegion %s · %d chunks"
 
-#: game/ui/hud.gd:865
+#: game/ui/hud.gd:879
 msgid "FPS %d\n렌더러 %s · %s\nGPU %s\n위치 %.1f, %.1f, %.1f\n네이티브 모듈 %s\n좀비 %d%s"
 msgstr "FPS %d\nRenderer %s · %s\nGPU %s\nPosition %.1f, %.1f, %.1f\nNative module %s\nZombies %d%s"
 
-#: game/ui/hud.gd:874
+#: game/ui/hud.gd:888
 msgid "\n3D 해상도 %d%% · %s"
 msgstr "\n3D resolution %d%% · %s"
 
-#: game/ui/hud.gd:874
+#: game/ui/hud.gd:888
 msgid "단순 확대"
 msgstr "Bilinear"
 
-#: game/ui/hud_bag.gd:47
+#: game/ui/hud_bag.gd:48
 msgid "가방 정리"
 msgstr "Sort bag"
 
-#: game/ui/hud_bag.gd:87
+#: game/ui/hud_bag.gd:88
 msgid "사용"
 msgstr "Use"
 
-#: game/ui/hud_bag.gd:89
+#: game/ui/hud_bag.gd:90
 msgid "나누기"
 msgstr "Split"
 
-#: game/ui/hud_bag.gd:95
+#: game/ui/hud_bag.gd:127
+msgid "A: 쓰기 · X: 버리기 · Y: 나누기 · LB/RB: 빠른 칸(첫 줄)으로 옮기기"
+msgstr "A: use · X: drop · Y: split · LB/RB: move along the quick slots (first row)"
+
+#: game/ui/hud_bag.gd:129
 msgid "더블클릭/Enter: 쓰기 · 끌어서 옮기기, 창 밖으로 끌면 버리기 · Shift를 누르고 끌면 절반만 · 우클릭: 나누기 · 숫자 1~6: 빠른 칸(첫 줄)으로"
 msgstr "Double-click/Enter: use · Drag to move, drag out to drop · Shift+drag: half · Right-click: split · 1–6: to quick slots (first row)"
 
-#: game/ui/hud_bag.gd:206
+#: game/ui/hud_bag.gd:223
 msgid "%s 나누기"
 msgstr "Split %s"
 
-#: game/ui/hud_bag.gd:207
+#: game/ui/hud_bag.gd:224
 msgid "빈칸으로 나누기"
 msgstr "Split to empty slot"
 
-#: game/ui/hud_bag.gd:212
+#: game/ui/hud_bag.gd:229
 msgid "이만큼 버리기"
 msgstr "Drop this many"
 
-#: game/ui/hud_bag.gd:254
+#: game/ui/hud_bag.gd:271
 msgid "%s  x%d  내구도 %d/%d"
 msgstr "%s  x%d  Durability %d/%d"
 
-#: game/ui/hud_bag.gd:292
+#: game/ui/hud_bag.gd:309
 msgid "벗기"
 msgstr "Take off"
 
-#: game/ui/hud_bag.gd:295
+#: game/ui/hud_bag.gd:312
 msgid "  내구도 %d/%d"
 msgstr "  Durability %d/%d"
 
-#: game/ui/hud_bag.gd:304
+#: game/ui/hud_bag.gd:321
 msgid "읽으면(더블클릭) 숨긴 물건의 자리가 지도에 표시됩니다"
 msgstr "Read it (double-click) to mark a stash on the map"
 
-#: game/ui/hud_bag.gd:316
+#: game/ui/hud_bag.gd:333
 msgid "입기"
 msgstr "Wear"
 
-#: game/ui/hud_bag.gd:318
+#: game/ui/hud_bag.gd:335
 msgid "총에 달기"
 msgstr "Fit to weapon"
 
-#: game/ui/hud_bag.gd:319
+#: game/ui/hud_bag.gd:336
 msgid "손에 들기"
 msgstr "Equip"
 
@@ -3832,15 +3876,15 @@ msgstr "Wait here"
 msgid "지금 자리를 지키며 기다림"
 msgstr "Holds this spot and waits"
 
-#: game/ui/hud_crew.gd:198
+#: game/ui/hud_crew.gd:202
 msgid "동료 가까이에서 열 수 있음"
 msgstr "Get close to your companion to open it"
 
-#: game/ui/hud_crew.gd:200
+#: game/ui/hud_crew.gd:204
 msgid "데리고 다니는 동료가 없음"
 msgstr "No companion with you"
 
-#: game/ui/hud_crew.gd:205
+#: game/ui/hud_crew.gd:209
 msgid "동료에게"
 msgstr "To companion"
 
@@ -4116,10 +4160,6 @@ msgstr "  Hot"
 msgid "체온 %.1f°C%s"
 msgstr "Body %.1f°C%s"
 
-#: game/ui/interact_prompt.gd:7
-msgid "좌클릭"
-msgstr "LMB"
-
 #: game/ui/loading_screen.gd:11
 msgid "나무와 돌은 반짝이는 약점을 때리면 더 빨리 캘 수 있습니다."
 msgstr "Hit the glowing weak spot on trees and rocks to gather faster."
@@ -4227,6 +4267,10 @@ msgstr "You are out of the room"
 #: game/ui/map_screen.gd:122
 msgid "섬 지도"
 msgstr "Island map"
+
+#: game/ui/map_screen.gd:123
+msgid "LB/RB 확대 · 오른쪽 스틱으로 이동 · X 가운데에 표식 · B 닫기"
+msgstr "LB/RB: zoom · right stick: move · X: pin at center · B: close"
 
 #: game/ui/map_screen.gd:123
 msgid "휠 확대 · 끌어서 이동 · 우클릭 표식 · %s·Esc 닫기"
@@ -5100,7 +5144,7 @@ msgstr "[E] Push the %s into the water"
 msgid "[E] %s 타기 (%s)"
 msgstr "[E] Drive %s (%s)"
 
-#: game/vehicles/boat.gd:237
+#: game/vehicles/boat.gd:241
 msgid "먼바다의 물살이 섬 쪽으로 밀어냅니다. 더 나갈 수 없습니다"
 msgstr "The open-sea current pushes you back toward the island. You can't go farther"
 

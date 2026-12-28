@@ -11,6 +11,7 @@ var _use_button: Button
 var _drop_button: Button
 var _split_button: Button
 var _parts_row := GunPartsRow.new()
+var inv_hint := Label.new()
 var outside := Control.new()  # 가방 창 밖: 여기로 끌어다 놓으면 버린다
 var gear_panel := GearPanel.new()
 ## 인벤토리 칸 그림(테두리 + 아이콘) 캐시: 아이템 id("" = 빈 칸) -> ImageTexture
@@ -91,8 +92,7 @@ func build_bag(root: Control) -> void:
 		b.focus_mode = Control.FOCUS_NONE
 		acts.add_child(b)
 	acts.add_child(_parts_row)
-	var inv_hint := Label.new()
-	L.set_text(inv_hint, "더블클릭/Enter: 쓰기 · 끌어서 옮기기, 창 밖으로 끌면 버리기 · Shift를 누르고 끌면 절반만 · 우클릭: 나누기 · 숫자 1~6: 빠른 칸(첫 줄)으로")
+	refresh_hint()
 	inv_hint.add_theme_font_size_override("font_size", 14)
 	inv_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vb.add_child(inv_hint)
@@ -122,8 +122,25 @@ func _on_inventory_activated(index: int) -> void:
 		refresh_inventory()
 
 
-## 인벤토리 창에서 숫자 키: 고른 칸의 물건을 그 번호의 빠른 칸으로 옮긴다(있던 것과 맞바꿈).
+func refresh_hint() -> void:
+	if InputSetup.on_pad:
+		L.set_text(inv_hint, "A: 쓰기 · X: 버리기 · Y: 나누기 · LB/RB: 빠른 칸(첫 줄)으로 옮기기")
+	else:
+		L.set_text(inv_hint, "더블클릭/Enter: 쓰기 · 끌어서 옮기기, 창 밖으로 끌면 버리기 · Shift를 누르고 끌면 절반만 · 우클릭: 나누기 · 숫자 1~6: 빠른 칸(첫 줄)으로")
+
+
+## 인벤토리 창에서 숫자 키: 고른 칸의 물건을 그 번호의 빠른 칸으로 옮긴다(있던 것과 맞바꿈). 패드는 LB·RB로 빠른 칸을 하나씩 옮긴다.
 func move_to_hotbar(event: InputEvent) -> bool:
+	if event is InputEventJoypadButton:
+		var by := int(event.is_action_pressed("build_next")) - int(event.is_action_pressed("build_prev"))
+		if by == 0 or inv_list.get_selected_items().is_empty():
+			return by != 0
+		var from := inv_list.get_selected_items()[0]
+		var to := posmod(from + by, Inventory.HOTBAR_SLOTS) if from < Inventory.HOTBAR_SLOTS else (0 if by > 0 else Inventory.HOTBAR_SLOTS - 1)
+		if GameCommands.items.request_move_slot(hud.player(), from, to):
+			inv_list.select(to)
+			_refresh_inv_detail()
+		return true
 	for i in Inventory.HOTBAR_SLOTS:
 		if not event.is_action_pressed("hotbar_%d" % (i + 1)):
 			continue
@@ -287,7 +304,7 @@ func _refresh_inv_detail() -> void:
 	_drop_button.disabled = s == null
 	_split_button.disabled = s == null or int(s["count"]) < 2
 	_split_button.text = "%s (%s)" % [L.t("나누기"), InputSetup.first_key("reload")]
-	_drop_button.text = "%s (%s)" % [L.t("버리기"), InputSetup.first_key("drop_item")]
+	_drop_button.text = "%s (%s)" % [L.t("버리기"), "X" if InputSetup.on_pad else InputSetup.first_key("drop_item")]
 	_use_button.disabled = worn_id.is_empty() and (s == null or not _usable(s["id"]))
 	_use_button.text = L.t("벗기") if not worn_id.is_empty() else _use_word(s["id"] if s != null else "")
 	_parts_row.show_for(hud.player() as Player, str(s["id"]) if s != null and worn_id.is_empty() else "")

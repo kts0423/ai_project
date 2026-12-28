@@ -120,7 +120,7 @@ func _input(event: InputEvent) -> void:
 
 func refresh() -> void:
 	_title.text = L.t("섬 지도")
-	_keys.text = L.t("휠 확대 · 끌어서 이동 · 우클릭 표식 · %s·Esc 닫기") % InputSetup.first_key("toggle_map")
+	_keys.text = L.t("LB/RB 확대 · 오른쪽 스틱으로 이동 · X 가운데에 표식 · B 닫기") if InputSetup.on_pad else L.t("휠 확대 · 끌어서 이동 · 우클릭 표식 · %s·Esc 닫기") % InputSetup.first_key("toggle_map")
 	var pl := Players.me()
 	var list: Array = []
 	var seen: Dictionary = {}

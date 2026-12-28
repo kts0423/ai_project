@@ -454,6 +454,38 @@ func test_escort_rides_along() -> void:
 	assert_almost(s.body.global_basis.y.y, 1.0, 0.01, "똑바로 섬")
 
 
+## 물에 뜬 배에도 건너 타고, 깊은 물에서는 앞사람이 내려도 배에 남아 있다가 발이 닿는 곳에서 내린다.
+func test_escort_goes_by_boat() -> void:
+	await _base({"canned_food": 20}, true)
+	var s := _escort()
+	var harbor := VehicleSystem.new()
+	arena.add_child(harbor)
+	var boat := harbor.add_vehicle("raft", Transform3D(Basis(), Vector3(14, 0.4, 14))) as Boat
+	var sea := boat.drive as BoatDrive
+	sea.test_level = 3.0
+	boat.global_position.y = 3.0 - float(boat.def["draft"])
+	await _go(s)
+	player.global_position = boat.global_transform * Vector3(1.7, 0.2, 0)
+	await physics_frames(1)
+	assert_true(GameCommands.rides.request_drive(player, boat), "배에 탐")
+	assert_gt(await _until(func() -> bool: return s.body.escort.riding == boat, 14.0), 0.0, "더 못 다가가는 물가에서 건너 탐")
+	await physics_frames(10)
+	assert_lt(s.pos.distance_to(boat.global_position), 2.0)
+	GameCommands.rides.request_get_off(player)
+	await physics_frames(90)
+	assert_true(s.body.escort.riding == boat and boat.crew.has(s.body), "깊은 물에서는 배에 남음")
+	assert_eq(s.mood, "배에서 기다리는 중")
+	GameCommands.people.request_order(player, "", "stay")
+	await physics_frames(60)
+	assert_true(s.body.escort.riding == boat, "기다리라고 해도 물에는 내리지 않음")
+	GameCommands.people.request_order(player, "", "follow")
+	sea.test_level = 0.6
+	boat.global_position.y = 0.45
+	assert_gt(await _until(func() -> bool: return s.body.escort.riding == null, 4.0), -0.5, "발이 닿는 곳에서 내림")
+	assert_false(boat.crew.has(s.body))
+	assert_lt(absf(s.pos.y), 1.0)
+
+
 # ---------------------------------------------------------------- 저장·창
 
 func test_escort_state_survives_saving() -> void:

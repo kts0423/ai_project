@@ -103,6 +103,7 @@ var fishing := Fishing.new()
 
 var jump_requested := false
 var ui_blocking := false
+var menu_look := false  # 원형 메뉴가 오른쪽 스틱을 쓰는 중
 var _focused: Variant = null
 var _focus_text := ""
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
@@ -458,7 +459,7 @@ func _process(delta: float) -> void:
 		view_model.set_bow(arms.bow_draw, arms.current_arrow())
 	if view_model.crossbow != null:
 		view_model.set_bolt(arms.loaded_bolt if arms.get_mag(equipped_id) > 0 else "", arms.gun_ammo(equipped_id))
-	if use_device_input and not ui_blocking and not stats.dead and not build.menu_open():
+	if use_device_input and not ui_blocking and not stats.dead and not build.menu_open() and not menu_look:
 		apply_stick_look(Input.get_vector("look_left", "look_right", "look_up", "look_down"), delta)
 
 

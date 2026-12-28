@@ -150,6 +150,10 @@ func _landing(p: CollisionObject3D) -> Vector3:
 	return _swim_at if _swim_at != Vector3.INF else global_position + Vector3.UP * 1.0
 
 
+func has_footing(who := RID()) -> bool:
+	return _footing(who) != Vector3.INF
+
+
 ## 배 옆에서 발이 닿는 자리. 물 밖(선착장·바닷가)이 얕은 물보다 먼저다. 없으면 INF이고, 헤엄칠 자리를 _swim_at에 적는다.
 func _footing(who := RID()) -> Vector3:
 	_swim_at = Vector3.INF

@@ -121,7 +121,7 @@ func test_everything_fits_at_every_text_size() -> void:
 		hud.set_crafting_open(false)
 		hud.show_notification("알림")
 		await process_frames(3)
-		assert_false((hud._notify_box as Control).get_global_rect().intersects((hud.compass as Control).get_global_rect()), "%.2f배: 알림과 나침반" % f)
+		assert_false((hud.notes as Control).get_global_rect().intersects((hud.compass as Control).get_global_rect()), "%.2f배: 알림과 나침반" % f)
 		assert_false((hud._objective_box as Control).get_global_rect().intersects((hud.compass as Control).get_global_rect()), "%.2f배: 목표와 나침반" % f)
 		assert_false((hud._help as Control).get_global_rect().intersects(hud.vitals._bars["health"].get_global_rect()), "%.2f배: 조작 안내와 수치" % f)
 		var fit := FitBox.new()

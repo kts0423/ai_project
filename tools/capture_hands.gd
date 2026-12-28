@@ -77,7 +77,7 @@ func _ready() -> void:
 				vm.play_attack(0.5)
 				vm.swing.time = p * vm.swing.length
 			elif pose == "reload":
-				vm._reload = p
+				vm.set_reload(p)
 			elif pose == "aim":
 				vm.set_aim(p)
 			elif pose == "bow":

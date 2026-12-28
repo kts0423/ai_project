@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://cx16k0oni0al3"
-path="res://.godot/imported/arm_left_fist.glb-ca9228bf216d766868272c5531fc05dd.scn"
+uid="uid://dx3u83sj40ten"
+path="res://.godot/imported/arm.glb-1c5756104a3f3c894cce393947501749.scn"
 
 [deps]
 
-source_file="res://assets/models/player_arms/arm_left_fist.glb"
-dest_files=["res://.godot/imported/arm_left_fist.glb-ca9228bf216d766868272c5531fc05dd.scn"]
+source_file="res://assets/models/player_arms/arm.glb"
+dest_files=["res://.godot/imported/arm.glb-1c5756104a3f3c894cce393947501749.scn"]
 
 [params]
 
@@ -24,13 +24,13 @@ nodes/import_as_skeleton_bones=false
 nodes/use_name_suffixes=true
 nodes/use_node_type_suffixes=true
 meshes/ensure_tangents=true
-meshes/generate_lods=true
-meshes/create_shadow_meshes=true
+meshes/generate_lods=false
+meshes/create_shadow_meshes=false
 meshes/light_baking=1
 meshes/lightmap_texel_size=0.2
 meshes/force_disable_compression=false
 skins/use_named_skins=true
-animation/import=true
+animation/import=false
 animation/fps=30
 animation/trimming=false
 animation/remove_immutable_tracks=true

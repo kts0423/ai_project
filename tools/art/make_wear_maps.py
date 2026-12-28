@@ -1,6 +1,5 @@
-"""겉면이 고르게 밋밋해 보이지 않게 덧입히는 그림 두 장을 만든다(개발용, 모두 계산으로 만든 무늬, 사방으로 이어짐).
+"""겉면이 고르게 밋밋해 보이지 않게 덧입히는 그림을 만든다(개발용, 모두 계산으로 만든 무늬, 사방으로 이어짐).
 wear.png: r = 넓은 얼룩, g = 위에서 흘러내린 자국, b = 금(갈라진 틈), a = 가까이서 보이는 잔무늬. r·g·a는 0.5가 보통
-skin.png: r = 붉은 기, g = 살결(땀구멍·잔주름), b = 때와 그을림, a = 솜털
 실행: python3 -I tools/art/make_wear_maps.py assets/textures
 """
 import os
@@ -59,26 +58,9 @@ def wear():
     return np.dstack([stain, run, crack, grain])
 
 
-def skin():
-    flush = 0.5 + 0.16 * noise(2, 24, 1.0) + 0.1 * noise(12, 90, 0.6)
-    lines = np.minimum(cells(1500, [noise(8, 60) * 5 for _ in range(2)]), 5) / 5
-    pores = 0.5 + 0.22 * (lines - 0.7) + 0.1 * noise(60, 420, 0.3) - 0.3 * step(noise(70, 200, 0.3), 2.1, 3.0)
-    dirt = np.clip(step(noise(2, 70, 1.1), 0.5, 2.2) + 0.5 * step(noise(20, 200, 0.7), 1.6, 2.6), 0, 1)
-    hair = np.zeros((S, S), np.float32)
-    for _ in range(900):
-        x, y = rng.random(2) * S
-        turn = rng.normal(0, 0.3)
-        long = rng.uniform(22, 60)
-        bend = rng.normal(0, 0.35)
-        for t in np.linspace(0, 1, int(long * 1.5)):
-            a = turn + bend * t
-            i, j = int(y + np.cos(a) * long * t) % S, int(x + np.sin(a) * long * t) % S
-            hair[i, j] = max(hair[i, j], 1 - 0.7 * t)
-    return np.dstack([flush, pores, dirt, hair])
-
-
 out = sys.argv[1]
-for path, a in {"surface/wear.png": wear(), "hands/skin.png": skin()}.items():
-    os.makedirs(os.path.dirname(f"{out}/{path}"), exist_ok=True)
-    Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA").save(f"{out}/{path}")
-    print(path, a.mean((0, 1)).round(3), a.std((0, 1)).round(3))
+path = "surface/wear.png"
+a = wear()
+os.makedirs(os.path.dirname(f"{out}/{path}"), exist_ok=True)
+Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA").save(f"{out}/{path}")
+print(path, a.mean((0, 1)).round(3), a.std((0, 1)).round(3))

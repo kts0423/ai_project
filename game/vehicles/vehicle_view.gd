@@ -11,10 +11,8 @@ const CARGO_AT := [0.02, 0.3, 0.65]  # 짐이 이만큼 차면 하나씩 더 보
 
 const RIM := 0.186  # 핸들 테 반지름
 const HANDS_TURN := 1.25  # 손이 핸들을 따라 도는 한계(라디안). 더 돌리면 테가 손 안에서 미끄러진다
-const WRIST := 0.7  # 손목이 꺾이는 몫(0 = 늘 테와 직각)
-const PADDLE_LOW := 0.0  # 노를 잡는 두 손의 높이(노 기준)
-const PADDLE_HIGH := 0.56
-const PADDLE_PULL := 0.68  # 노 젓는 한 번에서 물을 미는 몫. 나머지는 반대쪽으로 넘기는 동안
+const ELBOW := Vector3(0.3, -0.42, 0.02)  # 팔꿈치가 있을 만한 곳(눈 기준, 오른팔). 손이 테를 감는 각도를 여기에 맞춘다
+const ARM := 0.53  # 어깨에서 핸들까지 편하게 닿는 거리(m)
 
 static var _parts: Dictionary = {}  # 모델 -> {조각 이름: Mesh}
 static var _mats: Dictionary = {}
@@ -28,10 +26,11 @@ var _lamp: MeshInstance3D
 var _tail: MeshInstance3D
 var _beam: SpotLight3D
 var _cargo: Array[Node3D] = []
-var _hands: Dictionary = {}  # "right"/"left" -> MeshInstance3D. 직접 모는 사람의 눈에만 보이는 손
+var _hands: Dictionary = {}  # "right"/"left" -> ArmRig. 직접 모는 사람의 눈에만 보이는 팔
+var _rider: Node3D  # 모는 사람의 눈(앞 = -Z). 두 팔이 여기에 달린다
 var _hands_key := ""
+var _lean := Vector3.ZERO  # 핸들이 팔보다 멀면 몸을 숙여 어깨가 나간 만큼
 var _turned := 0.0  # 핸들이 돌아간 각
-var _paddle_side := 1.0  # 노가 있는 쪽: 왼쪽 +1 ↔ 오른쪽 -1
 
 
 ## 모델 조각 {이름: Mesh}. 파일이 없으면 {}.
@@ -183,44 +182,27 @@ func pose_motor(angle: float) -> void:
 		_motor.rotation.y = -angle
 
 
-## 노 젓기: phase는 저은 만큼(π마다 반대쪽), push는 힘(0이면 가만히 걸쳐 둠).
-## 한쪽에서 앞에서 뒤로 물을 밀고, 노깃을 뱃머리 위로 들어 반대쪽으로 넘긴다.
-func pose_paddle(phase: float, push: float) -> void:
-	var side := 1.0 if fposmod(phase, TAU) < PI else -1.0
-	var u := fposmod(phase, PI) / PI
-	var reach := cos(PI * u / PADDLE_PULL)  # 노깃이 앞 +1 → 뒤 -1
-	var lift := 0.0
-	_paddle_side = side
-	if u > PADDLE_PULL:
-		var t := smoothstep(0.0, 1.0, (u - PADDLE_PULL) / (1.0 - PADDLE_PULL))
-		reach = lerpf(-1.0, 1.0, t)
-		lift = sin(PI * t)
-		_paddle_side = side * (1.0 - 2.0 * t)
-	_steer.position = Vector3(_paddle_side * 0.72, 0.92 + lift * 0.1, 0.16)
-	_steer.basis = Basis(Vector3.BACK, _paddle_side * 0.62) * Basis(Vector3.RIGHT, -reach * 0.42 * push - lift * 1.25)
-	_place_hands()
-
-
 ## 모는 사람의 손을 핸들(뗏목은 노)에 얹는다. sides = 얹을 손, look = 입은 장갑과 소매(WornGear.look).
 func show_hands(sides: Array, look: Dictionary) -> void:
 	var key := "%s%s" % [sides, look]
 	if key == _hands_key:
 		return
 	_hands_key = key
-	for side: String in ["right", "left"]:
-		if not sides.has(side):
-			if _hands.has(side):
-				_hands[side].visible = false
-			continue
-		if not _hands.has(side):
-			var mi := MeshInstance3D.new()
-			mi.name = side.capitalize() + "Hand"
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			mi.layers = ViewModel.NEAR_LAYER
-			add_child(mi)
-			_hands[side] = mi
-		_hands[side].mesh = ArmMesh.mesh_for(side, "grip", look)
-		_hands[side].visible = true
+	if _rider == null:
+		if sides.is_empty():
+			return
+		var e: Array = def["eye"]
+		_rider = Node3D.new()
+		_rider.name = "Rider"
+		_rider.transform = Transform3D(Basis(Vector3.UP, PI), Vector3(e[0], e[1], e[2]))  # 차 앞은 +Z
+		add_child(_rider)
+		_lean = _lean_to(_rider.transform.affine_inverse() * (_steer.position - Vector3(RIM, 0, 0)))
+		for side: String in ["right", "left"]:
+			_hands[side] = ArmRig.new(side, false)
+			_rider.add_child(_hands[side])
+	for side: String in _hands:
+		_hands[side].visible = sides.has(side)
+		_hands[side].wear(look)
 	_place_hands()
 
 
@@ -229,22 +211,26 @@ func hand_shown(side: String) -> bool:
 
 
 func _place_hands() -> void:
-	if _hands.is_empty():
-		return
-	var e: Array = def["eye"]
 	for side: String in _hands:
 		var out := 1.0 if side == "left" else -1.0  # 차 앞이 +Z라 왼쪽이 +X
-		var elbow := Vector3(e[0], e[1], e[2]) + Vector3(out * 0.34, -0.5, 0.02)
-		var hold: Transform3D
-		var at: Vector3
-		if bool(def.get("row", false)):
-			hold = _steer.transform
-			at = Vector3(0.0, lerpf(PADDLE_HIGH, PADDLE_LOW, (out * _paddle_side + 1.0) * 0.5), 0.0)
-		else:
-			hold = Transform3D(_steer_rest * Basis(Vector3.BACK, HANDS_TURN * tanh(_turned / HANDS_TURN)), _steer.position)
-			at = Vector3(out * RIM, 0.0, 0.0)
-		var to := (elbow - hold * at).normalized()
-		var t := ModelLibrary.arm_transform({"at": at, "thumb": Vector3.UP}, hold, to)
-		var z := t.basis.z.slerp(to, WRIST)  # 손목을 조금 꺾어 팔꿈치가 몸 쪽에 남는다
-		var x := t.basis.y.cross(z).normalized()
-		_hands[side].transform = Transform3D(Basis(x, z.cross(x), z), t.origin)
+		var turn := HANDS_TURN * tanh(_turned / HANDS_TURN)
+		_hold(side, "rim", Transform3D(_steer_rest * Basis(Vector3.BACK, turn), _steer.position), Vector3(out * RIM, 0.0, 0.0), Vector3.UP)
+
+
+## 오른손이 p(눈 기준)에 닿게 숙이는 만큼.
+static func _lean_to(p: Vector3) -> Vector3:
+	var way := p - ArmRig.SHOULDER + Vector3(0, 0.04, 0)
+	var far := -way.z - sqrt(maxf(ARM * ARM - way.x * way.x - way.y * way.y, 0.0))
+	return Vector3(0, -0.04, -far) if far > 0.0 else Vector3.ZERO
+
+
+## 막대(핸들 테 rim, 노·조종간 pole)를 쥔다. at = 쥘 곳, up = 엄지가 향하는 쪽(잡은 물건 기준), elbow·lean = 팔꿈치가 있는 쪽과 어깨가 나간 만큼(오른팔, 눈 기준).
+func _hold(side: String, bar: String, thing: Transform3D, at: Vector3, up: Vector3, elbow := ELBOW, lean := _lean) -> void:
+	var arm: ArmRig = _hands[side]
+	if not arm.visible:
+		return
+	var seen := _rider.transform.affine_inverse() * thing
+	var mirror := HandPose.MIRROR if arm.left else Vector3.ONE
+	arm.shoulder = ArmRig.SHOULDER + lean
+	arm.budget = 1.0
+	arm.put(HandPose.of(bar, "right").around(seen * at * mirror, seen.basis * up * mirror, elbow + Vector3(0, 0, lean.z)))

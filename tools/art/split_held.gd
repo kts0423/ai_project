@@ -1,33 +1,42 @@
-## 총에서 움직이는 부분(노리쇠·펌프·슬라이드)을 따로 떼어 <id>_moving.res로 저장한다. build_held.gd로 총을 다시 만든 뒤에 한 번 돌린다.
-## 이어진 덩어리가 통째로 상자 안에 들어 있으면 움직이는 부분으로 본다.
+## 총에서 따로 움직이는 부분을 떼어 <id>_moving.res(노리쇠·펌프·슬라이드)와 <id>_magazine.res(탄창)로 저장한다. build_held.gd로 총을 다시 만든 뒤에 한 번 돌린다.
+## 이어진 덩어리가 통째로 상자 안에 들어 있으면 그 부분으로 본다. 권총 탄창은 손잡이 안이라 원래 모델에 없어 build_gunparts.gd가 만든다.
 ## 실행: godot --headless --path . -s res://tools/art/split_held.gd
 extends SceneTree
 
 const BOXES := {
-	"rifle": [Vector3(-0.012, 0.050, -0.203), Vector3(0.043, 0.0985, -0.074)],
-	"sniper_rifle": [Vector3(-0.012, 0.050, -0.203), Vector3(0.043, 0.0985, -0.074)],
-	"pistol": [Vector3(-0.018, 0.0410, -0.132), Vector3(0.015, 0.0765, 0.0130)],
-	"shotgun": [Vector3(-0.024, 0.022, -0.408), Vector3(0.024, 0.070, -0.242)],
-	"smg": [Vector3(0.014, 0.069, -0.090), Vector3(0.048, 0.087, -0.070)],
+	"moving": {
+		"rifle": [Vector3(-0.012, 0.050, -0.203), Vector3(0.043, 0.0985, -0.074)],
+		"sniper_rifle": [Vector3(-0.012, 0.050, -0.203), Vector3(0.043, 0.0985, -0.074)],
+		"pistol": [Vector3(-0.018, 0.0410, -0.132), Vector3(0.015, 0.0765, 0.0130)],
+		"shotgun": [Vector3(-0.024, 0.022, -0.408), Vector3(0.024, 0.070, -0.242)],
+		"smg": [Vector3(0.014, 0.069, -0.090), Vector3(0.048, 0.087, -0.070)],
+	},
+	"magazine": {
+		"rifle": [Vector3(-0.0095, -0.0035, -0.192), Vector3(0.0095, 0.0495, -0.1105)],
+		"sniper_rifle": [Vector3(-0.0095, -0.0035, -0.192), Vector3(0.0095, 0.0495, -0.1105)],
+		"smg": [Vector3(-0.0145, -0.132, -0.162), Vector3(0.0145, 0.040, -0.102)],
+	},
 }
 const DIR := "res://assets/models/held/%s.res"
 
 
 func _init() -> void:
-	for id: String in BOXES:
-		var src: ArrayMesh = load(DIR % id)
-		var box := AABB(BOXES[id][0], BOXES[id][1] - BOXES[id][0])
-		var still := ArrayMesh.new()
-		var moving := ArrayMesh.new()
-		for s in src.get_surface_count():
-			_split(src, s, box, still, moving)
-		if moving.get_surface_count() == 0:
-			print(id, ": 이미 나뉨")
-			continue
-		var flags := ResourceSaver.FLAG_COMPRESS
-		ResourceSaver.save(moving, DIR % (id + "_moving"), flags)
-		ResourceSaver.save(still, DIR % id, flags)
-		print(id, " 움직이는 부분 ", moving.get_aabb(), " 삼각형 ", moving.get_faces().size() / 3)
+	for part: String in BOXES:
+		for id: String in BOXES[part]:
+			var src: ArrayMesh = ResourceLoader.load(DIR % id, "", ResourceLoader.CACHE_MODE_REPLACE)
+			var corners: Array = BOXES[part][id]
+			var box := AABB(corners[0], corners[1] - corners[0])
+			var still := ArrayMesh.new()
+			var moving := ArrayMesh.new()
+			for s in src.get_surface_count():
+				_split(src, s, box, still, moving)
+			if moving.get_surface_count() == 0:
+				print(id, " ", part, ": 이미 나뉨")
+				continue
+			var flags := ResourceSaver.FLAG_COMPRESS
+			ResourceSaver.save(moving, DIR % (id + "_" + part), flags)
+			ResourceSaver.save(still, DIR % id, flags)
+			print(id, " ", part, " ", moving.get_aabb(), " 삼각형 ", moving.get_faces().size() / 3)
 	quit()
 
 

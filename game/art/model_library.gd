@@ -226,6 +226,8 @@ static func held_parts(item_id: String) -> Array:
 			_variants[key] = [{"mesh": load(HELD_MODEL % spec["model"]), "xform": Transform3D.IDENTITY, "material": null}]
 			if spec.has("moving"):  # 쏠 때 움직이는 부분(노리쇠·펌프·슬라이드)
 				_variants[key].append({"mesh": load(HELD_MODEL % spec["moving"]), "xform": Transform3D.IDENTITY, "material": null, "moving": true})
+			if spec.has("magazine"):  # 재장전할 때 왼손이 뽑아 가는 탄창
+				_variants[key].append({"mesh": load(HELD_MODEL % spec["magazine"]), "xform": Transform3D.IDENTITY, "material": null, "magazine": true})
 		elif spec.has("primitive"):
 			_variants[key] = primitive_parts(spec["primitive"])
 		else:
@@ -291,19 +293,14 @@ static func _primitive_mesh(d: Dictionary) -> Mesh:
 	return null
 
 
-## 손에 든 물건의 화면 자세(카메라 기준 WeaponView 변환). view의 pos = 물건 원점 위치, grip_at = 쥔 곳(held.grip)의 위치.
+## 손에 든 물건의 화면 자세(카메라 기준 WeaponView 변환). view의 pos = 물건 원점(쥔 곳)의 위치.
 ## view가 없으면 근접 무기 기본 자세(models.json hands.view).
 ## 겨눌 때 자세가 따로 있는 물건(활)은 pose = "aim".
 static func held_view(item_id: String, pose := "view") -> Transform3D:
 	_ensure()
 	var spec: Dictionary = cfg.get("held", {}).get(item_id, {})
 	var v: Dictionary = spec.get(pose, spec.get("view", cfg.get("hands", {}).get("view", {})))
-	var t := Transform3D(Basis.from_euler(_vec(v.get("rot_deg")) * (PI / 180.0)), Vector3.ZERO)
-	if v.has("grip_at"):
-		t.origin = _vec(v["grip_at"]) - t.basis * _vec(spec.get("grip"))
-	else:
-		t.origin = _vec(v.get("pos"))
-	return t
+	return Transform3D(Basis.from_euler(_vec(v.get("rot_deg")) * (PI / 180.0)), _vec(v.get("pos")))
 
 
 const SIGHT_GAP := 0.012  # 겨눌 때 총 윗면이 화면 가운데보다 이만큼 아래에 온다
@@ -320,7 +317,8 @@ static func fitted_parts(gun: String, fitted: Array) -> Array:
 	for id: String in fitted:
 		if mounts.has(id):
 			var m: Array = mounts[id]
-			out.append({"mesh": load(GUN_PART_MODEL % (m[4] if m.size() > 4 else id)), "xform": Transform3D(Basis.from_scale(Vector3.ONE * float(m[3])), Vector3(m[0], m[1], m[2])), "material": null})
+			out.append({"mesh": load(GUN_PART_MODEL % (m[4] if m.size() > 4 else id)), "xform": Transform3D(Basis.from_scale(Vector3.ONE * float(m[3])), Vector3(m[0], m[1], m[2])), "material": null,
+					"magazine": id == "mag_extended" and cfg["held"][gun].has("magazine")})  # 큰 탄창은 원래 탄창과 함께 뽑힌다
 	return out
 
 
@@ -358,43 +356,16 @@ static func held_aim(item_id: String) -> Transform3D:
 	return Transform3D(Basis.IDENTITY, Vector3(-box.get_center().x, -box.end.y - SIGHT_GAP, held_view(item_id).origin.z + SIGHT_FORWARD))
 
 
-## 쥐는 손 {"right"/"left": {pose, at, thumb, elbow}}(at·thumb·elbow는 Vector3, pose는 ArmMesh의 자세 이름). at·thumb는 든 물건 기준(맨손이면 카메라 기준), elbow는 카메라 기준.
+## 물건을 쥐는 손마다 쥐는 곳(물건 기준). 손의 모양은 HandPose(data/grips.json).
 static func held_hands(item_id: String) -> Dictionary:
 	_ensure()
-	var spec: Dictionary = cfg.get("hands", {}).get("fists", {})
+	var out := {}
 	if not item_id.is_empty():
 		var held: Dictionary = cfg.get("held", {}).get(item_id, {})
-		spec = held.get("hands", {"right": {"at": held.get("grip", [0, 0, 0])}})
-	var out := {}
-	for side: String in ["right", "left"]:
-		if spec.has(side):
-			out[side] = _hand(side, spec[side])
+		var spec: Dictionary = held.get("hands", {"right": [0, 0, 0]})
+		for side: String in spec:
+			out[side] = _vec(spec[side])
 	return out
-
-
-## 재장전 때 탄창을 잡는 왼손. 설정이 없으면 원래 잡던 자리.
-static func held_magazine_hand(item_id: String) -> Dictionary:
-	_ensure()
-	var spec: Dictionary = cfg.get("held", {}).get(item_id, {}).get("hands", {})
-	return _hand("left", spec.get("magazine", spec.get("left", {})))
-
-
-static func _hand(side: String, spec: Dictionary) -> Dictionary:
-	var elbows: Dictionary = cfg.get("hands", {}).get("elbow", {})
-	return {"pose": str(spec.get("pose", "grip")), "at": _vec(spec.get("at")), "side": Vector3.BACK, "thumb": _vec(spec.get("thumb", [0, 0, -1])).normalized(), "elbow": _vec(spec.get("elbow", elbows.get(side, [0, -1, 1])))}
-
-
-## 손을 물건(카메라 기준 변환 held)에 쥐인 팔 변환. 팔 모델 좌표: 원점 = 쥔 곳, +Y = 엄지 쪽, +Z = 팔꿈치 쪽.
-## 물건이 어떻게 돌아도 손은 자루를 축으로만 돌아 elbow(카메라 기준 방향)에 팔꿈치를 가장 가깝게 둔다.
-static func arm_transform(hand: Dictionary, held: Transform3D, elbow: Vector3) -> Transform3D:
-	var y := (held.basis * (hand["thumb"] as Vector3)).normalized()
-	var z := (elbow - y * elbow.dot(y)).normalized()
-	return Transform3D(Basis(y.cross(z), y, z), held * (hand["at"] as Vector3))
-
-
-## 물건을 편히 들었을 때 손목이 오는 쪽(물건 기준). 손이 물건과 함께 돌 때 이쪽을 지키려 한다.
-static func arm_side(hand: Dictionary) -> Vector3:
-	return hand.get("side", Vector3.BACK)
 
 
 ## 휘두르는 방식(Swings.TRACKS의 이름).
@@ -407,7 +378,7 @@ static func _vec(v: Variant) -> Vector3:
 	return Vector3(v[0], v[1], v[2]) if v is Array and (v as Array).size() == 3 else Vector3.ZERO
 
 
-## 1인칭 화면용 재질(손·든 물건): 깊이를 앞으로 당겨 벽에 바짝 붙어도 벽 속으로 파묻히지 않는다. 원래 재질마다 하나를 공유.
+## 1인칭 화면용 재질(손·든 물건): 깊이를 앞으로 당겨 벽에 바짝 붙어도 파묻히지 않고, 손의 시야각으로 그린다. 원래 재질마다 하나를 공유.
 static func view_material(source: Material) -> Material:
 	if source is SurfaceMat:
 		if not _view_mats.has(source):
@@ -420,6 +391,8 @@ static func view_material(source: Material) -> Material:
 		var m: BaseMaterial3D = base.duplicate()
 		m.use_z_clip_scale = true
 		m.z_clip_scale = VIEW_CLIP_SCALE
+		m.use_fov_override = true
+		m.fov_override = ViewModel.FOV
 		_view_mats[base] = m
 	return _view_mats[base]
 

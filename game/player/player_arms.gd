@@ -312,7 +312,7 @@ func update_timers(delta: float) -> void:
 func get_muzzle_position() -> Vector3:
 	if not player.weapon_view.visible:
 		return player.get_eye_position() + player.get_aim_direction() * 0.5
-	return player.weapon_view.global_transform * ModelLibrary.fitted_muzzle(player.equipped_id, kit.parts_of(player.equipped_id))
+	return player.view_model.seen_at(player.weapon_view.transform * ModelLibrary.fitted_muzzle(player.equipped_id, kit.parts_of(player.equipped_id)))
 
 
 func make_muzzle() -> void:
@@ -335,7 +335,7 @@ func make_muzzle() -> void:
 	fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	fmat.albedo_color = Color(1.0, 0.82, 0.45)
 	fmat.disable_fog = true
-	fm.material = fmat
+	fm.material = ModelLibrary.view_material(fmat)
 	_muzzle_flash.mesh = fm
 	_muzzle_flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_muzzle_flash.layers = ViewModel.NEAR_LAYER

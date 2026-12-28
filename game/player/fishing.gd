@@ -18,7 +18,6 @@ var rng := RandomNumberGenerator.new()
 var _left := 0.0
 var _surge := 0.0
 var _used_bait := ""
-var _click_block := false  # 챌 때 누른 버튼으로 바로 감지 않게
 var _view: FishingLine
 var _reel_sound := 0.0
 
@@ -77,7 +76,7 @@ func stop(p: Player) -> void:
 
 ## 낚싯대 끝(월드).
 func tip(p: Player) -> Vector3:
-	return p.view_model.weapon.global_transform * Vector3(0, 0, -1.44)
+	return p.view_model.seen_at(p.view_model.weapon.transform * Vector3(0, 0, -1.44))
 
 
 func update(p: Player, delta: float) -> void:

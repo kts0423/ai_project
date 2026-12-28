@@ -48,7 +48,7 @@ func _ready() -> void:
 		if g == "crossbow":
 			_add(root, load(PARTS + "crossbow_body.res"), Transform3D.IDENTITY)
 			var cocked: bool = shots[i][1] == "cocked"
-			_add(root, load(PARTS + "crossbow_bow_%d.res" % (2 if cocked else 0)), Transform3D.IDENTITY)
+			_add(root, load(PARTS + "crossbow_bow_%d.res" % (CrossbowView.STEPS if cocked else 0)), Transform3D.IDENTITY)
 			_add(root, load("res://assets/prep/held/bolt_iron.res"), Transform3D(Basis(), Vector3(0, KIT.RAIL + 0.005, KIT.string_z(1.0 if cocked else 0.0) - 0.004)))
 		else:
 			_add(root, load("res://assets/models/held/%s.res" % g), Transform3D.IDENTITY)

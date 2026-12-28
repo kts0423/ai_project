@@ -41,7 +41,7 @@ func _ready() -> void:
 	for c: String in ["corn", "tomato", "carrot", "cabbage"]:
 		var young := (load("res://assets/models/farm/%s_grown.res" % c) as Mesh).get_aabb().size
 		_ok((load("res://assets/models/farm/%s_ripe.res" % c) as Mesh).get_aabb().size.y > young.y, c + " 자란 크기")
-	_ok((load("res://assets/models/gunparts/crossbow_bow_2.res") as Mesh).get_aabb().end.z > (load("res://assets/models/gunparts/crossbow_bow_0.res") as Mesh).get_aabb().end.z + 0.2, "석궁 시위 당김")
+	_ok((load("res://assets/models/gunparts/crossbow_bow_8.res") as Mesh).get_aabb().end.z > (load("res://assets/models/gunparts/crossbow_bow_0.res") as Mesh).get_aabb().end.z + 0.2, "석궁 시위 당김")
 	var snd := 0
 	for f in DirAccess.get_files_at("res://assets/prep/sfx/"):
 		if f.ends_with(".wav"):

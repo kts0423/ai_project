@@ -184,7 +184,7 @@ func test_open_boat_lets_you_use_what_you_hold() -> void:
 
 # ---------------------------------------------------------------- 내리기
 
-func test_hands_hold_the_wheel_and_the_paddle() -> void:
+func test_hands_hold_the_wheel() -> void:
 	await _arena()
 	var v := _boat("boat_motor")
 	assert_false(v.view.hand_shown("left"), "아무도 안 탔으면 손이 없음")
@@ -195,11 +195,14 @@ func test_hands_hold_the_wheel_and_the_paddle() -> void:
 	var at := Vector3(wheel[0], wheel[1], wheel[2])
 	for turn: float in [0.0, 1.0, -3.0]:
 		v.view.pose_steer(turn)
+		var palms := {}
 		for side: String in ["left", "right"]:
-			var hand: MeshInstance3D = v.view._hands[side]
-			assert_true(absf(hand.position.distance_to(at) - VehicleView.RIM) < 0.002, "손이 테 위에 있음")
-			assert_true(hand.basis.z.z < 0.0, "팔꿈치는 몸 쪽")
-		assert_true(v.view._hands["left"].position.x > v.view._hands["right"].position.x, "두 손이 엇갈리지 않음")
+			var arm: ArmRig = v.view._hands[side]
+			palms[side] = v.view._rider.transform * arm.palm()
+			assert_almost((palms[side] as Vector3).distance_to(at), VehicleView.RIM, 0.03, "손이 테 위에 있음")
+			assert_gt(arm.elbow.z, arm.hand.origin.z, "팔꿈치는 몸 쪽")
+			assert_lt(arm.forced, 3.0, "손목이 꺾일 수 있는 만큼만")
+		assert_true(palms["left"].x > palms["right"].x, "두 손이 엇갈리지 않음")
 	player.inventory.add_item("pistol", 1)
 	player.set_equipped("pistol")
 	await process_frames(2)
@@ -208,16 +211,51 @@ func test_hands_hold_the_wheel_and_the_paddle() -> void:
 	player.seat.get_off()
 	await process_frames(2)
 	assert_false(v.view.hand_shown("left") or v.view.hand_shown("right"), "내리면 손이 사라짐")
-	var raft := _boat("raft", Vector3(20, LEVEL, 0))
+
+
+## 뗏목: 두 손이 노를 쥔 채 한쪽에서 몇 번 젓고 반대쪽으로 넘긴다. 젓는 동안 노깃이 물에 잠기고, 되돌릴 때는 물 밖으로 나온다.
+func test_rowing_dips_the_blade_on_both_sides() -> void:
+	await _arena()
+	var raft := _boat("raft")
+	var view := raft.view as RaftView
+	var blade_end := ((view._steer.get_child(0) as MeshInstance3D).mesh.get_aabb().position.y) * Vector3.UP
+	var lying := view._steer.transform
+	assert_almost((lying * blade_end).y, lying.origin.y, 0.02, "아무도 안 타면 갑판에 눕혀 둠")
 	await _get_in(raft)
 	await _hold(Vector2(0, 1), 0.5)
-	var far := 0.0
-	for i in 60:
-		raft.view.pose_paddle(i * TAU / 60.0, 1.0)
-		var eye: Array = raft.def["eye"]
+	assert_true(view.hand_shown("left") and view.hand_shown("right"))
+	var water := float(raft.def["draft"])
+	var wet := {"left": 0, "right": 0}  # 젓는 동안(phase의 앞 절반) 물에 잠긴 채 지나간 프레임
+	var dry := 0
+	var strokes := RaftView.STROKES * 2
+	var last := {}
+	for i in strokes * 60:
+		var phase := i * PI / 60.0
+		view.pose_paddle(phase, 1.0)
+		var tip: Vector3 = view._steer.transform * blade_end
+		var part := fmod(phase / PI, 1.0)
+		if part > 0.15 and part < 0.45 and tip.y < water - 0.05:
+			wet["left" if tip.x > 0.0 else "right"] += 1
+		elif part > 0.7 and part < 0.9 and tip.y > water:
+			dry += 1
+		var off: Array[float] = []  # 손바닥이 노에서 떨어진 거리
 		for side: String in ["left", "right"]:
-			far = maxf(far, (raft.view._hands[side].position as Vector3).distance_to(Vector3(eye[0], eye[1], eye[2])))
-	assert_true(raft.view.hand_shown("left") and far < 1.15, "젓는 내내 노가 팔 닿는 곳에 있음: %.2f" % far)
+			var arm: ArmRig = view._hands[side]
+			var palm: Vector3 = view._steer.transform.affine_inverse() * (view._rider.transform * arm.palm())
+			off.append(Vector2(palm.x, palm.z).length())
+			assert_lt(arm.forced, 3.0, "%s 손목이 꺾일 수 있는 만큼만 (%d)" % [side, i])
+			if last.has(side):
+				assert_lt((last[side] as Vector3).distance_to(arm.hand.origin), 0.06, "%s 손이 튀지 않음 (%d)" % [side, i])
+			last[side] = arm.hand.origin
+		assert_lt(off.min(), 0.04, "언제나 한 손은 노를 쥐고 있음 (%d)" % i)
+		if not RaftView.is_passing(phase):
+			assert_lt(off.max(), 0.04, "젓는 동안은 두 손으로 쥠 (%d)" % i)
+	assert_gt(wet["left"], RaftView.STROKES * 12, "왼쪽에서 젓는 동안 노깃이 물에 잠김")
+	assert_gt(wet["right"], RaftView.STROKES * 12, "오른쪽에서 젓는 동안 노깃이 물에 잠김")
+	assert_gt(dry, strokes * 8, "되돌릴 때는 물 밖")
+	player.seat.get_off()
+	await process_frames(2)
+	assert_true(view._steer.transform.is_equal_approx(lying), "내리면 노를 다시 내려놓음")
 
 
 func test_leaving_steps_onto_a_pier_or_into_the_water() -> void:

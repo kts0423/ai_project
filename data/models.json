@@ -837,7 +837,7 @@
 	},
 	"hands": {
 		"_comment": "손에 든 물건에 화면 자세(held.view)가 없을 때 쓰는 자세. 손의 모양은 data/grips.json(tools/art/hands/solve_grips.py가 물건마다 계산)",
-		"view": {"pos": [0.093, -0.245, -0.524], "rot_deg": [41, -21.3, -15]}
+		"view": {"pos": [0.245, -0.24, -0.51], "rot_deg": [58.4, -40.1, -75.6]}
 	},
 	"gun_parts": {
 		"_comment": "총 부착물 모델(assets/models/gunparts). 붙는 자리는 held.<총>.mounts [x, y, z, 배율, 모델 이름(생략하면 부착물 id)]. eye = 원점에서 보는 축까지의 높이, length = 총구가 앞으로 나오는 길이",
@@ -846,26 +846,26 @@
 		"sight_scope": {"eye": 0.034}
 	},
 	"held": {
-		"_comment": "손에 든 물건. model = assets/models/held의 모델(원점 = 쥔 곳, -Z = 앞, tools/art/build_held.gd). parts·height·scale은 resources와 같다(바닥 가운데가 원점). hands = 쥐는 손마다 쥐는 곳(없으면 오른손으로 원점. 손의 모양은 data/grips.json에 따로 있고, 자리나 모델을 바꾸면 tools/art/hands/solve_grips.py로 다시 계산), view = 화면 자세(카메라 기준 pos와 rot_deg, 없으면 hands.view), aim = 겨눈 자세, swing = 휘두르는 방식(Swings.TRACKS·NUDGES, 없으면 chop), moving·magazine = 따로 움직이는 조각의 모델(노리쇠·펌프, 탄창. tools/art/split_held.gd), reload = 재장전하는 왼손의 길 way(GunHands.WAYS)와 그동안 총이 옮겨 가고(move, m) 기우는(turn, 도) 만큼, 어깨가 움직이는 만큼(right·left), 탄창을 뽑는 쪽(pull), cycle = 쏜 뒤 다음 탄 넣기(GunHands.CYCLE), muzzle = 총구 위치(모델 상자 안 비율 [왼→오른쪽, 아래→위, 앞→뒤], 없으면 [0.5, 0.8, 0]), primitive = 모델 없는 물건용 단순 도형 하나 또는 목록(shape box·cylinder, 목록이면 pos·rot_deg로 놓음)",
-		"stone_axe": {"model": "stone_axe", "view": {"pos": [0.091, -0.241, -0.517], "rot_deg": [40.7, -22.4, -49.9]}},
-		"stone_pickaxe": {"swing": "pick", "model": "stone_pickaxe", "view": {"pos": [0.092, -0.243, -0.519], "rot_deg": [34.8, -21.9, -41]}},
-		"iron_axe": {"model": "iron_axe", "hands": {"right": [0, 0, 0], "left": [0, 0, 0.105]}, "view": {"pos": [0.095, -0.268, -0.57], "rot_deg": [54.9, -28.7, -47.4]}},
-		"iron_pickaxe": {"swing": "pick", "model": "iron_pickaxe", "hands": {"right": [0, 0, 0], "left": [0, 0, 0.105]}, "view": {"pos": [0.101, -0.283, -0.601], "rot_deg": [44.8, -24.2, -35.2]}},
-		"knife": {"model": "knife", "swing": "stab", "view": {"pos": [0.089, -0.238, -0.511], "rot_deg": [44.7, -15.2, -48.9]}},
-		"fire_axe": {"model": "fire_axe", "hands": {"right": [0, 0, 0], "left": [0, 0, 0.105]}, "view": {"pos": [0.094, -0.266, -0.564], "rot_deg": [47.9, -28.5, -40.4]}},
-		"barbed_bat": {"swing": "bash", "model": "barbed_bat", "hands": {"right": [0, 0, 0], "left": [0, 0, 0.105]}, "view": {"pos": [0.098, -0.277, -0.585], "rot_deg": [44.2, -20.2, -4.5]}},
-		"pistol": {"model": "pistol", "moving": "pistol_moving", "magazine": "pistol_magazine", "reload": {"way": "swap", "move": [-0.032, 0.059, 0.022], "turn": [18.6, 16.7, -24.2], "right": [0, 0, -0.01], "left": [0.08, 0.01, -0.01], "pull": [0, -0.126, 0.031]}, "cycle": {"pull": 0.038, "sec": 0.11}, "mounts": {"suppressor": [0.0, 0.0615, -0.196, 0.72], "sight_reddot": [0.0, 0.072, -0.02, 0.62], "mag_extended": [0, 0, 0, 1, "mag_pistol"]}, "muzzle": [0.49, 0.89, 0.01], "hands": {"right": [0, 0, 0], "left": [-0.012, -0.012, -0.004]}, "view": {"pos": [0.042, -0.177, -0.53], "rot_deg": [3, 4, 0]}},
-		"shotgun": {"model": "shotgun", "moving": "shotgun_moving", "reload": {"way": "shells", "move": [-0.04, 0.056, -0.032], "turn": [23.2, 8.9, -29.7], "right": [0, 0, -0.02], "left": [0.09, 0.04, 0.13]}, "cycle": {"hand": "left", "at": [0, 0.046, -0.325], "pull": 0.095, "from": 0.17, "sec": 0.55, "turn": [0.1, 0.42, 0.3], "sounds": ["pump_back", "pump_home"]}, "mounts": {"sight_reddot": [0.0, 0.088, -0.15, 0.85], "mag_extended": [0, 0, 0, 1, "mag_shotgun"]}, "muzzle": [0.5, 0.875, 0], "hands": {"right": [0, 0.014, 0.045], "left": [0, 0.046, -0.325]}, "view": {"pos": [0.073, -0.225, -0.407], "rot_deg": [3, 4.4, -2]}},
-		"rifle": {"model": "rifle", "moving": "rifle_moving", "magazine": "rifle_magazine", "reload": {"way": "swap", "move": [-0.035, 0.044, -0.03], "turn": [21.2, 10.3, -23], "right": [-0.01, 0, -0.05], "left": [0.11, 0.04, 0.11], "pull": [0, -0.13, 0.01]}, "cycle": {"hand": "right", "at": [0.0365, 0.06, -0.128], "pull": 0.085, "from": 0.2, "sec": 0.8, "turn": [0.17, 0.148, 0.155], "shoulder": [-0.04, 0.02, -0.09], "lift": [55, 0.0, 0.0875], "sounds": ["bolt_open", "bolt_close"]}, "mounts": {"suppressor": [0.0, 0.0925, -0.945, 1.0], "sight_reddot": [0.0, 0.103, -0.1, 0.85], "sight_scope": [0.0, 0.103, -0.1, 1.0], "mag_extended": [0, 0, 0, 1, "mag_rifle"]}, "muzzle": [0.35, 0.88, 0], "hands": {"right": [0, 0, 0], "left": [0, 0.03, -0.38]}, "view": {"pos": [0.077, -0.212, -0.427], "rot_deg": [2, 3.5, -2]}},
-		"sniper_rifle": {"model": "sniper_rifle", "moving": "sniper_rifle_moving", "magazine": "sniper_rifle_magazine", "reload": {"way": "swap", "move": [-0.035, 0.044, -0.03], "turn": [21.2, 10.3, -23], "right": [-0.01, 0, -0.05], "left": [0.11, 0.04, 0.11], "pull": [0, -0.13, 0.01]}, "cycle": {"hand": "right", "at": [0.0365, 0.06, -0.128], "pull": 0.085, "from": 0.2, "sec": 1.0, "turn": [0.17, 0.148, 0.155], "shoulder": [-0.04, 0.02, -0.09], "lift": [55, 0.0, 0.0875], "sounds": ["bolt_open", "bolt_close"]}, "mounts": {"suppressor": [0.0, 0.0925, -0.945, 1.0]}, "aim": {"pos": [0, -0.106, -0.32], "rot_deg": [0, 0, 0]}, "muzzle": [0.39, 0.78, 0], "hands": {"right": [0, 0, 0], "left": [0, 0.03, -0.38]}, "view": {"pos": [0.077, -0.215, -0.428], "rot_deg": [2, 3.5, -2]}},
-		"smg": {"model": "smg", "moving": "smg_moving", "magazine": "smg_magazine", "reload": {"way": "swap", "move": [-0.045, 0.052, -0.029], "turn": [19.1, 4.5, -28.1], "right": [-0.02, 0, -0.05], "left": [0.03, -0.03, 0.14], "pull": [0, -0.15, 0.016]}, "cycle": {"pull": 0.05, "sec": 0.075}, "mounts": {"suppressor": [0.0, 0.07, -0.398, 0.9], "sight_reddot": [0.0, 0.086, -0.09, 0.85], "sight_scope": [0.0, 0.086, -0.07, 0.85], "mag_extended": [0, 0, 0, 1, "mag_smg"]}, "muzzle": [0.29, 0.8, 0], "hands": {"right": [0, 0, 0], "left": [0, 0.07, -0.26]}, "view": {"pos": [0.081, -0.206, -0.42], "rot_deg": [2.5, 4, -1]}},
-		"crossbow": {"model": "crossbow", "crossbow": true, "reload": {"way": "string", "move": [-0.028, -0.018, 0.019], "turn": [19.4, 7.1, 58.7], "right": [0.01, 0, 0.01], "left": [0.01, 0.14, 0.08]}, "mounts": {"sight_reddot": [0.0, 0.082, -0.06, 0.85], "sight_scope": [0.0, 0.082, -0.05, 1.0]}, "muzzle": [0.5, 0.62, 0], "hands": {"right": [0, -0.004, 0.02], "left": [0, 0.012, -0.26]}, "view": {"pos": [0.08, -0.206, -0.436], "rot_deg": [2.5, 4.5, -1]}, "aim": {"pos": [0, -0.117, -0.3], "rot_deg": [0, 0, 0]}},
+		"_comment": "손에 든 물건. model = assets/models/held의 모델(원점 = 쥔 곳, -Z = 앞, tools/art/build_held.gd). parts·height·scale은 resources와 같다(바닥 가운데가 원점). hands = 쥐는 손마다 쥐는 곳(없으면 오른손으로 원점. 손의 모양은 data/grips.json에 따로 있고, 자리나 모델을 바꾸면 tools/art/hands/solve_grips.py로 다시 계산), view = 화면 자세(카메라 기준 pos와 rot_deg, 없으면 hands.view), aim = 겨눈 자세, one_hand = 허리에서는 한 손으로 들고 왼손은 겨누거나 재장전할 때만 받침(권총), swing = 휘두르는 방식(Swings.TRACKS·NUDGES, 없으면 chop), moving·magazine = 따로 움직이는 조각의 모델(노리쇠·펌프, 탄창. tools/art/split_held.gd), reload = 재장전하는 왼손의 길 way(GunHands.WAYS)와 그동안 총이 옮겨 가고(move, m) 기우는(turn, 도) 만큼, 어깨가 움직이는 만큼(right·left), 탄창을 뽑는 쪽(pull), cycle = 쏜 뒤 다음 탄 넣기(GunHands.CYCLE), muzzle = 총구 위치(모델 상자 안 비율 [왼→오른쪽, 아래→위, 앞→뒤], 없으면 [0.5, 0.8, 0]), primitive = 모델 없는 물건용 단순 도형 하나 또는 목록(shape box·cylinder, 목록이면 pos·rot_deg로 놓음)",
+		"stone_axe": {"model": "stone_axe", "view": {"pos": [0.232, -0.228, -0.486], "rot_deg": [65.6, -34.5, -71]}},
+		"stone_pickaxe": {"swing": "pick", "model": "stone_pickaxe", "view": {"pos": [0.236, -0.231, -0.492], "rot_deg": [64, -38.4, -72.7]}},
+		"iron_axe": {"model": "iron_axe", "hands": {"right": [0, 0, 0], "left": [0, 0, 0.105]}, "view": {"pos": [0.254, -0.258, -0.529], "rot_deg": [77.1, -48, -70.2]}},
+		"iron_pickaxe": {"swing": "pick", "model": "iron_pickaxe", "hands": {"right": [0, 0, 0], "left": [0, 0, 0.105]}, "view": {"pos": [0.28, -0.284, -0.58], "rot_deg": [65.2, -41.4, -56.3]}},
+		"knife": {"model": "knife", "swing": "stab", "view": {"pos": [0.23, -0.226, -0.482], "rot_deg": [64.7, -34.3, -71.2]}},
+		"fire_axe": {"model": "fire_axe", "hands": {"right": [0, 0, 0], "left": [0, 0, 0.105]}, "view": {"pos": [0.258, -0.259, -0.542], "rot_deg": [71.4, -47.4, -69.9]}},
+		"barbed_bat": {"swing": "bash", "model": "barbed_bat", "hands": {"right": [0, 0, 0], "left": [0, 0, 0.105]}, "view": {"pos": [0.278, -0.279, -0.578], "rot_deg": [64.6, -45.2, -60]}},
+		"pistol": {"model": "pistol", "one_hand": true, "moving": "pistol_moving", "magazine": "pistol_magazine", "reload": {"way": "swap", "move": [-0.032, 0.059, 0.022], "turn": [18.6, 16.7, -24.2], "right": [0.04, -0.1, 0.04], "left": [0, 0, 0.01], "pull": [0, -0.126, 0.031]}, "cycle": {"pull": 0.038, "sec": 0.11}, "mounts": {"suppressor": [0.0, 0.0615, -0.196, 0.72], "sight_reddot": [0.0, 0.072, -0.02, 0.62], "mag_extended": [0, 0, 0, 1, "mag_pistol"]}, "muzzle": [0.49, 0.89, 0.01], "hands": {"right": [0, 0, 0], "left": [-0.012, -0.012, -0.004]}, "view": {"pos": [0.172, -0.207, -0.466], "rot_deg": [12.6, 5.7, 1.9]}, "aim": {"pos": [0, -0.087, -0.49], "rot_deg": [0, 0, 0]}},
+		"shotgun": {"model": "shotgun", "moving": "shotgun_moving", "reload": {"way": "shells", "move": [-0.04, 0.056, -0.032], "turn": [23.2, 8.9, -29.7], "right": [0.03, -0.11, -0.09], "left": [-0.01, 0.01, 0.24]}, "cycle": {"hand": "left", "at": [0, 0.046, -0.325], "pull": 0.095, "from": 0.17, "sec": 0.55, "turn": [0.1, 0.42, 0.3], "sounds": ["pump_back", "pump_home"]}, "mounts": {"sight_reddot": [0.0, 0.088, -0.15, 0.85], "mag_extended": [0, 0, 0, 1, "mag_shotgun"]}, "muzzle": [0.5, 0.875, 0], "hands": {"right": [0, 0.014, 0.045], "left": [0, 0.046, -0.325]}, "view": {"pos": [0.16, -0.251, -0.477], "rot_deg": [1.7, -2.2, 0.3]}, "aim": {"pos": [0, -0.114, -0.367], "rot_deg": [0, 0, 0]}},
+		"rifle": {"model": "rifle", "moving": "rifle_moving", "magazine": "rifle_magazine", "reload": {"way": "swap", "move": [-0.035, 0.044, -0.03], "turn": [21.2, 10.3, -23], "right": [0.01, -0.11, -0.05], "left": [0.02, 0.01, 0.28], "pull": [0, -0.13, 0.01]}, "cycle": {"hand": "right", "at": [0.0365, 0.06, -0.128], "pull": 0.085, "from": 0.2, "sec": 0.8, "turn": [0.17, 0.148, 0.155], "shoulder": [-0.02, -0.09, -0.09], "lift": [55, 0.0, 0.0875], "sounds": ["bolt_open", "bolt_close"]}, "mounts": {"suppressor": [0.0, 0.0925, -0.945, 1.0], "sight_reddot": [0.0, 0.103, -0.1, 0.85], "sight_scope": [0.0, 0.103, -0.1, 1.0], "mag_extended": [0, 0, 0, 1, "mag_rifle"]}, "muzzle": [0.35, 0.88, 0], "hands": {"right": [0, 0, 0], "left": [0, 0.03, -0.38]}, "view": {"pos": [0.158, -0.239, -0.432], "rot_deg": [1.7, -2.2, 0.3]}},
+		"sniper_rifle": {"model": "sniper_rifle", "moving": "sniper_rifle_moving", "magazine": "sniper_rifle_magazine", "reload": {"way": "swap", "move": [-0.035, 0.044, -0.03], "turn": [21.2, 10.3, -23], "right": [0.01, -0.11, -0.05], "left": [0.02, 0.01, 0.28], "pull": [0, -0.13, 0.01]}, "cycle": {"hand": "right", "at": [0.0365, 0.06, -0.128], "pull": 0.085, "from": 0.2, "sec": 1.0, "turn": [0.17, 0.148, 0.155], "shoulder": [-0.02, -0.09, -0.09], "lift": [55, 0.0, 0.0875], "sounds": ["bolt_open", "bolt_close"]}, "mounts": {"suppressor": [0.0, 0.0925, -0.945, 1.0]}, "aim": {"pos": [0, -0.106, -0.32], "rot_deg": [0, 0, 0]}, "muzzle": [0.39, 0.78, 0], "hands": {"right": [0, 0, 0], "left": [0, 0.03, -0.38]}, "view": {"pos": [0.158, -0.239, -0.432], "rot_deg": [1.7, -2.2, 0.3]}},
+		"smg": {"model": "smg", "moving": "smg_moving", "magazine": "smg_magazine", "reload": {"way": "swap", "move": [-0.045, 0.052, -0.029], "turn": [19.1, 4.5, -28.1], "right": [0, -0.12, -0.06], "left": [-0.06, -0.07, 0.3], "pull": [0, -0.15, 0.016]}, "cycle": {"pull": 0.05, "sec": 0.075}, "mounts": {"suppressor": [0.0, 0.07, -0.398, 0.9], "sight_reddot": [0.0, 0.086, -0.09, 0.85], "sight_scope": [0.0, 0.086, -0.07, 0.85], "mag_extended": [0, 0, 0, 1, "mag_smg"]}, "muzzle": [0.29, 0.8, 0], "hands": {"right": [0, 0, 0], "left": [0, 0.07, -0.26]}, "view": {"pos": [0.158, -0.239, -0.432], "rot_deg": [1.7, -2.2, 0.3]}},
+		"crossbow": {"model": "crossbow", "crossbow": true, "reload": {"way": "string", "move": [-0.028, -0.018, 0.019], "turn": [19.4, 7.1, 58.7], "right": [0.03, -0.11, 0], "left": [-0.08, 0.11, 0.24]}, "mounts": {"sight_reddot": [0.0, 0.082, -0.06, 0.85], "sight_scope": [0.0, 0.082, -0.05, 1.0]}, "muzzle": [0.5, 0.62, 0], "hands": {"right": [0, -0.004, 0.02], "left": [0, 0.012, -0.26]}, "view": {"pos": [0.159, -0.234, -0.451], "rot_deg": [1.7, -2.2, 0.3]}, "aim": {"pos": [0, -0.117, -0.3], "rot_deg": [0, 0, 0]}},
 		"bolt_wood": {"model": "bolt_wood"},
 		"bolt_iron": {"model": "bolt_iron"},
-		"spear": {"model": "spear", "aim": {"pos": [0.2, 0.022, -0.304], "rot_deg": [-1, 12, -27]}, "hands": {"right": [0, 0, 0], "left": [0, 0, -0.3]}, "swing": "thrust", "view": {"pos": [0.093, -0.306, -0.495], "rot_deg": [16.8, 1.8, 61.2]}},
-		"saw_bat": {"swing": "bash", "model": "saw_bat", "hands": {"right": [0, 0, 0], "left": [0, 0, 0.105]}, "view": {"pos": [0.099, -0.276, -0.585], "rot_deg": [44.1, -20.9, -4.2]}},
-		"pipe": {"swing": "bash", "model": "pipe", "view": {"pos": [0.093, -0.245, -0.524], "rot_deg": [41, -21.3, -15]}},
-		"wood_club": {"swing": "bash", "model": "wood_club", "view": {"pos": [0.093, -0.246, -0.524], "rot_deg": [43.8, -22.5, -10.7]}},
+		"spear": {"model": "spear", "aim": {"pos": [0.2, 0.022, -0.304], "rot_deg": [-1, 12, -27]}, "swing": "thrust", "view": {"pos": [0.17, -0.302, -0.585], "rot_deg": [16.7, 4.6, 59]}},
+		"saw_bat": {"swing": "bash", "model": "saw_bat", "hands": {"right": [0, 0, 0], "left": [0, 0, 0.105]}, "view": {"pos": [0.276, -0.281, -0.577], "rot_deg": [65.9, -46.4, -59.8]}},
+		"pipe": {"swing": "bash", "model": "pipe", "view": {"pos": [0.245, -0.24, -0.51], "rot_deg": [58.4, -40.1, -75.6]}},
+		"wood_club": {"swing": "bash", "model": "wood_club", "view": {"pos": [0.238, -0.232, -0.496], "rot_deg": [63.3, -42.5, -76.9]}},
 		"building_plan": {"swing": "nudge", "primitive": [
 			{"shape": "box", "size": [0.36, 0.25, 0.004], "color": "#2f6098", "roughness": 0.95},
 			{"shape": "box", "size": [0.32, 0.004, 0.006], "pos": [0, 0.095, 0], "color": "#cfe0ee"},
@@ -886,9 +886,9 @@
 			{"shape": "cylinder", "top_radius": 0.017, "height": 0.3, "pos": [-0.185, 0, 0], "rot_deg": [0, 0, 0], "color": "#d9c9a3", "roughness": 0.95},
 			{"shape": "cylinder", "top_radius": 0.017, "height": 0.3, "pos": [0.185, 0, 0], "rot_deg": [0, 0, 0], "color": "#d9c9a3", "roughness": 0.95}],
 			"hands": {"right": [0.185, -0.03, 0], "left": [-0.185, -0.03, 0]},
-			"view": {"pos": [0, -0.3, -0.56], "rot_deg": [-29, 0, 0]}},
+			"view": {"pos": [0.319, -0.413, -0.567], "rot_deg": [-33.2, -9.6, -7.2]}},
 		"bow": {"bow": true, "hands": {"left": [0, -0.048, 0], "right": [0.012, -0.012, 0]},
-			"view": {"pos": [0.046, -0.237, -0.595], "rot_deg": [7.6, 9.1, -57.9]}, "aim": {"pos": [-0.075, -0.05, -0.66], "rot_deg": [4, 8, -24]}},
+			"view": {"pos": [0.225, -0.23, -0.6], "rot_deg": [6, 4.2, -17.5]}, "aim": {"pos": [0.046, -0.155, -0.608], "rot_deg": [12.8, -4.6, -25.7]}},
 		"stone_arrow": {"primitive": [
 			{"shape": "cylinder", "top_radius": 0.0055, "bottom_radius": 0.0055, "height": 0.7, "pos": [0, 0, -0.35], "rot_deg": [-90, 0, 0], "color": "#c49a63", "roughness": 0.9},
 			{"shape": "cylinder", "top_radius": 0.001, "bottom_radius": 0.015, "height": 0.06, "pos": [0, 0, -0.73], "rot_deg": [-90, 0, 0], "color": "#77756c", "roughness": 0.95},
@@ -901,15 +901,15 @@
 			{"shape": "box", "size": [0.002, 0.026, 0.1], "pos": [-0.0000, 0.0160, -0.075], "rot_deg": [0, 0, 0], "color": "#2f5f94", "roughness": 1.0},
 			{"shape": "box", "size": [0.002, 0.026, 0.1], "pos": [-0.0139, -0.0080, -0.075], "rot_deg": [0, 0, 120], "color": "#c9cdd0", "roughness": 1.0},
 			{"shape": "box", "size": [0.002, 0.026, 0.1], "pos": [0.0139, -0.0080, -0.075], "rot_deg": [0, 0, 240], "color": "#c9cdd0", "roughness": 1.0}]},
-		"signal_smoke": {"model": "signal_smoke", "view": {"pos": [0.092, -0.246, -0.526], "rot_deg": [65, -12.7, 0.1]}},
-		"pipe_bomb": {"model": "pipe_bomb", "view": {"pos": [0.093, -0.248, -0.531], "rot_deg": [67.5, -12.2, -1.1]}},
+		"signal_smoke": {"model": "signal_smoke", "view": {"pos": [0.227, -0.224, -0.478], "rot_deg": [76.8, -35.2, -56.6]}},
+		"pipe_bomb": {"model": "pipe_bomb", "view": {"pos": [0.232, -0.226, -0.483], "rot_deg": [78.2, -35.8, -69.6]}},
 		"paint_brush": {"swing": "stroke", "primitive": [
 			{"shape": "cylinder", "top_radius": 0.013, "bottom_radius": 0.017, "height": 0.2, "pos": [0, 0, 0.01], "rot_deg": [-90, 0, 0], "color": "#a9713c", "roughness": 0.6, "segments": 12},
 			{"shape": "box", "size": [0.075, 0.02, 0.06], "pos": [0, 0, -0.115], "color": "#8a5a2e", "roughness": 0.6},
 			{"shape": "box", "size": [0.105, 0.026, 0.035], "pos": [0, 0, -0.16], "color": "#b9bec2", "metallic": 0.7, "roughness": 0.35},
 			{"shape": "box", "size": [0.1, 0.022, 0.055], "pos": [0, 0, -0.2], "color": "#3a2f26", "roughness": 1.0},
 			{"shape": "box", "size": [0.098, 0.018, 0.04], "pos": [0, 0, -0.24], "color": "#e4e0d6", "roughness": 0.5}],
-			"view": {"pos": [0.092, -0.246, -0.524], "rot_deg": [45.9, -21, -11.4]}},
+			"view": {"pos": [0.228, -0.225, -0.476], "rot_deg": [65.3, -44, -82.1]}},
 		"fishing_rod": {"swing": "cast", "primitive": [
 			{"shape": "cylinder", "top_radius": 0.013, "bottom_radius": 0.015, "height": 0.36, "pos": [0, 0, 0.02], "rot_deg": [-90, 0, 0], "color": "#8a6a45", "roughness": 0.95, "segments": 12},
 			{"shape": "cylinder", "top_radius": 0.0075, "bottom_radius": 0.011, "height": 0.55, "pos": [0, 0, -0.43], "rot_deg": [-90, 0, 0], "color": "#6e4a28", "roughness": 0.6, "segments": 10},
@@ -922,9 +922,9 @@
 			{"shape": "cylinder", "top_radius": 0.012, "bottom_radius": 0.012, "height": 0.006, "pos": [0, -0.014, -0.42], "rot_deg": [-90, 0, 0], "color": "#a9adae", "metallic": 0.8, "roughness": 0.3, "segments": 10},
 			{"shape": "cylinder", "top_radius": 0.009, "bottom_radius": 0.009, "height": 0.005, "pos": [0, -0.01, -0.85], "rot_deg": [-90, 0, 0], "color": "#a9adae", "metallic": 0.8, "roughness": 0.3, "segments": 10}],
 			"hands": {"right": [0, 0, 0.02]},
-			"view": {"pos": [0.093, -0.231, -0.537], "rot_deg": [37.9, -8.1, -1.9]}},
-		"hammer": {"swing": "tap", "model": "hammer", "view": {"pos": [0.09, -0.242, -0.516], "rot_deg": [45.6, -18.6, -42.7]}},
-		"broom": {"swing": "bash", "model": "broom", "view": {"pos": [0.093, -0.245, -0.522], "rot_deg": [42, -20, -10.6]}},
-		"watering_can": {"swing": "pour", "model": "watering_can", "view": {"pos": [0.098, -0.195, -0.5], "rot_deg": [4, 80, 192]}}
+			"view": {"pos": [0.321, -0.27, -0.548], "rot_deg": [36.6, -19.9, 0.4]}},
+		"hammer": {"swing": "tap", "model": "hammer", "view": {"pos": [0.216, -0.21, -0.453], "rot_deg": [72.9, -38.3, -76.1]}},
+		"broom": {"swing": "bash", "model": "broom", "view": {"pos": [0.312, -0.296, -0.603], "rot_deg": [46.2, -24.1, -3]}},
+		"watering_can": {"swing": "pour", "model": "watering_can", "view": {"pos": [0.294, -0.135, -0.532], "rot_deg": [-6.4, 100.5, 178.6]}}
 	}
 }

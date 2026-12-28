@@ -196,7 +196,7 @@ GRIPS = {
     "barbed_bat": {"right": AXE, "left": (handle, dict(z=0.105, ob=30))},
     "saw_bat": {"right": AXE, "left": (handle, dict(z=0.105, ob=30))},
     "watering_can": {"right": (handle, dict(ob=20, roll=270))},
-    "spear": {"right": (handle, dict(ob=60, roll=280)), "left": (handle, dict(z=-0.30, ob=50, roll=340)), "throw": (handle, dict(mid=(0, 0, 0), way=(0, 0.001, 1), ob=12))},  # throw = 어깨 위로 들어 던질 때(엄지가 뒤로)
+    "spear": {"right": (handle, dict(ob=60, roll=280)), "throw": (handle, dict(mid=(0, 0, 0), way=(0, 0.001, 1), ob=12))},  # throw = 어깨 위로 들어 던질 때(엄지가 뒤로)
     "building_plan": {"right": PLAN, "left": PLAN},
     "pistol": {
         "right": (trigger, dict(web=(0, 0.020, 0.004), lean=6.5, pull=(0.002, 0.018, -0.0815), thumb=(-0.017, 0.024, -0.040))),

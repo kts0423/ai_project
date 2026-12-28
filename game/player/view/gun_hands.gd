@@ -2,13 +2,13 @@
 class_name GunHands
 extends RefCounted
 
-const POUCH := Vector3(0.16, -0.44, -0.24)  # 새 탄창·산탄·볼트를 꺼내는 왼 손목(카메라 기준, 뒤집은 값, 화면 아래)
+const POUCH := Vector3(0.08, -0.47, -0.26)  # 새 탄창·산탄·볼트를 꺼내는 왼 손목(카메라 기준, 뒤집은 값, 화면 아래)
 ## 재장전 중 왼손의 길: [진행도, 어디에, 손을 풀고 총에서 비켜 돌아가는 정도(0 = 쥔 채 곧장)]. 총마다 길의 이름과 총을 기울이는 만큼은 models.json held의 reload에 있다.
-## grip = 원래 잡던 곳, pouch = 주머니(화면 아래), 나머지 = 탄창을 쥔 손 모양을 SPOTS만큼 옮긴 곳(pull = 탄창을 뽑아 내린 곳, 총마다 다름)
+## home = 원래 있던 곳, pouch = 주머니(화면 아래), 나머지 = 탄창을 쥔 손 모양을 SPOTS만큼 옮긴 곳(pull = 탄창을 뽑아 내린 곳, 총마다 다름)
 const WAYS := {
-	"swap": [[0.0, "grip", 0.0], [0.15, "mag", 0.7], [0.22, "mag", 0.0], [0.3, "pull", 0.0], [0.44, "pouch", 0.0], [0.54, "pouch", 0.0], [0.68, "pull", 0.0], [0.74, "mag", 0.0], [0.84, "mag", 0.0], [1.0, "grip", 0.7]],
-	"shells": [[0.0, "grip", 0.0], [0.13, "pouch", 0.5], [0.16, "pouch", 0.0], [0.26, "port", 0.0], [0.3, "push", 0.0], [0.4, "pouch", 0.0], [0.43, "pouch", 0.0], [0.53, "port", 0.0], [0.57, "push", 0.0], [0.67, "pouch", 0.0], [0.7, "pouch", 0.0], [0.8, "port", 0.0], [0.84, "push", 0.0], [1.0, "grip", 0.7]],
-	"string": [[0.0, "grip", 0.0], [0.11, "string", 1.4], [0.13, "string", 0.0], [0.3, "cocked", 0.0], [0.33, "cocked", 0.0], [0.45, "pouch", 0.0], [0.49, "pouch", 0.0], [0.7, "mag", 0.7], [0.75, "mag", 0.0], [1.0, "grip", 1.6]],
+	"swap": [[0.0, "home", 0.0], [0.15, "mag", 0.7], [0.22, "mag", 0.0], [0.3, "pull", 0.0], [0.44, "pouch", 0.0], [0.54, "pouch", 0.0], [0.68, "pull", 0.0], [0.74, "mag", 0.0], [0.84, "mag", 0.0], [1.0, "home", 0.7]],
+	"shells": [[0.0, "home", 0.0], [0.13, "pouch", 0.5], [0.16, "pouch", 0.0], [0.26, "port", 0.0], [0.3, "push", 0.0], [0.4, "pouch", 0.0], [0.43, "pouch", 0.0], [0.53, "port", 0.0], [0.57, "push", 0.0], [0.67, "pouch", 0.0], [0.7, "pouch", 0.0], [0.8, "port", 0.0], [0.84, "push", 0.0], [1.0, "home", 0.7]],
+	"string": [[0.0, "home", 0.0], [0.11, "string", 1.4], [0.13, "string", 0.0], [0.3, "cocked", 0.0], [0.33, "cocked", 0.0], [0.45, "pouch", 0.0], [0.49, "pouch", 0.0], [0.7, "mag", 0.7], [0.75, "mag", 0.0], [1.0, "home", 1.6]],
 }
 const SPOTS := {"mag": Vector3.ZERO, "port": Vector3(0, -0.02, 0.015), "push": Vector3(0, 0.008, -0.03), "string": Vector3(0, 0, -0.159), "cocked": Vector3(0, 0, 0.112)}
 ## 왼손이 탄창·산탄·볼트를 들고 있는 동안
@@ -87,24 +87,24 @@ func cycling(side: String, held: Transform3D, grip: HandPose, c: Vector3) -> Han
 	return grip.on(held, left).mix(knob.on(held * Transform3D(b, action(c) * at - b * at), left), c.x)
 
 
-## 재장전하는 왼손. arm = 왼팔(주머니로 간 손은 아래팔에 맞춘다).
-func reloading(held: Transform3D, grip: HandPose, arm: ArmRig) -> HandPose:
+## 재장전하는 왼손. home = 재장전하지 않을 때의 왼손, arm = 왼팔(주머니로 간 손은 아래팔에 맞춘다).
+func reloading(held: Transform3D, home: HandPose, arm: ArmRig) -> HandPose:
 	var way: Array = WAYS[how["way"]]
 	var i := 1
 	while i < way.size() - 1 and reload > float(way[i][0]):
 		i += 1
 	var u := clampf(inverse_lerp(float(way[i - 1][0]), float(way[i][0]), reload), 0.0, 1.0)
-	var from := _spot(way[i - 1][1], held, grip, arm)
-	var to := _spot(way[i][1], held, grip, arm)
+	var from := _spot(way[i - 1][1], held, home, arm)
+	var to := _spot(way[i][1], held, home, arm)
 	var round := float(way[i][2])
 	if round <= 0.0:
 		return from.mix(to, smoothstep(0.0, 1.0, u))
 	return arm.regrasp(from, to, u, ASIDE * round)
 
 
-func _spot(where: String, held: Transform3D, grip: HandPose, arm: ArmRig) -> HandPose:
-	if where == "grip":
-		return grip.on(held, true)
+func _spot(where: String, held: Transform3D, home: HandPose, arm: ArmRig) -> HandPose:
+	if where == "home":
+		return home
 	if where == "pouch":
 		return _mag.at(arm.eased(POUCH, ArmRig.EASED))
 	return _mag.on(held * Transform3D(Basis.IDENTITY, _vec(how["pull"]) if where == "pull" else SPOTS[where]), true)

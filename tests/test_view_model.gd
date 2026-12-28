@@ -7,7 +7,7 @@ const FLESH := 0.0135  # 손가락 뼈에서 살갗까지(m)
 const FORCED := 6.0  # 손목이 한도를 넘어 아래팔을 옮겨 맞춰도 눈에 띄지 않는 정도(도)
 const TWIST := 88.0  # 아래팔 비틀림(도)
 const CLEAR := 0.04  # 조준점 둘레에서 늘 비워 두는 반지름(화면 높이의 비)
-const TALL := 0.22  # 든 물건이 조준점 위로 올라와도 되는 높이(화면 높이의 비)
+const COLUMN := 0.17  # 비워 두는 가운데 기둥의 반너비(화면 높이의 비. 화면 너비의 40~60%)
 
 var player: Player
 var vm: ViewModel
@@ -65,17 +65,24 @@ func test_every_weapon_is_held_by_a_visible_hand() -> void:
 		vm.show_item(id, false)
 		assert_true(vm.weapon.visible, id)
 		assert_true(vm.arms["right"].visible, "%s: 오른손" % id)
+		if vm._left_free and ModelLibrary.held_hands(id).has("left"):
+			assert_false(vm.arms["left"].visible, "%s: 허리에서는 오른손만" % id)
+			vm.set_aim(1.0)
+			assert_true(vm.arms["left"].visible, "%s: 겨누면 왼손이 받침" % id)
 		var box := ModelLibrary.parts_aabb(ModelLibrary.held_parts(id)).grow(GRIP_SLACK)
 		for side: String in ModelLibrary.held_hands(id):
 			var arm := vm.arms[side] as ArmRig
 			assert_true(HandPose.of(id, side) != null, "%s: %s 손의 쥔 모양(data/grips.json)" % [id, side])
-			assert_true(_hand_shown(arm), "%s: %s 손이 화면 안 %s" % [id, side, arm.palm()])
+			if vm._kind != "plan" and not (vm._kind == "two" and side == "left"):  # 설계도와 두 손 도구의 아래쪽 손은 화면 바로 밑에 있다
+				assert_true(_hand_shown(arm), "%s: %s 손이 화면 안 %s" % [id, side, arm.palm()])
 			if ItemDB.get_bow(id).is_empty():  # 활은 모델이 따로
 				assert_true(box.has_point(vm.weapon.transform.affine_inverse() * arm.palm()), "%s: %s 손이 물건에 닿음" % [id, side])
-	for id in ["pistol", "shotgun", "rifle", "smg", "fire_axe", "barbed_bat", "saw_bat", "spear"]:
-		assert_true(vm.arms.size() == 2 and ModelLibrary.held_hands(id).has("left"), "%s: 두 손으로 듦" % id)
-	vm.show_item("pipe", false)
-	assert_false(vm.arms["left"].visible, "한 손 무기는 왼손을 숨김")
+	for id in ["shotgun", "rifle", "smg", "fire_axe", "barbed_bat", "saw_bat"]:
+		vm.show_item(id, false)
+		assert_true(vm.arms["left"].visible, "%s: 두 손으로 듦" % id)
+	for id in ["pipe", "spear"]:
+		vm.show_item(id, false)
+		assert_false(vm.arms["left"].visible, "%s: 한 손에 든 것은 왼손을 숨김" % id)
 
 
 ## 손가락이 물건에 정말 닿아 있다: 손가락마다 마디 하나는 살이 물건의 겉에 닿는다.
@@ -118,29 +125,34 @@ func test_fingers_touch_what_they_hold() -> void:
 			assert_gt(touching, 2, "%s: %s 손가락 %d개가 닿음" % [id, side, touching])
 
 
-func test_bare_hands_show_two_fists_and_punch_alternates() -> void:
+## 맨손은 평소 화면 밖에 내려 두고, 지르면 올라와 두 손을 번갈아 뻗은 뒤 다시 내려간다.
+func test_fists_rise_to_punch_and_sink_again() -> void:
 	player.set_equipped("")
 	assert_false(vm.weapon.visible)
-	var rest := {}
-	for side: String in ["right", "left"]:
-		assert_true(vm.arms[side].visible and _on_screen(vm.arms[side].palm()), "%s 주먹" % side)
 	await process_frames(30)
 	for side: String in ["right", "left"]:
-		rest[side] = vm.arms[side].hand.origin
+		assert_false(vm.arms[side].visible, "%s: 평소에는 보이지 않음" % side)
 	var used: Array = []
 	for i in 2:
 		player.attack_cooldown_left = 0.0
 		assert_true(player.try_attack()["attacked"])
+		var from := {"right": INF, "left": INF}
 		var reach := {"right": 0.0, "left": 0.0}
 		for f in 40:
 			await process_frames(1)
 			for side: String in reach:
-				reach[side] = maxf(reach[side], rest[side].z - vm.arms[side].hand.origin.z)
+				var z: float = vm.arms[side].hand.origin.z
+				from[side] = minf(from[side], -z)
+				reach[side] = maxf(reach[side], -z - from[side])
 		var punched := "right" if reach["right"] > reach["left"] else "left"
 		used.append(punched)
 		assert_gt(reach[punched], 0.2, "주먹을 뻗음")
-		assert_lt(vm.arms[punched].hand.origin.distance_to(rest[punched]), 0.005, "제자리로")
+		for side: String in reach:
+			assert_true(vm.arms[side].visible and _on_screen(vm.arms[side].palm()), "%s: 지른 뒤 잠시 들고 있음" % side)
 	assert_true(used[0] != used[1], "양손을 번갈아")
+	await process_frames(ceili((ViewModel.FISTS_STAY + ViewModel.FISTS_SINK) * 60.0) + 10)
+	for side: String in ["right", "left"]:
+		assert_false(vm.arms[side].visible, "%s: 다시 내려감" % side)
 
 
 # ---------------------------------------------------------------- 관절
@@ -273,16 +285,17 @@ func _covered(shapes: Array, spots: Array[Vector2]) -> Vector2:
 	return Vector2.INF
 
 
-## 서 있거나 달릴 때 손과 든 물건이 조준점 둘레와 화면 위쪽을 가리지 않는다.
+## 서 있거나 달릴 때 손과 든 물건이 조준점 둘레와 가운데 기둥의 위 절반을 가리지 않는다. 도구를 들고 서 있으면 가운데 기둥이 통째로 빈다.
 func test_hands_leave_the_view_open() -> void:
 	vm.set_process(false)
 	var middle: Array[Vector2] = [Vector2.ZERO]
 	for i in 8:
 		middle.append(Vector2.from_angle(i * TAU / 8.0) * CLEAR)
 	var above: Array[Vector2] = []
-	for x in range(-10, 11):
-		for y in 6:
-			above.append(Vector2(x * 0.08, lerpf(TALL, 0.5, y / 5.0)))
+	var below: Array[Vector2] = []
+	for x in range(-4, 5):
+		for y in range(-6, 7):
+			(above if y >= 0 else below).append(Vector2(x / 4.0 * COLUMN, y * 0.08))
 	var seen := 0
 	for id: String in ItemDB.get_all_ids():
 		if not ModelLibrary.cfg["held"].get(id, {}).has("view"):
@@ -300,15 +313,16 @@ func test_hands_leave_the_view_open() -> void:
 			if i % 6 != 0:
 				continue
 			var what := "%s %s" % [id, "달리기 %d번째" % i if i > 0 else "서 있기"]
+			var whole := i == 0 and vm._kind in ["one", "two", "pistol", "plan"]
 			assert_eq(_covered(shapes, middle), Vector2.INF, "%s: 조준점 둘레를 가림" % what)
-			if ModelLibrary.held_swing(id) != "cast":  # 낚싯대는 끝이 보이게 세워 든다
-				assert_eq(_covered(shapes, above), Vector2.INF, "%s: 화면 위쪽을 가림" % what)
+			assert_eq(_covered(shapes, above + below if whole else above), Vector2.INF, "%s: 가운데 기둥을 가림" % what)
 			for side: String in vm.arms:
 				var arm := vm.arms[side] as ArmRig
 				for b in range(ArmRig.FINGERS, arm.skel.get_bone_count() if arm.visible else 0):
 					var p := _seen(arm, arm.skel.get_bone_global_pose(b).origin)
 					var at := Vector2(p.x, p.y) / (-p.z * 2.0 * tan(deg_to_rad(ViewModel.FOV / 2.0)))
 					assert_true(p.z > -0.05 or at.length() > CLEAR + 0.02, "%s: %s 손이 조준점 둘레를 가림 %s" % [what, side, at])
+					assert_true(p.z > -0.05 or absf(at.x) > COLUMN or at.y < (-0.5 if whole else 0.0), "%s: %s 손이 가운데 기둥을 가림 %s" % [what, side, at])
 	assert_gt(seen, 20)
 
 

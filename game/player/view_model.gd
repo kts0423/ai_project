@@ -14,38 +14,43 @@ const DRAW_FROM := Vector3(0.02, -0.12, 0.05)  # 그때 어깨가 내려간 만�
 const DRAW_PIVOT := Vector3(0.0, -0.32, 0.06)  # 두 어깨의 가운데
 const DRAW_OVER := 1.1  # 든 자세를 살짝 지나쳤다가 돌아오는 정도
 const SETTLE_TIME := 0.4  # 자세가 바뀐 뒤 팔꿈치가 자리를 잡는 시간(초)
-const SWAY_PIVOT := Vector3(0.08, -0.26, -0.26)  # 흔들림이 도는 중심
+const SWAY_PIVOT := Vector3(0.2, -0.26, -0.26)  # 흔들림이 도는 중심(든 물건이 있는 오른쪽)
 const TRIGGER := Vector3(3.0, 9.0, 5.0)  # 쏠 때 검지가 더 굽는 각도(도)
 const TRIGGER_TIME := 0.2  # 방아쇠를 당긴 손가락이 돌아오는 시간(초)
 const TUG := Vector2(-0.1, -0.2)  # 물고기가 당길 때 낚싯대가 숙는 각(라디안): 어깨에서 팔째, 손에서
 const QUIVER := Vector3(0.15, -0.44, -0.16)  # 새 화살을 꺼내는 오른 손목(카메라 기준, 화면 아래)
-const AWAY := Vector3(0.12, -0.5, -0.46)  # 물건을 놓은 왼 손목이 내려가 있는 곳(뒤집은 값, 화면 아래)
+const AWAY := Vector3(0.12, -0.5, -0.46)  # 빈 왼 손목이 내려가 있는 곳(뒤집은 값, 화면 아래)
 const SHELL := preload("res://assets/models/gunparts/shell.res")
 ## 달리는 자세: [이동(m), 기울기(도), 오른 어깨·왼 어깨가 움직인 만큼]. 쥔 손을 중심으로 돈다. 앞이 보이게 긴 총과 창은 조준점 아래로 비스듬히 내려 든다.
 const RUN_POSES := {
-	"long": [Vector3(-0.035, -0.095, 0.069), Vector3(8.3, 42.2, 18.9), Vector3(0.04, 0.05, -0.02), Vector3(0.06, 0.0, 0.03)],
-	"pistol": [Vector3(-0.008, -0.062, 0.087), Vector3(17.3, 21.4, 8.9), Vector3(0.01, 0.01, 0.0), Vector3(-0.01, 0.01, 0.01)],
-	"two": [Vector3(0.005, -0.009, 0.015), Vector3(3.1, -7.9, -13.7), Vector3(-0.02, 0.02, -0.02), Vector3(-0.01, 0.05, 0.01)],
-	"one": [Vector3(0.005, -0.017, 0.021), Vector3(-6.4, -3.4, -13.7), Vector3(0.02, 0.02, 0.02), Vector3.ZERO],
-	"spear": [Vector3(-0.013, -0.054, 0.024), Vector3(-3.0, 17.9, 8.2), Vector3(0.0, 0.05, 0.0), Vector3(0.06, -0.02, 0.03)],
+	"long": [Vector3(-0.019, -0.106, 0.07), Vector3(-5.7, 26.0, 18.4), Vector3(0.03, 0.05, 0.01), Vector3(0.04, 0.01, 0.01)],
+	"pistol": [Vector3(0.0, -0.024, 0.061), Vector3(22.0, 5.5, 0.0), Vector3.ZERO, Vector3.ZERO],
+	"two": [Vector3(0.0, -0.022, 0.023), Vector3(-2.9, -5.1, -8.8), Vector3.ZERO, Vector3(0.01, 0.05, 0.04)],
+	"one": [Vector3(0.002, -0.019, 0.027), Vector3(-8.0, -4.7, -10.7), Vector3(0.01, 0.01, 0.01), Vector3.ZERO],
+	"spear": [Vector3(0.023, -0.016, 0.04), Vector3(-8.0, -21.0, -2.0), Vector3(0.01, 0.02, 0.02), Vector3.ZERO],
 	"bow": [Vector3(0.0, -0.025, 0.02), Vector3(-4.0, 0.0, -6.0), Vector3.ZERO, Vector3.ZERO],
 	"plan": [Vector3(0.0, -0.025, 0.02), Vector3(-4.0, 0.0, 0.0), Vector3.ZERO, Vector3.ZERO],
-	"bare": [Vector3(0.0, -0.015, 0.04), Vector3.ZERO, Vector3.ZERO, Vector3.ZERO],
 }
-const PUMP := Vector3(-0.04, 0.06, -0.12)  # 달리며 빈손을 흔드는 폭(앞으로 나갈 때 안쪽·위·앞)
+const SPARE := Vector3(0.235, -0.3, -0.4)  # 달리며 흔드는 빈 손목이 오가는 가운데(왼손은 뒤집은 값). 화면 아래 구석에서만 보인다
+const PUMP := Vector3(-0.04, 0.06, -0.12)  # 그 폭(앞으로 나갈 때 안쪽·위·앞)
 ## 한 손에 든 팔은 어깨를 축으로 팔째 흔들린다(손목은 그대로): 도는 각(라디안)과 어깨가 앞으로 나오는 만큼
 const PUMP_TURN := Vector3(0.17, 0.1, 0.0)
 const PUMP_MOVE := Vector3(0.0, 0.0, -0.045)
+## 맨손은 평소 화면 아래로 내려 두고, 지를 때 겨눈 자세(Swings.GUARD)로 올렸다가 잠시 뒤 다시 내린다: 내려간 만큼(m), 올리고 내리는 시간·들고 있는 시간(초)
+const FISTS_DOWN := Vector3(0.05, -0.2, 0.06)
+const FISTS_RISE := 0.12
+const FISTS_SINK := 0.45
+const FISTS_STAY := 1.5
 ## 선 자세: 어깨의 자리 [오른쪽, 왼쪽, 겨눌 때 오른쪽, 겨눌 때 왼쪽](카메라 기준 m, 왼쪽은 좌우를 뒤집은 값).
-## 긴 총은 왼 어깨를 앞으로 내고 비스듬히 서고, 활은 당기는 만큼 오른 어깨가 뒤로 간다.
+## 물건은 화면 오른쪽 3분의 1에 들어 가운데를 비운다. 긴 총과 두 손 도구는 왼 어깨를 앞으로 내고 비스듬히 서고, 활은 당기는 만큼 오른 어깨가 뒤로 간다.
 const STANCES := {
-	"long": [Vector3(0.28, -0.305, 0.17), Vector3(0.18, -0.385, -0.19), Vector3(0.28, -0.18, 0.24), Vector3(0.27, -0.33, -0.12)],
-	"pistol": [Vector3(0.21, -0.325, 0.01), Vector3(0.21, -0.325, 0.01), Vector3(0.28, -0.23, 0.06), Vector3(0.31, -0.2, 0.06)],
-	"bow": [Vector3(0.2, -0.25, -0.01), Vector3(0.18, -0.3, -0.01), Vector3(0.28, -0.16, 0.26), Vector3(0.18, -0.28, -0.08)],
-	"spear": [Vector3(0.26, -0.31, 0.11), Vector3(0.19, -0.4, -0.25), Vector3(0.28, -0.26, -0.06), Vector3(0.18, -0.34, -0.12)],
-	"two": [Vector3(0.23, -0.24, 0.05), Vector3(0.22, -0.28, 0.04)],
-	"one": [Vector3(0.25, -0.26, 0.09), Vector3(0.21, -0.3, 0.04)],
-	"plan": [Vector3(0.22, -0.38, 0.06), Vector3(0.22, -0.38, 0.06)],
+	"long": [Vector3(0.34, -0.222, 0.168), Vector3(0.193, -0.382, -0.366), Vector3(0.28, -0.18, 0.24), Vector3(0.27, -0.33, -0.12)],
+	"pistol": [Vector3(0.3, -0.25, 0.02), Vector3(0.16, -0.34, 0.05), Vector3(0.28, -0.23, 0.06), Vector3(0.31, -0.2, 0.06)],
+	"bow": [Vector3(0.303, -0.242, 0.025), Vector3(0.106, -0.309, -0.103), Vector3(0.281, -0.205, 0.239), Vector3(0.167, -0.278, -0.082)],
+	"spear": [Vector3(0.3, -0.25, 0.02), Vector3(0.21, -0.3, 0.04), Vector3(0.28, -0.26, -0.06), Vector3(0.18, -0.34, -0.12)],
+	"two": [Vector3(0.3, -0.25, 0.02), Vector3(0.054, -0.298, -0.11)],
+	"one": [Vector3(0.3, -0.25, 0.02), Vector3(0.21, -0.3, 0.04)],
+	"plan": [Vector3(0.31, -0.362, 0.027), Vector3(0.04, -0.37, -0.017)],
 	"bare": [Vector3(0.21, -0.315, 0.03), Vector3(0.21, -0.315, 0.03)],
 }
 
@@ -69,6 +74,9 @@ var _rest := Transform3D.IDENTITY  # 지금 든 물건의 기본 자세
 var _hands: Dictionary = {}  # 손 -> HandPose(물건 기준). 맨손이면 비어 있다
 var _grip := Vector3.ZERO  # 오른손이 쥔 곳(물건 기준)
 var _overhand: HandPose  # 던지려고 고쳐 쥔 오른손(창만)
+var _left_free := false  # 왼손이 비어 있음: 한 손에 드는 물건과, 겨눌 때만 왼손으로 받치는 총(held.one_hand)
+var _fists := 0.0  # 맨손을 겨눈 자세로 올린 정도 0~1
+var _calm := 99.0  # 마지막으로 주먹을 지른 뒤 지난 시간(초)
 var _draw_left := 0.0
 var _settling := false  # 흔들림이 막 멎었으면 제자리에 한 번 더 놓는다
 var _unrest := 0.0  # 팔꿈치가 자리를 잡을 때까지 남은 시간
@@ -132,6 +140,10 @@ func _process(delta: float) -> void:
 		swing.step(delta)
 		if not swing.active() and _thrown:
 			show_item(item_id)
+	if item_id.is_empty():
+		_calm += delta
+		var raised := swing.active() or _calm < FISTS_STAY
+		_fists = move_toward(_fists, 1.0 if raised else 0.0, delta / (FISTS_RISE if raised else FISTS_SINK))
 	for side: String in arms:
 		(arms[side] as ArmRig).budget = ArmRig.SWIVEL_RATE * delta
 	apply_pose()
@@ -155,7 +167,7 @@ func _follow_body(delta: float) -> void:
 
 ## 움직이는 동작이 없음(든 자세 그대로).
 func is_idle() -> bool:
-	return _draw_left <= 0.0 and _unrest <= 0.0 and not swing.active() and _nock < 0.0 and guns.spent < 0.0 and sway.is_still() and not _settling
+	return _draw_left <= 0.0 and _unrest <= 0.0 and not swing.active() and _nock < 0.0 and guns.spent < 0.0 and _fists <= 0.0 and sway.is_still() and not _settling
 
 
 ## 입은 장갑과 소매를 손에 보인다. 빈 Dictionary = 맨팔에 걷은 소매.
@@ -201,9 +213,12 @@ func show_item(id: String, draw := true) -> void:
 		if grip != null:
 			_hands[side] = grip
 	_overhand = HandPose.of(id, "throw") if not id.is_empty() else null
+	_left_free = not id.is_empty() and (not _hands.has("left") or bool(ModelLibrary.cfg["held"][id].get("one_hand", false)))
+	_fists = 0.0
+	_calm = 99.0
 	_kind = _stance()
 	for side: String in arms:
-		arms[side].visible = id.is_empty() or _hands.has(side)
+		arms[side].visible = _hands.has(side) and not (_left_free and side == "left")
 		arms[side].fresh = true
 	weapon.visible = not id.is_empty()
 	_moving = null
@@ -223,10 +238,10 @@ func _stance() -> String:
 		return "pistol" if item_id == "pistol" else "long"
 	if not ItemDB.get_bow(item_id).is_empty():
 		return "bow"
+	if _overhand != null:
+		return "spear"
 	if _hands.size() == 1:
 		return "one"
-	if ModelLibrary.held_swing(item_id) == "thrust":
-		return "spear"
 	return "two" if not ItemDB.get_weapon(item_id).is_empty() else "plan"
 
 
@@ -285,6 +300,7 @@ func _add_parts(parts: Array) -> void:
 ## 근접 공격 동작. cooldown = 이 무기의 공격 간격(초). 닿는 순간은 swing.strike초 뒤이고 그때 land로 결과를 알린다.
 func play_attack(cooldown: float) -> void:
 	_draw_left = 0.0
+	_calm = 0.0
 	swing.start("punch" if item_id.is_empty() else ModelLibrary.held_swing(item_id), cooldown, _rest, _hands.size())
 	apply_pose()
 
@@ -448,13 +464,12 @@ func apply_pose() -> void:
 	for side: String in _hands:
 		var arm := arms[side] as ArmRig
 		var grip: HandPose = _hands[side]
-		if side == "left" and guns.reload >= 0.0:
-			arm.put(guns.reloading(t, grip, arm))
-			_carry(t, arm.hand)
+		if side == "left" and (_left_free or guns.reload >= 0.0):
+			_support(arm, t, grip, body)
 		elif side == "right" and bow != null:
 			_string_hand(arm, t)
 		elif _overhand != null and _raised() > 0.0:
-			_raise_spear(arm, t, grip, body * _rest)
+			arm.put(_let_go(_overhand.on(t)) if _thrown else grip.on(t).mix(_overhand.on(t), smoothstep(0.15, 0.85, _raised())))
 		elif cycled.x > 0.0 and side == str(guns.cycle["hand"]):
 			arm.put(guns.cycling(side, t, grip, cycled))
 		elif _thrown:
@@ -463,8 +478,11 @@ func apply_pose() -> void:
 			arm.put(swing.regrip(grip, arm.left).on(t, arm.left))
 		else:
 			arm.put((_firing(grip, arm.left) if _shot < TRIGGER_TIME else grip).on(t, arm.left))
-	if _kind == "one":
-		_swing_spare(body)
+	if _left_free and not _hands.has("left"):
+		var spare := arms["left"] as ArmRig
+		spare.visible = sway.run > 0.03
+		if spare.visible:
+			spare.put(_spare(spare, body))
 
 
 ## 쏘는 순간의 손: 검지가 방아쇠를 당기고, 두 손이 반동을 버티며 꽉 쥔다.
@@ -490,9 +508,9 @@ func _shoulder(i: int) -> Vector3:
 	if k > 0.0 and stance.size() > 2:
 		at = at.lerp(stance[i + 2], k)
 	at += guns.shoulder("right" if i == 0 else "left")
-	if sway.run > 0.0:
+	if sway.run > 0.0 and RUN_POSES.has(_kind):
 		at += RUN_POSES[_kind][i + 2] * sway.run
-		if i == 0 and _hands.size() == 1:
+		if i == 0 and _left_free:
 			at += PUMP_MOVE * _stride()
 	return at
 
@@ -513,7 +531,7 @@ func _drawing() -> Transform3D:
 func _running(pose: Transform3D) -> Transform3D:
 	var shape: Array = RUN_POSES[_kind]
 	var out := about(pose * _grip, shape[1] * sway.run * (PI / 180.0), shape[0] * sway.run) * pose
-	if _hands.size() == 1:
+	if _left_free:
 		out = about(_shoulder(0) - PUMP_MOVE * _stride(), PUMP_TURN * _stride(), PUMP_MOVE * _stride()) * out
 	return out
 
@@ -524,14 +542,24 @@ func _tugged(held: Transform3D) -> Transform3D:
 	return about(_shoulder(0), Vector3(TUG.x * _pull, 0, 0), Vector3.ZERO) * held * about(_grip, Vector3((TUG.y + shake) * _pull, 0, 0), Vector3.ZERO)
 
 
-## 한 손에 물건을 들고 달리면 빈 왼손도 반대로 흔든다.
-func _swing_spare(body: Transform3D) -> void:
-	var arm := arms["left"] as ArmRig
-	arm.visible = sway.run > 0.03 and not swing.active()
-	if arm.visible:
-		var s := -sway.swing() * sway.amount
-		var from := Vector3(0, -0.34 * (1.0 - sway.run), 0.1)
-		arm.reach(HandPose.flipped(body) * ((Swings.GUARD[1][0] as Vector3) + from + PUMP * s), Vector3(-20, 4, 4), HandPose.of("", "loose"))
+## 빈 왼손: 화면 아래에 내려가 있다가, 달리면 구석에서 오른손과 엇갈려 흔들린다.
+func _spare(arm: ArmRig, body: Transform3D) -> HandPose:
+	var at := AWAY.lerp(SPARE - PUMP * _stride(), sway.run)
+	return HandPose.of("", "loose").at(arm.eased(HandPose.flipped(body) * at, Vector3(-20, 4, 4)))
+
+
+## 총에 간 왼손: 재장전하는 동안, 그리고 한 손으로 드는 총을 겨눌 때 아래에서 올라와 받친다.
+func _support(arm: ArmRig, held: Transform3D, grip: HandPose, body: Transform3D) -> void:
+	var home := (_firing(grip, true) if _shot < TRIGGER_TIME else grip).on(held, true)
+	if _left_free:
+		var up := smoothstep(0.0, 0.7, _aim_amount)
+		arm.visible = up > 0.0 or sway.run > 0.03 or guns.reload >= 0.0
+		home = _spare(arm, body).mix(home, up)
+	if guns.reload >= 0.0:
+		arm.put(guns.reloading(held, home, arm))
+		_carry(held, arm.hand)
+	else:
+		arm.put(home)
 
 
 ## 활을 얼마나 들어 겨눴는가(0 = 옆에 내림). 쏜 뒤에는 천천히 내린다.
@@ -549,18 +577,6 @@ func _raised() -> float:
 ## 활을 당겨 오른 어깨가 뒤로 간 정도. 쏜 뒤에는 천천히 돌아온다.
 func _pulled() -> float:
 	return bow.draw if _nock < 0.0 else _loosed * (1.0 - smoothstep(0.0, 0.45, _nock))
-
-
-## 창을 던지려고 어깨 위로 든 손: 오른손은 엄지가 뒤로 가게 고쳐 쥐고, 왼손은 놓고 내려간다. low = 들어 올리기 전의 창.
-func _raise_spear(arm: ArmRig, held: Transform3D, grip: HandPose, low: Transform3D) -> void:
-	if arm.left:
-		var k := smoothstep(0.0, 0.7, _raised())
-		arm.visible = k < 1.0
-		arm.put(grip.on(low, true).mix(HandPose.of("", "loose").at(arm.eased(AWAY, Vector3(-10, 10, 4))), k))
-	elif _thrown:
-		arm.put(_let_go(_overhand.on(held)))
-	else:
-		arm.put(grip.on(held).mix(_overhand.on(held), smoothstep(0.15, 0.85, _raised())))
 
 
 ## 던진 손: 쥔 모양에서 손가락이 펴진다.
@@ -588,25 +604,24 @@ func _string_hand(arm: ArmRig, held: Transform3D) -> void:
 	bow.arrow.transform = held.affine_inverse() * now.place * home.place.affine_inverse() * held * BowView.nocked(bow.draw)
 
 
-## 맨손: 지를 때는 어깨가 함께 나가고, 달릴 때는 두 팔을 번갈아 흔든다.
+## 맨손: 평소에는 화면 아래에 내려 두고, 지를 때 올라와 어깨가 함께 나간다. 달릴 때는 아래 구석에서 두 팔을 번갈아 흔든다.
 func _pose_fists(body: Transform3D) -> void:
 	var fist := HandPose.of("", "fist")
 	var loose := HandPose.of("", "loose")
+	var down := 1.0 - smoothstep(0.0, 1.0, _fists)
+	var run := sway.run * down
 	for side: String in arms:
 		var arm := arms[side] as ArmRig
+		arm.visible = down < 1.0 or run > 0.03
 		var guard: Array = Swings.GUARD[1 if arm.left else 0]
 		var at: Vector3 = guard[0]
 		var turn: Vector3 = guard[1]
-		var ease := 0.06
 		if swing.active():
 			var k := swing.fist(arm.left)
 			at = k[0]
 			turn = k[1]
-			ease = 0.0
-		elif sway.run > 0.0:
-			at += RUN_POSES["bare"][0] * sway.run + PUMP * _stride() * (-1.0 if arm.left else 1.0)
-			ease = lerpf(0.06, 0.35, sway.run)
-		arm.reach((HandPose.flipped(body) if arm.left else body) * at, turn, fist.mix(loose, ease))
+		at = (at + FISTS_DOWN * down).lerp(SPARE + PUMP * _stride() * (-1.0 if arm.left else 1.0), run)
+		arm.reach((HandPose.flipped(body) if arm.left else body) * at, turn, fist.mix(loose, lerpf(0.0 if swing.active() else 0.06, 0.35, run)))
 
 
 ## 한 점을 중심으로 돌리고(라디안) 옮기는 변환.
